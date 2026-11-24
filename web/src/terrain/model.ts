@@ -31,6 +31,7 @@ import { createTenPeachtreePlace, tenPeachtreePlaceId } from '../city/ten-peacht
 import { create715Peachtree, peachtree715Id } from '../city/715-peachtree';
 import { createElevanceTech, elevanceTechId } from '../city/elevance-tech';
 import { createCrestOnPeachtree, crestOnPeachtreeId } from '../city/crest-on-peachtree';
+import { createOnePeachtreePointe, onePeachtreePointeId } from '../city/one-peachtree-pointe';
 import { createTwoPeachtreePointe, twoPeachtreePointeId } from '../city/two-peachtree-pointe';
 import { createLilliMidtown, lilliMidtownId } from '../city/lilli-midtown';
 import { createTraceMidtown, traceMidtownId } from '../city/trace-midtown';
@@ -533,6 +534,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === peachtree715Id ? create715Peachtree(sceneryCity.buildings, site, grid, options.quality)
       : site.id === elevanceTechId ? createElevanceTech(sceneryCity.buildings, site, grid, options.quality)
       : site.id === crestOnPeachtreeId ? createCrestOnPeachtree(sceneryCity.buildings, site, grid, options.quality)
+      : site.id === onePeachtreePointeId ? createOnePeachtreePointe(sceneryCity.buildings, site, grid)
       : site.id === twoPeachtreePointeId ? createTwoPeachtreePointe(sceneryCity.buildings, site, grid)
       : site.id === lilliMidtownId ? createLilliMidtown(sceneryCity.buildings, site, grid, options.quality)
       : site.id === traceMidtownId ? createTraceMidtown(sceneryCity.buildings, site, grid, options.quality)
