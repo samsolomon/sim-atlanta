@@ -5753,3 +5753,7 @@ At the 150 m orbit, eight broad timber ribs and a 3.9 m roof opening make the pa
 Each full-board frame adds 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low peaked at 351 MB of heap during the east walk.
 
 ![The Active Oval hub before and after in daylight](log/piedmont-entrances-oval/arbor-day.jpg)
+
+### 2026-11-24 · 201 17th Street, an honest plain box
+
+201 17th Street is a light-blue glass office slab, and the photos agree that the glass is ordinary. Under the coordinator's recognition rule, the skin does not push its colour. It is recognisable for what the photos actually show: a double-height colonnade of white round columns along 17th Street, crisp pale floor lines, and a central spine that the lidar puts 4.5 m above the slab. The lidar matched the mapped heights to within a metre. The skin costs 606 triangles. [Before and after](log/ui/201-seventeenth/compare.jpg)
