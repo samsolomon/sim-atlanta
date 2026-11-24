@@ -96,12 +96,12 @@ const KNOWN_DETACHED: Record<string, number> = {
   'osm:way:1021839184': 84, // EUHM staff deck, midtown-south, worst 0.67 m off
   // Midtown station east entrance, midtown-central. Declared, not floating: the free-standing coffered
   // canopy on its six piers, two entrance headers on posts and two draped plaza pavings all stand on the
-  // ground beside the stair house; the sixth is the end cross-rib, which crosses the long ribs (no vertex within 0.3 m).
-  'osm:way:235006952': 6,
+  // ground beside the stair house. The crossing end rib joins the long ribs.
+  'osm:way:235006952': 5,
   'osm:way:886044296': 9, // Winship at Emory Midtown, midtown-south, worst 1.7 m off
   'osm:way:39450314': 9, // One Atlantic Center, midtown-upper, worst 0.67 m off
   'osm:way:208355680': 8, // Ponce de Leon Apartments, midtown-south, worst 0.34 m off
-  'osm:way:28961767': 7, // Woodruff Arts Center, midtown-upper, worst 0.33 m off: under 0.5 m (fins and loggia trim), tidy later
+  'osm:way:28961767': 6, // Woodruff Arts Center, midtown-upper, worst 0.33 m off: under 0.5 m (fins and loggia trim), tidy later
   // clara-meer, midtown-upper: seven intentional free-standing parts, not loose geometry (checked 2026-11-24):
   // 12th Street gate's two granite piers (5.85 m apart, either side of the opening); its two lamp posts;
   // the 14th Street gate's piers and railing (same hook, piedmont-gates.ts); the dock (OSM 1089189870) on
