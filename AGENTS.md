@@ -144,16 +144,16 @@ uses the timetable.
 
 ## Review
 
-`pnpm review` has the *other* model review this branch's diff against `origin/main`. Claude's
-work goes to Codex and Codex's work goes to Claude, because a model misses the bugs it tends
-to write. The reviewer reads only. The authoring agent triages the result under
+`pnpm review` uses Grok through OpenCode for this project's independent reviews.
+Connect xAI in OpenCode before the first review. Grok reads the branch diff against
+`origin/main` with read-only tools. The authoring agent triages the result under
 [`docs/review-charter.md`](docs/review-charter.md): fix the confirmed findings and list the
 plausible ones in the PR body. Stop after two rounds. The repo skill `cross-review` walks
 through it.
 
 These global review skills are also installed for both agents. Use them by name:
 `architect-plan-review` before a multi-file plan, `product-design-plan-review` for plans
-that change what users see, and `code-review` for a PR. Claude also has `design-audit` for
+that change what users see, and the repo’s `cross-review` for PR reviews. Claude also has `design-audit` for
 rendered UI.
 
 <!-- review-bounds:start -->

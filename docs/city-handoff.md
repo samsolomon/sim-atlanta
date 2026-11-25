@@ -69,8 +69,7 @@ first. Its rules on truth tiers, colour, secrets, build log and review all apply
    - buses (`DioramaBuses`, using a spatial grid);
    - traffic (`Traffic` with `downtown/traffic.json`, Connector and arterials only).
 
-Then open a PR with `pnpm test`, a browser check and `pnpm review` (Claude reviews Codex's
-work). Write a build-log entry in `docs/build-log.md`. Deploy after merge with:
+Then open a PR with `pnpm test`, a browser check and `pnpm review` (Grok via OpenCode). Write a build-log entry in `docs/build-log.md`. Deploy after merge with:
 
 ```sh
 git checkout --detach origin/main && pnpm --filter web build && cd worker && npx wrangler deploy

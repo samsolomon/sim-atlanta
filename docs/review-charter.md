@@ -13,9 +13,8 @@ automatically. Edit them there.
 
 1. It diffs the branch, including uncommitted changes, against the merge base with
    `origin/main` (or a base ref you pass in) and lists any untracked files.
-2. It picks the *other* model as the reviewer. Inside Claude Code that is Codex
-   (`codex exec`, read-only sandbox, pinned model). Inside Codex it is Claude (`claude -p`,
-   limited to Read, Grep and Glob). You can force one with `--reviewer codex|claude`.
+2. It calls Grok through OpenCode 1.x with read-only tools. Connect the xAI provider
+   using `opencode auth login`. A provider error leaves the review pending.
 3. It prints the review and saves it to `<git-common-dir>/train-review/<head-sha>-<time>.md`.
 
 A review that finds nothing is a pass. A review that did not run is a failure: the script

@@ -127,7 +127,7 @@ owns landscape primitives. No other unfinished implementation owed.
 All my servers and browser tabs stopped/closed at handoff. Port5317 was own Vite server.
 Use `/Applications/Orca.app/Contents/Resources/bin/orca`.
 Rust tests need `PATH="/opt/homebrew/opt/rustup/bin:$PATH" pnpm test`.
-Use `pnpm review -- --reviewer claude` (cross-review skill), max2 rounds. Review is against
+Use `pnpm review` (cross-review skill), max2 rounds. Review is against
 origin/main, includes untracked files; never run while a temporary before variant is active.
 Use Prettier `--single-quote --print-width 120` if needed, avoid whole-file default formatting.
 
