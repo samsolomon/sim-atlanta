@@ -6,7 +6,7 @@ platform. It is a deck on a forest of columns, and the NS and CSX freight mains 
 undercroft beneath it. City should draw it that way, not as tunnel portals in grass.
 
 This page records what the deck is over each covered stretch, what City draws, and what is
-estimated. The code is `web/src/city/undercroft.ts`. The fixture is
+estimated. The code is `web/src/city/covered-span.ts`. The fixture is
 `web/src/city/fixtures/undercroft-rail.json`, made by `pipeline/scripts/undercroft_rail.py` from
 the Overture `2026-11-18.0` rail extract.
 
@@ -55,57 +55,62 @@ draw calls).
 2023 imagery. City models the mapped track and buildings in its own data (Overture 2026-11-18,
 OSM 2026-11-27), not the construction.
 
-## What City draws
+## What City draws: covered span = lid + portals + ghosts
 
-- **Track.** Each covered span is a freight run on an illustrative bed. The bed is graded
-  straight between the two drawn mouths, so it meets the visible track. The transport draws it with the
-  other freight. It never carves the ground, and it never lifts a crossing deck.
-- **Floor and sides.** Under the deck there is a dark floor. Where the ground beside it stands
-  higher, a retaining wall rises to meet it. Where the ground falls away more than 1.5 m, the floor
-  is a slab on columns.
-- **Deck.** The soffit is 7 m over the bed. Columns run down both sides, one bay apart (8–9 m,
-  wider on Low).
-  - Over The CTR and Five Points, the drawn ground already stands that high over the track, so
-    the ground is the deck top. A terrain slot opens the void up to the soffit, with a fascia at
-    each open end.
-  - Elsewhere, a 1.2 m slab with fascias is drawn at that height.
-- **Garages.** The Gulch deck and the 90 Central Ave garage stood on the track at grade. They are
-  redrawn as a slab at their roof over a 9 m column grid (13.5 m on Low). Columns stay 2.9 m clear
-  of every track.
+Sam reviewed the first version (decks on columns) on 2026-11-28. A long deck on stilts over a
+low lawn doesn't read like the real place, and real multi-level decks are too varied to model.
+So covered rail shows as a tunnel, with one primitive (`web/src/city/covered-span.ts`):
 
-Everything is merged into the transport's structural mesh, so it adds no draw call or program.
+- **Lid.** Where a building already stands over the span (The CTR, the Omni, the Gulch deck,
+  90 Central Ave), or the lidar ground already stands a clearance over the bed (Five Points), that
+  is the lid. Elsewhere City draws a solid block along the corridor at deck height: the bed plus
+  7 m clearance plus a 1.2 m deck. Only the NS corridor needs one.
+- **Open side.** Where the real side is open and visible (the west edge of Georgia International
+  Plaza), the lid wall becomes a recessed dark band with flat column shapes. No column instances.
+- **Portal.** The same component at all ten places a track leaves its cover. It is a concrete
+  headwall around a dark opening sized to freight clearance (7 m), with an 8 m recess behind:
+  dark sides and soffit and a black back face. A terrain slot clears only the recess.
+- **Inside.** Covered track draws only inside the recesses (none under the NS lid). The CSX
+  train keeps continuous freight distances, so it disappears into a portal and comes out of the
+  next. The hidden-vehicles ghosts read the same lid and portal data (`coveredSpanData`).
+- **NS extents (Sam's marks).** The lid runs from the GWCC trench between Building B and the main
+  halls (z −792) to Centennial Olympic Park Dr (z −200). That is longer than the mapped tunnel
+  (z −532 to −307).
+- **MARTA at the Ted Turner decks.** No change is needed. City already treats the Blue/Green line
+  west of the Gulch trench as covered (data-model.md: under the Gulch deck, the plaza and the
+  Centennial Olympic Park Dr bridge). Track and trains are hidden there, and the trench's west end
+  at the Ted Turner Dr bridge already has a headwall and a dark opening.
+
+Everything draws into the transport's structural mesh, so it adds no new draw call or program.
 
 ### Estimated, not measured
 
 | Value | City | Basis |
 |---|---|---|
-| Soffit over bed | 7.0 m | AREMA's 23 ft minimum freight clearance; no deck survey |
-| Slab depth | 1.2 m | typical post-tensioned garage deck |
-| Column bay | 8 m (CTR, Five Points), 9 m (plaza, garages) | parking-structure bays; not counted from imagery |
-| Column size | 0.8 m square | — |
-| Corridor width | tracks ± 2.1 m, plus 3 m each side | — |
-| Bed | straight grade between the drawn mouths | — |
-| Plaza deck height | bed + 8.2 m | **The bare-earth DEM dropped the Red Deck garage**, so the drawn plaza lawn sits 2–7 m *below* the track. City draws the deck as a strip over the tracks at its real height, not the whole plaza. Raising the plaza is a follow-up. |
+| Opening height | 7.0 m over the bed | AREMA's 23 ft minimum freight clearance |
+| Lid deck | 1.2 m over the opening | typical garage deck |
+| Opening width | outer tracks ± 2.1 m, plus 1.5 m | — |
+| Recess depth | 8 m | long enough to see a train enter |
+| Bed | straight grade between the drawn mouths, from the same ±2.1 m samples as the tread | — |
+| NS lid extents | z −792 to −200 | Sam's marked reference (Google Maps, not committed) |
+| NS lid height | bed + 8.2 m | **The bare-earth DEM dropped the Red Deck garage**, so the drawn plaza lawn sits below the tracks. The lid stands at deck height over it. Raising the whole plaza is a follow-up. |
 
 ## Segments
 
-Coordinates are scene metres (x, z). `T` numbers index `terrainTransport.rail` in the
-2026-11-18 bake, as in the [investigation](log/gulch-tracks-investigation.md).
+Coordinates are scene metres (x, z).
 
-| ID | Segment | Tracks | Length | Deck | Mouth beds (m) | Joins | Train |
-|---|---|---|---|---|---|---|---|
-| U1 | NS under Georgia International Plaza and the GWCC concourse, (−567,−532)→(−567,−307) | 3 (Overture cb111ee0, 82d909d1, 93cbb978) | 225 m each | level: strip deck, track slab on columns over the low lawn | −12.5→−10.8, −10.7→−12.4, −12.5→−10.9 | T2/T3, T17/T0, T1/T5 | none (NS: plan below) |
-| U2 | CSX under the Omni and The CTR, (−368,−592)→(−274,−345) | 1 (e87db0cb) | 264.9 m | terrain: lidar deck top, slot void | −11.6→−10.6 | T9 → T10 | CSX, s 1880.04→1615.15 |
-| U3 | CSX under the Gulch deck, (−251,−288)→(−199,−202) | 1 (e87db0cb) | 101.6 m | level, plus the Gulch garage on columns | −10.7→−10.0 | T10 → T11 | CSX, s 1553.85→1452.21 |
-| U4 | CSX under Underground Atlanta, (10,−41)→(171,118) | 1 (425c2519) | 226.7 m | terrain | −8.9→−12.7 (east-cut bed) | T21 → east cut (T22) | CSX, s 1188.38→961.72 |
-| U5 | CSX under 90 Central Ave and Courtland St, (248,192)→(392,283) | 1 (425c2519) | 171.1 m | level, plus the garage on columns | −12.7 (east-cut bed)→−10.5 | east cut → T25 | CSX, s 855.49→684.43 |
-| S12 | North band, z −1700→−1300 | 7 at z −1300, 8 at z −1700 (OSM) | — | open track | — | downtown and Midtown South to the cm | none |
+| ID | Segment | Tracks | Lid | Portals | Train |
+|---|---|---|---|---|---|
+| U1 | NS between the GWCC halls, under Georgia International Plaza and the Red Deck, z −792 → −200 | 3 | drawn block, open west side at the plaza | (−567,−792), (−567,−200) | none (plan below) |
+| U2 | CSX under the Omni / The CTR, (−368,−592) → (−274,−345) | 1 | buildings and lidar ground; a block only where neither covers | at both mouths | CSX, continuous |
+| U3 | CSX under the Gulch deck, (−251,−288) → (−199,−202) | 1 | the Gulch garage | at both mouths | CSX |
+| U4 | CSX under Underground Atlanta, (10,−41) → (171,118) | 1 | lidar ground | at both mouths (east one on the east cut) | CSX |
+| U5 | CSX under 90 Central Ave / Courtland St, (248,192) → (392,283) | 1 | the garage, plus a block where neither covers | at both mouths (west one on the east cut) | CSX |
+| M1 | MARTA Blue/Green west of the Gulch trench (Ted Turner Dr decks) | 2 | existing cover | existing trench portal | hidden, #737 ghosts |
+| S12 | North band, z −1700 → −1300 | 7 at z −1300, 8 at z −1700 | — | — | none |
 
-After U1–U5, every standard-gauge end on the downtown board meets another run or a board edge,
-except two real ends of track (`undercroft.test.ts`):
-
-- the yard track at (−371,−620), which continues as disused track that City hides;
-- a spur at (−624,−1275), which continues onto the north band.
+Every standard-gauge end on the downtown board now meets another run or a board edge, except
+two real ends of track (`covered-span.test.ts`).
 
 ## Plan: illustrative NS freight (not built)
 

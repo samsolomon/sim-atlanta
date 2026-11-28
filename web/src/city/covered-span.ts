@@ -290,6 +290,13 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
   return runs;
 }
 
+/** A city's terrain transport with the covered runs added: what City hands to the transport build. */
+export function withCoveredRail<T extends { terrainTransport?: { version: 1; roads: TransportRun[]; rail: TransportRun[] } }>(city: T, plans: readonly CoveredPlan[]): T {
+  const data = city.terrainTransport;
+  if (!data) return city;
+  return { ...city, terrainTransport: { ...data, rail: [...data.rail, ...coveredRuns(plans, data.rail)] } };
+}
+
 /** What the hidden-vehicles ghosts need: each lid's axis and corridor, and its portals. */
 export function coveredSpanData(plans: readonly CoveredPlan[]) {
   return plans.map(p => ({ id: p.spec.id, name: p.spec.name, axis: p.axis.pts, halfWidth: p.half,

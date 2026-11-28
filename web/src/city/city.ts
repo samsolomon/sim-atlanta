@@ -58,7 +58,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
-import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, mouthHeight } from './covered-span';
+import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, mouthHeight, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -895,8 +895,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
         const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
         const plans = coveredPlans(mouthHeight(ground, terrain!.groundAt, cut), surface.terrainTransport?.rail);
-        const rail = surface.terrainTransport ? [...surface.terrainTransport.rail, ...coveredRuns(plans, surface.terrainTransport.rail)] : [];
-        const withCovered = surface.terrainTransport ? { ...surface, terrainTransport: { ...surface.terrainTransport, rail } } : surface;
+        const withCovered = withCoveredRail(surface, plans);
         const covers = buildingCover(vd.buildings);
         transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => { coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low); });
