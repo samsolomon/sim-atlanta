@@ -27,6 +27,16 @@ for (const r of ribbons) {
     bands.add({ ring, ribbon: r, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, ring, 4);
   }
 }
+/** The Connector ribbons whose rendered lanes hold (x, z), within the margin. */
+export function connectorLanesAt(x: number, z: number, margin = 0, except?: ReadonlySet<Ribbon>) {
+  const reach = Math.max(margin, 0) + 1e-6, out = new Set<Ribbon>();
+  for (const { ring, ribbon, minX, maxX, minZ, maxZ } of bands.at(x, z)) {
+    if (out.has(ribbon) || except?.has(ribbon)) continue;
+    if (x < minX - reach || x > maxX + reach || z < minZ - reach || z > maxZ + reach) continue;
+    if (pointInRing(x, z, ring) || (margin > 0 && ring.some((a, i) => segDist(x, z, a, ring[(i + 1) % 4]) < margin))) out.add(ribbon);
+  }
+  return out;
+}
 /** Whether (x, z) lies on a rendered Connector lane. `except` ignores a deck's own ribbons,
  * so a flyover can ask only about the lanes that pass beneath it. */
 export function inConnectorLanes(x: number, z: number, margin = 0, except?: ReadonlySet<Ribbon>) {
