@@ -10,14 +10,14 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
   - A car on a covered option lane rides the owner's deck (Brookwood).
   - A parapet opens only for lanes at the deck's own drawn level, which fixes the +284 m open-edge regression.
   - `--write` never raises a ceiling.
-- **Lint, High, against main 2dd5711e (Low matches within 8 m²):**
+- **Lint, High, against main 2dd5711e (Low matches within 15 units):**
 
   | Count | Main | Part 1 |
   |---|---|---|
   | Stacked road tread | 3,658 m² | 2,614 m² |
-  | Open elevated edge | 43,406 m² | 41,599 m² |
-  | Walled edge | 10,461 m² | 12,733 m² |
-  | Steps | 2,510 m² | 2,115 m² |
+  | Open elevated edge | 43,406 m | 41,599 m |
+  | Walled edge | 10,461 m | 12,733 m |
+  | Steps | 2,510 m | 2,115 m |
   | Paint overlap | 4,498 m² | 89 m² |
   | Gores missing | 71 | 20 |
 
