@@ -112,9 +112,13 @@ if (jsonOut) writeFileSync(jsonOut, JSON.stringify(measured, null, 1));
 const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
 if (write) {
   for (const q of tiers) {
+    const old = budget[q]?.boards ?? {};
     budget[q] = { areas: measured[q].areas, boards: {} };
+    // Ceilings only come down: --write keeps the lower of the old ceiling and the measurement, so
+    // it can never adopt a regression. Floors take the measurement.
     for (const [id, counts] of Object.entries(measured[q].boards))
-      budget[q].boards[id] = Object.fromEntries(Object.entries(counts).filter(([k]) => !INFO.includes(k)));
+      budget[q].boards[id] = Object.fromEntries(Object.entries(counts).filter(([k]) => !INFO.includes(k))
+        .map(([k, v]) => [k, FLOORS.includes(k) || old[id]?.[k] === undefined ? v : Math.min(v, old[id][k])]));
   }
   writeFileSync(budgetPath, JSON.stringify(budget, null, 1) + '\n');
   console.log(`wrote ${budgetPath}`);

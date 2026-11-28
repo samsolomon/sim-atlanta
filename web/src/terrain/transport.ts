@@ -255,20 +255,29 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   /** A profiled deck's surveyed height (NAVD88) at a plan point near it, or null. */
   const levelOf = (run: TransportRun, x: number, z: number) => nearestLevel(run, x, z)?.y ?? null;
-  /** The surveyed height at the nearest point of a run (within 30 m), with that distance. */
+  /** The drawn height (NAVD88) at the nearest point of a profiled run (within 30 m), with that
+   * distance: its profile, or its fused surface, blended toward the board on an approach exactly
+   * as draw() does (max(bare, bare + w·(y − bare))). */
   const nearestLevel = (run: TransportRun, x: number, z: number): { y: number; d: number } | null => {
-    const surface = run.deckSurface?.(x, z);
-    if (surface != null) return { y: surface, d: 0 };
     const profile = run.deckNavd88M;
     if (!profile) return null;
-    let best = Infinity, y: number | null = null;
+    let best = Infinity, y = 0, w = 1;
     for (let i = 1; i < run.pts.length; i++) {
       const [ax, az] = run.pts[i - 1], dx = run.pts[i][0] - ax, dz = run.pts[i][1] - az;
       const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
       const d = Math.hypot(ax + dx * f - x, az + dz * f - z);
-      if (d < best) { best = d; y = profile[i - 1] + (profile[i] - profile[i - 1]) * f; }
+      if (d >= best) continue;
+      best = d; y = profile[i - 1] + (profile[i] - profile[i - 1]) * f;
+      if (run.deckWeight) w = run.deckWeight[i - 1] + (run.deckWeight[i] - run.deckWeight[i - 1]) * f;
     }
-    return best < 30 && y !== null ? { y, d: best } : null;
+    if (best >= 30) return null;
+    const surface = run.deckSurface?.(x, z);
+    if (surface != null) y = surface;
+    if (run.deckWeight) {
+      const bare = terrainGround(x, z, run);
+      if (bare !== null) y = Math.max(bare + sceneZero, bare + sceneZero + w * (y - bare - sceneZero));
+    }
+    return { y, d: best };
   };
   /** Whether the lanes of ribbon r at (x, z) are at the given level (NAVD88), within 0.3 m: its
    * deck there if it is decked, else the terrain. Unknown levels count as the same level. */
