@@ -103,3 +103,25 @@ kept). Instead, stations get platforms in the same outline look.
 - **Truth.** Layout and depth are ambient, with no on-screen tier. Key and About say they're estimated.
 - **Switch.** `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated
   depth.
+
+## North Line tunnel ghosts (PR B, 2026-11-28)
+
+City draws the North Line only where it's open, by its portal near Brookwood, and drops cars past
+the mouth (`midtown-marta-rail.ts`). PR B gives CityTrains a ghost-only alignment for the tunnel
+under Midtown (`north-ghost.ts`), from downtown's train edge (z = −1300) to the portal (z ≈ −5145), so
+its trains ghost as everywhere else, with their track windows and the four stations' platforms:
+Civic Center, North Avenue and Midtown (side platforms) and Arts Center (island).
+
+- **Centreline.** The longest Red Line GTFS path's shape, from the first to the last point beside a
+  mapped North Line tunnel way (`inMappedTunnel`, the same claim follow makes).
+- **Ghost-only.** Hidden end to end, and CityTrains never draws a car or track on it
+  (`ghostOnly`). Its trains are placed out to the square board's extent. The ghosts there clip to
+  four board-wide planes (still the bus program's plane count). Batches are kept per clip set, so a
+  batch made at boot with downtown's edges never clips them.
+- **Depth (estimated).** None of these stations has a sourced depth, so the track runs at the
+  schematic layer −2 depth (16 m) under the ground. It eases up to 6 m over 150 m at each end of the
+  tunnel, so it meets downtown's tunnel and the drawn track by the portal without a step. The ground
+  comes from the white placeholder's baked grids, which cover every area, loaded or not.
+- **Seam.** Where downtown's tunnel meets this one at z = −1300, a consist's cars beyond its own
+  alignment's end aren't ghosted until it crosses, a few seconds at line speed.
+- **Switch.** `?perf&northghost=off` (also in dev).

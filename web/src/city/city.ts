@@ -80,6 +80,7 @@ import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
 import { stationBerths, type StationLevel } from './ghost-stations';
+import { northGhostAlignment, placeholderGround } from './north-ghost';
 import undergroundStations from './fixtures/underground-stations.json';
 import { xrayTarget } from './xray';
 import { MODE_COLOR } from '../map/layers';
@@ -1039,6 +1040,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) {
       trains.setStations(undergroundStations as StationLevel[]);
       if (options.stopDistances) trains.setStationBerths(stationBerths(rf, makeProjector(manifest.origin), undergroundStations as StationLevel[], options.stopDistances));
+    }
+    // The North Line in tunnel under Midtown (city/north-ghost.ts): ghosts and its stations'
+    // platforms, on the square board, once the placeholder's ground grids are in.
+    // `?perf&northghost=off` (also in dev) leaves it out, for A/B runs.
+    if (mosaic && !((perfEnabled || import.meta.env.DEV) && query.get('northghost') === 'off')) {
+      void placeholderLoad.then(loaded => {
+        if (!loaded || cityDisposed) return;
+        const al = northGhostAlignment(rf, makeProjector(manifest.origin), placeholderGround(loaded.data), b.minZ);
+        if (!al) return;
+        // The whole square board (docs/underground-stations.json conventions.city_board).
+        const reach = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 };
+        trains.addGhostAlignments([al], reach, edgePlanes(reach));
+      });
     }
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);

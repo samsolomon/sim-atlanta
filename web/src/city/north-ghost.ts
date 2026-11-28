@@ -1,0 +1,94 @@
+/**
+ * Ghost-only North Line tunnel (PR B of ghost platforms, 2026-11-28). City draws the North Line
+ * only where it's open, by its portal near Brookwood (city/midtown-marta-rail.ts), and drops cars
+ * past the mouth. Between downtown's edge and that portal the line runs in tunnel under Midtown,
+ * past Civic Center, North Avenue, Midtown and Arts Center. This module gives CityTrains an
+ * alignment for that stretch, so its trains draw as #737's ghosts with their track window and their
+ * stations' ghost platforms (city/ghost-stations.ts). It is never drawn as track.
+ *
+ * The centreline is a Red Line GTFS path's shape, hidden wherever it runs beside a mapped North
+ * Line tunnel way (vehicle-follow.ts inMappedTunnel, the same claim follow makes). The depth is an
+ * estimate, as Sam allowed: none of these stations has a sourced depth, so the track runs at the
+ * schematic layer −2 depth (16 m) under the ground, easing up to 6 m at each end of the tunnel so a
+ * train meets the drawn track (and downtown's tunnel) without a step.
+ */
+import type { RoutesFile } from '../model/types';
+import { Line } from '../vignette/geom';
+import type { Alignment } from '../vignette/world';
+import type { PlaceholderAreaData } from './placeholder-data';
+import { inMappedTunnel } from './vehicle-follow';
+
+/** Estimated rail depth in the North Line tunnel (m below ground), and at its ends. */
+export const NORTH_TUNNEL_DEPTH = 16;
+export const NORTH_MOUTH_DEPTH = 6;
+/** Over this far from each end the track eases between the two (m). */
+export const NORTH_EASE = 150;
+
+/** Ground height (scene y) anywhere on the board, from the white placeholder's baked area grids. */
+export function placeholderGround(areas: readonly PlaceholderAreaData[]) {
+  return (x: number, z: number): number | null => {
+    for (const { area, ground } of areas) {
+      const b = area.bounds;
+      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+      const { cols, rows, step } = area.ground;
+      const fc = Math.min(cols - 1, Math.max(0, (x - b.minX) / step)), fr = Math.min(rows - 1, Math.max(0, (z - b.minZ) / step));
+      const c = Math.min(cols - 2, Math.floor(fc)), r = Math.min(rows - 2, Math.floor(fr));
+      const tc = fc - c, tr = fr - r, at = (cc: number, rr: number) => ground[rr * cols + cc] / 10;
+      return (at(c, r) * (1 - tc) + at(c + 1, r) * tc) * (1 - tr) + (at(c, r + 1) * (1 - tc) + at(c + 1, r + 1) * tc) * tr;
+    }
+    return null;
+  };
+}
+
+/**
+ * The North Line tunnel's ghost alignment north of `southZ` (downtown's train edge), or null if no
+ * Red Line path runs there. `project` maps [lon, lat] to scene x, z; `ground` gives scene y.
+ */
+export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon: number, lat: number) => [number, number],
+  ground: (x: number, z: number) => number | null, southZ: number): Alignment | null {
+  // The longest Red Line path: its shape spans the whole line through Midtown.
+  const path = rf.paths.filter(p => p.routeId === 'marta:route:RED').sort((a, b) => b.cum[b.cum.length - 1] - a.cum[a.cum.length - 1])[0];
+  if (!path) return null;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < path.coords.length / 2; i++) pts.push(project(path.coords[2 * i], path.coords[2 * i + 1]));
+  // Run south to north (z decreasing), the stretch north of downtown's edge that touches mapped tunnel.
+  if (pts[0][1] < pts[pts.length - 1][1]) pts.reverse();
+  const inside = pts.map(([x, z]) => z < southZ && inMappedTunnel(x, z));
+  const first = inside.indexOf(true), last = inside.lastIndexOf(true);
+  if (first < 0 || last - first < 2) return null;
+  const run = pts.slice(first, last + 1);
+  const line = new Line(run);
+  // Ground every 10 m, smoothed, with the last known value carried over gaps.
+  const step = 10, n = Math.ceil(line.length / step) + 1;
+  const raw = new Float64Array(n);
+  let known = 0;
+  for (let i = 0; i < n; i++) {
+    const p = line.at(Math.min(i * step, line.length));
+    const y = ground(p.x, p.z);
+    if (y !== null) known = y;
+    raw[i] = y ?? known;
+  }
+  const ref = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0, w = 0;
+    for (let k = -5; k <= 5; k++) { const j = i + k; if (j >= 0 && j < n) { sum += raw[j]; w++; } }
+    ref[i] = sum / w;
+  }
+  const at = (a: Float64Array, s: number) => {
+    const f = Math.min(n - 1, Math.max(0, s / step)), i = Math.min(n - 2, Math.floor(f));
+    return n < 2 ? a[0] : a[i] + (a[i + 1] - a[i]) * (f - i);
+  };
+  const depth = (s: number) => {
+    const d = Math.min(s, line.length - s);
+    const t = Math.min(1, Math.max(0, d / NORTH_EASE)), u = t * t * (3 - 2 * t);
+    return NORTH_MOUTH_DEPTH + (NORTH_TUNNEL_DEPTH - NORTH_MOUTH_DEPTH) * u;
+  };
+  return {
+    line,
+    elev: s => at(ref, s) - depth(s),
+    referenceY: s => at(ref, s),
+    // Tunnel end to end: never drawn as track or cars, only ghosted (CityTrains checks ghostOnly).
+    openToSky: () => false,
+    ghostOnly: true,
+  } as Alignment & { ghostOnly: true };
+}

@@ -205,6 +205,8 @@ export class CityGhosts {
   drawn = 0;
   private batches = new Map<unknown, Batch>();
   private materials = new Map<THREE.Plane[], THREE.Material>();
+  private clipIds = new Map<THREE.Plane[], number>();
+  private clipKeys = new WeakMap<object, Map<number, object>>();
   private trackSource = ghostTrackGeometry();
   private platformSource = new THREE.BoxGeometry(1, 1, 1).deleteAttribute('uv');
   private ghost = { value: 1 };
@@ -232,6 +234,19 @@ export class CityGhosts {
 
   /** The batch for one source geometry (key it by something stable, e.g. 'cab'). */
   batch(key: unknown, source: () => THREE.BufferGeometry, clip: THREE.Plane[], cap: number, clips = true) {
+    // One batch per key and clip set: a batch made with downtown's edges must not clip ghosts of
+    // the ghost-only tunnel beyond them (north-ghost.ts), which come with board-wide planes.
+    if (!this.clipIds.has(clip)) this.clipIds.set(clip, this.clipIds.size);
+    const id = this.clipIds.get(clip)!;
+    if (id > 0) {
+      if (typeof key === 'string') key = `${key}@${id}`;
+      else {
+        let byClip = this.clipKeys.get(key as object);
+        if (!byClip) this.clipKeys.set(key as object, byClip = new Map());
+        if (!byClip.has(id)) byClip.set(id, {});
+        key = byClip.get(id);
+      }
+    }
     let b = this.batches.get(key);
     if (!b) {
       b = new Batch(source(), this.material(clip), cap, clips, `ghost ${typeof key === 'string' ? key : 'vehicle'}`);

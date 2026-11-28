@@ -182,6 +182,31 @@ export class CityTrains {
   private lateral = new THREE.Vector3();
   private along = new THREE.Vector3();
 
+  /** Drawn track, and ghost-only tunnel (north-ghost.ts): ghosts there, never cars. */
+  private drawnAlignments: Alignment[] = [];
+  private ghostAlignments: Alignment[] = [];
+  private ghostReach: VData['bounds'] | null = null;
+  private ghostPlanes: THREE.Plane[] | null = null;
+  /**
+   * Add ghost-only tunnel (the North Line under Midtown): trains on it draw only as ghosts, out to
+   * `reach` beyond the drawn board, clipped by `clip` (four planes, the bus program's count).
+   */
+  addGhostAlignments(alignments: Alignment[], reach: VData['bounds'], clip: THREE.Plane[]) {
+    this.ghostAlignments = alignments;
+    this.ghostReach = reach;
+    this.ghostPlanes = clip;
+    this.tracks = new CityTracks([...this.drawnAlignments, ...alignments]);
+    this.profiles = new WeakMap();
+    this.chunks.clear();
+  }
+  /** Where trains are placed: the drawn board, and the ghost-only tunnel's reach. */
+  private get reach(): VData['bounds'] {
+    const b = this.bounds, g = this.ghostReach;
+    return g ? { minX: Math.min(b.minX, g.minX), maxX: Math.max(b.maxX, g.maxX), minZ: Math.min(b.minZ, g.minZ), maxZ: Math.max(b.maxZ, g.maxZ) } : b;
+  }
+  /** The ghosts' clipping planes: board-wide once ghost-only tunnel joins. */
+  private get ghostClipPlanes() { return this.ghostPlanes ?? this.clip; }
+
   /** The stations ghost platforms come from (fixtures/underground-stations.json). */
   setStations(stations: readonly StationLevel[]) {
     this.stations = stations;
@@ -214,6 +239,7 @@ export class CityTrains {
   constructor(alignments: Alignment[], private manifest: SceneManifest, private bounds: VData['bounds'],
     private colors: Map<string, string>, private clip: THREE.Plane[],
     private cut?: ReturnType<typeof prepareEastCut>) {
+    this.drawnAlignments = alignments;
     this.tracks = new CityTracks(alignments);
     this.project = makeProjector(manifest.origin);
     // A hidden template so City's boot prewarm compiles the CQ400 program before any train enters
@@ -227,7 +253,8 @@ export class CityTrains {
 
   /** Replace the drawn track and the area trains may appear in, e.g. when an adjacent board joins. */
   setTracks(alignments: Alignment[], bounds: VData['bounds']) {
-    this.tracks = new CityTracks(alignments);
+    this.drawnAlignments = alignments;
+    this.tracks = new CityTracks([...alignments, ...this.ghostAlignments]);
     this.bounds = bounds;
     this.profiles = new WeakMap();
     this.chunks.clear();
@@ -277,7 +304,7 @@ export class CityTrains {
   private ghostCar(color: string, cab: boolean, local: THREE.Matrix4, level: number, clip: THREE.Vector4 | null) {
     const g = this.ghosts;
     if (!g) return;
-    const batch = g.batch(cab ? 'cq400 cab' : 'cq400 middle', () => this.anyGeometry(color, cab), this.clip, cab ? 64 : 192);
+    const batch = g.batch(cab ? 'cq400 cab' : 'cq400 middle', () => this.anyGeometry(color, cab), this.ghostClipPlanes, cab ? 64 : 192);
     if (batch.add(this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, local), level, clip)) this.ghostCars++;
   }
 
@@ -301,7 +328,7 @@ export class CityTrains {
     if (!chunk) {
       const a0 = q0 * pitch, a1 = q1 * pitch;
       const ms: number[] = [], ls: number[] = [];
-      const b = this.bounds;
+      const b = this.reach;
       // Dashes on a fixed grid along the line, so they stay put as the train moves through them.
       // They follow the ghost's own estimated depth and, at an island station, its parted track.
       for (let t = Math.ceil((a0 - w) / pitch) * pitch; t <= a1 + w; t += pitch) {
@@ -415,7 +442,8 @@ export class CityTrains {
     this.xrayPoints.length = 0;
     this.centres.clear();
     for (const p of this.pools.values()) p.count = 0;
-    const b = this.bounds;
+    // Trains are placed out to the ghost-only tunnel's reach; only drawn track carries cars.
+    const b = this.reach;
     if (this.ghosts) this.group.updateWorldMatrix(true, false);
     for (const t of states) {
       const color = this.colors.get(t.routeId);
@@ -491,7 +519,7 @@ export class CityTrains {
         // into the tunnel first: the dashes fade in ahead of it rather than appear at the mouth.
         ghostFrom = Math.min(ghostFrom, sc - CAR_LENGTH / 2);
         ghostTo = Math.max(ghostTo, sc + CAR_LENGTH / 2);
-        const drawn = carInDaylight(al, sc);
+        const drawn = !(al as { ghostOnly?: boolean }).ghostOnly && carInDaylight(al, sc);
         const cover = this.ghosts ? carCover(al, sc) : null;
         if (!drawn && !(cover && cover.kind !== 'open')) continue;
         const p = al.line.at(sc);
@@ -550,7 +578,7 @@ export class CityTrains {
       for (let i = p.count; i < p.meshes.length; i++) p.meshes[i].visible = false;
     }
     // The windows and platforms in one copy each; an unchanged set uploads nothing.
-    if (this.ghosts && this.frameTrack.length) this.ghosts.track(this.clip).setChunks(this.frameTrackKey.join(','), this.frameTrack);
-    if (this.ghosts && this.framePlatforms.length) this.ghosts.platforms(this.clip).setChunks(this.framePlatformKey.join(','), this.framePlatforms);
+    if (this.ghosts && this.frameTrack.length) this.ghosts.track(this.ghostClipPlanes).setChunks(this.frameTrackKey.join(','), this.frameTrack);
+    if (this.ghosts && this.framePlatforms.length) this.ghosts.platforms(this.ghostClipPlanes).setChunks(this.framePlatformKey.join(','), this.framePlatforms);
   }
 }
