@@ -56,8 +56,14 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
   const inside = pts.map(([x, z]) => z < southZ && inMappedTunnel(x, z));
   const first = inside.indexOf(true), last = inside.lastIndexOf(true);
   if (first < 0 || last - first < 2) return null;
-  const run = pts.slice(first, last + 1);
+  // Past the portal a little way, open: a consist clearing the mouth keeps locating here, so its
+  // cars still in the tunnel keep their ghosts (beyond the mouth the North Line draws them).
+  let end = last, beyond = 0;
+  while (end + 1 < pts.length && beyond < 250) { beyond += Math.hypot(pts[end + 1][0] - pts[end][0], pts[end + 1][1] - pts[end][1]); end++; }
+  const run = pts.slice(first, end + 1);
   const line = new Line(run);
+  let portal = 0;
+  for (let i = first; i < last; i++) portal += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
   // Ground every 10 m, smoothed, with the last known value carried over gaps.
   const step = 10, n = Math.ceil(line.length / step) + 1;
   const raw = new Float64Array(n);
@@ -79,7 +85,7 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
     return n < 2 ? a[0] : a[i] + (a[i + 1] - a[i]) * (f - i);
   };
   const depth = (s: number) => {
-    const d = Math.min(s, line.length - s);
+    const d = Math.max(0, Math.min(s, portal - s));
     const t = Math.min(1, Math.max(0, d / NORTH_EASE)), u = t * t * (3 - 2 * t);
     return NORTH_MOUTH_DEPTH + (NORTH_TUNNEL_DEPTH - NORTH_MOUTH_DEPTH) * u;
   };
@@ -87,8 +93,9 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
     line,
     elev: s => at(ref, s) - depth(s),
     referenceY: s => at(ref, s),
-    // Tunnel end to end: never drawn as track or cars, only ghosted (CityTrains checks ghostOnly).
-    openToSky: () => false,
+    // Tunnel up to the portal, open past it; never drawn as track or cars, only ghosted (CityTrains
+    // checks ghostOnly).
+    openToSky: s => s > portal,
     ghostOnly: true,
   } as Alignment & { ghostOnly: true };
 }

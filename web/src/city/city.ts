@@ -1049,8 +1049,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (!loaded || cityDisposed) return;
         const al = northGhostAlignment(rf, makeProjector(manifest.origin), placeholderGround(loaded.data), b.minZ);
         if (!al) return;
-        // The whole square board (docs/underground-stations.json conventions.city_board).
-        const reach = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 };
+        // The square board as built (board=square ends at z −1700, without the Midtown rows).
+        const reach = mosaic.bounds;
         trains.addGhostAlignments([al], reach, edgePlanes(reach));
       });
     }

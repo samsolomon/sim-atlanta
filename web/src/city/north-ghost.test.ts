@@ -19,10 +19,12 @@ describe('North Line ghost tunnel', () => {
     expect(al).not.toBeNull();
     expect((al as { ghostOnly?: boolean }).ghostOnly).toBe(true);
     expect(al.line.at(0).z).toBeLessThan(-1299);
-    expect(al.line.at(al.line.length).z).toBeGreaterThan(-5200);
     expect(al.openToSky!(al.line.length / 2)).toBe(false);
     expect(300 - al.elev(al.line.length / 2)).toBeCloseTo(NORTH_TUNNEL_DEPTH);
     expect(300 - al.elev(0)).toBeCloseTo(NORTH_MOUTH_DEPTH);
+    // It runs on past the portal, open there (cars clearing the mouth keep locating).
+    expect(al.openToSky!(al.line.length - 1)).toBe(true);
+    expect(al.line.at(al.line.length).z).toBeLessThan(-5200);
     expect(al.referenceY!(100)).toBeCloseTo(300);
   });
 
@@ -42,8 +44,11 @@ describe('North Line ghost tunnel', () => {
       bounds, new Map([['marta:route:RED', '#cc0000']]), []);
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
+    // A downtown ghost batch already exists (made at boot with downtown's edges) when the tunnel joins.
+    const downtownBatch = ghosts.batch('cq400 cab', () => new THREE.BufferGeometry(), [], 64);
     const reach = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 };
-    trains.addGhostAlignments([al], reach, Array.from({ length: 4 }, () => new THREE.Plane()));
+    const board = Array.from({ length: 4 }, () => new THREE.Plane());
+    trains.addGhostAlignments([al], reach, board);
     const p = al.line.at(al.line.length / 2);
     const state = { id: 't', routeId: 'marta:route:RED', pathId: 'red', heading: 0, lon: p.x / M, lat: -p.z / M,
       s: { value: 0, tier: 'scheduled' as const, source: 'test', asOf: '' }, headsign: '', vehicleType: 'rail',
@@ -51,6 +56,10 @@ describe('North Line ghost tunnel', () => {
     (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
     ghosts.begin(); trains.update([state], 0); ghosts.end();
     expect(trains.ghostCars).toBe(6);
+    // Drawn by a batch with the board-wide planes, not the downtown one.
+    expect(downtownBatch.n).toBe(0);
+    const used = [...ghosts.group.children].find(m => (m as THREE.InstancedMesh).count === 0 && ((m as THREE.Mesh).material as THREE.Material).clippingPlanes === board);
+    expect(used).toBeDefined();
     expect(trains.surfaceCars).toBe(0);
     expect(trains.group.children.filter(c => c.visible && c.userData.trainId === 't')).toHaveLength(0);
   });
