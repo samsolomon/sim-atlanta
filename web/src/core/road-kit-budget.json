@@ -18,7 +18,16 @@
     "paintOverlapPairs": 2,
     "abruptLaneSteps": 8,
     "unbalancedJoints": 6,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 9,
+    "bridgeOpenM": 1701,
+    "bridgeLipM": 673,
+    "bridgeBuriedM2": 3,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 4,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 4
    },
    "king": {
     "treadM2": 0,
@@ -35,41 +44,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
-    "goresMissing": 0
-   },
-   "south-band": {
-    "treadM2": 44303,
-    "elevatedM2": 41382,
-    "stackedRoadM2": 772,
-    "stackedRoadSites": 5,
-    "stackedWalkM2": 2,
-    "stackedWalkSites": 0,
-    "stepM": 36,
-    "stepSites": 3,
-    "openM": 8709,
-    "openSites": 39,
-    "paintOverlapM2": 1,
-    "paintOverlapPairs": 1,
-    "abruptLaneSteps": 3,
-    "unbalancedJoints": 1,
-    "goresMissing": 0
-   },
-   "south-corner": {
-    "treadM2": 0,
-    "elevatedM2": 0,
-    "stackedRoadM2": 0,
-    "stackedRoadSites": 0,
-    "stackedWalkM2": 0,
-    "stackedWalkSites": 0,
-    "stepM": 0,
-    "stepSites": 0,
-    "openM": 0,
-    "openSites": 0,
-    "paintOverlapM2": 0,
-    "paintOverlapPairs": 0,
-    "abruptLaneSteps": 0,
-    "unbalancedJoints": 0,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "north-band": {
     "treadM2": 9257,
@@ -86,7 +70,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 3,
     "unbalancedJoints": 1,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 6,
+    "bridgeOpenM": 1314,
+    "bridgeLipM": 279,
+    "bridgeBuriedM2": 32,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 3,
+    "bridgeSagged": 2,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 3
    },
    "north-corner": {
     "treadM2": 10776,
@@ -103,7 +96,68 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 6,
     "unbalancedJoints": 3,
-    "goresMissing": 2
+    "goresMissing": 2,
+    "bridges": 5,
+    "bridgeOpenM": 1141,
+    "bridgeLipM": 13,
+    "bridgeBuriedM2": 330,
+    "bridgeLowClearance": 3,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 4,
+    "bridgeKinked": 4
+   },
+   "south-band": {
+    "treadM2": 44303,
+    "elevatedM2": 41382,
+    "stackedRoadM2": 772,
+    "stackedRoadSites": 5,
+    "stackedWalkM2": 2,
+    "stackedWalkSites": 0,
+    "stepM": 36,
+    "stepSites": 3,
+    "openM": 8709,
+    "openSites": 39,
+    "paintOverlapM2": 1,
+    "paintOverlapPairs": 1,
+    "abruptLaneSteps": 3,
+    "unbalancedJoints": 1,
+    "goresMissing": 0,
+    "bridges": 7,
+    "bridgeOpenM": 3099,
+    "bridgeLipM": 227,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 2
+   },
+   "south-corner": {
+    "treadM2": 0,
+    "elevatedM2": 0,
+    "stackedRoadM2": 0,
+    "stackedRoadSites": 0,
+    "stackedWalkM2": 0,
+    "stackedWalkSites": 0,
+    "stepM": 0,
+    "stepSites": 0,
+    "openM": 0,
+    "openSites": 0,
+    "paintOverlapM2": 0,
+    "paintOverlapPairs": 0,
+    "abruptLaneSteps": 0,
+    "unbalancedJoints": 0,
+    "goresMissing": 0,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "auburn": {
     "treadM2": 45495,
@@ -120,7 +174,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 8,
     "unbalancedJoints": 5,
-    "goresMissing": 9
+    "goresMissing": 9,
+    "bridges": 4,
+    "bridgeOpenM": 55,
+    "bridgeLipM": 71,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 2
    },
    "midtown-south": {
     "treadM2": 3875,
@@ -137,7 +200,16 @@
     "paintOverlapPairs": 2,
     "abruptLaneSteps": 3,
     "unbalancedJoints": 6,
-    "goresMissing": 4
+    "goresMissing": 4,
+    "bridges": 1,
+    "bridgeOpenM": 88,
+    "bridgeLipM": 63,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "midtown-central": {
     "treadM2": 8312,
@@ -154,7 +226,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 2,
     "unbalancedJoints": 1,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 2,
+    "bridgeOpenM": 103,
+    "bridgeLipM": 40,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 2,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 0
    },
    "midtown-upper": {
     "treadM2": 5146,
@@ -171,7 +252,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 4,
     "unbalancedJoints": 4,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 2,
+    "bridgeOpenM": 811,
+    "bridgeLipM": 19,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "brookwood-south": {
     "treadM2": 22531,
@@ -188,7 +278,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 5,
     "unbalancedJoints": 4,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 7,
+    "bridgeOpenM": 923,
+    "bridgeLipM": 140,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 1
    },
    "brookwood-station": {
     "treadM2": 28726,
@@ -205,7 +304,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "r16": {
     "treadM2": 22664,
@@ -222,7 +330,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    }
   }
  },
@@ -244,7 +361,16 @@
     "paintOverlapPairs": 2,
     "abruptLaneSteps": 8,
     "unbalancedJoints": 6,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 9,
+    "bridgeOpenM": 1701,
+    "bridgeLipM": 673,
+    "bridgeBuriedM2": 3,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 4,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 4
    },
    "king": {
     "treadM2": 0,
@@ -261,7 +387,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "south-band": {
     "treadM2": 44303,
@@ -278,7 +413,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 3,
     "unbalancedJoints": 1,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 7,
+    "bridgeOpenM": 3099,
+    "bridgeLipM": 227,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 2
    },
    "south-corner": {
     "treadM2": 0,
@@ -295,7 +439,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "north-band": {
     "treadM2": 9257,
@@ -312,7 +465,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 3,
     "unbalancedJoints": 1,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 6,
+    "bridgeOpenM": 1311,
+    "bridgeLipM": 279,
+    "bridgeBuriedM2": 32,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 3,
+    "bridgeSagged": 2,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 3
    },
    "north-corner": {
     "treadM2": 10776,
@@ -329,7 +491,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 6,
     "unbalancedJoints": 3,
-    "goresMissing": 2
+    "goresMissing": 2,
+    "bridges": 5,
+    "bridgeOpenM": 1141,
+    "bridgeLipM": 13,
+    "bridgeBuriedM2": 330,
+    "bridgeLowClearance": 3,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 4,
+    "bridgeKinked": 4
    },
    "auburn": {
     "treadM2": 45495,
@@ -346,7 +517,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 8,
     "unbalancedJoints": 5,
-    "goresMissing": 9
+    "goresMissing": 9,
+    "bridges": 4,
+    "bridgeOpenM": 55,
+    "bridgeLipM": 71,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 2
    },
    "midtown-south": {
     "treadM2": 3875,
@@ -363,7 +543,16 @@
     "paintOverlapPairs": 2,
     "abruptLaneSteps": 3,
     "unbalancedJoints": 6,
-    "goresMissing": 4
+    "goresMissing": 4,
+    "bridges": 1,
+    "bridgeOpenM": 88,
+    "bridgeLipM": 63,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "midtown-central": {
     "treadM2": 8312,
@@ -380,7 +569,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 2,
     "unbalancedJoints": 1,
-    "goresMissing": 0
+    "goresMissing": 0,
+    "bridges": 2,
+    "bridgeOpenM": 103,
+    "bridgeLipM": 40,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 2,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 1,
+    "bridgeKinked": 0
    },
    "midtown-upper": {
     "treadM2": 5146,
@@ -397,7 +595,16 @@
     "paintOverlapPairs": 0,
     "abruptLaneSteps": 4,
     "unbalancedJoints": 4,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 2,
+    "bridgeOpenM": 811,
+    "bridgeLipM": 19,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 1,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "brookwood-south": {
     "treadM2": 22531,
@@ -414,7 +621,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 5,
     "unbalancedJoints": 4,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 7,
+    "bridgeOpenM": 923,
+    "bridgeLipM": 140,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 1
    },
    "brookwood-station": {
     "treadM2": 28726,
@@ -431,7 +647,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    },
    "r16": {
     "treadM2": 22664,
@@ -448,7 +673,16 @@
     "paintOverlapPairs": 1,
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
-    "goresMissing": 1
+    "goresMissing": 1,
+    "bridges": 0,
+    "bridgeOpenM": 0,
+    "bridgeLipM": 0,
+    "bridgeBuriedM2": 0,
+    "bridgeLowClearance": 0,
+    "bridgeUnsupported": 0,
+    "bridgeSagged": 0,
+    "bridgeGradeBreaks": 0,
+    "bridgeKinked": 0
    }
   }
  }
