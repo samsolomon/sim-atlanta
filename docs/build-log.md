@@ -4307,3 +4307,13 @@ Sam asked why the tracks west of the Gulch seem to end, with no trains on them. 
 Sam's correction to the "tracks to nowhere": downtown's freight doesn't tunnel. Around the Congress Center and through the Gulch, street level is a deck on columns, and the NS and CSX mains run underneath it. City now draws all 1,214 m of covered track (seven spans, five decks). The track continues under each deck on a bed graded straight between the mouths, beneath a soffit 7 m up, which is AREMA's freight clearance. Columns stand down both sides. The Gulch deck and the 90 Central Ave garage, which stood on the track at grade, are now slabs on a 9 m column grid. All of it goes into a mesh City already draws, so it adds no draw calls and no shader programs. The CSX train now runs under the decks instead of vanishing at each one. The surprise came from the lidar: the bare-earth model had filtered out the Red Deck garage, so City's Georgia International Plaza sits 2 to 7 m *below* the tracks it really covers. The plaza deck is drawn at its real height over the tracks only, and raising the whole plaza is left as a follow-up. The same branch also draws the north band's missing 400 m of track. [Research, estimates and segment table](undercroft.md)
 
 ![NS mains under Georgia International Plaza, before and after](log/undercroft/01-open-side.jpg)
+
+### 2026-11-28 · Covered rail is a tunnel after all
+
+Sam reviewed the undercroft the same evening. He liked the CSX train vanishing into its mouth, but the long deck on stilts over the plaza lawn didn't read like the real place, and real multi-level decks are too varied to model. So we reworked it into one primitive: a solid lid, a portal, and ghosts later.
+- **Portals:** all ten mouths now share one headwall and opening. The opening is sized to freight clearance, with an 8 m dark recess behind it.
+- **Lids:** a lid is drawn only where nothing on the board already covers the track. That turned out to be just one place, the Norfolk Southern corridor from the GWCC halls to the Red Deck. The CTR, the garages and Five Points already cover theirs.
+- **Train:** the CSX train now runs into the recess and stops being drawn, so it no longer costs draw calls under the lid.
+- **Columns** are gone.
+
+The surprise was the slot cut for each recess. Any building whose footprint the slot touched lost its foundation and silently disappeared, which is how a whole parking garage went missing. [Research and segments](undercroft.md)

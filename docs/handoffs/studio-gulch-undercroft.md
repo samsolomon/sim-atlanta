@@ -1,16 +1,23 @@
-# Gulch undercroft (Studio)
+# Covered spans: Gulch, GWCC and Red Deck (Studio)
 
-- **Owner:** Studio Gulch rail agent. Coordinator: the Air city-view Claude (run run_348717205e38).
-- **Branch:** `samsolomon/gulch-undercroft`, PR #744. Reviewed head 2ae8602ac (code), plus stills and this handoff. Not merged.
-- **What:** the downtown freight runs under decks on columns (U1–U5), and the north band's track
-  (S12) is drawn. #663 is closed in favour of this PR; its hillside portals are not kept.
-  [docs/undercroft.md](../undercroft.md) has the research, estimates, segments and the NS freight
-  plan.
-- **Deploy:** web rebuild plus `pnpm data:bake` (the terrain slots stale the staged ground bakes).
-  No `pnpm data`.
-- **Blocking merge:** Low geometry is 165.6 MB against the 165 reserve (+1.4 MB vs merge-base). It needs the 9 MB offset branch first, or a further trim. High-night calls are +4 (489 of 495), over the +2 aim.
-- **Unverified after round 2:** the ground audit (last run 372b72751). Re-run `pnpm audit:ground` on both tiers.
-- **Next:** Sam's look call on the NS plaza deck strip; whether to raise Georgia International
-  Plaza to deck level (the DEM lost the Red Deck garage); then the NS illustrative freight plan.
-- **Evidence:** before/after composites in `docs/log/undercroft/`. test:perf A/B and the ground
-  audit are in the PR body.
+- **Owner:** Studio Gulch rail agent. Coordinator: the Air city-view Claude.
+- **Branch:** `samsolomon/gulch-undercroft`, PR #744. Not merged. #663 is closed in favour of it.
+- **What:** Sam's direction from his review of #744 (2026-11-28). Covered rail draws as a tunnel,
+  with one primitive in `web/src/city/covered-span.ts`:
+  - a solid lid, used only where no building or ground already covers the track;
+  - the same portal at all ten mouths;
+  - an open side drawn as a dark band;
+  - track and trains that stop at the back of each portal recess.
+
+  The NS lid runs from the GWCC trench to Centennial Olympic Park Dr, following Sam's marks.
+  MARTA at the Ted Turner decks needed no change. S12 (north-band track) and the NS plan are
+  kept. Research and segments are in [docs/undercroft.md](../undercroft.md).
+- **Ghosts:** hidden-vehicles (3b) builds freight ghosts on `coveredSpanData`. It is told the
+  freight is clipped at each recess, so ghost positions come from the gap's chainage.
+- **Deploy:** web rebuild plus `pnpm data:bake`. No `pnpm data`.
+- **Evidence:** stills are in `docs/log/undercroft/`. The test:perf A/B and the ground audit are
+  in the PR body.
+- **Next:**
+  - Sam's look call on the NS lid over the low plaza lawn. The DEM lost the Red Deck garage;
+    raising the plaza is a follow-up.
+  - Build the NS freight from the plan.
