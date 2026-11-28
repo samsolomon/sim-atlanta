@@ -324,6 +324,11 @@ describe('Cutaway (Sam, 2026-11-28)', () => {
     trains.holeView = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     run([train('t', 300, 4)]);
     expect(trains.holeTrains.size).toBe(0);
+    expect(trains.ghostCars).toBe(0); // out of view: no ghost either
+    trains.xrayId = 't';
+    run([train('t', 300, 4)]);
+    expect(trains.ghostCars).toBe(4); // except the selected train's x-ray
+    trains.xrayId = null;
     trains.holeView = null;
     const deep = { line: new Line([[-600, 20], [600, 20]]), elev: (s: number) => (s < 600 ? 0 : -20), openToSky: (s: number) => s < 600 };
     trains.setTracks([intoTunnel, deep], bounds);

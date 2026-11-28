@@ -401,6 +401,11 @@ export class CityTrains {
       let ghostFrom = Infinity, ghostTo = -Infinity;
       // Its hidden cars' extent, for a cutaway.
       const hole = this.holeTrains.has(t.id);
+      // A train out of view draws no ghost (its draws would show nothing), so a view whose trains in
+      // tunnel all have a cutaway spends no ghost draws at all. The selected train keeps its x-ray.
+      this.holeSphere.center.set(x, -10, z).applyMatrix4(this.group.matrixWorld);
+      this.holeSphere.radius = pad + 60;
+      const inView = xray || !this.holeView || this.holeView.intersectsSphere(this.holeSphere);
       const pending: { cab: boolean; m: THREE.Matrix4; level: number; clip: THREE.Vector4 | null }[] = [];
       let hiddenFrom = Infinity, hiddenTo = -Infinity;
       for (let i = 0; i < units; i++) {
@@ -490,7 +495,7 @@ export class CityTrains {
             if (xray || holes?.ghosts) this.ghostCar(color, role !== 0, local, level, clip, true);
             // If no section opens after all, the car shows as a ghost instead (pendingGhosts).
             else pending.push({ cab: role !== 0, m: local.clone(), level, clip: clip?.clone() ?? null });
-          } else this.ghostCar(color, role !== 0, local, level, clip);
+          } else if (inView) this.ghostCar(color, role !== 0, local, level, clip);
           if (xray) this.xrayPoint(local);
         }
         if (!drawn) continue;
@@ -513,8 +518,8 @@ export class CityTrains {
         if (hole && holes) opened = this.cutaway(track.al, hiddenFrom, hiddenTo, track.dir * MARTA_TRACK_OFFSET, units * pitch - CAR_GAP, holes.shape) > 0;
       }
       // No section opened (a cover too short to sample): its cars fall back to ghosts.
-      if (!opened) for (const c of pending) this.ghostCar(color, c.cab, c.m, c.level, c.clip);
-      const windowed = !hole || !opened || !!holes?.ghosts;
+      if (!opened && inView) for (const c of pending) this.ghostCar(color, c.cab, c.m, c.level, c.clip);
+      const windowed = inView && (!hole || !opened || !!holes?.ghosts);
       if (ghostFrom < ghostTo && track && windowed) this.ghostTrack(track.al, ghostFrom, ghostTo, track.dir * MARTA_TRACK_OFFSET, units * pitch - CAR_GAP, hole && opened);
     }
     for (const p of this.pools.values()) {
