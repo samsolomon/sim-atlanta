@@ -4325,3 +4325,11 @@ the mapped platform, so a timetable train dwelt past the platform's end. It now 
 King Memorial's trains do, with an easing long enough that the drawn train never steps backward
 (Codex caught a 1.04 m-per-metre reversal). Cost: one instanced draw for every platform, 0 programs,
 the default views identical. [Five Points, both levels](log/ghost-platforms/five-points-close.jpg) · [Peachtree Center](log/ghost-platforms/peachtree-center.jpg)
+
+### 2026-11-28 · White as the far form frees 8.5 MB on phones
+
+Low's geometry was at 164.2 MB, inside the 25 MB reserve under its 190 MB ceiling, before more skins, bridges and the east could land. The east plan's question 6 had an answer ready. Every loaded area kept a coloured box per building (8.8 MB in all) for the view from beyond 15 km, while the white study model of the same buildings (#726) was resident anyway for loading. Sam picked option B: past the far switch, generic buildings and houses draw as the white model, and the coloured boxes are never built. Landmarks stay in colour, because Sam knows them by silhouette and colour. The bake now stores each area's landmark masses last, with a count, so one draw range stops before them. Downtown isn't in the file, so it builds its own white after ready from the boxes it already fits (0.35 MB).
+
+The surprise came from measuring first. The phone's default view isn't the ~500 m orbit everyone pictures. City frames the full board on open, 21–25 km out at the A16's portrait aspect, so every area is already past the 15 km switch. This change is the phone's default look, not a zoom-out detail. By day it reads as a study model with coloured landmarks. At night it's the lifted blue, and the far boxes' lit windows are gone.
+
+Same-build `test:perf`: Low geometry 164.2 → 155.7 MB, triangles −72k, heap after GC −10 MB. Calls, programs and High night calls are unchanged (342, 80, 485). The longest task on the north route drops from 320 to 220 ms, because mosaic areas skip the per-building box fit. Codex caught two late-file paths in which an area would have lost its far form altogether, plus a downtown fragment with no white mass. [Default view, day and night](log/white-far/01-default-day-night.jpg) · [zoom-out](log/white-far/02-zoomout.jpg)
