@@ -4295,3 +4295,9 @@ Sam looked at the rework and kept the shape: five tiers, window pairs, the arch 
 ## 2026-11-27 · Where the ghost stations would go
 
 Research for drawing MARTA's buried platforms. 20 of the 38 rail stations are fully or partly below grade: 8 underground, 6 partly and 6 in open cuts. Sam remembered that Five Points has a centre platform and two side platforms on both levels, and Wikipedia, an old rail enthusiast page and MARTA's own documents agree. The surprise was depth. We found a published figure for one station, Peachtree Center at 36.6 m, where City's profile says 16. Open cuts could be estimated from USGS terrain; 14 of the 22 platform levels stay unknown. City's tracks, 4.2 m apart, also leave no room for an island platform. Nothing visual changed, so there is no screenshot. [Table and sources](underground-stations.md)
+
+### 2026-11-27 · Tracks that go nowhere beside the Congress Center
+
+Sam asked why the tracks west of the Gulch seem to end, with no trains on them. Most are busy Norfolk Southern mains: railroads report 20 to 36 trains a day at those crossings, against 12 to 14 on the CSX line, and City routes its one illustrative downtown freight onto CSX only. The abrupt ends are honest data badly drawn. OpenStreetMap tags 225 m of the NS line as tunnel, the bake leaves tunnels out, and nothing marks the mouth, so three tracks stop on a lawn. The surprise was just north of the area: a whole 400 m row draws no track at all, the same missing-rail bug King Memorial had four days earlier, in a row its new test didn't cover. [Findings and marked views](log/gulch-tracks-investigation.md)
+
+![Three NS tracks ending on open lawn](log/gulch-tracks/06-ns-portal-south.jpg)
