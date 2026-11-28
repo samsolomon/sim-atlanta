@@ -510,10 +510,9 @@ export class CityTrains {
       let opened = false;
       if (hiddenFrom < hiddenTo && track) {
         const p = track.al.line.at((hiddenFrom + hiddenTo) / 2);
-        // Only a train whose tunnel stretch is in view can open (its reach included).
-        this.holeSphere.center.set(p.x, track.al.elev((hiddenFrom + hiddenTo) / 2), p.z).applyMatrix4(this.group.matrixWorld);
-        this.holeSphere.radius = (hiddenTo - hiddenFrom) / 2 + 60;
-        if (!this.holeView || this.holeView.intersectsSphere(this.holeSphere))
+        // Only a train in view can open: the same test as its ghost, so an in-view train in tunnel
+        // gets one or the other, never a ghost because it missed the cutaway's test.
+        if (inView)
           this.holeCandidates.push({ id: t.id, d: Math.hypot(p.x - this.holeFocus.x, p.z - this.holeFocus.z) });
         if (hole && holes) opened = this.cutaway(track.al, hiddenFrom, hiddenTo, track.dir * MARTA_TRACK_OFFSET, units * pitch - CAR_GAP, holes.shape) > 0;
       }
