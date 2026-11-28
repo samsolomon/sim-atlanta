@@ -95,7 +95,9 @@ and the tunnel's floor and far wall. The rest of the map stays shut.
 
 ### Cost (0 programs)
 Everything draws with the bus's compiled instanced program: lid, box, cab cars and middle cars,
-four draws however many trains open. The scene's depth goes D24S8: the same 32 bits a pixel, read
+four draws however many trains open. A train out of view gets neither a cutaway nor a ghost (the
+selected train keeps its x-ray), so where every train in tunnel in view opens, the ghosts spend
+nothing: the cutaway costs one draw more than #737's ghosts alone. The scene's depth goes D24S8: the same 32 bits a pixel, read
 by ink and AO as before. A matched pixel diff with no opening on screen is identical on Low, and
 on High it's within the run-to-run noise. With no train in tunnel in view, or beyond ink's fade,
 nothing is built and nothing draws. The ground program is untouched (no discard), so the A16 keeps

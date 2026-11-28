@@ -4291,3 +4291,21 @@ The surprise was the window rhythm. I'd assumed the first skin's "band every thi
 Sam looked at the rework and kept the shape: five tiers, window pairs, the arch and the slate hip. He didn't keep the colour. "In real life the two read the same." That reverses yesterday's photo-sampled ivory: from the ground, at city scale, the pair reads as one pink granite, and that impression is what the map should keep. One Atlantic's granite, trim, glass and frame colours now live in one shared object, and both skins read it. The lesson was about cost, not looks. One Atlantic's ashlar joints are a shader hook, and a hooked mesh can't join the landmark batch. Sharing the program would have been free; sharing the hook would have cost Regions a draw for joints too small to see at City range. Codex also caught that the hook's height test only works in One Atlantic's local frame. So Regions takes the values and skips the hook.
 
 ![Regions Plaza in One Atlantic's granite, day and night](log/ui/regions-plaza/match.jpg)
+
+### 2026-11-28 · The ground opens under Five Points
+
+Sam saw the ghost trains and said they were an improvement, but not what he had pictured. He was
+thinking of Roller Coaster Tycoon's underground view, but local: the ground around a buried train
+opens, and you see the train itself. The first cut was a disappointment. A 9 m slot over a 13 m deep
+tunnel, seen from City's usual tilt, shows only its far wall: the near rim hides the train. The
+answer was to stop opening the ground above the train and open it where it stands between the eye
+and the train. The opening's near edge is the floor projected up the view rays to the ground, and
+it's recomputed every frame. Inside are the real CQ400 cars in their livery, with lit windows,
+headlamps at the lead and tail lamps at the rear, on ballast and ties, against a concrete far wall
+topped with a band of Georgia clay. A stencil keeps towers in front of an opening shut. It still
+compiles nothing: lid, box and two car batches ride the bus's instanced program, four draws however
+many trains open. The scene's depth went from D24 to D24S8: byte-identical in the perf suite, and a
+matched pixel diff that's identical on Low. The trade the stills show plainly is that the opening
+can't see through the Five Points station building, where most of the station's trains are. With
+holes alone they vanish there; with #737's ghosts kept wherever an opening is shut, it's 7 draws.
+That call is Sam's. [Five Points from 160 m](log/ghost-cutaway/five-points-close.jpg) · [under buildings](log/ghost-cutaway/fp-night-ghosts.jpg) · [scope × shape](log/ghost-cutaway/fp-day-scope-shape.jpg)

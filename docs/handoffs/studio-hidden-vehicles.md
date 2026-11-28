@@ -29,3 +29,11 @@ Head: the latest commit on the PR. There are no shared services. My dev servers 
 `/api` proxied to production for live buses) and headless Chromes are stopped, and the perf lock
 is released. Data in this worktree came from `merge-batches`' staged data at the same base
 (81db0d05e).
+
+## Step 2b: cutaway (2026-11-28)
+
+Branch `samsolomon/ghost-cutaway`, a PR on top of main after #737 merged. Design:
+`docs/ghost-vehicles.md` (Cutaway). Stills: `docs/log/ghost-cutaway/`. Waiting on Sam's look call:
+scope (every train in view, cap 4, vs the selected only), shape (straight cut vs lens), and holes
+alone (4 draws; trains under buildings vanish) vs holes plus ghosts where shut (7 draws). Next after
+that: ghost stations (Sam's answers are in the coordinator's message; `docs/underground-stations.json`).
