@@ -4309,3 +4309,19 @@ At 19.7 m above the site datum, the garage roof had read as a single lawn with a
 ### 2026-11-28 · One surface owner, and parapets that check the level
 
 Road kit part 1 gives every Connector merge and diverge one surface owner. The branch that doesn't own the surface is pushed sideways until its edge meets its neighbour's, the shared edge becomes one dashed line, and the wedge where they part is painted as a gore. Measured over the assembled City against today's main (both tiers agree): paint drawn over other paint at grade fell from 4,498 m² to 89 m², stacked road tread from 3,658 m² to 2,614 m², and merges without a gore from 71 to 20. Two surprises. First, an HOV ramp under North Avenue: OSM counts it among the mainline's seven lanes, so the push moved it into the median and Midtown South lost every bridge pier. A push now stops 6 m from traffic going the other way, and what it can't move stays under the owner. Second, abutting decks at different heights. The parapet probe saw the sibling's lanes beside the edge and dropped the wall, so open elevated edge rose 284 m at first. Now a lane opens a parapet only within 0.3 m of the deck's own surveyed level. Open edge ended 1,807 m lower than main's, with 2,272 m more of it walled. Cost: Low geometry +0.7 MB (164.2 → 164.9), with no new draw calls or programs. [Contact sheet](log/ui/road-kit/part1/contact-sheet-high.jpg) · [A5](log/ui/road-kit/part1/A5-high-before-after.jpg) · [S2](log/ui/road-kit/part1/S2-high-before-after.jpg)
+
+### 2026-11-28 · Ghost platforms at Five Points
+
+After the cutaway was set aside, Sam asked for the stations in the same outline look as the ghost
+trains. Five Points is the showpiece: two levels crossing, each with a centre island and a side
+platform outside each track (the "Spanish solution", confirmed by MARTA and two other sources). The
+research file gives layout, length and, where it's known, depth: Five Points' upper level sits about
+11.5 m down, Peachtree Center 36.6 m. City's tunnel profile was schematic (−10 or −16 m), so a ghost's
+track now descends gradually from each mouth to the estimated platform level and stays level along
+the platform. It's held at the drawn height for a car length inside every mouth, so the real car and
+its ghost never part at a portal. At island stations the two ghost tracks part to the mapped
+spacing, also only in tunnel. The surprise was Peachtree Center: its GTFS stop lies about 150 m south of
+the mapped platform, so a timetable train dwelt past the platform's end. It now berths along it, as
+King Memorial's trains do, with an easing long enough that the drawn train never steps backward
+(Codex caught a 1.04 m-per-metre reversal). Cost: one instanced draw for every platform, 0 programs,
+the default views identical. [Five Points, both levels](log/ghost-platforms/five-points-close.jpg) · [Peachtree Center](log/ghost-platforms/peachtree-center.jpg)

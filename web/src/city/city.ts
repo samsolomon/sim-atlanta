@@ -78,6 +78,8 @@ import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
+import { stationBerths, type StationLevel } from './ghost-stations';
+import undergroundStations from './fixtures/underground-stations.json';
 import { xrayTarget } from './xray';
 import { MODE_COLOR } from '../map/layers';
 import { registerStationLine, stationTrack, type StationTrack } from './station-track';
@@ -1010,6 +1012,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (ghosts) {
     scene.add(ghosts.group);
     trains.ghosts = ghosts;
+    // `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated depth, for A/B runs.
+    if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) {
+      trains.setStations(undergroundStations as StationLevel[]);
+      if (options.stopDistances) trains.setStationBerths(stationBerths(rf, makeProjector(manifest.origin), undergroundStations as StationLevel[], options.stopDistances));
+    }
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);
   }
@@ -2192,11 +2199,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (v.kind === 'train') {
       const t = states.find(s => s.id === v.id);
       if (!t) return null;
-      const [x, z] = project(t.lon, t.lat);
+      const [gx, gz] = project(t.lon, t.lat);
+      // Where the consist is drawn (a timetable train calling at a ghost platform is berthed along it,
+      // up to ~140 m from its GTFS point), so follow frames the ghost it shows; the cover is judged
+      // at the source position.
+      const drawn = trains.drawnCentre(t.id);
+      const [x, z] = drawn ? [drawn.x, drawn.z] : [gx, gz];
       const cars = leadFirst([...trains.group.children, ...(brookwood?.cars.children ?? []), ...streetcar.cars()]
         .filter(c => c.userData.trainId === t.id));
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, x, z, cars,
-        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, x, z) };
+        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
@@ -2215,6 +2227,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
   const xraySelf: THREE.Vector3[] = [];
+  const ghostView = new THREE.Frustum(), ghostViewMatrix = new THREE.Matrix4();
   /** Whether ink ran last frame (ghosts are drawn by it). */
   let inkRan = false;
   /** The x-rayed body around its centreline: half width, and reach below and above (metres). */
@@ -2359,6 +2372,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const xray = ghostsLive ? xrayTarget(options.follow?.vehicle, options.selected?.() ?? null) : null;
     ghosts?.begin();
     trains.ghosts = ghostsLive ? ghosts : null;
+    if (ghostsLive) {
+      // Ghosts only for trains in view (the selected train keeps its x-ray).
+      camera.updateMatrixWorld();
+      ghostView.setFromProjectionMatrix(ghostViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      trains.view = ghostView;
+    }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;

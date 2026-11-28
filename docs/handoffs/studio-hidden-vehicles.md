@@ -29,3 +29,10 @@ Head: the latest commit on the PR. There are no shared services. My dev servers 
 `/api` proxied to production for live buses) and headless Chromes are stopped, and the perf lock
 is released. Data in this worktree came from `merge-batches`' staged data at the same base
 (81db0d05e).
+
+## Ghost platforms, PR A (2026-11-28)
+
+Branch `samsolomon/ghost-stations`: Five Points (both levels), Peachtree Center, SEC District. The cutaway
+(#740) is closed per Sam; its branch is kept. Next: PR B (North Line tunnel ghosts plus Civic Center,
+North Avenue, Midtown and Arts Center), then step 3b (freight, Amtrak, streetcar and bus road windows;
+coordinate covered spans with the gulch-undercroft agent).

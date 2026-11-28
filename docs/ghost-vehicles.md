@@ -69,3 +69,37 @@ ink's 4.2 km fade (the default far view) or with `?perf&nopass=ink`.
 - The North Line in Midtown and the Brookwood cars have no tunnel ghosts. They x-ray when selected
   while drawn, but a North Line train that its own portal has dropped isn't ghosted.
 - Ghosts show through buildings in front of a tunnel as well as the ground. That is the x-ray reading.
+
+## Ghost platforms (2026-11-28)
+
+Sam: no cutaway (he pictured a soft fade around the train, not a cut; #740 is closed and its branch
+kept). Instead, stations get platforms in the same outline look.
+
+- **Which stations.** The below-grade stations on the board from
+  [`underground-stations.json`](underground-stations.json), in
+  `web/src/city/fixtures/underground-stations.json` (a compact copy that a test re-derives). This PR
+  covers the stations the downtown ghosts already reach: Five Points (both levels: a centre island
+  and side platforms on each), Peachtree Center (island, 36.6 m deep) and SEC District (island). The
+  North Line stations (Civic Center, North Avenue and Midtown, all side platforms, and Arts Center)
+  need North Line tunnel ghosts first (next PR).
+- **When.** A station's platforms show when a ghost train's track window reaches them, and with the
+  selected train's (its x-ray has a window). Not in the default view (ink is off at 5.5 km).
+- **Depth (estimated).** A ghost's track descends gradually from each mouth to the platform level
+  (`ghostProfile`), stays level along the platform, and never rises above City's profile. It is held
+  at the drawn height for a car length inside every mouth, so a straddling car's ghost half keeps the
+  drawn car's pose. A tunnel with no station of known depth keeps its profile exactly.
+- **Island spacing.** At an island station the two ghost tracks part to the mapped spacing (at least
+  7.4 m: a car each side of the island), easing over 80 m beyond the platform ends. This also happens
+  only in tunnel, after the held car length.
+- **Berths.** Where the GTFS stop lies apart from the mapped platform (Peachtree Center's is about
+  150 m south), a timetable train calling there is drawn inside the platform, as at King Memorial.
+  The easing reach is at least twice the shift, so the drawn train never moves backward. Live trains
+  are drawn as reported.
+- **Codes.** The table widened to k/64. Each depth class has a train code and its platform one above
+  it, so a train is outlined on its own platform and a shallower level covers a deeper one. A
+  platform takes one code, from its depth at the centre.
+- **Cost.** One more draw (an instanced box batch of 6 m segments), 0 programs. Ghosts now skip
+  trains out of view (their window's reach included); the selected train keeps its x-ray.
+- **Truth.** Layout and depth are ambient, with no on-screen tier. Key and About say they're estimated.
+- **Switch.** `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated
+  depth.

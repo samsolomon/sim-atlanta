@@ -37,7 +37,7 @@ function keyNode(): HTMLElement {
     ${tier('Reported', 'An operator’s reported average')}
     ${tier('Inferred', 'Filled in from nearby reports, or an expired timetable repeated')}
     ${tier('Illustrative', 'Typical, not observed')}
-    <p class="a2-k-note">Labels appear on what you select and in the corner (Live, Timetable, or Inferred once a timetable has expired). Scenery carries none: the sky away from the present, trees, building heights, crowds and road traffic are drawn to look right, not measured.</p>`;
+    <p class="a2-k-note">Labels appear on what you select and in the corner (Live, Timetable, or Inferred once a timetable has expired). Scenery carries none: the sky away from the present, trees, building heights, crowds and road traffic are drawn to look right, not measured. Under ground, the depth of a train's tunnel and the layout of its station platforms are estimated.</p>`;
   return n;
 }
 
@@ -58,7 +58,7 @@ function aboutNode(): HTMLElement {
       <p class="a2-quiet">Nothing here is for planning a trip. It’s a window, not a timetable.</p>
       <p class="a2-h">How true is it?</p>
       <p>Select a train, bus or freight train and every fact on its card carries a label for how much we know: live, scheduled, reported, inferred or illustrative. The corner says Live only when the clock shows the real present and MARTA’s feed is up. Otherwise it says Timetable while a published timetable covers the moment, and Inferred past a timetable’s last date, when we repeat its last published week.</p>
-      <p>Scenery carries no label. The sky away from the present, trees and their species, building heights, landscaping and park lamps, walkers and road traffic are illustrative or inferred: drawn to look right, not measured. Freight train movements are simulated.</p>
+      <p>Scenery carries no label. The sky away from the present, trees and their species, building heights, landscaping and park lamps, walkers and road traffic are illustrative or inferred: drawn to look right, not measured. Freight train movements are simulated. A train out of sight under ground draws as an outline from its live or timetable position; while it calls at a station, a timetable train is drawn along that station's platform. How deep its tunnel runs and how the platforms lie are estimated from MARTA and OpenStreetMap sources.</p>
       <p class="a2-h">Credits</p>
       <dl class="a2-credits">
         ${credit('MARTA', 'Live rail and bus positions, and the rail timetable (GTFS)')}
