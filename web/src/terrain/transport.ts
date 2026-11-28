@@ -105,6 +105,14 @@ export function createSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
  * shared builders in the same order either way, so the geometry, vertex order and far prefix are
  * identical (terrain/sliced-build.test.ts fingerprints them).
  */
+/** Which code path drew a road deck (bridge inventory, road-kit part 2). */
+export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted' | 'profiled' | 'inferred';
+/** Dev: every built board transport, for the bridge inventory (terrain/bridge-inventory.ts). */
+export const builtTransports = new Map<TerrainCity, {
+  board: string; roads: TransportRun[]; rail: TransportRun[];
+  deckAt: (x: number, z: number, run: TransportRun) => number | null; source: (run: TransportRun) => DeckSource;
+  sceneZero: number;
+}>();
 /** Dev: every unsurveyed deck joint whose height comes across the join (road-kit review). */
 export const acrossJoints: { board: string; at: P2; before: number | null; after: number }[] = [];
 
@@ -947,9 +955,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     builder.col.length = 0;
   }
   uv.length = 0;
+  if (import.meta.env.DEV) {
+    const junctions = new Set(junctionRuns);
+    builtTransports.set(city, { board: String((city as { name?: string }).name), roads: data.roads, rail: data.rail, deckAt, sceneZero,
+      source: run => junctions.has(run) ? 'junction' : sharedDecks.has(run) ? 'street-bridge' : bridgeRuns.has(run) ? 'seventeenth'
+        : run.drawTread ? 'fitted' : run.deckNavd88M ? 'profiled' : 'inferred' });
+  }
   return { group, freightTreads, deckAt, deckAtScan, clearOfFreight, cutting, structuralTier: 'illustrative',
     setNight: hasBridge ? factor => { bridgeNight.value = factor; } : undefined, dispose() {
     group.removeFromParent();
+    builtTransports.delete(city);
     for (const mesh of meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
     map.dispose();
     group.clear();

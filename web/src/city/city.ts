@@ -2721,6 +2721,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!mosaic && east) areas.push(['king', east]);
       return groundAudit(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { layer: cityLayer, colors: CITY_COLORS, ...o });
     };
+    // Dev-only bridge inventory (terrain/bridge-inventory.ts): every bridge over the Connector and I-20.
+    (window as unknown as Record<string, unknown>).__bridgeInventory = async () => {
+      const { inventory } = await import('../terrain/bridge-inventory');
+      const { builtTransports } = await import('../terrain/transport');
+      const built = [...builtTransports.values()];
+      return inventory(built).map(b => {
+        const t = built.find(q => q.board === b.board && b.runs.every(r => q.roads.includes(r) || q.rail.includes(r)))!;
+        return { id: b.id, board: b.board, name: b.name, cls: b.cls, rail: b.rail, deckM: Math.round(b.deckM), kinkDeg: +b.kinkDeg.toFixed(1),
+          sources: [...new Set(b.runs.map(r => b.rail ? 'rail' : t.source(r)))],
+          crossings: b.crossings.map(c => ({ x: Math.round(c.x), z: Math.round(c.z), road: c.road, under: c.under, skewDeg: +c.skewDeg.toFixed(1), spanM: Math.round(c.spanM) })) };
+      });
+    };
     // Dev-only road-kit lint (see terrain/road-lint.ts and scripts/road-lint.mjs): window.__roadLint().
     (window as unknown as Record<string, unknown>).__roadLint = async (o?: object) => {
       const { roadLint } = await import('../terrain/road-lint');
