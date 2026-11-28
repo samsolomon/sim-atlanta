@@ -11,7 +11,7 @@ import { roadWidth, type TransportRun } from './transport-data';
  * clear footprint.
  *
  * Every board's transport build registers its supports here (`setPiers`), and City draws them
- * all as one instanced unit box (`createPierMesh`): one draw call and its shadow pass, however
+ * all as one instanced unit box (`createPierMesh`): one draw call (no shadow pass), however
  * many boards are loaded, and no new program (the same unlit-colour Lambert instancing as the
  * street lamp posts).
  */
@@ -169,7 +169,10 @@ export function createPierMesh(template?: THREE.Material) {
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.name = 'Bridge piers';
-    mesh.castShadow = mesh.receiveShadow = true;
+    // Supports receive shadows but cast none: casting compiles one more shadow-depth program
+    // (test:perf sweep, 2026-11-28), and the budget allows none.
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     mesh.computeBoundingBox();
     if (!mesh.parent) group.add(mesh);

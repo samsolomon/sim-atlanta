@@ -670,12 +670,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // segment carries none.
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
       if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
-      // Never a wall between lanes still splitting (Sam, A5): along an edge a merge or diverge
-      // shares (joined rows), the wall starts only where the edges part, at the gore nose.
-      if (ribbon) {
-        const mid = alongOn(ribbon, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s;
-        if (joinedAt(ribbon, mid, side === 0 ? 'inner' : 'outer')) { flushWall(side); return; }
-      }
+      // Never a wall between lanes still splitting (Sam, A5): in a merge or diverge zone the
+      // branch deck takes its owner's level (zoneWeight below), so the level-checked probe opens
+      // the shared edge up to the gore nose. Where the two decks stay at different levels (a ramp
+      // already climbing away), the wall stays: an open drop would be worse.
       // On one fused viaduct (sweet-auburn-transport.ts viaductSurfaces) the next
       // member's lanes start beyond both shoulders: striped separation, no barrier.
       // The deck's own lanes never open its parapet: where a shared edge has no shoulder (one
