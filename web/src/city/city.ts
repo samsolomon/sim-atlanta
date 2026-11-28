@@ -181,6 +181,7 @@ const WHITE_INK = (import.meta.env.DEV && Number(new URLSearchParams(location.se
 import { listenForTap, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
 import { Snow } from './snow';
 import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
+import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
@@ -1296,6 +1297,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // camera) loads now, since the view it opens on needs that area.
   let areasHeld = !!options.whiteModel;
   let heldAt: { x: number; z: number } | undefined;
+  /** Resolves once the opening releases area loads (at once when nothing holds them). */
+  let releaseAreas: () => void = () => {};
+  const areasReleased = new Promise<void>(r => { releaseAreas = r; });
+  if (!areasHeld) releaseAreas();
   // R16 bare earth spans -87.6 to -34.7 m in scene coordinates.
   const northBoundsBox = square?.northStudyBounds && new THREE.Box3(
     new THREE.Vector3(square.northStudyBounds.minX, -88, square.northStudyBounds.minZ),
@@ -1894,7 +1899,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic.remember(400, frame.targetZ);
       setView(frame.azimuth, frame.tilt, Math.min(controls.maxDistance, frame.distance), 400, frame.targetZ);
     };
-    if (rectangle || !midtown) {
+    // Open on a curated landmark shot (city/opening-shots.ts; Sam, 2026-11-28), not the full board,
+    // so no one starts beyond the far switch. A link with its own camera (cam=, a share URL) is placed
+    // by main.ts after this and wins; profile cameras, the Brookwood study and drive keep theirs.
+    // `?open=board` keeps the full-board frame.
+    const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || query.has('cam');
+    const shot = rectangle && !ownCamera ? pickOpeningShot(query) : null;
+    if (shot) {
+      const [x, z, bearing, tilt] = shot.cam;
+      mosaic.remember(x, z);
+      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
+      // The shot's area loads first (held with the rest until the opening releases areas), the
+      // white placeholder covering everything else; then the full board, as before.
+      approachMosaic(x, z);
+      void areasReleased.then(() => mosaic.idle()).then(() => { if (!options.signal?.aborted && !cityDisposed) loadFullBoard(false); });
+    } else if (rectangle || !midtown) {
       loadFullBoard(false);
       if (!drive && !brookwoodStudy && !Object.hasOwn(profileCameras, profile)) frameFullBoard();
     }
@@ -2617,6 +2636,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       areasHeld = false;
       perf.phase('city:areas-released');
       if (heldAt && !options.signal?.aborted) approachMosaic(heldAt.x, heldAt.z);
+      releaseAreas();
     };
     void (whiteModel?.revealed ?? Promise.resolve()).then(release);
     setTimeout(release, 8000);
