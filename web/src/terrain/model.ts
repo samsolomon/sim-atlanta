@@ -264,7 +264,7 @@ function makeScenery(...args: Parameters<typeof buildScenery>) {
 
 /** makeScenery as a build: buildings yield every few, then trees (core/slice.ts). */
 function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step: number,
-  sceneY: (x: number, z: number) => number | null, { finishFor, separateBuilding, simpleLeafClumps, dayOfYear, deferFarBoxes }: Partial<DowntownTerrainOptions> = {},
+  sceneY: (x: number, z: number) => number | null, { finishFor, separateBuilding, simpleLeafClumps, dayOfYear, deferFarBoxes, fitFarBoxes }: Partial<DowntownTerrainOptions> & { fitFarBoxes?: boolean } = {},
   replacedTree: World['replacedTree'] = null, drawnElsewhere?: (bd: VBuilding) => boolean, crownSize: World['crownSize'] = null) {
   const options = { cityFacades: true, terrain: 'flat' as const, clumps: quality === 'low' ? 3 : 8, lightMapMax: quality === 'low' ? 1024 : 2048,
     clumpScale: quality === 'low' ? CITY_LOW_CLUMP_SCALE : 1 };
@@ -280,7 +280,7 @@ function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step
   // Houses stay in the data (lamps and trees keep clear of them) but are drawn by house-lod.ts.
   yield* world.buildingSteps(bd => bd.id === separateBuilding || drawnElsewhere?.(bd) ? null : foundation(bd.rings, sceneY, step / 2), quality === 'low' ? 3 : 8, finishFor, quality,
     // White as the far form needs no boxes, except downtown's (fitted later, deferFarBoxes).
-    farBoard && quality === 'low' && (!isWhiteFar() || !!deferFarBoxes));
+    farBoard && quality === 'low' && (!isWhiteFar() || !!deferFarBoxes || !!fitFarBoxes));
   tagNew(before, 'buildings');
   yield 'buildings done';
   world.realTrees = trees.filter(([x, z]) => sceneY(x, z) !== null);
@@ -829,7 +829,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       const parts = candidate.parts?.map(part => ({ ...part, rings: part.rings.map(r => clipRing(r, city.bounds)) }))
         .filter(part => part.rings[0].length >= 3).map(part => ({ ...part, rings: part.rings.filter(r => r.length >= 3) }));
       fragment = makeScenery({ ...city, buildings: [{ ...candidate, rings, parts }], roads: [], rail: [] }, [],
-        options.quality, grid.manifest.stepM, groundAt, { finishFor: options.finishFor });
+        // A deferred board (downtown) builds its white from its own boxes, the fragment's included.
+        options.quality, grid.manifest.stepM, groundAt, { finishFor: options.finishFor, fitFarBoxes: !!options.deferFarBoxes });
       fragment.group.name = candidate.id;
       scenery.group.add(fragment.group);
       if (farMesh || farPending || white) addFarBuildings(fragment.farBoxes, [fragment.group]);
