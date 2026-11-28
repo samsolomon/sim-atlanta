@@ -2730,7 +2730,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const t = built.find(q => q.board === b.board && b.runs.every(r => q.roads.includes(r) || q.rail.includes(r)))!;
         return { id: b.id, board: b.board, name: b.name, cls: b.cls, rail: b.rail, deckM: Math.round(b.deckM), kinkDeg: +b.kinkDeg.toFixed(1),
           sources: [...new Set(b.runs.map(r => b.rail ? 'rail' : t.source(r)))],
-          crossings: b.crossings.map(c => ({ x: Math.round(c.x), z: Math.round(c.z), road: c.road, under: c.under, skewDeg: +c.skewDeg.toFixed(1), spanM: Math.round(c.spanM) })) };
+          crossings: b.crossings.map(c => ({ x: Math.round(c.x), z: Math.round(c.z), road: c.road, under: c.under, skewDeg: +c.skewDeg.toFixed(1), spanM: Math.round(c.spanM), bearingDeg: Math.round(c.bearingDeg) })) };
       });
     };
     // Dev-only road-kit lint (see terrain/road-lint.ts and scripts/road-lint.mjs): window.__roadLint().

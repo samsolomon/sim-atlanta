@@ -35,6 +35,8 @@ export interface Crossing {
   skewDeg: number;
   /** Width of the under-road measured along the deck axis, metres. */
   spanM: number;
+  /** The deck axis's bearing there, degrees clockwise from north (scene -z). */
+  bearingDeg: number;
 }
 
 export interface BridgeEntry {
@@ -105,7 +107,8 @@ export function crossingsOf(pts: P2[], unders: UnderRoad[]): Crossing[] {
         const angle = Math.acos(Math.min(1, cos)) * 180 / Math.PI; // between the axes, 0..90
         if (angle < MIN_CROSSING_DEG) continue;
         const sin = Math.sin(angle * Math.PI / 180);
-        out.push({ x: hit.p[0], z: hit.p[1], under: u.id, road: u.road, skewDeg: 90 - angle, spanM: 2 * u.half / sin });
+        const bearing = (Math.atan2(hit.r[0], -hit.r[1]) * 180 / Math.PI + 360) % 360;
+        out.push({ x: hit.p[0], z: hit.p[1], under: u.id, road: u.road, skewDeg: 90 - angle, spanM: 2 * u.half / sin, bearingDeg: bearing });
       }
   return out;
 }

@@ -400,16 +400,24 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       stations.push(seam, line.length - seam);
       stations.sort((a, b) => a - b);
     }
+    // Stations only the lane dashes need (a dash every 12 m, 3 m long): the tread, fascia,
+    // parapets and solid lines follow the profile and the ribbon's rows, and skip them.
+    const dashOnly = new Set<number>(), base = new Set(stations);
     if (ribbon) {
-      for (let s=0; s<line.length; s+=12) { stations.push(s,Math.min(s+3,line.length)); }
+      // Inside a merge or diverge zone (joined or covered rows) the edges move row by row, so the
+      // structure keeps every station there.
+      const at0 = alongOn(ribbon, [start[0], start[1]]).s;
+      const zone = (d: number) => !!(joinedAt(ribbon, at0 + d, 'inner') || joinedAt(ribbon, at0 + d, 'outer') || sectionAt(ribbon, at0 + d).covered);
+      for (let s=0; s<line.length; s+=12) for (const d of [s, Math.min(s+3,line.length)]) { stations.push(d); if (!base.has(d) && !zone(d)) dashOnly.add(d); }
       for (const row of ribbon.rows) {
         const pt=ribbon.line.at(row.s);
         const at=alongOn(ribbon,[start[0],start[1]]).s;
         const s=row.s-at;
-        if (s>0 && s<line.length && Math.hypot(line.at(s).x-pt.x,line.at(s).z-pt.z)<1) stations.push(s);
+        if (s>0 && s<line.length && Math.hypot(line.at(s).x-pt.x,line.at(s).z-pt.z)<1) { stations.push(s); dashOnly.delete(s); }
       }
       stations.sort((a,b)=>a-b);
     }
+    const structural = dashOnly.size ? stations.filter(s => !dashOnly.has(s)) : stations;
     // A deck shares an option lane with its sibling until the gore opens: the part the owner
     // covers (connector-corridor, one surface owner) is the owner's tread, so this deck's tread,
     // shoulder and lines stop at the owner's edge there.
@@ -572,7 +580,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         tread!.push({ s: distance, position: new THREE.Vector3(
           (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) });
       }
-      for (const s of stations) {
+      for (const s of dashed || paint ? stations : structural) {
         if (prev && s === lastS) continue;
         const p = line.at(s);
         const section: number[][] = [];
