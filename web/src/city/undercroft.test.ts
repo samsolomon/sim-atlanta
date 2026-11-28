@@ -102,6 +102,22 @@ describe('undercroft curvature', () => {
   });
 });
 
+describe('undercroft joins', () => {
+  it.skipIf(!staged)('leave every CSX mouth on the heading of the drawn freight track', () => {
+    // A kink at the join swings a long car off the rails even when both sides are smooth.
+    const freight = drawn().filter(r => r.freightS);
+    for (const r of undercroftRuns(undercroftPlans(flat), drawn()).filter(r => r.freightS)) {
+      for (const [p0, p1] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
+        const run = freight.find(f => near(f.pts[0], p0, 0.01) || near(f.pts[f.pts.length - 1], p0, 0.01))!;
+        const [a, b] = near(run.pts[0], p0, 0.01) ? [run.pts[0], run.pts[1]] : [run.pts[run.pts.length - 1], run.pts[run.pts.length - 2]];
+        const u = [a[0] - b[0], a[1] - b[1]], v = [p1[0] - p0[0], p1[1] - p0[1]];
+        const deg = Math.acos((u[0] * v[0] + u[1] * v[1]) / Math.hypot(u[0], u[1]) / Math.hypot(v[0], v[1])) * 180 / Math.PI;
+        expect(deg, `join at ${p0}`).toBeLessThan(2);
+      }
+    }
+  });
+});
+
 describe('undercroft structure', () => {
   it('cuts valid terrain slots that stop at the soffit', () => {
     const slots = undercroftSlots(undercroftPlans(flat));
@@ -127,6 +143,13 @@ describe('undercroft structure', () => {
     const stats = drawUndercrofts(b, plans, [garage], () => -14, rail, ground, false);
     expect(b.pos.every(Number.isFinite)).toBe(true);
     expect(stats.columns).toBeGreaterThan(60);
+    // Every column stands clear of every track centreline (a 3.2 m car plus margin).
+    const clear = (x: number, z: number) => Math.min(...rail.flatMap(r => r.pts.slice(1).map((q, i) => {
+      const a = r.pts[i], dx = q[0] - a[0], dz = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z);
+    })));
+    expect(stats.columnsAt).toHaveLength(stats.columns);
+    expect(Math.min(...stats.columnsAt.map(([x, z]) => clear(x, z)))).toBeGreaterThanOrEqual(2.9);
     // Low thins the column bays.
     const low = drawUndercrofts(new Builder(), plans, [garage], () => -14, rail, ground, true);
     expect(low.columns).toBeLessThan(stats.columns);

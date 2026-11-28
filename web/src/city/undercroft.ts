@@ -96,7 +96,10 @@ const COLUMN = '#b9b3a8';
 const OPEN_BAY = '#3d3a36';
 
 type Ground = Pick<GroundGrid, 'sample'> & { manifest: { vertical: { sceneZeroNavd88M: number } } };
-type Height = (x: number, z: number) => number | null;
+type Height = ((x: number, z: number) => number | null) & {
+  /** True where the height is a fixed tread (the east cut's illustrative bed), not ground. */
+  fixed?: (x: number, z: number) => boolean;
+};
 
 export interface CoveredTrack {
   span: Span;
@@ -144,7 +147,7 @@ export function undercroftPlans(height: Height): UndercroftPlan[] {
       const span = COVERED_SPANS.find(s => near(s.pts[0], start, 1));
       if (!span) throw new Error(`Undercroft ${spec.id}: no covered span starts at ${start}`);
       const line = new Line(span.pts);
-      const a = height(...span.pts[0]), b = height(...span.pts[span.pts.length - 1]);
+      const a = treadAt(height, line, 0), b = treadAt(height, line, line.length);
       if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) throw new Error(`Undercroft ${spec.id}: no ground at a mouth`);
       tracks.push({ span, line, ends: [a, b] });
     }
@@ -172,13 +175,25 @@ export function undercroftPlans(height: Height): UndercroftPlan[] {
 export function mouthHeight(grid: Ground, drawn?: Height, cut?: { freight: TransportRun; treadY: number }): Height {
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
   const ends = cut ? [cut.freight.pts[0], cut.freight.pts[cut.freight.pts.length - 1]] : [];
-  return (x, z) => {
-    if (ends.some(p => near(p, [x, z], 0.1))) return cut!.treadY - 0.13;
+  const fixed = (x: number, z: number) => ends.some(p => near(p, [x, z], 0.1));
+  return Object.assign((x: number, z: number) => {
+    if (fixed(x, z)) return cut!.treadY - 0.13;
     const h = drawn?.(x, z);
     if (typeof h === 'number' && Number.isFinite(h)) return h;
     const g = grid.sample(x, z);
     return g === null ? null : g - zero;
-  };
+  }, { fixed });
+}
+
+/** The drawn track's height at a mouth: like a freight tread, the mean of the ground 2.1 m to
+ * either side of the centreline, so the covered bed meets the visible track. */
+function treadAt(height: Height, line: Line, s: number) {
+  const p = line.at(s);
+  const centre = height(p.x, p.z);
+  if (height.fixed?.(p.x, p.z)) return centre;
+  const l = height(p.x + p.nx * TRACK_HALF_M, p.z + p.nz * TRACK_HALF_M);
+  const r = height(p.x - p.nx * TRACK_HALF_M, p.z - p.nz * TRACK_HALF_M);
+  return l !== null && r !== null && Number.isFinite(l) && Number.isFinite(r) ? (l + r) / 2 : centre;
 }
 
 /** The lowest bed under the corridor at axis distance s. */
@@ -193,15 +208,25 @@ function floorAt(plan: UndercroftPlan, s: number) {
  * Terrain slots that open the void: ground between the floor and the soffit is cut out of the
  * corridor, ground above the soffit (a deck top in the lidar) stays.
  */
-export function undercroftSlots(plans: readonly UndercroftPlan[]): OpenSlot[] {
+export function undercroftSlots(plans: readonly UndercroftPlan[], ground?: Height): OpenSlot[] {
   const slots: OpenSlot[] = [];
   const PIECE = 8;
   for (const plan of plans) {
     const line = plan.axis.line, len = line.length;
-    for (let s = 0.5; s < len - 0.5 - 0.01; s += PIECE) {
-      const e = Math.min(s + PIECE, len - 0.5);
+    // Only where ground stands inside the void: a slot under a deck top cuts nothing but still
+    // splits the terrain's faces (geometry), so it is left out.
+    const intrudes = (s: number) => {
+      const p = line.at(s), top = floorAt(plan, s) + CLEARANCE_M + 0.5;
+      return [-plan.half, 0, plan.half].some(d => {
+        const h = ground?.(p.x + p.nx * d, p.z + p.nz * d);
+        return h === undefined || h === null || h < top;
+      });
+    };
+    for (let s = 0; s < len - 0.01; s += PIECE) {
+      const e = Math.min(s + PIECE, len);
       const p = line.at(s), q = line.at(e);
       if (Math.hypot(q.x - p.x, q.z - p.z) < 0.5) continue;
+      if (!intrudes(s) && !intrudes(e) && !intrudes((s + e) / 2)) continue;
       slots.push({ start: [p.x, floorAt(plan, s) - 0.35, p.z], end: [q.x, floorAt(plan, e) - 0.35, q.z],
         halfWidthM: plan.half, cutHeightM: CLEARANCE_M + 0.35 });
     }
@@ -273,11 +298,13 @@ export function undercroftGarages<T extends { id: string; rings: P2[][]; h?: num
   return { garages, buildings: rest };
 }
 
-function column(b: Builder, x: number, z: number, y0: number, y1: number, ux: number, uz: number) {
+/** A square column, or on Low a three-sided one (six triangles, not eight). */
+function column(b: Builder, x: number, z: number, y0: number, y1: number, ux: number, uz: number, low = false) {
   const h = COLUMN_M / 2, vx = -uz, vz = ux;
-  const c = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => [x + ux * u + vx * v, z + uz * u + vz * v]);
-  for (let i = 0; i < 4; i++) {
-    const p = c[i], q = c[(i + 1) % 4];
+  const corners = low ? [[-h, -h], [h, -h], [0, h]] : [[-h, -h], [h, -h], [h, h], [-h, h]];
+  const c = corners.map(([u, v]) => [x + ux * u + vx * v, z + uz * u + vz * v]);
+  for (let i = 0; i < c.length; i++) {
+    const p = c[i], q = c[(i + 1) % c.length];
     b.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], COLUMN);
   }
 }
@@ -290,9 +317,10 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
   rail: readonly TransportRun[], ground: Ground, low: boolean) {
   // The drawn ground is missing over openings; treat anything not finite as no ground.
   const terrain: Height = (x, z) => { const h = drawn(x, z); return typeof h === 'number' && Number.isFinite(h) ? h : null; };
-  const stats = { columns: 0, triangles: 0 };
+  const stats = { columns: 0, triangles: 0, columnsAt: [] as P2[] };
   const before = b.pos.length / 9;
-  const STEP = 2;
+  // Low draws the flat floor, soffit and slab on coarser stations (the bed is a straight grade).
+  const STEP = low ? 8 : 2;
   for (const plan of plans) {
     const line = plan.axis.line, len = line.length, half = plan.half;
     const stations: number[] = [];
@@ -353,7 +381,7 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
         }
       }
       // Columns down both sides, a bay apart, clear of every track.
-      const bay = low ? plan.spec.bay * 1.5 : plan.spec.bay;
+      const bay = low ? plan.spec.bay * 2 : plan.spec.bay;
       const count = Math.max(1, Math.floor((to - from - 2) / bay));
       const first = from + (to - from - count * bay) / 2;
       for (let k = 0; k <= count; k++) {
@@ -362,10 +390,11 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
           const [x, z] = edge(s, side, half - 0.7);
           if (rail.some(r => clearOf(r.pts, x, z) < TRACK_CLEAR_M)) continue;
           const floor = floorAt(plan, s), under = terrain(x, z);
-          column(b, x, z, floor - 0.1, soffit(s), p.dx, p.dz);
+          column(b, x, z, floor - 0.1, soffit(s), p.dx, p.dz, low);
+          stats.columnsAt.push([x, z]);
           stats.columns++;
           // A raised floor stands on the same column line down to the ground.
-          if (under !== null && under < floor - RAISED_M) column(b, x, z, under - 0.2, floor - FLOOR_SLAB_M, p.dx, p.dz);
+          if (under !== null && under < floor - RAISED_M) column(b, x, z, under - 0.2, floor - FLOOR_SLAB_M, p.dx, p.dz, low);
         }
       }
     }
@@ -412,7 +441,7 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
       const [ax, az] = ring[i], [cx, cz] = ring[(i + 1) % ring.length], l = Math.hypot(cx - ax, cz - az);
       if (l > longest) { longest = l; ux = (cx - ax) / l; uz = (cz - az) / l; }
     }
-    const bay = low ? 13.5 : 9;
+    const bay = low ? 18 : 9;
     const us = ring.map(([x, z]) => x * ux + z * uz), vs = ring.map(([x, z]) => -x * uz + z * ux);
     for (let u = Math.min(...us) + bay / 2; u < Math.max(...us); u += bay) {
       for (let v = Math.min(...vs) + bay / 2; v < Math.max(...vs); v += bay) {
@@ -421,7 +450,8 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
         if (rail.some(r => clearOf(r.pts, x, z) < TRACK_CLEAR_M)) continue;
         const y = terrain(x, z);
         if (y === null || y > soffit - 2) continue;
-        column(b, x, z, y - 0.2, soffit, ux, uz);
+        column(b, x, z, y - 0.2, soffit, ux, uz, low);
+        stats.columnsAt.push([x, z]);
         stats.columns++;
       }
     }
