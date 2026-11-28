@@ -15,9 +15,10 @@
  * - **Portal.** One component at every place a track leaves a lid: a concrete headwall round a dark
  *   opening sized to freight clearance, with a short recess (dark sides and soffit, a black back
  *   face) that the track runs into.
- * - **Inside.** The track is drawn only as far as the recess. CSX spans keep their freight
- *   distances (the illustrative train stays continuous, hidden by the lid); the hidden-vehicles
- *   ghosts read the same span and lid data (`coveredSpanData`).
+ * - **Inside.** Track and freight treads stop at the back of each portal's recess: the illustrative
+ *   train runs into the portal and is clipped there, and nothing is drawn under the lid. CSX spans
+ *   keep the freight distances of their gap, so the train comes out of the far portal on time. The
+ *   hidden-vehicles ghosts read the same span and lid data (`coveredSpanData`).
  *
  * Positions come from the mapped track (fixtures/undercroft-rail.json, pipeline/scripts/
  * undercroft_rail.py) and the lidar. Clearance, lid height and the extents Sam marked are
@@ -263,9 +264,9 @@ export function coveredSlots(plans: readonly CoveredPlan[]): OpenSlot[] {
 
 /**
  * The covered tracks as freight runs on their illustrative bed, joined to the drawn runs at both
- * mouths. They draw only inside a portal's recess (`drawEnds`); under a lid carried past a mouth
- * (`extend`) they draw nothing. A CSX span takes the freight distances of the gap it fills, so the
- * illustrative train stays continuous, hidden by the lid; Norfolk Southern spans carry none.
+ * mouths. They draw track and freight treads only inside a portal's recess (`drawEnds`); under a
+ * lid carried past a mouth (`extend`) they draw nothing. A CSX span takes the freight distances of
+ * the gap it fills, so the train enters one portal and leaves the other on time; NS carries none.
  */
 export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly TransportRun[]): TransportRun[] {
   const runs: TransportRun[] = [];

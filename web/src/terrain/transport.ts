@@ -528,8 +528,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           section.push([x, y + lift, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
-        if (range && range.every(Number.isFinite)) {
-          if (!prev) {
+        // A covered run (drawEnds) carries treads only as far as it draws: the train runs into a
+        // portal's recess and is clipped there, not drawn on under the lid.
+        const treadHere = run.drawEnds === undefined || s <= run.drawEnds + 1e-6 || line.length - s <= run.drawEnds + 1e-6;
+        if (!treadHere) tread = undefined;
+        if (range && range.every(Number.isFinite) && treadHere) {
+          if (!prev || !tread) {
             tread = [];
             freightTreads.push(tread);
           } else {
