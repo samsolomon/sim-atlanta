@@ -36,3 +36,10 @@ Branch `samsolomon/ghost-stations`: Five Points (both levels), Peachtree Center,
 (#740) is closed per Sam; its branch is kept. Next: PR B (North Line tunnel ghosts plus Civic Center,
 North Avenue, Midtown and Arts Center), then step 3b (freight, Amtrak, streetcar and bus road windows;
 coordinate covered spans with the gulch-undercroft agent).
+
+## Ghost platforms PR B: North Line tunnel ghosts (2026-11-28)
+
+Branch `samsolomon/north-line-ghosts` (on main after #741). Stills: `docs/log/north-line-ghosts/`. Open item:
+Codex's "halves meet at the Brookwood portal" check is unverified (no train crossed the mouth in the
+sampled minute). Next: step 3b (memory: ghost-3b-covered-spans; covered-span data from gulch-undercroft,
+PR #744).
