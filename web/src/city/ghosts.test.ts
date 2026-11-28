@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { Line } from '../vignette/geom';
 import { busMaterial } from '../vignette/xcelsior';
-import { CityGhosts, GHOST, trackLevel, tunnelLevel } from './ghosts';
+import { CityGhosts, GHOST, GHOST_SCALE, platformLevel, trackLevel, tunnelLevel } from './ghosts';
 import { carCover, CityTrains, TRACK_WINDOW } from './trains';
 import { VehicleFollow } from './vehicle-follow';
 import { xrayTarget } from './xray';
@@ -33,7 +33,7 @@ function setup() {
     const m = new THREE.Matrix4();
     b.mesh.getMatrixAt(i, m);
     const clip = new THREE.Vector4().fromArray(b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array, i * 4);
-    return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * 16), clip };
+    return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE), clip };
   }));
   const drawn = (id = 't') => trains.group.children.filter(c => c.visible && c.userData.trainId === id);
   return { trains, ghosts, run, ghostCars, drawn, edges };
@@ -101,7 +101,7 @@ describe('Ghost underground classification', () => {
       return Array.from({ length: b.n }, (_, i) => {
         const m = new THREE.Matrix4();
         b.mesh.getMatrixAt(i, m);
-        return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * 16) };
+        return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE) };
       });
     };
     run([train('t', 200, 4)]);
@@ -126,7 +126,7 @@ describe('Ghost underground classification', () => {
     const near = (x: number) => {
       run([train('t', x, 4)]);
       const b = ghosts.track(edges);
-      return Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * 16));
+      return Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
     };
     // Far from the mouth: nothing. Approaching: only faint dashes. At the mouth: full strength.
     expect(near(-500)).toHaveLength(0);
@@ -234,5 +234,43 @@ describe('Ghost draw', () => {
     expect(at('disable(12)')).toBeGreaterThan(at('draw'));
     expect(calls.filter(c => c !== 'draw').slice(-3)).toEqual(['disable(12)', 'blendEquation(10)', 'colorMask(true,true,true,true)']);
     expect(calls.some(c => c.startsWith('getParameter'))).toBe(false);
+  });
+});
+
+describe('Ghost platforms (Sam, 2026-11-28)', () => {
+  const station = { slug: 's', name: 'S', level: 'L', lines: [], layout: 'combined' as const, centre: [300, 0] as [number, number],
+    bearing: 90, lengthM: 183, widthM: 17.2, depthM: 25, trackSpacingM: 8.7 };
+  function stationSetup() {
+    const s = setup();
+    // Fixtures place stations in scene metres: lon/lat are x/z for this projector.
+    (s.trains as unknown as { project: (lon: number, lat: number) => [number, number] }).project = (lon, lat) => [lon * M, -lat * M];
+    s.trains.setStations([{ ...station, centre: [300 / M, 0] }]);
+    return s;
+  }
+  const platformCodes = (ghosts: CityGhosts, edges: THREE.Plane[]) => {
+    const b = ghosts.platforms(edges);
+    return Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+  };
+
+  it('shows a station with a ghost train near it, island and both sides, one code a step above its train', () => {
+    const { trains, run, ghosts, edges, ghostCars } = stationSetup();
+    run([train('t', 250, 4)]);
+    const codes = platformCodes(ghosts, edges);
+    expect(trains.platformSegments).toBe(codes.length);
+    expect(codes.length).toBe(3 * 30); // island + two sides, 6 m segments over 183 m
+    expect(new Set(codes).size).toBe(1);
+    expect(codes[0]).toBe(platformLevel(-25));
+    // The train at the platform rides the estimated level, one code below its platform.
+    const atPlatform = ghostCars().filter(c => Math.abs(c.x - 300) < 60);
+    expect(atPlatform.length).toBeGreaterThan(0);
+    expect(atPlatform.every(c => c.level === tunnelLevel(-25))).toBe(true);
+  });
+
+  it('shows nothing for a station no ghost train is near, and shows it once the window reaches it', () => {
+    const { trains, run } = stationSetup();
+    run([train('t', -300, 4)]); // out in the open, far west
+    expect(trains.platformSegments).toBe(0);
+    run([train('t', 40, 4)]); // straddling the mouth at x = 0: its window reaches the station
+    expect(trains.platformSegments).toBeGreaterThan(0);
   });
 });

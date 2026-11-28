@@ -29,25 +29,43 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GHOST_SELF_POINTS } from '../vignette/ink';
 import { busMaterial } from '../vignette/xcelsior';
 
-/** Ghost levels, written as level / 16. Lower levels win where ghosts overlap (MIN blending). */
+/**
+ * Ghost codes, written into the scene's alpha as code / GHOST_SCALE (a half-float holds k/64 exactly).
+ * Lower codes win where ghosts overlap (MIN blending). Each depth class d (0 shallowest … 7) has a
+ * train code and, one above it, its platform code, so a train stands out on its own platform and a
+ * shallower level covers a deeper one. vignette/ink.ts decodes the same table.
+ *   1–3    x-ray: bus, streetcar, train (the selected vehicle's service colour)
+ *   8–23   city rail in tunnel: train 8 + 2d, platform 9 + 2d
+ *   48–55  track window, at the train to its far ends
+ * Codes 24–47 and 56–63 are free (intercity, freight and road windows next).
+ */
+export const GHOST_SCALE = 64;
 export const GHOST = {
   xrayBus: 1,
   xrayStreetcar: 2,
   xrayTrain: 3,
-  /** Trains in tunnel, shallowest. */
-  tunnel: 4,
-  tunnelDeepest: 9,
+  /** City-rail trains in tunnel, shallowest; platforms one above each train code. */
+  tunnel: 8,
+  tunnelDeepest: 22,
+  platform: 9,
   /** Track window, at the train. */
-  track: 10,
-  trackFaintest: 15,
+  track: 48,
+  trackFaintest: 55,
 } as const;
 
-/**
- * Tunnel depth class from the schematic profile height (metres, negative below the surroundings;
- * docs/data-model.md: layer −1 → −10 m, −2 → −16 m, −3 → −22 m). Deeper is fainter.
- */
+/** Depth class (0 shallowest … 7) from a profile height (metres, negative below the surroundings). */
+export function depthClass(profileHeight: number) {
+  return Math.min(7, Math.max(0, Math.floor((-profileHeight - 6) / 4)));
+}
+
+/** A city-rail train's ghost code at this profile height. Deeper is fainter. */
 export function tunnelLevel(profileHeight: number) {
-  return GHOST.tunnel + Math.min(GHOST.tunnelDeepest - GHOST.tunnel, Math.max(0, Math.floor((-profileHeight - 6) / 4)));
+  return GHOST.tunnel + 2 * depthClass(profileHeight);
+}
+
+/** A platform's ghost code at this profile height: one above a train at the same depth. */
+export function platformLevel(profileHeight: number) {
+  return GHOST.platform + 2 * depthClass(profileHeight);
 }
 
 /** Track window level `d` metres beyond the train's end, over a window `w` metres long. */
@@ -106,7 +124,7 @@ class Batch {
   add(matrix: THREE.Matrix4, level: number, clip?: THREE.Vector4 | null) {
     if (this.n >= this.cap) return false;
     this.mesh.setMatrixAt(this.n, matrix);
-    this.level.array[this.n] = level / 16;
+    this.level.array[this.n] = level / GHOST_SCALE;
     if (this.clip) (clip ?? KEEP_ALL).toArray(this.clip.array as Float32Array, this.n * 4);
     this.n++;
     return true;
@@ -157,6 +175,7 @@ export class CityGhosts {
   private batches = new Map<unknown, Batch>();
   private materials = new Map<THREE.Plane[], THREE.Material>();
   private trackSource = ghostTrackGeometry();
+  private platformSource = new THREE.BoxGeometry(1, 1, 1).deleteAttribute('uv');
   private ghost = { value: 1 };
   private night = { value: 0 };
 
@@ -189,6 +208,11 @@ export class CityGhosts {
       this.group.add(b.mesh);
     }
     return b;
+  }
+
+  /** Ghost platforms: one box segment per instance (city/ghost-stations.ts). */
+  platforms(clip: THREE.Plane[], cap = 512) {
+    return this.batch('platforms', () => this.platformSource, clip, cap, false);
   }
 
   /** The track window's dashes. */
@@ -264,6 +288,7 @@ export class CityGhosts {
     this.batches.clear();
     for (const m of this.materials.values()) m.dispose();
     this.trackSource.dispose();
+    this.platformSource.dispose();
     this.group.removeFromParent();
   }
 }

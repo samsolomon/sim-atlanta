@@ -78,6 +78,8 @@ import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
+import type { StationLevel } from './ghost-stations';
+import undergroundStations from './fixtures/underground-stations.json';
 import { xrayTarget } from './xray';
 import { MODE_COLOR } from '../map/layers';
 import { registerStationLine, stationTrack, type StationTrack } from './station-track';
@@ -1010,6 +1012,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (ghosts) {
     scene.add(ghosts.group);
     trains.ghosts = ghosts;
+    // `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated depth, for A/B runs.
+    if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) trains.setStations(undergroundStations as StationLevel[]);
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);
   }
@@ -2215,6 +2219,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
   const xraySelf: THREE.Vector3[] = [];
+  const ghostView = new THREE.Frustum(), ghostViewMatrix = new THREE.Matrix4();
   /** Whether ink ran last frame (ghosts are drawn by it). */
   let inkRan = false;
   /** The x-rayed body around its centreline: half width, and reach below and above (metres). */
@@ -2359,6 +2364,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const xray = ghostsLive ? xrayTarget(options.follow?.vehicle, options.selected?.() ?? null) : null;
     ghosts?.begin();
     trains.ghosts = ghostsLive ? ghosts : null;
+    if (ghostsLive) {
+      // Ghosts only for trains in view (the selected train keeps its x-ray).
+      camera.updateMatrixWorld();
+      ghostView.setFromProjectionMatrix(ghostViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      trains.view = ghostView;
+    }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
