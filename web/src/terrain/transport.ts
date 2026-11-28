@@ -538,7 +538,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           midpoint(s, section[0], section[1]);
         }
-        const drawQuad = prev && (!dashed || (lastS+s)/2 % 12 < 3) && (!paint || paint((lastS+s)/2));
+        const seen = run.drawEnds === undefined || (lastS + s) / 2 < run.drawEnds || line.length - (lastS + s) / 2 < run.drawEnds;
+        const drawQuad = prev && seen && (!dashed || (lastS+s)/2 % 12 < 3) && (!paint || paint((lastS+s)/2));
         // A skipped quad breaks the ballast run, so quads either side aren't neighbours.
         if (!drawQuad) ballast = null;
         if (prev && drawQuad) {
