@@ -1,7 +1,7 @@
 import type { P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
-import { alongOn, joinedWith, matchRibbon, sectionAt, type Ribbon } from '../terrain/connector-corridor';
+import { alongOn, joinedWith, matchRibbon, ribbons, sectionAt, type Ribbon } from '../terrain/connector-corridor';
 
 function nearest(p: P2, pts: P2[]) {
   let best = Infinity, x = 0, z = 0, ux = 0, uz = 0;
@@ -64,15 +64,39 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
     if (!ribbonOf.has(part)) ribbonOf.set(part, part.cls === 'motorway' && part.pts.length > 1 ? matchRibbon(part.pts[0], part.pts[1], part.sub === 'link') ?? null : null);
     return ribbonOf.get(part)!;
   };
+  // Only ribbons with a covered row can have one (a cheap test before the lookup, per car).
+  const covering = new Set(ribbons.filter(r => r.rows.some(row => row.covered)));
+  // The owner and the pieces that continue it through plain chain nodes: the shared lane can run
+  // past the owner's end onto its continuation.
+  const chainOf = new Map<Ribbon, Ribbon[]>();
+  const chain = (first: Ribbon) => {
+    let out = chainOf.get(first);
+    if (out) return out;
+    out = [first];
+    const key = (p: P2) => p.join(',');
+    for (const forward of [true, false]) {
+      let at = first;
+      for (let hop = 0; hop < 3; hop++) {
+        const node = key(forward ? at.pts.at(-1)! : at.pts[0]);
+        const next = ribbons.filter(r => key(forward ? r.pts[0] : r.pts.at(-1)!) === node);
+        const back = ribbons.filter(r => key(forward ? r.pts.at(-1)! : r.pts[0]) === node);
+        if (next.length !== 1 || back.length !== 1 || out.includes(next[0])) break;
+        out.push(at = next[0]);
+      }
+    }
+    chainOf.set(first, out);
+    return out;
+  };
   const ownerTread = (x: number, z: number, part: TransportRun) => {
     const own = ribbon(part);
-    if (!own) return null;
+    if (!own || !covering.has(own)) return null;
     const s = alongOn(own, [x, z]).s, row = sectionAt(own, s);
     for (const side of ['inner', 'outer'] as const) {
       const sibling = row.covered?.[side] ? joinedWith(own, s, side) : undefined;
       if (!sibling) continue;
+      const owners = chain(sibling);
       for (const other of parts) {
-        if (other === part || other.kind !== 'bridge' || ribbon(other) !== sibling) continue;
+        if (other === part || other.kind !== 'bridge' || !owners.includes(ribbon(other)!)) continue;
         const tread = deckAt?.(x, z, other);
         if (tread != null) return tread;
       }

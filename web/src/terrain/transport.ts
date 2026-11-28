@@ -254,9 +254,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     deckIntervals.set(r, [...(deckIntervals.get(r) ?? []), [Math.min(a, b), Math.max(a, b)]]);
   }
   /** A profiled deck's surveyed height (NAVD88) at a plan point near it, or null. */
-  const levelOf = (run: TransportRun, x: number, z: number) => {
+  const levelOf = (run: TransportRun, x: number, z: number) => nearestLevel(run, x, z)?.y ?? null;
+  /** The surveyed height at the nearest point of a run (within 30 m), with that distance. */
+  const nearestLevel = (run: TransportRun, x: number, z: number): { y: number; d: number } | null => {
     const surface = run.deckSurface?.(x, z);
-    if (surface != null) return surface;
+    if (surface != null) return { y: surface, d: 0 };
     const profile = run.deckNavd88M;
     if (!profile) return null;
     let best = Infinity, y: number | null = null;
@@ -266,14 +268,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const d = Math.hypot(ax + dx * f - x, az + dz * f - z);
       if (d < best) { best = d; y = profile[i - 1] + (profile[i] - profile[i - 1]) * f; }
     }
-    return best < 30 ? y : null;
+    return best < 30 && y !== null ? { y, d: best } : null;
   };
   /** Whether the lanes of ribbon r at (x, z) are at the given level (NAVD88), within 0.3 m: its
    * deck there if it is decked, else the terrain. Unknown levels count as the same level. */
   const sameLevel = (r: Ribbon, x: number, z: number, level: number | null) => {
     if (level === null) return true;
     const p: P2 = [x, z];
-    const other = decked(r, p) ? (deckRuns.get(r) ?? []).map(q => levelOf(q, x, z)).find(v => v != null) ?? null
+    // The ribbon's deck run nearest the point (runs split a ribbon at stations).
+    const nearest = () => (deckRuns.get(r) ?? []).map(q => nearestLevel(q, x, z)).filter(v => v !== null)
+      .sort((a, b) => a!.d - b!.d)[0]?.y ?? null;
+    const other = decked(r, p) ? nearest()
       : (terrainGround(x, z) ?? null) === null ? null : terrainGround(x, z)! + sceneZero;
     return other === null || Math.abs(other - level) < 0.3;
   };
