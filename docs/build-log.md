@@ -4301,3 +4301,7 @@ Research for drawing MARTA's buried platforms. 20 of the 38 rail stations are fu
 Sam asked why the tracks west of the Gulch seem to end, with no trains on them. Most are busy Norfolk Southern mains: railroads report 20 to 36 trains a day at those crossings, against 12 to 14 on the CSX line, and City routes its one illustrative downtown freight onto CSX only. The abrupt ends are honest data badly drawn. OpenStreetMap tags 225 m of the NS line as tunnel, the bake leaves tunnels out, and nothing marks the mouth, so three tracks stop on a lawn. The surprise was just north of the area: a whole 400 m row draws no track at all, the same missing-rail bug King Memorial had four days earlier, in a row its new test didn't cover. [Findings and marked views](log/gulch-tracks-investigation.md)
 
 ![Three NS tracks ending on open lawn](log/gulch-tracks/06-ns-portal-south.jpg)
+
+### 2026-11-24 — NCR’s lower podium garden
+
+At 19.7 m above the site datum, the garage roof had read as a single lawn with a solid pavilion. The revised model breaks it into paving, planted beds, an irregular lawn and a canopy on four posts. The rust-coloured planter appears to the right of the pavilion apron in two built photographs and to the left in the lawn-level City capture. Its compass position is inferred. City accepted the garden at normal viewing scale and retained that alignment for follow-up. [Photographs, lawn-level capture and overhead](log/ui/ncr-hq/README.md#lower-podium-garden-reference-check).
