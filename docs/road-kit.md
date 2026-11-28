@@ -182,6 +182,46 @@ Measured on `main` cf83c531 (A, B1 and B2 merged), High tier, all 13 boards. Sou
 - [R2, downtown: a Gulch-area street drawn as a deck with bare edges](log/ui/road-kit/open-edges-gulch-street.jpg), `cam=-578,-43,120,60,160`
 
 
+## Bridges over the Connector and I-20 (road kit, part 2)
+
+Sam's brief (2026-11-28): before the board grows, every bridge over the highways must follow one set of rules, so new areas never inherit crooked overpasses. His review of part 1 added five rules (A5, S2, S3, E2, F2). Each is code with a test or a lint count. None is a one-off.
+
+**Inventory.** `terrain/bridge-inventory.ts` lists every road and rail structure crossing a Connector ribbon or I-20's mainline at 20° or more: 44 on today's board. Dev hook: `window.__bridgeInventory()`.
+- Merges and diverges are dropped.
+- Sidewalks fold into their street bridge.
+- North of the Brookwood split it's I-75 and I-85, so those crossings are out of scope.
+- I-20 is crossed mostly by the Capitol Gateway lid streets, which are board pavement rather than bridges. Capitol Avenue is the only deck over I-20.
+- The I-20/Connector junction flyovers are listed but are rebuilt in step 3.
+- Gaps:
+  - MARTA's viaducts aren't transport runs, so they aren't listed.
+  - I-20's ramps aren't counted as under-roads.
+
+**The rules.**
+
+| Rule | Code | Standard |
+|---|---|---|
+| Piers and bents under every elevated road deck (Sam's S2) | `terrain/piers.ts` | 40 m mainline, 30 m ramps, 25 m streets. Stations slide to a clear footprint (lanes, roads, rail, lower decks). Square to the deck, from the terrain to the underside. A bent with a cap beam over 12 m wide; none under 2.5 m of clear height. One instanced mesh City-wide; receives shadows, casts none. Midtown's and 17th Street's surveyed bents are kept. |
+| A smooth deck profile (F2) | `smoothDeckProfile` in `transport.ts` | An inferred road deck is the upper concave hull of what it must clear: straight grades, a crest or one grade, never a sag. Breaks rounded over 20 m. Never below the clearance. |
+| Continuous parapets on every elevated road deck (F2) | `parapet` and `flushWall` in `transport.ts` | 0.85 × 0.28 m. Opens only for lanes at the deck's own level (part 1). Each closed run is one simplified polyline. |
+| One surface to the gore nose (A5) | `zoneWeight` and `ownerLevel` in `transport.ts` | In a merge or diverge zone a branch deck takes its owner's level, fading back over 40 m. The shared edge opens; the wall starts where the edges part. Where the decks stay apart, the wall stays. |
+| Lane add and drop tapers (S3, E2) | `TAPER_M` in `connector-corridor.ts` | 25 m on a full-width pavement and deck. An edge that stays put means an edge add, whose lane line runs straight from the opening edge; otherwise a middle split (E2, the default). Traffic keeps its own lane. Never into another carriageway, never a hairpin, never a short piece. |
+| Deck joints meet without a lip (S3) | `JOINT_BLEND_M` in `transport.ts` | Two profiled decks sharing an end node blend 15 m each, halfway. |
+| Medians stay open | `MEDIAN_M` in `connector-corridor.ts` | A push stops 6 m from opposing traffic (North Avenue's bent). |
+
+**Lint.** Each bridge is scored at its own deck level, from its own drawn tread (`deckAt`), so a lower deck under a higher one is measured on its own. The counts:
+- open, walled, step and lipped edge;
+- least clearance over its crossings;
+- deck body inside a road below;
+- support cells;
+- sag, grade breaks and axis kink.
+
+Per board, `bridges` is a floor and each defect is a ratchet ceiling (`BRIDGE_RULES`: 4.9 m clearance, 30 m unsupported span, 0.15 m sag, 4% grade break, 5° kink).
+
+**Not done in part 2.**
+- No chevrons on elevated gores; the remaining missing gores are deck merges.
+- The new taper lane lines are painted at grade only. Decks get the full-width taper.
+- Freedom Parkway's at-grade intersection paint, and the saw-tooth terrain edge beside its cut, are sized for a separate brief.
+
 ## Pre-existing item: the covered Connector under Capitol Gateway
 
 Raised in Grok's review of D, and written up for Sam. No code.
