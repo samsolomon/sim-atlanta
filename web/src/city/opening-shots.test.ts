@@ -67,3 +67,10 @@ describe('shot distance', () => {
     expect(shotDistance({ ...s, minDist: 2400 }, 0.4)).toBe(3000);
   });
 });
+
+describe('the Ansley shot', () => {
+  it('opens no nearer than 2400 m (its near houses put High over 300 MB at 1287 m)', () => {
+    const ansley = OPENING_SHOTS.find(s => s.id === 'ansley');
+    expect(ansley?.minDist).toBeGreaterThanOrEqual(2400);
+  });
+});

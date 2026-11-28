@@ -24,7 +24,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Atmosphere } from '../core/atmosphere';
-import type { GroundCamera } from '../core/camera';
+import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
 import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
@@ -1903,15 +1903,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // so no one starts beyond the far switch. A link with its own camera (cam=, a share URL) is placed
     // by main.ts after this and wins; profile cameras, the Brookwood study and drive keep theirs.
     // `?open=board` keeps the full-board frame.
-    const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || query.has('cam');
+    const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
     const shot = rectangle && !ownCamera ? pickOpeningShot(query) : null;
     if (shot) {
       const [x, z, bearing, tilt] = shot.cam;
+      // As a cam= link opens (lookAt): aim at the nearest mounted point and remember the shot, whose
+      // row then loads at once, ahead of the opening's hold, and takes the camera when it mounts,
+      // before the reveal; the white placeholder covers the rest. Then the full board, as before.
       mosaic.remember(x, z);
-      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
-      // The shot's area loads first (held with the rest until the opening releases areas), the
-      // white placeholder covering everything else; then the full board, as before.
-      approachMosaic(x, z);
+      const at = pointOnBoard(x, z), offBoard = Math.hypot(at.x - x, at.z - z) >= 1;
+      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), at.x, at.z);
+      approachMosaic(x, z, offBoard);
       void areasReleased.then(() => mosaic.idle()).then(() => { if (!options.signal?.aborted && !cityDisposed) loadFullBoard(false); });
     } else if (rectangle || !midtown) {
       loadFullBoard(false);

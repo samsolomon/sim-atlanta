@@ -105,6 +105,17 @@
     },
     "target": {}
   },
+  "high-ansley": {
+    "_doc": "High on the Ansley Park shot, which opens no nearer than 2400 m (opening-shots.ts minDist): at 1287 m its near houses measured 355 MB, over the 300 ceiling. 277 MB at 2400 m.",
+    "tier": "high",
+    "viewport": "desktop",
+    "query": "&open=ansley",
+    "ceiling": {
+      "geometryMB": 300,
+      "programs": 100
+    },
+    "target": {}
+  },
   "high-board": {
     "viewport": "desktop",
     "ceiling": {
