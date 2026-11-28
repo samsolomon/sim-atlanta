@@ -45,6 +45,29 @@ it.skipIf(!staged)('runs the illustrative freight into every covered CSX portal,
   const withCovered = createSurfaceTransport(withCoveredRail(surface, plans), grid, area.groundAt);
   expect(into(withCovered.freightTreads)).toEqual([true, true, true, true]);
   expect(under(withCovered.freightTreads)).toEqual([false, false, false, false]);
+  // No track is drawn under a lid: freight mesh triangles stay off each covered run's middle.
+  const mesh = withCovered.group.getObjectByName('Freight track') as unknown as { geometry: { getAttribute(n: string): { count: number; getX(i: number): number; getZ(i: number): number } } };
+  const pos = mesh.geometry.getAttribute('position');
+  const covered = withCoveredRail(surface, plans).terrainTransport!.rail.filter(r => r.drawEnds !== undefined);
+  const middles = covered.flatMap(r => {
+    // Points every 4 m along the run, keeping those more than drawEnds + 3 m from both ends.
+    const pts: { x: number; z: number; s: number }[] = [];
+    let at = 0;
+    for (let k = 1; k < r.pts.length; k++) {
+      const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k], l = Math.hypot(bx - ax, bz - az);
+      for (let t = 0; t < l; t += 4) pts.push({ x: ax + (bx - ax) * t / l, z: az + (bz - az) * t / l, s: at + t });
+      at += l;
+    }
+    const keep = (r.drawEnds ?? 0) + 3;
+    return pts.filter(p => p.s > keep && p.s < at - keep);
+  });
+  let buried = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    if (middles.some(p => Math.hypot(p.x - cx, p.z - cz) < 1.5)) buried++;
+  }
+  expect(middles.length).toBeGreaterThan(100);
+  expect(buried).toBe(0);
   // Without the covered runs the train stops dead at each mouth.
   const without = createSurfaceTransport(surface, grid, area.groundAt);
   expect(into(without.freightTreads)).toEqual([false, false, false, false]);

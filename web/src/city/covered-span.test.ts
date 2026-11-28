@@ -144,6 +144,14 @@ describe('covered-span lids and portals', () => {
     const p = plans[0].portals[0];
     const box: P2[] = [[p.x - 4, p.z - 4], [p.x + 4, p.z - 4], [p.x + 4, p.z + 4], [p.x - 4, p.z + 4]];
     expect(coveredSlots(plans, [{ rings: [box] }])).toHaveLength(plans.length * 2 - 1);
+    // A footprint at the far end of a recess shortens its slot instead of dropping it.
+    const far = [p.x + p.dx * 9, p.z + p.dz * 9];
+    const back: P2[] = [[far[0] - 1, far[1] - 1], [far[0] + 1, far[1] - 1], [far[0] + 1, far[1] + 1], [far[0] - 1, far[1] + 1]];
+    const slots = coveredSlots(plans, [{ rings: [back] }]);
+    expect(slots).toHaveLength(plans.length * 2);
+    const first = slots[0], len = Math.hypot(first.end[0] - first.start[0], first.end[2] - first.start[2]);
+    expect(len).toBeGreaterThanOrEqual(2);
+    expect(len).toBeLessThan(RECESS_M);
   });
 
   it('reads a building cover from outer rings', () => {

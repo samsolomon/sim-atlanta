@@ -252,16 +252,18 @@ function soffitAt(plan: CoveredPlan, s: number) {
 }
 
 /**
- * Terrain slots that clear each portal's recess, from the face to just behind the back wall. None
- * where the recess touches a building footprint: a building's foundation samples the drawn ground
- * round its outline, and a sample in a slot's hole drops the whole building (the Gulch garage).
- * Inside a building the ground is hidden anyway.
+ * Terrain slots that clear each portal's recess, from the face to just behind the back wall, kept
+ * 1.5 m clear of any building footprint: a building's foundation samples the drawn ground round
+ * its outline, and a sample in a slot's hole drops the whole building (the Gulch garage). Inside a
+ * building the ground is hidden anyway.
  */
 export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly { rings: P2[][] }[] = []): OpenSlot[] {
   const slots: OpenSlot[] = [];
   for (const plan of plans) for (const p of plan.portals) {
-    const end = RECESS_M + 0.5;
-    if (touchesBuilding(p, plan.half + 0.2, end, buildings)) continue;
+    // Shortened to stop short of a footprint rather than dropped (The CTR's north recess).
+    let end = RECESS_M + 0.5;
+    while (end >= 2 && touchesBuilding(p, plan.half + 0.2, end, buildings)) end -= 1;
+    if (end < 2) continue;
     slots.push({ start: [p.x, p.bed - 0.4, p.z], end: [p.x + p.dx * end, p.bed - 0.4, p.z + p.dz * end],
       halfWidthM: plan.half + 0.2, cutHeightM: CLEARANCE_M + 0.4 });
   }
@@ -269,7 +271,7 @@ export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly 
 }
 
 function touchesBuilding(p: Portal, half: number, length: number, buildings: readonly { rings: P2[][] }[]) {
-  const nx = -p.dz, nz = p.dx, margin = 3;
+  const nx = -p.dz, nz = p.dx, margin = 1.5;
   const inRect = (x: number, z: number) => {
     const a = (x - p.x) * p.dx + (z - p.z) * p.dz, c = (x - p.x) * nx + (z - p.z) * nz;
     return a >= -margin && a <= length + margin && Math.abs(c) <= half + margin;
