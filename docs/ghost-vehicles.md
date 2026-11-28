@@ -125,3 +125,14 @@ Civic Center, North Avenue and Midtown (side platforms) and Arts Center (island)
 - **Seam.** Where downtown's tunnel meets this one at z = −1300, a consist's cars beyond its own
   alignment's end aren't ghosted until it crosses, a few seconds at line speed.
 - **Switch.** `?perf&northghost=off` (also in dev).
+
+## Whole underground routes (Sam, 2026-11-28, replaces the track window)
+
+When a train on a line is ghosted, that line's whole underground route draws as ghost track: both
+tracks along every hidden span of each alignment its trains run on, portal to portal, with all the
+stations' ghost platforms. Routes are learned from where each route's trains are located, so Red's
+route spans downtown's north-south tunnel and the North Line under Midtown. Dashes (every 10 m) fade
+with distance from the camera, not from the train: a step fainter every 300 m past 400 m. The selected
+train's route draws a step stronger. Dash matrices are built once per alignment. Codes are recomputed
+only when the camera moves to another 40 m cell, so a moving train changes nothing. Same batches, no
+new calls. Default views are unchanged (ghosts build only while ink runs).

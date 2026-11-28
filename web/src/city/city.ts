@@ -2440,6 +2440,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.updateMatrixWorld();
       ghostView.setFromProjectionMatrix(ghostViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       trains.view = ghostView;
+      trains.eye.copy(camera.position);
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.update(states, atm.dark);

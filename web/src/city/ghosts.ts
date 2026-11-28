@@ -89,7 +89,7 @@ export function pushCarEnds(points: THREE.Vector3[], world: THREE.Matrix4, half:
 }
 
 /** Instances built once and reused while a window stays put: world matrices and ghost codes (code / GHOST_SCALE). */
-export interface GhostChunk { m: Float32Array; l: Float32Array; n: number }
+export interface GhostChunk { m: Float32Array; l: Float32Array; n: number; ahead?: number; behind?: number }
 
 /** No clip: the generic attribute default (0, 0, 0, 1) keeps every fragment. */
 const KEEP_ALL = new THREE.Vector4(0, 0, 0, 1);
@@ -262,7 +262,7 @@ export class CityGhosts {
   }
 
   /** The track window's dashes. */
-  track(clip: THREE.Plane[], cap = 768) {
+  track(clip: THREE.Plane[], cap = 2048) {
     return this.batch('track', () => this.trackSource, clip, cap, false);
   }
 
