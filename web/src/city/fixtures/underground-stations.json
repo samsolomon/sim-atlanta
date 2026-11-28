@@ -16,7 +16,11 @@
   "lengthM": 183,
   "widthM": 17.2,
   "depthM": 11.5,
-  "trackSpacingM": 8.7
+  "trackSpacingM": 8.7,
+  "stops": [
+   "marta:stop:908981",
+   "marta:stop:908990"
+  ]
  },
  {
   "slug": "five-points",
@@ -35,7 +39,11 @@
   "lengthM": 183,
   "widthM": 14.0,
   "depthM": null,
-  "trackSpacingM": 6.1
+  "trackSpacingM": 6.1,
+  "stops": [
+   "marta:stop:908986",
+   "marta:stop:908976"
+  ]
  },
  {
   "slug": "peachtree-center",
@@ -54,7 +62,11 @@
   "lengthM": 183,
   "widthM": 6.0,
   "depthM": 36.6,
-  "trackSpacingM": 7.7
+  "trackSpacingM": 7.7,
+  "stops": [
+   "marta:stop:908601",
+   "marta:stop:907842"
+  ]
  },
  {
   "slug": "civic-center",
@@ -73,7 +85,11 @@
   "lengthM": 183,
   "widthM": null,
   "depthM": null,
-  "trackSpacingM": 4.9
+  "trackSpacingM": 4.9,
+  "stops": [
+   "marta:stop:908912",
+   "marta:stop:908911"
+  ]
  },
  {
   "slug": "north-avenue",
@@ -92,7 +108,11 @@
   "lengthM": 183,
   "widthM": 5.4,
   "depthM": null,
-  "trackSpacingM": 5.9
+  "trackSpacingM": 5.9,
+  "stops": [
+   "marta:stop:907914",
+   "marta:stop:907913"
+  ]
  },
  {
   "slug": "midtown",
@@ -111,7 +131,11 @@
   "lengthM": 183,
   "widthM": 11.2,
   "depthM": null,
-  "trackSpacingM": 5.5
+  "trackSpacingM": 5.5,
+  "stops": [
+   "marta:stop:908375",
+   "marta:stop:908374"
+  ]
  },
  {
   "slug": "arts-center",
@@ -130,7 +154,11 @@
   "lengthM": 183,
   "widthM": 8.8,
   "depthM": null,
-  "trackSpacingM": 11.3
+  "trackSpacingM": 11.3,
+  "stops": [
+   "marta:stop:906369",
+   "marta:stop:906370"
+  ]
  },
  {
   "slug": "sec-district",
@@ -149,6 +177,10 @@
   "lengthM": 183,
   "widthM": 12.8,
   "depthM": null,
-  "trackSpacingM": 17.2
+  "trackSpacingM": 17.2,
+  "stops": [
+   "marta:stop:908435",
+   "marta:stop:908694"
+  ]
  }
 ]

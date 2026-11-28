@@ -179,8 +179,16 @@ export class CityTrains {
   }
 
   private berths = new Map<string, Berth[]>();
+  private eastBerths = new Map<string, Berth[]>();
+  private stationBerths = new Map<string, Berth[]>();
   /** Platform berths per path; scheduled consists are drawn inside them (see berthShift). */
-  setBerths(berths: Map<string, Berth[]>) { this.berths = berths; }
+  setBerths(berths: Map<string, Berth[]>) { this.eastBerths = berths; this.mergeBerths(); }
+  /** Berths at ghost platforms (ghost-stations.ts stationBerths), kept beside the drawn stations'. */
+  setStationBerths(berths: Map<string, Berth[]>) { this.stationBerths = berths; this.mergeBerths(); }
+  private mergeBerths() {
+    this.berths = new Map(this.eastBerths);
+    for (const [k, v] of this.stationBerths) this.berths.set(k, [...(this.berths.get(k) ?? []), ...v]);
+  }
 
   constructor(alignments: Alignment[], private manifest: SceneManifest, private bounds: VData['bounds'],
     private colors: Map<string, string>, private clip: THREE.Plane[],
@@ -363,7 +371,8 @@ export class CityTrains {
       const xray = this.ghosts !== null && t.id === this.xrayId;
       // A train out of view draws no ghost, window or platforms (its draws would show nothing).
       this.viewSphere.center.set(x, -10, z).applyMatrix4(this.group.matrixWorld);
-      this.viewSphere.radius = pad + 60;
+      // The train and its track window's farthest reach, so a window in view keeps its train's ghosts.
+      this.viewSphere.radius = pad + TRACK_WINDOW.max + 30;
       const inView = xray || !this.view || this.view.intersectsSphere(this.viewSphere);
       // The consist's extent along its track, for its track window (dashes only where hidden).
       let ghostFrom = Infinity, ghostTo = -Infinity;

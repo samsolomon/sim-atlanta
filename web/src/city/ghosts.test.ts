@@ -239,7 +239,7 @@ describe('Ghost draw', () => {
 
 describe('Ghost platforms (Sam, 2026-11-28)', () => {
   const station = { slug: 's', name: 'S', level: 'L', lines: [], layout: 'combined' as const, centre: [300, 0] as [number, number],
-    bearing: 90, lengthM: 183, widthM: 17.2, depthM: 25, trackSpacingM: 8.7 };
+    bearing: 90, lengthM: 183, widthM: 17.2, depthM: 25, trackSpacingM: 8.7, stops: [] };
   function stationSetup() {
     const s = setup();
     // Fixtures place stations in scene metres: lon/lat are x/z for this projector.

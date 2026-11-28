@@ -8,6 +8,8 @@
  * drawn track and the cars at a portal never move. Ambient: no tier label (Key and About say so).
  */
 import { CAR_LENGTH } from '../vignette/cq400';
+import type { RoutesFile } from '../model/types';
+import type { Berth } from './trains';
 import type { Alignment } from '../vignette/world';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
 
@@ -29,6 +31,8 @@ export interface StationLevel {
   depthM: number | null;
   /** Mapped spacing of the two track centres at the platform (m), or null. */
   trackSpacingM: number | null;
+  /** GTFS stop ids served at this level. */
+  stops: string[];
 }
 
 type Research = {
@@ -39,6 +43,7 @@ type Research = {
       layout: { value: string };
       platform_length_m: { recommended: { value: number } };
       platform_width_m?: { value: number[] | null } | null;
+      gtfs_stops?: { id: string }[];
       depth_m?: { value: number | number[] | null } | null;
       geometry: { centre_lonlat: [number, number]; bearing_deg: number; osm_track_spacing_m?: number | null };
     }[];
@@ -61,6 +66,7 @@ export function deriveStations(research: Research): StationLevel[] {
         widthM: l.platform_width_m?.value?.[0] ?? null,
         depthM: depth == null ? null : Array.isArray(depth) ? depth.reduce((a, b) => a + b, 0) / depth.length : depth,
         trackSpacingM: l.geometry.osm_track_spacing_m ?? null,
+        stops: (l.gtfs_stops ?? []).map(g => g.id),
       });
     }
   }
@@ -159,13 +165,15 @@ export function ghostProfile(al: Alignment, stations: readonly StationLevel[], p
     const k: [number, number][] = [];
     const inA = a + CAR_LENGTH, inE = e - CAR_LENGTH;
     if (inA >= inE) return { a, e, k };
-    k.push([inA, al.elev(inA)]);
+    // Level along each platform of known depth, clamped clear of the held zone at a mouth (Five
+    // Points' upper platform reaches almost to the Gulch mouth). A span with none keeps its profile.
+    const mid: [number, number][] = [];
     for (const p of placed) {
-      if (p.railY === null || p.s - p.half < inA || p.s + p.half > inE) continue;
-      // Level along the platform; a shallower held mouth never pulls a platform up.
-      k.push([p.s - p.half, p.railY], [p.s + p.half, p.railY]);
+      if (p.railY === null) continue;
+      const p0 = Math.max(p.s - p.half, inA + 10), p1 = Math.min(p.s + p.half, inE - 10);
+      if (p1 > p0) mid.push([p0, p.railY], [p1, p.railY]);
     }
-    k.push([inE, al.elev(inE)]);
+    if (mid.length) k.push([inA, al.elev(inA)], ...mid, [inE, al.elev(inE)]);
     return { a, e, k };
   });
   const into = (s: number) => {
@@ -200,4 +208,45 @@ export function ghostProfile(al: Alignment, stations: readonly StationLevel[], p
       return MARTA_TRACK_OFFSET + spread * held;
     },
   };
+}
+
+/** Nearest s on a path to a scene point (as east-rail.ts, which loads with the east area). */
+function sOnPath(path: RoutesFile['paths'][number], project: (lon: number, lat: number) => [number, number], [x, z]: [number, number]) {
+  let best = { d: Infinity, s: 0 };
+  for (let i = 0; i + 1 < path.cum.length; i++) {
+    const [ax, az] = project(path.coords[2 * i], path.coords[2 * i + 1]);
+    const [bx, bz] = project(path.coords[2 * i + 2], path.coords[2 * i + 3]);
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    if (!l2) continue;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2));
+    const d = Math.hypot(ax + t * dx - x, az + t * dz - z);
+    if (d < best.d) best = { d, s: path.cum[i] + t * (path.cum[i + 1] - path.cum[i]) };
+  }
+  return best;
+}
+
+/**
+ * Berths at ghost platforms (trains.ts berthShift): where the timetable stops each path's trains at a
+ * station whose mapped platform lies apart from the GTFS stop (Peachtree Center's stop is about 150 m
+ * south of its platform's centre), a scheduled consist is drawn inside the platform. Timetable
+ * positions only; live ones are drawn as reported.
+ */
+export function stationBerths(rf: Pick<RoutesFile, 'paths'>, project: (lon: number, lat: number) => [number, number],
+  stations: readonly StationLevel[], stopDistances: (pathId: string, stopId: string) => number[]) {
+  const out = new Map<string, Berth[]>();
+  for (const path of rf.paths) {
+    for (const st of stations) {
+      if (!st.stops.length) continue;
+      const [cx, cz] = project(st.centre[0], st.centre[1]);
+      const b = st.bearing * Math.PI / 180, ax = Math.sin(b) * st.lengthM / 2, az = -Math.cos(b) * st.lengthM / 2;
+      const e0 = sOnPath(path, project, [cx - ax, cz - az]), e1 = sOnPath(path, project, [cx + ax, cz + az]);
+      if (e0.d > 20 || e1.d > 20) continue;
+      const p0 = Math.min(e0.s, e1.s), p1 = Math.max(e0.s, e1.s);
+      if (p1 - p0 < 100) continue;
+      const at = st.stops.flatMap(id => stopDistances(path.id, id)).filter(s => s > p0 - 250 && s < p1 + 250);
+      if (!at.length) continue;
+      out.set(path.id, [...(out.get(path.id) ?? []), ...at.map(stopS => ({ stopS, p0, p1 }))]);
+    }
+  }
+  return out;
 }

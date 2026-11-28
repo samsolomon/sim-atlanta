@@ -78,7 +78,7 @@ import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
-import type { StationLevel } from './ghost-stations';
+import { stationBerths, type StationLevel } from './ghost-stations';
 import undergroundStations from './fixtures/underground-stations.json';
 import { xrayTarget } from './xray';
 import { MODE_COLOR } from '../map/layers';
@@ -1013,7 +1013,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     scene.add(ghosts.group);
     trains.ghosts = ghosts;
     // `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated depth, for A/B runs.
-    if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) trains.setStations(undergroundStations as StationLevel[]);
+    if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) {
+      trains.setStations(undergroundStations as StationLevel[]);
+      if (options.stopDistances) trains.setStationBerths(stationBerths(rf, makeProjector(manifest.origin), undergroundStations as StationLevel[], options.stopDistances));
+    }
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);
   }

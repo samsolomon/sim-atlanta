@@ -4,7 +4,7 @@ import { Line } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
 import { CAR_LENGTH } from '../vignette/cq400';
 import fixture from './fixtures/underground-stations.json';
-import { deriveStations, ghostProfile, hiddenSpans, ISLAND_MIN_SPACING, type StationLevel } from './ghost-stations';
+import { deriveStations, ghostProfile, hiddenSpans, ISLAND_MIN_SPACING, stationBerths, type StationLevel } from './ghost-stations';
 
 describe('Ghost stations', () => {
   it('keeps the fixture in step with docs/underground-stations.json', () => {
@@ -20,7 +20,7 @@ describe('Ghost stations', () => {
   const hidden = (s: number) => s >= 0 && s <= line.length && !al.openToSky(s);
   const project = (lon: number, lat: number): [number, number] => [lon, lat]; // fixtures in scene metres
   const station = (o: Partial<StationLevel>): StationLevel => ({ slug: 's', name: 'S', level: 'L', lines: [], layout: 'island', centre: [100, 0],
-    bearing: 90, lengthM: 183, widthM: null, depthM: 25, trackSpacingM: 9, ...o });
+    bearing: 90, lengthM: 183, widthM: null, depthM: 25, trackSpacingM: 9, stops: [], ...o });
 
   it('finds its hidden spans', () => {
     expect(hiddenSpans(al, hidden)).toEqual([[400, 1000]]);
@@ -58,5 +58,27 @@ describe('Ghost stations', () => {
     expect(unknown.elev(700)).toBe(-10);
     // A shallower estimate never lifts the track above City's profile.
     expect(ghostProfile(al, [station({ depthM: 4 })], project, hidden).elev(700)).toBe(-10);
+  });
+
+  it('leaves a tunnel with no station of known depth exactly as drawn (and with stations off)', () => {
+    // Held ends at −20 and a shallower middle: no knots may pull the middle down.
+    const bowl = { line, elev: (s: number) => (s < 400 || s > 1000 ? 0 : s < 450 || s > 950 ? -20 : -10), openToSky: al.openToSky };
+    for (const list of [[], [station({ depthM: null })]]) {
+      const p = ghostProfile(bowl, list, project, hidden);
+      for (const s of [500, 700, 900]) expect(p.elev(s)).toBe(bowl.elev(s));
+    }
+  });
+
+  it('keeps a platform that reaches almost to a mouth, level clear of the held zone', () => {
+    const p = ghostProfile(al, [station({ centre: [-100, 0], depthM: 20 })], project, hidden); // s 409–591, mouth at 400
+    expect(p.elev(500)).toBeCloseTo(-20);
+    expect(p.elev(410)).toBe(al.elev(410));
+  });
+
+  it('berths scheduled trains inside a platform the GTFS stop lies beyond', () => {
+    // A path along x (s = x + 600), a stop 150 m south of a 183 m platform centred at x = 100.
+    const path = { id: 'p', routeId: 'r', coords: [-600, 0, 600, 0], cum: [0, 1200] } as never;
+    const berths = stationBerths({ paths: [path] }, project, [station({ stops: ['stop'] })], (_p, id) => (id === 'stop' ? [850] : []));
+    expect(berths.get('p')).toEqual([{ stopS: 850, p0: expect.closeTo(608.5, 3), p1: expect.closeTo(791.5, 3) }]);
   });
 });
