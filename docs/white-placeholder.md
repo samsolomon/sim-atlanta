@@ -163,9 +163,10 @@ coloured far-board boxes. Code: `city/far-board.ts` (`setWhiteFar`), `terrain/mo
 - **Night.** The same lifted blue as the loading placeholder. The far boxes' lit windows (#613) are gone,
   and landmark lights stay. Cream ink applies inside far-white areas, as it does in loading ones (`rects`).
   At 15 km and beyond, ink lines are under a pixel, so landmark lines turning cream there doesn't read.
-- **Where it shows.** The phone's default open view frames the full board, at 21–25 km on the A16, so every
-  area is far there. Option B changes the phone's default look, not only zoom-out. Every view closer than
-  15 km is unchanged.
+- **Where it shows.** "Show full board" frames the board at 21–25 km on a phone, so every area is far, and the
+  board reads as the white miniature with coloured landmarks. Sam kept that, and on 2026-11-28 City stopped
+  opening there. It opens on a curated landmark shot instead (`city/opening-shots.ts`, `docs/perf.md`), well
+  inside 15 km. `?open=board` keeps the old opening. Every view closer than 15 km is unchanged.
 - **Off.** `?perf&whitefar=off` keeps the coloured boxes (the A/B side). With `?perf&placeholder=off` there
   is no white, so the boxes stay as well.
 
