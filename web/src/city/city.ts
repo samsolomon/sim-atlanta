@@ -398,6 +398,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     toNear: () => placeholder?.far(id, false),
   };
   type FarFormArea = { setFarForm?: (form: FarForm | null) => void };
+  /** Settles once the placeholder has joined the scene, or is known not to (no file, disposed). */
+  let placeholderSettled: () => void = () => {};
+  const placeholderAttached = new Promise<void>(r => { placeholderSettled = r; });
+  void placeholderLoad.then(p => { if (!p) placeholderSettled(); });
   let cityDisposed = false;
   const markRects = new Float32Array(16 * 4);
   // With the south band, which draws the Capitol tunnel, downtown's edge of its north-east
@@ -2625,7 +2629,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // White as the far form: downtown isn't in the placeholder file (it's built before any frame),
     // so its white masses come from its own far boxes, fitted now, a few ms a frame. Without the
     // file it builds its coloured far boxes as before.
-    await placeholderLoad;
+    await placeholderAttached;
     if (!isWhiteFar() || !placeholder) await terrain.buildFar();
     else {
       const boxes = await terrain.buildFarBoxes();
@@ -2699,7 +2703,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The placeholder joins before the first frame when its file is in (it loads beside the board's
   // build), so the opening's white still holds it.
   const attachPlaceholder = (loaded: Awaited<typeof placeholderLoad>, late: boolean) => {
-    if (!loaded || options.signal?.aborted || cityDisposed) return;
+    if (!loaded || options.signal?.aborted || cityDisposed) { placeholderSettled(); return; }
     const p = placeholder = loaded.m.createPlaceholder(loaded.data, {
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       // A dissolve that ends (or an area shown again) changes what casts shadows: redraw Low's
@@ -2716,6 +2720,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     scene.add(p.group);
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
+    placeholderSettled();
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);

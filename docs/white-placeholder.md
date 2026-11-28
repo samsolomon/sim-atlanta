@@ -146,8 +146,9 @@ coloured far-board boxes. Code: `city/far-board.ts` (`setWhiteFar`), `terrain/mo
   because the area's real ground, roads, rail and trees are loaded. Landmarks keep their own far forms (the
   landmark batch's far versions), in colour. Sam knows them by silhouette and colour.
 - **The file.** The bake now writes each area's generic masses first and its landmark masses last, each
-  shuffled on its own, and stores the landmark count in the header (`landmarks`). If a file has no count,
-  white can't stand in (`canFar` is false), and that area's buildings stay near.
+  shuffled on its own, and stores the landmark count in the header (`landmarks`). White turns on only once
+  the file has arrived with counts for every area. Areas built before then keep coloured far boxes for the
+  session, and so does every area if the file fails or is old.
 - **Freed, not hidden.** Coloured far boxes are never fitted or meshed for mosaic areas, and the per-building
   box fit (about a third of a generic building build) is skipped. That frees the far meshes' 8.8 MB of Low
   geometry at the default view (9.4 MB with R16).

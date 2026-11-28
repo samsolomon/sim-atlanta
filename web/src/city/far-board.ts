@@ -74,8 +74,10 @@ export const FAR_LANDMARKS = (() => {
  * White as the far form (Low; Sam's option B, 2026-11-28; docs/white-placeholder.md): beyond
  * FAR_BUILDINGS_M an area's generic buildings and houses draw as its white study model (the
  * placeholder's masses) instead of coloured far-board boxes, which are never built, so their
- * geometry is never held. Landmarks keep their own far forms, in colour. City turns it on before
- * any area builds, for the mosaic on Low; off everywhere else (the bake, tests, other views).
+ * geometry is never held. Landmarks keep their own far forms, in colour. City turns it on for the
+ * mosaic on Low once the placeholder file has arrived with landmark counts: areas built after that
+ * skip their boxes, and one built before keeps coloured boxes for the session. Off everywhere else
+ * (the bake, tests, other views).
  * `?perf&whitefar=off` keeps the coloured boxes, for A/B runs.
  */
 export const whiteFarSwitchOff = (() => {
