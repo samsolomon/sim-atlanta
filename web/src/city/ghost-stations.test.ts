@@ -4,6 +4,7 @@ import { Line } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
 import { CAR_LENGTH } from '../vignette/cq400';
 import fixture from './fixtures/underground-stations.json';
+import { berthShift } from './trains';
 import { deriveStations, ghostProfile, hiddenSpans, ISLAND_MIN_SPACING, stationBerths, type StationLevel } from './ghost-stations';
 
 describe('Ghost stations', () => {
@@ -80,5 +81,12 @@ describe('Ghost stations', () => {
     const path = { id: 'p', routeId: 'r', coords: [-600, 0, 600, 0], cum: [0, 1200] } as never;
     const berths = stationBerths({ paths: [path] }, project, [station({ stops: ['stop'] })], (_p, id) => (id === 'stop' ? [850] : []));
     expect(berths.get('p')).toEqual([{ stopS: 850, p0: expect.closeTo(608.5, 3), p1: expect.closeTo(791.5, 3) }]);
+    // A 139 m berth never draws the train backward while the timetable advances.
+    let prev = -Infinity;
+    for (let s = 400; s <= 1300; s += 0.5) {
+      const drawn = s + berthShift(s, 6 * 23.8, berths.get('p'));
+      expect(drawn, `at ${s}`).toBeGreaterThanOrEqual(prev - 1e-9);
+      prev = drawn;
+    }
   });
 });

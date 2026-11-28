@@ -22,21 +22,26 @@ export const BERTH_REACH = 200;
 
 /**
  * How far (path metres, + = forward in travel) to draw a scheduled consist so it berths inside
- * the platform. The timetable position is unchanged. The shift is 0 beyond BERTH_REACH and full at
+ * the platform. The timetable position is unchanged. The shift is 0 beyond its reach and full at
  * the stop, so a moving train never jumps or stops early. It moves the consist only far enough to
- * fit; a consist longer than the platform is centred on it.
+ * fit; a consist longer than the platform is centred on it. The reach is BERTH_REACH, or twice the
+ * shift where the platform lies far from the stop (Peachtree Center's ghost platform), so
+ * the drawn train never moves backward while the timetable advances (slope at most 0.75).
  */
 export function berthShift(s: number, lengthM: number, berths: readonly Berth[] | undefined): number {
   if (!berths?.length) return 0;
-  let best: Berth | undefined;
-  for (const b of berths) if (Math.abs(s - b.stopS) < BERTH_REACH && (!best || Math.abs(s - b.stopS) < Math.abs(s - best.stopS))) best = b;
-  if (!best) return 0;
   const half = lengthM / 2;
-  const target = lengthM > best.p1 - best.p0 ? (best.p0 + best.p1) / 2
-    : Math.min(Math.max(best.stopS, best.p0 + half), best.p1 - half);
-  const t = 1 - Math.abs(s - best.stopS) / BERTH_REACH;
+  let best: { d: number; shift: number; reach: number } | undefined;
+  for (const b of berths) {
+    const target = lengthM > b.p1 - b.p0 ? (b.p0 + b.p1) / 2 : Math.min(Math.max(b.stopS, b.p0 + half), b.p1 - half);
+    const shift = target - b.stopS, reach = Math.max(BERTH_REACH, 2 * Math.abs(shift));
+    const d = Math.abs(s - b.stopS);
+    if (d < reach && (!best || d < best.d)) best = { d, shift, reach };
+  }
+  if (!best) return 0;
+  const t = 1 - best.d / best.reach;
   const w = t * t * (3 - 2 * t); // smoothstep: no kink where the shift begins
-  return w * (target - best.stopS);
+  return w * best.shift;
 }
 const SNAP = 18;
 
