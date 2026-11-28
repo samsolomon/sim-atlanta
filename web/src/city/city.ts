@@ -972,7 +972,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   scene.add(rolloutBatch.group);
   if (terrain && transport) scene.add(terrain.group, transport.group);
   // Every board's bridge supports, as one instanced mesh (terrain/piers.ts).
-  const piers = createPierMesh();
+  const lampPosts = world.group.getObjectByName('Street lamp posts') as THREE.InstancedMesh | undefined;
+  const piers = createPierMesh(lampPosts?.material as THREE.Material | undefined);
   scene.add(piers.group);
   if (cut && grid) scene.add(cutFloor(grid));
   // Trim content to the board, retaining the ground, cut edge and walnut lip.

@@ -141,9 +141,19 @@ export function clearPiers(owner: object) { if (boards.delete(owner)) for (const
  * The City-level support mesh: every registered support as one InstancedMesh of a unit box. It
  * refits whenever a board registers or drops its supports. Call dispose() when City goes.
  */
-export function createPierMesh() {
+export function createPierMesh(template?: THREE.Material) {
   const geometry = new THREE.BoxGeometry(1, 1, 1);
-  let mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ color: PAL.concreteDark }), 1);
+  // A clone of an existing instanced material (the street lamp posts') keeps every setting that
+  // keys a shader program, clipping included, so the supports compile nothing new; only the
+  // colour (a uniform) changes.
+  const material = (template?.clone() as THREE.MeshLambertMaterial | undefined) ?? new THREE.MeshLambertMaterial();
+  material.color = new THREE.Color(PAL.concreteDark);
+  // City clips its scenery to the board with four planes (city.ts clipScenery), and every
+  // instanced program it compiles carries them. Four planes that clip nothing give the supports
+  // the same program key (and shadow-depth key) instead of a new pair.
+  material.clippingPlanes = [0, 1, 2, 3].map(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+  material.clipShadows = true;
+  let mesh = new THREE.InstancedMesh(geometry, material, 1);
   const group = new THREE.Group();
   group.name = 'Bridge supports';
   const refit = () => {
