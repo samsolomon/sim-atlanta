@@ -369,6 +369,19 @@ export class CityTrains {
   }
 
   /** The x-rayed train's centreline: each car's ends at mid-height, in world space. */
+  /** A car's ghost pose on its alignment's profile (track-local), a fresh matrix. */
+  private profilePose(al: Alignment, sc: number, dir: number, rear: boolean) {
+    const prof = this.profile(al), p = al.line.at(sc), q = al.line.at(sc + dir * 4);
+    const goff = dir * prof.half(sc), goff2 = dir * prof.half(sc + dir * 4);
+    this.ghostPos.set(p.x - p.nx * goff, prof.elev(sc) + 0.55, p.z - p.nz * goff);
+    this.direction.set(q.x - q.nx * goff2, prof.elev(sc + dir * 4) + 0.55, q.z - q.nz * goff2);
+    this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.direction, this.ghostPos, THREE.Object3D.DEFAULT_UP));
+    if (rear) this.ghostQuat.multiply(CityTrains.TURN);
+    return this.orientation.compose(this.ghostPos, this.ghostQuat, CityTrains.ONE).clone();
+  }
+  /** Dev only: when set, each frame's ghost-only car poses (world) by train. */
+  devPoses: Map<string, { i: number; m: THREE.Matrix4; cover: string | null }[]> | null = null;
+
   private xrayPoint(local: THREE.Matrix4) {
     pushCarEnds(this.xrayPoints, this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, local), CAR_LENGTH / 2, 1.9);
   }
@@ -506,6 +519,7 @@ export class CityTrains {
     this.frameTrack.length = this.frameTrackKey.length = 0;
     this.ghostedRoutes.clear();
     this.strongRoutes.clear();
+    this.devPoses?.clear();
     this.framePlatforms.length = this.framePlatformKey.length = 0;
     if (this.ghosts) {
       this.group.updateWorldMatrix(true, false);
@@ -604,6 +618,12 @@ export class CityTrains {
         }
         const drawn = !(al as { ghostOnly?: boolean }).ghostOnly && carInDaylight(al, sc);
         const cover = this.ghosts ? carCover(al, sc) : null;
+        // Dev: every ghost-only car's profile pose, hidden or not (the portal seam check).
+        if (this.devPoses && (al as { ghostOnly?: boolean }).ghostOnly) {
+          let list = this.devPoses.get(t.id);
+          if (!list) this.devPoses.set(t.id, list = []);
+          list.push({ i, m: this.profilePose(al, sc, dir, i >= units / 2).premultiply(this.group.matrixWorld), cover: cover?.kind ?? null });
+        }
         if (!drawn && !(cover && cover.kind !== 'open')) continue;
         const p = al.line.at(sc);
         const off = dir * MARTA_TRACK_OFFSET;
@@ -620,14 +640,8 @@ export class CityTrains {
           // The ghost rides its alignment's estimated profile: deeper toward a station, parted at an
           // island. Both are held for a car length inside every mouth, so a straddling car's ghost
           // half keeps the drawn car's pose.
-          const prof = this.profile(al);
-          const goff = dir * prof.half(sc), gq = sc + dir * 4, goff2 = dir * prof.half(gq);
-          const gy = prof.elev(sc);
-          this.ghostPos.set(p.x - p.nx * goff, gy + 0.55, p.z - p.nz * goff);
-          this.direction.set(q.x - q.nx * goff2, prof.elev(gq) + 0.55, q.z - q.nz * goff2);
-          this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.direction, this.ghostPos, THREE.Object3D.DEFAULT_UP));
-          if (i >= units / 2) this.ghostQuat.multiply(CityTrains.TURN);
-          const local = this.orientation.compose(this.ghostPos, this.ghostQuat, CityTrains.ONE).clone();
+          const gy = this.profile(al).elev(sc);
+          const local = this.profilePose(al, sc, dir, i >= units / 2);
           // Back to the drawn car's pose for the car itself, below.
           this.ghostPos.set(cx, al.elev(sc) + 0.55, cz);
           this.direction.set(q.x - q.nx * off, al.elev(sc + dir * 4) + 0.55, q.z - q.nz * off);
