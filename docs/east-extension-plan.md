@@ -36,6 +36,8 @@ optional Lake Claire column (dashed). [SVG](log/east-extension/extent.svg).*
 
 ## 1. Extent
 
+Decided 2026-11-28 (Sam): keep it square. Block B runs to x 5400 like A, so the east is one rectangle, x 1800…5400, z −6500…1500, 29.6 km² with the I-20 strip. The Lake Claire column is still open. Order: road kit, bridges, the I-20/Connector junction and a south band below I-20 all come before the east.
+
 Scene metres are measured from Five Points (lon −84.3916, lat 33.7539). x points east and z
 points south.
 
