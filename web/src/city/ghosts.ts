@@ -261,7 +261,7 @@ export class CityGhosts {
     return this.batch('platforms', () => this.platformSource, clip, cap, false);
   }
 
-  /** The track window's dashes. */
+  /** Ghost route dashes (a ghosted line's whole underground track). */
   track(clip: THREE.Plane[], cap = 2048) {
     return this.batch('track', () => this.trackSource, clip, cap, false);
   }
