@@ -130,6 +130,8 @@ export function simplify3(pts: number[][], tol: number): number[] {
 /** A branch deck's height fades from its owner's back to its own survey over this distance past
  * the end of a merge or diverge zone, metres. */
 export const ZONE_FADE_M = 40;
+/** Two decks meeting at a node close a lip between them over this length each, metres. */
+export const JOINT_BLEND_M = 15;
 /** Length of the vertical curve that rounds each grade break of an inferred deck, metres. */
 export const VERTICAL_CURVE_M = 20;
 /**
@@ -599,6 +601,22 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
+    // Lifts at this deck's two ends that close a lip with a profiled deck sharing that end node.
+    const jointLift = [0, 0];
+    if (bridge && use === 'road' && profile) {
+      [start, end].forEach((p, k) => {
+        const mine = levelOf(run, p[0], p[1]);
+        if (mine === null) return;
+        for (const o of data!.roads) {
+          if (o === owner || o === run || o.kind !== 'bridge' || !o.deckNavd88M) continue;
+          if (![o.pts[0], o.pts.at(-1)!].some(q => q[0] === p[0] && q[1] === p[1])) continue;
+          const theirs = levelOf(o, p[0], p[1]);
+          if (theirs === null) continue;
+          const d = theirs - mine;
+          if (Math.abs(d) > 0.02 && Math.abs(d) < 1.5) { jointLift[k] = d / 2; break; }
+        }
+      });
+    }
     // Merge and diverge zones on this deck: the ribbon stations of rows sharing an edge.
     const at0r = ribbon ? alongOn(ribbon, start).s : 0;
     const zoneRows = ribbon && profile ? ribbon.rows.filter(r => r.joined?.inner === 'none' || r.joined?.outer === 'none').map(r => r.s) : [];
@@ -721,6 +739,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               const bare = groundAt(x,z);
               if (bare !== null) y = Math.max(bare, bare + weight * (y - bare));
             }
+            // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
+            // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
+            y += jointLift[0] * Math.max(0, 1 - s / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - s) / JOINT_BLEND_M);
             // One surface owner on decks (Sam, A5): in a merge or diverge zone a branch deck takes
             // its owner's drawn level, fading back to its own survey over ZONE_FADE_M past the nose.
             const w = zoneWeight(s);
