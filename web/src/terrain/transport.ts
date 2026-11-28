@@ -107,6 +107,66 @@ export function createSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
  * shared builders in the same order either way, so the geometry, vertex order and far prefix are
  * identical (terrain/sliced-build.test.ts fingerprints them).
  */
+/** Douglas–Peucker on 3D points: the indices to keep so no dropped point lies farther than tol
+ * from the chord between its kept neighbours. Ends always kept. */
+export function simplify3(pts: number[][], tol: number): number[] {
+  const keep = new Set([0, pts.length - 1]);
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    const [a, b] = [pts[i], pts[j]];
+    const ab = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], len2 = ab[0]**2 + ab[1]**2 + ab[2]**2 || 1;
+    let worst = -1, at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const p = pts[k], t = Math.max(0, Math.min(1, ((p[0]-a[0])*ab[0] + (p[1]-a[1])*ab[1] + (p[2]-a[2])*ab[2]) / len2));
+      const d = Math.hypot(p[0]-a[0]-ab[0]*t, p[1]-a[1]-ab[1]*t, p[2]-a[2]-ab[2]*t);
+      if (d > worst) { worst = d; at = k; }
+    }
+    if (worst > tol) { keep.add(at); stack.push([i, at], [at, j]); }
+  }
+  return [...keep].sort((x, y) => x - y);
+}
+
+/** A branch deck's height fades from its owner's back to its own survey over this distance past
+ * the end of a merge or diverge zone, metres. */
+export const ZONE_FADE_M = 40;
+/** Length of the vertical curve that rounds each grade break of an inferred deck, metres. */
+export const VERTICAL_CURVE_M = 20;
+/**
+ * A deck profile with no sag (bridge kit): the upper concave hull of the required heights
+ * (s, y), then a moving average over VERTICAL_CURVE_M that rounds each break. Ends keep their
+ * heights. Input sorted by s; returns the same stations.
+ */
+export function smoothDeckProfile(req: [number, number][]): [number, number][] {
+  const pts = req.filter((p, i) => i === 0 || p[0] > req[i - 1][0]);
+  if (pts.length < 3) return req;
+  const hull: [number, number][] = [];
+  for (const p of pts) {
+    while (hull.length >= 2) {
+      const [a, b] = [hull[hull.length - 2], hull[hull.length - 1]];
+      // Drop b when it lies on or below the chord a→p (keeps the upper, concave chain).
+      if ((b[1] - a[1]) * (p[0] - a[0]) <= (p[1] - a[1]) * (b[0] - a[0])) hull.pop(); else break;
+    }
+    hull.push(p);
+  }
+  const at = (s: number) => {
+    let k = 1;
+    while (k < hull.length - 1 && hull[k][0] < s) k++;
+    const [a, b] = [hull[k - 1], hull[k]];
+    return a[1] + (b[1] - a[1]) * (s - a[0]) / ((b[0] - a[0]) || 1);
+  };
+  const s0 = pts[0][0], s1 = pts.at(-1)![0];
+  // The average of a concave hull lies under it near each break: clearance wins there, so the
+  // profile never drops below what the deck must clear.
+  return req.map(([s, need]) => {
+    const half = Math.min(VERTICAL_CURVE_M / 2, s - s0, s1 - s);
+    if (half <= 0) return [s, Math.max(need, at(s))];
+    let sum = 0;
+    for (let k = 0; k <= 8; k++) sum += at(s - half + (2 * half * k) / 8);
+    return [s, Math.max(need, sum / 9)];
+  });
+}
+
 /** Which code path drew a road deck (bridge inventory, road-kit part 2). */
 export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted' | 'profiled' | 'inferred';
 /** Dev: every built board transport, for the bridge inventory (terrain/bridge-inventory.ts). */
@@ -527,38 +587,95 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           last = s;
         }
       }
+      // Bridge kit (road kit, bridges): an inferred deck is one smooth structure, never a copy of
+      // the ground's bumps. Its profile is the upper concave hull of what it must clear (straight
+      // grades, a crest or one grade, no sag), with each grade break rounded into a vertical curve.
+      if (bridge && use === 'road' && !profile && h0 != null && h1 != null && stations.length > 2)
+        for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number])))
+          inferred.set(st, y);
     }
     const roadTop: number[] = [];
     // An elevated shoulder carries a low concrete parapet except where the
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
-    function parapet(a: number[], b: number[], otherA: number[], otherB: number[]) {
-      const offset = (p: number[], other: number[], distance: number) => {
-        const length = Math.hypot(p[0]-other[0], p[2]-other[2]) || 1;
-        return [p[0]+distance*(p[0]-other[0])/length, p[1], p[2]+distance*(p[2]-other[2])/length];
-      };
+    // Merge and diverge zones on this deck: the ribbon stations of rows sharing an edge.
+    const at0r = ribbon ? alongOn(ribbon, start).s : 0;
+    const zoneRows = ribbon && profile ? ribbon.rows.filter(r => r.joined?.inner === 'none' || r.joined?.outer === 'none').map(r => r.s) : [];
+    function zoneWeight(s: number) {
+      if (!zoneRows.length) return 0;
+      const sr = at0r + s;
+      let d = Infinity;
+      for (const z of zoneRows) d = Math.min(d, Math.abs(z - sr));
+      return Math.max(0, 1 - Math.max(0, d - 4) / ZONE_FADE_M);
+    }
+    /** The owner deck's drawn height (NAVD88) at a point, for a branch in a zone. */
+    function ownerLevel(s: number, x: number, z: number) {
+      const sr = at0r + s;
+      for (const side of ['inner', 'outer'] as const) {
+        const sibling = joinedWith(ribbon!, sr, side) ?? joinedWith(ribbon!, zoneRows.reduce((b, q) => Math.abs(q - sr) < Math.abs(b - sr) ? q : b, zoneRows[0]), side);
+        if (!sibling || !decked(sibling, [x, z])) continue;
+        const near = (deckRuns.get(sibling) ?? []).map(q => nearestLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0];
+        if (near) return near.y;
+      }
+      return null;
+    }
+    // Parapets are decided per station segment, then drawn per closed run as one simplified
+    // polyline (bridge kit: continuous walls at a fraction of a quad per station).
+    const wallRuns: { pts: number[][]; others: number[][] }[] = [{ pts: [], others: [] }, { pts: [], others: [] }];
+    const offsetFrom = (p: number[], other: number[], distance: number) => {
+      const length = Math.hypot(p[0]-other[0], p[2]-other[2]) || 1;
+      return [p[0]+distance*(p[0]-other[0])/length, p[1], p[2]+distance*(p[2]-other[2])/length];
+    };
+    function flushWall(side: 0 | 1) {
+      const run = wallRuns[side];
+      if (run.pts.length >= 2) {
+        const keep = simplify3(run.pts, .02);
+        const up = ([x,y,z]: number[]) => [x,y+.85,z];
+        for (let k = 1; k < keep.length; k++) {
+          const i = keep[k - 1], j = keep[k];
+          const [a, b] = [run.pts[i], run.pts[j]];
+          const p = offsetFrom(a, run.others[i], -.28), q = offsetFrom(b, run.others[j], -.28);
+          structures.quad(a,b,up(b),up(a),PAL.concrete);
+          dropNext(2);
+          structures.quad(q,p,up(p),up(q),PAL.concrete);
+          structures.quad(up(a),up(b),up(q),up(p),PAL.concrete);
+        }
+      }
+      wallRuns[side] = { pts: [], others: [] };
+    }
+    function parapet(a: number[], b: number[], otherA: number[], otherB: number[], side: 0 | 1) {
+      const run_ = wallRuns[side];
+      const last = run_.pts.at(-1);
+      if (last && (Math.abs(last[0]-a[0]) > 1e-6 || Math.abs(last[1]-a[1]) > 1e-6 || Math.abs(last[2]-a[2]) > 1e-6)) flushWall(side);
+      // A wall stands only where the deck is elevated: at grade (an approach on its bank) the
+      // segment carries none.
+      const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
+      if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
+      // Never a wall between lanes still splitting (Sam, A5): along an edge a merge or diverge
+      // shares (joined rows), the wall starts only where the edges part, at the gore nose.
+      if (ribbon) {
+        const mid = alongOn(ribbon, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s;
+        if (joinedAt(ribbon, mid, side === 0 ? 'inner' : 'outer')) { flushWall(side); return; }
+      }
       // On one fused viaduct (sweet-auburn-transport.ts viaductSurfaces) the next
       // member's lanes start beyond both shoulders: striped separation, no barrier.
       // The deck's own lanes never open its parapet: where a shared edge has no shoulder (one
       // surface owner, connector-corridor) the inward probe lies on this deck's own lane.
       // A lane beside the deck opens the parapet only at the same level (road kit, primitive 1):
-      // a pushed sibling deck lying alongside a metre lower keeps the wall.
-      const opens = (x: number, z: number) => {
-        const level = levelOf(run, x, z);
+      // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
+      // level is its own drawn tread.
+      const opens = (x: number, z: number, y: number) => {
+        const level = levelOf(run, x, z) ?? y + sceneZero;
         for (const r of connectorLanesAt(x, z, .18, own)) if (sameLevel(r, x, z, level)) return true;
         return false;
       };
       for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
-        const p = offset(a, otherA, distance), q = offset(b, otherB, distance);
-        if (opens(p[0], p[2]) || opens(q[0], q[2]) || opens((p[0]+q[0])/2, (p[2]+q[2])/2)) return;
+        const p = offsetFrom(a, otherA, distance), q = offsetFrom(b, otherB, distance);
+        if (opens(p[0], p[2], a[1]) || opens(q[0], q[2], b[1]) || opens((p[0]+q[0])/2, (p[2]+q[2])/2, (a[1]+b[1])/2)) { flushWall(side); return; }
       }
-      const p = offset(a, otherA, -.28), q = offset(b, otherB, -.28);
-      const up = ([x,y,z]: number[]) => [x,y+.85,z];
-      structures.quad(a,b,up(b),up(a),PAL.concrete);
-      dropNext(2);
-      structures.quad(q,p,up(p),up(q),PAL.concrete);
-      structures.quad(up(a),up(b),up(q),up(p),PAL.concrete);
+      if (!run_.pts.length) { run_.pts.push(a); run_.others.push(otherA); }
+      run_.pts.push(b); run_.others.push(otherB);
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
       paint?: (s: number) => boolean) {
@@ -603,6 +720,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               const weight = weights[index] + (weights[index+1]-weights[index])*(vertex-index);
               const bare = groundAt(x,z);
               if (bare !== null) y = Math.max(bare, bare + weight * (y - bare));
+            }
+            // One surface owner on decks (Sam, A5): in a merge or diverge zone a branch deck takes
+            // its owner's drawn level, fading back to its own survey over ZONE_FADE_M past the nose.
+            const w = zoneWeight(s);
+            if (w > 0) {
+              const sy = ownerLevel(s, x, z);
+              if (sy !== null && Math.abs(sy - sceneZero - y) < 1.5) y += w * (sy - sceneZero - y);
             }
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
@@ -676,9 +800,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             }
           }
           if (depth) {
-            if (profile && ribbon && use === 'road') {
-              if (leftSide) parapet(a, d, b, c);
-              if (rightSide) parapet(b, c, a, d);
+            // Bridge kit: every elevated road deck carries continuous parapets (walks included).
+            if (bridge && use === 'road') {
+              if (leftSide) parapet(a, d, b, c, 0);
+              if (rightSide) parapet(b, c, a, d, 1);
             }
             // a, b sit at the previous station; c, d at this one.
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
@@ -698,6 +823,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         prev = section;
         lastS = s;
       }
+      flushWall(0);
+      flushWall(1);
       // A bedded quad stays flat over its carved bed, unless it reaches the board's edge
       // cells, which carve never moves (there only the drape can help).
       for (const [quads, draws] of pending) {

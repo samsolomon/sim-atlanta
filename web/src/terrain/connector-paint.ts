@@ -241,6 +241,16 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     ctx.lineDashOffset = phase + (east || phase ? rows[0].s : 0);
     ctx.stroke();
   }
+  /** A dashed lane line at a per-row position (fraction across), drawn over the rows that have one. */
+  function strokeAt(rows: Section[], at: (row: Section) => number | null) {
+    let run: P2[] = [];
+    const flush = () => {
+      if (run.length > 1) { path(ctx, run); ctx.strokeStyle = PAL.lineWhite; ctx.lineWidth = Math.max(0.24, texelM * 0.65); ctx.setLineDash([3, 9]); ctx.lineDashOffset = 0; ctx.stroke(); }
+      run = [];
+    };
+    for (const row of rows) { const f = at(row); if (f === null) flush(); else run.push(stripePoint(row, f)); }
+    flush();
+  }
   ctx.save();
   // Paint shoulders first so a joining pavement always owns its travel surface.
   for (const rows of connectorMedians(city, visible)) {
@@ -279,6 +289,20 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
         else stroke(run.rows, i, r.lanes, true, i === 0 && !r.link ? '#dfba6d' : PAL.lineWhite, phase);
       }
     }
+  // Lane tapers (connector-corridor TAPER_M): an edge add's lane line runs straight from the edge
+  // that opens; a split's lane line starts in the middle once there is room for two lanes.
+  for (const { rows } of visible) {
+    if (!rows.some(r => r.added)) continue;
+    const width = (r: Section) => Math.hypot(r.outer[0] - r.inner[0], r.outer[1] - r.inner[1]);
+    strokeAt(rows, row => {
+      const a = row.added;
+      if (!a) return null;
+      if (a.split) return width(row) >= 6 ? 0.5 : null;
+      const m = a.outer ?? a.inner ?? 0;
+      if (m < 0.3) return null;
+      return a.outer !== undefined ? 1 - m / width(row) : m / width(row);
+    });
+  }
   // Gores: chevrons in the wedge where a merge or diverge's edges part, up to a lane apart.
   const onBoard = new Set(visible.map(v => v.r));
   const painted = new Set<string>();

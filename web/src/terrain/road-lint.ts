@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ribbons, type Ribbon, type Section } from './connector-corridor';
+import { ribbons, taperedJoints, type Ribbon, type Section } from './connector-corridor';
 
 /**
  * Road-kit lint (docs/road-kit.md): counts the violations of the road primitives in the
@@ -27,6 +27,9 @@ export interface LintBoard {
 export const TREAD_COLORS = { road: ['#54565d', '#5d5f66'], walk: ['#d9d3c7', '#e6e2d6'] } as const;
 /** Parapet and fascia concrete (PAL.concrete). */
 export const PARAPET_COLOR = '#c9c4b9';
+/** Other walls that read as parapets: 17th Street's edge barriers (seventeenth-street.ts) and the
+ * junction decks' parapets (junction-decks.ts). */
+export const WALL_COLORS = [PARAPET_COLOR, '#ad9f89', '#c7bda9', '#9e978b'] as const;
 
 /** Meshes that carry raised road or walk treads. Anything else (landmarks, buildings) is skipped. */
 export const STRUCTURE = /Decks and embedded rails|bridge approaches|17th Street Bridge|ramp tread|concrete tread/i;
@@ -202,7 +205,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   const boardAt = (x: number, z: number) => boards.find(b => x >= b.bounds.minX && x < b.bounds.maxX && z >= b.bounds.minZ && z < b.bounds.maxZ);
   const tint = new THREE.Color();
   const palette = (hexes: readonly string[]) => hexes.map(h => new THREE.Color(h));
-  const roadC = palette(TREAD_COLORS.road), walkC = palette(TREAD_COLORS.walk), parapetC = new THREE.Color(PARAPET_COLOR);
+  const roadC = palette(TREAD_COLORS.road), walkC = palette(TREAD_COLORS.walk), wallC = palette(WALL_COLORS);
   const near = (c: THREE.Color) => Math.abs(c.r - tint.r) + Math.abs(c.g - tint.g) + Math.abs(c.b - tint.b) < 0.02;
   const skip = new Set<THREE.Object3D>(boards.flatMap(b => b.terrain));
 
@@ -249,7 +252,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       let kind: Kind | null = approach ? 0 : null;
       if (col) {
         tint.fromBufferAttribute(col, ia);
-        if (near(parapetC)) {
+        if (wallC.some(near)) {
           const top = Math.max(a.y, b.y, c.y);
           const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x), minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z);
           for (let i = Math.floor(minX / cell); i * cell <= maxX + cell; i++)
@@ -387,7 +390,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     if (!bd) continue;
     const s = out[bd.id];
     const lanesIn = jt.incoming.reduce((n, r) => n + r.lanes, 0), lanesOut = jt.outgoing.reduce((n, r) => n + r.lanes, 0);
-    if (jt.incoming.length === 1 && jt.outgoing.length === 1) { if (lanesIn !== lanesOut) s.abruptLaneSteps++; continue; }
+    if (jt.incoming.length === 1 && jt.outgoing.length === 1) { if (lanesIn !== lanesOut && !taperedJoints.has(id)) s.abruptLaneSteps++; continue; }
     if (lanesIn !== lanesOut) s.unbalancedJoints++;
     if (!o.gores?.has(id)) s.goresMissing++;
   }

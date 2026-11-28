@@ -29,6 +29,13 @@ export interface Section {
    * the surface there: a shared option lane before the gore opens. Paint and deck treads stop
    * at the owner's edge (paintedSection); traffic keeps the whole section. */
   covered?: { inner?: number; outer?: number };
+  /** A lane add or drop taper (road kit, primitive 4): metres of this section, at that edge, that
+   * are the lane still opening (an edge add), or `split` where one lane widens into two from the
+   * middle. Paint draws the opening lane's line from it. */
+  added?: { inner?: number; outer?: number; split?: boolean };
+  /** On a taper row, the section before widening: traffic keeps driving its own lane there
+   * (connector-traffic-routes.ts); only the pavement widens. */
+  lanes?: { inner: P2; outer: P2 };
 }
 type End = { ribbon: Ribbon; start: boolean; offset: number };
 type Joint = { incoming: End[]; outgoing: End[] };
@@ -661,6 +668,75 @@ for (const joint of joints.values()) {
   const a = into.rows.at(-1)!, b = from.rows[0];
   if (!pushed.has(a) && !pushed.has(b)) continue;
   for (const k of ['inner', 'outer'] as const) a[k] = b[k] = mix(a[k], b[k], 0.5);
+}
+
+/**
+ * Lane add and drop tapers (road kit, primitives 3 and 4; Sam's S3 and E2). Where one way
+ * continues with a different lane count and nothing else joins, the narrower piece widens over
+ * its last (or first) TAPER_M to the wider piece's full width, so the pavement and any deck are
+ * full width at the joint and never step. Which pattern, from the data: an edge that stays put
+ * means a lane added on the other side (its lane line starts from that edge and runs straight
+ * while the edge line follows the widening pavement); both edges moving means one lane splitting
+ * into two from the middle (Sam's preferred E2 pattern, the default).
+ */
+export const TAPER_M = 25;
+/** Whether a plan point lies more than 0.3 m inside another ribbon's section. */
+function insideOther(p: P2, mine: Ribbon[]) {
+  for (const r of index.at(p[0], p[1])) {
+    if (mine.includes(r) || r.kind === 'tunnel') continue;
+    const along = alongOn(r, p);
+    if (along.distance > 40 || along.s <= 0 || along.s >= r.line.length) continue;
+    const row = sectionAt(r, along.s);
+    const ux = row.outer[0] - row.inner[0], uz = row.outer[1] - row.inner[1], w = Math.hypot(ux, uz) || 1;
+    const f = ((p[0] - row.inner[0]) * ux + (p[1] - row.inner[1]) * uz) / (w * w);
+    const off = Math.abs(((p[0] - row.inner[0]) * uz - (p[1] - row.inner[1]) * ux) / w);
+    if (off < 2 && f * w > 0.1 && (1 - f) * w > 0.1) return true;
+  }
+  return false;
+}
+/** Joints ("x,z") that carry a taper (the lint's abrupt lane steps skip them). */
+export const taperedJoints = new Set<string>();
+for (const [key, joint] of joints) {
+  if (joint.incoming.length !== 1 || joint.outgoing.length !== 1) continue;
+  const into = joint.incoming[0].ribbon, from = joint.outgoing[0].ribbon;
+  if (into.lanes === from.lanes || into.kind === 'tunnel' || from.kind === 'tunnel') continue;
+  // One road continuing, not a hairpin: the two pieces head within 45 degrees of each other.
+  const tIn = into.line.at(into.line.length - 0.1), tOut = from.line.at(0.1);
+  if (tIn.dx * tOut.dx + tIn.dz * tOut.dz < Math.SQRT1_2) continue;
+  const adding = into.lanes < from.lanes;
+  const narrow = adding ? into : from, wide = adding ? from : into;
+  const nEnd = adding ? narrow.rows.at(-1)! : narrow.rows[0], wEnd = adding ? wide.rows[0] : wide.rows.at(-1)!;
+  const dIn: P2 = [wEnd.inner[0] - nEnd.inner[0], wEnd.inner[1] - nEnd.inner[1]];
+  const dOut: P2 = [wEnd.outer[0] - nEnd.outer[0], wEnd.outer[1] - nEnd.outer[1]];
+  const gapIn = Math.hypot(...dIn), gapOut = Math.hypot(...dOut);
+  if (gapIn + gapOut < 0.5) continue;
+  const side = gapIn < 0.5 && gapOut > 1 ? 'outer' : gapOut < 0.5 && gapIn > 1 ? 'inner' : 'split';
+  // A piece tapers once, over its own length: a short piece between two lane changes keeps its steps.
+  if (narrow.line.length < 1.5 * TAPER_M || narrow.rows.some(r => r.lanes)) continue;
+  const L = TAPER_M;
+  const toJoint = (row: Section) => adding ? narrow.line.length - row.s : row.s;
+  if (narrow.rows.some(r => toJoint(r) < L && fixedRows.has(r))) continue;
+  // A row where the taper starts, so nothing changes before it.
+  const startS = adding ? narrow.line.length - L : L;
+  if (!narrow.rows.some(r => Math.abs(r.s - startS) < 0.5)) {
+    const row = sectionAt(narrow, startS);
+    const k = narrow.rows.findIndex(r => r.s > startS);
+    narrow.rows.splice(k < 0 ? narrow.rows.length : k, 0, { ...row, joined: narrow.rows[Math.max(0, k - 1)]?.joined });
+  }
+  const widened = narrow.rows.filter(r => toJoint(r) < L).map(row => {
+    const w = 1 - toJoint(row) / L;
+    return { row, w, inner: [row.inner[0] + dIn[0] * w, row.inner[1] + dIn[1] * w] as P2, outer: [row.outer[0] + dOut[0] * w, row.outer[1] + dOut[1] * w] as P2 };
+  });
+  // A taper never widens into another carriageway: where it would, the joint keeps its step.
+  const wedge = (a: P2, b: P2) => [0.25, 0.5, 0.75, 1].map(f => mix(a, b, f));
+  if (widened.some(({ row, inner, outer }) => [...wedge(row.inner, inner), ...wedge(row.outer, outer)].some(p => insideOther(p, [narrow, wide])))) continue;
+  for (const { row, w, inner, outer } of widened) {
+    row.lanes = { inner: row.inner, outer: row.outer };
+    row.inner = inner;
+    row.outer = outer;
+    row.added = side === 'split' ? { split: true } : { [side]: (side === 'inner' ? gapIn : gapOut) * w };
+  }
+  taperedJoints.add(key);
 }
 
 /** The shared-edge treatment at distance s (from the row at or before s), or undefined. */
