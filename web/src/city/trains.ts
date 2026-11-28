@@ -513,12 +513,21 @@ export class CityTrains {
           continue;
         }
         if (!track) continue;
-        const { al, s, dir } = track;
-        const sc = s + dir * (offset + berth);
+        const { al: al0, s, dir: dir0 } = track;
+        let al = al0, dir = dir0, sc = s + dir0 * (offset + berth);
+        // A car past its own alignment's end, where two tunnels meet (downtown's and the North Line's
+        // under Civic Center), is placed on whichever alignment runs where it is.
+        if (this.ghostAlignments.length && (sc < 0 || sc > al0.line.length)) {
+          const end = al0.line.at(sc < 0 ? 0 : al0.line.length), over = sc < 0 ? sc : sc - al0.line.length;
+          const alt = this.tracks.locate(end.x + end.dx * over, end.z + end.dz * over, t.heading);
+          if (alt && alt.al !== al0) { al = alt.al; dir = alt.dir; sc = alt.s; }
+        }
         // Every car counts toward the window, so a train nearing a portal brings its faint far end
         // into the tunnel first: the dashes fade in ahead of it rather than appear at the mouth.
-        ghostFrom = Math.min(ghostFrom, sc - CAR_LENGTH / 2);
-        ghostTo = Math.max(ghostTo, sc + CAR_LENGTH / 2);
+        if (al === al0) {
+          ghostFrom = Math.min(ghostFrom, sc - CAR_LENGTH / 2);
+          ghostTo = Math.max(ghostTo, sc + CAR_LENGTH / 2);
+        }
         const drawn = !(al as { ghostOnly?: boolean }).ghostOnly && carInDaylight(al, sc);
         const cover = this.ghosts ? carCover(al, sc) : null;
         if (!drawn && !(cover && cover.kind !== 'open')) continue;
