@@ -26,6 +26,7 @@
     "data:square-board": "pnpm data:sweet-auburn && node scripts/stage-square-board.mjs",
     "data:sweet-auburn": "node scripts/stage-corridor.mjs && node scripts/stage-sweet-auburn.mjs",
     "data:corridor": ".venv/bin/python pipeline/scripts/king_memorial_corridor.py && node scripts/stage-corridor.mjs",
-    "test:perf": "node scripts/perf-budget.mjs"
+    "test:perf": "node scripts/perf-budget.mjs",
+    "data:owners": "WRITE_OWNERS=1 pnpm --filter web exec vitest run src/terrain/connector-owners.test.ts"
   }
 }
