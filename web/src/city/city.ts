@@ -2199,11 +2199,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (v.kind === 'train') {
       const t = states.find(s => s.id === v.id);
       if (!t) return null;
-      const [x, z] = project(t.lon, t.lat);
+      const [gx, gz] = project(t.lon, t.lat);
+      // Where the consist is drawn (a timetable train calling at a ghost platform is berthed along it,
+      // up to ~140 m from its GTFS point), so follow frames the ghost it shows; the cover is judged
+      // at the source position.
+      const drawn = trains.drawnCentre(t.id);
+      const [x, z] = drawn ? [drawn.x, drawn.z] : [gx, gz];
       const cars = leadFirst([...trains.group.children, ...(brookwood?.cars.children ?? []), ...streetcar.cars()]
         .filter(c => c.userData.trainId === t.id));
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, x, z, cars,
-        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, x, z) };
+        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]

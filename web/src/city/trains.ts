@@ -125,6 +125,8 @@ export function carCover(al: Alignment, s: number, hidden: (t: number) => boolea
 
 
 /** Ghost track window each side of a ghost train, as a share of its length, and its limits (m). */
+/** Half the longest platform (183 m): how far one can stand beyond the window that shows it. */
+export const PLATFORM_REACH = 92;
 export const TRACK_WINDOW = { share: 1.5, min: 120, max: 320, pitch: 7, dash: 4.6 } as const;
 
 export class CityTrains {
@@ -161,6 +163,11 @@ export class CityTrains {
   /** The camera's view: a train out of it draws no ghost (the selected one keeps its x-ray). */
   view: THREE.Frustum | null = null;
   private viewSphere = new THREE.Sphere();
+  /** Each consist's drawn centre this frame (world x, z), berth included: follow frames it. */
+  private centres = new Map<string, { x: number; z: number }>();
+  drawnCentre(id: string) { return this.centres.get(id); }
+  /** Bumped when the group moves: chunk keys carry it, so moved chunks upload again. */
+  private chunkEpoch = 0;
   /** Platform segments drawn this frame, for tests and readouts. */
   platformSegments = 0;
   private platformsShown = new Set<PlacedStation>();
@@ -289,7 +296,7 @@ export class CityTrains {
     const w = Math.min(TRACK_WINDOW.max, Math.max(TRACK_WINDOW.min, TRACK_WINDOW.share * consist));
     const { pitch, dash } = TRACK_WINDOW;
     const q0 = Math.floor(s0 / pitch), q1 = Math.ceil(s1 / pitch);
-    const key = `t${this.alignmentId(al)}:${q0}:${q1}:${dir}:${w.toFixed(0)}`;
+    const key = `t${this.chunkEpoch}:${this.alignmentId(al)}:${q0}:${q1}:${dir}:${w.toFixed(0)}`;
     let chunk = this.chunks.get(key);
     if (!chunk) {
       const a0 = q0 * pitch, a1 = q1 * pitch;
@@ -326,7 +333,7 @@ export class CityTrains {
    * Static: built once, then reused. */
   private ghostPlatforms(al: Alignment, st: PlacedStation) {
     if (!this.ghosts) return;
-    const key = `p${this.alignmentId(al)}:${st.s.toFixed(1)}:${st.station.level}`;
+    const key = `p${this.chunkEpoch}:${this.alignmentId(al)}:${st.s.toFixed(1)}:${st.station.level}`;
     let chunk = this.chunks.get(key);
     if (!chunk) {
       const prof = this.profile(al);
@@ -403,9 +410,10 @@ export class CityTrains {
     if (this.ghosts) {
       this.group.updateWorldMatrix(true, false);
       // Chunks hold world matrices: a group that moved invalidates them.
-      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.chunkWorld.copy(this.group.matrixWorld); }
+      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.chunkWorld.copy(this.group.matrixWorld); this.chunkEpoch++; }
     }
     this.xrayPoints.length = 0;
+    this.centres.clear();
     for (const p of this.pools.values()) p.count = 0;
     const b = this.bounds;
     if (this.ghosts) this.group.updateWorldMatrix(true, false);
@@ -422,12 +430,18 @@ export class CityTrains {
       // from an expired timetable) berth at a platform.
       const berth = t.s.tier !== 'live'
         ? berthShift(t.s.value, units * pitch - CAR_GAP, this.berths.get(t.pathId)) : 0;
+      if (track) {
+        const c = track.al.line.at(track.s + track.dir * berth), o = track.dir * MARTA_TRACK_OFFSET;
+        this.viewSphere.center.set(c.x - c.nx * o, 0, c.z - c.nz * o).applyMatrix4(this.group.matrixWorld);
+        this.centres.set(t.id, { x: this.viewSphere.center.x, z: this.viewSphere.center.z });
+      }
       const mapped = this.cut?.paths.get(t.pathId);
       const xray = this.ghosts !== null && t.id === this.xrayId;
       // A train out of view draws no ghost, window or platforms (its draws would show nothing).
       this.viewSphere.center.set(x, -10, z).applyMatrix4(this.group.matrixWorld);
       // The train and its track window's farthest reach, so a window in view keeps its train's ghosts.
-      this.viewSphere.radius = pad + TRACK_WINDOW.max + 30;
+      // A platform its window reaches can stand half a platform beyond the window's end.
+      this.viewSphere.radius = pad + TRACK_WINDOW.max + 30 + PLATFORM_REACH;
       const inView = xray || !this.view || this.view.intersectsSphere(this.viewSphere);
       // The consist's extent along its track, for its track window (dashes only where hidden).
       let ghostFrom = Infinity, ghostTo = -Infinity;

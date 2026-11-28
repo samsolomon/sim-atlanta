@@ -288,5 +288,12 @@ describe('Ghost window and platform chunks (CPU trim)', () => {
     expect(b.mesh.instanceMatrix.version).toBe(version);
     run(200 + TRACK_WINDOW.pitch * 2); // two pitches on: rebuilt and uploaded
     expect(b.mesh.instanceMatrix.version).toBeGreaterThan(version);
+    // The group moving (a terrain-anchored board) rebuilds in world space and uploads again.
+    const v2 = b.mesh.instanceMatrix.version;
+    trains.group.position.y += 20;
+    run(200 + TRACK_WINDOW.pitch * 2);
+    expect(b.mesh.instanceMatrix.version).toBeGreaterThan(v2);
+    // Follow frames the consist where it's drawn.
+    expect(trains.drawnCentre('t')?.x).toBeCloseTo(200 + TRACK_WINDOW.pitch * 2, 1);
   });
 });
