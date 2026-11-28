@@ -70,6 +70,22 @@ export const FAR_LANDMARKS = (() => {
   const perf = q.get('perf');
   return perf !== null && perf !== '0' && perf !== 'off' && q.get('farlandmarks') === '1';
 })();
+/**
+ * White as the far form (Low; Sam's option B, 2026-11-28; docs/white-placeholder.md): beyond
+ * FAR_BUILDINGS_M an area's generic buildings and houses draw as its white study model (the
+ * placeholder's masses) instead of coloured far-board boxes, which are never built, so their
+ * geometry is never held. Landmarks keep their own far forms, in colour. City turns it on before
+ * any area builds, for the mosaic on Low; off everywhere else (the bake, tests, other views).
+ * `?perf&whitefar=off` keeps the coloured boxes, for A/B runs.
+ */
+export const whiteFarSwitchOff = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '');
+  const perf = q.get('perf');
+  return perf !== null && perf !== '0' && perf !== 'off' && q.get('whitefar') === 'off';
+})();
+let whiteFar = false;
+export const isWhiteFar = () => whiteFar;
+export const setWhiteFar = (on: boolean) => { whiteFar = on && !whiteFarSwitchOff; };
 /** Whether a landmark group is drawn as boxes from afar. */
 export const boxedFromAfar = (name: string) => FAR_LANDMARKS && !KEEP_NEAR.has(name);
 

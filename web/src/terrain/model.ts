@@ -99,7 +99,7 @@ import { createTechLandmark, techIds } from '../city/midtown-culture-tech';
 import { createMidtownMarta } from '../city/midtown-marta';
 import { buildSkylineLandmark, createSkylineLandmark, skylineIds } from '../city/midtown-skyline';
 import { artsCampusIds, buildArtsCampusLandmark, createArtsCampusLandmark } from '../city/arts-campus';
-import { boxedFromAfar, boxesFromObject, landmarkTapped, FAR_BUILDINGS_M, FAR_LANDMARKS, FAR_NIGHT_OFF, FAR_NIGHT_ON, farBoxMesh, styledBoxSteps, type FarBox } from '../city/far-board';
+import { boxedFromAfar, boxesFromObject, landmarkTapped, FAR_BUILDINGS_M, FAR_LANDMARKS, FAR_NIGHT_OFF, FAR_NIGHT_ON, farBoxMesh, isWhiteFar, styledBoxSteps, type FarBox } from '../city/far-board';
 import { buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff } from '../materials/landmark-batch';
 import { piedmontGarden, piedmontGardenTrees } from '../city/piedmont-garden';
 import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hospital';
@@ -279,7 +279,8 @@ function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step
   world.deferFarBoxes = !!deferFarBoxes;
   // Houses stay in the data (lamps and trees keep clear of them) but are drawn by house-lod.ts.
   yield* world.buildingSteps(bd => bd.id === separateBuilding || drawnElsewhere?.(bd) ? null : foundation(bd.rings, sceneY, step / 2), quality === 'low' ? 3 : 8, finishFor, quality,
-    farBoard && quality === 'low');
+    // White as the far form needs no boxes, except downtown's (fitted later, deferFarBoxes).
+    farBoard && quality === 'low' && (!isWhiteFar() || !!deferFarBoxes));
   tagNew(before, 'buildings');
   yield 'buildings done';
   world.realTrees = trees.filter(([x, z]) => sceneY(x, z) !== null);
@@ -352,6 +353,13 @@ function queueVeryFar<T>(build: () => Build<T>, done: (value: T) => void, alive:
 }
 let groundLodChanged = false;
 /** True once after any board swapped its ground; City then redraws its manual shadow map. */
+/**
+ * White as the far form (city/far-board.ts setWhiteFar): what an area shows beyond
+ * FAR_BUILDINGS_M instead of its coloured boxes. `toFar` dissolves the white in over the near
+ * buildings and calls `done` when it covers them (the area then hides them); `toNear` dissolves
+ * it out (the area shows them first). City supplies it from the white placeholder.
+ */
+export interface FarForm { toFar(done: () => void): void; toNear(): void }
 export function takeGroundLodChange() { const c = groundLodChanged; groundLodChanged = false; return c; }
 
 /** The openings the ground surface is cut by, so a surface built off the main thread matches. */
@@ -679,14 +687,19 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // deferFarBoxes (downtown, built before the page is ready): nothing of the far form is built
   // here. The boxes collect, and buildFar fits and meshes them afterwards, in slices.
   let farPending = false, farVersion = 0;
+  // White as the far form: no coloured boxes are fitted or meshed. The area hides its near
+  // buildings behind the white City gives it (setFarForm); downtown, which the placeholder file
+  // doesn't cover, fits its boxes after ready for City to build its white from (buildFarBoxes).
+  const white = isWhiteFar();
+  let farForm: FarForm | null = null;
   if (farBoard && options.quality === 'low') {
     // Landmark groups and their cell batches are flagged as buildings too; they stay unless boxed.
     const keptLandmarks = new Set<THREE.Object3D>([...landmarks.map(l => l.group).filter(g => !boxedFromAfar(g.name)), ...(batches && !FAR_LANDMARKS ? [batches.group] : [])]);
     farHidden.push(...scenery.group.children.filter(o => (o.userData.building || o.userData.roofClutter) && !keptLandmarks.has(o)), houses.group,
       ...landmarks.map(l => l.group).filter(g => boxedFromAfar(g.name)), ...(batches && FAR_LANDMARKS ? [batches.group] : []));
     // Only the styled mesh can be added late: it draws with a material City has already clipped.
-    farPending = !!options.deferFarBoxes && !!buildingMaterial;
-    if (!farPending) {
+    farPending = !!options.deferFarBoxes && (white || !!buildingMaterial);
+    if (!farPending && !white) {
       yield* scenery.fitFarBoxesSteps();
       // Houses: their per-house boxes from house-lod.ts (the plan's oriented rect, eave height,
       // wall colour and a roof-coloured top), shared with studio-tree-lab's far-far form.
@@ -702,6 +715,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   /** Add buildings to the far form: their boxes join the mesh, and their roots hide with it. */
   const addFarBuildings = (boxes: readonly FarBox[], roots: readonly THREE.Object3D[]) => {
     if (farPending) { farBoxes.push(...boxes); farHidden.push(...roots); farVersion++; return; }
+    // White: the roots hide behind the white like the rest (their masses are in the bake).
+    if (white) { farHidden.push(...roots); if (farOn && !farMesh) for (const o of roots) o.visible = false; return; }
     if (!farMesh) return;
     farBoxes.push(...boxes);
     grounded(farBoxes);
@@ -742,8 +757,22 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       next.day.geometry.dispose();
     }
   }
+  /** White: hide (far) or show (near) the buildings the white stands in for. */
+  const hideNear = (on: boolean) => { for (const o of farHidden) o.visible = !on; groundLodChanged = true; };
+  /** White, downtown (deferFarBoxes): fit and ground its far boxes after ready, a few ms a frame,
+   * for City to build its white masses from. Resolves with none when there are none to fit. */
+  let farBoxBuild: Promise<readonly FarBox[]> | null = null;
+  const buildFarBoxes = () => farBoxBuild ??= !(white && farPending) ? Promise.resolve([]) : new Promise<readonly FarBox[]>(resolve => {
+    let got = false;
+    void queueVeryFar(function* () {
+      yield* scenery.fitFarBoxesSteps();
+      farBoxes.push(...scenery.farBoxes, ...houses.boxes);
+      grounded(farBoxes);
+      return farBoxes.slice();
+    }, boxes => { got = true; farPending = false; farBoxes.length = 0; resolve(disposed ? [] : boxes); }, () => !disposed).then(() => { if (!got) resolve([]); });
+  });
   let farBuild: Promise<void> | null = null;
-  const buildFar = () => farBuild ??= !farPending ? Promise.resolve() : queueVeryFar(farSteps, next => {
+  const buildFar = () => farBuild ??= !farPending || white ? Promise.resolve() : queueVeryFar(farSteps, next => {
     if (disposed) { next.day.geometry.dispose(); return; }
     farPending = false;
     farMesh = next;
@@ -825,6 +854,15 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     /** Build a deferred far form (deferFarBoxes), spread over frames. Resolves once it can show,
      * or at once when there is nothing to build. */
     buildFar,
+    /** White as the far form, downtown: its far boxes, fitted after ready (see buildFarBoxes). */
+    buildFarBoxes,
+    /** White as the far form: City's white for this area, or null (its buildings stay near). */
+    setFarForm(form: FarForm | null) {
+      if (farMesh) return;
+      if (farOn) hideNear(false);
+      farOn = false;
+      farForm = form;
+    },
     /** Low's far-board boxes as they stand (read-only; for checks). */
     get farBoxes() { return farBoxes as readonly FarBox[]; },
     group, board, grid, buildingFragment: fragment?.group, scenery: scenery.group, bounds: grid.manifest.bounds,
@@ -882,6 +920,16 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       if (farMesh) {
         const want = farOn ? d > 0.9 * FAR_BUILDINGS_M : d > FAR_BUILDINGS_M;
         if (want !== farOn) { showFar(want); groundLodChanged = true; }
+      } else if (farForm) {
+        const want = farOn ? d > 0.9 * FAR_BUILDINGS_M : d > FAR_BUILDINGS_M;
+        if (want !== farOn) {
+          farOn = want;
+          const form = farForm;
+          // Out: the white dissolves in over the buildings, which hide once it covers them. In:
+          // the buildings show at once, under the white, which dissolves out.
+          if (want) form.toFar(() => { if (farOn && farForm === form) hideNear(true); });
+          else { hideNear(false); form.toNear(); }
+        }
       }
       if (!farGeometry) return;
       const next = far ? d > 0.9 * FAR_GROUND_M : d > FAR_GROUND_M;

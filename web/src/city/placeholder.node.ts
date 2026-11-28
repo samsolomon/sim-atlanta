@@ -123,6 +123,7 @@ function massesOf(area: Area, landmarks: Landmark[]) {
     return b.y1 - y0 < 1 ? null : { ring, y0, y1: b.y1 };
   };
   for (const b of area.farBoxes) { const m = place(b, null); if (m) out.push(m); }
+  const generic = out.length;
   for (const l of landmarks) {
     const kept: Mass[] = [];
     // Bottom up, so each band finds the one it rests on.
@@ -131,7 +132,7 @@ function massesOf(area: Area, landmarks: Landmark[]) {
     if (kept.length && keptTop < top - 1) truncated.push(`${l.name} (${(top - keptTop).toFixed(0)} m short)`);
     out.push(...kept);
   }
-  return { masses: out, floating, truncated };
+  return { masses: out, generic, floating, truncated };
 }
 
 /** Footprints of context.json without a mass over their centroid (names, for the report). */
@@ -162,7 +163,10 @@ function shuffle<T>(list: T[], seed: number) {
   return list;
 }
 
-function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number): PlaceholderAreaData {
+/** `generic` masses (far boxes of generic buildings and houses) come first, then the landmark
+ * parts, each shuffled on its own, so a draw range can stop before the landmarks: the white far
+ * form of a loaded area (city/far-board.ts setWhiteFar) leaves landmarks in colour. */
+function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, generic = masses.length): PlaceholderAreaData {
   const b = bounds[id];
   const ox = Math.round((b.minX + b.maxX) / 2), oz = Math.round((b.minZ + b.maxZ) / 2);
   const cols = Math.ceil((b.maxX - b.minX) / GROUND_STEP) + 1, rows = Math.ceil((b.maxZ - b.minZ) / GROUND_STEP) + 1;
@@ -173,7 +177,8 @@ function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number): Pla
     const y = area.terrainAt(Math.min(Math.max(x, b.minX + 0.5), b.maxX - 0.5), Math.min(Math.max(z, b.minZ + 0.5), b.maxZ - 0.5)) ?? area.grid.sample(x, z) ?? 0;
     ground[r * cols + c] = Math.round(y * 10);
   }
-  shuffle(masses, id.split('').reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261));
+  const seed = id.split('').reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261);
+  masses = [...shuffle(masses.slice(0, generic), seed), ...shuffle(masses.slice(generic), seed ^ 0x5bd1e995)];
   const ringN = new Uint8Array(masses.length), y = new Int16Array(masses.length * 2);
   const xz: number[] = [], roof: number[] = [];
   const dm = (v: number) => { const q = Math.round(v * 10); if (q < -32768 || q > 32767) throw Error(`${id}: ${v} m is out of Int16 decimetres`); return q; };
@@ -197,7 +202,7 @@ function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number): Pla
     for (let t = 0; t < ring.length - 2; t++) roof.push(...up(tris[t] ?? tris[0] ?? [0, 1, 2]));
   });
   return {
-    area: { id, ox, oz, bounds: b, bottomY, ground: { step: GROUND_STEP, cols, rows }, buildings: masses.length, ringVerts: xz.length / 2, roofTris: roof.length / 3 },
+    area: { id, ox, oz, bounds: b, bottomY, ground: { step: GROUND_STEP, cols, rows }, buildings: masses.length, ringVerts: xz.length / 2, roofTris: roof.length / 3, landmarks: masses.length - generic },
     ground, ringN, y, xz: Int16Array.from(xz), roof: Uint8Array.from(roof),
   };
 }
@@ -235,11 +240,11 @@ export async function bakePlaceholder() {
     for (const [id, area] of mounted) {
       if (id === 'downtown') continue;
       const landmarks = tapped.get(area.scenery) ?? [];
-      const { masses, floating, truncated } = massesOf(area, landmarks);
+      const { masses, generic, floating, truncated } = massesOf(area, landmarks);
       // A landmark cut short would read as a low block where a tower stands, and pop on mount.
       if (truncated.length) throw Error(`${id}: landmark masses stop short of their tops: ${truncated.join('; ')}`);
       const cover = uncovered(id, masses);
-      const data = encodeArea(id, area, masses, bottomY);
+      const data = encodeArea(id, area, masses, bottomY, generic);
       areas.push(data);
       const b = bounds[id], km2 = (b.maxX - b.minX) * (b.maxZ - b.minZ) / 1e6;
       const raw = [data.ground, data.ringN, data.y, data.xz, data.roof].reduce((s, a) => s + a.byteLength, 0);
