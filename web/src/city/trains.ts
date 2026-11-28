@@ -6,7 +6,7 @@ import { PlacementIndex } from '../vignette/spatial';
 import { MARTA_TRACK_OFFSET, trackVisible, type Alignment, type VData } from '../vignette/world';
 
 import type { prepareEastCut, ServiceTrack } from './east-cut';
-import { GHOST, platformLevel, pushCarEnds, trackLevel, tunnelLevel, type CityGhosts } from './ghosts';
+import { GHOST, GHOST_SCALE, platformLevel, pushCarEnds, trackLevel, tunnelLevel, type CityGhosts, type GhostChunk } from './ghosts';
 import { ghostProfile, type GhostProfile, type PlacedStation, type StationLevel } from './ghost-stations';
 import { POOL, type PoolSink } from './headlight-pools';
 
@@ -164,6 +164,14 @@ export class CityTrains {
   /** Platform segments drawn this frame, for tests and readouts. */
   platformSegments = 0;
   private platformsShown = new Set<PlacedStation>();
+  /** Window and platform instances by position (GhostChunk), and this frame's picks. */
+  private chunks = new Map<string, GhostChunk>();
+  private chunkWorld = new THREE.Matrix4();
+  private alignmentIds = new Map<Alignment, number>();
+  private frameTrack: GhostChunk[] = [];
+  private frameTrackKey: string[] = [];
+  private framePlatforms: GhostChunk[] = [];
+  private framePlatformKey: string[] = [];
   private lateral = new THREE.Vector3();
   private along = new THREE.Vector3();
 
@@ -171,6 +179,7 @@ export class CityTrains {
   setStations(stations: readonly StationLevel[]) {
     this.stations = stations;
     this.profiles = new WeakMap();
+    this.chunks.clear();
   }
 
   /** An alignment's ghost profile: estimated depth, the spread at island stations, its stations. */
@@ -214,6 +223,8 @@ export class CityTrains {
     this.tracks = new CityTracks(alignments);
     this.bounds = bounds;
     this.profiles = new WeakMap();
+    this.chunks.clear();
+    this.alignmentIds.clear();
   }
 
   private car(trainId: string, color: string, role: number, placement?: NonNullable<ReturnType<ServiceTrack['car']>>) {
@@ -269,30 +280,39 @@ export class CityTrains {
   }
 
   /** The ghost track window around a train (its cars span s0–s1 on this track; the whole consist
-   * is `consist` metres), on its own track, only where hidden. */
+   * is `consist` metres), on its own track, only where hidden. Built once per window position: the
+   * ends snap to the dash pitch, and the chunk is reused until the window moves a pitch. */
   private ghostTrack(al: Alignment, s0: number, s1: number, dir: number, consist: number) {
-    const g = this.ghosts;
-    if (!g) return;
-    const batch = g.track(this.clip);
+    if (!this.ghosts) return;
     const prof = this.profile(al);
     // Sized on the whole consist, so it doesn't shrink as cars come out into the open.
     const w = Math.min(TRACK_WINDOW.max, Math.max(TRACK_WINDOW.min, TRACK_WINDOW.share * consist));
-    const b = this.bounds;
     const { pitch, dash } = TRACK_WINDOW;
-    // Dashes on a fixed grid along the line, so they stay put as the train moves through them. They
-    // follow the ghost's own estimated depth and, at an island station, its parted track.
-    for (let t = Math.ceil((s0 - w) / pitch) * pitch; t <= s1 + w; t += pitch) {
-      if (!ghostHidden(al, t)) continue;
-      const p = al.line.at(t);
-      const off = dir * prof.half(t);
-      const x = p.x - p.nx * off, z = p.z - p.nz * off;
-      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
-      this.ghostPos.set(x, prof.elev(t), z);
-      this.ghostQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(p.dx, p.dz));
-      this.orientation.compose(this.ghostPos, this.ghostQuat, this.direction.set(1, 1, dash));
-      const level = trackLevel(Math.max(s0 - t, t - s1, 0), w);
-      if (!batch.add(this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, this.orientation), level)) break;
+    const q0 = Math.floor(s0 / pitch), q1 = Math.ceil(s1 / pitch);
+    const key = `t${this.alignmentId(al)}:${q0}:${q1}:${dir}:${w.toFixed(0)}`;
+    let chunk = this.chunks.get(key);
+    if (!chunk) {
+      const a0 = q0 * pitch, a1 = q1 * pitch;
+      const ms: number[] = [], ls: number[] = [];
+      const b = this.bounds;
+      // Dashes on a fixed grid along the line, so they stay put as the train moves through them.
+      // They follow the ghost's own estimated depth and, at an island station, its parted track.
+      for (let t = Math.ceil((a0 - w) / pitch) * pitch; t <= a1 + w; t += pitch) {
+        if (!ghostHidden(al, t)) continue;
+        const p = al.line.at(t);
+        const off = dir * prof.half(t);
+        const x = p.x - p.nx * off, z = p.z - p.nz * off;
+        if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+        this.ghostPos.set(x, prof.elev(t), z);
+        this.ghostQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(p.dx, p.dz));
+        this.orientation.compose(this.ghostPos, this.ghostQuat, this.direction.set(1, 1, dash));
+        ms.push(...this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, this.orientation).elements);
+        ls.push(trackLevel(Math.max(a0 - t, t - a1, 0), w) / GHOST_SCALE);
+      }
+      chunk = this.keep(key, ms, ls);
     }
+    this.frameTrack.push(chunk);
+    this.frameTrackKey.push(key);
     // A station's platforms show with the window: whenever it reaches them.
     for (const st of prof.stations) {
       if (st.s + st.half < s0 - w || st.s - st.half > s1 + w || this.platformsShown.has(st)) continue;
@@ -302,32 +322,55 @@ export class CityTrains {
   }
 
   /** One station level's platforms as ghost segments: the island between the tracks, the side
-   * platforms outside them, each following the (parted) track. Code one above a train at that depth. */
+   * platforms outside them, each following the (parted) track. Code one above a train at that depth.
+   * Static: built once, then reused. */
   private ghostPlatforms(al: Alignment, st: PlacedStation) {
-    const g = this.ghosts;
-    if (!g) return;
-    const batch = g.platforms(this.clip);
-    const prof = this.profile(al);
-    // Segments overlap a little: a seam between two of the same code draws no line.
-    const seg = 6, gap = -0.1;
-    // One code for the whole platform, from its depth at the centre: a profile that slopes along it
-    // (no sourced depth) must not draw a line across it wherever the depth class steps.
-    const level = platformLevel(prof.elev(st.s) - (al.referenceY?.(st.s) ?? 0));
-    for (let t = st.s - st.half + seg / 2; t <= st.s + st.half - seg / 2 + 1e-6; t += seg) {
-      if (!ghostHidden(al, t)) continue;
-      const p = al.line.at(t);
-      const half = prof.half(t), rail = prof.elev(t);
-      const pieces: [number, number][] = [];
-      if (st.island > 0) pieces.push([0, Math.max(1, 2 * half - 3.4)]);
-      if (st.side > 0) pieces.push([half + 1.7 + st.side / 2, st.side], [-(half + 1.7 + st.side / 2), st.side]);
-      for (const [o, width] of pieces) {
-        this.lateral.set(p.nx, 0, p.nz).multiplyScalar(width);
-        this.along.set(p.dx, 0, p.dz).multiplyScalar(seg - gap);
-        // A deck from just over the rail to the car's floor (1.1 m).
-        this.orientation.makeBasis(this.lateral, THREE.Object3D.DEFAULT_UP, this.along).setPosition(p.x - p.nx * o, rail + 0.6, p.z - p.nz * o);
-        if (batch.add(this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, this.orientation), level)) this.platformSegments++;
+    if (!this.ghosts) return;
+    const key = `p${this.alignmentId(al)}:${st.s.toFixed(1)}:${st.station.level}`;
+    let chunk = this.chunks.get(key);
+    if (!chunk) {
+      const prof = this.profile(al);
+      // Segments overlap a little: a seam between two of the same code draws no line.
+      const seg = 6, gap = -0.1;
+      // One code for the whole platform, from its depth at the centre: a profile that slopes along it
+      // (no sourced depth) must not draw a line across it wherever the depth class steps.
+      const level = platformLevel(prof.elev(st.s) - (al.referenceY?.(st.s) ?? 0)) / GHOST_SCALE;
+      const ms: number[] = [], ls: number[] = [];
+      for (let t = st.s - st.half + seg / 2; t <= st.s + st.half - seg / 2 + 1e-6; t += seg) {
+        if (!ghostHidden(al, t)) continue;
+        const p = al.line.at(t);
+        const half = prof.half(t), rail = prof.elev(t);
+        const pieces: [number, number][] = [];
+        if (st.island > 0) pieces.push([0, Math.max(1, 2 * half - 3.4)]);
+        if (st.side > 0) pieces.push([half + 1.7 + st.side / 2, st.side], [-(half + 1.7 + st.side / 2), st.side]);
+        for (const [o, width] of pieces) {
+          this.lateral.set(p.nx, 0, p.nz).multiplyScalar(width);
+          this.along.set(p.dx, 0, p.dz).multiplyScalar(seg - gap);
+          // A deck from just over the rail to the car's floor (1.1 m).
+          this.orientation.makeBasis(this.lateral, THREE.Object3D.DEFAULT_UP, this.along).setPosition(p.x - p.nx * o, rail + 0.6, p.z - p.nz * o);
+          ms.push(...this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, this.orientation).elements);
+          ls.push(level);
+        }
       }
+      chunk = this.keep(key, ms, ls);
     }
+    this.platformSegments += chunk.n;
+    this.framePlatforms.push(chunk);
+    this.framePlatformKey.push(key);
+  }
+
+  /** Cache a built chunk (cleared when it grows large, or when the track or the group moves). */
+  private keep(key: string, ms: number[], ls: number[]): GhostChunk {
+    if (this.chunks.size > 256) this.chunks.clear();
+    const chunk = { m: new Float32Array(ms), l: new Float32Array(ls), n: ls.length };
+    this.chunks.set(key, chunk);
+    return chunk;
+  }
+
+  private alignmentId(al: Alignment) {
+    let id = this.alignmentIds.get(al);
+    if (id === undefined) this.alignmentIds.set(al, id = this.alignmentIds.size);
+    return id;
   }
 
   /** A pool ahead of the lead cab on its own track, only where that track shows (not in tunnels). */
@@ -355,6 +398,13 @@ export class CityTrains {
     this.ghostCars = 0;
     this.platformSegments = 0;
     this.platformsShown.clear();
+    this.frameTrack.length = this.frameTrackKey.length = 0;
+    this.framePlatforms.length = this.framePlatformKey.length = 0;
+    if (this.ghosts) {
+      this.group.updateWorldMatrix(true, false);
+      // Chunks hold world matrices: a group that moved invalidates them.
+      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.chunkWorld.copy(this.group.matrixWorld); }
+    }
     this.xrayPoints.length = 0;
     for (const p of this.pools.values()) p.count = 0;
     const b = this.bounds;
@@ -485,5 +535,8 @@ export class CityTrains {
     for (const p of this.pools.values()) {
       for (let i = p.count; i < p.meshes.length; i++) p.meshes[i].visible = false;
     }
+    // The windows and platforms in one copy each; an unchanged set uploads nothing.
+    if (this.ghosts && this.frameTrack.length) this.ghosts.track(this.clip).setChunks(this.frameTrackKey.join(','), this.frameTrack);
+    if (this.ghosts && this.framePlatforms.length) this.ghosts.platforms(this.clip).setChunks(this.framePlatformKey.join(','), this.framePlatforms);
   }
 }

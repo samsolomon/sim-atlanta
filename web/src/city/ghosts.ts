@@ -88,6 +88,9 @@ export function pushCarEnds(points: THREE.Vector3[], world: THREE.Matrix4, half:
   else points.push(a, b);
 }
 
+/** Instances built once and reused while a window stays put: world matrices and ghost codes (code / GHOST_SCALE). */
+export interface GhostChunk { m: Float32Array; l: Float32Array; n: number }
+
 /** No clip: the generic attribute default (0, 0, 0, 1) keeps every fragment. */
 const KEEP_ALL = new THREE.Vector4(0, 0, 0, 1);
 
@@ -123,15 +126,43 @@ class Batch {
   }
   add(matrix: THREE.Matrix4, level: number, clip?: THREE.Vector4 | null) {
     if (this.n >= this.cap) return false;
+    this.lastKey = ''; // instances added one by one: no chunk key to reuse
     this.mesh.setMatrixAt(this.n, matrix);
     this.level.array[this.n] = level / GHOST_SCALE;
     if (this.clip) (clip ?? KEEP_ALL).toArray(this.clip.array as Float32Array, this.n * 4);
     this.n++;
     return true;
   }
+  /**
+   * Fill the batch from cached chunks (world matrices and codes, built once per window position),
+   * named by `key`. A frame with the same key as the last keeps the instances already on the GPU:
+   * nothing is copied or uploaded.
+   */
+  setChunks(key: string, chunks: readonly GhostChunk[]) {
+    if (key === this.lastKey && this.n === 0) {
+      this.n = this.lastN;
+      this.unchanged = true;
+      return;
+    }
+    this.unchanged = false;
+    const m = this.mesh.instanceMatrix.array as Float32Array, l = this.level.array as Float32Array;
+    let n = 0;
+    for (const c of chunks) {
+      const k = Math.min(c.n, this.cap - n);
+      m.set(c.m.subarray(0, k * 16), n * 16);
+      l.set(c.l.subarray(0, k), n);
+      n += k;
+    }
+    this.n = n;
+    this.lastKey = key;
+    this.lastN = n;
+  }
+  private lastKey = '';
+  private lastN = 0;
+  private unchanged = false;
   /** Mark what changed for upload; three walks the scene before the hook draws. */
   commit() {
-    if (!this.n) return;
+    if (!this.n || this.unchanged) { this.unchanged = false; return; }
     this.mesh.instanceMatrix.clearUpdateRanges();
     this.mesh.instanceMatrix.addUpdateRange(0, this.n * 16);
     this.mesh.instanceMatrix.needsUpdate = true;

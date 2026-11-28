@@ -274,3 +274,19 @@ describe('Ghost platforms (Sam, 2026-11-28)', () => {
     expect(trains.platformSegments).toBeGreaterThan(0);
   });
 });
+
+describe('Ghost window and platform chunks (CPU trim)', () => {
+  it('reuses a window until it moves a dash pitch, and uploads nothing for an unchanged set', () => {
+    const { trains, ghosts, edges } = setup();
+    const run = (x: number) => { ghosts.begin(); trains.update([train('t', x, 4)], 0); ghosts.end(); };
+    run(200);
+    const b = ghosts.track(edges);
+    const n = b.n, version = b.mesh.instanceMatrix.version;
+    expect(n).toBeGreaterThan(10);
+    run(200.5); // half a metre: same window, same chunk
+    expect(b.n).toBe(n);
+    expect(b.mesh.instanceMatrix.version).toBe(version);
+    run(200 + TRACK_WINDOW.pitch * 2); // two pitches on: rebuilt and uploaded
+    expect(b.mesh.instanceMatrix.version).toBeGreaterThan(version);
+  });
+});
