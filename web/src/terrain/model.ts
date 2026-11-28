@@ -829,7 +829,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
         options.quality, grid.manifest.stepM, groundAt, { finishFor: options.finishFor });
       fragment.group.name = candidate.id;
       scenery.group.add(fragment.group);
-      if (farMesh || farPending) addFarBuildings(fragment.farBoxes, [fragment.group]);
+      if (farMesh || farPending || white) addFarBuildings(fragment.farBoxes, [fragment.group]);
     }
   }
   // Drawn by the City-wide rollout batch (trees/rollout-city.ts), not in this row's scenery.
@@ -858,7 +858,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     buildFarBoxes,
     /** White as the far form: City's white for this area, or null (its buildings stay near). */
     setFarForm(form: FarForm | null) {
-      if (farMesh) return;
+      // Only where the far form exists at all (Low, not ?perf&farboard=off): elsewhere nothing would hide.
+      if (farMesh || !white || !farBoard || options.quality !== 'low') return;
       if (farOn) hideNear(false);
       farOn = false;
       farForm = form;
