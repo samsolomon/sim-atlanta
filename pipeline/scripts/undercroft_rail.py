@@ -12,11 +12,12 @@ Usage: python3 pipeline/scripts/undercroft_rail.py [overture_downtown_rail.geojs
 import bisect
 import itertools
 import json
+import math
 import os
 import sys
 from pathlib import Path
 
-from terrain_transport import GEOD
+from terrain_transport import GEOD, MAX_SHIFT_M, _key, smooth_centreline
 from vignette import RAW, ROOT, project
 
 BOUNDS = {"minX": -1000.0, "maxX": 1000.0, "minZ": -1300.0, "maxZ": 700.0}
@@ -54,7 +55,13 @@ def main():
             pts = cut(coords, a, b)
             if not all(BOUNDS["minX"] <= x <= BOUNDS["maxX"] and BOUNDS["minZ"] <= z <= BOUNDS["maxZ"] for x, z in pts):
                 continue
-            spans.append({"source": props["id"], "between": [a, b], "pts": pts})
+            # Fillet the source corners like the drawn freight (terrain_transport.smooth_freight):
+            # a long car spanning a raw vertex swings off the rails. Both ends stay exact, and
+            # repeated vertices go.
+            pts = [p for k, p in enumerate(pts) if k == 0 or math.dist(p, pts[k - 1]) > 0.01]
+            pts, report = smooth_centreline(pts, {_key(pts[0]), _key(pts[-1])}, MAX_SHIFT_M["ground"])
+            spans.append({"source": props["id"], "between": [a, b], "minRadius": report["min_radius"],
+                          "pts": [[round(x, 2), round(z, 2)] for x, z in pts]})
     spans.sort(key=lambda s: (s["pts"][0][0], s["pts"][0][1]))
     out = Path(ROOT) / "web/src/city/fixtures/undercroft-rail.json"
     out.write_text(json.dumps(spans, separators=(",", ":")) + "\n")

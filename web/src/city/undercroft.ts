@@ -28,7 +28,7 @@ import { Builder, Line, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import fixture from './fixtures/undercroft-rail.json';
 
-type Span = { source: string; between: [number, number]; pts: P2[] };
+type Span = { source: string; between: [number, number]; minRadius: number | null; pts: P2[] };
 export const COVERED_SPANS = fixture as unknown as Span[];
 
 export type DeckKind = 'terrain' | 'level';
@@ -305,7 +305,7 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
       const s0 = stations[i - 1], s1 = stations[i];
       const y0 = floorAt(plan, s0), y1 = floorAt(plan, s1);
       const [l0, r0, l1, r1] = [edge(s0, 1), edge(s0, -1), edge(s1, 1), edge(s1, -1)];
-      b.quad([l0[0], y0, l0[1]], [l1[0], y1, l1[1]], [r1[0], y1, r1[1]], [r0[0], y0, r0[1]], FLOOR);
+      facing(b, 1, [l0[0], y0, l0[1]], [l1[0], y1, l1[1]], [r1[0], y1, r1[1]], [r0[0], y0, r0[1]], FLOOR);
       for (const side of [1, -1] as const) {
         const a = side === 1 ? l0 : r0, c = side === 1 ? l1 : r1;
         const [oa, oc] = [edge(s0, side, half + 0.3), edge(s1, side, half + 0.3)];
@@ -330,10 +330,10 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
         const s0 = run[i - 1], s1 = run[i];
         const [l0, r0, l1, r1] = [edge(s0, 1, half + over), edge(s0, -1, half + over), edge(s1, 1, half + over), edge(s1, -1, half + over)];
         const y0 = soffit(s0), y1 = soffit(s1);
-        b.quad([l0[0], y0, l0[1]], [r0[0], y0, r0[1]], [r1[0], y1, r1[1]], [l1[0], y1, l1[1]], SOFFIT);
+        facing(b, -1, [l0[0], y0, l0[1]], [r0[0], y0, r0[1]], [r1[0], y1, r1[1]], [l1[0], y1, l1[1]], SOFFIT);
         if (plan.spec.deck === 'level') {
           const t0 = y0 + SLAB_M, t1 = y1 + SLAB_M;
-          b.quad([l0[0], t0, l0[1]], [l1[0], t1, l1[1]], [r1[0], t1, r1[1]], [r0[0], t0, r0[1]], FASCIA);
+          facing(b, 1, [l0[0], t0, l0[1]], [l1[0], t1, l1[1]], [r1[0], t1, r1[1]], [r0[0], t0, r0[1]], FASCIA);
           b.quad([l0[0], y0, l0[1]], [l1[0], y1, l1[1]], [l1[0], t1, l1[1]], [l0[0], t0, l0[1]], FASCIA);
           b.quad([r1[0], y1, r1[1]], [r0[0], y0, r0[1]], [r0[0], t0, r0[1]], [r1[0], t1, r1[1]], FASCIA);
         }
@@ -379,13 +379,23 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
     for (const [x, z] of ring) { const h = ground.sample(x, z); if (h !== null) base = Math.min(base, h - zero); }
     if (!Number.isFinite(base)) continue;
     base = Math.floor(base);
-    const roof = base + g.h, soffit = Math.min(base + CLEARANCE_M, roof - SLAB_M);
+    // The soffit clears every covered track under the garage by the full clearance, measured
+    // from its bed, not the lowest ground (a double-stack car is 6.16 m tall). A garage too
+    // shallow for that keeps a thin slab over it.
+    let soffit = base + CLEARANCE_M;
+    for (const plan of plans) for (const t of plan.tracks) {
+      for (let s = 0; s <= t.line.length; s += 2) {
+        const p = t.line.at(s);
+        if (pointInRing(p.x, p.z, ring) || ringDistance(ring, p.x, p.z) < TRACK_HALF_M) soffit = Math.max(soffit, bedAlong(t, s) + CLEARANCE_M);
+      }
+    }
+    const roof = Math.max(base + g.h, soffit + 0.8);
     const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
     const holes = g.rings.slice(1).map(r => r.map(([x, z]) => new THREE.Vector2(x, z)));
     const all = [...contour, ...holes.flat()];
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, holes)) {
-      b.tri([all[i].x, roof, all[i].y], [all[j].x, roof, all[j].y], [all[k].x, roof, all[k].y], FASCIA);
-      b.tri([all[i].x, soffit, all[i].y], [all[k].x, soffit, all[k].y], [all[j].x, soffit, all[j].y], SOFFIT);
+      facingTri(b, 1, [all[i].x, roof, all[i].y], [all[j].x, roof, all[j].y], [all[k].x, roof, all[k].y], FASCIA);
+      facingTri(b, -1, [all[i].x, soffit, all[i].y], [all[j].x, soffit, all[j].y], [all[k].x, soffit, all[k].y], SOFFIT);
     }
     for (const r of g.rings) for (let i = 0; i < r.length; i++) {
       const [ax, az] = r[i], [cx, cz] = r[(i + 1) % r.length];
@@ -418,6 +428,18 @@ export function drawUndercrofts(b: Builder, plans: readonly UndercroftPlan[], ga
   }
   stats.triangles = b.pos.length / 9 - before;
   return stats;
+}
+
+/** A triangle wound to face up (1) or down (-1): the ground audit reads the winding, and only
+ * upward faces near the ground count as surfaces terrain must not pierce. */
+function facingTri(b: Builder, dir: 1 | -1, p: number[], q: number[], r: number[], color: string) {
+  const ny = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
+  if (ny * dir >= 0) b.tri(p, q, r, color); else b.tri(p, r, q, color);
+}
+
+function facing(b: Builder, dir: 1 | -1, p: number[], q: number[], r: number[], t: number[], color: string) {
+  facingTri(b, dir, p, q, r, color);
+  facingTri(b, dir, p, r, t, color);
 }
 
 function clearOf(pts: P2[], x: number, z: number) {

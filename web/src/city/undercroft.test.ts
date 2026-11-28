@@ -54,14 +54,16 @@ describe('undercroft fixture', () => {
 });
 
 describe('undercroft runs', () => {
-  it.skipIf(!staged)('fill the CSX freight gaps exactly, so the train runs on under the decks', () => {
+  // The fixture fillets source corners (undercroft_rail.py), so a span can run up to ~0.2 m
+  // shorter than the gap measured on the raw axis; the train's distance scales over it.
+  it.skipIf(!staged)('fill the CSX freight gaps, so the train runs on under the decks', () => {
     const runs = undercroftRuns(undercroftPlans(flat), drawn());
     const csx = runs.filter(r => r.freightS);
     expect(csx).toHaveLength(4);
     for (const r of csx) {
       let len = 0;
       for (let i = 1; i < r.pts.length; i++) len += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
-      expect(Math.abs(Math.abs(r.freightS![1] - r.freightS![0]) - len)).toBeLessThan(0.05);
+      expect(Math.abs(Math.abs(r.freightS![1] - r.freightS![0]) - len)).toBeLessThan(0.2);
     }
     // Norfolk Southern has no illustrative train yet: its covered spans carry no distances.
     expect(runs.filter(r => r.name?.startsWith('Norfolk')).every(r => !r.freightS)).toBe(true);
@@ -84,6 +86,19 @@ describe('undercroft runs', () => {
     expect(loose.filter(p => !TERMINI.some(t => near(t.at, p, 1)))).toEqual([]);
     // With the fix reverted (no covered runs) the deck mouths are loose again.
     expect(looseEnds(drawn(), scene!.bounds).length).toBeGreaterThan(TERMINI.length + 8);
+  });
+});
+
+describe('undercroft curvature', () => {
+  it('keeps every covered span at a radius long freight cars can take', () => {
+    // A 23.4 m well car on 19.2 m truck centres swings L²/8R off its envelope: 0.35 m at 131 m.
+    for (const span of COVERED_SPANS) {
+      const p = span.pts;
+      for (let k = 1; k < p.length - 1; k++) {
+        expect(Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])).toBeGreaterThan(0.01);
+      }
+      expect(span.minRadius === null || span.minRadius! >= 130).toBe(true);
+    }
   });
 });
 
@@ -115,5 +130,27 @@ describe('undercroft structure', () => {
     // Low thins the column bays.
     const low = drawUndercrofts(new Builder(), plans, [garage], () => -14, rail, ground, true);
     expect(low.columns).toBeLessThan(stats.columns);
+  });
+
+  it('holds a garage soffit a full clearance over the track bed, not the lowest ground', () => {
+    // Ground at -18 under the garage, the bed at -10: the soffit must stand at -3, not -11.
+    const plans = undercroftPlans(flat);
+    const b = new Builder();
+    const ground = { sample: () => 305.8, manifest: { vertical: { sceneZeroNavd88M: 323.8 } } };
+    const ring: P2[] = [[-260, -300], [-190, -300], [-190, -190], [-260, -190]];
+    drawUndercrofts(b, plans, [{ id: 'g', h: 9, rings: [ring] }], () => -18, undercroftRuns(plans, []), ground, false);
+    const inside = (x: number, z: number) => x >= -260 && x <= -190 && z >= -300 && z <= -190;
+    // Soffit vertices, by the soffit colour as the builder stores it.
+    const ref = new Builder();
+    ref.tri([0, 0, 0], [1, 0, 0], [0, 0, 1], '#8b867c');
+    let low = 0, soffits = 0;
+    for (let i = 0; i < b.pos.length; i += 3) {
+      const [x, y, z] = [b.pos[i], b.pos[i + 1], b.pos[i + 2]];
+      if (!inside(x, z) || [0, 1, 2].some(k => Math.abs(b.col[i + k] - ref.col[k]) > 1e-6)) continue;
+      soffits++;
+      if (y < -10 + CLEARANCE_M - 1e-6) low++;
+    }
+    expect(soffits).toBeGreaterThan(0);
+    expect(low).toBe(0);
   });
 });

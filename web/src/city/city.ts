@@ -901,7 +901,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const withCovered = surface.terrainTransport ? { ...surface, terrainTransport: { ...surface.terrainTransport, rail } } : surface;
         transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => { undercroftStats = drawUndercrofts(b, plans, undercroft?.garages ?? [], terrain!.terrainAt, rail, ground, low); });
-        if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__undercroft = { plans, stats: undercroftStats };
+        if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__undercroft = { plans, stats: undercroftStats, terrain };
         terrain!.carve(transport.cutting);
       });
     } else {
