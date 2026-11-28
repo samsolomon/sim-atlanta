@@ -31,6 +31,9 @@ export interface TransportRun {
   crossSection?: { width: number; lanes: number; opposing: number };
   /** Drawn by a landmark model. Kept for placement clearance and road crossings. */
   replaced?: boolean;
+  /** An illustrative bed (scene metres) for track under a deck (city/undercroft.ts). The run
+   * draws flat on it, never carves the ground and never lifts a crossing deck. */
+  bedAt?: (x: number, z: number) => number;
   /** Distances at these endpoints on the illustrative westbound freight route. */
   freightS?: [number, number];
 }

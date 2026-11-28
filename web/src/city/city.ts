@@ -43,7 +43,7 @@ import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
-import { World, type Alignment, type VData } from '../vignette/world';
+import { World, type Alignment, type VBuilding, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { inConnectorLanes } from '../terrain/connector-paint';
@@ -58,6 +58,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
+import { drawUndercrofts, undercroftGarages, mouthHeight, undercroftPlans, undercroftRuns, undercroftSlots } from './undercroft';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -455,6 +456,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let downtownPlinth: THREE.Mesh | undefined;
   const eastController = new AbortController();
   let transport: ReturnType<typeof createSurfaceTransport> | undefined;
+  let undercroft: ReturnType<typeof undercroftGarages<VBuilding>> | undefined;
+  let undercroftStats: ReturnType<typeof drawUndercrofts> | undefined;
   let streetcarDowntown: ReturnType<typeof buildStreetcarTrack> | undefined;
   // Street surface under the streetcar, per board, for its track and its cars.
   const streetcarSurface: { bounds: { minX: number; maxX: number; minZ: number; maxZ: number }; height: (x: number, z: number) => number | null }[] = [];
@@ -762,9 +765,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // The Landmark deck draws its own lot, aisles included.
         drawn = landmarkDeck ? { ...vd, roads: vd.roads.filter(r => !landmarkDeck!.ownDrive(r)),
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
-        const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
+        // The freight undercroft (undercroft.ts): garages over the track at grade are redrawn as
+        // decks on columns, and the void under each deck is cut out of the ground.
+        undercroft = undercroftGarages(georgeMuse?.buildings ?? afterImperialHotel);
+        const city = { ...drawn, buildings: undercroft.buildings,
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: landmarkDeck?.yields, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : [])], deferFarBoxes: true });
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: landmarkDeck?.yields, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...undercroftSlots(undercroftPlans(mouthHeight(ground, undefined, cut)))], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;
@@ -887,7 +893,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         terrain!.addFar(farBoxesDowntown, farRoots);
       });
       await build('sidewalks and trails', () => { travellers = cityTravellers(vd, terrain!.groundAt, low); });
-      await build('streets and freight', () => { transport = createSurfaceTransport(withoutTram(americasMart?.surfaceData(drawn) ?? drawn), ground, terrain!.groundAt, cut); terrain!.carve(transport.cutting); });
+      await build('streets and freight', () => {
+        // Track under the decks rides an illustrative bed between the drawn mouths (undercroft.ts).
+        const plans = undercroftPlans(mouthHeight(ground, terrain!.groundAt, cut));
+        const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
+        const rail = surface.terrainTransport ? [...surface.terrainTransport.rail, ...undercroftRuns(plans, surface.terrainTransport.rail)] : [];
+        const withCovered = surface.terrainTransport ? { ...surface, terrainTransport: { ...surface.terrainTransport, rail } } : surface;
+        transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
+          b => { undercroftStats = drawUndercrofts(b, plans, undercroft?.garages ?? [], terrain!.terrainAt, rail, ground, low); });
+        if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__undercroft = { plans, stats: undercroftStats };
+        terrain!.carve(transport.cutting);
+      });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;
       await build('board', () => { world.setOpenCuts(marta); world.buildBoard(); });

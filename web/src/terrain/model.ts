@@ -404,7 +404,11 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // memory budget is known: it adds ~100k triangles across the board.
   // Forward the optional road: unconnected motorways must keep sampling bare earth.
   type Road = Parameters<NonNullable<typeof approaches>['groundAt']>[2];
-  const groundAt = Object.assign((x: number, z: number, road?: Road) => approaches ? approaches.groundAt(x, z, road) : bare(x, z),
+  // An approach sampled over a terrain opening (an undercroft slot) can come out NaN: no height.
+  const groundAt = Object.assign((x: number, z: number, road?: Road) => {
+    const h = approaches ? approaches.groundAt(x, z, road) : bare(x, z);
+    return h !== null && Number.isFinite(h) ? h : null;
+  },
     { footingTerrain: mesh, triangles: options.quality === 'high' ? mesh : undefined, raisedEnds: approaches?.groundAt.raisedEnds }) satisfies DrapeGround;
   const candidate = options.separateBuilding && city.buildings.find(b => b.id === options.separateBuilding);
   const hasShepherdMain = city.buildings.some(b => b.id === shepherdMainId);
