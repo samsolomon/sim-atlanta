@@ -11,11 +11,11 @@ import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { alongOn, matchRibbon, sectionAt, stripePoint } from './connector-corridor';
+import { alongOn, joinedAt, joinedWith, matchRibbon, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
 import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
-import { connectorMedians, inConnectorLanes } from './connector-paint';
+import { connectorLanesAt, connectorMedians, inConnectorLanes } from './connector-paint';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges } from './street-bridges';
 import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
@@ -243,6 +243,58 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7);
 
+  // Connector ribbons drawn as decks on this board, as station intervals (for shared edges).
+  const deckIntervals = new Map<Ribbon, [number, number][]>(), deckRuns = new Map<Ribbon, TransportRun[]>();
+  for (const run of data.roads) {
+    if (run.kind !== 'bridge' || run.cls !== 'motorway' || run.pts.length < 2) continue;
+    const r = matchRibbon(run.pts[0], run.pts[1], run.sub === 'link');
+    if (!r) continue;
+    deckRuns.set(r, [...(deckRuns.get(r) ?? []), run]);
+    const a = alongOn(r, run.pts[0]).s, b = alongOn(r, run.pts.at(-1)!).s;
+    deckIntervals.set(r, [...(deckIntervals.get(r) ?? []), [Math.min(a, b), Math.max(a, b)]]);
+  }
+  /** A profiled deck's surveyed height (NAVD88) at a plan point near it, or null. */
+  const levelOf = (run: TransportRun, x: number, z: number) => nearestLevel(run, x, z)?.y ?? null;
+  /** The drawn height (NAVD88) at the nearest point of a profiled run (within 30 m), with that
+   * distance: its profile, or its fused surface, blended toward the board on an approach exactly
+   * as draw() does (max(bare, bare + w·(y − bare))). */
+  const nearestLevel = (run: TransportRun, x: number, z: number): { y: number; d: number } | null => {
+    const profile = run.deckNavd88M;
+    if (!profile) return null;
+    let best = Infinity, y = 0, w = 1;
+    for (let i = 1; i < run.pts.length; i++) {
+      const [ax, az] = run.pts[i - 1], dx = run.pts[i][0] - ax, dz = run.pts[i][1] - az;
+      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(ax + dx * f - x, az + dz * f - z);
+      if (d >= best) continue;
+      best = d; y = profile[i - 1] + (profile[i] - profile[i - 1]) * f;
+      if (run.deckWeight) w = run.deckWeight[i - 1] + (run.deckWeight[i] - run.deckWeight[i - 1]) * f;
+    }
+    if (best >= 30) return null;
+    const surface = run.deckSurface?.(x, z);
+    if (surface != null) y = surface;
+    if (run.deckWeight) {
+      const bare = terrainGround(x, z, run);
+      if (bare !== null) y = Math.max(bare + sceneZero, bare + sceneZero + w * (y - bare - sceneZero));
+    }
+    return { y, d: best };
+  };
+  /** Whether the lanes of ribbon r at (x, z) are at the given level (NAVD88), within 0.3 m: its
+   * deck there if it is decked, else the terrain. Unknown levels count as the same level. */
+  const sameLevel = (r: Ribbon, x: number, z: number, level: number | null) => {
+    if (level === null) return true;
+    const p: P2 = [x, z];
+    // The ribbon's deck run nearest the point (runs split a ribbon at stations).
+    const nearest = () => (deckRuns.get(r) ?? []).map(q => nearestLevel(q, x, z)).filter(v => v !== null)
+      .sort((a, b) => a!.d - b!.d)[0]?.y ?? null;
+    const other = decked(r, p) ? nearest()
+      : (terrainGround(x, z) ?? null) === null ? null : terrainGround(x, z)! + sceneZero;
+    return other === null || Math.abs(other - level) < 0.3;
+  };
+  const decked = (r: Ribbon, p: P2) => {
+    const s = alongOn(r, p).s;
+    return (deckIntervals.get(r) ?? []).some(([a, b]) => s >= a - 1 && s <= b + 1);
+  };
   function deckJoins(p: P2, owner: TransportRun, run: TransportRun) {
     if (run.kind !== 'bridge' || run.deckNavd88M) return false;
     const key = p.join(',');
@@ -350,11 +402,29 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       stations.sort((a,b)=>a-b);
     }
+    // A deck shares an option lane with its sibling until the gore opens: the part the owner
+    // covers (connector-corridor, one surface owner) is the owner's tread, so this deck's tread,
+    // shoulder and lines stop at the owner's edge there.
+    // An edge shared with a sibling that is itself a deck here has no shoulder: the two decks
+    // meet at the lane edge instead of lying across each other by their shoulders. Beside a
+    // sibling at grade the deck keeps its shoulder and parapet.
+    function uncovered(row: { s: number; inner: P2; outer: P2; covered?: { inner?: number; outer?: number } }, f: number) {
+      for (const side of ['inner', 'outer'] as const) {
+        const other = joinedAt(ribbon!, row.s, side) && joinedWith(ribbon!, row.s, side);
+        if (!other || !decked(other, side === 'inner' ? row.inner : row.outer)) continue;
+        f = side === 'inner' ? Math.max(f, 0) : Math.min(f, 1);
+      }
+      if (!row.covered) return f;
+      const w = Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1;
+      if (row.covered.inner) f = Math.max(f, row.covered.inner / w);
+      if (row.covered.outer) f = Math.min(f, 1 - row.covered.outer / w);
+      return f;
+    }
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
       if (!ribbon) return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
       const row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s);
-      if (!gainEnds) return onSeam(s,...stripePoint(row,.5-off/travelWidth));
+      if (!gainEnds) return onSeam(s,...stripePoint(row,uncovered(row,.5-off/travelWidth)));
       const [mine, next] = gainEnds, w = s / line.length;
       const inner: P2 = [row.inner[0] + w*(next.inner[0]-mine.inner[0]), row.inner[1] + w*(next.inner[1]-mine.inner[1])];
       const outer: P2 = [row.outer[0] + w*(next.outer[0]-mine.outer[0]), row.outer[1] + w*(next.outer[1]-mine.outer[1])];
@@ -444,6 +514,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // An elevated shoulder carries a low concrete parapet except where the
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
+    const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
     function parapet(a: number[], b: number[], otherA: number[], otherB: number[]) {
       const offset = (p: number[], other: number[], distance: number) => {
         const length = Math.hypot(p[0]-other[0], p[2]-other[2]) || 1;
@@ -451,10 +522,18 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       };
       // On one fused viaduct (sweet-auburn-transport.ts viaductSurfaces) the next
       // member's lanes start beyond both shoulders: striped separation, no barrier.
+      // The deck's own lanes never open its parapet: where a shared edge has no shoulder (one
+      // surface owner, connector-corridor) the inward probe lies on this deck's own lane.
+      // A lane beside the deck opens the parapet only at the same level (road kit, primitive 1):
+      // a pushed sibling deck lying alongside a metre lower keeps the wall.
+      const opens = (x: number, z: number) => {
+        const level = levelOf(run, x, z);
+        for (const r of connectorLanesAt(x, z, .18, own)) if (sameLevel(r, x, z, level)) return true;
+        return false;
+      };
       for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
         const p = offset(a, otherA, distance), q = offset(b, otherB, distance);
-        if (inConnectorLanes(p[0], p[2], .18) || inConnectorLanes(q[0], q[2], .18) ||
-          inConnectorLanes((p[0]+q[0])/2, (p[2]+q[2])/2, .18)) return;
+        if (opens(p[0], p[2]) || opens(q[0], q[2]) || opens((p[0]+q[0])/2, (p[2]+q[2])/2)) return;
       }
       const p = offset(a, otherA, -.28), q = offset(b, otherB, -.28);
       const up = ([x,y,z]: number[]) => [x,y+.85,z];
@@ -709,7 +788,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (ribbon) {
         for (let i=0;i<=ribbon.lanes;i++) {
           const offset=travelWidth*(.5-i/ribbon.lanes);
-          strip(offset+.14,offset-.14,.15,i===0 && !ribbon.link ? PAL.lineYellow : PAL.lineWhite,0,false,i>0 && i<ribbon.lanes);
+          const edge = i === 0 ? 'inner' : i === ribbon.lanes ? 'outer' : null;
+          if (!edge) { strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,true); continue; }
+          // An edge shared with a merge or diverge sibling: the owner dashes it, the other
+          // branch leaves it to the owner (connector-corridor, one surface owner).
+          const at0 = alongOn(ribbon, start).s;
+          const flag = (s: number) => joinedAt(ribbon, at0 + s, edge);
+          const shared = ribbon.rows.some(row => row.joined?.[edge]);
+          strip(offset+.14,offset-.14,.15,i===0 && !ribbon.link ? PAL.lineYellow : PAL.lineWhite,0,false,false,true,true,
+            shared ? s => !flag(s) : undefined);
+          if (shared) strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3);
         }
       } else if (run.crossSection) {
         const { lanes, opposing } = run.crossSection;
