@@ -118,6 +118,28 @@ describe('Ghost underground classification', () => {
     expect(trains.ghostedRoutes.size).toBe(0);
   });
 
+  it("shows the route's other tunnels from its shapes, where none of its trains is yet", () => {
+    const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+    // A second tunnel 60 m south (z = 60), all hidden, joined to the first by the route's shape.
+    const south = { line: new Line([[-500, 60], [500, 60]]), elev: () => -14, openToSky: () => false };
+    const make = (paths: boolean) => {
+      const trains = new CityTrains([intoTunnel, south], manifest, bounds, new Map([['blue', '#0075b2']]), edges);
+      const ghosts = new CityGhosts();
+      trains.ghosts = ghosts;
+      trains.eye.set(0, 400, 0);
+      if (paths) trains.setRoutePaths([{ routeId: 'blue', coords: [-590 / M, 0, 590 / M, 0, 480 / M, -60 / M, -480 / M, -60 / M] },
+        { routeId: 'gold', coords: [0, 0, 1 / M, 0] }]);
+      ghosts.begin(); trains.update([train('t', 200, 4)], 0); ghosts.end();
+      const b = ghosts.track(edges);
+      return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m); });
+    };
+    // Only the train's own tunnel without shapes; both with them.
+    expect(make(false).some(p => p.z > 40)).toBe(false);
+    const d = make(true);
+    expect(d.filter(p => p.z > 40).length).toBeGreaterThan(150);
+    expect(d.some(p => Math.abs(p.z) < 5 && p.x > 500)).toBe(true);
+  });
+
   it('fades the route with distance from the eye, and draws the selected train’s a step stronger', () => {
     expect(routeLevel(100, false)).toBe(GHOST.track + 1);
     expect(routeLevel(100, true)).toBe(GHOST.track);

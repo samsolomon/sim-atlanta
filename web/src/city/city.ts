@@ -1021,6 +1021,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const trainEdges = edges.map(p => p.clone());
   let northLine: ReturnType<typeof createNorthLine>;
   const trains = new CityTrains(marta, manifest, b, colors, trainEdges, cut);
+  // A ghosted train shows its line's whole tunnel: the alignments its route's shapes run on.
+  trains.setRoutePaths(rf.paths);
   // Atlanta Streetcar: Siemens S70s on the published schedule, drawn where a board is mounted.
   const streetcar = createStreetcarCars(rf, manifest.origin, (x, z) => {
     for (const { bounds: r, height } of streetcarSurface)

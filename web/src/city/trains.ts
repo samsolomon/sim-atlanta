@@ -190,7 +190,7 @@ export class CityTrains {
   private framePlatformKey: string[] = [];
   /** The eye (world): a route's ghost track fades with distance from it. City sets it each frame. */
   readonly eye = new THREE.Vector3(0, 1000, 0);
-  /** Alignments each route's trains have been located on (its route), and each one's dash matrices. */
+  /** Alignments each route runs on (its paths, and wherever its trains are located), and each one's dash matrices. */
   private routeAlignments = new Map<string, Set<Alignment>>();
   private routeBases = new Map<Alignment, { m: Float32Array; p: Float32Array; n: number }>();
   /** Routes with a ghosted train this frame, and the selected train's (stronger). */
@@ -216,6 +216,45 @@ export class CityTrains {
     this.profiles = new WeakMap();
     this.chunks.clear();
     this.routeBases.clear();
+    this.learnRoutes();
+  }
+  /**
+   * Each route's shapes (GTFS paths): the alignments they run on make its whole route, so a
+   * ghosted train shows all of its line's tunnel, even where none of its trains is yet.
+   */
+  setRoutePaths(paths: readonly { routeId: string; coords: readonly number[] }[]) {
+    this.routePaths = paths.filter(p => this.colors.has(p.routeId));
+    this.learnRoutes();
+  }
+  private routePaths: readonly { routeId: string; coords: readonly number[] }[] = [];
+  private learnRoutes() {
+    this.routeAlignments.clear();
+    // Every 40 m, once per route per 40 m cell: a route's patterns mostly share one shape.
+    const b = this.reach, step = 40, seen = new Map<string, Set<number>>();
+    for (const { routeId, coords } of this.routePaths) {
+      let set = this.routeAlignments.get(routeId);
+      let cells = seen.get(routeId);
+      if (!cells) seen.set(routeId, cells = new Set());
+      let [px, pz] = this.project(coords[0], coords[1]);
+      for (let i = 1; i < coords.length / 2; i++) {
+        const [x, z] = this.project(coords[2 * i], coords[2 * i + 1]);
+        const dx = x - px, dz = z - pz, len = Math.hypot(dx, dz);
+        if (len > 0 && Math.max(px, x) >= b.minX && Math.min(px, x) <= b.maxX && Math.max(pz, z) >= b.minZ && Math.min(pz, z) <= b.maxZ) {
+          const heading = Math.atan2(dx, -dz) * 180 / Math.PI;
+          for (let d = 0; d < len; d += step) {
+            const sx = px + dx * d / len, sz = pz + dz * d / len;
+            const cell = Math.round(sx / step) * 100003 + Math.round(sz / step);
+            if (cells.has(cell)) continue;
+            cells.add(cell);
+            const hit = this.tracks.locate(sx, sz, heading);
+            if (!hit) continue;
+            if (!set) this.routeAlignments.set(routeId, set = new Set());
+            set.add(hit.al);
+          }
+        }
+        px = x; pz = z;
+      }
+    }
   }
   /** Where trains are placed: the drawn board, and the ghost-only tunnel's reach. */
   private get reach(): VData['bounds'] {
@@ -279,6 +318,7 @@ export class CityTrains {
     this.chunks.clear();
     this.routeBases.clear();
     this.alignmentIds.clear();
+    this.learnRoutes();
   }
 
   private car(trainId: string, color: string, role: number, placement?: NonNullable<ReturnType<ServiceTrack['car']>>) {
