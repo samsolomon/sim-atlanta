@@ -130,6 +130,8 @@ export function simplify3(pts: number[][], tol: number): number[] {
 /** A branch deck's height fades from its owner's back to its own survey over this distance past
  * the end of a merge or diverge zone, metres. */
 export const ZONE_FADE_M = 40;
+/** A branch deck takes its owner's level in a zone only where the two are this close, metres. */
+export const ZONE_SNAP_M = 0.5;
 /** Two decks meeting at a node close a lip between them over this length each, metres. */
 export const JOINT_BLEND_M = 15;
 /** Length of the vertical curve that rounds each grade break of an inferred deck, metres. */
@@ -747,7 +749,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const w = zoneWeight(s);
             if (w > 0) {
               const sy = ownerLevel(s, x, z);
-              if (sy !== null && Math.abs(sy - sceneZero - y) < 1.5) y += w * (sy - sceneZero - y);
+              // Only decks already within ZONE_SNAP_M of each other (A5's ramp lies 1-10 cm above
+              // the mainline): a ramp already climbing away keeps its own survey and its wall.
+              if (sy !== null && Math.abs(sy - sceneZero - y) < ZONE_SNAP_M) y += w * (sy - sceneZero - y);
             }
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
