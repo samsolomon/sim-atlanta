@@ -194,3 +194,72 @@ export function inventory(boards: { board: string; roads: TransportRun[]; rail: 
   }
   return out;
 }
+
+/** Structural depth under the tread by drawing path (transport.ts fascia, street-bridges.ts,
+ * junction-decks.ts, seventeenth-street.ts), metres. Walks are shallower. */
+const DEPTH: Record<string, number> = { 'street-bridge': 0.8, junction: 0.85, seventeenth: 0.55, fitted: 0.95, profiled: 0.95, inferred: 0.95 };
+
+type Built = { board: string; roads: TransportRun[]; rail: TransportRun[]; sceneZero: number;
+  deckAt: (x: number, z: number, run: TransportRun) => number | null; source: (run: TransportRun) => string };
+
+/** The drawn deck height every 2 m along a run's axis, where its tread is drawn. */
+function profileOf(run: TransportRun, deckAt: Built['deckAt']) {
+  const out: { s: number; y: number }[] = [];
+  let s0 = 0;
+  for (let i = 1; i < run.pts.length; i++) {
+    const [a, b] = [run.pts[i - 1], run.pts[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let t = 0; t < len; t += 2) {
+      const f = t / len, y = deckAt(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, run);
+      if (y !== null) out.push({ s: s0 + t, y });
+    }
+    s0 += len;
+  }
+  return out;
+}
+
+/** The deepest dip below the lower of the highest points on either side, metres (a sag). */
+export function sagOf(ys: number[]) {
+  let worst = 0;
+  const left = ys.map((_, i) => Math.max(...ys.slice(0, i + 1))), right = ys.map((_, i) => Math.max(...ys.slice(i)));
+  ys.forEach((y, i) => { worst = Math.max(worst, Math.min(left[i], right[i]) - y); });
+  return worst;
+}
+
+/** The largest change of grade between consecutive 10 m chords, percent. */
+export function gradeBreakOf(profile: { s: number; y: number }[]) {
+  const at = (s: number) => {
+    const k = profile.findIndex(p => p.s >= s);
+    if (k <= 0) return k === 0 ? profile[0].y : null;
+    const p = profile[k - 1], q = profile[k];
+    return q.s - p.s > 6 ? null : p.y + (q.y - p.y) * (s - p.s) / (q.s - p.s);
+  };
+  let worst = 0;
+  const end = profile.at(-1)?.s ?? 0;
+  for (let s = (profile[0]?.s ?? 0) + 10; s + 10 <= end; s += 2) {
+    const [a, b, c] = [at(s - 10), at(s), at(s + 10)];
+    if (a === null || b === null || c === null) continue;
+    worst = Math.max(worst, Math.abs((c - b) - (b - a)) * 10);
+  }
+  return worst;
+}
+
+/** The inventory as the road lint scores it: road bridges only (rail decks have no deckAt). */
+export function lintBridges(built: Built[]) {
+  return inventory(built).filter(b => !b.rail).map(b => {
+    const t = built.find(q => q.board === b.board && b.runs.every(r => q.roads.includes(r)))!;
+    const roads = b.runs.filter(r => !walkways.has(r.cls));
+    const decks = roads.length ? roads : b.runs;
+    const xs = b.runs.flatMap(r => r.pts.map(p => p[0])), zs = b.runs.flatMap(r => r.pts.map(p => p[1]));
+    const profiles = decks.filter(r => r.kind === 'bridge').map(r => profileOf(r, t.deckAt)).filter(p => p.length > 2);
+    return {
+      id: b.id, board: b.board,
+      levelAt: (x: number, z: number) => { for (const r of decks) { const y = t.deckAt(x, z, r); if (y !== null) return y; } return null; },
+      box: { minX: Math.min(...xs) - 20, maxX: Math.max(...xs) + 20, minZ: Math.min(...zs) - 20, maxZ: Math.max(...zs) + 20 },
+      crossings: b.crossings.map(c => ({ x: c.x, z: c.z, spanM: c.spanM })),
+      depthM: Math.max(...decks.map(r => DEPTH[t.source(r)] ?? 0.95)),
+      sagM: +Math.max(0, ...profiles.map(p => sagOf(p.map(q => q.y)))).toFixed(2),
+      gradeBreakPct: +Math.max(0, ...profiles.map(gradeBreakOf)).toFixed(1),
+      kinkDeg: +b.kinkDeg.toFixed(1),
+    };
+  });
+}

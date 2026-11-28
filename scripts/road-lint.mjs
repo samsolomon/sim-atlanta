@@ -31,7 +31,7 @@ const write = process.argv.includes('--write');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Coverage floors: these fall only when the lint stops seeing something. */
-const FLOORS = ['treadM2', 'elevatedM2'];
+const FLOORS = ['treadM2', 'elevatedM2', 'bridges'];
 /** Reported, not held: a parapet raises it, an abutment lowers it. */
 const INFO = ['edgeM', 'walledM'];
 

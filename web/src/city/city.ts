@@ -2742,7 +2742,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const named: Record<string, string> = { 'sweet-auburn': 'auburn', 'king-memorial': 'king' };
       const painted = new Map([...paintedStrips].map(([name, strips]) => [named[name] ?? name, strips]));
       const gores = new Set([...paintedGores.values()].flatMap(set => [...set]));
-      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, ...o });
+      const { lintBridges } = await import('../terrain/bridge-inventory');
+      const { builtTransports } = await import('../terrain/transport');
+      // Bridge rows carry the board data's name; the lint's areas use City's ids.
+      const bridges = lintBridges([...builtTransports.values()]).map(b => ({ ...b, board: named[b.board] ?? b.board }));
+      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, ...o });
     };
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);
