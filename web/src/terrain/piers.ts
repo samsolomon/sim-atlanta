@@ -67,7 +67,9 @@ export function pierStations(length: number, span: number, ok: (s: number) => bo
   let last = 0;
   while (length - last > span) {
     let pick = -1;
-    for (let s = last + 0.6 * span; s <= Math.min(last + span, length - END_CLEAR_M); s += 1) if (ok(s)) pick = s;
+    // The farthest clear station: search down from the span, stopping at the first clear one.
+    const lo = last + 0.6 * span, hi = Math.min(last + span, length - END_CLEAR_M);
+    for (let k = Math.floor(hi - lo); k >= 0; k--) { const s = lo + k; if (ok(s)) { pick = s; break; } }
     if (pick < 0) for (let s = last + span + 1; s <= length - END_CLEAR_M; s += 1) if (ok(s)) { pick = s; break; }
     if (pick < 0) break;
     out.push(pick);

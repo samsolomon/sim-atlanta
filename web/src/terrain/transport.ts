@@ -682,8 +682,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
       // level is its own drawn tread.
       const opens = (x: number, z: number, y: number) => {
+        const lanes = connectorLanesAt(x, z, .18, own);
+        if (!lanes.size) return false;
         const level = levelOf(run, x, z) ?? y + sceneZero;
-        for (const r of connectorLanesAt(x, z, .18, own)) if (sameLevel(r, x, z, level)) return true;
+        for (const r of lanes) if (sameLevel(r, x, z, level)) return true;
         return false;
       };
       for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
@@ -1135,13 +1137,19 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
     for (const d of decks) { const r = ribbonOf(d.run); lanes.set(d, new Set(r ? [r] : [])); }
     // A column never stands on another deck's tread beneath this one.
+    // The decks whose plan box meets each deck's (grown 40 m): the only ones a column can stand on.
+    const boxOfRun = (r: TransportRun) => { const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
+      return [Math.min(...xs) - 40, Math.max(...xs) + 40, Math.min(...zs) - 40, Math.max(...zs) + 40]; };
+    const boxes = new Map(decks.map(d => [d, boxOfRun(d.run)]));
+    const neighbours = new Map(decks.map(d => {
+      const [a0, a1, b0, b1] = boxes.get(d)!;
+      return [d, decks.filter(o => { if (o === d) return false; const [c0, c1, e0, e1] = boxes.get(o)!; return c0 <= a1 && c1 >= a0 && e0 <= b1 && e1 >= b0; })];
+    }));
     const onLowerDeck = (x: number, z: number, deck: PierDeck) => {
+      const near = neighbours.get(deck)!;
+      if (!near.length) return false;
       const own = deck.deckAt(x, z) ?? Infinity;
-      return decks.some(o => {
-        if (o === deck || !o.run.pts.some(p => Math.abs(p[0] - x) < 300 && Math.abs(p[1] - z) < 300)) return false;
-        const y = o.deckAt(x, z);
-        return y !== null && y < own - 1;
-      });
+      return near.some(o => { const y = o.deckAt(x, z); return y !== null && y < own - 1; });
     };
     const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
       current = deck;
