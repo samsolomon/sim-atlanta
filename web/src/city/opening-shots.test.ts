@@ -54,3 +54,16 @@ describe('opening shot', () => {
     }
   });
 });
+
+describe('shot distance', () => {
+  it('backs off on narrow windows, up to 3 times, and never comes nearer than minDist', async () => {
+    const { shotDistance } = await import('./opening-shots');
+    const s = { id: 't', name: 't', cam: [0, 0, 0, 60, 1000] as const };
+    expect(shotDistance(s, 1.6)).toBe(1000);
+    expect(shotDistance(s, 2.4)).toBe(1000);
+    expect(shotDistance(s, 0.8)).toBe(2000);
+    expect(shotDistance(s, 0.2)).toBe(3000);
+    expect(shotDistance({ ...s, minDist: 2400 }, 1.6)).toBe(2400);
+    expect(shotDistance({ ...s, minDist: 2400 }, 0.4)).toBe(3000);
+  });
+});
