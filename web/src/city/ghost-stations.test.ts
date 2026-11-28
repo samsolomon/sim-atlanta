@@ -13,6 +13,9 @@ describe('Ghost stations', () => {
     expect(deriveStations(research)).toEqual(fixture);
     // Five Points has a centre island and side platforms on both levels (Sam, confirmed by sources).
     expect(fixture.filter(s => s.slug === 'five-points').map(s => s.layout)).toEqual(['combined', 'combined']);
+    // Its lower level has no sourced depth: one level under the upper (11.5 m), not interpolated
+    // toward Peachtree Center's 36.6 m.
+    expect(fixture.filter(s => s.slug === 'five-points').map(s => s.depthM)).toEqual([11.5, 17.5]);
   });
 
   // A straight line along x from −600 to 600 (s = x + 600); open west of x = −200 and east of x = 400.

@@ -69,9 +69,16 @@ export function deriveStations(research: Research): StationLevel[] {
         stops: (l.gtfs_stops ?? []).map(g => g.id),
       });
     }
+    // A lower level with no sourced depth sits one level (6 m, estimated) under the level above it:
+    // Five Points' north-south level, so it doesn't fall away toward Peachtree Center's 36.6 m.
+    const mine = out.filter(o => o.slug === s.slug);
+    for (let i = 1; i < mine.length; i++) if (mine[i].depthM == null && mine[i - 1].depthM != null) mine[i].depthM = mine[i - 1].depthM! + LEVEL_STEP_M;
   }
   return out;
 }
+
+/** Estimated vertical step between two platform levels of one station (m). */
+export const LEVEL_STEP_M = 6;
 
 /** Track centres apart at an island (a 3.2 m car each side plus clearance, around the island). */
 export const ISLAND_MIN_SPACING = 7.4;

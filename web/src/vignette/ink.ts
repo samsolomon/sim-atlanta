@@ -144,12 +144,22 @@ export function inkShader() {
             // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
             // platform 9 + 2d by depth class d; 48–55 the track window.
             float d = floor((g0 - 8.0) / 2.0), platform = mod(g0, 2.0);
-            float a = g0 < 3.5 ? 0.5 : g0 < 47.5 ? 0.56 - 0.03 * d - 0.12 * platform : 0.6 - 0.064 * (g0 - 48.0);
+            // Deeper is fainter. By day it must read in sunlight (Sam: Five Points' two levels read as
+            // one): the fill falls off steeply below the shallowest class and the ink dims, so the
+            // upper level sits clearly on top; floors keep the deepest platform (Peachtree Center) a
+            // platform, not a line. Night keeps its gentler fall-off.
+            float rail = g0 > 7.5 && g0 < 23.5 ? 1.0 : 0.0;
+            float below = max(d - 1.0, 0.0);
+            float dayA = max(0.62 - 0.18 * below, 0.24) - 0.1 * platform;
+            float nightA = 0.56 - 0.03 * d - 0.12 * platform;
+            float railA = max(mix(dayA, nightA, uGhostNight), 0.2);
+            float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : g0 < 47.5 ? 0.5 : 0.6 - 0.064 * (g0 - 48.0);
+            float lineA = rail > 0.5 ? mix(max(1.0 - 0.3 * below, 0.45), 1.0, uGhostNight) : 1.0;
             // Night: the fill stays in its colour, lifted a little; the track window goes cream.
             vec3 nightFill = g0 > 47.5 ? uMarkInk : mix(fill, vec3(1.0), 0.18);
             col.rgb = mix(col.rgb, mix(fill, nightFill, uGhostNight), a);
             if (g0 < 47.5 && (ghostLevel(sl.a) != g0 || ghostLevel(sr.a) != g0 || ghostLevel(sd.a) != g0 || ghostLevel(su.a) != g0)) {
-              gLine = 1.0;
+              gLine = lineA;
               // Tunnel ghosts take the city's ink (cream at night); the x-ray its own colour.
               gInk = g0 < 3.5 ? mix(fill * 0.6, mix(fill, vec3(1.0), 0.45), uGhostNight) : mix(uInk, uMarkInk, uGhostNight);
             }

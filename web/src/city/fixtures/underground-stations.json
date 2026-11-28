@@ -38,7 +38,7 @@
   "bearing": 34.0,
   "lengthM": 183,
   "widthM": 14.0,
-  "depthM": null,
+  "depthM": 17.5,
   "trackSpacingM": 6.1,
   "stops": [
    "marta:stop:908986",
