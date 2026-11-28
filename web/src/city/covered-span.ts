@@ -251,15 +251,42 @@ function soffitAt(plan: CoveredPlan, s: number) {
   return plan.beds[0] + (plan.beds[1] - plan.beds[0]) * t + CLEARANCE_M;
 }
 
-/** Terrain slots that clear each portal's recess, from the face to just behind the back wall. */
-export function coveredSlots(plans: readonly CoveredPlan[]): OpenSlot[] {
+/**
+ * Terrain slots that clear each portal's recess, from the face to just behind the back wall. None
+ * where the recess touches a building footprint: a building's foundation samples the drawn ground
+ * round its outline, and a sample in a slot's hole drops the whole building (the Gulch garage).
+ * Inside a building the ground is hidden anyway.
+ */
+export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly { rings: P2[][] }[] = []): OpenSlot[] {
   const slots: OpenSlot[] = [];
   for (const plan of plans) for (const p of plan.portals) {
     const end = RECESS_M + 0.5;
+    if (touchesBuilding(p, plan.half + 0.2, end, buildings)) continue;
     slots.push({ start: [p.x, p.bed - 0.4, p.z], end: [p.x + p.dx * end, p.bed - 0.4, p.z + p.dz * end],
       halfWidthM: plan.half + 0.2, cutHeightM: CLEARANCE_M + 0.4 });
   }
   return slots;
+}
+
+function touchesBuilding(p: Portal, half: number, length: number, buildings: readonly { rings: P2[][] }[]) {
+  const nx = -p.dz, nz = p.dx, margin = 3;
+  const inRect = (x: number, z: number) => {
+    const a = (x - p.x) * p.dx + (z - p.z) * p.dz, c = (x - p.x) * nx + (z - p.z) * nz;
+    return a >= -margin && a <= length + margin && Math.abs(c) <= half + margin;
+  };
+  const rect: P2[] = [[0, -half], [length, -half], [length, half], [0, half], [length / 2, 0]]
+    .map(([a, c]) => [p.x + p.dx * a + nx * c, p.z + p.dz * a + nz * c]);
+  return buildings.some(b => {
+    const ring = b.rings[0];
+    if (!ring || ring.length < 3) return false;
+    if (rect.some(([x, z]) => pointInRing(x, z, ring))) return true;
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i], [cx, cz] = ring[(i + 1) % ring.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(cx - ax, cz - az) / 1.5));
+      for (let k = 0; k <= n; k++) if (inRect(ax + (cx - ax) * k / n, az + (cz - az) * k / n)) return true;
+    }
+    return false;
+  });
 }
 
 /**

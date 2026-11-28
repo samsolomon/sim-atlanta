@@ -139,6 +139,13 @@ describe('covered-span lids and portals', () => {
     expect(low.triangles).toBeLessThan(open.triangles);
   });
 
+  it('cuts no recess slot into a building footprint (its foundation would fall through)', () => {
+    const plans = coveredPlans(flat);
+    const p = plans[0].portals[0];
+    const box: P2[] = [[p.x - 4, p.z - 4], [p.x + 4, p.z - 4], [p.x + 4, p.z + 4], [p.x - 4, p.z + 4]];
+    expect(coveredSlots(plans, [{ rings: [box] }])).toHaveLength(plans.length * 2 - 1);
+  });
+
   it('reads a building cover from outer rings', () => {
     const covers = buildingCover([{ rings: [[[0, 0], [10, 0], [10, 10], [0, 10]]] }]);
     expect(covers(5, 5)).toBe(true);
