@@ -387,9 +387,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
   // loaded area's generic buildings and houses as its white masses beyond the far switch, and never
-  // builds the coloured far boxes. Set before any area builds. `?perf&placeholder=off` has no white,
-  // so it keeps the coloured boxes too.
-  setWhiteFar(!!mosaic && low && !(perfEnabled && query.get('placeholder') === 'off'));
+  // builds the coloured far boxes. It turns on once the placeholder file has arrived with its
+  // landmark counts, for the areas built after that (usually all of them; the file decodes in a
+  // few ms). An area built before, or every area if the file fails, keeps coloured boxes.
+  setWhiteFar(false);
+  if (low) void placeholderLoad.then(p => { if (p && !cityDisposed && p.data.every(d => d.area.landmarks !== undefined)) setWhiteFar(true); });
   /** The white far form of an area the placeholder can stand in for, or null. */
   const farFormOf = (id: string): FarForm | null => !isWhiteFar() || !placeholder?.canFar(id) ? null : {
     toFar: done => placeholder?.far(id, true, done),
@@ -2620,12 +2622,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // shows, a few ms a frame, instead of holding up ready; until then its buildings draw as near.
   void (whiteModel?.revealed ?? Promise.resolve()).then(async () => {
     if (!terrain || options.signal?.aborted) return;
-    await terrain.buildFar();
     // White as the far form: downtown isn't in the placeholder file (it's built before any frame),
-    // so its white masses come from its own far boxes, fitted now, a few ms a frame.
-    if (isWhiteFar()) {
+    // so its white masses come from its own far boxes, fitted now, a few ms a frame. Without the
+    // file it builds its coloured far boxes as before.
+    await placeholderLoad;
+    if (!isWhiteFar() || !placeholder) await terrain.buildFar();
+    else {
       const boxes = await terrain.buildFarBoxes();
-      await placeholderLoad;
       if (placeholder && boxes.length && !options.signal?.aborted && !cityDisposed) {
         const m = await import('./placeholder');
         const mesh = placeholder.addArea(m.areaFromBoxes('downtown', boxes, terrain.bounds));
@@ -2709,7 +2712,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A file that arrives after the first frame dissolves in rather than popping.
     for (const id of p.ids) if (mosaic!.areas.has(id as never) || !mosaic!.loads(id)) p.hide(id); else if (late) p.appear(id); else p.show(id);
     // Areas that mounted before the file arrived take their white far form now.
-    for (const [id, area] of mosaic!.patches) (area as FarFormArea).setFarForm?.(farFormOf(id));
+    for (const [id, area] of new Map<string, unknown>([...mosaic!.areas, ...mosaic!.patches])) (area as FarFormArea).setFarForm?.(farFormOf(id));
     scene.add(p.group);
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;

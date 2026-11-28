@@ -85,7 +85,7 @@ export const whiteFarSwitchOff = (() => {
 })();
 let whiteFar = false;
 export const isWhiteFar = () => whiteFar;
-export const setWhiteFar = (on: boolean) => { whiteFar = on && !whiteFarSwitchOff; };
+export const setWhiteFar = (on: boolean) => { whiteFar = on && !whiteFarSwitchOff && !FAR_LANDMARKS; };
 /** Whether a landmark group is drawn as boxes from afar. */
 export const boxedFromAfar = (name: string) => FAR_LANDMARKS && !KEEP_NEAR.has(name);
 

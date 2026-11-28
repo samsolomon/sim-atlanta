@@ -690,7 +690,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // White as the far form: no coloured boxes are fitted or meshed. The area hides its near
   // buildings behind the white City gives it (setFarForm); downtown, which the placeholder file
   // doesn't cover, fits its boxes after ready for City to build its white from (buildFarBoxes).
-  const white = isWhiteFar();
+  // Fixed at build for areas; downtown (deferred) decides at buildFarBoxes, once City knows the
+  // placeholder file arrived.
+  let white = isWhiteFar() && !options.deferFarBoxes;
   let farForm: FarForm | null = null;
   if (farBoard && options.quality === 'low') {
     // Landmark groups and their cell batches are flagged as buildings too; they stay unless boxed.
@@ -698,7 +700,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     farHidden.push(...scenery.group.children.filter(o => (o.userData.building || o.userData.roofClutter) && !keptLandmarks.has(o)), houses.group,
       ...landmarks.map(l => l.group).filter(g => boxedFromAfar(g.name)), ...(batches && FAR_LANDMARKS ? [batches.group] : []));
     // Only the styled mesh can be added late: it draws with a material City has already clipped.
-    farPending = !!options.deferFarBoxes && (white || !!buildingMaterial);
+    farPending = !!options.deferFarBoxes && !!buildingMaterial;
     if (!farPending && !white) {
       yield* scenery.fitFarBoxesSteps();
       // Houses: their per-house boxes from house-lod.ts (the plan's oriented rect, eave height,
@@ -762,8 +764,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   /** White, downtown (deferFarBoxes): fit and ground its far boxes after ready, a few ms a frame,
    * for City to build its white masses from. Resolves with none when there are none to fit. */
   let farBoxBuild: Promise<readonly FarBox[]> | null = null;
-  const buildFarBoxes = () => farBoxBuild ??= !(white && farPending) ? Promise.resolve([]) : new Promise<readonly FarBox[]>(resolve => {
+  const buildFarBoxes = () => farBoxBuild ??= !(farPending && farBuild === null) ? Promise.resolve([]) : new Promise<readonly FarBox[]>(resolve => {
     let got = false;
+    white = true;
     void queueVeryFar(function* () {
       yield* scenery.fitFarBoxesSteps();
       farBoxes.push(...scenery.farBoxes, ...houses.boxes);
@@ -772,7 +775,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     }, boxes => { got = true; farPending = false; farBoxes.length = 0; resolve(disposed ? [] : boxes); }, () => !disposed).then(() => { if (!got) resolve([]); });
   });
   let farBuild: Promise<void> | null = null;
-  const buildFar = () => farBuild ??= !farPending || white ? Promise.resolve() : queueVeryFar(farSteps, next => {
+  const buildFar = () => farBuild ??= !farPending || farBoxBuild !== null ? Promise.resolve() : queueVeryFar(farSteps, next => {
     if (disposed) { next.day.geometry.dispose(); return; }
     farPending = false;
     farMesh = next;

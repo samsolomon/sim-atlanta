@@ -371,7 +371,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
       for (const [id, f] of fades) {
         const e = meshes.get(id)!;
         f.start ??= now;
-        const pinned = f.classic === 'out' && pinnedFade && (pinnedFade.id === null || pinnedFade.id === id) ? pinnedFade.p : null;
+        const pinned = f.classic !== 'in' && f.to !== 'full' && pinnedFade && (pinnedFade.id === null || pinnedFade.id === id) ? pinnedFade.p : null;
         const t = pinned ?? Math.min(1, (now - f.start) / WHITE_FADE_MS);
         if (t >= 1) { const done = f.done; settle(id, e, f.to); done?.(); continue; }
         const p = easeInOut(t), { skirtEnd, groundEnd, massEnd } = e.built;
