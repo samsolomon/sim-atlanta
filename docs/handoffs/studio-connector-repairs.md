@@ -1,5 +1,7 @@
 # Handoff: Connector bridges lead (studio-connector-repairs)
 
+> **Superseded for the road kit by [studio-road-kit-bridges.md](studio-road-kit-bridges.md) (2026-11-28).**
+
 Updated 2026-11-26 17:45 at Sam's stopping point. **Owner:** the Connector bridges lead (Claude). Worktree: `studio-connector-repairs`.
 
 ## Done and merged
