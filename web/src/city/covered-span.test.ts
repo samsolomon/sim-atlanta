@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { slotPlanes } from '../terrain/openings';
 import type { TransportRun } from '../terrain/transport-data';
 import { Builder, type P2 } from '../vignette/geom';
-import { CLEARANCE_M, COVERED, COVERED_SPANS, RECESS_M, bedAlong, buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans } from './covered-span';
+import { CLEARANCE_M, COVERED, COVERED_SPANS, RECESS_M, bedAlong, buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses } from './covered-span';
 
 const vignette = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const staged = existsSync(vignette);
@@ -144,6 +144,7 @@ describe('covered-span lids and portals', () => {
     const p = plans[0].portals[0];
     const box: P2[] = [[p.x - 4, p.z - 4], [p.x + 4, p.z - 4], [p.x + 4, p.z + 4], [p.x - 4, p.z + 4]];
     expect(coveredSlots(plans, [{ rings: [box] }])).toHaveLength(plans.length * 2 - 1);
+    expect(plans[0].portals[0].depth).toBeLessThan(2);
     // A footprint at the far end of a recess shortens its slot instead of dropping it.
     const far = [p.x + p.dx * 9, p.z + p.dz * 9];
     const back: P2[] = [[far[0] - 1, far[1] - 1], [far[0] + 1, far[1] - 1], [far[0] + 1, far[1] + 1], [far[0] - 1, far[1] + 1]];
@@ -152,6 +153,13 @@ describe('covered-span lids and portals', () => {
     const first = slots[0], len = Math.hypot(first.end[0] - first.start[0], first.end[2] - first.start[2]);
     expect(len).toBeGreaterThanOrEqual(2);
     expect(len).toBeLessThan(RECESS_M);
+    // The recess (back wall, track and treads) ends where its slot does.
+    expect(plans[0].portals[0].depth + 0.5).toBeCloseTo(len, 6);
+    // A CSX span's track and treads stop at its shallower recess.
+    const csx = plans[1], q = csx.portals[0], c = [q.x + q.dx * 7, q.z + q.dz * 7];
+    fitRecesses([csx], [{ rings: [[[c[0] - 1, c[1] - 1], [c[0] + 1, c[1] - 1], [c[0] + 1, c[1] + 1], [c[0] - 1, c[1] + 1]]] }]);
+    expect(q.depth).toBeLessThan(RECESS_M);
+    expect(coveredRuns([csx], [])[0].drawEnds).toBeCloseTo(q.depth + 1, 6);
   });
 
   it('reads a building cover from outer rings', () => {

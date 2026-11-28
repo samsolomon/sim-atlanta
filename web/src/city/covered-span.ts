@@ -114,6 +114,9 @@ export interface Portal {
   /** Half the opening's width; bed under it. */
   half: number;
   bed: number;
+  /** Recess depth behind the face: RECESS_M, or less where a building footprint stops the terrain
+   * slot short (fitRecesses). */
+  depth: number;
 }
 
 export interface CoveredPlan {
@@ -237,8 +240,8 @@ export function coveredPlans(height: Height, rail: readonly TransportRun[] = [])
       ? [treadAt(height, ends[0]) ?? middle.ends[0], treadAt(height, ends[1]) ?? middle.ends[1]]
       : [middle.ends[0], middle.ends[1]];
     const portals: [Portal, Portal] = [
-      { x: ends[0].x, z: ends[0].z, dx: ends[0].dx, dz: ends[0].dz, half, bed: beds[0] },
-      { x: ends[1].x, z: ends[1].z, dx: -ends[1].dx, dz: -ends[1].dz, half, bed: beds[1] },
+      { x: ends[0].x, z: ends[0].z, dx: ends[0].dx, dz: ends[0].dz, half, bed: beds[0], depth: RECESS_M },
+      { x: ends[1].x, z: ends[1].z, dx: -ends[1].dx, dz: -ends[1].dz, half, bed: beds[1], depth: RECESS_M },
     ];
     plans.push({ spec, tracks, axis, half, beds, portals });
   }
@@ -252,22 +255,32 @@ function soffitAt(plan: CoveredPlan, s: number) {
 }
 
 /**
- * Terrain slots that clear each portal's recess, from the face to just behind the back wall, kept
- * 1.5 m clear of any building footprint: a building's foundation samples the drawn ground round
- * its outline, and a sample in a slot's hole drops the whole building (the Gulch garage). Inside a
- * building the ground is hidden anyway.
+ * Terrain slots that clear each portal's recess, from the face to just behind the back wall. A
+ * building's foundation samples the drawn ground round its outline, and a sample in a slot's hole
+ * drops the whole building (the Gulch garage), so recesses are fitted short of footprints first.
  */
 export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly { rings: P2[][] }[] = []): OpenSlot[] {
+  fitRecesses(plans, buildings);
   const slots: OpenSlot[] = [];
   for (const plan of plans) for (const p of plan.portals) {
-    // Shortened to stop short of a footprint rather than dropped (The CTR's north recess).
-    let end = RECESS_M + 0.5;
-    while (end >= 2 && touchesBuilding(p, plan.half + 0.2, end, buildings)) end -= 1;
-    if (end < 2) continue;
+    if (p.depth < 2) continue;
+    const end = p.depth + 0.5;
     slots.push({ start: [p.x, p.bed - 0.4, p.z], end: [p.x + p.dx * end, p.bed - 0.4, p.z + p.dz * end],
       halfWidthM: plan.half + 0.2, cutHeightM: CLEARANCE_M + 0.4 });
   }
   return slots;
+}
+
+/**
+ * Each recess only as deep as its terrain slot can be cut: a slot stays 1.5 m clear of building
+ * footprints, and the back wall moves forward with it, so no ground stands inside a recess.
+ */
+export function fitRecesses(plans: readonly CoveredPlan[], buildings: readonly { rings: P2[][] }[]) {
+  for (const plan of plans) for (const p of plan.portals) {
+    let depth = RECESS_M;
+    while (depth >= 1.5 && touchesBuilding(p, plan.half + 0.2, depth + 0.5, buildings)) depth -= 1;
+    p.depth = Math.max(depth, 1);
+  }
 }
 
 function touchesBuilding(p: Portal, half: number, length: number, buildings: readonly { rings: P2[][] }[]) {
@@ -314,7 +327,7 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
       kind: 'ground', cls: 'standard_gauge', name: plan.spec.name, pts,
       freightS: a !== undefined && b !== undefined ? [a, b] : undefined,
       bedAt: (x, z) => bedAlong(track, project(track.line, x, z)),
-      drawEnds: plan.spec.extend ? 0 : RECESS_M + 1,
+      drawEnds: plan.spec.extend ? 0 : Math.min(...plan.portals.map(p => p.depth)) + 1,
     });
   }
   return runs;
@@ -330,7 +343,7 @@ export function withCoveredRail<T extends { terrainTransport?: { version: 1; roa
 /** What the hidden-vehicles ghosts need: each lid's axis and corridor, and its portals. */
 export function coveredSpanData(plans: readonly CoveredPlan[]) {
   return plans.map(p => ({ id: p.spec.id, name: p.spec.name, axis: p.axis.pts, halfWidth: p.half,
-    portals: p.portals.map(q => ({ at: [q.x, q.z] as P2, heading: [q.dx, q.dz] as P2, bed: q.bed, recess: RECESS_M })) }));
+    portals: p.portals.map(q => ({ at: [q.x, q.z] as P2, heading: [q.dx, q.dz] as P2, bed: q.bed, recess: q.depth })) }));
 }
 
 /** A triangle wound to face up (1) or down (-1): the ground audit reads the winding. */
@@ -351,7 +364,7 @@ function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => nu
   // The headwall rises to the deck over the opening, or to the ground behind it where that is higher.
   let crown = top + DECK_M;
   for (const across of [-wall, 0, wall]) {
-    const g = terrain(p.x + p.dx * (RECESS_M + 1) + nx * across, p.z + p.dz * (RECESS_M + 1) + nz * across);
+    const g = terrain(p.x + p.dx * (p.depth + 1) + nx * across, p.z + p.dz * (p.depth + 1) + nz * across);
     if (g !== null) crown = Math.max(crown, Math.min(g + 0.3, top + 12));
   }
   const foot = p.bed - 1.5;
@@ -363,7 +376,7 @@ function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => nu
   facing(b, 1, at(t, -wall, crown), at(t, wall, crown), at(0.6, wall, crown), at(0.6, -wall, crown), FACE);
   for (const s of [-1, 1]) b.quad(at(t, s * wall, foot), at(0.6, s * wall, foot), at(0.6, s * wall, crown), at(t, s * wall, crown), WALL);
   // Recess: dark sides and soffit, a black back face, a dark floor under the track.
-  const d = RECESS_M;
+  const d = p.depth;
   for (const s of [-1, 1]) b.quad(at(t, s * p.half, p.bed - 0.3), at(d, s * p.half, p.bed - 0.3), at(d, s * p.half, top), at(t, s * p.half, top), DARK);
   facing(b, -1, at(t, -p.half, top), at(t, p.half, top), at(d, p.half, top), at(d, -p.half, top), DARK);
   b.quad(at(d, -p.half, p.bed - 0.3), at(d, p.half, p.bed - 0.3), at(d, p.half, top), at(d, -p.half, top), BLACK);
