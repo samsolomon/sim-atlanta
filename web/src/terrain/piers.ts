@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { Line, type P2 } from '../vignette/geom';
+import { PAL } from '../vignette/world';
+import { roadWidth, type TransportRun } from './transport-data';
+
+/**
+ * Piers and bents (docs/road-kit.md, primitive 2): every elevated road deck stands on supports
+ * at a regular spacing, square to the deck, clear of whatever passes beneath, reaching the
+ * terrain. One rule for every ramp, flyover and street bridge; exact real pier positions are
+ * not modelled (Sam), so the spacing is nominal by class and each station slides to the nearest
+ * clear footprint.
+ *
+ * Every board's transport build registers its supports here (`setPiers`), and City draws them
+ * all as one instanced unit box (`createPierMesh`): one draw call and its shadow pass, however
+ * many boards are loaded, and no new program (the same unlit-colour Lambert instancing as the
+ * street lamp posts).
+ */
+
+/** Nominal span between supports by class, metres (road kit, primitive 2). */
+export const PIER_SPAN_M = { mainline: 40, link: 30, street: 25 } as const;
+/** No support where the deck's underside is less than this above the ground under it. */
+export const MIN_PIER_HEIGHT_M = 2.5;
+/** A column: across the deck by along it, metres. A bent's cap beam is CAP_DEPTH_M deep. */
+export const COLUMN_M = { across: 1.2, along: 1.6 } as const;
+const CAP_DEPTH_M = 0.9;
+/** Decks wider than this stand on a bent of several columns under a cap beam. */
+const BENT_WIDTH_M = 12;
+/** Supports keep this far from a deck's ends (the abutment carries the end). */
+const END_CLEAR_M = 6;
+
+export interface PierDeck {
+  run: TransportRun;
+  /** Scene y of the deck's tread at (x, z), or null off its tread. */
+  deckAt(x: number, z: number): number | null;
+  /** Pavement to the underside of the structure, metres. */
+  depthM: number;
+  /** Width of the drawn deck, metres. */
+  widthM: number;
+  span: number;
+}
+
+export interface PierInputs {
+  decks: PierDeck[];
+  /** Scene y of the terrain at (x, z), or null in a void. */
+  ground(x: number, z: number): number | null;
+  /** Whether a column footprint centred at (x, z), long side along (dx, dz), is clear of every
+   * lane, road, railway and lower deck (pier-clearance.ts). `deck` is the deck it carries. */
+  clear(x: number, z: number, dx: number, dz: number, deck: PierDeck): boolean;
+}
+
+/** Nominal span for a deck run. */
+export function spanFor(run: TransportRun) {
+  if (run.cls === 'motorway') return run.sub === 'link' ? PIER_SPAN_M.link : PIER_SPAN_M.mainline;
+  return PIER_SPAN_M.street;
+}
+
+/** The width transport.ts draws for a deck run that has no ribbon or inventory cross-section. */
+export const deckWidthOf = (run: TransportRun) => run.crossSection?.width ?? roadWidth(run);
+
+/**
+ * Stations along a deck: from one end, the farthest clear station within [0.6, 1.0] of the
+ * span after the last support (or the abutment), else the nearest clear one beyond it; none
+ * within END_CLEAR_M of either end, and none on a deck no longer than one span.
+ */
+export function pierStations(length: number, span: number, ok: (s: number) => boolean) {
+  const out: number[] = [];
+  let last = 0;
+  while (length - last > span) {
+    let pick = -1;
+    for (let s = last + 0.6 * span; s <= Math.min(last + span, length - END_CLEAR_M); s += 1) if (ok(s)) pick = s;
+    if (pick < 0) for (let s = last + span + 1; s <= length - END_CLEAR_M; s += 1) if (ok(s)) { pick = s; break; }
+    if (pick < 0) break;
+    out.push(pick);
+    last = pick;
+  }
+  return out;
+}
+
+/** Column offsets across a deck of this width: one on the axis, or a bent of an odd count. */
+export function columnOffsets(width: number) {
+  if (width <= BENT_WIDTH_M) return [0];
+  const count = 2 * Math.round(width / 18) + 1;
+  return Array.from({ length: count }, (_, i) => (i / (count - 1) - 0.5) * (width - 3));
+}
+
+export interface Support { x: number; z: number; heading: number; top: number; feet: { x: number; z: number; y: number }[]; capWidth: number }
+
+/** Every support for these decks. A bent needs its axial column clear; outer columns stand where
+ * clear and the cap spans the rest (a hammerhead never hangs off one edge column). */
+export function placePiers({ decks, ground, clear }: PierInputs): Support[] {
+  const out: Support[] = [];
+  for (const deck of decks) {
+    const { run } = deck;
+    const line = new Line(run.pts);
+    if (line.length <= deck.span) continue;
+    const offsets = columnOffsets(deck.widthM);
+    const at = (s: number): Support | null => {
+      const p = line.at(s);
+      const y = deck.deckAt(p.x, p.z);
+      if (y === null) return null;
+      const top = y - deck.depthM;
+      const feet: Support['feet'] = [];
+      for (const o of offsets) {
+        const x = p.x - p.dz * o, z = p.z + p.dx * o, g = ground(x, z);
+        const ok = g !== null && top - g > MIN_PIER_HEIGHT_M && clear(x, z, p.dx, p.dz, deck);
+        if (!ok && o === 0) return null;
+        if (ok) feet.push({ x, z, y: g! });
+      }
+      return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth: offsets.length > 1 ? deck.widthM - 1 : 0 };
+    };
+    for (const s of pierStations(line.length, deck.span, s => !!at(s))) out.push(at(s)!);
+  }
+  return out;
+}
+
+/** Instance matrices for supports: one scaled unit box per column and per cap beam. */
+export function supportMatrices(supports: Support[]) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const out: number[] = [];
+  const box = (x: number, y0: number, y1: number, z: number, across: number, along: number, heading: number) => {
+    q.setFromAxisAngle(up, heading);
+    m.compose(new THREE.Vector3(x, (y0 + y1) / 2, z), q, new THREE.Vector3(across, y1 - y0, along));
+    out.push(...m.elements);
+  };
+  for (const sp of supports) {
+    const capped = sp.capWidth > 0;
+    const colTop = capped ? sp.top - CAP_DEPTH_M : sp.top;
+    for (const f of sp.feet) box(f.x, f.y - 0.3, colTop, f.z, COLUMN_M.across, COLUMN_M.along, sp.heading);
+    if (capped) box(sp.x, colTop, sp.top, sp.z, sp.capWidth, COLUMN_M.along + 0.6, sp.heading);
+  }
+  return new Float32Array(out);
+}
+
+/** Supports registered by each board's transport build, keyed by its board data. */
+const boards = new Map<object, Float32Array>();
+const listeners = new Set<() => void>();
+export function setPiers(owner: object, matrices: Float32Array) { boards.set(owner, matrices); for (const f of listeners) f(); }
+export function clearPiers(owner: object) { if (boards.delete(owner)) for (const f of listeners) f(); }
+
+/**
+ * The City-level support mesh: every registered support as one InstancedMesh of a unit box. It
+ * refits whenever a board registers or drops its supports. Call dispose() when City goes.
+ */
+export function createPierMesh() {
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  let mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ color: PAL.concreteDark }), 1);
+  const group = new THREE.Group();
+  group.name = 'Bridge supports';
+  const refit = () => {
+    const all = [...boards.values()];
+    const count = all.reduce((n, a) => n + a.length / 16, 0);
+    if (count > mesh.instanceMatrix.count) {
+      group.remove(mesh);
+      mesh.dispose();
+      mesh = new THREE.InstancedMesh(geometry, mesh.material, Math.ceil(count * 1.25));
+    }
+    let k = 0;
+    for (const a of all) { (mesh.instanceMatrix.array as Float32Array).set(a, k * 16); k += a.length / 16; }
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.name = 'Bridge piers';
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    mesh.computeBoundingBox();
+    if (!mesh.parent) group.add(mesh);
+    mesh.visible = count > 0;
+  };
+  listeners.add(refit);
+  refit();
+  return { group, get mesh() { return mesh; }, dispose() { listeners.delete(refit); group.removeFromParent(); mesh.dispose(); geometry.dispose(); (mesh.material as THREE.Material).dispose(); } };
+}
+
+/** Helpers for transport.ts: a plan point's distance along a polyline, for tests. */
+export const pointAt = (pts: P2[], s: number) => new Line(pts).at(s);

@@ -16,6 +16,8 @@ import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { connectorLanesAt, connectorMedians, inConnectorLanes } from './connector-paint';
+import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
+import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges } from './street-bridges';
 import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
@@ -963,6 +965,44 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     builder.col.length = 0;
   }
   uv.length = 0;
+  // Piers and bents under every elevated road deck (terrain/piers.ts), drawn City-wide as one
+  // instanced mesh. Midtown's measured decks keep their own bents (midtown-connector-piers.ts),
+  // and 17th Street its surveyed ones.
+  {
+    const boardName = String((city as { name?: string }).name);
+    const midtownBents = /^(midtown|brookwood)|^r16$/.test(boardName);
+    const walkway = (r: TransportRun) => ['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(r.cls);
+    const ribbonOf = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 ? matchRibbon(r.pts[0], r.pts[1], r.sub === 'link') : undefined;
+    const decks: PierDeck[] = [];
+    for (const run of data.roads) {
+      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || bridgeRuns.has(run)) continue;
+      if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
+      const ribbon = ribbonOf(run);
+      const half = junctionWidths.get(run);
+      const widthM = half !== undefined ? 2 * half : ribbon ? ribbon.lanes * 3.55 + (ribbon.link ? 1.4 : 3.6) : walkway(run) ? 2.5 : deckWidthOf(run);
+      const depthM = walkway(run) ? 0.4 : sharedDecks.has(run) ? (junctionRuns.includes(run) ? 0.85 : 0.8) : 0.95;
+      decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span: spanFor(run) });
+    }
+    const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
+    const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();
+    let current: PierDeck | null = null;
+    const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
+    for (const d of decks) { const r = ribbonOf(d.run); lanes.set(d, new Set(r ? [r] : [])); }
+    // A column never stands on another deck's tread beneath this one.
+    const onLowerDeck = (x: number, z: number, deck: PierDeck) => {
+      const own = deck.deckAt(x, z) ?? Infinity;
+      return decks.some(o => {
+        if (o === deck || !o.run.pts.some(p => Math.abs(p[0] - x) < 300 && Math.abs(p[1] - z) < 300)) return false;
+        const y = o.deckAt(x, z);
+        return y !== null && y < own - 1;
+      });
+    };
+    const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
+      current = deck;
+      return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck);
+    } });
+    setPiers(city, supportMatrices(supports));
+  }
   if (import.meta.env.DEV) {
     const junctions = new Set(junctionRuns);
     builtTransports.set(city, { board: String((city as { name?: string }).name), roads: data.roads, rail: data.rail, deckAt, sceneZero,
@@ -973,6 +1013,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     setNight: hasBridge ? factor => { bridgeNight.value = factor; } : undefined, dispose() {
     group.removeFromParent();
     builtTransports.delete(city);
+    clearPiers(city);
     for (const mesh of meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
     map.dispose();
     group.clear();

@@ -1,3 +1,4 @@
+import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
@@ -970,6 +971,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The tree rollout's species, one batch for every board row (trees/rollout-city.ts).
   scene.add(rolloutBatch.group);
   if (terrain && transport) scene.add(terrain.group, transport.group);
+  // Every board's bridge supports, as one instanced mesh (terrain/piers.ts).
+  const piers = createPierMesh();
+  scene.add(piers.group);
   if (cut && grid) scene.add(cutFloor(grid));
   // Trim content to the board, retaining the ground, cut edge and walnut lip.
   const edgePlanes = (box: typeof b) => [
@@ -2864,6 +2868,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
+      piers.dispose();
       prewarmer?.dispose();
       perf.setPrewarmPending(null);
       perf.detach(perfContext);
