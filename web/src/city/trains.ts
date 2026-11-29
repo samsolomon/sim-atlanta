@@ -8,6 +8,7 @@ import { MARTA_TRACK_OFFSET, trackVisible, type Alignment, type VData } from '..
 import type { prepareEastCut, ServiceTrack } from './east-cut';
 import { GHOST, GHOST_SCALE, platformLevel, pushCarEnds, trackLevel, tunnelLevel, type CityGhosts, type GhostChunk } from './ghosts';
 import { ghostProfile, type GhostProfile, type PlacedStation, type StationLevel } from './ghost-stations';
+import { nearestOnLine } from './line-distance';
 import { POOL, type PoolSink } from './headlight-pools';
 
 type Segment = { al: Alignment; i: number };
@@ -125,6 +126,15 @@ export function carCover(al: Alignment, s: number, hidden: (t: number) => boolea
 
 
 /** Ghost track window each side of a ghost train, as a share of its length, and its limits (m). */
+/** A route's ghost dashes: spacing and length along the track (m). */
+export const ROUTE_DASH = { pitch: 10, dash: 5.5 } as const;
+/** A route's ghost track recomputes its fade when the eye moves this far (m). */
+export const ROUTE_CELL = 40;
+/** A route dash's code by distance from the eye: strongest near, a step fainter every 300 m past
+ * 400 m; the selected train's route a step stronger than the rest. */
+export function routeLevel(d: number, strong: boolean) {
+  return Math.min(GHOST.trackFaintest, GHOST.track + (strong ? 0 : 1) + Math.max(0, Math.floor((d - 400) / 300)));
+}
 /** Half the longest platform (183 m): how far one can stand beyond the window that shows it. */
 export const PLATFORM_REACH = 92;
 export const TRACK_WINDOW = { share: 1.5, min: 120, max: 320, pitch: 7, dash: 4.6 } as const;
@@ -170,23 +180,98 @@ export class CityTrains {
   private chunkEpoch = 0;
   /** Platform segments drawn this frame, for tests and readouts. */
   platformSegments = 0;
-  private platformsShown = new Set<PlacedStation>();
+  private platformsShown = new Set<StationLevel>();
   /** Window and platform instances by position (GhostChunk), and this frame's picks. */
   private chunks = new Map<string, GhostChunk>();
   private chunkWorld = new THREE.Matrix4();
   private alignmentIds = new Map<Alignment, number>();
+  private nextAlignmentId = 0;
   private frameTrack: GhostChunk[] = [];
   private frameTrackKey: string[] = [];
   private framePlatforms: GhostChunk[] = [];
   private framePlatformKey: string[] = [];
+  /** The eye (world): a route's ghost track fades with distance from it. City sets it each frame. */
+  readonly eye = new THREE.Vector3(0, 1000, 0);
+  /** Alignments each route runs on (its paths, and wherever its trains are located), and each one's dash matrices. */
+  private routeAlignments = new Map<string, Set<Alignment>>();
+  private routeBases = new Map<Alignment, { m: Float32Array; p: Float32Array; n: number }>();
+  /** Routes with a ghosted train this frame, and the selected train's (stronger). */
+  readonly ghostedRoutes = new Set<string>();
+  private strongRoutes = new Set<string>();
   private lateral = new THREE.Vector3();
   private along = new THREE.Vector3();
+
+  /** Drawn track, and ghost-only tunnel (north-ghost.ts): ghosts there, never cars. */
+  private drawnAlignments: Alignment[] = [];
+  private ghostAlignments: Alignment[] = [];
+  private ghostReach: VData['bounds'] | null = null;
+  private ghostPlanes: THREE.Plane[] | null = null;
+  /**
+   * Add ghost-only tunnel (the North Line under Midtown): trains on it draw only as ghosts, out to
+   * `reach` beyond the drawn board, clipped by `clip` (four planes, the bus program's count).
+   */
+  addGhostAlignments(alignments: Alignment[], reach: VData['bounds'], clip: THREE.Plane[]) {
+    this.ghostAlignments = alignments;
+    this.ghostReach = reach;
+    this.ghostPlanes = clip;
+    this.tracks = new CityTracks([...this.drawnAlignments, ...alignments]);
+    this.profiles = new WeakMap();
+    this.chunks.clear();
+    this.routeBases.clear(); this.dups.clear();
+    this.learnRoutes();
+  }
+  /**
+   * Each route's shapes (GTFS paths): the alignments they run on make its whole route, so a
+   * ghosted train shows all of its line's tunnel, even where none of its trains is yet.
+   */
+  setRoutePaths(paths: readonly { routeId: string; coords: readonly number[] }[]) {
+    this.routePaths = paths.filter(p => this.colors.has(p.routeId));
+    this.learnRoutes();
+  }
+  private routePaths: readonly { routeId: string; coords: readonly number[] }[] = [];
+  private learnRoutes() {
+    this.routeAlignments.clear();
+    // Every 40 m, once per route per 40 m cell: a route's patterns mostly share one shape.
+    const b = this.reach, step = 40, seen = new Map<string, Set<number>>();
+    for (const { routeId, coords } of this.routePaths) {
+      let set = this.routeAlignments.get(routeId);
+      let cells = seen.get(routeId);
+      if (!cells) seen.set(routeId, cells = new Set());
+      let [px, pz] = this.project(coords[0], coords[1]);
+      for (let i = 1; i < coords.length / 2; i++) {
+        const [x, z] = this.project(coords[2 * i], coords[2 * i + 1]);
+        const dx = x - px, dz = z - pz, len = Math.hypot(dx, dz);
+        if (len > 0 && Math.max(px, x) >= b.minX && Math.min(px, x) <= b.maxX && Math.max(pz, z) >= b.minZ && Math.min(pz, z) <= b.maxZ) {
+          const heading = Math.atan2(dx, -dz) * 180 / Math.PI;
+          for (let d = 0; d < len; d += step) {
+            const sx = px + dx * d / len, sz = pz + dz * d / len;
+            const cell = Math.round(sx / step) * 100003 + Math.round(sz / step);
+            if (cells.has(cell)) continue;
+            cells.add(cell);
+            const hit = this.tracks.locate(sx, sz, heading);
+            if (!hit) continue;
+            if (!set) this.routeAlignments.set(routeId, set = new Set());
+            set.add(hit.al);
+          }
+        }
+        px = x; pz = z;
+      }
+    }
+  }
+  /** Where trains are placed: the drawn board, and the ghost-only tunnel's reach. */
+  private get reach(): VData['bounds'] {
+    const b = this.bounds, g = this.ghostReach;
+    return g ? { minX: Math.min(b.minX, g.minX), maxX: Math.max(b.maxX, g.maxX), minZ: Math.min(b.minZ, g.minZ), maxZ: Math.max(b.maxZ, g.maxZ) } : b;
+  }
+  /** The ghosts' clipping planes: board-wide once ghost-only tunnel joins. */
+  private get ghostClipPlanes() { return this.ghostPlanes ?? this.clip; }
 
   /** The stations ghost platforms come from (fixtures/underground-stations.json). */
   setStations(stations: readonly StationLevel[]) {
     this.stations = stations;
     this.profiles = new WeakMap();
     this.chunks.clear();
+    this.routeBases.clear(); this.dups.clear();
   }
 
   /** An alignment's ghost profile: estimated depth, the spread at island stations, its stations. */
@@ -214,6 +299,7 @@ export class CityTrains {
   constructor(alignments: Alignment[], private manifest: SceneManifest, private bounds: VData['bounds'],
     private colors: Map<string, string>, private clip: THREE.Plane[],
     private cut?: ReturnType<typeof prepareEastCut>) {
+    this.drawnAlignments = alignments;
     this.tracks = new CityTracks(alignments);
     this.project = makeProjector(manifest.origin);
     // A hidden template so City's boot prewarm compiles the CQ400 program before any train enters
@@ -227,11 +313,14 @@ export class CityTrains {
 
   /** Replace the drawn track and the area trains may appear in, e.g. when an adjacent board joins. */
   setTracks(alignments: Alignment[], bounds: VData['bounds']) {
-    this.tracks = new CityTracks(alignments);
+    this.drawnAlignments = alignments;
+    this.tracks = new CityTracks([...alignments, ...this.ghostAlignments]);
     this.bounds = bounds;
     this.profiles = new WeakMap();
     this.chunks.clear();
+    this.routeBases.clear(); this.dups.clear();
     this.alignmentIds.clear();
+    this.learnRoutes();
   }
 
   private car(trainId: string, color: string, role: number, placement?: NonNullable<ReturnType<ServiceTrack['car']>>) {
@@ -277,53 +366,125 @@ export class CityTrains {
   private ghostCar(color: string, cab: boolean, local: THREE.Matrix4, level: number, clip: THREE.Vector4 | null) {
     const g = this.ghosts;
     if (!g) return;
-    const batch = g.batch(cab ? 'cq400 cab' : 'cq400 middle', () => this.anyGeometry(color, cab), this.clip, cab ? 64 : 192);
+    const batch = g.batch(cab ? 'cq400 cab' : 'cq400 middle', () => this.anyGeometry(color, cab), this.ghostClipPlanes, cab ? 64 : 192);
     if (batch.add(this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, local), level, clip)) this.ghostCars++;
   }
 
   /** The x-rayed train's centreline: each car's ends at mid-height, in world space. */
+  /** Whether `a`'s hidden track runs (80% of it, within 8 m) along `b`'s line: the same tunnel. */
+  private dups = new Map<Alignment, Map<Alignment, boolean>>();
+  private duplicates(a: Alignment, b: Alignment) {
+    let row = this.dups.get(a);
+    if (!row) this.dups.set(a, row = new Map());
+    let dup = row.get(b);
+    if (dup === undefined) {
+      let total = 0, near = 0;
+      for (let s = 0; s <= a.line.length; s += 25) {
+        if (!ghostHidden(a, s)) continue;
+        const p = a.line.at(s);
+        total++;
+        // Near a hidden stretch of b: an open stretch beside it draws no dashes to stand in for a's.
+        const n = nearestOnLine(b.line, p.x, p.z);
+        if (n.d < 8 && ghostHidden(b, n.s)) near++;
+      }
+      row.set(b, dup = total > 0 && near / total >= 0.8);
+    }
+    return dup;
+  }
+
+  /**
+   * The track continuing `al` past its end at `sc` (beyond 0 or its length): the one located there,
+   * else the nearest track of the other kind within 20 m, running with the car (a join beside the end,
+   * not on it: Civic Center, either way: drawn to ghost-only, or ghost-only back to drawn).
+   */
+  private continuation(al: Alignment, sc: number, heading: number): { al: Alignment; s: number; dir: 1 | -1 } | undefined {
+    const len = al.line.length, end = al.line.at(sc < 0 ? 0 : len), over = sc < 0 ? sc : sc - len;
+    const x = end.x + end.dx * over, z = end.z + end.dz * over;
+    const alt = this.tracks.locate(x, z, heading);
+    if (alt && alt.al !== al) return alt;
+    const a = heading * Math.PI / 180, hx = Math.sin(a), hz = -Math.cos(a);
+    let best: { al: Alignment; s: number; dir: 1 | -1 } | undefined, bd = 20;
+    const ghostOnly = !!(al as { ghostOnly?: boolean }).ghostOnly;
+    for (const g of ghostOnly ? this.drawnAlignments : this.ghostAlignments) {
+      if (g === al) continue;
+      const n = nearestOnLine(g.line, x, z);
+      if (n.d >= bd) continue;
+      const p = g.line.at(n.s), along = hx * p.dx + hz * p.dz;
+      // Only a track running with the car, as locate requires: not a tunnel crossing it.
+      if (Math.abs(along) < 0.65) continue;
+      bd = n.d;
+      best = { al: g, s: n.s, dir: along >= 0 ? 1 : -1 };
+    }
+    return best;
+  }
+
+  /** A car's ghost pose on its alignment's profile (track-local), a fresh matrix. */
+  private profilePose(al: Alignment, sc: number, dir: number, rear: boolean) {
+    const prof = this.profile(al), p = al.line.at(sc), q = al.line.at(sc + dir * 4);
+    const goff = dir * prof.half(sc), goff2 = dir * prof.half(sc + dir * 4);
+    this.ghostPos.set(p.x - p.nx * goff, prof.elev(sc) + 0.55, p.z - p.nz * goff);
+    this.direction.set(q.x - q.nx * goff2, prof.elev(sc + dir * 4) + 0.55, q.z - q.nz * goff2);
+    this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.direction, this.ghostPos, THREE.Object3D.DEFAULT_UP));
+    if (rear) this.ghostQuat.multiply(CityTrains.TURN);
+    return this.orientation.compose(this.ghostPos, this.ghostQuat, CityTrains.ONE).clone();
+  }
+  /** Dev only: when set, each frame's ghost-only car poses (world) by train. */
+  devPoses: Map<string, { i: number; m: THREE.Matrix4; cover: string | null }[]> | null = null;
+
   private xrayPoint(local: THREE.Matrix4) {
     pushCarEnds(this.xrayPoints, this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, local), CAR_LENGTH / 2, 1.9);
   }
 
-  /** The ghost track window around a train (its cars span s0–s1 on this track; the whole consist
-   * is `consist` metres), on its own track, only where hidden. Built once per window position: the
-   * ends snap to the dash pitch, and the chunk is reused until the window moves a pitch. */
-  private ghostTrack(al: Alignment, s0: number, s1: number, dir: number, consist: number) {
-    if (!this.ghosts) return;
-    const prof = this.profile(al);
-    // Sized on the whole consist, so it doesn't shrink as cars come out into the open.
-    const w = Math.min(TRACK_WINDOW.max, Math.max(TRACK_WINDOW.min, TRACK_WINDOW.share * consist));
-    const { pitch, dash } = TRACK_WINDOW;
-    const q0 = Math.floor(s0 / pitch), q1 = Math.ceil(s1 / pitch);
-    const key = `t${this.chunkEpoch}:${this.alignmentId(al)}:${q0}:${q1}:${dir}:${w.toFixed(0)}`;
-    let chunk = this.chunks.get(key);
-    if (!chunk) {
-      const a0 = q0 * pitch, a1 = q1 * pitch;
-      const ms: number[] = [], ls: number[] = [];
-      const b = this.bounds;
-      // Dashes on a fixed grid along the line, so they stay put as the train moves through them.
-      // They follow the ghost's own estimated depth and, at an island station, its parted track.
-      for (let t = Math.ceil((a0 - w) / pitch) * pitch; t <= a1 + w; t += pitch) {
+  /**
+   * The whole underground route of an alignment as ghost track (Sam, 2026-11-28): both tracks along
+   * every hidden span, portal to portal. Dash matrices are built once per alignment; their codes fade
+   * with distance from the eye and are recomputed only when the eye moves to another 40 m cell. The
+   * selected train's route draws a step stronger. Its stations' platforms come with it.
+   */
+  private ghostRoute(al: Alignment, strong: boolean) {
+    let base = this.routeBases.get(al);
+    if (!base) {
+      const prof = this.profile(al);
+      const { pitch, dash } = ROUTE_DASH;
+      const ms: number[] = [], ps: number[] = [];
+      const b = this.reach;
+      for (let t = 0; t <= al.line.length; t += pitch) {
         if (!ghostHidden(al, t)) continue;
         const p = al.line.at(t);
-        const off = dir * prof.half(t);
-        const x = p.x - p.nx * off, z = p.z - p.nz * off;
-        if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
-        this.ghostPos.set(x, prof.elev(t), z);
-        this.ghostQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(p.dx, p.dz));
-        this.orientation.compose(this.ghostPos, this.ghostQuat, this.direction.set(1, 1, dash));
-        ms.push(...this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, this.orientation).elements);
-        ls.push(trackLevel(Math.max(a0 - t, t - a1, 0), w) / GHOST_SCALE);
+        for (const side of [1, -1]) {
+          const off = side * prof.half(t);
+          const x = p.x - p.nx * off, z = p.z - p.nz * off;
+          if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+          this.ghostPos.set(x, prof.elev(t), z);
+          this.ghostQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(p.dx, p.dz));
+          this.orientation.compose(this.ghostPos, this.ghostQuat, this.direction.set(1, 1, dash));
+          const e = this.ghostMatrix.multiplyMatrices(this.group.matrixWorld, this.orientation).elements;
+          ms.push(...e);
+          ps.push(e[12], e[13], e[14]);
+        }
       }
-      chunk = this.keep(key, ms, ls);
+      base = { m: new Float32Array(ms), p: new Float32Array(ps), n: ps.length / 3 };
+      this.routeBases.set(al, base);
+    }
+    const cell = `${Math.round(this.eye.x / ROUTE_CELL)}:${Math.round(this.eye.y / ROUTE_CELL)}:${Math.round(this.eye.z / ROUTE_CELL)}`;
+    const key = `r${this.chunkEpoch}:${this.alignmentId(al)}:${cell}:${strong ? 1 : 0}`;
+    let chunk = this.chunks.get(key);
+    if (!chunk) {
+      const ls = new Float32Array(base.n);
+      for (let k = 0; k < base.n; k++) {
+        const d = Math.hypot(base.p[3 * k] - this.eye.x, base.p[3 * k + 1] - this.eye.y, base.p[3 * k + 2] - this.eye.z);
+        ls[k] = routeLevel(d, strong) / GHOST_SCALE;
+      }
+      chunk = { m: base.m, l: ls, n: base.n };
+      if (this.chunks.size > 256) this.chunks.clear();
+      this.chunks.set(key, chunk);
     }
     this.frameTrack.push(chunk);
     this.frameTrackKey.push(key);
-    // A station's platforms show with the window: whenever it reaches them.
-    for (const st of prof.stations) {
-      if (st.s + st.half < s0 - w || st.s - st.half > s1 + w || this.platformsShown.has(st)) continue;
-      this.platformsShown.add(st);
+    for (const st of this.profile(al).stations) {
+      // By station level: two routes' alignments through one tunnel share its platforms.
+      if (this.platformsShown.has(st.station)) continue;
+      this.platformsShown.add(st.station);
       this.ghostPlatforms(al, st);
     }
   }
@@ -376,7 +537,8 @@ export class CityTrains {
 
   private alignmentId(al: Alignment) {
     let id = this.alignmentIds.get(al);
-    if (id === undefined) this.alignmentIds.set(al, id = this.alignmentIds.size);
+    // Never reused: a replaced alignment's chunks must not match its successor's keys.
+    if (id === undefined) this.alignmentIds.set(al, id = this.nextAlignmentId++);
     return id;
   }
 
@@ -406,16 +568,20 @@ export class CityTrains {
     this.platformSegments = 0;
     this.platformsShown.clear();
     this.frameTrack.length = this.frameTrackKey.length = 0;
+    this.ghostedRoutes.clear();
+    this.strongRoutes.clear();
+    this.devPoses?.clear();
     this.framePlatforms.length = this.framePlatformKey.length = 0;
     if (this.ghosts) {
       this.group.updateWorldMatrix(true, false);
       // Chunks hold world matrices: a group that moved invalidates them.
-      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.chunkWorld.copy(this.group.matrixWorld); this.chunkEpoch++; }
+      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.routeBases.clear(); this.dups.clear(); this.chunkWorld.copy(this.group.matrixWorld); this.chunkEpoch++; }
     }
     this.xrayPoints.length = 0;
     this.centres.clear();
     for (const p of this.pools.values()) p.count = 0;
-    const b = this.bounds;
+    // Trains are placed out to the ghost-only tunnel's reach; only drawn track carries cars.
+    const b = this.reach;
     if (this.ghosts) this.group.updateWorldMatrix(true, false);
     for (const t of states) {
       const color = this.colors.get(t.routeId);
@@ -443,7 +609,8 @@ export class CityTrains {
       // A platform its window reaches can stand half a platform beyond the window's end.
       this.viewSphere.radius = pad + TRACK_WINDOW.max + 30 + PLATFORM_REACH;
       const inView = xray || !this.view || this.view.intersectsSphere(this.viewSphere);
-      // The consist's extent along its track, for its track window (dashes only where hidden).
+      const ghostsBefore = this.ghostCars;
+      // The consist's extent along its track (no longer drawn as a window; kept for berth readouts).
       let ghostFrom = Infinity, ghostTo = -Infinity;
       for (let i = 0; i < units; i++) {
         // The Map symbol is centred on the source position. Both ends can straddle a portal.
@@ -485,14 +652,37 @@ export class CityTrains {
           continue;
         }
         if (!track) continue;
-        const { al, s, dir } = track;
-        const sc = s + dir * (offset + berth);
+        const { al: al0, s, dir: dir0 } = track;
+        let al = al0, dir = dir0, sc = s + dir0 * (offset + berth);
+        // A car past its own alignment's end, where two tunnels meet (downtown's and the North Line's
+        // under Civic Center), is placed on whichever alignment runs where it is.
+        if (this.ghostAlignments.length && (sc < 0 || sc > al0.line.length)) {
+          const alt = this.continuation(al0, sc, t.heading);
+          if (alt) { al = alt.al; dir = alt.dir; sc = alt.s; }
+        }
         // Every car counts toward the window, so a train nearing a portal brings its faint far end
         // into the tunnel first: the dashes fade in ahead of it rather than appear at the mouth.
-        ghostFrom = Math.min(ghostFrom, sc - CAR_LENGTH / 2);
-        ghostTo = Math.max(ghostTo, sc + CAR_LENGTH / 2);
-        const drawn = carInDaylight(al, sc);
-        const cover = this.ghosts ? carCover(al, sc) : null;
+        if (al === al0) {
+          ghostFrom = Math.min(ghostFrom, sc - CAR_LENGTH / 2);
+          ghostTo = Math.max(ghostTo, sc + CAR_LENGTH / 2);
+        }
+        const drawn = !(al as { ghostOnly?: boolean }).ghostOnly && carInDaylight(al, sc);
+        // Past this alignment's end, where ghost-only tunnel continues it (Civic Center), the end
+        // reads hidden as the tunnel there does, so a car straddling the join isn't clipped.
+        const len = al.line.length;
+        const cover = !this.ghosts ? null : this.ghostAlignments.length && (sc - CAR_LENGTH / 2 < 0 || sc + CAR_LENGTH / 2 > len)
+          ? carCover(al, sc, u => {
+            if (u >= 0 && u <= len) return ghostHidden(al, u);
+            const alt = this.continuation(al, u, t.heading);
+            return !!alt && ghostHidden(alt.al, alt.s);
+          })
+          : carCover(al, sc);
+        // Dev: every ghost-only car's profile pose, hidden or not (the portal seam check).
+        if (this.devPoses && (al as { ghostOnly?: boolean }).ghostOnly) {
+          let list = this.devPoses.get(t.id);
+          if (!list) this.devPoses.set(t.id, list = []);
+          list.push({ i, m: this.profilePose(al, sc, dir, i >= units / 2).premultiply(this.group.matrixWorld), cover: cover?.kind ?? null });
+        }
         if (!drawn && !(cover && cover.kind !== 'open')) continue;
         const p = al.line.at(sc);
         const off = dir * MARTA_TRACK_OFFSET;
@@ -509,14 +699,8 @@ export class CityTrains {
           // The ghost rides its alignment's estimated profile: deeper toward a station, parted at an
           // island. Both are held for a car length inside every mouth, so a straddling car's ghost
           // half keeps the drawn car's pose.
-          const prof = this.profile(al);
-          const goff = dir * prof.half(sc), gq = sc + dir * 4, goff2 = dir * prof.half(gq);
-          const gy = prof.elev(sc);
-          this.ghostPos.set(p.x - p.nx * goff, gy + 0.55, p.z - p.nz * goff);
-          this.direction.set(q.x - q.nx * goff2, prof.elev(gq) + 0.55, q.z - q.nz * goff2);
-          this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.direction, this.ghostPos, THREE.Object3D.DEFAULT_UP));
-          if (i >= units / 2) this.ghostQuat.multiply(CityTrains.TURN);
-          const local = this.orientation.compose(this.ghostPos, this.ghostQuat, CityTrains.ONE).clone();
+          const gy = this.profile(al).elev(sc);
+          const local = this.profilePose(al, sc, dir, i >= units / 2);
           // Back to the drawn car's pose for the car itself, below.
           this.ghostPos.set(cx, al.elev(sc) + 0.55, cz);
           this.direction.set(q.x - q.nx * off, al.elev(sc + dir * 4) + 0.55, q.z - q.nz * off);
@@ -544,13 +728,35 @@ export class CityTrains {
         this.surfaceCars++;
         if (i === 0) this.light(al, sc, dir, off);
       }
-      if (ghostFrom < ghostTo && track && inView) this.ghostTrack(track.al, ghostFrom, ghostTo, track.dir, units * pitch - CAR_GAP);
+      if (track) {
+        let set = this.routeAlignments.get(t.routeId);
+        if (!set) this.routeAlignments.set(t.routeId, set = new Set());
+        set.add(track.al);
+      }
+      // The selected train always brings its route (even from open track past a portal), a step stronger.
+      if (xray) { this.ghostedRoutes.add(t.routeId); this.strongRoutes.add(t.routeId); }
+      else if (this.ghostCars > ghostsBefore && inView) this.ghostedRoutes.add(t.routeId);
     }
     for (const p of this.pools.values()) {
       for (let i = p.count; i < p.meshes.length; i++) p.meshes[i].visible = false;
     }
-    // The windows and platforms in one copy each; an unchanged set uploads nothing.
-    if (this.ghosts && this.frameTrack.length) this.ghosts.track(this.clip).setChunks(this.frameTrackKey.join(','), this.frameTrack);
-    if (this.ghosts && this.framePlatforms.length) this.ghosts.platforms(this.clip).setChunks(this.framePlatformKey.join(','), this.framePlatforms);
+    // Each ghosted route's whole underground track, with its platforms (the selected train's stronger).
+    if (this.ghosts) {
+      const drawn = new Map<Alignment, boolean>();
+      for (const route of this.ghostedRoutes) for (const al of this.routeAlignments.get(route) ?? [])
+        drawn.set(al, (drawn.get(al) ?? false) || this.strongRoutes.has(route));
+      // One copy of each tunnel: where two routes' alignments run along one another (within 8 m for
+      // 80% of the hidden track), only the first draws. Red's and Gold's downtown shapes run 10-13 m
+      // apart, so each keeps its own dashes under its own trains.
+      const kept: { al: Alignment; strong: boolean }[] = [];
+      for (const [al, strong] of [...drawn].sort((a, b) => Number(b[1]) - Number(a[1]))) {
+        const twin = kept.find(k => this.duplicates(al, k.al));
+        if (twin) twin.strong ||= strong; else kept.push({ al, strong });
+      }
+      for (const { al, strong } of kept) this.ghostRoute(al, strong);
+    }
+    // The routes and platforms in one copy each; an unchanged set uploads nothing.
+    if (this.ghosts && this.frameTrack.length) this.ghosts.track(this.ghostClipPlanes).setChunks(this.frameTrackKey.join(','), this.frameTrack);
+    if (this.ghosts && this.framePlatforms.length) this.ghosts.platforms(this.ghostClipPlanes).setChunks(this.framePlatformKey.join(','), this.framePlatforms);
   }
 }

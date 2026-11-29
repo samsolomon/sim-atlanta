@@ -80,6 +80,7 @@ import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
 import { stationBerths, type StationLevel } from './ghost-stations';
+import { northGhostAlignment, placeholderGround } from './north-ghost';
 import undergroundStations from './fixtures/underground-stations.json';
 import { xrayTarget } from './xray';
 import { MODE_COLOR } from '../map/layers';
@@ -1019,7 +1020,31 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Trains clip to their own copy of the board edges, so the east area can open them alone.
   const trainEdges = edges.map(p => p.clone());
   let northLine: ReturnType<typeof createNorthLine>;
+  // The ghost-only North Line tunnel (north-ghost.ts): built once the placeholder's ground is in, and
+  // again on the drawn North Line's mouth when its row mounts, so a train crosses it without a step.
+  let northGround: ((x: number, z: number) => number | null) | null = null;
+  let northGhostMouth: object | null = null;
+  function mountNorthGhost() {
+    if (!northGround || !mosaic) return;
+    const mouth = northLine?.mouth;
+    if (northGhostMouth !== null && northGhostMouth === (mouth ?? null)) return;
+    // It starts where downtown's tunnel stops (its padded alignment runs past the board edge, past
+    // Civic Center), at that track's height, so the two never overlap or step.
+    let southZ = b.minZ, southY: number | undefined;
+    for (const t of marta) for (const s of [0, t.line.length]) {
+      const p = t.line.at(s);
+      if (p.z < southZ && p.x > 250 && p.x < 500) { southZ = p.z; southY = t.elev(s); }
+    }
+    const al = northGhostAlignment(rf, makeProjector(manifest.origin), northGround, southZ, mouth, southY);
+    if (!al) return;
+    northGhostMouth = mouth ?? null;
+    // The square board as built (board=square ends at z −1700, without the Midtown rows).
+    const reach = mosaic.bounds;
+    trains.addGhostAlignments([al], reach, edgePlanes(reach));
+  }
   const trains = new CityTrains(marta, manifest, b, colors, trainEdges, cut);
+  // A ghosted train shows its line's whole tunnel: the alignments its route's shapes run on.
+  trains.setRoutePaths(rf.paths);
   // Atlanta Streetcar: Siemens S70s on the published schedule, drawn where a board is mounted.
   const streetcar = createStreetcarCars(rf, manifest.origin, (x, z) => {
     for (const { bounds: r, height } of streetcarSurface)
@@ -1039,6 +1064,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) {
       trains.setStations(undergroundStations as StationLevel[]);
       if (options.stopDistances) trains.setStationBerths(stationBerths(rf, makeProjector(manifest.origin), undergroundStations as StationLevel[], options.stopDistances));
+    }
+    // The North Line in tunnel under Midtown (city/north-ghost.ts): ghosts and its stations'
+    // platforms, on the square board, once the placeholder's ground grids are in.
+    // `?perf&northghost=off` (also in dev) leaves it out, for A/B runs.
+    if (mosaic && !((perfEnabled || import.meta.env.DEV) && query.get('northghost') === 'off')) {
+      void placeholderLoad.then(loaded => {
+        if (!loaded || cityDisposed) return;
+        northGround = placeholderGround(loaded.data);
+        mountNorthGhost();
+      });
     }
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);
@@ -1362,6 +1397,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const prepared = northLines.get(atl);
         if (prepared?.holder.children.length) atl.group.add(...prepared.holder.children);
         northLine = prepared?.line;
+        mountNorthGhost();
       }
       const railArea = atl ?? added.get('brookwood-south');
       if (railArea) attachBrookwood(railArea);
@@ -2426,6 +2462,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.updateMatrixWorld();
       ghostView.setFromProjectionMatrix(ghostViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       trains.view = ghostView;
+      trains.eye.copy(camera.position);
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.update(states, atm.dark);

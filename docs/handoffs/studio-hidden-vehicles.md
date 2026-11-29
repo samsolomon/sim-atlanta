@@ -36,3 +36,21 @@ Branch `samsolomon/ghost-stations`: Five Points (both levels), Peachtree Center,
 (#740) is closed per Sam; its branch is kept. Next: PR B (North Line tunnel ghosts plus Civic Center,
 North Avenue, Midtown and Arts Center), then step 3b (freight, Amtrak, streetcar and bus road windows;
 coordinate covered spans with the gulch-undercroft agent).
+
+## Ghost platforms PR B: North Line tunnel ghosts (2026-11-28)
+
+Branch `samsolomon/north-line-ghosts` (on main after #741). Stills: `docs/log/north-line-ghosts/`. Open item:
+Codex's "halves meet at the Brookwood portal" check is unverified (no train crossed the mouth in the
+sampled minute). Next: step 3b (memory: ghost-3b-covered-spans; covered-span data from gulch-undercroft,
+PR #744).
+
+### PR B update: whole underground routes, Brookwood seam (2026-11-28, evening)
+
+Sam asked for a ghosted line's whole underground route instead of a window around the train (via the coordinator).
+On #746: route dashes on both tracks of every hidden span of the line's alignments (learned from GTFS shapes),
+fading with distance from the camera, the selected train's route a step stronger. The Brookwood seam is fixed:
+the ghost tunnel now ends on the North Line drawer's mouth (measured drawn-vs-ghost: 3.6 m vertical / 3 m lateral
+before; under 0.03 m vertical and 0.25 m lateral after, one 0-10 m straddle bucket at 1.2 m). Stills:
+`docs/log/north-line-ghosts/route-*.jpg`. Open: Sam's production report of MARTA cars pitching ~45 deg at
+x 377, z -1279 (Civic Center cut) is not reproduced: no drawn cars there, the downtown profile is smooth
+(within 3.4 deg), and City ignores the 2D map hash, so the exact camera is needed.

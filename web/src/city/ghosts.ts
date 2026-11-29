@@ -36,7 +36,7 @@ import { busMaterial } from '../vignette/xcelsior';
  * shallower level covers a deeper one. vignette/ink.ts decodes the same table.
  *   1–3    x-ray: bus, streetcar, train (the selected vehicle's service colour)
  *   8–23   city rail in tunnel: train 8 + 2d, platform 9 + 2d
- *   48–55  track window, at the train to its far ends
+ *   48–55  route track, nearest the camera to farthest (ink holds a day floor)
  * Codes 24–47 and 56–63 are free (intercity, freight and road windows next).
  */
 export const GHOST_SCALE = 64;
@@ -89,7 +89,7 @@ export function pushCarEnds(points: THREE.Vector3[], world: THREE.Matrix4, half:
 }
 
 /** Instances built once and reused while a window stays put: world matrices and ghost codes (code / GHOST_SCALE). */
-export interface GhostChunk { m: Float32Array; l: Float32Array; n: number }
+export interface GhostChunk { m: Float32Array; l: Float32Array; n: number; ahead?: number; behind?: number }
 
 /** No clip: the generic attribute default (0, 0, 0, 1) keeps every fragment. */
 const KEEP_ALL = new THREE.Vector4(0, 0, 0, 1);
@@ -205,6 +205,8 @@ export class CityGhosts {
   drawn = 0;
   private batches = new Map<unknown, Batch>();
   private materials = new Map<THREE.Plane[], THREE.Material>();
+  private clipIds = new Map<THREE.Plane[], number>();
+  private clipKeys = new WeakMap<object, Map<number, object>>();
   private trackSource = ghostTrackGeometry();
   private platformSource = new THREE.BoxGeometry(1, 1, 1).deleteAttribute('uv');
   private ghost = { value: 1 };
@@ -232,6 +234,19 @@ export class CityGhosts {
 
   /** The batch for one source geometry (key it by something stable, e.g. 'cab'). */
   batch(key: unknown, source: () => THREE.BufferGeometry, clip: THREE.Plane[], cap: number, clips = true) {
+    // One batch per key and clip set: a batch made with downtown's edges must not clip ghosts of
+    // the ghost-only tunnel beyond them (north-ghost.ts), which come with board-wide planes.
+    if (!this.clipIds.has(clip)) this.clipIds.set(clip, this.clipIds.size);
+    const id = this.clipIds.get(clip)!;
+    if (id > 0) {
+      if (typeof key === 'string') key = `${key}@${id}`;
+      else {
+        let byClip = this.clipKeys.get(key as object);
+        if (!byClip) this.clipKeys.set(key as object, byClip = new Map());
+        if (!byClip.has(id)) byClip.set(id, {});
+        key = byClip.get(id);
+      }
+    }
     let b = this.batches.get(key);
     if (!b) {
       b = new Batch(source(), this.material(clip), cap, clips, `ghost ${typeof key === 'string' ? key : 'vehicle'}`);
@@ -246,8 +261,8 @@ export class CityGhosts {
     return this.batch('platforms', () => this.platformSource, clip, cap, false);
   }
 
-  /** The track window's dashes. */
-  track(clip: THREE.Plane[], cap = 768) {
+  /** Ghost route dashes (a ghosted line's whole underground track). */
+  track(clip: THREE.Plane[], cap = 3072) {
     return this.batch('track', () => this.trackSource, clip, cap, false);
   }
 
