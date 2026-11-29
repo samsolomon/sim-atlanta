@@ -284,7 +284,8 @@ export class CityFreight {
     const hi = head && tail ? Math.max(head.center + head.length / 2, tail.center + tail.length / 2) + 2 : -Infinity;
     for (const gi of shown) {
       const g = gaps[gi], track = this.ghosts!.track(this.edges);
-      for (let s = g.s0 + DASH.pitch / 2; s < g.s1; s += DASH.pitch) {
+      // Each whole dash inside the gap: none reaches past a portal onto drawn track.
+      for (let s = g.s0 + DASH.pitch / 2; s + DASH.length / 2 <= g.s1; s += DASH.pitch) {
         if (s > lo && s < hi) continue;
         if (!this.treadAt(s, this.ghostNose) || !this.treadAt(Math.min(g.s1, s + 1), this.ghostTail)) continue;
         this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));

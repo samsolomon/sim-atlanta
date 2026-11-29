@@ -240,3 +240,28 @@ it('ghosts the units under a cover in rust, on a line meeting both drawn ends, c
   expect(freight.ghostCars).toBe(0);
   freight.dispose();
 });
+
+it('ghosts follow the covered track where it bows, not the chord between its mouths; dashes stay inside', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  // The covered run bows 30 m to the side between the mouths (chainage 100 to 350 along it).
+  const bow: [number, number][] = Array.from({ length: 26 }, (_, i) => [100 + 10 * i, 30 * Math.sin(Math.PI * i / 25)]);
+  freight.setCovered([{ pts: bow, freightS: [100, 350], bedAt: () => 0 }]);
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
+  const zs = Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).z; });
+  expect(Math.max(...zs)).toBeGreaterThan(15);
+  // A gap 100-136 m with the head at 110 m: the last whole dash ends by 136 m.
+  const short = new CityFreight([[point(0, 0), point(100, 0)], [point(136, 0), point(400, 0)]], edges);
+  short.ghosts = ghosts;
+  ghosts.begin(); short.update(at(110)); ghosts.end();
+  const t = ghosts.track(edges);
+  expect(t.n).toBeGreaterThan(0);
+  for (let i = 0; i < t.n; i++) {
+    const m = new THREE.Matrix4(); t.mesh.getMatrixAt(i, m);
+    expect(new THREE.Vector3().setFromMatrixPosition(m).x + 5.5 / 2).toBeLessThanOrEqual(136.01);
+  }
+  freight.dispose(); short.dispose();
+});
