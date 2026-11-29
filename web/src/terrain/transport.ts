@@ -127,11 +127,6 @@ export function simplify3(pts: number[][], tol: number): number[] {
   return [...keep].sort((x, y) => x - y);
 }
 
-/** A branch deck's height fades from its owner's back to its own survey over this distance past
- * the end of a merge or diverge zone, metres. */
-export const ZONE_FADE_M = 40;
-/** A branch deck takes its owner's level in a zone only where the two are this close, metres. */
-export const ZONE_SNAP_M = 0.5;
 /** Two decks meeting at a node close a lip between them over this length each, metres. */
 export const JOINT_BLEND_M = 15;
 /** Length of the vertical curve that rounds each grade break of an inferred deck, metres. */
@@ -625,27 +620,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }
       });
     }
-    // Merge and diverge zones on this deck: the ribbon stations of rows sharing an edge.
-    const at0r = ribbon ? alongOn(ribbon, start).s : 0;
-    const zoneRows = ribbon && profile ? ribbon.rows.filter(r => r.joined?.inner === 'none' || r.joined?.outer === 'none').map(r => r.s) : [];
-    function zoneWeight(s: number) {
-      if (!zoneRows.length) return 0;
-      const sr = at0r + s;
-      let d = Infinity;
-      for (const z of zoneRows) d = Math.min(d, Math.abs(z - sr));
-      return Math.max(0, 1 - Math.max(0, d - 4) / ZONE_FADE_M);
-    }
-    /** The owner deck's drawn height (NAVD88) at a point, for a branch in a zone. */
-    function ownerLevel(s: number, x: number, z: number) {
-      const sr = at0r + s;
-      for (const side of ['inner', 'outer'] as const) {
-        const sibling = joinedWith(ribbon!, sr, side) ?? joinedWith(ribbon!, zoneRows.reduce((b, q) => Math.abs(q - sr) < Math.abs(b - sr) ? q : b, zoneRows[0]), side);
-        if (!sibling || !decked(sibling, [x, z])) continue;
-        const near = (deckRuns.get(sibling) ?? []).map(q => nearestLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0];
-        if (near) return near.y;
-      }
-      return null;
-    }
     // Parapets are decided per station segment, then drawn per closed run as one simplified
     // polyline (bridge kit: continuous walls at a fraction of a quad per station).
     const wallRuns: { pts: number[][]; others: number[][] }[] = [{ pts: [], others: [] }, { pts: [], others: [] }];
@@ -678,10 +652,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // segment carries none.
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
       if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
-      // Never a wall between lanes still splitting (Sam, A5): in a merge or diverge zone the
-      // branch deck takes its owner's level (zoneWeight below), so the level-checked probe opens
-      // the shared edge up to the gore nose. Where the two decks stay at different levels (a ramp
-      // already climbing away), the wall stays: an open drop would be worse.
+      // Never a wall between lanes still splitting (Sam, A5): where a branch deck shares an edge
+      // with its owner at the same level (A5's ramp lies 1-10 cm above the mainline), the
+      // level-checked probe opens it up to the gore nose. Where the decks stand apart in height
+      // the wall stays: an open drop would be worse.
       // On one fused viaduct (sweet-auburn-transport.ts viaductSurfaces) the next
       // member's lanes start beyond both shoulders: striped separation, no barrier.
       // The deck's own lanes never open its parapet: where a shared edge has no shoulder (one
@@ -750,15 +724,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
             y += jointLift[0] * Math.max(0, 1 - s / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - s) / JOINT_BLEND_M);
-            // One surface owner on decks (Sam, A5): in a merge or diverge zone a branch deck takes
-            // its owner's drawn level, fading back to its own survey over ZONE_FADE_M past the nose.
-            const w = zoneWeight(s);
-            if (w > 0) {
-              const sy = ownerLevel(s, x, z);
-              // Only decks already within ZONE_SNAP_M of each other (A5's ramp lies 1-10 cm above
-              // the mainline): a ramp already climbing away keeps its own survey and its wall.
-              if (sy !== null && Math.abs(sy - sceneZero - y) < ZONE_SNAP_M) y += w * (sy - sceneZero - y);
-            }
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
             // samples inside the freeway never set the height of the span.
