@@ -50,8 +50,9 @@ export interface CutWall { a: [number, number]; b: [number, number]; bed: [numbe
  * edge is a clean vertical skirt, not a 5 m saw-tooth), and a concrete face is drawn on each side.
  * Only where the deck raise made the step: elsewhere the ground is as measured.
  */
-export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: number, z: number) => boolean, halfM = 6.5, stepM = 4) {
-  const yields: { grade?: boolean; ring: [number, number][]; floor: () => number }[] = [];
+export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: number, z: number) => boolean, halfM = 6.5, stepM = 4,
+  decks: (x: number, z: number) => boolean = () => false) {
+  const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number) => number }[] = [];
   const walls: CutWall[] = [];
   const tracks = rail.filter(r => r.kind === 'ground' && r.cls === 'standard_gauge' && !r.replaced && r.pts.length > 1);
   /** Whether another track runs within `reach` of a point (the wall belongs to the outer track). */
@@ -61,36 +62,42 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
     return Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z) < reach;
   }));
-  // The deck stands this far out from the wall (beyond the generator's 9 m rail band).
-  const DECK_AT = 5;
+  // The deck is read this far out from the wall (beyond the generator's 9 m rail band) and graded
+  // flat over FLAT_M behind the coping.
+  const DECK_AT = 5, FLAT_M = 15;
   for (const r of tracks) {
-    for (let i = 1; i < r.pts.length; i++) {
-      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], len = Math.hypot(bx - ax, bz - az);
-      if (len < 0.5) continue;
-      const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;
-      for (let s = 0; s < len - 0.01; s += stepM) {
-        const e = Math.min(s + stepM, len);
-        const p: [number, number] = [ax + dx * s, az + dz * s], q: [number, number] = [ax + dx * e, az + dz * e];
-        const bp = ground(...p), bq = ground(...q);
-        if (bp === null || bq === null) continue;
-        const sides = [1, -1].map(side => {
-          const out = (o: [number, number], d: number): [number, number] => [o[0] + nx * side * d, o[1] + nz * side * d];
+    // One side of one track: its pieces, and one level coping for each unbroken stretch of them.
+    for (const side of [1, -1]) {
+      type Piece = { p: [number, number]; q: [number, number]; bp: number; bq: number; top: number; out: (o: [number, number], d: number) => [number, number] };
+      const stretches: Piece[][] = [[]];
+      for (let i = 1; i < r.pts.length; i++) {
+        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.5) continue;
+        const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;
+        const out = (o: [number, number], d: number): [number, number] => [o[0] + nx * side * d, o[1] + nz * side * d];
+        for (let s = 0; s < len - 0.01; s += stepM) {
+          const e = Math.min(s + stepM, len);
+          const p: [number, number] = [ax + dx * s, az + dz * s], q: [number, number] = [ax + dx * e, az + dz * e];
+          const bp = ground(...p), bq = ground(...q);
           const sp = out(p, halfM + DECK_AT), sq = out(q, halfM + DECK_AT);
           const gp = ground(...sp), gq = ground(...sq);
-          const outer = !otherTrack(r, ...out(p, halfM - 1), halfM - 1.5) && !otherTrack(r, ...out(q, halfM - 1), halfM - 1.5);
-          return { side, out, gp, gq, deep: outer && gp !== null && gq !== null && raised(...sp) && raised(...sq) && Math.min(gp - bp, gq - bq) > 3 };
-        });
-        if (!sides.some(x => x.deep)) continue;
-        const ring: [number, number][] = [
-          [p[0] + nx * halfM, p[1] + nz * halfM], [q[0] + nx * halfM, q[1] + nz * halfM],
-          [q[0] - nx * halfM, q[1] - nz * halfM], [p[0] - nx * halfM, p[1] - nz * halfM]];
-        const floorY = Math.min(bp, bq) - 0.15;
-        yields.push({ ring, floor: () => floorY });
-        for (const x of sides) if (x.deep) {
-          // The deck graded flat out to the wall's top: no bank behind the coping.
-          const top = (x.gp! + x.gq!) / 2;
-          yields.push({ grade: true, ring: [x.out(p, halfM), x.out(q, halfM), x.out(q, halfM + DECK_AT), x.out(p, halfM + DECK_AT)], floor: () => top });
-          walls.push({ a: x.out(p, halfM + 0.05), b: x.out(q, halfM + 0.05), bed: [bp - 0.5, bq - 0.5], top: [x.gp! + 0.3, x.gq! + 0.3] });
+          // No other track anywhere under the wall or the flat deck behind it.
+          const clear = [halfM - 1, halfM + 4, halfM + 9, halfM + FLAT_M - 1].every(d => !otherTrack(r, ...out(p, d), halfM - 1.5) && !otherTrack(r, ...out(q, d), halfM - 1.5));
+          const strip: [number, number][] = [out(p, halfM), out(q, halfM), out(q, halfM + FLAT_M), out(p, halfM + FLAT_M)];
+          const deep = bp !== null && bq !== null && gp !== null && gq !== null && clear && !ringNear(strip, decks) && raised(...sp) && raised(...sq) && Math.min(gp - bp, gq - bq) > 3;
+          if (!deep) { if (stretches[stretches.length - 1].length) stretches.push([]); continue; }
+          stretches[stretches.length - 1].push({ p, q, bp: bp!, bq: bq!, top: (gp! + gq!) / 2, out });
+        }
+      }
+      for (const st of stretches) {
+        if (!st.length) continue;
+        const tops = st.map(x => x.top).sort((a, b) => a - b), coping = tops[Math.floor(tops.length / 2)];
+        for (const x of st) {
+          const floorY = Math.min(x.bp, x.bq) - 0.15;
+          // The corridor cut, out to the wall on this side and to the track's half-width on the other.
+          yields.push({ ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, -halfM), x.out(x.p, -halfM)], floor: () => floorY });
+          yields.push({ grade: true, ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, halfM + FLAT_M), x.out(x.p, halfM + FLAT_M)], floor: () => coping });
+          walls.push({ a: x.out(x.p, halfM + 0.05), b: x.out(x.q, halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [coping + 0.3, coping + 0.3] });
         }
       }
     }
@@ -111,24 +118,68 @@ const WALL_BAND_M = 5;
  * more than 6 m of drop, the deck ends at a wall, not a bank. The fixture holds each wall's line
  * (a smooth contour of the deck's outline, every 2 m). Walls draw two-sided, a little above the deck.
  */
-export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK) {
-  const yields: { grade?: boolean; ring: [number, number][]; floor: () => number }[] = [];
+export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK, decks: (x: number, z: number) => boolean = () => false) {
+  const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number) => number }[] = [];
   const walls: CutWall[] = [];
   if (!lostDeckApplies(manifest, deck)) return { yields, walls };
-  for (const run of deck.walls ?? []) for (let i = 1; i < run.length; i++) {
-    const [ax, az, at, af, anx, anz] = run[i - 1], [bx, bz, bt, bf, bnx, bnz] = run[i];
-    const l = Math.hypot(anx + bnx, anz + bnz) || 1, nx = (anx + bnx) / l, nz = (anz + bnz) / l;
-    const top = Math.max(at, bt), foot = Math.min(af, bf);
-    if (top - foot < 1) continue;
-    const off = (x: number, z: number, d: number): [number, number] => [x + nx * d, z + nz * d];
-    yields.push({ grade: true, ring: [[ax, az], [bx, bz], off(bx, bz, -WALL_BAND_M), off(ax, az, -WALL_BAND_M)], floor: () => (at + bt) / 2 });
-    yields.push({ ring: [[ax, az], off(ax, az, WALL_BAND_M), off(bx, bz, WALL_BAND_M), [bx, bz]], floor: () => foot - 0.05 });
-    walls.push({ a: off(ax, az, 0.05), b: off(bx, bz, 0.05), bed: [af - 0.5, bf - 0.5], top: [at + 0.3, bt + 0.3] });
+  for (const run of deck.walls ?? []) {
+    // Mitred offsets: neighbouring pieces share their edges exactly, so no wedge of ground is left
+    // standing at a joint (a spike in front of the wall).
+    const n = run.length;
+    const segN = run.slice(1).map((v, i) => {
+      const dx = v[0] - run[i][0], dz = v[1] - run[i][1], l = Math.hypot(dx, dz) || 1;
+      let nx = -dz / l, nz = dx / l;
+      if (nx * (run[i][4] + v[4]) + nz * (run[i][5] + v[5]) < 0) { nx = -nx; nz = -nz; } // toward the low side
+      return [nx, nz];
+    });
+    const miter = run.map((_, i) => {
+      const a = segN[Math.max(0, i - 1)], b = segN[Math.min(segN.length - 1, i)];
+      let mx = a[0] + b[0], mz = a[1] + b[1];
+      const l = Math.hypot(mx, mz) || 1; mx /= l; mz /= l;
+      const k = 1 / Math.max(0.5, mx * b[0] + mz * b[1]);
+      return [mx * k, mz * k];
+    });
+    const off = (i: number, d: number): [number, number] => [run[i][0] + miter[i][0] * d, run[i][1] + miter[i][1] * d];
+    for (let i = 1; i < n; i++) {
+      const [ax, az, at, af] = run[i - 1], [bx, bz, bt, bf] = run[i];
+      if (Math.max(at, bt) - Math.min(af, bf) < 1) continue;
+      // Heights run straight along the piece, so neighbours meet at the same height.
+      const along = (x: number, z: number) => {
+        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+        return Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      };
+      const high: [number, number][] = [[ax, az], [bx, bz], off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
+      const low: [number, number][] = [[ax, az], off(i - 1, WALL_BAND_M), off(i, WALL_BAND_M), [bx, bz]];
+      if (ringNear(high, decks) || ringNear(low, decks)) continue;
+      yields.push({ grade: true, ring: high, floor: (x, z) => at + (bt - at) * along(x, z) });
+      yields.push({ ring: low, floor: (x, z) => af + (bf - af) * along(x, z) - 0.05 });
+      walls.push({ a: off(i - 1, 0.05), b: off(i, 0.05), bed: [af - 0.5, bf - 0.5], top: [at + 0.3, bt + 0.3] });
+    }
   }
   return { yields, walls };
 }
 
 type Pt = readonly [number, number];
+
+/** Whether a point lies within `reachM` of any bridge (road or rail deck): no yield ring may raise
+ * or cut the ground there, or it stands through the deck (audit, 2026-11-29). */
+export function nearDecks(runs: readonly Run[], reachM = 9) {
+  const segs: [number, number, number, number][] = [];
+  for (const r of runs) if (r.kind === 'bridge') for (let i = 1; i < r.pts.length; i++) segs.push([r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1]]);
+  return (x: number, z: number) => segs.some(([ax, az, bx, bz]) => {
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    return Math.hypot(ax + t * dx - x, az + t * dz - z) < reachM;
+  });
+}
+/** Whether a ring comes near a deck: its centre, or any point every 2 m along its edges. */
+const ringNear = (ring: readonly (readonly [number, number])[], near: (x: number, z: number) => boolean) => {
+  if (near(ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length)) return true;
+  return ring.some((a, i) => {
+    const b = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+    for (let k = 0; k <= n; k++) if (near(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)) return true;
+    return false;
+  });
+};
 function crossAt(p: Pt, q: Pt, a: Pt, b: Pt) {
   const r = [q[0] - p[0], q[1] - p[1]], s = [b[0] - a[0], b[1] - a[1]], d = r[0] * s[1] - r[1] * s[0];
   if (Math.abs(d) < 1e-9) return null;

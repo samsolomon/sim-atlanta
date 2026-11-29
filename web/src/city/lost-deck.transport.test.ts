@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { lostDeckGround, lostDeckNodeSet } from '../terrain/lost-deck';
+import { deckCutWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
 import { prepareEastCut } from './east-cut';
 import { withoutTram } from './streetcar';
@@ -49,4 +50,44 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     expect([...caps.values()].map(([r, c]) => [b.minX + c * 5, b.minZ + r * 5])).toEqual([]);
   });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The wall yields (the deck graded flat to each coping, the low side cut to the foot) shape the
+  // ground after the fixture: they too must leave every drawn deck clear (audit, 2026-11-29: 586
+  // asphalt samples, worst 1.9 m, by the COP Dr bridge, before they kept off bridges).
+  it.skipIf(!staged)('shapes no ground through a deck with its wall yields', () => {
+    const ctx: object = new Proxy({}, { get: () => () => ctx });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json');
+    const m = json('ground.json');
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const zero = m.vertical.sceneZeroNavd88M, b = m.bounds;
+    const ground = (x: number, z: number) => { const y = grid.sample(x, z); return y === null ? null : y - zero; };
+    const raised = lostDeckNodeSet(m);
+    const decks = nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]);
+    const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, decks);
+    const edge = lostDeckWalls(m, undefined, decks);
+    const plain = { ...city, buildings: [], roads: [], rail: [] };
+    const area = createDowntownTerrain(grid, plain, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields] });
+    // The same terrain without the wall yields: what they changed is the difference.
+    const bare = createDowntownTerrain(grid, plain, [], { quality: 'high', bottomY: -48 });
+    const transport = createSurfaceTransport(withoutTram(city), grid, area.groundAt, prepareEastCut(routes, spec, grid, city.terrainTransport.rail));
+    const bad: string[] = [];
+    for (const r of [...city.terrainTransport.roads, ...city.terrainTransport.rail]) {
+      if (r.kind !== 'bridge' || r.pts.length < 2) continue;
+      for (let i = 1; i < r.pts.length; i++) {
+        const [p, q] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let d = 0; d <= l; d += 2) {
+          const x = p[0] + (q[0] - p[0]) * d / (l || 1), z = p[1] + (q[1] - p[1]) * d / (l || 1);
+          const deck = transport.deckAt(x, z, r), y = area.groundAt(x, z), before = bare.groundAt(x, z);
+          if (deck === null || y === null || before === null || Math.abs(y - before) < 0.05) continue;
+          if (y > deck + 0.05) bad.push(`${r.cls} ${x.toFixed(0)},${z.toFixed(0)} +${(y - deck).toFixed(2)}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(cut.walls.length + edge.walls.length).toBeGreaterThan(40);
+  }, 180_000);
 });

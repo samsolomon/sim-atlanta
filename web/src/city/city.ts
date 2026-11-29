@@ -1,6 +1,6 @@
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { clipAtWalls, deckCutWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
@@ -802,10 +802,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
         // Rail cuts through the raised precinct get straight walls (terrain/lost-deck.ts).
         const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
+        // No wall yield may raise or cut the ground under a bridge.
+        const decks = nearDecks([...(vd.terrainTransport?.roads ?? []), ...(vd.terrainTransport?.rail ?? [])]);
         cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
-          (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)));
+          (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)), 6.5, 4, decks);
         // The deck's retaining walls where its edge is sheer (terrain/lost-deck.ts), drawn like the cut walls.
-        const edgeWalls = lostDeckWalls(ground.manifest);
+        const edgeWalls = lostDeckWalls(ground.manifest, undefined, decks);
         cutWalls = { yields: [...cutWalls.yields, ...edgeWalls.yields], walls: [...cutWalls.walls, ...edgeWalls.walls] };
         terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutWalls.yields], bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);

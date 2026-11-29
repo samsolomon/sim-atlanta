@@ -146,7 +146,7 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
     out = []
     for line in contourpy.contour_generator(X, Z, field).lines(0.5):
         seg = np.hypot(*np.diff(line, axis=0).T); cum = np.r_[0, np.cumsum(seg)]
-        if cum[-1] < 8: continue
+        if cum[-1] < 30: continue  # loops round small pockets are not walls
         ss = np.arange(0, cum[-1], 2.0)
         pts = np.stack([np.interp(ss, cum, line[:, 0]), np.interp(ss, cum, line[:, 1])], 1)
         run = []
@@ -155,8 +155,20 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
                 arr = np.array(run)
                 for k in (2, 3):  # light smoothing of the heights along the run
                     arr[:, k] = np.convolve(np.pad(arr[:, k], 2, mode='edge'), np.ones(5) / 5, 'valid')
-                keep = simplify(arr[:, :2], 0.35)
-                out.append([[round(float(a), 2) for a in v[:4]] + [round(float(a), 3) for a in v[4:]] for v in arr[keep]])
+                keep = simplify(arr[:, :2], 1.5)  # few, long straight runs (calm at overview distance)
+                kept = arr[keep]
+                # A turn sharper than 100 degrees (a pocket's hairpin) splits the run.
+                pieces, cur = [], [kept[0]]
+                for k in range(1, len(kept)):
+                    if len(cur) >= 2:
+                        u = cur[-1][:2] - cur[-2][:2]; v = kept[k][:2] - cur[-1][:2]
+                        if np.dot(u, v) / (np.hypot(*u) * np.hypot(*v) + 1e-9) < -0.17:
+                            pieces.append(cur); cur = [cur[-1]]
+                    cur.append(kept[k])
+                pieces.append(cur)
+                for pc in pieces:
+                    if len(pc) >= 2 and sum(np.hypot(*(pc[k][:2] - pc[k - 1][:2])) for k in range(1, len(pc))) >= 8:
+                        out.append([[round(float(a), 2) for a in v[:4]] + [round(float(a), 3) for a in v[4:]] for v in pc])
             run.clear()
         for k in range(len(pts)):
             a = pts[max(k - 1, 0)]; c = pts[min(k + 1, len(pts) - 1)]
@@ -258,8 +270,8 @@ def fixture():
     # Along a rail cut City draws its own straight cut walls (terrain/lost-deck.ts deckCutWalls),
     # parallel to the outer track and ending at each portal; the traced walls stay off the cut.
     # Beside a rail cut the deck runs flat out to the cut walls (deckCutWalls): low single nodes
-    # there were the scan's gaps, and left the cut's edge a saw-tooth of pits.
-    cut_side=ndimage.binary_dilation(near_rail,iterations=3)&~near_rail&~deck&~bld&(drop>0.3)&(dist<=10)
+    # there were the scan's gaps (and pockets 20 m back), and left the cut's edge a saw-tooth of pits.
+    cut_side=ndimage.binary_dilation(near_rail,iterations=4)&~near_rail&~deck&~bld&(drop>0.3)&(dist<=20)
     val[cut_side]=top[cut_side]
     deck=deck|cut_side
     sheer=~deck&(drop>6)&(np.abs(surf-dem)<2)&~bld&~near_rail
