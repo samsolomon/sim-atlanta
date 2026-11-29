@@ -58,6 +58,15 @@ describe('North Line ghost tunnel', () => {
     for (let d = -60; d < 60; d += 2) expect(al.line.at(mouth + d + 2).z).toBeLessThan(al.line.at(mouth + d).z + 0.01);
   });
 
+  it('starts where downtown’s tunnel stops, at its height (Civic Center: no overlap, no step)', () => {
+    const al = northGhostAlignment(rf, project, flat, -1533, undefined, 300 - 13)!;
+    expect(al.line.at(0).z).toBeCloseTo(-1533, 1);
+    expect(al.elev(0)).toBeCloseTo(287, 1);
+    expect(Math.abs(al.elev(1) - al.elev(0))).toBeLessThan(0.05);
+    // Past the ease, the estimated depth as before.
+    expect(300 - al.elev(400)).toBeCloseTo(NORTH_TUNNEL_DEPTH, 1);
+  });
+
   it('samples the placeholder’s ground grids', () => {
     const g = placeholderGround([{ area: { id: 'a', ox: 0, oz: 0, bounds: { minX: 0, maxX: 20, minZ: 0, maxZ: 20 }, bottomY: 0, ground: { step: 10, cols: 3, rows: 3 }, buildings: 0, ringVerts: 0, roofTris: 0 },
       ground: new Int16Array([0, 100, 200, 0, 100, 200, 0, 100, 200]), ringN: new Uint8Array(), y: new Int16Array(), xz: new Int16Array(), roof: new Uint8Array() }]);

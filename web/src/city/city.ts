@@ -1028,7 +1028,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!northGround || !mosaic) return;
     const mouth = northLine?.mouth;
     if (northGhostMouth !== null && northGhostMouth === (mouth ?? null)) return;
-    const al = northGhostAlignment(rf, makeProjector(manifest.origin), northGround, b.minZ, mouth);
+    // It starts where downtown's tunnel stops (its padded alignment runs past the board edge, past
+    // Civic Center), at that track's height, so the two never overlap or step.
+    let southZ = b.minZ, southY: number | undefined;
+    for (const t of marta) for (const s of [0, t.line.length]) {
+      const p = t.line.at(s);
+      if (p.z < southZ && p.x > 250 && p.x < 500) { southZ = p.z; southY = t.elev(s); }
+    }
+    const al = northGhostAlignment(rf, makeProjector(manifest.origin), northGround, southZ, mouth, southY);
     if (!al) return;
     northGhostMouth = mouth ?? null;
     // The square board as built (board=square ends at z −1700, without the Midtown rows).

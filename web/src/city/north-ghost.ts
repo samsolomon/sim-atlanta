@@ -52,7 +52,7 @@ export function placeholderGround(areas: readonly PlaceholderAreaData[]) {
  * Red Line path runs there. `project` maps [lon, lat] to scene x, z; `ground` gives scene y.
  */
 export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon: number, lat: number) => [number, number],
-  ground: (x: number, z: number) => number | null, southZ: number, mouth?: NorthMouth): Alignment | null {
+  ground: (x: number, z: number) => number | null, southZ: number, mouth?: NorthMouth, southY?: number): Alignment | null {
   // The longest Red Line path: its shape spans the whole line through Midtown.
   const path = rf.paths.filter(p => p.routeId === 'marta:route:RED').sort((a, b) => b.cum[b.cum.length - 1] - a.cum[a.cum.length - 1])[0];
   if (!path) return null;
@@ -61,8 +61,15 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
   // Run south to north (z decreasing), the stretch north of downtown's edge that touches mapped tunnel.
   if (pts[0][1] < pts[pts.length - 1][1]) pts.reverse();
   const inside = pts.map(([x, z]) => z < southZ && inMappedTunnel(x, z));
-  const first = inside.indexOf(true), last = inside.lastIndexOf(true);
+  let first = inside.indexOf(true);
+  const last = inside.lastIndexOf(true);
   if (first < 0 || last - first < 2) return null;
+  // Start exactly at southZ, where downtown's tunnel stops, so the two alignments meet.
+  if (first > 0 && pts[first - 1][1] >= southZ) {
+    const [ax, az] = pts[first - 1], [bx, bz] = pts[first], u = (az - southZ) / (az - bz || 1);
+    pts[first - 1] = [ax + (bx - ax) * u, southZ];
+    first--;
+  }
   // Past the portal a little way, open: a consist clearing the mouth keeps locating here, so its
   // cars still in the tunnel keep their ghosts (beyond the mouth the North Line draws them).
   let run: [number, number][];
@@ -139,11 +146,13 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
   // stretch of tunnel; past the mouth, the drawer's height along its tracks.
   const drawnY = mouth && centre ? (d: number) => (mouth.y(mouth.lines[0], Math.max(0.05, d)) + mouth.y(mouth.lines[1], Math.max(0.05, d))) / 2 - CAR_LIFT : null;
   const lift = drawnY ? drawnY(0) - base(portal) : 0;
-  const elev = drawnY ? (s: number) => {
-    if (s >= portal) return drawnY(s - portal);
-    const t = Math.min(1, Math.max(0, (s - (portal - NORTH_EASE)) / NORTH_EASE));
-    return base(s) + lift * t * t * (3 - 2 * t);
-  } : base;
+  // At the south end, where downtown's tunnel stops (`southY`, its track height there), the same ease.
+  const southLift = southY === undefined ? 0 : southY - base(0);
+  const ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+  const elev = (s: number) => {
+    if (drawnY && s >= portal) return drawnY(s - portal);
+    return base(s) + (drawnY ? lift * ease((s - (portal - NORTH_EASE)) / NORTH_EASE) : 0) + southLift * (1 - ease(s / NORTH_EASE));
+  };
   return {
     line,
     elev,

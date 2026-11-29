@@ -686,10 +686,9 @@ export class CityTrains {
         if (!set) this.routeAlignments.set(t.routeId, set = new Set());
         set.add(track.al);
       }
-      if (this.ghostCars > ghostsBefore && inView) {
-        this.ghostedRoutes.add(t.routeId);
-        if (xray) this.strongRoutes.add(t.routeId);
-      }
+      // The selected train always brings its route (even from open track past a portal), a step stronger.
+      if (xray) { this.ghostedRoutes.add(t.routeId); this.strongRoutes.add(t.routeId); }
+      else if (this.ghostCars > ghostsBefore && inView) this.ghostedRoutes.add(t.routeId);
     }
     for (const p of this.pools.values()) {
       for (let i = p.count; i < p.meshes.length; i++) p.meshes[i].visible = false;
