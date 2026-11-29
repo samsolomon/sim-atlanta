@@ -68,3 +68,12 @@ Open: Sam's screenshot marks the east sidewalk (OSM 1047515161). It runs beside 
 Connector ribbon (way 9236719) drawn by the corridor code, so the rule never sees it. The coordinator chose to open the narrow PR now,
 then do a follow-up whose acceptance is Sam's camera. Coordinator (msg_5b811256894b): road-kit adds a sidewalk edge to Connector
 ribbons after the carve rollout; then this rule drops the separate deck. Don't touch ribbon code. Idle until #744 merges (unblocks #749). pnpm test and build are still to run under the perf lock, after the release 24 window.
+
+## Step 3b: freight ghosts (2026-11-28)
+
+- **Branch:** `samsolomon/ghost-3b`, which is #746 plus gulch-undercroft's tip (2daa51d21). Stack the PR on #744
+  and #746, and merge it after both.
+- **Scope:** freight only. Buses, cars and Amtrak are out (coordinator), and the streetcar is never hidden.
+- **Style:** proxy (+1 call), pending Sam's choice between proxy and real (`?freightghost=real`).
+- **Review:** Codex, two rounds, all fixed. Two of round 2's fixes belonged to #746 and went there.
+- **Stills:** `docs/log/ghost-3b/`. Perf A/B: see the PR.

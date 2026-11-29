@@ -148,3 +148,25 @@ been selected underground." Underground and covered trains no longer draw as gho
 - Deselecting removes all of it. Selecting a train that's already underground, from its card or search, shows it
   on the next frame.
 - The depth-cued tunnel codes (8–23) are now used only by platforms. Trains draw as x-ray (code 3).
+
+## Freight under covered spans (step 3b, 2026-11-28)
+
+CSX freight is drawn only on its drawn treads. Each covered span (gulch-undercroft's covered-span.ts) ends the
+tread at the back of its portal's recess, so a passage's cars disappear under the Courtland, Five Points, Gulch
+and CTR lids. CityFreight now places those cars as ghosts, in rust, using the same ink look as #737:
+- **Placement:** from its own passage chainage (`at`), in the gaps between drawn sections. Cars ride the covered
+  run's track, linear in chainage, blended to meet both drawn tread ends exactly. A car astride a mouth keeps the
+  gap side of that section's own cut plane.
+- **Codes:** 24 and 27 on alternate cars, so the ink outlines every break (seen along the track, a box's end face
+  covers a plain coupler gap). Translucent fill: 0.45 by day, 0.5 at night.
+- **Proxy boxes** by default, 1.6 m short of each car: one batch, +1 call. `?freightghost=real` (dev or ?perf)
+  draws each kind's own shape (a batch per kind; wells keep the box, since their load can't ride a ghost batch).
+  `off` draws none. Sam chooses between proxy and real from the stills in `docs/log/ghost-3b/`.
+- **Track dashes:** the cover's track, ahead of and behind the train, as rust dashes (code 25), cream at night.
+  They share the route-track batch, so they cost no call.
+- **Truth:** freight stays `illustrative` on its card. A ghost adds no claim.
+
+Not in 3b (coordinator, 2026-11-28):
+- **Buses and cars:** no bus runs in a road tunnel, and a blink under a bridge deck isn't worth a call.
+- **Amtrak:** has no covered span.
+- **Streetcar:** never hidden. The only cover is the Connector viaduct over Edgewood.

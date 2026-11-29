@@ -4709,3 +4709,18 @@ slot. The flickering crosswalk beside it was a footway deck lying exactly level 
 crosses; 5 cm, clear of the road's paint too, settled it.
 
 ![Junction, before and after](log/undercroft/34-cop-junction.jpg)
+
+## 2026-11-28: freight under the Gulch lids, and why the cars merged into a ribbon
+
+Step 3b put CSX freight under the covered spans as rust ghosts. CityFreight already knew where every unit was by
+chainage, so the ghosts come from the same number that places the drawn cars. They ride the covered run's track
+between the two drawn tread ends, plus a correction blended across the gap, so they meet both ends exactly with no
+knowledge of the tread's height offset. A passage puts cars under the Gulch lid at 12:01:30-12:02:15, every 15 minutes
+in alternating directions.
+
+The surprise was the look. The first spike was one long rust ribbon. Each proxy box stopped 1.8 m short of the next,
+but from City's tilt, with the track running toward the camera, each 4.2 m box's end face covers that gap, and one
+code means one silhouette to the ink. Alternating two codes on alternate cars makes the ink draw every break. It
+costs one draw call for the whole train.
+
+![Freight under the Gulch lid](log/ghost-3b/freight-gulch-day.jpg)
