@@ -99,7 +99,7 @@
     "goresMissing": 2,
     "bridges": 5,
     "bridgeOpenM": 1141,
-    "bridgeLipM": 13,
+    "bridgeLipM": 15,
     "bridgeBuriedM2": 330,
     "bridgeLowClearance": 3,
     "bridgeUnsupported": 0,
@@ -162,7 +162,7 @@
    "auburn": {
     "treadM2": 45495,
     "elevatedM2": 40292,
-    "stackedRoadM2": 516,
+    "stackedRoadM2": 518,
     "stackedRoadSites": 25,
     "stackedWalkM2": 0,
     "stackedWalkSites": 0,
@@ -494,7 +494,7 @@
     "goresMissing": 2,
     "bridges": 5,
     "bridgeOpenM": 1141,
-    "bridgeLipM": 13,
+    "bridgeLipM": 15,
     "bridgeBuriedM2": 330,
     "bridgeLowClearance": 3,
     "bridgeUnsupported": 0,
@@ -505,7 +505,7 @@
    "auburn": {
     "treadM2": 45495,
     "elevatedM2": 40293,
-    "stackedRoadM2": 516,
+    "stackedRoadM2": 518,
     "stackedRoadSites": 25,
     "stackedWalkM2": 0,
     "stackedWalkSites": 0,
@@ -685,5 +685,6 @@
     "bridgeKinked": 0
    }
   }
- }
+ },
+ "_exceptions": "2026-11-28, coordinator-approved: north-corner bridgeLipM +2 and auburn stackedRoadM2 +2 (both tiers) from lane tapers on decks (Sam's S3). Each is a taper-joint corner where a widened, descending piece meets its neighbour sub-3 cm off level or touches its shoulder; there is no visible step. City-wide totals are flat."
 }
