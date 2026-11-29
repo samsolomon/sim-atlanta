@@ -257,6 +257,11 @@ def fixture():
     # deck is the lidar's own low ground) and the drop is over 6 m, the edge is a wall, not a bank.
     # Along a rail cut City draws its own straight cut walls (terrain/lost-deck.ts deckCutWalls),
     # parallel to the outer track and ending at each portal; the traced walls stay off the cut.
+    # Beside a rail cut the deck runs flat out to the cut walls (deckCutWalls): low single nodes
+    # there were the scan's gaps, and left the cut's edge a saw-tooth of pits.
+    cut_side=ndimage.binary_dilation(near_rail,iterations=3)&~near_rail&~deck&~bld&(drop>0.3)&(dist<=10)
+    val[cut_side]=top[cut_side]
+    deck=deck|cut_side
     sheer=~deck&(drop>6)&(np.abs(surf-dem)<2)&~bld&~near_rail
     bank=~deck&~near_rail&~bld&(drop>0.3)&(dist<width)&~sheer
     t=np.clip(dist/width,0,1)

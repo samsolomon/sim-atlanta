@@ -167,6 +167,9 @@ export function mouthHeight(grid: Ground, drawn?: Height, cut?: { freight: Trans
   }, { fixed });
 }
 
+/** How far outside a mouth its bed is read (metres along the track). */
+const MOUTH_SAMPLE_M = 3;
+
 /** Like a freight tread, the mean of the ground 2.1 m to either side of the centreline. */
 function treadAt(height: Height, p: { x: number; z: number; nx: number; nz: number }) {
   const centre = height(p.x, p.z);
@@ -217,7 +220,11 @@ export function coveredPlans(height: Height, rail: readonly TransportRun[] = [])
       const span = COVERED_SPANS.find(s => near(s.pts[0], start, 1));
       if (!span) throw new Error(`Covered span ${spec.id}: no fixture span starts at ${start}`);
       const line = new Line(span.pts);
-      const a = treadAt(height, line.at(0)), b = treadAt(height, line.at(line.length));
+      // The bed is read just outside each mouth, on the track the train arrives on: at the mouth
+      // itself the ground can already be the deck standing over the portal (the lost deck).
+      const out = (p: ReturnType<Line['at']>, sign: number) => ({ ...p, x: p.x + p.dx * sign * MOUTH_SAMPLE_M, z: p.z + p.dz * sign * MOUTH_SAMPLE_M });
+      const shift = spec.lid === false ? 1 : 0; // only the NS span stands under the lost deck
+      const a = treadAt(height, out(line.at(0), -shift)) ?? treadAt(height, line.at(0)), b = treadAt(height, out(line.at(line.length), shift)) ?? treadAt(height, line.at(line.length));
       if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) throw new Error(`Covered span ${spec.id}: no ground at a mouth`);
       tracks.push({ span, line, ends: [a, b] });
     }
