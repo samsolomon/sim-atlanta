@@ -259,24 +259,23 @@ for (const joint of joints.values()) {
 }
 
 export function alongOn(r: Pick<Ribbon, "pts" | "line">, p: P2) {
-  let best = Infinity,
-    along = 0;
-  for (let i = 1; i < r.pts.length; i++) {
-    const a = r.pts[i - 1],
-      b = r.pts[i],
-      dx = b[0] - a[0],
-      dz = b[1] - a[1];
-    const f = Math.max(
-      0,
-      Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)),
-    );
-    const d = Math.hypot(a[0] + dx * f - p[0], a[1] + dz * f - p[1]);
-    if (d < best) {
-      best = d;
-      along = r.line.cum[i - 1] + f * (r.line.cum[i] - r.line.cum[i - 1]);
-    }
+  // Squared distances, and a segment whose box lies farther than the best so far is skipped (deck
+  // builds ask this per station and probe); the winner's distance is measured as before.
+  let best = Infinity, at = 0, fat = 0;
+  const [x, z] = p, pts = r.pts;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const ox = x < Math.min(a[0], b[0]) ? Math.min(a[0], b[0]) - x : x > Math.max(a[0], b[0]) ? x - Math.max(a[0], b[0]) : 0;
+    const oz = z < Math.min(a[1], b[1]) ? Math.min(a[1], b[1]) - z : z > Math.max(a[1], b[1]) ? z - Math.max(a[1], b[1]) : 0;
+    if (ox * ox + oz * oz > best) continue;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    const ex = a[0] + dx * f - x, ez = a[1] + dz * f - z, d2 = ex * ex + ez * ez;
+    if (d2 < best) { best = d2; at = i; fat = f; }
   }
-  return { s: along, distance: best };
+  if (!at) return { s: 0, distance: Infinity };
+  const a = pts[at - 1], b = pts[at];
+  return { s: r.line.cum[at - 1] + fat * (r.line.cum[at] - r.line.cum[at - 1]), distance: Math.hypot(a[0] + (b[0] - a[0]) * fat - x, a[1] + (b[1] - a[1]) * fat - z) };
 }
 
 // At Georgia State a mapped junction lies *within* the measured span. Each

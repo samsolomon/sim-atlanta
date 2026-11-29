@@ -15,7 +15,7 @@ import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, 
 import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
-import { connectorLanesAt, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
+import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
@@ -838,6 +838,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
+    /** Parapet probe results on this deck, by point and level (opens). */
+    const opened = new Map<string, boolean>();
     // Probes only matter beside a Connector lane: one check along the run (half the deck plus the
     // probes' 3.9 m reach) spares every per-segment probe on the many decks with none near.
     const besideLanes = nearLanes;
@@ -1016,11 +1018,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
       // level is its own drawn tread.
       const opens = (x: number, z: number, y: number) => {
-        const lanes = connectorLanesAt(x, z, .18, own);
-        if (!lanes.size) return false;
-        const level = levelOf(run, x, z) ?? y + sceneZero;
-        for (const r of lanes) if (sameLevel(r, x, z, level)) return true;
-        return false;
+        // Neighbouring segments probe the same points: asked once per deck.
+        const key = Math.round(x * 100) + ',' + Math.round(z * 100) + ',' + Math.round(y * 100);
+        const known = opened.get(key);
+        if (known !== undefined) return known;
+        let level: number | undefined;
+        const open = someConnectorLane(x, z, .18, own, r => sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero));
+        opened.set(key, open);
+        return open;
       };
       if (besideLanes) for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
         const p = offsetFrom(a, otherA, distance), q = offsetFrom(b, otherB, distance);
