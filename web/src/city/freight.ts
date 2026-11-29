@@ -259,7 +259,9 @@ export class CityFreight {
       if (!this.treadAt(center + truck, this.ghostNose) || !this.treadAt(center - truck, this.ghostTail)) return;
       this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
       if (unit.flip) this.ghostQuat.multiply(TURN);
-      const proxy = this.ghostMode === 'proxy';
+      // Real shapes, except wells: their containers come per car from a load the ghost batch can't
+      // carry (an empty well would show the default double stack), so wells keep the proxy box.
+      const proxy = this.ghostMode === 'proxy' || unit.kind.startsWith('well');
       // A visible break between proxy boxes, so a train reads as cars, not a ribbon.
       this.ghostScale.set(1, 1, proxy ? Math.max(1, length - PROXY_GAP) : 1);
       this.ghostMatrix.compose(this.gapFrom.addVectors(this.ghostNose, this.ghostTail).multiplyScalar(0.5), this.ghostQuat, this.ghostScale);
