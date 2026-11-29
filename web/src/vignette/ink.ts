@@ -59,6 +59,9 @@ export function inkShader() {
       uGhost: { value: 0 },
       uGhostNight: { value: 0 },
       uGhostRail: { value: new THREE.Color('#1f5fd1') },
+      // Service colours (map/layers.ts): freight rust, intercity violet.
+      uGhostFreight: { value: new THREE.Color('#c2410c') },
+      uGhostIntercity: { value: new THREE.Color('#7b3fe4') },
       // The x-rayed vehicle's service colour (one vehicle at a time): city rail, intercity, bus, streetcar.
       uGhostXray: { value: new THREE.Color('#1f5fd1') },
       uGhostSelf: { value: Array.from({ length: GHOST_SELF_POINTS }, () => new THREE.Vector3()) },
@@ -83,7 +86,7 @@ export function inkShader() {
       uniform mat4 uInvViewProj;
       uniform float uGhost, uGhostNight, uGhostSelfR;
       uniform vec2 uGhostSelfY;
-      uniform vec3 uGhostRail, uGhostXray;
+      uniform vec3 uGhostRail, uGhostXray, uGhostFreight, uGhostIntercity;
       uniform vec3 uGhostSelf[${GHOST_SELF_POINTS}];
       uniform int uGhostSelfCount;
       float ghostLevel(float a) { float l = floor(a * 64.0 + 0.5); return l >= 1.0 && l <= 63.0 ? l : 0.0; }
@@ -140,7 +143,9 @@ export function inkShader() {
         if (uGhost > 0.5) {
           float g0 = ghostLevel(col.a);
           if (g0 > 0.0 && !(g0 < 3.5 && uGhostSelfCount > 0 && ghostSelf(vUv))) {
-            vec3 fill = g0 < 3.5 ? uGhostXray : uGhostRail;
+            // 24 freight, 26 intercity under cover: a shallow rail ghost in their service colour.
+            float cover = g0 > 23.5 && g0 < 27.5 ? 1.0 : 0.0;
+            vec3 fill = g0 < 3.5 ? uGhostXray : cover > 0.5 ? (g0 < 25.5 ? uGhostFreight : uGhostIntercity) : uGhostRail;
             // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
             // platform 9 + 2d by depth class d; 48–55 route track by distance.
             float d = floor((g0 - 8.0) / 2.0), platform = mod(g0, 2.0);
@@ -158,7 +163,8 @@ export function inkShader() {
             // selected route's (48) stronger, and the far end holds at a floor. Night keeps its fall-off.
             float trackA = mix(max(0.6 - 0.064 * (g0 - 49.0), 0.4), 0.6 - 0.064 * (g0 - 48.0), uGhostNight);
             float track = g0 > 47.5 && g0 < 55.5 ? 1.0 : 0.0;
-            float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : track > 0.5 ? trackA : 0.5;
+            float coverA = max(mix(0.62, 0.56, uGhostNight), 0.2);
+            float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : cover > 0.5 ? coverA : track > 0.5 ? trackA : 0.5;
             float lineA = rail > 0.5 ? mix(max(1.0 - 0.3 * below, 0.45), 1.0, uGhostNight) : 1.0;
             // Night: the fill stays in its colour, lifted a little; the track window goes cream.
             vec3 nightFill = track > 0.5 ? uMarkInk : mix(fill, vec3(1.0), 0.18);

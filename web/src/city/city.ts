@@ -66,7 +66,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
-import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
+import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -502,6 +502,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let cutWalls: ReturnType<typeof deckCutWalls> = { yields: [], walls: [] };
   /** Covered-span lids and portals, for the hidden-vehicles ghosts (covered-span.ts). */
   let coveredSpans: ReturnType<typeof coveredSpanData> = [];
+  // The covered CSX runs with their freight distances: hidden freight ghosts ride them (freight.ts).
+  let coveredFreight: ReturnType<typeof coveredRuns> = [];
   let streetcarDowntown: ReturnType<typeof buildStreetcarTrack> | undefined;
   // Street surface under the streetcar, per board, for its track and its cars.
   const streetcarSurface: { bounds: { minX: number; maxX: number; minZ: number; maxZ: number }; height: (x: number, z: number) => number | null }[] = [];
@@ -972,6 +974,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             }
           });
         coveredSpans = coveredSpanData(plans);
+        coveredFreight = coveredRuns(plans, surface.terrainTransport?.rail ?? []);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         terrain!.carve(transport.cutting);
         terrain!.groundSurface.endBake();
@@ -1152,6 +1155,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const lightPools = low || (import.meta.env.DEV && query.get('pools') === '0') ? null : new HeadlightPools(640);
   if (lightPools) scene.add(lightPools.mesh, lightPools.template);
   if (freight) scene.add(freight.group);
+  // Freight under the covered spans as rust ghosts (illustrative, like the cars). `?freightghost=` (dev
+  // or ?perf): `real` draws each car kind's own shape (a batch per kind), `off` none; default proxy boxes.
+  const freightGhostMode = (perfEnabled || import.meta.env.DEV) ? query.get('freightghost') : null;
+  const freightGhosts = !!freight && freightGhostMode !== 'off';
+  if (freight && freightGhosts) {
+    freight.ghostMode = freightGhostMode === 'real' ? 'real' : 'proxy';
+    freight.setCovered(coveredFreight);
+  }
   // Live buses on the drawn streets: terrain-painted ground and exact bridge treads, or the
   // flat board's ribbons when there is no measured ground.
   const busStreets = busRuns(vd, !!(grid && vd.terrainTransport));
@@ -2603,6 +2614,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (ghostsLive) xrayOthers(xray);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
+    if (freight) freight.ghosts = ghostsLive && freightGhosts ? ghosts : null;
     freight?.update(sceneTime);
     brookwood?.updateFreight(sceneTime);
     const followed = options.follow?.vehicle;
@@ -2942,7 +2954,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     };
-    (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount };
+    (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, freight, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount };
     // Dev-only: which landmark meshes draw on their own, and why (materials/landmark-batch.ts).
     (window as unknown as Record<string, unknown>).__landmarkBatchReport = landmarkBatchReport;
     // Dev-only ground-contact audit (see terrain/ground-audit.ts): window.__groundAudit().

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { CityFreight, DOWNTOWN_ENTRY_MS, DOWNTOWN_SLOT_MS } from './freight';
+import { CityGhosts } from './ghosts';
 import { FREIGHT_LENGTH } from '../vignette/freight-stock';
 import { FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
 import { BOX_40_SCALE } from '../vignette/intermodal';
@@ -195,4 +196,33 @@ it('builds locomotives with their lamps and lights only the lead’s at night', 
   } finally {
     freight.dispose();
   }
+});
+
+it('ghosts the units under a cover in rust, on a line meeting both drawn ends, clipped where astride a mouth', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0), point(100)], [point(350), point(400)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  // The covered run's bed is 0; the drawn tread rises 0.02 per metre: the end blend carries it across.
+  freight.setCovered([{ pts: [[100, 0], [350, 0]], freightS: [100, 350], bedAt: () => 0 }]);
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(freight.ghostCars).toBeGreaterThan(3);
+  const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
+  expect(b.n).toBe(freight.ghostCars);
+  const clips = b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
+  let clipped = 0;
+  for (let i = 0; i < b.n; i++) {
+    const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    expect(p.y).toBeCloseTo(p.x * 0.02, 2);
+    expect(Math.abs(p.z)).toBeLessThan(0.01);
+    if (clips[4 * i + 3] !== 1 || clips[4 * i] !== 0) clipped++;
+  }
+  // Only the car astride the 100 m mouth is clipped (the head at 250 m hasn't reached 350 m).
+  expect(clipped).toBe(1);
+  // No ghosts without a CityGhosts.
+  freight.ghosts = null;
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(freight.ghostCars).toBe(0);
+  freight.dispose();
 });
