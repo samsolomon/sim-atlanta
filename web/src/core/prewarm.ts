@@ -133,9 +133,14 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     }
   }
   const shadowsOn = () => !depthWarmOff && renderer.shadowMap.enabled;
+  /** The casting lights, found by the last scan. */
+  let casters: THREE.DirectionalLight[] = [];
+  /** Every casting light has a shadow map (a light whose shadows have never drawn has none yet: its
+   * depth draws wait, and don't count as pending meanwhile). */
+  const lightsReady = () => casters.every(l => !!l.shadow.map);
 
   return {
-    get pending() { return queue.length + uploads.length + depthQueue.length; },
+    get pending() { return queue.length + uploads.length + (lightsReady() ? depthQueue.length : 0); },
     scan() {
       const seen = new Set<THREE.Material>();
       queue = [];
@@ -150,7 +155,9 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         queue.push(d);
       });
       depthQueue = [];
+      casters = [];
       if (!shadowsOn()) return;
+      scene.traverse(l => { const light = l as THREE.DirectionalLight; if (light.isLight && light.castShadow && light.shadow) casters.push(light); });
       const keys = new Set<string>();
       scene.traverse(o => {
         const d = o as Drawable;
@@ -179,11 +186,14 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         batch.push(o);
       }
       if (batch.length) { draw(batch); return batch.length; }
-      // Then the depth programs, once nothing else waits.
+      // Then the depth programs, once nothing else waits, and only once every casting light has its
+      // shadow map: the swap needs one to stand in for, or the pass would allocate and fill the real one.
+      if (depthQueue.length && !lightsReady()) return 0;
       while (depthQueue.length && batch.length < maxObjects) {
         const o = depthQueue.shift()!;
         const k = depthKey(o);
-        if (!o.parent || depthSeen.has(k)) continue;
+        // A caster that stopped casting would be skipped by the pass: leave its key for a rescan.
+        if (!o.parent || !o.castShadow || depthSeen.has(k)) continue;
         depthSeen.add(k);
         batch.push(o);
       }

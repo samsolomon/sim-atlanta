@@ -728,6 +728,8 @@ export const perf = {
   fps: frames,
   shadowUpdate() { shadowUpdates++; },
   setPrewarmPending(fn: (() => number) | null) { prewarmPending = fn; },
+  /** Objects the shader prewarm still has to draw (colour and shadow depth); 0 when none or no prewarm. */
+  get prewarmPending() { return prewarmPending?.() ?? 0; },
   /** Add one road-traffic layer's update() to the current frame: CPU ms, cars posed, road-surface
    * samples and lanes stepped. */
   /** True while ?perf=run samples: traffic layers then time their phases (a few performance.now()

@@ -227,3 +227,42 @@ describe('shadow-depth prewarm', () => {
     expect(drawnWithShadow).toContain(tinted);
   });
 });
+
+describe('shadow-depth prewarm waits', () => {
+  it('for a light without a shadow map yet, without counting as pending, and skips casters that stopped casting', () => {
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    scene.add(sun);
+    const a = mesh(), b = mesh();
+    a.castShadow = b.castShadow = true;
+    scene.add(a, b);
+    const props = new Map<THREE.Material, { currentProgram?: object }>();
+    let shadowRenders = 0;
+    const renderer = {
+      properties: { get: (m: THREE.Material) => { if (!props.has(m)) props.set(m, {}); return props.get(m)!; } },
+      shadowMap: { enabled: true, autoUpdate: true, needsUpdate: false },
+      getRenderTarget: () => null, setRenderTarget: () => {},
+      render(sc: THREE.Scene, cam: THREE.Camera) {
+        if (renderer.shadowMap.needsUpdate) shadowRenders++;
+        sc.traverseVisible(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && o.layers.test(cam.layers)) renderer.properties.get(m).currentProgram = {}; });
+      },
+    };
+    const p = createPrewarmer(renderer as unknown as THREE.WebGLRenderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    while (p.step(8));
+    // Colour done; depth waits for the sun's map and isn't pending meanwhile.
+    expect(shadowRenders).toBe(0);
+    expect(p.pending).toBe(0);
+    expect(sun.shadow.map).toBeNull();
+    sun.shadow.map = new THREE.WebGLRenderTarget(16, 16);
+    b.castShadow = false;
+    expect(p.pending).toBe(2);
+    while (p.step(8));
+    expect(shadowRenders).toBe(1);
+    // b was skipped, not marked: once it casts again a rescan queues it.
+    b.castShadow = true;
+    p.scan();
+    expect(p.pending).toBe(1);
+  });
+});
