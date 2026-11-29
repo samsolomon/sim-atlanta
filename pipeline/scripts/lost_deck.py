@@ -153,6 +153,12 @@ def fixture():
     # Pits: nodes enclosed by the deck that the scan left low (small gaps, a bridge corridor) join it.
     pits=ndimage.binary_fill_holes(region)&~region&~near_rail&~bld
     region|=pits
+    # A calm outline (Sam, 2026-11-29: no ragged creases): close the notches along the deck's edge
+    # and drop one-node spurs; the nodes the closing adds are filled from their neighbours below.
+    disk=lambda r: np.hypot(*np.mgrid[-r:r+1,-r:r+1])<=r+0.01
+    calm=ndimage.binary_opening(ndimage.binary_closing(region,structure=disk(2)),structure=disk(1))&~near_rail&~bld
+    pits|=calm&~region
+    region=calm|(region&ndimage.binary_erosion(calm,structure=disk(1)))
     # Values: the lidar surface, lightly smoothed; building interiors inside the region filled from it.
     val=np.where(region&~pits,surf,np.nan)
     fill_extra=pits
@@ -166,17 +172,20 @@ def fixture():
         new=fill&known&~np.isfinite(val)
         val[new]=avg[new]; fill&=~np.isfinite(val)
     apply=np.isfinite(val)
-    med=ndimage.median_filter(np.where(apply,val,np.nan_to_num(val,nan=-999)),size=5)
-    val=np.where(apply&(med>-900),med,val)
-    # Feather the deck's outer edge over two nodes (2/3, then 1/3 of the step) so a drop to lower
-    # ground is a graded bank, not a staircase along the 5 m grid. Rail cuts and buildings keep theirs.
-    deckv=np.where(np.isfinite(val),val,np.nan)
-    for w,ring in ((2/3,1),(1/3,2)):
-        band=ndimage.binary_dilation(np.isfinite(deckv),iterations=ring)&~np.isfinite(val)&~near_rail&~bld
-        if not band.any(): continue
-        near=ndimage.maximum_filter(np.nan_to_num(deckv,nan=-999),size=2*ring+1)
-        ok=band&(near>-900)&(near>dem+0.3)
-        val[ok]=dem[ok]+w*(near[ok]-dem[ok])
+    # 5x5 median over the deck's own nodes only (a padded median dragged the edge down unevenly).
+    med=ndimage.generic_filter(val,np.nanmedian,size=5,mode='nearest')
+    val=np.where(apply&np.isfinite(med),med,val)
+    # Banks: from the deck's edge down to the grade beside it, one smooth slope (a half cosine)
+    # about twice as wide as the drop, 5 to 30 m, so there is no crease along the 5 m grid. Rail cuts
+    # and buildings keep their own edges.
+    deck=np.isfinite(val)
+    dist,(ni,nj)=ndimage.distance_transform_edt(~deck,sampling=5,return_indices=True)
+    top=val[ni,nj]
+    drop=top-dem
+    width=np.clip(2.0*drop,5,30)
+    bank=~deck&~near_rail&~bld&(drop>0.3)&(dist<width)
+    t=np.clip(dist/width,0,1)
+    val[bank]=dem[bank]+0.5*(1+np.cos(np.pi*t[bank]))*drop[bank]
     apply=np.isfinite(val)
     # Bridges: the lidar surface includes the real decks (footbridges too), but City draws its own.
     # web/src/city/lost-deck.transport.test.ts measures each raised node against the decks
