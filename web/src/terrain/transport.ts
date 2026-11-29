@@ -137,7 +137,10 @@ export const MERGE_UNDER_M = 0.04;
 /** A branch deck's own profile departs from its owner's over this distance past the nose, metres. */
 export const ZONE_FADE_M = 40;
 /** In a zone a branch deck follows its owner this far under it, metres (F2's merge uses 0.04). */
-export const ZONE_UNDER_M = 0.04;
+export const ZONE_UNDER_M = 0.015;
+/** In a climbing zone the branch still follows where within ZONE_BLEND_LO_M of its owner, blending to its
+ * own profile by ZONE_BLEND_HI_M, metres. */
+export const ZONE_BLEND_LO_M = 0.1, ZONE_BLEND_HI_M = 0.8;
 /** A branch deck follows its owner in a zone only where nowhere in it would it move more than this, metres. */
 export const ZONE_FOLLOW_MAX_M = 0.5;
 /** Decks this far apart in a zone are a real grade separation, metres: no follow, the wall stays. */
@@ -516,7 +519,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const z = u.rows.filter(q => q.joined?.[edge] === 'none').map(q => q.s);
         if (!z.length) continue;
         const se = atEnd ? Math.max(...z) : Math.min(...z), done = atEnd ? u.line.length - se : se;
-        if (done >= ZONE_FADE_M) continue;
+        if (done >= ZONE_FADE_M || chainClimbs(u, edge)) continue;
         const sib = joinedWith(u, se, edge), run = deckRuns.get(u)?.[0];
         if (!sib || !run) continue;
         const pe = u.line.at(se), lv = ownerTread(sib, pe.x, pe.z), mine = levelOf(run, pe.x, pe.z);
@@ -526,6 +529,47 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
     }
     return null;
+  }
+  /** Whether a branch ribbon's zone on this edge climbs away from its owner by more than
+   * ZONE_FOLLOW_MAX_M anywhere (A5's ramp rises 1.2 m over its 40 m zone). */
+  const climbsMemo = new Map<string, boolean>();
+  function climbs(r: Ribbon, edge: 'inner' | 'outer') {
+    const key = r.key + edge;
+    let v = climbsMemo.get(key);
+    if (v !== undefined) return v;
+    v = false;
+    const run = deckRuns.get(r)?.[0];
+    if (run?.deckNavd88M) for (const q of r.rows) {
+      const sib = q.joined?.[edge] === 'none' ? q.joined[edge === 'inner' ? 'innerWith' : 'outerWith'] : undefined;
+      if (!sib) continue;
+      const c: P2 = [(q.inner[0] + q.outer[0]) / 2, (q.inner[1] + q.outer[1]) / 2];
+      const lv = decked(sib, c) ? ownerTread(sib, c[0], c[1]) : null, mine = levelOf(run, c[0], c[1]);
+      if (lv !== null && mine !== null && Math.abs(lv - ZONE_UNDER_M - mine) > ZONE_FOLLOW_MAX_M) { v = true; break; }
+    }
+    climbsMemo.set(key, v);
+    return v;
+  }
+  /** A zone runs across branch pieces joined end to end (their owners may be different pieces of one
+   * mainline): it is followed or not as
+   * a whole, or the pieces would disagree at their joint (a seam across the deck at A5). */
+  function chainClimbs(r: Ribbon, edge: 'inner' | 'outer') {
+    const owners = (x: Ribbon) => new Set(x.rows.map(q => q.joined?.[edge] === 'none' ? q.joined[edge === 'inner' ? 'innerWith' : 'outerWith'] : undefined).filter(Boolean));
+    const mine = owners(r);
+    if (!mine.size) return false;
+    const seen = new Set<Ribbon>([r]), queue = [r];
+    while (queue.length) {
+      const x = queue.shift()!;
+      if (climbs(x, edge)) return true;
+      const ends = [x.line.pts[0], x.line.pts[x.line.pts.length - 1]];
+      for (const y of ribbons) {
+        if (seen.has(y) || y.kind !== 'bridge' || y.link !== r.link) continue;
+        const yEnds = [y.line.pts[0], y.line.pts[y.line.pts.length - 1]];
+        if (!ends.some(a => yEnds.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5))) continue;
+        if (!owners(y).size) continue;
+        seen.add(y); queue.push(y);
+      }
+    }
+    return false;
   }
   /** Branch ribbons whose zone climbs away (no zone following); the gore wedge uses their own level. */
   const climbingRibbons = new Set<Ribbon>();
@@ -806,13 +850,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     /** A zone whose branch would move more than ZONE_FOLLOW_MAX_M anywhere is climbing away inside
      * it (A5's ramp rises 1.2 m over its 40 m zone): following there sinks the deck into the
      * ground past the nose, so the deck keeps its own profile and the open edge shows the step. */
-    const climbing = { inner: false, outer: false };
-    if (ribbon && profile) for (const edge of ['inner', 'outer'] as const) for (const q of ribbon.rows) {
-      if (q.joined?.[edge] !== 'none' || !q.joined[edge === 'inner' ? 'innerWith' : 'outerWith']) continue;
-      const sib = q.joined[edge === 'inner' ? 'innerWith' : 'outerWith']!, c: P2 = [(q.inner[0] + q.outer[0]) / 2, (q.inner[1] + q.outer[1]) / 2];
-      const lv = decked(sib, c) ? ownerTread(sib, c[0], c[1]) : null, mine = levelOf(run, c[0], c[1]);
-      if (lv !== null && mine !== null && Math.abs(lv - ZONE_UNDER_M - mine) > ZONE_FOLLOW_MAX_M) { climbing[edge] = true; break; }
-    }
+    const climbing = { inner: ribbon ? chainClimbs(ribbon, 'inner') : false, outer: ribbon ? chainClimbs(ribbon, 'outer') : false };
     if (ribbon && (climbing.inner || climbing.outer)) climbingRibbons.add(ribbon);
     if (import.meta.env.DEV && (climbing.inner || climbing.outer)) ((globalThis as { __zoneClimbing?: unknown[] }).__zoneClimbing ??= []).push({ board: String((city as { name?: string }).name), ribbon: ribbon?.key, at: start, climbing });
     function zoneOffset(x: number, z: number, y: number, evenClimbing = false): { dy: number; w: number } | null {
@@ -843,8 +881,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     const zoneLift = (x: number, z: number, y: number) => {
       if (devOff('nozl')) return 0;
-      const o = zoneOffset(x, z, y);
-      return o && Math.abs(o.dy) < ZONE_SEPARATION_M ? o.w * o.dy : 0;
+      // A climbing zone (A5) still follows where the decks are nearly flush, so its first metres are
+      // one surface with no seam, and blends to its own profile as it climbs away.
+      const climb = climbing.inner || climbing.outer, o = zoneOffset(x, z, y, climb);
+      if (!o || Math.abs(o.dy) >= ZONE_SEPARATION_M) return 0;
+      // A smoothstep, so the deck bends gently: a linear blend left a crease the ink drew across it.
+      const t = Math.max(0, Math.min(1, (Math.abs(o.dy) - ZONE_BLEND_LO_M) / (ZONE_BLEND_HI_M - ZONE_BLEND_LO_M)));
+      const f = climb ? 1 - t * t * (3 - 2 * t) : 1;
+      return o.w * o.dy * f;
     };
     /** zoneLift once per station, from the deck's centreline: per vertex, the far side of the deck
      * read the owner's level elsewhere and the section twisted (a dark, cracked patch at A5). */

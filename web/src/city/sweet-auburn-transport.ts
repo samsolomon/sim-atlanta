@@ -273,6 +273,9 @@ export function leonardTateWalls(city: TerrainCity, original: GroundGrid, ground
       // stand above the drawn deck): a deck body is 0.95 m deep.
       const overs = [deckAbove?.(x, z), deckAbove?.(x+ox*WALL_FOOT_M, z+oz*WALL_FOOT_M)].filter((v): v is number => v != null);
       const over = overs.length ? Math.min(...overs) : null, bottom = floor-zero-1;
+      // The wall holds the ground under the viaduct: past the deck's edge it would stand alone (a fin
+      // at A5's split), so it ends under the deck edge with a closed, battered end.
+      if (deckAbove && deckAbove(x, z) == null) { if (previous) end(previous); previous = undefined; continue; }
       const top = Math.max(Math.min(deck-.3-zero, over != null ? over - 1 : Infinity), floor-zero);
       // Street face foot and top, back face top and foot.
       const edge = [[x,bottom,z], [x,top,z], [x+ox*WALL_TOP_M,top,z+oz*WALL_TOP_M], [x+ox*WALL_FOOT_M,bottom,z+oz*WALL_FOOT_M]];
