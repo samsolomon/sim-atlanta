@@ -113,6 +113,20 @@ def sites():
         print(f'{a:7.0f} m²  x {x0:6.0f}..{x1:6.0f}  z {z0:6.0f}..{z1:6.0f}  median lift {l:5.1f} m  surface {s:6.1f}')
 
 
+def simplify(pts, tol):
+    """Douglas-Peucker: the indices of the vertices that keep a line within `tol` metres."""
+    keep = np.zeros(len(pts), bool); keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b <= a + 1: continue
+        p, q = pts[a], pts[b]; d = q - p; l = np.hypot(*d) or 1
+        dist = np.abs((pts[a + 1:b, 0] - p[0]) * d[1] - (pts[a + 1:b, 1] - p[1]) * d[0]) / l
+        k = int(np.argmax(dist))
+        if dist[k] > tol:
+            keep[a + 1 + k] = True; stack += [(a, a + 1 + k), (a + 1 + k, b)]
+    return keep
+
 def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
     """Wall lines along the deck's edge where the ground beside it is sheer: the deck outline as a
     smooth contour (no 5 m staircase), cut into runs where its low side is sheer, every 2 m, with the
@@ -141,7 +155,8 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
                 arr = np.array(run)
                 for k in (2, 3):  # light smoothing of the heights along the run
                     arr[:, k] = np.convolve(np.pad(arr[:, k], 2, mode='edge'), np.ones(5) / 5, 'valid')
-                out.append([[round(float(a), 2) for a in v[:4]] + [round(float(a), 3) for a in v[4:]] for v in arr])
+                keep = simplify(arr[:, :2], 0.35)
+                out.append([[round(float(a), 2) for a in v[:4]] + [round(float(a), 3) for a in v[4:]] for v in arr[keep]])
             run.clear()
         for k in range(len(pts)):
             a = pts[max(k - 1, 0)]; c = pts[min(k + 1, len(pts) - 1)]
@@ -254,7 +269,7 @@ def fixture():
                 dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1; tt_=min(1,max(0,((x-ax)*dx+(z-az)*dz)/l2))
                 if np.hypot(ax+tt_*dx-x,az+tt_*dz-z)<7.5: return True
         return False
-    walls=[w for w in trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal) if len(w)>=3]
+    walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal)
     print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     apply=np.isfinite(val)
     # Bridges: the lidar surface includes the real decks (footbridges too), but City draws its own.

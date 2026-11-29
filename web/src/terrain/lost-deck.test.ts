@@ -52,13 +52,16 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
   it('retains the deck with walls where its edge is sheer: over 6 m of drop, a smooth line, the low side known', () => {
     expect(walls.length).toBeGreaterThan(20);
     for (const run of walls) {
-      expect(run.length).toBeGreaterThanOrEqual(3);
+      expect(run.length).toBeGreaterThanOrEqual(2);
       for (const [, , top, foot, nx, nz] of run) {
         expect(top - foot).toBeGreaterThan(4); // 6 m at the node; the line's heights are smoothed
         expect(Math.hypot(nx, nz)).toBeCloseTo(1, 2);
       }
-      // A contour every 2 m, not the grid's 5 m staircase.
-      for (let i = 1; i < run.length; i++) expect(Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])).toBeLessThan(2.6);
+      // A smooth contour (simplified to 0.35 m), not the grid's 5 m staircase: no turn sharper than a corner (90°), no zigzag.
+      for (let i = 2; i < run.length; i++) {
+        const u = [run[i - 1][0] - run[i - 2][0], run[i - 1][1] - run[i - 2][1]], v = [run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]];
+        expect((u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)).toBeGreaterThan(0);
+      }
     }
   });
 
@@ -69,7 +72,7 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
   });
 
   it.skipIf(!staged)('stands its walls only on the grid it was made for', () => {
-    expect(lostDeckWalls(manifest).walls.length).toBeGreaterThan(200);
+    expect(lostDeckWalls(manifest).walls.length).toBeGreaterThan(100);
     expect(lostDeckWalls({ sha256: 'other', stepM: 5 }).walls).toHaveLength(0);
   });
 
