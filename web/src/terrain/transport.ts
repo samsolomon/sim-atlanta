@@ -11,11 +11,11 @@ import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
+import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
 import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
-import { connectorLanesAt, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
+import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
@@ -500,12 +500,33 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     return { y: v.y + lift[0] * Math.max(0, 1 - at / JOINT_BLEND_M) + lift[1] * Math.max(0, 1 - (total - at) / JOINT_BLEND_M), d: v.d };
   }
+  const ownerCells = new Map<TransportRun, { n: number; cells: Map<number, number[]> }>();
   /** The drawn tread level (NAVD88, before the lift) of any of ribbon r's decks at (x, z), from
    * the treads drawn so far (owners draw first), else its drawn level. */
   function ownerTread(r: Ribbon, x: number, z: number) {
-    for (const q of deckRuns.get(r) ?? []) for (const i of roadTreads.get(q) ?? []) {
-      const h = triangleHeight(builtPositions, i, x, z);
-      if (h !== null) return h - DECK_LIFT + sceneZero;
+    for (const q of deckRuns.get(r) ?? []) {
+      const quads = roadTreads.get(q);
+      if (!quads) continue;
+      // The owner's treads by TREAD_CELL_M cell, built once it is drawn (owners draw first; a list
+      // that grew since is indexed again): zone following asks this at every station.
+      let known = ownerCells.get(q);
+      if (!known || known.n !== quads.length) {
+        const cells = new Map<number, number[]>();
+        for (const i of quads) {
+          const [minX, maxX, minZ, maxZ] = acceptedBox(builtPositions, i);
+          for (let cx = Math.floor(minX / TREAD_CELL_M); cx <= Math.floor(maxX / TREAD_CELL_M); cx++)
+            for (let cz = Math.floor(minZ / TREAD_CELL_M); cz <= Math.floor(maxZ / TREAD_CELL_M); cz++) {
+              const k = cellKey(cx, cz), list = cells.get(k);
+              if (list) list.push(i); else cells.set(k, [i]);
+            }
+        }
+        ownerCells.set(q, known = { n: quads.length, cells });
+      }
+      // In build order within the cell, as the scan took them.
+      for (const i of known.cells.get(cellKey(Math.floor(x / TREAD_CELL_M), Math.floor(z / TREAD_CELL_M))) ?? []) {
+        const h = triangleHeight(builtPositions, i, x, z);
+        if (h !== null) return h - DECK_LIFT + sceneZero;
+      }
     }
     return (deckRuns.get(r) ?? []).map(q => drawnLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0]?.y ?? null;
   }
@@ -714,10 +735,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (row.covered.outer) f = Math.min(f, 1 - row.covered.outer / w);
       return f;
     }
+    // The ribbon's section at a station, once per station: every lateral offset there projects the
+    // same axis point (a ribbon deck asks for several offsets per station, strip after strip).
+    const rowAt = new Map<number, Section>();
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
       if (!ribbon) return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
-      const row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s);
+      let row=rowAt.get(s);
+      if (!row) rowAt.set(s, row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s));
       if (!gainEnds) {
         const f = uncovered(row, .5 - off/travelWidth);
         // On a lane taper's widened rows the shoulders stay their own width: beyond an edge the
@@ -838,6 +863,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
+    /** Parapet probe results on this deck, by point and level (opens). */
+    const opened = new Map<string, boolean>();
     // Probes only matter beside a Connector lane: one check along the run (half the deck plus the
     // probes' 3.9 m reach) spares every per-segment probe on the many decks with none near.
     const besideLanes = nearLanes;
@@ -1016,11 +1043,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
       // level is its own drawn tread.
       const opens = (x: number, z: number, y: number) => {
-        const lanes = connectorLanesAt(x, z, .18, own);
-        if (!lanes.size) return false;
-        const level = levelOf(run, x, z) ?? y + sceneZero;
-        for (const r of lanes) if (sameLevel(r, x, z, level)) return true;
-        return false;
+        // Neighbouring segments probe the same points: asked once per deck.
+        const key = Math.round(x * 100) + ',' + Math.round(z * 100) + ',' + Math.round(y * 100);
+        const known = opened.get(key);
+        if (known !== undefined) return known;
+        let level: number | undefined;
+        const open = someConnectorLane(x, z, .18, own, r => sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero));
+        opened.set(key, open);
+        return open;
       };
       if (besideLanes) for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
         const p = offsetFrom(a, otherA, distance), q = offsetFrom(b, otherB, distance);

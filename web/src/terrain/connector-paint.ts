@@ -17,7 +17,9 @@ import {
 } from './connector-corridor';
 import { connectorLanes, connectorPoint } from './connector-lanes';
 
-const bands = new PlacementIndex<{ ring: P2[]; ribbon: Ribbon; minX: number; maxX: number; minZ: number; maxZ: number }>();
+// 16 m cells: a lane quad is about 8 m long, and the deck parapet probes ask thousands of points a
+// board (64 m cells handed each probe every quad in a 64 m square).
+const bands = new PlacementIndex<{ ring: P2[]; ribbon: Ribbon; minX: number; maxX: number; minZ: number; maxZ: number }>(16);
 for (const r of ribbons) {
   for (let i = 1; i < r.rows.length; i++) {
     const a = r.rows[i - 1],
@@ -36,6 +38,21 @@ export function connectorLanesAt(x: number, z: number, margin = 0, except?: Read
     if (pointInRing(x, z, ring) || (margin > 0 && ring.some((a, i) => segDist(x, z, a, ring[(i + 1) % 4]) < margin))) out.add(ribbon);
   }
   return out;
+}
+/** Whether some Connector ribbon whose rendered lanes hold (x, z), within the margin, passes `test`:
+ * connectorLanesAt without building the set, stopping at the first that passes (the deck parapet
+ * probes ask this nine times a segment). */
+export function someConnectorLane(x: number, z: number, margin: number, except: ReadonlySet<Ribbon> | undefined, test: (r: Ribbon) => boolean) {
+  const reach = Math.max(margin, 0) + 1e-6;
+  let tried: Ribbon[] | undefined;
+  for (const { ring, ribbon, minX, maxX, minZ, maxZ } of bands.at(x, z)) {
+    if (except?.has(ribbon) || tried?.includes(ribbon)) continue;
+    if (x < minX - reach || x > maxX + reach || z < minZ - reach || z > maxZ + reach) continue;
+    if (!(pointInRing(x, z, ring) || (margin > 0 && ring.some((a, i) => segDist(x, z, a, ring[(i + 1) % 4]) < margin)))) continue;
+    if (test(ribbon)) return true;
+    (tried ??= []).push(ribbon);
+  }
+  return false;
 }
 /** Whether (x, z) lies on a rendered Connector lane. `except` ignores a deck's own ribbons,
  * so a flyover can ask only about the lanes that pass beneath it. */
