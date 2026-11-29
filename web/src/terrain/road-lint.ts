@@ -217,6 +217,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   // Per cell: tread heights with their kind, and the highest parapet top.
   const treads = new Map<number, { y: number; kind: Kind }[]>();
   const walls = new Map<number, number>();
+  const wallFaces = new Map<number, number>();
   const meshes: Record<string, number> = {};
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   root.updateMatrixWorld(true);
@@ -268,6 +269,19 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
               const k = key(i, j);
               walls.set(k, Math.max(walls.get(k) ?? -Infinity, top));
             }
+          // The face's own footprint, for the barrier check: the cells the box would give each point
+          // along its edges. The bounding box of a long face at an angle spans a neighbouring deck (M3's ramp
+          // wall read as a barrier on the mainline's edge 4 m away).
+          for (const [p, q] of [[a, b], [b, c], [c, a]] as const) {
+            const n = Math.max(1, Math.ceil(2 * Math.hypot(q.x - p.x, q.z - p.z) / cell));
+            for (let u = 0; u <= n; u++) {
+              const i0 = Math.floor((p.x + (q.x - p.x) * u / n) / cell), j0 = Math.floor((p.z + (q.z - p.z) * u / n) / cell);
+              for (let di = 0; di <= 1; di++) for (let dj = 0; dj <= 1; dj++) {
+                const k = key(i0 + di, j0 + dj);
+                wallFaces.set(k, Math.max(wallFaces.get(k) ?? -Infinity, top));
+              }
+            }
+          }
           continue;
         }
         if (roadC.some(near)) kind = 0;
@@ -400,7 +414,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
           const kk = key(Math.round(x / cell), Math.round(z / cell)), bd = boardAt(x, z);
           if (!bd) continue;
           const top = Math.max(...(treads.get(kk) ?? []).map(q => q.y), -Infinity);
-          const wall = walls.get(kk);
+          const wall = wallFaces.get(kk);
           if (top > -Infinity && wall !== undefined && wall > top + 0.3 && wall < top + 1.5) { out[bd.id].zoneBarrierM! += cell; flag('zoneBarrier', bd.id, kk, top); }
         }
       }
