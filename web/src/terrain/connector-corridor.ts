@@ -9,7 +9,9 @@ import { surveyedEdges } from './connector-survey';
 import { connectorLanes, type ConnectorDirection } from './connector-lanes';
 
 type Kind = 'ground' | 'bridge' | 'tunnel';
-type Way = { version: number; lanes: number; link: boolean; kind: Kind; hov: boolean; pts: P2[] };
+/** `road` names a freeway other than the Connector (I-20, road kit step 3): the Connector's surveyed
+ * edges and lane data never apply to it. */
+type Way = { version: number; lanes: number; link: boolean; kind: Kind; hov: boolean; road?: 'I-20'; pts: P2[] };
 export interface Ribbon extends Way {
   id: number;
   key: string;
@@ -130,7 +132,7 @@ function typical(r: Ribbon, s: number): Section {
 const picksFor = (direction: ConnectorDirection) =>
   surveyedEdges.filter((p) => {
     const r = ribbons.find((w) => w.id === p.way);
-    return r && !r.link && r.direction === direction;
+    return r && !r.link && !r.road && r.direction === direction;
   });
 const mainEdges = { northbound: picksFor('northbound'), southbound: picksFor('southbound') };
 function jointBoundary(r: Ribbon, s: number, picks: P2[]) {
@@ -154,6 +156,8 @@ function junctionSection(trunk: End, ends: End[]) {
   const f = frame(r, s),
     width = r.lanes * 3.55;
   if (!r.link) {
+    // The surveyed median edges are the Connector's: another freeway keeps its typical section.
+    if (r.road) return row;
     // Across a median-side HOV split the outside edge continues straight.
     const outside = ends.some((e) => e.ribbon.hov);
     const picks = mainEdges[r.direction].map((p) => (outside ? p.outer : p.inner));
@@ -705,6 +709,24 @@ function pullMedians() {
     cover(row, side, (row.covered?.[side] ?? 0) + back);
   }
 }
+/** A push releases no faster than it grows a kink's worth: walking each ribbon back from where the
+ * push ends, a row keeps at most the next row's push plus RELEASE_SLOPE per metre, and the rest
+ * stays under the owner (covered), as the median pull-back does. Road kit step 3: an I-20 ramp's
+ * push fell 0.37 m per metre where its overlap ended. */
+const RELEASE_SLOPE = 0.34;
+function limitRelease() {
+  for (const r of ribbons) for (const order of [[...r.rows].reverse(), r.rows]) {
+    for (let i = 1; i < order.length; i++) {
+      const a = order[i], b = order[i - 1], along = pushedAlong.get(a), side = facingOwner.get(a);
+      if (!along || !side) continue;
+      const keep = (pushed.get(b) ?? 0) + RELEASE_SLOPE * Math.abs(a.s - b.s), back = (pushed.get(a) ?? 0) - keep;
+      if (back <= 1e-6) continue;
+      for (const k of ['inner', 'outer'] as const) a[k] = [a[k][0] - along[0] * back, a[k][1] - along[1] * back];
+      pushed.set(a, keep);
+      cover(a, side, (a.covered?.[side] ?? 0) + back);
+    }
+  }
+}
 // Pieces of one road pushed separately meet again exactly at their chain node.
 function meetChains() {
 for (const joint of joints.values()) {
@@ -800,7 +822,7 @@ for (const [key, joint] of joints) {
  * connector-owners.test.ts fails whenever the shipped result differs from a fresh resolution;
  * regenerate with `pnpm data:owners`. Bump OWNER_VERSION when any of those rules change.
  */
-export const OWNER_VERSION = 1;
+export const OWNER_VERSION = 2;
 /** A changed row: its index among the rows the resolution starts from (or, for a row a taper
  * inserted, -1 - its final index with s and full edges), edge deltas at 0.1 mm, and its flags. */
 interface OwnerRow { k: number; d?: [number, number, number, number]; s?: number; p?: number;
@@ -877,7 +899,7 @@ const resolveFresh = (globalThis as { __RESOLVE_OWNERS__?: boolean }).__RESOLVE_
 /** Whether this load applied the shipped resolution (false: resolved at load). */
 export const ownersShipped = !resolveFresh && shipped.version === OWNER_VERSION && shipped.fingerprint === startPrint;
 if (ownersShipped) applyOwners(shipped);
-else { runPasses(); pullMedians(); meetChains(); taperLanes(); }
+else { runPasses(); pullMedians(); limitRelease(); meetChains(); taperLanes(); }
 
 /** The shared-edge treatment at distance s (from the row at or before s), or undefined. */
 export function joinedAt(r: Ribbon, s: number, side: 'inner' | 'outer') {
