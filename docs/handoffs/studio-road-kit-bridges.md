@@ -55,18 +55,25 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 
 ## Part 2b: Sam's review of #747 (2026-11-29)
 
-- **Branch:** `samsolomon/road-kit-a5-f2`. Evidence in `docs/log/ui/road-kit/part2b/` (before = main 304d2bbd, after = branch head; cams in each caption).
-- **A5 (no barrier upstream of the gore nose):**
-  - Shared edges open on both decks: the branch deck's own joined rows, and the owner deck beside any joined sibling.
+- **Branch:** `samsolomon/road-kit-a5-f2`, head 3399d6ab7. Evidence in `docs/log/ui/road-kit/part2b/` (`contact-sheet.jpg`, plus before/after composites; before = main 304d2bbd, cams in each caption).
+- **A5, no barrier upstream of the nose:**
+  - Shared edges are open on both decks. The owner side opens beside any joined sibling, unless the sibling is a grade separation of 1.5 m or more.
   - The edge is walled for 80 m past the nose.
-  - Lint `zoneBarrierM`: 0 on every board except Sweet Auburn, 28 m at three sites (1204,-423), (1204,-433), (1250,-494). The dev wall trace (`__wallRuns`) names their decks.
-  - Snapping the branch deck to its owner's level was tried twice and z-fought at A5 both times, so it is not in. Open shared edges at different levels show as lint steps (Auburn stepM 15 to 96, Brookwood South 1 to 29): this needs a decision.
-- **F2 (a) breakline:**
-  - The cut is graded to one bank (`terrain/bank-breaklines.ts`), with shelves, end fades, a 72–96 m gap at the landing, and toe and top stopping short of lanes and streets.
-  - The carve's skirt probe is now square to the edge (`surface-build.ts`). This needs `pnpm data:bake`; the Midtown bake changed.
-  - Low +0.18 MB on north-corner. Ground audit: north-corner 325 samples (worst 145 cm) against 314 (141 cm) on base; every other board is unchanged.
-- **F2 (b) overlap:** `streetMerges`, on at F2's node only. Inner parapets open, the ramp's lines drop inside the overpass, and the ramp deck sits 4 cm under. Ellis Street's pair parts in height, so the City-wide rule needs a level check first.
-- **Not done:**
-  - Sam's "curved road edge lower left" was not identified from the cams I tried.
-  - About 24 m of staircase remains beside the landing (the gap).
-  - Codex/Grok review and a PR.
+  - In a zone the branch deck follows its owner's drawn tread 4 cm under it. Owners draw first, so the branch reads the real tread. The lift is per station, fades over 40 m past the zone's end, and carries across ribbon pieces.
+  - Zones that climb away by more than 0.5 m are not followed. They stay open by decision: six pieces, cams in `_exceptions`.
+  - On an open shared edge the side face is left out only where the decks are flush (within 0.3 m), which removes the seam.
+  - The Leonard Tate walls are battered retaining walls with coping, kept under the decks.
+  - `zoneBarrierM` is 0 everywhere except Sweet Auburn, 28 m at three diverges: a ratchet, to come down.
+- **F2 (a):**
+  - The cut is graded to one bank (`terrain/bank-breaklines.ts`): shelves, end fades, toe and top stopping short of lanes and streets, and cut-only near streets (their pavement is draped before the carve).
+  - The carve's skirt probe is now square to the edge (`surface-build.ts`). This changed Midtown's bake, so the deploy needs `pnpm data:bake`.
+- **F2 (b):** `streetMerges`, on at F2's node only.
+- **Checks:**
+  - Lint passes on both tiers, with ceilings at the measured result and reasons in `_exceptions`.
+  - `pnpm test` is green after the rebake.
+  - `test:perf` passes; against main 304d2bbd, calls and programs are unchanged, geometry within ±0.1 MB, heap +1–2 MB.
+  - Codex: two rounds; four findings, all fixed.
+- **Open:**
+  - Sam's F2 lower-left stroke. The coordinator is asking whether it is the ground-paint stair-step; not sized yet.
+  - The City-wide street-merge rule needs a level check.
+- **Next:** step 3, the I-20/Connector junction.
