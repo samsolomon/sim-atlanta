@@ -67,7 +67,7 @@ it.skipIf(!chrome || !staged).each([
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await server.listen();
-    const url = server.resolvedUrls!.local[0] + '?view=city&q=high&t=2026-11-23T08:50:00-05:00&speed=0';
+    const url = server.resolvedUrls!.local[0] + '?view=city&q=high&t=2026-11-23T08:50:00-05:00&speed=0&open=board';
     browser = spawn(chrome!, ['--headless=new', '--no-first-run', '--disable-background-timer-throttling',
       '--user-data-dir=' + join(dir, 'profile'), url], { stdio: 'ignore' });
     browser.once('error', error => report(error.message));

@@ -24,7 +24,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Atmosphere } from '../core/atmosphere';
-import type { GroundCamera } from '../core/camera';
+import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
 import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
@@ -181,6 +181,7 @@ const WHITE_INK = (import.meta.env.DEV && Number(new URLSearchParams(location.se
 import { listenForTap, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
 import { Snow } from './snow';
 import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
+import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
@@ -1561,12 +1562,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   const targetY = (x: number, z: number) => patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
+   * the white placeholder, unclamped, until the row mounts or the camera moves. */
+  let openingTarget: { x: number; z: number } | null = null;
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
     approachMosaic(t.x, t.z);
     approachEast(t.x, t.z);
     approachNorth(t.x, t.z);
+    if (openingTarget && mosaic?.pendingTarget && Math.hypot(t.x - openingTarget.x, t.z - openingTarget.z) < 1) return;
+    openingTarget = null;
     const point = pointOnBoard(t.x, t.z);
     const dx = point.x - t.x, dz = point.z - t.z;
     const dy = grid ? targetY(point.x, point.z) - t.y : 0;
@@ -1894,7 +1900,26 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic.remember(400, frame.targetZ);
       setView(frame.azimuth, frame.tilt, Math.min(controls.maxDistance, frame.distance), 400, frame.targetZ);
     };
-    if (rectangle || !midtown) {
+    // Open on a curated landmark shot (city/opening-shots.ts; Sam, 2026-11-28), not the full board,
+    // so no one starts beyond the far switch. A link with its own camera (cam=, a share URL) is placed
+    // by main.ts after this and wins; profile cameras, the Brookwood study and drive keep theirs.
+    // `?open=board` keeps the full-board frame.
+    const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
+    const shot = rectangle && !ownCamera ? pickOpeningShot(query) : null;
+    if (shot) {
+      const [x, z, bearing, tilt] = shot.cam;
+      // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
+      // which dissolves into colour when the row arrives (requested first, ahead of the opening's
+      // hold), so nothing jumps and the reveal waits for nothing.
+      mosaic.remember(x, z);
+      const at = pointOnBoard(x, z), offBoard = Math.hypot(at.x - x, at.z - z) >= 1;
+      if (offBoard) openingTarget = { x, z };
+      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
+      approachMosaic(x, z, offBoard);
+      // The rest of the board is requested at once, as a cam= link's is: deferring it until the shot's
+      // rows settled left areas mounting during the clock sweep (late shadow-depth compiles).
+      loadFullBoard(false);
+    } else if (rectangle || !midtown) {
       loadFullBoard(false);
       if (!drive && !brookwoodStudy && !Object.hasOwn(profileCameras, profile)) frameFullBoard();
     }

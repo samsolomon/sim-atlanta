@@ -76,7 +76,7 @@ try {
   const cdp = connect(browser.wsUrl);
   await cdp.send('Runtime.enable');
   for (const q of tiers) {
-    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00` });
+    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board` });
     const start = Date.now();
     for (;;) {
       await sleep(2000);

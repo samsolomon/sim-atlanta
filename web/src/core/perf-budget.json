@@ -5,9 +5,62 @@
   "_lateCompiles": {
     "_doc": "test:perf also sweeps the clock (dusk, night, late night, dawn) and weather on low and high after City is ready, and fails if any shader program compiles then: each late compile is a frame that stalls (100+ ms on the Studio). core/prewarm.ts compiles everything City has built but not drawn. These are the known exceptions, each matched against the late program's owners and cache key, with who is fixing it. Remove an entry when its fix lands.",
     "allow": [
+      {
+        "match": "depth,highp,srgb-linear,false,,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,,false,false,0,,1,0,0,0,1,0,1,0,0,0,0,1,0,4,0,3201,1,144384,srgb,onBeforeCompile(){}",
+        "why": "Shadow-depth variant compiled on its first shadow pass at dusk/night, which core/prewarm.ts doesn't warm ('Shadow-depth variants still compile on their first shadow pass'). The landmark opener (2026-11-28) shows it: the full-board opening kept Low's shadow map idle, and a cam= link compiled it by first framing the downtown edge. Owner: white-far-memory agent, a sliced depth prewarm in its own PR with a test:perf A/B, before or alongside 2c."
+      },
+      {
+        "match": "depth,highp,srgb-linear,false,,uv,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,,false,false,0,,1,0,0,0,1,0,1,0,0,0,0,1,0,4,0,3201,1,142336,srgb,onBeforeCompile(){}",
+        "why": "Shadow-depth variant compiled on its first shadow pass at dusk/night, which core/prewarm.ts doesn't warm ('Shadow-depth variants still compile on their first shadow pass'). The landmark opener (2026-11-28) shows it: the full-board opening kept Low's shadow map idle, and a cam= link compiled it by first framing the downtown edge. Owner: white-far-memory agent, a sliced depth prewarm in its own PR with a test:perf A/B, before or alongside 2c."
+      }
     ]
   },
   "low": {
+    "viewport": "phone",
+    "ceiling": {
+      "triangles": 2060000,
+      "calls": 435,
+      "programs": 86,
+      "textureMB": 125,
+      "geometryMB": 190,
+      "heapAfterGcMB": 460,
+      "trafficMean": 1.0,
+      "trafficSamples": 160,
+      "connectorMs": 0.4,
+      "connectorSamplesPerCar": 3
+    },
+    "reserve": {
+      "geometryMB": 5
+    },
+    "target": {
+      "trafficMean": 0.6,
+      "triangles": 2000000,
+      "calls": 500,
+      "programs": 80,
+      "textureMB": 100,
+      "geometryMB": 200,
+      "heapAfterGcMB": 400,
+      "readyMs": 2500,
+      "a16Fps": 30,
+      "a16ReadyMs": 8000
+    },
+    "query": "&open=centennial",
+    "_doc": "Default open view, re-based on the landmark opener (Sam, 2026-11-28; city/opening-shots.ts). Runs the heaviest shot on Low, Centennial Olympic Park (184.6 MB at the A16 viewport; BofA 168.5, Ansley 167.8, the full board 157). The 190 MB ceiling stays hard; the reserve is re-based to the per-shot maximum (room ends at 185). Programs at open reach 83 (Ansley at the A16 viewport); calls fall from 342 to 118-168."
+  },
+  "low-ansley": {
+    "_doc": "Low on the Ansley Park shot, the opener with the most Low programs (83 at the A16 viewport): the hard program and geometry ceilings, checked on it too.",
+    "tier": "low",
+    "viewport": "phone",
+    "query": "&open=ansley",
+    "ceiling": {
+      "programs": 86,
+      "geometryMB": 190,
+      "calls": 435,
+      "triangles": 2060000
+    },
+    "target": {}
+  },
+  "low-board": {
     "viewport": "phone",
     "ceiling": {
       "triangles": 2060000,
@@ -35,9 +88,57 @@
       "readyMs": 2500,
       "a16Fps": 30,
       "a16ReadyMs": 8000
-    }
+    },
+    "tier": "low",
+    "query": "&open=board",
+    "_doc": "The full-board frame (?open=board), City's opening view until 2026-11-28 and still the 'Show full board' view, with its own ceilings and the original 25 MB Low geometry reserve. 156.4 MB with white as the far form (#742)."
   },
   "high": {
+    "viewport": "desktop",
+    "ceiling": {
+      "triangles": 6850000,
+      "calls": 475,
+      "programs": 100,
+      "textureMB": 890,
+      "geometryMB": 300,
+      "heapAfterGcMB": 570
+    },
+    "reserve": {},
+    "target": {
+      "triangles": 6500000,
+      "calls": 550,
+      "programs": 140,
+      "textureMB": 500,
+      "geometryMB": 250,
+      "heapAfterGcMB": 500,
+      "readyMs": 3000
+    },
+    "query": "&open=centennial",
+    "_doc": "Default open view on High, re-based on the landmark opener (Sam, 2026-11-28). Runs Centennial Olympic Park, the shot with the most programs: 100 at open, exactly the hard ceiling, so ZERO HEADROOM at open (existing programs that High compiles when zooming in, now shown at boot; any new program must offset). Geometry per shot: BofA 287.2 (checked by high-bofa), Ansley 277 at its 2400 m minimum, Centennial 277.1; the full board 276.6. Calls fall from 435 to 148-230."
+  },
+  "high-bofa": {
+    "_doc": "High on the BofA Plaza shot, the opener's geometry maximum (287.2 MB under the hard 300).",
+    "tier": "high",
+    "viewport": "desktop",
+    "query": "&open=bofa",
+    "ceiling": {
+      "geometryMB": 300,
+      "programs": 100
+    },
+    "target": {}
+  },
+  "high-ansley": {
+    "_doc": "High on the Ansley Park shot, which opens no nearer than 2400 m (opening-shots.ts minDist): at 1287 m its near houses measured 355 MB, over the 300 ceiling. 277 MB at 2400 m.",
+    "tier": "high",
+    "viewport": "desktop",
+    "query": "&open=ansley",
+    "ceiling": {
+      "geometryMB": 300,
+      "programs": 100
+    },
+    "target": {}
+  },
+  "high-board": {
     "viewport": "desktop",
     "ceiling": {
       "triangles": 6850000,
@@ -58,7 +159,10 @@
       "geometryMB": 250,
       "heapAfterGcMB": 500,
       "readyMs": 3000
-    }
+    },
+    "tier": "high",
+    "query": "&open=board",
+    "_doc": "The full-board frame on High (?open=board), with the original 10-program reserve."
   },
   "high-night": {
     "tier": "high",
@@ -74,7 +178,27 @@
     },
     "target": {
       "calls": 480
-    }
+    },
+    "query": "&open=centennial",
+    "_doc": "High at 22:00 on the opener (Centennial): 225 calls (the full board drew 485). Night reserve kept at 40."
+  },
+  "high-night-board": {
+    "tier": "high",
+    "time": "22:00:00",
+    "viewport": "desktop",
+    "ceiling": {
+      "triangles": 7500000,
+      "calls": 535,
+      "programs": 100
+    },
+    "reserve": {
+      "calls": 40
+    },
+    "target": {
+      "calls": 480
+    },
+    "query": "&open=board",
+    "_doc": "The full-board frame on High at 22:00 (?open=board), with the original 40-call night reserve."
   },
   "low-north": {
     "_doc": "Also gates the load before the route starts: loadLongestTaskMs is the longest task between ready and the sample, while every other area mounts, and lastAreaMs records when the last one did (the fill time, in page ms).",

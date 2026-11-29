@@ -109,7 +109,7 @@ try {
   // Fail fast when no dev server answers, instead of polling for ten minutes.
   try { await fetch(base, { signal: AbortSignal.timeout(5000) }); } catch { throw Error(`No dev server at ${base}; pass --url`); }
   for (const q of tiers) {
-    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00` });
+    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board` });
     const start = Date.now();
     // Use the same board extent as City, including future rows.
     for (;;) {
