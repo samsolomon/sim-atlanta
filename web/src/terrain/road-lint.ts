@@ -394,7 +394,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
           if (!bd) continue;
           const top = Math.max(...(treads.get(kk) ?? []).map(q => q.y), -Infinity);
           const wall = walls.get(kk);
-          if (top > -Infinity && wall !== undefined && wall > top + 0.3 && wall < top + 1.5) out[bd.id].zoneBarrierM! += cell;
+          if (top > -Infinity && wall !== undefined && wall > top + 0.3 && wall < top + 1.5) { out[bd.id].zoneBarrierM! += cell; flag('zoneBarrier', bd.id, kk, top); }
         }
       }
     }
