@@ -106,9 +106,9 @@ describe('covered-span lids and portals', () => {
     const ns = coveredPlans(flat, drawn()).find(p => p.spec.id === 'ns-gwcc-plaza')!;
     const zs = ns.portals.map(p => p.z).sort((a, b) => a - b);
     expect(zs[0]).toBeCloseTo(-792, -1);
-    // South: to the Centennial Olympic Park Dr bridge, which crosses at z ≈ -193.
-    expect(zs[1]).toBeGreaterThan(-215);
-    expect(zs[1]).toBeLessThan(-200);
+    // South: short of the Centennial Olympic Park Dr bridge and its footbridges (z -193 to -227).
+    expect(zs[1]).toBeLessThan(-228);
+    expect(zs[1]).toBeGreaterThan(-245);
     // Each portal heads into its lid.
     const mid = ns.axis.at(ns.axis.length / 2);
     for (const p of ns.portals) expect((mid.x - p.x) * p.dx + (mid.z - p.z) * p.dz).toBeGreaterThan(0);
