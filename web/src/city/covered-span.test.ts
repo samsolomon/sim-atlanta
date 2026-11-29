@@ -69,7 +69,7 @@ describe('covered runs', () => {
   it.skipIf(!staged)('draw track only into a portal recess, CSX and NS alike', () => {
     const runs = coveredRuns(coveredPlans(flat, drawn()), drawn());
     expect(runs.filter(r => r.name?.startsWith('Norfolk')).length).toBeGreaterThan(0);
-    expect(runs.every(r => r.drawEnds === RECESS_M)).toBe(true);
+    expect(runs.every(r => JSON.stringify(r.drawEnds) === JSON.stringify([RECESS_M, RECESS_M]))).toBe(true);
   });
 
   it('ride a straight grade between the two mouths', () => {
@@ -158,7 +158,10 @@ describe('covered-span lids and portals', () => {
     const csx = plans[1], q = csx.portals[0], c = [q.x + q.dx * 7, q.z + q.dz * 7];
     fitRecesses([csx], [{ rings: [[[c[0] - 1, c[1] - 1], [c[0] + 1, c[1] - 1], [c[0] + 1, c[1] + 1], [c[0] - 1, c[1] + 1]]] }]);
     expect(q.depth).toBeLessThan(RECESS_M);
-    expect(coveredRuns([csx], [])[0].drawEnds).toBeCloseTo(q.depth, 6);
+    // Each end draws to its own recess: the shortened one, and the other at full depth.
+    const ends = coveredRuns([csx], [])[0].drawEnds as readonly [number, number];
+    expect(Math.min(...ends)).toBeCloseTo(q.depth, 6);
+    expect(Math.max(...ends)).toBeCloseTo(RECESS_M, 6);
   });
 
   it('reads a building cover from outer rings', () => {

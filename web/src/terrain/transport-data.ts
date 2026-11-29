@@ -34,9 +34,9 @@ export interface TransportRun {
   /** An illustrative bed (scene metres) for track under a deck (city/undercroft.ts). The run
    * draws flat on it, never carves the ground and never lifts a crossing deck. */
   bedAt?: (x: number, z: number) => number;
-  /** Draw the track only this far in from each end (a covered span seen into a portal's recess);
-   * 0 draws none. Freight treads still cover the whole run. */
-  drawEnds?: number;
+  /** Draw the track and its freight treads only this far in from each end ([start, end], or one
+   * depth for both): a covered span seen into its portals' recesses. 0 draws none. */
+  drawEnds?: number | readonly [number, number];
   /** Distances at these endpoints on the illustrative westbound freight route. */
   freightS?: [number, number];
 }

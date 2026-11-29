@@ -329,10 +329,16 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
       kind: 'ground', cls: 'standard_gauge', name: plan.spec.name, pts,
       freightS: a !== undefined && b !== undefined ? [a, b] : undefined,
       bedAt: (x, z) => bedAlong(track, project(track.line, x, z)),
-      drawEnds: plan.spec.extend ? 0 : Math.min(...plan.portals.map(p => p.depth)),
+      // Each end draws into its own portal's recess (The CTR's two differ: 3 m and 8 m).
+      drawEnds: plan.spec.extend ? 0 : [depthAt(plan, pts[0]), depthAt(plan, pts[pts.length - 1])],
     });
   }
   return runs;
+}
+
+/** The recess depth of the portal nearest a span end. */
+function depthAt(plan: CoveredPlan, p: P2) {
+  return plan.portals.reduce((a, b) => (Math.hypot(b.x - p[0], b.z - p[1]) < Math.hypot(a.x - p[0], a.z - p[1]) ? b : a)).depth;
 }
 
 /** A city's terrain transport with the covered runs added: what City hands to the transport build. */

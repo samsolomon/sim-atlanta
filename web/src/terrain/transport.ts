@@ -587,6 +587,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const groundAt: GroundAt = bed ? (x,z) => bed(x,z) : cut && run === cut.freight ? () => cut.treadY - .13 : (x,z) => terrainGround(x,z,run);
     const line = new Line(run.pts);
     if (!line.length) return;
+    // A covered run draws only into its portals' recesses, each end to its own depth.
+    const drawEnds = run.drawEnds === undefined ? undefined : typeof run.drawEnds === 'number' ? [run.drawEnds, run.drawEnds] as const : run.drawEnds;
     const bridge = run.kind === 'bridge';
     const onEdge = ([x, z]: P2) => x === bounds.minX || x === bounds.maxX || z === bounds.minZ || z === bounds.maxZ;
     const start = run.pts[0], end = run.pts[run.pts.length - 1];
@@ -1094,7 +1096,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
         // A covered run (drawEnds) carries treads only as far as it draws: the train runs into a
         // portal's recess and is clipped there, not drawn on under the lid.
-        const treadHere = run.drawEnds === undefined || s <= run.drawEnds + 1e-6 || line.length - s <= run.drawEnds + 1e-6;
+        const treadHere = !drawEnds || s <= drawEnds[0] + 1e-6 || line.length - s <= drawEnds[1] + 1e-6;
         if (!treadHere) tread = undefined;
         if (range && range.every(Number.isFinite) && treadHere) {
           if (!prev || !tread) {
@@ -1106,7 +1108,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           midpoint(s, section[0], section[1]);
         }
-        const seen = run.drawEnds === undefined || (lastS + s) / 2 < run.drawEnds || line.length - (lastS + s) / 2 < run.drawEnds;
+        const seen = !drawEnds || (lastS + s) / 2 < drawEnds[0] || line.length - (lastS + s) / 2 < drawEnds[1];
         const drawQuad = prev && seen && (!dashed || (lastS+s)/2 % 12 < 3) && (!paint || paint((lastS+s)/2));
         // A skipped quad breaks the ballast run, so quads either side aren't neighbours.
         if (!drawQuad) ballast = null;
