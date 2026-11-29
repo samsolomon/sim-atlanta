@@ -98,8 +98,17 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 - **Stage 4, shared bents:** stepped bents with a pedestal, on in the south band only.
 - **Stage 5, the edge:** decks are cut at z 1100 by the same path as every board edge; no change.
 
+**Done since (2026-11-29)**
+- **M3 corner-aim (Sam):** `taperBranch` in `connector-corridor.ts`. At a deck merge or diverge whose pair carries more lanes than the single carriageway (decks only, branch ≥ 40 m, single ≥ 36 m), the ramp abuts the mainline along the shoulder and the single carriageway tapers the extra lane out over 30 m, eased, with its shoulder easing from the ramp's 0.7 m to 1.8 m so the walls run as one line. It fires at M3 (-16,961) and J168 (-168,888) only; `OWNER_VERSION` 4.
+  - At grade it was tried and left off: the ground paint keeps the edge line on the unwidened section, so a widened ribbon showed a shoulder patch past it (383,1091; Midtown verges).
+  - Traffic: a ramp lane that ends in the added space drives it and eases into its lane (`connector-traffic-routes.ts`). City-wide exactly two routes change, the two ramp lanes that used to dead-end at M3 and J168.
+  - Lint: `zoneBarrier` reads a wall face's own footprint, not its bounding box (south band 101 → 5, Sweet Auburn 25 → 24).
+  - Low geometry +214 triangles, all deck.
+  - Residual corner-aim, not tapered: deck merges too short (1246,-493; -164,-4677, as on main) and the at-grade I-20 joints (-462,999; -724,1038; -728,1019).
+- **`approachDips` lint:** measuring only, no budget yet. Its `ends` need the board-wide joint rule before any count is quoted.
+
 **Open, before the PR**
-- **M3 corner-aim (Sam):** unbalanced merges (lanes in > lanes out, e.g. -16,961: 3+1 to 3) need the outgoing deck to start wide and taper over TAPER_M. Today the ramp's outer edge cuts to the lane corner at the node. Check every merge and diverge.
-- **F2 approach dip (Sam):** an approach/abutment primitive (street climbs continuously to the deck end, with a solid abutment face), plus a lint for no local minimum within 30 m of a deck end.
+- **F2 approach (Sam):** the dip is across the street, not along it. At the deck's left corner the end panel drops 0.5 m to the raw ground on the cut side (a twist), then the ground hollows. The primitive is a level pad from under the deck end to 10–15 m out, kerb to kerb, with the bank starting at its edge (the same bench as Sweet Auburn's ramp). A centre-line fill was tried and parked (`landing-yields.ts`, not committed). Check which sampler sets the toe's shoulder heights (`transport.ts` ~1075, ~1187), `seatLandingEdges` and `raisedEnds`, and whether the corner low is raw ground or the stage-0 bank.
+- **Queued (Sam):** Sweet Auburn on-ramp on the cut wall, and the City-wide bank carve with a saw-tooth lint. One item with F2's pad; the coordinator to confirm the order.
 - Then the south-band lint ceilings (by hand), the ground audit, test:perf against 9c5afec59, Codex, and the PR (needs data:bake).
 - The PR sheet needs: a Washington St oblique, and close stills of the 3 kinks.
