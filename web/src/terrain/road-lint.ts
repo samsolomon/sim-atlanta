@@ -121,6 +121,9 @@ export interface BoardCounts {
   unbalancedJoints: number;
   /** Merges and diverges with no generated gore. */
   goresMissing: number;
+  /** Metres of barrier standing on an edge a merge or diverge shares, upstream of its gore nose
+   * (Sam's A5: the lanes peel off as open pavement; the barrier begins at the nose). */
+  zoneBarrierM?: number;
   /** Bridges over the Connector and I-20 on this board (a floor), and their defects (bridge kit):
    * open and lipped deck edge, deck body in the road below, under the 4.9 m clearance, a span
    * over 30 m with no support, a sag over 0.15 m, a grade break over 4%, an axis kink over 5°. */
@@ -374,6 +377,27 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       if (counted) { s.paintOverlapM2 += area; flag('paintOverlap', boardId, k, 0); }
     }
     s.paintOverlapPairs = pairs.size;
+  }
+
+  // Barrier on shared edges (Sam's A5): every metre along a deck ribbon's joined edge where a wall
+  // stands above the deck surface there.
+  for (const s of Object.values(out)) s.zoneBarrierM = 0;
+  for (const r of ribbons) {
+    if (r.kind !== 'bridge') continue;
+    for (const side of ['inner', 'outer'] as const) {
+      for (let k = 1; k < r.rows.length; k++) {
+        if (!r.rows[k - 1].joined?.[side] || !r.rows[k].joined?.[side]) continue;
+        const [p0, p1] = [r.rows[k - 1][side], r.rows[k][side]], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        for (let t = 0; t < len; t += cell) {
+          const x = p0[0] + (p1[0] - p0[0]) * t / len, z = p0[1] + (p1[1] - p0[1]) * t / len;
+          const kk = key(Math.round(x / cell), Math.round(z / cell)), bd = boardAt(x, z);
+          if (!bd) continue;
+          const top = Math.max(...(treads.get(kk) ?? []).map(q => q.y), -Infinity);
+          const wall = walls.get(kk);
+          if (top > -Infinity && wall !== undefined && wall > top + 0.3 && wall < top + 1.5) { out[bd.id].zoneBarrierM! += cell; flag('zoneBarrier', bd.id, kk, top); }
+        }
+      }
+    }
   }
 
   // Lane counts at Connector joints (shared ribbon end nodes), assigned to the board they lie on.

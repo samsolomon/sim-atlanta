@@ -70,14 +70,14 @@ function outer(p: V, q: V, width: number): V {
   return [p[0] + dx / len * width, p[1] + width / CUTTING.slope, p[2] + dz / len * width];
 }
 
-function area(t: V[]) {
+export function area(t: V[]) {
   let a = 0;
   for (let i = 0; i < t.length; i++) { const p = t[i], q = t[(i + 1) % t.length]; a += p[0] * q[2] - q[0] * p[2]; }
   return Math.abs(a) / 2;
 }
 
 /** Clip a planar polygon to a rectangle in x and z; y follows the polygon's plane. */
-function clip(t: V[], r: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+export function clip(t: V[], r: { minX: number; maxX: number; minZ: number; maxZ: number }) {
   let poly = t;
   for (const [axis, bound, sign] of [[0, r.minX, 1], [0, r.maxX, -1], [2, r.minZ, 1], [2, r.maxZ, -1]] as const) {
     const out: V[] = [];
@@ -112,7 +112,7 @@ function grade([a, b, c, d]: BallastQuad) {
 }
 
 /** The plane through a triangle's three points, as a height function. */
-function plane(t: V[]) {
+export function plane(t: V[]) {
   const [p, q, r] = t;
   const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2];
   const vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];

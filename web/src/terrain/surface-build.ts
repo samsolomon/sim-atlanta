@@ -279,10 +279,13 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
           const edge = y.planes.findIndex(plane =>
             Math.abs(plane(pos[3*p], 0, pos[3*p+2])) < 1e-6 && Math.abs(plane(pos[3*q], 0, pos[3*q+2])) < 1e-6);
           if (edge < 0) continue;
-          // Just beyond the edge's midpoint, away from the piece's centre.
-          const cx = inside.reduce((t, i) => t + pos[3*i], 0) / inside.length, cz = inside.reduce((t, i) => t + pos[3*i+2], 0) / inside.length;
-          const mx = (pos[3*p] + pos[3*q]) / 2, mz = (pos[3*p+2] + pos[3*q+2]) / 2, d = Math.hypot(mx - cx, mz - cz) || 1;
-          const bx = mx + (mx - cx) / d * 1e-3, bz = mz + (mz - cz) / d * 1e-3;
+          // Just beyond the edge's midpoint, square to the footprint edge on its outer side. (Away
+          // from the piece's centre fails for a sliver along the edge: that direction runs nearly
+          // parallel to it, the probe stays inside, and a skirt stood between two yields, F2.)
+          const mx = (pos[3*p] + pos[3*q]) / 2, mz = (pos[3*p+2] + pos[3*q+2]) / 2;
+          const ex = pos[3*q] - pos[3*p], ez = pos[3*q+2] - pos[3*p+2], el = Math.hypot(ex, ez) || 1;
+          const side = y.planes[edge](mx - ez / el * 1e-3, 0, mz + ex / el * 1e-3) < 0 ? 1 : -1;
+          const bx = mx - side * ez / el * 1e-3, bz = mz + side * ex / el * 1e-3;
           if (nearYields(bx, bz).some(other => other !== y && footprintContains(other, bx, bz, 0))) continue;
           emit([p, q, low[n], low[k]].filter((v, i, all) => all.indexOf(v) === i));
           emit([low[k], low[n], q, p].filter((v, i, all) => all.indexOf(v) === i));
