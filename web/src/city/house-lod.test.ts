@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { residential } from './residential';
-import { HouseBlock, SWITCH_M, TILE_M, compactFar, houseLod, takeHouseLodChange } from './house-lod';
+import { FREE_AFTER_MS, FREE_AT, HouseBlock, SWITCH_M, TILE_M, compactFar, houseLod, takeHouseLodChange } from './house-lod';
 
 const rect = (x: number, z: number, w: number, d: number): P2[] => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
 // Two streets of houses 1.7 km apart, so they fall in different tiles.
@@ -224,4 +224,38 @@ test('exports no far boxes without a box source (the high tier)', () => {
     near: homes.finishFor, far: homes.farFinishFor, roofUnits: 3 });
   expect(lod.boxes).toEqual([]);
   lod.dispose();
+});
+
+test('frees a near version once it has been hidden and far away a while, and builds it again on return (2c)', () => {
+  let now = 0;
+  const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  try {
+    const lod = make();
+    const tile = lod.tiles[0];
+    const camera = new THREE.PerspectiveCamera();
+    const at = (x: number) => { camera.position.set(x, 150, 0); camera.updateMatrixWorld(); takeHouseLodChange(); tile.update(camera); };
+    at(90);
+    expect(tile.nearWorld).not.toBeNull();
+    const built = tile.nearWorld!;
+    // Just past the switch but inside the free band: hidden, kept however long.
+    at(-SWITCH_M * 1.15);
+    expect(tile.near.visible).toBe(false);
+    now += FREE_AFTER_MS * 4; at(-SWITCH_M * 1.15);
+    expect(tile.nearWorld).toBe(built);
+    // Past the free band: kept for FREE_AFTER_MS, then freed (geometry disposed, the shadow map told).
+    at(-SWITCH_M * (FREE_AT + 0.2));
+    now += FREE_AFTER_MS - 1; at(-SWITCH_M * (FREE_AT + 0.2));
+    expect(tile.nearWorld).toBe(built);
+    let disposed = 0;
+    built.group.traverse(m => { if (m instanceof THREE.Mesh) m.geometry.addEventListener('dispose', () => disposed++); });
+    now += 2; takeHouseLodChange(); at(-SWITCH_M * (FREE_AT + 0.2));
+    expect(tile.nearWorld).toBeNull();
+    expect(disposed).toBeGreaterThan(0);
+    expect(tile.near.children).toHaveLength(0);
+    // Back in range: built again and shown.
+    at(90);
+    expect(tile.nearWorld).not.toBeNull();
+    expect(tile.near.visible).toBe(true);
+    lod.dispose();
+  } finally { spy.mockRestore(); }
 });

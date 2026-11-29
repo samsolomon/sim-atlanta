@@ -13,6 +13,13 @@ import { World, type BuildingFinish, type VBuilding, type VData } from '../vigne
  * the nearest house in the tile, so it doesn't pop; a 10 % band either side stops it flickering.
  */
 export const SWITCH_M = 1000, TILE_M = 800;
+/** A near version hidden this long, and past FREE_AT × SWITCH_M from the camera, is freed (2c);
+ * coming back builds it again (one tile per frame). `?perf&freenear=off` keeps them, for A/B runs. */
+export const FREE_AFTER_MS = 5000, FREE_AT = 1.3;
+const freeNearOff = (() => {
+  const p = new URLSearchParams(globalThis.location?.search ?? '');
+  return p.has('perf') && p.get('perf') !== '0' && p.get('perf') !== 'off' && p.get('freenear') === 'off';
+})();
 /** Far tiles merge into blocks of SUPER x SUPER tiles, drawn as one mesh while every tile in it is far. */
 export const SUPER = 3;
 /** `?perf&blocks=off` (or `batch=off`) draws every far tile on its own, for A/B runs from one build. */
@@ -140,6 +147,16 @@ export class HouseTile extends THREE.LOD {
   /** Whether the near version is up (after the last update). */
   get isNear() { return this.showingNear; }
   private readonly box = new THREE.Box3();
+  /** When the near version was last wanted or shown (ms), for freeing it once long hidden. */
+  private nearSeen = 0;
+  /** Free the near version (its geometry, materials and light map); ensureNear builds it again. */
+  freeNear() {
+    if (!this.nearWorld || this.showingNear) return;
+    this.nearWorld.group.removeFromParent();
+    this.nearWorld.dispose();
+    this.nearWorld = null;
+    changed = true;
+  }
   constructor(readonly houses: VBuilding[], readonly o: HouseLodOptions, readonly farWorld: World,
     readonly state: { night: number; wet: number }) {
     super();
@@ -171,6 +188,9 @@ export class HouseTile extends THREE.LOD {
     }
     if (want !== this.showingNear) changed = true;
     this.showingNear = want;
+    const now = performance.now();
+    if (want || d < SWITCH_M * FREE_AT) this.nearSeen = now;
+    else if (this.nearWorld && !force && !freeNearOff && now - this.nearSeen > FREE_AFTER_MS) this.freeNear();
     this.near.visible = want;
     this.farWorld.group.visible = !want;
   }

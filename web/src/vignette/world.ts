@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
 import { appendWoodruffWall, woodruffLot } from './woodruff-shopfronts';
 import { appendParkingDeck } from './parking-deck';
-import { Builder, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
+import { Builder, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
 import { PlacementIndex } from './spatial';
@@ -204,7 +204,9 @@ export class World {
   deferFarBoxes = false;
   private farFit: (() => Build<void>) | null = null;
   /** Fit the far boxes buildingSteps left for later (deferFarBoxes). Does nothing otherwise. */
-  *fitFarBoxesSteps(): Build<void> { const fit = this.farFit; if (fit) yield* fit(); this.farFit = null; }
+  *fitFarBoxesSteps(): Build<void> { const fit = this.farFit; if (fit) yield* fit(); this.farFit = null; if (this.packLater) { compactAttributes(this.packLater); this.packLater = null; } }
+  /** A building geometry packed only once the deferred far fit has read its float arrays. */
+  private packLater: THREE.BufferGeometry | null = null;
   /** 0 by day → 1 at night: lit windows. */
   readonly night = { value: 0 };
   readonly b: VData['bounds'];
@@ -1050,7 +1052,8 @@ export class World {
           fitBox(pos, col, styles, bases, later[i].start, later[i].end, later[i].ring);
         }
       };
-    }
+      this.packLater = g;
+    } else compactAttributes(g);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     patchFacades(mat, this.night);
     const mesh = new THREE.Mesh(g, mat);
