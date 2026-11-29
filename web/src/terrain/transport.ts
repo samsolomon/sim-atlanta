@@ -603,6 +603,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
+    // Probes only matter beside a Connector lane: one check along the run (half the deck plus the
+    // probes' 3.9 m reach) spares every per-segment probe on the many decks with none near.
+    const reach = width / 2 + 4.5;
+    let besideLanes = false;
+    for (let s = 0; s <= line.length && !besideLanes; s += 10) { const p = line.at(Math.min(s, line.length)); besideLanes = inConnectorLanes(p.x, p.z, reach, own); }
+    if (!besideLanes) { const p = line.at(line.length); besideLanes = inConnectorLanes(p.x, p.z, reach, own); }
     // Lifts at this deck's two ends that close a lip with a profiled deck sharing that end node.
     const jointLift = [0, 0];
     if (bridge && use === 'road' && profile) {
@@ -690,7 +696,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         for (const r of lanes) if (sameLevel(r, x, z, level)) return true;
         return false;
       };
-      for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
+      if (besideLanes) for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
         const p = offsetFrom(a, otherA, distance), q = offsetFrom(b, otherB, distance);
         if (opens(p[0], p[2], a[1]) || opens(q[0], q[2], b[1]) || opens((p[0]+q[0])/2, (p[2]+q[2])/2, (a[1]+b[1])/2)) { flushWall(side); return; }
       }
@@ -1117,6 +1123,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     builder.col.length = 0;
   }
   uv.length = 0;
+  let disposed = false;
   // Piers and bents under every elevated road deck (terrain/piers.ts), drawn City-wide as one
   // instanced mesh. Midtown's measured decks keep their own bents (midtown-connector-piers.ts),
   // and 17th Street its surveyed ones.
@@ -1155,11 +1162,18 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const own = deck.deckAt(x, z) ?? Infinity;
       return near.some(o => { const y = o.deckAt(x, z); return y !== null && y < own - 1; });
     };
-    const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
-      current = deck;
-      return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck);
-    } });
-    setPiers(city, supportMatrices(supports));
+    // Supports are scenery (no traffic or terrain reads them), so they are placed when the main
+    // thread is idle, off the City's critical path to ready.
+    const place = () => {
+      if (disposed) return;
+      const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
+        current = deck;
+        return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck);
+      } });
+      setPiers(city, supportMatrices(supports));
+    };
+    const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+    if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);
   }
   if (import.meta.env.DEV) {
     const junctions = new Set(junctionRuns);
@@ -1169,6 +1183,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   return { group, freightTreads, deckAt, deckAtScan, clearOfFreight, cutting, structuralTier: 'illustrative',
     setNight: hasBridge ? factor => { bridgeNight.value = factor; } : undefined, dispose() {
+    disposed = true;
     group.removeFromParent();
     builtTransports.delete(city);
     clearPiers(city);
