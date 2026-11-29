@@ -1233,10 +1233,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (d <= sa + sb + 0.2) { if (rows.length) break; continue; }
         const ux = (b0[0] - a0[0]) / d, uz = (b0[1] - a0[1]) / d;
         const a: P2 = [a0[0] + ux * sa, a0[1] + uz * sa], b: P2 = [b0[0] - ux * sb, b0[1] - uz * sb];
-        // Each side sits at its own deck's drawn tread (0.3 m inside its shoulder), so the wedge
-        // meets both decks however zone following moved them; the surveyed level is the fallback.
-        const drawn = (r: Ribbon, p: P2) => { for (const q of deckRuns.get(r) ?? []) { const y = deckAt(p[0], p[1], q); if (y !== null) return y + sceneZero - DECK_LIFT; } return null; };
-        const ya = drawn(g.left, [a[0] - ux * 0.3, a[1] - uz * 0.3]) ?? level(g, a), yb = drawn(g.right, [b[0] + ux * 0.3, b[1] + uz * 0.3]) ?? level(g, b);
+        // Each side sits where its deck is drawn: the owner at its level; the branch (the side whose
+        // rows join the other in the zone) follows the owner ZONE_UNDER_M under it at the nose and
+        // departs to its own level over ZONE_FADE_M, as zone following draws it.
+        const own = (r: Ribbon, p: P2) => { let best: { y: number; d: number } | null = null; for (const q of deckRuns.get(r) ?? []) { const v = nearestLevel(q, p[0], p[1]); if (v && v.d < 12 && (!best || v.d < best.d)) best = v; } return best?.y ?? null; };
+        const branch = (r: Ribbon) => r.rows.some(q => q.joined?.inner === 'none' || q.joined?.outer === 'none');
+        const along = Math.hypot(a0[0] - g.ring[0][0], a0[1] - g.ring[0][1]), w = Math.min(1, along / ZONE_FADE_M);
+        const la = own(g.left, a), lb = own(g.right, b);
+        const side = (mine: number | null, other: number | null, r: Ribbon) => mine === null ? null : other !== null && branch(r) ? other - ZONE_UNDER_M + w * (mine - other + ZONE_UNDER_M) : mine;
+        const ya = side(la, lb, g.left) ?? level(g, a), yb = side(lb, la, g.right) ?? level(g, b);
         if (ya === null || yb === null) { rows.length = 0; break; }
         rows.push([[a[0], ya - sceneZero + DECK_LIFT, a[1]], [b[0], yb - sceneZero + DECK_LIFT, b[1]]]);
       }
