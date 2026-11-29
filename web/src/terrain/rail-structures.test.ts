@@ -58,10 +58,14 @@ describe('rail viaducts as structures', () => {
         const at = (c: number) => [st.ox + st.dx * row.s - st.dz * c, st.oz + st.dz * row.s + st.dx * c] as P2;
         expect(Math.abs(deck.surface(...at(row.lo)) - deck.surface(...at(row.hi)))).toBeLessThan(0.01);
       }
-      for (const run of st.runs) for (const p of [run.pts[0], run.pts[run.pts.length - 1]]) {
-        const y = filled(...p);
-        expect(y === null || Math.abs(y - deck.surface(...p)) < 0.35 || y > deck.surface(...p), `${board} end ${p}: ground ${y} deck ${deck.surface(...p)}`).toBe(true);
-      }
+      // Track ends inside the outline ride the slab; past each end of the deck the approach is
+      // filled to the deck's level (or already stands there) under every track's approach.
+      for (const [row, beyond] of [[deck.rows[0], -2], [deck.rows[deck.rows.length - 1], 2]] as const)
+        for (let c = row.lo + 1; c <= row.hi - 1; c += 1) {
+          const p: P2 = [st.ox + st.dx * (row.s + beyond) - st.dz * c, st.oz + st.dz * (row.s + beyond) + st.dx * c];
+          const y = filled(...p);
+          expect(y === null || y > deck.surface(...p) - 0.35, `${board} beyond ${p}: ground ${y} deck ${deck.surface(...p)}`).toBe(true);
+        }
       // Rail viaducts here span streets and the Connector: the slab's underside (0.93 m under the
       // tread) clears the ground under its middle third by a road's 5 m or more.
       if (st.s1 - st.s0 > 60) for (let s = st.s0 + (st.s1 - st.s0) / 3; s < st.s1 - (st.s1 - st.s0) / 3; s += 2) {
@@ -83,7 +87,7 @@ describe('rail viaducts as structures', () => {
     expect(Math.max(...widths) - Math.min(...widths)).toBeGreaterThan(6);
     for (let i = 1; i < widths.length; i++) if (rows[i].s > st.s0 + 5 && rows[i].s < st.s1 - 5) expect(Math.abs(widths[i] - widths[i - 1])).toBeLessThan(0.6);
     const quads: number[][][] = [];
-    const n = drawRailDeck((a, b, c, d) => quads.push([a, b, c, d]), st, () => 5, 'top', 'side');
+    const n = drawRailDeck((a, b, c, d) => quads.push([a, b, c, d]), st, { rows, fills: [], surface: () => 5 }, 'top', 'side');
     expect(quads).toHaveLength(n);
     expect(quads.flat(2).every(Number.isFinite)).toBe(true);
     const tops = quads.filter(q => q.every(v => Math.abs(v[1] - 5.08) < 1e-9));
