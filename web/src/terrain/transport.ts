@@ -134,6 +134,12 @@ export const MERGE_ANGLE = Math.PI / 3;
 export const MERGE_REACH_M = 20;
 /** The narrower deck of a merge sits this far under the wider, metres. */
 export const MERGE_UNDER_M = 0.04;
+/** A branch deck's own profile departs from its owner's over this distance past the nose, metres. */
+export const ZONE_FADE_M = 40;
+/** In a zone a branch deck follows its owner this far under it, metres (F2's merge uses 0.04). */
+export const ZONE_UNDER_M = 0.04;
+/** Decks this far apart in a zone are a real grade separation, metres: no follow, the wall stays. */
+export const ZONE_SEPARATION_M = 1.5;
 /** Past a gore nose the formerly shared edge is always walled for this distance, metres. */
 export const GORE_WALL_M = 80;
 /** Two decks meeting at a node close a lip between them over this length each, metres. */
@@ -707,6 +713,37 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       return atStart && !atEnd ? hi : atEnd && !atStart ? lo : Math.abs(hi - here) < Math.abs(lo - here) ? hi : lo;
     };
     const zoneSpan = (edge: 'inner' | 'outer', s: number) => { const z = zones[edge]; return z.length > 0 && s >= Math.min(...z) - 1 && s <= Math.max(...z) + 1; };
+    /** Zone following (Sam's A5, 2026-11-29): in a merge or diverge zone the branch deck follows its
+     * owner's surface ZONE_UNDER_M under it (one surface, as F2's merge; under, so the two never
+     * z-fight), and its own profile departs only past the nose, over ZONE_FADE_M. So the open shared
+     * edge has no step. A zone where the two stand ZONE_SEPARATION_M or more apart is a real grade
+     * separation: no lift there, and its shared edge keeps its wall (zoneApart). */
+    function zoneOffset(x: number, z: number, y: number): { dy: number; w: number } | null {
+      if (!ribbon || !profile) return null;
+      const sr = alongOn(ribbon, [x, z]).s;
+      for (const edge of ['inner', 'outer'] as const) {
+        if (!zones[edge].length || ribbon.rows.every(q => q.joined?.[edge] !== 'none')) continue;
+        const lo = Math.min(...zones[edge]), hi = Math.max(...zones[edge]);
+        const d = sr < lo ? lo - sr : sr > hi ? sr - hi : 0;
+        const w = Math.max(0, 1 - d / ZONE_FADE_M);
+        if (w <= 0) continue;
+        const sib = joinedWith(ribbon, Math.max(lo, Math.min(hi, sr)), edge);
+        if (!sib || !decked(sib, [x, z])) continue;
+        const lv = (deckRuns.get(sib) ?? []).map(q => nearestLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0];
+        if (!lv) continue;
+        return { dy: lv.y - sceneZero - ZONE_UNDER_M - y, w };
+      }
+      return null;
+    }
+    const zoneLift = (x: number, z: number, y: number) => {
+      const o = zoneOffset(x, z, y);
+      return o && Math.abs(o.dy) < ZONE_SEPARATION_M ? o.w * o.dy : 0;
+    };
+    /** A shared edge in a zone with a real grade separation keeps its wall (listed as an exception). */
+    const zoneApart = (x: number, z: number, y: number) => {
+      const o = zoneOffset(x, z, y);
+      return !!o && o.w >= 1 && Math.abs(o.dy) >= ZONE_SEPARATION_M;
+    };
     // Lifts at this deck's two ends that close a lip with a profiled deck sharing that end node.
     const jointLift = [0, 0];
     if (bridge && use === 'road' && profile) {
@@ -764,12 +801,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       // Never a wall between lanes still splitting (Sam, A5, 2026-11-29): along an edge a merge or
       // diverge shares, there is no barrier at all upstream of the gore nose, whatever the levels
-      // (where a branch deck stands apart from its owner the open edge shows that step: snapping it
-      // to the owner's level made the treads z-fight at A5 twice, so it is left for a later pass). Past the nose the two decks are
+      // (the branch deck follows its owner's surface there: zoneLift; a real grade separation keeps
+      // its wall: zoneApart). Past the nose the two decks are
       // separate structures with a gore between, so that edge is always walled.
       if (ribbon) {
         const mid = alongOn(ribbon, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s, edge = side === 0 ? 'inner' : 'outer';
-        if (joinedAt(ribbon, mid, edge)) { flushWall(side); return; }
+        const midY = (a[1]+b[1])/2 - DECK_LIFT;
+        if (joinedAt(ribbon, mid, edge) && !zoneApart((a[0]+b[0])/2, (a[2]+b[2])/2, midY)) { flushWall(side); return; }
         // The owner's side of the same shared edge: a sibling joined to it lies just beyond.
         const out = offsetFrom([(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2], [(otherA[0]+otherB[0])/2, 0, (otherA[2]+otherB[2])/2], .5);
         if (onJoiner(ribbon, out[0], out[2])) { flushWall(side); return; }
@@ -852,6 +890,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
             y += jointLift[0] * Math.max(0, 1 - s / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - s) / JOINT_BLEND_M);
+            y += zoneLift(x, z, y);
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
             // samples inside the freeway never set the height of the span.

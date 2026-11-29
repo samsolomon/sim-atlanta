@@ -37,7 +37,7 @@ export const BANKS: Bank[] = [
     axis: [[1110, -770], [1120, -750], [1132, -740], [1140, -728], [1148, -715], [1158, -700], [1168, -685], [1178, -665], [1188, -645], [1198, -622]],
     top: -4.5, toe: 9,
     // The overpass and its ramp deck land on the cut's top here, with their streets.
-    gaps: [[72, 96]],
+    gaps: [],
   },
 ];
 
@@ -47,6 +47,8 @@ const STEP_M = 6;
 const SAMPLE_BEYOND_M = 1.5;
 /** Shelves beyond the bank's edges, metres: wider than a cell's diagonal past the staircase. */
 const SHELF_M = 5;
+/** Within this of a street's edge a bank only cuts, metres (more than a 5 m cell's half-diagonal). */
+const STREET_CUT_ONLY_M = 4;
 /** The bank's toe and shelf keep this far from pavement on the low side, metres. */
 const PAVEMENT_CLEAR_M = 0.3;
 /** A bank fades into the ground over this length at each end, metres. */
@@ -70,6 +72,8 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
     // its height, or it would stand through the street's pavement (or leave it floating).
     const nearStreets = streets.filter(({ a, b, half }) => Math.max(a[0], b[0]) + half >= box[0] && Math.min(a[0], b[0]) - half <= box[1] && Math.max(a[1], b[1]) + half >= box[2] && Math.min(a[1], b[1]) - half <= box[3]);
     const onStreet = (x: number, z: number) => nearStreets.some(({ a, b, half }) => segDist(x, z, a, b) < half);
+    // Near a street the bank only cuts: a filled vertex there lifts the street's triangles too.
+    const nearStreet = (x: number, z: number) => nearStreets.some(({ a, b, half }) => segDist(x, z, a, b) < half + STREET_CUT_ONLY_M);
     const streetEdges: [P2, P2][] = [];
     for (const { a, b, half } of nearStreets) {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * half, nz = (b[0] - a[0]) / l * half;
@@ -104,6 +108,7 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
     const fade = (s: number, design: number, original?: number, x = NaN, z = NaN) => {
       if (original === undefined) return design;
       if (onStreet(x, z)) return original;
+      if (nearStreet(x, z)) design = Math.min(design, original);
       let w = Math.max(0, Math.min(1, (s - s0) / END_EASE_M, (s1 - s) / END_EASE_M));
       for (const [g0, g1] of bank.gaps ?? []) w = Math.min(w, Math.max(0, s < g0 ? (g0 - s) / END_EASE_M : s > g1 ? (s - g1) / END_EASE_M : 0));
       return original + w * (design - original);
