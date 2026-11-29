@@ -43,7 +43,7 @@ export const BANKS: Bank[] = [
 ];
 
 /** Station spacing along a bank, metres. */
-const STEP_M = 3;
+const STEP_M = 6;
 /** Samples of the plateau and the trench floor lie this far beyond the bank's edges, metres. */
 const SAMPLE_BEYOND_M = 1.5;
 /** Shelves beyond the bank's edges, metres: wider than a cell's diagonal past the staircase. */
@@ -57,7 +57,7 @@ const SHIFT_EASE_M = 9;
 /** A shelf leaves ground within this of its design height alone at its outer edge (none at the bank). */
 const SHELF_TOLERANCE_M = 1.3;
 /** Edge heights are averaged over this many stations either side. */
-const SMOOTH = 2;
+const SMOOTH = 1;
 
 /** Graded yields for every bank meeting `inside` (the carvable board). */
 export function bankYields(banks: readonly Bank[], ground: (x: number, z: number) => number | null,

@@ -9,10 +9,10 @@ const cliff = (x: number, z: number) => offset(x, z) < 0 ? 0 : -8;
 
 it('steps evenly along a bank with normals turning smoothly at corners', () => {
   const st = axisStations(bank.axis);
-  for (let i = 1; i < st.length; i++) expect(st[i].s - st[i - 1].s).toBeCloseTo(3, 9);
+  for (let i = 1; i < st.length; i++) expect(st[i].s - st[i - 1].s).toBeCloseTo(6, 9);
   for (const q of st) expect(Math.hypot(...q.n)).toBeCloseTo(1, 9);
   // Along +z the left normal is -x: positive offsets lie on the low side.
-  expect(st[2].n[0]).toBeCloseTo(-1, 9);
+  expect(st[1].n[0]).toBeCloseTo(-1, 9);
   for (let i = 1; i < st.length; i++) expect(st[i].n[0] * st[i - 1].n[0] + st[i].n[1] * st[i - 1].n[1]).toBeGreaterThan(Math.cos(Math.PI / 8));
 });
 
