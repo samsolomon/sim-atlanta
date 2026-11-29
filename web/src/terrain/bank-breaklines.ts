@@ -123,6 +123,16 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       if (c.length >= 3 && area(c) > 1e-4) out.push({ grade: true, ring: c.map(q => [q[0], q[2]] as const), floor });
     };
     const P = (q: P2, y: number): V => [q[0], y, q[1]];
+    // A quad's two triangles as one yield where it is convex (half the carve's footprints): its floor
+    // is the triangle on the point's side of the diagonal q0-q2, the same surface as two yields.
+    const pushQuad = (q: V[], floorOf: (t: V[]) => GroundYield['floor']) => {
+      const t1 = [q[0], q[1], q[2]], t2 = [q[0], q[2], q[3]];
+      const cross = (a: V, b: V, c: V) => (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+      const turns = [0, 1, 2, 3].map(i => cross(q[i], q[(i + 1) % 4], q[(i + 2) % 4]));
+      if (!(turns.every(t => t > 1e-6) || turns.every(t => t < -1e-6))) { push(t1, floorOf(t1)); push(t2, floorOf(t2)); return; }
+      const f1 = floorOf(t1), f2 = floorOf(t2), side1 = Math.sign(cross(q[0], q[2], q[1]));
+      push(q, (x, z, original) => (Math.sign(cross(q[0], q[2], [x, 0, z])) === side1 ? f1 : f2)(x, z, original));
+    };
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       if ((bank.gaps ?? []).some(([g0, g1]) => (a.s + b.s) / 2 > g0 && (a.s + b.s) / 2 < g1) || a.hi === null || a.lo === null || b.hi === null || b.lo === null) continue;
@@ -132,7 +142,7 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       const A = P(a.top, a.hi), B = P(b.top, b.hi), C = P(b.toe, b.lo), D = P(a.toe, a.lo);
       // The axis station across the segment (a plane through the stations), for the end fade.
       const st = (t: V[]) => plane(t.map(q => [q[0], q === A || q === D ? a.s : b.s, q[2]]));
-      for (const t of [[A, B, C], [A, C, D]]) { const f = plane(t), at = st(t); push(t, (x, z, original) => fade(at(x, z), f(x, z), original, x, z)); }
+      pushQuad([A, B, C, D], t => { const f = plane(t), at = st(t); return (x, z, original) => fade(at(x, z), f(x, z), original, x, z); });
       // The shelves either side reach past every cell the staircase touches, so the band's outer
       // edges lie on plain plateau and trench. They only take out the staircase's leftovers: a
       // plateau vertex standing in the trench is cut to the trench floor, a trench vertex dipping
@@ -140,17 +150,17 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       // (Connector lanes start on the trench shelf).
       for (const [e0, e1, f0, f1, y0, y1, sign] of [[a.toe, b.toe, a.low, b.low, a.lo, b.lo, 1], [a.top, b.top, a.high, b.high, a.hi, b.hi, -1]] as const) {
         const quad = [P(e0, 0), P(e1, 0), P(f1, 1), P(f0, 1)];
-        for (const t of [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]) {
+        pushQuad(quad, t => {
           // Across the shelf from its inner edge (0) to its outer edge (1), and its design height.
-          const across = plane(t), design = plane(t.map((q, k) => [q[0], [y0, y1, y1, y0][[0, 1, 2, 3].find(j => quad[j] === q)!], q[2]]));
+          const across = plane(t), design = plane(t.map(q => [q[0], [y0, y1, y1, y0][[0, 1, 2, 3].find(j => quad[j] === q)!], q[2]]));
           const at = plane(t.map(q => [q[0], q === quad[0] || q === quad[3] ? a.s : b.s, q[2]]));
-          push(t, (x, z, original) => {
+          return (x, z, original) => {
             // Zero at the bank's edge, so both sides of that seam agree and no skirt stands there.
             const tol = SHELF_TOLERANCE_M * Math.max(0, Math.min(1, across(x, z))), d = design(x, z);
             if (original === undefined) return d;
             return fade(at(x, z), sign > 0 ? Math.min(original, d + tol) : Math.max(original, d - tol), original, x, z);
-          });
-        }
+          };
+        });
       }
     }
   }
