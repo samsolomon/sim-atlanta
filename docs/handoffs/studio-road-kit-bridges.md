@@ -77,3 +77,29 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
   - Sam's F2 lower-left stroke. The coordinator is asking whether it is the ground-paint stair-step; not sized yet.
   - The City-wide street-merge rule needs a level check.
 - **Next:** step 3, the I-20/Connector junction.
+
+## Road kit 3: the I-20/Connector junction (2026-11-29, in progress)
+
+- **Branch:** `samsolomon/road-kit-i20`, from main 9c5afec59. Evidence in `docs/log/ui/road-kit/part3/`.
+
+**Done**
+- **Stage 0, F2's bank:** carved before streets drape (model options.yields); landing gap 75–86 m.
+- **Stage 1, I-20 as ribbons:**
+  - `add-i20-ways.py` adds 52 ways from the south-band archive.
+  - `way.road` keeps the Connector's surveyed edges off I-20.
+  - `limitRelease` stops pushes releasing too fast; `OWNER_VERSION` 2.
+  - Tapers near I-20 restored, using an I-20-only level exemption.
+- **Stage 2, merges:** the zoneBarrierM lint skips taper-covered rows.
+  - South-band zoneBarrier 39 was reviewed: the far walls at merge ends, and a ramp rising beside at-grade I-20.
+  - Gores missing 3 is a residual.
+- **Stage 3, clearance:** the clearance lint no longer reads under an overhead deck; it reports where it reads.
+  - Washington St 0.99 m is a data limit (the DEM under the bridge). Exception now; the lidar survey (`underpass-floors.py`) is the next follow-up.
+  - Kinks 3 are exceptions, pending Sam.
+- **Stage 4, shared bents:** stepped bents with a pedestal, on in the south band only.
+- **Stage 5, the edge:** decks are cut at z 1100 by the same path as every board edge; no change.
+
+**Open, before the PR**
+- **M3 corner-aim (Sam):** unbalanced merges (lanes in > lanes out, e.g. -16,961: 3+1 to 3) need the outgoing deck to start wide and taper over TAPER_M. Today the ramp's outer edge cuts to the lane corner at the node. Check every merge and diverge.
+- **F2 approach dip (Sam):** an approach/abutment primitive (street climbs continuously to the deck end, with a solid abutment face), plus a lint for no local minimum within 30 m of a deck end.
+- Then the south-band lint ceilings (by hand), the ground audit, test:perf against 9c5afec59, Codex, and the PR (needs data:bake).
+- The PR sheet needs: a Washington St oblique, and close stills of the 3 kinks.
