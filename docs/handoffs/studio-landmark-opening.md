@@ -24,8 +24,8 @@ and not before the A16 gate.
 
 1. Sam: the Ansley phone framing at 3711 m (it reads as a skyline, and is dim at night). Left as it is
    until he answers.
-2. Sliced shadow-depth prewarm (`core/prewarm.ts`), as its own PR with a test:perf A/B. Then remove the
-   two `_lateCompiles` entries.
+2. Done: the shadow-depth prewarm is PR #750, stacked on #748. It empties `_lateCompiles` again. Retarget
+   it to `main` once #748 merges.
 3. 2c (free near houses when hidden, pack buildings). Then try Ansley at 1287 m on High.
 
 ## State

@@ -4,16 +4,7 @@
   "_reserve": "Adopted by Sam 2026-11-26 (docs/scaling-plan.md section 4). `reserve` is the headroom kept under a ceiling that features may not spend; only Sam releases it. A figure above ceiling minus reserve is inside the reserve. test:perf prints IN RESERVE and lists those figures, but does not fail on them, because the rule compares a PR with its base: while a budget is inside its reserve, a PR that adds to it must remove at least as much in the same PR, and its body gives the before and after numbers (docs/review-charter.md, Budget reserves).",
   "_lateCompiles": {
     "_doc": "test:perf also sweeps the clock (dusk, night, late night, dawn) and weather on low and high after City is ready, and fails if any shader program compiles then: each late compile is a frame that stalls (100+ ms on the Studio). core/prewarm.ts compiles everything City has built but not drawn. These are the known exceptions, each matched against the late program's owners and cache key, with who is fixing it. Remove an entry when its fix lands.",
-    "allow": [
-      {
-        "match": "depth,highp,srgb-linear,false,,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,,false,false,0,,1,0,0,0,1,0,1,0,0,0,0,1,0,4,0,3201,1,144384,srgb,onBeforeCompile(){}",
-        "why": "Shadow-depth variant compiled on its first shadow pass at dusk/night, which core/prewarm.ts doesn't warm ('Shadow-depth variants still compile on their first shadow pass'). The landmark opener (2026-11-28) shows it: the full-board opening kept Low's shadow map idle, and a cam= link compiled it by first framing the downtown edge. Owner: white-far-memory agent, a sliced depth prewarm in its own PR with a test:perf A/B, before or alongside 2c."
-      },
-      {
-        "match": "depth,highp,srgb-linear,false,,uv,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,,false,false,0,,1,0,0,0,1,0,1,0,0,0,0,1,0,4,0,3201,1,142336,srgb,onBeforeCompile(){}",
-        "why": "Shadow-depth variant compiled on its first shadow pass at dusk/night, which core/prewarm.ts doesn't warm ('Shadow-depth variants still compile on their first shadow pass'). The landmark opener (2026-11-28) shows it: the full-board opening kept Low's shadow map idle, and a cam= link compiled it by first framing the downtown edge. Owner: white-far-memory agent, a sliced depth prewarm in its own PR with a test:perf A/B, before or alongside 2c."
-      }
-    ]
+    "allow": []
   },
   "low": {
     "viewport": "phone",
