@@ -36,7 +36,7 @@ import { busMaterial } from '../vignette/xcelsior';
  * shallower level covers a deeper one. vignette/ink.ts decodes the same table.
  *   1–3    x-ray: bus, streetcar, train (the selected vehicle's service colour)
  *   8–23   city rail in tunnel: train 8 + 2d, platform 9 + 2d
- *   48–55  track window, at the train to its far ends
+ *   48–55  route track, nearest the camera to farthest (ink holds a day floor)
  * Codes 24–47 and 56–63 are free (intercity, freight and road windows next).
  */
 export const GHOST_SCALE = 64;
