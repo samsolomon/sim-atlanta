@@ -1208,11 +1208,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const [a0, a1, b0, b1] = boxes.get(d.run) ?? boxOfRun(d.run);
       return [d, obstacleDecks.filter(o => { if (o.run === d.run) return false; const [c0, c1, e0, e1] = boxes.get(o.run)!; return c0 <= a1 && c1 >= a0 && e0 <= b1 && e1 >= b0; })];
     }));
-    const onLowerDeck = (x: number, z: number, deck: PierDeck) => {
+    // The column's whole footprint (its corners, 0.3 m out, and its centre) stays off any deck
+    // beneath this one (Codex round 2: the centre alone let an edge clip a lower deck).
+    const onLowerDeck = (x: number, z: number, deck: PierDeck, dx: number, dz: number) => {
       const near = neighbours.get(deck)!;
       if (!near.length) return false;
       const own = deck.deckAt(x, z) ?? Infinity;
-      return near.some(o => { const y = o.deckAt(x, z); return y !== null && y < own - 1; });
+      const a = 0.6 + 0.3, b = 0.8 + 0.3;
+      const pts: P2[] = [[x, z], ...[[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [x + dz * u + dx * v, z - dx * u + dz * v] as P2)];
+      return near.some(o => pts.some(([px, pz]) => { const y = o.deckAt(px, pz); return y !== null && y < own - 1; }));
     };
     // Supports are scenery (no traffic or terrain reads them), so they are placed when the main
     // thread is idle, off the City's critical path to ready.
@@ -1220,7 +1224,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (disposed) return;
       const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;
-        return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck);
+        return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
       setPiers(city, supportMatrices(supports));
     };

@@ -220,10 +220,19 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   const visible = groundStrips(city).filter(({r}) => !east || eastGround.has(r.id));
   // What is drawn: a section's part under a sibling that owns the surface is left to it.
   if (import.meta.env.DEV) paintedStrips.set(String((city as { name?: string }).name), visible.map(({ r, rows }) => ({ r, rows: rows.map(paintedSection) })));
-  function fill(rows: Section[], left: number, right: number, color: string) {
+  // Beyond a lane taper's widened edges the shoulder stays its own width: metres, not a share of
+  // the widened section (travel = the ribbon's own lanes; Codex round 2).
+  function at(r: Section, f: number, travel?: number) {
+    if (!travel || !r.lanes || (f >= 0 && f <= 1)) return stripePoint(r, f);
+    const w = Math.hypot(r.outer[0] - r.inner[0], r.outer[1] - r.inner[1]) || 1;
+    const ux = (r.outer[0] - r.inner[0]) / w, uz = (r.outer[1] - r.inner[1]) / w;
+    const beyond = (f < 0 ? f : f - 1) * travel, from = f < 0 ? r.inner : r.outer;
+    return [from[0] + ux * beyond, from[1] + uz * beyond] as P2;
+  }
+  function fill(rows: Section[], left: number, right: number, color: string, travel?: number) {
     path(ctx, [
-      ...rows.map((r) => stripePoint(r, left)),
-      ...rows.map((r) => stripePoint(r, right)).reverse(),
+      ...rows.map((r) => at(r, left, travel)),
+      ...rows.map((r) => at(r, right, travel)).reverse(),
     ]);
     ctx.closePath();
     ctx.fillStyle = color;
@@ -259,7 +268,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   }
   for (const { r, rows } of visible) {
     const w = 3.55 * r.lanes;
-    fill(rows.map(paintedSection), -(r.link ? 0.6 : 2.2) / w, 1 + (r.link ? 0.8 : 2.8) / w, '#66666c');
+    fill(rows.map(paintedSection), -(r.link ? 0.6 : 2.2) / w, 1 + (r.link ? 0.8 : 2.8) / w, '#66666c', w);
   }
   for (const { rows } of visible) fill(rows.map(paintedSection), 0, 1, PAL.asphaltHwy);
   for (const { r, rows } of visible)
