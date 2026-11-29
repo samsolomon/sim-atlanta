@@ -4397,3 +4397,13 @@ Sam settled the covered-rail lid at Georgia International Plaza: raise the plaza
 - **Bridges:** decks over covered track now clear the track's bed instead of the ground drawn above it.
 
 The surprise was how far the missing deck reaches. The road's west end and the stadium apron sit on the same lost structure, which is next on the list. [Notes](undercroft.md)
+
+### 2026-11-29 · The lost deck: a whole precinct back at its real height
+
+The raised plaza fill read as a podium. A plaza standing on its own block over low ground isn't how the place feels on the street. A 30-minute check against the 2018 USGS lidar showed why: the plaza isn't the only thing that's too low. The lidar's classifier calls the decks round the plaza "building", so the bare-earth model drops all of them: the plaza by 15.6 m, Andrew Young International Blvd by 21.7 m and the arena forecourt by 9.6 m. Only the NS rail beds matched (−10.3 and −12.7 m, both within centimetres).
+
+So City now uses the lidar's surface as the ground wherever it stands more than 6 m over the bare earth, outside buildings. The scan found 122 such sites (28.6 ha) on the downtown board. The precinct round the plaza is 10.7 ha of them, and 8,563 ground nodes (5 m) take its surface. The script fills pits, inpaints under footprints, smooths with a 5×5 median and feathers the edge over two nodes. It never lowers the ground. The NS mains keep their measured bed in the real open cuts, with concrete walls only along those cuts, and portals only at the two mapped mouths. The drawn lid block and the plaza fill are both gone. The Gulch deck turned up as the next-biggest site (0.9 ha), but it is a garage roof, so it stays a building.
+
+The surprise was how little the code needed: one 48 KB fixture of node heights, applied before anything samples the ground, and everything placed afterwards, roads, paths, trees and lamps, lands on the deck on its own. Calls +1, programs 0, Low geometry +0.6 MB. [Notes](undercroft.md)
+
+![The precinct at its lidar grade, before and after](log/undercroft/13-lost-deck-overview.jpg)

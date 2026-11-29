@@ -101,6 +101,11 @@ City now does the following (`web/src/terrain/lost-deck.ts`, fixture
   and the GWCC entrances, with ramps grown along the street approaches. The fixture fills pits,
   inpaints under footprints, smooths with a 5×5 median and feathers its edge over two nodes. It
   never lowers the DEM. It applies only to the grid whose sha it was made from.
+- **Under bridges.** The lidar surface includes the real decks and footbridges, and City draws
+  its own. Where a raised node stood through a drawn deck (133 nodes, worst 4.2 m, mostly under the
+  GWCC footbridges), it is capped 0.2 m under that deck. The caps are
+  `web/src/city/fixtures/lost-deck-caps.json` (288 nodes), measured against the decks transport
+  really draws by `web/src/city/lost-deck.transport.test.ts`, which fails on any new one.
 - **Rail cuts.** The NS mains stay at their measured bed, in the open south cut to Centennial
   Olympic Park Dr and in the trench between the GWCC halls. Where raised deck stands on both
   sides more than 3 m over the bed, a cutting yield lowers the corridor and concrete walls line

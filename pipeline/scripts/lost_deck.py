@@ -11,6 +11,9 @@ script re-run (python3 pipeline/scripts/lost_deck.py all).
   scan     lidar surface per node  -> data/raw/lost-deck/surface.npz
   sites    lost-deck sites (> 6 m) -> data/raw/lost-deck/mask.npz, printed list
   fixture  the precinct            -> web/src/city/fixtures/lost-deck-downtown.json
+
+Then cap it under the decks City draws: (cd web && LOST_DECK_CAPS=1 npx vitest run
+src/city/lost-deck.transport.test.ts), re-run `fixture`, and repeat until that test passes.
 """
 import io, json, math, os, sys
 from pathlib import Path
@@ -175,6 +178,16 @@ def fixture():
         ok=band&(near>-900)&(near>dem+0.3)
         val[ok]=dem[ok]+w*(near[ok]-dem[ok])
     apply=np.isfinite(val)
+    # Bridges: the lidar surface includes the real decks (footbridges too), but City draws its own.
+    # web/src/city/lost-deck.transport.test.ts measures each raised node against the decks
+    # transport really draws and, with LOST_DECK_CAPS set, writes [row, col, scene y] caps: here the
+    # node stays 0.2 m under the deck. Re-run fixture and test until the test passes.
+    caps_path = ROOT / 'web/src/city/fixtures/lost-deck-caps.json'
+    if caps_path.exists():
+        caps = json.load(open(caps_path))
+        for r, c, y in caps:
+            if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
+        print('capped under bridges', len(caps))
     # Never lower the drawn ground.
     val=np.where(apply,np.maximum(val,dem),np.nan)
     rows=[]
