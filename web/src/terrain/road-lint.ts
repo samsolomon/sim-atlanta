@@ -65,6 +65,8 @@ export interface LintBridge {
   sagM?: number;
   gradeBreakPct?: number;
   kinkDeg?: number;
+  /** Deck ends a street meets: the end point, the outward unit direction, and the deck width. */
+  ends?: { x: number; z: number; dx: number; dz: number; width: number }[];
 }
 
 /** Per-bridge counts, measured from the drawn triangles at the bridge's own level. */
@@ -138,8 +140,14 @@ export interface BoardCounts {
   bridgeSagged?: number;
   bridgeGradeBreaks?: number;
   bridgeKinked?: number;
+  /** Deck ends that land at grade where the street dips before it climbs to the deck: a low
+   * point deeper than APPROACH_DIP_M within APPROACH_REACH_M of the end (Sam's F2). */
+  approachDips?: number;
 }
 
+/** Approach lint (Sam's F2): how far along the street from a deck end, and the deepest low point
+ * that passes, metres. */
+export const APPROACH_REACH_M = 30, APPROACH_DIP_M = 0.15;
 /** Bridge kit standards the lint counts against (docs/road-kit.md, bridges). */
 export const BRIDGE_RULES = { clearanceM: 4.9, unsupportedSpanM: 30, sagM: 0.15, gradeBreakPct: 4, kinkDeg: 5 } as const;
 export interface RoadLintResult {
@@ -461,6 +469,39 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     add('bridgeGradeBreaks', b.gradeBreakPct > BRIDGE_RULES.gradeBreakPct ? 1 : 0);
     add('bridgeKinked', b.kinkDeg > BRIDGE_RULES.kinkDeg ? 1 : 0);
   }
+  // Approaches (Sam's F2): from 4 m onto the deck out to APPROACH_REACH_M along the street, on the
+  // centre and near both edges, the drawn road surface has no low point: the street climbs to the
+  // deck. Read the road tread near the running level, or the drawn terrain the street is painted on.
+  if (o.bridges) for (const s of Object.values(out)) s.approachDips = 0;
+  for (const br of o.bridges ?? []) for (const e of br.ends ?? []) {
+    const bd = boardAt(e.x, e.z);
+    if (!bd || [bd.bounds.minX, bd.bounds.maxX].some(v => Math.abs(e.x - v) < 2) || [bd.bounds.minZ, bd.bounds.maxZ].some(v => Math.abs(e.z - v) < 2)) continue;
+    const deckY = br.levelAt(e.x - e.dx * 2, e.z - e.dz * 2);
+    if (deckY === null) continue;
+    let worst = 0;
+    for (const f of [-0.4, 0, 0.4]) {
+      const nx = -e.dz * f * e.width, nz = e.dx * f * e.width, hs: number[] = [];
+      let prev = deckY;
+      for (let d = -4; d <= APPROACH_REACH_M; d += cell) {
+        const x = e.x + e.dx * d + nx, z = e.z + e.dz * d + nz;
+        const near = (treads.get(key(Math.round(x / cell), Math.round(z / cell))) ?? []).filter(t => t.kind === 0 && t.y > prev - 2 && t.y < prev + 1.5);
+        const ground = bd.terrainAt(x, z);
+        const y = Math.max(near.length ? Math.max(...near.map(t => t.y)) : -Infinity, ground !== null && ground > prev - 2 && ground < prev + 1.5 ? ground : -Infinity);
+        if (y === -Infinity) break;
+        hs.push(y); prev = y;
+      }
+      // Only ends that land at grade: the road surface runs on from the deck near its level (an
+      // end on a wall or another structure drops away and has no street approach).
+      if (hs.length < 4 + 10) continue;
+      let left = -Infinity;
+      const right = hs.map((_, i) => Math.max(...hs.slice(i)));
+      for (let i = 1; i < hs.length - 1; i++) { left = Math.max(left, hs[i - 1]); worst = Math.max(worst, Math.min(left, right[i + 1]) - hs[i]); }
+    }
+    if (worst > APPROACH_DIP_M) {
+      out[bd.id].approachDips! += 1;
+      flag('approachDip', bd.id, key(Math.round(e.x / cell), Math.round(e.z / cell)), +worst.toFixed(2));
+    }
+  }
   function scoreBridge(br: LintBridge): BridgeCounts {
     const c: BridgeCounts = { id: br.id, board: br.board, treadM2: 0, walledM: 0, openM: 0, stepM: 0, lipM: 0, clearanceM: null, buriedM2: 0, supportCells: 0,
       sagM: br.sagM ?? 0, gradeBreakPct: br.gradeBreakPct ?? 0, kinkDeg: br.kinkDeg ?? 0, spanM: Math.round(Math.max(0, ...br.crossings.map(q => q.spanM))) };
@@ -517,7 +558,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   for (const [metric, byBoard] of Object.entries(flagged)) {
     const all: (Site & { board: string })[] = [];
     for (const [board, cells] of Object.entries(byBoard)) {
-      const found = sitesOf(cells, cell);
+      const found = sitesOf(cells, cell, metric === 'approachDip' ? 1 : 3);
       const s = out[board];
       if (metric === 'stackedRoad') s.stackedRoadSites = found.length;
       if (metric === 'stackedWalk') s.stackedWalkSites = found.length;

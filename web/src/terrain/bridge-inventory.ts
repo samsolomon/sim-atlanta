@@ -1,6 +1,6 @@
 import type { P2 } from '../vignette/geom';
 import { matchRibbon, ribbons, type Ribbon } from './connector-corridor';
-import type { TransportRun } from './transport-data';
+import { roadWidth, type TransportRun } from './transport-data';
 
 /**
  * Bridge inventory (docs/road-kit.md, bridges): every structure that carries a road, walk or
@@ -263,6 +263,13 @@ export function lintBridges(built: Built[]) {
       sagM: +Math.max(0, ...profiles.map(p => sagOf(p.map(q => q.y)))).toFixed(2),
       gradeBreakPct: +Math.max(0, ...profiles.map(gradeBreakOf)).toFixed(1),
       kinkDeg: +b.kinkDeg.toFixed(1),
+      // Deck ends that no other deck of this bridge continues: where a street meets the deck.
+      ends: decks.filter(r => r.kind === 'bridge').flatMap(r => ([false, true] as const).flatMap(last => {
+        const p = last ? r.pts.at(-1)! : r.pts[0], q = last ? r.pts.at(-2)! : r.pts[1];
+        if (decks.some(o => o !== r && o.kind === 'bridge' && o.pts.some(v => Math.hypot(v[0] - p[0], v[1] - p[1]) < 0.5))) return [];
+        const len = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+        return [{ x: p[0], z: p[1], dx: (p[0] - q[0]) / len, dz: (p[1] - q[1]) / len, width: r.crossSection?.width ?? roadWidth(r) }];
+      })),
     };
   });
 }
