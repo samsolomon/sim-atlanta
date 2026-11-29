@@ -42,7 +42,11 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
   - the lint's walls checked by height;
   - unsupported-span gaps;
   - taper dividers on decks.
-- **Next:** step 3 (the I-20/Connector junction) waits for the coordinator's confirm after #747.
+- **Merge go** for #747 given by the coordinator (2026-11-28); the integrator merges it.
+- **Next session, step 3 (the I-20/Connector junction), confirmed:**
+  - Start from main after #747.
+  - Contact sheet: before/after of the junction from Sam's views, plus the worst spots.
+  - F2's terrain breakline is in scope if it's the same cut problem.
 
 ## Traps
 - `origin/main` is shared across worktrees and moves under you. Rebase onto a pinned SHA when you mean the tested base.
