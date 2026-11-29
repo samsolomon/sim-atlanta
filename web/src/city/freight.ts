@@ -190,9 +190,11 @@ export class CityFreight {
     return false;
   }
 
+  private gapList?: { s0: number; s1: number; from: THREE.Vector3; to: THREE.Vector3 }[];
   /** The hidden stretches between drawn sections (tunnel, lid), chainage and end positions. */
   get gaps() {
-    return this.sections.slice(1).map((b, i) => {
+    // Sections never change: built once (treadAt asks for every car end and dash, every frame).
+    return this.gapList ??= this.sections.slice(1).map((b, i) => {
       const a = this.sections[i];
       return { s0: a.end, s1: b.start, from: a.points[a.points.length - 1].position, to: b.points[0].position };
     });
