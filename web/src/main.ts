@@ -1340,6 +1340,8 @@ if (import.meta.env.DEV) Object.assign(window, {
   // Dev: select a live bus as a tap would (both views); __buses() lists ids and positions.
   __selectBus(id: string) { selectedBus = id; selectedTrain = null; selectedFreight = null; renderBusCard(); },
   __buses: () => buses.current(),
+  // Dev: select the downtown freight passage as a tap would (its ghosts show only while selected).
+  __selectFreight(id = 'illustrative:freight:downtown') { selectedFreight = id; selectedTrain = null; selectedBus = null; freightCardKey = ''; refreshFreightCard(); },
 });
 
 // City and its status card must keep time even while remote Map tiles are unavailable.
