@@ -25,4 +25,4 @@ only on the coordinator's go.
 - Local only, gitignored: `.venv`, `data/raw/ept` (lidar tiles), `data/raw/meta_chm`, and
   `web/public/data` copied from the `merge-batches` worktree.
 - Other downloads sat in the session scratchpad and are not needed again: the tools re-fetch them.
-- For the junction owner: the plan's §3 notes an unmapped class-17 deck on today's board.
+- For the junction owner: the plan's §3 notes two unmapped deck-like surfaces on today's board.

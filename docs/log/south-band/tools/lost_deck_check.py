@@ -19,28 +19,19 @@ REPO, SURF, SITES, OUT = (Path(a).resolve() for a in sys.argv[1:5])
 sys.path.insert(0, str(REPO / 'pipeline' / 'scripts'))
 import laspy  # noqa: E402
 from pyproj import Transformer  # noqa: E402
-from scipy import ndimage  # noqa: E402
 from vignette import K, LAT0, LON0, R  # noqa: E402
 
 z = np.load(SURF)
-surf, dem = z['surf'], z['dem']
+dem = z['dem']
 minx, maxx, minz, maxz = z['bounds']
 rows, cols = dem.shape
 d = json.loads(SITES.read_text())
-lost = np.isfinite(surf) & (surf - dem > 6)
-lab, _ = ndimage.label(lost)
-# a site is found again by its bounding box among the lost nodes; label nodes with the site index
-site_of = np.full(dem.shape, -1)
+# each site's own nodes, as lost_deck_sites.py labelled them (bridge and other patches can touch)
 sites = d['other'] + d['onBridge']
-for k, s in enumerate(sites):
-    j0, j1 = int((s['x'][0] - minx) // 5), int((s['x'][1] - minx) // 5) + 1
-    r0, r1 = int((s['z'][0] - minz) // 5), int((s['z'][1] - minz) // 5) + 1
-    window = np.zeros(dem.shape, bool)
-    window[r0:r1, j0:j1] = True
-    ids = lab[window & lost]
-    if ids.size:
-        top = np.bincount(ids).argmax()
-        site_of[window & (lab == top)] = k
+site_of = np.full(dem.size, -1)
+for k, site in enumerate(sites):
+    site_of[site['nodes']] = k
+site_of = site_of.reshape(dem.shape)
 
 raw = sorted((REPO / 'data/raw/ept').glob('d-*.laz'))
 meta = json.loads((REPO / 'data/raw/ept/ept.json').read_text())

@@ -38,9 +38,9 @@ for r in table('calendar_dates.txt'):
         (on.add if r['exception_type'] == '1' else on.discard)(r['service_id'])
 count = collections.Counter()
 for t in table('trips.txt'):
-    if t['shape_id'] in inside and t['service_id'] in on:
+    if routes[t['route_id']]['route_type'] == '3' and t['shape_id'] in inside and t['service_id'] in on:
         count[t['route_id']] += 1
 rows = sorted(((routes[i]['route_short_name'], routes[i]['route_type'], n) for i, n in count.items()), key=lambda r: -r[2])
 OUT.write_text(json.dumps(dict(feedSha256=hashlib.sha256(FEED.read_bytes()).hexdigest(), day=DAY,
                                routes=[dict(route=a, type=int(b), trips=n) for a, b, n in rows]), indent=1) + '\n')
-print(len(rows), 'routes on', DAY, rows)
+print(len(rows), 'bus routes on', DAY, rows)

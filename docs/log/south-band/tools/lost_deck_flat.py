@@ -25,6 +25,11 @@ from pyproj import Transformer  # noqa: E402
 from scipy import ndimage  # noqa: E402
 from vignette import K, LAT0, LON0, R, project  # noqa: E402
 
+# the bridge corridors of lost_deck_sites.py (inferred half widths, metres), widened there by 2.5 m
+HALF = {'motorway': 11, 'motorway_link': 7, 'trunk': 9, 'primary': 9, 'secondary': 10, 'tertiary': 9,
+        'residential': 7, 'unclassified': 7, 'service': 5, 'footway': 4, 'path': 4, 'steps': 4,
+        'cycleway': 4, 'pedestrian': 6, 'rail': 6, 'subway': 7}
+
 z = np.load(SURF)
 dem = z['dem']
 minx, maxx, minz, maxz = z['bounds']
@@ -44,11 +49,12 @@ for w in ways:
     pts = [nodes[i] for i in w['nodes'] if i in nodes]
     if t.get('building', 'no') != 'no' or t.get('man_made') == 'bridge':
         rings.append(pts)
-    if t.get('bridge', 'no') != 'no' and ('highway' in t or 'railway' in t):
+    kind = t.get('highway') or t.get('railway')
+    if t.get('bridge', 'no') != 'no' and kind in HALF:
         for (ax, az), (bx, bz) in zip(pts, pts[1:]):
             dx, dz = bx - ax, bz - az
             s = np.clip(((X - ax) * dx + (Z - az) * dz) / (dx * dx + dz * dz or 1), 0, 1)
-            known |= np.hypot(ax + s * dx - X, az + s * dz - Z) < 14
+            known |= np.hypot(ax + s * dx - X, az + s * dz - Z) < HALF[kind] + 2.5
 for ring in rings:
     ring = np.asarray(ring)
     if len(ring) < 3:

@@ -126,7 +126,8 @@ def sites(mask):
                         centre=[int(np.median(xs[jj])), int(np.median(zs[ii]))],
                         liftMedian=round(float(np.median(lift[m])), 1), liftMax=round(float(lift[m].max()), 1),
                         class2=round(float(mix[0] / mix.sum()), 2), class6=round(float(mix[1] / mix.sum()), 2),
-                        class17=round(float(mix[2] / mix.sum()), 2), levelEdgeNodes=int(level)))
+                        class17=round(float(mix[2] / mix.sum()), 2), levelEdgeNodes=int(level),
+                        nodes=(ii * C + jj).tolist()))  # row-major on the scan grid
     return sorted(out, key=lambda s: -s['area'])
 
 

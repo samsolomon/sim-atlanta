@@ -28,25 +28,25 @@ Run from the repo root. `$S` is a scratch folder outside the repo.
 R=$PWD
 D=$R/docs/log/south-band
 T=$D/tools
-P=".venv/bin/python -I -B"
-$P $T/fetch_osm.py $R $S/osm-rows                                # one OSM snapshot per row
+py() { "$R/.venv/bin/python" -I -B "$@"; }   # a function: zsh does not split a variable
+py $T/fetch_osm.py $R $S/osm-rows                                # one OSM snapshot per row
 mkdir -p $S/osm-seam && cp $S/osm-rows/*.gz pipeline/prototypes/square-board/source/south-band.json.gz $S/osm-seam/
-$P $T/overture.py $R $S/overture
-$P $T/inventory.py $R $S/osm-rows $S/overture $TIF $S/inv $D/data/inventory.json
-$P $T/bus_routes.py $R $S/marta_gtfs.zip 20261203 $D/data/bus.json   # the feed pipeline/feeds.json pins
-$P $T/hpms.py $R $D/data/hpms.json
-$P $T/probe_rows.py $R $S/osm-rows $S/inv $UTC $S/staged         # terrain, context, canopy
-$P $T/scan_ground.py $R $TIF $S/scan
-$P $T/lost_deck_scan.py $R $S/scan $S/surface.npz
-$P $T/lost_deck_sites.py $R $S/surface.npz $S/osm-seam $S/overture/rings.json $D/data/lost-deck-sites.json
-$P $T/lost_deck_check.py $R $S/surface.npz $D/data/lost-deck-sites.json $D/data/lost-deck-checks.json
-$P $T/lost_deck_flat.py $R $S/surface.npz $S/osm-seam $S/overture/rings.json $D/data/lost-deck-flat.json
-$P $T/stadium.py $R $S/osm-rows $S/surface.npz $D/data/stadium.json
-$P $T/landmark_heights.py $R $S/osm-rows $S/surface.npz
-$P $T/structures.py $R $S/osm-seam $S/scan $D/data/lost-deck-sites.json $D/data/structures.json
-$P $T/stacked.py $R $S/osm-seam $S/surface.npz $D/data/structures.json $D/data/stacked.json $D/cameras.md
-$P $T/maps.py $R $S/osm-seam $S/scan $D/data/structures.json $D/data/lost-deck-sites.json $D/data/lost-deck-checks.json $D
-$P $T/edges.py $R $S/osm-edge                                    # needs OSM reaching z 3135
+py $T/overture.py $R $S/overture
+py $T/inventory.py $R $S/osm-rows $S/overture $TIF $S/inv $D/data/inventory.json
+py $T/bus_routes.py $R $S/marta_gtfs.zip 20261203 $D/data/bus.json   # the feed pipeline/feeds.json pins
+py $T/hpms.py $R $D/data/hpms.json
+py $T/probe_rows.py $R $S/osm-rows $S/inv $UTC $S/staged         # terrain, context, canopy
+py $T/scan_ground.py $R $TIF $S/scan
+py $T/lost_deck_scan.py $R $S/scan $S/surface.npz
+py $T/lost_deck_sites.py $R $S/surface.npz $S/osm-seam $S/overture/rings.json $D/data/lost-deck-sites.json
+py $T/lost_deck_check.py $R $S/surface.npz $D/data/lost-deck-sites.json $D/data/lost-deck-checks.json
+py $T/lost_deck_flat.py $R $S/surface.npz $S/osm-seam $S/overture/rings.json $D/data/lost-deck-flat.json
+py $T/stadium.py $R $S/osm-rows $S/surface.npz $D/data/stadium.json
+py $T/landmark_heights.py $R $S/osm-rows $S/surface.npz
+py $T/structures.py $R $S/osm-seam $S/scan $D/data/lost-deck-sites.json $D/data/structures.json
+py $T/stacked.py $R $S/osm-seam $S/surface.npz $D/data/structures.json $D/data/stacked.json $D/cameras.md
+py $T/maps.py $R $S/osm-seam $S/scan $D/data/structures.json $D/data/lost-deck-sites.json $D/data/lost-deck-checks.json $D
+py $T/edges.py $R $S/osm-edge                                    # needs OSM reaching z 3135
 ```
 
 For the committed results, `$S/osm-seam` also held an OSM snapshot of z 2700…3135, so that

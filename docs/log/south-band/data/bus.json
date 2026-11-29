@@ -8,16 +8,6 @@
    "trips": 200
   },
   {
-   "route": "GOLD",
-   "type": 1,
-   "trips": 195
-  },
-  {
-   "route": "RED",
-   "type": 1,
-   "trips": 168
-  },
-  {
    "route": "20",
    "type": 3,
    "trips": 142

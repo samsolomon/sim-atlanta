@@ -1,16 +1,27 @@
 {
  "flatHighNodes": 4391,
- "outsideFootprintsAndBridges": 43,
+ "outsideFootprintsAndBridges": 49,
  "sites": [
   {
-   "area": 600,
+   "area": 625,
    "x": [
     -400,
-    -325
+    -320
    ],
    "z": [
     1005,
     1010
+   ]
+  },
+  {
+   "area": 225,
+   "x": [
+    345,
+    355
+   ],
+   "z": [
+    980,
+    995
    ]
   }
  ]

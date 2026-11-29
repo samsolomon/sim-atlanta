@@ -98,7 +98,7 @@ wall time on the Mac Studio, taken without the perf lock unless noted: treat the
 | **FRA crossings** (`data/ga/crossings.geojson`) | **1:** `fra:crossing:718058V` McDaniel St, x −931 z 2105, 12 day + 8 night trains | statewide file | none | reported |
 | **FRA/BTS rail network** (NARN, `freight.geojson`) | 10 NS arcs, 4.02 km. Trains per day: `455433` 26 (inferred), `474414` 20 and `468328` 26 (reported) | statewide file | none | reported / inferred |
 | **MARTA rail** (GTFS) | Red and Gold clip the northwest corner: about 310 m, (−740, 1100) to (−1000, 1265). **No station** | | | scheduled |
-| **MARTA bus** (GTFS, Thu 2026-12-03) | 6 routes: A 200 trips, 20 142, 49 113, 55 92, 7 80, 42 80 | | | scheduled; live at the real present |
+| **MARTA bus** (GTFS, Thu 2026-12-03) | 6 routes: A 200 trips, 20 142, 49 113, 55 92, 7 80, 42 80 | | | trip counts scheduled; **City draws buses only live, at the real present** |
 | **FHWA HPMS** (traffic volumes) | 362 segments: 105 on I-20 and the Connector (max AADT 326,000), 33 arterial, 55 collector, 169 local | | one query | reported; cars illustrative |
 | **Lidar** (2018 USGS EPT) | 568 tiles for z 900…3100, 8.8 M returns of classes 2/6/17 | 147 MB downloaded, not shipped | 70 s including download | survey input |
 
@@ -156,15 +156,17 @@ OSM bridges are listed apart, and each remaining patch is tested for what it is 
 | Group | Patches | Area | Multi-return share | Height spread in a node | Reading |
 |---|---:|---:|---|---|---|
 | On mapped bridges | 7 | 20,550 m² | 0.03–0.13 | 0.1–0.3 m | Hard decks, as mapped |
-| Elsewhere | 80 | 39,900 m² | 0.35–0.86 | 1.1–13.7 m | **Tree canopy classed as building.** Not decks |
+| Elsewhere | 80 | 39,900 m² | 0.35–0.88 | 0.9–13.7 m | **Tree canopy classed as building.** Not decks |
 
 Most of the largest "elsewhere" patches are in the wooded blocks east of x 1200 (aerial imagery
-shows canopy at x 1520, z 1840). None is flat.
+shows canopy at x 1520, z 1840). None reads as a hard deck: every one has a multi-return share of
+0.35 or more.
 
 **Second method.** The scan reads only classes 2, 6 and 17, so
 [`lost_deck_flat.py`](log/south-band/tools/lost_deck_flat.py) looked for flat single-return
-surfaces over 6 m in **every** class. Over z 900…3100 it found 4,391 such nodes; only 43 were off
-footprints and bridges, in one patch of 200 m² or more, **on today's board**. None in the band.
+surfaces over 6 m in **every** class, with the same footprint and bridge masks. Over z 900…3100 it
+found 4,391 such nodes; only 49 were off footprints and bridges, with two patches of 200 m² or more,
+both **on today's board**. None in the band.
 
 **Deck sites** (City will draw these as bridges):
 
@@ -196,9 +198,9 @@ examined); decks under tree cover; anything inside a footprint other
 than the stadium; anything built after 2018. 7.7% of nodes had too few class 2/6/17 returns for
 the first method; the second covers them.
 
-**For the junction owner** (today's board, not touched here): a class-17 deck at x −400…−325,
-z 1000…1015 matches no OSM bridge way. The MARTA viaduct reads as class 6, not 17, which matters
-to whoever profiles it.
+**For the junction owner** (today's board, not touched here): flat deck-like surfaces at
+x −400…−315, z 1000…1015 (900 m², class 17) and x 345…355, z 980…995 (about 225 m²) match no OSM
+bridge way. The MARTA viaduct reads as class 6, not 17, which matters to whoever profiles it.
 
 ## 4. Road and bridge risks
 
@@ -369,7 +371,7 @@ the coordinator's go.
 | **3. Loading and memory** | White first; load by approach; unload; keep openers and full board off the near form | `test:perf` A/B on every entry; longest task at 6×; a pan-away-and-back memory check; A16 by the coordinator |
 | **4. Ground and banks** | Terrain mount, B1–B12 carve, stadium seating | `pnpm audit:ground`, both tiers; bank stills at the §4 cameras |
 | **5. Connector and I-20** | Add the 70 ways; surveyed profiles past z 1100; R2–R9 bridges, piers, parapets, gores | `lint:roads` zero on the three rows, today's 13 not worse; the crossing gate where relevant; stills R2–R9; `pnpm data:bake` |
-| **6. Streets and rail** | R10–R12, the NS yard and freight (`illustrative`), MARTA Red/Gold viaduct, A Line lanes and stations | Tests; a timetable replay at the A Line stops; follow a freight and a MARTA train across the seams |
+| **6. Streets and rail** | R10–R12, the NS yard and freight (`illustrative`), MARTA Red/Gold viaduct, A Line lanes and stations | Tests; A Line buses at the real clock against the live feed, or a recorded replay (City draws none on a shifted clock); follow a freight and a MARTA train across the seams |
 | **7. Traffic and trees** | HPMS arterials and Connector routes continued; canopy | Checklist density floors per road class; crown counts staged, loaded and drawn |
 | **8. Landmarks** | §5 in approved order, one PR each | Photo and dimension rules; matched day and night; `test:perf` (0 programs) |
 | **9. Open** | Remove the flag after your still sheet: B1–B5, R3–R9, the stadium, Georgia Avenue, a full-board frame, a follow run | `pnpm test:release`, full perf pass, iPhone A/B at release. Deploy needs `pnpm data`, a `web/dist` rebuild and a redeploy |
