@@ -175,7 +175,10 @@ function shareBents(supports: Support[], decks: PierDeck[], ground: PierInputs['
       if (Math.abs(topB - sp.top) > SHARED_STEP_M || g === null || topB - g <= MIN_PIER_HEIGHT_M || !clear(best.x, best.z, ux, uz, b)) continue;
       // b's own supports along this bent's reach go.
       for (const other of supports) if (owner.get(other) === b && Math.hypot(other.x - best.x, other.z - best.z) < b.span / 2) removed.add(other);
-      const top = Math.min(sp.top, topB), mx = (sp.x + best.x) / 2, mz = (sp.z + best.z) / 2;
+      // The cap runs from a's outer edge to b's, so it is centred between those edges, not the axes
+      // (decks of different widths).
+      const vx = (best.x - sp.x) / (best.d || 1), vz = (best.z - sp.z) / (best.d || 1), shift = (b.widthM - a.widthM) / 4;
+      const top = Math.min(sp.top, topB), mx = (sp.x + best.x) / 2 + vx * shift, mz = (sp.z + best.z) / 2 + vz * shift;
       const pedestals = [...(merged.pedestals ?? [])];
       if (sp.top - top > 0.05) pedestals.push({ x: sp.x, z: sp.z, y0: top, y1: sp.top });
       if (topB - top > 0.05) pedestals.push({ x: best.x, z: best.z, y0: top, y1: topB });

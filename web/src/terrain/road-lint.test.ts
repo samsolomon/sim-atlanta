@@ -45,10 +45,13 @@ describe('road lint', () => {
     stacked.add(mesh('Decks and embedded rails', [quad(-5, 15, 0, 10, 0, ROAD), quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, -5, 15, 12, ROAD)]));
     const low = roadLint(stacked, [board], { bridges: [bridge('middle')] }).bridges![0];
     expect(low.clearanceM).toBeCloseTo(4, 1);
-    // No road under it, only the terrain: the crossing passes over, so nothing is read.
+    // No road tread under it and the crossing is a deck passing over: nothing is read.
     const over = new THREE.Group();
     over.add(mesh('Decks and embedded rails', [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, -5, 15, 12, ROAD)]));
-    expect(roadLint(over, [board], { bridges: [bridge('lower')] }).bridges![0].clearanceM).toBeNull();
+    const deckOver = { ...bridge('lower'), crossings: [{ x: 5, z: 5, spanM: 10, deck: true }] };
+    expect(roadLint(over, [board], { bridges: [deckOver] }).bridges![0].clearanceM).toBeNull();
+    // A road at grade on the terrain under it is still read, whatever passes over (Codex, round 2).
+    expect(roadLint(over, [board], { bridges: [bridge('at grade')] }).bridges![0].clearanceM).toBeCloseTo(4, 1);
   });
 
   it('ignores meshes that are not road structures, and allows surveyed overlays', () => {

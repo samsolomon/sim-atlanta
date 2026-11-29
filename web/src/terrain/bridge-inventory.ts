@@ -18,6 +18,8 @@ export interface UnderRoad {
   pts: P2[];
   /** Half the carriageway's drawn width, metres. */
   half: number;
+  /** The under-road is itself a deck there (it may pass over the bridge, not under it). */
+  deck?: boolean;
 }
 
 /** A run of an over-structure on one board. */
@@ -37,6 +39,8 @@ export interface Crossing {
   spanM: number;
   /** The deck axis's bearing there, degrees clockwise from north (scene -z). */
   bearingDeg: number;
+  /** The under-road is a deck there. */
+  deck: boolean;
 }
 
 export interface BridgeEntry {
@@ -68,6 +72,7 @@ function ribbonHalf(r: Ribbon) {
 export function underRoads(boardRoads: TransportRun[][]): UnderRoad[] {
   const out: UnderRoad[] = ribbons.filter(r => r.kind !== 'tunnel').map(r => ({
     id: `ribbon:${r.id}`, road: r.pts.every(p => p[1] < CONNECTOR_NORTH_Z) ? 'north' : 'connector', pts: r.pts, half: ribbonHalf(r),
+    deck: r.kind === 'bridge',
   }));
   const seen = new Set<string>();
   for (const roads of boardRoads)
@@ -78,7 +83,7 @@ export function underRoads(boardRoads: TransportRun[][]): UnderRoad[] {
       const key = run.pts.map(p => p.join(',')).join(';');
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: `i20:${run.pts[0].map(Math.round).join(',')}`, road: 'i20', pts: run.pts, half: 7 });
+      out.push({ id: `i20:${run.pts[0].map(Math.round).join(',')}`, road: 'i20', pts: run.pts, half: 7, deck: run.kind === 'bridge' });
     }
   return out;
 }
@@ -108,7 +113,7 @@ export function crossingsOf(pts: P2[], unders: UnderRoad[]): Crossing[] {
         if (angle < MIN_CROSSING_DEG) continue;
         const sin = Math.sin(angle * Math.PI / 180);
         const bearing = (Math.atan2(hit.r[0], -hit.r[1]) * 180 / Math.PI + 360) % 360;
-        out.push({ x: hit.p[0], z: hit.p[1], under: u.id, road: u.road, skewDeg: 90 - angle, spanM: 2 * u.half / sin, bearingDeg: bearing });
+        out.push({ x: hit.p[0], z: hit.p[1], under: u.id, road: u.road, skewDeg: 90 - angle, spanM: 2 * u.half / sin, bearingDeg: bearing, deck: !!u.deck });
       }
   return out;
 }
@@ -258,7 +263,7 @@ export function lintBridges(built: Built[]) {
       id: b.id, board: b.board,
       levelAt: (x: number, z: number) => { for (const r of decks) { const y = t.deckAt(x, z, r); if (y !== null) return y; } return null; },
       box: { minX: Math.min(...xs) - 20, maxX: Math.max(...xs) + 20, minZ: Math.min(...zs) - 20, maxZ: Math.max(...zs) + 20 },
-      crossings: b.crossings.map(c => ({ x: c.x, z: c.z, spanM: c.spanM })),
+      crossings: b.crossings.map(c => ({ x: c.x, z: c.z, spanM: c.spanM, deck: c.deck })),
       depthM: Math.max(...decks.map(r => DEPTH[t.source(r)] ?? 0.95)),
       sagM: +Math.max(0, ...profiles.map(p => sagOf(p.map(q => q.y)))).toFixed(2),
       gradeBreakPct: +Math.max(0, ...profiles.map(gradeBreakOf)).toFixed(1),

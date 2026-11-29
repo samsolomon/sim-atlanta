@@ -58,7 +58,7 @@ export interface LintBridge {
   /** Plan box that holds the bridge's runs. */
   box: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Where it crosses each under-road, with the under-road's width along the deck axis. */
-  crossings: { x: number; z: number; spanM: number }[];
+  crossings: { x: number; z: number; spanM: number; deck?: boolean }[];
   /** Structural depth under the tread, metres (deck thickness by drawing path). */
   depthM: number;
   /** Profile and plan checks from the drawn heights along the axis (bridge-inventory.ts). */
@@ -515,7 +515,8 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         if (level !== null) own.set(key(i, j), level);
       }
     // Clearance is read over the under-road's middle, clear of the abutments' rising ground.
-    const near = (x: number, z: number) => br.crossings.some(q => Math.hypot(q.x - x, q.z - z) <= Math.min(4, q.spanM / 2));
+    const within = (x: number, z: number) => br.crossings.filter(q => Math.hypot(q.x - x, q.z - z) <= Math.min(4, q.spanM / 2));
+    const near = (x: number, z: number) => within(x, z).length > 0;
     for (const [k, y] of own) {
       const [i, j] = unkey(k), x = i * cell, z = j * cell;
       c.treadM2 += area;
@@ -528,10 +529,10 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       // The deck body reaching a road tread under it (the terrain at an abutment is a landing).
       if (below !== undefined && y - below < br.depthM) c.buriedM2 += area;
       const under = Math.max(below ?? -Infinity, g ?? -Infinity);
-      // Where the crossing road is a deck passing over this one (I-20's long link over two flyovers)
-      // and no road tread runs under this deck, the terrain below is not an under-road: no clearance
-      // to read. A road tread under it is still read, whatever passes overhead.
-      const overhead = below === undefined && (treads.get(k) ?? []).some(q => q.y > y + 0.3);
+      // Where every crossing road here is a deck, one passes over this one (I-20's long link over two
+      // flyovers) and no road tread runs under this deck, the terrain below is not an under-road: no
+      // clearance to read. A road tread under it, or a road at grade crossing here, is still read.
+      const overhead = below === undefined && within(x, z).every(q => q.deck) && (treads.get(k) ?? []).some(q => q.y > y + 0.3);
       if (under > -Infinity && near(x, z) && !overhead && y - br.depthM - under < (c.clearanceM ?? Infinity)) {
         c.clearanceM = y - br.depthM - under;
         // Where the least clearance is read, and over what (a tread or the terrain).
