@@ -808,11 +808,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     if (ribbon && (climbing.inner || climbing.outer)) climbingRibbons.add(ribbon);
     if (import.meta.env.DEV && (climbing.inner || climbing.outer)) ((globalThis as { __zoneClimbing?: unknown[] }).__zoneClimbing ??= []).push({ board: String((city as { name?: string }).name), ribbon: ribbon?.key, at: start, climbing });
-    function zoneOffset(x: number, z: number, y: number): { dy: number; w: number } | null {
+    function zoneOffset(x: number, z: number, y: number, evenClimbing = false): { dy: number; w: number } | null {
       if (!ribbon || !profile) return null;
       const sr = alongOn(ribbon, [x, z]).s;
       for (const edge of ['inner', 'outer'] as const) {
-        if (climbing[edge] || !zones[edge].length || ribbon.rows.every(q => q.joined?.[edge] !== 'none')) continue;
+        if ((climbing[edge] && !evenClimbing) || !zones[edge].length || ribbon.rows.every(q => q.joined?.[edge] !== 'none')) continue;
         const lo = Math.min(...zones[edge]), hi = Math.max(...zones[edge]);
         const d = sr < lo ? lo - sr : sr > hi ? sr - hi : 0;
         const w = Math.max(0, 1 - d / ZONE_FADE_M);
@@ -867,7 +867,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     };
     /** A shared edge in a zone with a real grade separation keeps its wall (listed as an exception). */
     const zoneApart = (x: number, z: number, y: number) => {
-      const o = zoneOffset(x, z, y);
+      // Judged whether or not the zone is followed: a climbing zone can still be a grade separation.
+      const o = zoneOffset(x, z, y, true);
       return !!o && o.w >= 1 && Math.abs(o.dy) >= ZONE_SEPARATION_M;
     };
     // Lifts at this deck's two ends that close a lip with a profiled deck sharing that end node.

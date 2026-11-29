@@ -27,7 +27,8 @@
     "bridgeUnsupported": 1,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 4
+    "bridgeKinked": 4,
+    "zoneBarrierM": 0
    },
    "king": {
     "treadM2": 0,
@@ -53,7 +54,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "north-band": {
     "treadM2": 9256,
@@ -79,7 +81,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 3
+    "bridgeKinked": 3,
+    "zoneBarrierM": 0
    },
    "north-corner": {
     "treadM2": 10805,
@@ -105,7 +108,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 2,
-    "bridgeKinked": 4
+    "bridgeKinked": 4,
+    "zoneBarrierM": 0
    },
    "south-band": {
     "treadM2": 44303,
@@ -131,7 +135,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2
+    "bridgeKinked": 2,
+    "zoneBarrierM": 0
    },
    "south-corner": {
     "treadM2": 0,
@@ -157,7 +162,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "auburn": {
     "treadM2": 45588,
@@ -183,7 +189,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2
+    "bridgeKinked": 2,
+    "zoneBarrierM": 28
    },
    "midtown-south": {
     "treadM2": 3875,
@@ -209,7 +216,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "midtown-central": {
     "treadM2": 8312,
@@ -235,7 +243,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "midtown-upper": {
     "treadM2": 5146,
@@ -261,7 +270,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "brookwood-south": {
     "treadM2": 22528,
@@ -287,7 +297,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 1
+    "bridgeKinked": 1,
+    "zoneBarrierM": 0
    },
    "brookwood-station": {
     "treadM2": 28726,
@@ -313,7 +324,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "r16": {
     "treadM2": 22664,
@@ -339,7 +351,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    }
   }
  },
@@ -370,7 +383,8 @@
     "bridgeUnsupported": 1,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 4
+    "bridgeKinked": 4,
+    "zoneBarrierM": 0
    },
    "king": {
     "treadM2": 0,
@@ -396,7 +410,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "south-band": {
     "treadM2": 44303,
@@ -422,7 +437,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2
+    "bridgeKinked": 2,
+    "zoneBarrierM": 0
    },
    "south-corner": {
     "treadM2": 0,
@@ -448,7 +464,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "north-band": {
     "treadM2": 9256,
@@ -474,7 +491,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 3
+    "bridgeKinked": 3,
+    "zoneBarrierM": 0
    },
    "north-corner": {
     "treadM2": 10805,
@@ -500,7 +518,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 2,
-    "bridgeKinked": 4
+    "bridgeKinked": 4,
+    "zoneBarrierM": 0
    },
    "auburn": {
     "treadM2": 45588,
@@ -526,7 +545,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2
+    "bridgeKinked": 2,
+    "zoneBarrierM": 28
    },
    "midtown-south": {
     "treadM2": 3875,
@@ -552,7 +572,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "midtown-central": {
     "treadM2": 8312,
@@ -578,7 +599,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "midtown-upper": {
     "treadM2": 5146,
@@ -604,7 +626,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "brookwood-south": {
     "treadM2": 22528,
@@ -630,7 +653,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 1
+    "bridgeKinked": 1,
+    "zoneBarrierM": 0
    },
    "brookwood-station": {
     "treadM2": 28726,
@@ -656,7 +680,8 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    },
    "r16": {
     "treadM2": 22664,
@@ -682,9 +707,10 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0
+    "bridgeKinked": 0,
+    "zoneBarrierM": 0
    }
   }
  },
- "_exceptions": "2026-11-28, coordinator-approved: north-corner bridgeLipM +2 and auburn stackedRoadM2 +2 (both tiers) from lane tapers on decks (Sam's S3). Each is a taper-joint corner where a widened, descending piece meets its neighbour sub-3 cm off level or touches its shoulder; there is no visible step. City-wide totals are flat."
+ "_exceptions": "2026-11-28, coordinator-approved: north-corner bridgeLipM +2 and auburn stackedRoadM2 +2 (both tiers) from lane tapers on decks (Sam's S3). Each is a taper-joint corner where a widened, descending piece meets its neighbour sub-3 cm off level or touches its shoulder; there is no visible step. City-wide totals are flat. zoneBarrierM (road kit 2b, 2026-11-29): 0 on every board but Sweet Auburn, 28 m at three diverges (1204,-423), (1204,-433), (1250,-494) where an owner deck's wall still stands beside a joined sibling; a ratchet, to come down."
 }
