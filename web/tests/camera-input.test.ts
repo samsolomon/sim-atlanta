@@ -42,7 +42,7 @@ it.skipIf(!chrome || !staged)('tells sliced builds about every camera input, and
     };
     const age = 'performance.now() - window.__sliceInput.inputAt';
     await send('Page.enable');
-    await send('Page.navigate', { url: server.resolvedUrls!.local[0] + '?view=city&q=low&t=2026-11-20T14:00:00-05:00&speed=0' });
+    await send('Page.navigate', { url: server.resolvedUrls!.local[0] + '?view=city&q=low&t=2026-11-20T14:00:00-05:00&speed=0&open=bofa' });
     await until('City', '!!(window.__diorama && window.__sliceInput && window.__cityDev?.areas().size >= 5)', 90_000);
 
     const x = 550, y = 380;

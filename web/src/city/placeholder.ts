@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { decodePlaceholder, type PlaceholderAreaData } from './placeholder-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
+import type { FarBox } from './far-board';
 
 export const placeholderFile = 'scene/placeholder/board.bin.gz';
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
@@ -57,7 +58,9 @@ export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal): P
   }
 }
 
-interface Built { geometry: THREE.BufferGeometry; massEnd: number; groundEnd: number; skirtEnd: number }
+/** Index ranges, in draw order: skirt, ground, generic masses, then landmark masses (when the file
+ * says how many: `genericEnd` is then where they start, else null). */
+interface Built { geometry: THREE.BufferGeometry; massEnd: number; groundEnd: number; skirtEnd: number; genericEnd: number | null }
 
 /**
  * One area's geometry, in decimetres from (ox, 0, oz) (the mesh scales by 0.1). The index runs
@@ -72,11 +75,13 @@ interface Built { geometry: THREE.BufferGeometry; massEnd: number; groundEnd: nu
 export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.area.bottomY): Built {
   const { area, ground, ringN, y, xz, roof } = d;
   const { cols, rows, step } = area.ground;
+  // An area of masses alone (no ground or skirt): downtown's white far form, built at runtime.
+  const cells = cols > 1 && rows > 1 ? (cols - 1) * (rows - 1) : 0;
   const b = area.bounds;
   const dm = (v: number) => Math.round(v * 10);
   const gx = (c: number) => dm(Math.min(b.minX + c * step, b.maxX) - area.ox);
   const gz = (r: number) => dm(Math.min(b.minZ + r * step, b.maxZ) - area.oz);
-  const groundVerts = cols * rows, edge = 2 * (cols - 1) + 2 * (rows - 1);
+  const groundVerts = cells ? cols * rows : 0, edge = cells ? 2 * (cols - 1) + 2 * (rows - 1) : 0;
   let ringVerts = 0, roofTris = 0;
   for (let i = 0; i < ringN.length; i++) { ringVerts += ringN[i]; roofTris += ringN[i] - 2; }
   // Shared: ground, one bottom vertex per edge node, two per ring vertex. With normals: ground,
@@ -93,7 +98,7 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     if (nrm) { nrm[v * 3] = nx; nrm[v * 3 + 1] = ny; nrm[v * 3 + 2] = nz; }
     return v++;
   };
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+  if (cells) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     // Smooth ground normals from the grid's slopes (decimetres both ways).
     const h = (cc: number, rr: number) => ground[Math.min(rows - 1, Math.max(0, rr)) * cols + Math.min(cols - 1, Math.max(0, cc))];
     const dx = gx(Math.min(cols - 1, c + 1)) - gx(Math.max(0, c - 1)), dz = gz(Math.min(rows - 1, r + 1)) - gz(Math.max(0, r - 1));
@@ -103,11 +108,13 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   const bottom = dm(bottomY);
   // The perimeter, clockwise from above.
   const ring: number[] = [];
-  for (let c = 0; c < cols - 1; c++) ring.push(c);
-  for (let r = 0; r < rows - 1; r++) ring.push(r * cols + cols - 1);
-  for (let c = cols - 1; c > 0; c--) ring.push((rows - 1) * cols + c);
-  for (let r = rows - 1; r > 0; r--) ring.push(r * cols);
-  const indexCount = 3 * (2 * (cols - 1) * (rows - 1) + 2 * edge + roofTris + 2 * ringVerts);
+  if (cells) for (let c = 0; c < cols - 1; c++) ring.push(c);
+  if (cells) {
+    for (let r = 0; r < rows - 1; r++) ring.push(r * cols + cols - 1);
+    for (let c = cols - 1; c > 0; c--) ring.push((rows - 1) * cols + c);
+    for (let r = rows - 1; r > 0; r--) ring.push(r * cols);
+  }
+  const indexCount = 3 * (2 * cells + 2 * edge + roofTris + 2 * ringVerts);
   const index = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
   let k = 0;
   const tri = (a: number, b2: number, c: number) => { index[k++] = a; index[k++] = b2; index[k++] = c; };
@@ -133,11 +140,11 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   }
   const skirtEnd = k;
   // Ground cells, in a stable shuffled order.
-  const cells = Array.from({ length: (cols - 1) * (rows - 1) }, (_, i) => i);
+  const order = Array.from({ length: cells }, (_, i) => i);
   let s = 0x9e3779b9 ^ area.id.length;
   const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-  for (const cell of cells) {
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  for (const cell of order) {
     const r = Math.floor(cell / (cols - 1)), c = cell % (cols - 1);
     const p00 = r * cols + c, p10 = p00 + 1, p01 = p00 + cols, p11 = p01 + 1;
     tri(p00, p01, p11); tri(p00, p11, p10);
@@ -145,7 +152,11 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   const groundEnd = k;
   // Masses: walls and a roof each, no floor. Rings run counter-clockwise from above.
   let at = 0, rt = 0;
+  // The landmark masses come last in the file (when it counts them): where they start.
+  const firstLandmark = area.landmarks === undefined ? -1 : ringN.length - area.landmarks;
+  let genericEnd: number | null = null;
   for (let i = 0; i < ringN.length; i++) {
+    if (i === firstLandmark) genericEnd = k;
     const n = ringN[i], y0 = y[i * 2], y1 = y[i * 2 + 1];
     const X = (j: number) => xz[(at + (j % n)) * 2], Z = (j: number) => xz[(at + (j % n)) * 2 + 1];
     let top: number;
@@ -171,7 +182,8 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  return { geometry, skirtEnd, groundEnd, massEnd: k };
+  if (firstLandmark === ringN.length) genericEnd = k;
+  return { geometry, skirtEnd, groundEnd, massEnd: k, genericEnd };
 }
 
 /**
@@ -190,8 +202,61 @@ export function placeholderMaterial(flat = false) {
   return material;
 }
 
-/** A dissolve out (into the mounted area) or in (a placeholder arriving after the first frame). */
-type Fade = { start: number | null; in: boolean };
+/**
+ * What an area's white shows: `full` (not loaded: ground, skirt and every mass), `far` (loaded and
+ * beyond the far switch: the generic masses alone, standing in for its buildings and houses;
+ * landmarks keep their own far forms, in colour) or `hidden`.
+ */
+type State = 'full' | 'far' | 'hidden';
+/** A dissolve from the range drawn when it started to the state's. `classic` is the loading
+ * profile (masses, then ground, then skirt), between `full` and `hidden`. */
+type Fade = { start: number | null; to: State; from: [number, number]; classic: 'in' | 'out' | null; done?: () => void };
+type Entry = { mesh: THREE.Mesh; built: Built; state: State; range: [number, number] };
+
+/** A box (or its footprint ring, when it has one of up to 40 vertices) as a counter-clockwise ring
+ * seen from above, in scene metres. */
+function farRing(b: FarBox): [number, number][] {
+  if (b.ring && b.ring.length >= 6 && b.ring.length <= 80) {
+    const ring: [number, number][] = [];
+    for (let i = 0; i < b.ring.length; i += 2) ring.push([b.ring[i], b.ring[i + 1]]);
+    return ring;
+  }
+  const { cx, cz, ux, uz, hx, hz } = b;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sv]) => [cx + su * hx * ux - sv * hz * uz, cz + su * hx * uz + sv * hz * ux]);
+}
+
+/**
+ * White masses from far-board boxes, for an area the file doesn't cover (downtown, which is built
+ * before any frame): masses alone, no ground or skirt, all generic. Same layout as the file's, so
+ * buildArea draws it the same way.
+ */
+export function areaFromBoxes(id: string, boxes: readonly FarBox[], bounds: PlaceholderAreaData['area']['bounds']): PlaceholderAreaData {
+  const ox = Math.round((bounds.minX + bounds.maxX) / 2), oz = Math.round((bounds.minZ + bounds.maxZ) / 2);
+  const dm = (v: number) => Math.max(-32768, Math.min(32767, Math.round(v * 10)));
+  const ringN: number[] = [], y: number[] = [], xz: number[] = [], roof: number[] = [];
+  for (const b of boxes) {
+    if (b.y1 - b.y0 < 1) continue;
+    let ring = farRing(b).map(([x, z]) => [dm(x - ox), dm(z - oz)] as [number, number]);
+    // Counter-clockwise seen from above (+y), as the bake stores them: signed area over (x, z) negative.
+    let a2 = 0;
+    for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; a2 += ring[i][0] * ring[j][1] - ring[j][0] * ring[i][1]; }
+    if (Math.abs(a2) < 200) continue;
+    if (a2 > 0) ring = ring.reverse();
+    const tris = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []);
+    ringN.push(ring.length);
+    y.push(dm(b.y0), dm(b.y1));
+    for (const [x, z] of ring) xz.push(x, z);
+    for (let t = 0; t < ring.length - 2; t++) {
+      const [p, q, r] = tris[t] ?? tris[0] ?? [0, 1, 2];
+      const ex = ring[q][0] - ring[p][0], ez = ring[q][1] - ring[p][1], fx = ring[r][0] - ring[p][0], fz = ring[r][1] - ring[p][1];
+      roof.push(...(ez * fx - ex * fz > 0 ? [p, q, r] : [p, r, q]));
+    }
+  }
+  return {
+    area: { id, ox, oz, bounds, bottomY: 0, ground: { step: 40, cols: 0, rows: 0 }, buildings: ringN.length, ringVerts: xz.length / 2, roofTris: roof.length / 3, landmarks: 0 },
+    ground: new Int16Array(0), ringN: Uint8Array.from(ringN), y: Int16Array.from(y), xz: Int16Array.from(xz), roof: Uint8Array.from(roof),
+  };
+}
 
 export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMotion: boolean; flat?: boolean;
   /** Called when an area's placeholder appears or disappears (shadow maps that cache it). */
@@ -204,10 +269,10 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   group.userData.perf = 'placeholder';
   const material = placeholderMaterial(o.flat);
   const day = material.color.clone();
-  const meshes = new Map<string, { mesh: THREE.Mesh; built: Built }>();
-  const bounds = new Map(areas.map(d => [d.area.id, d.area.bounds]));
+  const meshes = new Map<string, Entry>();
+  const bounds = new Map<string, PlaceholderAreaData['area']['bounds']>();
   const fades = new Map<string, Fade>();
-  for (const d of areas) {
+  const add = (d: PlaceholderAreaData) => {
     const built = buildArea(d, !o.flat, o.bottomY);
     const mesh = new THREE.Mesh(built.geometry, material);
     mesh.name = 'placeholder ' + d.area.id;
@@ -221,79 +286,118 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     // Never picked: three raycasts hidden meshes too, and the placeholder is not the board.
     mesh.raycast = () => {};
     group.add(mesh);
-    meshes.set(d.area.id, { mesh, built });
-  }
-  const full = (e: { mesh: THREE.Mesh; built: Built }) => e.mesh.geometry.setDrawRange(0, e.built.massEnd);
+    const e: Entry = { mesh, built, state: 'full', range: [0, built.massEnd] };
+    meshes.set(d.area.id, e);
+    bounds.set(d.area.id, d.area.bounds);
+    return e;
+  };
+  for (const d of areas) add(d);
+  /** The index range a state draws. */
+  const rangeOf = (b: Built, s: State): [number, number] => s === 'full' ? [0, b.massEnd] : s === 'far' ? [b.groundEnd, b.genericEnd ?? b.groundEnd] : [b.groundEnd, b.groundEnd];
+  /** Draw [start, end) of the index, in whole triangles; hidden when empty. */
+  const draw = (e: Entry, start: number, end: number, keepVisible = false) => {
+    const s0 = Math.floor(start / 3 + 1e-6) * 3, e0 = Math.max(s0, Math.ceil(end / 3 - 1e-6) * 3);
+    e.range = [s0, e0];
+    e.mesh.geometry.setDrawRange(s0, e0 - s0);
+    const visible = keepVisible || e0 > s0;
+    if (visible !== e.mesh.visible) o.changed?.();
+    e.mesh.visible = visible;
+  };
+  /** Settle an area in a state at once. */
+  const settle = (id: string, e: Entry, s: State) => {
+    fades.delete(id);
+    e.state = s;
+    const [a, b] = rangeOf(e.built, s);
+    draw(e, a, b);
+    e.mesh.userData.fading = false;
+  };
+  /** Dissolve an area to a state, from whatever it draws now. */
+  const fadeTo = (id: string, e: Entry, to: State, done?: () => void) => {
+    if (o.reducedMotion) { settle(id, e, to); done?.(); return; }
+    const from: [number, number] = e.mesh.visible ? [...e.range] : rangeOf(e.built, 'hidden');
+    const was = fades.has(id) ? null : e.state;
+    // The loading dissolve (its own profile) only between a settled full and hidden.
+    const classic = was === 'full' && to === 'hidden' ? 'out' : was === 'hidden' && to === 'full' ? 'in' : null;
+    // Shown from the start, drawing nothing yet: it counts as white for the ink.
+    if (classic === 'in') draw(e, 0, 0, true);
+    e.state = to;
+    fades.set(id, { start: null, to, from, classic, done });
+    e.mesh.userData.fading = true;
+  };
   return {
     group,
     material,
     /** The areas the file covers. */
     get ids() { return [...meshes.keys()]; },
     /** Show an area's placeholder whole (at boot, or when an area unloads). */
-    show(id: string) {
-      const e = meshes.get(id);
-      if (!e) return;
-      fades.delete(id);
-      full(e);
-      if (!e.mesh.visible) o.changed?.();
-      e.mesh.visible = true;
-      e.mesh.userData.fading = false;
-    },
+    show(id: string) { const e = meshes.get(id); if (e) settle(id, e, 'full'); },
     /** Hide at once (the area is on screen already). */
-    hide(id: string) {
-      const e = meshes.get(id);
-      if (!e) return;
-      fades.delete(id);
-      if (e.mesh.visible) o.changed?.();
-      e.mesh.visible = false;
-      e.mesh.userData.fading = false;
-    },
+    hide(id: string) { const e = meshes.get(id); if (e) settle(id, e, 'hidden'); },
     /** The area has mounted under it: dissolve, starting on the next frame drawn. */
     reveal(id: string) {
       const e = meshes.get(id);
-      if (!e || !e.mesh.visible) return;
-      if (o.reducedMotion) { this.hide(id); return; }
-      fades.set(id, { start: null, in: false });
-      e.mesh.userData.fading = true;
+      if (!e || !e.mesh.visible || e.state === 'hidden') return;
+      fadeTo(id, e, 'hidden');
     },
     /** Show an area's placeholder by dissolving it in (the file arrived after the first frame). */
     appear(id: string) {
       const e = meshes.get(id);
       if (!e) return;
-      if (o.reducedMotion) { this.show(id); return; }
-      e.mesh.geometry.setDrawRange(0, 0);
-      if (!e.mesh.visible) o.changed?.();
-      e.mesh.visible = true;
-      fades.set(id, { start: null, in: true });
-      e.mesh.userData.fading = true;
+      if (o.reducedMotion) { settle(id, e, 'full'); return; }
+      settle(id, e, 'hidden');
+      fadeTo(id, e, 'full');
+    },
+    /** Whether an area's white can stand in as its far form (the file says which masses are landmarks). */
+    canFar(id: string) { return meshes.get(id)?.built.genericEnd != null; },
+    /**
+     * White as the far form of a loaded area: dissolve its generic masses in over its buildings
+     * (`done` when they cover them), or out again. Landmarks and ground are never drawn white here.
+     */
+    far(id: string, on: boolean, done?: () => void) {
+      const e = meshes.get(id);
+      if (!e || e.built.genericEnd == null) return;
+      if (on) fadeTo(id, e, 'far', done); else if (e.state !== 'hidden' || fades.has(id)) fadeTo(id, e, 'hidden');
+    },
+    /** Add white masses for an area the file doesn't cover (areaFromBoxes), hidden. Replaces any. */
+    addArea(d: PlaceholderAreaData) {
+      const old = meshes.get(d.area.id);
+      if (old) { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); fades.delete(d.area.id); }
+      const e = add(d);
+      settle(d.area.id, e, 'hidden');
+      return e.mesh;
     },
     /** Per frame: advance the dissolves. */
     update(now: number) {
       for (const [id, f] of fades) {
         const e = meshes.get(id)!;
         f.start ??= now;
-        const pinned = pinnedFade && (pinnedFade.id === null || pinnedFade.id === id) ? pinnedFade.p : null;
-        const t = (f.in ? null : pinned) ?? Math.min(1, (now - f.start) / WHITE_FADE_MS);
-        if (f.in) {
-          // In index order: the skirt, then the ground, then the masses.
-          if (t >= 1) { this.show(id); continue; }
-          e.mesh.geometry.setDrawRange(0, Math.floor(e.built.massEnd * easeInOut(t) / 3) * 3);
-          continue;
-        }
-        if (t >= 1) { this.hide(id); continue; }
+        const pinned = f.classic !== 'in' && f.to !== 'full' && pinnedFade && (pinnedFade.id === null || pinnedFade.id === id) ? pinnedFade.p : null;
+        const t = pinned ?? Math.min(1, (now - f.start) / WHITE_FADE_MS);
+        if (t >= 1) { const done = f.done; settle(id, e, f.to); done?.(); continue; }
         const p = easeInOut(t), { skirtEnd, groundEnd, massEnd } = e.built;
-        // Masses go first, in their shuffled order, then the ground cells, then the skirt.
-        const count = p < MASS_SHARE
-          ? groundEnd + (massEnd - groundEnd) * (1 - p / MASS_SHARE)
-          : skirtEnd + (groundEnd - skirtEnd) * (1 - (p - MASS_SHARE) / (1 - MASS_SHARE)) * (p < 0.97 ? 1 : 0);
-        e.mesh.geometry.setDrawRange(0, Math.ceil(count / 3 - 1e-6) * 3);
+        if (f.classic === 'in') {
+          // In index order: the skirt, then the ground, then the masses.
+          draw(e, 0, massEnd * p, true);
+        } else if (f.classic === 'out') {
+          // Masses go first, in their shuffled order, then the ground cells, then the skirt.
+          const count = p < MASS_SHARE
+            ? groundEnd + (massEnd - groundEnd) * (1 - p / MASS_SHARE)
+            : skirtEnd + (groundEnd - skirtEnd) * (1 - (p - MASS_SHARE) / (1 - MASS_SHARE)) * (p < 0.97 ? 1 : 0);
+          draw(e, 0, count);
+        } else {
+          // Toward or away from the far form: both ends of the range move, so masses (shuffled)
+          // and ground cells leave or arrive one at a time; full to far drops the landmarks and
+          // the ground together.
+          const [a1, b1] = rangeOf(e.built, f.to);
+          draw(e, f.from[0] + (a1 - f.from[0]) * p, f.from[1] + (b1 - f.from[1]) * p);
+        }
       }
     },
     /** Whether a dissolve is running (the caller keeps drawing frames). */
     get fading() { return fades.size > 0; },
     /** The masses alone (the opening's map mode draws white buildings over the 2D map). */
     massesOnly(on: boolean) {
-      for (const [id, e] of meshes) if (!fades.has(id)) e.mesh.geometry.setDrawRange(on ? e.built.groundEnd : 0, on ? e.built.massEnd - e.built.groundEnd : e.built.massEnd);
+      for (const [id, e] of meshes) if (!fades.has(id) && e.state === 'full') draw(e, on ? e.built.groundEnd : 0, e.built.massEnd);
     },
     /** City's darkness (0 day, 1 night): white by day, a lifted night blue by night. */
     setNight(night: number) {
@@ -301,14 +405,15 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
       material.emissive.copy(NIGHT_EMISSIVE).multiplyScalar(night);
     },
     /**
-     * The areas drawn whole in white now, as minX, minZ, maxX, maxZ per area, for the ink pass's
-     * cream night lines. A dissolving area is left out: the coloured buildings arriving there take
-     * the city's own ink at once. Writes into `out` and returns the count.
+     * The areas drawn white now, as minX, minZ, maxX, maxZ per area, for the ink pass's cream night
+     * lines: whole (not loaded) or as the far form. An area dissolving away is left out: the
+     * coloured buildings arriving there take the city's own ink at once. Writes into `out` and
+     * returns the count.
      */
     rects(out: Float32Array) {
       let n = 0;
       for (const [id, e] of meshes) {
-        if (!e.mesh.visible || (fades.has(id) && !fades.get(id)!.in) || n * 4 >= out.length) continue;
+        if (!e.mesh.visible || e.state === 'hidden' || n * 4 >= out.length) continue;
         const b = bounds.get(id)!;
         out.set([b.minX, b.minZ, b.maxX, b.maxZ], n++ * 4);
       }

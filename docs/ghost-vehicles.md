@@ -69,3 +69,71 @@ ink's 4.2 km fade (the default far view) or with `?perf&nopass=ink`.
 - The North Line in Midtown and the Brookwood cars have no tunnel ghosts. They x-ray when selected
   while drawn, but a North Line train that its own portal has dropped isn't ghosted.
 - Ghosts show through buildings in front of a tunnel as well as the ground. That is the x-ray reading.
+
+## Ghost platforms (2026-11-28)
+
+Sam: no cutaway (he pictured a soft fade around the train, not a cut; #740 is closed and its branch
+kept). Instead, stations get platforms in the same outline look.
+
+- **Which stations.** The below-grade stations on the board from
+  [`underground-stations.json`](underground-stations.json), in
+  `web/src/city/fixtures/underground-stations.json` (a compact copy that a test re-derives). This PR
+  covers the stations the downtown ghosts already reach: Five Points (both levels: a centre island
+  and side platforms on each), Peachtree Center (island, 36.6 m deep) and SEC District (island). The
+  North Line stations (Civic Center, North Avenue and Midtown, all side platforms, and Arts Center)
+  need North Line tunnel ghosts first (next PR).
+- **When.** A station's platforms show when a ghost train's track window reaches them, and with the
+  selected train's (its x-ray has a window). Not in the default view (ink is off at 5.5 km).
+- **Depth (estimated).** A ghost's track descends gradually from each mouth to the platform level
+  (`ghostProfile`), stays level along the platform, and never rises above City's profile. It is held
+  at the drawn height for a car length inside every mouth, so a straddling car's ghost half keeps the
+  drawn car's pose. A tunnel with no station of known depth keeps its profile exactly.
+- **Island spacing.** At an island station the two ghost tracks part to the mapped spacing (at least
+  7.4 m: a car each side of the island), easing over 80 m beyond the platform ends. This also happens
+  only in tunnel, after the held car length.
+- **Berths.** Where the GTFS stop lies apart from the mapped platform (Peachtree Center's is about
+  150 m south), a timetable train calling there is drawn inside the platform, as at King Memorial.
+  The easing reach is at least twice the shift, so the drawn train never moves backward. Live trains
+  are drawn as reported.
+- **Codes.** The table widened to k/64. Each depth class has a train code and its platform one above
+  it, so a train is outlined on its own platform and a shallower level covers a deeper one. A
+  platform takes one code, from its depth at the centre.
+- **Cost.** One more draw (an instanced box batch of 6 m segments), 0 programs. Ghosts now skip
+  trains out of view (their window's reach included); the selected train keeps its x-ray.
+- **Truth.** Layout and depth are ambient, with no on-screen tier. Key and About say they're estimated.
+- **Switch.** `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated
+  depth.
+
+## North Line tunnel ghosts (PR B, 2026-11-28)
+
+City draws the North Line only where it's open, by its portal near Brookwood, and drops cars past
+the mouth (`midtown-marta-rail.ts`). PR B gives CityTrains a ghost-only alignment for the tunnel
+under Midtown (`north-ghost.ts`), from downtown's train edge (z = −1300) to the portal (z ≈ −5145), so
+its trains ghost as everywhere else, with their track windows and the four stations' platforms:
+Civic Center, North Avenue and Midtown (side platforms) and Arts Center (island).
+
+- **Centreline.** The longest Red Line GTFS path's shape, from the first to the last point beside a
+  mapped North Line tunnel way (`inMappedTunnel`, the same claim follow makes).
+- **Ghost-only.** Hidden end to end, and CityTrains never draws a car or track on it
+  (`ghostOnly`). Its trains are placed out to the square board's extent. The ghosts there clip to
+  four board-wide planes (still the bus program's plane count). Batches are kept per clip set, so a
+  batch made at boot with downtown's edges never clips them.
+- **Depth (estimated).** None of these stations has a sourced depth, so the track runs at the
+  schematic layer −2 depth (16 m) under the ground. It eases up to 6 m over 150 m at each end of the
+  tunnel, so it meets downtown's tunnel and the drawn track by the portal without a step. The ground
+  comes from the white placeholder's baked grids, which cover every area, loaded or not.
+- **Seam.** Where downtown's tunnel meets this one at z = −1300, a consist's cars beyond its own
+  alignment's end aren't ghosted until it crosses, a few seconds at line speed.
+- **Switch.** `?perf&northghost=off` (also in dev).
+
+## Whole underground routes (Sam, 2026-11-28, replaces the track window)
+
+When a train on a line is ghosted, that line's whole underground route draws as ghost track: both
+tracks along every hidden span of each alignment its trains run on, portal to portal, with all the
+stations' ghost platforms. A route's alignments come from its GTFS shapes (located every 40 m, once per route per
+40 m cell, about 1,300 lookups whenever the tracks change), so Red's route spans downtown's
+north-south tunnel and the North Line under Midtown even when no Red train is on one of them. Dashes (every 10 m) fade
+with distance from the camera, not from the train: a step fainter every 300 m past 400 m. The selected
+train's route draws a step stronger. Dash matrices are built once per alignment. Codes are recomputed
+only when the camera moves to another 40 m cell, so a moving train changes nothing. Same batches, no
+new calls. Default views are unchanged (ghosts build only while ink runs).

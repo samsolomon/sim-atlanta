@@ -1,0 +1,186 @@
+[
+ {
+  "slug": "five-points",
+  "name": "Five Points",
+  "level": "B1 upper: east-west",
+  "lines": [
+   "BLUE",
+   "GREEN"
+  ],
+  "layout": "combined",
+  "centre": [
+   -84.3915943,
+   33.7538884
+  ],
+  "bearing": 124.7,
+  "lengthM": 183,
+  "widthM": 17.2,
+  "depthM": 11.5,
+  "trackSpacingM": 8.7,
+  "stops": [
+   "marta:stop:908981",
+   "marta:stop:908990"
+  ]
+ },
+ {
+  "slug": "five-points",
+  "name": "Five Points",
+  "level": "B2 lower: north-south",
+  "lines": [
+   "RED",
+   "GOLD"
+  ],
+  "layout": "combined",
+  "centre": [
+   -84.3916863,
+   33.7537897
+  ],
+  "bearing": 34.0,
+  "lengthM": 183,
+  "widthM": 14.0,
+  "depthM": 17.5,
+  "trackSpacingM": 6.1,
+  "stops": [
+   "marta:stop:908986",
+   "marta:stop:908976"
+  ]
+ },
+ {
+  "slug": "peachtree-center",
+  "name": "Peachtree Center",
+  "level": "platform",
+  "lines": [
+   "RED",
+   "GOLD"
+  ],
+  "layout": "island",
+  "centre": [
+   -84.3875975,
+   33.7595176
+  ],
+  "bearing": 0.5,
+  "lengthM": 183,
+  "widthM": 6.0,
+  "depthM": 36.6,
+  "trackSpacingM": 7.7,
+  "stops": [
+   "marta:stop:908601",
+   "marta:stop:907842"
+  ]
+ },
+ {
+  "slug": "civic-center",
+  "name": "Civic Center",
+  "level": "platform",
+  "lines": [
+   "RED",
+   "GOLD"
+  ],
+  "layout": "side",
+  "centre": [
+   -84.3875419,
+   33.7665094
+  ],
+  "bearing": 1.1,
+  "lengthM": 183,
+  "widthM": null,
+  "depthM": null,
+  "trackSpacingM": 4.9,
+  "stops": [
+   "marta:stop:908912",
+   "marta:stop:908911"
+  ]
+ },
+ {
+  "slug": "north-avenue",
+  "name": "North Avenue",
+  "level": "platform",
+  "lines": [
+   "RED",
+   "GOLD"
+  ],
+  "layout": "side",
+  "centre": [
+   -84.3869966,
+   33.7725988
+  ],
+  "bearing": 10.8,
+  "lengthM": 183,
+  "widthM": 5.4,
+  "depthM": null,
+  "trackSpacingM": 5.9,
+  "stops": [
+   "marta:stop:907914",
+   "marta:stop:907913"
+  ]
+ },
+ {
+  "slug": "midtown",
+  "name": "Midtown",
+  "level": "platform",
+  "lines": [
+   "RED",
+   "GOLD"
+  ],
+  "layout": "side",
+  "centre": [
+   -84.3863162,
+   33.7810411
+  ],
+  "bearing": 176.9,
+  "lengthM": 183,
+  "widthM": 11.2,
+  "depthM": null,
+  "trackSpacingM": 5.5,
+  "stops": [
+   "marta:stop:908375",
+   "marta:stop:908374"
+  ]
+ },
+ {
+  "slug": "arts-center",
+  "name": "Arts Center",
+  "level": "platform",
+  "lines": [
+   "RED",
+   "GOLD"
+  ],
+  "layout": "island",
+  "centre": [
+   -84.3873352,
+   33.7892221
+  ],
+  "bearing": 171.7,
+  "lengthM": 183,
+  "widthM": 8.8,
+  "depthM": null,
+  "trackSpacingM": 11.3,
+  "stops": [
+   "marta:stop:906369",
+   "marta:stop:906370"
+  ]
+ },
+ {
+  "slug": "sec-district",
+  "name": "SEC District",
+  "level": "platform",
+  "lines": [
+   "BLUE",
+   "GREEN"
+  ],
+  "layout": "island",
+  "centre": [
+   -84.3977084,
+   33.7562142
+  ],
+  "bearing": 100.6,
+  "lengthM": 183,
+  "widthM": 12.8,
+  "depthM": null,
+  "trackSpacingM": 17.2,
+  "stops": [
+   "marta:stop:908435",
+   "marta:stop:908694"
+  ]
+ }
+]

@@ -1,3 +1,4 @@
+import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
@@ -23,7 +24,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Atmosphere } from '../core/atmosphere';
-import type { GroundCamera } from '../core/camera';
+import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
 import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
@@ -47,7 +48,7 @@ import { World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { inConnectorLanes } from '../terrain/connector-paint';
-import { createDowntownTerrain, takeGroundLodChange } from '../terrain/model';
+import { createDowntownTerrain, takeGroundLodChange, type FarForm } from '../terrain/model';
 import { takeFarChange, updateFarForms } from '../terrain/far-form';
 import { underpassDrive } from './underpass-drive';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -79,6 +80,9 @@ import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
+import { stationBerths, type StationLevel } from './ghost-stations';
+import { northGhostAlignment, placeholderGround } from './north-ghost';
+import undergroundStations from './fixtures/underground-stations.json';
 import { xrayTarget } from './xray';
 import { MODE_COLOR } from '../map/layers';
 import { registerStationLine, stationTrack, type StationTrack } from './station-track';
@@ -178,7 +182,8 @@ const GLIDE_PER_60HZ_FRAME = 0.12;
 const WHITE_INK = (import.meta.env.DEV && Number(new URLSearchParams(location.search).get('whiteink'))) || 0.9;
 import { listenForTap, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
 import { Snow } from './snow';
-import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS } from './far-board';
+import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
+import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
@@ -383,6 +388,23 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return data && { m, data };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
+  // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
+  // loaded area's generic buildings and houses as its white masses beyond the far switch, and never
+  // builds the coloured far boxes. It turns on once the placeholder file has arrived with its
+  // landmark counts, for the areas built after that (usually all of them; the file decodes in a
+  // few ms). An area built before, or every area if the file fails, keeps coloured boxes.
+  setWhiteFar(false);
+  if (low) void placeholderLoad.then(p => { if (p && !cityDisposed && p.data.every(d => d.area.landmarks !== undefined)) setWhiteFar(true); });
+  /** The white far form of an area the placeholder can stand in for, or null. */
+  const farFormOf = (id: string): FarForm | null => !isWhiteFar() || !placeholder?.canFar(id) ? null : {
+    toFar: done => placeholder?.far(id, true, done),
+    toNear: () => placeholder?.far(id, false),
+  };
+  type FarFormArea = { setFarForm?: (form: FarForm | null) => void };
+  /** Settles once the placeholder has joined the scene, or is known not to (no file, disposed). */
+  let placeholderSettled: () => void = () => {};
+  const placeholderAttached = new Promise<void>(r => { placeholderSettled = r; });
+  void placeholderLoad.then(p => { if (!p) placeholderSettled(); });
   let cityDisposed = false;
   const markRects = new Float32Array(16 * 4);
   // With the south band, which draws the Capitol tunnel, downtown's edge of its north-east
@@ -984,6 +1006,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The tree rollout's species, one batch for every board row (trees/rollout-city.ts).
   scene.add(rolloutBatch.group);
   if (terrain && transport) scene.add(terrain.group, transport.group);
+  // Every board's bridge supports, as one instanced mesh (terrain/piers.ts).
+  const lampPosts = world.group.getObjectByName('Street lamp posts') as THREE.InstancedMesh | undefined;
+  const piers = createPierMesh(lampPosts?.material as THREE.Material | undefined);
+  scene.add(piers.group);
   if (cut && grid) scene.add(cutFloor(grid));
   // Trim content to the board, retaining the ground, cut edge and walnut lip.
   const edgePlanes = (box: typeof b) => [
@@ -1010,7 +1036,31 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Trains clip to their own copy of the board edges, so the east area can open them alone.
   const trainEdges = edges.map(p => p.clone());
   let northLine: ReturnType<typeof createNorthLine>;
+  // The ghost-only North Line tunnel (north-ghost.ts): built once the placeholder's ground is in, and
+  // again on the drawn North Line's mouth when its row mounts, so a train crosses it without a step.
+  let northGround: ((x: number, z: number) => number | null) | null = null;
+  let northGhostMouth: object | null = null;
+  function mountNorthGhost() {
+    if (!northGround || !mosaic) return;
+    const mouth = northLine?.mouth;
+    if (northGhostMouth !== null && northGhostMouth === (mouth ?? null)) return;
+    // It starts where downtown's tunnel stops (its padded alignment runs past the board edge, past
+    // Civic Center), at that track's height, so the two never overlap or step.
+    let southZ = b.minZ, southY: number | undefined;
+    for (const t of marta) for (const s of [0, t.line.length]) {
+      const p = t.line.at(s);
+      if (p.z < southZ && p.x > 250 && p.x < 500) { southZ = p.z; southY = t.elev(s); }
+    }
+    const al = northGhostAlignment(rf, makeProjector(manifest.origin), northGround, southZ, mouth, southY);
+    if (!al) return;
+    northGhostMouth = mouth ?? null;
+    // The square board as built (board=square ends at z −1700, without the Midtown rows).
+    const reach = mosaic.bounds;
+    trains.addGhostAlignments([al], reach, edgePlanes(reach));
+  }
   const trains = new CityTrains(marta, manifest, b, colors, trainEdges, cut);
+  // A ghosted train shows its line's whole tunnel: the alignments its route's shapes run on.
+  trains.setRoutePaths(rf.paths);
   // Atlanta Streetcar: Siemens S70s on the published schedule, drawn where a board is mounted.
   const streetcar = createStreetcarCars(rf, manifest.origin, (x, z) => {
     for (const { bounds: r, height } of streetcarSurface)
@@ -1026,6 +1076,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (ghosts) {
     scene.add(ghosts.group);
     trains.ghosts = ghosts;
+    // `?perf&ghoststations=off` (also in dev): #737's ghosts without platforms or estimated depth, for A/B runs.
+    if (!((perfEnabled || import.meta.env.DEV) && query.get('ghoststations') === 'off')) {
+      trains.setStations(undergroundStations as StationLevel[]);
+      if (options.stopDistances) trains.setStationBerths(stationBerths(rf, makeProjector(manifest.origin), undergroundStations as StationLevel[], options.stopDistances));
+    }
+    // The North Line in tunnel under Midtown (city/north-ghost.ts): ghosts and its stations'
+    // platforms, on the square board, once the placeholder's ground grids are in.
+    // `?perf&northghost=off` (also in dev) leaves it out, for A/B runs.
+    if (mosaic && !((perfEnabled || import.meta.env.DEV) && query.get('northghost') === 'off')) {
+      void placeholderLoad.then(loaded => {
+        if (!loaded || cityDisposed) return;
+        northGround = placeholderGround(loaded.data);
+        mountNorthGhost();
+      });
+    }
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);
   }
@@ -1231,8 +1296,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let nightGeometries = -1;
   let nightFrames = 0;
   function addArea(area: NonNullable<typeof east>, id: string) {
-    // Its placeholder dissolves into it from the next frame, then hides.
+    // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
+    // switch, settles as its far form: the area's first update decides).
     placeholder?.reveal(id);
+    (area as FarFormArea).setFarForm?.(farFormOf(id));
     requestPrewarm();
     nightDirty = true;
     // A crown rooted inside the mosaic can overhang its outer edge. Interior joins stay open.
@@ -1346,6 +1413,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const prepared = northLines.get(atl);
         if (prepared?.holder.children.length) atl.group.add(...prepared.holder.children);
         northLine = prepared?.line;
+        mountNorthGhost();
       }
       const railArea = atl ?? added.get('brookwood-south');
       if (railArea) attachBrookwood(railArea);
@@ -1546,12 +1614,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   const targetY = (x: number, z: number) => patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
+   * the white placeholder, unclamped, until the row mounts or the camera moves. */
+  let openingTarget: { x: number; z: number } | null = null;
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
     approachMosaic(t.x, t.z);
     approachEast(t.x, t.z);
     approachNorth(t.x, t.z);
+    if (openingTarget && mosaic?.pendingTarget && Math.hypot(t.x - openingTarget.x, t.z - openingTarget.z) < 1) return;
+    openingTarget = null;
     const point = pointOnBoard(t.x, t.z);
     const dx = point.x - t.x, dz = point.z - t.z;
     const dy = grid ? targetY(point.x, point.z) - t.y : 0;
@@ -1879,7 +1952,26 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic.remember(400, frame.targetZ);
       setView(frame.azimuth, frame.tilt, Math.min(controls.maxDistance, frame.distance), 400, frame.targetZ);
     };
-    if (rectangle || !midtown) {
+    // Open on a curated landmark shot (city/opening-shots.ts; Sam, 2026-11-28), not the full board,
+    // so no one starts beyond the far switch. A link with its own camera (cam=, a share URL) is placed
+    // by main.ts after this and wins; profile cameras, the Brookwood study and drive keep theirs.
+    // `?open=board` keeps the full-board frame.
+    const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
+    const shot = rectangle && !ownCamera ? pickOpeningShot(query) : null;
+    if (shot) {
+      const [x, z, bearing, tilt] = shot.cam;
+      // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
+      // which dissolves into colour when the row arrives (requested first, ahead of the opening's
+      // hold), so nothing jumps and the reveal waits for nothing.
+      mosaic.remember(x, z);
+      const at = pointOnBoard(x, z), offBoard = Math.hypot(at.x - x, at.z - z) >= 1;
+      if (offBoard) openingTarget = { x, z };
+      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
+      approachMosaic(x, z, offBoard);
+      // The rest of the board is requested at once, as a cam= link's is: deferring it until the shot's
+      // rows settled left areas mounting during the clock sweep (late shadow-depth compiles).
+      loadFullBoard(false);
+    } else if (rectangle || !midtown) {
       loadFullBoard(false);
       if (!drive && !brookwoodStudy && !Object.hasOwn(profileCameras, profile)) frameFullBoard();
     }
@@ -2208,11 +2300,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (v.kind === 'train') {
       const t = states.find(s => s.id === v.id);
       if (!t) return null;
-      const [x, z] = project(t.lon, t.lat);
+      const [gx, gz] = project(t.lon, t.lat);
+      // Where the consist is drawn (a timetable train calling at a ghost platform is berthed along it,
+      // up to ~140 m from its GTFS point), so follow frames the ghost it shows; the cover is judged
+      // at the source position.
+      const drawn = trains.drawnCentre(t.id);
+      const [x, z] = drawn ? [drawn.x, drawn.z] : [gx, gz];
       const cars = leadFirst([...trains.group.children, ...(brookwood?.cars.children ?? []), ...streetcar.cars()]
         .filter(c => c.userData.trainId === t.id));
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, x, z, cars,
-        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, x, z) };
+        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
@@ -2231,6 +2328,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
   const xraySelf: THREE.Vector3[] = [];
+  const ghostView = new THREE.Frustum(), ghostViewMatrix = new THREE.Matrix4();
   /** Whether ink ran last frame (ghosts are drawn by it). */
   let inkRan = false;
   /** The x-rayed body around its centreline: half width, and reach below and above (metres). */
@@ -2375,6 +2473,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const xray = ghostsLive ? xrayTarget(options.follow?.vehicle, options.selected?.() ?? null) : null;
     ghosts?.begin();
     trains.ghosts = ghostsLive ? ghosts : null;
+    if (ghostsLive) {
+      // Ghosts only for trains in view (the selected train keeps its x-ray).
+      camera.updateMatrixWorld();
+      ghostView.setFromProjectionMatrix(ghostViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      trains.view = ghostView;
+      trains.eye.copy(camera.position);
+    }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
@@ -2599,7 +2704,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // shows, a few ms a frame, instead of holding up ready; until then its buildings draw as near.
   void (whiteModel?.revealed ?? Promise.resolve()).then(async () => {
     if (!terrain || options.signal?.aborted) return;
-    await terrain.buildFar();
+    // White as the far form: downtown isn't in the placeholder file (it's built before any frame),
+    // so its white masses come from its own far boxes, fitted now, a few ms a frame. Without the
+    // file it builds its coloured far boxes as before.
+    await placeholderAttached;
+    if (!isWhiteFar() || !placeholder) await terrain.buildFar();
+    else {
+      const boxes = await terrain.buildFarBoxes();
+      if (placeholder && boxes.length && !options.signal?.aborted && !cityDisposed) {
+        const m = await import('./placeholder');
+        const mesh = placeholder.addArea(m.areaFromBoxes('downtown', boxes, terrain.bounds));
+        if (freezeOn) freezeStatic(mesh);
+        terrain.setFarForm(farFormOf('downtown'));
+      }
+    }
     if (!options.signal?.aborted) perf.phase('city:far-boards');
   });
   // Compile what City may show later (weather, dusk and night lights, culled areas) a little at a
@@ -2663,7 +2781,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The placeholder joins before the first frame when its file is in (it loads beside the board's
   // build), so the opening's white still holds it.
   const attachPlaceholder = (loaded: Awaited<typeof placeholderLoad>, late: boolean) => {
-    if (!loaded || options.signal?.aborted || cityDisposed) return;
+    if (!loaded || options.signal?.aborted || cityDisposed) { placeholderSettled(); return; }
     const p = placeholder = loaded.m.createPlaceholder(loaded.data, {
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       // A dissolve that ends (or an area shown again) changes what casts shadows: redraw Low's
@@ -2675,9 +2793,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // White stands in only for an area this board will load; the square alone never loads Midtown.
     // A file that arrives after the first frame dissolves in rather than popping.
     for (const id of p.ids) if (mosaic!.areas.has(id as never) || !mosaic!.loads(id)) p.hide(id); else if (late) p.appear(id); else p.show(id);
+    // Areas that mounted before the file arrived take their white far form now.
+    for (const [id, area] of new Map<string, unknown>([...mosaic!.areas, ...mosaic!.patches])) (area as FarFormArea).setFarForm?.(farFormOf(id));
     scene.add(p.group);
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
+    placeholderSettled();
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
@@ -2717,6 +2838,33 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!mosaic && terrain) areas.push(['downtown', terrain]);
       if (!mosaic && east) areas.push(['king', east]);
       return groundAudit(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { layer: cityLayer, colors: CITY_COLORS, ...o });
+    };
+    // Dev-only bridge inventory (terrain/bridge-inventory.ts): every bridge over the Connector and I-20.
+    (window as unknown as Record<string, unknown>).__bridgeInventory = async () => {
+      const { inventory } = await import('../terrain/bridge-inventory');
+      const { builtTransports } = await import('../terrain/transport');
+      const built = [...builtTransports.values()];
+      return inventory(built).map(b => {
+        const t = built.find(q => q.board === b.board && b.runs.every(r => q.roads.includes(r) || q.rail.includes(r)))!;
+        return { id: b.id, board: b.board, name: b.name, cls: b.cls, rail: b.rail, deckM: Math.round(b.deckM), kinkDeg: +b.kinkDeg.toFixed(1),
+          sources: [...new Set(b.runs.map(r => b.rail ? 'rail' : t.source(r)))],
+          crossings: b.crossings.map(c => ({ x: Math.round(c.x), z: Math.round(c.z), road: c.road, under: c.under, skewDeg: +c.skewDeg.toFixed(1), spanM: Math.round(c.spanM), bearingDeg: Math.round(c.bearingDeg) })) };
+      });
+    };
+    // Dev-only road-kit lint (see terrain/road-lint.ts and scripts/road-lint.mjs): window.__roadLint().
+    (window as unknown as Record<string, unknown>).__roadLint = async (o?: object) => {
+      const { roadLint } = await import('../terrain/road-lint');
+      const { paintedStrips, paintedGores } = await import('../terrain/connector-paint');
+      const areas: [string, NonNullable<typeof terrain>][] = mosaic ? [...mosaic.areas] : [];
+      // Board ids in City, keyed by the board data's own name.
+      const named: Record<string, string> = { 'sweet-auburn': 'auburn', 'king-memorial': 'king' };
+      const painted = new Map([...paintedStrips].map(([name, strips]) => [named[name] ?? name, strips]));
+      const gores = new Set([...paintedGores.values()].flatMap(set => [...set]));
+      const { lintBridges } = await import('../terrain/bridge-inventory');
+      const { builtTransports } = await import('../terrain/transport');
+      // Bridge rows carry the board data's name; the lint's areas use City's ids.
+      const bridges = lintBridges([...builtTransports.values()]).map(b => ({ ...b, board: named[b.board] ?? b.board }));
+      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, ...o });
     };
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);
@@ -2834,6 +2982,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
+      piers.dispose();
       prewarmer?.dispose();
       perf.setPrewarmPending(null);
       perf.detach(perfContext);

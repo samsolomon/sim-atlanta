@@ -69,7 +69,7 @@ vehicle layers, and downtown landmarks (buildings). An object's `userData.perf` 
 
 | # | View | Query, after `?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=run` |
 | --- | --- | --- |
-| 1 | Default open | (none) |
+| 1 | Default open | (none): a `?perf` run opens on the first landmark shot, BofA Plaza. Add `&open=centennial` or `&open=ansley` for the others, or `&open=board` for the full-board frame |
 | 2 | Downtown skyline | `&cam=150,500,0,66,1900` |
 | 3 | Midtown street level | `&cam=640,-3150,250,68,220` |
 | 4 | Brookwood | `&cam=-92,-5054,40,58,420` |
@@ -80,6 +80,21 @@ A Studio dry run at the A16 viewport (fps there is meaningless, but counts and m
 ## Budgets (`pnpm test:perf`)
 
 `web/src/core/perf-budget.json` holds two levels per tier, for the default open view with all 12 areas loaded:
+
+**The opener changed on 2026-11-28.** City now opens on a curated landmark shot (`web/src/city/opening-shots.ts`). The three shots are BofA Plaza, Ansley Park and Centennial Park. Each fresh visit picks one at random. On a phone held upright, a shot backs off to about 3.7 km so its landmark stays framed. Ansley never opens nearer than 2400 m. Sam approved re-basing the default-view budget on the opener. The `low`, `high` and `high-night` entries run the heaviest shot (`query: '&open=centennial'`); `high-bofa` checks High's geometry maximum. The `*-board` entries (`&open=board`) keep the full-board frame measured under its original ceilings and reserves.
+
+| At open (frozen 2695332f) | BofA | Ansley | Centennial | Full board |
+| --- | ---: | ---: | ---: | ---: |
+| Low geometry MB (A16 viewport) | 168.5 | 167.8 | **184.6** | 157.1 |
+| Low programs / calls | 81 / 125 | 83 / 120 | 81 / 168 | 80 / 349 |
+| Low ready at 6× CPU, mean of 2 (ms) | 7346 | 7373 | 7548 | 7587 |
+| High geometry MB | **287.2** | 277.0 | 277.1 | 276.6 |
+| High programs | 97 | 97 | **100** | 94 |
+| High calls, day / night | 148 / 167 | 230 / 254 | 196 / 225 | 435 / 485 |
+
+- The 190 MB Low and 300 MB High geometry ceilings, and High's 100 programs, stay hard.
+- Low's geometry reserve is re-based to the per-shot maximum: room ends at 185.
+- **High programs have zero headroom at open.** Centennial shows exactly 100. These are existing programs, compiled today when you zoom in, but any new program needs an offset.
 
 - **Ceiling:** about 10% above the 2026-11-23 measurement, enforced as a regression guard.
 - **Target:** the goal, reported but not enforced. When a cut reaches a target, lower the ceiling.

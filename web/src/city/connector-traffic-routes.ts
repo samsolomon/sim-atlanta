@@ -91,8 +91,9 @@ export function connectorTrafficRoutes(city: TerrainCity, neighbors: TerrainCity
     };
     for (let lane = 0; lane < ribbon.lanes; lane++) {
       const exitLane = midtownThroughLane(ribbon, lane);
+      // Through a lane taper traffic keeps its own lane: the section before widening.
       const points = ribbon.rows.map(row =>
-        stripePoint(row, trafficLaneFraction(lane, exitLane, ribbon.lanes, row.s)));
+        stripePoint(row.lanes ? { ...row, ...row.lanes } : row, trafficLaneFraction(lane, exitLane, ribbon.lanes, row.s)));
       for (const pts of clipped(points, boxes)) {
         const p: Piece = {
           ribbon,

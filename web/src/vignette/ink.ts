@@ -49,9 +49,9 @@ export function inkShader() {
       uMarkCount: { value: 0 },
       uMarkRects: { value: Array.from({ length: MARK_RECTS }, () => new THREE.Vector4()) },
       uInvViewProj: { value: new THREE.Matrix4() },
-      // City's ghosts (city/ghosts.ts): hidden vehicles write a code (level / 16) into the scene's
-      // alpha; uGhost 1 when any did this frame. Levels 1–3 x-ray the selected bus, streetcar or
-      // train; 4–9 are trains in tunnel, shallow to deep; 10–15 their track window, near to far.
+      // City's ghosts (city/ghosts.ts): hidden vehicles write a code (code / 64) into the scene's
+      // alpha; uGhost 1 when any did this frame. Codes 1–3 x-ray the selected bus, streetcar or
+      // train; 8–23 are trains in tunnel and their platforms by depth; 48–55 route track by distance.
       // The pass fills each level in its service colour and outlines levels 1–9. A pixel whose
       // surface lies on the x-rayed vehicle itself (inside its body around its centreline: uGhostSelfR
       // across, uGhostSelfY below and above) is its
@@ -86,7 +86,7 @@ export function inkShader() {
       uniform vec3 uGhostRail, uGhostXray;
       uniform vec3 uGhostSelf[${GHOST_SELF_POINTS}];
       uniform int uGhostSelfCount;
-      float ghostLevel(float a) { float l = floor(a * 16.0 + 0.5); return l >= 1.0 && l <= 15.0 ? l : 0.0; }
+      float ghostLevel(float a) { float l = floor(a * 64.0 + 0.5); return l >= 1.0 && l <= 63.0 ? l : 0.0; }
       // The surface at uv lies on the x-rayed vehicle (near its centreline polyline).
       bool ghostSelf(vec2 uv) {
         vec4 w = uInvViewProj * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).x * 2.0 - 1.0, 1.0);
@@ -141,12 +141,30 @@ export function inkShader() {
           float g0 = ghostLevel(col.a);
           if (g0 > 0.0 && !(g0 < 3.5 && uGhostSelfCount > 0 && ghostSelf(vUv))) {
             vec3 fill = g0 < 3.5 ? uGhostXray : uGhostRail;
-            float a = g0 < 3.5 ? 0.5 : g0 < 9.5 ? 0.56 - 0.06 * (g0 - 4.0) : 0.6 - 0.09 * (g0 - 10.0);
+            // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
+            // platform 9 + 2d by depth class d; 48–55 route track by distance.
+            float d = floor((g0 - 8.0) / 2.0), platform = mod(g0, 2.0);
+            // Deeper is fainter. By day it must read in sunlight (Sam: Five Points' two levels read as
+            // one): the fill falls off steeply below the shallowest class and the ink dims, so the
+            // upper level sits clearly on top; floors keep the deepest platform (Peachtree Center) a
+            // platform, not a line. Night keeps its gentler fall-off.
+            float rail = g0 > 7.5 && g0 < 23.5 ? 1.0 : 0.0;
+            float below = max(d - 1.0, 0.0);
+            float dayA = max(0.62 - 0.18 * below, 0.24) - 0.1 * platform;
+            float nightA = 0.56 - 0.03 * d - 0.12 * platform;
+            float railA = max(mix(dayA, nightA, uGhostNight), 0.2);
+            // Route dashes fade a step per 300 m from the camera. By day blue on sunlit ground needs more:
+            // the nearest (49) reads as strong as the old track window did at its train (0.6), the
+            // selected route's (48) stronger, and the far end holds at a floor. Night keeps its fall-off.
+            float trackA = mix(max(0.6 - 0.064 * (g0 - 49.0), 0.4), 0.6 - 0.064 * (g0 - 48.0), uGhostNight);
+            float track = g0 > 47.5 && g0 < 55.5 ? 1.0 : 0.0;
+            float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : track > 0.5 ? trackA : 0.5;
+            float lineA = rail > 0.5 ? mix(max(1.0 - 0.3 * below, 0.45), 1.0, uGhostNight) : 1.0;
             // Night: the fill stays in its colour, lifted a little; the track window goes cream.
-            vec3 nightFill = g0 > 9.5 ? uMarkInk : mix(fill, vec3(1.0), 0.18);
+            vec3 nightFill = track > 0.5 ? uMarkInk : mix(fill, vec3(1.0), 0.18);
             col.rgb = mix(col.rgb, mix(fill, nightFill, uGhostNight), a);
-            if (g0 < 9.5 && (ghostLevel(sl.a) != g0 || ghostLevel(sr.a) != g0 || ghostLevel(sd.a) != g0 || ghostLevel(su.a) != g0)) {
-              gLine = 1.0;
+            if (track < 0.5 && (ghostLevel(sl.a) != g0 || ghostLevel(sr.a) != g0 || ghostLevel(sd.a) != g0 || ghostLevel(su.a) != g0)) {
+              gLine = lineA;
               // Tunnel ghosts take the city's ink (cream at night); the x-ray its own colour.
               gInk = g0 < 3.5 ? mix(fill * 0.6, mix(fill, vec3(1.0), 0.45), uGhostNight) : mix(uInk, uMarkInk, uGhostNight);
             }

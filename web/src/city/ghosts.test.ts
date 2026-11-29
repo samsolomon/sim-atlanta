@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { Line } from '../vignette/geom';
 import { busMaterial } from '../vignette/xcelsior';
-import { CityGhosts, GHOST, trackLevel, tunnelLevel } from './ghosts';
-import { carCover, CityTrains, TRACK_WINDOW } from './trains';
+import { CityGhosts, GHOST, GHOST_SCALE, platformLevel, trackLevel, tunnelLevel } from './ghosts';
+import { carCover, CityTrains, routeLevel, TRACK_WINDOW } from './trains';
 import { VehicleFollow } from './vehicle-follow';
 import { xrayTarget } from './xray';
 
@@ -33,7 +33,7 @@ function setup() {
     const m = new THREE.Matrix4();
     b.mesh.getMatrixAt(i, m);
     const clip = new THREE.Vector4().fromArray(b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array, i * 4);
-    return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * 16), clip };
+    return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE), clip };
   }));
   const drawn = (id = 't') => trains.group.children.filter(c => c.visible && c.userData.trainId === id);
   return { trains, ghosts, run, ghostCars, drawn, edges };
@@ -94,53 +94,111 @@ describe('Ghost underground classification', () => {
     expect(buried).toBeGreaterThan(100);
   });
 
-  it('carries a track window only where hidden, fading away from the train, fixed to the line', () => {
-    const { run, ghosts, edges } = setup();
+  it("draws a ghosted train's whole underground route, both tracks, portal to portal", () => {
+    const { trains, run, ghosts, edges } = setup();
     const dashes = () => {
       const b = ghosts.track(edges);
       return Array.from({ length: b.n }, (_, i) => {
         const m = new THREE.Matrix4();
         b.mesh.getMatrixAt(i, m);
-        return { x: new THREE.Vector3().setFromMatrixPosition(m).x, level: Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * 16) };
+        return new THREE.Vector3().setFromMatrixPosition(m);
       });
     };
+    trains.eye.set(300, 400, 300);
     run([train('t', 200, 4)]);
-    const a = dashes();
-    expect(a.length).toBeGreaterThan(10);
-    expect(a.every(d => d.x > 0)).toBe(true);
-    const half = 2 * 23.8;
-    const w = Math.max(TRACK_WINDOW.min, TRACK_WINDOW.share * (4 * 23.8));
-    expect(Math.min(...a.map(d => d.x))).toBeGreaterThan(200 - half - w - TRACK_WINDOW.pitch);
-    expect(Math.max(...a.map(d => d.x))).toBeLessThan(200 + half + w + TRACK_WINDOW.pitch);
-    expect(a.filter(d => Math.abs(d.x - 200) < 30).every(d => d.level === GHOST.track)).toBe(true);
-    const far = a.reduce((p, d) => (Math.abs(d.x - 200) > Math.abs(p.x - 200) ? d : p));
-    expect(far.level).toBeGreaterThan(GHOST.track);
-    // A metre later the dashes that remain are where they were.
-    run([train('t', 201, 4)]);
-    const b = dashes().map(d => d.x);
-    expect(a.filter(d => Math.abs(d.x - 201) < 100).every(d => b.some(x => Math.abs(x - d.x) < 1e-6))).toBe(true);
+    const d = dashes();
+    // The tunnel runs from x = 0 (the mouth) to the line's end at 600: every 10 m, on both tracks.
+    expect(d.every(p => p.x >= 0)).toBe(true);
+    expect(Math.min(...d.map(p => p.x))).toBeLessThan(10);
+    expect(Math.max(...d.map(p => p.x))).toBeGreaterThan(590);
+    expect(new Set(d.map(p => Math.round(p.z * 10))).size).toBe(2);
+    expect(d.length).toBeGreaterThan(110);
+    // No ghosted train: no route.
+    run([train('t', -300, 4)]);
+    expect(trains.ghostedRoutes.size).toBe(0);
   });
 
-  it('fades the track window in ahead of a train nearing a portal, never all at once', () => {
-    const { run, ghosts, edges } = setup();
-    const near = (x: number) => {
-      run([train('t', x, 4)]);
+  it("shows the route's other tunnels from its shapes, where none of its trains is yet", () => {
+    const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+    // A second tunnel 60 m south (z = 60), all hidden, joined to the first by the route's shape.
+    const south = { line: new Line([[-500, 60], [500, 60]]), elev: () => -14, openToSky: () => false };
+    const make = (paths: boolean) => {
+      const trains = new CityTrains([intoTunnel, south], manifest, bounds, new Map([['blue', '#0075b2']]), edges);
+      const ghosts = new CityGhosts();
+      trains.ghosts = ghosts;
+      trains.eye.set(0, 400, 0);
+      if (paths) trains.setRoutePaths([{ routeId: 'blue', coords: [-590 / M, 0, 590 / M, 0, 480 / M, -60 / M, -480 / M, -60 / M] },
+        { routeId: 'gold', coords: [0, 0, 1 / M, 0] }]);
+      ghosts.begin(); trains.update([train('t', 200, 4)], 0); ghosts.end();
       const b = ghosts.track(edges);
-      return Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * 16));
+      return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m); });
     };
-    // Far from the mouth: nothing. Approaching: only faint dashes. At the mouth: full strength.
-    expect(near(-500)).toHaveLength(0);
-    const approach = near(-48 - 100);
-    expect(approach.length).toBeGreaterThan(0);
-    expect(Math.min(...approach)).toBeGreaterThan(GHOST.track + 1);
-    let prev = GHOST.trackFaintest + 1;
-    for (let x = -260; x <= -40; x += 4) {
-      const levels = near(x);
-      const strongest = levels.length ? Math.min(...levels) : GHOST.trackFaintest + 1;
-      // Each step brings it at most one level nearer.
-      expect(prev - strongest, `at ${x}`).toBeLessThanOrEqual(1);
-      prev = strongest;
-    }
+    // Only the train's own tunnel without shapes; both with them.
+    expect(make(false).some(p => p.z > 40)).toBe(false);
+    const d = make(true);
+    expect(d.filter(p => p.z > 40).length).toBeGreaterThan(150);
+    expect(d.some(p => Math.abs(p.z) < 5 && p.x > 500)).toBe(true);
+  });
+
+  it('draws one copy of a tunnel two routes share (Red and Gold downtown, 4 m apart)', () => {
+    const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+    const twin = { line: new Line([[-600, 4], [600, 4]]), elev: intoTunnel.elev, openToSky: intoTunnel.openToSky };
+    const count = (both: boolean) => {
+      const trains = new CityTrains([intoTunnel, twin], manifest, bounds, new Map([['blue', '#0075b2'], ['gold', '#d4a017']]), edges);
+      const ghosts = new CityGhosts();
+      trains.ghosts = ghosts;
+      trains.eye.set(300, 400, 300);
+      const gold = { ...train('g', 250, 4), routeId: 'gold', lat: -4 / M };
+      ghosts.begin(); trains.update(both ? [train('t', 200, 4), gold] : [train('t', 200, 4)], 0); ghosts.end();
+      return { dashes: ghosts.track(edges).n, routes: trains.ghostedRoutes.size };
+    };
+    const one = count(false), two = count(true);
+    expect(two.routes).toBe(2);
+    expect(two.dashes).toBe(one.dashes);
+  });
+
+  it('keeps a tunnel whose only twin beside it is open there (east and west halves)', () => {
+    const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+    // Blue hidden east of x = 0 (as intoTunnel); gold 4 m beside it, hidden only west of x = 0.
+    const west = { line: new Line([[-600, 4], [600, 4]]), elev: (s: number) => (s < 600 ? -12 : 0), openToSky: (s: number) => s >= 600 };
+    const trains = new CityTrains([intoTunnel, west], manifest, bounds, new Map([['blue', '#0075b2'], ['gold', '#d4a017']]), edges);
+    const ghosts = new CityGhosts();
+    trains.ghosts = ghosts;
+    trains.eye.set(0, 400, 0);
+    const gold = { ...train('g', -250, 4), routeId: 'gold', lat: -4 / M };
+    ghosts.begin(); trains.update([train('t', 200, 4), gold], 0); ghosts.end();
+    const b = ghosts.track(edges);
+    const xs = Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).x; });
+    expect(xs.some(x => x < -100)).toBe(true);
+    expect(xs.some(x => x > 100)).toBe(true);
+  });
+
+  it('moves the route when its track is replaced, the camera still', () => {
+    const { trains, run, ghosts, edges } = setup();
+    const ys = () => { const b = ghosts.track(edges); return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).y; }); };
+    trains.eye.set(300, 400, 300);
+    run([train('t', 200, 4)]);
+    const before = Math.min(...ys());
+    trains.setTracks([{ ...intoTunnel, elev: (s: number) => (s < 600 ? 0 : -30) }], bounds);
+    run([train('t', 200, 4)]);
+    expect(Math.min(...ys())).toBeLessThan(before - 10);
+  });
+
+  it('fades the route with distance from the eye, and draws the selected train’s a step stronger', () => {
+    expect(routeLevel(100, false)).toBe(GHOST.track + 1);
+    expect(routeLevel(100, true)).toBe(GHOST.track);
+    expect(routeLevel(1000, false)).toBeGreaterThan(routeLevel(500, false));
+    expect(routeLevel(1e5, false)).toBe(GHOST.trackFaintest);
+    const { trains, run, ghosts, edges } = setup();
+    trains.eye.set(-600, 300, 0); // the tunnel spans 600–1300 m from here
+    run([train('t', 200, 4)]);
+    const b = ghosts.track(edges);
+    const codes = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+    expect(Math.max(...codes)).toBeGreaterThan(Math.min(...codes));
+    trains.xrayId = 't';
+    run([train('t', 200, 4)]);
+    const strong = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+    expect(Math.min(...strong)).toBe(Math.min(...codes) - 1);
   });
 
   it('x-rays every car of the selected train, open or buried, unclipped', () => {
@@ -234,5 +292,66 @@ describe('Ghost draw', () => {
     expect(at('disable(12)')).toBeGreaterThan(at('draw'));
     expect(calls.filter(c => c !== 'draw').slice(-3)).toEqual(['disable(12)', 'blendEquation(10)', 'colorMask(true,true,true,true)']);
     expect(calls.some(c => c.startsWith('getParameter'))).toBe(false);
+  });
+});
+
+describe('Ghost platforms (Sam, 2026-11-28)', () => {
+  const station = { slug: 's', name: 'S', level: 'L', lines: [], layout: 'combined' as const, centre: [300, 0] as [number, number],
+    bearing: 90, lengthM: 183, widthM: 17.2, depthM: 25, trackSpacingM: 8.7, stops: [] };
+  function stationSetup() {
+    const s = setup();
+    // Fixtures place stations in scene metres: lon/lat are x/z for this projector.
+    (s.trains as unknown as { project: (lon: number, lat: number) => [number, number] }).project = (lon, lat) => [lon * M, -lat * M];
+    s.trains.setStations([{ ...station, centre: [300 / M, 0] }]);
+    return s;
+  }
+  const platformCodes = (ghosts: CityGhosts, edges: THREE.Plane[]) => {
+    const b = ghosts.platforms(edges);
+    return Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+  };
+
+  it('shows a station with a ghost train near it, island and both sides, one code a step above its train', () => {
+    const { trains, run, ghosts, edges, ghostCars } = stationSetup();
+    run([train('t', 250, 4)]);
+    const codes = platformCodes(ghosts, edges);
+    expect(trains.platformSegments).toBe(codes.length);
+    expect(codes.length).toBe(3 * 30); // island + two sides, 6 m segments over 183 m
+    expect(new Set(codes).size).toBe(1);
+    expect(codes[0]).toBe(platformLevel(-25));
+    // The train at the platform rides the estimated level, one code below its platform.
+    const atPlatform = ghostCars().filter(c => Math.abs(c.x - 300) < 60);
+    expect(atPlatform.length).toBeGreaterThan(0);
+    expect(atPlatform.every(c => c.level === tunnelLevel(-25))).toBe(true);
+  });
+
+  it('shows a route’s stations with it, and none while no train on it is ghosted', () => {
+    const { trains, run } = stationSetup();
+    run([train('t', -300, 4)]); // out in the open, far west
+    expect(trains.platformSegments).toBe(0);
+    run([train('t', 40, 4)]); // straddling the mouth: its route, and the station on it, show
+    expect(trains.platformSegments).toBeGreaterThan(0);
+  });
+});
+
+describe('Ghost route chunks (CPU)', () => {
+  it('reuses the route until the eye moves a cell, and uploads nothing for an unchanged set', () => {
+    const { trains, ghosts, edges } = setup();
+    const run = (x: number) => { ghosts.begin(); trains.update([train('t', x, 4)], 0); ghosts.end(); };
+    trains.eye.set(300, 400, 300);
+    run(200);
+    const b = ghosts.track(edges);
+    const version = b.mesh.instanceMatrix.version;
+    run(205); // the train moves; the eye doesn't: same route, nothing uploaded
+    expect(b.mesh.instanceMatrix.version).toBe(version);
+    trains.eye.x += 100; // the eye moves cells: codes recomputed and uploaded
+    run(205);
+    expect(b.mesh.instanceMatrix.version).toBeGreaterThan(version);
+    // The group moving (a terrain-anchored board) rebuilds in world space and uploads again.
+    const v2 = b.mesh.instanceMatrix.version;
+    trains.group.position.y += 20;
+    run(205);
+    expect(b.mesh.instanceMatrix.version).toBeGreaterThan(v2);
+    // Follow frames the consist where it's drawn.
+    expect(trains.drawnCentre('t')?.x).toBeCloseTo(205, 1);
   });
 });

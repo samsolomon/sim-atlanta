@@ -22,6 +22,9 @@ export interface PlaceholderArea {
   bottomY: number;
   ground: { step: number; cols: number; rows: number };
   buildings: number; ringVerts: number; roofTris: number;
+  /** How many of the masses, at the end, are landmark parts (the rest are generic buildings and
+   * houses). Absent in files baked before white became the far form (they can't serve as one). */
+  landmarks?: number;
 }
 
 export interface PlaceholderHeader { version: 1; areas: PlaceholderArea[] }

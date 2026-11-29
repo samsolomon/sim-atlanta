@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { decodePlaceholder, encodePlaceholder, type PlaceholderAreaData } from './placeholder-data';
-import { buildArea, createPlaceholder, placeholderMaterial } from './placeholder';
+import { areaFromBoxes, buildArea, createPlaceholder, placeholderMaterial } from './placeholder';
 import { WHITE_ALBEDO, WHITE_MODEL, easeInOut } from './white-model';
 
 /** One 100 × 60 m area at 40 m steps with two masses: a 10 m box and an L-shaped 30 m block. */
@@ -194,6 +194,9 @@ describe('staged placeholder', async () => {
         expect(z).toBeLessThan(a.area.bounds.maxZ + 60);
       }
       expect(a.area.buildings).toBeGreaterThan(0);
+      // White as the far form needs to know where the landmark masses start (city/far-board.ts).
+      expect(a.area.landmarks).toBeGreaterThanOrEqual(0);
+      expect(a.area.landmarks).toBeLessThanOrEqual(a.area.buildings);
       // Every roof triangle faces up in the stored decimetres the reader draws (review: winding
       // chosen before rounding left some facing down).
       let at = 0, rt = 0, down = 0;
@@ -209,5 +212,111 @@ describe('staged placeholder', async () => {
       }
       expect(down, a.area.id).toBe(0);
     }
+  });
+});
+
+// White as the far form (city/far-board.ts setWhiteFar): the generic masses alone, landmarks left
+// to their own coloured far forms.
+describe('placeholder as the far form', () => {
+  /** sample() with its second mass (the L) counted as a landmark. */
+  const withLandmark = (): PlaceholderAreaData => ({ ...sample(), area: { ...sample().area, landmarks: 1 } });
+
+  it('round-trips the landmark count, and splits the masses where landmarks start', () => {
+    const [x] = decodePlaceholder(encodePlaceholder([withLandmark()]).slice().buffer);
+    expect(x.area.landmarks).toBe(1);
+    const b = buildArea(x);
+    // The box (8 wall + 2 roof triangles) is generic; the L follows.
+    expect(b.genericEnd).toBe(b.groundEnd + 3 * 10);
+    expect(buildArea(sample()).genericEnd).toBeNull();
+  });
+
+  it('only stands in when the file counts landmarks', () => {
+    expect(createPlaceholder([sample()], { reducedMotion: false }).canFar('test')).toBe(false);
+    expect(createPlaceholder([withLandmark()], { reducedMotion: false }).canFar('test')).toBe(true);
+  });
+
+  it('dissolves from whole to the generic masses on mount, then out and back in, calling done', () => {
+    const p = createPlaceholder([withLandmark()], { reducedMotion: false });
+    const mesh = p.group.children[0] as THREE.Mesh;
+    const b = buildArea(withLandmark());
+    const range = () => [mesh.geometry.drawRange.start, mesh.geometry.drawRange.start + mesh.geometry.drawRange.count];
+    p.show('test');
+    // Mounted (reveal), then found beyond the far switch on its first update.
+    p.reveal('test');
+    let done = 0;
+    p.far('test', true, () => done++);
+    p.update(0);
+    expect(range()).toEqual([0, b.massEnd]);
+    p.update(500);
+    const [s, e] = range();
+    expect(s).toBeGreaterThan(0); expect(s).toBeLessThan(b.groundEnd);
+    expect(e).toBeLessThan(b.massEnd); expect(e).toBeGreaterThan(b.genericEnd!);
+    expect(done).toBe(0);
+    p.update(1000);
+    expect(range()).toEqual([b.groundEnd, b.genericEnd]);
+    expect(done).toBe(1);
+    // Drawn white: cream ink at night.
+    expect(p.rects(new Float32Array(64))).toBe(1);
+    // In again: the masses leave, then the mesh hides.
+    p.far('test', false);
+    expect(p.rects(new Float32Array(64))).toBe(0);
+    p.update(2000); p.update(2500);
+    expect(range()[1]).toBeLessThan(b.genericEnd!);
+    p.update(3000);
+    expect(mesh.visible).toBe(false);
+    // Out again, reversed half way: no done, and it settles hidden.
+    p.far('test', true, () => done++);
+    p.update(4000); p.update(4500);
+    expect(mesh.visible).toBe(true);
+    p.far('test', false);
+    p.update(4600); p.update(5600);
+    expect(mesh.visible).toBe(false);
+    expect(done).toBe(1);
+    expect(p.fading).toBe(false);
+  });
+
+  it('jumps under reduced motion', () => {
+    const p = createPlaceholder([withLandmark()], { reducedMotion: true });
+    const mesh = p.group.children[0] as THREE.Mesh;
+    const b = buildArea(withLandmark());
+    let done = 0;
+    p.hide('test');
+    p.far('test', true, () => done++);
+    expect(done).toBe(1);
+    expect(mesh.geometry.drawRange.start).toBe(b.groundEnd);
+    expect(mesh.geometry.drawRange.count).toBe(b.genericEnd! - b.groundEnd);
+  });
+
+  it('builds masses alone from far boxes (downtown), upright and outward', () => {
+    const bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
+    const d = areaFromBoxes('downtown', [
+      { cx: 10, cz: 20, ux: 1, uz: 0, hx: 5, hz: 3, y0: 2, y1: 30, r: 1, g: 1, b: 1 },
+      // A footprint ring, clockwise from above: stored counter-clockwise like the bake's.
+      { cx: 0, cz: 0, ux: 1, uz: 0, hx: 10, hz: 10, y0: 0, y1: 12, r: 1, g: 1, b: 1, ring: [-50, -50, -50, -30, -30, -30, -30, -50] },
+      // Too short to stand: dropped.
+      { cx: 0, cz: 0, ux: 1, uz: 0, hx: 4, hz: 4, y0: 5, y1: 5.5, r: 1, g: 1, b: 1 },
+    ], bounds);
+    expect(d.area.buildings).toBe(2);
+    expect(d.area.landmarks).toBe(0);
+    const built = buildArea(d);
+    expect(built.skirtEnd).toBe(0);
+    expect(built.groundEnd).toBe(0);
+    expect(built.genericEnd).toBe(built.massEnd);
+    const g = built.geometry, pos = g.getAttribute('position'), index = g.index!;
+    const at = (i: number) => new THREE.Vector3(pos.getX(i) / 10 + d.area.ox, pos.getY(i) / 10, pos.getZ(i) / 10 + d.area.oz);
+    let roofs = 0;
+    for (let t = 0; t < index.count / 3; t++) {
+      const [a, b, c] = [0, 1, 2].map(k => at(index.getX(t * 3 + k)));
+      const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      if (n.y > 0.9) roofs++;
+      expect(n.y).toBeGreaterThan(-0.1);
+    }
+    expect(roofs).toBe(4);
+    const p = createPlaceholder([], { reducedMotion: true });
+    const mesh = p.addArea(d);
+    expect(mesh.visible).toBe(false);
+    expect(p.canFar('downtown')).toBe(true);
+    p.far('downtown', true);
+    expect(mesh.visible).toBe(true);
   });
 });

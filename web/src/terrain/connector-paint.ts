@@ -5,8 +5,10 @@ import { PAL } from '../vignette/world';
 import type { TerrainCity } from './transport-data';
 import {
   alongOn,
+  gores,
   matchRibbon,
   mix,
+  paintedSection,
   ribbons,
   sectionAt,
   stripePoint,
@@ -24,6 +26,16 @@ for (const r of ribbons) {
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
     bands.add({ ring, ribbon: r, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, ring, 4);
   }
+}
+/** The Connector ribbons whose rendered lanes hold (x, z), within the margin. */
+export function connectorLanesAt(x: number, z: number, margin = 0, except?: ReadonlySet<Ribbon>) {
+  const reach = Math.max(margin, 0) + 1e-6, out = new Set<Ribbon>();
+  for (const { ring, ribbon, minX, maxX, minZ, maxZ } of bands.at(x, z)) {
+    if (out.has(ribbon) || except?.has(ribbon)) continue;
+    if (x < minX - reach || x > maxX + reach || z < minZ - reach || z > maxZ + reach) continue;
+    if (pointInRing(x, z, ring) || (margin > 0 && ring.some((a, i) => segDist(x, z, a, ring[(i + 1) % 4]) < margin))) out.add(ribbon);
+  }
+  return out;
 }
 /** Whether (x, z) lies on a rendered Connector lane. `except` ignores a deck's own ribbons,
  * so a flyover can ask only about the lanes that pass beneath it. */
@@ -184,15 +196,43 @@ export function connectorMedians(city: TerrainCity, strips = groundStrips(city))
   return runs.filter(rows=>rows.length>1);
 }
 
+/** Dev and tests: the strips paintConnector filled on each board, by board name (road-lint.ts). */
+export const paintedStrips = new Map<string, { r: Ribbon; rows: Section[] }[]>();
+/** Dev and tests: the merge and diverge joints whose gore was painted on each board. */
+export const paintedGores = new Map<string, Set<string>>();
+
+/** Consecutive runs of rows that share one edge treatment; each run starts at the row before it. */
+function edgeRuns(rows: Section[], side: 'inner' | 'outer') {
+  const runs: { kind: 'solid' | 'dash' | 'none'; rows: Section[] }[] = [];
+  rows.forEach((row, i) => {
+    const kind = row.joined?.[side] ?? 'solid';
+    const last = runs.at(-1);
+    if (last?.kind === kind) last.rows.push(row);
+    else runs.push({ kind, rows: i ? [rows[i - 1], row] : [row] });
+  });
+  return runs.filter(r => r.rows.length > 1);
+}
+
 export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity, texelM: number) {
   const east = 'name' in city && city.name === 'r16';
   if (!isConnectorCity(city) && !east) return;
   const box = city.bounds;
   const visible = groundStrips(city).filter(({r}) => !east || eastGround.has(r.id));
-  function fill(rows: Section[], left: number, right: number, color: string) {
+  // What is drawn: a section's part under a sibling that owns the surface is left to it.
+  if (import.meta.env.DEV) paintedStrips.set(String((city as { name?: string }).name), visible.map(({ r, rows }) => ({ r, rows: rows.map(paintedSection) })));
+  // Beyond a lane taper's widened edges the shoulder stays its own width: metres, not a share of
+  // the widened section (travel = the ribbon's own lanes; Codex round 2).
+  function at(r: Section, f: number, travel?: number) {
+    if (!travel || !r.lanes || (f >= 0 && f <= 1)) return stripePoint(r, f);
+    const w = Math.hypot(r.outer[0] - r.inner[0], r.outer[1] - r.inner[1]) || 1;
+    const ux = (r.outer[0] - r.inner[0]) / w, uz = (r.outer[1] - r.inner[1]) / w;
+    const beyond = (f < 0 ? f : f - 1) * travel, from = f < 0 ? r.inner : r.outer;
+    return [from[0] + ux * beyond, from[1] + uz * beyond] as P2;
+  }
+  function fill(rows: Section[], left: number, right: number, color: string, travel?: number) {
     path(ctx, [
-      ...rows.map((r) => stripePoint(r, left)),
-      ...rows.map((r) => stripePoint(r, right)).reverse(),
+      ...rows.map((r) => at(r, left, travel)),
+      ...rows.map((r) => at(r, right, travel)).reverse(),
     ]);
     ctx.closePath();
     ctx.fillStyle = color;
@@ -210,6 +250,16 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     ctx.lineDashOffset = phase + (east || phase ? rows[0].s : 0);
     ctx.stroke();
   }
+  /** A dashed lane line at a per-row position (fraction across), drawn over the rows that have one. */
+  function strokeAt(rows: Section[], at: (row: Section) => number | null) {
+    let run: P2[] = [];
+    const flush = () => {
+      if (run.length > 1) { path(ctx, run); ctx.strokeStyle = PAL.lineWhite; ctx.lineWidth = Math.max(0.24, texelM * 0.65); ctx.setLineDash([3, 9]); ctx.lineDashOffset = 0; ctx.stroke(); }
+      run = [];
+    };
+    for (const row of rows) { const f = at(row); if (f === null) flush(); else run.push(stripePoint(row, f)); }
+    flush();
+  }
   ctx.save();
   // Paint shoulders first so a joining pavement always owns its travel surface.
   for (const rows of connectorMedians(city, visible)) {
@@ -218,17 +268,83 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   }
   for (const { r, rows } of visible) {
     const w = 3.55 * r.lanes;
-    fill(rows, -(r.link ? 0.6 : 2.2) / w, 1 + (r.link ? 0.8 : 2.8) / w, '#66666c');
+    fill(rows.map(paintedSection), -(r.link ? 0.6 : 2.2) / w, 1 + (r.link ? 0.8 : 2.8) / w, '#66666c', w);
   }
-  for (const { rows } of visible) fill(rows, 0, 1, PAL.asphaltHwy);
+  for (const { rows } of visible) fill(rows.map(paintedSection), 0, 1, PAL.asphaltHwy);
   for (const { r, rows } of visible)
     for (let i = 0; i <= r.lanes; i++) {
       const start = deeringEdgeStart(r.id,i,r.lanes);
       const painted = start ? rows.filter(row=>row.s>=start) : rows;
       if (painted.length<2) continue;
-      stroke(painted, i, r.lanes, i === 0 || i === r.lanes, i === 0 && !r.link ? '#dfba6d' : PAL.lineWhite,
-        r.id === exitMain || r.id === exitRamp ? exitOrigin : 0);
+      const phase = r.id === exitMain || r.id === exitRamp ? exitOrigin : 0;
+      const edge = i === 0 ? 'inner' : i === r.lanes ? 'outer' : null;
+      if (!edge) {
+        // A lane line under a sibling that owns the surface (a shared option lane) is the
+        // owner's to draw: stroke only the runs clear of the covered part.
+        const clear = (row: Section) => {
+          const w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]), at = w * i / r.lanes;
+          return at > (row.covered?.inner ?? 0) + 0.3 * Math.sign(row.covered?.inner ?? 0) && w - at > (row.covered?.outer ?? 0) + 0.3 * Math.sign(row.covered?.outer ?? 0);
+        };
+        let run: Section[] = [];
+        // Through a lane taper the existing lanes keep their own width: their dividers follow the
+        // section before widening, so they meet the continuation's dividers at the joint.
+        for (const row0 of painted) { const row = row0.lanes ? { ...row0, ...row0.lanes } : row0; if (clear(row)) run.push(row); else { if (run.length > 1) stroke(run, i, r.lanes, false, PAL.lineWhite, phase); run = []; } }
+        if (run.length > 1) stroke(run, i, r.lanes, false, PAL.lineWhite, phase);
+        continue;
+      }
+      // Where a merge or diverge shares this edge with a sibling, the owner draws one dashed
+      // lane line and the other branch draws nothing (connector-corridor, one surface owner).
+      for (const run of edgeRuns(painted, edge)) {
+        if (run.kind === 'none') continue;
+        if (run.kind === 'dash') stroke(run.rows, i, r.lanes, false, PAL.lineWhite, phase);
+        else stroke(run.rows, i, r.lanes, true, i === 0 && !r.link ? '#dfba6d' : PAL.lineWhite, phase);
+      }
     }
+  // Lane tapers (connector-corridor TAPER_M): an edge add's lane line runs straight from the edge
+  // that opens; a split's lane line starts in the middle once there is room for two lanes.
+  for (const { rows } of visible) {
+    if (!rows.some(r => r.added)) continue;
+    const width = (r: Section) => Math.hypot(r.outer[0] - r.inner[0], r.outer[1] - r.inner[1]);
+    // An edge add of k lanes opens k lines: from the old edge, one per added lane across the opening.
+    const k = Math.max(1, ...rows.map(r => r.added?.k ?? 1));
+    for (let j = 0; j < k; j++) strokeAt(rows, row => {
+      const a = row.added;
+      if (!a) return null;
+      if (a.split) return j === 0 && width(row) >= 6 ? 0.5 : null;
+      const m = a.outer ?? a.inner ?? 0;
+      const at = m * (1 - j / k);
+      if (at < 0.3) return null;
+      return a.outer !== undefined ? 1 - at / width(row) : at / width(row);
+    });
+  }
+  // Gores: chevrons in the wedge where a merge or diverge's edges part, up to a lane apart.
+  const onBoard = new Set(visible.map(v => v.r));
+  const painted = new Set<string>();
+  for (const g of gores) {
+    if (g.left.kind !== 'ground' || g.right.kind !== 'ground' || !onBoard.has(g.left) || !onBoard.has(g.right)) continue;
+    if (!g.ring.some(([x, z]) => x > box.minX - 38 && x < box.maxX + 38 && z > box.minZ - 38 && z < box.maxZ + 38)) continue;
+    painted.add(g.joint);
+    const half = g.ring.length / 2, a = g.ring[0], b = g.ring[half - 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: P2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    ctx.save();
+    path(ctx, g.ring);
+    ctx.closePath();
+    ctx.clip();
+    ctx.strokeStyle = PAL.lineWhite;
+    ctx.lineWidth = Math.max(0.45, texelM * 0.85);
+    ctx.setLineDash([]);
+    // Bars at 45 degrees to the wedge's axis, every 4 m.
+    const bar: P2 = [(d[0] - d[1]) * Math.SQRT1_2, (d[1] + d[0]) * Math.SQRT1_2];
+    for (let s = -8; s < len + 8; s += 4) {
+      const c: P2 = [a[0] + d[0] * s, a[1] + d[1] * s];
+      ctx.beginPath();
+      ctx.moveTo(c[0] - bar[0] * 12, c[1] - bar[1] * 12);
+      ctx.lineTo(c[0] + bar[0] * 12, c[1] + bar[1] * 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (import.meta.env.DEV) paintedGores.set(String((city as { name?: string }).name), painted);
   // Through the rail crossing two branches temporarily occupy adjoining lanes.
   // Redraw this measured continuous surface and the narrow concrete divider over
   // the overlapping link shoulders. Its eight stripes are shared with traffic.

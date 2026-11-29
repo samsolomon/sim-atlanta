@@ -4302,6 +4302,77 @@ Sam asked why the tracks west of the Gulch seem to end, with no trains on them. 
 
 ![Three NS tracks ending on open lawn](log/gulch-tracks/06-ns-portal-south.jpg)
 
+### 2026-11-24 — NCR’s lower podium garden
+
+At 19.7 m above the site datum, the garage roof had read as a single lawn with a solid pavilion. The revised model breaks it into paving, planted beds, an irregular lawn and a canopy on four posts. The rust-coloured planter appears to the right of the pavilion apron in two built photographs and to the left in the lawn-level City capture. Its compass position is inferred. City accepted the garden at normal viewing scale and retained that alignment for follow-up. [Photographs, lawn-level capture and overhead](log/ui/ncr-hq/README.md#lower-podium-garden-reference-check).
+
+### 2026-11-28 · One surface owner, and parapets that check the level
+
+Road kit part 1 gives every Connector merge and diverge one surface owner. The branch that doesn't own the surface is pushed sideways until its edge meets its neighbour's, the shared edge becomes one dashed line, and the wedge where they part is painted as a gore. Measured over the assembled City against today's main (both tiers agree): paint drawn over other paint at grade fell from 4,498 m² to 89 m², stacked road tread from 3,658 m² to 2,614 m², and merges without a gore from 71 to 20. Two surprises. First, an HOV ramp under North Avenue: OSM counts it among the mainline's seven lanes, so the push moved it into the median and Midtown South lost every bridge pier. A push now stops 6 m from traffic going the other way, and what it can't move stays under the owner. Second, abutting decks at different heights. The parapet probe saw the sibling's lanes beside the edge and dropped the wall, so open elevated edge rose 284 m at first. Now a lane opens a parapet only within 0.3 m of the deck's own surveyed level. Open edge ended 1,807 m lower than main's, with 2,272 m more of it walled. Cost: Low geometry +0.7 MB (164.2 → 164.9), with no new draw calls or programs. [Contact sheet](log/ui/road-kit/part1/contact-sheet-high.jpg) · [A5](log/ui/road-kit/part1/A5-high-before-after.jpg) · [S2](log/ui/road-kit/part1/S2-high-before-after.jpg)
+
+### 2026-11-28 · Ghost platforms at Five Points
+
+After the cutaway was set aside, Sam asked for the stations in the same outline look as the ghost
+trains. Five Points is the showpiece: two levels crossing, each with a centre island and a side
+platform outside each track (the "Spanish solution", confirmed by MARTA and two other sources). The
+research file gives layout, length and, where it's known, depth: Five Points' upper level sits about
+11.5 m down, Peachtree Center 36.6 m. City's tunnel profile was schematic (−10 or −16 m), so a ghost's
+track now descends gradually from each mouth to the estimated platform level and stays level along
+the platform. It's held at the drawn height for a car length inside every mouth, so the real car and
+its ghost never part at a portal. At island stations the two ghost tracks part to the mapped
+spacing, also only in tunnel. The surprise was Peachtree Center: its GTFS stop lies about 150 m south of
+the mapped platform, so a timetable train dwelt past the platform's end. It now berths along it, as
+King Memorial's trains do, with an easing long enough that the drawn train never steps backward
+(Codex caught a 1.04 m-per-metre reversal). Cost: one instanced draw for every platform, 0 programs,
+the default views identical. [Five Points, both levels](log/ghost-platforms/five-points-close.jpg) · [Peachtree Center](log/ghost-platforms/peachtree-center.jpg)
+
+### 2026-11-28 · White as the far form frees 8.5 MB on phones
+
+Low's geometry was at 164.2 MB, inside the 25 MB reserve under its 190 MB ceiling, before more skins, bridges and the east could land. The east plan's question 6 had an answer ready. Every loaded area kept a coloured box per building (8.8 MB in all) for the view from beyond 15 km, while the white study model of the same buildings (#726) was resident anyway for loading. Sam picked option B: past the far switch, generic buildings and houses draw as the white model, and the coloured boxes are never built. Landmarks stay in colour, because Sam knows them by silhouette and colour. The bake now stores each area's landmark masses last, with a count, so one draw range stops before them. Downtown isn't in the file, so it builds its own white after ready from the boxes it already fits (0.35 MB).
+
+The surprise came from measuring first. The phone's default view isn't the ~500 m orbit everyone pictures. City frames the full board on open, 21–25 km out at the A16's portrait aspect, so every area is already past the 15 km switch. This change is the phone's default look, not a zoom-out detail. By day it reads as a study model with coloured landmarks. At night it's the lifted blue, and the far boxes' lit windows are gone.
+
+Same-build `test:perf`: Low geometry 164.2 → 155.7 MB, triangles −72k, heap after GC −10 MB. Calls, programs and High night calls are unchanged (342, 80, 485). The longest task on the north route drops from 320 to 220 ms, because mosaic areas skip the per-building box fit. Codex caught two late-file paths in which an area would have lost its far form altogether, plus a downtown fragment with no white mass. [Default view, day and night](log/white-far/01-default-day-night.jpg) · [zoom-out](log/white-far/02-zoomout.jpg)
+
+### 2026-11-28 · Opening close, on a landmark
+
+White as the far form turned the phone's opening view into the white miniature, because the phone framed the whole board from 21 km. Sam kept the white and changed the opening instead. City now opens on one of three curated landmark shots: Bank of America Plaza, Midtown from Ansley Park, and Downtown from Centennial Olympic Park. It picks one at random per fresh visit and keeps it on reload. "Show full board" is still there, and that's where the miniature now lives.
+
+The shots were framed on a desktop at 1287 m. On a phone held upright that crops Bank of America out of its own shot, so narrow windows back off until they cover the same width: 3711 m on the A16. The surprise was memory. A close opening builds near houses and near ground that the full-board view never held. Ansley at 1287 m measured 227 MB on Low (ceiling 190) and 355 MB on High (ceiling 300). The phone's longer distance fixes Low by itself (168 MB). High needed Ansley held to 2400 m, where it's 277 MB and still reads as Midtown's skyline over the park canopy. Draw calls collapse: 342 → 118–168 on Low and 485 → 167–254 at night on High. Ready at 6× CPU is 7.2–7.4 s against the full board's 7.4.
+
+The first version snapped. The camera is clamped to mounted ground, so a Midtown shot opened at the downtown edge and jumped 2.4 km when its row arrived, after colour had already come up. Now the opening aims at the shot from the first frame over the white placeholder, which dissolves into colour when the row mounts. That's the streaming design from #726, used for the thing it was built for. [Shots, day and night, phone and desktop](log/opening/01-shots-day-night.jpg)
+
+### 2026-11-28 · The North Line under Midtown
+
+Ghost platforms needed one side-platform station for the stills, and every one on the board turned
+out to be on the North Line: Civic Center, North Avenue and Midtown, plus Arts Center's island. City
+draws that line only where it's open, by its portal near Brookwood, and simply dropped cars past the
+mouth, so 3.8 km of tunnel had no geometry at all. PR B gives it a ghost-only alignment: the longest
+Red Line GTFS shape, from the first to the last point beside a mapped OSM tunnel way, run 250 m past
+the portal so a train clearing the mouth keeps its tunnel-side ghosts. It's never drawn as track. Its
+depth is an estimate, 16 m (the schematic layer −2), easing to 6 m at each end. The ground under it
+comes from the white placeholder's baked grids, which happen to cover every area whether loaded or not.
+Codex found the seam I'd waved away: downtown's padded alignment runs on to z = −1533, so the leading
+cars of a northbound Gold train past its end got no ghost for 238 m. A car past its own alignment's
+end is now placed on whichever alignment runs where it is. Cost at North Avenue: +4 calls in views
+that had no ghosts before (#737's three plus platforms), 0 programs, CPU flat, default views identical.
+
+## 2026-11-28: a ghosted line's whole route, and a 3.6 m step at Brookwood
+
+Sam asked for more than a window: when a train on a line is ghosted, show that line's whole underground route.
+The route now comes from the line's GTFS shapes, located against the track every 40 m once per route cell, about
+1,300 lookups, so a Red train downtown brings the North Line tunnel under Midtown too, even with no Red train up
+there yet. Dashes fade with distance from the camera and are rebuilt only when it crosses a 40 m cell.
+At Low with a 6x CPU throttle it cost nothing measurable: Five Points and North Avenue held 87 and 85 calls,
+update and render medians moved 0.1 ms or less, and geometry grew 0.3 MB.
+
+The surprise was at the Brookwood portal. Measuring each drawn North Line car against the pose its ghost would
+take showed the halves of a car straddling the mouth 2.9 to 3.6 m apart vertically, and every car 3 m to one
+side: the GTFS shape and the mapped tracks disagree by a track's width. Feeding the drawer's own mouth (its two
+tracks and car height) into the ghost alignment's end took that to under 0.03 m and 0.25 m.
+
+![Five Points routes](log/north-line-ghosts/route-five-points.jpg)
+
 ### 2026-11-28 · The Gulch is a platform, not a tunnel
 
 Sam's correction to the "tracks to nowhere": downtown's freight doesn't tunnel. Around the Congress Center and through the Gulch, street level is a deck on columns, and the NS and CSX mains run underneath it. City now draws all 1,214 m of covered track (seven spans, five decks). The track continues under each deck on a bed graded straight between the mouths, beneath a soffit 7 m up, which is AREMA's freight clearance. Columns stand down both sides. The Gulch deck and the 90 Central Ave garage, which stood on the track at grade, are now slabs on a 9 m column grid. All of it goes into a mesh City already draws, so it adds no draw calls and no shader programs. The CSX train now runs under the decks instead of vanishing at each one. The surprise came from the lidar: the bare-earth model had filtered out the Red Deck garage, so City's Georgia International Plaza sits 2 to 7 m *below* the tracks it really covers. The plaza deck is drawn at its real height over the tracks only, and raising the whole plaza is left as a follow-up. The same branch also draws the north band's missing 400 m of track. [Research, estimates and segment table](undercroft.md)

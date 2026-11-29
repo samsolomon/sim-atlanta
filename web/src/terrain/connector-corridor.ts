@@ -1,4 +1,5 @@
 import { deeringBranch, deeringDonor, deeringThrough, deeringSection, deeringStations } from '../../../pipeline/prototypes/highway-four/deering';
+import ownerFile from './connector-owners.json';
 import eastWays from '../../../pipeline/prototypes/highway-four/east-ways.json';
 import midtownWays from '../city/fixtures/midtown-connector/ways.json';
 import downtownWays from '../../../pipeline/prototypes/connector-footprint/ways.json';
@@ -22,11 +23,33 @@ export interface Section {
   s: number;
   inner: P2;
   outer: P2;
+  /** Where this edge is shared with a sibling at a merge or diverge: the owner draws one dashed
+   * lane line ('dash') and the other branch draws none ('none'). Unset: an ordinary edge line. */
+  joined?: { inner?: 'dash' | 'none'; outer?: 'dash' | 'none'; innerWith?: Ribbon; outerWith?: Ribbon };
+  /** Metres of this section, measured in from that edge, that lie under a sibling that owns
+   * the surface there: a shared option lane before the gore opens. Paint and deck treads stop
+   * at the owner's edge (paintedSection); traffic keeps the whole section. */
+  covered?: { inner?: number; outer?: number };
+  /** A lane add or drop taper (road kit, primitive 4): metres of this section, at that edge, that
+   * are the lane still opening (an edge add), or `split` where one lane widens into two from the
+   * middle. Paint draws the opening lane's line from it. */
+  added?: { inner?: number; outer?: number; split?: boolean; k?: number };
+  /** On a taper row, the section before widening: traffic keeps driving its own lane there
+   * (connector-traffic-routes.ts); only the pavement widens. */
+  lanes?: { inner: P2; outer: P2 };
 }
 type End = { ribbon: Ribbon; start: boolean; offset: number };
 type Joint = { incoming: End[]; outgoing: End[] };
 export const mix = (a: P2, b: P2, f: number): P2 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 export const stripePoint = (row: Section, fraction: number) => mix(row.inner, row.outer, fraction);
+/** The part of a section that is drawn: without what a sibling covers (one surface owner). */
+export function paintedSection(row: Section): Section {
+  const a = row.covered?.inner ?? 0, b = row.covered?.outer ?? 0;
+  if (!a && !b) return row;
+  const w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
+  const f0 = Math.min(1, a / w), f1 = Math.max(f0, 1 - b / w);
+  return { s: row.s, inner: mix(row.inner, row.outer, f0), outer: mix(row.inner, row.outer, f1), joined: row.joined };
+}
 const rawWays = { ...downtownWays, ...midtownWays, ...eastWays };
 const joints = new Map<string, Joint>();
 const sourceEnds = new Set(
@@ -280,6 +303,9 @@ for (const pick of surveyedEdges) {
   if (s > 0.1 && s < r.line.length - 0.1) pins.get(r)!.push({ s, inner: pick.inner, outer: pick.outer });
 }
 const index = new PlacementIndex<Ribbon>();
+/** Rows that are measured, not inferred: the rail-crossing section and the surveyed edges.
+ * The one-surface-owner pass never moves them. */
+const fixedRows = new Set<Section>();
 for (const r of ribbons) {
   const anchors = pins.get(r)!;
   if (underRail[r.id]) {
@@ -314,7 +340,9 @@ for (const r of ribbons) {
       p = r.line.at(s),
       station = railStation([p.x, p.z]);
     if (underRail[r.id] && station >= -76 - 1e-6 && station <= 77 + 1e-6) {
-      r.rows.push(measured(r, s, station));
+      const row = measured(r, s, station);
+      fixedRows.add(row);
+      r.rows.push(row);
       continue;
     }
     const right = anchors.find((a) => a.s >= s) ?? anchors.at(-1)!;
@@ -333,9 +361,532 @@ for (const r of ribbons) {
       for (const k of ['inner', 'outer'] as const)
         for (const j of [0, 1]) row[k][j] += (anchor[k][j] - base[k][j]) * w;
     }
-    r.rows.push(deeringSection(r.id,row));
+    const fitted = deeringSection(r.id,row);
+    // A surveyed pick inside the way (not a junction pin, which the owner pass may extend).
+    if (anchors.some(a => Math.abs(a.s - s) < 1e-6 && a.s > 0.1 && a.s < r.line.length - 0.1)) fixedRows.add(fitted);
+    r.rows.push(fitted);
   }
   index.add(r, r.pts, 32);
+}
+
+/**
+ * One surface owner at merges and diverges (docs/road-kit.md, primitive 5).
+ *
+ * Sibling ways share their OSM node, so once the 50 m junction blend fades each ribbon's width
+ * is laid around its own centreline, and the two lie over each other until the ways separate.
+ * The branch that does not own the surface (a link beside a mainline, else the narrower way) is
+ * pushed sideways row by row until its edge meets its neighbour's. The push falls to zero where
+ * the ways separate on their own, so it never adds a kink. The shared edge is one dashed lane
+ * line, and the wedge where the edges part is a gore, painted with chevrons (connector-paint).
+ */
+export interface Gore {
+  /** The joint's node, "x,z" as in the source ways. */
+  joint: string;
+  left: Ribbon;
+  right: Ribbon;
+  /** The wedge between the two edges, from where they part to where they are a lane apart. */
+  ring: P2[];
+}
+export const gores: Gore[] = [];
+/** Rows moved in the current separation pass. */
+let moved = 0;
+/** Ribbons with a row moved in the current pass, and in the previous one (null: the first pass). */
+let movedRibbons = new Set<Ribbon>(), dirty: Set<Ribbon> | null = null;
+const GORE_GAP_M = 3.6, GORE_MAX_M = 150, ZONE_MAX_M = 400, BLEND_M = 60;
+/** A push grows at most 1 m per 10 m from a fixed joint (about 6 degrees), so a row at a node
+ * never moves and the edge never kinks. Where OSM lane counts do not balance, a branch starts
+ * inside its neighbour's lane at the node; it tapers out at this rate (lane tapers, part 4). */
+const PUSH_SLOPE = 0.1;
+/** Beside a mainline with no shared node, a branch's ends at real joints stay put; 1 m per 4 m. */
+const PARALLEL_SLOPE = 0.25;
+/** Total sideways push per row, across passes. */
+const pushed = new WeakMap<Section, number>();
+/** The unit direction of a row's push, and the edge that faces its owner (for the median pass). */
+const pushedAlong = new WeakMap<Section, P2>(), facingOwner = new WeakMap<Section, 'inner' | 'outer'>();
+/** Record how much of a row stays under its owner after the push (or clear it). */
+function cover(row: Section, side: 'inner' | 'outer', metres: number) {
+  if (pushed.has(row)) facingOwner.set(row, side);
+  const { [side]: _, ...rest } = row.covered ?? {};
+  row.covered = metres > 0.02 ? { ...rest, [side]: metres } : Object.keys(rest).length ? rest : undefined;
+}
+/** Tests: how far the one-surface-owner pass moved this row sideways, in metres. */
+export const pushOf = (row: Section) => pushed.get(row) ?? 0;
+/** Push a row sideways along unit u by up to t metres, within its cap; returns the push made. */
+function push(ribbon: Ribbon, row: Section, u: P2, t: number, cap: number) {
+  if (fixedRows.has(row)) return 0;
+  // Beside a measured row, and from either end of the ribbon at a real joint (where lanes meet
+  // their successors), the push grows from zero, so nothing at a joint moves or kinks.
+  for (const q of ribbon.rows) if (fixedRows.has(q)) cap = Math.min(cap, 0.3 * Math.abs(q.s - row.s));
+  cap = Math.min(cap, PARALLEL_SLOPE * fixedDistance(ribbon, row.s));
+  const done = pushed.get(row) ?? 0, room = Math.max(0, cap - done), m = Math.sign(t) * Math.min(Math.abs(t), room);
+  if (Math.abs(m) < 1e-6) return 0;
+  for (const k of ['inner', 'outer'] as const) row[k] = [row[k][0] + u[0] * m, row[k][1] + u[1] * m];
+  pushed.set(row, done + Math.abs(m));
+  movedRibbons.add(ribbon);
+  pushedAlong.set(row, [u[0] * Math.sign(m), u[1] * Math.sign(m)]);
+  moved++;
+  return m;
+}
+
+/** A push never closes a median: a moved edge stays this far from traffic running the other way.
+ * At Midtown's North Avenue an HOV ramp OSM counts among the mainline's lanes (7 in, 7 plus the
+ * ramp out) would otherwise be pushed into the median under the bridge's bent. The median there
+ * is 5.0 m between edge lines; a bent column (2.2 m along the lanes) with 1.2 m road clearance
+ * each side (road kit, primitive 2) needs 4.6 m, and 6 m keeps every push out of such medians. */
+const MEDIAN_M = 6.0;
+/** How far a row may move along unit dir before its leading edge comes within MEDIAN_M of a
+ * ribbon carrying traffic the other way. */
+function medianRoom(ribbon: Ribbon, row: Section, dir: P2) {
+  const lead = (row.outer[0] - row.inner[0]) * dir[0] + (row.outer[1] - row.inner[1]) * dir[1] > 0 ? row.outer : row.inner;
+  const here = ribbon.line.at(row.s);
+  let room = Infinity;
+  for (const other of index.at(lead[0], lead[1])) {
+    // Traffic the other way on the same level, running alongside (a ramp crossing over or under
+    // at another level, or at an angle, is not a median).
+    if (other === ribbon || other.kind !== ribbon.kind) continue;
+    const there = other.line.at(alongOn(other, lead).s);
+    if (here.dx * there.dx + here.dz * there.dz > -0.9) continue;
+    for (const edge of [other.rows.map(q => q.inner), other.rows.map(q => q.outer)]) {
+      const t = crossing(lead, dir, edge, 40);
+      if (t !== undefined && t > -1e-6) room = Math.min(room, t - MEDIAN_M);
+    }
+  }
+  return room;
+}
+
+type Step = { ribbon: Ribbon; forward: boolean };
+/** A ribbon and the ones that continue it away from the joint through plain chain joints. */
+function chainFrom(first: Step) {
+  const out = [first];
+  for (let length = first.ribbon.line.length; length < ZONE_MAX_M; ) {
+    const last = out.at(-1)!;
+    const node = (last.forward ? last.ribbon.pts.at(-1)! : last.ribbon.pts[0]).join(',');
+    const j = joints.get(node);
+    if (!j || j.incoming.length !== 1 || j.outgoing.length !== 1) break;
+    const next = (last.forward ? j.outgoing : j.incoming)[0].ribbon;
+    if (out.some(o => o.ribbon === next)) break;
+    out.push({ ribbon: next, forward: last.forward });
+    length += next.line.length;
+  }
+  return out;
+}
+/** Rows of a chain in walk order, with the distance walked from the joint. */
+function walkRows(chain: Step[]) {
+  const out: { row: Section; ribbon: Ribbon; d: number }[] = [];
+  let base = 0;
+  for (const { ribbon, forward } of chain) {
+    const rows = forward ? ribbon.rows : [...ribbon.rows].reverse();
+    for (const row of rows) out.push({ row, ribbon, d: base + (forward ? row.s : ribbon.line.length - row.s) });
+    base += ribbon.line.length;
+  }
+  return out;
+}
+/** Index of the last row at or before s. */
+function sectionIndex(r: Ribbon, s: number) {
+  let lo = 0, hi = r.rows.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.rows[m].s <= s) lo = m; else hi = m; }
+  return lo;
+}
+/** Signed distance t along unit u from p to the polyline, nearest crossing within reach. */
+function crossing(p: P2, u: P2, line: P2[], reach: number) {
+  let best: number | undefined;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], ex = b[0] - a[0], ez = b[1] - a[1];
+    const den = u[0] * ez - u[1] * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const wx = a[0] - p[0], wz = a[1] - p[1];
+    const t = (wx * ez - wz * ex) / den, v = (wx * u[1] - wz * u[0]) / den;
+    if (v < -1e-9 || v > 1 + 1e-9 || Math.abs(t) > reach) continue;
+    if (best === undefined || Math.abs(t) < Math.abs(best)) best = t;
+  }
+  return best;
+}
+/** The owner keeps its sections: a mainline over a link, else the wider way, else the first. */
+const owns = (a: Ribbon, b: Ribbon) => a.link !== b.link ? !a.link : a.lanes !== b.lanes ? a.lanes > b.lanes : true;
+/** Distance from a point on a branch to the nearest mainline at grade. */
+function toMainline(r: Ribbon, s: number) {
+  const p = r.line.at(s);
+  let best = Infinity;
+  for (const m of index.at(p.x, p.z)) if (!m.link && m.kind === 'ground') best = Math.min(best, alongOn(m, [p.x, p.z]).distance);
+  return best;
+}
+function separate(joint: string, left: End, right: End, forward: boolean) {
+  // Two equal links: the one nearer the mainline keeps its place and the other moves away,
+  // so a branch already beside the mainline is never pushed back into it.
+  const tie = left.ribbon.link === right.ribbon.link && left.ribbon.lanes === right.ribbon.lanes;
+  const at = (e: End) => forward ? Math.min(16, e.ribbon.line.length) : Math.max(0, e.ribbon.line.length - 16);
+  const leftOwns = tie ? toMainline(left.ribbon, at(left)) <= toMainline(right.ribbon, at(right)) : owns(left.ribbon, right.ribbon);
+  const owner = leftOwns ? left : right, minor = leftOwns ? right : left;
+  const ownerRows = walkRows(chainFrom({ ribbon: owner.ribbon, forward }));
+  // The owner's edge that faces the minor branch.
+  const edge = ownerRows.map(o => leftOwns ? o.row.outer : o.row.inner);
+  const minorRows = walkRows(chainFrom({ ribbon: minor.ribbon, forward }));
+  let parted = 0, clear = 0, cap = Infinity;
+  const edgeOfMinor: P2[] = [], edgeOfOwner: P2[] = [];
+  for (const { row, ribbon, d } of minorRows) {
+    if (d > ZONE_MAX_M) break;
+    const len = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]);
+    if (len < 1e-6) continue;
+    const u: P2 = [(row.outer[0] - row.inner[0]) / len, (row.outer[1] - row.inner[1]) / len];
+    const p = leftOwns ? row.inner : row.outer;
+    const t = crossing(p, u, edge, 40);
+    if (t === undefined) break;
+    // Overlap: the owner's edge lies inside the minor branch (right of its inner edge when the
+    // owner is on the left, left of its outer edge when the owner is on the right).
+    const overlap = leftOwns ? t : -t;
+    // Balanced lanes abut at the node, and the push grows only as the centrelines meet. Where
+    // the lane counts do not balance, the branch starts inside its neighbour: it tapers out.
+    if (d < 0.5 && overlap > 0.05) cap = 0;
+    const facing = leftOwns ? 'inner' : 'outer';
+    if (overlap > 0.02 || (overlap > -0.02 && row.joined?.[facing] === 'none')) {
+      // Moved here, or already moved to abut on an earlier pass. What the push could not take
+      // out (a shared option lane, tapering out at 1:10) stays under the owner: covered.
+      const m = overlap > 0.02 ? push(ribbon, row, u, t, cap === Infinity ? Infinity : PUSH_SLOPE * d) : 0;
+      cover(row, facing, overlap - Math.abs(m));
+      row.joined = { ...row.joined, [facing]: 'none', [facing + 'With']: owner.ribbon };
+      parted = d;
+      clear = 0;
+      edgeOfMinor.length = edgeOfOwner.length = 0;
+      continue;
+    }
+    // Parted: collect the gore wedge until the edges are a lane apart.
+    if (-overlap < GORE_GAP_M && d - parted < GORE_MAX_M) {
+      const q = leftOwns ? row.inner : row.outer;
+      edgeOfMinor.push(q);
+      edgeOfOwner.push([q[0] + u[0] * t, q[1] + u[1] * t]);
+    }
+    if (d > BLEND_M && ++clear >= 3 && (-overlap >= GORE_GAP_M || d - parted >= GORE_MAX_M)) break;
+  }
+  // The owner draws the shared edge as one dashed lane line up to where the edges part.
+  for (const { row, d } of ownerRows) {
+    if (d > parted) break;
+    if (parted > 0) row.joined = { ...row.joined, [leftOwns ? 'outer' : 'inner']: 'dash', [(leftOwns ? 'outer' : 'inner') + 'With']: minor.ribbon };
+  }
+  if (edgeOfMinor.length > 1) gores.push({ joint, left: left.ribbon, right: right.ribbon, ring: [...edgeOfMinor, ...edgeOfOwner.reverse()] });
+}
+function separateSiblings() {
+for (const [key, joint] of joints)
+  for (const [side, forward] of [[joint.outgoing, true], [joint.incoming, false]] as const) {
+    if (side.length < 2 || side.some(e => e.ribbon.kind === 'tunnel')) continue;
+    // Left to right across the carriageway, 16 m from the node along each branch.
+    const lateral = (e: End) => {
+      const ref = side[0].ribbon, f = frame(ref, forward ? 0 : ref.line.length);
+      const p = e.ribbon.line.at(forward ? Math.min(16, e.ribbon.line.length) : Math.max(0, e.ribbon.line.length - 16));
+      return (p.x - f.x) * f.rx + (p.z - f.z) * f.rz;
+    };
+    const ordered = side.slice().sort((a, b) => a.offset - b.offset || lateral(a) - lateral(b));
+    for (let i = 1; i < ordered.length; i++) separate(key, ordered[i - 1], ordered[i], forward);
+  }
+}
+
+/** Distance along a ribbon to its nearest end at a real joint (a plain chain node is not fixed). */
+function fixedDistance(r: Ribbon, s: number) {
+  const fixed = (p: P2) => { const j = joints.get(p.join(',')); return !j || j.incoming.length !== 1 || j.outgoing.length !== 1; };
+  return Math.min(fixed(r.pts[0]) ? s : Infinity, fixed(r.pts.at(-1)!) ? r.line.length - s : Infinity);
+}
+/** Same-direction candidate pairs for the parallel pass, in its iteration order: computed once,
+ * since the index and the ribbons' plan lines do not move (boot cost, release 22). A pair whose
+ * boxes stay more than 40 m apart can hold no crossing and is left out. */
+let pairs: [Ribbon, Ribbon][] | null = null;
+function parallelPairs() {
+  if (pairs) return pairs;
+  pairs = [];
+  const ends = (r: Ribbon) => [r.pts[0].join(','), r.pts.at(-1)!.join(',')];
+  for (const minor of ribbons) {
+    if (minor.kind !== 'ground') continue;
+    const near = new Set<Ribbon>();
+    for (const p of minor.pts) for (const r of index.at(...p)) near.add(r);
+    const mb = boxOf(minor, 20);
+    for (const owner of near) {
+      if (owner === minor || owner.kind !== 'ground' || !owns(owner, minor) || owns(minor, owner) && owner.id > minor.id) continue;
+      // Pieces that meet at a node (a chain, or siblings already separated above) are not parallel.
+      if (ends(owner).some(e => ends(minor).includes(e))) continue;
+      const ob = boxOf(owner, 40);
+      if (mb.maxX < ob.minX || mb.minX > ob.maxX || mb.maxZ < ob.minZ || mb.minZ > ob.maxZ) continue;
+      pairs.push([minor, owner]);
+    }
+  }
+  return pairs;
+}
+/** A ribbon's plan box grown by a margin, metres (cached per margin). */
+const boxes = new Map<string, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+function boxOf(r: Ribbon, margin: number) {
+  const k = r.key + '|' + margin;
+  let b = boxes.get(k);
+  if (!b) {
+    const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
+    b = { minX: Math.min(...xs) - margin, maxX: Math.max(...xs) + margin, minZ: Math.min(...zs) - margin, maxZ: Math.max(...zs) + margin };
+    boxes.set(k, b);
+  }
+  return b;
+}
+function separateParallel() {
+// Same-direction neighbours at grade that share no node (a ramp's upstream piece beside the
+// mainline before their joint): the same rule, row by row, with no gore. Only ground pairs:
+// two OSM bridges side by side may be at different levels (the stacked ramps).
+for (const [minor, owner] of parallelPairs()) {
+  // After the first pass, a pair neither of whose ribbons moved would recompute the same result.
+  if (dirty && !dirty.has(minor) && !dirty.has(owner)) continue;
+  {
+    const box = boxOf(owner, 40);
+    for (const row of minor.rows) {
+      const len = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]);
+      if (len < 1e-6) continue;
+      const u: P2 = [(row.outer[0] - row.inner[0]) / len, (row.outer[1] - row.inner[1]) / len];
+      const mid = mix(row.inner, row.outer, 0.5);
+      // Cheap reject first: a row more than 40 m outside the owner's box has no crossing.
+      if (mid[0] < box.minX || mid[0] > box.maxX || mid[1] < box.minZ || mid[1] > box.maxZ) continue;
+      const nearest = alongOn(owner, mid);
+      if (nearest.distance > 40) continue;
+      const f = owner.line.at(nearest.s), t0 = minor.line.at(row.s);
+      if (f.dx * t0.dx + f.dz * t0.dz < 0.9) continue;
+      // Right of the owner (frame(): right is (-dz, dx)) faces its outer edge, left its inner.
+      const right = (mid[0] - f.x) * -f.dz + (mid[1] - f.z) * f.dx > 0;
+      // Only the owner's rows near this one can hold the crossing (reach 40 m): a window of
+      // ±60 m along the owner instead of its whole edge (boot cost, release 22).
+      const k0 = Math.max(0, sectionIndex(owner, nearest.s - 60)), k1 = Math.min(owner.rows.length - 1, sectionIndex(owner, nearest.s + 60) + 1);
+      const t = crossing(right ? row.inner : row.outer, u, owner.rows.slice(k0, k1 + 1).map(q => right ? q.outer : q.inner), 40);
+      if (t === undefined || (right ? t : -t) <= 0.02) continue;
+      const m = push(minor, row, u, t, PARALLEL_SLOPE * fixedDistance(minor, row.s));
+      cover(row, right ? 'inner' : 'outer', Math.abs(t) - Math.abs(m));
+      row.joined = { ...row.joined, [right ? 'inner' : 'outer']: 'none', [(right ? 'inner' : 'outer') + 'With']: owner };
+      // The owner's facing edge here becomes the one dashed line.
+      const o = sectionIndex(owner, nearest.s);
+      for (const q of [owner.rows[o], owner.rows[o + 1]].filter(Boolean)) q.joined = { ...q.joined, [right ? 'outer' : 'inner']: 'dash', [(right ? 'outer' : 'inner') + 'With']: minor };
+    }
+  }
+}
+}
+// A ramp beside its mainline is moved first, then each sibling pair from its node. One move
+// can press a branch into another (a link pushed off its mainline into its own sibling), so
+// the passes repeat until nothing moves.
+function runPasses() {
+for (let pass = 0; pass < 4; pass++) {
+  moved = 0;
+  movedRibbons = new Set();
+  gores.length = 0;
+  separateParallel();
+  separateSiblings();
+  dirty = movedRibbons;
+  if (!moved) break;
+}
+}
+// No push closes a median: a row moved toward traffic running the other way is pulled back to
+// MEDIAN_M from it, and what it no longer clears of its owner stays covered (drawn by the owner).
+// What a push keeps grows at most 1 m per 10 m from a row that had to give some back (along the
+// road, through chain nodes), so the pull-back never kinks an edge.
+function pullMedians() {
+  const need = new Map<Section, number>();
+  for (const r of ribbons)
+    for (const row of r.rows) {
+      const along = pushedAlong.get(row);
+      const n = along ? Math.min(pushed.get(row)!, Math.max(0, -medianRoom(r, row, along))) : 0;
+      if (n > 0) need.set(row, n);
+    }
+  const pulls: [Ribbon, Section, number][] = [];
+  for (const r of need.size ? ribbons : []) {
+    const near = [
+      ...walkRows(chainFrom({ ribbon: r, forward: true })).map(q => ({ row: q.row, at: q.d })),
+      ...walkRows(chainFrom({ ribbon: r, forward: false })).map(q => ({ row: q.row, at: r.line.length - q.d })),
+    ].filter(q => need.has(q.row));
+    if (!near.length) continue;
+    for (const row of r.rows) {
+      if (!pushedAlong.has(row) || !facingOwner.has(row)) continue;
+      // The push left here: at most what each needy row keeps, plus 1 m per 10 m from it.
+      const keep = Math.min(...near.map(q => pushed.get(q.row)! - need.get(q.row)! + PUSH_SLOPE * Math.abs(q.at - row.s)));
+      const back = Math.max(0, pushed.get(row)! - Math.max(0, keep));
+      if (back > 1e-6) pulls.push([r, row, back]);
+    }
+  }
+  for (const [, row, back] of pulls) {
+    const along = pushedAlong.get(row)!, side = facingOwner.get(row)!;
+    for (const k of ['inner', 'outer'] as const) row[k] = [row[k][0] - along[0] * back, row[k][1] - along[1] * back];
+    pushed.set(row, pushed.get(row)! - back);
+    cover(row, side, (row.covered?.[side] ?? 0) + back);
+  }
+}
+// Pieces of one road pushed separately meet again exactly at their chain node.
+function meetChains() {
+for (const joint of joints.values()) {
+  if (joint.incoming.length !== 1 || joint.outgoing.length !== 1) continue;
+  const into = joint.incoming[0].ribbon, from = joint.outgoing[0].ribbon;
+  if (into.lanes !== from.lanes || into.kind === 'tunnel' || from.kind === 'tunnel') continue;
+  const a = into.rows.at(-1)!, b = from.rows[0];
+  if (!pushed.has(a) && !pushed.has(b)) continue;
+  for (const k of ['inner', 'outer'] as const) a[k] = b[k] = mix(a[k], b[k], 0.5);
+}
+}
+
+/**
+ * Lane add and drop tapers (road kit, primitives 3 and 4; Sam's S3 and E2). Where one way
+ * continues with a different lane count and nothing else joins, the narrower piece widens over
+ * its last (or first) TAPER_M to the wider piece's full width, so the pavement and any deck are
+ * full width at the joint and never step. Which pattern, from the data: an edge that stays put
+ * means a lane added on the other side (its lane line starts from that edge and runs straight
+ * while the edge line follows the widening pavement); both edges moving means one lane splitting
+ * into two from the middle (Sam's preferred E2 pattern, the default).
+ */
+export const TAPER_M = 25;
+/** Whether a plan point lies more than 0.3 m inside another ribbon's section. */
+function insideOther(p: P2, mine: Ribbon[]) {
+  for (const r of index.at(p[0], p[1])) {
+    if (mine.includes(r) || r.kind === 'tunnel') continue;
+    const along = alongOn(r, p);
+    if (along.distance > 40 || along.s <= 0 || along.s >= r.line.length) continue;
+    const row = sectionAt(r, along.s);
+    const ux = row.outer[0] - row.inner[0], uz = row.outer[1] - row.inner[1], w = Math.hypot(ux, uz) || 1;
+    const f = ((p[0] - row.inner[0]) * ux + (p[1] - row.inner[1]) * uz) / (w * w);
+    const off = Math.abs(((p[0] - row.inner[0]) * uz - (p[1] - row.inner[1]) * ux) / w);
+    // The other carriageway's shoulder counts too (a deck draws it).
+    const sh = r.link ? 0.7 : 1.8;
+    if (off < 2 && f * w > -sh && (1 - f) * w > -sh) return true;
+  }
+  return false;
+}
+/** Joints ("x,z") that carry a taper (the lint's abrupt lane steps skip them). */
+export const taperedJoints = new Set<string>();
+function taperLanes() {
+for (const [key, joint] of joints) {
+  if (joint.incoming.length !== 1 || joint.outgoing.length !== 1) continue;
+  const into = joint.incoming[0].ribbon, from = joint.outgoing[0].ribbon;
+  if (into.lanes === from.lanes || into.kind === 'tunnel' || from.kind === 'tunnel') continue;
+  // One road continuing, not a hairpin: the two pieces head within 45 degrees of each other.
+  const tIn = into.line.at(into.line.length - 0.1), tOut = from.line.at(0.1);
+  if (tIn.dx * tOut.dx + tIn.dz * tOut.dz < Math.SQRT1_2) continue;
+  const adding = into.lanes < from.lanes;
+  const narrow = adding ? into : from, wide = adding ? from : into;
+  const nEnd = adding ? narrow.rows.at(-1)! : narrow.rows[0], wEnd = adding ? wide.rows[0] : wide.rows.at(-1)!;
+  const dIn: P2 = [wEnd.inner[0] - nEnd.inner[0], wEnd.inner[1] - nEnd.inner[1]];
+  const dOut: P2 = [wEnd.outer[0] - nEnd.outer[0], wEnd.outer[1] - nEnd.outer[1]];
+  const gapIn = Math.hypot(...dIn), gapOut = Math.hypot(...dOut);
+  if (gapIn + gapOut < 0.5) continue;
+  const side = gapIn < 0.5 && gapOut > 1 ? 'outer' : gapOut < 0.5 && gapIn > 1 ? 'inner' : 'split';
+  // A piece tapers once, over its own length: a short piece between two lane changes keeps its steps.
+  if (narrow.line.length < 1.5 * TAPER_M || narrow.rows.some(r => r.lanes)) continue;
+  const L = TAPER_M;
+  const toJoint = (row: Section) => adding ? narrow.line.length - row.s : row.s;
+  if (narrow.rows.some(r => toJoint(r) < L && fixedRows.has(r))) continue;
+  // A row where the taper starts, so nothing changes before it.
+  const startS = adding ? narrow.line.length - L : L;
+  if (!narrow.rows.some(r => Math.abs(r.s - startS) < 0.5)) {
+    const row = sectionAt(narrow, startS);
+    const k = narrow.rows.findIndex(r => r.s > startS);
+    narrow.rows.splice(k < 0 ? narrow.rows.length : k, 0, { ...row, joined: narrow.rows[Math.max(0, k - 1)]?.joined });
+  }
+  const widened = narrow.rows.filter(r => toJoint(r) < L).map(row => {
+    const w = 1 - toJoint(row) / L;
+    return { row, w, inner: [row.inner[0] + dIn[0] * w, row.inner[1] + dIn[1] * w] as P2, outer: [row.outer[0] + dOut[0] * w, row.outer[1] + dOut[1] * w] as P2 };
+  });
+  // A taper never widens into another carriageway: where it would, the joint keeps its step.
+  // The widening, out to the narrow piece's own shoulder beyond its new edge.
+  const own = narrow.link ? 0.7 : 1.8;
+  const wedge = (a: P2, b: P2) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const out = l > 1e-6 ? (l + own) / l : 1; return [0.25, 0.5, 0.75, 1, out].map(f => mix(a, b, f)); };
+  if (widened.some(({ row, inner, outer }) => [...wedge(row.inner, inner), ...wedge(row.outer, outer)].some(p => insideOther(p, [narrow, wide])))) continue;
+  for (const { row, w, inner, outer } of widened) {
+    row.lanes = { inner: row.inner, outer: row.outer };
+    row.inner = inner;
+    row.outer = outer;
+    row.added = side === 'split' ? { split: true } : { [side]: (side === 'inner' ? gapIn : gapOut) * w, k: wide.lanes - narrow.lanes };
+  }
+  taperedJoints.add(key);
+}
+}
+
+/**
+ * The resolution above (one surface owner, medians, chain nodes, lane tapers) is deterministic in
+ * the way data, and costs about 30 ms at load in node (about 200 ms at 6x on Low, release 22).
+ * Its result ships precomputed in connector-owners.json: City applies it when its version and a
+ * fingerprint of the rows it starts from match, and otherwise resolves at load as before.
+ * connector-owners.test.ts fails whenever the shipped result differs from a fresh resolution;
+ * regenerate with `pnpm data:owners`. Bump OWNER_VERSION when any of those rules change.
+ */
+export const OWNER_VERSION = 1;
+/** A changed row: its index among the rows the resolution starts from (or, for a row a taper
+ * inserted, -1 - its final index with s and full edges), edge deltas at 0.1 mm, and its flags. */
+interface OwnerRow { k: number; d?: [number, number, number, number]; s?: number; p?: number;
+  c?: [number, number]; j?: [string | 0, string | 0, string | 0, string | 0];
+  a?: { inner?: number; outer?: number; split?: boolean }; l?: [number, number, number, number] }
+export interface OwnerFile { version: number; fingerprint?: string; ribbons?: Record<string, OwnerRow[]>;
+  gores?: [string, string, string, P2[]][]; tapered?: string[] }
+/** A cheap signature of every ribbon's rows: what the resolution starts from. */
+function fingerprint() {
+  let a = 0, b = 0, n = 0;
+  for (const r of ribbons) for (const q of r.rows) { n++; a += q.s + q.inner[0] + q.outer[1]; b += (q.inner[1] - q.outer[0]) * ((n % 7) + 1); }
+  return `${n}:${a.toFixed(3)}:${b.toFixed(3)}`;
+}
+const startPrint = fingerprint();
+/** Every ribbon's rows (and their edges) before resolution: pushes replace edge arrays. */
+const startRows = new Map(ribbons.map(r => [r, r.rows.map(q => ({ row: q, inner: q.inner, outer: q.outer }))]));
+const byKey = new Map(ribbons.map(r => [r.key, r]));
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+/** The resolved state as changes to the starting rows, as connector-owners.json stores it. */
+export function ownerSnapshot(): OwnerFile {
+  const out: Record<string, OwnerRow[]> = {};
+  for (const r of ribbons) {
+    const start = startRows.get(r)!;
+    const entries: OwnerRow[] = [];
+    r.rows.forEach((q, final) => {
+      const k = start.findIndex(e => e.row === q);
+      const e: OwnerRow = { k: k < 0 ? -1 - final : k };
+      if (k < 0) { e.s = r4(q.s); e.d = [r4(q.inner[0]), r4(q.inner[1]), r4(q.outer[0]), r4(q.outer[1])]; }
+      else {
+        const b = start[k], d: [number, number, number, number] = [r4(q.inner[0] - b.inner[0]), r4(q.inner[1] - b.inner[1]), r4(q.outer[0] - b.outer[0]), r4(q.outer[1] - b.outer[1])];
+        if (d.some(v => v !== 0)) e.d = d;
+      }
+      if (pushed.get(q)) e.p = r4(pushed.get(q)!);
+      if (q.covered) e.c = [r4(q.covered.inner ?? 0), r4(q.covered.outer ?? 0)];
+      if (q.joined) e.j = [q.joined.inner ?? 0, q.joined.outer ?? 0, q.joined.innerWith?.key ?? 0, q.joined.outerWith?.key ?? 0];
+      if (q.added) e.a = { ...q.added, ...(q.added.inner !== undefined ? { inner: r4(q.added.inner) } : {}), ...(q.added.outer !== undefined ? { outer: r4(q.added.outer) } : {}) };
+      if (q.lanes) e.l = [r4(q.lanes.inner[0]), r4(q.lanes.inner[1]), r4(q.lanes.outer[0]), r4(q.lanes.outer[1])];
+      if (Object.keys(e).length > 1) entries.push(e);
+    });
+    if (entries.length) out[r.key] = entries;
+  }
+  return { version: OWNER_VERSION, fingerprint: startPrint, ribbons: out,
+    gores: gores.map(g => [g.joint, g.left.key, g.right.key, g.ring.map(([x, z]) => [r4(x), r4(z)] as P2)]), tapered: [...taperedJoints] };
+}
+function applyOwners(file: OwnerFile) {
+  for (const [key, entries] of Object.entries(file.ribbons ?? {})) {
+    const r = byKey.get(key);
+    if (!r) continue;
+    const rows = r.rows.slice();
+    const inserted: [number, Section][] = [];
+    for (const e of entries) {
+      let q: Section;
+      if (e.k < 0) { q = { s: e.s!, inner: [e.d![0], e.d![1]], outer: [e.d![2], e.d![3]] }; inserted.push([-1 - e.k, q]); }
+      else {
+        q = rows[e.k];
+        if (e.d) { q.inner = [q.inner[0] + e.d[0], q.inner[1] + e.d[1]]; q.outer = [q.outer[0] + e.d[2], q.outer[1] + e.d[3]]; }
+      }
+      if (e.c) q.covered = { ...(e.c[0] ? { inner: e.c[0] } : {}), ...(e.c[1] ? { outer: e.c[1] } : {}) };
+      if (e.j) q.joined = { ...(e.j[0] ? { inner: e.j[0] as 'dash' | 'none' } : {}), ...(e.j[1] ? { outer: e.j[1] as 'dash' | 'none' } : {}),
+        ...(e.j[2] ? { innerWith: byKey.get(e.j[2] as string) } : {}), ...(e.j[3] ? { outerWith: byKey.get(e.j[3] as string) } : {}) };
+      if (e.a) q.added = e.a;
+      if (e.l) q.lanes = { inner: [e.l[0], e.l[1]], outer: [e.l[2], e.l[3]] };
+      if (e.p) pushed.set(q, e.p);
+    }
+    for (const [at, q] of inserted.sort((a, b) => a[0] - b[0])) rows.splice(at, 0, q);
+    r.rows = rows;
+  }
+  gores.length = 0;
+  for (const [joint, left, right, ring] of file.gores ?? []) gores.push({ joint, left: byKey.get(left)!, right: byKey.get(right)!, ring });
+  for (const k of file.tapered ?? []) taperedJoints.add(k);
+}
+const shipped = ownerFile as unknown as OwnerFile;
+const resolveFresh = (globalThis as { __RESOLVE_OWNERS__?: boolean }).__RESOLVE_OWNERS__;
+/** Whether this load applied the shipped resolution (false: resolved at load). */
+export const ownersShipped = !resolveFresh && shipped.version === OWNER_VERSION && shipped.fingerprint === startPrint;
+if (ownersShipped) applyOwners(shipped);
+else { runPasses(); pullMedians(); meetChains(); taperLanes(); }
+
+/** The shared-edge treatment at distance s (from the row at or before s), or undefined. */
+export function joinedAt(r: Ribbon, s: number, side: 'inner' | 'outer') {
+  return r.rows[sectionIndex(r, s)]?.joined?.[side];
+}
+/** The sibling that shares this edge at distance s, if any. */
+export function joinedWith(r: Ribbon, s: number, side: 'inner' | 'outer') {
+  const j = r.rows[sectionIndex(r, s)]?.joined;
+  return side === 'inner' ? j?.innerWith : j?.outerWith;
 }
 
 export function sectionAt(r: Ribbon, s: number): Section {
@@ -350,7 +901,14 @@ export function sectionAt(r: Ribbon, s: number): Section {
   const a = rows[lo],
     b = rows[hi],
     t = Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s || 1)));
-  return { s, inner: mix(a.inner, b.inner, t), outer: mix(a.outer, b.outer, t) };
+  const row: Section = { s, inner: mix(a.inner, b.inner, t), outer: mix(a.outer, b.outer, t) };
+  if (a.covered || b.covered) {
+    const at = (k: 'inner' | 'outer') => (a.covered?.[k] ?? 0) * (1 - t) + (b.covered?.[k] ?? 0) * t;
+    row.covered = { inner: at('inner'), outer: at('outer') };
+  }
+  // A taper row's edges were widened: deck shoulders beyond them are metres, not a share (S3).
+  if (a.lanes || b.lanes) row.added = a.added ?? b.added ?? {};
+  return row;
 }
 
 const mainline = (direction: ConnectorDirection) => ribbons
