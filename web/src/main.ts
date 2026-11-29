@@ -762,6 +762,14 @@ async function openCity() {
     }
   }
   if (offBoard) document.body.classList.remove('city-over-map');
+  // The opening shot (city/opening-shots.ts) aims at its landmark's row, which may still be loading:
+  // hold the white model until the camera has moved there, so colour arrives on the shot instead of
+  // snapping to it afterwards; at most 6 s, so a slow network still gets colour.
+  if (opening && !cameraLink) {
+    const until = performance.now() + 6000;
+    while (diorama.pendingTarget() && performance.now() < until && load === cityLoad) await new Promise(r => setTimeout(r, 100));
+    if (load !== cityLoad) return;
+  }
   // A2c: the white model holds until colour starts; only then is City "here" (Live, credit, vehicles).
   perf.phase('city:placed');
   diorama.beginReveal(offBoard && overMap ? 'paper' : undefined);
