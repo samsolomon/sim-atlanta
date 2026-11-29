@@ -28,6 +28,36 @@ describe('North Line ghost tunnel', () => {
     expect(al.referenceY!(100)).toBeCloseTo(300);
   });
 
+  it('ends on the drawn North Line’s mouth: its centreline and car height, without a step (Brookwood)', () => {
+    // A straight shape down the mapped tunnel (the fixture's interleaves its two ways, zigzagging).
+    const straight = { paths: [{ id: 'red', routeId: 'marta:route:RED', coords: Array.from({ length: 471 }, (_, i) => [345, -900 - 10 * i]).flat(), cum: Array.from({ length: 471 }, (_, i) => 10 * i) }] } as never;
+    const plain = northGhostAlignment(straight, project, flat, -1300)!;
+    let portal = 0;
+    while (portal < plain.line.length && !plain.openToSky!(portal)) portal += 1;
+    const P = plain.line.at(portal);
+    // The drawer's two tracks start 3 m east of the shape's portal, 5.2 m apart, rising north out of the cut.
+    const Line = plain.line.constructor as typeof import('../vignette/geom').Line;
+    const lines = [-2.6, 2.6].map(o => new Line([[P.x + 3 + o, P.z], [P.x + 3 + o, P.z - 300]]));
+    const y = (_l: unknown, s: number) => 290 + 0.05 * s;
+    const al = northGhostAlignment(straight, project, flat, -1300, { lines, y })!;
+    let mouth = 0;
+    while (mouth < al.line.length && !al.openToSky!(mouth)) mouth += 0.5;
+    const m = al.line.at(mouth);
+    expect(m.x).toBeCloseTo(P.x + 3, 1);
+    expect(m.z).toBeCloseTo(P.z, 0); // the scan steps 0.5 m
+    // Car height: the drawer's, less CityTrains' 0.55 m lift; continuous across the mouth.
+    expect(al.elev(mouth)).toBeCloseTo(290 - 0.55, 1);
+    expect(Math.abs(al.elev(mouth - 0.5) - al.elev(mouth + 0.5))).toBeLessThan(0.1);
+    expect(al.elev(mouth + 100)).toBeCloseTo(295 - 0.55, 1);
+    // On the drawn centreline past the mouth; eased sideways before it, unchanged far back.
+    expect(al.line.at(mouth + 50).x).toBeCloseTo(P.x + 3, 1);
+    expect(Math.abs(al.line.at(mouth - 5).x - (P.x + 3))).toBeLessThan(0.5);
+    expect(al.line.at(mouth - 400).x).toBeCloseTo(plain.line.at(portal - 400).x, 0);
+    expect(al.elev(mouth - 400)).toBeCloseTo(plain.elev(portal - 400), 1);
+    // No fold: the line only runs north near the mouth.
+    for (let d = -60; d < 60; d += 2) expect(al.line.at(mouth + d + 2).z).toBeLessThan(al.line.at(mouth + d).z + 0.01);
+  });
+
   it('samples the placeholder’s ground grids', () => {
     const g = placeholderGround([{ area: { id: 'a', ox: 0, oz: 0, bounds: { minX: 0, maxX: 20, minZ: 0, maxZ: 20 }, bottomY: 0, ground: { step: 10, cols: 3, rows: 3 }, buildings: 0, ringVerts: 0, roofTris: 0 },
       ground: new Int16Array([0, 100, 200, 0, 100, 200, 0, 100, 200]), ringN: new Uint8Array(), y: new Int16Array(), xz: new Int16Array(), roof: new Uint8Array() }]);

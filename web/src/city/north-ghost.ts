@@ -23,6 +23,13 @@ export const NORTH_TUNNEL_DEPTH = 16;
 export const NORTH_MOUTH_DEPTH = 6;
 /** Over this far from each end the track eases between the two (m). */
 export const NORTH_EASE = 150;
+/** Over this far before the drawn North Line's mouth, the centreline eases onto its tracks (m). */
+export const NORTH_MOUTH_BLEND = 150;
+/** CityTrains draws a car 0.55 m above its alignment's elevation; the North Line drawer at its height. */
+const CAR_LIFT = 0.55;
+
+/** The drawn North Line's tunnel mouth (midtown-marta-rail.ts): both tracks, from the mouth outward. */
+export interface NorthMouth { lines: readonly Line[]; y: (line: Line, s: number) => number }
 
 /** Ground height (scene y) anywhere on the board, from the white placeholder's baked area grids. */
 export function placeholderGround(areas: readonly PlaceholderAreaData[]) {
@@ -45,7 +52,7 @@ export function placeholderGround(areas: readonly PlaceholderAreaData[]) {
  * Red Line path runs there. `project` maps [lon, lat] to scene x, z; `ground` gives scene y.
  */
 export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon: number, lat: number) => [number, number],
-  ground: (x: number, z: number) => number | null, southZ: number): Alignment | null {
+  ground: (x: number, z: number) => number | null, southZ: number, mouth?: NorthMouth): Alignment | null {
   // The longest Red Line path: its shape spans the whole line through Midtown.
   const path = rf.paths.filter(p => p.routeId === 'marta:route:RED').sort((a, b) => b.cum[b.cum.length - 1] - a.cum[a.cum.length - 1])[0];
   if (!path) return null;
@@ -58,12 +65,50 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
   if (first < 0 || last - first < 2) return null;
   // Past the portal a little way, open: a consist clearing the mouth keeps locating here, so its
   // cars still in the tunnel keep their ghosts (beyond the mouth the North Line draws them).
-  let end = last, beyond = 0;
-  while (end + 1 < pts.length && beyond < 250) { beyond += Math.hypot(pts[end + 1][0] - pts[end][0], pts[end + 1][1] - pts[end][1]); end++; }
-  const run = pts.slice(first, end + 1);
-  const line = new Line(run);
+  let run: [number, number][];
   let portal = 0;
-  for (let i = first; i < last; i++) portal += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  // With the drawn North Line's mouth, the tunnel ends on its tracks: the GTFS shape eases sideways
+  // onto their centreline before the mouth, and past it runs on that centreline.
+  const centre = mouth && mouth.lines.length === 2 ? (s: number): [number, number] => {
+    const a = mouth.lines[0].at(Math.min(s, mouth.lines[0].length)), b = mouth.lines[1].at(Math.min(s, mouth.lines[1].length));
+    return [(a.x + b.x) / 2, (a.z + b.z) / 2];
+  } : null;
+  if (centre) {
+    const [mx, mz] = centre(0);
+    // The mouth's foot on the shape: the shape runs to it, shifted sideways onto the mouth.
+    let seg = first, ft = 0, best = Infinity;
+    for (let i = first; i + 1 < pts.length; i++) {
+      const [ax, az] = pts[i], dx = pts[i + 1][0] - ax, dz = pts[i + 1][1] - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.min(1, Math.max(0, ((mx - ax) * dx + (mz - az) * dz) / l2));
+      const d = Math.hypot(ax + dx * t - mx, az + dz * t - mz);
+      if (d < best) { best = d; seg = i; ft = t; }
+    }
+    const fx = pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * ft, fz = pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * ft;
+    const ox = mx - fx, oz = mz - fz;
+    // The shape back from the foot, every 10 m or closer, each point shifted by the eased offset.
+    const back: [number, number, number][] = [[fx, fz, 0]];
+    let d = 0, px = fx, pz = fz;
+    for (let i = seg; i >= first; i--) {
+      const [qx, qz] = pts[i], l = Math.hypot(qx - px, qz - pz), n = Math.max(1, Math.ceil(l / 10));
+      for (let k = 1; k <= n; k++) back.push([px + (qx - px) * k / n, pz + (qz - pz) * k / n, d + l * k / n]);
+      d += l; px = qx; pz = qz;
+    }
+    run = back.reverse().filter((q, k, a) => k === 0 || Math.hypot(q[0] - a[k - 1][0], q[1] - a[k - 1][1]) > 0.01).map(([x, z, b]) => {
+      const t = Math.max(0, 1 - b / NORTH_MOUTH_BLEND), w = t * t * (3 - 2 * t);
+      return [x + ox * w, z + oz * w] as [number, number];
+    });
+    // A vertex just short of the mouth along the way out would fold the line back: drop it.
+    const [dx0, dz0] = [centre(10)[0] - mx, centre(10)[1] - mz];
+    while (run.length > 1 && (run[run.length - 2][0] - mx) * dx0 + (run[run.length - 2][1] - mz) * dz0 > 0) run.splice(run.length - 2, 1);
+    for (let k = 1; k < run.length; k++) portal += Math.hypot(run[k][0] - run[k - 1][0], run[k][1] - run[k - 1][1]);
+    for (let d = 10; d <= 250; d += 10) run.push(centre(d));
+  } else {
+    let end = last, beyond = 0;
+    while (end + 1 < pts.length && beyond < 250) { beyond += Math.hypot(pts[end + 1][0] - pts[end][0], pts[end + 1][1] - pts[end][1]); end++; }
+    run = pts.slice(first, end + 1);
+    for (let i = first; i < last; i++) portal += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  }
+  const line = new Line(run);
   // Ground every 10 m, smoothed, with the last known value carried over gaps.
   const step = 10, n = Math.ceil(line.length / step) + 1;
   const raw = new Float64Array(n);
@@ -89,9 +134,19 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
     const t = Math.min(1, Math.max(0, d / NORTH_EASE)), u = t * t * (3 - 2 * t);
     return NORTH_MOUTH_DEPTH + (NORTH_TUNNEL_DEPTH - NORTH_MOUTH_DEPTH) * u;
   };
+  const base = (s: number) => at(ref, s) - depth(s);
+  // At the drawn mouth, the drawer's own car height (less CityTrains' lift), eased in over the last
+  // stretch of tunnel; past the mouth, the drawer's height along its tracks.
+  const drawnY = mouth && centre ? (d: number) => (mouth.y(mouth.lines[0], Math.max(0.05, d)) + mouth.y(mouth.lines[1], Math.max(0.05, d))) / 2 - CAR_LIFT : null;
+  const lift = drawnY ? drawnY(0) - base(portal) : 0;
+  const elev = drawnY ? (s: number) => {
+    if (s >= portal) return drawnY(s - portal);
+    const t = Math.min(1, Math.max(0, (s - (portal - NORTH_EASE)) / NORTH_EASE));
+    return base(s) + lift * t * t * (3 - 2 * t);
+  } : base;
   return {
     line,
-    elev: s => at(ref, s) - depth(s),
+    elev,
     referenceY: s => at(ref, s),
     // Tunnel up to the portal, open past it; never drawn as track or cars, only ghosted (CityTrains
     // checks ghostOnly).

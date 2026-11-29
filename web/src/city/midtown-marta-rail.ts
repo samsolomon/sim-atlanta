@@ -432,6 +432,9 @@ export function* createNorthLineSteps(
     pools.clear();
   }
   /** Headlight pools at night on High (city/headlight-pools.ts); City sets it, unset on Low. */
-  const api = Object.assign(update, { extend, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null });
+  // The tunnel mouth: both tracks from the mouth outward, and the car height on them. The ghost-only
+  // tunnel (north-ghost.ts) ends on these, so a car leaving its ghost keeps its place.
+  const mouth = { lines, y: (line: Line, s: number) => height(line, s) };
+  const api = Object.assign(update, { extend, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

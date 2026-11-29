@@ -1020,6 +1020,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Trains clip to their own copy of the board edges, so the east area can open them alone.
   const trainEdges = edges.map(p => p.clone());
   let northLine: ReturnType<typeof createNorthLine>;
+  // The ghost-only North Line tunnel (north-ghost.ts): built once the placeholder's ground is in, and
+  // again on the drawn North Line's mouth when its row mounts, so a train crosses it without a step.
+  let northGround: ((x: number, z: number) => number | null) | null = null;
+  let northGhostMouth: object | null = null;
+  function mountNorthGhost() {
+    if (!northGround || !mosaic) return;
+    const mouth = northLine?.mouth;
+    if (northGhostMouth !== null && northGhostMouth === (mouth ?? null)) return;
+    const al = northGhostAlignment(rf, makeProjector(manifest.origin), northGround, b.minZ, mouth);
+    if (!al) return;
+    northGhostMouth = mouth ?? null;
+    // The square board as built (board=square ends at z −1700, without the Midtown rows).
+    const reach = mosaic.bounds;
+    trains.addGhostAlignments([al], reach, edgePlanes(reach));
+  }
   const trains = new CityTrains(marta, manifest, b, colors, trainEdges, cut);
   // A ghosted train shows its line's whole tunnel: the alignments its route's shapes run on.
   trains.setRoutePaths(rf.paths);
@@ -1049,11 +1064,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (mosaic && !((perfEnabled || import.meta.env.DEV) && query.get('northghost') === 'off')) {
       void placeholderLoad.then(loaded => {
         if (!loaded || cityDisposed) return;
-        const al = northGhostAlignment(rf, makeProjector(manifest.origin), placeholderGround(loaded.data), b.minZ);
-        if (!al) return;
-        // The square board as built (board=square ends at z −1700, without the Midtown rows).
-        const reach = mosaic.bounds;
-        trains.addGhostAlignments([al], reach, edgePlanes(reach));
+        northGround = placeholderGround(loaded.data);
+        mountNorthGhost();
       });
     }
     // After the scene's transparent objects, with its lights still bound (same program key).
@@ -1378,6 +1390,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const prepared = northLines.get(atl);
         if (prepared?.holder.children.length) atl.group.add(...prepared.holder.children);
         northLine = prepared?.line;
+        mountNorthGhost();
       }
       const railArea = atl ?? added.get('brookwood-south');
       if (railArea) attachBrookwood(railArea);
