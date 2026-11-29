@@ -151,6 +151,7 @@ for (const quality of ['low', 'high'] as const)
       const form = farForms().find((f) => f.mesh === decks)!;
       expect(form.shadow).toBe('always'); // drawn as the prefix in every shadow redraw
       const pos = decks.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const index = triangleIndex(pos);
       let samples = 0, missing = 0, viaduct = false;
       for (const run of [...city.terrainTransport!.roads, ...city.terrainTransport!.rail]) {
         if (run.kind !== 'bridge' || run.cls === 'tram' || run.pts.length < 2) continue;
@@ -158,10 +159,10 @@ for (const quality of ['low', 'high'] as const)
         await turn(); // a run per turn of the event loop (test-setup.ts)
         for (let s = 1; s < line.length - 1; s += 3) {
           const { x, z } = line.at(s);
-          if (!triangleHeights(pos, x, z, 0, pos.count / 3).length) continue; // not drawn on this board
+          if (!triangleHeights(pos, index, x, z, 0, pos.count / 3).length) continue; // not drawn on this board
           samples++;
           if (Math.hypot(x - 757, z - 519) < 60) viaduct = true;
-          if (!triangleHeights(pos, x, z, 0, form.keep / 3).length) missing++;
+          if (!triangleHeights(pos, index, x, z, 0, form.keep / 3).length) missing++;
         }
       }
       if (name === 'downtown') expect(viaduct).toBe(true);
@@ -170,9 +171,25 @@ for (const quality of ['low', 'high'] as const)
       transport.dispose(); surface.geometry.dispose();
     }, 120_000);
 
-function triangleHeights(pos: THREE.BufferAttribute, x: number, z: number, from: number, to: number) {
+/** Triangles by the 4 m cells their plan boxes touch, so a sample tests only its cell's few (a scan
+ * of every deck triangle per sample took the south band's 27k triangles past the timeout). */
+const CELL_M = 4;
+function triangleIndex(pos: THREE.BufferAttribute) {
+  const cells = new Map<string, number[]>();
+  for (let t = 0; t < pos.count / 3; t++) {
+    const xs = [0, 1, 2].map(k => pos.getX(t * 3 + k)), zs = [0, 1, 2].map(k => pos.getZ(t * 3 + k));
+    for (let i = Math.floor(Math.min(...xs) / CELL_M); i <= Math.floor(Math.max(...xs) / CELL_M); i++)
+      for (let j = Math.floor(Math.min(...zs) / CELL_M); j <= Math.floor(Math.max(...zs) / CELL_M); j++) {
+        const key = i + ',' + j, list = cells.get(key);
+        if (list) list.push(t); else cells.set(key, [t]);
+      }
+  }
+  return cells;
+}
+function triangleHeights(pos: THREE.BufferAttribute, index: Map<string, number[]>, x: number, z: number, from: number, to: number) {
   const out: number[] = [];
-  for (let t = from; t < to; t++) {
+  for (const t of index.get(Math.floor(x / CELL_M) + ',' + Math.floor(z / CELL_M)) ?? []) {
+    if (t < from || t >= to) continue;
     const h = triangleHeight(pos, t * 3, x, z);
     if (h !== null) out.push(h);
   }
