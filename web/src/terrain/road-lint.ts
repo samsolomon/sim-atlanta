@@ -528,9 +528,10 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       // The deck body reaching a road tread under it (the terrain at an abutment is a landing).
       if (below !== undefined && y - below < br.depthM) c.buriedM2 += area;
       const under = Math.max(below ?? -Infinity, g ?? -Infinity);
-      // Where the crossing road is a deck passing over this one (I-20's long link over two flyovers),
-      // nothing runs under this deck there: no clearance to read.
-      const overhead = (treads.get(k) ?? []).some(q => q.y > y + 0.3);
+      // Where the crossing road is a deck passing over this one (I-20's long link over two flyovers)
+      // and no road tread runs under this deck, the terrain below is not an under-road: no clearance
+      // to read. A road tread under it is still read, whatever passes overhead.
+      const overhead = below === undefined && (treads.get(k) ?? []).some(q => q.y > y + 0.3);
       if (under > -Infinity && near(x, z) && !overhead && y - br.depthM - under < (c.clearanceM ?? Infinity)) {
         c.clearanceM = y - br.depthM - under;
         // Where the least clearance is read, and over what (a tread or the terrain).

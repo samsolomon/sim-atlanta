@@ -1055,7 +1055,11 @@ export function sectionAt(r: Ribbon, s: number): Section {
     row.covered = { inner: at('inner'), outer: at('outer') };
   }
   // A taper row's edges were widened: deck shoulders beyond them are metres, not a share (S3).
-  if (a.lanes || b.lanes) row.added = a.added ?? b.added ?? {};
+  if (a.lanes || b.lanes) {
+    row.added = a.added ?? b.added ?? {};
+    // The section before widening, interpolated too: deck paint keeps its lane lines on it.
+    row.lanes = { inner: mix(a.lanes?.inner ?? a.inner, b.lanes?.inner ?? b.inner, t), outer: mix(a.lanes?.outer ?? a.outer, b.lanes?.outer ?? b.outer, t) };
+  }
   const sa = a.added?.shoulder, sb = b.added?.shoulder;
   if (sa !== undefined || sb !== undefined) row.added = { ...row.added, shoulder: (sa ?? sb!) * (1 - t) + (sb ?? sa!) * t };
   return row;
