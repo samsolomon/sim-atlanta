@@ -899,7 +899,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       wallRuns[side] = { pts: [], others: [] };
     }
+    /** Whether the last parapet segment on each side was opened as a shared merge or diverge edge:
+     * the deck beside covers that edge, so its side face would only show as a dark seam (A5). */
+    const sharedOpen = [false, false];
     function parapet(a: number[], b: number[], otherA: number[], otherB: number[], side: 0 | 1) {
+      sharedOpen[side] = false;
       const run_ = wallRuns[side];
       const last = run_.pts.at(-1);
       if (last && (Math.abs(last[0]-a[0]) > 1e-6 || Math.abs(last[1]-a[1]) > 1e-6 || Math.abs(last[2]-a[2]) > 1e-6)) flushWall(side);
@@ -920,10 +924,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (ribbon) {
         const mid = alongOn(ribbon, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s, edge = side === 0 ? 'inner' : 'outer';
         const midY = (a[1]+b[1])/2 - DECK_LIFT;
-        if (joinedAt(ribbon, mid, edge) && !zoneApart((a[0]+b[0])/2, (a[2]+b[2])/2, midY)) { flushWall(side); return; }
+        if (joinedAt(ribbon, mid, edge) && !zoneApart((a[0]+b[0])/2, (a[2]+b[2])/2, midY)) { sharedOpen[side] = true; flushWall(side); return; }
         // The owner's side of the same shared edge: a sibling joined to it lies just beyond.
         const out = offsetFrom([(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2], [(otherA[0]+otherB[0])/2, 0, (otherA[2]+otherB[2])/2], .5);
-        if (onJoiner(ribbon, out[0], out[2])) { flushWall(side); return; }
+        if (onJoiner(ribbon, out[0], out[2])) { sharedOpen[side] = true; flushWall(side); return; }
         const nose = noseOf(edge);
         if (nose !== null && Math.abs(mid - nose) < GORE_WALL_M && !zoneSpan(edge, mid)) {
           if (!run_.pts.length) { run_.pts.push(a); run_.others.push(otherA); }
@@ -1086,8 +1090,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
             const down = ([x, y, z]: number[], at = 0) => [x, y - thick[at], z];
             const [da, db, dc, dd] = [down(a), down(b), down(c, 1), down(d, 1)];
-            if (leftSide) structures.quad(a, d, dd, da, PAL.concreteDark);
-            if (rightSide) structures.quad(b, db, dc, c, PAL.concreteDark);
+            if (leftSide && !sharedOpen[0]) structures.quad(a, d, dd, da, PAL.concreteDark);
+            if (rightSide && !sharedOpen[1]) structures.quad(b, db, dc, c, PAL.concreteDark);
             buriedFaces?.add(structures.pos.length / 3);
             buriedFaces?.add(structures.pos.length / 3 + 3);
             // A road deck's top casts the deck's shadow, so its underside is redundant far away.
