@@ -28,16 +28,25 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 - **Evidence:** `docs/log/ui/road-kit/part1/` (contact sheet, plus A5, J3, K1, S2, S3, E1, E2, G1, F1 and F2 at both tiers).
 - **Packaging:** needs `pnpm data:bake`, because the Connector paint changes the Midtown ground bake.
 
-## Step 2: bridge and overpass rules (next, stacked on #710)
+## Step 2: road kit part 2. PR #747 is ready for review (head 49dfa021), on main 30fb60f8
 
-Brief from the coordinator, 2026-11-28:
-1. Inventory every bridge over the Connector and I-20.
-2. Write the rules as code.
-3. Count the defects in `lint:roads`.
-4. Apply the rules.
-5. Take stills of the 8 worst bridges, day and night.
-
-The code map is in this handoff's PR notes: the generic deck path draws parapets only on profiled Connector ribbon decks, I-20 isn't in `ribbons`, and the downtown runs aren't exposed on `window`.
+- **Lint and checks:** `lint:roads` passes on both tiers, with the two coordinator-approved taper-joint exceptions in `_exceptions`. Tests and `pnpm build` pass. Codex reviewed two rounds; the plausible findings are listed in the PR.
+- **Perf, against #710's head:**
+  - Low geometry −1.4 MB;
+  - +1 call, +0 programs;
+  - ready at Low 6× −130 ms.
+- **Evidence:** `docs/log/ui/road-kit/part2/` (contact sheet; Sam's five views plus J3; the worst 8 wide and close, day and night).
+- **Not done:** F2's saw-tooth terrain edge. It needs a terrain breakline; a bounded graded strip was tried and reverted.
+- **Follow-ups:**
+  - the City-wide intersection pass (`docs/intersections-sizing.md`);
+  - the lint's walls checked by height;
+  - unsupported-span gaps;
+  - taper dividers on decks.
+- **Merge go** for #747 given by the coordinator (2026-11-28); the integrator merges it.
+- **Next session, step 3 (the I-20/Connector junction), confirmed:**
+  - Start from main after #747.
+  - Contact sheet: before/after of the junction from Sam's views, plus the worst spots.
+  - F2's terrain breakline is in scope if it's the same cut problem.
 
 ## Traps
 - `origin/main` is shared across worktrees and moves under you. Rebase onto a pinned SHA when you mean the tested base.

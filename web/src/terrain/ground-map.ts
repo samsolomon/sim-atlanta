@@ -12,6 +12,7 @@ import type { TerrainQuality } from './surface';
 import { dividedIvanAllen, roadWidth, type TerrainCity } from './transport-data';
 import { paintMangumVerge, paintPathPanels, pathConcrete, pathWidth, westsidePaths } from './westside-path';
 import { junctionMarkings, markedCrossing } from './junction-markings';
+import { paintJunctionBoxes } from './junction-boxes';
 import { paintJunctionApproaches } from './junction-decks';
 import { paintStreetBridgeApproaches } from './street-bridges';
 import { eastGroundRoad, isConnectorCity, paintConnector, surveyedRoad } from './connector-paint';
@@ -319,6 +320,8 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   if ((data as TerrainCity & { name?: string }).name === 'brookwood-station')
     paintNorthboundWallShoulder(ctx, roadsidePoint);
   paintConnector(ctx, data, texelM);
+  // Junction boxes: one surface where at-grade carriageways cross (junction-boxes.ts; F2 only so far).
+  paintJunctionBoxes(ctx, data);
   paintI85Corridor(ctx, (data as TerrainCity & { name?: string }).name ?? '');
   ctx.setLineDash(zebraPattern);
   for (const r of crosswalks) stroke(r, 2.8, PAL.lineWhite);

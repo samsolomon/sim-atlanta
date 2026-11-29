@@ -1,3 +1,4 @@
+import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
@@ -970,6 +971,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The tree rollout's species, one batch for every board row (trees/rollout-city.ts).
   scene.add(rolloutBatch.group);
   if (terrain && transport) scene.add(terrain.group, transport.group);
+  // Every board's bridge supports, as one instanced mesh (terrain/piers.ts).
+  const lampPosts = world.group.getObjectByName('Street lamp posts') as THREE.InstancedMesh | undefined;
+  const piers = createPierMesh(lampPosts?.material as THREE.Material | undefined);
+  scene.add(piers.group);
   if (cut && grid) scene.add(cutFloor(grid));
   // Trim content to the board, retaining the ground, cut edge and walnut lip.
   const edgePlanes = (box: typeof b) => [
@@ -2721,6 +2726,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!mosaic && east) areas.push(['king', east]);
       return groundAudit(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { layer: cityLayer, colors: CITY_COLORS, ...o });
     };
+    // Dev-only bridge inventory (terrain/bridge-inventory.ts): every bridge over the Connector and I-20.
+    (window as unknown as Record<string, unknown>).__bridgeInventory = async () => {
+      const { inventory } = await import('../terrain/bridge-inventory');
+      const { builtTransports } = await import('../terrain/transport');
+      const built = [...builtTransports.values()];
+      return inventory(built).map(b => {
+        const t = built.find(q => q.board === b.board && b.runs.every(r => q.roads.includes(r) || q.rail.includes(r)))!;
+        return { id: b.id, board: b.board, name: b.name, cls: b.cls, rail: b.rail, deckM: Math.round(b.deckM), kinkDeg: +b.kinkDeg.toFixed(1),
+          sources: [...new Set(b.runs.map(r => b.rail ? 'rail' : t.source(r)))],
+          crossings: b.crossings.map(c => ({ x: Math.round(c.x), z: Math.round(c.z), road: c.road, under: c.under, skewDeg: +c.skewDeg.toFixed(1), spanM: Math.round(c.spanM), bearingDeg: Math.round(c.bearingDeg) })) };
+      });
+    };
     // Dev-only road-kit lint (see terrain/road-lint.ts and scripts/road-lint.mjs): window.__roadLint().
     (window as unknown as Record<string, unknown>).__roadLint = async (o?: object) => {
       const { roadLint } = await import('../terrain/road-lint');
@@ -2730,7 +2747,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const named: Record<string, string> = { 'sweet-auburn': 'auburn', 'king-memorial': 'king' };
       const painted = new Map([...paintedStrips].map(([name, strips]) => [named[name] ?? name, strips]));
       const gores = new Set([...paintedGores.values()].flatMap(set => [...set]));
-      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, ...o });
+      const { lintBridges } = await import('../terrain/bridge-inventory');
+      const { builtTransports } = await import('../terrain/transport');
+      // Bridge rows carry the board data's name; the lint's areas use City's ids.
+      const bridges = lintBridges([...builtTransports.values()]).map(b => ({ ...b, board: named[b.board] ?? b.board }));
+      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, ...o });
     };
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);
@@ -2848,6 +2869,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
+      piers.dispose();
       prewarmer?.dispose();
       perf.setPrewarmPending(null);
       perf.detach(perfContext);

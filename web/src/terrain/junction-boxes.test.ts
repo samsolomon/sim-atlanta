@@ -1,0 +1,15 @@
+import { expect, it } from 'vitest';
+import { junctionBox } from './junction-boxes';
+
+it('makes a junction box the overlap of two crossing carriageways', () => {
+  // A 10 m street crossing an 8 m ramp square on: the box is about 8 m by 10 m, plus 0.5 m each way.
+  const box = junctionBox([0, 0], { dir: [1, 0], half: 5 }, { dir: [0, 1], half: 4 })!;
+  const xs = box.map(p => p[0]), zs = box.map(p => p[1]);
+  expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(9, 5);
+  expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(11, 5);
+  // At a skew the box stretches along each road by 1/sin of the angle.
+  const skew = junctionBox([0, 0], { dir: [1, 0], half: 5 }, { dir: [Math.SQRT1_2, Math.SQRT1_2], half: 4 })!;
+  expect(Math.hypot(skew[0][0] - skew[3][0], skew[0][1] - skew[3][1])).toBeCloseTo(2 * (4 / Math.SQRT1_2 + 0.5), 5);
+  // Near-parallel ways are not a junction.
+  expect(junctionBox([0, 0], { dir: [1, 0], half: 5 }, { dir: [1, 0.1], half: 4 })).toBeNull();
+});
