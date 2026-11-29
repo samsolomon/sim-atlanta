@@ -19,6 +19,7 @@
     "abruptLaneSteps": 5,
     "unbalancedJoints": 6,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 9,
     "bridgeOpenM": 1632,
     "bridgeLipM": 673,
@@ -27,8 +28,7 @@
     "bridgeUnsupported": 1,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 4,
-    "zoneBarrierM": 0
+    "bridgeKinked": 4
    },
    "king": {
     "treadM2": 0,
@@ -46,6 +46,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -54,8 +55,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "north-band": {
     "treadM2": 9256,
@@ -73,6 +73,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 6,
     "bridgeOpenM": 44,
     "bridgeLipM": 279,
@@ -81,12 +82,11 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 3,
-    "zoneBarrierM": 0
+    "bridgeKinked": 3
    },
    "north-corner": {
     "treadM2": 10805,
-    "elevatedM2": 10322,
+    "elevatedM2": 10324,
     "stackedRoadM2": 75,
     "stackedRoadSites": 1,
     "stackedWalkM2": 0,
@@ -100,6 +100,7 @@
     "abruptLaneSteps": 2,
     "unbalancedJoints": 3,
     "goresMissing": 2,
+    "zoneBarrierM": 0,
     "bridges": 5,
     "bridgeOpenM": 38,
     "bridgeLipM": 15,
@@ -108,35 +109,34 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 2,
-    "bridgeKinked": 4,
-    "zoneBarrierM": 0
+    "bridgeKinked": 4
    },
    "south-band": {
-    "treadM2": 44303,
-    "elevatedM2": 41426,
-    "stackedRoadM2": 772,
+    "treadM2": 43601,
+    "elevatedM2": 41150,
+    "stackedRoadM2": 95,
     "stackedRoadSites": 5,
     "stackedWalkM2": 2,
     "stackedWalkSites": 0,
     "stepM": 3,
     "stepSites": 0,
-    "openM": 78,
+    "openM": 161,
     "openSites": 8,
     "paintOverlapM2": 1,
     "paintOverlapPairs": 1,
-    "abruptLaneSteps": 1,
-    "unbalancedJoints": 1,
-    "goresMissing": 0,
-    "bridges": 7,
-    "bridgeOpenM": 48,
-    "bridgeLipM": 227,
+    "abruptLaneSteps": 3,
+    "unbalancedJoints": 8,
+    "goresMissing": 3,
+    "zoneBarrierM": 5,
+    "bridges": 8,
+    "bridgeOpenM": 35,
+    "bridgeLipM": 235,
     "bridgeBuriedM2": 0,
     "bridgeLowClearance": 1,
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2,
-    "zoneBarrierM": 0
+    "bridgeKinked": 3
    },
    "south-corner": {
     "treadM2": 0,
@@ -154,6 +154,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -162,12 +163,11 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "auburn": {
     "treadM2": 45588,
-    "elevatedM2": 40382,
+    "elevatedM2": 40387,
     "stackedRoadM2": 581,
     "stackedRoadSites": 29,
     "stackedWalkM2": 0,
@@ -181,6 +181,7 @@
     "abruptLaneSteps": 4,
     "unbalancedJoints": 5,
     "goresMissing": 8,
+    "zoneBarrierM": 24,
     "bridges": 4,
     "bridgeOpenM": 51,
     "bridgeLipM": 71,
@@ -189,8 +190,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2,
-    "zoneBarrierM": 27
+    "bridgeKinked": 2
    },
    "midtown-south": {
     "treadM2": 3875,
@@ -208,6 +208,7 @@
     "abruptLaneSteps": 3,
     "unbalancedJoints": 6,
     "goresMissing": 4,
+    "zoneBarrierM": 0,
     "bridges": 1,
     "bridgeOpenM": 0,
     "bridgeLipM": 63,
@@ -216,8 +217,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "midtown-central": {
     "treadM2": 8312,
@@ -235,6 +235,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 2,
     "bridgeOpenM": 2,
     "bridgeLipM": 40,
@@ -243,8 +244,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "midtown-upper": {
     "treadM2": 5146,
@@ -262,6 +262,7 @@
     "abruptLaneSteps": 1,
     "unbalancedJoints": 4,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 2,
     "bridgeOpenM": 22,
     "bridgeLipM": 19,
@@ -270,8 +271,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "brookwood-south": {
     "treadM2": 22528,
@@ -289,6 +289,7 @@
     "abruptLaneSteps": 4,
     "unbalancedJoints": 4,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 7,
     "bridgeOpenM": 790,
     "bridgeLipM": 155,
@@ -297,8 +298,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 1,
-    "zoneBarrierM": 0
+    "bridgeKinked": 1
    },
    "brookwood-station": {
     "treadM2": 28726,
@@ -316,6 +316,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -324,8 +325,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "r16": {
     "treadM2": 22664,
@@ -343,6 +343,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -351,8 +352,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    }
   }
  },
@@ -375,6 +375,7 @@
     "abruptLaneSteps": 5,
     "unbalancedJoints": 6,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 9,
     "bridgeOpenM": 1632,
     "bridgeLipM": 673,
@@ -383,8 +384,7 @@
     "bridgeUnsupported": 1,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 4,
-    "zoneBarrierM": 0
+    "bridgeKinked": 4
    },
    "king": {
     "treadM2": 0,
@@ -402,6 +402,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -410,35 +411,34 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "south-band": {
-    "treadM2": 44303,
-    "elevatedM2": 41419,
-    "stackedRoadM2": 772,
+    "treadM2": 43601,
+    "elevatedM2": 41142,
+    "stackedRoadM2": 94,
     "stackedRoadSites": 5,
     "stackedWalkM2": 1,
     "stackedWalkSites": 0,
     "stepM": 3,
     "stepSites": 0,
-    "openM": 78,
+    "openM": 161,
     "openSites": 8,
     "paintOverlapM2": 1,
     "paintOverlapPairs": 1,
-    "abruptLaneSteps": 1,
-    "unbalancedJoints": 1,
-    "goresMissing": 0,
-    "bridges": 7,
-    "bridgeOpenM": 48,
-    "bridgeLipM": 227,
+    "abruptLaneSteps": 3,
+    "unbalancedJoints": 8,
+    "goresMissing": 3,
+    "zoneBarrierM": 5,
+    "bridges": 8,
+    "bridgeOpenM": 35,
+    "bridgeLipM": 235,
     "bridgeBuriedM2": 0,
     "bridgeLowClearance": 1,
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2,
-    "zoneBarrierM": 0
+    "bridgeKinked": 3
    },
    "south-corner": {
     "treadM2": 0,
@@ -456,6 +456,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 0,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -464,8 +465,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "north-band": {
     "treadM2": 9256,
@@ -483,6 +483,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 6,
     "bridgeOpenM": 44,
     "bridgeLipM": 279,
@@ -491,12 +492,11 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 3,
-    "zoneBarrierM": 0
+    "bridgeKinked": 3
    },
    "north-corner": {
     "treadM2": 10805,
-    "elevatedM2": 10322,
+    "elevatedM2": 10324,
     "stackedRoadM2": 75,
     "stackedRoadSites": 1,
     "stackedWalkM2": 0,
@@ -510,6 +510,7 @@
     "abruptLaneSteps": 2,
     "unbalancedJoints": 3,
     "goresMissing": 2,
+    "zoneBarrierM": 0,
     "bridges": 5,
     "bridgeOpenM": 38,
     "bridgeLipM": 15,
@@ -518,12 +519,11 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 2,
-    "bridgeKinked": 4,
-    "zoneBarrierM": 0
+    "bridgeKinked": 4
    },
    "auburn": {
     "treadM2": 45588,
-    "elevatedM2": 40383,
+    "elevatedM2": 40388,
     "stackedRoadM2": 581,
     "stackedRoadSites": 29,
     "stackedWalkM2": 0,
@@ -537,6 +537,7 @@
     "abruptLaneSteps": 4,
     "unbalancedJoints": 5,
     "goresMissing": 8,
+    "zoneBarrierM": 24,
     "bridges": 4,
     "bridgeOpenM": 51,
     "bridgeLipM": 71,
@@ -545,8 +546,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 2,
-    "zoneBarrierM": 27
+    "bridgeKinked": 2
    },
    "midtown-south": {
     "treadM2": 3875,
@@ -564,6 +564,7 @@
     "abruptLaneSteps": 3,
     "unbalancedJoints": 6,
     "goresMissing": 4,
+    "zoneBarrierM": 0,
     "bridges": 1,
     "bridgeOpenM": 0,
     "bridgeLipM": 63,
@@ -572,8 +573,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "midtown-central": {
     "treadM2": 8312,
@@ -591,6 +591,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 0,
+    "zoneBarrierM": 0,
     "bridges": 2,
     "bridgeOpenM": 2,
     "bridgeLipM": 40,
@@ -599,8 +600,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 1,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "midtown-upper": {
     "treadM2": 5146,
@@ -618,6 +618,7 @@
     "abruptLaneSteps": 1,
     "unbalancedJoints": 4,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 2,
     "bridgeOpenM": 22,
     "bridgeLipM": 19,
@@ -626,8 +627,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "brookwood-south": {
     "treadM2": 22528,
@@ -645,6 +645,7 @@
     "abruptLaneSteps": 4,
     "unbalancedJoints": 4,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 7,
     "bridgeOpenM": 790,
     "bridgeLipM": 155,
@@ -653,8 +654,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 1,
-    "zoneBarrierM": 0
+    "bridgeKinked": 1
    },
    "brookwood-station": {
     "treadM2": 28726,
@@ -672,6 +672,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -680,8 +681,7 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    },
    "r16": {
     "treadM2": 22664,
@@ -699,6 +699,7 @@
     "abruptLaneSteps": 0,
     "unbalancedJoints": 1,
     "goresMissing": 1,
+    "zoneBarrierM": 0,
     "bridges": 0,
     "bridgeOpenM": 0,
     "bridgeLipM": 0,
@@ -707,10 +708,9 @@
     "bridgeUnsupported": 0,
     "bridgeSagged": 0,
     "bridgeGradeBreaks": 0,
-    "bridgeKinked": 0,
-    "zoneBarrierM": 0
+    "bridgeKinked": 0
    }
   }
  },
- "_exceptions": "2026-11-28, coordinator-approved: north-corner bridgeLipM +2 and auburn stackedRoadM2 +2 (both tiers) from lane tapers on decks (Sam's S3). Each is a taper-joint corner where a widened, descending piece meets its neighbour sub-3 cm off level or touches its shoulder; there is no visible step. City-wide totals are flat. zoneBarrierM (road kit 2b, 2026-11-29): 0 on every board but Sweet Auburn, 28 m at three diverges (1204,-423), (1204,-433), (1250,-494) where an owner deck's wall still stands beside a joined sibling; a ratchet, to come down. Road kit 2b (Sam's review of #747, 2026-11-29; coordinator decisions): shared merge and diverge edges are open to the gore nose on both decks; in a zone the branch deck follows its owner's drawn tread 4 cm under it, so its overlap counts as stacked tread (Sweet Auburn stackedRoadM2 518->598, sites 25->29; Brookwood South 127->128), and its joints with the next piece add lips (Sweet Auburn bridgeLipM 71->80, Brookwood South 140->149). Six zones climb away from their owner by more than 0.5 m and are not followed: their open edge counts as step (Sweet Auburn stepM 15->98, sites 1->5; Brookwood South stepM 1->29, sites 0->2, openM 11->39, sites 1->2, bridgeOpenM 780->797). Kept open by decision (Sam's rule: no barrier upstream of the nose; no visible step in the stills). Cams: A5 two pieces (1100,200,0,55,160); Sweet Auburn diverge (1187,-422,0,55,60); Brookwood South three pieces (-152,-4650,0,55,60) and (-136,-4581,0,55,60). F2's merged ramp deck sits 4 cm under the overpass: north-corner stackedRoadM2 71->75 and openM 27->28 (approved). Refreshed after A5's clean-up (zone climbing per chain of pieces, near-flush following in climbing zones, branch 1.5 cm under; High, Low alike): auburn stackedRoadM2 598->581; auburn stepM 98->86; auburn openM 458->446; auburn bridgeLipM 80->71; auburn zoneBarrierM 28->27; brookwood-south stepM 29->22; brookwood-south openM 39->32; brookwood-south bridgeOpenM 797->790; brookwood-south bridgeLipM 149->155;"
+ "_exceptions": "2026-11-28, coordinator-approved: north-corner bridgeLipM +2 and auburn stackedRoadM2 +2 (both tiers) from lane tapers on decks (Sam's S3). Each is a taper-joint corner where a widened, descending piece meets its neighbour sub-3 cm off level or touches its shoulder; there is no visible step. City-wide totals are flat. zoneBarrierM (road kit 2b, 2026-11-29): 0 on every board but Sweet Auburn, 28 m at three diverges (1204,-423), (1204,-433), (1250,-494) where an owner deck's wall still stands beside a joined sibling; a ratchet, to come down. Road kit 2b (Sam's review of #747, 2026-11-29; coordinator decisions): shared merge and diverge edges are open to the gore nose on both decks; in a zone the branch deck follows its owner's drawn tread 4 cm under it, so its overlap counts as stacked tread (Sweet Auburn stackedRoadM2 518->598, sites 25->29; Brookwood South 127->128), and its joints with the next piece add lips (Sweet Auburn bridgeLipM 71->80, Brookwood South 140->149). Six zones climb away from their owner by more than 0.5 m and are not followed: their open edge counts as step (Sweet Auburn stepM 15->98, sites 1->5; Brookwood South stepM 1->29, sites 0->2, openM 11->39, sites 1->2, bridgeOpenM 780->797). Kept open by decision (Sam's rule: no barrier upstream of the nose; no visible step in the stills). Cams: A5 two pieces (1100,200,0,55,160); Sweet Auburn diverge (1187,-422,0,55,60); Brookwood South three pieces (-152,-4650,0,55,60) and (-136,-4581,0,55,60). F2's merged ramp deck sits 4 cm under the overpass: north-corner stackedRoadM2 71->75 and openM 27->28 (approved). Refreshed after A5's clean-up (zone climbing per chain of pieces, near-flush following in climbing zones, branch 1.5 cm under; High, Low alike): auburn stackedRoadM2 598->581; auburn stepM 98->86; auburn openM 458->446; auburn bridgeLipM 80->71; auburn zoneBarrierM 28->27; brookwood-south stepM 29->22; brookwood-south openM 39->32; brookwood-south bridgeOpenM 797->790; brookwood-south bridgeLipM 149->155; Road kit 3 (I-20/Connector junction, 2026-11-29; coordinator decisions): south band raised by hand, both tiers alike. openM 78->161: I-20 at-grade ramps and their board-edge cuts, sites (-681,993), (-629,975), (-503,1005), (354,1004), (-654,984), (-292,952), (31,1099), (-698,998). abruptLaneSteps 1->3 and unbalancedJoints 1->8: I-20 joints the corridor resolves without a deck taper (at-grade corner-aim residuals (-462,999), (-724,1038), (-728,1019) among them; tapers at grade showed a shoulder patch past the edge line). goresMissing 0->3: residual I-20 gores, reviewed in stage 2. bridgeLipM 227->235: I-20 decks' joints (Capitol Ave 193, RDA Freeway 140,985 and 238,1026, motorway 137,928). bridgeKinked 2->3: OSM axis kinks at (137,928) 10.3 deg (cam 137,928,0,45,60), (135,994) 9.3 deg (cam 135,994,0,45,60), (-9,1081) 6.8 deg (cam -9,1081,0,45,60); exceptions pending Sam, close stills in the PR. zoneBarrierM 0->5: one diverge's owner wall at (-139,880), 3 cells, after the lint read wall faces by their own footprint (it was 39 m by bounding box). Washington St low clearance 0.99 m (bridgeLowClearance 1, cam 11,856,300,62,45) is the DEM under the bridge; the lidar underpass floor is the next follow-up. approachDips is measured and not held until its deck ends follow the board-wide joint rule."
 }

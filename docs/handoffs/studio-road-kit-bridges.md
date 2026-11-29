@@ -77,3 +77,42 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
   - Sam's F2 lower-left stroke. The coordinator is asking whether it is the ground-paint stair-step; not sized yet.
   - The City-wide street-merge rule needs a level check.
 - **Next:** step 3, the I-20/Connector junction.
+
+## Road kit 3: the I-20/Connector junction (2026-11-29, in progress)
+
+- **Branch:** `samsolomon/road-kit-i20`, from main 9c5afec59. Evidence in `docs/log/ui/road-kit/part3/`.
+
+**Done**
+- **Stage 0, F2's bank:** carved before streets drape (model options.yields); landing gap 75–86 m.
+- **Stage 1, I-20 as ribbons:**
+  - `add-i20-ways.py` adds 52 ways from the south-band archive.
+  - `way.road` keeps the Connector's surveyed edges off I-20.
+  - `limitRelease` stops pushes releasing too fast; `OWNER_VERSION` 2.
+  - Tapers near I-20 restored, using an I-20-only level exemption.
+- **Stage 2, merges:** the zoneBarrierM lint skips taper-covered rows.
+  - South-band zoneBarrier 39 was reviewed: the far walls at merge ends, and a ramp rising beside at-grade I-20.
+  - Gores missing 3 is a residual.
+- **Stage 3, clearance:** the clearance lint no longer reads under an overhead deck; it reports where it reads.
+  - Washington St 0.99 m is a data limit (the DEM under the bridge). Exception now; the lidar survey (`underpass-floors.py`) is the next follow-up.
+  - Kinks 3 are exceptions, pending Sam.
+- **Stage 4, shared bents:** stepped bents with a pedestal, on in the south band only.
+- **Stage 5, the edge:** decks are cut at z 1100 by the same path as every board edge; no change.
+
+**Done since (2026-11-29)**
+- **M3 corner-aim (Sam):** `taperBranch` in `connector-corridor.ts`. At a deck merge or diverge whose pair carries more lanes than the single carriageway (decks only, branch ≥ 40 m, single ≥ 36 m), the ramp abuts the mainline along the shoulder and the single carriageway tapers the extra lane out over 30 m, eased, with its shoulder easing from the ramp's 0.7 m to 1.8 m so the walls run as one line. It fires at M3 (-16,961) and J168 (-168,888) only; `OWNER_VERSION` 4.
+  - At grade it was tried and left off: the ground paint keeps the edge line on the unwidened section, so a widened ribbon showed a shoulder patch past it (383,1091; Midtown verges).
+  - Traffic: a ramp lane that ends in the added space drives it and eases into its lane (`connector-traffic-routes.ts`). City-wide exactly two routes change, the two ramp lanes that used to dead-end at M3 and J168.
+  - Lint: `zoneBarrier` reads a wall face's own footprint, not its bounding box (south band 101 → 5, Sweet Auburn 25 → 24).
+  - Low geometry +214 triangles, all deck.
+  - Residual corner-aim, not tapered: deck merges too short (1246,-493; -164,-4677, as on main) and the at-grade I-20 joints (-462,999; -724,1038; -728,1019).
+- **`approachDips` lint:** measuring only, no budget yet. Its `ends` need the board-wide joint rule before any count is quoted.
+
+**PR #756 (2026-11-29), head as reported to the coordinator.** Taper paint fixed (whole dashes, lane lines on their lanes). Ceilings set by hand with `_exceptions`. Codex ran two rounds, 4 findings, all fixed. Both tiers lint clean; pnpm test green. test:perf against 9c5afec59: 0 programs, calls ±1, Low +1.3 MB (I-20, a budget exception for the coordinator). Awaiting the coordinator's check and merge go.
+
+**Next PR (coordinator chose (a)): the combined carve.**
+- F2's level pad: the cut-side corner twist. Parked attempt: `landing-yields.ts` in scratch, centre-line only, the wrong shape.
+- The Sweet Auburn ramp bench, at Sam's cam 1202,-556,25,70,396.
+- The City-wide bank carve and the saw-tooth lint, at Sam's cam 800,-1139,76,70,396.
+- A cross-slope lint.
+- Also in scope: `approachDips` ends need the board-wide joint rule; the I-20 landing under grass at (259,1031), same on main; the north-corner deck-end corner (ground audit 2.24 m).
+- After that: the Washington St lidar underpass floor.
