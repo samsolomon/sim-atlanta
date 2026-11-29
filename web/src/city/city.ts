@@ -1297,10 +1297,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // camera) loads now, since the view it opens on needs that area.
   let areasHeld = !!options.whiteModel;
   let heldAt: { x: number; z: number } | undefined;
-  /** Resolves once the opening releases area loads (at once when nothing holds them). */
-  let releaseAreas: () => void = () => {};
-  const areasReleased = new Promise<void>(r => { releaseAreas = r; });
-  if (!areasHeld) releaseAreas();
   // R16 bare earth spans -87.6 to -34.7 m in scene coordinates.
   const northBoundsBox = square?.northStudyBounds && new THREE.Box3(
     new THREE.Vector3(square.northStudyBounds.minX, -88, square.northStudyBounds.minZ),
@@ -1913,14 +1909,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (shot) {
       const [x, z, bearing, tilt] = shot.cam;
       // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
-      // which dissolves into colour when the row arrives (it loads at once, ahead of the opening's
-      // hold), so nothing jumps and the reveal waits for nothing. Then the full board, as before.
+      // which dissolves into colour when the row arrives (requested first, ahead of the opening's
+      // hold), so nothing jumps and the reveal waits for nothing.
       mosaic.remember(x, z);
       const at = pointOnBoard(x, z), offBoard = Math.hypot(at.x - x, at.z - z) >= 1;
       if (offBoard) openingTarget = { x, z };
       setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
       approachMosaic(x, z, offBoard);
-      void areasReleased.then(() => mosaic.idle()).then(() => { if (!options.signal?.aborted && !cityDisposed) loadFullBoard(false); });
+      // The rest of the board is requested at once, as a cam= link's is: deferring it until the shot's
+      // rows settled left areas mounting during the clock sweep (late shadow-depth compiles).
+      loadFullBoard(false);
     } else if (rectangle || !midtown) {
       loadFullBoard(false);
       if (!drive && !brookwoodStudy && !Object.hasOwn(profileCameras, profile)) frameFullBoard();
@@ -2644,7 +2642,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       areasHeld = false;
       perf.phase('city:areas-released');
       if (heldAt && !options.signal?.aborted) approachMosaic(heldAt.x, heldAt.z);
-      releaseAreas();
     };
     void (whiteModel?.revealed ?? Promise.resolve()).then(release);
     setTimeout(release, 8000);
