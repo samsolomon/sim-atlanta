@@ -902,6 +902,8 @@ export function sectionAt(r: Ribbon, s: number): Section {
     const at = (k: 'inner' | 'outer') => (a.covered?.[k] ?? 0) * (1 - t) + (b.covered?.[k] ?? 0) * t;
     row.covered = { inner: at('inner'), outer: at('outer') };
   }
+  // A taper row's edges were widened: deck shoulders beyond them are metres, not a share (S3).
+  if (a.lanes || b.lanes) row.added = a.added ?? b.added ?? {};
   return row;
 }
 

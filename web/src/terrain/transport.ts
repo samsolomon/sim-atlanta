@@ -11,11 +11,11 @@ import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { alongOn, joinedAt, joinedWith, matchRibbon, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
+import { alongOn, gores, joinedAt, joinedWith, matchRibbon, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
 import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
-import { connectorLanesAt, connectorMedians, inConnectorLanes } from './connector-paint';
+import { connectorLanesAt, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
@@ -501,7 +501,18 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const p=line.at(s);
       if (!ribbon) return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
       const row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s);
-      if (!gainEnds) return onSeam(s,...stripePoint(row,uncovered(row,.5-off/travelWidth)));
+      if (!gainEnds) {
+        const f = uncovered(row, .5 - off/travelWidth);
+        // On a lane taper's widened rows the shoulders stay their own width: beyond an edge the
+        // offset is metres, so the deck meets its neighbour edge to edge at the joint (Sam's S3).
+        if (row.added && (f < 0 || f > 1)) {
+          const w = Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1;
+          const ux = (row.outer[0]-row.inner[0])/w, uz = (row.outer[1]-row.inner[1])/w;
+          const beyond = (f < 0 ? f : f - 1) * travelWidth, from = f < 0 ? row.inner : row.outer;
+          return onSeam(s, from[0] + ux * beyond, from[1] + uz * beyond);
+        }
+        return onSeam(s,...stripePoint(row,f));
+      }
       const [mine, next] = gainEnds, w = s / line.length;
       const inner: P2 = [row.inner[0] + w*(next.inner[0]-mine.inner[0]), row.inner[1] + w*(next.inner[1]-mine.inner[1])];
       const outer: P2 = [row.outer[0] + w*(next.outer[0]-mine.outer[0]), row.outer[1] + w*(next.outer[1]-mine.outer[1])];
@@ -678,7 +689,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       run_.pts.push(b); run_.others.push(otherB);
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
-      paint?: (s: number) => boolean) {
+      paint?: (s: number) => boolean, shift?: (s: number) => number | null) {
       const offsets = [left, right];
       const ends = bridge ? [0, line.length].map(s => {
         return offsets.map(off => {
@@ -699,12 +710,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         tread!.push({ s: distance, position: new THREE.Vector3(
           (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) });
       }
-      for (const s of dashed || paint ? stations : structural) {
+      for (const s of dashed || paint || shift ? stations : structural) {
         if (prev && s === lastS) continue;
         const p = line.at(s);
         const section: number[][] = [];
+        // A line that moves across the deck (a lane taper's line): offsets shift per station, and
+        // the line breaks where there is none.
+        const sh = shift ? shift(s) : 0;
+        if (sh === null) { prev = null; continue; }
         for (const [i, offset] of offsets.entries()) {
-          const [px,pz]=lateral(s,offset*taper(s));
+          const [px,pz]=lateral(s,(offset+sh)*taper(s));
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
           let y = bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
@@ -940,6 +955,21 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             shared ? s => !flag(s) : undefined);
           if (shared) strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3);
         }
+        // A lane taper on a deck (connector-corridor TAPER_M) paints its opening lane's line the way
+        // connector-paint does at grade: straight from the opening edge, or from the middle.
+        if (ribbon.rows.some(row => row.added)) {
+          const at0 = alongOn(ribbon, start).s;
+          strip(.14, -.14, .15, PAL.lineWhite, 0, false, true, true, true, undefined, (s: number) => {
+            const row = ribbon.rows[Math.max(0, ribbon.rows.findIndex(q => q.s > at0 + s) - 1)];
+            const a = row?.added;
+            if (!a) return null;
+            const w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
+            let f: number | null;
+            if (a.split) f = w >= 6 ? 0.5 : null;
+            else { const m = a.outer ?? a.inner ?? 0; f = m < 0.3 ? null : a.outer !== undefined ? 1 - m / w : m / w; }
+            return f === null ? null : (0.5 - f) * travelWidth;
+          });
+        }
       } else if (run.crossSection) {
         const { lanes, opposing } = run.crossSection;
         // Inventory lanes end where the taper would squeeze them below 2.5 m.
@@ -1022,6 +1052,43 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     yield 'transport bridge ' + road.cls;
   }
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
+  // Elevated gores (Sam's A5; road kit primitive 5): where a merge or diverge between two decks
+  // parts, the wedge up to a lane apart is deck, at the two decks' surveyed levels, with chevrons.
+  {
+    const deckGores = new Set<string>();
+    const level = (g: (typeof gores)[number], p: P2) => {
+      let best: number | null = null;
+      for (const r of [g.left, g.right]) for (const q of deckRuns.get(r) ?? []) {
+        const v = nearestLevel(q, p[0], p[1]);
+        if (v && v.d < 12) best = best === null ? v.y : Math.max(best, v.y);
+      }
+      return best;
+    };
+    const up = (a: number[], b: number[], c: number[]) => (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
+    const quad = (a: number[], b: number[], c: number[], d: number[], color: string) => up(a, b, c) ? structures.quad(a, b, c, d, color) : structures.quad(a, d, c, b, color);
+    for (const g of gores) {
+      if (g.left.kind !== 'bridge' || g.right.kind !== 'bridge') continue;
+      if (!g.ring.some(([x, z]) => x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ)) continue;
+      const n = g.ring.length / 2;
+      const rows: number[][][] = [];
+      for (let i = 0; i < n; i++) {
+        const a = g.ring[i], b = g.ring[g.ring.length - 1 - i], ya = level(g, a), yb = level(g, b);
+        if (ya === null || yb === null) { rows.length = 0; break; }
+        rows.push([[a[0], ya - sceneZero + DECK_LIFT, a[1]], [b[0], yb - sceneZero + DECK_LIFT, b[1]]]);
+      }
+      if (rows.length < 2) continue;
+      for (let i = 1; i < rows.length; i++) quad(rows[i - 1][0], rows[i][0], rows[i][1], rows[i - 1][1], PAL.asphaltHwy);
+      // Chevrons: a bar from the minor edge to the owner edge one row on, every other row.
+      const lift = (p: number[]) => [p[0], p[1] + .03, p[2]];
+      for (let i = 0; i + 1 < rows.length; i += 2) {
+        const p = lift(rows[i][0]), q = lift(rows[i + 1][1]);
+        const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * .15, nz = dx / l * .15;
+        quad([p[0] - nx, p[1], p[2] - nz], [p[0] + nx, p[1], p[2] + nz], [q[0] + nx, q[1], q[2] + nz], [q[0] - nx, q[1], q[2] - nz], PAL.lineWhite);
+      }
+      deckGores.add(g.joint);
+    }
+    if (import.meta.env.DEV && deckGores.size) paintedGores.set(String((city as { name?: string }).name) + '#decks', deckGores);
+  }
   // Mesh assembly (far ordering, registerFar) runs as one step from here: a build closed between
   // assemblies would otherwise leave a registered far form and this texture behind.
   yield 'transport meshes';
