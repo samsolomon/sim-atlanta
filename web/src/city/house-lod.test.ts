@@ -259,3 +259,16 @@ test('frees a near version once it has been hidden and far away a while, and bui
     lod.dispose();
   } finally { spy.mockRestore(); }
 });
+
+test('the wide view frees near houses even on a tile still showing them (a one-frame camera jump)', () => {
+  const lod = make();
+  const tile = lod.tiles[0];
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(90, 150, 0); camera.updateMatrixWorld(); takeHouseLodChange();
+  tile.update(camera);
+  expect(tile.isNear).toBe(true);
+  lod.setDetail({ farHouses: true });
+  expect(tile.nearWorld).toBeNull();
+  expect(tile.isNear).toBe(false);
+  lod.dispose();
+});

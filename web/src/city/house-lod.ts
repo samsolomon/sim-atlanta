@@ -151,8 +151,11 @@ export class HouseTile extends THREE.LOD {
   /** Since when the near version has been hidden and past the free band (ms), or null. */
   private farSince: number | null = null;
   /** Free the near version (its geometry, materials and light map); ensureNear builds it again. */
-  freeNear() {
-    if (!this.nearWorld || this.showingNear) return;
+  freeNear(evenIfShown = false) {
+    if (!this.nearWorld || (this.showingNear && !evenIfShown)) return;
+    // Shown but about to be hidden with no update (the wide view hides the tile in the same frame):
+    // fall back to the far version, which the next update rechecks.
+    if (this.showingNear) { this.showingNear = false; this.near.visible = false; this.farWorld.group.visible = true; }
     this.nearWorld.group.removeFromParent();
     this.nearWorld.dispose();
     this.nearWorld = null;
@@ -337,7 +340,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
       // instead of the far blocks and tiles.
       if (d.farHouses !== undefined && farFar) for (const c of group.children) c.visible = c === farFar ? d.farHouses : !d.farHouses;
       // The wide view hides the tiles, so their updates (and timers) stop: free their near houses now.
-      if (d.farHouses && !freeNearOff) for (const t of tiles) t.freeNear();
+      if (d.farHouses && !freeNearOff) for (const t of tiles) t.freeNear(true);
       if (d.houseShadows === undefined) return;
       group.traverse(m => { if ((m as THREE.Mesh).isMesh) m.castShadow = d.houseShadows!; });
     },

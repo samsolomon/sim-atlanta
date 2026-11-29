@@ -204,7 +204,9 @@ export class World {
   deferFarBoxes = false;
   private farFit: (() => Build<void>) | null = null;
   /** Fit the far boxes buildingSteps left for later (deferFarBoxes). Does nothing otherwise. */
-  *fitFarBoxesSteps(): Build<void> { const fit = this.farFit; if (fit) yield* fit(); this.farFit = null; if (this.packLater) { compactAttributes(this.packLater); this.packLater = null; } }
+  *fitFarBoxesSteps(): Build<void> { const fit = this.farFit; if (fit) yield* fit(); this.farFit = null; if (this.packLater) {
+    // It may have drawn already: dispose first, so its float buffers are released and the packed ones upload.
+    this.packLater.dispose(); compactAttributes(this.packLater); this.packLater = null; } }
   /** Whether buildingSteps packs its geometry into bytes (vignette/geom.ts compactAttributes). */
   pack = true;
   /** A building geometry packed only once the deferred far fit has read its float arrays. */
