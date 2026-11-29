@@ -41,7 +41,14 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     const rail = [{ kind: 'ground', cls: 'standard_gauge', pts: [[0, 0], [40, 0]] as [number, number][] }];
     const deep = deckCutWalls(rail, (x, z) => (Math.abs(z) > 5 ? -2 : -10), () => true);
     expect(deep.walls.length).toBeGreaterThan(10);
-    expect(deep.yields.every(y => y.floor() < -10)).toBe(true);
+    // The cut lowers the corridor below the bed; a graded strip keeps the deck flat to each wall top.
+    expect(deep.yields.filter(y => !y.grade).every(y => y.floor() < -10)).toBe(true);
+    expect(deep.yields.filter(y => y.grade).every(y => Math.abs(y.floor() + 2) < 0.01)).toBe(true);
+    // A track with another beside it gets no wall on that side: the outer track carries it.
+    const pair = [rail[0], { kind: 'ground', cls: 'standard_gauge', pts: [[0, 4.3], [40, 4.3]] as [number, number][] }];
+    const twin = deckCutWalls(pair, (x, z) => (z > 10 || z < -6 ? -2 : -10), () => true);
+    expect(twin.walls.every(w => w.a[1] > 10 || w.a[1] < -6)).toBe(true);
+    expect(twin.walls.length).toBeGreaterThan(10);
     expect(deckCutWalls(rail, (x, z) => (Math.abs(z) > 5 ? -2 : -10), () => false).walls).toHaveLength(0);
     expect(deckCutWalls(rail, () => -10, () => true).walls).toHaveLength(0);
   });

@@ -51,10 +51,19 @@ export interface CutWall { a: [number, number]; b: [number, number]; bed: [numbe
  * Only where the deck raise made the step: elsewhere the ground is as measured.
  */
 export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: number, z: number) => boolean, halfM = 6.5, stepM = 4) {
-  const yields: { ring: [number, number][]; floor: () => number }[] = [];
+  const yields: { grade?: boolean; ring: [number, number][]; floor: () => number }[] = [];
   const walls: CutWall[] = [];
-  for (const r of rail) {
-    if (r.kind !== 'ground' || r.cls !== 'standard_gauge' || r.replaced || r.pts.length < 2) continue;
+  const tracks = rail.filter(r => r.kind === 'ground' && r.cls === 'standard_gauge' && !r.replaced && r.pts.length > 1);
+  /** Whether another track runs within `reach` of a point (the wall belongs to the outer track). */
+  const otherTrack = (self: Run, x: number, z: number, reach: number) => tracks.some(r => r !== self && r.pts.some((p, i) => {
+    if (i === 0) return false;
+    const a = r.pts[i - 1], dx = p[0] - a[0], dz = p[1] - a[1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+    return Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z) < reach;
+  }));
+  // The deck stands this far out from the wall (beyond the generator's 9 m rail band).
+  const DECK_AT = 5;
+  for (const r of tracks) {
     for (let i = 1; i < r.pts.length; i++) {
       const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], len = Math.hypot(bx - ax, bz - az);
       if (len < 0.5) continue;
@@ -65,10 +74,11 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
         const bp = ground(...p), bq = ground(...q);
         if (bp === null || bq === null) continue;
         const sides = [1, -1].map(side => {
-          const sp: [number, number] = [p[0] + nx * side * (halfM + 1), p[1] + nz * side * (halfM + 1)];
-          const sq: [number, number] = [q[0] + nx * side * (halfM + 1), q[1] + nz * side * (halfM + 1)];
+          const out = (o: [number, number], d: number): [number, number] => [o[0] + nx * side * d, o[1] + nz * side * d];
+          const sp = out(p, halfM + DECK_AT), sq = out(q, halfM + DECK_AT);
           const gp = ground(...sp), gq = ground(...sq);
-          return { side, gp, gq, deep: gp !== null && gq !== null && raised(...sp) && raised(...sq) && Math.min(gp - bp, gq - bq) > 3 };
+          const outer = !otherTrack(r, ...out(p, halfM - 1), halfM - 1.5) && !otherTrack(r, ...out(q, halfM - 1), halfM - 1.5);
+          return { side, out, gp, gq, deep: outer && gp !== null && gq !== null && raised(...sp) && raised(...sq) && Math.min(gp - bp, gq - bq) > 3 };
         });
         if (!sides.some(x => x.deep)) continue;
         const ring: [number, number][] = [
@@ -76,10 +86,12 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           [q[0] - nx * halfM, q[1] - nz * halfM], [p[0] - nx * halfM, p[1] - nz * halfM]];
         const floorY = Math.min(bp, bq) - 0.15;
         yields.push({ ring, floor: () => floorY });
-        for (const x of sides) if (x.deep) walls.push({
-          a: [p[0] + nx * x.side * (halfM + 0.05), p[1] + nz * x.side * (halfM + 0.05)],
-          b: [q[0] + nx * x.side * (halfM + 0.05), q[1] + nz * x.side * (halfM + 0.05)],
-          bed: [bp - 0.5, bq - 0.5], top: [x.gp! + 0.2, x.gq! + 0.2] });
+        for (const x of sides) if (x.deep) {
+          // The deck graded flat out to the wall's top: no bank behind the coping.
+          const top = (x.gp! + x.gq!) / 2;
+          yields.push({ grade: true, ring: [x.out(p, halfM), x.out(q, halfM), x.out(q, halfM + DECK_AT), x.out(p, halfM + DECK_AT)], floor: () => top });
+          walls.push({ a: x.out(p, halfM + 0.05), b: x.out(q, halfM + 0.05), bed: [bp - 0.5, bq - 0.5], top: [x.gp! + 0.3, x.gq! + 0.3] });
+        }
       }
     }
   }

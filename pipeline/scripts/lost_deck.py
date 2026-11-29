@@ -255,9 +255,9 @@ def fixture():
     width=np.clip(2.0*drop,5,30)
     # Retaining walls (Sam, 2026-11-29): where the lidar shows a sheer edge (the ground beside the
     # deck is the lidar's own low ground) and the drop is over 6 m, the edge is a wall, not a bank.
-    # Along a rail cut the low side is the track bed: those walls retain the cut, down to the bed,
-    # and stop at each portal's opening (the headwall closes it).
-    sheer=~deck&(drop>6)&(np.abs(surf-dem)<2)&~bld
+    # Along a rail cut City draws its own straight cut walls (terrain/lost-deck.ts deckCutWalls),
+    # parallel to the outer track and ending at each portal; the traced walls stay off the cut.
+    sheer=~deck&(drop>6)&(np.abs(surf-dem)<2)&~bld&~near_rail
     bank=~deck&~near_rail&~bld&(drop>0.3)&(dist<width)&~sheer
     t=np.clip(dist/width,0,1)
     val[bank]=dem[bank]+0.5*(1+np.cos(np.pi*t[bank]))*drop[bank]
