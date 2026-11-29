@@ -80,6 +80,8 @@ export interface BridgeCounts {
   lipM: number;
   /** The least distance from the deck's underside to the surface under it, over the crossings. */
   clearanceM: number | null;
+  /** Where clearanceM is read: x, z, deck tread, the surface under it, and which surface. */
+  clearanceAt?: [number, number, number, number, string];
   /** Deck cells whose structural depth reaches a surface under them (the deck body in the road). */
   buriedM2: number;
   /** Support cells (piers, bents, columns) under the deck. */
@@ -471,7 +473,14 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       // The deck body reaching a road tread under it (the terrain at an abutment is a landing).
       if (below !== undefined && y - below < br.depthM) c.buriedM2 += area;
       const under = Math.max(below ?? -Infinity, g ?? -Infinity);
-      if (under > -Infinity && near(x, z)) c.clearanceM = Math.min(c.clearanceM ?? Infinity, y - br.depthM - under);
+      // Where the crossing road is a deck passing over this one (I-20's long link over two flyovers),
+      // nothing runs under this deck there: no clearance to read.
+      const overhead = (treads.get(k) ?? []).some(q => q.y > y + 0.3);
+      if (under > -Infinity && near(x, z) && !overhead && y - br.depthM - under < (c.clearanceM ?? Infinity)) {
+        c.clearanceM = y - br.depthM - under;
+        // Where the least clearance is read, and over what (a tread or the terrain).
+        c.clearanceAt = [x, z, +y.toFixed(2), +under.toFixed(2), below !== undefined && below >= (g ?? -Infinity) ? 'tread' : 'terrain'];
+      }
       if (g === null || y - g < 1.5) continue;
       for (const [di, dj] of NB) {
         const kn = key(i + di, j + dj);
