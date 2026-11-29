@@ -719,8 +719,9 @@ export class CityTrains {
       const drawn = new Map<Alignment, boolean>();
       for (const route of this.ghostedRoutes) for (const al of this.routeAlignments.get(route) ?? [])
         drawn.set(al, (drawn.get(al) ?? false) || this.strongRoutes.has(route));
-      // One copy of each tunnel: two routes' shapes through it (Red's and Gold's downtown, 4 m apart)
-      // give two alignments, and both copies would double every dash.
+      // One copy of each tunnel: where two routes' alignments run along one another (within 8 m for
+      // 80% of the hidden track), only the first draws. Red's and Gold's downtown shapes run 10-13 m
+      // apart, so each keeps its own dashes under its own trains.
       const kept: { al: Alignment; strong: boolean }[] = [];
       for (const [al, strong] of [...drawn].sort((a, b) => Number(b[1]) - Number(a[1]))) {
         const twin = kept.find(k => this.duplicates(al, k.al));

@@ -262,7 +262,7 @@ export class CityGhosts {
   }
 
   /** Ghost route dashes (a ghosted line's whole underground track). */
-  track(clip: THREE.Plane[], cap = 2048) {
+  track(clip: THREE.Plane[], cap = 3072) {
     return this.batch('track', () => this.trackSource, clip, cap, false);
   }
 
