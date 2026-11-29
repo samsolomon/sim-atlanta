@@ -4356,3 +4356,19 @@ Codex found the seam I'd waved away: downtown's padded alignment runs on to z = 
 cars of a northbound Gold train past its end got no ghost for 238 m. A car past its own alignment's
 end is now placed on whichever alignment runs where it is. Cost at North Avenue: +4 calls in views
 that had no ghosts before (#737's three plus platforms), 0 programs, CPU flat, default views identical.
+
+## 2026-11-28: a ghosted line's whole route, and a 3.6 m step at Brookwood
+
+Sam asked for more than a window: when a train on a line is ghosted, show that line's whole underground route.
+The route now comes from the line's GTFS shapes, located against the track every 40 m once per route cell, about
+1,300 lookups, so a Red train downtown brings the North Line tunnel under Midtown too, even with no Red train up
+there yet. Dashes fade with distance from the camera and are rebuilt only when it crosses a 40 m cell.
+At Low with a 6x CPU throttle it cost nothing measurable: Five Points and North Avenue held 87 and 85 calls,
+update and render medians moved 0.1 ms or less, and geometry grew 0.3 MB.
+
+The surprise was at the Brookwood portal. Measuring each drawn North Line car against the pose its ghost would
+take showed the halves of a car straddling the mouth 2.9 to 3.6 m apart vertically, and every car 3 m to one
+side: the GTFS shape and the mapped tracks disagree by a track's width. Feeding the drawer's own mouth (its two
+tracks and car height) into the ghost alignment's end took that to under 0.03 m and 0.25 m.
+
+![Five Points routes](log/north-line-ghosts/route-five-points.jpg)
