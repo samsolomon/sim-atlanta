@@ -13,6 +13,8 @@ const PROXY = new THREE.BoxGeometry(3.1, 4.2, 1).translate(0, 2.1, 0);
 /** The break between proxy boxes (m), and the track dashes under a cover. */
 const PROXY_GAP = 1.6;
 const DASH = { pitch: 10, length: 5.5 } as const;
+/** A train this near a cover's portal (m) brings up its track before it goes in. */
+const ENTERING = 60;
 
 // A replayable model railway passage. Its phase, speed and consist are illustrative.
 const ENTRY_MS = Date.parse('2026-11-20T19:12:02Z');
@@ -279,16 +281,16 @@ export class CityFreight {
       if (batch.add(this.ghostMatrix, i % 2 ? GHOST.freightAlt : GHOST.freight, clip)) this.ghostCars++;
       shown.add(gi);
     });
-    // Each cover a ghost is under gets its track as dashes (code 25 in the route track's batch), ahead
-    // of and behind the train only: under it they would fill the breaks between its cars.
-    const head = units[0], tail = units[units.length - 1];
-    const lo = head && tail ? Math.min(head.center - head.length / 2, tail.center - tail.length / 2) - 2 : Infinity;
-    const hi = head && tail ? Math.max(head.center + head.length / 2, tail.center + tail.length / 2) + 2 : -Infinity;
+    // A cover the train is in, or within ENTERING of a portal, shows its whole track, portal to portal
+    // (Sam: show the tracks when the train goes in), as dashes in the route track's batch. Their code is
+    // above the cars', so under a car the car wins and its breaks stay inked.
+    gaps.forEach((g, gi) => {
+      if (units.some(({ center, length }) => center + length / 2 > g.s0 - ENTERING && center - length / 2 < g.s1 + ENTERING)) shown.add(gi);
+    });
     for (const gi of shown) {
       const g = gaps[gi], track = this.ghosts!.track(this.edges);
       // Each whole dash inside the gap: none reaches past a portal onto drawn track.
       for (let s = g.s0 + DASH.pitch / 2; s + DASH.length / 2 <= g.s1; s += DASH.pitch) {
-        if (s > lo && s < hi) continue;
         if (!this.treadAt(s, this.ghostNose) || !this.treadAt(Math.min(g.s1, s + 1), this.ghostTail)) continue;
         this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
         this.ghostScale.set(1, 1, DASH.length);
