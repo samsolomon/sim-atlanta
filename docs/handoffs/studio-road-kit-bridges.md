@@ -116,3 +116,20 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 - A cross-slope lint.
 - Also in scope: `approachDips` ends need the board-wide joint rule; the I-20 landing under grass at (259,1031), same on main; the north-corner deck-end corner (ground audit 2.24 m).
 - After that: the Washington St lidar underpass floor.
+
+## Build cost after #755/#756 (2026-11-29)
+
+Release 24's gate found section build work up at 6x CPU (Low, full board): south +26%, north +17% against release 23 (df3207dda). The fix PR (samsolomon/build-cost) brings them to south +19% and north +8%. Ready time is unchanged and transport geometry is byte-identical.
+- Gate medians, sectionWorkMs: south 1907 / 2409 / 2270; north 2258 / 2643 / 2440 (r23 / main / fix).
+- What changed:
+  - Parapet lane probes memoized per deck and allocation-free (`someConnectorLane`).
+  - Lane quads indexed in 16 m cells instead of 64.
+  - `alongOn` skips far segments.
+  - Zone following reads its owner's treads through a cell index.
+  - A ribbon deck projects each station once.
+  - F2's bank carves as 81 quad yields instead of 162 triangles.
+
+**Follow-up (coordinator, 2026-11-29): pre-build motorway deck geometry in the pipeline.**
+- The south band's remaining +363 ms at 6x (+19%) is I-20's content: its ribbon-matched decks, their normals, height queries over more motorway decks and lanes, and I-20 traffic.
+- The coordinator accepts it for now. This task joins the bake work after the carve rollout.
+- North's remaining +182 ms is mostly F2's runtime carve, which the pipeline grading (road kit 4, step (a)) removes.
