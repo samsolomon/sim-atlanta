@@ -488,12 +488,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const p = line.at(line.length); return inConnectorLanes(p.x, p.z, reach, own0);
     })();
     const plain = !run.deckSurface && !nearLanes && !ribbon?.rows.some(q => q.joined || q.covered || q.added);
-    // A surveyed street bridge over the freeways never sags either (Sam's W8): its profile is the
-    // same upper concave hull, ends pinned, so joins keep their heights. Ramps (motorway), fused
-    // viaducts and weighted approaches keep their survey: a ramp's valley curve can be real.
-    const deckProfile = profile && bridge && use === 'road' && nearLanes && run.cls !== 'motorway' && !run.deckSurface && !run.deckWeight &&
-      !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls) && profile.length > 2
-      ? smoothDeckProfile(profile.map((y, i) => [line.cum[i], y] as [number, number])).map(([, y]) => y) : profile;
     const structural = dashOnly.size && plain ? stations.filter(s => !dashOnly.has(s)) : stations;
     // A deck shares an option lane with its sibling until the gore opens: the part the owner
     // covers (connector-corridor, one surface owner) is the owner's tread, so this deck's tread,
@@ -742,7 +736,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (profile) {
             const vertex = line.vertexAt(s);
             const index = Math.min(Math.floor(vertex), profile.length - 2);
-            y = deckProfile![index] + (deckProfile![index+1]-deckProfile![index])*(vertex-index) - sceneZero;
+            y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
             const surface = run.deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
             if (run.deckWeight) {
