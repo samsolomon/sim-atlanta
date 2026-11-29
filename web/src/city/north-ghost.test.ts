@@ -58,6 +58,22 @@ describe('North Line ghost tunnel', () => {
     for (let d = -60; d < 60; d += 2) expect(al.line.at(mouth + d + 2).z).toBeLessThan(al.line.at(mouth + d).z + 0.01);
   });
 
+  it('holds the drawer’s level just inside the mouth, though the hill above rises toward it', () => {
+    const straight = { paths: [{ id: 'red', routeId: 'marta:route:RED', coords: Array.from({ length: 471 }, (_, i) => [345, -900 - 10 * i]).flat(), cum: Array.from({ length: 471 }, (_, i) => 10 * i) }] } as never;
+    const hill = (_x: number, z: number) => 300 + Math.max(0, -4900 - z) * 0.05;
+    const plain = northGhostAlignment(straight, project, hill, -1300)!;
+    let portal = 0;
+    while (portal < plain.line.length && !plain.openToSky!(portal)) portal += 1;
+    const P = plain.line.at(portal);
+    const Line = plain.line.constructor as typeof import('../vignette/geom').Line;
+    const lines = [-2.6, 2.6].map(o => new Line([[P.x + o, P.z], [P.x + o, P.z - 300]]));
+    const al = northGhostAlignment(straight, project, hill, -1300, { lines, y: () => 290 })!;
+    let mouth = 0;
+    while (mouth < al.line.length && !al.openToSky!(mouth)) mouth += 0.5;
+    // A car straddling the mouth: its ghost half 5-15 m inside sits on the drawer's level.
+    for (const d of [5, 10, 15]) expect(Math.abs(al.elev(mouth - d) - (290 - 0.55))).toBeLessThan(0.3);
+  });
+
   it('starts where downtown’s tunnel stops, at its height (Civic Center: no overlap, no step)', () => {
     const al = northGhostAlignment(rf, project, flat, -1533, undefined, 300 - 13)!;
     expect(al.line.at(0).z).toBeCloseTo(-1533, 1);

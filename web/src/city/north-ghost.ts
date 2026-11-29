@@ -23,6 +23,9 @@ export const NORTH_TUNNEL_DEPTH = 16;
 export const NORTH_MOUTH_DEPTH = 6;
 /** Over this far from each end the track eases between the two (m). */
 export const NORTH_EASE = 150;
+/** For this far inside each end the track holds that end's height exactly (a car length and a
+ * margin: a car straddling the mouth or the join sits level with its other half), then eases (m). */
+export const NORTH_HOLD = 28;
 /** Over this far before the drawn North Line's mouth, the centreline eases onto its tracks (m). */
 export const NORTH_MOUTH_BLEND = 150;
 /** CityTrains draws a car 0.55 m above its alignment's elevation; the North Line drawer at its height. */
@@ -145,13 +148,16 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
   // At the drawn mouth, the drawer's own car height (less CityTrains' lift), eased in over the last
   // stretch of tunnel; past the mouth, the drawer's height along its tracks.
   const drawnY = mouth && centre ? (d: number) => (mouth.y(mouth.lines[0], Math.max(0.05, d)) + mouth.y(mouth.lines[1], Math.max(0.05, d))) / 2 - CAR_LIFT : null;
-  const lift = drawnY ? drawnY(0) - base(portal) : 0;
   // At the south end, where downtown's tunnel stops (`southY`, its track height there), the same ease.
-  const southLift = southY === undefined ? 0 : southY - base(0);
   const ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+  // Held at each end's height itself (not a lift added to the ground-following estimate) for
+  // NORTH_HOLD, then eased: a car straddling the mouth sits on the drawer's level, however the hill rises.
   const elev = (s: number) => {
     if (drawnY && s >= portal) return drawnY(s - portal);
-    return base(s) + (drawnY ? lift * ease((s - (portal - NORTH_EASE)) / NORTH_EASE) : 0) + southLift * (1 - ease(s / NORTH_EASE));
+    let y = base(s);
+    if (drawnY) y += (drawnY(0) - y) * ease((s - (portal - NORTH_HOLD - NORTH_EASE)) / NORTH_EASE);
+    if (southY !== undefined) y += (southY - y) * (1 - ease((s - NORTH_HOLD) / NORTH_EASE));
+    return y;
   };
   return {
     line,
