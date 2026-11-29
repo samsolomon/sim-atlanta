@@ -1566,12 +1566,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   const targetY = (x: number, z: number) => patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
+   * the white placeholder, unclamped, until the row mounts or the camera moves. */
+  let openingTarget: { x: number; z: number } | null = null;
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
     approachMosaic(t.x, t.z);
     approachEast(t.x, t.z);
     approachNorth(t.x, t.z);
+    if (openingTarget && mosaic?.pendingTarget && Math.hypot(t.x - openingTarget.x, t.z - openingTarget.z) < 1) return;
+    openingTarget = null;
     const point = pointOnBoard(t.x, t.z);
     const dx = point.x - t.x, dz = point.z - t.z;
     const dy = grid ? targetY(point.x, point.z) - t.y : 0;
@@ -1907,12 +1912,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const shot = rectangle && !ownCamera ? pickOpeningShot(query) : null;
     if (shot) {
       const [x, z, bearing, tilt] = shot.cam;
-      // As a cam= link opens (lookAt): aim at the nearest mounted point and remember the shot, whose
-      // row then loads at once, ahead of the opening's hold, and takes the camera when it mounts,
-      // before the reveal; the white placeholder covers the rest. Then the full board, as before.
+      // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
+      // which dissolves into colour when the row arrives (it loads at once, ahead of the opening's
+      // hold), so nothing jumps and the reveal waits for nothing. Then the full board, as before.
       mosaic.remember(x, z);
       const at = pointOnBoard(x, z), offBoard = Math.hypot(at.x - x, at.z - z) >= 1;
-      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), at.x, at.z);
+      if (offBoard) openingTarget = { x, z };
+      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
       approachMosaic(x, z, offBoard);
       void areasReleased.then(() => mosaic.idle()).then(() => { if (!options.signal?.aborted && !cityDisposed) loadFullBoard(false); });
     } else if (rectangle || !midtown) {
