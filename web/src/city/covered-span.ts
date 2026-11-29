@@ -47,12 +47,15 @@ export interface CoveredSpec {
    * nearer side draws as a dark recessed band. */
   open?: { from: P2; to: P2 }[];
   evidence: string;
+  /** false: no drawn lid; the board's own ground (or a building) covers the whole span. */
+  lid?: boolean;
 }
 
 export const COVERED: CoveredSpec[] = [
   {
     id: 'ns-gwcc-plaza', name: 'Norfolk Southern under Georgia International Plaza',
-    spans: [[-571.21, -532.64], [-566.52, -307.01], [-562.87, -532.13]],
+    // The lost-deck ground (terrain/lost-deck.ts) is the plaza over the span: portals only.
+    spans: [[-571.21, -532.64], [-566.52, -307.01], [-562.87, -532.13]], lid: false,
     evidence: 'Three NS mains between GWCC Building B and the main halls, then under the plaza (on the Red Deck garage) and the Red Deck to Centennial Olympic Park Dr (OSM 40741534 tunnel=yes; Sam\'s marks 2026-11-28).',
   },
   {
@@ -400,6 +403,7 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
     // The lid is needed wherever nothing drawn already covers the track: no building over it and
     // the ground below the deck. It starts behind each portal's headwall.
     const needs = (s: number) => {
+      if (plan.spec.lid === false) return false;
       const q = axis.at(s);
       if (covers(q.x, q.z)) return false;
       return [-plan.half, 0, plan.half].some(d => (terrain(q.x + q.nx * d, q.z + q.nz * d) ?? -Infinity) < deck(s) - 0.3);

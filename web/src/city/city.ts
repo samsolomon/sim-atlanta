@@ -1,6 +1,6 @@
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { lostDeckGround } from '../terrain/lost-deck';
+import { deckCutWalls, lostDeckGround, lostDeckNodeSet } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
@@ -45,7 +45,7 @@ import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
-import { World, type Alignment, type VData } from '../vignette/world';
+import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { inConnectorLanes } from '../terrain/connector-paint';
@@ -481,6 +481,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const eastController = new AbortController();
   let transport: ReturnType<typeof createSurfaceTransport> | undefined;
   let coveredStats: ReturnType<typeof drawCoveredSpans> | undefined;
+  let cutWalls: ReturnType<typeof deckCutWalls> = { yields: [], walls: [] };
   /** Covered-span lids and portals, for the hidden-vehicles ghosts (covered-span.ts). */
   let coveredSpans: ReturnType<typeof coveredSpanData> = [];
   let streetcarDowntown: ReturnType<typeof buildStreetcarTrack> | undefined;
@@ -794,7 +795,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
         // Covered spans (covered-span.ts): portal recess slots.
         const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: landmarkDeck?.yields, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
+        // Rail cuts through the raised precinct get straight walls (terrain/lost-deck.ts).
+        const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
+        cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
+          (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)));
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutWalls.yields], bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;
@@ -925,7 +930,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const withCovered = withCoveredRail(surface, plans);
         const covers = buildingCover(vd.buildings);
         transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
-          b => { coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low); });
+          b => {
+            coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low);
+            for (const w of cutWalls.walls) b.quad([w.a[0], w.bed[0], w.a[1]], [w.b[0], w.bed[1], w.b[1]], [w.b[0], w.top[1], w.b[1]], [w.a[0], w.top[0], w.a[1]], PAL.concreteDark);
+          });
         coveredSpans = coveredSpanData(plans);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         terrain!.carve(transport.cutting);
