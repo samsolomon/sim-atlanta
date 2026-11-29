@@ -407,9 +407,11 @@ export class CityTrains {
       if (g === al) continue;
       const n = nearestOnLine(g.line, x, z);
       if (n.d >= bd) continue;
-      const p = g.line.at(n.s);
+      const p = g.line.at(n.s), along = hx * p.dx + hz * p.dz;
+      // Only a track running with the car, as locate requires: not a tunnel crossing it.
+      if (Math.abs(along) < 0.65) continue;
       bd = n.d;
-      best = { al: g, s: n.s, dir: hx * p.dx + hz * p.dz >= 0 ? 1 : -1 };
+      best = { al: g, s: n.s, dir: along >= 0 ? 1 : -1 };
     }
     return best;
   }

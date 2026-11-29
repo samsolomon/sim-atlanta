@@ -113,6 +113,21 @@ describe('North Line ghost tunnel', () => {
     for (const c of clips) expect(c).toEqual([0, 0, 0, 1]);
   });
 
+  it('never hands a car sideways onto a ghost tunnel crossing its line', () => {
+    const M = 6371000 * Math.PI / 180;
+    const bounds = { minX: -600, maxX: 1000, minZ: -1600, maxZ: 600 };
+    const Line = (northGhostAlignment(rf, project, flat, -1300)!.line.constructor) as typeof import('../vignette/geom').Line;
+    const downtown = { line: new Line([[400, 0], [400, -1500]]), elev: () => -12, openToSky: () => false };
+    // An east-west ghost tunnel crossing 3.2 m beyond the lead car's projected position.
+    const across = Object.assign({ line: new Line([[200, -1515], [600, -1515]]), elev: () => -12, openToSky: () => false }, { ghostOnly: true });
+    const trains = new CityTrains([downtown], { name: 't', origin: { lon: 0, lat: 0 }, bounds, notes: '', sources: [], profiles: { red: { s0: 0, step: 1, z: [0] } } },
+      bounds, new Map([['marta:route:RED', '#cc0000']]), []);
+    trains.ghosts = new CityGhosts();
+    trains.addGhostAlignments([across], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, Array.from({ length: 4 }, () => new THREE.Plane()));
+    const cont = (trains as unknown as { continuation(al: unknown, sc: number, heading: number): { al: unknown } | undefined }).continuation(downtown, 1511.8, 0);
+    expect(cont?.al).not.toBe(across);
+  });
+
   it('samples the placeholder’s ground grids', () => {
     const g = placeholderGround([{ area: { id: 'a', ox: 0, oz: 0, bounds: { minX: 0, maxX: 20, minZ: 0, maxZ: 20 }, bottomY: 0, ground: { step: 10, cols: 3, rows: 3 }, buildings: 0, ringVerts: 0, roofTris: 0 },
       ground: new Int16Array([0, 100, 200, 0, 100, 200, 0, 100, 200]), ringN: new Uint8Array(), y: new Int16Array(), xz: new Int16Array(), roof: new Uint8Array() }]);
