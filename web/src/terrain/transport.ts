@@ -142,6 +142,8 @@ export const ZONE_UNDER_M = 0.04;
 export const ZONE_FOLLOW_MAX_M = 0.5;
 /** Decks this far apart in a zone are a real grade separation, metres: no follow, the wall stays. */
 export const ZONE_SEPARATION_M = 1.5;
+/** On an open shared edge the side face is left out only where the decks are this close in height, metres. */
+export const SEAM_FLUSH_M = 0.3;
 /** Past a gore nose the formerly shared edge is always walled for this distance, metres. */
 export const GORE_WALL_M = 80;
 /** Two decks meeting at a node close a lip between them over this length each, metres. */
@@ -442,11 +444,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   for (const r of ribbons) for (const q of r.rows) for (const w of [q.joined?.inner ? q.joined.innerWith : undefined, q.joined?.outer ? q.joined.outerWith : undefined])
     if (w && !(joiners.get(w) ?? []).includes(r)) joiners.set(w, [...joiners.get(w) ?? [], r]);
   /** Whether (x, z), just beyond this ribbon's edge, lies on a sibling still sharing that edge. */
-  const onJoiner = (r: Ribbon, x: number, z: number) => (joiners.get(r) ?? []).some(m => {
+  const onJoiner = (r: Ribbon, x: number, z: number, level?: number) => (joiners.get(r) ?? []).some(m => {
     const near = alongOn(m, [x, z]), row = sectionAt(m, near.s);
     const half = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) / 2;
     if (near.distance > half + 1) return false;
-    return (['inner', 'outer'] as const).some(e => !!joinedAt(m, near.s, e) && joinedWith(m, near.s, e) === r);
+    if (!(['inner', 'outer'] as const).some(e => !!joinedAt(m, near.s, e) && joinedWith(m, near.s, e) === r)) return false;
+    // A sibling ZONE_SEPARATION_M or more away in height is a grade separation: the owner keeps its
+    // wall, as the branch side does (zoneApart).
+    if (level === undefined) return true;
+    const theirs = (deckRuns.get(m) ?? []).map(q => drawnLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0];
+    return !theirs || Math.abs(theirs.y - level) < ZONE_SEPARATION_M;
   });
   /** Lifts at a profiled deck's two ends that close a lip with a profiled deck sharing that end node
    * (Sam's S3): each blends its last JOINT_BLEND_M halfway to the other's level. */
@@ -924,10 +931,20 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (ribbon) {
         const mid = alongOn(ribbon, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s, edge = side === 0 ? 'inner' : 'outer';
         const midY = (a[1]+b[1])/2 - DECK_LIFT;
-        if (joinedAt(ribbon, mid, edge) && !zoneApart((a[0]+b[0])/2, (a[2]+b[2])/2, midY)) { sharedOpen[side] = true; flushWall(side); return; }
+        if (joinedAt(ribbon, mid, edge) && !zoneApart((a[0]+b[0])/2, (a[2]+b[2])/2, midY)) {
+          // The side face goes only where the owner is flush (in a climbing zone it would leave a void).
+          const o = zoneOffset((a[0]+b[0])/2, (a[2]+b[2])/2, midY, true);
+          sharedOpen[side] = !!o && o.w >= 1 && Math.abs(o.dy) < SEAM_FLUSH_M;
+          flushWall(side); return;
+        }
         // The owner's side of the same shared edge: a sibling joined to it lies just beyond.
         const out = offsetFrom([(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2], [(otherA[0]+otherB[0])/2, 0, (otherA[2]+otherB[2])/2], .5);
-        if (onJoiner(ribbon, out[0], out[2])) { sharedOpen[side] = true; flushWall(side); return; }
+        if (onJoiner(ribbon, out[0], out[2], midY + sceneZero)) {
+          // The side face goes only where the sibling is flush (a climbing one would show the void under it).
+          const theirs = (joiners.get(ribbon) ?? []).flatMap(m => deckRuns.get(m) ?? []).map(q => drawnLevel(q, out[0], out[2])).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0];
+          sharedOpen[side] = !!theirs && Math.abs(theirs.y - (midY + sceneZero)) < SEAM_FLUSH_M;
+          flushWall(side); return;
+        }
         const nose = noseOf(edge);
         if (nose !== null && Math.abs(mid - nose) < GORE_WALL_M && !zoneSpan(edge, mid)) {
           if (!run_.pts.length) { run_.pts.push(a); run_.others.push(otherA); }
