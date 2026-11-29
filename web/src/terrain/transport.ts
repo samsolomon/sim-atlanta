@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { alongOn, gores, joinedAt, joinedWith, matchRibbon, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
+import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
 import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
@@ -131,15 +131,9 @@ export function simplify3(pts: number[][], tol: number): number[] {
 /** Two street decks ending at one node less than this apart (radians) merge into one structure. */
 export const MERGE_ANGLE = Math.PI / 3;
 /** A merge reaches this far from its node, metres. */
-export const MERGE_REACH_M = 30;
+export const MERGE_REACH_M = 20;
 /** The narrower deck of a merge sits this far under the wider, metres. */
 export const MERGE_UNDER_M = 0.04;
-/** A branch deck's zone lift fades over this distance past the zone, metres. */
-export const ZONE_FADE_M = 40;
-/** A branch deck closer than this to its owner's level plus ZONE_ABOVE_M keeps its own level, metres. */
-export const ZONE_STEP_M = 0.12;
-/** A lifted branch deck sits this far above its owner, so the two treads never z-fight, metres. */
-export const ZONE_ABOVE_M = 0.05;
 /** Past a gore nose the formerly shared edge is always walled for this distance, metres. */
 export const GORE_WALL_M = 80;
 /** Two decks meeting at a node close a lip between them over this length each, metres. */
@@ -413,7 +407,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // the same side (a Y, under MERGE_ANGLE apart) are one structure there, as Andrew Young's ramp
   // joining its overpass. Each opens its parapet where it lies inside the other; the narrower drops
   // its lines inside the wider and sits MERGE_UNDER_M under it, so the overlap never z-fights.
-  const mergeMates = streetMerges(data.roads);
+  // Dev A/B (?nomerge, ?nobank): attribute lint counts to the street-merge and bank rules.
+  const devOff = (k: string) => import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
+  const mergeMates = devOff('nomerge') ? new Map<TransportRun, MergeMate[]>() : streetMerges(data.roads);
   /** Whether (x, z) lies on a merge mate of this deck, at least `margin` inside its edge (only a wider
    * mate, with `minorOnly`: the narrower deck's lines give way, the wider's run through). */
   const onMate = (run: TransportRun, x: number, z: number, margin: number, minorOnly = false) =>
@@ -424,6 +420,18 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     for (const m of mergeMates.get(run) ?? []) if (m.minor) w = Math.max(w, Math.min(1, Math.max(0, (MERGE_REACH_M + 5 - Math.hypot(x - m.node[0], z - m.node[1])) / 5)));
     return -MERGE_UNDER_M * w;
   };
+  // For each ribbon, the siblings that share one of its edges in a merge or diverge zone (their rows
+  // carry joined 'none' with this ribbon): its own rows often carry no flag on that edge.
+  const joiners = new Map<Ribbon, Ribbon[]>();
+  for (const r of ribbons) for (const q of r.rows) for (const w of [q.joined?.inner === 'none' ? q.joined.innerWith : undefined, q.joined?.outer === 'none' ? q.joined.outerWith : undefined])
+    if (w && !(joiners.get(w) ?? []).includes(r)) joiners.set(w, [...joiners.get(w) ?? [], r]);
+  /** Whether (x, z), just beyond this ribbon's edge, lies on a sibling still sharing that edge. */
+  const onJoiner = (r: Ribbon, x: number, z: number) => (joiners.get(r) ?? []).some(m => {
+    const near = alongOn(m, [x, z]), row = sectionAt(m, near.s);
+    const half = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) / 2;
+    if (near.distance > half + 1) return false;
+    return (['inner', 'outer'] as const).some(e => joinedAt(m, near.s, e) === 'none' && joinedWith(m, near.s, e) === r);
+  });
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
     if (run.pts.length < 2) return;
     // Only this matched freight strip shares the illustrative bed. Roads retain terrain support.
@@ -691,28 +699,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       return atStart && !atEnd ? hi : atEnd && !atStart ? lo : Math.abs(hi - here) < Math.abs(lo - here) ? hi : lo;
     };
     const zoneSpan = (edge: 'inner' | 'outer', s: number) => { const z = zones[edge]; return z.length > 0 && s >= Math.min(...z) - 1 && s <= Math.max(...z) + 1; };
-    /** In a zone, a branch deck standing apart from its owner (a step at the open shared edge)
-     * takes the owner's drawn level plus ZONE_ABOVE_M, fading out over ZONE_FADE_M past the zone.
-     * Within ZONE_STEP_M it keeps its own level: A5's ramp lies 1-10 cm above the mainline, and
-     * snapping that flush made the two treads z-fight. */
-    function zoneLift(x: number, z: number, y: number) {
-      if (!ribbon || !profile) return 0;
-      const sr = alongOn(ribbon, [x, z]).s;
-      for (const edge of ['inner', 'outer'] as const) {
-        if (!zones[edge].length || ribbon.rows.every(q => q.joined?.[edge] !== 'none')) continue;
-        const lo = Math.min(...zones[edge]), hi = Math.max(...zones[edge]);
-        const d = sr < lo ? lo - sr : sr > hi ? sr - hi : 0;
-        const w = Math.max(0, 1 - d / ZONE_FADE_M);
-        if (w <= 0) continue;
-        const sib = joinedWith(ribbon, Math.max(lo, Math.min(hi, sr)), edge);
-        if (!sib || !decked(sib, [x, z])) continue;
-        const lv = (deckRuns.get(sib) ?? []).map(q => nearestLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0];
-        if (!lv) continue;
-        const dy = lv.y - sceneZero + ZONE_ABOVE_M - y;
-        if (Math.abs(dy) > ZONE_STEP_M && Math.abs(dy) < 1.5) return w * dy;
-      }
-      return 0;
-    }
     // Lifts at this deck's two ends that close a lip with a profiled deck sharing that end node.
     const jointLift = [0, 0];
     if (bridge && use === 'road' && profile) {
@@ -768,11 +754,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       // Never a wall between lanes still splitting (Sam, A5, 2026-11-29): along an edge a merge or
       // diverge shares, there is no barrier at all upstream of the gore nose, whatever the levels
-      // (zoneLift closes a real step; A5's ramp lies 1-10 cm above the mainline and keeps its level). Past the nose the two decks are
+      // (where a branch deck stands apart from its owner the open edge shows that step: snapping it
+      // to the owner's level made the treads z-fight at A5 twice, so it is left for a later pass). Past the nose the two decks are
       // separate structures with a gore between, so that edge is always walled.
       if (ribbon) {
         const mid = alongOn(ribbon, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s, edge = side === 0 ? 'inner' : 'outer';
         if (joinedAt(ribbon, mid, edge)) { flushWall(side); return; }
+        // The owner's side of the same shared edge: a sibling joined to it lies just beyond.
+        const out = offsetFrom([(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2], [(otherA[0]+otherB[0])/2, 0, (otherA[2]+otherB[2])/2], .5);
+        if (onJoiner(ribbon, out[0], out[2])) { flushWall(side); return; }
         const nose = noseOf(edge);
         if (nose !== null && Math.abs(mid - nose) < GORE_WALL_M && !zoneSpan(edge, mid)) {
           if (!run_.pts.length) { run_.pts.push(a); run_.others.push(otherA); }
@@ -852,7 +842,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
             y += jointLift[0] * Math.max(0, 1 - s / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - s) / JOINT_BLEND_M);
-            y += zoneLift(x, z, y);
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
             // samples inside the freeway never set the height of the span.
@@ -1270,7 +1259,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   const cutting = cuttingYields(ballastRuns, (x, z) => terrainGround(x, z), carvable);
   // Bank breaklines (Sam's F2): a surveyed cut graded to one straight bank instead of the grid's saw-tooth.
-  cutting.push(...bankYields(BANKS, (x, z) => terrainGround(x, z), carvable));
+  {
+    // Connector lane edges at grade: a bank's toe stops short of them.
+    const pavement: [P2, P2][] = [];
+    for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
+      for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
+    if (!devOff('nobank')) cutting.push(...bankYields(BANKS, (x, z) => terrainGround(x, z), carvable, pavement));
+  }
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.

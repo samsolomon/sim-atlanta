@@ -48,6 +48,8 @@ const STEP_M = 3;
 const SAMPLE_BEYOND_M = 1.5;
 /** Shelves beyond the bank's edges, metres: wider than a cell's diagonal past the staircase. */
 const SHELF_M = 5;
+/** The bank's toe and shelf keep this far from pavement on the low side, metres. */
+const PAVEMENT_CLEAR_M = 0.3;
 /** A bank fades into the ground over this length at each end, metres. */
 const END_EASE_M = 9;
 /** A shift eases in and out over this length beyond its stations, metres. */
@@ -59,10 +61,14 @@ const SMOOTH = 2;
 
 /** Graded yields for every bank meeting `inside` (the carvable board). */
 export function bankYields(banks: readonly Bank[], ground: (x: number, z: number) => number | null,
-  inside: { minX: number; maxX: number; minZ: number; maxZ: number }): GroundYield[] {
+  inside: { minX: number; maxX: number; minZ: number; maxZ: number }, pavement: readonly (readonly [P2, P2])[] = []): GroundYield[] {
   const out: GroundYield[] = [];
   for (const bank of banks) {
     const stations = axisStations(bank.axis);
+    // Only pavement near this bank can stop its toe.
+    const xs = bank.axis.map(q => q[0]), zs = bank.axis.map(q => q[1]), m = 30;
+    const box = [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
+    const near = pavement.filter(([a, b]) => Math.max(a[0], b[0]) >= box[0] && Math.min(a[0], b[0]) <= box[1] && Math.max(a[1], b[1]) >= box[2] && Math.min(a[1], b[1]) <= box[3]);
     // Each station's top and toe points and their raw heights.
     const rows = stations.map(({ s, p, n }) => {
       const at = (o: number): P2 => [p[0] + n[0] * o, p[1] + n[1] * o];
@@ -72,8 +78,13 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
         const w = Math.max(0, Math.min(1, (s - f.from + SHIFT_EASE_M) / SHIFT_EASE_M, (f.to + SHIFT_EASE_M - s) / SHIFT_EASE_M));
         if (w > 0) { top = bank.top + w * (f.top - bank.top); toe = bank.toe + w * (f.toe - bank.toe); }
       }
+      // The toe and its shelf stop short of pavement on the low side (a Connector lane's edge): the
+      // bank never regrades a lane.
+      const lane = firstHit(p, n, near, toe + SHELF_M + SAMPLE_BEYOND_M);
+      if (lane !== null) toe = Math.max(top + 2, Math.min(toe, lane - PAVEMENT_CLEAR_M));
       // A shifted top samples the plateau behind the bank's usual top: under a deck it is fill.
-      return { s, top: at(top), toe: at(toe), high: at(top - SHELF_M), low: at(toe + SHELF_M),
+      const shelf = lane === null ? SHELF_M : Math.max(0.5, Math.min(SHELF_M, lane - PAVEMENT_CLEAR_M - toe));
+      return { s, top: at(top), toe: at(toe), high: at(top - SHELF_M), low: at(toe + shelf),
         hiY: ground(...at(Math.min(top, bank.top) - SAMPLE_BEYOND_M)), loY: ground(...at(toe + SAMPLE_BEYOND_M)) };
     });
     const smooth = (k: 'hiY' | 'loY', i: number) => {
@@ -148,4 +159,17 @@ export function axisStations(axis: readonly P2[]) {
     out.push({ s, p, n: [-dz / len, dx / len] });
   }
   return out;
+}
+
+/** Distance along the unit ray from p to the nearest crossing with any segment, within `reach`. */
+function firstHit(p: P2, u: P2, segments: readonly (readonly [P2, P2])[], reach: number) {
+  let best: number | null = null;
+  for (const [a, b] of segments) {
+    const ex = b[0] - a[0], ez = b[1] - a[1], den = u[0] * ez - u[1] * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const wx = a[0] - p[0], wz = a[1] - p[1];
+    const t = (wx * ez - wz * ex) / den, v = (wx * u[1] - wz * u[0]) / den;
+    if (t >= 0 && t <= reach && v >= 0 && v <= 1 && (best === null || t < best)) best = t;
+  }
+  return best;
 }
