@@ -85,7 +85,9 @@ export function columnOffsets(width: number) {
   return Array.from({ length: count }, (_, i) => (i / (count - 1) - 0.5) * (width - 3));
 }
 
-export interface Support { x: number; z: number; heading: number; top: number; feet: { x: number; z: number; y: number }[]; capWidth: number }
+export interface Support { x: number; z: number; heading: number; top: number; feet: { x: number; z: number; y: number }[]; capWidth: number;
+  /** A shared bent's step up to the higher of two decks: a block on the cap under that deck. */
+  pedestals?: { x: number; z: number; y0: number; y1: number }[] }
 
 /** Every support for these decks. A bent needs its axial column clear; outer columns stand where
  * clear and the cap spans the rest (a hammerhead never hangs off one edge column). */
@@ -112,7 +114,83 @@ export function placePiers({ decks, ground, clear }: PierInputs): Support[] {
     };
     for (const s of pierStations(line.length, deck.span, s => !!at(s))) out.push(at(s)!);
   }
-  return out;
+  return shareBents(out, decks, ground, clear);
+}
+
+/** Two mainline decks running side by side closer than this (edge to edge) share bents, metres. */
+const SHARED_GAP_M = 12;
+/** Shared bents are on within these z (the south band), metres. */
+const SHARED_FROM_Z = 700, SHARED_TO_Z = 1100;
+/** A shared bent's cap carries both decks when their undersides differ by at most this, metres: the
+ * cap sits under the lower deck and a pedestal (a short column on the cap) carries the higher. */
+const SHARED_STEP_M = 4;
+
+/**
+ * Shared bents (road kit step 3; I-20's parallel decks): where two motorway decks run side by
+ * side, the first deck's bents reach across under the second (a column under it, one cap across
+ * both, a pedestal up to the higher deck), and the second deck's own supports within its span of
+ * a shared bent go. Elsewhere each keeps its own. On at the I-20/Connector junction (the south
+ * band, z 700-1100) for now; City-wide it would change every board's piers, a separate step.
+ */
+function shareBents(supports: Support[], decks: PierDeck[], ground: PierInputs['ground'], clear: PierInputs['clear']): Support[] {
+  const inJunction = (d: PierDeck) => d.run.pts.every(p => p[1] >= SHARED_FROM_Z && p[1] <= SHARED_TO_Z);
+  const mainline = decks.filter(d => d.run.cls === 'motorway' && inJunction(d));
+  if (mainline.length < 2) return supports;
+  const owner = new Map<Support, PierDeck>();
+  let k = 0;
+  for (const deck of decks) {
+    const line = new Line(deck.run.pts);
+    if (line.length <= deck.span) continue;
+    // placePiers pushed each deck's supports in order; recover which deck each belongs to by
+    // its plan point lying on the deck's axis.
+    for (; k < supports.length; k++) {
+      const sp = supports[k];
+      const onAxis = deck.run.pts.some((b, i) => i > 0 && segDistP(sp.x, sp.z, deck.run.pts[i - 1], b) < 0.01);
+      if (!onAxis) break;
+      owner.set(sp, deck);
+    }
+  }
+  const removed = new Set<Support>(), out: Support[] = [];
+  for (const sp of supports) {
+    const a = owner.get(sp);
+    if (!a || !mainline.includes(a) || removed.has(sp)) { if (!removed.has(sp)) out.push(sp); continue; }
+    let merged = sp;
+    for (const b of mainline) {
+      if (b === a) continue;
+      // The nearest point of b's axis, square across a's heading.
+      const ux = Math.sin(sp.heading), uz = Math.cos(sp.heading);
+      let best: { x: number; z: number; d: number } | null = null;
+      for (let i = 1; i < b.run.pts.length; i++) {
+        const [p, q] = [b.run.pts[i - 1], b.run.pts[i]], ex = q[0] - p[0], ez = q[1] - p[1], el = Math.hypot(ex, ez) || 1;
+        // Parallel enough to share a cap.
+        if (Math.abs(ux * ex / el + uz * ez / el) < 0.97) continue;
+        const t = Math.max(0, Math.min(1, ((sp.x - p[0]) * ex + (sp.z - p[1]) * ez) / (el * el)));
+        const x = p[0] + ex * t, z = p[1] + ez * t, d = Math.hypot(x - sp.x, z - sp.z);
+        if (!best || d < best.d) best = { x, z, d };
+      }
+      if (!best || best.d > (a.widthM + b.widthM) / 2 + SHARED_GAP_M || best.d < (a.widthM + b.widthM) / 2 - 1) continue;
+      const y = b.deckAt(best.x, best.z);
+      if (y === null) continue;
+      const topB = y - b.depthM, g = ground(best.x, best.z);
+      if (Math.abs(topB - sp.top) > SHARED_STEP_M || g === null || topB - g <= MIN_PIER_HEIGHT_M || !clear(best.x, best.z, ux, uz, b)) continue;
+      // b's own supports along this bent's reach go.
+      for (const other of supports) if (owner.get(other) === b && Math.hypot(other.x - best.x, other.z - best.z) < b.span / 2) removed.add(other);
+      const top = Math.min(sp.top, topB), mx = (sp.x + best.x) / 2, mz = (sp.z + best.z) / 2;
+      const pedestals = [...(merged.pedestals ?? [])];
+      if (sp.top - top > 0.05) pedestals.push({ x: sp.x, z: sp.z, y0: top, y1: sp.top });
+      if (topB - top > 0.05) pedestals.push({ x: best.x, z: best.z, y0: top, y1: topB });
+      merged = { x: mx, z: mz, heading: sp.heading, top, feet: [...merged.feet, { x: best.x, z: best.z, y: g }],
+        capWidth: best.d + (a.widthM + b.widthM) / 2 - 1, pedestals };
+      break;
+    }
+    out.push(merged);
+  }
+  return out.filter(sp => !removed.has(sp));
+}
+
+function segDistP(x: number, z: number, a: P2, b: P2) {
+  const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)));
+  return Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z);
 }
 
 /** Instance matrices for supports: one scaled unit box per column and per cap beam. */
@@ -129,6 +207,7 @@ export function supportMatrices(supports: Support[]) {
     const colTop = capped ? sp.top - CAP_DEPTH_M : sp.top;
     for (const f of sp.feet) box(f.x, f.y - 0.3, colTop, f.z, COLUMN_M.across, COLUMN_M.along, sp.heading);
     if (capped) box(sp.x, colTop, sp.top, sp.z, sp.capWidth, COLUMN_M.along + 0.6, sp.heading);
+    for (const p of sp.pedestals ?? []) box(p.x, p.y0, p.y1, p.z, COLUMN_M.across * 2, COLUMN_M.along + 0.6, sp.heading);
   }
   return new Float32Array(out);
 }
