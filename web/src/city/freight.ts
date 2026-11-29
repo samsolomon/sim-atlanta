@@ -10,6 +10,9 @@ import { GHOST, type CityGhosts } from './ghosts';
 
 /** A ghost freight car's stand-in: one box, its length scaled per unit (the proxy option). */
 const PROXY = new THREE.BoxGeometry(3.1, 4.2, 1).translate(0, 2.1, 0);
+/** The break between proxy boxes (m), and the track dashes under a cover. */
+const PROXY_GAP = 1.6;
+const DASH = { pitch: 10, length: 5.5 } as const;
 
 // A replayable model railway passage. Its phase, speed and consist are illustrative.
 const ENTRY_MS = Date.parse('2026-11-20T19:12:02Z');
@@ -247,7 +250,7 @@ export class CityFreight {
 
   /** Units in a gap between drawn sections, or astride one's end: their hidden part, in rust. */
   private placeGhosts(units: ReturnType<CityFreight['at']>['units'], dir: 1 | -1) {
-    const gaps = this.gaps;
+    const gaps = this.gaps, shown = new Set<number>();
     units.forEach(({ unit, length, center }) => {
       const lo = center - length / 2, hi = center + length / 2;
       const gi = gaps.findIndex(g => hi > g.s0 && lo < g.s1);
@@ -257,7 +260,8 @@ export class CityFreight {
       this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
       if (unit.flip) this.ghostQuat.multiply(TURN);
       const proxy = this.ghostMode === 'proxy';
-      this.ghostScale.set(1, 1, proxy ? length : 1);
+      // A visible break between proxy boxes, so a train reads as cars, not a ribbon.
+      this.ghostScale.set(1, 1, proxy ? Math.max(1, length - PROXY_GAP) : 1);
       this.ghostMatrix.compose(this.gapFrom.addVectors(this.ghostNose, this.ghostTail).multiplyScalar(0.5), this.ghostQuat, this.ghostScale);
       // Astride a mouth, keep the gap side of that section end (the drawn car is clipped to the other).
       const g = gaps[gi];
@@ -268,7 +272,18 @@ export class CityFreight {
         ? this.ghosts!.batch('freight proxy', () => PROXY, this.edges, MAX_UNITS)
         : this.ghosts!.batch(`freight ${unit.kind}`, () => freightGeometry(unit.kind, { low: false, leadFront: true }), this.edges, MAX_UNITS);
       if (batch.add(this.ghostMatrix, GHOST.freight, clip)) this.ghostCars++;
+      shown.add(gi);
     });
+    // Each cover a ghost is under gets its track as dashes (code 25 in the route track's batch).
+    for (const gi of shown) {
+      const g = gaps[gi], track = this.ghosts!.track(this.edges);
+      for (let s = g.s0 + DASH.pitch / 2; s < g.s1; s += DASH.pitch) {
+        if (!this.treadAt(s, this.ghostNose) || !this.treadAt(Math.min(g.s1, s + 1), this.ghostTail)) continue;
+        this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
+        this.ghostScale.set(1, 1, DASH.length);
+        track.add(this.ghostMatrix.compose(this.ghostNose, this.ghostQuat, this.ghostScale), GHOST.freightTrack);
+      }
+    }
   }
 
   dispose() {

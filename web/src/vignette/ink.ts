@@ -144,8 +144,10 @@ export function inkShader() {
           float g0 = ghostLevel(col.a);
           if (g0 > 0.0 && !(g0 < 3.5 && uGhostSelfCount > 0 && ghostSelf(vUv))) {
             // 24 freight, 26 intercity under cover: a shallow rail ghost in their service colour.
-            float cover = g0 > 23.5 && g0 < 27.5 ? 1.0 : 0.0;
-            vec3 fill = g0 < 3.5 ? uGhostXray : cover > 0.5 ? (g0 < 25.5 ? uGhostFreight : uGhostIntercity) : uGhostRail;
+            float cover = abs(g0 - 24.0) < 0.5 || abs(g0 - 26.0) < 0.5 ? 1.0 : 0.0;
+            // 25: freight's track dashes under its cover, drawn like route track in rust.
+            float ftrack = abs(g0 - 25.0) < 0.5 ? 1.0 : 0.0;
+            vec3 fill = g0 < 3.5 ? uGhostXray : cover + ftrack > 0.5 ? (g0 < 25.5 ? uGhostFreight : uGhostIntercity) : uGhostRail;
             // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
             // platform 9 + 2d by depth class d; 48–55 route track by distance.
             float d = floor((g0 - 8.0) / 2.0), platform = mod(g0, 2.0);
@@ -161,9 +163,10 @@ export function inkShader() {
             // Route dashes fade a step per 300 m from the camera. By day blue on sunlit ground needs more:
             // the nearest (49) reads as strong as the old track window did at its train (0.6), the
             // selected route's (48) stronger, and the far end holds at a floor. Night keeps its fall-off.
-            float trackA = mix(max(0.6 - 0.064 * (g0 - 49.0), 0.4), 0.6 - 0.064 * (g0 - 48.0), uGhostNight);
-            float track = g0 > 47.5 && g0 < 55.5 ? 1.0 : 0.0;
-            float coverA = max(mix(0.62, 0.56, uGhostNight), 0.2);
+            float trackA = ftrack > 0.5 ? mix(0.6, 0.54, uGhostNight) : mix(max(0.6 - 0.064 * (g0 - 49.0), 0.4), 0.6 - 0.064 * (g0 - 48.0), uGhostNight);
+            float track = (g0 > 47.5 && g0 < 55.5) || ftrack > 0.5 ? 1.0 : 0.0;
+            // Translucent, like a tunnel train's ghost: rust is heavier than blue on the city's greys.
+            float coverA = mix(0.45, 0.5, uGhostNight);
             float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : cover > 0.5 ? coverA : track > 0.5 ? trackA : 0.5;
             float lineA = rail > 0.5 ? mix(max(1.0 - 0.3 * below, 0.45), 1.0, uGhostNight) : 1.0;
             // Night: the fill stays in its colour, lifted a little; the track window goes cream.

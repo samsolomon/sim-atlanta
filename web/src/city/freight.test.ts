@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { CityFreight, DOWNTOWN_ENTRY_MS, DOWNTOWN_SLOT_MS } from './freight';
-import { CityGhosts } from './ghosts';
+import { CityGhosts, GHOST, GHOST_SCALE } from './ghosts';
 import { FREIGHT_LENGTH } from '../vignette/freight-stock';
 import { FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
 import { BOX_40_SCALE } from '../vignette/intermodal';
@@ -220,6 +220,16 @@ it('ghosts the units under a cover in rust, on a line meeting both drawn ends, c
   }
   // Only the car astride the 100 m mouth is clipped (the head at 250 m hasn't reached 350 m).
   expect(clipped).toBe(1);
+  // The cover's track as dashes in the route track batch, code 25, every 10 m along the gap on the tread.
+  const t = ghosts.track(edges);
+  expect(t.n).toBe(25);
+  for (let i = 0; i < t.n; i++) {
+    expect(Math.round((t.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE)).toBe(GHOST.freightTrack);
+    const m = new THREE.Matrix4(); t.mesh.getMatrixAt(i, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    expect(p.x).toBeGreaterThan(100); expect(p.x).toBeLessThan(350);
+    expect(p.y).toBeCloseTo(p.x * 0.02, 2);
+  }
   // No ghosts without a CityGhosts.
   freight.ghosts = null;
   ghosts.begin(); freight.update(at(250)); ghosts.end();
