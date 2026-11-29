@@ -156,7 +156,7 @@ OSM bridges are listed apart, and each remaining patch is tested for what it is 
 | Group | Patches | Area | Multi-return share | Height spread in a node | Reading |
 |---|---:|---:|---|---|---|
 | On mapped bridges | 7 | 20,550 m² | 0.03–0.13 | 0.1–0.3 m | Hard decks, as mapped |
-| Elsewhere | 80 | 39,900 m² | 0.35–0.88 | 0.9–13.7 m | **Tree canopy classed as building.** Not decks |
+| Elsewhere | 80 | 39,900 m² | 0.35–0.88 | 0.9–13.7 m | **Tree canopy classed as building** (one as bridge deck). Not decks over 6 m |
 
 Most of the largest "elsewhere" patches are in the wooded blocks east of x 1200 (aerial imagery
 shows canopy at x 1520, z 1840). None reads as a hard deck: every one has a multi-return share of
@@ -192,6 +192,11 @@ Five more patches start north of the seam and cross it: the interchange (25,950,
 - 191 flat nodes stand over 6 m: 38 of them (about 950 m²) at 6–8 m, 139 at 12–25 m. The low
   group may be concourse or gate-plaza deck that the DEM dropped (E). Check it against dated
   photos before the stadium is modelled. It is far smaller than downtown's 10–21 m case.
+- **The east side, checked.** The one large patch there (700 m² at x 330, z 1957, 54% class 17)
+  is, above 6 m, a street tree filed as bridge deck: domed, 3 m of spread inside 1 m cells, and
+  plain in NAIP imagery. Beside it, a lidar section at z 1950…1960 shows a **flat class-17 surface
+  3–4 m up** (x 306…322), under the survey's 6 m threshold: a likely concourse or plaza deck the
+  DEM dropped (E). Its extent is not surveyed.
 
 **Blind spots.** Decks 6 m or less above the DEM (11,273 nodes in the band sit 3–6 m up; not
 examined); decks under tree cover; anything inside a footprint other
@@ -209,6 +214,11 @@ the primitives that exist when it lands. **Cameras are unverified**: City clamps
 today's board. Open as `/?view=city&cam=…`. Every bridge way, bank and crossing has its own
 camera in [`log/south-band/cameras.md`](log/south-band/cameras.md); the table below names the
 sites that matter.
+
+**Heights per way are not profiles.** A way's height here, in `cameras.md` and in
+`structures.json`, is the highest surface within 3 m of it, so where another deck passes over, it
+reads the upper one (ramp 437099818 reads Fulton Street's 305 m at its end). Profile each deck from
+its own returns.
 
 ### Sites
 
@@ -228,26 +238,28 @@ sites that matter.
 | R12 | Service-road level crossing | One node in the yard; no FRA record | Private crossing (E) | `-569,2594,20,60,170` |
 
 The lidar's two-level test also marks nodes at x 320, z 1942…1965, at the stadium's east side,
-3.3 m apart. Unexplained: check with the stadium photos.
+3.3 m apart: a low deck under street-tree canopy (§3, stadium).
 
 ### Banks
 
 Banks are runs of 5 m nodes stepping more than 1.75 m, with 3 m or more of relief, near a
 motorway or railway. **Diagonal** is the share running 20–70° off the grid, where a 5 m lattice
-draws a saw tooth. The band has 23 (61,000 m²); these are the large or diagonal ones.
+draws a saw tooth. 23 banks touch the band: 61,000 m² as whole banks, **44,000 m² of it inside
+the band**. These are the large or diagonal ones; where a bank runs past an edge, its inside area is
+in brackets.
 
-| ID | Bank | x | z | Relief | Area m² | Diagonal | Saw tooth? | Camera |
+| ID | Bank | x | z | Relief | Whole area m² (inside) | Diagonal | Saw tooth? | Camera |
 |---|---|---|---|---:|---:|---:|---|---|
-| B1 | Interchange, east side | 85…285 | 975…1185 | 17.2 m | 4,850 | **0.80** | **Likely**, across the seam | `195,1100,127,62,300` |
-| B2 | I-20, west edge | −1000…−880 | 1070…1140 | 9.1 m | 1,250 | **1.00** | **Likely**, across the seam | `-945,1105,327,62,200` |
+| B1 | Interchange, east side | 85…285 | 975…1185 | 17.2 m | 4,850 (2,500) | **0.80** | **Likely**, across the seam | `195,1100,127,62,300` |
+| B2 | I-20, west edge | −1000…−880 | 1070…1140 | 9.1 m | 1,250 (875) | **1.00** | **Likely**, across the seam | `-945,1105,327,62,200` |
 | B3 | Ramp, below the interchange | 90…150 | 1240…1320 | 6.0 m | 725 | **0.86** | **Likely** | `115,1275,126,62,180` |
 | B4 | NS yard, McDaniel side | −915…−765 | 2180…2550 | 10.9 m | 4,450 | **0.71** | **Likely** | `-835,2355,67,62,420` |
-| B5 | NS yard, lower | −595…−380 | 2750…2990 | 9.2 m | 2,675 | **0.94** | **Likely**, cut by the edge | `-485,2800,50,62,300` |
+| B5 | NS yard, lower | −595…−380 | 2750…2990 | 9.2 m | 2,675 (550) | **0.94** | **Likely**, cut by the edge | `-485,2800,50,62,300` |
 | B6 | Connector east | 0…55 | 1400…1790 | 13.0 m | 4,600 | 0.11 | Low; crosses the 1500 seam | `15,1565,99,62,420` |
 | B7 | Connector at Abernathy | −5…55 | 1725…1880 | 16.3 m | 3,325 | 0.10 | Low; tall | `40,1835,290,62,220` |
 | B8 | Connector below Abernathy | −20…60 | 1915…2095 | 16.1 m | 4,400 | 0.19 | Some | `40,1970,259,62,260` |
-| B9 | Connector west, Pryor on | −245…−100 | 2540…3100 | **20.2 m** | **10,100** | 0.24 | Some; the biggest bank, cut by the edge | `-200,2795,281,62,420` |
-| B10 | Connector east, south | −155…−50 | 2705…3075 | 13.6 m | 6,425 | 0.25 | Some; cut by the edge | `-110,2800,112,62,420` |
+| B9 | Connector west, Pryor on | −245…−100 | 2540…3100 | **20.2 m** | **10,100** (4,650) | 0.24 | Some; the biggest bank, cut by the edge | `-200,2795,281,62,420` |
+| B10 | Connector east, south | −155…−50 | 2705…3075 | 13.6 m | 6,425 (2,300) | 0.25 | Some; cut by the edge | `-110,2800,112,62,420` |
 | B11 | I-20 north side, east | 1485…1800 | 1130…1150 | 12.3 m | 2,950 | 0.14 | Low | `1675,1140,1,62,400` |
 | B12 | I-20 south side, east | 1440…1775 | 1195…1205 | 9.9 m | 3,200 | 0.05 | Low | `1600,1205,179,62,400` |
 
@@ -343,7 +355,11 @@ Mesh counts are before frustum culling, so call figures are upper bounds for the
 
 1. **White first, always.** Every south row opens as its [white placeholder](white-placeholder.md):
    about **+0.8 MB, +40k triangles, +3 draws (plus shadows), +62 KiB** download, 0 programs (E,
-   from 0.17 MB/km²). That fits every currency above.
+   from 0.17 MB/km²). It stays under every geometry, call, triangle and program ceiling, with two
+   catches. On the Centennial figure of 184.6 MB it ends at about 185.4 MB, **0.4 MB into Low's
+   reserve** (room ends at 185), so unless the build's base reads lower (`df3207dd`'s opening read
+   176.8) it needs an offset under the [reserve rule](review-charter.md). And BofA's High heap,
+   already 570–572 against 570, grows a little further.
 2. **Openers and the full board never load south rows' near form.** BofA is already at the High
    heap ceiling, and "Show full board" requests every row today. The full board must draw them as
    white or a far form, and the loader must not fetch them for an opening shot.
