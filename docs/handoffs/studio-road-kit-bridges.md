@@ -28,16 +28,27 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 - **Evidence:** `docs/log/ui/road-kit/part1/` (contact sheet, plus A5, J3, K1, S2, S3, E1, E2, G1, F1 and F2 at both tiers).
 - **Packaging:** needs `pnpm data:bake`, because the Connector paint changes the Midtown ground bake.
 
-## Step 2: bridge and overpass rules (next, stacked on #710)
+## Step 2: bridge and overpass rules. Draft PR, branch `samsolomon/road-kit-bridges`, on main 30fb60f8 (#710 merged)
 
-Brief from the coordinator, 2026-11-28:
-1. Inventory every bridge over the Connector and I-20.
-2. Write the rules as code.
-3. Count the defects in `lint:roads`.
-4. Apply the rules.
-5. Take stills of the 8 worst bridges, day and night.
-
-The code map is in this handoff's PR notes: the generic deck path draws parapets only on profiled Connector ribbon decks, I-20 isn't in `ribbons`, and the downtown runs aren't exposed on `window`.
+- **Built:**
+  - the bridge inventory (44 bridges) and the per-bridge lint, scored at each deck's own level, with its baseline;
+  - 2.6 MB of Low geometry banked;
+  - piers (one instanced mesh, 0 programs);
+  - smooth deck profiles and parapets on every elevated deck;
+  - lane tapers;
+  - the deck-joint blend;
+  - the owner pass shipped precomputed (`connector-owners.json`, `pnpm data:owners`).
+- **Perf, against #710's head:**
+  - Low geometry −3.1 MB;
+  - +1 call, +0 programs;
+  - ready at Low 6× −130 ms (7,482 → 7,352). `city:open` is −217 ms; the downtown transport build is +115 ms.
+- **Open:**
+  - **Lint overages:** Sweet Auburn steps +4 m and stacked tread +25 m² (about 15 of it from deck tapers); Brookwood +1; south-band walks +1; north-corner lips +2.
+  - **S3's height step:** the joint blend doesn't fire there, because the narrow deck ends at a span end, not the shared node.
+  - Chevrons on elevated gores.
+  - Taper lane lines on decks.
+  - F2's at-grade intersection paint and saw-tooth terrain edge.
+- **Evidence:** `docs/log/ui/road-kit/part2/` (contact sheet; Sam's five views plus J3; the worst 8, wide and close, day and night). The "befores" are from #710's head (scratch `base-wt`).
 
 ## Traps
 - `origin/main` is shared across worktrees and moves under you. Rebase onto a pinned SHA when you mean the tested base.
