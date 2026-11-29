@@ -52,3 +52,28 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 - `origin/main` is shared across worktrees and moves under you. Rebase onto a pinned SHA when you mean the tested base.
 - The lint starts its own vite in this worktree. Stop your own dev servers first, and don't edit `web/src` while it runs.
 - Rebake (`pnpm data:bake`) after any Connector or transport change, or `ground-bake.test.ts` fails as stale.
+
+## Part 2b: Sam's review of #747 (2026-11-29)
+
+- **Branch:** `samsolomon/road-kit-a5-f2`, head 3399d6ab7. Evidence in `docs/log/ui/road-kit/part2b/` (`contact-sheet.jpg`, plus before/after composites; before = main 304d2bbd, cams in each caption).
+- **A5, no barrier upstream of the nose:**
+  - Shared edges are open on both decks. The owner side opens beside any joined sibling, unless the sibling is a grade separation of 1.5 m or more.
+  - The edge is walled for 80 m past the nose.
+  - In a zone the branch deck follows its owner's drawn tread 4 cm under it. Owners draw first, so the branch reads the real tread. The lift is per station, fades over 40 m past the zone's end, and carries across ribbon pieces.
+  - Zones that climb away by more than 0.5 m are not followed. They stay open by decision: six pieces, cams in `_exceptions`.
+  - On an open shared edge the side face is left out only where the decks are flush (within 0.3 m), which removes the seam.
+  - The Leonard Tate walls are battered retaining walls with coping, kept under the decks.
+  - `zoneBarrierM` is 0 everywhere except Sweet Auburn, 28 m at three diverges: a ratchet, to come down.
+- **F2 (a):**
+  - The cut is graded to one bank (`terrain/bank-breaklines.ts`): shelves, end fades, toe and top stopping short of lanes and streets, and cut-only near streets (their pavement is draped before the carve).
+  - The carve's skirt probe is now square to the edge (`surface-build.ts`). This changed Midtown's bake, so the deploy needs `pnpm data:bake`.
+- **F2 (b):** `streetMerges`, on at F2's node only.
+- **Checks:**
+  - Lint passes on both tiers, with ceilings at the measured result and reasons in `_exceptions`.
+  - `pnpm test` is green after the rebake.
+  - `test:perf` passes; against main 304d2bbd, calls and programs are unchanged, geometry within ±0.1 MB, heap +1–2 MB.
+  - Codex: two rounds; four findings, all fixed.
+- **Open:**
+  - Sam's F2 lower-left stroke. The coordinator is asking whether it is the ground-paint stair-step; not sized yet.
+  - The City-wide street-merge rule needs a level check.
+- **Next:** step 3, the I-20/Connector junction.

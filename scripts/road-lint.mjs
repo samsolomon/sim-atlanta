@@ -9,7 +9,7 @@
  *     a changed tread colour cannot pass by measuring nothing;
  *   - fewer mounted areas than the budget names fails.
  *
- *   pnpm lint:roads [--url http://localhost:5173] [--q high,low] [--json out.json] [--write]
+ *   pnpm lint:roads [--url http://localhost:5173] [--q high,low] [--json out.json] [--write] [--extra "&nobank"]
  *
  * Without --url it starts its own Vite dev server (the lint hook is dev-only). --write stores the
  * measured counts as the new budget; lower ceilings only, and say why in the PR. Needs Chrome and
@@ -76,7 +76,7 @@ try {
   const cdp = connect(browser.wsUrl);
   await cdp.send('Runtime.enable');
   for (const q of tiers) {
-    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board` });
+    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board${arg('extra', '')}` });
     const start = Date.now();
     for (;;) {
       await sleep(2000);

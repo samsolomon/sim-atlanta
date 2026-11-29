@@ -245,9 +245,12 @@ export function auburnGround(manifest: GroundManifest, bytes: ArrayBuffer) {
   return new GroundGrid(manifest, rendered);
 }
 
+/** Leonard Tate's retaining walls: thickness under the coping and at the foot (a batter), metres. */
+const WALL_TOP_M = 0.4, WALL_FOOT_M = 0.7;
+
 /** The two mapped sidewalks bound Leonard Tate's walls in the 2025 street view.
  * The original DEM supplies the embankment height at the top of each panel. */
-export function leonardTateWalls(city: TerrainCity, original: GroundGrid, ground: GroundGrid) {
+export function leonardTateWalls(city: TerrainCity, original: GroundGrid, ground: GroundGrid, deckAbove?: (x: number, z: number) => number | null) {
   const builder = new Builder();
   const zero = ground.manifest.vertical.sceneZeroNavd88M;
   const sides = new Map([[1086.79,-1], [1100.13,1]]);
@@ -256,17 +259,34 @@ export function leonardTateWalls(city: TerrainCity, original: GroundGrid, ground
     if (!side || way.sub !== 'sidewalk') continue;
     const line = new Line(way.pts);
     const spans = Math.ceil(line.length / 3.6);
+    // A retaining wall, not a panel (road kit, Sam's A5): the street face, a battered back face
+    // (WALL_TOP_M thick under the coping, WALL_FOOT_M at the foot), a coping cap and closed ends,
+    // so where the ground falls away beside it, it reads as a wing wall rather than a fin.
     let previous: number[][] | undefined;
+    const end = (e: number[][]) => builder.quad(e[0], e[1], e[3], e[2], '#a7a59b');
     for (let i = 0; i <= spans; i++) {
       const p = line.at(line.length * i / spans);
-      const x = p.x + 1.15*side*p.nx, z = p.z + 1.15*side*p.nz;
+      const x = p.x + 1.15*side*p.nx, z = p.z + 1.15*side*p.nz, ox = side*p.nx, oz = side*p.nz;
       const deck = original.sample(x+2*side*p.nx,z+2*side*p.nz), floor = ground.sample(x,z);
-      if (deck === null || floor === null) { previous = undefined; continue; }
-      const edge = [[x,floor-zero-1,z], [x,Math.max(deck-.3,floor)-zero,z]];
-      if (previous) builder.quad(previous[0], previous[1], edge[1], edge[0],
-        i % 3 === 0 ? '#acaaa1' : '#b8b6ab');
+      if (deck === null || floor === null) { if (previous) end(previous); previous = undefined; continue; }
+      // The top stays under any deck drawn above it (the DEM here is the freeway's surface, which can
+      // stand above the drawn deck): a deck body is 0.95 m deep.
+      const overs = [deckAbove?.(x, z), deckAbove?.(x+ox*WALL_FOOT_M, z+oz*WALL_FOOT_M)].filter((v): v is number => v != null);
+      const over = overs.length ? Math.min(...overs) : null, bottom = floor-zero-1;
+      // The wall holds the ground under the viaduct: past the deck's edge it would stand alone (a fin
+      // at A5's split), so it ends under the deck edge with a closed, battered end.
+      if (deckAbove && deckAbove(x, z) == null) { if (previous) end(previous); previous = undefined; continue; }
+      const top = Math.max(Math.min(deck-.3-zero, over != null ? over - 1 : Infinity), floor-zero);
+      // Street face foot and top, back face top and foot.
+      const edge = [[x,bottom,z], [x,top,z], [x+ox*WALL_TOP_M,top,z+oz*WALL_TOP_M], [x+ox*WALL_FOOT_M,bottom,z+oz*WALL_FOOT_M]];
+      if (previous) {
+        builder.quad(previous[0], previous[1], edge[1], edge[0], i % 3 === 0 ? '#acaaa1' : '#b8b6ab');
+        builder.quad(previous[1], previous[2], edge[2], edge[1], '#c9c7bc');
+        builder.quad(previous[2], previous[3], edge[3], edge[2], '#9f9d93');
+      } else end(edge);
       previous = edge;
     }
+    if (previous) end(previous);
   }
   const wall = new THREE.Mesh(builder.geometry(), new THREE.MeshLambertMaterial({
     vertexColors:true, side:THREE.DoubleSide,

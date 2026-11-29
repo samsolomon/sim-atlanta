@@ -5,6 +5,7 @@ import type { TrainState } from '../model/types';
 import { Line } from '../vignette/geom';
 import { ServiceTrack } from './east-cut';
 import { CityTrains } from './trains';
+import { CityGhosts } from './ghosts';
 import { CityFreight, DOWNTOWN_ENTRY_MS } from './freight';
 import { createSurfaceTransport } from '../terrain/transport';
 import { GroundGrid } from '../terrain/grid';
@@ -36,6 +37,20 @@ describe('attached City passenger stock', () => {
     }
     fleet.update([stock(590)],0);
     expect(fleet.surfaceCars).toBe(0);
+  });
+
+  it('ghosts an East Cut car astride a mouth only while its train is selected (Sam)', () => {
+    const route = new ServiceTrack('blue','ER',700,804);
+    const cut = {paths:new Map([['test',route]]), treadY:-7, freight:{pts:[],kind:'ground' as const,cls:'standard_gauge'}};
+    const fleet = new CityTrains([],manifest,bounds,colors,[],cut);
+    const ghosts = new CityGhosts();
+    fleet.ghosts = ghosts;
+    const train = { ...stock(700), id: 'e' } as TrainState;
+    ghosts.begin(); fleet.update([train],0); ghosts.end();
+    expect(fleet.ghostCars).toBe(0);
+    fleet.xrayId = 'e';
+    ghosts.begin(); fleet.update([train],0); ghosts.end();
+    expect(fleet.ghostCars).toBe(3);
   });
 
   it('keeps legacy train placement with the attachment absent', () => {

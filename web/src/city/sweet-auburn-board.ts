@@ -70,7 +70,12 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
     const decks = yield* buildSurfaceTransport(city, grid, area.groundAt);
     yield* area.carveSteps(decks.cutting);
     yield 'decks';
-    const walls = leonardTateWalls(city, new GroundGrid(manifest, bytes), grid);
+    const bridgeRuns = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge');
+    const walls = leonardTateWalls(city, new GroundGrid(manifest, bytes), grid, (x, z) => {
+      let low: number | null = null;
+      for (const run of bridgeRuns) { const y = decks.deckAt(x, z, run); if (y !== null && (low === null || y < low)) low = y; }
+      return low;
+    });
     const signs=auburnSigns(ids,manifest.vertical.sceneZeroNavd88M);
     const shells=sanctuaryShells(ids,manifest.vertical.sceneZeroNavd88M);
     area.scenery.add(shells.group);
