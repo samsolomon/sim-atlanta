@@ -1,4 +1,4 @@
-# Merge integrator handoff (2026-11-28, night)
+# Merge integrator handoff (2026-11-29)
 
 The integrator lands the PRs Sam picked, in batches. Each batch needs the coordinator's own merge
 go; a go covers only the PRs it lists.
@@ -13,13 +13,14 @@ go; a go covers only the PRs it lists.
 - Merged after release 21, on the coordinator's go: #737, #734, #679, #710, #741 and docs #731 #733
   #735 (`main` `f299d06d`), then #743, which records release 22's Amtrak file (`c2c9d5a9`).
 - **Release 22 (`f299d06d`) is live** (Worker version `a2039746-197f-47e7-91a0-b7e84ac7acb5`); the
-  coordinator's production check passed on 433 files and the MARTA response shape. Roll back to
-  release 21. Package: `~/Developer/releases/sim-atlanta-release-f299d06d.tar.gz` (SHA-256
-  `6a4fc0c5…9ec4`), report and packaging scripts in `…-f299d06d-evidence/`. Compare the next
-  release against it.
-- The coordinator's A16 runs, release 22 against 21, two each: day 43.4 against 43.9, night 36.6
-  against 36.6, ready the same after the first load, and at the ghost camera 60.9 against 63.9 with
-  ghosts visible.
+  coordinator's production check passed on 433 files and the MARTA response shape. Package:
+  `~/Developer/releases/sim-atlanta-release-f299d06d.tar.gz`.
+- Merged after it, on the coordinator's go: #747, #742, #748, #746, #750 and #751
+  (`main` `df3207dd`). #746 landed before a hold arrived; #751 limits its ghosts to the selected
+  train.
+- Release 23 is packaged from `df3207dd`, waiting for the coordinator's A16 check and deploy:
+  `~/Developer/releases/sim-atlanta-release-df3207dd.tar.gz` (SHA-256 `b0f5bf51…1a7a`), report and
+  packaging scripts in `…-df3207dd-evidence/`. Roll back to release 22.
 - Release 21 is packaged from `25d11e9c`:
   `~/Developer/releases/sim-atlanta-release-25d11e9c.tar.gz` (SHA-256 `95242f25…9790f`), evidence
   and packaging scripts beside it in `…-25d11e9c-evidence/`.
@@ -31,16 +32,16 @@ go; a go covers only the PRs it lists.
 
 ## Open
 
-1. Startup on a slow CPU is still slower: at 6x on Low in the Studio, ready was 7,481 ms against
-   release 21's 7,118 (the A16 showed no difference after the first load). About 210 ms is the
-   one-surface-owner pass in `web/src/terrain/connector-corridor.ts` running at module load (#710),
-   and the coordinator has asked road kit to fold the fix into its step 2. About 70 ms is
-   `web/src/city/ghost-stations.ts` (#741). The Studio's north route filled 1.3 s later.
-2. #742 (white-far) is Sam's decision. Until it lands, merge nothing that adds Low geometry:
-   164.9 MB, 0.1 under the 165 MB reserve.
-3. #610, #612 and #665 are held as rework.
-4. Other budgets at `f299d06d`: High night 485 calls (reserve at 495), High programs 94 of 100
-   (inside the reserve), High heap 559 of 570 MB, Low heap 444 of 460 MB.
+1. High on the opening shots is at its limits: heap 570-572 MB on the Bank of America Plaza shot
+   (ceiling 570, not gated by `test:perf` on that shot; release 22 reads 569-570 at the same
+   camera), programs 100 of 100 on Centennial.
+2. Startup on a slow CPU, full board, is the same as release 22's (7,487 ms at 6x on Low): #747
+   cut about 220 ms from City-open, and streets-and-freight and City-built grew by about as much.
+   A profile points at `terrain/transport.ts`, `city/vehicle-follow.ts` and `city/trains.ts`.
+   One of ten release 23 boot runs took 8,305 ms with a 2.2 s task; not explained.
+3. #744 and #749 are held. #610, #612 and #665 are held as rework.
+4. Budgets at `df3207dd` (`test:perf`): opening view Low 176.8 MB geometry (ceiling 190), High
+   275.6 MB, heap 561; High night 223 calls on the opening, 486 on the full board.
 
 ## How a batch is built
 
@@ -53,7 +54,10 @@ go; a go covers only the PRs it lists.
 - Count budgets per head, then run `pnpm test`, `pnpm build` and one `pnpm test:perf` on the tip.
 - Timed runs, counts and headless captures: take `~/Developer/perf.lock` first and release it on
   exit, including on `TERM`. Others do not always hold it: watch for foreign `perf-run` processes
-  during timed comparisons. Poll every few seconds, or a tighter loop keeps taking it first.
+  during timed comparisons. Poll every two seconds, or a tighter loop keeps taking it first, and
+  message the other agents to yield when a release is waiting.
+- City opens on a random landmark shot. In release comparisons pin it (`?open=board` or
+  `?open=<id>`); a `?perf` run without `open` takes the Bank of America Plaza shot.
 - A fresh or switched worktree needs `pnpm data:bake` before `pnpm test`.
 - A new terrain yield can add a ground rebuild at boot, and ground cut after City drapes the
   streets lets them draw over the new surface. Pass such yields into terrain creation, and compare
