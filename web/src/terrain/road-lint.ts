@@ -387,6 +387,11 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     for (const side of ['inner', 'outer'] as const) {
       for (let k = 1; k < r.rows.length; k++) {
         if (!r.rows[k - 1].joined?.[side] || !r.rows[k].joined?.[side]) continue;
+        // Where the owner covers all but a shoulder of this deck (a merge's taper), its far wall is
+        // the combined carriageway's edge and stands on the joined edge's cells: not a barrier
+        // between lanes.
+        const wid = Math.hypot(r.rows[k].outer[0] - r.rows[k].inner[0], r.rows[k].outer[1] - r.rows[k].inner[1]);
+        if ((r.rows[k].covered?.[side] ?? 0) > wid - 2.5) continue;
         const [p0, p1] = [r.rows[k - 1][side], r.rows[k][side]], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
         for (let t = 0; t < len; t += cell) {
           const x = p0[0] + (p1[0] - p0[0]) * t / len, z = p0[1] + (p1[1] - p0[1]) * t / len;
