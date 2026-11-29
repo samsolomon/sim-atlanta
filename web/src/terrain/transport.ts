@@ -1264,7 +1264,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const pavement: [P2, P2][] = [];
     for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
       for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
-    if (!devOff('nobank')) cutting.push(...bankYields(BANKS, (x, z) => terrainGround(x, z), carvable, pavement));
+    // At-grade streets (draped before the carve): a bank leaves the ground under them alone.
+    const streets: { a: P2; b: P2; half: number }[] = [];
+    for (const r of city.roads) if (!r.bridge && !r.tunnel && r.cls !== 'motorway' && r.pts.length > 1)
+      for (let k = 1; k < r.pts.length; k++) streets.push({ a: r.pts[k - 1], b: r.pts[k], half: roadWidth(r) / 2 + 0.5 });
+    if (!devOff('nobank')) cutting.push(...bankYields(BANKS, (x, z) => terrainGround(x, z), carvable, pavement, streets));
   }
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));

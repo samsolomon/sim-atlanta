@@ -1,4 +1,4 @@
-import type { P2 } from '../vignette/geom';
+import { segDist, type P2 } from '../vignette/geom';
 import { area, clip, plane } from './cutting';
 import type { GroundYield } from './surface';
 
@@ -22,10 +22,10 @@ export interface Bank {
   /** Band edges from the axis: the high side's top (negative, metres) and the low side's toe. */
   top: number;
   toe: number;
-  /** Axis stations (metres) where the band moves, with their own top and toe: under a deck that
-   * lands on the cut, the plateau is carried out under the deck's first metres as abutment fill
-   * (road kit primitive 3), and the bank falls beneath the deck from there. */
-  shifts?: { from: number; to: number; top: number; toe: number }[];
+  /** Axis stations (metres) left untouched, such as where a deck and the street it continues land
+   * on the cut (filling there stood the ground through the street's draped pavement). The band
+   * fades out into each gap as it does at its ends. */
+  gaps?: [number, number][];
 }
 
 export const BANKS: Bank[] = [
@@ -36,9 +36,8 @@ export const BANKS: Bank[] = [
     name: 'F2 Andrew Young cut',
     axis: [[1110, -770], [1120, -750], [1132, -740], [1140, -728], [1148, -715], [1158, -700], [1168, -685], [1178, -665], [1188, -645], [1198, -622]],
     top: -4.5, toe: 9,
-    // The overpass and its ramp deck land on the cut's top here, about 1 m from the axis, crossing
-    // it nearly square: fill to 2 m past them, the bank down to the trench floor 12 m out.
-    shifts: [{ from: 72, to: 92, top: 2, toe: 12 }],
+    // The overpass and its ramp deck land on the cut's top here, with their streets.
+    gaps: [[72, 96]],
   },
 ];
 
@@ -52,8 +51,6 @@ const SHELF_M = 5;
 const PAVEMENT_CLEAR_M = 0.3;
 /** A bank fades into the ground over this length at each end, metres. */
 const END_EASE_M = 9;
-/** A shift eases in and out over this length beyond its stations, metres. */
-const SHIFT_EASE_M = 9;
 /** A shelf leaves ground within this of its design height alone at its outer edge (none at the bank). */
 const SHELF_TOLERANCE_M = 1.3;
 /** Edge heights are averaged over this many stations either side. */
@@ -61,31 +58,40 @@ const SMOOTH = 1;
 
 /** Graded yields for every bank meeting `inside` (the carvable board). */
 export function bankYields(banks: readonly Bank[], ground: (x: number, z: number) => number | null,
-  inside: { minX: number; maxX: number; minZ: number; maxZ: number }, pavement: readonly (readonly [P2, P2])[] = []): GroundYield[] {
+  inside: { minX: number; maxX: number; minZ: number; maxZ: number }, pavement: readonly (readonly [P2, P2])[] = [],
+  streets: readonly { a: P2; b: P2; half: number }[] = []): GroundYield[] {
   const out: GroundYield[] = [];
   for (const bank of banks) {
     const stations = axisStations(bank.axis);
     // Only pavement near this bank can stop its toe.
     const xs = bank.axis.map(q => q[0]), zs = bank.axis.map(q => q[1]), m = 30;
     const box = [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
+    // At-grade streets are draped on the ground before it is carved: inside one, the ground keeps
+    // its height, or it would stand through the street's pavement (or leave it floating).
+    const nearStreets = streets.filter(({ a, b, half }) => Math.max(a[0], b[0]) + half >= box[0] && Math.min(a[0], b[0]) - half <= box[1] && Math.max(a[1], b[1]) + half >= box[2] && Math.min(a[1], b[1]) - half <= box[3]);
+    const onStreet = (x: number, z: number) => nearStreets.some(({ a, b, half }) => segDist(x, z, a, b) < half);
+    const streetEdges: [P2, P2][] = [];
+    for (const { a, b, half } of nearStreets) {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * half, nz = (b[0] - a[0]) / l * half;
+      streetEdges.push([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz]], [[a[0] - nx, a[1] - nz], [b[0] - nx, b[1] - nz]], [[a[0] + nx, a[1] + nz], [a[0] - nx, a[1] - nz]], [[b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz]]);
+    }
     const near = pavement.filter(([a, b]) => Math.max(a[0], b[0]) >= box[0] && Math.min(a[0], b[0]) <= box[1] && Math.max(a[1], b[1]) >= box[2] && Math.min(a[1], b[1]) <= box[3]);
     // Each station's top and toe points and their raw heights.
     const rows = stations.map(({ s, p, n }) => {
       const at = (o: number): P2 => [p[0] + n[0] * o, p[1] + n[1] * o];
-      // A shift eases in and out over SHIFT_EASE_M either side of its stations.
       let top = bank.top, toe = bank.toe;
-      for (const f of bank.shifts ?? []) {
-        const w = Math.max(0, Math.min(1, (s - f.from + SHIFT_EASE_M) / SHIFT_EASE_M, (f.to + SHIFT_EASE_M - s) / SHIFT_EASE_M));
-        if (w > 0) { top = bank.top + w * (f.top - bank.top); toe = bank.toe + w * (f.toe - bank.toe); }
-      }
+      // The top and its shelf stop short of a street on the high side, as the toe does of a lane.
+      const street = firstHit(p, [-n[0], -n[1]], streetEdges, -top + SHELF_M + SAMPLE_BEYOND_M);
+      if (street !== null) top = Math.min(toe - 2, Math.max(top, -(street - PAVEMENT_CLEAR_M)));
       // The toe and its shelf stop short of pavement on the low side (a Connector lane's edge): the
       // bank never regrades a lane.
       const lane = firstHit(p, n, near, toe + SHELF_M + SAMPLE_BEYOND_M);
       if (lane !== null) toe = Math.max(top + 2, Math.min(toe, lane - PAVEMENT_CLEAR_M));
       // A shifted top samples the plateau behind the bank's usual top: under a deck it is fill.
       const shelf = lane === null ? SHELF_M : Math.max(0.5, Math.min(SHELF_M, lane - PAVEMENT_CLEAR_M - toe));
-      return { s, top: at(top), toe: at(toe), high: at(top - SHELF_M), low: at(toe + shelf),
-        hiY: ground(...at(Math.min(top, bank.top) - SAMPLE_BEYOND_M)), loY: ground(...at(toe + SAMPLE_BEYOND_M)) };
+      const upper = street === null ? SHELF_M : Math.max(0.5, Math.min(SHELF_M, street - PAVEMENT_CLEAR_M + top));
+      return { s, top: at(top), toe: at(toe), high: at(top - upper), low: at(toe + shelf),
+        hiY: ground(...at(top - SAMPLE_BEYOND_M)), loY: ground(...at(toe + SAMPLE_BEYOND_M)) };
     });
     const smooth = (k: 'hiY' | 'loY', i: number) => {
       const vals: number[] = [];
@@ -95,9 +101,11 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
     const pts = rows.map((r, i) => ({ ...r, hi: smooth('hiY', i), lo: smooth('loY', i) }));
     // The band fades into the untouched ground over END_EASE_M at each end, so no skirt stands there.
     const s0 = pts[0]?.s ?? 0, s1 = pts.at(-1)?.s ?? 0;
-    const fade = (s: number, design: number, original?: number) => {
+    const fade = (s: number, design: number, original?: number, x = NaN, z = NaN) => {
       if (original === undefined) return design;
-      const w = Math.max(0, Math.min(1, (s - s0) / END_EASE_M, (s1 - s) / END_EASE_M));
+      if (onStreet(x, z)) return original;
+      let w = Math.max(0, Math.min(1, (s - s0) / END_EASE_M, (s1 - s) / END_EASE_M));
+      for (const [g0, g1] of bank.gaps ?? []) w = Math.min(w, Math.max(0, s < g0 ? (g0 - s) / END_EASE_M : s > g1 ? (s - g1) / END_EASE_M : 0));
       return original + w * (design - original);
     };
     const push = (t: V[], floor: GroundYield['floor']) => {
@@ -107,14 +115,14 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
     const P = (q: P2, y: number): V => [q[0], y, q[1]];
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
-      if (a.hi === null || a.lo === null || b.hi === null || b.lo === null) continue;
+      if ((bank.gaps ?? []).some(([g0, g1]) => (a.s + b.s) / 2 > g0 && (a.s + b.s) / 2 < g1) || a.hi === null || a.lo === null || b.hi === null || b.lo === null) continue;
       // Only a real cut: the plateau stands at least 2 m over the trench floor.
       if (a.hi - a.lo < 2 || b.hi - b.lo < 2) continue;
       // The bank: one plane per triangle, from the plateau at the top edge to the trench at the toe.
       const A = P(a.top, a.hi), B = P(b.top, b.hi), C = P(b.toe, b.lo), D = P(a.toe, a.lo);
       // The axis station across the segment (a plane through the stations), for the end fade.
       const st = (t: V[]) => plane(t.map(q => [q[0], q === A || q === D ? a.s : b.s, q[2]]));
-      for (const t of [[A, B, C], [A, C, D]]) { const f = plane(t), at = st(t); push(t, (x, z, original) => fade(at(x, z), f(x, z), original)); }
+      for (const t of [[A, B, C], [A, C, D]]) { const f = plane(t), at = st(t); push(t, (x, z, original) => fade(at(x, z), f(x, z), original, x, z)); }
       // The shelves either side reach past every cell the staircase touches, so the band's outer
       // edges lie on plain plateau and trench. They only take out the staircase's leftovers: a
       // plateau vertex standing in the trench is cut to the trench floor, a trench vertex dipping
@@ -130,7 +138,7 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
             // Zero at the bank's edge, so both sides of that seam agree and no skirt stands there.
             const tol = SHELF_TOLERANCE_M * Math.max(0, Math.min(1, across(x, z))), d = design(x, z);
             if (original === undefined) return d;
-            return fade(at(x, z), sign > 0 ? Math.min(original, d + tol) : Math.max(original, d - tol), original);
+            return fade(at(x, z), sign > 0 ? Math.min(original, d + tol) : Math.max(original, d - tol), original, x, z);
           });
         }
       }
