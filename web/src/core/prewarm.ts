@@ -14,9 +14,18 @@ import * as THREE from 'three';
  * scratch layer, into a 4x4 target, with the scene's real lights, fog and clipping. Nothing reaches
  * the screen.
  *
- * Shadow-depth variants still compile on their first shadow pass.
+ * Shadow-depth programs: once the colour backlog is empty, every shadow caster with a material and
+ * object kind not yet seen is drawn once more, a few per step, with the shadow pass on, so its depth
+ * program compiles too (a caster that first enters the sun's frustum at dusk, or a night-only one,
+ * used to compile then). The pass draws into a 4x4 copy of each light's shadow map swapped in for the
+ * render, so the real shadows are untouched. `?perf&depthwarm=off` skips it, for A/B runs.
  */
 const LAYER = 31;
+const depthWarmOff = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '');
+  const perf = q.get('perf');
+  return perf !== null && perf !== '0' && perf !== 'off' && q.get('depthwarm') === 'off';
+})();
 
 type Drawable = THREE.Mesh | THREE.Points | THREE.Line;
 type Props = { get(m: THREE.Material): { currentProgram?: unknown } };
@@ -44,6 +53,17 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   const target = new THREE.WebGLRenderTarget(4, 4, { type: textureType });
   const cam = camera.clone();
   let queue: Drawable[] = [];
+  /** Shadow casters whose depth program may not be compiled yet, one per depth key. */
+  let depthQueue: Drawable[] = [];
+  const depthSeen = new Set<string>();
+  /** What decides a caster's depth program: its materials (variants and custom depth materials are
+   * per material), and how its geometry is drawn. */
+  const depthKey = (o: Drawable) => {
+    const m = o as THREE.Mesh & { isInstancedMesh?: boolean; isBatchedMesh?: boolean; isSkinnedMesh?: boolean; customDepthMaterial?: THREE.Material };
+    return `${materials(o).map(x => x.uuid).join('+')}|${m.customDepthMaterial?.uuid ?? ''}|${m.isInstancedMesh ? 'i' : ''}${m.isBatchedMesh ? 'b' : ''}${m.isSkinnedMesh ? 's' : ''}${m.morphTargetInfluences?.length ? 'm' : ''}`;
+  };
+  /** A 4x4 stand-in per light's shadow map, of the same kind, for the depth draws. */
+  const scratchMaps = new Map<THREE.Light, THREE.WebGLRenderTarget>();
   type Upload = { left: Drawable[]; done: () => void };
   const uploads: Upload[] = [];
   const compiled = (m: THREE.Material) => !!props.get(m).currentProgram;
@@ -61,8 +81,20 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   /** Draw a batch of objects alone on the scratch layer into the 4x4 target, then put everything
    * back. One render per batch: each render walks the whole scene, and most first draws reuse a
    * program another material already compiled, so a batch costs little more than one object. */
-  function draw(batch: Drawable[]) {
+  function draw(batch: Drawable[], shadows = false) {
     const restore: (() => void)[] = [];
+    if (shadows) {
+      // The shadow pass draws into each light's map: swap in the 4x4 stand-ins for this render.
+      scene.traverse(l => {
+        const light = l as THREE.DirectionalLight;
+        const map = light.isLight && light.castShadow ? light.shadow?.map : null;
+        if (!map) return;
+        let scratch = scratchMaps.get(light);
+        if (!scratch) { scratch = map.clone(); scratch.setSize(4, 4); scratchMaps.set(light, scratch); }
+        light.shadow.map = scratch;
+        restore.push(() => { light.shadow.map = map; });
+      });
+    }
     // Lights must be on the scratch layer too, or the programs compile for an unlit scene.
     scene.traverse(l => { if ((l as THREE.Light).isLight && !l.layers.isEnabled(LAYER)) { l.layers.enable(LAYER); restore.push(() => l.layers.disable(LAYER)); } });
     for (const o of batch) {
@@ -78,7 +110,7 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     const prevShadow = renderer.shadowMap.needsUpdate;
     const prevAuto = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = false;
+    renderer.shadowMap.needsUpdate = shadows;
     try {
       renderer.setRenderTarget(target);
       renderer.render(scene, cam);
@@ -89,9 +121,10 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       for (let i = restore.length - 1; i >= 0; i--) restore[i]();
     }
   }
+  const shadowsOn = () => !depthWarmOff && renderer.shadowMap.enabled;
 
   return {
-    get pending() { return queue.length + uploads.length; },
+    get pending() { return queue.length + uploads.length + depthQueue.length; },
     scan() {
       const seen = new Set<THREE.Material>();
       queue = [];
@@ -104,6 +137,18 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         if (!fresh.length) return;
         for (const m of fresh) seen.add(m);
         queue.push(d);
+      });
+      depthQueue = [];
+      if (!shadowsOn()) return;
+      const keys = new Set<string>();
+      scene.traverse(o => {
+        const d = o as Drawable;
+        if (!((d as THREE.Mesh).isMesh || (d as THREE.Points).isPoints || (d as THREE.Line).isLine) || !d.castShadow) return;
+        if (!materials(d).some(m => m.visible)) return;
+        const k = depthKey(d);
+        if (depthSeen.has(k) || keys.has(k)) return;
+        keys.add(k);
+        depthQueue.push(d);
       });
     },
     step(maxObjects = 4) {
@@ -122,7 +167,16 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         for (const m of materials(o)) if (wanted(m)) attempts.set(m, (attempts.get(m) ?? 0) + 1);
         batch.push(o);
       }
-      if (batch.length) draw(batch);
+      if (batch.length) { draw(batch); return batch.length; }
+      // Then the depth programs, once nothing else waits.
+      while (depthQueue.length && batch.length < maxObjects) {
+        const o = depthQueue.shift()!;
+        const k = depthKey(o);
+        if (!o.parent || depthSeen.has(k)) continue;
+        depthSeen.add(k);
+        batch.push(o);
+      }
+      if (batch.length) draw(batch, true);
       return batch.length;
     },
     upload(group) {
@@ -139,7 +193,10 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     },
     dispose() {
       target.dispose();
+      for (const m of scratchMaps.values()) m.dispose();
+      scratchMaps.clear();
       queue = [];
+      depthQueue = [];
       // Nothing will draw them now; let waiters go on.
       for (const u of uploads.splice(0)) u.done();
     },

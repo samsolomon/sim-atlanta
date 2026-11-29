@@ -116,3 +116,68 @@ describe('createPrewarmer', () => {
     await expect(p.upload(new THREE.Group())).rejects.toThrow(/add the group to the scene/);
   });
 });
+
+describe('shadow-depth prewarm', () => {
+  /** A renderer double with shadows on that records, per render, whether the shadow pass would run
+   * and which map each light drew into. */
+  function shadowRenderer() {
+    const props = new Map<THREE.Material, { currentProgram?: object }>();
+    const renders: { shadow: boolean; map: unknown; drew: THREE.Object3D[] }[] = [];
+    const renderer = {
+      properties: { get: (m: THREE.Material) => { if (!props.has(m)) props.set(m, {}); return props.get(m)!; } },
+      shadowMap: { enabled: true, autoUpdate: true, needsUpdate: false },
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      render(scene: THREE.Scene, cam: THREE.Camera) {
+        const drew: THREE.Object3D[] = [];
+        let map: unknown = null;
+        scene.traverseVisible(o => {
+          if ((o as THREE.DirectionalLight).isLight) map = (o as THREE.DirectionalLight).shadow.map;
+          const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+          if (!m || !o.layers.test(cam.layers)) return;
+          props.get(m) ?? props.set(m, {});
+          props.get(m)!.currentProgram = {};
+          drew.push(o);
+        });
+        renders.push({ shadow: renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate, map, drew });
+      },
+    };
+    return { renderer: renderer as unknown as THREE.WebGLRenderer, renders, shadowMap: renderer.shadowMap };
+  }
+
+  it('draws each new caster kind once with the shadow pass, into a stand-in map, after the colour backlog', () => {
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    const real = new THREE.WebGLRenderTarget(2048, 2048);
+    sun.shadow.map = real;
+    scene.add(sun);
+    const shared = new THREE.MeshLambertMaterial();
+    const a = mesh(shared), b = mesh(shared), c = mesh(), receiver = mesh();
+    for (const m of [a, b, c]) m.castShadow = true;
+    // A night-only caster: hidden now, cast later.
+    c.visible = false;
+    scene.add(a, b, c, receiver);
+    const r = shadowRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    // Colour first: four never-drawn materials... three distinct (a and b share one).
+    while (p.step(8) && !r.renders.at(-1)!.shadow);
+    const depth = r.renders.filter(x => x.shadow);
+    expect(depth).toHaveLength(1);
+    // a or b (one per key), and c, never the receiver.
+    expect(depth[0].drew).toHaveLength(2);
+    expect(depth[0].drew).toContain(c);
+    expect(depth[0].drew).not.toContain(receiver);
+    // Into the 4x4 stand-in, never the real map, which is back afterwards.
+    expect(depth[0].map).not.toBe(real);
+    expect((depth[0].map as THREE.WebGLRenderTarget).width).toBe(4);
+    expect(sun.shadow.map).toBe(real);
+    expect(r.shadowMap.needsUpdate).toBe(false);
+    expect(r.shadowMap.autoUpdate).toBe(true);
+    expect(c.visible).toBe(false);
+    // Done: a rescan finds nothing new.
+    p.scan();
+    expect(p.pending).toBe(0);
+  });
+});
