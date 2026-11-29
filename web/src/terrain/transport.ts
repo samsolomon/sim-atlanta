@@ -421,16 +421,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     return -MERGE_UNDER_M * w;
   };
   // For each ribbon, the siblings that share one of its edges in a merge or diverge zone (their rows
-  // carry joined 'none' with this ribbon): its own rows often carry no flag on that edge.
+  // carry joined, 'none' or 'dash', with this ribbon): its own rows often carry no flag on that edge.
   const joiners = new Map<Ribbon, Ribbon[]>();
-  for (const r of ribbons) for (const q of r.rows) for (const w of [q.joined?.inner === 'none' ? q.joined.innerWith : undefined, q.joined?.outer === 'none' ? q.joined.outerWith : undefined])
+  for (const r of ribbons) for (const q of r.rows) for (const w of [q.joined?.inner ? q.joined.innerWith : undefined, q.joined?.outer ? q.joined.outerWith : undefined])
     if (w && !(joiners.get(w) ?? []).includes(r)) joiners.set(w, [...joiners.get(w) ?? [], r]);
   /** Whether (x, z), just beyond this ribbon's edge, lies on a sibling still sharing that edge. */
   const onJoiner = (r: Ribbon, x: number, z: number) => (joiners.get(r) ?? []).some(m => {
     const near = alongOn(m, [x, z]), row = sectionAt(m, near.s);
     const half = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) / 2;
     if (near.distance > half + 1) return false;
-    return (['inner', 'outer'] as const).some(e => joinedAt(m, near.s, e) === 'none' && joinedWith(m, near.s, e) === r);
+    return (['inner', 'outer'] as const).some(e => !!joinedAt(m, near.s, e) && joinedWith(m, near.s, e) === r);
   });
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
     if (run.pts.length < 2) return;
@@ -725,6 +725,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     function flushWall(side: 0 | 1) {
       const run = wallRuns[side];
       if (run.pts.length >= 2) {
+        // Dev: every wall run with its deck, for tracing a lint site to the deck that stands it.
+        if (import.meta.env.DEV) ((globalThis as { __wallRuns?: unknown[] }).__wallRuns ??= []).push({ board: String((city as { name?: string }).name), cls: owner.cls, ribbon: ribbon?.key ?? null, side, pts: run.pts.map(q => [+q[0].toFixed(1), +q[2].toFixed(1)]) });
         const keep = simplify3(run.pts, .02);
         const up = ([x,y,z]: number[]) => [x,y+.85,z];
         for (let k = 1; k < keep.length; k++) {
