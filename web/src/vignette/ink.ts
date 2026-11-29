@@ -157,12 +157,13 @@ export function inkShader() {
             // the nearest (49) reads as strong as the old track window did at its train (0.6), the
             // selected route's (48) stronger, and the far end holds at a floor. Night keeps its fall-off.
             float trackA = mix(max(0.6 - 0.064 * (g0 - 49.0), 0.4), 0.6 - 0.064 * (g0 - 48.0), uGhostNight);
-            float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : g0 < 47.5 ? 0.5 : trackA;
+            float track = g0 > 47.5 && g0 < 55.5 ? 1.0 : 0.0;
+            float a = g0 < 3.5 ? 0.5 : rail > 0.5 ? railA : track > 0.5 ? trackA : 0.5;
             float lineA = rail > 0.5 ? mix(max(1.0 - 0.3 * below, 0.45), 1.0, uGhostNight) : 1.0;
             // Night: the fill stays in its colour, lifted a little; the track window goes cream.
-            vec3 nightFill = g0 > 47.5 ? uMarkInk : mix(fill, vec3(1.0), 0.18);
+            vec3 nightFill = track > 0.5 ? uMarkInk : mix(fill, vec3(1.0), 0.18);
             col.rgb = mix(col.rgb, mix(fill, nightFill, uGhostNight), a);
-            if (g0 < 47.5 && (ghostLevel(sl.a) != g0 || ghostLevel(sr.a) != g0 || ghostLevel(sd.a) != g0 || ghostLevel(su.a) != g0)) {
+            if (track < 0.5 && (ghostLevel(sl.a) != g0 || ghostLevel(sr.a) != g0 || ghostLevel(sd.a) != g0 || ghostLevel(su.a) != g0)) {
               gLine = lineA;
               // Tunnel ghosts take the city's ink (cream at night); the x-ray its own colour.
               gInk = g0 < 3.5 ? mix(fill * 0.6, mix(fill, vec3(1.0), 0.45), uGhostNight) : mix(uInk, uMarkInk, uGhostNight);
