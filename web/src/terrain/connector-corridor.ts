@@ -753,6 +753,9 @@ export const TAPER_M = 25;
 function insideOther(p: P2, mine: Ribbon[]) {
   for (const r of index.at(p[0], p[1])) {
     if (mine.includes(r) || r.kind === 'tunnel') continue;
+    // An I-20 carriageway on another level (its deck over the Connector's at-grade ramps) is not in
+    // the way. (Elsewhere the rule stays as it was; levelling it City-wide is a separate change.)
+    if (r.road && mine.length && (r.kind === 'bridge') !== (mine[0].kind === 'bridge')) continue;
     const along = alongOn(r, p);
     if (along.distance > 40 || along.s <= 0 || along.s >= r.line.length) continue;
     const row = sectionAt(r, along.s);
