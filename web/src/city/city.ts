@@ -79,7 +79,7 @@ import { createStreetcarCars, streetcarCovers } from './streetcar-cars';
 import { streetcarTraffic } from './streetcar-traffic';
 import { buildStreetcarStops, platformFootprints, platformSites, streetcarStops } from './streetcar-stops';
 import { orbitNear } from './depth-range';
-import { CityFreight } from './freight';
+import { CityFreight, FREIGHT_ID } from './freight';
 import { freightNight } from './freight-batches';
 import { HeadlightPools } from './headlight-pools';
 import { CityBuses, busRuns } from './buses';
@@ -2614,7 +2614,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (ghostsLive) xrayOthers(xray);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
-    if (freight) freight.ghosts = ghostsLive && freightGhosts ? ghosts : null;
+    // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
+    const picked = options.follow?.vehicle ?? options.selected?.() ?? null;
+    const freightPicked = picked?.kind === 'freight' && String(picked.id).startsWith(FREIGHT_ID);
+    if (freight) freight.ghosts = ghostsLive && freightGhosts && freightPicked ? ghosts : null;
     freight?.update(sceneTime);
     brookwood?.updateFreight(sceneTime);
     const followed = options.follow?.vehicle;

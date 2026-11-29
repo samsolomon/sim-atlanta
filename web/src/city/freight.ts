@@ -26,6 +26,8 @@ const SPEED_MPS = 4.5;
 export const DOWNTOWN_PROFILE: LineProfile = { railroad: 'csx', recipes: { manifest: 0.55, intermodal: 0.15, unit: 0.3 } };
 export const DOWNTOWN_LINE = 'Atlanta Terminal Subdivision';
 const LINE_ID = 'csx:downtown';
+/** The downtown passage's train id (poses' userData.trainId): a freight selection names it. */
+export const FREIGHT_ID = 'illustrative:freight:downtown';
 /** One passage per slot, alternating direction. Fixed from the epoch so every tier and reload
  * agrees on the slot; long enough for the longest train to cross the mapped track (asserted). */
 export const DOWNTOWN_SLOT_MS = 15 * 60 * 1000;
@@ -110,7 +112,7 @@ export class CityFreight {
     for (const m of materials) this.batches.prewarm(m);
     const poses = Array.from({ length: MAX_UNITS }, () => {
       const pose = this.batches.createPose(materials[0]);
-      pose.userData.trainId = 'illustrative:freight:downtown';
+      pose.userData.trainId = FREIGHT_ID;
       pose.userData.line = DOWNTOWN_LINE;
       pose.userData.railroad = 'csx';
       return pose;
