@@ -205,6 +205,8 @@ export class World {
   private farFit: (() => Build<void>) | null = null;
   /** Fit the far boxes buildingSteps left for later (deferFarBoxes). Does nothing otherwise. */
   *fitFarBoxesSteps(): Build<void> { const fit = this.farFit; if (fit) yield* fit(); this.farFit = null; if (this.packLater) { compactAttributes(this.packLater); this.packLater = null; } }
+  /** Whether buildingSteps packs its geometry into bytes (vignette/geom.ts compactAttributes). */
+  pack = true;
   /** A building geometry packed only once the deferred far fit has read its float arrays. */
   private packLater: THREE.BufferGeometry | null = null;
   /** 0 by day → 1 at night: lit windows. */
@@ -1052,8 +1054,8 @@ export class World {
           fitBox(pos, col, styles, bases, later[i].start, later[i].end, later[i].ring);
         }
       };
-      this.packLater = g;
-    } else compactAttributes(g);
+      if (this.pack) this.packLater = g;
+    } else if (this.pack) compactAttributes(g);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     patchFacades(mat, this.night);
     const mesh = new THREE.Mesh(g, mat);
