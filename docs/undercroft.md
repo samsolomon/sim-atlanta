@@ -64,18 +64,15 @@ So covered rail shows as a tunnel, with one primitive (`web/src/city/covered-spa
 - **Lid.** Where a building already stands over the span (The CTR, the Omni, the Gulch deck,
   90 Central Ave), or the lidar ground already stands a clearance over the bed (Five Points), that
   is the lid. Elsewhere City draws a solid block along the corridor at deck height: the bed plus
-  7 m clearance plus a 1.2 m deck. Only the NS corridor needs one.
-- **Open side.** Where the real side is open and visible (the west edge of Georgia International
-  Plaza), the lid wall becomes a recessed dark band with flat column shapes. No column instances.
+  7 m clearance plus a 1.2 m deck, on the short CSX stretches neither covers. The NS span
+  draws no lid: the lost-deck ground (below) is its cover.
 - **Portal.** The same component at all ten places a track leaves its cover. It is a concrete
   headwall around a dark opening sized to freight clearance (7 m), with an 8 m recess behind:
   dark sides and soffit and a black back face. A terrain slot clears only the recess.
 - **Inside.** Covered track draws only inside the recesses (none under the NS lid). The CSX
   train keeps continuous freight distances, so it disappears into a portal and comes out of the
   next. The hidden-vehicles ghosts read the same lid and portal data (`coveredSpanData`).
-- **NS extents (Sam's marks).** The lid runs from the GWCC trench between Building B and the main
-  halls (z −792) to Centennial Olympic Park Dr (z −200). That is longer than the mapped tunnel
-  (z −532 to −307).
+- **NS.** Superseded by the lost deck (below): portals at the mapped mouths, no drawn lid.
 - **MARTA at the Ted Turner decks.** No change is needed. City already treats the Blue/Green line
   west of the Gulch trench as covered (data-model.md: under the Gulch deck, the plaza and the
   Centennial Olympic Park Dr bridge). Track and trains are hidden there, and the trench's west end
@@ -83,37 +80,50 @@ So covered rail shows as a tunnel, with one primitive (`web/src/city/covered-spa
 
 Everything draws into the transport's structural mesh, so it adds no new draw call or program.
 
-### Georgia International Plaza raised over the span (option 3, Sam, 2026-11-29)
+### The lost deck: the precinct at its real grade (Sam, 2026-11-29)
 
-Sam's call on the NS lid block over the low plaza lawn: raise the plaza itself. City now does
-the following:
+Option 3 (a raised plaza fill) read as a podium. A lidar grade check showed why: the whole
+precinct sits too low. The 2018 USGS lidar (3DEP EPT, GA_Statewide_B2_2018) classifies the plaza
+and street decks as building, so the bare-earth DEM drops them by 10–22 m.
 
-- **Plaza.** The mapped plaza (OSM `leisure=park`) is drawn as a graded fill at the NS lid's
-  deck height (bed + 8.2 m). It is carried north over Andrew Young International Blvd, so the road
-  crosses the span on the plaza deck. Scenery placed after the fill sits on top of it: the paths
-  painted on the ground, the trees, the lamps and the kiosks.
-- **Edges.** The fill banks back to the ground over 5 m inside its edges, so the fill edge shows
-  no spikes, and retaining faces stand at the edges. The west edge, where the garage level under
-  the plaza is open, is a dark band with flat column shapes.
-- **Andrew Young.** A graded ramp carries the road back down east to the arena side. A deck over
-  a covered run now clears the run's bed, not the ground over it, so road bridges over covered
-  spans sit at deck level.
-- **Lid.** The NS lid gives way to the plaza and the ramp. Its south end stops at the Centennial
-  Olympic Park Dr bridge, which passes over the portal.
-- **Not raised.** Andrew Young's west end turns south along the stadium, 14 m past the plaza, on
-  the low drawn ground. The real deck there is the mapped `man_made=bridge` area (OSM
-  1451785509, x −784…−206, z −428…−28), most of which the bare-earth DEM also lost. Raising that
-  is a separate job.
+| Spot (scene m) | Lidar surface | DEM before |
+|---|---|---|
+| Georgia International Plaza (−625, −380) | −1.3 | −16.9 |
+| Andrew Young Intl Blvd (−625, −451) | −1.7 | −23.4 |
+| Arena forecourt (−520, −345) | −3.0 | −12.6 |
+| NS bed, south cut / north trench | −10.3 / −12.7 | matches |
+
+City now does the following (`web/src/terrain/lost-deck.ts`, fixture
+`web/src/city/fixtures/lost-deck-downtown.json`, 8,563 nodes, 48 KB):
+
+- **Ground.** Where the lidar surface stands more than 6 m over the DEM, outside building
+  footprints, City uses it as the ground. It covers the plaza, Andrew Young, the arena forecourt
+  and the GWCC entrances, with ramps grown along the street approaches. The fixture fills pits,
+  inpaints under footprints, smooths with a 5×5 median and feathers its edge over two nodes. It
+  never lowers the DEM. It applies only to the grid whose sha it was made from.
+- **Rail cuts.** The NS mains stay at their measured bed, in the open south cut to Centennial
+  Olympic Park Dr and in the trench between the GWCC halls. Where raised deck stands on both
+  sides more than 3 m over the bed, a cutting yield lowers the corridor and concrete walls line
+  it (`deckCutWalls`). Walls stand only along rail cuts.
+- **Portals.** Only at the mapped mouths, z −532 and −307. No NS lid block and no plaza fill.
+- **The Gulch deck.** The scan found a 0.9 ha raised site over the Gulch (x −280…−135, z −315…35,
+  surface +2.0 m). It is the Gulch garage roof, not a street or walk, so it is skipped.
+- **Option 1** (the solid NS lid with an open west band) is kept at branch
+  `samsolomon/gulch-undercroft-option1` (2daa51d21) as the fallback.
+
+Sam's pass criteria: no podium (streets climb on graded approaches, walls only along rail cuts);
+the plaza, Andrew Young, the arena forecourt and the GWCC entrances read as one level with the
+buildings meeting it at their doors; no saw-tooth at a new edge; budget and ground audit within
+limits.
 
 ### SEC District (GWCC/CNN Center) MARTA station
 
 - **Fully covered in the scene.** City treats the Blue/Green line from the Ted Turner Dr trench
   portal through SEC District to Northside Dr as covered (OSM 702268368 `tunnel=yes`, layer −3,
-  data-model.md 2026-11-21). It cuts no slot there, and the plaza fill doesn't touch it.
+  data-model.md 2026-11-21). It cuts no slot there, and the lost-deck ground only raises the surface over it.
 - **Platform.** OSM 1034650217 (`railway=platform`, layer −3), the scene's `platform` ground
   polygon, spans x −658 … −471, z −281 … −234 (centre about (−565, −258)).
-  - It lies under the Red Deck stretch of the NS lid and the Centennial Olympic Park Dr bridge,
-    beneath the NS tracks.
+  - It lies under the Red Deck and the Centennial Olympic Park Dr bridge, beneath the NS tracks.
   - City's MARTA profile puts layer −3 at about −22 m, some 12 m below the NS bed (−10 m there).
   - That is the position for the ghost platforms.
 
@@ -126,8 +136,8 @@ the following:
 | Opening width | outer tracks ± 2.1 m, plus 1.5 m | — |
 | Recess depth | 8 m | long enough to see a train enter |
 | Bed | straight grade between the drawn mouths, from the same ±2.1 m samples as the tread | — |
-| NS lid extents | z −792 to −200 | Sam's marked reference (Google Maps, not committed) |
-| NS lid height | bed + 8.2 m | **The bare-earth DEM dropped the Red Deck garage**, so the drawn plaza lawn sits below the tracks. The lid stands at deck height over it. Raising the whole plaza is a follow-up. |
+| Precinct ground | 2018 lidar surface, pits filled, 5×5 median | USGS 3DEP; 2018 predates later Centennial Yards work |
+| Cut walls | ±6.5 m off each NS main, bed − 0.5 m to the deck + 0.2 m | estimated from the lidar edge |
 
 ## Segments
 
@@ -135,7 +145,7 @@ Coordinates are scene metres (x, z).
 
 | ID | Segment | Tracks | Lid | Portals | Train |
 |---|---|---|---|---|---|
-| U1 | NS between the GWCC halls, under Georgia International Plaza and the Red Deck, z −792 → −200 | 3 | drawn block, open west side at the plaza | (−567,−792), (−567,−200) | none (plan below) |
+| U1 | NS under Georgia International Plaza and the Red Deck, z −532 → −307 | 3 | lost-deck ground | at both mapped mouths | none (plan below) |
 | U2 | CSX under the Omni / The CTR, (−368,−592) → (−274,−345) | 1 | buildings and lidar ground; a block only where neither covers | at both mouths | CSX, continuous |
 | U3 | CSX under the Gulch deck, (−251,−288) → (−199,−202) | 1 | the Gulch garage | at both mouths | CSX |
 | U4 | CSX under Underground Atlanta, (10,−41) → (171,118) | 1 | lidar ground | at both mouths (east one on the east cut) | CSX |
