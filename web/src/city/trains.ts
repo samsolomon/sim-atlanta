@@ -394,7 +394,8 @@ export class CityTrains {
 
   /**
    * The track continuing `al` past its end at `sc` (beyond 0 or its length): the one located there,
-   * else the nearest ghost-only alignment within 20 m (a join beside the end, not on it: Civic Center).
+   * else the nearest track of the other kind within 20 m, running with the car (a join beside the end,
+   * not on it: Civic Center, either way: drawn to ghost-only, or ghost-only back to drawn).
    */
   private continuation(al: Alignment, sc: number, heading: number): { al: Alignment; s: number; dir: 1 | -1 } | undefined {
     const len = al.line.length, end = al.line.at(sc < 0 ? 0 : len), over = sc < 0 ? sc : sc - len;
@@ -403,7 +404,8 @@ export class CityTrains {
     if (alt && alt.al !== al) return alt;
     const a = heading * Math.PI / 180, hx = Math.sin(a), hz = -Math.cos(a);
     let best: { al: Alignment; s: number; dir: 1 | -1 } | undefined, bd = 20;
-    for (const g of this.ghostAlignments) {
+    const ghostOnly = !!(al as { ghostOnly?: boolean }).ghostOnly;
+    for (const g of ghostOnly ? this.drawnAlignments : this.ghostAlignments) {
       if (g === al) continue;
       const n = nearestOnLine(g.line, x, z);
       if (n.d >= bd) continue;

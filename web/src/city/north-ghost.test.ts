@@ -113,6 +113,33 @@ describe('North Line ghost tunnel', () => {
     for (const c of clips) expect(c).toEqual([0, 0, 0, 1]);
   });
 
+  it('hands a car back from the ghost tunnel to downtown’s track beside its start', () => {
+    const M = 6371000 * Math.PI / 180;
+    const bounds = { minX: -600, maxX: 1000, minZ: -1600, maxZ: 600 };
+    const Line = (northGhostAlignment(rf, project, flat, -1300)!.line.constructor) as typeof import('../vignette/geom').Line;
+    const downtown = { line: new Line([[400, 0], [400, -1500]]), elev: () => -12, openToSky: () => false };
+    const north = Object.assign({ line: new Line([[412.5, -1500], [412.5, -3000]]), elev: () => -12, openToSky: () => false }, { ghostOnly: true });
+    const trains = new CityTrains([downtown], { name: 't', origin: { lon: 0, lat: 0 }, bounds, notes: '', sources: [], profiles: { red: { s0: 0, step: 1, z: [0] } } },
+      bounds, new Map([['marta:route:RED', '#cc0000']]), []);
+    const ghosts = new CityGhosts();
+    trains.ghosts = ghosts;
+    const planes = Array.from({ length: 4 }, () => new THREE.Plane());
+    trains.addGhostAlignments([north], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, planes);
+    (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
+    // Centred on the ghost tunnel 12 m in: the rear car is 11.8 m short of its start, still nearest it.
+    const state = { id: 't', routeId: 'marta:route:RED', pathId: 'red', heading: 0, lon: 412.5 / M, lat: 1512 / M,
+      s: { value: 0, tier: 'scheduled' as const, source: 'test', asOf: '' }, headsign: '', vehicleType: 'rail',
+      lengthM: { value: 3 * 23, tier: 'illustrative' as const, source: 'test', asOf: '' } };
+    ghosts.begin(); trains.update([state], 0); ghosts.end();
+    expect(trains.ghostCars).toBe(3);
+    // The rear car is whole on downtown's track, not half a car clipped at the ghost tunnel's start.
+    for (const name of ['cq400 cab', 'cq400 middle']) {
+      const bt = ghosts.batch(name, () => new THREE.BufferGeometry(), planes, 64);
+      const arr = bt.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
+      for (let i = 0; i < bt.n; i++) expect(Array.from(arr.slice(4 * i, 4 * i + 4))).toEqual([0, 0, 0, 1]);
+    }
+  });
+
   it('never hands a car sideways onto a ghost tunnel crossing its line', () => {
     const M = 6371000 * Math.PI / 180;
     const bounds = { minX: -600, maxX: 1000, minZ: -1600, maxZ: 600 };
