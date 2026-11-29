@@ -138,37 +138,56 @@ export function benches(ground: (x: number, z: number) => number | null,
     if (cur.length) runs.push(cur);
     for (const run of runs) {
       if (run.filter(i => rows[i].tilt).length < BENCH_MIN_STATIONS) continue;
-      for (let j = 1; j < run.length; j++) {
-        const A = rows[run[j - 1]], B = rows[run[j]], ya = level[run[j - 1]]!, yb = level[run[j]]!;
-        const along = (x: number, z: number) => {
-          const dx = B.mid[0] - A.mid[0], dz = B.mid[1] - A.mid[1], l2 = dx * dx + dz * dz || 1;
-          return Math.max(0, Math.min(1, ((x - A.mid[0]) * dx + (z - A.mid[1]) * dz) / l2));
-        };
-        const design = (x: number, z: number) => ya + (yb - ya) * along(x, z);
-        const off = (row: typeof A, d: number, edge: 'inner' | 'outer'): P2 => {
-          const sign = edge === 'outer' ? 1 : -1;
-          return [row[edge][0] + row.u[0] * d * sign, row[edge][1] + row.u[1] * d * sign];
-        };
-        const core = [off(A, BENCH_CORE_M, 'inner'), off(B, BENCH_CORE_M, 'inner'), off(B, BENCH_CORE_M, 'outer'), off(A, BENCH_CORE_M, 'outer')];
-        out.core.push({ ring: core, y: design });
-        out.quads.push({ ring: core, floor: (x, z) => design(x, z) });
-        // Ease strips either side: from the core's edge (the design) to the ground BENCH_EASE_M out.
-        for (const edge of ['inner', 'outer'] as const) {
-          const a0 = off(A, BENCH_CORE_M, edge), b0 = off(B, BENCH_CORE_M, edge), a1 = off(A, BENCH_CORE_M + BENCH_EASE_M, edge), b1 = off(B, BENCH_CORE_M + BENCH_EASE_M, edge);
-          out.quads.push({ ring: [a0, b0, b1, a1], floor: (x, z, original) => {
-            if (original === undefined) return design(x, z);
-            // Distance out from the core edge, 0..1.
-            const ex = b0[0] - a0[0], ez = b0[1] - a0[1], l = Math.hypot(ex, ez) || 1, nx = -ez / l, nz = ex / l;
-            const d = Math.abs((x - a0[0]) * nx + (z - a0[1]) * nz) / BENCH_EASE_M, t = Math.max(0, Math.min(1, d));
-            const w = 1 - t * t * (3 - 2 * t);
-            return original + w * (design(x, z) - original);
-          } });
-        }
-      }
+      levelStrip(out, run.map(i => ({ ...rows[i], y: level[i]! })));
     }
   }
   return out;
 }
+
+export type StripRow = { inner: P2; outer: P2; u: P2; mid: P2; y: number };
+/** BENCH_END_M: how far past a strip's first and last rows it eases back into the ground. */
+const BENCH_END_M = 3;
+
+/**
+ * A level strip (a bench, or a pad at a deck's landing): over consecutive rows, the ground takes
+ * each row's height straight across, from BENCH_CORE_M outside one edge to BENCH_CORE_M outside the
+ * other, easing back to the ground over BENCH_EASE_M beyond that and over BENCH_END_M past each end,
+ * so no skirt stands anywhere around it.
+ */
+export function levelStrip(out: Bench, rows: StripRow[]) {
+  if (rows.length < 2) return;
+  const t0: P2 = norm([rows[1].mid[0] - rows[0].mid[0], rows[1].mid[1] - rows[0].mid[1]]);
+  const n = rows.length, t1: P2 = norm([rows[n - 1].mid[0] - rows[n - 2].mid[0], rows[n - 1].mid[1] - rows[n - 2].mid[1]]);
+  const shift = (r: StripRow, d: P2, m: number): StripRow => ({ ...r, inner: [r.inner[0] + d[0] * m, r.inner[1] + d[1] * m], outer: [r.outer[0] + d[0] * m, r.outer[1] + d[1] * m], mid: [r.mid[0] + d[0] * m, r.mid[1] + d[1] * m] });
+  const all = [shift(rows[0], t0, -BENCH_END_M), ...rows, shift(rows[n - 1], t1, BENCH_END_M)];
+  const reach = BENCH_CORE_M + BENCH_EASE_M;
+  const off = (r: StripRow, edge: 'inner' | 'outer', d: number): P2 => { const k = edge === 'outer' ? d : -d; return [r[edge][0] + r.u[0] * k, r[edge][1] + r.u[1] * k]; };
+  for (let j = 1; j < all.length; j++) {
+    const A = all[j - 1], B = all[j], endA = j === 1, endB = j === all.length - 1;
+    const dx = B.mid[0] - A.mid[0], dz = B.mid[1] - A.mid[1], l2 = dx * dx + dz * dz || 1;
+    const along = (x: number, z: number) => Math.max(0, Math.min(1, ((x - A.mid[0]) * dx + (z - A.mid[1]) * dz) / l2));
+    const design = (x: number, z: number) => A.y + (B.y - A.y) * along(x, z);
+    // Signed distance outward past an edge line (positive outside the pavement).
+    const past = (x: number, z: number, edge: 'inner' | 'outer') => {
+      const a = A[edge], b = B[edge], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez) || 1;
+      let nx = -ez / l, nz = ex / l;
+      const ux = (A.u[0] + B.u[0]) / 2 * (edge === 'outer' ? 1 : -1), uz = (A.u[1] + B.u[1]) / 2 * (edge === 'outer' ? 1 : -1);
+      if (nx * ux + nz * uz < 0) { nx = -nx; nz = -nz; }
+      return (x - a[0]) * nx + (z - a[1]) * nz;
+    };
+    const weight = (x: number, z: number) => {
+      const d = Math.max(0, past(x, z, 'inner'), past(x, z, 'outer')) - BENCH_CORE_M;
+      const side = d <= 0 ? 1 : smooth(1 - d / BENCH_EASE_M);
+      const t = along(x, z), end = endA ? smooth(t) : endB ? smooth(1 - t) : 1;
+      return side * end;
+    };
+    const ring = [off(A, 'inner', reach), off(B, 'inner', reach), off(B, 'outer', reach), off(A, 'outer', reach)];
+    out.quads.push({ ring, floor: (x, z, original) => original === undefined ? design(x, z) : original + weight(x, z) * (design(x, z) - original) });
+    if (!endA && !endB) out.core.push({ ring: [off(A, 'inner', BENCH_CORE_M), off(B, 'inner', BENCH_CORE_M), off(B, 'outer', BENCH_CORE_M), off(A, 'outer', BENCH_CORE_M)], y: design });
+  }
+}
+const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+const norm = (v: P2): P2 => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
 
 /** The ground as the banks should read it: a bench's design height inside its core. */
 export function benchGround(ground: (x: number, z: number) => number | null, bench: Bench) {
@@ -195,4 +214,40 @@ function pointIn(x: number, z: number, ring: readonly P2[]) {
     if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
+}
+
+/**
+ * Pads (road kit 4, Sam's F2): at a street deck's landing, the deck's end takes its corner heights
+ * from the carved ground, so on a cut's shoulder its end panel twists down to the low side and the
+ * street dips beside it. Where the ground across a landing falls more than PAD_SLOPE, a level strip
+ * runs from PAD_UNDER_M under the deck's end to PAD_OUT_M out along the street: the end panel lies
+ * flat and the street climbs to it.
+ */
+export const PAD_SLOPE = 0.04;
+const PAD_UNDER_M = 3, PAD_OUT_M = 12, PAD_STEP_M = 3;
+const WALKS = new Set(['footway', 'pedestrian', 'steps', 'path', 'cycleway']);
+
+export function pads(out: Bench, ground: (x: number, z: number) => number | null,
+  landings: readonly { p: P2; dir: P2; width: number; cls: string }[],
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+  for (const { p, dir, width, cls } of landings) {
+    if (cls === 'motorway' || WALKS.has(cls)) continue;
+    if (p[0] < bounds.minX + 20 || p[0] > bounds.maxX - 20 || p[1] < bounds.minZ + 20 || p[1] > bounds.maxZ - 20) continue;
+    const u: P2 = [-dir[1], dir[0]], half = width / 2;
+    const rows: StripRow[] = [];
+    let tilt = 0;
+    for (let s = -PAD_UNDER_M; s <= PAD_OUT_M + 1e-6; s += PAD_STEP_M) {
+      const mid: P2 = [p[0] + dir[0] * s, p[1] + dir[1] * s];
+      const inner: P2 = [mid[0] - u[0] * half, mid[1] - u[1] * half], outer: P2 = [mid[0] + u[0] * half, mid[1] + u[1] * half];
+      const y = ground(...mid), a = ground(...inner), b = ground(...outer);
+      if (y === null || a === null || b === null) { rows.length = 0; break; }
+      if (s >= 0) tilt = Math.max(tilt, Math.abs(a - b) / width);
+      rows.push({ inner, outer, u, mid, y });
+    }
+    if (rows.length < 3 || tilt <= PAD_SLOPE) continue;
+    // The street's own grade along the pad, without the cut's steps: each row the mean of its
+    // neighbours' centreline heights.
+    const ys = rows.map((_, i) => rows.slice(Math.max(0, i - 1), i + 2).reduce((a, r) => a + r.y, 0) / rows.slice(Math.max(0, i - 1), i + 2).length);
+    levelStrip(out, rows.map((r, i) => ({ ...r, y: ys[i] })));
+  }
 }

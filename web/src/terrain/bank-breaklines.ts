@@ -1,7 +1,8 @@
 import { segDist, type P2 } from '../vignette/geom';
 import { area, clip, plane } from './cutting';
 import { ribbons } from './connector-corridor';
-import { autoBanks, benches, benchGround } from './auto-banks';
+import { autoBanks, benches, benchGround, pads } from './auto-banks';
+import { roadWidth } from './transport-data';
 import type { GroundYield } from './surface';
 
 type V = readonly number[];
@@ -221,21 +222,26 @@ export function boardBankYields(ground: (x: number, z: number) => number | null,
  */
 export function boardCutYields(ground: (x: number, z: number) => number | null,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
-  city: { buildings?: { rings: P2[][] }[]; terrainTransport?: { roads: { kind?: string; cls: string; pts: P2[] }[] } }): GroundYield[] {
+  city: { buildings?: { rings: P2[][] }[]; terrainTransport?: { roads: { kind?: string; cls: string; sub?: string | null; name?: string | null; pts: P2[] }[] } }): GroundYield[] {
   const inside = { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM };
   const pavement: [P2, P2][] = [];
   for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
     for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
   // Deck landings: a deck end no other deck continues.
   const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge' && r.pts.length > 1);
-  const landings: P2[] = [];
-  for (const d of decks) for (const p of [d.pts[0], d.pts.at(-1)!])
-    if (!decks.some(o => o !== d && o.pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5))) landings.push(p);
+  const landings: { p: P2; dir: P2; width: number; cls: string }[] = [];
+  for (const d of decks) for (const last of [false, true]) {
+    const p = last ? d.pts.at(-1)! : d.pts[0], q = last ? d.pts.at(-2)! : d.pts[1];
+    if (decks.some(o => o !== d && o.pts.some(v => Math.hypot(v[0] - p[0], v[1] - p[1]) < 0.5))) continue;
+    const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+    landings.push({ p, dir: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], width: roadWidth(d), cls: d.cls });
+  }
   const walls: [P2, P2][] = [];
   for (const b of city.buildings ?? []) for (const ring of b.rings.slice(0, 1)) for (let i = 0; i < ring.length; i++) walls.push([ring[i], ring[(i + 1) % ring.length]]);
   const bench = benches(ground, bounds);
+  pads(bench, ground, landings, bounds);
   const read = benchGround(ground, bench);
-  const banks = [...BANKS, ...autoBanks(read, inside, landings, BANKS)];
+  const banks = [...BANKS, ...autoBanks(read, inside, landings.map(l => l.p), BANKS)];
   const out = bankYields(banks, read, inside, pavement, [], walls);
   for (const q of bench.quads) {
     const c = clip(q.ring.map(p => [p[0], 0, p[1]]), inside);
