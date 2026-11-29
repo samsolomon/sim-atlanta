@@ -737,7 +737,9 @@ function insideOther(p: P2, mine: Ribbon[]) {
     const ux = row.outer[0] - row.inner[0], uz = row.outer[1] - row.inner[1], w = Math.hypot(ux, uz) || 1;
     const f = ((p[0] - row.inner[0]) * ux + (p[1] - row.inner[1]) * uz) / (w * w);
     const off = Math.abs(((p[0] - row.inner[0]) * uz - (p[1] - row.inner[1]) * ux) / w);
-    if (off < 2 && f * w > 0.1 && (1 - f) * w > 0.1) return true;
+    // The other carriageway's shoulder counts too (a deck draws it).
+    const sh = r.link ? 0.7 : 1.8;
+    if (off < 2 && f * w > -sh && (1 - f) * w > -sh) return true;
   }
   return false;
 }
@@ -776,7 +778,9 @@ for (const [key, joint] of joints) {
     return { row, w, inner: [row.inner[0] + dIn[0] * w, row.inner[1] + dIn[1] * w] as P2, outer: [row.outer[0] + dOut[0] * w, row.outer[1] + dOut[1] * w] as P2 };
   });
   // A taper never widens into another carriageway: where it would, the joint keeps its step.
-  const wedge = (a: P2, b: P2) => [0.25, 0.5, 0.75, 1].map(f => mix(a, b, f));
+  // The widening, out to the narrow piece's own shoulder beyond its new edge.
+  const own = narrow.link ? 0.7 : 1.8;
+  const wedge = (a: P2, b: P2) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const out = l > 1e-6 ? (l + own) / l : 1; return [0.25, 0.5, 0.75, 1, out].map(f => mix(a, b, f)); };
   if (widened.some(({ row, inner, outer }) => [...wedge(row.inner, inner), ...wedge(row.outer, outer)].some(p => insideOther(p, [narrow, wide])))) continue;
   for (const { row, w, inner, outer } of widened) {
     row.lanes = { inner: row.inner, outer: row.outer };

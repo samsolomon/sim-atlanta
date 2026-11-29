@@ -478,7 +478,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       stations.sort((a,b)=>a-b);
     }
-    const structural = dashOnly.size ? stations.filter(s => !dashOnly.has(s)) : stations;
+    // A fused viaduct's measured surface is not flat between stations: it keeps every one.
+    // So does any deck whose ribbon shares, covers or tapers an edge anywhere (its edges move row
+    // by row), and any deck beside a Connector lane (its parapet opens and closes per segment, so a
+    // longer segment would open more wall): the dash stations drop only on plain decks.
+    const nearLanes = (() => {
+      const reach = width / 2 + 4.5, own0 = new Set(ribbon ? [ribbon] : []);
+      for (let s = 0; s <= line.length; s += 10) { const p = line.at(Math.min(s, line.length)); if (inConnectorLanes(p.x, p.z, reach, own0)) return true; }
+      const p = line.at(line.length); return inConnectorLanes(p.x, p.z, reach, own0);
+    })();
+    const plain = !run.deckSurface && !nearLanes && !ribbon?.rows.some(q => q.joined || q.covered || q.added);
+    const structural = dashOnly.size && plain ? stations.filter(s => !dashOnly.has(s)) : stations;
     // A deck shares an option lane with its sibling until the gore opens: the part the owner
     // covers (connector-corridor, one surface owner) is the owner's tread, so this deck's tread,
     // shoulder and lines stop at the owner's edge there.
@@ -600,7 +610,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // Bridge kit (road kit, bridges): an inferred deck is one smooth structure, never a copy of
       // the ground's bumps. Its profile is the upper concave hull of what it must clear (straight
       // grades, a crest or one grade, no sag), with each grade break rounded into a vertical curve.
-      if (bridge && use === 'road' && !profile && h0 != null && h1 != null && stations.length > 2)
+      // Bridges over the freeways (beside or across Connector lanes); a street deck elsewhere keeps
+      // its sidewalk decks' level beside it.
+      if (bridge && use === 'road' && !profile && nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls) && h0 != null && h1 != null && stations.length > 2)
         for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number])))
           inferred.set(st, y);
     }
@@ -611,10 +623,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
     // Probes only matter beside a Connector lane: one check along the run (half the deck plus the
     // probes' 3.9 m reach) spares every per-segment probe on the many decks with none near.
-    const reach = width / 2 + 4.5;
-    let besideLanes = false;
-    for (let s = 0; s <= line.length && !besideLanes; s += 10) { const p = line.at(Math.min(s, line.length)); besideLanes = inConnectorLanes(p.x, p.z, reach, own); }
-    if (!besideLanes) { const p = line.at(line.length); besideLanes = inConnectorLanes(p.x, p.z, reach, own); }
+    const besideLanes = nearLanes;
     // Lifts at this deck's two ends that close a lip with a profiled deck sharing that end node.
     const jointLift = [0, 0];
     if (bridge && use === 'road' && profile) {
@@ -1071,8 +1080,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (!g.ring.some(([x, z]) => x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ)) continue;
       const n = g.ring.length / 2;
       const rows: number[][][] = [];
+      // The decks' shoulders reach into the wedge: it starts beyond them, where the travel edges are
+      // farther apart than both shoulders, and is inset by each.
+      const shoulder = (r: Ribbon) => r.link ? 0.7 : 1.8;
+      const sa = shoulder(g.left), sb = shoulder(g.right);
       for (let i = 0; i < n; i++) {
-        const a = g.ring[i], b = g.ring[g.ring.length - 1 - i], ya = level(g, a), yb = level(g, b);
+        const a0 = g.ring[i], b0 = g.ring[g.ring.length - 1 - i], d = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
+        if (d <= sa + sb + 0.2) { if (rows.length) break; continue; }
+        const ux = (b0[0] - a0[0]) / d, uz = (b0[1] - a0[1]) / d;
+        const a: P2 = [a0[0] + ux * sa, a0[1] + uz * sa], b: P2 = [b0[0] - ux * sb, b0[1] - uz * sb];
+        const ya = level(g, a), yb = level(g, b);
         if (ya === null || yb === null) { rows.length = 0; break; }
         rows.push([[a[0], ya - sceneZero + DECK_LIFT, a[1]], [b[0], yb - sceneZero + DECK_LIFT, b[1]]]);
       }
