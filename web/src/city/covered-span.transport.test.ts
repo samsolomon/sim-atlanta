@@ -70,6 +70,18 @@ it.skipIf(!staged)('runs the illustrative freight into every covered CSX portal,
   }
   expect(middles.length).toBeGreaterThan(100);
   expect(buried).toBe(0);
+  // Every recess shows track, the Gulch garage's 1 m ones too: freight triangles inside each
+  // portal's first metre beyond the mouth.
+  for (const r of covered.filter(c => c.freightS)) for (const [end, next] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
+    const l = Math.hypot(next[0] - end[0], next[1] - end[1]), ux = (next[0] - end[0]) / l, uz = (next[1] - end[1]) / l;
+    let hit = false;
+    for (let i = 0; i < pos.count && !hit; i += 3) {
+      const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+      const along = (cx - end[0]) * ux + (cz - end[1]) * uz, across = Math.abs(-(cx - end[0]) * uz + (cz - end[1]) * ux);
+      if (along > 0.1 && along < 1 && across < 2.5) hit = true;
+    }
+    expect(hit, `track into the recess at ${end}`).toBe(true);
+  }
   // Without the covered runs the train stops dead at each mouth.
   const without = createSurfaceTransport(surface, grid, area.groundAt);
   // Where a recess is deep enough to show it, the train stops dead at the mouth without them (the

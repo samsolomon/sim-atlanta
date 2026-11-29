@@ -669,6 +669,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (line.cum[i] > line.cum[i - 1]) stations.push(line.cum[i]);
     }
 
+    // A covered run's track ends exactly at the back of each recess, however shallow (Codex: a 1 m
+    // recess between stations 0 and 2 m drew nothing).
+    if (drawEnds) {
+      for (const s of [drawEnds[0], line.length - drawEnds[1]]) if (s > 0 && s < line.length) stations.push(s);
+      stations.sort((a, b) => a - b);
+    }
     const seam = Math.min(width, line.length / 2);
     if (bridge) {
       stations.push(seam, line.length - seam);
