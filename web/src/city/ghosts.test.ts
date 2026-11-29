@@ -157,6 +157,22 @@ describe('Ghost underground classification', () => {
     expect(two.dashes).toBe(one.dashes);
   });
 
+  it('keeps a tunnel whose only twin beside it is open there (east and west halves)', () => {
+    const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+    // Blue hidden east of x = 0 (as intoTunnel); gold 4 m beside it, hidden only west of x = 0.
+    const west = { line: new Line([[-600, 4], [600, 4]]), elev: (s: number) => (s < 600 ? -12 : 0), openToSky: (s: number) => s >= 600 };
+    const trains = new CityTrains([intoTunnel, west], manifest, bounds, new Map([['blue', '#0075b2'], ['gold', '#d4a017']]), edges);
+    const ghosts = new CityGhosts();
+    trains.ghosts = ghosts;
+    trains.eye.set(0, 400, 0);
+    const gold = { ...train('g', -250, 4), routeId: 'gold', lat: -4 / M };
+    ghosts.begin(); trains.update([train('t', 200, 4), gold], 0); ghosts.end();
+    const b = ghosts.track(edges);
+    const xs = Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).x; });
+    expect(xs.some(x => x < -100)).toBe(true);
+    expect(xs.some(x => x > 100)).toBe(true);
+  });
+
   it('moves the route when its track is replaced, the camera still', () => {
     const { trains, run, ghosts, edges } = setup();
     const ys = () => { const b = ghosts.track(edges); return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).y; }); };

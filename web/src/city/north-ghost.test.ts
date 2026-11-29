@@ -83,6 +83,36 @@ describe('North Line ghost tunnel', () => {
     expect(300 - al.elev(400)).toBeCloseTo(NORTH_TUNNEL_DEPTH, 1);
   });
 
+  it('hands a car past downtown’s end to a ghost tunnel starting beside it, not on it', () => {
+    const M = 6371000 * Math.PI / 180;
+    const bounds = { minX: -600, maxX: 1000, minZ: -1600, maxZ: 600 };
+    const Line = (northGhostAlignment(rf, project, flat, -1300)!.line.constructor) as typeof import('../vignette/geom').Line;
+    // Downtown ends at z = -1500 on x = 400; the ghost tunnel runs on north from 12.5 m to the side.
+    const downtown = { line: new Line([[400, 0], [400, -1500]]), elev: () => -12, openToSky: () => false };
+    const north = Object.assign({ line: new Line([[412.5, -1500], [412.5, -3000]]), elev: () => -12, openToSky: () => false }, { ghostOnly: true });
+    const trains = new CityTrains([downtown], { name: 't', origin: { lon: 0, lat: 0 }, bounds, notes: '', sources: [], profiles: { red: { s0: 0, step: 1, z: [0] } } },
+      bounds, new Map([['marta:route:RED', '#cc0000']]), []);
+    const ghosts = new CityGhosts();
+    trains.ghosts = ghosts;
+    const planes = Array.from({ length: 4 }, () => new THREE.Plane());
+    trains.addGhostAlignments([north], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, planes);
+    (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
+    // A northbound three-car consist centred 12 m short of downtown’s end: its lead car is centred 11.8 m past
+    // the end, still nearest downtown's track there, and must reach the ghost tunnel beside it.
+    const state = { id: 't', routeId: 'marta:route:RED', pathId: 'red', heading: 0, lon: 400 / M, lat: 1488 / M,
+      s: { value: 0, tier: 'scheduled' as const, source: 'test', asOf: '' }, headsign: '', vehicleType: 'rail',
+      lengthM: { value: 3 * 23, tier: 'illustrative' as const, source: 'test', asOf: '' } };
+    ghosts.begin(); trains.update([state], 0); ghosts.end();
+    expect(trains.ghostCars).toBe(3);
+    // The lead car is whole on the ghost tunnel, not half a car clipped at downtown's end.
+    const clips = ['cq400 cab', 'cq400 middle'].flatMap(name => {
+      const b = ghosts.batch(name, () => new THREE.BufferGeometry(), planes, 64);
+      const a = b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
+      return Array.from({ length: b.n }, (_, i) => Array.from(a.slice(4 * i, 4 * i + 4)));
+    });
+    for (const c of clips) expect(c).toEqual([0, 0, 0, 1]);
+  });
+
   it('samples the placeholder’s ground grids', () => {
     const g = placeholderGround([{ area: { id: 'a', ox: 0, oz: 0, bounds: { minX: 0, maxX: 20, minZ: 0, maxZ: 20 }, bottomY: 0, ground: { step: 10, cols: 3, rows: 3 }, buildings: 0, ringVerts: 0, roofTris: 0 },
       ground: new Int16Array([0, 100, 200, 0, 100, 200, 0, 100, 200]), ringN: new Uint8Array(), y: new Int16Array(), xz: new Int16Array(), roof: new Uint8Array() }]);

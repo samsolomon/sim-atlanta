@@ -8,7 +8,7 @@ import { MARTA_TRACK_OFFSET, trackVisible, type Alignment, type VData } from '..
 import type { prepareEastCut, ServiceTrack } from './east-cut';
 import { GHOST, GHOST_SCALE, platformLevel, pushCarEnds, trackLevel, tunnelLevel, type CityGhosts, type GhostChunk } from './ghosts';
 import { ghostProfile, type GhostProfile, type PlacedStation, type StationLevel } from './ghost-stations';
-import { distToLine } from './line-distance';
+import { nearestOnLine } from './line-distance';
 import { POOL, type PoolSink } from './headlight-pools';
 
 type Segment = { al: Alignment; i: number };
@@ -383,11 +383,35 @@ export class CityTrains {
         if (!ghostHidden(a, s)) continue;
         const p = a.line.at(s);
         total++;
-        if (distToLine(b.line, p.x, p.z, 8) < 8) near++;
+        // Near a hidden stretch of b: an open stretch beside it draws no dashes to stand in for a's.
+        const n = nearestOnLine(b.line, p.x, p.z);
+        if (n.d < 8 && ghostHidden(b, n.s)) near++;
       }
       row.set(b, dup = total > 0 && near / total >= 0.8);
     }
     return dup;
+  }
+
+  /**
+   * The track continuing `al` past its end at `sc` (beyond 0 or its length): the one located there,
+   * else the nearest ghost-only alignment within 20 m (a join beside the end, not on it: Civic Center).
+   */
+  private continuation(al: Alignment, sc: number, heading: number): { al: Alignment; s: number; dir: 1 | -1 } | undefined {
+    const len = al.line.length, end = al.line.at(sc < 0 ? 0 : len), over = sc < 0 ? sc : sc - len;
+    const x = end.x + end.dx * over, z = end.z + end.dz * over;
+    const alt = this.tracks.locate(x, z, heading);
+    if (alt && alt.al !== al) return alt;
+    const a = heading * Math.PI / 180, hx = Math.sin(a), hz = -Math.cos(a);
+    let best: { al: Alignment; s: number; dir: 1 | -1 } | undefined, bd = 20;
+    for (const g of this.ghostAlignments) {
+      if (g === al) continue;
+      const n = nearestOnLine(g.line, x, z);
+      if (n.d >= bd) continue;
+      const p = g.line.at(n.s);
+      bd = n.d;
+      best = { al: g, s: n.s, dir: hx * p.dx + hz * p.dz >= 0 ? 1 : -1 };
+    }
+    return best;
   }
 
   /** A car's ghost pose on its alignment's profile (track-local), a fresh matrix. */
@@ -629,9 +653,8 @@ export class CityTrains {
         // A car past its own alignment's end, where two tunnels meet (downtown's and the North Line's
         // under Civic Center), is placed on whichever alignment runs where it is.
         if (this.ghostAlignments.length && (sc < 0 || sc > al0.line.length)) {
-          const end = al0.line.at(sc < 0 ? 0 : al0.line.length), over = sc < 0 ? sc : sc - al0.line.length;
-          const alt = this.tracks.locate(end.x + end.dx * over, end.z + end.dz * over, t.heading);
-          if (alt && alt.al !== al0) { al = alt.al; dir = alt.dir; sc = alt.s; }
+          const alt = this.continuation(al0, sc, t.heading);
+          if (alt) { al = alt.al; dir = alt.dir; sc = alt.s; }
         }
         // Every car counts toward the window, so a train nearing a portal brings its faint far end
         // into the tunnel first: the dashes fade in ahead of it rather than appear at the mouth.
@@ -646,9 +669,8 @@ export class CityTrains {
         const cover = !this.ghosts ? null : this.ghostAlignments.length && (sc - CAR_LENGTH / 2 < 0 || sc + CAR_LENGTH / 2 > len)
           ? carCover(al, sc, u => {
             if (u >= 0 && u <= len) return ghostHidden(al, u);
-            const end = al.line.at(u < 0 ? 0 : len), over = u < 0 ? u : u - len;
-            const alt = this.tracks.locate(end.x + end.dx * over, end.z + end.dz * over, t.heading);
-            return !!alt && alt.al !== al && ghostHidden(alt.al, alt.s);
+            const alt = this.continuation(al, u, t.heading);
+            return !!alt && ghostHidden(alt.al, alt.s);
           })
           : carCover(al, sc);
         // Dev: every ghost-only car's profile pose, hidden or not (the portal seam check).
