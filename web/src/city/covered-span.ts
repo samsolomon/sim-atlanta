@@ -51,10 +51,8 @@ export interface CoveredSpec {
 
 export const COVERED: CoveredSpec[] = [
   {
-    id: 'ns-gwcc-plaza', name: 'Norfolk Southern under the GWCC halls, Georgia International Plaza and the Red Deck',
-    // South: to just north of the Centennial Olympic Park Dr bridge and its sidewalk footbridges
-    // (z -203 to -227), which cross the tracks beyond the portal.
-    spans: [[-571.21, -532.64], [-566.52, -307.01], [-562.87, -532.13]], extend: [{ at: [-567, -532], metres: 260 }, { at: [-566, -307], metres: 72 }],
+    id: 'ns-gwcc-plaza', name: 'Norfolk Southern under Georgia International Plaza',
+    spans: [[-571.21, -532.64], [-566.52, -307.01], [-562.87, -532.13]],
     evidence: 'Three NS mains between GWCC Building B and the main halls, then under the plaza (on the Red Deck garage) and the Red Deck to Centennial Olympic Park Dr (OSM 40741534 tunnel=yes; Sam\'s marks 2026-11-28).',
   },
   {
