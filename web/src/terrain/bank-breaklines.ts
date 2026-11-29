@@ -1,6 +1,7 @@
 import { segDist, type P2 } from '../vignette/geom';
 import { area, clip, plane } from './cutting';
 import { ribbons } from './connector-corridor';
+import { autoBanks, benches, benchGround } from './auto-banks';
 import type { GroundYield } from './surface';
 
 type V = readonly number[];
@@ -27,6 +28,9 @@ export interface Bank {
    * on the cut (filling there stood the ground through the street's draped pavement). The band
    * fades out into each gap as it does at its ends. */
   gaps?: [number, number][];
+  /** Per-station band edges (an automatic bank, auto-banks.ts): replaces `top` and `toe` at axis
+   * station s. */
+  edges?: (s: number) => { top: number; toe: number };
 }
 
 export const BANKS: Bank[] = [
@@ -66,7 +70,7 @@ const SMOOTH = 1;
 /** Graded yields for every bank meeting `inside` (the carvable board). */
 export function bankYields(banks: readonly Bank[], ground: (x: number, z: number) => number | null,
   inside: { minX: number; maxX: number; minZ: number; maxZ: number }, pavement: readonly (readonly [P2, P2])[] = [],
-  streets: readonly { a: P2; b: P2; half: number }[] = []): GroundYield[] {
+  streets: readonly { a: P2; b: P2; half: number }[] = [], stops: readonly (readonly [P2, P2])[] = []): GroundYield[] {
   const out: GroundYield[] = [];
   for (const bank of banks) {
     const stations = axisStations(bank.axis);
@@ -84,13 +88,17 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * half, nz = (b[0] - a[0]) / l * half;
       streetEdges.push([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz]], [[a[0] - nx, a[1] - nz], [b[0] - nx, b[1] - nz]], [[a[0] + nx, a[1] + nz], [a[0] - nx, a[1] - nz]], [[b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz]]);
     }
-    const near = pavement.filter(([a, b]) => Math.max(a[0], b[0]) >= box[0] && Math.min(a[0], b[0]) <= box[1] && Math.max(a[1], b[1]) >= box[2] && Math.min(a[1], b[1]) <= box[3]);
+    const inBox = ([a, b]: readonly [P2, P2]) => Math.max(a[0], b[0]) >= box[0] && Math.min(a[0], b[0]) <= box[1] && Math.max(a[1], b[1]) >= box[2] && Math.min(a[1], b[1]) <= box[3];
+    const near = pavement.filter(inBox);
+    // The top stops short of pavement on the high side too (a ramp on the terrace above), and of
+    // anything else that must keep its ground (a building's walls).
+    const highStops = [...streetEdges, ...near, ...stops.filter(inBox)];
     // Each station's top and toe points and their raw heights.
     const rows = stations.map(({ s, p, n }) => {
       const at = (o: number): P2 => [p[0] + n[0] * o, p[1] + n[1] * o];
-      let top = bank.top, toe = bank.toe;
+      let { top, toe } = bank.edges ? bank.edges(s) : bank;
       // The top and its shelf stop short of a street on the high side, as the toe does of a lane.
-      const street = firstHit(p, [-n[0], -n[1]], streetEdges, -top + SHELF_M + SAMPLE_BEYOND_M);
+      const street = firstHit(p, [-n[0], -n[1]], highStops, -top + SHELF_M + SAMPLE_BEYOND_M);
       if (street !== null) top = Math.min(toe - 2, Math.max(top, -(street - PAVEMENT_CLEAR_M)));
       // The toe and its shelf stop short of pavement on the low side (a Connector lane's edge): the
       // bank never regrades a lane.
@@ -201,4 +209,37 @@ export function boardBankYields(ground: (x: number, z: number) => number | null,
   for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
     for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
   return bankYields(BANKS, ground, { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM }, pavement);
+}
+
+/**
+ * Every cut on a board (road kit 4, Sam's saw-tooth, City-wide): benches under at-grade ribbons
+ * that would tilt on a cut's slope, then a bank along every freeway cut (the surveyed BANKS and the
+ * automatic ones, auto-banks.ts), reading the benches' heights where they meet them. Carved before
+ * streets drape, as boardBankYields is. Deck landings are gaps, and a bank's top stops short of
+ * pavement, streets and buildings. Benches are pushed last: a vertex in a bench and a bank's shelf
+ * takes the bench (surface-build's `lower` keeps the last graded yield).
+ */
+export function boardCutYields(ground: (x: number, z: number) => number | null,
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
+  city: { buildings?: { rings: P2[][] }[]; terrainTransport?: { roads: { kind?: string; cls: string; pts: P2[] }[] } }): GroundYield[] {
+  const inside = { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM };
+  const pavement: [P2, P2][] = [];
+  for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
+    for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
+  // Deck landings: a deck end no other deck continues.
+  const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge' && r.pts.length > 1);
+  const landings: P2[] = [];
+  for (const d of decks) for (const p of [d.pts[0], d.pts.at(-1)!])
+    if (!decks.some(o => o !== d && o.pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5))) landings.push(p);
+  const walls: [P2, P2][] = [];
+  for (const b of city.buildings ?? []) for (const ring of b.rings.slice(0, 1)) for (let i = 0; i < ring.length; i++) walls.push([ring[i], ring[(i + 1) % ring.length]]);
+  const bench = benches(ground, bounds);
+  const read = benchGround(ground, bench);
+  const banks = [...BANKS, ...autoBanks(read, inside, landings, BANKS)];
+  const out = bankYields(banks, read, inside, pavement, [], walls);
+  for (const q of bench.quads) {
+    const c = clip(q.ring.map(p => [p[0], 0, p[1]]), inside);
+    if (c.length >= 3 && area(c) > 1e-4) out.push({ grade: true, ring: c.map(v => [v[0], v[2]] as const), floor: q.floor });
+  }
+  return out;
 }
