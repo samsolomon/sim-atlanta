@@ -4372,3 +4372,25 @@ side: the GTFS shape and the mapped tracks disagree by a track's width. Feeding 
 tracks and car height) into the ghost alignment's end took that to under 0.03 m and 0.25 m.
 
 ![Five Points routes](log/north-line-ghosts/route-five-points.jpg)
+
+## 2026-11-29: South of I-20, measured before building
+
+The next band is 4.76 km² below I-20: Summerhill, most of Mechanicsville and the top of Peoplestown
+([plan](south-band-plan.md)). This was preparation only, so the work was all measurement.
+
+The edge moved because of one bridge. A round z 2700 cuts the Pryor Road bridge and two footbridges;
+z 2800 cuts nothing.
+
+Downtown's lesson was that a bare-earth elevation model drops decks the lidar files as buildings. So
+the survey looked for surfaces more than 6 m above the ground again, and found 80 patches off the
+mapped bridges, nearly 4 hectares. They were trees. The same lidar that called a plaza a building
+calls oak canopy one too. What told them apart was texture: a deck returns one pulse and is flat to
+within 0.3 m inside a 5 m cell, while the "buildings" in the woods returned several and varied by 1
+to 14 m. No lost deck turned up outside a building footprint. The stadium needs its own look.
+
+The other surprise was cost. City's own builder, run headless on the three new rows, drew about
+30 MB of geometry on a phone and 66 MB on a desktop, before a single bridge or landmark. Desktop
+High has no memory or shader headroom on its opening shot, so the new neighbourhoods will have to
+arrive as white study models and fill in as the camera approaches.
+
+![South band survey: bridges, banks and canopy false positives](log/south-band/survey.png)

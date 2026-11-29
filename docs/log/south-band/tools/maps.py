@@ -137,7 +137,7 @@ b = m['bounds']
 H = np.fromfile(GROUND / 'ground.i16', '<i2').reshape(m['rows'], m['cols']) * .1
 gz_, gx = np.gradient(H, 5)
 shade = np.clip(.5 + 1.6 * (gx * .6 + gz_ * .6) / np.sqrt(1 + gx ** 2 + gz_ ** 2), 0, 1)
-fig, ax = plt.subplots(figsize=(11, 8.7), dpi=140)
+fig, ax = plt.subplots(figsize=(11, 8.7), dpi=115)
 fig.subplots_adjust(left=0, right=1, top=1, bottom=.115)
 frame(ax, -1030, 1830, 880, 2880)
 ax.imshow(shade, cmap='gray', vmin=-.25, vmax=1.15, extent=(b['minX'] - 2.5, b['maxX'] + 2.5, b['maxZ'] + 2.5, b['minZ'] - 2.5), zorder=0)
@@ -166,7 +166,7 @@ for z in (1100, *sorted({b_ for _, b_ in ROWS.values()})):
     ax.plot((-1000, 1800), (z, z), color='#c4571b', lw=2.4 if z in (1100, Z1) else 1.2, ls='-' if z in (1100, Z1) else '--', zorder=6)
     ax.text(1815, z, f'z {z}', fontsize=8, color='#8a3d10', ha='right', va='bottom', path_effects=halo, zorder=8)
 offsets = {'R1': (40, 95), 'R2': (-95, -45), 'R3': (-125, 25), 'R4': (-135, 65), 'R5': (50, -30), 'R6': (40, 70), 'R7': (-40, 80),
-           'R8': (-40, 25), 'R9': (-90, -30), 'R10': (50, 20), 'R11': (50, -10)}
+           'R8': (-40, 25), 'R9': (-90, -30), 'R10': (50, 20), 'R11': (50, -10), 'R12': (70, -40)}
 for ident, _, x, z, *_ in ROAD:
     dx, dz = offsets[ident]
     ax.annotate(ident, (x, z), (x + dx, z + dz), fontsize=9.5, weight='bold', color='#4b137d', path_effects=halo, zorder=9,

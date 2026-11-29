@@ -4,19 +4,19 @@ The boxes are the ones pipeline/scripts/square_board.py `bbox` would use (the ro
 each file is what a build would archive under pipeline/prototypes/square-board/source/. Writes
 <row>.json.gz into OUT and prints node counts against the API's 50,000-node cap.
 
-  python3 fetch_osm.py REPO OUT
+  python -I fetch_osm.py REPO OUT
 """
 import gzip
 import json
+import math
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
 REPO, OUT = (Path(a).resolve() for a in sys.argv[1:3])
-sys.path.insert(0, str(REPO / 'pipeline' / 'scripts'))
-from rows import ROWS  # noqa: E402,F401  (beside this file)
-import math  # noqa: E402
+sys.path[:0] = [str(REPO / 'pipeline' / 'scripts'), str(REPO / 'docs/log/south-band/tools')]
+from rows import ROWS  # noqa: E402
 from vignette import K, LAT0, LON0, R  # noqa: E402
 
 OUT.mkdir(parents=True, exist_ok=True)

@@ -15,6 +15,7 @@ ROAD = [
     ('R9', 'Pryor Road and walks over the Connector', -95, 2688, 320, 60, 280),
     ('R10', 'McDaniel Street level crossing, NS yard', -930, 2115, 20, 60, 180),
     ('R11', 'NS tracks through a building', -745, 2335, 40, 55, 220),
+    ('R12', 'Service-road level crossing, NS yard', -569, 2594, 20, 60, 170),
 ]
 BANK = [  # id, name, centre of the structures.py bank it names
     ('B1', 'Interchange bank, east side (seam)', (195, 1100)),

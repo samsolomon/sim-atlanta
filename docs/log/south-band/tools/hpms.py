@@ -2,7 +2,7 @@
 
 The same national service pipeline/scripts/vignette_traffic.py and arterials.py read.
 
-  python3 hpms.py REPO OUT.json
+  python -I hpms.py REPO OUT.json
 """
 import collections
 import json
