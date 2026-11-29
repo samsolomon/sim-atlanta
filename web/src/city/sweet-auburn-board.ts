@@ -1,4 +1,3 @@
-import { boardCutYields } from '../terrain/bank-breaklines';
 import { neighborhoodTrees, type NeighborhoodCanopy } from './neighborhood-trees';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { buildDowntownTerrain } from '../terrain/model';
@@ -62,8 +61,6 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
   const area = yield* buildDowntownTerrain(grid, city, neighborhoodTrees(context, quality), {
     simpleLeafClumps: context.treeLowCount !== undefined,
     quality, bottomY, join: [northWestJoin, northSouthJoin, ...extraJoins],
-    // Cut banks and benches (road kit 4), carved before streets drape.
-    yields: boardCutYields((x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city),
     finishFor: b => b.id === wheatStreetId ? wheatStreetTower : oddFellowsFinish(b) ?? edgewoodFinish(b) ?? irwinHouseFinish(b),
     // Trees join the City-wide batch only when the whole board is built.
     deferTrees: true,
