@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { Group, type Material, type Mesh, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, Group, type Material, type Mesh, Mesh as MeshClass, MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { sceneToLonLat } from '../core/places';
 import type { RoutesFile, TrainState } from '../model/types';
@@ -206,3 +206,23 @@ it('lights the track ahead of the North Line lead at night, in its direction of 
   expect(pools).toHaveLength(0);
 });
 
+
+it('gives the ghost tunnel its mouth height on the original tracks, also once the row north extends them', () => {
+  const area = new Group(),
+    cars = new Group();
+  const line = tracks[1];
+  const coords = line.pts.flatMap((p) => sceneToLonLat(origin, ...p));
+  const rf = {
+    paths: [{ id: 'test', coords, cum: [...line.cum], routeId: 'marta:route:RED' }],
+    routes: [{ id: 'marta:route:RED', color: '#d1282f' }],
+  } as unknown as RoutesFile;
+  const north = createNorthLine({ group: area, groundAt: () => -8.13 }, rf, origin, cars)!;
+  const { lines, y } = north.mouth;
+  const before = lines.map((l) => y(l, 1));
+  expect(before.every(Number.isFinite)).toBe(true);
+  const rails = new BoxGeometry();
+  rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
+  north.extend(new MeshClass(rails, new MeshBasicMaterial()));
+  // `height` now takes the joined lines; the mouth still answers on the originals, unchanged.
+  expect(lines.map((l) => y(l, 1))).toEqual(before);
+});

@@ -77,14 +77,25 @@ describe('North Line ghost tunnel', () => {
       bounds, new Map([['marta:route:RED', '#cc0000']]), []);
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
-    trains.addGhostAlignments([al], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, Array.from({ length: 4 }, () => new THREE.Plane()));
+    const planes = Array.from({ length: 4 }, () => new THREE.Plane());
+    trains.addGhostAlignments([al], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, planes);
     (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
-    // A northbound six-car consist centred at z = −1470: its front cars are past downtown's end.
-    const state = { id: 't', routeId: 'marta:route:RED', pathId: 'red', heading: 0, lon: p0.x / M, lat: 1470 / M,
+    // A northbound six-car consist centred at z = −1483: its front cars are past downtown’s end, and one
+    // car (centred near z −1495) straddles the join.
+    const state = { id: 't', routeId: 'marta:route:RED', pathId: 'red', heading: 0, lon: p0.x / M, lat: 1483 / M,
       s: { value: 0, tier: 'scheduled' as const, source: 'test', asOf: '' }, headsign: '', vehicleType: 'rail',
       lengthM: { value: 6 * 23, tier: 'illustrative' as const, source: 'test', asOf: '' } };
     ghosts.begin(); trains.update([state], 0); ghosts.end();
     expect(trains.ghostCars).toBe(6);
+    // The car straddling the join is tunnel on both sides: nothing clips it.
+    const clips = ['cq400 cab', 'cq400 middle'].flatMap(name => {
+      const b = ghosts.batch(name, () => new THREE.BufferGeometry(), planes, 64);
+      const a = b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
+      return Array.from({ length: b.n }, (_, i) => Array.from(a.slice(4 * i, 4 * i + 4)));
+    });
+    expect(clips).toHaveLength(6);
+    // Unclipped is KEEP_ALL (0, 0, 0, 1): every point is on the kept side.
+    for (const c of clips) expect(c).toEqual([0, 0, 0, 1]);
   });
 
   it('draws its trains only as ghosts, never cars, beyond the drawn board', () => {

@@ -140,6 +140,17 @@ describe('Ghost underground classification', () => {
     expect(d.some(p => Math.abs(p.z) < 5 && p.x > 500)).toBe(true);
   });
 
+  it('moves the route when its track is replaced, the camera still', () => {
+    const { trains, run, ghosts, edges } = setup();
+    const ys = () => { const b = ghosts.track(edges); return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).y; }); };
+    trains.eye.set(300, 400, 300);
+    run([train('t', 200, 4)]);
+    const before = Math.min(...ys());
+    trains.setTracks([{ ...intoTunnel, elev: (s: number) => (s < 600 ? 0 : -30) }], bounds);
+    run([train('t', 200, 4)]);
+    expect(Math.min(...ys())).toBeLessThan(before - 10);
+  });
+
   it('fades the route with distance from the eye, and draws the selected train’s a step stronger', () => {
     expect(routeLevel(100, false)).toBe(GHOST.track + 1);
     expect(routeLevel(100, true)).toBe(GHOST.track);

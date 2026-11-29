@@ -184,6 +184,7 @@ export class CityTrains {
   private chunks = new Map<string, GhostChunk>();
   private chunkWorld = new THREE.Matrix4();
   private alignmentIds = new Map<Alignment, number>();
+  private nextAlignmentId = 0;
   private frameTrack: GhostChunk[] = [];
   private frameTrackKey: string[] = [];
   private framePlatforms: GhostChunk[] = [];
@@ -487,7 +488,8 @@ export class CityTrains {
 
   private alignmentId(al: Alignment) {
     let id = this.alignmentIds.get(al);
-    if (id === undefined) this.alignmentIds.set(al, id = this.alignmentIds.size);
+    // Never reused: a replaced alignment's chunks must not match its successor's keys.
+    if (id === undefined) this.alignmentIds.set(al, id = this.nextAlignmentId++);
     return id;
   }
 
@@ -617,7 +619,17 @@ export class CityTrains {
           ghostTo = Math.max(ghostTo, sc + CAR_LENGTH / 2);
         }
         const drawn = !(al as { ghostOnly?: boolean }).ghostOnly && carInDaylight(al, sc);
-        const cover = this.ghosts ? carCover(al, sc) : null;
+        // Past this alignment's end, where ghost-only tunnel continues it (Civic Center), the end
+        // reads hidden as the tunnel there does, so a car straddling the join isn't clipped.
+        const len = al.line.length;
+        const cover = !this.ghosts ? null : this.ghostAlignments.length && (sc - CAR_LENGTH / 2 < 0 || sc + CAR_LENGTH / 2 > len)
+          ? carCover(al, sc, u => {
+            if (u >= 0 && u <= len) return ghostHidden(al, u);
+            const end = al.line.at(u < 0 ? 0 : len), over = u < 0 ? u : u - len;
+            const alt = this.tracks.locate(end.x + end.dx * over, end.z + end.dz * over, t.heading);
+            return !!alt && alt.al !== al && ghostHidden(alt.al, alt.s);
+          })
+          : carCover(al, sc);
         // Dev: every ghost-only car's profile pose, hidden or not (the portal seam check).
         if (this.devPoses && (al as { ghostOnly?: boolean }).ghostOnly) {
           let list = this.devPoses.get(t.id);
