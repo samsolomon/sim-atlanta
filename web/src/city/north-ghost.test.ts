@@ -94,6 +94,7 @@ describe('North Line ghost tunnel', () => {
       bounds, new Map([['marta:route:RED', '#cc0000']]), []);
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
+    trains.xrayId = 't'; // only the selected train ghosts
     const planes = Array.from({ length: 4 }, () => new THREE.Plane());
     trains.addGhostAlignments([north], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, planes);
     (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
@@ -104,13 +105,14 @@ describe('North Line ghost tunnel', () => {
       lengthM: { value: 3 * 23, tier: 'illustrative' as const, source: 'test', asOf: '' } };
     ghosts.begin(); trains.update([state], 0); ghosts.end();
     expect(trains.ghostCars).toBe(3);
-    // The lead car is whole on the ghost tunnel, not half a car clipped at downtown's end.
-    const clips = ['cq400 cab', 'cq400 middle'].flatMap(name => {
-      const b = ghosts.batch(name, () => new THREE.BufferGeometry(), planes, 64);
-      const a = b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
-      return Array.from({ length: b.n }, (_, i) => Array.from(a.slice(4 * i, 4 * i + 4)));
+    const ghostAt = () => ['cq400 cab', 'cq400 middle'].flatMap(name => {
+      const bt = ghosts.batch(name, () => new THREE.BufferGeometry(), planes, 64);
+      return Array.from({ length: bt.n }, (_, i) => { const m = new THREE.Matrix4(); bt.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m); });
     });
-    for (const c of clips) expect(c).toEqual([0, 0, 0, 1]);
+    // The lead car (past z -1500) rides the ghost tunnel beside x 412.5, not downtown's end at x 400.
+    const lead = ghostAt().filter(p => p.z < -1500);
+    expect(lead.length).toBe(1);
+    expect(lead[0].x).toBeGreaterThan(408);
   });
 
   it('hands a car back from the ghost tunnel to downtown’s track beside its start', () => {
@@ -123,6 +125,7 @@ describe('North Line ghost tunnel', () => {
       bounds, new Map([['marta:route:RED', '#cc0000']]), []);
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
+    trains.xrayId = 't'; // only the selected train ghosts
     const planes = Array.from({ length: 4 }, () => new THREE.Plane());
     trains.addGhostAlignments([north], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, planes);
     (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
@@ -132,12 +135,14 @@ describe('North Line ghost tunnel', () => {
       lengthM: { value: 3 * 23, tier: 'illustrative' as const, source: 'test', asOf: '' } };
     ghosts.begin(); trains.update([state], 0); ghosts.end();
     expect(trains.ghostCars).toBe(3);
-    // The rear car is whole on downtown's track, not half a car clipped at the ghost tunnel's start.
-    for (const name of ['cq400 cab', 'cq400 middle']) {
+    const ghostAt = () => ['cq400 cab', 'cq400 middle'].flatMap(name => {
       const bt = ghosts.batch(name, () => new THREE.BufferGeometry(), planes, 64);
-      const arr = bt.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
-      for (let i = 0; i < bt.n; i++) expect(Array.from(arr.slice(4 * i, 4 * i + 4))).toEqual([0, 0, 0, 1]);
-    }
+      return Array.from({ length: bt.n }, (_, i) => { const m = new THREE.Matrix4(); bt.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m); });
+    });
+    // The rear car (short of z -1500) rides downtown's track beside x 400, not the tunnel's start.
+    const rear = ghostAt().filter(p => p.z > -1500);
+    expect(rear.length).toBe(1);
+    expect(rear[0].x).toBeLessThan(404);
   });
 
   it('never hands a car sideways onto a ghost tunnel crossing its line', () => {
@@ -174,6 +179,7 @@ describe('North Line ghost tunnel', () => {
       bounds, new Map([['marta:route:RED', '#cc0000']]), []);
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
+    trains.xrayId = 't'; // only the selected train ghosts
     const planes = Array.from({ length: 4 }, () => new THREE.Plane());
     trains.addGhostAlignments([al], { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 }, planes);
     (trains as unknown as { project: typeof project }).project = (lon, lat) => [lon * M, -lat * M];
@@ -203,6 +209,7 @@ describe('North Line ghost tunnel', () => {
       bounds, new Map([['marta:route:RED', '#cc0000']]), []);
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
+    trains.xrayId = 't'; // only the selected train ghosts
     // A downtown ghost batch already exists (made at boot with downtown's edges) when the tunnel joins.
     const downtownClip = (trains as unknown as { clip: THREE.Plane[] }).clip;
     const downtownBatch = ghosts.batch('cq400 cab', () => new THREE.BufferGeometry(), downtownClip, 64);
