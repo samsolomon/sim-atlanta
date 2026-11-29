@@ -19,8 +19,9 @@ Numbers are tagged **M** (measured, with source) or **E** (estimate). Scripts an
 3. **Lost decks.** **None found outside building footprints.** Every flat, hard surface more than
    6 m above the DEM there sits on a mapped bridge. The stadium's own footprint needs a separate
    check at build time.
-4. **Roads.** 21 road bridge ways, 19 walk bridges, the MARTA viaduct, two level crossings and
-   23 banks. 70 of the 92 motorway ways are not in the road kit's way list yet (M).
+4. **Roads.** 21 road bridge ways, 19 walk bridges, the MARTA viaduct, two level crossings, 23
+   banks, 37 ramp runs at grade and 24 merges and diverges. 70 of the 92 motorway ways are not in
+   the road kit's way list yet (M).
 5. **Perf is the gate.** The rows cannot be resident under today's ceilings (about 30 MB of
    geometry on Low and 66 MB on High, generic content only). They must show as white until the
    camera comes near, and be unloaded afterwards. Area unload is not built.
@@ -211,9 +212,10 @@ bridge way. The MARTA viaduct reads as class 6, not 17, which matters to whoever
 
 The [road kit](road-kit.md) rule applies: every expansion board passes the road lint at zero for
 the primitives that exist when it lands. **Cameras are unverified**: City clamps its view to
-today's board. Open as `/?view=city&cam=…`. Every bridge way, bank and crossing has its own
-camera in [`log/south-band/cameras.md`](log/south-band/cameras.md); the table below names the
-sites that matter.
+today's board. Open as `/?view=city&cam=…`.
+[`log/south-band/cameras.md`](log/south-band/cameras.md) has 128 cameras (M): every bridge way (21
+road, 19 walk, 2 rail), 23 banks, 2 level crossings, the 46 ramp ways at grade (37 chained runs),
+13 diverges and 11 merges. The table below names the sites that matter.
 
 **Heights per way are not profiles.** A way's height here, in `cameras.md` and in
 `structures.json`, is the highest surface within 3 m of it, so where another deck passes over, it
@@ -273,6 +275,8 @@ grid (road-kit.md, "Not done in part 2").
   14 bridge ways) are missing from `connector-footprint/ways.json` at road-kit-i20 `9c37d9d0f`.
   `extract-ways.py` stops at z 1300, and `add-i20-ways.py` keeps only ways reaching north of
   z 1100, "ramps wholly beyond it wait for the south extension".
+- **At grade.** The 37 ramp runs and 24 merges and diverges are where the kit's merge, gore, taper
+  and paint rules apply. Each has a camera with its OSM lane counts; none has been surveyed.
 - **Profiles.** Surveyed deck profiles end at z 1100 ([interchanges](connector-interchanges.md) §E).
 - **Ties across z 1100.** Ten bridge ways cross it (MARTA twice, ramps, Capitol Avenue and walks).
   Each needs one profile across both boards.
