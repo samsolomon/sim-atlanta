@@ -1043,8 +1043,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
       // level is its own drawn tread.
       const opens = (x: number, z: number, y: number) => {
-        // Neighbouring segments probe the same points: asked once per deck.
-        const key = Math.round(x * 100) + ',' + Math.round(z * 100) + ',' + Math.round(y * 100);
+        // Neighbouring segments probe exactly the same points: asked once per deck. Exact keys, so two
+        // probes a hair apart either side of the margin never share an answer.
+        const key = x + ',' + z + ',' + y;
         const known = opened.get(key);
         if (known !== undefined) return known;
         let level: number | undefined;
