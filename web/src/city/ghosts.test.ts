@@ -66,32 +66,24 @@ describe('Ghost underground classification', () => {
     expect(trackLevel(50, 200)).toBeLessThan(trackLevel(150, 200));
   });
 
-  it('never loses a car at a portal: each car is drawn, ghosted, or both while it straddles', () => {
-    const { run, ghostCars, drawn } = setup();
+  it('ghosts only the selected train (Sam, 2026-11-29): an unselected one never, the selected one every car', () => {
+    const { trains, run, ghostCars, drawn } = setup();
     const units = 4, pitch = 23.8;
-    let straddles = 0, buried = 0;
-    for (let x = -120; x <= 160; x += 2) {
+    for (let x = -120; x <= 160; x += 4) {
+      trains.xrayId = null;
+      run([train('t', x, units)]);
+      expect(ghostCars(), `unselected at ${x}`).toHaveLength(0);
+      trains.xrayId = 't';
       run([train('t', x, units)]);
       const ghosts = ghostCars();
-      const cars = Array.from({ length: units }, (_, i) => x + ((units - 1) / 2 - i) * pitch);
-      for (const c of cars) {
-        const shown = drawn().some(d => Math.abs(d.position.x - c) < 0.5);
-        const ghost = ghosts.find(g => Math.abs(g.x - c) < 0.5);
-        expect(shown || !!ghost, `car at ${c.toFixed(1)} (train at ${x})`).toBe(true);
-        if (c + 11.45 < 0) expect(ghost, `open car at ${c}`).toBeUndefined();
-        if (c - 11.45 > 0) expect(shown, `buried car at ${c}`).toBe(false);
-        if (ghost && !shown) buried++;
-        if (ghost && shown) {
-          straddles++;
-          // Straddling: its ghost keeps only the tunnel side of the mouth.
-          const side = (px: number) => ghost.clip.x * px + ghost.clip.w;
-          expect(side(5)).toBeGreaterThan(0);
-          expect(side(-5)).toBeLessThan(0);
-        }
+      expect(ghosts, `selected at ${x}`).toHaveLength(units);
+      // Every car of the selected train, open or buried; open ones are drawn too.
+      for (let i = 0; i < units; i++) {
+        const c = x + ((units - 1) / 2 - i) * pitch;
+        expect(ghosts.some(g => Math.abs(g.x - c) < 0.5)).toBe(true);
+        if (c + 11.45 < 0) expect(drawn().some(d => Math.abs(d.position.x - c) < 0.5)).toBe(true);
       }
     }
-    expect(straddles).toBeGreaterThan(20);
-    expect(buried).toBeGreaterThan(100);
   });
 
   it("draws a ghosted train's whole underground route, both tracks, portal to portal", () => {
@@ -105,6 +97,7 @@ describe('Ghost underground classification', () => {
       });
     };
     trains.eye.set(300, 400, 300);
+    trains.xrayId = 't';
     run([train('t', 200, 4)]);
     const d = dashes();
     // The tunnel runs from x = 0 (the mouth) to the line's end at 600: every 10 m, on both tracks.
@@ -113,9 +106,11 @@ describe('Ghost underground classification', () => {
     expect(Math.max(...d.map(p => p.x))).toBeGreaterThan(590);
     expect(new Set(d.map(p => Math.round(p.z * 10))).size).toBe(2);
     expect(d.length).toBeGreaterThan(110);
-    // No ghosted train: no route.
-    run([train('t', -300, 4)]);
+    // Deselected: no route, no ghost.
+    trains.xrayId = null;
+    run([train('t', 200, 4)]);
     expect(trains.ghostedRoutes.size).toBe(0);
+    expect(ghosts.track(edges).n).toBe(0);
   });
 
   it("shows the route's other tunnels from its shapes, where none of its trains is yet", () => {
@@ -127,6 +122,7 @@ describe('Ghost underground classification', () => {
       const ghosts = new CityGhosts();
       trains.ghosts = ghosts;
       trains.eye.set(0, 400, 0);
+      trains.xrayId = 't';
       if (paths) trains.setRoutePaths([{ routeId: 'blue', coords: [-590 / M, 0, 590 / M, 0, 480 / M, -60 / M, -480 / M, -60 / M] },
         { routeId: 'gold', coords: [0, 0, 1 / M, 0] }]);
       ghosts.begin(); trains.update([train('t', 200, 4)], 0); ghosts.end();
@@ -140,7 +136,7 @@ describe('Ghost underground classification', () => {
     expect(d.some(p => Math.abs(p.z) < 5 && p.x > 500)).toBe(true);
   });
 
-  it('draws one copy of a tunnel two routes share (Red and Gold downtown, 4 m apart)', () => {
+  it('draws one copy of a tunnel two alignments of the route share (4 m apart)', () => {
     const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
     const twin = { line: new Line([[-600, 4], [600, 4]]), elev: intoTunnel.elev, openToSky: intoTunnel.openToSky };
     const count = (both: boolean) => {
@@ -148,12 +144,14 @@ describe('Ghost underground classification', () => {
       const ghosts = new CityGhosts();
       trains.ghosts = ghosts;
       trains.eye.set(300, 400, 300);
-      const gold = { ...train('g', 250, 4), routeId: 'gold', lat: -4 / M };
-      ghosts.begin(); trains.update(both ? [train('t', 200, 4), gold] : [train('t', 200, 4)], 0); ghosts.end();
-      return { dashes: ghosts.track(edges).n, routes: trains.ghostedRoutes.size };
+      trains.xrayId = 't';
+      // The selected train's route runs on one alignment, or (its shapes) on both.
+      if (both) (trains as unknown as { routeAlignments: Map<string, Set<unknown>> }).routeAlignments.set('blue', new Set([twin]));
+      ghosts.begin(); trains.update([train('t', 200, 4)], 0); ghosts.end();
+      return { dashes: ghosts.track(edges).n, alignments: (trains as unknown as { routeAlignments: Map<string, Set<unknown>> }).routeAlignments.get('blue')!.size };
     };
     const one = count(false), two = count(true);
-    expect(two.routes).toBe(2);
+    expect(two.alignments).toBe(2);
     expect(two.dashes).toBe(one.dashes);
   });
 
@@ -165,8 +163,9 @@ describe('Ghost underground classification', () => {
     const ghosts = new CityGhosts();
     trains.ghosts = ghosts;
     trains.eye.set(0, 400, 0);
-    const gold = { ...train('g', -250, 4), routeId: 'gold', lat: -4 / M };
-    ghosts.begin(); trains.update([train('t', 200, 4), gold], 0); ghosts.end();
+    trains.xrayId = 't';
+    (trains as unknown as { routeAlignments: Map<string, Set<unknown>> }).routeAlignments.set('blue', new Set([west]));
+    ghosts.begin(); trains.update([train('t', 200, 4)], 0); ghosts.end();
     const b = ghosts.track(edges);
     const xs = Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).x; });
     expect(xs.some(x => x < -100)).toBe(true);
@@ -177,6 +176,7 @@ describe('Ghost underground classification', () => {
     const { trains, run, ghosts, edges } = setup();
     const ys = () => { const b = ghosts.track(edges); return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).y; }); };
     trains.eye.set(300, 400, 300);
+    trains.xrayId = 't';
     run([train('t', 200, 4)]);
     const before = Math.min(...ys());
     trains.setTracks([{ ...intoTunnel, elev: (s: number) => (s < 600 ? 0 : -30) }], bounds);
@@ -184,21 +184,22 @@ describe('Ghost underground classification', () => {
     expect(Math.min(...ys())).toBeLessThan(before - 10);
   });
 
-  it('fades the route with distance from the eye, and draws the selected train’s a step stronger', () => {
+  it('fades the selected train’s route with distance from the eye, at the strong step', () => {
     expect(routeLevel(100, false)).toBe(GHOST.track + 1);
     expect(routeLevel(100, true)).toBe(GHOST.track);
     expect(routeLevel(1000, false)).toBeGreaterThan(routeLevel(500, false));
     expect(routeLevel(1e5, false)).toBe(GHOST.trackFaintest);
     const { trains, run, ghosts, edges } = setup();
     trains.eye.set(-600, 300, 0); // the tunnel spans 600–1300 m from here
+    trains.xrayId = 't';
     run([train('t', 200, 4)]);
     const b = ghosts.track(edges);
     const codes = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
     expect(Math.max(...codes)).toBeGreaterThan(Math.min(...codes));
-    trains.xrayId = 't';
+    trains.eye.set(600, 50, 0);
     run([train('t', 200, 4)]);
-    const strong = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
-    expect(Math.min(...strong)).toBe(Math.min(...codes) - 1);
+    const near = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+    expect(Math.min(...near)).toBe(GHOST.track);
   });
 
   it('x-rays every car of the selected train, open or buried, unclipped', () => {
@@ -213,8 +214,8 @@ describe('Ghost underground classification', () => {
     expect(trains.xrayPoints).toHaveLength(8);
     const xs = trains.xrayPoints.map(p => p.x);
     expect(xs).toEqual([...xs].sort((a, b) => b - a));
-    // The other train is in tunnel: an ordinary ghost.
-    expect(g.filter(c => c.level >= GHOST.tunnel && c.level <= GHOST.tunnelDeepest)).toHaveLength(4);
+    // The other train, in tunnel but unselected, draws no ghost.
+    expect(g.filter(c => c.level !== GHOST.xrayTrain)).toHaveLength(0);
   });
 
   it('adds nothing without a ghost layer (?perf&ghost=off)', () => {
@@ -310,25 +311,27 @@ describe('Ghost platforms (Sam, 2026-11-28)', () => {
     return Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
   };
 
-  it('shows a station with a ghost train near it, island and both sides, one code a step above its train', () => {
+  it('shows the selected train’s station, island and both sides, at its depth', () => {
     const { trains, run, ghosts, edges, ghostCars } = stationSetup();
+    trains.xrayId = 't';
     run([train('t', 250, 4)]);
     const codes = platformCodes(ghosts, edges);
     expect(trains.platformSegments).toBe(codes.length);
     expect(codes.length).toBe(3 * 30); // island + two sides, 6 m segments over 183 m
     expect(new Set(codes).size).toBe(1);
     expect(codes[0]).toBe(platformLevel(-25));
-    // The train at the platform rides the estimated level, one code below its platform.
+    // The selected train at the platform: x-rayed (its depth is in its pose, not its code).
     const atPlatform = ghostCars().filter(c => Math.abs(c.x - 300) < 60);
     expect(atPlatform.length).toBeGreaterThan(0);
-    expect(atPlatform.every(c => c.level === tunnelLevel(-25))).toBe(true);
+    expect(atPlatform.every(c => c.level === GHOST.xrayTrain)).toBe(true);
   });
 
-  it('shows a route’s stations with it, and none while no train on it is ghosted', () => {
+  it('shows a route’s stations only with the selected train, from wherever it is', () => {
     const { trains, run } = stationSetup();
-    run([train('t', -300, 4)]); // out in the open, far west
+    run([train('t', 250, 4)]); // in tunnel at the station, unselected: nothing
     expect(trains.platformSegments).toBe(0);
-    run([train('t', 40, 4)]); // straddling the mouth: its route, and the station on it, show
+    trains.xrayId = 't';
+    run([train('t', -300, 4)]); // selected, out in the open far west: its route and station show
     expect(trains.platformSegments).toBeGreaterThan(0);
   });
 });
@@ -338,6 +341,7 @@ describe('Ghost route chunks (CPU)', () => {
     const { trains, ghosts, edges } = setup();
     const run = (x: number) => { ghosts.begin(); trains.update([train('t', x, 4)], 0); ghosts.end(); };
     trains.eye.set(300, 400, 300);
+    trains.xrayId = 't';
     run(200);
     const b = ghosts.track(edges);
     const version = b.mesh.instanceMatrix.version;
