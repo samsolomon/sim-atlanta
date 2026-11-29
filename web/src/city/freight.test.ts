@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { CityFreight, DOWNTOWN_ENTRY_MS, DOWNTOWN_SLOT_MS } from './freight';
+import { passageSummary } from './freight-consist';
 import { CityGhosts, GHOST, GHOST_SCALE } from './ghosts';
 import { FREIGHT_LENGTH } from '../vignette/freight-stock';
 import { FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
@@ -277,5 +278,30 @@ it('brings up a cover’s track as the train nears its portal, before any car is
   expect(ghosts.track(edges).n).toBe(25);
   ghosts.begin(); freight.update(at(20)); ghosts.end();
   expect(ghosts.track(edges).n).toBe(0);
+  freight.dispose();
+});
+
+it('describes the passage and finds its lead under a cover, from its own clock', () => {
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], []);
+  const d = freight.describe(at(200));
+  expect(d.consist).toBe(passageSummary(freight.passage(0)));
+  expect(d.lead).toBe(freight.passage(0).units[0].kind);
+  // The lead's front coupler at 200 m: its centre is under the cover (100-350 m), on the line between the ends.
+  const p = new THREE.Vector3();
+  expect(freight.leadAt(at(200), p)).toBe(true);
+  expect(p.x).toBeGreaterThan(100); expect(p.x).toBeLessThan(200);
+  freight.dispose();
+});
+
+it('gives no ghost to a car longer than its cover (it spans both portals)', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(110, 0), point(400, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  const lead = freight.passage(0).units[0], length = FREIGHT_LENGTH[lead.kind];
+  // The lead centred on the 10 m cover: both its ends are out on drawn track.
+  ghosts.begin(); freight.update(at(105 + length / 2)); ghosts.end();
+  const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
+  for (let i = 0; i < b.n; i++) { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); expect(Math.abs(new THREE.Vector3().setFromMatrixPosition(m).x - 105)).toBeGreaterThan(1); }
   freight.dispose();
 });

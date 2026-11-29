@@ -195,6 +195,17 @@ export class CityFreight {
   }
 
   private gapList?: { s0: number; s1: number; from: THREE.Vector3; to: THREE.Vector3 }[];
+  /** The passage at a clock as its card shows it: consist and lead, whether its cars are drawn or covered. */
+  describe(clockMs: number) {
+    const { passage } = this.at(clockMs);
+    return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
+  }
+  /** Where the lead unit stands at a clock, on a drawn tread or through a cover; false off the mapped track. */
+  leadAt(clockMs: number, target: THREE.Vector3) {
+    const lead = this.at(clockMs).units[0];
+    return !!lead && this.treadAt(lead.center, target);
+  }
+
   /** The hidden stretches between drawn sections (tunnel, lid), chainage and end positions. */
   get gaps() {
     // Sections never change: built once (treadAt asks for every car end and dash, every frame).
@@ -260,7 +271,8 @@ export class CityFreight {
     units.forEach(({ unit, length, center }, i) => {
       const lo = center - length / 2, hi = center + length / 2;
       const gi = gaps.findIndex(g => hi > g.s0 && lo < g.s1);
-      if (gi < 0) return;
+      // A car longer than its cover (spanning both portals) has one clip plane to give: skip its ghost.
+      if (gi < 0 || (lo < gaps[gi].s0 && hi > gaps[gi].s1)) return;
       const truck = dir * FREIGHT_TRUCK_SPACING[unit.kind] / 2;
       if (!this.treadAt(center + truck, this.ghostNose) || !this.treadAt(center - truck, this.ghostTail)) return;
       this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));

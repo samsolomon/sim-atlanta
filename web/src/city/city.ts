@@ -2438,7 +2438,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .filter(c => c.userData.trainId === v.id));
-      if (!cars.length) return null;
+      if (!cars.length) {
+        // Wholly under a cover: follow keeps the selected downtown passage by its lead's place there.
+        if (freight && String(v.id).startsWith(FREIGHT_ID) && freight.leadAt(options.clockMs(), freightLead))
+          return { id: v.id, tier: 'illustrative', x: freightLead.x, z: freightLead.z, cars: [], hidden: 'covered' };
+        return null;
+      }
       return { id: v.id, tier: 'illustrative', x: cars[0].x, z: cars[0].z, cars, hidden: null };
     }
     if (v.kind === 'bus') {
@@ -2450,6 +2455,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
+  const freightLead = new THREE.Vector3();
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
   const xraySelf: THREE.Vector3[] = [];
   const ghostView = new THREE.Frustum(), ghostViewMatrix = new THREE.Matrix4();
@@ -3091,6 +3097,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     drawnAt: (trainId: string) => drawnAt(trainId, trains.group.children, [...(brookwood?.cars.children ?? []), ...streetcar.cars()]),
     freightPassage: (trainId: string) => {
+      // The downtown passage from its own clock: its card stays right while all its cars are covered.
+      if (freight && trainId.startsWith(FREIGHT_ID)) return { kind: 'freight', id: trainId, ...freight.describe(options.clockMs()) };
       const car = [...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .find(c => c.visible && c.userData.trainId === trainId);
       return car ? { kind: 'freight', id: trainId, line: car.userData.line, railroad: car.userData.railroad,

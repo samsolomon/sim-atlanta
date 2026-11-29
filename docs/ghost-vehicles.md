@@ -159,11 +159,12 @@ and CTR lids. CityFreight now places those cars as ghosts, in rust, using the sa
   gap side of that section's own cut plane.
 - **Codes:** 24 and 27 on alternate cars, so the ink outlines every break (seen along the track, a box's end face
   covers a plain coupler gap). Translucent fill: 0.45 by day, 0.5 at night.
-- **Proxy boxes** by default, 1.6 m short of each car: one batch, +1 call. `?freightghost=real` (dev or ?perf)
+- **Proxy boxes** by default, 1.6 m short of each car: one batch. With the cover's dashes (freight's own
+  clip set, so their own batch) a selected freight train costs +2 calls. `?freightghost=real` (dev or ?perf)
   draws each kind's own shape (a batch per kind; wells keep the box, since their load can't ride a ghost batch).
   `off` draws none. Sam chooses between proxy and real from the stills in `docs/log/ghost-3b/`.
 - **Track dashes:** the cover's track, ahead of and behind the train, as rust dashes (code 25), cream at night.
-  They share the route-track batch, so they cost no call.
+  They draw in a track batch on freight's clip set: the second of its two calls.
 - **Truth:** freight stays `illustrative` on its card. A ghost adds no claim.
 
 Not in 3b (coordinator, 2026-11-28):
