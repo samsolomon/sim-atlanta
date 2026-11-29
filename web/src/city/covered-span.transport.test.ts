@@ -34,11 +34,11 @@ it.skipIf(!staged)('runs the illustrative freight into every covered CSX portal,
     return out;
   };
   // The four covered gaps on the CSX chainage (fixture spans between the drawn runs). The train
-  // runs on 8 m into each portal's recess, then is clipped: no treads under the lid itself.
+  // runs on into each portal recess (to the last 2 m station inside it), then is clipped.
   const gaps = [[1615.15, 1880.04], [1452.21, 1553.85], [961.72, 1188.38], [684.43, 855.49]];
   const into = (treads: { s: number }[][]) => gaps.map(([a, b]) => {
     const sec = sections(treads);
-    return sec.some(([lo, hi]) => lo <= a - 5 && hi >= a + RECESS_M - 1) && sec.some(([lo, hi]) => hi >= b + 5 && lo <= b - RECESS_M + 1);
+    return sec.some(([lo, hi]) => lo <= a - 5 && hi >= a + RECESS_M - 2.5) && sec.some(([lo, hi]) => hi >= b + 5 && lo <= b - RECESS_M + 2.5);
   });
   const under = (treads: { s: number }[][]) => gaps.map(([a, b]) =>
     sections(treads).some(([lo, hi]) => lo < (a + b) / 2 && hi > (a + b) / 2));
@@ -58,7 +58,7 @@ it.skipIf(!staged)('runs the illustrative freight into every covered CSX portal,
       for (let t = 0; t < l; t += 4) pts.push({ x: ax + (bx - ax) * t / l, z: az + (bz - az) * t / l, s: at + t });
       at += l;
     }
-    const keep = (r.drawEnds ?? 0) + 3;
+    const keep = (r.drawEnds ?? 0) + 2;
     return pts.filter(p => p.s > keep && p.s < at - keep);
   });
   let buried = 0;

@@ -68,7 +68,7 @@ describe('covered runs', () => {
 
   it.skipIf(!staged)('draw track only into a portal recess, and none under a lid carried past the mouths', () => {
     const runs = coveredRuns(coveredPlans(flat, drawn()), drawn());
-    expect(runs.filter(r => r.freightS).every(r => r.drawEnds === RECESS_M + 1)).toBe(true);
+    expect(runs.filter(r => r.freightS).every(r => r.drawEnds === RECESS_M)).toBe(true);
     expect(runs.filter(r => r.name?.startsWith('Norfolk')).every(r => r.drawEnds === 0)).toBe(true);
   });
 
@@ -150,7 +150,7 @@ describe('covered-span lids and portals', () => {
     const back: P2[] = [[far[0] - 1, far[1] - 1], [far[0] + 1, far[1] - 1], [far[0] + 1, far[1] + 1], [far[0] - 1, far[1] + 1]];
     const slots = coveredSlots(plans, [{ rings: [back] }]);
     expect(slots).toHaveLength(plans.length * 2);
-    const first = slots[0], len = Math.hypot(first.end[0] - first.start[0], first.end[2] - first.start[2]);
+    const first = slots[0], len = Math.hypot(first.end[0] - first.start[0], first.end[2] - first.start[2]) - 1;
     expect(len).toBeGreaterThanOrEqual(2);
     expect(len).toBeLessThan(RECESS_M);
     // The recess (back wall, track and treads) ends where its slot does.
@@ -159,7 +159,7 @@ describe('covered-span lids and portals', () => {
     const csx = plans[1], q = csx.portals[0], c = [q.x + q.dx * 7, q.z + q.dz * 7];
     fitRecesses([csx], [{ rings: [[[c[0] - 1, c[1] - 1], [c[0] + 1, c[1] - 1], [c[0] + 1, c[1] + 1], [c[0] - 1, c[1] + 1]]] }]);
     expect(q.depth).toBeLessThan(RECESS_M);
-    expect(coveredRuns([csx], [])[0].drawEnds).toBeCloseTo(q.depth + 1, 6);
+    expect(coveredRuns([csx], [])[0].drawEnds).toBeCloseTo(q.depth, 6);
   });
 
   it('reads a building cover from outer rings', () => {

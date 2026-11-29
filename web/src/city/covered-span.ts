@@ -264,8 +264,9 @@ export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly 
   const slots: OpenSlot[] = [];
   for (const plan of plans) for (const p of plan.portals) {
     if (p.depth < 2) continue;
-    const end = p.depth + 0.5;
-    slots.push({ start: [p.x, p.bed - 0.4, p.z], end: [p.x + p.dx * end, p.bed - 0.4, p.z + p.dz * end],
+    // From in front of the headwall (its floor starts 0.6 m out) to just behind the back wall.
+    const start = -1, end = p.depth + 0.5;
+    slots.push({ start: [p.x + p.dx * start, p.bed - 0.4, p.z + p.dz * start], end: [p.x + p.dx * end, p.bed - 0.4, p.z + p.dz * end],
       halfWidthM: plan.half + 0.2, cutHeightM: CLEARANCE_M + 0.4 });
   }
   return slots;
@@ -278,18 +279,18 @@ export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly 
 export function fitRecesses(plans: readonly CoveredPlan[], buildings: readonly { rings: P2[][] }[]) {
   for (const plan of plans) for (const p of plan.portals) {
     let depth = RECESS_M;
-    while (depth >= 1.5 && touchesBuilding(p, plan.half + 0.2, depth + 0.5, buildings)) depth -= 1;
+    while (depth >= 1.5 && touchesBuilding(p, plan.half + 0.2, depth + 0.5, buildings, -1)) depth -= 1;
     p.depth = Math.max(depth, 1);
   }
 }
 
-function touchesBuilding(p: Portal, half: number, length: number, buildings: readonly { rings: P2[][] }[]) {
+function touchesBuilding(p: Portal, half: number, length: number, buildings: readonly { rings: P2[][] }[], from = 0) {
   const nx = -p.dz, nz = p.dx, margin = 1.5;
   const inRect = (x: number, z: number) => {
     const a = (x - p.x) * p.dx + (z - p.z) * p.dz, c = (x - p.x) * nx + (z - p.z) * nz;
-    return a >= -margin && a <= length + margin && Math.abs(c) <= half + margin;
+    return a >= from - margin && a <= length + margin && Math.abs(c) <= half + margin;
   };
-  const rect: P2[] = [[0, -half], [length, -half], [length, half], [0, half], [length / 2, 0]]
+  const rect: P2[] = [[from, -half], [length, -half], [length, half], [from, half], [length / 2, 0]]
     .map(([a, c]) => [p.x + p.dx * a + nx * c, p.z + p.dz * a + nz * c]);
   return buildings.some(b => {
     const ring = b.rings[0];
@@ -327,7 +328,7 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
       kind: 'ground', cls: 'standard_gauge', name: plan.spec.name, pts,
       freightS: a !== undefined && b !== undefined ? [a, b] : undefined,
       bedAt: (x, z) => bedAlong(track, project(track.line, x, z)),
-      drawEnds: plan.spec.extend ? 0 : Math.min(...plan.portals.map(p => p.depth)) + 1,
+      drawEnds: plan.spec.extend ? 0 : Math.min(...plan.portals.map(p => p.depth)),
     });
   }
   return runs;
