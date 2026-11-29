@@ -277,7 +277,9 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
           return at > (row.covered?.inner ?? 0) + 0.3 * Math.sign(row.covered?.inner ?? 0) && w - at > (row.covered?.outer ?? 0) + 0.3 * Math.sign(row.covered?.outer ?? 0);
         };
         let run: Section[] = [];
-        for (const row of painted) { if (clear(row)) run.push(row); else { if (run.length > 1) stroke(run, i, r.lanes, false, PAL.lineWhite, phase); run = []; } }
+        // Through a lane taper the existing lanes keep their own width: their dividers follow the
+        // section before widening, so they meet the continuation's dividers at the joint.
+        for (const row0 of painted) { const row = row0.lanes ? { ...row0, ...row0.lanes } : row0; if (clear(row)) run.push(row); else { if (run.length > 1) stroke(run, i, r.lanes, false, PAL.lineWhite, phase); run = []; } }
         if (run.length > 1) stroke(run, i, r.lanes, false, PAL.lineWhite, phase);
         continue;
       }
@@ -294,13 +296,16 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   for (const { rows } of visible) {
     if (!rows.some(r => r.added)) continue;
     const width = (r: Section) => Math.hypot(r.outer[0] - r.inner[0], r.outer[1] - r.inner[1]);
-    strokeAt(rows, row => {
+    // An edge add of k lanes opens k lines: from the old edge, one per added lane across the opening.
+    const k = Math.max(1, ...rows.map(r => r.added?.k ?? 1));
+    for (let j = 0; j < k; j++) strokeAt(rows, row => {
       const a = row.added;
       if (!a) return null;
-      if (a.split) return width(row) >= 6 ? 0.5 : null;
+      if (a.split) return j === 0 && width(row) >= 6 ? 0.5 : null;
       const m = a.outer ?? a.inner ?? 0;
-      if (m < 0.3) return null;
-      return a.outer !== undefined ? 1 - m / width(row) : m / width(row);
+      const at = m * (1 - j / k);
+      if (at < 0.3) return null;
+      return a.outer !== undefined ? 1 - at / width(row) : at / width(row);
     });
   }
   // Gores: chevrons in the wedge where a merge or diverge's edges part, up to a lane apart.

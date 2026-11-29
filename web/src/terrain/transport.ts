@@ -1200,10 +1200,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // The decks whose plan box meets each deck's (grown 40 m): the only ones a column can stand on.
     const boxOfRun = (r: TransportRun) => { const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
       return [Math.min(...xs) - 40, Math.max(...xs) + 40, Math.min(...zs) - 40, Math.max(...zs) + 40]; };
-    const boxes = new Map(decks.map(d => [d, boxOfRun(d.run)]));
+    // Every road deck is an obstacle, the surveyed ones that keep their own bents included.
+    const obstacleDecks = data.roads.filter(r => r.kind === 'bridge' && r.pts.length > 1 && !r.replaced)
+      .map(r => ({ run: r, deckAt: (x: number, z: number) => deckAt(x, z, r) }));
+    const boxes = new Map<TransportRun, number[]>(obstacleDecks.map(d => [d.run, boxOfRun(d.run)]));
     const neighbours = new Map(decks.map(d => {
-      const [a0, a1, b0, b1] = boxes.get(d)!;
-      return [d, decks.filter(o => { if (o === d) return false; const [c0, c1, e0, e1] = boxes.get(o)!; return c0 <= a1 && c1 >= a0 && e0 <= b1 && e1 >= b0; })];
+      const [a0, a1, b0, b1] = boxes.get(d.run) ?? boxOfRun(d.run);
+      return [d, obstacleDecks.filter(o => { if (o.run === d.run) return false; const [c0, c1, e0, e1] = boxes.get(o.run)!; return c0 <= a1 && c1 >= a0 && e0 <= b1 && e1 >= b0; })];
     }));
     const onLowerDeck = (x: number, z: number, deck: PierDeck) => {
       const near = neighbours.get(deck)!;

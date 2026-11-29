@@ -33,7 +33,7 @@ export interface Section {
   /** A lane add or drop taper (road kit, primitive 4): metres of this section, at that edge, that
    * are the lane still opening (an edge add), or `split` where one lane widens into two from the
    * middle. Paint draws the opening lane's line from it. */
-  added?: { inner?: number; outer?: number; split?: boolean };
+  added?: { inner?: number; outer?: number; split?: boolean; k?: number };
   /** On a taper row, the section before widening: traffic keeps driving its own lane there
    * (connector-traffic-routes.ts); only the pavement widens. */
   lanes?: { inner: P2; outer: P2 };
@@ -786,7 +786,7 @@ for (const [key, joint] of joints) {
     row.lanes = { inner: row.inner, outer: row.outer };
     row.inner = inner;
     row.outer = outer;
-    row.added = side === 'split' ? { split: true } : { [side]: (side === 'inner' ? gapIn : gapOut) * w };
+    row.added = side === 'split' ? { split: true } : { [side]: (side === 'inner' ? gapIn : gapOut) * w, k: wide.lanes - narrow.lanes };
   }
   taperedJoints.add(key);
 }

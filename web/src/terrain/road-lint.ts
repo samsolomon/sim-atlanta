@@ -216,7 +216,9 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   root.updateMatrixWorld(true);
   // Support footprints: the cells under every pier or column vertex (instances by their matrix).
-  const supports = new Set<number>();
+  // Per cell, the highest support vertex: a support counts for a deck only if it reaches that
+  // deck's underside, not another deck's above or below it.
+  const supports = new Map<number, number>();
   const visit = (obj: THREE.Object3D, path: string[]) => {
     if (!obj.visible || skip.has(obj)) return;
     const here = obj.name ? [...path, obj.name] : path;
@@ -233,7 +235,8 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       if (inst) { inst.getMatrixAt(n, m); m.premultiply(mesh.matrixWorld); } else m.copy(mesh.matrixWorld);
       for (let v = 0; v < pos.count; v++) {
         a.fromBufferAttribute(pos, v).applyMatrix4(m);
-        supports.add(key(Math.round(a.x / cell), Math.round(a.z / cell)));
+        const k = key(Math.round(a.x / cell), Math.round(a.z / cell));
+        supports.set(k, Math.max(supports.get(k) ?? -Infinity, a.y));
       }
     }
   };
@@ -402,7 +405,8 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     const s = out[b.board];
     if (!s) continue;
     const add = (k: keyof BoardCounts, v: number) => { (s as unknown as Record<string, number>)[k] = ((s[k] as number | undefined) ?? 0) + v; };
-    add('bridges', 1);
+    // A bridge counts toward the floor only while it draws tread (a lost deck must fail the floor).
+    add('bridges', b.treadM2 > 0 ? 1 : 0);
     add('bridgeOpenM', b.openM);
     add('bridgeLipM', b.lipM);
     add('bridgeBuriedM2', b.buriedM2);
@@ -429,7 +433,8 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     for (const [k, y] of own) {
       const [i, j] = unkey(k), x = i * cell, z = j * cell;
       c.treadM2 += area;
-      if (supports.has(k)) c.supportCells++;
+      const top = supports.get(k);
+      if (top !== undefined && top > y - br.depthM - 3 && top < y + 0.5) c.supportCells++;
       // The surface under the deck: the highest tread more than 0.3 m below it, or the terrain
       // (an under-road at grade is board paint on the terrain).
       const below = (treads.get(k) ?? []).filter(q => q.y < y - 0.3).sort((p, q) => q.y - p.y)[0]?.y;
