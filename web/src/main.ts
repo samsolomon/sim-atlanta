@@ -701,7 +701,8 @@ async function openCity() {
       buses: () => (clock.isRealTime() ? buses.current() : null),
       follow,
       // City x-rays the vehicle on the card where it is hidden (city/ghosts.ts); the card is unchanged.
-      selected: () => (selectedTrain ? { kind: 'train', id: selectedTrain } : selectedBus ? { kind: 'bus', id: selectedBus } : null),
+      // Freight too: its ghosts under a cover show only while it's selected (city.ts).
+      selected: () => (selectedTrain ? { kind: 'train', id: selectedTrain } : selectedBus ? { kind: 'bus', id: selectedBus } : selectedFreight ? { kind: 'freight' as const, id: selectedFreight } : null),
       selectVehicle: hit => {
         follow?.stop();
         selectedTrain = hit?.kind === 'train' ? hit.id : null;
