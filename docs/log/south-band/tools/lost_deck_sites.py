@@ -146,7 +146,7 @@ summary = {f'{a}-{b}': dict(lostHa=round(float((lost & row(a, b)).sum() * 25 / 1
                             noSurface=int((~np.isfinite(surf) & row(a, b) & ~bld).sum()))
            for a, b in ((900, 1100), (1100, 1500), (1500, 2300), (2300, 2700), (2700, 3101))}
 OUT.write_text(json.dumps(dict(summary=summary, other=other, onBridge=onbridge,
-                               structures=sorted(structures, key=lambda s: (s['z'], s['x'])), inside=inside), indent=1) + '\n')
+                               structures=sorted(structures, key=lambda s: (s['z'], s['x'])), inside=inside), separators=(',', ':')) + '\n')
 print(json.dumps(summary), json.dumps(inside))
 print('other sites', len(other), ' bridge sites', len(onbridge))
 for s in other[:30]:

@@ -126,7 +126,6 @@ fig.text(.012, .008, 'Scene metres from Five Points (x east, z south). Sources: 
          '© OpenStreetMap contributors, MARTA GTFS. Prepared 2026-11-29.', fontsize=7.5, color='#555')
 OUT.mkdir(parents=True, exist_ok=True)
 fig.savefig(OUT / 'extent.png')
-fig.savefig(OUT / 'extent.svg', metadata={'Date': None})
 plt.close(fig)
 
 # ---- survey map

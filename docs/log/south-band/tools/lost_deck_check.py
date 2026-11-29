@@ -110,7 +110,7 @@ def span(sel, key):
 for s, site, src in zip(out, sites, ['other'] * len(d['other']) + ['onBridge'] * len(d['onBridge'])):
     s.update(list=src, x=site['x'], z=site['z'],
              hard=s['multiReturnShare'] is not None and s['multiReturnShare'] < 0.3 and (s['nodeSpreadM'] or 0) < 1)
-OUT.write_text(json.dumps(out, indent=1) + '\n')
+OUT.write_text(json.dumps(out, separators=(',', ':')) + '\n')
 for name in ('other', 'onBridge'):
     for zone, keep in (('north of z 1100', lambda s: s['z'][0] < 1100), ('z 1100-2700', lambda s: 1100 <= s['z'][0] < 2700),
                        ('z 2700-3100', lambda s: s['z'][0] >= 2700)):

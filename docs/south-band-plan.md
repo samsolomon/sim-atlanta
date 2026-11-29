@@ -39,7 +39,7 @@ Numbers are tagged **M** (measured, with source) or **E** (estimate). Scripts an
 
 ![Extent map](log/south-band/extent.png)
 
-*Today's board (blue) and the proposed band (orange). [SVG](log/south-band/extent.svg).*
+*Today's board (blue) and the proposed band (orange).*
 
 Scene metres are measured from Five Points (lon −84.3916, lat 33.7539). x points east and z
 points south.
