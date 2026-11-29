@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { slotPlanes } from '../terrain/openings';
 import type { TransportRun } from '../terrain/transport-data';
 import { Builder, type P2 } from '../vignette/geom';
-import { CLEARANCE_M, COVERED, COVERED_SPANS, RECESS_M, bedAlong, buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses } from './covered-span';
+import { CLEARANCE_M, COVERED, COVERED_SPANS, PLAZA_NAME, RECESS_M, bedAlong, buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, drawPlazaEdges, fitRecesses, plazaFor, plazaYields } from './covered-span';
 
 const vignette = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const staged = existsSync(vignette);
@@ -106,7 +106,9 @@ describe('covered-span lids and portals', () => {
     const ns = coveredPlans(flat, drawn()).find(p => p.spec.id === 'ns-gwcc-plaza')!;
     const zs = ns.portals.map(p => p.z).sort((a, b) => a - b);
     expect(zs[0]).toBeCloseTo(-792, -1);
-    expect(zs[1]).toBeCloseTo(-200, -1);
+    // South: to the Centennial Olympic Park Dr bridge, which crosses at z ≈ -193.
+    expect(zs[1]).toBeGreaterThan(-215);
+    expect(zs[1]).toBeLessThan(-200);
     // Each portal heads into its lid.
     const mid = ns.axis.at(ns.axis.length / 2);
     for (const p of ns.portals) expect((mid.x - p.x) * p.dx + (mid.z - p.z) * p.dz).toBeGreaterThan(0);
@@ -176,5 +178,46 @@ describe('covered-span lids and portals', () => {
       expect(d.axis.length).toBeGreaterThan(1);
       expect(d.halfWidth).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('Georgia International Plaza raised over the NS span', () => {
+  it('takes the mapped plaza polygon and stands at the NS deck over its centre', () => {
+    const plans = coveredPlans(flat);
+    const ring: P2[] = [[-680, -430], [-550, -430], [-550, -330], [-680, -330]];
+    const plaza = plazaFor(plans, [{ name: 'Other', rings: [[[0, 0], [1, 0], [1, 1]]] }, { name: PLAZA_NAME, rings: [ring] }])!;
+    // Carried north over Andrew Young International Blvd (z ≈ -451).
+    expect(Math.min(...plaza.ring.map(p => p[1]))).toBeLessThanOrEqual(-464);
+    expect(Math.max(...plaza.ring.map(p => p[1]))).toBe(-330);
+    // flat beds at -10: deck = bed + clearance + 1.2 m.
+    expect(plaza.top).toBeCloseTo(-10 + CLEARANCE_M + 1.2, 6);
+    const [deck, ramp] = plazaYields(plaza);
+    expect(deck.grade && ramp.grade).toBe(true);
+    // Deck height inside, the ground at its edge (a bank, no spike), full height on the road.
+    expect(deck.floor(-615, -400, -15)).toBeCloseTo(plaza.top, 6);
+    expect(deck.floor(-680, -400, -15)).toBeCloseTo(-15, 6);
+    expect(ramp.floor(-550, -451, -15)).toBeCloseTo(plaza.top, 3);
+    expect(ramp.floor(-481, -451, -15)).toBeCloseTo(-15, 0);
+    // No bank where the plaza meets its ramp.
+    expect(deck.floor(-550, -451, -15)).toBeCloseTo(plaza.top, 6);
+    // Without a mapped polygon it falls back to the OSM park's outline.
+    expect(plazaFor(plans)!.ring.length).toBe(4);
+  });
+
+  it('leaves the lid to the plaza where they overlap', () => {
+    const plans = coveredPlans(flat);
+    const plaza = plazaFor(plans)!;
+    const onPlaza = buildingCover([{ rings: [plaza.ring] }]);
+    const without = drawCoveredSpans(new Builder(), plans, () => -14, () => false, false);
+    const withPlaza = drawCoveredSpans(new Builder(), plans, () => -14, onPlaza, false);
+    expect(withPlaza.lidM).toBeLessThan(without.lidM - 80);
+  });
+
+  it('draws retaining edges down to lower ground, with an open west edge, and none where ground is level', () => {
+    const plaza = plazaFor(coveredPlans(flat))!;
+    const b = new Builder();
+    expect(drawPlazaEdges(b, plaza, () => -14)).toBeGreaterThan(50);
+    expect(b.pos.every(Number.isFinite)).toBe(true);
+    expect(drawPlazaEdges(new Builder(), plaza, () => plaza.top)).toBe(0);
   });
 });

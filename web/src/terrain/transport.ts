@@ -295,12 +295,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
 
   // Nearby mapped surface routes constrain the inferred underside of an
   // unsurveyed deck. Parallel ways and continuations at its abutments do not.
-  type Crossing = { a: P2; b: P2; radius: number; clearance: number };
+  /** `bed`: a covered run's illustrative bed, which a deck over it clears (not the ground above it). */
+  type Crossing = { a: P2; b: P2; radius: number; clearance: number; bed?: (x: number, z: number) => number };
   const crossings = new PlacementIndex<Crossing>();
-  function indexCrossing(pts: P2[], radius: number, clearance: number) {
+  function indexCrossing(pts: P2[], radius: number, clearance: number, bed?: (x: number, z: number) => number) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
-      crossings.add({ a, b, radius, clearance }, [a, b], radius);
+      crossings.add({ a, b, radius, clearance, bed }, [a, b], radius);
     }
   }
   const surfaceJunctions = new Set<string>();
@@ -313,8 +314,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     indexCrossing(road.pts, roadWidth(road) / 2,
       ['path','footway','steps','pedestrian','cycleway'].includes(road.cls) ? 2.5 : 5);
   }
-  // A run on an undercroft bed lies under its deck: the ground over it is not its height.
-  for (const rail of data.rail) if (rail.kind === 'ground' && !rail.bedAt) indexCrossing(rail.pts, 2.1, 7);
+  // A covered run lies under its lid: a deck over it clears its bed, not the ground over it.
+  for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7, rail.bedAt);
 
   // Connector ribbons drawn as decks on this board, as station intervals (for shared edges).
   const deckIntervals = new Map<Ribbon, [number, number][]>(), deckRuns = new Map<Ribbon, TransportRun[]>();
@@ -586,10 +587,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const h = groundAt(x,z);
           if (h !== null) minimum = Math.max(minimum,h);
         }
-        for (const [{radius, clearance}, at] of below) {
+        for (const [{radius, clearance, bed}, at] of below) {
           if (Math.abs(at - s) > radius) continue;
           // Clear the route where it crosses, not the bank under each nearby station.
-          const c = line.at(at), h = groundAt(c.x, c.z);
+          const c = line.at(at), h = bed ? bed(c.x, c.z) : groundAt(c.x, c.z);
           if (h !== null) minimum = Math.max(minimum, h + clearance + 1);
         }
         // The approach already includes the tread lift. At its edge use the

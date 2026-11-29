@@ -59,7 +59,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
-import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, withCoveredRail } from './covered-span';
+import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, drawPlazaEdges, fitRecesses, mouthHeight, plazaFor, plazaYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -479,6 +479,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const eastController = new AbortController();
   let transport: ReturnType<typeof createSurfaceTransport> | undefined;
   let coveredStats: ReturnType<typeof drawCoveredSpans> | undefined;
+  let plaza: ReturnType<typeof plazaFor> = null;
   /** Covered-span lids and portals, for the hidden-vehicles ghosts (covered-span.ts). */
   let coveredSpans: ReturnType<typeof coveredSpanData> = [];
   let streetcarDowntown: ReturnType<typeof buildStreetcarTrack> | undefined;
@@ -790,7 +791,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
         const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: landmarkDeck?.yields, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail), vd.buildings)], deferFarBoxes: true });
+        // Covered spans (covered-span.ts): portal recess slots, and Georgia International Plaza raised
+        // to deck height over the NS span (a graded fill, so its paths, trees and lamps sit on top).
+        const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
+        plaza = plazaFor(spanPlans, vd.ground);
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...(plaza ? plazaYields(plaza) : [])], bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;
@@ -919,9 +924,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const plans = coveredPlans(mouthHeight(ground, terrain!.groundAt, cut), surface.terrainTransport?.rail);
         fitRecesses(plans, vd.buildings);
         const withCovered = withCoveredRail(surface, plans);
-        const covers = buildingCover(vd.buildings);
+        const roofed = buildingCover(vd.buildings), onPlaza = plaza && buildingCover([{ rings: [plaza.ring] }, { rings: [plaza.ramp] }]);
+        const covers = (x: number, z: number) => roofed(x, z) || !!onPlaza?.(x, z);
         transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
-          b => { coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low); });
+          b => { coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low); if (plaza) drawPlazaEdges(b, plaza, terrain!.terrainAt); });
         coveredSpans = coveredSpanData(plans);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         terrain!.carve(transport.cutting);

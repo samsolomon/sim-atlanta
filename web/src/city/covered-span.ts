@@ -27,7 +27,8 @@
 import type { GroundGrid } from '../terrain/grid';
 import type { OpenSlot } from '../terrain/openings';
 import type { TransportRun } from '../terrain/transport-data';
-import { Line, pointInRing, type Builder, type P2 } from '../vignette/geom';
+import type { GroundYield } from '../terrain/surface-build';
+import { Line, pointInRing, segDist, type Builder, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import fixture from './fixtures/undercroft-rail.json';
 
@@ -51,9 +52,8 @@ export interface CoveredSpec {
 export const COVERED: CoveredSpec[] = [
   {
     id: 'ns-gwcc-plaza', name: 'Norfolk Southern under the GWCC halls, Georgia International Plaza and the Red Deck',
-    spans: [[-571.21, -532.64], [-566.52, -307.01], [-562.87, -532.13]], extend: [{ at: [-567, -532], metres: 260 }, { at: [-566, -307], metres: 107 }],
-    // The plaza's west edge, over the mapped tunnel (OSM 40741534): open to the Home Depot Backyard side.
-    open: [{ from: [-580, -330], to: [-580, -480] }],
+    // South: to the north edge of the Centennial Olympic Park Dr bridge, which passes over the portal.
+    spans: [[-571.21, -532.64], [-566.52, -307.01], [-562.87, -532.13]], extend: [{ at: [-567, -532], metres: 260 }, { at: [-566, -307], metres: 100 }],
     evidence: 'Three NS mains between GWCC Building B and the main halls, then under the plaza (on the Red Deck garage) and the Red Deck to Centennial Olympic Park Dr (OSM 40741534 tunnel=yes; Sam\'s marks 2026-11-28).',
   },
   {
@@ -456,6 +456,120 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
   }
   stats.triangles = b.pos.length / 9 - before;
   return stats;
+}
+
+/**
+ * Georgia International Plaza stands on the Red Deck garage over the NS mains. The bare-earth DEM
+ * dropped the deck, so the drawn lawn sat below the tracks; the plaza ground is raised to deck
+ * height over the covered span (Sam, 2026-11-29: option 3) and its paths, trees and lamps sit on
+ * top. Its west edge, where the garage level is open, draws as a dark band with flat columns.
+ */
+export const PLAZA_NAME = 'Georgia International Plaza';
+/** The mapped plaza (OSM leisure=park), used when the scene has no polygon of that name. */
+const PLAZA_RING: P2[] = [[-690, -436], [-549, -436], [-549, -321], [-690, -321]];
+/** Andrew Young International Blvd runs along the plaza's north edge at z ≈ -451 and crosses the
+ * span there; the plaza is carried north over it so the road crosses at deck level. */
+const ROAD_NORTH_Z = -464, ROAD_SOUTH_Z = -439, ROAD_EAST_END_X = -480;
+/** A fill banks back to the ground over this band inside its edge, so its edge has no spikes. */
+const BANK_M = 5;
+
+export interface Plaza {
+  ring: P2[];
+  /** The road's ramp down east to the arena side (Andrew Young). */
+  ramp: P2[];
+  /** Deck height (scene metres): the NS lid's deck over the plaza's centre. */
+  top: number;
+}
+
+export function plazaFor(plans: readonly CoveredPlan[], ground?: readonly { name?: string | null; rings?: P2[][] }[]): Plaza | null {
+  const plan = plans.find(p => p.spec.id === 'ns-gwcc-plaza');
+  if (!plan) return null;
+  const mapped = ground?.find(g => g.name === PLAZA_NAME)?.rings?.[0];
+  const base = mapped && mapped.length >= 3 ? mapped.map(p => [p[0], p[1]] as P2) : PLAZA_RING;
+  const xs = base.map(p => p[0]), zs = base.map(p => p[1]);
+  const [minX, maxX, maxZ] = [Math.min(...xs), Math.max(...xs), Math.max(...zs)];
+  const minZ = Math.min(Math.min(...zs), ROAD_NORTH_Z);
+  const ring: P2[] = [[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]];
+  const ramp: P2[] = [[maxX, ROAD_NORTH_Z + 1], [ROAD_EAST_END_X, ROAD_NORTH_Z + 1], [ROAD_EAST_END_X, ROAD_SOUTH_Z], [maxX, ROAD_SOUTH_Z]];
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  return { ring, ramp, top: soffitAt(plan, project(plan.axis, cx, cz)) + DECK_M };
+}
+
+function edgeDistance(ring: readonly P2[], x: number, z: number, skip?: (a: P2, c: P2) => boolean) {
+  let d = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], c = ring[(i + 1) % ring.length];
+    if (skip?.(a, c)) continue;
+    d = Math.min(d, segDist(x, z, a, c));
+  }
+  return d;
+}
+
+/**
+ * The plaza raised to deck height, and the road's ramp down from it: graded fills, so scenery
+ * placed after them sits on top. Each banks back to the ground inside its outer edges; where the
+ * two meet, neither banks.
+ */
+export function plazaYields(plaza: Plaza): GroundYield[] {
+  const [rx0, rx1] = [Math.min(...plaza.ramp.map(p => p[0])), Math.max(...plaza.ramp.map(p => p[0]))];
+  const [rz0, rz1] = [Math.min(...plaza.ramp.map(p => p[1])), Math.max(...plaza.ramp.map(p => p[1]))];
+  const atRamp = (x: number, z: number) => Math.abs(x - rx0) < 0.01 && z >= rz0 - BANK_M && z <= rz1 + BANK_M;
+  const blend = (original: number | undefined, target: number, w: number) => original === undefined ? target : original + Math.max(0, Math.min(1, w)) * (target - original);
+  return [
+    { grade: true, ring: plaza.ring, floor: (x, z, original) => {
+      const d = atRamp(x, z) ? Infinity : edgeDistance(plaza.ring, x, z);
+      return blend(original, plaza.top, d / BANK_M);
+    } },
+    { grade: true, ring: plaza.ramp, floor: (x, z, original) => {
+      // Full height where it leaves the plaza, down to the ground at its east end; banks on its sides.
+      const along = (rx1 - x) / (rx1 - rx0), side = Math.min(z - rz0, rz1 - z);
+      return blend(original, blend(original, plaza.top, along), side / BANK_M);
+    } },
+  ];
+}
+
+/** @deprecated single-ring form; see plazaYields. */
+export function plazaYield(plaza: Plaza): GroundYield {
+  return plazaYields(plaza)[0];
+}
+
+/** Retaining faces round the raised plaza, down to the ground beside it; the west edge is open. */
+export function drawPlazaEdges(b: Builder, plaza: Plaza, drawn: (x: number, z: number) => number | null) {
+  const terrain = (x: number, z: number) => { const h = drawn(x, z); return typeof h === 'number' && Number.isFinite(h) ? h : null; };
+  const ring = plaza.ring, n = ring.length;
+  const cx = ring.reduce((t, p) => t + p[0], 0) / n, cz = ring.reduce((t, p) => t + p[1], 0) / n;
+  const west = Math.min(...ring.map(p => p[0]));
+  let triangles = 0;
+  const before = b.pos.length / 9;
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], c = ring[(i + 1) % n], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (len < 0.5) continue;
+    // Outward normal, and a face 5 cm outside the ring over the fill's skirt.
+    let ox = (c[1] - a[1]) / len, oz = -(c[0] - a[0]) / len;
+    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    if ((mx - cx) * ox + (mz - cz) * oz < 0) { ox = -ox; oz = -oz; }
+    const open = Math.abs(a[0] - west) < 1 && Math.abs(c[0] - west) < 1;
+    const steps = Math.max(1, Math.ceil(len / 4));
+    for (let k = 0; k < steps; k++) {
+      const t0 = k / steps, t1 = (k + 1) / steps;
+      const p = [a[0] + (c[0] - a[0]) * t0 + ox * 0.05, a[1] + (c[1] - a[1]) * t0 + oz * 0.05];
+      const q = [a[0] + (c[0] - a[0]) * t1 + ox * 0.05, a[1] + (c[1] - a[1]) * t1 + oz * 0.05];
+      const gp = terrain(p[0] + ox * 0.6, p[1] + oz * 0.6), gq = terrain(q[0] + ox * 0.6, q[1] + oz * 0.6);
+      if (gp === null || gq === null || (gp >= plaza.top - 0.2 && gq >= plaza.top - 0.2)) continue;
+      const yp = Math.min(gp, plaza.top) - 0.5, yq = Math.min(gq, plaza.top) - 0.5;
+      if (!open) { b.quad([p[0], yp, p[1]], [q[0], yq, q[1]], [q[0], plaza.top, q[1]], [p[0], plaza.top, p[1]], WALL); continue; }
+      // The open garage level: a concrete deck edge over a dark recess, a flat column each bay.
+      const lip = plaza.top - DECK_M;
+      b.quad([p[0], lip, p[1]], [q[0], lip, q[1]], [q[0], plaza.top, q[1]], [p[0], plaza.top, p[1]], FACE);
+      const ip = [p[0] - ox * 0.8, p[1] - oz * 0.8], iq = [q[0] - ox * 0.8, q[1] - oz * 0.8];
+      b.quad([ip[0], yp, ip[1]], [iq[0], yq, iq[1]], [iq[0], lip, iq[1]], [ip[0], lip, ip[1]], BLACK);
+      const m = [(p[0] + q[0]) / 2 - ox * 0.4, (p[1] + q[1]) / 2 - oz * 0.4], dx = (c[0] - a[0]) / len * 0.45, dz = (c[1] - a[1]) / len * 0.45;
+      const ym = (yp + yq) / 2;
+      b.quad([m[0] - dx, ym, m[1] - dz], [m[0] + dx, ym, m[1] + dz], [m[0] + dx, lip, m[1] + dz], [m[0] - dx, lip, m[1] - dz], COLUMN);
+    }
+  }
+  triangles = b.pos.length / 9 - before;
+  return triangles;
 }
 
 /** Whether a building in `buildings` stands over a point (its outer ring). */
