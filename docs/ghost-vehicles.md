@@ -137,3 +137,14 @@ with distance from the camera, not from the train: a step fainter every 300 m pa
 train's route draws a step stronger. Dash matrices are built once per alignment. Codes are recomputed
 only when the camera moves to another 40 m cell, so a moving train changes nothing. Same batches, no
 new calls. Default views are unchanged (ghosts build only while ink runs).
+
+## Only the selected train (Sam, 2026-11-29; supersedes ambient ghosts)
+
+Sam: "even if the camera's near the train, I wouldn't expect to see them. I'd only expect to see them if they had
+been selected underground." Underground and covered trains no longer draw as ghosts on their own:
+- Only the selected (or followed) train is ghosted: #737's x-ray, every car, riding the estimated depth profile.
+- Its whole underground route shows with it, portal to portal, with its stations' platforms (the section above),
+  from wherever the train is.
+- Deselecting removes all of it. Selecting a train that's already underground, from its card or search, shows it
+  on the next frame.
+- The depth-cued tunnel codes (8–23) are now used only by platforms. Trains draw as x-ray (code 3).

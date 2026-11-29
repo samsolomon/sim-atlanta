@@ -626,7 +626,8 @@ export class CityTrains {
           car.quaternion.setFromRotationMatrix(this.orientation.lookAt(this.direction, car.position, car.up));
           if (i >= units / 2) car.rotateY(Math.PI);
           this.surfaceCars++;
-          if (this.ghosts && (xray || placement.plane) && inView) {
+          // Only the selected train draws as a ghost (Sam, 2026-11-29: no ambient ghosts).
+          if (this.ghosts && xray && inView) {
             car.updateMatrix();
             // Past its mouth's clipping plane a car is in tunnel: ghost that part (the plane, flipped).
             const pl = placement.plane;
@@ -695,7 +696,7 @@ export class CityTrains {
         // Both points are in track-local coordinates, including in terrain-anchored groups.
         this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.direction, this.ghostPos, THREE.Object3D.DEFAULT_UP));
         if (i >= units / 2) this.ghostQuat.multiply(CityTrains.TURN); // the rear half faces back, as rotateY(π)
-        if (cover && (cover.kind !== 'open' || xray) && inView) {
+        if (cover && xray && inView) {
           // The ghost rides its alignment's estimated profile: deeper toward a station, parted at an
           // island. Both are held for a car length inside every mouth, so a straddling car's ghost
           // half keeps the drawn car's pose.
@@ -734,8 +735,8 @@ export class CityTrains {
         set.add(track.al);
       }
       // The selected train always brings its route (even from open track past a portal), a step stronger.
+      // Its route shows with it, from wherever it is; no route shows for an unselected train.
       if (xray) { this.ghostedRoutes.add(t.routeId); this.strongRoutes.add(t.routeId); }
-      else if (this.ghostCars > ghostsBefore && inView) this.ghostedRoutes.add(t.routeId);
     }
     for (const p of this.pools.values()) {
       for (let i = p.count; i < p.meshes.length; i++) p.meshes[i].visible = false;
