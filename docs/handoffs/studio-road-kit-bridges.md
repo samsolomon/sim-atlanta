@@ -107,8 +107,12 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
   - Residual corner-aim, not tapered: deck merges too short (1246,-493; -164,-4677, as on main) and the at-grade I-20 joints (-462,999; -724,1038; -728,1019).
 - **`approachDips` lint:** measuring only, no budget yet. Its `ends` need the board-wide joint rule before any count is quoted.
 
-**Open, before the PR**
-- **F2 approach (Sam):** the dip is across the street, not along it. At the deck's left corner the end panel drops 0.5 m to the raw ground on the cut side (a twist), then the ground hollows. The primitive is a level pad from under the deck end to 10–15 m out, kerb to kerb, with the bank starting at its edge (the same bench as Sweet Auburn's ramp). A centre-line fill was tried and parked (`landing-yields.ts`, not committed). Check which sampler sets the toe's shoulder heights (`transport.ts` ~1075, ~1187), `seatLandingEdges` and `raisedEnds`, and whether the corner low is raw ground or the stage-0 bank.
-- **Queued (Sam):** Sweet Auburn on-ramp on the cut wall, and the City-wide bank carve with a saw-tooth lint. One item with F2's pad; the coordinator to confirm the order.
-- Then the south-band lint ceilings (by hand), the ground audit, test:perf against 9c5afec59, Codex, and the PR (needs data:bake).
-- The PR sheet needs: a Washington St oblique, and close stills of the 3 kinks.
+**PR #756 (2026-11-29), head as reported to the coordinator.** Taper paint fixed (whole dashes, lane lines on their lanes). Ceilings set by hand with `_exceptions`. Codex ran two rounds, 4 findings, all fixed. Both tiers lint clean; pnpm test green. test:perf against 9c5afec59: 0 programs, calls ±1, Low +1.3 MB (I-20, a budget exception for the coordinator). Awaiting the coordinator's check and merge go.
+
+**Next PR (coordinator chose (a)): the combined carve.**
+- F2's level pad: the cut-side corner twist. Parked attempt: `landing-yields.ts` in scratch, centre-line only, the wrong shape.
+- The Sweet Auburn ramp bench, at Sam's cam 1202,-556,25,70,396.
+- The City-wide bank carve and the saw-tooth lint, at Sam's cam 800,-1139,76,70,396.
+- A cross-slope lint.
+- Also in scope: `approachDips` ends need the board-wide joint rule; the I-20 landing under grass at (259,1031), same on main; the north-corner deck-end corner (ground audit 2.24 m).
+- After that: the Washington St lidar underpass floor.
