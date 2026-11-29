@@ -722,7 +722,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (row.added && (f < 0 || f > 1)) {
           const w = Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1;
           const ux = (row.outer[0]-row.inner[0])/w, uz = (row.outer[1]-row.inner[1])/w;
-          const beyond = (f < 0 ? f : f - 1) * travelWidth, from = f < 0 ? row.inner : row.outer;
+          // A branch taper's added side eases its shoulder from the branch's to this deck's own.
+          const addedSide = row.added.inner !== undefined ? f < 0 : row.added.outer !== undefined ? f > 1 : false;
+          const scale = addedSide && row.added.shoulder !== undefined ? row.added.shoulder / ((mapped - travelWidth) / 2) : 1;
+          const beyond = (f < 0 ? f : f - 1) * travelWidth * scale, from = f < 0 ? row.inner : row.outer;
           return onSeam(s, from[0] + ux * beyond, from[1] + uz * beyond);
         }
         return onSeam(s,...stripePoint(row,f));
