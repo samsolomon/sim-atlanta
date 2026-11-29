@@ -8,6 +8,7 @@ import { MARTA_TRACK_OFFSET, trackVisible, type Alignment, type VData } from '..
 import type { prepareEastCut, ServiceTrack } from './east-cut';
 import { GHOST, GHOST_SCALE, platformLevel, pushCarEnds, trackLevel, tunnelLevel, type CityGhosts, type GhostChunk } from './ghosts';
 import { ghostProfile, type GhostProfile, type PlacedStation, type StationLevel } from './ghost-stations';
+import { distToLine } from './line-distance';
 import { POOL, type PoolSink } from './headlight-pools';
 
 type Segment = { al: Alignment; i: number };
@@ -179,7 +180,7 @@ export class CityTrains {
   private chunkEpoch = 0;
   /** Platform segments drawn this frame, for tests and readouts. */
   platformSegments = 0;
-  private platformsShown = new Set<PlacedStation>();
+  private platformsShown = new Set<StationLevel>();
   /** Window and platform instances by position (GhostChunk), and this frame's picks. */
   private chunks = new Map<string, GhostChunk>();
   private chunkWorld = new THREE.Matrix4();
@@ -216,7 +217,7 @@ export class CityTrains {
     this.tracks = new CityTracks([...this.drawnAlignments, ...alignments]);
     this.profiles = new WeakMap();
     this.chunks.clear();
-    this.routeBases.clear();
+    this.routeBases.clear(); this.dups.clear();
     this.learnRoutes();
   }
   /**
@@ -270,7 +271,7 @@ export class CityTrains {
     this.stations = stations;
     this.profiles = new WeakMap();
     this.chunks.clear();
-    this.routeBases.clear();
+    this.routeBases.clear(); this.dups.clear();
   }
 
   /** An alignment's ghost profile: estimated depth, the spread at island stations, its stations. */
@@ -317,7 +318,7 @@ export class CityTrains {
     this.bounds = bounds;
     this.profiles = new WeakMap();
     this.chunks.clear();
-    this.routeBases.clear();
+    this.routeBases.clear(); this.dups.clear();
     this.alignmentIds.clear();
     this.learnRoutes();
   }
@@ -370,6 +371,25 @@ export class CityTrains {
   }
 
   /** The x-rayed train's centreline: each car's ends at mid-height, in world space. */
+  /** Whether `a`'s hidden track runs (80% of it, within 8 m) along `b`'s line: the same tunnel. */
+  private dups = new Map<Alignment, Map<Alignment, boolean>>();
+  private duplicates(a: Alignment, b: Alignment) {
+    let row = this.dups.get(a);
+    if (!row) this.dups.set(a, row = new Map());
+    let dup = row.get(b);
+    if (dup === undefined) {
+      let total = 0, near = 0;
+      for (let s = 0; s <= a.line.length; s += 25) {
+        if (!ghostHidden(a, s)) continue;
+        const p = a.line.at(s);
+        total++;
+        if (distToLine(b.line, p.x, p.z, 8) < 8) near++;
+      }
+      row.set(b, dup = total > 0 && near / total >= 0.8);
+    }
+    return dup;
+  }
+
   /** A car's ghost pose on its alignment's profile (track-local), a fresh matrix. */
   private profilePose(al: Alignment, sc: number, dir: number, rear: boolean) {
     const prof = this.profile(al), p = al.line.at(sc), q = al.line.at(sc + dir * 4);
@@ -434,8 +454,9 @@ export class CityTrains {
     this.frameTrack.push(chunk);
     this.frameTrackKey.push(key);
     for (const st of this.profile(al).stations) {
-      if (this.platformsShown.has(st)) continue;
-      this.platformsShown.add(st);
+      // By station level: two routes' alignments through one tunnel share its platforms.
+      if (this.platformsShown.has(st.station)) continue;
+      this.platformsShown.add(st.station);
       this.ghostPlatforms(al, st);
     }
   }
@@ -526,7 +547,7 @@ export class CityTrains {
     if (this.ghosts) {
       this.group.updateWorldMatrix(true, false);
       // Chunks hold world matrices: a group that moved invalidates them.
-      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.routeBases.clear(); this.chunkWorld.copy(this.group.matrixWorld); this.chunkEpoch++; }
+      if (!this.chunkWorld.equals(this.group.matrixWorld)) { this.chunks.clear(); this.routeBases.clear(); this.dups.clear(); this.chunkWorld.copy(this.group.matrixWorld); this.chunkEpoch++; }
     }
     this.xrayPoints.length = 0;
     this.centres.clear();
@@ -698,7 +719,14 @@ export class CityTrains {
       const drawn = new Map<Alignment, boolean>();
       for (const route of this.ghostedRoutes) for (const al of this.routeAlignments.get(route) ?? [])
         drawn.set(al, (drawn.get(al) ?? false) || this.strongRoutes.has(route));
-      for (const [al, strong] of drawn) this.ghostRoute(al, strong);
+      // One copy of each tunnel: two routes' shapes through it (Red's and Gold's downtown, 4 m apart)
+      // give two alignments, and both copies would double every dash.
+      const kept: { al: Alignment; strong: boolean }[] = [];
+      for (const [al, strong] of [...drawn].sort((a, b) => Number(b[1]) - Number(a[1]))) {
+        const twin = kept.find(k => this.duplicates(al, k.al));
+        if (twin) twin.strong ||= strong; else kept.push({ al, strong });
+      }
+      for (const { al, strong } of kept) this.ghostRoute(al, strong);
     }
     // The routes and platforms in one copy each; an unchanged set uploads nothing.
     if (this.ghosts && this.frameTrack.length) this.ghosts.track(this.ghostClipPlanes).setChunks(this.frameTrackKey.join(','), this.frameTrack);

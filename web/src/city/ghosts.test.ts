@@ -140,6 +140,23 @@ describe('Ghost underground classification', () => {
     expect(d.some(p => Math.abs(p.z) < 5 && p.x > 500)).toBe(true);
   });
 
+  it('draws one copy of a tunnel two routes share (Red and Gold downtown, 4 m apart)', () => {
+    const edges = Array.from({ length: 4 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+    const twin = { line: new Line([[-600, 4], [600, 4]]), elev: intoTunnel.elev, openToSky: intoTunnel.openToSky };
+    const count = (both: boolean) => {
+      const trains = new CityTrains([intoTunnel, twin], manifest, bounds, new Map([['blue', '#0075b2'], ['gold', '#d4a017']]), edges);
+      const ghosts = new CityGhosts();
+      trains.ghosts = ghosts;
+      trains.eye.set(300, 400, 300);
+      const gold = { ...train('g', 250, 4), routeId: 'gold', lat: -4 / M };
+      ghosts.begin(); trains.update(both ? [train('t', 200, 4), gold] : [train('t', 200, 4)], 0); ghosts.end();
+      return { dashes: ghosts.track(edges).n, routes: trains.ghostedRoutes.size };
+    };
+    const one = count(false), two = count(true);
+    expect(two.routes).toBe(2);
+    expect(two.dashes).toBe(one.dashes);
+  });
+
   it('moves the route when its track is replaced, the camera still', () => {
     const { trains, run, ghosts, edges } = setup();
     const ys = () => { const b = ghosts.track(edges); return Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).y; }); };
