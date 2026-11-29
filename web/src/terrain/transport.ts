@@ -1233,7 +1233,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (d <= sa + sb + 0.2) { if (rows.length) break; continue; }
         const ux = (b0[0] - a0[0]) / d, uz = (b0[1] - a0[1]) / d;
         const a: P2 = [a0[0] + ux * sa, a0[1] + uz * sa], b: P2 = [b0[0] - ux * sb, b0[1] - uz * sb];
-        const ya = level(g, a), yb = level(g, b);
+        // Each side sits at its own deck's drawn tread (0.3 m inside its shoulder), so the wedge
+        // meets both decks however zone following moved them; the surveyed level is the fallback.
+        const drawn = (r: Ribbon, p: P2) => { for (const q of deckRuns.get(r) ?? []) { const y = deckAt(p[0], p[1], q); if (y !== null) return y + sceneZero - DECK_LIFT; } return null; };
+        const ya = drawn(g.left, [a[0] - ux * 0.3, a[1] - uz * 0.3]) ?? level(g, a), yb = drawn(g.right, [b[0] + ux * 0.3, b[1] + uz * 0.3]) ?? level(g, b);
         if (ya === null || yb === null) { rows.length = 0; break; }
         rows.push([[a[0], ya - sceneZero + DECK_LIFT, a[1]], [b[0], yb - sceneZero + DECK_LIFT, b[1]]]);
       }
