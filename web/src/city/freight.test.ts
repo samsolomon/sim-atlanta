@@ -209,6 +209,9 @@ it('ghosts the units under a cover in rust, on a line meeting both drawn ends, c
   expect(freight.ghostCars).toBeGreaterThan(3);
   const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
   expect(b.n).toBe(freight.ghostCars);
+  // Alternate cars alternate codes (24, 27): the ink outlines each break between cars.
+  const codes = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+  expect(new Set(codes)).toEqual(new Set([GHOST.freight, GHOST.freightAlt]));
   const clips = b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
   let clipped = 0;
   for (let i = 0; i < b.n; i++) {
@@ -220,14 +223,15 @@ it('ghosts the units under a cover in rust, on a line meeting both drawn ends, c
   }
   // Only the car astride the 100 m mouth is clipped (the head at 250 m hasn't reached 350 m).
   expect(clipped).toBe(1);
-  // The cover's track as dashes in the route track batch, code 25, every 10 m along the gap on the tread.
+  // The cover's track as dashes in the route track batch, code 25, every 10 m along the gap on the tread,
+  // ahead of the train only (the head is at 250 m): under it they would fill its car breaks.
   const t = ghosts.track(edges);
-  expect(t.n).toBe(25);
+  expect(t.n).toBe(10);
   for (let i = 0; i < t.n; i++) {
     expect(Math.round((t.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE)).toBe(GHOST.freightTrack);
     const m = new THREE.Matrix4(); t.mesh.getMatrixAt(i, m);
     const p = new THREE.Vector3().setFromMatrixPosition(m);
-    expect(p.x).toBeGreaterThan(100); expect(p.x).toBeLessThan(350);
+    expect(p.x).toBeGreaterThan(250); expect(p.x).toBeLessThan(350);
     expect(p.y).toBeCloseTo(p.x * 0.02, 2);
   }
   // No ghosts without a CityGhosts.

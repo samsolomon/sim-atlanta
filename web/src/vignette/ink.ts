@@ -144,10 +144,11 @@ export function inkShader() {
           float g0 = ghostLevel(col.a);
           if (g0 > 0.0 && !(g0 < 3.5 && uGhostSelfCount > 0 && ghostSelf(vUv))) {
             // 24 freight, 26 intercity under cover: a shallow rail ghost in their service colour.
-            float cover = abs(g0 - 24.0) < 0.5 || abs(g0 - 26.0) < 0.5 ? 1.0 : 0.0;
+            // 24 and 27 freight (alternate cars, so each car's break is inked), 26 intercity.
+            float cover = abs(g0 - 24.0) < 0.5 || abs(g0 - 26.0) < 0.5 || abs(g0 - 27.0) < 0.5 ? 1.0 : 0.0;
             // 25: freight's track dashes under its cover, drawn like route track in rust.
             float ftrack = abs(g0 - 25.0) < 0.5 ? 1.0 : 0.0;
-            vec3 fill = g0 < 3.5 ? uGhostXray : cover + ftrack > 0.5 ? (g0 < 25.5 ? uGhostFreight : uGhostIntercity) : uGhostRail;
+            vec3 fill = g0 < 3.5 ? uGhostXray : cover + ftrack > 0.5 ? (abs(g0 - 26.0) < 0.5 ? uGhostIntercity : uGhostFreight) : uGhostRail;
             // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
             // platform 9 + 2d by depth class d; 48–55 route track by distance.
             float d = floor((g0 - 8.0) / 2.0), platform = mod(g0, 2.0);

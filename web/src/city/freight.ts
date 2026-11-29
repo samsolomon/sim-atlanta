@@ -251,7 +251,7 @@ export class CityFreight {
   /** Units in a gap between drawn sections, or astride one's end: their hidden part, in rust. */
   private placeGhosts(units: ReturnType<CityFreight['at']>['units'], dir: 1 | -1) {
     const gaps = this.gaps, shown = new Set<number>();
-    units.forEach(({ unit, length, center }) => {
+    units.forEach(({ unit, length, center }, i) => {
       const lo = center - length / 2, hi = center + length / 2;
       const gi = gaps.findIndex(g => hi > g.s0 && lo < g.s1);
       if (gi < 0) return;
@@ -271,13 +271,19 @@ export class CityFreight {
       const batch = proxy
         ? this.ghosts!.batch('freight proxy', () => PROXY, this.edges, MAX_UNITS)
         : this.ghosts!.batch(`freight ${unit.kind}`, () => freightGeometry(unit.kind, { low: false, leadFront: true }), this.edges, MAX_UNITS);
-      if (batch.add(this.ghostMatrix, GHOST.freight, clip)) this.ghostCars++;
+      // Alternate cars take the alternate code: the ink outlines where the code changes, each car's break.
+      if (batch.add(this.ghostMatrix, i % 2 ? GHOST.freightAlt : GHOST.freight, clip)) this.ghostCars++;
       shown.add(gi);
     });
-    // Each cover a ghost is under gets its track as dashes (code 25 in the route track's batch).
+    // Each cover a ghost is under gets its track as dashes (code 25 in the route track's batch), ahead
+    // of and behind the train only: under it they would fill the breaks between its cars.
+    const head = units[0], tail = units[units.length - 1];
+    const lo = head && tail ? Math.min(head.center - head.length / 2, tail.center - tail.length / 2) - 2 : Infinity;
+    const hi = head && tail ? Math.max(head.center + head.length / 2, tail.center + tail.length / 2) + 2 : -Infinity;
     for (const gi of shown) {
       const g = gaps[gi], track = this.ghosts!.track(this.edges);
       for (let s = g.s0 + DASH.pitch / 2; s < g.s1; s += DASH.pitch) {
+        if (s > lo && s < hi) continue;
         if (!this.treadAt(s, this.ghostNose) || !this.treadAt(Math.min(g.s1, s + 1), this.ghostTail)) continue;
         this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
         this.ghostScale.set(1, 1, DASH.length);
