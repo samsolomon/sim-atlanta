@@ -135,21 +135,39 @@ still drawn white. It reconstructs that surface from depth through the inverse v
 against at most 16 area rectangles. This costs no program and no extra pass, and runs only after dark.
 Lines on coloured areas stay dark.
 
-## The far boxes and the >15 km view
+## White as the far form (Low, option B)
 
-The two are never drawn together. Loaded areas keep their coloured far boxes beyond 15 km, as before. A
-loaded area's placeholder is hidden once its dissolve ends, at every distance. An area not loaded draws white
-at every distance.
+Sam's decision (2026-11-28, "option B"): on Low, a loaded area's far form is its white study model, not
+coloured far-board boxes. Code: `city/far-board.ts` (`setWhiteFar`), `terrain/model.ts` (`FarForm`,
+`setFarForm`, `buildFarBoxes`), `placeholder.ts` (`far`, `canFar`, `addArea`, `areaFromBoxes`) and `city.ts`.
 
-The >15 km view (the full-board frame is about 22 km) therefore changes only while areas load or after one
-fails: those areas are white instead of bare table (`04-full-board-mid-load.jpg`). Fully loaded, it is unchanged.
-
-The placeholder geometry stays resident for loaded areas too, so unload can show it with no work. That
-2.89 MB is held beside the far boxes, which cost about 9 MB.
-
-The other choice is to make the placeholder the far form of loaded areas too: drop the far boxes and save
-about 9 MB of Low geometry. The cost is that the >15 km view of a loaded board turns white and loses #613's lit
-windows at night. That is Sam's call; it isn't built.
+- **What goes white.** Beyond `FAR_BUILDINGS_M` (15 km), an area's generic buildings and houses draw as its
+  white masses. The draw range runs `[groundEnd, genericEnd)`: masses only, with no paper ground or skirt,
+  because the area's real ground, roads, rail and trees are loaded. Landmarks keep their own far forms (the
+  landmark batch's far versions), in colour. Sam knows them by silhouette and colour.
+- **The file.** The bake now writes each area's generic masses first and its landmark masses last, each
+  shuffled on its own, and stores the landmark count in the header (`landmarks`). White turns on only once
+  the file has arrived with counts for every area. Areas built before then keep coloured far boxes for the
+  session, and so does every area if the file fails or is old.
+- **Freed, not hidden.** Coloured far boxes are never fitted or meshed for mosaic areas, and the per-building
+  box fit (about a third of a generic building build) is skipped. That frees the far meshes' 8.8 MB of Low
+  geometry at the default view (9.4 MB with R16).
+- **Downtown** isn't in the file, because it's built before any frame. After ready, it fits its boxes a few ms
+  a frame (`buildFarBoxes`, the old deferred path), and City builds its white masses from them at runtime
+  (`areaFromBoxes`, 0.35 MB). Until then downtown draws near at far range, as it did before.
+- **The switch.** It uses the placeholder's stipple and the same 1 s ease. Going out, the white dissolves in
+  over the coloured buildings (the polygon offset lets white win), and they hide only once it covers them.
+  Coming in, the buildings show first and the white dissolves out. A reversal part-way starts from the range
+  drawn now. At mount, an area that is already far goes straight from whole to far: the ground, skirt and
+  landmark masses leave together while the generic masses stay. There is never a frame with neither form.
+- **Night.** The same lifted blue as the loading placeholder. The far boxes' lit windows (#613) are gone,
+  and landmark lights stay. Cream ink applies inside far-white areas, as it does in loading ones (`rects`).
+  At 15 km and beyond, ink lines are under a pixel, so landmark lines turning cream there doesn't read.
+- **Where it shows.** The phone's default open view frames the full board, at 21–25 km on the A16, so every
+  area is far there. Option B changes the phone's default look, not only zoom-out. Every view closer than
+  15 km is unchanged.
+- **Off.** `?perf&whitefar=off` keeps the coloured boxes (the A/B side). With `?perf&placeholder=off` there
+  is no white, so the boxes stay as well.
 
 ## Streaming hooks
 
@@ -175,6 +193,7 @@ tells the visitor why.
 | `?perf&placeholder=flat` | any build | Shared vertices, flat shading: 1.41 MB instead of 2.89, one more program |
 | `?placeholderhold` | dev only | Load no area past downtown, to review the placeholder |
 | `?placeholderfade=0.3` or `=brookwood-station:0.3` | dev only | Hold dissolves at that progress, for stills |
+| `?perf&whitefar=off` | any build | Coloured far boxes instead of the white far form (Low), for A/B runs |
 | `PERF_QUERY='&placeholder=off' pnpm test:perf` | script | Same-build A/B |
 
 ## Deploy

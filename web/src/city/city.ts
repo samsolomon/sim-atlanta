@@ -48,7 +48,7 @@ import { World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { inConnectorLanes } from '../terrain/connector-paint';
-import { createDowntownTerrain, takeGroundLodChange } from '../terrain/model';
+import { createDowntownTerrain, takeGroundLodChange, type FarForm } from '../terrain/model';
 import { takeFarChange, updateFarForms } from '../terrain/far-form';
 import { underpassDrive } from './underpass-drive';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -180,7 +180,7 @@ const GLIDE_PER_60HZ_FRAME = 0.12;
 const WHITE_INK = (import.meta.env.DEV && Number(new URLSearchParams(location.search).get('whiteink'))) || 0.9;
 import { listenForTap, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
 import { Snow } from './snow';
-import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS } from './far-board';
+import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
@@ -385,6 +385,23 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return data && { m, data };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
+  // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
+  // loaded area's generic buildings and houses as its white masses beyond the far switch, and never
+  // builds the coloured far boxes. It turns on once the placeholder file has arrived with its
+  // landmark counts, for the areas built after that (usually all of them; the file decodes in a
+  // few ms). An area built before, or every area if the file fails, keeps coloured boxes.
+  setWhiteFar(false);
+  if (low) void placeholderLoad.then(p => { if (p && !cityDisposed && p.data.every(d => d.area.landmarks !== undefined)) setWhiteFar(true); });
+  /** The white far form of an area the placeholder can stand in for, or null. */
+  const farFormOf = (id: string): FarForm | null => !isWhiteFar() || !placeholder?.canFar(id) ? null : {
+    toFar: done => placeholder?.far(id, true, done),
+    toNear: () => placeholder?.far(id, false),
+  };
+  type FarFormArea = { setFarForm?: (form: FarForm | null) => void };
+  /** Settles once the placeholder has joined the scene, or is known not to (no file, disposed). */
+  let placeholderSettled: () => void = () => {};
+  const placeholderAttached = new Promise<void>(r => { placeholderSettled = r; });
+  void placeholderLoad.then(p => { if (!p) placeholderSettled(); });
   let cityDisposed = false;
   const markRects = new Float32Array(16 * 4);
   // With the south band, which draws the Capitol tunnel, downtown's edge of its north-east
@@ -1227,8 +1244,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let nightGeometries = -1;
   let nightFrames = 0;
   function addArea(area: NonNullable<typeof east>, id: string) {
-    // Its placeholder dissolves into it from the next frame, then hides.
+    // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
+    // switch, settles as its far form: the area's first update decides).
     placeholder?.reveal(id);
+    (area as FarFormArea).setFarForm?.(farFormOf(id));
     requestPrewarm();
     nightDirty = true;
     // A crown rooted inside the mosaic can overhang its outer edge. Interior joins stay open.
@@ -2607,7 +2626,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // shows, a few ms a frame, instead of holding up ready; until then its buildings draw as near.
   void (whiteModel?.revealed ?? Promise.resolve()).then(async () => {
     if (!terrain || options.signal?.aborted) return;
-    await terrain.buildFar();
+    // White as the far form: downtown isn't in the placeholder file (it's built before any frame),
+    // so its white masses come from its own far boxes, fitted now, a few ms a frame. Without the
+    // file it builds its coloured far boxes as before.
+    await placeholderAttached;
+    if (!isWhiteFar() || !placeholder) await terrain.buildFar();
+    else {
+      const boxes = await terrain.buildFarBoxes();
+      if (placeholder && boxes.length && !options.signal?.aborted && !cityDisposed) {
+        const m = await import('./placeholder');
+        const mesh = placeholder.addArea(m.areaFromBoxes('downtown', boxes, terrain.bounds));
+        if (freezeOn) freezeStatic(mesh);
+        terrain.setFarForm(farFormOf('downtown'));
+      }
+    }
     if (!options.signal?.aborted) perf.phase('city:far-boards');
   });
   // Compile what City may show later (weather, dusk and night lights, culled areas) a little at a
@@ -2671,7 +2703,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The placeholder joins before the first frame when its file is in (it loads beside the board's
   // build), so the opening's white still holds it.
   const attachPlaceholder = (loaded: Awaited<typeof placeholderLoad>, late: boolean) => {
-    if (!loaded || options.signal?.aborted || cityDisposed) return;
+    if (!loaded || options.signal?.aborted || cityDisposed) { placeholderSettled(); return; }
     const p = placeholder = loaded.m.createPlaceholder(loaded.data, {
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       // A dissolve that ends (or an area shown again) changes what casts shadows: redraw Low's
@@ -2683,9 +2715,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // White stands in only for an area this board will load; the square alone never loads Midtown.
     // A file that arrives after the first frame dissolves in rather than popping.
     for (const id of p.ids) if (mosaic!.areas.has(id as never) || !mosaic!.loads(id)) p.hide(id); else if (late) p.appear(id); else p.show(id);
+    // Areas that mounted before the file arrived take their white far form now.
+    for (const [id, area] of new Map<string, unknown>([...mosaic!.areas, ...mosaic!.patches])) (area as FarFormArea).setFarForm?.(farFormOf(id));
     scene.add(p.group);
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
+    placeholderSettled();
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
