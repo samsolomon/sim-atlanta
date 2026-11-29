@@ -46,7 +46,7 @@ try {
   await send('Runtime.enable');
   if (q === 'low') await send('Emulation.setDeviceMetricsOverride', { width: 411, height: 891, deviceScaleFactor: 2.625, mobile: true });
   else await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
-  await send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=${start}&perf=1` });
+  await send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=${start}&perf=1${process.env.PERF_QUERY ?? ''}` });
   // Ready, then quiet: no sliced area build under way and no load phase for 5 s (every area
   // mounted), with the ?perf hooks installed.
   // A loaded Studio can take minutes; wait up to 8, and say what was missing if it never got there.

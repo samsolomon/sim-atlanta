@@ -152,7 +152,7 @@ describe('shadow-depth prewarm', () => {
     const real = new THREE.WebGLRenderTarget(2048, 2048);
     sun.shadow.map = real;
     scene.add(sun);
-    const shared = new THREE.MeshLambertMaterial();
+    const shared = new THREE.MeshBasicMaterial();
     const a = mesh(shared), b = mesh(shared), c = mesh(), receiver = mesh();
     for (const m of [a, b, c]) m.castShadow = true;
     // A night-only caster: hidden now, cast later.
@@ -179,5 +179,51 @@ describe('shadow-depth prewarm', () => {
     // Done: a rescan finds nothing new.
     p.scan();
     expect(p.pending).toBe(0);
+  });
+
+  it('leaves the real map paired with the shadow matrices it was drawn with', () => {
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    sun.shadow.map = new THREE.WebGLRenderTarget(2048, 2048);
+    sun.shadow.matrix.makeTranslation(1, 2, 3);
+    sun.shadow.camera.position.set(5, 6, 7);
+    scene.add(sun);
+    const caster = mesh();
+    caster.castShadow = true;
+    scene.add(caster);
+    const r = shadowRenderer();
+    // The real shadow pass recomputes the matrices from the light (here: anything else).
+    const render = r.renderer.render.bind(r.renderer);
+    (r.renderer as unknown as { render: typeof render }).render = (sc, cam) => {
+      if (r.shadowMap.needsUpdate) { sun.shadow.matrix.identity(); sun.shadow.camera.position.set(0, 0, 0); }
+      render(sc, cam);
+    };
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    while (p.step(8));
+    expect(r.renders.some(x => x.shadow)).toBe(true);
+    expect(sun.shadow.matrix.equals(new THREE.Matrix4().makeTranslation(1, 2, 3))).toBe(true);
+    expect(sun.shadow.camera.position.toArray()).toEqual([5, 6, 7]);
+  });
+
+  it('tells instanced casters with instance colours from those without', () => {
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    sun.shadow.map = new THREE.WebGLRenderTarget(16, 16);
+    scene.add(sun);
+    const shared = new THREE.MeshBasicMaterial();
+    const plain = new THREE.InstancedMesh(new THREE.BufferGeometry(), shared, 2);
+    const tinted = new THREE.InstancedMesh(new THREE.BufferGeometry(), shared, 2);
+    tinted.setColorAt(0, new THREE.Color('red'));
+    for (const m of [plain, tinted]) { m.castShadow = true; scene.add(m); }
+    const r = shadowRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    while (p.step(8));
+    const drawnWithShadow = r.renders.filter(x => x.shadow).flatMap(x => x.drew);
+    expect(drawnWithShadow).toContain(plain);
+    expect(drawnWithShadow).toContain(tinted);
   });
 });

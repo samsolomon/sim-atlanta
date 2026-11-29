@@ -60,7 +60,8 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
    * per material), and how its geometry is drawn. */
   const depthKey = (o: Drawable) => {
     const m = o as THREE.Mesh & { isInstancedMesh?: boolean; isBatchedMesh?: boolean; isSkinnedMesh?: boolean; customDepthMaterial?: THREE.Material };
-    return `${materials(o).map(x => x.uuid).join('+')}|${m.customDepthMaterial?.uuid ?? ''}|${m.isInstancedMesh ? 'i' : ''}${m.isBatchedMesh ? 'b' : ''}${m.isSkinnedMesh ? 's' : ''}${m.morphTargetInfluences?.length ? 'm' : ''}`;
+    const inst = m as THREE.InstancedMesh;
+    return `${materials(o).map(x => x.uuid).join('+')}|${m.customDepthMaterial?.uuid ?? ''}|${m.isInstancedMesh ? 'i' : ''}${m.isInstancedMesh && inst.instanceColor ? 'c' : ''}${m.isBatchedMesh ? 'b' : ''}${m.isSkinnedMesh ? 's' : ''}${m.morphTargetInfluences?.length ? 'm' : ''}`;
   };
   /** A 4x4 stand-in per light's shadow map, of the same kind, for the depth draws. */
   const scratchMaps = new Map<THREE.Light, THREE.WebGLRenderTarget>();
@@ -92,7 +93,17 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         let scratch = scratchMaps.get(light);
         if (!scratch) { scratch = map.clone(); scratch.setSize(4, 4); scratchMaps.set(light, scratch); }
         light.shadow.map = scratch;
-        restore.push(() => { light.shadow.map = map; });
+        // The pass recomputes the shadow's matrices from the light as it is now; the real map was
+        // drawn with the ones it has, which must stay paired with it.
+        const shadow = light.shadow, cam = shadow.camera;
+        const matrix = shadow.matrix.clone(), position = cam.position.clone(), quaternion = cam.quaternion.clone();
+        const world = cam.matrixWorld.clone(), inverse = cam.matrixWorldInverse.clone();
+        restore.push(() => {
+          shadow.map = map;
+          shadow.matrix.copy(matrix);
+          cam.position.copy(position); cam.quaternion.copy(quaternion);
+          cam.matrixWorld.copy(world); cam.matrixWorldInverse.copy(inverse);
+        });
       });
     }
     // Lights must be on the scratch layer too, or the programs compile for an unlit scene.
