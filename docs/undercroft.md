@@ -83,6 +83,40 @@ So covered rail shows as a tunnel, with one primitive (`web/src/city/covered-spa
 
 Everything draws into the transport's structural mesh, so it adds no new draw call or program.
 
+### Georgia International Plaza raised over the span (option 3, Sam, 2026-11-29)
+
+Sam's call on the NS lid block over the low plaza lawn: raise the plaza itself. City now does
+the following:
+
+- **Plaza.** The mapped plaza (OSM `leisure=park`) is drawn as a graded fill at the NS lid's
+  deck height (bed + 8.2 m). It is carried north over Andrew Young International Blvd, so the road
+  crosses the span on the plaza deck. Scenery placed after the fill sits on top of it: the paths
+  painted on the ground, the trees, the lamps and the kiosks.
+- **Edges.** The fill banks back to the ground over 5 m inside its edges, so the fill edge shows
+  no spikes, and retaining faces stand at the edges. The west edge, where the garage level under
+  the plaza is open, is a dark band with flat column shapes.
+- **Andrew Young.** A graded ramp carries the road back down east to the arena side. A deck over
+  a covered run now clears the run's bed, not the ground over it, so road bridges over covered
+  spans sit at deck level.
+- **Lid.** The NS lid gives way to the plaza and the ramp. Its south end stops at the Centennial
+  Olympic Park Dr bridge, which passes over the portal.
+- **Not raised.** Andrew Young's west end turns south along the stadium, 14 m past the plaza, on
+  the low drawn ground. The real deck there is the mapped `man_made=bridge` area (OSM
+  1451785509, x −784…−206, z −428…−28), most of which the bare-earth DEM also lost. Raising that
+  is a separate job.
+
+### SEC District (GWCC/CNN Center) MARTA station
+
+- **Fully covered in the scene.** City treats the Blue/Green line from the Ted Turner Dr trench
+  portal through SEC District to Northside Dr as covered (OSM 702268368 `tunnel=yes`, layer −3,
+  data-model.md 2026-11-21). It cuts no slot there, and the plaza fill doesn't touch it.
+- **Platform.** OSM 1034650217 (`railway=platform`, layer −3), the scene's `platform` ground
+  polygon, spans x −658 … −471, z −281 … −234 (centre about (−565, −258)).
+  - It lies under the Red Deck stretch of the NS lid and the Centennial Olympic Park Dr bridge,
+    beneath the NS tracks.
+  - City's MARTA profile puts layer −3 at about −22 m, some 12 m below the NS bed (−10 m there).
+  - That is the position for the ghost platforms.
+
 ### Estimated, not measured
 
 | Value | City | Basis |

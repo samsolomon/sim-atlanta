@@ -4388,3 +4388,12 @@ Sam reviewed the undercroft the same evening. He liked the CSX train vanishing i
 - **Columns** are gone.
 
 The surprise was the slot cut for each recess. Any building whose footprint the slot touched lost its foundation and silently disappeared, which is how a whole parking garage went missing. [Research and segments](undercroft.md)
+
+### 2026-11-29 · The plaza goes back on its deck
+
+Sam settled the covered-rail lid at Georgia International Plaza: raise the plaza instead of standing a slab on its lawn. The bare-earth survey had stripped out the parking garage the plaza sits on, so City drew the lawn several metres below the tracks it really covers. Now the plaza is a graded fill at deck height. Its paths, trees, lamps and kiosks ride up with it, because they are placed after the ground is shaped.
+- **Edges:** the plaza banks back to the ground just inside its edge, so the edge no longer shows a saw-tooth of grass spikes, and retaining faces stand along it.
+- **Andrew Young International Blvd:** it now crosses the rail on the plaza deck and ramps down to the arena.
+- **Bridges:** decks over covered track now clear the track's bed instead of the ground drawn above it.
+
+The surprise was how far the missing deck reaches. The road's west end and the stadium apron sit on the same lost structure, which is next on the list. [Notes](undercroft.md)
