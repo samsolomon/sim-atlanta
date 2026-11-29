@@ -1,3 +1,4 @@
+import { railApproachYields } from '../terrain/rail-structures';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { joinGroundMaps } from './north-seam-texture';
@@ -786,7 +787,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
         const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: landmarkDeck?.yields, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : [])], deferFarBoxes: true });
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : [])], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;

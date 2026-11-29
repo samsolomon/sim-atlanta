@@ -14,6 +14,7 @@ import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
 import { PAL } from '../vignette/world';
+import { drawRailDeck, railDeck, railStructures, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { connectorLanesAt, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
@@ -573,6 +574,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   /** Branch ribbons whose zone climbs away (no zone following); the gore wedge uses their own level. */
   const climbingRibbons = new Set<Ribbon>();
+  // Rail viaducts (Sam, 2026-11-29): the tracks on one structure ride one surface (scene y) and
+  // share one deck, drawn after the tracks; a lone track keeps its own deck.
+  const railDecks: { st: RailStructure<TransportRun>; surface: (x: number, z: number) => number }[] = [];
+  for (const st of railStructures(data.rail)) {
+    // Levels read off the board's own ground, as the approach fills were (city.ts).
+    const deck = railDeck(st, data.rail, (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
+    // The freight corridor's schematic bank grade (freightGrade) lifts every freight track: the
+    // deck carries the same lift, so it stays under its tracks.
+    if (deck) railDecks.push({ st, surface: (x, z) => freightGrade(x, z, deck.surface(x, z)) });
+  }
+  const railDeckOf = new Map(railDecks.flatMap(d => d.st.runs.map(r => [r, d.surface] as const)));
   /** The structures drawn so far, read as a position attribute (tread triangles of decks already drawn). */
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
@@ -582,6 +594,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const line = new Line(run.pts);
     if (!line.length) return;
     const bridge = run.kind === 'bridge';
+    const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
     const onEdge = ([x, z]: P2) => x === bounds.minX || x === bounds.maxX || z === bounds.minZ || z === bounds.maxZ;
     const start = run.pts[0], end = run.pts[run.pts.length - 1];
     // An unsurveyed deck that meets another unsurveyed deck has no support there and
@@ -1051,9 +1064,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const [px,pz]=lateral(s,(offset+sh)*taper(s));
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
-          let y = bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
+          let y = shared ? shared(x, z) : bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
           if (y === null) break;
-          if (profile) {
+          if (shared) {
+            // The structure's surface already meets each track end's own height.
+          } else if (profile) {
             const vertex = line.vertexAt(s);
             const index = Math.min(Math.floor(vertex), profile.length - 2);
             y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
@@ -1079,7 +1094,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           if (inferred.size && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
-          if (textured) y = freightGrade(x, z, y);
+          if (textured && !shared) y = freightGrade(x, z, y);
           section.push([x, y + lift, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
@@ -1176,7 +1191,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
 
     if (use === 'freight') {
-      strip(2.1, -2.1, 0.13, '#ffffff', bridge ? 0.85 : 0, true);
+      strip(2.1, -2.1, 0.13, '#ffffff', bridge && !shared ? 0.85 : 0, true);
     } else if (use === 'tram') {
       for (const offset of [-0.7175, 0.7175]) {
         strip(offset + .12, offset - .12, .06, '#534e48');
@@ -1387,6 +1402,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     yield 'transport bridge ' + road.cls;
   }
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
+  for (const { st, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, surface, PAL.concrete, PAL.concreteDark);
   // Elevated gores (Sam's A5; road kit primitive 5): where a merge or diverge between two decks
   // parts, the wedge up to a lane apart is deck, at the two decks' surveyed levels, with chevrons.
   {

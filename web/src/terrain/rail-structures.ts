@@ -9,6 +9,7 @@
  * This module holds the plan geometry and the lint; terrain/transport.ts draws them.
  */
 import type { P2 } from '../vignette/geom';
+import type { GroundYield } from './surface-build';
 
 type Run = { kind: string; cls: string; pts: P2[]; replaced?: boolean };
 
@@ -103,11 +104,12 @@ export function deckOutline(st: RailStructure, stepM = 2) {
 }
 
 /**
- * Lint (like lint:roads): where two tracks of one structure come within `nearM` of each other, their
- * drawn heights must agree. Returns every step over `toleranceM`, worst first.
+ * Lint (like lint:roads): where two tracks of one structure run within `nearM` of each other (side
+ * by side on adjacent deck, or converging at a switch), their drawn heights must agree, compared
+ * across the gap. Returns every step over `toleranceM`, worst first.
  */
 export function railDeckSteps<R extends Run>(structures: readonly RailStructure<R>[], heightOf: (run: R, x: number, z: number) => number | null,
-  nearM = 1, toleranceM = 0.05) {
+  nearM = 2 * (TRACK_HALF_M + DECK_MARGIN_M) - 0.5, toleranceM = 0.05) {
   const steps: { at: P2; step: number }[] = [];
   for (const st of structures) for (let i = 0; i < st.runs.length; i++) for (let j = i + 1; j < st.runs.length; j++) {
     const a = st.runs[i], b = st.runs[j];
@@ -124,4 +126,151 @@ export function railDeckSteps<R extends Run>(structures: readonly RailStructure<
     }
   }
   return steps.sort((u, v) => v.step - u.step);
+}
+
+/** How far out along a track's approach the shelf level is read, metres from the bridge end. */
+const SHELF_M: readonly [number, number] = [10, 20];
+/** An approach fill runs out to where the ground is within this of the deck, at most FILL_MAX_M. */
+const FILL_TOLERANCE_M = 0.3, FILL_MAX_M = 30, FILL_HALF_M = 3.2;
+/** The steepest grade a deck takes between its two shelf levels (main lines: 1-2%). */
+const MAX_GRADE = 0.03;
+
+type Ground = (x: number, z: number) => number | null;
+
+/** Points every `step` metres along a polyline from its `from` end, out to `length`. */
+function walkFrom(pts: readonly P2[], fromStart: boolean, length: number, step: number) {
+  const line = fromStart ? pts : [...pts].reverse();
+  const out: { d: number; p: P2 }[] = [];
+  let d = 0;
+  for (let i = 1; i < line.length && d <= length; i++) {
+    const a = line[i - 1], b = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let t = out.length ? Math.ceil(d / step) * step - d : 0; t <= l && d + t <= length; t += step)
+      out.push({ d: d + t, p: [a[0] + (b[0] - a[0]) * t / (l || 1), a[1] + (b[1] - a[1]) * t / (l || 1)] });
+    d += l;
+  }
+  return out;
+}
+
+export interface RailDeck {
+  /** Scene y of the deck's top (the track's bed) at (x, z). */
+  surface: (x: number, z: number) => number;
+  /** The level at each end, scene y. */
+  levels: [number, number];
+  /** Graded fills under the approaches, where the bridge ends short of the shelf. */
+  fills: { ring: P2[]; level: number }[];
+}
+
+/**
+ * The structure's one deck (Sam, 2026-11-29). A viaduct deck is level across: the old per-track
+ * grades took each track's end height from the bare-earth DEM, and where OSM's bridge ends land on
+ * the skewed slope of the cut those heights differed by up to 5 m side by side.
+ *
+ * Each end's level is read where the tracks really are, on their approaches 10-20 m beyond the
+ * bridge ends (the median over every track ending there). The deck runs straight between the two
+ * levels. Where a track's bridge end stands over lower ground, its approach is filled to the level.
+ */
+export function railDeck(st: RailStructure, rail: readonly Run[], ground: Ground): RailDeck | null {
+  const mid = (st.s0 + st.s1) / 2;
+  const samples: number[][] = [[], []], own: number[][] = [[], []];
+  const ends: { p: P2; side: 0 | 1; approach: readonly P2[]; fromStart: boolean }[] = [];
+  for (const run of st.runs) for (const first of [true, false]) {
+    const p = first ? run.pts[0] : run.pts[run.pts.length - 1];
+    const side = along(st, ...p) < mid ? 0 : 1;
+    // The approach: a ground track joining this end, else the axis carried outward.
+    const next = rail.find(r => r.kind !== 'bridge' && r.pts.length > 1 && [r.pts[0], r.pts[r.pts.length - 1]].some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5));
+    let approach: readonly P2[], fromStart = true;
+    if (next) { approach = next.pts; fromStart = Math.hypot(next.pts[0][0] - p[0], next.pts[0][1] - p[1]) < 0.5; }
+    else { const k = side ? 1 : -1; approach = [p, [p[0] + st.dx * k * 40, p[1] + st.dz * k * 40]]; }
+    ends.push({ p, side, approach, fromStart });
+    const at = ground(...p);
+    if (at !== null && Number.isFinite(at)) own[side].push(at);
+    for (const { d, p: q } of walkFrom(approach, fromStart, SHELF_M[1], 2)) if (d >= SHELF_M[0]) {
+      const y = ground(...q);
+      if (y !== null && Number.isFinite(y)) samples[side].push(y);
+    }
+  }
+  const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+  const pair = (v: number[][]): [number, number] | null => {
+    const a = median(v[0]), b = median(v[1]);
+    return a === null && b === null ? null : [a ?? b!, b ?? a!];
+  };
+  // A shelf that would set the deck on a grade no railway takes is a slope in the DEM, not the
+  // approach: then the deck runs between its own ends' heights (still level across), unfilled.
+  const shelf = pair(samples), bare = pair(own);
+  const plausible = shelf && Math.abs(shelf[1] - shelf[0]) <= MAX_GRADE * Math.max(st.s1 - st.s0, 1);
+  const levels = plausible ? shelf : bare;
+  if (!levels) return null;
+  const surface = (x: number, z: number) => {
+    const t = Math.max(0, Math.min(1, (along(st, x, z) - st.s0) / ((st.s1 - st.s0) || 1)));
+    return levels[0] + (levels[1] - levels[0]) * t;
+  };
+  const fills: RailDeck['fills'] = [];
+  if (plausible) for (const e of ends) {
+    const level = surface(...e.p);
+    const walk = walkFrom(e.approach, e.fromStart, FILL_MAX_M, 1);
+    const low = walk.filter(({ p }) => { const y = ground(...p); return y !== null && y < level - FILL_TOLERANCE_M; });
+    if (!low.length) continue;
+    // Out to the last low point, then a metre more so the fill ends on the shelf.
+    const reach = Math.min(FILL_MAX_M, low[low.length - 1].d + 1);
+    const path = walk.filter(w => w.d <= reach).map(w => w.p);
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1], path[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / l * FILL_HALF_M, nz = (b[0] - a[0]) / l * FILL_HALF_M;
+      // Each piece overlaps the next by half a metre so the fills join without a crack.
+      const ex = (b[0] - a[0]) / l * 0.5, ez = (b[1] - a[1]) / l * 0.5;
+      fills.push({ level, ring: [[a[0] + nx - ex, a[1] + nz - ez], [b[0] + nx + ex, b[1] + nz + ez], [b[0] - nx + ex, b[1] - nz + ez], [a[0] - nx - ex, a[1] - nz - ez]] });
+    }
+  }
+  return { surface, levels, fills };
+}
+
+/** The deck slab: its top just under the track (drawn 0.13 m over the surface), its depth, parapets. */
+const SLAB_TOP_M = 0.08, SLAB_DEPTH_M = 0.85, PARAPET_M = 0.9, PARAPET_THICK_M = 0.3;
+
+type Quad = (a: number[], b: number[], c: number[], d: number[], color: string) => void;
+
+/**
+ * Draws a structure's one deck: the outline's top, its two fascias and underside, and a parapet
+ * along each edge, all on the shared surface (scene y). Colours: top `top`, everything else `side`.
+ */
+export function drawRailDeck(quad: Quad, st: RailStructure, surface: (x: number, z: number) => number, top: string, side: string) {
+  const rows = deckOutline(st);
+  const at = (s: number, c: number, lift: number) => {
+    const x = st.ox + st.dx * s - st.dz * c, z = st.oz + st.dz * s + st.dx * c;
+    return [x, surface(x, z) + lift, z];
+  };
+  // Outward directions: up, down, and across the axis toward -c (lo) and +c (hi).
+  const UP = [0, 1, 0], DOWN = [0, -1, 0], LO = [st.dz, 0, -st.dx], HI = [-st.dz, 0, st.dx];
+  /** A quad facing `want` (front faces wind counter-clockwise, seen from outside). */
+  const face = (a: number[], b: number[], c: number[], d: number[], want: number[], color: string) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0) quad(a, b, c, d, color); else quad(a, d, c, b, color);
+  };
+  const lift = (v: number[], dy: number) => [v[0], v[1] + dy, v[2]];
+  let quads = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const p = rows[i - 1], q = rows[i];
+    const [al, ar, bl, br] = [at(p.s, p.lo, SLAB_TOP_M), at(p.s, p.hi, SLAB_TOP_M), at(q.s, q.lo, SLAB_TOP_M), at(q.s, q.hi, SLAB_TOP_M)];
+    face(al, ar, br, bl, UP, top);
+    face(al, bl, lift(bl, -SLAB_DEPTH_M), lift(al, -SLAB_DEPTH_M), LO, side);
+    face(ar, br, lift(br, -SLAB_DEPTH_M), lift(ar, -SLAB_DEPTH_M), HI, side);
+    face(lift(al, -SLAB_DEPTH_M), lift(ar, -SLAB_DEPTH_M), lift(br, -SLAB_DEPTH_M), lift(bl, -SLAB_DEPTH_M), DOWN, side);
+    // Parapets: an outer face flush with the fascia, a top, and an inner face.
+    for (const [edge, inward, out] of [['lo', PARAPET_THICK_M, LO], ['hi', -PARAPET_THICK_M, HI]] as const) {
+      const o0 = at(p.s, p[edge], SLAB_TOP_M), o1 = at(q.s, q[edge], SLAB_TOP_M);
+      const i0 = at(p.s, p[edge] + inward, SLAB_TOP_M), i1 = at(q.s, q[edge] + inward, SLAB_TOP_M);
+      face(o0, o1, lift(o1, PARAPET_M), lift(o0, PARAPET_M), out, side);
+      face(lift(o0, PARAPET_M), lift(o1, PARAPET_M), lift(i1, PARAPET_M), lift(i0, PARAPET_M), UP, side);
+      face(i0, i1, lift(i1, PARAPET_M), lift(i0, PARAPET_M), out.map(c => -c), side);
+    }
+    quads += 10;
+  }
+  return quads;
+}
+
+/** Every rail viaduct's approach fills, as graded ground yields (applied before the ground is drawn). */
+export function railApproachYields(rail: readonly Run[], ground: Ground): GroundYield[] {
+  return railStructures(rail).flatMap(st => railDeck(st, rail, ground)?.fills ?? [])
+    .map(f => ({ grade: true, ring: f.ring, floor: () => f.level }));
 }
