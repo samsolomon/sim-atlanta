@@ -11,7 +11,9 @@
 import type { GroundManifest } from './grid';
 import fixture from '../city/fixtures/lost-deck-downtown.json';
 
-type Deck = { version: 1; board: string; gridSha256: string; stepM: number; rows: [number, number, number[]][] };
+/** A wall vertex: x, z, deck top and ground at the foot (scene y), and the unit normal to the low side. */
+type WallVertex = [number, number, number, number, number, number];
+type Deck = { version: 1; board: string; gridSha256: string; stepM: number; rows: [number, number, number[]][]; walls?: WallVertex[][] };
 const DECK = fixture as unknown as Deck;
 
 /** Raise the lost-deck nodes in place (absolute NAVD88 dm, like the grid). Returns the bytes. */
@@ -82,4 +84,69 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
     }
   }
   return { yields, walls };
+}
+
+/** Whether the fixture was made for this grid (it is applied, and its walls stand). */
+export const lostDeckApplies = (manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK) =>
+  deck.gridSha256 === manifest.sha256 && deck.stepM === manifest.stepM;
+
+/** How far either side of a deck-edge wall its yields reach: the deck graded flat to the wall top on
+ * one side, the ground cut to the wall foot on the other, so the wall stands on a clean step. */
+const WALL_BAND_M = 5;
+
+/**
+ * Retaining walls along the deck's edge (Sam, 2026-11-29): where the lidar shows a sheer edge with
+ * more than 6 m of drop, the deck ends at a wall, not a bank. The fixture holds each wall's line
+ * (a smooth contour of the deck's outline, every 2 m). Walls draw two-sided, a little above the deck.
+ */
+export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK) {
+  const yields: { grade?: boolean; ring: [number, number][]; floor: () => number }[] = [];
+  const walls: CutWall[] = [];
+  if (!lostDeckApplies(manifest, deck)) return { yields, walls };
+  for (const run of deck.walls ?? []) for (let i = 1; i < run.length; i++) {
+    const [ax, az, at, af, anx, anz] = run[i - 1], [bx, bz, bt, bf, bnx, bnz] = run[i];
+    const l = Math.hypot(anx + bnx, anz + bnz) || 1, nx = (anx + bnx) / l, nz = (anz + bnz) / l;
+    const top = Math.max(at, bt), foot = Math.min(af, bf);
+    if (top - foot < 1) continue;
+    const off = (x: number, z: number, d: number): [number, number] => [x + nx * d, z + nz * d];
+    yields.push({ grade: true, ring: [[ax, az], [bx, bz], off(bx, bz, -WALL_BAND_M), off(ax, az, -WALL_BAND_M)], floor: () => (at + bt) / 2 });
+    yields.push({ ring: [[ax, az], off(ax, az, WALL_BAND_M), off(bx, bz, WALL_BAND_M), [bx, bz]], floor: () => foot - 0.05 });
+    walls.push({ a: off(ax, az, 0.05), b: off(bx, bz, 0.05), bed: [af - 0.5, bf - 0.5], top: [at + 0.3, bt + 0.3] });
+  }
+  return { yields, walls };
+}
+
+type Pt = readonly [number, number];
+function crossAt(p: Pt, q: Pt, a: Pt, b: Pt) {
+  const r = [q[0] - p[0], q[1] - p[1]], s = [b[0] - a[0], b[1] - a[1]], d = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(d) < 1e-9) return null;
+  const t = ((a[0] - p[0]) * s[1] - (a[1] - p[1]) * s[0]) / d, u = ((a[0] - p[0]) * r[1] - (a[1] - p[1]) * r[0]) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+}
+
+/**
+ * At-grade roads split where they cross a deck-edge wall, a metre clear either side, so none drapes
+ * down the wall: the deck piece ends at the wall top and the lower piece starts at its foot (the
+ * service way off Andrew Young's west end, which OSM joins to the deck-level node).
+ */
+export function clipAtWalls<R extends { pts: [number, number][] }>(roads: readonly R[], deck: Deck = DECK, clearM = 1): R[] {
+  const lines = (deck.walls ?? []).flatMap(run => run.slice(1).map((v, i) => [[run[i][0], run[i][1]], [v[0], v[1]]] as [Pt, Pt]));
+  if (!lines.length) return [...roads];
+  const out: R[] = [];
+  for (const r of roads) {
+    let piece: [number, number][] = [r.pts[0]];
+    for (let i = 1; i < r.pts.length; i++) {
+      const p = r.pts[i - 1], q = r.pts[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const ts = lines.map(([a, b]) => crossAt(p, q, a, b)).filter((t): t is number => t !== null).sort((x, y) => x - y);
+      for (const t of ts) {
+        const t0 = Math.max(0, t - clearM / len), t1 = Math.min(1, t + clearM / len);
+        piece.push([p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0]);
+        if (piece.length > 1) out.push({ ...r, pts: piece });
+        piece = [[p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1]];
+      }
+      piece.push(q);
+    }
+    if (piece.length > 1) out.push({ ...r, pts: piece });
+  }
+  return out;
 }

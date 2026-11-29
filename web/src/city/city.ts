@@ -1,6 +1,6 @@
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { deckCutWalls, lostDeckGround, lostDeckNodeSet } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
@@ -327,6 +327,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
+      // No at-grade road drapes down one of its retaining walls.
+      if (lostDeckApplies(spec)) {
+        vd.roads = clipAtWalls(vd.roads);
+        vd.terrainTransport!.roads = [...vd.terrainTransport!.roads.filter(r => r.kind !== 'ground'), ...clipAtWalls(vd.terrainTransport!.roads.filter(r => r.kind === 'ground'))];
+      }
     } catch {
       options.signal?.throwIfAborted();
       // Older or partially refreshed caches can still render the legacy profiles.
@@ -799,6 +804,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
         cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
           (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)));
+        // The deck's retaining walls where its edge is sheer (terrain/lost-deck.ts), drawn like the cut walls.
+        const edgeWalls = lostDeckWalls(ground.manifest);
+        cutWalls = { yields: [...cutWalls.yields, ...edgeWalls.yields], walls: [...cutWalls.walls, ...edgeWalls.walls] };
         terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutWalls.yields], bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
@@ -932,7 +940,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => {
             coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low);
-            for (const w of cutWalls.walls) b.quad([w.a[0], w.bed[0], w.a[1]], [w.b[0], w.bed[1], w.b[1]], [w.b[0], w.top[1], w.b[1]], [w.a[0], w.top[0], w.a[1]], PAL.concreteDark);
+            // Both faces: a wall is seen from the cut and, over its coping, from the deck.
+            for (const w of cutWalls.walls) {
+              const [p, q, r, t] = [[w.a[0], w.bed[0], w.a[1]], [w.b[0], w.bed[1], w.b[1]], [w.b[0], w.top[1], w.b[1]], [w.a[0], w.top[0], w.a[1]]];
+              b.quad(p, q, r, t, PAL.concreteDark);
+              b.quad(p, t, r, q, PAL.concreteDark);
+            }
           });
         coveredSpans = coveredSpanData(plans);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };

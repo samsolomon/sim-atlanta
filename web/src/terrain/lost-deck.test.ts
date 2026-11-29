@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fixture from '../city/fixtures/lost-deck-downtown.json';
-import { deckCutWalls, lostDeckGround, lostDeckNodes } from './lost-deck';
+import { clipAtWalls, deckCutWalls, lostDeckGround, lostDeckNodes, lostDeckWalls } from './lost-deck';
+import spans from '../city/fixtures/undercroft-rail.json';
 
 const dir = new URL('../../public/data/scene/downtown/', import.meta.url);
 const staged = existsSync(new URL('ground.i16', dir));
@@ -43,5 +44,42 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     expect(deep.yields.every(y => y.floor() < -10)).toBe(true);
     expect(deckCutWalls(rail, (x, z) => (Math.abs(z) > 5 ? -2 : -10), () => false).walls).toHaveLength(0);
     expect(deckCutWalls(rail, () => -10, () => true).walls).toHaveLength(0);
+  });
+
+  type W = [number, number, number, number, number, number];
+  const walls = (fixture as unknown as { walls: W[][] }).walls;
+
+  it('retains the deck with walls where its edge is sheer: over 6 m of drop, a smooth line, the low side known', () => {
+    expect(walls.length).toBeGreaterThan(20);
+    for (const run of walls) {
+      expect(run.length).toBeGreaterThanOrEqual(3);
+      for (const [, , top, foot, nx, nz] of run) {
+        expect(top - foot).toBeGreaterThan(4); // 6 m at the node; the line's heights are smoothed
+        expect(Math.hypot(nx, nz)).toBeCloseTo(1, 2);
+      }
+      // A contour every 2 m, not the grid's 5 m staircase.
+      for (let i = 1; i < run.length; i++) expect(Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])).toBeLessThan(2.6);
+    }
+  });
+
+  it('leaves each portal opening clear: no wall across the track at a mouth', () => {
+    const mouths = (spans as unknown as { pts: [number, number][] }[]).flatMap(sp => [sp.pts[0], sp.pts[sp.pts.length - 1]]);
+    for (const run of walls) for (const [x, z] of run)
+      for (const [mx, mz] of mouths) expect(Math.hypot(x - mx, z - mz), `wall at ${x},${z}`).toBeGreaterThan(6);
+  });
+
+  it.skipIf(!staged)('stands its walls only on the grid it was made for', () => {
+    expect(lostDeckWalls(manifest).walls.length).toBeGreaterThan(200);
+    expect(lostDeckWalls({ sha256: 'other', stepM: 5 }).walls).toHaveLength(0);
+  });
+
+  it('splits the service way off Andrew Young at the wall (it does not drape down it)', () => {
+    const way = { cls: 'service', pts: [[-703.64, -450.99], [-751.62, -450.31]] as [number, number][] };
+    const pieces = clipAtWalls([way]);
+    expect(pieces).toHaveLength(2);
+    const gap = [pieces[0].pts[pieces[0].pts.length - 1][0], pieces[1].pts[0][0]];
+    expect(Math.min(...gap)).toBeGreaterThan(-730);
+    expect(Math.max(...gap)).toBeLessThan(-715);
+    expect(clipAtWalls([{ pts: [[0, 0], [10, 0]] as [number, number][] }])).toHaveLength(1);
   });
 });

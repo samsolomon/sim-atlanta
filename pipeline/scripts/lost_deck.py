@@ -113,6 +113,51 @@ def sites():
         print(f'{a:7.0f} m²  x {x0:6.0f}..{x1:6.0f}  z {z0:6.0f}..{z1:6.0f}  median lift {l:5.1f} m  surface {s:6.1f}')
 
 
+def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
+    """Wall lines along the deck's edge where the ground beside it is sheer: the deck outline as a
+    smooth contour (no 5 m staircase), cut into runs where its low side is sheer, every 2 m, with the
+    deck height (top), the ground at the foot and the unit normal toward the low side.
+    [[x, z, top, foot, nx, nz], ...] per run."""
+    import contourpy
+    from scipy import ndimage
+    R_, C = deck.shape
+    field = ndimage.gaussian_filter(deck.astype(float), 0.8)
+    deckv = np.where(deck, val, np.nan)
+    _, (di, dj) = ndimage.distance_transform_edt(~deck, return_indices=True)
+    node = lambda x, z: (int(np.clip(round((z - b['minZ']) / 5), 0, R_ - 1)), int(np.clip(round((x - b['minX']) / 5), 0, C - 1)))
+    def bil(A, x, z):
+        fx, fz = (x - b['minX']) / 5, (z - b['minZ']) / 5
+        j0, i0 = int(np.clip(np.floor(fx), 0, C - 2)), int(np.clip(np.floor(fz), 0, R_ - 2)); u, w = fx - j0, fz - i0
+        return A[i0, j0] * (1 - u) * (1 - w) + A[i0, j0 + 1] * u * (1 - w) + A[i0 + 1, j0] * (1 - u) * w + A[i0 + 1, j0 + 1] * u * w
+    out = []
+    for line in contourpy.contour_generator(X, Z, field).lines(0.5):
+        seg = np.hypot(*np.diff(line, axis=0).T); cum = np.r_[0, np.cumsum(seg)]
+        if cum[-1] < 8: continue
+        ss = np.arange(0, cum[-1], 2.0)
+        pts = np.stack([np.interp(ss, cum, line[:, 0]), np.interp(ss, cum, line[:, 1])], 1)
+        run = []
+        def flush():
+            if len(run) >= 3:
+                arr = np.array(run)
+                for k in (2, 3):  # light smoothing of the heights along the run
+                    arr[:, k] = np.convolve(np.pad(arr[:, k], 2, mode='edge'), np.ones(5) / 5, 'valid')
+                out.append([[round(float(a), 2) for a in v[:4]] + [round(float(a), 3) for a in v[4:]] for v in arr])
+            run.clear()
+        for k in range(len(pts)):
+            a = pts[max(k - 1, 0)]; c = pts[min(k + 1, len(pts) - 1)]
+            tx, tz = c - a; l = np.hypot(tx, tz) or 1; nx, nz = -tz / l, tx / l
+            x, z = pts[k]
+            lo = (nx, nz) if bil(field, x + nx * 2.5, z + nz * 2.5) < bil(field, x - nx * 2.5, z - nz * 2.5) else (-nx, -nz)
+            i, j = node(x + lo[0] * 2.5, z + lo[1] * 2.5)
+            if not sheer[i, j] or skip(x, z): flush(); continue
+            hi_i, hi_j = node(x - lo[0] * 2.5, z - lo[1] * 2.5)
+            top = deckv[hi_i, hi_j] if np.isfinite(deckv[hi_i, hi_j]) else val[di[i, j], dj[i, j]]
+            foot = bil(dem, x + lo[0] * 3, z + lo[1] * 3)
+            run.append([x, z, top, foot, lo[0], lo[1]])
+        flush()
+    return out
+
+
 def fixture():
     from scipy import ndimage
     m, dem = grid(); b = m['bounds']; R_, C = m['rows'], m['cols']; Z0 = m['vertical']['sceneZeroNavd88M']
@@ -143,12 +188,22 @@ def fixture():
     region&=~near_bridge|core
     # Rail cuts: within 9 m of a ground freight track the measured bed stays.
     near_rail=np.zeros((R_,C),bool)
-    for r in tt['rail']:
-        if r['kind']!='ground' or r['cls']!='standard_gauge': continue
-        for (ax,az),(bx,bz) in zip(r['pts'],r['pts'][1:]):
+    # A band along each track, square at a track's dead end (a portal: the deck reaches the
+    # headwall, Sam 2026-11-29), round at joints and bends.
+    ground_rail=[r for r in tt['rail'] if r['kind']=='ground' and r['cls']=='standard_gauge']
+    ends=[tuple(q) for r in ground_rail for q in (r['pts'][0],r['pts'][-1])]
+    # Portal mouths: the ends of the covered spans (web/src/city/fixtures/undercroft-rail.json).
+    mouths=[tuple(q) for sp in json.load(open(ROOT/'web/src/city/fixtures/undercroft-rail.json')) for q in (sp['pts'][0],sp['pts'][-1])]
+    def shared(p): return not any(abs(q[0]-p[0])<1 and abs(q[1]-p[1])<1 for q in mouths)
+    for r in ground_rail:
+        pts=r['pts']
+        for (ax,az),(bx,bz) in zip(pts,pts[1:]):
             dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1
-            t=np.clip(((X-ax)*dx+(Z-az)*dz)/l2,0,1)
-            near_rail|=np.hypot(ax+t*dx-X,az+t*dz-Z)<9
+            t=((X-ax)*dx+(Z-az)*dz)/l2
+            near_rail|=(t>=0)&(t<=1)&(np.abs((X-ax)*dz-(Z-az)*dx)/np.sqrt(l2)<9)
+        for k,(vx,vz) in enumerate(pts):
+            if (k==0 or k==len(pts)-1) and not shared((vx,vz)): continue
+            near_rail|=np.hypot(X-vx,Z-vz)<9
     region&=~near_rail
     # Pits: nodes enclosed by the deck that the scan left low (small gaps, a bridge corridor) join it.
     pits=ndimage.binary_fill_holes(region)&~region&~near_rail&~bld
@@ -183,9 +238,24 @@ def fixture():
     top=val[ni,nj]
     drop=top-dem
     width=np.clip(2.0*drop,5,30)
-    bank=~deck&~near_rail&~bld&(drop>0.3)&(dist<width)
+    # Retaining walls (Sam, 2026-11-29): where the lidar shows a sheer edge (the ground beside the
+    # deck is the lidar's own low ground) and the drop is over 6 m, the edge is a wall, not a bank.
+    # Along a rail cut the low side is the track bed: those walls retain the cut, down to the bed,
+    # and stop at each portal's opening (the headwall closes it).
+    sheer=~deck&(drop>6)&(np.abs(surf-dem)<2)&~bld
+    bank=~deck&~near_rail&~bld&(drop>0.3)&(dist<width)&~sheer
     t=np.clip(dist/width,0,1)
     val[bank]=dem[bank]+0.5*(1+np.cos(np.pi*t[bank]))*drop[bank]
+    dead=mouths
+    def at_portal(x,z):
+        if not any(np.hypot(x-q[0],z-q[1])<15 for q in dead): return False
+        for r in ground_rail:
+            for (ax,az),(bx,bz) in zip(r['pts'],r['pts'][1:]):
+                dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1; tt_=min(1,max(0,((x-ax)*dx+(z-az)*dz)/l2))
+                if np.hypot(ax+tt_*dx-x,az+tt_*dz-z)<7.5: return True
+        return False
+    walls=[w for w in trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal) if len(w)>=3]
+    print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     apply=np.isfinite(val)
     # Bridges: the lidar surface includes the real decks (footbridges too), but City draws its own.
     # web/src/city/lost-deck.transport.test.ts measures each raised node against the decks
@@ -206,7 +276,7 @@ def fixture():
         # runs of consecutive columns
         for run in np.split(cols,np.flatnonzero(np.diff(cols)>1)+1):
             rows.append([int(i),int(run[0]),[int(round((val[i,c]+Z0)*10)) for c in run]])
-    out={'version':1,'board':'downtown','gridSha256':m['sha256'],'stepM':5,
+    out={'version':1,'board':'downtown','gridSha256':m['sha256'],'stepM':5,'walls':walls,
          'source':'USGS 3DEP GA_Statewide_B2_2018 EPT, classes 2/6/17, 25th percentile per 5 m node (pipeline/scripts/lost_deck.py)',
          'units':'NAVD88 decimetres, absolute','rows':rows}
     p=FIXTURE
