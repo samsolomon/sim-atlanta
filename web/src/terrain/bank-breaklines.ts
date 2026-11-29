@@ -40,7 +40,7 @@ export const BANKS: Bank[] = [
     // The overpass and its ramp deck land on the cut's top here (both deck ends): the ground under the
     // landing stays the plateau they rest on. Either side the bank runs straight, and road 63 along
     // the cut's top drapes onto it (the bank is carved before streets drape).
-    gaps: [[75, 88]],
+    gaps: [[75, 86]],
   },
 ];
 
