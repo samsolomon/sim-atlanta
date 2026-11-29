@@ -836,13 +836,15 @@ function deckBranch(key: string) {
   const joint = joints.get(key);
   if (!joint || joint.incoming.length + joint.outgoing.length !== 3) return false;
   const all = [...joint.incoming, ...joint.outgoing].map(e => e.ribbon);
+  // Decks only: at grade the ground paint keeps the edge line on the unwidened section, so a
+  // widened ribbon showed as a shoulder patch past it (I-20 at 383,1091; Midtown verges).
   if (all.some(r => r.kind !== 'bridge')) return false;
   const merge = joint.incoming.length === 2;
   const single = (merge ? joint.outgoing : joint.incoming)[0].ribbon, pair = (merge ? joint.incoming : joint.outgoing).map(e => e.ribbon);
   if (pair[0].lanes + pair[1].lanes <= single.lanes) return false;
   // Long enough to taper: the single carriageway over the taper, the branch over its run alongside.
   const branch = pair[0].lanes >= pair[1].lanes ? pair[1] : pair[0];
-  return single.line.length >= 1.2 * BRANCH_TAPER_M && branch.line.length >= BRANCH_ALONG_M + 10;
+  return single.line.length >= 1.2 * BRANCH_TAPER_M && branch.line.length >= BRANCH_ALONG_M;
 }
 function taperBranch(key: string, joint: { incoming: End[]; outgoing: End[] }) {
   const merge = joint.incoming.length === 2;
