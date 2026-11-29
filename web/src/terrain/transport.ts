@@ -188,9 +188,15 @@ export const acrossJoints: { board: string; at: P2; before: number | null; after
 
 export type MergeMate = { run: TransportRun; half: number; node: P2; minor: boolean };
 /** Street decks merging into one (road kit, Sam's F2): for each street deck, the others ending at
- * one of its end nodes from the same side, less than MERGE_ANGLE apart. `minor` marks this deck as
+ * one of its end nodes from the same side, less than MERGE_ANGLE apart. On at the listed nodes only
+ * (F2): at Ellis Street the two decks part in height within the reach, and opening their parapets
+ * left an open drop, so the City-wide rule needs a level check first. `minor` marks this deck as
  * the narrower of the pair (a link on a tie). */
-export function streetMerges(roads: readonly TransportRun[]) {
+export const MERGE_NODES: P2[] = [
+  // F2: Andrew Young International Boulevard's ramp deck joins its overpass over the Connector.
+  [1147.4, -700.8],
+];
+export function streetMerges(roads: readonly TransportRun[], nodes: readonly P2[] = MERGE_NODES) {
   const out = new Map<TransportRun, MergeMate[]>();
   const streets = roads.filter(r => r.kind === 'bridge' && r.cls !== 'motorway' && r.pts.length > 1 && !r.replaced && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(r.cls));
   const at = new Map<string, { run: TransportRun; dir: P2 }[]>();
@@ -202,6 +208,8 @@ export function streetMerges(roads: readonly TransportRun[]) {
   const widthOf = (r: TransportRun) => r.crossSection?.width ?? roadWidth(r);
   const isLink = (r: TransportRun) => r.sub === 'link' || r.cls.endsWith('_link');
   for (const [k, ends] of at) for (const e of ends) for (const f of ends) {
+    const [nx, nz] = k.split(',').map(Number);
+    if (!nodes.some(q => Math.hypot(q[0] - nx, q[1] - nz) < 1)) continue;
     if (e === f || e.run === f.run || e.dir[0] * f.dir[0] + e.dir[1] * f.dir[1] < Math.cos(MERGE_ANGLE)) continue;
     const we = widthOf(e.run), wf = widthOf(f.run);
     const minor = we < wf || (we === wf && isLink(e.run) && !isLink(f.run));
