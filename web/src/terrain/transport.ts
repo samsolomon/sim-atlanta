@@ -2,7 +2,6 @@ import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
-import { BANKS, bankYields } from './bank-breaklines';
 import { drapeTriangle, type DrapeGround, type TriangleSource } from './drape';
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
@@ -1497,18 +1496,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     meshes.push(mesh);
   }
   const cutting = cuttingYields(ballastRuns, (x, z) => terrainGround(x, z), carvable);
-  // Bank breaklines (Sam's F2): a surveyed cut graded to one straight bank instead of the grid's saw-tooth.
-  {
-    // Connector lane edges at grade: a bank's toe stops short of them.
-    const pavement: [P2, P2][] = [];
-    for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
-      for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
-    // At-grade streets (draped before the carve): a bank leaves the ground under them alone.
-    const streets: { a: P2; b: P2; half: number }[] = [];
-    for (const r of city.roads) if (!r.bridge && !r.tunnel && r.cls !== 'motorway' && r.pts.length > 1)
-      for (let k = 1; k < r.pts.length; k++) streets.push({ a: r.pts[k - 1], b: r.pts[k], half: roadWidth(r) / 2 + 0.5 });
-    if (!devOff('nobank')) cutting.push(...bankYields(BANKS, (x, z) => terrainGround(x, z), carvable, pavement, streets));
-  }
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.

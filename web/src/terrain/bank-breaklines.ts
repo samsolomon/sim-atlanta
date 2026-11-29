@@ -1,5 +1,6 @@
 import { segDist, type P2 } from '../vignette/geom';
 import { area, clip, plane } from './cutting';
+import { ribbons } from './connector-corridor';
 import type { GroundYield } from './surface';
 
 type V = readonly number[];
@@ -36,8 +37,10 @@ export const BANKS: Bank[] = [
     name: 'F2 Andrew Young cut',
     axis: [[1110, -770], [1120, -750], [1132, -740], [1140, -728], [1148, -715], [1158, -700], [1168, -685], [1178, -665], [1188, -645], [1198, -622]],
     top: -4.5, toe: 9,
-    // The overpass and its ramp deck land on the cut's top here, with their streets.
-    gaps: [],
+    // The overpass and its ramp deck land on the cut's top here (both deck ends): the ground under the
+    // landing stays the plateau they rest on. Either side the bank runs straight, and road 63 along
+    // the cut's top drapes onto it (the bank is carved before streets drape).
+    gaps: [[75, 88]],
   },
 ];
 
@@ -51,6 +54,8 @@ const SHELF_M = 5;
 const STREET_CUT_ONLY_M = 4;
 /** The bank's toe and shelf keep this far from pavement on the low side, metres. */
 const PAVEMENT_CLEAR_M = 0.3;
+/** A bank fades into the ground over this length at each end, metres; and into a gap over GAP_EASE_M. */
+const GAP_EASE_M = 3;
 /** A bank fades into the ground over this length at each end, metres. */
 const END_EASE_M = 9;
 /** A shelf leaves ground within this of its design height alone at its outer edge (none at the bank). */
@@ -110,7 +115,7 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       if (onStreet(x, z)) return original;
       if (nearStreet(x, z)) design = Math.min(design, original);
       let w = Math.max(0, Math.min(1, (s - s0) / END_EASE_M, (s1 - s) / END_EASE_M));
-      for (const [g0, g1] of bank.gaps ?? []) w = Math.min(w, Math.max(0, s < g0 ? (g0 - s) / END_EASE_M : s > g1 ? (s - g1) / END_EASE_M : 0));
+      for (const [g0, g1] of bank.gaps ?? []) w = Math.min(w, Math.max(0, s < g0 ? (g0 - s) / GAP_EASE_M : s > g1 ? (s - g1) / GAP_EASE_M : 0));
       return original + w * (design - original);
     };
     const push = (t: V[], floor: GroundYield['floor']) => {
@@ -185,4 +190,15 @@ function firstHit(p: P2, u: P2, segments: readonly (readonly [P2, P2])[], reach:
     if (t >= 0 && t <= reach && v >= 0 && v <= 1 && (best === null || t < best)) best = t;
   }
   return best;
+}
+
+/** Bank yields for a board, carved with its own terrain before streets drape (terrain/model.ts
+ * options.yields), so a street running along a cut's top drapes onto the bank, not the staircase.
+ * The toe stops short of Connector lanes (painted after the carve, on the ribbon's own grade). */
+export function boardBankYields(ground: (x: number, z: number) => number | null,
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number) {
+  const pavement: [P2, P2][] = [];
+  for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
+    for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
+  return bankYields(BANKS, ground, { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM }, pavement);
 }
