@@ -200,10 +200,18 @@ export class CityFreight {
     const { passage } = this.at(clockMs);
     return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
   }
-  /** Where the lead unit stands at a clock, on a drawn tread or through a cover; false off the mapped track. */
+  /**
+   * Where follow should aim while the passage is wholly under a cover: the end nearer a portal (the
+   * tail just gone in, or the lead about to come out), so the aim moves on from the car it last framed
+   * rather than jumping a train's length. False off the mapped track.
+   */
   leadAt(clockMs: number, target: THREE.Vector3) {
-    const lead = this.at(clockMs).units[0];
-    return !!lead && this.treadAt(lead.center, target);
+    const { units } = this.at(clockMs);
+    if (!units.length) return false;
+    const ends = [units[0], units[units.length - 1]];
+    const portal = (s: number) => Math.min(...this.gaps.filter(g => s >= g.s0 && s <= g.s1).flatMap(g => [s - g.s0, g.s1 - s]), Infinity);
+    const near = ends[0] === ends[1] || portal(ends[0].center) <= portal(ends[1].center) ? ends[0] : ends[1];
+    return this.treadAt(near.center, target);
   }
 
   /** The hidden stretches between drawn sections (tunnel, lid), chainage and end positions. */

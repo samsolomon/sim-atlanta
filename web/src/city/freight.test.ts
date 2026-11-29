@@ -220,7 +220,13 @@ it('ghosts the units under a cover in rust, on a line meeting both drawn ends, c
     const p = new THREE.Vector3().setFromMatrixPosition(m);
     expect(p.y).toBeCloseTo(p.x * 0.02, 2);
     expect(Math.abs(p.z)).toBeLessThan(0.01);
-    if (clips[4 * i + 3] !== 1 || clips[4 * i] !== 0) clipped++;
+    if (clips[4 * i + 3] !== 1 || clips[4 * i] !== 0) {
+      clipped++;
+      // It keeps the covered side of the 100 m mouth, not the drawn side.
+      const keep = (x: number) => clips[4 * i] * x + clips[4 * i + 1] * x * 0.02 + clips[4 * i + 3];
+      expect(keep(105)).toBeGreaterThan(0);
+      expect(keep(95)).toBeLessThan(0);
+    }
   }
   // Only the car astride the 100 m mouth is clipped (the head at 250 m hasn't reached 350 m).
   expect(clipped).toBe(1);
@@ -286,10 +292,17 @@ it('describes the passage and finds its lead under a cover, from its own clock',
   const d = freight.describe(at(200));
   expect(d.consist).toBe(passageSummary(freight.passage(0)));
   expect(d.lead).toBe(freight.passage(0).units[0].kind);
-  // The lead's front coupler at 200 m: its centre is under the cover (100-350 m), on the line between the ends.
+  // A cover longer than any passage (100-2000 m). Wholly inside with the lead near the far portal: the
+  // lead is the aim. Just gone in, the tail inside the near portal: the tail is the aim.
+  const long = new CityFreight([[point(0, 0), point(100, 0)], [point(2000, 0), point(2100, 0)]], []);
+  const len = long.passage(0).units.reduce((a, u) => a + FREIGHT_LENGTH[u.kind] + 1, 0);
+  expect(len).toBeLessThan(1800);
   const p = new THREE.Vector3();
-  expect(freight.leadAt(at(200), p)).toBe(true);
-  expect(p.x).toBeGreaterThan(100); expect(p.x).toBeLessThan(200);
+  expect(long.leadAt(at(1990), p)).toBe(true);
+  expect(p.x).toBeGreaterThan(1950);
+  expect(long.leadAt(at(100 + len + 2), p)).toBe(true);
+  expect(p.x).toBeLessThan(140);
+  long.dispose();
   freight.dispose();
 });
 
