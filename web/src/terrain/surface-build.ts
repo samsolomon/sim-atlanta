@@ -27,6 +27,8 @@ export interface GroundYield {
   grade?: boolean;
   conformEdges?: boolean;
   ring: readonly (readonly [number, number])[];
+  /** Never reads the surface being carved: a local carve keeps the blocks no new yield touches as
+   * they were, where a full rebuild would evaluate every floor again on the carved surface. */
   floor(x: number, z: number, originalY?: number): number;
 }
 

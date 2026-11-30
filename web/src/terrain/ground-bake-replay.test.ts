@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { BakeRecorder, BakeReplay, bakeStats, type GroundBake } from './ground-bake';
 import { GroundGrid } from './grid';
 import { GroundSurface, type GroundYield } from './surface';
@@ -32,6 +32,10 @@ function mount(bake: GroundBake) {
 }
 
 it('a yield floor that samples the surface during a replay falls back, and the ground stays exact', () => {
+  // Full rebuilds, as a bake records and replays them: a floor that samples the surface it carves
+  // is outside the local carve's contract (surface-build GroundYield.floor).
+  GroundSurface.fullCarves = true;
+  onTestFinished(() => { GroundSurface.fullCarves = false; });
   const plain = mount({});
   const record = new BakeRecorder();
   expect(mount({ record })).toEqual(plain);
