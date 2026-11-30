@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { afterBlueHour, sm } from './twilight';
 
 const C = (x: string) => new THREE.Color(x);
-const AMBER = C('#ff9a4a'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff');
+const AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff');
 
 /** Backdrop colour stops by sun elevation (degrees). `am`/`pm` differ only near the horizon. */
 type Stops = readonly (readonly [number, THREE.Color])[];
@@ -45,13 +45,17 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   const wet = Math.max(w.rain, w.snow);
   /** The open sky left for the sun to colour: less with cloud, so mostly clear is a step softer. */
   const open = (1 - w.cloud) * (1 - sm(0, 0.4, wet)) * (1 - w.fog);
-  // Amber low sun, still there as the disc touches the horizon.
+  // Amber low sun and its warm bounce, still there as the disc touches the horizon: 70% of the
+  // study's amber (Sam, 2026-11-30).
   const amber = on * (1 - sm(4, 18, sunElev)) * open;
   l.sun.color.lerp(AMBER, 0.385 * amber);
   l.sun.intensity += 0.77 * amber * sm(-3, 1, sunElev);
+  l.hemi.color.lerp(WARM_SKY, 0.245 * amber);
+  l.hemi.groundColor.lerp(WARM_GROUND, 0.245 * amber);
   l.hemi.intensity += 0.35 * amber;
-  // Cool sky fill on the shaded sides, while the sun is low only: noon keeps its brightness.
-  l.hemi.color.lerp(COOL_FILL, 0.6 * on * (1 - sm(6, 20, sunElev)) * open);
+  // Then a cooler sky fill, so shaded sides stand against the warm key. Only while the sun is low:
+  // noon keeps its brightness.
+  l.hemi.color.lerp(COOL_FILL, 0.25 * on * (1 - sm(6, 20, sunElev)) * open);
   // The backdrop: pale to saturated blue by sun height, rose or amber by the horizon, grey with cloud.
   const grey = Math.min(1, Math.max(Math.pow(w.cloud, 1.5), w.rain * 1.4, w.fog, w.snow));
   ramp(sky, Math.sin(sunAz * Math.PI / 180) > 0 ? CLEAR_AM : CLEAR_PM, sunElev)

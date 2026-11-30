@@ -54,8 +54,8 @@ describe('applySkyLook', () => {
       expect(clear.sunColor.b).toBeLessThan(mostly.sunColor.b);
       expect(warmth(clear.backdrop)).toBeGreaterThan(warmth(mostly.backdrop));
       expect(warmth(clear.backdrop)).toBeGreaterThan(0.2);
-      // Cool shaded sides: the sky fill turns bluer while the sun is low.
-      expect(warmth(clear.sky)).toBeLessThan(warmth(new THREE.Color('#e4ecf7')));
+      // The sky fill warms less than the sun does, so shaded sides stay cooler than lit ones.
+      expect(warmth(clear.sky)).toBeLessThan(warmth(clear.sunColor));
     }
   });
 
