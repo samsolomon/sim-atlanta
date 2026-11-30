@@ -1449,11 +1449,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     needed: id => mosaic.holds(id as never),
     wanted: id => id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible),
-    baseline: () => {
-      const all = geometryBytes(scene) / 1048576;
-      const boards = [...mosaic.areas.values()].reduce((sum, a) => sum + geometryBytes(a.group) / 1048576, 0);
-      return { geometryMB: Math.max(0, all - boards), heapMB: 0 };
-    },
+    sceneGeometryMB: () => geometryBytes(scene) / 1048576,
     unmount: (id, inView) => unmountArea(id, inView),
     low,
   }, streamMode === 'eager') : undefined;
@@ -1465,6 +1461,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!placeholder || ![...placeholder.ids].includes(id)) return;
     const go = () => {
       if (mosaic.patches.get(id as never) !== area) return;
+      // Called off: the board became needed or wanted during the dissolve (Show full board, a link,
+      // looking north again). The white dissolves back out, and the driver may ask again later.
+      if (mosaic.holds(id as never) || (id === 'r16' && square!.looksNorth(camera.position.distanceTo(controls.target), northVisible))) {
+        placeholder?.reveal(id);
+        stream?.cancel(id);
+        return;
+      }
       const i = scenery.indexOf(area.group);
       if (i >= 0) scenery.splice(i, 1);
       try { mosaic.unmount(id as never); }

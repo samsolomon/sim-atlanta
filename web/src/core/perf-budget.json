@@ -260,7 +260,7 @@
     }
   },
   "low-r16-visit": {
-    "_doc": "Streaming's growth check (docs/streaming-plan.md increment 1b), behind ?stream=1: flies out to R16 and back, so R16 mounts, then holds at Five Points until it unmounts. Fails unless R16 mounts and unmounts inside the sample. The end state must be back under the opening's geometry ceiling; R16's cost is what the unmount returns.",
+    "_doc": "Streaming's growth check (docs/streaming-plan.md increment 1b), behind ?stream=1: flies out to R16 and back, so R16 mounts, then holds at Five Points until it unmounts. Fails unless R16 mounts and unmounts inside the sample. The end state must be back under Low's geometry and heap ceilings: heap after GC is the ceiling that catches an unmount that detached R16 but kept its memory (the scene traverse can't see detached meshes).",
     "tier": "low",
     "viewport": "a16",
     "query": "&stream=1",
@@ -271,7 +271,8 @@
       "r16"
     ],
     "ceiling": {
-      "geometryMB": 190
+      "geometryMB": 190,
+      "heapAfterGcMB": 340
     },
     "target": {
       "geometryMB": 165,

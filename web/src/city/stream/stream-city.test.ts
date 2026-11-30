@@ -16,8 +16,8 @@ function host(o: { camZ: number; camY?: number; fogFar: number; wanted?: boolean
     boards: [{ id: 'brookwood-station', bounds: station, floor: 'far', pinned: true }, { id: 'r16', bounds: r16, floor: 'white' }],
     mounted: () => mounted, camera, fogFar: () => o.fogFar, inShadow: () => false,
     needed: () => false, wanted: () => !!o.wanted,
-    // A baseline that leaves no room: any mounted board puts City over budget.
-    baseline: () => ({ geometryMB: o.baseMB ?? 1000, heapMB: 0 }),
+    // A scene that leaves no room: any mounted board puts City over budget.
+    sceneGeometryMB: () => (o.baseMB ?? 1000) + (mounted.has('r16') ? 1 : 0),
     unmount: (id, inView) => { unmounts.push([id, inView]); mounted.delete(id); },
     low: true,
   };
@@ -59,5 +59,21 @@ describe('StreamCity', () => {
     const b = new StreamCity(near.h);
     b.tick(0); b.tick(6000);
     expect(near.unmounts).toEqual([]);
+  });
+});
+
+describe('StreamCity leaving', () => {
+  it('retries a board whose unmount never completed (a far-form fade took the dissolve)', () => {
+    const { h, unmounts, mounted } = host({ camZ: 0, camY: 10, fogFar: 20000 });
+    const area = mounted.get('r16')!;
+    h.unmount = (id, inView) => { unmounts.push([id, inView]); }; // never completes
+    const s = new StreamCity(h);
+    s.tick(0); s.tick(6000);
+    expect(unmounts.length).toBe(1);
+    s.tick(7000); s.tick(8000);
+    expect(unmounts.length).toBe(1); // leaving: not asked again
+    s.tick(9500);
+    expect(unmounts.length).toBe(2); // retried once leaveMs passed (the dwell had already run)
+    expect(mounted.get('r16')).toBe(area);
   });
 });

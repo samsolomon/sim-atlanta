@@ -17,6 +17,8 @@ export const looksNorth = (orbitM: number, inView: () => boolean) => orbitM <= n
 export interface NorthView { orbitM: number; inView: () => boolean }
 /** A vehicle this close to an unmounted row loads it, so a follow has ground to run onto. */
 const seekMarginM = 600;
+/** A seek older than this no longer holds a board for streaming (the follow ended). */
+const seekFreshMs = 5000;
 
 /**
  * The full-board view: a 15° bearing and 35° tilt, far enough back to hold the board from
@@ -148,7 +150,7 @@ export class SquareMosaic {
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     const s = this.seeking;
-    return !!s && inside(b, s.x, s.z, seekMarginM);
+    return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
 
   point(x: number, z: number) {
@@ -178,7 +180,9 @@ export class SquareMosaic {
   /** The remembered destination a load under way will move the camera to, if any. */
   get pendingTarget(): Point | undefined { return this.wanted; }
   /** A vehicle's position: its rows load although the camera is not asking, and the camera stays. */
-  seek(point: Point) { this.seeking = point; }
+  seek(point: Point) { this.seeking = point; this.soughtAt = performance.now(); }
+  /** When `seek` last ran: a follow calls it as it goes, so a stale seek is a follow that ended. */
+  private soughtAt = -Infinity;
   /** True while a sought vehicle stands in a row that a load under way can still deliver. */
   pending(p: Point) {
     const s = this.seeking;
