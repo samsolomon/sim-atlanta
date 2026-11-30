@@ -87,7 +87,7 @@ export const RECESS_M = 8;
 const HEADWALL_M = 1.4;
 /** An NS portal's headwall reaches past the cut walls beside its outer tracks (6.5 m out), so no notch
  * opens between its end and theirs; the ground behind it is filled level with the deck over it. */
-const NS_WING_M = 4.5, NS_FILL_M = 7;
+const NS_WING_M = 6.5, NS_FILL_M = 7;
 
 const DARK = '#2b2926';
 const BLACK = '#0d0c0b';
@@ -559,7 +559,7 @@ export function portalApronYields(plans: readonly CoveredPlan[], height?: Height
       if (height) {
         // Beside the opening from the headwall's back; over it only behind the recess, or the recess
         // slot's skirts rose to the deck in front of its dark walls (north portal, 2026-11-30).
-        const wide = p.half + NS_WING_M + 2, open = p.half + 0.3, back = Math.max(p.depth, inside) + 0.5, far = Math.max(NS_FILL_M, back + 3);
+        const wide = p.half + NS_WING_M, open = p.half + 0.3, back = Math.max(p.depth, inside) + 0.5, far = Math.max(NS_FILL_M, back + 3);
         const fill = (x: number, z: number, orig?: number) => {
           const d = (x - p.x) * p.dx + (z - p.z) * p.dz, k = far + 1 - d;
           const y = height(x + p.dx * k, z + p.dz * k);
