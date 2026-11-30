@@ -4,7 +4,8 @@ import { cornerCos, decide, defaultConfig, fogEdge, Residency, type AreaSpec, ty
 const view = (o: Partial<AreaView>): AreaView => ({ eye: 1000, shadow: false, needed: false, wanted: false, ...o });
 const far: AreaSpec = { id: 'midtown-upper', floor: 'far' };
 const white: AreaSpec = { id: 'r16', floor: 'white' };
-const low = defaultConfig(true), high = defaultConfig(false);
+const low = defaultConfig(true, false), high = defaultConfig(false, false);
+const lowD5 = defaultConfig(true);
 
 describe('fog edge', () => {
   it('widens with the frustum corner: a wide window sees fogged depth farther off-axis', () => {
@@ -51,7 +52,8 @@ describe('decide', () => {
     expect(decide(white, view({ eye: 2000, wanted: true }), 'white', edge, low).want).toBe('full');
     expect(decide(white, view({ eye: 2000 }), 'full', edge, low).min).toBe('full');
     expect(decide(white, view({ eye: 4600 }), 'full', edge, low).min).toBe('white');
-    const d5 = defaultConfig(true, true);
+    const d5 = lowD5;
+    expect(d5.inViewUnmountM).toBe(5000);
     expect(decide(white, view({ eye: 4000 }), 'full', 10000, d5).min).toBe('full');
     expect(decide(white, view({ eye: 6000 }), 'full', 10000, d5).min).toBe('white');
   });

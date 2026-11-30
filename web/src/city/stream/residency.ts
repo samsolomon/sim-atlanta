@@ -30,11 +30,11 @@ export interface ResidencyConfig {
   demoteFog: number;
   /** A demotion waits until the area has been demotable this long, ms. */
   dwellMs: number;
-  /** D5: a white-floor area may unmount in view past this eye distance (null: never in view). */
+  /** D5 (Sam, 2026-11-29: yes): a white-floor area may unmount in view past this eye distance (null: never in view). */
   inViewUnmountM: number | null;
 }
 
-export const defaultConfig = (low: boolean, inViewUnmount = false): ResidencyConfig => ({
+export const defaultConfig = (low: boolean, inViewUnmount = true): ResidencyConfig => ({
   farOutM: 15000, farInM: 13500, farForm: low, promoteFog: 1.25, demoteFog: 1.5, dwellMs: 5000,
   inViewUnmountM: inViewUnmount ? 5000 : null,
 });
