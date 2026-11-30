@@ -27,6 +27,10 @@ export interface GroundYield {
   grade?: boolean;
   conformEdges?: boolean;
   ring: readonly (readonly [number, number])[];
+  /** What made it (debugging and dev filters only; the surface never reads it). */
+  tag?: string;
+  /** The feature it belongs to, such as a bank's name (kept or dropped as a whole). */
+  group?: string;
   /** Never reads the surface being carved: a local carve keeps the blocks no new yield touches as
    * they were, where a full rebuild would evaluate every floor again on the carved surface. */
   floor(x: number, z: number, originalY?: number): number;

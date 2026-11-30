@@ -1,7 +1,7 @@
 import { segDist, type P2 } from '../vignette/geom';
 import { area, clip, plane } from './cutting';
 import { ribbons } from './connector-corridor';
-import { autoBanks, benches, benchGround, pads } from './auto-banks';
+import { autoBanks } from './auto-banks';
 import { roadWidth } from './transport-data';
 import type { GroundYield } from './surface';
 
@@ -117,8 +117,13 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
     };
     const pts = rows.map((r, i) => ({ ...r, hi: smooth('hiY', i), lo: smooth('loY', i) }));
-    // The band fades into the untouched ground over END_EASE_M at each end, so no skirt stands there.
-    const s0 = pts[0]?.s ?? 0, s1 = pts.at(-1)?.s ?? 0;
+    // The band fades into the untouched ground over END_EASE_M at each end of every run of
+    // segments it draws, so no skirt stands there (a skipped segment mid-bank left an edge metres
+    // high, Connector 2026-11-30).
+    const drawn = (i: number) => i >= 1 && i < pts.length && !((bank.gaps ?? []).some(([g0, g1]) => (pts[i - 1].s + pts[i].s) / 2 > g0 && (pts[i - 1].s + pts[i].s) / 2 < g1)
+      || pts[i - 1].hi === null || pts[i - 1].lo === null || pts[i].hi === null || pts[i].lo === null || pts[i - 1].hi! - pts[i - 1].lo! < 2 || pts[i].hi! - pts[i].lo! < 2);
+    const runOf = (i: number) => { let a = i, b = i; while (drawn(a - 1)) a--; while (drawn(b + 1)) b++; return { s0: pts[a - 1].s, s1: pts[b].s }; };
+    let s0 = 0, s1 = 0;
     const fade = (s: number, design: number, original?: number, x = NaN, z = NaN) => {
       if (original === undefined) return design;
       if (onStreet(x, z)) return original;
@@ -127,9 +132,9 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       for (const [g0, g1] of bank.gaps ?? []) w = Math.min(w, Math.max(0, s < g0 ? (g0 - s) / GAP_EASE_M : s > g1 ? (s - g1) / GAP_EASE_M : 0));
       return original + w * (design - original);
     };
-    const push = (t: V[], floor: GroundYield['floor']) => {
+    const push = (t: V[], floor: GroundYield['floor'], tag: string) => {
       const c = clip(t, inside);
-      if (c.length >= 3 && area(c) > 1e-4) out.push({ grade: true, ring: c.map(q => [q[0], q[2]] as const), floor });
+      if (c.length >= 3 && area(c) > 1e-4) out.push({ grade: true, ring: c.map(q => [q[0], q[2]] as const), floor, tag, group: bank.name });
     };
     const P = (q: P2, y: number): V => [q[0], y, q[1]];
     for (let i = 1; i < pts.length; i++) {
@@ -137,11 +142,12 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
       if ((bank.gaps ?? []).some(([g0, g1]) => (a.s + b.s) / 2 > g0 && (a.s + b.s) / 2 < g1) || a.hi === null || a.lo === null || b.hi === null || b.lo === null) continue;
       // Only a real cut: the plateau stands at least 2 m over the trench floor.
       if (a.hi - a.lo < 2 || b.hi - b.lo < 2) continue;
+      const run = runOf(i);
       // The bank: one plane per triangle, from the plateau at the top edge to the trench at the toe.
       const A = P(a.top, a.hi), B = P(b.top, b.hi), C = P(b.toe, b.lo), D = P(a.toe, a.lo);
       // The axis station across the segment (a plane through the stations), for the end fade.
       const st = (t: V[]) => plane(t.map(q => [q[0], q === A || q === D ? a.s : b.s, q[2]]));
-      for (const t of [[A, B, C], [A, C, D]]) { const f = plane(t), at = st(t); push(t, (x, z, original) => fade(at(x, z), f(x, z), original, x, z)); }
+      for (const t of [[A, B, C], [A, C, D]]) { const f = plane(t), at = st(t); push(t, (x, z, original) => { s0 = run.s0; s1 = run.s1; return fade(at(x, z), f(x, z), original, x, z); }, 'band'); }
       // The shelves either side reach past every cell the staircase touches, so the band's outer
       // edges lie on plain plateau and trench. They only take out the staircase's leftovers: a
       // plateau vertex standing in the trench is cut to the trench floor, a trench vertex dipping
@@ -155,10 +161,14 @@ export function bankYields(banks: readonly Bank[], ground: (x: number, z: number
           const at = plane(t.map(q => [q[0], q === quad[0] || q === quad[3] ? a.s : b.s, q[2]]));
           push(t, (x, z, original) => {
             // Zero at the bank's edge, so both sides of that seam agree and no skirt stands there.
-            const tol = SHELF_TOLERANCE_M * Math.max(0, Math.min(1, across(x, z))), d = design(x, z);
+            const u = Math.max(0, Math.min(1, across(x, z))), tol = SHELF_TOLERANCE_M * u, d = design(x, z);
             if (original === undefined) return d;
-            return fade(at(x, z), sign > 0 ? Math.min(original, d + tol) : Math.max(original, d - tol), original, x, z);
-          });
+            // Back to the original ground at the outer edge, which no other yield meets: a step
+            // left there stood as a skirt (metres high where a stair plateau reached the trench).
+            const shelf = sign > 0 ? Math.min(original, d + tol) : Math.max(original, d - tol);
+            s0 = run.s0; s1 = run.s1;
+            return fade(at(x, z), shelf + (original - shelf) * u * u * (3 - 2 * u), original, x, z);
+          }, sign > 0 ? 'toe-shelf' : 'top-shelf');
         }
       }
     }
@@ -244,15 +254,11 @@ export function boardCutYields(ground: (x: number, z: number) => number | null,
   }
   const walls: [P2, P2][] = [];
   for (const b of city.buildings ?? []) for (const ring of b.rings.slice(0, 1)) if (ring.some(close)) for (let i = 0; i < ring.length; i++) walls.push([ring[i], ring[(i + 1) % ring.length]]);
-  const bench = benches(ground, bounds, near);
-  pads(bench, ground, landings, bounds);
-  const read = benchGround(ground, bench);
-  const banks = [...BANKS, ...autoBanks(read, inside, landings.map(l => l.p), BANKS, near)];
-  const out = bankYields(banks, read, inside, pavement, [], walls);
-  for (const q of bench.quads) {
-    const c = clip(q.ring.map(p => [p[0], 0, p[1]]), inside);
-    if (c.length >= 3 && area(c) > 1e-4) out.push({ grade: true, ring: c.map(v => [v[0], v[2]] as const), floor: q.floor });
-  }
+  // Benches and pads (levelling ground under ramps and deck landings) are left out: at-grade
+  // Connector lanes are painted on the ground, so no yield may move the ground under them
+  // (coordinator, 2026-11-30); a ramp riding a cut wall needs its own surface instead.
+  const banks = [...BANKS, ...autoBanks(ground, inside, landings.map(l => l.p), BANKS, near)];
+  const out = bankYields(banks, ground, inside, pavement, [], walls);
   return out;
 }
 
@@ -281,14 +287,128 @@ const FOCUS_MARGIN_M = 120;
 export function siteCutYields(area: string, ground: (x: number, z: number) => number | null,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
   city: Parameters<typeof boardCutYields>[3]): GroundYield[] {
-  const sites = CUT_SITES[area];
-  // Dev A/B (?nocut): the ground without the cut sites, for the saw-tooth lint's before count.
-  const nocut = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocut');
-  if (nocut) return [];
+  // Dev: ?nocut draws the ground without any cut site (the saw-tooth lint's before count);
+  // ?cutsites turns the planned sites on, and ?cutclass=band,toe-shelf,top-shelf,bench,pad keeps
+  // only those yields (bisecting the 150 m regression).
+  const dev = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+  if (dev?.has('nocut')) return [];
+  const sites = dev?.has('cutsites') ? PLANNED_CUT_SITES[area] : CUT_SITES[area];
+  const classes = dev?.get('cutclass')?.split(',');
   // The cut sites are off (CUT_SITES): release 24's yields.
   if (!sites) return boardBankYields(ground, bounds, stepM);
-  return boardCutYields(ground, bounds, stepM, city, sites).filter(y => {
-    const cx = y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, cz = y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length;
-    return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM);
+  return cutSiteYields(sites, ground, bounds, stepM, city, classes);
+}
+
+/** A board's cut yields at these sites: whole banks that reach one, off at-grade pavement. */
+export function cutSiteYields(sites: readonly { at: P2; reachM: number }[], ground: (x: number, z: number) => number | null,
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
+  city: Parameters<typeof boardCutYields>[3], classes?: readonly string[]): GroundYield[] {
+  const all = boardCutYields(ground, bounds, stepM, city, sites).filter(y => !classes || classes.includes(y.tag ?? ''));
+  // Whole banks: one whose yields reach a site is kept to its faded ends, never cut off mid-band
+  // at the site's edge (that left a wall metres high, Connector 2026-11-30).
+  const centre = (y: GroundYield) => [y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length];
+  const kept = new Set(all.filter(y => { const [cx, cz] = centre(y); return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM); }).map(y => y.group));
+  return blendOverlaps(offPavement(all.filter(y => kept.has(y.group))));
+}
+
+/** Overlapping yields blend over this far inside each one's edge, metres. */
+const BLEND_M = 2;
+
+/**
+ * One continuous floor for all the yields: where several hold a point (banks of neighbouring
+ * ribbons in one cut), their floors blend, each weighted by how far inside its own ring the point
+ * lies (none at its edge). The surface keeps the last graded yield's floor, so before this a vertex
+ * on an overlap's edge took one bank's floor or the other's by rounding: cracks metres high on the
+ * Connector's bank (846.6,-1030.6, 2026-11-30).
+ */
+export function blendOverlaps(yields: readonly GroundYield[]): GroundYield[] {
+  const C = 8, cells = new Map<string, number[]>();
+  const box = yields.map(y => { const xs = y.ring.map(p => p[0]), zs = y.ring.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
+  box.forEach((b, k) => { for (let i = Math.floor(b[0] / C); i <= Math.floor(b[1] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[3] / C); j++) { const key = i + ',' + j; let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(k); } });
+  const sign = yields.map(y => Math.sign(signedArea(y.ring as P2[])) || 1);
+  /** How far inside the convex ring (x, z) lies, or -1 outside. */
+  const depth = (k: number, x: number, z: number) => {
+    const r = yields[k].ring; let d = Infinity;
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], b = r[(i + 1) % r.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez);
+      if (!l) continue;
+      const side = sign[k] * (ex * (z - a[1]) - ez * (x - a[0])) / l;
+      if (side < -1e-6) return -1;
+      d = Math.min(d, side);
+    }
+    return d;
+  };
+  const floors = yields.map(y => y.floor);
+  const floor = (self: number) => (x: number, z: number, original?: number) => {
+    let sum = 0, weights = 0, any = 0, count = 0;
+    for (const k of cells.get(Math.floor(x / C) + ',' + Math.floor(z / C)) ?? []) {
+      if (x < box[k][0] - 1e-6 || x > box[k][1] + 1e-6 || z < box[k][2] - 1e-6 || z > box[k][3] + 1e-6) continue;
+      const d = depth(k, x, z);
+      if (d < 0) continue;
+      const f = floors[k](x, z, original), w = Math.min(1, d / BLEND_M);
+      sum += w * f; weights += w; any += f; count++;
+    }
+    // On shared edges only (all weights nil) the floors agree: their mean. Nothing held it: its own.
+    return weights > 0 ? sum / weights : count ? any / count : floors[self](x, z, original);
+  };
+  return yields.map((y, k) => ({ ...y, floor: floor(k) }));
+}
+
+/** At-grade Connector pavement keeps its ground within this much of its edge, metres (the lanes
+ * are painted on the ground), and a yield eases back to its own floor over PAVEMENT_EASE_M beyond. */
+const PAVEMENT_KEEP_M = 0.5, PAVEMENT_EASE_M = 4;
+
+/**
+ * The yields with their floors eased back to the original ground near at-grade Connector pavement:
+ * the lanes are painted on the ground (connector-paint.ts), so a yield under them lifted or creased
+ * the road itself (Ellis, F2, coordinator 2026-11-30). The floors stay continuous, so no edge (and
+ * no skirt) is added where a yield meets the pavement.
+ */
+export function offPavement(yields: readonly GroundYield[]): GroundYield[] {
+  const near = pavementDistance(PAVEMENT_KEEP_M + PAVEMENT_EASE_M);
+  return yields.map(y => {
+    const xs = y.ring.map(p => p[0]), zs = y.ring.map(p => p[1]);
+    if (!near.any(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs))) return y;
+    const floor = y.floor;
+    return { ...y, floor: (x: number, z: number, original?: number) => {
+      const f = floor(x, z, original);
+      if (original === undefined) return f;
+      const u = Math.max(0, Math.min(1, (near.at(x, z) - PAVEMENT_KEEP_M) / PAVEMENT_EASE_M));
+      return original + (f - original) * u * u * (3 - 2 * u);
+    } };
   });
 }
+
+/** Distance from a point to the nearest at-grade Connector lane quad (0 inside one), up to `reach`. */
+function pavementDistance(reach: number) {
+  const C = 16, cells = new Map<string, { a: P2; b: P2; c: P2; d: P2 }[]>();
+  for (const r of ribbons) if (r.kind === 'ground') for (let k = 1; k < r.rows.length; k++) {
+    const q = { a: r.rows[k - 1].inner, b: r.rows[k].inner, c: r.rows[k].outer, d: r.rows[k - 1].outer };
+    const xs = [q.a[0], q.b[0], q.c[0], q.d[0]], zs = [q.a[1], q.b[1], q.c[1], q.d[1]];
+    for (let i = Math.floor((Math.min(...xs) - reach) / C); i <= Math.floor((Math.max(...xs) + reach) / C); i++)
+      for (let j = Math.floor((Math.min(...zs) - reach) / C); j <= Math.floor((Math.max(...zs) + reach) / C); j++) {
+        const key = i + ',' + j; let list = cells.get(key); if (!list) cells.set(key, list = []); list.push(q);
+      }
+  }
+  const inQuad = (x: number, z: number, q: { a: P2; b: P2; c: P2; d: P2 }) => {
+    const ring = [q.a, q.b, q.c, q.d]; let s = 0;
+    for (let i = 0; i < 4; i++) { const p = ring[i], n = ring[(i + 1) % 4], cr = (n[0] - p[0]) * (z - p[1]) - (n[1] - p[1]) * (x - p[0]); if (cr) { if (s && Math.sign(cr) !== s) return false; s = Math.sign(cr); } }
+    return true;
+  };
+  return {
+    any: (x0: number, x1: number, z0: number, z1: number) => {
+      for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) if (cells.has(i + ',' + j)) return true;
+      return false;
+    },
+    at: (x: number, z: number) => {
+      let best = reach;
+      for (const q of cells.get(Math.floor(x / C) + ',' + Math.floor(z / C)) ?? []) {
+        if (inQuad(x, z, q)) return 0;
+        for (const [p, n] of [[q.a, q.b], [q.b, q.c], [q.c, q.d], [q.d, q.a]] as const) best = Math.min(best, segDist(x, z, p, n));
+      }
+      return best;
+    },
+  };
+}
+
+const signedArea = (r: readonly (readonly [number, number])[]) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
