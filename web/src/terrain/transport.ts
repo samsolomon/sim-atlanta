@@ -623,6 +623,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
   // Covered runs reach past their mouths over the open tracks' last metres: those stay undrawn.
   const trims = data.rail.flatMap(r => r.trimOthers ?? []);
+  const mouthRuns = data.rail.filter(r => !r.trimOthers && r.pts.length > 1 && [r.pts[0], r.pts[r.pts.length - 1]]
+    .some(p => trims.some(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)));
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
     if (run.pts.length < 2) return;
     // Only this matched freight strip shares the illustrative bed. Roads retain terrain support.
@@ -634,6 +636,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const drawEnds = run.drawEnds === undefined ? undefined : typeof run.drawEnds === 'number' ? [run.drawEnds, run.drawEnds] as const : run.drawEnds;
     const trimAt = (p: P2) => run.trimOthers ? 0 : trims.find(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)?.m ?? 0;
     const trimEnds = [trimAt(run.pts[0]), trimAt(run.pts[run.pts.length - 1])] as const;
+    // Open tracks that leave a mouth overlap at its switch, and at a crossover between mouths, on one
+    // floor: each stands 15 mm over the last (the shared-deck rule below), or their sleepers flicker.
+    const stackLift = Math.max(0, mouthRuns.indexOf(run)) * 0.015;
     const bridge = run.kind === 'bridge';
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
     // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
@@ -1117,6 +1122,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
       paint?: (s: number) => boolean, shift?: (s: number) => number | null) {
+      if (use === 'freight') lift += stackLift;
       const offsets = [left, right];
       const ends = bridge ? [0, line.length].map(s => {
         return offsets.map(off => {

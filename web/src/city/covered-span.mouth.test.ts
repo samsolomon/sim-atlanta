@@ -86,7 +86,9 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
     const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c;
     ray.set(new THREE.Vector3(x, 40, z), down);
     const ys = ray.intersectObjects(meshes, false).filter(h => h.object.name === 'Freight track').map(h => h.point.y);
-    if (ys.length > 1 && Math.max(...ys) - Math.min(...ys) > 0.05) apart.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)}`);
+    // ...but not exactly one: each stands 15 mm over the last, or the sleepers flicker.
+    const gap = Math.max(...ys) - Math.min(...ys);
+    if (ys.length > 1 && (gap > 0.05 || gap < 0.008)) apart.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${gap.toFixed(3)}`);
   }
   expect(apart).toEqual([]);
   expect(samples).toBeGreaterThan(20);
