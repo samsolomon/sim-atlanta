@@ -28,6 +28,7 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
   const decks = nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]);
   const edge = lostDeckWalls(m, undefined, decks);
   const spanPlans = coveredPlans(mouthHeight(grid), city.terrainTransport.rail);
+  fitRecesses(spanPlans, city.buildings);
   const mouth = nearNsMouth(spanPlans);
   const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail], 9, (x, z) => !mouth(x, z)));
   const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields, ...portalApronYields(spanPlans, cutGround(ground, cut.yields))] });
@@ -113,10 +114,21 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
   expect(pit).toEqual([]);
   const notch: string[] = [];
   for (const p of ns.portals) for (let c = -(p.half + 4); c <= p.half + 4; c += 1) for (const d of [1.5, 3]) {
+    if (Math.abs(c) < p.half + 0.5) continue;
     const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c, g = area.groundAt(x, z), deck = area.groundAt(x + p.dx * 4, z + p.dz * 4);
     if (g !== null && deck !== null && Math.abs(g - deck) > 0.5) notch.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(g - deck).toFixed(1)}`);
   }
   expect(notch).toEqual([]);
+  // A recess too shallow for a slot keeps its floor at the bed to its back face: the ground ramping up
+  // to the filled deck behind stood in the north opening (2026-11-30).
+  const ramp: string[] = [];
+  for (const p of ns.portals) if (p.depth < 2) for (let c = -p.half + 0.5; c <= p.half - 0.5; c += 1) for (let d = 0.25; d <= p.depth; d += 0.25) {
+    const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c, g = area.groundAt(x, z);
+    const out = area.groundAt(p.x - p.dx - p.dz * c, p.z - p.dz + p.dx * c);
+    if (g !== null && out !== null && g > out + 0.3) ramp.push(`(${x.toFixed(1)},${z.toFixed(1)}) +${(g - out).toFixed(1)}`);
+  }
+  expect(ramp).toEqual([]);
+  expect(ns.portals.some(p => p.depth < 2)).toBe(true);
   expect(samples).toBeGreaterThan(20);
   expect(bad).toEqual([]);
 }, 180_000);

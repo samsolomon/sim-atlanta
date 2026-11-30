@@ -546,17 +546,26 @@ export function portalApronYields(plans: readonly CoveredPlan[], height?: Height
         if (y !== null && Number.isFinite(y)) floor = Math.min(floor, y);
       }
       const bed = floor - 0.15;
+      // A recess too shallow for a slot (coveredSlots: under 2 m) keeps its floor at the bed to just
+      // behind its back face: the ground ramping up from 0.5 m in to the deck behind stood in the
+      // opening in front of it (north portal, 2026-11-30).
+      const inside = p.depth < 2 ? p.depth + 0.3 : 0.5;
       out.push({ ring: [at(0.5, -w), at(0.5, w), at(-APRON_FLAT_M, w), at(-APRON_FLAT_M, -w)], floor: () => bed });
+      if (inside > 0.5) out.push({ ring: [at(inside, -p.half), at(inside, p.half), at(0.5, p.half), at(0.5, -p.half)], floor: () => bed });
       // Behind the headwall, beside the opening and over it, the ground is the deck's: read NS_FILL_M
       // further in. It sloped from the plaza down to the cut floor at the wall's end: a notch 7 m deep
       // beside the headwall (coordinator, 2026-11-30: 'one flat deck').
       if (height) {
-        const wide = p.half + NS_WING_M + 2;
-        out.push({ grade: true, ring: [at(0.7, -wide), at(0.7, wide), at(NS_FILL_M, wide), at(NS_FILL_M, -wide)], floor: (x, z, orig) => {
-          const d = (x - p.x) * p.dx + (z - p.z) * p.dz, k = NS_FILL_M + 1 - d;
+        // Beside the opening from the headwall's back; over it only behind the recess, or the recess
+        // slot's skirts rose to the deck in front of its dark walls (north portal, 2026-11-30).
+        const wide = p.half + NS_WING_M + 2, open = p.half + 0.3, back = Math.max(p.depth, inside) + 0.5, far = Math.max(NS_FILL_M, back + 3);
+        const fill = (x: number, z: number, orig?: number) => {
+          const d = (x - p.x) * p.dx + (z - p.z) * p.dz, k = far + 1 - d;
           const y = height(x + p.dx * k, z + p.dz * k);
           return y !== null && Number.isFinite(y) ? y : orig ?? bed;
-        } });
+        };
+        for (const [c0, c1, d0] of [[-wide, -open, 0.7], [open, wide, 0.7], [-open, open, back]] as const)
+          out.push({ grade: true, ring: [at(d0, c0), at(d0, c1), at(far, c1), at(far, c0)], floor: fill });
       }
       out.push({
         ring: [at(-APRON_FLAT_M, -w), at(-APRON_FLAT_M, w), at(-APRON_M, w), at(-APRON_M, -w)],

@@ -806,6 +806,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
         // Covered spans (covered-span.ts): portal recess slots.
         const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
+        // Recess depths first: the aprons and the fill behind each headwall read them.
+        fitRecesses(spanPlans, vd.buildings);
         // Rail cuts through the raised precinct get straight walls (terrain/lost-deck.ts).
         const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
         // No wall yield may raise or cut the ground under a bridge.
