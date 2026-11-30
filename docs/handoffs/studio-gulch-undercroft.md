@@ -43,16 +43,17 @@
 - **Next:** wall seams and the stadium edge as breakline patches once road-kit's PR lands; re-aim
   the north-portal close-up camera; NS freight from the plan.
 
-## Parallel: rail viaduct over the Connector (Sam, 2026-11-29)
+## Rail viaduct over the Connector: PR #770
 
-- **Branch:** `samsolomon/rail-bridge-decks`, from main 9c5afec59. Worktree
-  `scratchpad/rail-decks` (session scratch). Not yet a PR.
-- **What** (`web/src/terrain/rail-structures.ts`):
-  - The six tracks on the Connector viaduct (772, 531) are one structure: one level deck, at the
-    shelf either side of the cut (−9.70 / −9.83 m), drawn once.
-  - The outline tapers through the split, and the deck ends square.
-  - Parapets run along the sides. Each end has an approach fill with wing walls.
-  - Before, each OSM way drew its own coplanar slab. They z-fought where tracks met, and a dark
-    wedge opened at the split.
-- **Next:** re-render Sam's view and the close obliques after the square-end fix (05a7515e3).
-  Then piers, perf A/B, audit, PR, Codex review.
+- **Branch:** `samsolomon/rail-bridge-decks`, head 0f363688c (code df2f7145f), main 1e26b5c67 merged.
+  Not merged. Worktree `scratchpad/rail-decks` (session scratch).
+- **What:** the six tracks over the Connector are one structure with one deck (`rail-structures.ts`).
+  - The deck is level at the shelf (-9.70 / -9.83 m), with one slab tapered through the split,
+    square ends and end faces, parapets, approach fills with wing walls, and one pier bent.
+  - Shared-deck tracks skip the per-track clearance lift, and each stands 12 mm above the previous
+    one at switches.
+- **Evidence:** perf vs main (calls 0, programs 0, geometry -0.1 MB); High audit identical to main;
+  test and build green; Codex two rounds, all confirmed findings fixed; stills in
+  `docs/log/rail-viaduct/`.
+- **Known:** one pier bent only (no median under the axis); grass wedge beside the west fill.
+- **Next:** coordinator's merge go. Deploy is a web rebuild plus `pnpm data:bake`.
