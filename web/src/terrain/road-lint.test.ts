@@ -37,6 +37,23 @@ describe('road lint', () => {
     expect(r.stackedWalkSites).toBe(1);
   });
 
+  it('reads clearance under a middle deck, but not the terrain under a deck another passes over', () => {
+    const bridge = (id: string) => ({ id, board: 'test', levelAt: (x: number, z: number) => x >= 0 && x <= 10 && z >= 0 && z <= 10 ? 5 : null,
+      box: { minX: 0, maxX: 10, minZ: 0, maxZ: 10 }, crossings: [{ x: 5, z: 5, spanM: 10 }], depthM: 1 });
+    // Road treads at 0, 5 and 12 m: the 5 m deck has 4 m under it, whatever passes over it.
+    const stacked = new THREE.Group();
+    stacked.add(mesh('Decks and embedded rails', [quad(-5, 15, 0, 10, 0, ROAD), quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, -5, 15, 12, ROAD)]));
+    const low = roadLint(stacked, [board], { bridges: [bridge('middle')] }).bridges![0];
+    expect(low.clearanceM).toBeCloseTo(4, 1);
+    // No road tread under it and the crossing is a deck passing over: nothing is read.
+    const over = new THREE.Group();
+    over.add(mesh('Decks and embedded rails', [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, -5, 15, 12, ROAD)]));
+    const deckOver = { ...bridge('lower'), crossings: [{ x: 5, z: 5, spanM: 10, deck: true }] };
+    expect(roadLint(over, [board], { bridges: [deckOver] }).bridges![0].clearanceM).toBeNull();
+    // A road at grade on the terrain under it is still read, whatever passes over (Codex, round 2).
+    expect(roadLint(over, [board], { bridges: [bridge('at grade')] }).bridges![0].clearanceM).toBeCloseTo(4, 1);
+  });
+
   it('ignores meshes that are not road structures, and allows surveyed overlays', () => {
     const scene = new THREE.Group();
     scene.add(mesh('Some landmark', [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, 0, 10, 5.1, ROAD)]));

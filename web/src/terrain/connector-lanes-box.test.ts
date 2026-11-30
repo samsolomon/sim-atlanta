@@ -17,8 +17,9 @@ it('answers like testing every lane quad, at the offsets parapets and rails ask 
     const [px, pz] = quad.ring[Math.floor(r() * 4)];
     const spread = r() < .5 ? .6 : 12;
     const x = px + (r() - .5) * spread, z = pz + (r() - .5) * spread;
-    // The index files a quad in every cell its box reaches within 4 m, so margins stay under that.
-    for (const margin of [0, .18, .6, 1, 1.8, 3.7]) {
+    // Margins past the index's 4 m pad gather every cell they reach (a deck's half width plus its
+    // probes' 4.5 m: transport asks up to about 10.5 m).
+    for (const margin of [0, .18, .6, 1, 1.8, 3.7, 6.5, 10.5]) {
       const except = r() < .3 ? new Set([quad.ribbon]) : undefined;
       const expected = quads.some(q => !except?.has(q.ribbon) && (pointInRing(x, z, q.ring) ||
         (margin > 0 && q.ring.some((a, i) => segDist(x, z, a, q.ring[(i + 1) % 4]) < margin))));
