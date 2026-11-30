@@ -59,6 +59,15 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
       last = h.point.y;
     }
   }
+  // No gap on any of the three tracks, the west one included: its stations sat on the corridor rings'
+  // shared vertices, in a float32 crack between two clipped pieces, and 6 m of it went undrawn.
+  const gaps: string[] = [];
+  for (const p of ns.portals) for (const c of [-4.2, 0, 4.2]) for (let d = -12; d <= 0; d += 0.5) {
+    const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c;
+    ray.set(new THREE.Vector3(x, 40, z), down);
+    if (!ray.intersectObjects(meshes, false).some(h => h.object.name === 'Freight track')) gaps.push(`(${x.toFixed(1)},${z.toFixed(1)})`);
+  }
+  expect(gaps).toEqual([]);
   expect(samples).toBeGreaterThan(20);
   expect(bad).toEqual([]);
 }, 180_000);
