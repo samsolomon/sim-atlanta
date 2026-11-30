@@ -66,5 +66,5 @@ Spring Techwood west sidewalk, 141 m) and downtown 2. lint:roads passes on both 
 
 Open: Sam's screenshot marks the east sidewalk (OSM 1047515161). It runs beside the one-lane motorway link, which is a
 Connector ribbon (way 9236719) drawn by the corridor code, so the rule never sees it. The coordinator chose to open the narrow PR now,
-then do a follow-up whose acceptance is Sam's camera. The ribbon route ((a) road-kit adds the sidewalk edge, (b) drop the separate deck, or
-(c) clear me to touch ribbons) is with the coordinator (msg_e4ae36eb8e6a). pnpm test and build are still to run under the perf lock, after the release 24 window.
+then do a follow-up whose acceptance is Sam's camera. Coordinator (msg_5b811256894b): road-kit adds a sidewalk edge to Connector
+ribbons after the carve rollout; then this rule drops the separate deck. Don't touch ribbon code. Idle until #744 merges (unblocks #749). pnpm test and build are still to run under the perf lock, after the release 24 window.
