@@ -4483,3 +4483,29 @@ still has faint teeth, which a matching top breakline is next to fix.
 Sam spotted freight rails "jumping" on the viaduct where six tracks cross the Connector east of downtown. OSM maps every track as its own way, and City drew each way as its own deck, so six coplanar slabs overlapped. They flickered against each other, a dark wedge opened where the tracks split, and near the east switch the per-track clearance rule lifted strips up to 4.7 m off the deck: it was clearing the bridge's own approach tracks as if they were roads beneath it. Now the tracks on one structure share one deck. It is level across at the shelf either side of the cut (−9.70 and −9.83 m; the old end heights came off the cut's slope and differed by 5 m side by side), with one slab tapered through the split, square ends, parapets on the sides, approach fills with wing walls, and a pier bent on the shoulders at the east end. It costs nothing: calls 0, programs 0, geometry −0.1 MB. The surprise was that the jumping wasn't height at all: the tracks already agreed to the centimetre, and the slabs were fighting for the same depth.
 
 ![The Connector rail viaduct, before and after](log/rail-viaduct/01-rail-viaduct-sam.jpg)
+
+## 2026-11-30: 150 MB of triangles nobody was reading
+
+The Ansley Park opening shot on a desktop held 575 MB of memory after garbage collection, 5 MB over
+its limit. The obvious fix was to open the shot farther away. A heap snapshot said otherwise.
+
+City draws most of its landmarks with a small builder: each triangle is pushed onto two ordinary
+JavaScript arrays, positions and colours, and `geometry()` then copies both into the compact typed
+arrays the graphics card takes. After that the plain arrays are dead weight. They were never
+collected, because each landmark returns a function that turns its windows on at night, and that
+function was written in the same scope as the builder, so it kept the builder, and everything in it,
+alive for as long as City ran. After boot there were 489 builders holding 157 MB of numbers nobody
+would read again.
+
+The fix is a few lines: `geometry()` empties the builder. The work was in proving nothing still
+looked. Five places read the arrays after handing them over, including the code that paints brick
+and stone onto landmarks, which counted vertices from the very array being released; left alone,
+every painted wall would have gone flat. The released array is now frozen, so a late write throws
+instead of drawing nothing.
+
+On the Studio the desktop openers fell by 155 to 157 MB (Ansley 575 to 419), and the phone view by
+about 124 MB. Geometry, triangles, draw calls and shader programs are identical, and every mesh
+except the moving traffic matches the old build byte for byte. The performance check had passed all
+along because the Ansley entry had no memory limit. Every desktop opener has one now.
+
+![Ansley opener: before 575 MB | after 419 MB](log/heap-765/ansley-before-after.jpg)

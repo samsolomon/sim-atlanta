@@ -101,11 +101,7 @@ export function createDockside(buildings: VBuilding[], site: VBuilding, _base: n
   // with its eaves, about 4.3 m out.
   group.userData.footprint = { maxProjection: 4.5 };
   const make = (b: Builder, material: THREE.MeshLambertMaterial) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, material);
+    const mesh = new THREE.Mesh(b.geometry(), material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   };
@@ -116,7 +112,7 @@ export function createDockside(buildings: VBuilding[], site: VBuilding, _base: n
   return {
     buildings: buildings.filter(b => b.id !== site.id),
     group,
-    triangles: (stone.pos.length + lit.pos.length) / 9,
+    triangles: (stone.vertices + lit.vertices) / 3,
     setNight(night: number) { windowMaterial.emissiveIntensity = night * 1.2; },
   };
 }
