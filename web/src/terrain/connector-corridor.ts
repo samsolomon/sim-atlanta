@@ -801,7 +801,13 @@ for (const [key, joint] of joints) {
   if (!narrow.rows.some(r => Math.abs(r.s - startS) < 0.5)) {
     const row = sectionAt(narrow, startS);
     const k = narrow.rows.findIndex(r => r.s > startS);
-    narrow.rows.splice(k < 0 ? narrow.rows.length : k, 0, { ...row, joined: narrow.rows[Math.max(0, k - 1)]?.joined });
+    const made = { ...row, joined: narrow.rows[Math.max(0, k - 1)]?.joined };
+    // Its push, between its neighbours' (its edges already lie between theirs): a row with none
+    // read as a kink of the push (954973173, I-20 row 1).
+    const a = narrow.rows[Math.max(0, (k < 0 ? narrow.rows.length : k) - 1)], b = k < 0 ? undefined : narrow.rows[k];
+    const pa = a ? pushOf(a) : 0, pb = b ? pushOf(b) : pa, f = a && b && b.s > a.s ? (startS - a.s) / (b.s - a.s) : 0;
+    if (pa || pb) pushed.set(made, pa + f * (pb - pa));
+    narrow.rows.splice(k < 0 ? narrow.rows.length : k, 0, made);
   }
   const widened = narrow.rows.filter(r => toJoint(r) < L).map(row => {
     const w = 1 - toJoint(row) / L;
