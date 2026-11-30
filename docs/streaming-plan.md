@@ -3,8 +3,8 @@
 Draft for review, 2026-11-29. This note designs streaming and changes no code. It covers which
 areas are resident for a camera, what eviction frees, the load order and per-frame budget, how
 the near, far and white forms switch, how a new board registers, and how today's board streams
-with no visible change. It builds on [scaling-plan.md](scaling-plan.md) (v2, branch
-`samsolomon/scaling-plan-v2`), §3.2 and §4.2 of [perf-architecture-plan.md](perf-architecture-plan.md),
+with no visible change. It builds on [scaling-plan.md](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/scaling-plan-v2/docs/scaling-plan.md) (v2, branch
+`samsolomon/scaling-plan-v2`), §3.2 and §4.2 of [perf-architecture-plan.md](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/perf-architecture/docs/perf-architecture-plan.md),
 [white-placeholder.md](white-placeholder.md), and the held prototype #435.
 
 Numbers are tagged. **M** means measured, with its source. **E** means an estimate. Code
@@ -15,8 +15,9 @@ references are to main `289d25247` (release 24 packaging).
 1. **There are three tiers per area.** *Full* is today's build. *Far* keeps the area mounted,
    with its ground, decks, trees and landmark far versions, and frees the building detail it
    doesn't draw past the far switch. *White* is the baked placeholder only: the area is unmounted
-   and its memory freed. Every area always draws at least white. Unloading steps down one tier
-   at a time, and loading starts from the tier already drawn.
+   and its memory freed. Every area always draws at least white. Unloading never goes below
+   white, and loading starts from the tier already drawn. Today's 12 step full ↔ far only; a
+   white-floor board (R16, new rows) may go full → white directly, behind the placeholder.
 2. **Today's look sets the rules, not a new LOD.** An area may drop a tier only where that tier
    already draws the same pixels today: past the far switch (15 km, eye to box, Low only), past
    the live fog's full strength (outside the shadow box too), or never loaded (R16). #435's fog
@@ -140,11 +141,14 @@ A pure function (`city/stream/residency.ts`, unit tested) returns each area's de
   every seam's anchor. It stays full through increment 3.
 - the current tier and how long it has held.
 
-**Visibility.** Visible means `eye < fogFar` or `shadow`. Fog is by view depth, and the eye's
-distance to the box is never less than any of its points' depth, so `eye ≥ fogFar` guarantees the
-whole box is at full fog in any direction the camera turns. That is stricter than #435's cull,
-which tightened the test by the cosine of the frustum-corner angle. Rotation-invariant is the
-point: the frustum isn't an input, so a rotation never finds a demoted area (§9, D1).
+**Visibility.** Fog is by view depth, which is less than distance off the view axis: a point at
+distance `r` and angle `θ` off-axis has depth `r cos θ`. Anything in frame has `θ ≤ θc`, the
+frustum-corner half-angle, `θc = atan(tan(fov/2) · √(1 + aspect²))`: about 15° on a 1.6:1
+desktop with City's 22° lens, and 54° at 7:1. So a box is at full fog in any direction the
+camera turns only if `eye · cos θc ≥ fogFar`. Visible therefore means `eye < fogFar / cos θc`
+or `shadow`. This is #435's margin, and the residency unit tests cover the wide-aspect case.
+Below, `fogEdge` means `fogFar / cos θc`. Rotation-invariant is the point: the frustum isn't an
+input, so a rotation never finds a demoted area (§9, D1).
 
 The rules give each area the **lowest tier it may take**:
 
@@ -158,12 +162,13 @@ The rules give each area the **lowest tier it may take**:
 3. **White-floor areas** (R16, new boards) keep today's R16 rule for loading. They are full only
    when **wanted**: the camera looks at them within 5 km (`looksNorth`, generalised to any
    board's box), a destination lies inside, a followed vehicle is within 600 m, or Show full
-   board asks. Otherwise their lowest tier is white if they are not visible. While they are
-   visible and unwanted, it is far on Low past 15 km and full otherwise, unless D5 allows an
-   in-view unmount.
-4. **Hysteresis.** Promote at the in-distances, plus a prefetch margin: `eye < 1.25 × fogFar`,
+   board asks. Otherwise their lowest tier is white if they are not visible, straight from full
+   (the placeholder covers them; nothing draws in between). While they are visible and
+   unwanted, it is far on Low past 15 km and full otherwise, unless D5's flag allows an in-view
+   unmount past 5 km.
+4. **Hysteresis.** Promote at the in-distances, plus a prefetch margin: `eye < 1.25 × fogEdge`,
    or within reach of the camera's zoom and pan velocity over the next second. Demote only past
-   the out-distances (15 km, `1.5 × fogFar`) and after a 5 s dwell, as #435's rings and 2c's
+   the out-distances (15 km, `1.5 × fogEdge`) and after a 5 s dwell, as #435's rings and 2c's
    house timer do. A camera that wobbles across a boundary never reloads an area.
 5. **The budget is the trigger.** A demotion the rules permit runs only while the resident set's
    measured cost is over the tier budget: Low 165 MB of geometry (190 less the 25 reserve) and
@@ -174,6 +179,16 @@ The rules give each area the **lowest tier it may take**:
    increment 3, streaming never demotes a visible area to save memory beyond what rule 2 permits
    (§9, D1 and D5). `?stream=eager` applies every permitted demotion, to measure what each
    view can free.
+
+   **The High heap guarantee needs D5.** Returning to BofA after a row 1 visit leaves the row
+   visible (about 583 MB of 570, E), and without D5 nothing may free it. So until Sam decides D5,
+   1b logs the over-budget state, and default-on (3) for row 1 waits on D5.
+
+   **Measuring the budget in a session.** `heapAfterGcMB` exists only in `perf-run.mjs`, which
+   forces a GC over CDP. In a session, the trigger uses an estimate: the live `geometryMB` and
+   texture accounting `test:perf` already reports, plus each mounted board's measured heap cost
+   (a constant per board and tier from `test:perf`, held in `boards.ts`, then in the manifest's
+   `cost`). `performance.memory` is not used: Safari doesn't have it.
 
 For today's board under budget, nothing demotes, and the pixels are today's.
 
@@ -207,7 +222,7 @@ still missing on 289d2524:
 | Mount effect | Undo needed |
 |---|---|
 | Seam cut in a neighbour's ground (`holdGround`, then `release()` at commit; `revert()` is a no-op after `release()`) | Keep the hold's snapshot until unload, **for white-floor areas only**, so today's 12 cost nothing extra at the openers. `release()` shows the carved ground but keeps the pre-carve arrays, and unload calls `revert()`. If a third area carved the neighbour since, rebuild the neighbour as a sliced mount and log it. Cost: one copy of the neighbour's near ground arrays per such seam, 1–2 MB on Low (E), counted in the budget |
-| `connect()` → `openJoin` on both sides | `closeJoin` on the neighbour, and removal from `mosaic.areas` |
+| `connect()` → `openJoin` on both sides | `closeJoin` on the neighbour, and removal from `mosaic.areas` **and `mosaic.patches`** (`approach()` skips a section whose patch is still listed, so a stale entry blocks the reload and keeps the disposed area alive) |
 | `northLine.extend(rails)` | `retract`, back to the North Line City runs before R16 mounts (without R16's rails) |
 | `mountNorthFreight` (freight edge and height function) | Restore both |
 | `commitTrees` and the City-wide tree batch | Unregister the area's crowns |
@@ -335,7 +350,7 @@ rest of the BeltLine. 1a, the riskiest (in-place building rebuilds), moves last.
 
 | # | What | Done when | Deploy |
 |---|---|---|---|
-| **1b** | **Unmount** (far ↔ white), R16 first, with §4's undo paths and the kept seam snapshot. Includes the residency function for white-floor boards and the budget trigger (rule 5), so a visit can't leave High over its 570 MB heap ceiling. The in-view dissolve to white (D5) exists behind its own flag | Mount R16, commit, unload, then fingerprint Brookwood Station against one that never had R16: ground, joins, fragments, freight edge, North Line extent, tree registries, traffic boards. Add a seam yard to the fixture, so dropping the snapshot fails the test. The growth check (`route:north` out and back): geometry and heap within +10% | Rebuild |
+| **1b** | **Unmount** (far ↔ white), R16 first, with §4's undo paths and the kept seam snapshot. Includes the residency function for white-floor boards and the budget trigger (rule 5), so a visit can't leave High over its 570 MB heap ceiling. The in-view dissolve to white (D5) exists behind its own flag | Mount R16, commit, unload, then fingerprint Brookwood Station against one that never had R16: ground, joins, fragments, freight edge, North Line extent, tree registries, traffic boards. Add a seam yard to the fixture, so dropping the snapshot fails the test. The growth check: a route that must mount R16 (asserted from the perf summary's `tiers`), then leave it until it unmounts (asserted), then return. Geometry and heap after GC drop by R16's cost after the unmount, within 10% of a never-mounted run, and a second visit mounts R16 again | Rebuild |
 | **4** | **Manifest and a new board**: a fake row in tests, then a white-floor `summerhill-north` stub | The fake row loads and unloads cleanly in Node (fingerprints). Row 1 cold-starts and runs Show full board per the checklist row | `pnpm data`, rebuild, redeploy |
 | **2** | **Scheduler**: priorities, prefetch, sliced demotion | Long-task gates (§6), including `low-dolly-stream`. A 6× headless A/B against release 24 for ready and section build work (the merge-batches gate harness) | Rebuild |
 | **3** | **On by default** for the white-floor path | Blink at the default camera, the three openers, wide, the board and a dolly, at 14:00 and 22:00 on both tiers. `test:perf` at or below today's on both tiers. The coordinator's A16 gate | Rebuild, redeploy |

@@ -14,8 +14,9 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`, branch
 
 1. Coordinator: review the note (architect-plan-review). Sam: decisions D1 to D5 in §9. None of
    them blocks 1a.
-2. Increment 1a (full ↔ far, behind `?stream=1`) on a new branch from main. It starts with the
-   audit of references into building layers (§10).
+2. Increment 1b (unmount, R16 first, behind `?stream=1`) on a new branch from main. The order of
+   record is 1b → 4 → 2 → 3 → 1a (§8). The seam-snapshot change in `terrain/model.ts` waits for
+   the coordinator to clear its diff surface with road-kit-bridges.
 
 ## State
 
