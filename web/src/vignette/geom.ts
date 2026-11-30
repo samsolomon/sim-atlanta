@@ -3,6 +3,43 @@ import * as THREE from 'three';
 
 export type P2 = [number, number];
 
+/** `?perf&pack=off`: building geometry keeps float colours, normals and style ids (A/B runs). */
+export const packOff = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '');
+  const perf = q.get('perf');
+  return perf !== null && perf !== '0' && perf !== 'off' && q.get('pack') === 'off';
+})();
+
+/**
+ * Building vertex data in bytes (2c; 21 bytes less per vertex): colours as normalized bytes when
+ * every channel lies in 0..1, normals as normalized signed bytes, the facade style id as a signed
+ * byte when every id is a whole number in range. WebGL widens them back to floats, so the shader
+ * program is the same, and BufferAttribute.getX() de-normalizes for code that reads them.
+ * Positions stay float (they carry the facade grid and City-wide coordinates). In place.
+ */
+export function compactAttributes(g: THREE.BufferGeometry) {
+  if (packOff) return g;
+  const col = g.getAttribute('color'), nor = g.getAttribute('normal'), sty = g.getAttribute('aStyle');
+  if (col?.array instanceof Float32Array) {
+    const a = col.array;
+    let inRange = true;
+    for (let i = 0; i < a.length && inRange; i++) if (a[i] < 0 || a[i] > 1) inRange = false;
+    if (inRange) {
+      const out = new Uint8Array(a.length);
+      for (let i = 0; i < a.length; i++) out[i] = Math.round(a[i] * 255);
+      g.setAttribute('color', new THREE.BufferAttribute(out, col.itemSize, true));
+    }
+  }
+  if (nor?.array instanceof Float32Array) {
+    const a = nor.array, out = new Int8Array(a.length);
+    for (let i = 0; i < a.length; i++) out[i] = Math.round(Math.min(1, Math.max(-1, a[i])) * 127);
+    g.setAttribute('normal', new THREE.BufferAttribute(out, nor.itemSize, true));
+  }
+  if (sty?.array instanceof Float32Array && (sty.array as Float32Array).every(v => Number.isInteger(v) && v >= -128 && v <= 127))
+    g.setAttribute('aStyle', new THREE.BufferAttribute(Int8Array.from(sty.array as Float32Array), 1));
+  return g;
+}
+
 /** A polyline in scene metres with cumulative length, sampled by distance. */
 export class Line {
   readonly cum: number[] = [0];

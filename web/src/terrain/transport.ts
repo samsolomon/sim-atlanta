@@ -2,7 +2,6 @@ import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
-import { BANKS, bankYields } from './bank-breaklines';
 import { drapeTriangle, type DrapeGround, type TriangleSource } from './drape';
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
@@ -12,11 +11,11 @@ import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon } from './connector-corridor';
+import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
 import { PAL } from '../vignette/world';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
-import { connectorLanesAt, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
+import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
@@ -26,6 +25,9 @@ import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
 const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
+/** On a lane taper's widened rows: offsets within this far of an edge are measured from the widened
+ * edge (its edge line), and the added lane's line runs this far inside the old edge, metres. */
+const EDGE_BAND_M = 0.25, ADDED_LINE_M = 0.5;
 /** A deck that must arrive this far above the board gets a landing approach. */
 const LANDING_RISE_M = .5, LANDING_RISE_MAX_M = 2.5, LANDING_GRADE = .08;
 
@@ -503,12 +505,33 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     return { y: v.y + lift[0] * Math.max(0, 1 - at / JOINT_BLEND_M) + lift[1] * Math.max(0, 1 - (total - at) / JOINT_BLEND_M), d: v.d };
   }
+  const ownerCells = new Map<TransportRun, { n: number; cells: Map<number, number[]> }>();
   /** The drawn tread level (NAVD88, before the lift) of any of ribbon r's decks at (x, z), from
    * the treads drawn so far (owners draw first), else its drawn level. */
   function ownerTread(r: Ribbon, x: number, z: number) {
-    for (const q of deckRuns.get(r) ?? []) for (const i of roadTreads.get(q) ?? []) {
-      const h = triangleHeight(builtPositions, i, x, z);
-      if (h !== null) return h - DECK_LIFT + sceneZero;
+    for (const q of deckRuns.get(r) ?? []) {
+      const quads = roadTreads.get(q);
+      if (!quads) continue;
+      // The owner's treads by TREAD_CELL_M cell, built once it is drawn (owners draw first; a list
+      // that grew since is indexed again): zone following asks this at every station.
+      let known = ownerCells.get(q);
+      if (!known || known.n !== quads.length) {
+        const cells = new Map<number, number[]>();
+        for (const i of quads) {
+          const [minX, maxX, minZ, maxZ] = acceptedBox(builtPositions, i);
+          for (let cx = Math.floor(minX / TREAD_CELL_M); cx <= Math.floor(maxX / TREAD_CELL_M); cx++)
+            for (let cz = Math.floor(minZ / TREAD_CELL_M); cz <= Math.floor(maxZ / TREAD_CELL_M); cz++) {
+              const k = cellKey(cx, cz), list = cells.get(k);
+              if (list) list.push(i); else cells.set(k, [i]);
+            }
+        }
+        ownerCells.set(q, known = { n: quads.length, cells });
+      }
+      // In build order within the cell, as the scan took them.
+      for (const i of known.cells.get(cellKey(Math.floor(x / TREAD_CELL_M), Math.floor(z / TREAD_CELL_M))) ?? []) {
+        const h = triangleHeight(builtPositions, i, x, z);
+        if (h !== null) return h - DECK_LIFT + sceneZero;
+      }
     }
     return (deckRuns.get(r) ?? []).map(q => drawnLevel(q, x, z)).filter(v => v !== null).sort((p, q) => p!.d - q!.d)[0]?.y ?? null;
   }
@@ -726,21 +749,35 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (row.covered.outer) f = Math.min(f, 1 - row.covered.outer / w);
       return f;
     }
+    // The ribbon's section at a station, once per station: every lateral offset there projects the
+    // same axis point (a ribbon deck asks for several offsets per station, strip after strip).
+    const rowAt = new Map<number, Section>();
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
       if (!ribbon) return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
-      const row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s);
+      let row=rowAt.get(s);
+      if (!row) rowAt.set(s, row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s));
       if (!gainEnds) {
         const f = uncovered(row, .5 - off/travelWidth);
         // On a lane taper's widened rows the shoulders stay their own width: beyond an edge the
         // offset is metres, so the deck meets its neighbour edge to edge at the joint (Sam's S3).
-        if (row.added && (f < 0 || f > 1)) {
+        // Near an edge (its edge line) the offset is metres from the widened edge too.
+        const edgeBand = EDGE_BAND_M / travelWidth;
+        if (row.added && (f < edgeBand || f > 1 - edgeBand)) {
           const w = Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1;
           const ux = (row.outer[0]-row.inner[0])/w, uz = (row.outer[1]-row.inner[1])/w;
-          const beyond = (f < 0 ? f : f - 1) * travelWidth, from = f < 0 ? row.inner : row.outer;
+          const low = f < 0.5;
+          // A branch taper's added side eases its shoulder from the branch's to this deck's own.
+          const addedSide = row.added.inner !== undefined ? low : row.added.outer !== undefined ? !low : false;
+          const past = low ? f < 0 : f > 1;
+          const scale = past && addedSide && row.added.shoulder !== undefined ? row.added.shoulder / ((mapped - travelWidth) / 2) : 1;
+          const beyond = (low ? f : f - 1) * travelWidth * scale, from = low ? row.inner : row.outer;
           return onSeam(s, from[0] + ux * beyond, from[1] + uz * beyond);
         }
-        return onSeam(s,...stripePoint(row,f));
+        // Between its edges a taper row keeps its section before widening: lane lines stay on their
+        // lanes, as traffic does, and the added lane's line runs just inside the old edge (a split
+        // taper's rows widen from the middle and keep the old share-out).
+        return onSeam(s,...stripePoint(row.lanes && !row.added?.split ? { ...row, ...row.lanes } : row,f));
       }
       const [mine, next] = gainEnds, w = s / line.length;
       const inner: P2 = [row.inner[0] + w*(next.inner[0]-mine.inner[0]), row.inner[1] + w*(next.inner[1]-mine.inner[1])];
@@ -843,6 +880,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
     const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
+    /** Parapet probe results on this deck, by point and level (opens). */
+    const opened = new Map<string, boolean>();
     // Probes only matter beside a Connector lane: one check along the run (half the deck plus the
     // probes' 3.9 m reach) spares every per-segment probe on the many decks with none near.
     const besideLanes = nearLanes;
@@ -1021,11 +1060,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
       // level is its own drawn tread.
       const opens = (x: number, z: number, y: number) => {
-        const lanes = connectorLanesAt(x, z, .18, own);
-        if (!lanes.size) return false;
-        const level = levelOf(run, x, z) ?? y + sceneZero;
-        for (const r of lanes) if (sameLevel(r, x, z, level)) return true;
-        return false;
+        // Neighbouring segments probe exactly the same points: asked once per deck. Exact keys, so two
+        // probes a hair apart either side of the margin never share an answer.
+        const key = x + ',' + z + ',' + y;
+        const known = opened.get(key);
+        if (known !== undefined) return known;
+        let level: number | undefined;
+        const open = someConnectorLane(x, z, .18, own, r => sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero));
+        opened.set(key, open);
+        return open;
       };
       if (besideLanes) for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
         const p = offsetFrom(a, otherA, distance), q = offsetFrom(b, otherB, distance);
@@ -1115,7 +1158,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           midpoint(s, section[0], section[1]);
         }
         const seen = !drawEnds || (lastS + s) / 2 < drawEnds[0] || line.length - (lastS + s) / 2 < drawEnds[1];
-        const drawQuad = prev && seen && (!dashed || (lastS+s)/2 % 12 < 3) && (!paint || paint((lastS+s)/2));
+        // Whole dashes only: one the run's end would cut short is left out (no orphan fragments
+        // where a ribbon ends at a joint).
+        const drawQuad = prev && seen && (!dashed || ((lastS+s)/2 % 12 < 3 && Math.floor((lastS+s)/24)*12 + 3 <= line.length + 1e-6)) && (!paint || paint((lastS+s)/2));
         // A skipped quad breaks the ballast run, so quads either side aren't neighbours.
         if (!drawQuad) ballast = null;
         if (prev && drawQuad) {
@@ -1306,7 +1351,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const shared = ribbon.rows.some(row => row.joined?.[edge]);
           strip(offset+.14,offset-.14,.15,i===0 && !ribbon.link ? PAL.lineYellow : PAL.lineWhite,0,false,false,true,true,
             shared ? s => !flag(s) : undefined);
-          if (shared) strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3);
+          if (shared) strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3 && Math.floor(s / 12) * 12 + 3 <= line.length + 1e-6);
         }
         // A lane taper on a deck (connector-corridor TAPER_M) paints its opening lane's line the way
         // connector-paint does at grade: straight from the opening edge, or from the middle.
@@ -1319,7 +1364,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
             let f: number | null;
             if (a.split) f = w >= 6 ? 0.5 : null;
-            else { const m = a.outer ?? a.inner ?? 0; f = m < 0.3 ? null : a.outer !== undefined ? 1 - m / w : m / w; }
+            // The added lane's line is the old edge of the lanes (lateral keeps a taper row's
+            // section before widening), its stripe ADDED_LINE_M inside it, clear of the edge band, until the added width closes.
+            else { const m = a.outer ?? a.inner ?? 0; f = m < 0.3 ? null : a.outer !== undefined ? 1 - ADDED_LINE_M / travelWidth : ADDED_LINE_M / travelWidth; }
             return f === null ? null : (0.5 - f) * travelWidth;
           });
         }
@@ -1520,18 +1567,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     meshes.push(mesh);
   }
   const cutting = cuttingYields(ballastRuns, (x, z) => terrainGround(x, z), carvable);
-  // Bank breaklines (Sam's F2): a surveyed cut graded to one straight bank instead of the grid's saw-tooth.
-  {
-    // Connector lane edges at grade: a bank's toe stops short of them.
-    const pavement: [P2, P2][] = [];
-    for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
-      for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
-    // At-grade streets (draped before the carve): a bank leaves the ground under them alone.
-    const streets: { a: P2; b: P2; half: number }[] = [];
-    for (const r of city.roads) if (!r.bridge && !r.tunnel && r.cls !== 'motorway' && r.pts.length > 1)
-      for (let k = 1; k < r.pts.length; k++) streets.push({ a: r.pts[k - 1], b: r.pts[k], half: roadWidth(r) / 2 + 0.5 });
-    if (!devOff('nobank')) cutting.push(...bankYields(BANKS, (x, z) => terrainGround(x, z), carvable, pavement, streets));
-  }
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.

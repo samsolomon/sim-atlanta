@@ -58,13 +58,15 @@ export interface LintBridge {
   /** Plan box that holds the bridge's runs. */
   box: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Where it crosses each under-road, with the under-road's width along the deck axis. */
-  crossings: { x: number; z: number; spanM: number }[];
+  crossings: { x: number; z: number; spanM: number; deck?: boolean }[];
   /** Structural depth under the tread, metres (deck thickness by drawing path). */
   depthM: number;
   /** Profile and plan checks from the drawn heights along the axis (bridge-inventory.ts). */
   sagM?: number;
   gradeBreakPct?: number;
   kinkDeg?: number;
+  /** Deck ends a street meets: the end point, the outward unit direction, and the deck width. */
+  ends?: { x: number; z: number; dx: number; dz: number; width: number }[];
 }
 
 /** Per-bridge counts, measured from the drawn triangles at the bridge's own level. */
@@ -80,6 +82,8 @@ export interface BridgeCounts {
   lipM: number;
   /** The least distance from the deck's underside to the surface under it, over the crossings. */
   clearanceM: number | null;
+  /** Where clearanceM is read: x, z, deck tread, the surface under it, and which surface. */
+  clearanceAt?: [number, number, number, number, string];
   /** Deck cells whose structural depth reaches a surface under them (the deck body in the road). */
   buriedM2: number;
   /** Support cells (piers, bents, columns) under the deck. */
@@ -136,8 +140,14 @@ export interface BoardCounts {
   bridgeSagged?: number;
   bridgeGradeBreaks?: number;
   bridgeKinked?: number;
+  /** Deck ends that land at grade where the street dips before it climbs to the deck: a low
+   * point deeper than APPROACH_DIP_M within APPROACH_REACH_M of the end (Sam's F2). */
+  approachDips?: number;
 }
 
+/** Approach lint (Sam's F2): how far along the street from a deck end, and the deepest low point
+ * that passes, metres. */
+export const APPROACH_REACH_M = 30, APPROACH_DIP_M = 0.15;
 /** Bridge kit standards the lint counts against (docs/road-kit.md, bridges). */
 export const BRIDGE_RULES = { clearanceM: 4.9, unsupportedSpanM: 30, sagM: 0.15, gradeBreakPct: 4, kinkDeg: 5 } as const;
 export interface RoadLintResult {
@@ -215,6 +225,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   // Per cell: tread heights with their kind, and the highest parapet top.
   const treads = new Map<number, { y: number; kind: Kind }[]>();
   const walls = new Map<number, number>();
+  const wallFaces = new Map<number, number>();
   const meshes: Record<string, number> = {};
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   root.updateMatrixWorld(true);
@@ -266,6 +277,19 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
               const k = key(i, j);
               walls.set(k, Math.max(walls.get(k) ?? -Infinity, top));
             }
+          // The face's own footprint, for the barrier check: the cells the box would give each point
+          // along its edges. The bounding box of a long face at an angle spans a neighbouring deck (M3's ramp
+          // wall read as a barrier on the mainline's edge 4 m away).
+          for (const [p, q] of [[a, b], [b, c], [c, a]] as const) {
+            const n = Math.max(1, Math.ceil(2 * Math.hypot(q.x - p.x, q.z - p.z) / cell));
+            for (let u = 0; u <= n; u++) {
+              const i0 = Math.floor((p.x + (q.x - p.x) * u / n) / cell), j0 = Math.floor((p.z + (q.z - p.z) * u / n) / cell);
+              for (let di = 0; di <= 1; di++) for (let dj = 0; dj <= 1; dj++) {
+                const k = key(i0 + di, j0 + dj);
+                wallFaces.set(k, Math.max(wallFaces.get(k) ?? -Infinity, top));
+              }
+            }
+          }
           continue;
         }
         if (roadC.some(near)) kind = 0;
@@ -387,13 +411,18 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     for (const side of ['inner', 'outer'] as const) {
       for (let k = 1; k < r.rows.length; k++) {
         if (!r.rows[k - 1].joined?.[side] || !r.rows[k].joined?.[side]) continue;
+        // Where the owner covers all but a shoulder of this deck (a merge's taper), its far wall is
+        // the combined carriageway's edge and stands on the joined edge's cells: not a barrier
+        // between lanes.
+        const wid = Math.hypot(r.rows[k].outer[0] - r.rows[k].inner[0], r.rows[k].outer[1] - r.rows[k].inner[1]);
+        if ((r.rows[k].covered?.[side] ?? 0) > wid - 2.5) continue;
         const [p0, p1] = [r.rows[k - 1][side], r.rows[k][side]], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
         for (let t = 0; t < len; t += cell) {
           const x = p0[0] + (p1[0] - p0[0]) * t / len, z = p0[1] + (p1[1] - p0[1]) * t / len;
           const kk = key(Math.round(x / cell), Math.round(z / cell)), bd = boardAt(x, z);
           if (!bd) continue;
           const top = Math.max(...(treads.get(kk) ?? []).map(q => q.y), -Infinity);
-          const wall = walls.get(kk);
+          const wall = wallFaces.get(kk);
           if (top > -Infinity && wall !== undefined && wall > top + 0.3 && wall < top + 1.5) { out[bd.id].zoneBarrierM! += cell; flag('zoneBarrier', bd.id, kk, top); }
         }
       }
@@ -440,6 +469,39 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     add('bridgeGradeBreaks', b.gradeBreakPct > BRIDGE_RULES.gradeBreakPct ? 1 : 0);
     add('bridgeKinked', b.kinkDeg > BRIDGE_RULES.kinkDeg ? 1 : 0);
   }
+  // Approaches (Sam's F2): from 4 m onto the deck out to APPROACH_REACH_M along the street, on the
+  // centre and near both edges, the drawn road surface has no low point: the street climbs to the
+  // deck. Read the road tread near the running level, or the drawn terrain the street is painted on.
+  if (o.bridges) for (const s of Object.values(out)) s.approachDips = 0;
+  for (const br of o.bridges ?? []) for (const e of br.ends ?? []) {
+    const bd = boardAt(e.x, e.z);
+    if (!bd || [bd.bounds.minX, bd.bounds.maxX].some(v => Math.abs(e.x - v) < 2) || [bd.bounds.minZ, bd.bounds.maxZ].some(v => Math.abs(e.z - v) < 2)) continue;
+    const deckY = br.levelAt(e.x - e.dx * 2, e.z - e.dz * 2);
+    if (deckY === null) continue;
+    let worst = 0;
+    for (const f of [-0.4, 0, 0.4]) {
+      const nx = -e.dz * f * e.width, nz = e.dx * f * e.width, hs: number[] = [];
+      let prev = deckY;
+      for (let d = -4; d <= APPROACH_REACH_M; d += cell) {
+        const x = e.x + e.dx * d + nx, z = e.z + e.dz * d + nz;
+        const near = (treads.get(key(Math.round(x / cell), Math.round(z / cell))) ?? []).filter(t => t.kind === 0 && t.y > prev - 2 && t.y < prev + 1.5);
+        const ground = bd.terrainAt(x, z);
+        const y = Math.max(near.length ? Math.max(...near.map(t => t.y)) : -Infinity, ground !== null && ground > prev - 2 && ground < prev + 1.5 ? ground : -Infinity);
+        if (y === -Infinity) break;
+        hs.push(y); prev = y;
+      }
+      // Only ends that land at grade: the road surface runs on from the deck near its level (an
+      // end on a wall or another structure drops away and has no street approach).
+      if (hs.length < 4 + 10) continue;
+      let left = -Infinity;
+      const right = hs.map((_, i) => Math.max(...hs.slice(i)));
+      for (let i = 1; i < hs.length - 1; i++) { left = Math.max(left, hs[i - 1]); worst = Math.max(worst, Math.min(left, right[i + 1]) - hs[i]); }
+    }
+    if (worst > APPROACH_DIP_M) {
+      out[bd.id].approachDips! += 1;
+      flag('approachDip', bd.id, key(Math.round(e.x / cell), Math.round(e.z / cell)), +worst.toFixed(2));
+    }
+  }
   function scoreBridge(br: LintBridge): BridgeCounts {
     const c: BridgeCounts = { id: br.id, board: br.board, treadM2: 0, walledM: 0, openM: 0, stepM: 0, lipM: 0, clearanceM: null, buriedM2: 0, supportCells: 0,
       sagM: br.sagM ?? 0, gradeBreakPct: br.gradeBreakPct ?? 0, kinkDeg: br.kinkDeg ?? 0, spanM: Math.round(Math.max(0, ...br.crossings.map(q => q.spanM))) };
@@ -453,7 +515,8 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         if (level !== null) own.set(key(i, j), level);
       }
     // Clearance is read over the under-road's middle, clear of the abutments' rising ground.
-    const near = (x: number, z: number) => br.crossings.some(q => Math.hypot(q.x - x, q.z - z) <= Math.min(4, q.spanM / 2));
+    const within = (x: number, z: number) => br.crossings.filter(q => Math.hypot(q.x - x, q.z - z) <= Math.min(4, q.spanM / 2));
+    const near = (x: number, z: number) => within(x, z).length > 0;
     for (const [k, y] of own) {
       const [i, j] = unkey(k), x = i * cell, z = j * cell;
       c.treadM2 += area;
@@ -466,7 +529,15 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       // The deck body reaching a road tread under it (the terrain at an abutment is a landing).
       if (below !== undefined && y - below < br.depthM) c.buriedM2 += area;
       const under = Math.max(below ?? -Infinity, g ?? -Infinity);
-      if (under > -Infinity && near(x, z)) c.clearanceM = Math.min(c.clearanceM ?? Infinity, y - br.depthM - under);
+      // Where every crossing road here is a deck, one passes over this one (I-20's long link over two
+      // flyovers) and no road tread runs under this deck, the terrain below is not an under-road: no
+      // clearance to read. A road tread under it, or a road at grade crossing here, is still read.
+      const overhead = below === undefined && within(x, z).every(q => q.deck) && (treads.get(k) ?? []).some(q => q.y > y + 0.3);
+      if (under > -Infinity && near(x, z) && !overhead && y - br.depthM - under < (c.clearanceM ?? Infinity)) {
+        c.clearanceM = y - br.depthM - under;
+        // Where the least clearance is read, and over what (a tread or the terrain).
+        c.clearanceAt = [x, z, +y.toFixed(2), +under.toFixed(2), below !== undefined && below >= (g ?? -Infinity) ? 'tread' : 'terrain'];
+      }
       if (g === null || y - g < 1.5) continue;
       for (const [di, dj] of NB) {
         const kn = key(i + di, j + dj);
@@ -489,7 +560,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   for (const [metric, byBoard] of Object.entries(flagged)) {
     const all: (Site & { board: string })[] = [];
     for (const [board, cells] of Object.entries(byBoard)) {
-      const found = sitesOf(cells, cell);
+      const found = sitesOf(cells, cell, metric === 'approachDip' ? 1 : 3);
       const s = out[board];
       if (metric === 'stackedRoad') s.stackedRoadSites = found.length;
       if (metric === 'stackedWalk') s.stackedWalkSites = found.length;

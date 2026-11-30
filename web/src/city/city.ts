@@ -1984,7 +1984,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // by main.ts after this and wins; profile cameras, the Brookwood study and drive keep theirs.
     // `?open=board` keeps the full-board frame.
     const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
-    const shot = rectangle && !ownCamera ? pickOpeningShot(query) : null;
+    const shot = rectangle && !ownCamera ? pickOpeningShot(query, undefined, undefined, camera.aspect) : null;
     if (shot) {
       const [x, z, bearing, tilt] = shot.cam;
       // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
@@ -1993,7 +1993,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic.remember(x, z);
       const at = pointOnBoard(x, z), offBoard = Math.hypot(at.x - x, at.z - z) >= 1;
       if (offBoard) openingTarget = { x, z };
-      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect)), x, z);
+      setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect, low ? 'low' : 'high')), x, z);
       approachMosaic(x, z, offBoard);
       // The rest of the board is requested at once, as a cam= link's is: deferring it until the shot's
       // rows settled left areas mounting during the clock sweep (late shadow-depth compiles).

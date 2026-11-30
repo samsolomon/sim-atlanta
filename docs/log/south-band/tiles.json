@@ -1,0 +1,285 @@
+{
+"_doc": "South band tiles: lattice cell (i,j) anchored at (-1000,-5700), 800 m, as the east extension; parts are the drawn (clipped) rectangles in scene metres; shares from a 25 m raster of City of Atlanta DCP neighbourhoods. 2026-11-29.",
+"tiles": [
+{
+"i": 0,
+"j": 8,
+"parts": [
+{
+"minX": -1000,
+"maxX": -200,
+"minZ": 1100,
+"maxZ": 1500
+}
+],
+"km2": 0.32,
+"shares": [
+[
+"Mechanicsville",
+0.982
+],
+[
+"Castleberry Hill",
+0.018
+]
+]
+},
+{
+"i": 1,
+"j": 8,
+"parts": [
+{
+"minX": -200,
+"maxX": 600,
+"minZ": 1100,
+"maxZ": 1500
+}
+],
+"km2": 0.32,
+"shares": [
+[
+"Summerhill",
+0.713
+],
+[
+"Mechanicsville",
+0.264
+],
+[
+"Capitol Gateway",
+0.023
+]
+]
+},
+{
+"i": 2,
+"j": 8,
+"parts": [
+{
+"minX": 600,
+"maxX": 1400,
+"minZ": 1100,
+"maxZ": 1500
+}
+],
+"km2": 0.32,
+"shares": [
+[
+"Grant Park",
+0.578
+],
+[
+"Summerhill",
+0.35
+],
+[
+"Capitol Gateway",
+0.072
+]
+]
+},
+{
+"i": 3,
+"j": 8,
+"parts": [
+{
+"minX": 1400,
+"maxX": 1800,
+"minZ": 1100,
+"maxZ": 1500
+}
+],
+"km2": 0.16,
+"shares": [
+[
+"Grant Park",
+1.0
+]
+]
+},
+{
+"i": 0,
+"j": 9,
+"parts": [
+{
+"minX": -1000,
+"maxX": -200,
+"minZ": 1500,
+"maxZ": 2300
+}
+],
+"km2": 0.64,
+"shares": [
+[
+"Mechanicsville",
+0.955
+],
+[
+"Pittsburgh",
+0.045
+]
+]
+},
+{
+"i": 1,
+"j": 9,
+"parts": [
+{
+"minX": -200,
+"maxX": 600,
+"minZ": 1500,
+"maxZ": 2300
+}
+],
+"km2": 0.64,
+"shares": [
+[
+"Summerhill",
+0.786
+],
+[
+"Mechanicsville",
+0.214
+]
+]
+},
+{
+"i": 2,
+"j": 9,
+"parts": [
+{
+"minX": 600,
+"maxX": 1400,
+"minZ": 1500,
+"maxZ": 2300
+}
+],
+"km2": 0.64,
+"shares": [
+[
+"Summerhill",
+0.529
+],
+[
+"Grant Park",
+0.471
+]
+]
+},
+{
+"i": 3,
+"j": 9,
+"parts": [
+{
+"minX": 1400,
+"maxX": 1800,
+"minZ": 1500,
+"maxZ": 2300
+}
+],
+"km2": 0.32,
+"shares": [
+[
+"Grant Park",
+1.0
+]
+]
+},
+{
+"i": 0,
+"j": 10,
+"parts": [
+{
+"minX": -1000,
+"maxX": -200,
+"minZ": 2300,
+"maxZ": 2800
+}
+],
+"km2": 0.4,
+"shares": [
+[
+"Mechanicsville",
+0.52
+],
+[
+"Pittsburgh",
+0.48
+]
+]
+},
+{
+"i": 1,
+"j": 10,
+"parts": [
+{
+"minX": -200,
+"maxX": 600,
+"minZ": 2300,
+"maxZ": 2800
+}
+],
+"km2": 0.4,
+"shares": [
+[
+"Peoplestown",
+0.578
+],
+[
+"Summerhill",
+0.264
+],
+[
+"Mechanicsville",
+0.158
+]
+]
+},
+{
+"i": 2,
+"j": 10,
+"parts": [
+{
+"minX": 600,
+"maxX": 1400,
+"minZ": 2300,
+"maxZ": 2800
+}
+],
+"km2": 0.4,
+"shares": [
+[
+"Peoplestown",
+0.483
+],
+[
+"Grant Park",
+0.309
+],
+[
+"Summerhill",
+0.208
+]
+]
+},
+{
+"i": 3,
+"j": 10,
+"parts": [
+{
+"minX": 1400,
+"maxX": 1800,
+"minZ": 2300,
+"maxZ": 2800
+}
+],
+"km2": 0.2,
+"shares": [
+[
+"Grant Park",
+1.0
+]
+]
+}
+]
+}

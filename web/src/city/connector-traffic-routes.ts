@@ -111,15 +111,43 @@ export function connectorTrafficRoutes(city: TerrainCity, neighbors: TerrainCity
       }
     }
   }
+  // A branch taper (connector-corridor taperBranch) widens the single carriageway beside the
+  // ramp: the ramp's lane ends in the added space, outside the lane it joins. Its traffic drives
+  // that space and eases into the lane over the taper, on a variant of the lane fed only by it.
+  const variants = new Map<Piece, Piece | undefined>();
+  function widened(q: Piece) {
+    if (variants.has(q)) return variants.get(q);
+    const r = q.ribbon;
+    const pts = r.rows.map(row => {
+      const p = stripePoint(row.lanes ? { ...row, ...row.lanes } : row, trafficLaneFraction(q.lane, q.exitLane, r.lanes, row.s));
+      const side = !row.lanes ? undefined : row.added?.outer !== undefined ? 'outer' : row.added?.inner !== undefined ? 'inner' : undefined;
+      return side ? [p[0] + row[side][0] - row.lanes![side][0], p[1] + row[side][1] - row.lanes![side][1]] as P2 : p;
+    });
+    const piece = clipped(pts, boxes)[0];
+    const v: Piece | undefined = piece && distance(piece[0], pts[0]) < 0.001
+      ? { ...q, pts: piece, next: [], incoming: 0, endsWay: distance(piece.at(-1)!, pts.at(-1)!) < 0.001 }
+      : undefined;
+    variants.set(q, v);
+    return v;
+  }
   for (const p of pieces) {
     if (!p.endsWay) continue;
     for (const next of successors.get(laneKey({ ribbon: p.ribbon, lane: p.exitLane })) ?? []) {
-      const q = starts.get(laneKey(next));
-      if (!q || distance(q.pts[0], p.pts.at(-1)!) > 0.05) continue;
+      let q = starts.get(laneKey(next));
+      if (q && distance(q.pts[0], p.pts.at(-1)!) > 0.05) {
+        const v = widened(q);
+        // Within half a metre (a link's lanes are its section shared out, not 3.55 m each) the
+        // variant starts on the ramp's own end.
+        if (v && distance(v.pts[0], p.pts.at(-1)!) <= 0.5) v.pts[0] = p.pts.at(-1)!;
+        q = v && distance(v.pts[0], p.pts.at(-1)!) <= 0.05 ? v : undefined;
+      }
+      if (!q) continue;
       p.next.push(q);
       q.incoming++;
     }
   }
+  // A variant rejoins its lane's own successors where it ends.
+  for (const [base, v] of variants) if (v && v.endsWay) for (const n of base.next) { v.next.push(n); n.incoming++; }
 
   const result: TrafficLane[] = [];
   function finish(chain: Piece[], share: number) {
