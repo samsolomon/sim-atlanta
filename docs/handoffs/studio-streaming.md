@@ -66,5 +66,8 @@ Next:
    fake row that loads and unloads cleanly in Node (fingerprints).
 2. The WPH2 deck section: format, reader, bake, and the seam test.
 3. Pipeline-written `scene/boards.json`, with types.ts and a contract test (needs `pnpm data`).
-4. Row 1 stub, once row1-data's data is staged.
+4. Row 1, once #779 (row1-data: summerhill-north staged, not wired; about 150 KB download and
+   6.2 MB Low / 10.8 MB High geometry when mounted) merges. Registering the row must delete the
+   'not registered with City yet' test in `south-rows.test.ts`. Its two plausible Codex items (a
+   roof step and a crown at the seam) can only be checked once wired, so look at both then.
 
