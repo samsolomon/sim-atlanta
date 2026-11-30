@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, connect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { PAL } from '../vignette/world';
 
@@ -123,6 +123,20 @@ export class SquareMosaic {
   mount(id: 'king' | 'auburn', area: TrafficArea) {
     try { connect(this.areas, new Map([[id, area]])); }
     catch (error) { area.dispose(); throw error; }
+  }
+
+  /**
+   * Unmount an area (streaming, docs/streaming-plan.md §4): its neighbours close their joins, and
+   * it leaves both maps, so approach() loads it again when it's wanted. The caller runs the
+   * City-wide undo paths first and shows the placeholder; this disposes the area.
+   */
+  unmount(id: Board) {
+    const area = this.patches.get(id) ?? this.areas.get(id);
+    if (!area || id === 'downtown') return false;
+    disconnect(this.areas, id);
+    this.patches.delete(id);
+    area.dispose();
+    return true;
   }
 
   point(x: number, z: number) {
