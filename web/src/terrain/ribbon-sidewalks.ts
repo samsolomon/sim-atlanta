@@ -38,7 +38,9 @@ export interface RibbonWalk {
  * The sidewalk bridges that run beside a ribbon deck, as bands of those ribbons. `half` is a ribbon
  * deck's half width (its lanes and shoulders, as transport.ts draws it).
  */
-export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly Ribbon[], half: (r: Ribbon) => number) {
+export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly Ribbon[], half: (r: Ribbon) => number,
+  /** Whether ribbon r's deck is drawn on this board at station s (a board draws only its deck runs). */
+  drawn: (r: Ribbon, s: number) => boolean = () => true) {
   const byRibbon = new Map<Ribbon, RibbonWalk[]>();
   const absorbed = new Set<TransportRun>();
   // Each deck's box, grown by its half width and the reach: only those meeting a sidewalk's box can
@@ -61,7 +63,7 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
       let best: { ribbon: Ribbon; side: 1 | -1; s: number; out: number } | null = null;
       for (const r of near) {
         const a = alongOn(r, [p.x, p.z]);
-        if (a.s <= 0.5 || a.s >= r.line.length - 0.5) continue;
+        if (a.s <= 0.5 || a.s >= r.line.length - 0.5 || !drawn(r, a.s)) continue;
         const row = sectionAt(r, a.s), w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
         const ux = (row.outer[0] - row.inner[0]) / w, uz = (row.outer[1] - row.inner[1]) / w;
         // Across the ribbon: its heading is square to the row.

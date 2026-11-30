@@ -1488,8 +1488,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       !sharedDecks.has(r) && !bridgeRuns.has(r) && !walkwayRun(r) && !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
     const why = import.meta.env.DEV ? new Map<TransportRun, Record<string, number>>() : undefined;
     sidewalks = attachSidewalks(data.roads, drawable, r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : roadWidth(r))) / 2, why);
-    const ribbonDecks = new Set(data.roads.filter(ribbonDeck).map(r => matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')).filter((r): r is Ribbon => !!r));
-    ribbonWalks = ribbonSidewalks(data.roads.filter(r => !sidewalks.attached.has(r)), [...ribbonDecks], r => (r.lanes * 3.55 + (r.link ? 1.4 : 3.6)) / 2);
+    // Each ribbon's deck runs on this board, as station intervals: a band is drawn only on them.
+    const deckSpans = new Map<Ribbon, [number, number][]>();
+    for (const run of data.roads.filter(ribbonDeck)) {
+      const r = matchRibbon(run.pts[0], run.pts[1], run.sub === 'link');
+      if (!r) continue;
+      const a = alongOn(r, run.pts[0] as P2).s, e = alongOn(r, run.pts[run.pts.length - 1] as P2).s;
+      deckSpans.set(r, [...(deckSpans.get(r) ?? []), [Math.min(a, e), Math.max(a, e)]]);
+    }
+    ribbonWalks = ribbonSidewalks(data.roads.filter(r => !sidewalks.attached.has(r)), [...deckSpans.keys()], r => (r.lanes * 3.55 + (r.link ? 1.4 : 3.6)) / 2,
+      (r, s) => !!deckSpans.get(r)?.some(([a, e]) => s >= a - 0.5 && s <= e + 0.5));
     for (const walk of ribbonWalks.absorbed) sidewalks.attached.add(walk);
     if (import.meta.env.DEV) (globalThis as { __sidewalkDecks?: unknown[] }).__sidewalkDecks = [
       ...((globalThis as { __sidewalkDecks?: unknown[] }).__sidewalkDecks ?? []),
