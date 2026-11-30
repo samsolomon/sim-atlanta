@@ -167,6 +167,9 @@ export function mouthHeight(grid: Ground, drawn?: Height, cut?: { freight: Trans
   }, { fixed });
 }
 
+/** How far in front of an NS headwall the recess track starts (the slot's front edge, plus overlap). */
+const MOUTH_LEAD_M = 1.2;
+
 /** How far outside a mouth its bed is read (metres along the track). */
 const MOUTH_SAMPLE_M = 3;
 
@@ -330,14 +333,22 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
     return undefined;
   };
   for (const plan of plans) for (const track of plan.tracks) {
-    const pts = track.span.pts;
+    let pts = track.span.pts;
     const a = freightAt(pts[0]), b = freightAt(pts[pts.length - 1]);
+    // Under the lost deck the recess slot opens 1 m in front of the headwall, where the open track,
+    // with no ground under it, stops: the recess track starts there too, so the two meet with no gap
+    // (Sam: "the rail is disconnected"). No freight runs here, so no chainage moves.
+    const lead = plan.spec.lid === false ? MOUTH_LEAD_M : 0;
+    if (lead) {
+      const out = (p: P2, q: P2): P2 => { const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + (p[0] - q[0]) / l * lead, p[1] + (p[1] - q[1]) / l * lead]; };
+      pts = [out(pts[0], pts[1]), ...pts, out(pts[pts.length - 1], pts[pts.length - 2])];
+    }
     runs.push({
       kind: 'ground', cls: 'standard_gauge', name: plan.spec.name, pts,
       freightS: a !== undefined && b !== undefined ? [a, b] : undefined,
       bedAt: (x, z) => bedAlong(track, project(track.line, x, z)),
       // Each end draws into its own portal's recess (The CTR's two differ: 3 m and 8 m).
-      drawEnds: plan.spec.extend ? 0 : [depthAt(plan, pts[0]), depthAt(plan, pts[pts.length - 1])],
+      drawEnds: plan.spec.extend ? 0 : [depthAt(plan, pts[0]) + lead, depthAt(plan, pts[pts.length - 1]) + lead],
     });
   }
   return runs;

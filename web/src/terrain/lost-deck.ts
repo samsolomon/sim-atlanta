@@ -172,7 +172,9 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           // vertices, so the flat part stays flat (one ring ramped straight from coping to deck).
           yields.push({ grade: true, ring: [x.op(halfM + SEAM_M), x.oq(halfM + SEAM_M), x.oq(halfM + FLAT_IN_M), x.op(halfM + FLAT_IN_M)], floor: () => coping });
           yields.push({ grade: true, ring: [x.op(halfM + FLAT_IN_M), x.oq(halfM + FLAT_IN_M), x.oq(halfM + FLAT_M), x.op(halfM + FLAT_M)], floor: (px, pz, orig) => toward(coping, orig, blend(offWall(px, pz) - FLAT_IN_M, FLAT_M - FLAT_IN_M, 0)) });
-          walls.push({ a: x.op(halfM + 0.05), b: x.oq(halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
+          // The face stands on the cut side of the 2 cm seam, so the seam's near-vertical sliver of
+          // ground is behind it (in front, it showed as a row of green teeth up the wall: Sam's creases).
+          walls.push({ a: x.op(halfM - 0.03), b: x.oq(halfM - 0.03), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
         }
       }
     }

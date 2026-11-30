@@ -1,0 +1,64 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import * as THREE from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
+import { GroundGrid } from '../terrain/grid';
+import { deckCutWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { createDowntownTerrain } from '../terrain/model';
+import { createSurfaceTransport } from '../terrain/transport';
+import { coveredPlans, fitRecesses, mouthHeight, portalApronYields, withCoveredRail } from './covered-span';
+import { withoutTram } from './streetcar';
+
+const dir = resolve(__dirname, '../../public/data/scene/downtown');
+const staged = ['vignette.json', 'ground.json', 'ground.i16'].every(f => existsSync(resolve(dir, f)));
+afterEach(() => vi.unstubAllGlobals());
+
+// Sam (2026-11-30): "a bump, and the rail is disconnected between the outside track and the track in
+// the portal". The open track draped on ground still ramping up to the deck behind the mouth: from the
+// bed 3 m out to 3.8 m above it at the headwall.
+it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or step at the mouth', () => {
+  const ctx: object = new Proxy({}, { get: () => () => ctx });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+  const city = json('vignette.json'), m = json('ground.json');
+  const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+  const zero = m.vertical.sceneZeroNavd88M, b = m.bounds;
+  const ground = (x: number, z: number) => { const y = grid.sample(x, z); return y === null ? null : y - zero; };
+  const raised = lostDeckNodeSet(m);
+  const decks = nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]);
+  const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, decks);
+  const edge = lostDeckWalls(m, undefined, decks);
+  const spanPlans = coveredPlans(mouthHeight(grid), city.terrainTransport.rail);
+  const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields, ...portalApronYields(spanPlans)] });
+  const surface = withoutTram({ ...city, buildings: [], roads: [] });
+  const plans = coveredPlans(mouthHeight(grid, area.groundAt), surface.terrainTransport!.rail);
+  fitRecesses(plans, city.buildings);
+  const t = createSurfaceTransport(withCoveredRail(surface, plans), grid, area.groundAt);
+  const meshes: THREE.Mesh[] = [];
+  t.group.updateMatrixWorld(true);
+  t.group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+  for (const mm of meshes) for (const mat of [mm.material].flat()) mat.side = THREE.DoubleSide;
+  const ns = plans.find(p => p.spec.id === 'ns-gwcc-plaza')!;
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  const bad: string[] = [];
+  let samples = 0;
+  // The middle and east tracks. The west track's last metres read the deck-side ground in this
+  // harness, which has no recess slots and no ballast carve; City renders it flat into the mouth
+  // (stills 2026-11-30, mouth-south-low).
+  for (const p of ns.portals) for (const c of [0, 4.2]) {
+    let last: number | null = null;
+    for (let d = -6; d <= 2; d += 1) {
+      const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c;
+      ray.set(new THREE.Vector3(x, 40, z), down);
+      const h = ray.intersectObjects(meshes, false).find(h => h.object.name === 'Freight track');
+      if (!h) { last = null; continue; }
+      samples++;
+      // Flat at the bed by the mouth; beyond the apron's 3 m flat it may follow the approach's own grade.
+      if (Math.abs(h.point.y - p.bed) > 0.25 + Math.max(0, -d - 3) * 0.2) bad.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(h.point.y - p.bed).toFixed(2)} off the bed`);
+      if (last !== null && Math.abs(h.point.y - last) > 0.25) bad.push(`(${x.toFixed(1)},${z.toFixed(1)}) step ${(h.point.y - last).toFixed(2)}`);
+      last = h.point.y;
+    }
+  }
+  expect(samples).toBeGreaterThan(20);
+  expect(bad).toEqual([]);
+}, 180_000);

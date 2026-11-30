@@ -69,7 +69,11 @@ describe('covered runs', () => {
   it.skipIf(!staged)('draw track only into a portal recess, CSX and NS alike', () => {
     const runs = coveredRuns(coveredPlans(flat, drawn()), drawn());
     expect(runs.filter(r => r.name?.startsWith('Norfolk')).length).toBeGreaterThan(0);
-    expect(runs.every(r => JSON.stringify(r.drawEnds) === JSON.stringify([RECESS_M, RECESS_M]))).toBe(true);
+    // NS spans (under the lost deck) start their track 1.2 m in front of the headwall, at the slot's front.
+    for (const r of runs) {
+      const lead = r.name?.startsWith('Norfolk') ? 1.2 : 0;
+      expect(r.drawEnds).toEqual([RECESS_M + lead, RECESS_M + lead]);
+    }
   });
 
   it('ride a straight grade between the two mouths', () => {
