@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, connect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
+/** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
+export { bounds as boardBounds };
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
  * stand farther back, so an ordinary visit leaves R16 unloaded until the camera comes in
@@ -15,6 +17,8 @@ export const looksNorth = (orbitM: number, inView: () => boolean) => orbitM <= n
 export interface NorthView { orbitM: number; inView: () => boolean }
 /** A vehicle this close to an unmounted row loads it, so a follow has ground to run onto. */
 const seekMarginM = 600;
+/** A seek older than this no longer holds a board for streaming (the follow ended). */
+const seekFreshMs = 5000;
 
 /**
  * The full-board view: a 15° bearing and 35° tilt, far enough back to hold the board from
@@ -125,6 +129,30 @@ export class SquareMosaic {
     catch (error) { area.dispose(); throw error; }
   }
 
+  /**
+   * Unmount an area (streaming, docs/streaming-plan.md §4): its neighbours close their joins, and
+   * it leaves both maps, so approach() loads it again when it's wanted. The caller runs the
+   * City-wide undo paths first and shows the placeholder; this disposes the area.
+   */
+  unmount(id: Board) {
+    const area = this.patches.get(id) ?? this.areas.get(id);
+    if (!area || id === 'downtown') return false;
+    disconnect(this.areas, id);
+    this.patches.delete(id);
+    area.dispose();
+    return true;
+  }
+
+  /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
+  holds(id: Board) {
+    const b = bounds[id];
+    if (this.fullBoard && (id !== 'r16' || this.fullNorth)) return true;
+    const w = this.wanted;
+    if (w && inside(b, w.x, w.z, 100)) return true;
+    const s = this.seeking;
+    return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
+  }
+
   point(x: number, z: number) {
     return nearestPoint(Array.from(this.areas.values(), a => a.bounds), x, z);
   }
@@ -152,7 +180,9 @@ export class SquareMosaic {
   /** The remembered destination a load under way will move the camera to, if any. */
   get pendingTarget(): Point | undefined { return this.wanted; }
   /** A vehicle's position: its rows load although the camera is not asking, and the camera stays. */
-  seek(point: Point) { this.seeking = point; }
+  seek(point: Point) { this.seeking = point; this.soughtAt = performance.now(); }
+  /** When `seek` last ran: a follow calls it as it goes, so a stale seek is a follow that ended. */
+  private soughtAt = -Infinity;
   /** True while a sought vehicle stands in a row that a load under way can still deliver. */
   pending(p: Point) {
     const s = this.seeking;
@@ -168,6 +198,8 @@ export class SquareMosaic {
   approach(x: number, z: number, quality: TerrainQuality, signal: AbortSignal,
     mounted: (areas: Map<Board, TrafficArea>, target?: Point) => void, failure: (d: Section) => void, northView?: () => NorthView) {
     this.latest = () => this.approach(x, z, quality, signal, mounted, failure, northView);
+    // A follow that ended leaves its last position behind; it no longer asks for rows.
+    if (this.seeking && performance.now() - this.soughtAt >= seekFreshMs) this.seeking = undefined;
     const target = this.wanted ?? { x, z };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
     const showNorth = this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking());

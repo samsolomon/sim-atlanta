@@ -168,14 +168,30 @@ export class GroundSurface {
     for (const [name, attribute] of Object.entries(this.geometry.attributes)) shown.setAttribute(name, attribute);
     shown.setIndex(this.geometry.index);
     const { yields, starts, blockCols, carveState } = this;
+    // After `keep`, the snapshot is the plain arrays: `drop` frees `shown`'s GPU copy, and only
+    // the CPU arrays wait for a revert (streaming unmount, docs/streaming-plan.md §4). Either
+    // revert restores the whole snapshot, carveState included (the contract with road-kit).
+    let kept: { attributes: [string, THREE.TypedArray, number, boolean][]; index: THREE.TypedArray | null } | null = null;
     return {
       shown,
+      keep: () => {
+        kept = {
+          attributes: Object.entries(shown.attributes).map(([name, a]) => [name, (a as THREE.BufferAttribute).array, a.itemSize, a.normalized]),
+          index: shown.index?.array ?? null,
+        };
+      },
       revert: () => {
         this.yields = yields;
         this.starts = starts;
         this.blockCols = blockCols;
         this.carveState = carveState;
         this.geometry.boundingBox = this.geometry.boundingSphere = null;
+        if (kept) {
+          for (const [name, array, itemSize, normalized] of kept.attributes) this.geometry.setAttribute(name, new THREE.BufferAttribute(array, itemSize, normalized));
+          this.geometry.setIndex(kept.index ? new THREE.BufferAttribute(kept.index, 1) : null);
+          kept = null;
+          return;
+        }
         for (const [name, attribute] of Object.entries(shown.attributes)) this.geometry.setAttribute(name, attribute);
         this.geometry.setIndex(shown.index);
       },

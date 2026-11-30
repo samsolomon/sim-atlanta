@@ -733,6 +733,11 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
       northernHeight = height;
       freightEdge.constant = -northFreight.pts[northFreight.pts.length - 1][1];
     },
+    /** Undo mountNorthFreight (streaming: R16 unmounted): freight stops at the row edge again. */
+    unmountNorthFreight() {
+      northernHeight = undefined;
+      freightEdge.constant = northEdge.constant;
+    },
 
     dispose() {
       group.removeFromParent();

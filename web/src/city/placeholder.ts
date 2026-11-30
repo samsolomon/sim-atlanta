@@ -339,13 +339,16 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
       if (!e || !e.mesh.visible || e.state === 'hidden') return;
       fadeTo(id, e, 'hidden');
     },
-    /** Show an area's placeholder by dissolving it in (the file arrived after the first frame). */
-    appear(id: string) {
+    /**
+     * Show an area's placeholder by dissolving it in (the file arrived after the first frame, or the
+     * area unmounts in view: `done` runs once the white covers it).
+     */
+    appear(id: string, done?: () => void) {
       const e = meshes.get(id);
-      if (!e) return;
-      if (o.reducedMotion) { settle(id, e, 'full'); return; }
+      if (!e) { done?.(); return; }
+      if (o.reducedMotion) { settle(id, e, 'full'); done?.(); return; }
       settle(id, e, 'hidden');
-      fadeTo(id, e, 'full');
+      fadeTo(id, e, 'full', done);
     },
     /** Whether an area's white can stand in as its far form (the file says which masses are landmarks). */
     canFar(id: string) { return meshes.get(id)?.built.genericEnd != null; },

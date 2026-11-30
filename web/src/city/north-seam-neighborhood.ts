@@ -74,8 +74,12 @@ export function* mountSeamBuildingsSteps(north: TrafficArea, south: TrafficArea,
   const owners = [['r16',north],['brookwood-station',south]] as const;
   const layers: ReturnType<typeof buildingLayer>[] = [];
   let ground: ReturnType<TrafficArea['holdGround']> | undefined;
+  let committed = false;
   const dispose = () => {
-    ground?.revert();
+    // After commit the snapshot was kept (keep), so an unmount restores the Station's ground. If
+    // another area carved the Station since, the snapshot is stale and the cut stays (logged);
+    // rebuilding the Station whole is the planned fix (docs/streaming-plan.md §4).
+    if (ground && !ground.revert() && committed) console.warn('City: Station ground changed since R16 mounted; its seam cut stays');
     for (const layer of layers) layer.dispose();
     stationLayers.get(south)?.show(true);
   };
@@ -98,7 +102,7 @@ export function* mountSeamBuildingsSteps(north: TrafficArea, south: TrafficArea,
   }
   } catch (error) { dispose(); throw error; }
   return {
-    commit() { ground?.release(); for (const layer of layers) layer.show(true); stationLayers.get(south)?.show(false); },
+    commit() { ground?.keep(); committed = true; for (const layer of layers) layer.show(true); stationLayers.get(south)?.show(false); },
     dispose,
   };
 }

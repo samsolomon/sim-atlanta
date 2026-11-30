@@ -188,6 +188,7 @@ import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar 
 import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
+import { geometryBytes, StreamCity } from './stream/stream-city';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -1392,6 +1393,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           });
           for (const material of materials) material.dispose();
           restoreMaps();
+          // Streaming unmount (docs/streaming-plan.md §4): the North Line and Main 2 freight end at
+          // the Station's edge again, as before R16 mounted.
+          northLine?.retract();
+          preparedBrookwood?.unmountNorthFreight();
           disposeBuildings();
           seamNormals.reset();
           disposeArea();
@@ -1425,6 +1430,67 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
     }, direction => areaResult(direction, `Could not load the ${direction} section.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
+  }
+  // Streaming (docs/streaming-plan.md), behind ?stream=1 (or =eager, every permitted demotion) until
+  // increment 3. 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
+  // over budget; today's 12 areas are pinned.
+  const streamMode = query.get('stream');
+  const stream = mosaic && square && (streamMode === '1' || streamMode === 'eager') ? new StreamCity({
+    boards: [...Object.entries(square.boardBounds)].filter(([id]) => id === 'downtown' || mosaic.loads(id))
+      .map(([id, bounds]) => ({ id, bounds, floor: id === 'r16' ? 'white' as const : 'far' as const, pinned: id !== 'r16' })),
+    mounted: () => mosaic.areas as ReadonlyMap<string, { group: THREE.Object3D }>,
+    camera,
+    fogFar: () => (scene.fog as THREE.Fog).far,
+    // The shadow box follows the target, ±SH in light space: a square of 1.5 × SH around the
+    // target covers it for every sun azimuth, with a margin for the light's offset.
+    inShadow: r => {
+      const t = controls.target, h = SH * 1.5;
+      return r.maxX >= t.x - h && r.minX <= t.x + h && r.maxZ >= t.z - h && r.minZ <= t.z + h;
+    },
+    needed: id => mosaic.holds(id as never),
+    // Wanted: R16's loading rule (looking north within 5 km), or the orbit target stands on it.
+    wanted: id => {
+      const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
+      if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
+      return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
+    },
+    sceneGeometryMB: () => geometryBytes(scene) / 1048576,
+    unmount: (id, inView) => unmountArea(id, inView),
+    low,
+  }, streamMode === 'eager') : undefined;
+  /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
+  function unmountArea(id: string, inView: boolean) {
+    const area = mosaic?.patches.get(id as never);
+    if (!mosaic || !area) return;
+    // Never a blank square: without this board's white (file missing or old), it stays mounted.
+    if (!placeholder || ![...placeholder.ids].includes(id)) return;
+    const go = () => {
+      if (mosaic.patches.get(id as never) !== area) return;
+      // Called off: the rules no longer permit it from the camera now (it came closer, or the board
+      // became needed or wanted during the dissolve). The white dissolves back out, and the driver
+      // may ask again later.
+      if (stream && !stream.permits(id)) {
+        placeholder?.reveal(id);
+        stream?.cancel(id);
+        return;
+      }
+      const i = scenery.indexOf(area.group);
+      if (i >= 0) scenery.splice(i, 1);
+      try { mosaic.unmount(id as never); }
+      catch (error) { console.warn('City streaming: unmount refused', error); return; }
+      updatePlinth(mosaicBase());
+      extendConnectorTraffic();
+      void extendMidtownArterials([id]);
+      if (squareButton) squareButton.textContent = mosaic.areas.size === mosaic.areaCount
+        ? 'Frame the full board' : `Show full board (${mosaic.areas.size}/${mosaic.areaCount} areas loaded)`;
+      requestPrewarm();
+      nightDirty = true;
+      renderer.shadowMap.needsUpdate = true;
+      perf.phase(`unmount:${id}`);
+    };
+    // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
+    if (inView && placeholder) placeholder.appear(id, go);
+    else { placeholder?.show(id); go(); }
   }
   function approachNorth(x: number, z: number) {
     if (holdAreas) return;
@@ -2596,6 +2662,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ink.uniforms.uStrength.value = 0.9;
     if (placeholder) {
       placeholder.update(ts);
+      stream?.tick(ts);
       // Night blue with cream ink after dark; white while the opening's white model holds.
       const dark = whiteModel?.phase === 'white' ? 0 : atm.dark;
       placeholder.setNight(dark);

@@ -901,13 +901,29 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
         hold.drop();
         groundLodChanged = true;
       };
+      // `keep` (an area that may unmount later) ends the hold like `release` but keeps the snapshot,
+      // so the area's unmount can still `revert`. That revert is refused (false) once the board
+      // has been carved again since, because restoring the snapshot would undo that carve too.
+      let keptAt = -1;
+      const restore = () => {
+        hold.revert(); carved.length = carves;
+        if (farMesh) { farBoxes.length = 0; farBoxes.push(...farBefore); addFarBuildings([], []); }
+      };
       return {
         release() { if (held === hold) end(); },
-        revert() {
-          if (held !== hold) return;
-          hold.revert(); carved.length = carves;
-          if (farMesh) { farBoxes.length = 0; farBoxes.push(...farBefore); addFarBuildings([], []); }
+        keep() { if (held === hold) { hold.keep(); keptAt = carved.length; end(); } },
+        revert(): boolean {
+          if (keptAt >= 0) {
+            if (carved.length !== keptAt) return false;
+            keptAt = -1;
+            restore();
+            groundLodChanged = true;
+            return true;
+          }
+          if (held !== hold) return false;
+          restore();
           end();
+          return true;
         },
       };
     },
@@ -964,6 +980,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
      */
     addFar(boxes: readonly FarBox[], roots: readonly THREE.Object3D[]) { addFarBuildings(boxes, roots); },
     openJoin(index = 0) { const wall = board.getObjectByName(index === 0 ? 'joining edge' : 'joining edge ' + index); if (wall) wall.visible = false; },
+    /** Undo openJoin: the neighbour on that edge unmounted (streaming), so the edge wall shows again. */
+    closeJoin(index = 0) { const wall = board.getObjectByName(index === 0 ? 'joining edge' : 'joining edge ' + index); if (wall) wall.visible = true; },
     /** Generic-tree level of detail (see World.setDetail). */
     setDetail(d: { farTrees?: boolean; branchShadows?: boolean; houseShadows?: boolean }) { houses.setDetail(d); scenery.setDetail(d); species?.setDetail(d); rolled?.setDetail(d); },
     setSeason(dayOfYear: number) { scenery.setSeason(dayOfYear); species?.setSeason(dayOfYear); rolled?.setSeason(dayOfYear); },

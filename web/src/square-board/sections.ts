@@ -133,6 +133,23 @@ export function connect(mounted: Map<Board, Area>, additions: Map<Board, Area>) 
   }
 }
 
+/**
+ * Undo connect for one area (streaming unmount): every mounted neighbour shows its joining-edge
+ * wall again, and the area leaves the map. The caller disposes it.
+ */
+export function disconnect(mounted: Map<Board, Area>, id: Board) {
+  const area = mounted.get(id);
+  if (!area) return;
+  // A row mounts on its first neighbour (addSection), so a dependant unmounts first.
+  const dependant = [...mounted.keys()].find(d => (midtownRows as Board[]).includes(d) && neighbors[d][0] === id);
+  if (dependant) throw Error(`${id} has ${dependant} mounted on it; unmount ${dependant} first`);
+  mounted.delete(id);
+  neighbors[id].forEach((other, i) => {
+    const adjacent = mounted.get(other);
+    if (adjacent) { area.closeJoin(i); adjacent.closeJoin(neighbors[other].indexOf(id)); }
+  });
+}
+
 export async function response(url: string, signal: AbortSignal) {
   const r = await fetch(url, { signal });
   if (!r.ok) throw Error(`${url} (${r.status})`);
