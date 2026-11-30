@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OPENING_SHOTS, pickOpeningShot } from './opening-shots';
 import { FAR_BUILDINGS_M } from './far-board';
 import { bounds } from '../square-board/sections';
+import budget from '../core/perf-budget.json';
 
 /** A session store like the browser's, per test. */
 function stubSession() {
@@ -84,5 +85,17 @@ describe('the Ansley shot', () => {
     expect(pickOpeningShot(q(''), OPENING_SHOTS, () => 0.5, 0.55)?.wideOnly).toBeFalsy();
     // ?open=ansley pins it anywhere.
     expect(pickOpeningShot(q('open=ansley'), OPENING_SHOTS, () => 0, 0.55)?.id).toBe('ansley');
+  });
+});
+
+describe('opener budgets', () => {
+  type Entry = { tier?: string; time?: string; query?: string; motion?: string; ceiling: Record<string, number> };
+  const entries = Object.entries(budget).filter(([k]) => !k.startsWith('_')) as unknown as [string, Entry][];
+  // Without this, test:perf passes an opener that outgrows the heap: Ansley read 573 MB (#765).
+  it.each([...OPENING_SHOTS.map(s => s.id), 'board'])('test:perf holds High on ?open=%s to a heap ceiling', id => {
+    const gate = entries.filter(([name, e]) => (e.tier ?? name) === 'high' && !e.time && !e.motion
+      && new URLSearchParams(e.query).get('open') === id);
+    expect(gate.length).toBeGreaterThan(0);
+    for (const [, e] of gate) expect(e.ceiling.heapAfterGcMB).toBeLessThanOrEqual(570);
   });
 });
