@@ -257,16 +257,21 @@ export function boardCutYields(ground: (x: number, z: number) => number | null,
 }
 
 /**
- * The cut sites carved now (road kit 4, coordinator 2026-11-29: Sam's three sites first, a byte
- * budget per area before any City-wide rollout): F2's surveyed bank and its landing, the Sweet
- * Auburn on-ramp on the cut wall (it crosses the north-corner / sweet-auburn seam), and the
- * Connector cut at Sam's cam 800,-1139 (the bank along 437103197's outer side).
+ * The cut sites (road kit 4, coordinator 2026-11-29: Sam's three sites first): F2's surveyed bank and
+ * its landing, the Sweet Auburn on-ramp on the cut wall (it crosses the north-corner / sweet-auburn
+ * seam), and the Connector cut at Sam's cam 800,-1139 (the bank along 437103197's outer side).
+ *
+ * Off (release 25, 2026-11-30): at City's 150 m orbit the sites drew worse than release 24. Their
+ * yields moved the ground under draped at-grade pavement, and clipping left sliver triangles. Until
+ * that is fixed no area carves its cut sites, and each carves release 24's yields instead
+ * (boardBankYields, the surveyed F2 bank), clipped in the browser; no patch is read or written.
  */
-export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {
+export const PLANNED_CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {
   'north-corner': [{ at: [1155, -697], reachM: 95 }, { at: [1218, -560], reachM: 75 }],
   'sweet-auburn': [{ at: [1236, -510], reachM: 55 }],
   downtown: [{ at: [780, -1085], reachM: 85 }],
 };
+export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {};
 
 /** A ribbon this far beyond every cut site's reach (metres) is left out of its area's cut yields:
  * its banks and benches lie well past the reach (a bank's yields stay within ~40 m of its ribbon). */
@@ -279,7 +284,9 @@ export function siteCutYields(area: string, ground: (x: number, z: number) => nu
   const sites = CUT_SITES[area];
   // Dev A/B (?nocut): the ground without the cut sites, for the saw-tooth lint's before count.
   const nocut = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocut');
-  if (!sites || nocut) return [];
+  if (nocut) return [];
+  // The cut sites are off (CUT_SITES): release 24's yields.
+  if (!sites) return boardBankYields(ground, bounds, stepM);
   return boardCutYields(ground, bounds, stepM, city, sites).filter(y => {
     const cx = y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, cz = y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length;
     return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM);

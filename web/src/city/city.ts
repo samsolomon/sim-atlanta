@@ -1,5 +1,5 @@
 import { railApproachYields } from '../terrain/rail-structures';
-import { siteCutYields } from '../terrain/bank-breaklines';
+import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
@@ -325,7 +325,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         asset('ground.json').then(r => r.json() as Promise<GroundManifest>),
         asset('ground.i16').then(r => r.arrayBuffer()),
         // The Connector cut site's pipeline patch (road kit 4, ground-patch.ts); optional.
-        readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal),
+        CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
       groundBytes = bytes;
