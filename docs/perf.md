@@ -116,7 +116,7 @@ Studio, High, desktop viewport, three alternating runs each, main 991b7dd79 agai
 
 Low falls from 428 to about 304 MB (Centennial, phone viewport). Geometry, triangles, calls and programs do not
 change. Every High opener and the pinned Ansley and Centennial shots on Low now carry a `heapAfterGcMB`
-ceiling (High 460, Low 340), and `opening-shots.test.ts` fails if a shot has no High ceiling.
+ceiling (High 460, Low 340), and `opening-shots.test.ts` fails if a shot has no desktop High entry at or under 460 MB.
 
 When you write a builder: read `pos` and `col`, and finish drawing, before `geometry()`. Afterwards `pos` is
 empty and frozen (a late write throws, and so does a second `geometry()`); `vertices` still counts them.

@@ -10,7 +10,7 @@ coordinator's go.
   489 builders, held by closures, kept about 157 MB of number arrays alive after boot.
 - No opening distance changed, so nothing looks different.
 - `heapAfterGcMB` ceilings on every High opener and on Low's `low`, `low-ansley` and `low-board`
-  (High 570 → 460, Low 460 → 340). `opening-shots.test.ts` fails if a shot has no High ceiling.
+  (High 570 → 460, Low 460 → 340). `opening-shots.test.ts` fails if a shot has no desktop High entry at or under 460 MB.
 - Numbers: `docs/perf.md` § "Heap after GC". Still: `docs/log/heap-765/`.
 
 ## The rule for new builder code
