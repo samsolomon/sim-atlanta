@@ -8,10 +8,25 @@ import type { GroundPatch, GroundYield, PatchCapture } from './surface-build';
  *   u32 header bytes, header JSON { version, yieldPrint, blocks: [k, print, corners][] },
  *   i32 corners (all blocks in order), f32 xyz (new vertices), i32 node (lowered node or -1).
  *
- * A file whose yieldPrint differs from the yields the browser computed is not used at all; a block
+ * A file whose print (patchPrint) differs from the yields the browser computed is not used at all; a block
  * whose print differs is clipped there (surface-build blockPrint).
  */
-export const PATCH_VERSION = 1;
+export const PATCH_VERSION = 2;
+
+/** yieldPrint, plus each floor's design height and its answer over a non-zero original ground
+ * (yieldPrint probes over 0 only): a floor that scales or eases the original changes the print. */
+export function patchPrint(yields: readonly GroundYield[]) {
+  let h = yieldPrint(yields) >>> 0;
+  const add = (v: number) => { const f = new Float64Array([v]), u = new Uint32Array(f.buffer); for (const w of u) { h ^= w; h = Math.imul(h, 16777619) >>> 0; } };
+  for (const y of yields) {
+    let cx = 0, cz = 0;
+    for (const [x, z] of y.ring) { cx += x / y.ring.length; cz += z / y.ring.length; }
+    for (const [x, z] of [...y.ring, [cx, cz] as const]) for (const o of [undefined, 37.25, -12.5]) {
+      let v: number; try { v = y.floor(x, z, o); } catch { v = -1e300; } add(v);
+    }
+  }
+  return h;
+}
 export const patchFile = (quality: 'low' | 'high') => `ground-patch-${quality}.bin.gz`;
 
 export function encodePatch(capture: PatchCapture, yields: readonly GroundYield[]) {
@@ -27,7 +42,7 @@ export function encodePatch(capture: PatchCapture, yields: readonly GroundYield[
     }
     blocks.push([k, print, cs.length]);
   }
-  const header = new TextEncoder().encode(JSON.stringify({ version: PATCH_VERSION, yieldPrint: yieldPrint(yields), blocks }));
+  const header = new TextEncoder().encode(JSON.stringify({ version: PATCH_VERSION, yieldPrint: patchPrint(yields), blocks }));
   const pad = (4 - (header.length % 4)) % 4;
   const out = new Uint8Array(4 + header.length + pad + 4 * (corners.length + xyz.length + node.length));
   const dv = new DataView(out.buffer);
@@ -43,12 +58,19 @@ export function encodePatch(capture: PatchCapture, yields: readonly GroundYield[
 
 /** The patch for these yields, or null when the file was made for others. */
 export function decodePatch(bytes: Uint8Array, yields: readonly GroundYield[]): GroundPatch | null {
+  // Anything else (a dev server's index.html for a missing file, a truncated download) is no patch.
+  try { return decode(bytes, yields); } catch { return null; }
+}
+
+function decode(bytes: Uint8Array, yields: readonly GroundYield[]): GroundPatch | null {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const hl = dv.getUint32(0, true);
+  if (bytes.byteLength < 4 + hl) return null;
   const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + hl))) as { version: number; yieldPrint: number; blocks: [number, number, number][] };
-  if (header.version !== PATCH_VERSION || header.yieldPrint !== yieldPrint(yields)) return null;
+  if (header.version !== PATCH_VERSION || header.yieldPrint !== patchPrint(yields)) return null;
   const total = header.blocks.reduce((a, b) => a + b[2], 0);
   let at = 4 + hl;
+  if ((bytes.byteLength - at - 4 * total) % 16 || bytes.byteLength - at < 4 * total) return null;
   const corners = new Int32Array(total);
   for (let i = 0; i < total; i++, at += 4) corners[i] = dv.getInt32(at, true);
   const n = (bytes.byteLength - at) / 16;

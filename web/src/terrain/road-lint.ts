@@ -453,7 +453,9 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       const bd = boardAt(...row.inner) ?? boardAt(...row.outer);
       if (!bd) { tops.inner.push(null); tops.outer.push(null); continue; }
       // Cross-slope, 0.5 m inside each edge.
-      const hi = bd.terrainAt(row.inner[0] + ux * 0.5, row.inner[1] + uz * 0.5), ho = bd.terrainAt(row.outer[0] - ux * 0.5, row.outer[1] - uz * 0.5);
+      // Each on its own board: the edges can lie either side of a seam (the Sweet Auburn ramp at z -520).
+      const own = (x: number, z: number) => (boardAt(x, z) ?? bd).terrainAt(x, z);
+      const hi = own(row.inner[0] + ux * 0.5, row.inner[1] + uz * 0.5), ho = own(row.outer[0] - ux * 0.5, row.outer[1] - uz * 0.5);
       if (hi !== null && ho !== null && Math.abs(hi - ho) / Math.max(1, w - 1) > CROSS_SLOPE_MAX) {
         out[bd.id].crossSlopeM! += 2;
         const m = sectionAt(r, st), cx = (m.inner[0] + m.outer[0]) / 2, cz = (m.inner[1] + m.outer[1]) / 2;
