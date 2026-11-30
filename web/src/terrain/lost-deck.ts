@@ -161,9 +161,45 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           built.push([x.op(halfM), x.oq(halfM)]);
           const len = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), cp = line(from), cq = line(from + len), coping = line(at[k]);
           from += len;
-          const floorY = Math.min(x.bp, x.bq) - 0.15;
-          // The corridor cut, out to the wall on this side and to the track's half-width on the other.
-          yields.push({ ring: [x.op(halfM), x.oq(halfM), x.oq(-halfM), x.op(-halfM)], floor: () => floorY });
+          // One floor across the whole cut, not a step beside the next track. The corridor reached
+          // only halfM in from this (the outer) track, so its edge stood 1.6 m beside the middle
+          // track, 0.4 m below the uncut ground past it, and the diverging track's ballast was draped
+          // up over the step (rails 0.16 m apart where two strips cross: south portal, 2026-11-30).
+          // It now reaches past every track that follows in the cut, at the lowest of their beds, and
+          // blends back to the ground over CUT_BLEND_M.
+          let bed = Math.min(x.bp, x.bq), inner = halfM;
+          for (let d = -1, gap = 0; d > -halfM - CUT_REACH_M && gap < CUT_GAP_M; d -= 0.5) {
+            let hit = false;
+            for (const o of [x.p, x.q]) {
+              const [sx, sz] = x.out(o, d);
+              if (!trackIndex(sx, sz, 0.75, r)) continue;
+              hit = true;
+              const h = ground(sx, sz);
+              if (h !== null && h < bed) bed = h;
+            }
+            if (hit) { gap = 0; inner = Math.max(inner, -d + CUT_SHOULDER_M); } else gap += 0.5;
+          }
+          const floorY = bed - 0.15;
+          // Only across open track bed: no deck near, and no bank or plaza rising more than
+          // CUT_LIFT_M over the floor anywhere out to the blend's edge (the mouths sit under the deck).
+          if (inner > halfM) {
+            const ext: [number, number][] = [x.op(-halfM), x.oq(-halfM), x.oq(-inner - CUT_BLEND_M), x.op(-inner - CUT_BLEND_M)];
+            let open = !ringNear(ext, decks);
+            for (let d = -halfM; open && d >= -inner - CUT_BLEND_M; d -= 0.5) for (const o of [x.p, x.q]) {
+              const h = ground(...x.out(o, d));
+              if (h === null || h > floorY + CUT_LIFT_M) open = false;
+            }
+            if (!open) { inner = halfM; bed = Math.min(x.bp, x.bq); }
+          }
+          const level = inner > halfM ? floorY : Math.min(x.bp, x.bq) - 0.15;
+          // The corridor cut, out to the wall on this side and past the cut's last track on the other.
+          yields.push({ ring: [x.op(halfM), x.oq(halfM), x.oq(-inner), x.op(-inner)], floor: () => level });
+          if (inner > halfM) {
+            const [ix, iz] = x.out(x.p, -inner), [nx, nz] = x.out([0, 0], -1);
+            const past = (px: number, pz: number) => (px - ix) * nx + (pz - iz) * nz;
+            yields.push({ ring: [x.op(-inner), x.oq(-inner), x.oq(-inner - CUT_BLEND_M), x.op(-inner - CUT_BLEND_M)],
+              floor: (px, pz, orig) => orig === undefined ? floorY : Math.min(orig, toward(floorY, orig, blend(past(px, pz), CUT_BLEND_M, 0))) });
+          }
           // Flat behind the coping, then back to the deck's own height by the strip's outer edge.
           const [ox, oz] = x.out([0, 0], 1), [wx, wz] = x.out(x.p, halfM);
           const offWall = (px: number, pz: number) => (px - wx) * ox + (pz - wz) * oz;
@@ -209,6 +245,9 @@ const blend = (d: number, width: number, flat = 0.4) => {
   const t = Math.max(0, Math.min(1, (d / width - flat) / (1 - flat)));
   return t * t * (3 - 2 * t);
 };
+/** A cut corridor reaches past neighbouring tracks up to CUT_REACH_M beyond its own half-width,
+ * while they follow within CUT_GAP_M of each other, CUT_SHOULDER_M past the last; then blends out. */
+const CUT_REACH_M = 14, CUT_GAP_M = 6, CUT_SHOULDER_M = 2.5, CUT_BLEND_M = 3, CUT_LIFT_M = 1;
 const toward = (base: number, orig: number | undefined, w: number) => (orig === undefined ? base : base + (orig - base) * w);
 
 /** How far either side of a deck-edge wall its yields reach: the deck graded flat to the wall top on

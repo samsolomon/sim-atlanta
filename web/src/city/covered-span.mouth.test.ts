@@ -78,6 +78,17 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
     if (n !== 1) doubled.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${n}`);
   }
   expect(doubled).toEqual([]);
+  // Where two open tracks overlap at a switch outside a mouth, both lie at one height. Only the outer
+  // track's corridor was cut, ending 1.6 m beside the middle track on a 0.4 m step; the diverging
+  // track's ballast draped up over it and its rails ran 0.16 m over the other's: jogged rails.
+  const apart: string[] = [];
+  for (const p of ns.portals) for (const c of [0, 4.4]) for (let d = -4; d >= -30; d -= 2) {
+    const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c;
+    ray.set(new THREE.Vector3(x, 40, z), down);
+    const ys = ray.intersectObjects(meshes, false).filter(h => h.object.name === 'Freight track').map(h => h.point.y);
+    if (ys.length > 1 && Math.max(...ys) - Math.min(...ys) > 0.05) apart.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)}`);
+  }
+  expect(apart).toEqual([]);
   expect(samples).toBeGreaterThan(20);
   expect(bad).toEqual([]);
 }, 180_000);
