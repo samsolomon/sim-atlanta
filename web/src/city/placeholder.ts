@@ -74,6 +74,11 @@ interface Built { geometry: THREE.BufferGeometry; massEnd: number; groundEnd: nu
  */
 export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.area.bottomY): Built {
   const { area, ground, ringN, y, xz, roof } = d;
+  const deckN = d.deckN ?? new Uint8Array(0), deckWD = d.deckWD ?? new Int16Array(0), deckP = d.deckP ?? new Int16Array(0);
+  // Deck runs (version 2): per segment a top, two sides and a soffit (16 vertices, 8 triangles),
+  // per run two end caps (8 vertices, 4 triangles).
+  let deckVerts = 0, deckTris = 0;
+  for (let i = 0; i < deckN.length; i++) { const seg = Math.max(0, deckN[i] - 1); if (!seg) continue; deckVerts += 16 * seg + 8; deckTris += 8 * seg + 4; }
   const { cols, rows, step } = area.ground;
   // An area of masses alone (no ground or skirt): downtown's white far form, built at runtime.
   const cells = cols > 1 && rows > 1 ? (cols - 1) * (rows - 1) : 0;
@@ -86,7 +91,7 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   for (let i = 0; i < ringN.length; i++) { ringVerts += ringN[i]; roofTris += ringN[i] - 2; }
   // Shared: ground, one bottom vertex per edge node, two per ring vertex. With normals: ground,
   // four per skirt segment, four per wall and one per roof vertex.
-  const vertices = normals ? groundVerts + 4 * edge + 5 * ringVerts : groundVerts + edge + 2 * ringVerts;
+  const vertices = (normals ? groundVerts + 4 * edge + 5 * ringVerts : groundVerts + edge + 2 * ringVerts) + deckVerts;
   const pos = new Int16Array(vertices * 3);
   const nrm = normals ? new Int8Array(vertices * 3) : null;
   let v = 0;
@@ -114,7 +119,7 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     for (let c = cols - 1; c > 0; c--) ring.push((rows - 1) * cols + c);
     for (let r = rows - 1; r > 0; r--) ring.push(r * cols);
   }
-  const indexCount = 3 * (2 * cells + 2 * edge + roofTris + 2 * ringVerts);
+  const indexCount = 3 * (2 * cells + 2 * edge + roofTris + 2 * ringVerts + deckTris);
   const index = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
   let k = 0;
   const tri = (a: number, b2: number, c: number) => { index[k++] = a; index[k++] = b2; index[k++] = c; };
@@ -175,6 +180,38 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     // The bake stores roof triangles facing up.
     for (let t = 0; t < n - 2; t++) tri(top + roof[(rt + t) * 3], top + roof[(rt + t) * 3 + 1], top + roof[(rt + t) * 3 + 2]);
     at += n; rt += n - 2;
+  }
+  // Decks last, after the landmark masses: they draw and dissolve with the white, and the far form's
+  // range [groundEnd, genericEnd) never reaches them, so they never draw over a mounted row's decks.
+  const quad = (a: number[], b2: number[], c: number[], e: number[]) => {
+    // Normal from the quad's own winding (counter-clockwise seen from outside).
+    const ux = b2[0] - a[0], uy = b2[1] - a[1], uz = b2[2] - a[2], wx = e[0] - a[0], wy = e[1] - a[1], wz = e[2] - a[2];
+    unit(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx);
+    const q = [put(a[0], a[1], a[2]), put(b2[0], b2[1], b2[2]), put(c[0], c[1], c[2]), put(e[0], e[1], e[2])];
+    tri(q[0], q[1], q[2]); tri(q[0], q[2], q[3]);
+  };
+  for (let i = 0, pt = 0; i < deckN.length; pt += deckN[i], i++) {
+    const n = deckN[i], half = deckWD[i * 2] / 2, depth = deckWD[i * 2 + 1];
+    if (n < 2) continue;
+    const P = (j: number) => [deckP[(pt + j) * 3], deckP[(pt + j) * 3 + 2], deckP[(pt + j) * 3 + 1]]; // x, top y, z
+    // Corners at point j for segment (j0 → j1): left and right of its direction, top and soffit.
+    const corners = (j: number, j0: number, j1: number) => {
+      const [x, yy, z] = P(j), a = P(j0), c = P(j1);
+      const dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
+      const ox = Math.round(-dz / l * half), oz = Math.round(dx / l * half);
+      return { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
+    };
+    for (let j = 0; j < n - 1; j++) {
+      const a = corners(j, j, j + 1), c = corners(j + 1, j, j + 1);
+      // Each quad's (b − a) × (e − a) points out (placeholder-decks.test.ts checks every face).
+      quad(a.lt, c.lt, c.rt, a.rt);     // top
+      quad(a.rb, c.rb, c.lb, a.lb);     // soffit
+      quad(a.lb, c.lb, c.lt, a.lt);     // left side
+      quad(a.rt, c.rt, c.rb, a.rb);     // right side
+    }
+    const s0 = corners(0, 0, 1), s1 = corners(n - 1, n - 2, n - 1);
+    quad(s0.rt, s0.rb, s0.lb, s0.lt);   // start cap
+    quad(s1.lt, s1.lb, s1.rb, s1.rt);   // end cap
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));

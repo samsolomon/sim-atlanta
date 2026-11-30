@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { buildArea } from './placeholder';
+import type { PlaceholderAreaData } from './placeholder-data';
+
+// One mass (a landmark) and one straight deck along +x: 12 m wide, 1.5 m deep, top 5 m → 8 m.
+const data = (decks: boolean): PlaceholderAreaData => ({
+  area: { id: 'row', ox: 0, oz: 0, bounds: { minX: 0, maxX: 80, minZ: 0, maxZ: 80 }, bottomY: -9,
+    ground: { step: 40, cols: 3, rows: 3 }, buildings: 1, ringVerts: 4, roofTris: 2, landmarks: 1,
+    ...(decks ? { decks: 1, deckVerts: 3 } : {}) },
+  ground: new Int16Array(9), ringN: Uint8Array.from([4]), y: Int16Array.from([0, 100]),
+  xz: Int16Array.from([0, 0, 100, 0, 100, 100, 0, 100]), roof: Uint8Array.from([0, 1, 2, 0, 2, 3]),
+  ...(decks ? { deckN: Uint8Array.from([3]), deckWD: Int16Array.from([120, 15]), deckP: Int16Array.from([0, 400, 50, 200, 400, 65, 400, 400, 80]) } : {}),
+});
+
+describe('placeholder decks', () => {
+  const without = buildArea(data(false)), withDecks = buildArea(data(true));
+  it('come last: inside massEnd, after the far form and the masses', () => {
+    expect(withDecks.genericEnd).toBe(without.genericEnd);
+    expect(withDecks.groundEnd).toBe(without.groundEnd);
+    // 2 segments × 8 triangles + 2 caps × 2 triangles.
+    expect(withDecks.massEnd - without.massEnd).toBe(3 * (2 * 8 + 4));
+  });
+  it('faces out: the top up, the soffit down, and the deck sits where the file puts it', () => {
+    const g = withDecks.geometry, pos = g.getAttribute('position'), nrm = g.getAttribute('normal'), idx = g.index!;
+    const deckVerts = new Set<number>();
+    for (let k = without.massEnd; k < withDecks.massEnd; k++) deckVerts.add(idx.getX(k));
+    let up = 0, down = 0, minY = Infinity, maxY = -Infinity;
+    for (const v of deckVerts) {
+      const ny = nrm.getY(v);
+      // Tops (at the deck's top heights) face up; soffits (15 dm lower) face down.
+      if (ny > 0.9) { up++; expect([50, 65, 80]).toContain(pos.getY(v)); }
+      if (ny < -0.9) { down++; expect([35, 50, 65]).toContain(pos.getY(v)); }
+      minY = Math.min(minY, pos.getY(v)); maxY = Math.max(maxY, pos.getY(v));
+      // Sides face ±z (the deck runs along x): never +x/−x except at the caps.
+    }
+    expect(up).toBe(8);   // 2 segment tops
+    expect(down).toBe(8); // 2 soffits
+    expect(maxY).toBe(80);
+    expect(minY).toBe(50 - 15);
+    // Sides face away from the centreline, and the caps face out along the run.
+    for (const v of deckVerts) {
+      if (Math.abs(nrm.getY(v)) > 0.1) continue;
+      if (Math.abs(nrm.getZ(v)) > 0.9) expect(Math.sign(nrm.getZ(v)), `side at z ${pos.getZ(v)}`).toBe(Math.sign(pos.getZ(v) - 400));
+      else if (Math.abs(nrm.getX(v)) > 0.9) expect(Math.sign(nrm.getX(v)), `cap at x ${pos.getX(v)}`).toBe(pos.getX(v) < 200 ? -1 : 1);
+      else throw Error('a deck face neither side nor cap');
+    }
+    // Every deck vertex lies within half the width of the centreline (z 400 ± 60).
+    for (const v of deckVerts) expect(Math.abs(pos.getZ(v) - 400)).toBeLessThanOrEqual(60);
+  });
+});

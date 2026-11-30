@@ -9,7 +9,7 @@ const area = (id: string, decks = 0): PlaceholderAreaData => ({
   xz: Int16Array.from([0, 0, 10, 0, 0, 10]), roof: Uint8Array.from([0, 1, 2]),
   ...(decks ? { deckN: Uint8Array.from([3]), deckWD: Int16Array.from([120, 15]), deckP: Int16Array.from([0, 0, 50, 100, 0, 80, 200, 0, 120]) } : {}),
 });
-const view = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+const view = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 const header = (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + new DataView(b.buffer, b.byteOffset).getUint32(4, true))));
 
 describe('placeholder file', () => {
