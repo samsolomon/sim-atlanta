@@ -1554,6 +1554,22 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const depthM = walkway(run) ? 0.4 : sharedDecks.has(run) ? (junctionRuns.includes(run) ? 0.85 : 0.8) : 0.95;
       decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span: spanFor(run) });
     }
+    // Rail viaducts (rail-structures.ts): one pier line under each structure's deck, along its
+    // centreline, as wide as its outline (the deck slab is 0.85 m deep under the track's 0.08 m).
+    for (const { st, deck, surface } of railDecks) {
+      const rows = deck.rows;
+      if (rows.length < 2) continue;
+      const centre = rows.map(r => [st.ox + st.dx * r.s - st.dz * (r.lo + r.hi) / 2, st.oz + st.dz * r.s + st.dx * (r.lo + r.hi) / 2] as P2);
+      const widthM = rows.reduce((t, r) => t + (r.hi - r.lo), 0) / rows.length;
+      const run: TransportRun = { kind: 'bridge', cls: 'standard_gauge', pts: centre };
+      const inside = (x: number, z: number) => {
+        const s = (x - st.ox) * st.dx + (z - st.oz) * st.dz, c = -(x - st.ox) * st.dz + (z - st.oz) * st.dx;
+        const k = rows.findIndex(r => r.s >= s);
+        if (k <= 0) return false;
+        return c >= rows[k].lo && c <= rows[k].hi;
+      };
+      decks.push({ run, deckAt: (x, z) => (inside(x, z) ? surface(x, z) + 0.08 : null), depthM: 0.85, widthM, span: spanFor(run) });
+    }
     const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
     const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();
     let current: PierDeck | null = null;
