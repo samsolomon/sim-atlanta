@@ -16,6 +16,18 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "scripts"))
 from king_memorial_corridor import K, LAT0, LON0, R, ept_points
 
+# A synthetic outline id (Fulton Street, no mapped outline): its corners, east south, west south,
+# west north, east north, on the outer side of the mapped sidewalks.
+FULTON = -1135695874
+FULTON_OUTLINE = [(100.07, 1320.8), (-189.0, 1318.0), (-189.62, 1343.6), (99.51, 1346.4)]
+# Its bridge sidewalks as one way per side, through the mapped nodes (OSM splits them at every
+# crossing, mid-way along each other).
+FULTON_WALKS = {
+    FULTON - 1: [(100.07, 1322.33), (67.18, 1322.1), (61.72, 1321.51), (58.38, 1320.11), (41.73, 1320.11), (33.99, 1320.1),
+                 (32.75, 1321.18), (-48.06, 1321.18), (-50.12, 1320.37), (-58.07, 1320.14), (-72.3, 1319.71), (-74.89, 1320.51), (-189.0, 1319.45)],
+    FULTON - 2: [(99.51, 1344.89), (59.65, 1344.45), (57.68, 1345.22), (40.73, 1345.09), (30.07, 1345.02), (-189.62, 1342.09)],
+}
+
 # Outline, opposing outer edges (in travel order), road ways, sidewalk ways,
 # and approximate curb-to-parapet widths measured independently on each side.
 SPANS = [
@@ -27,6 +39,10 @@ SPANS = [
     # Jackson Street NE over Freedom Parkway (NBI 000000012104290): one 18.9 m deck,
     # a 13.4 m roadway and 2.4 m raised sidewalks with ~0.35 m parapets each side.
     (1451196894, [9,0], [5,4], [43520078], [[637636159],[1389424703]], [2.75,2.75]),
+    # Fulton Street SW over the I-20/Connector ramps (row 1, south-band-plan.md R4): OSM maps no
+    # outline, so FULTON_OUTLINE is drawn from its mapped bridge sidewalks (south z ~1320, north
+    # ~1345). Travel runs west, as both road ways do.
+    (FULTON, [0,1], [3,2], [28688727,1135695874], [[FULTON - 1],[FULTON - 2]], [3.0,3.0]),
 ]
 
 
@@ -173,10 +189,17 @@ def approach(ways, row, roads, walks):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("osm",type=Path,nargs="?",help="The XML map used by extract-ways.py")
-    parser.add_argument("--source",type=Path,help="A pinned Overpass JSON (square-board/source/*.json.gz)")
+    parser.add_argument("--source",type=Path,action="append",help="Pinned Overpass JSONs (square-board/source/*.json.gz), merged")
     parser.add_argument("--only",type=int,action="append",help="Re-bake only these outlines in place")
     args = parser.parse_args()
-    ways = read_overpass(args.source) if args.source else read_ways(args.osm)
+    ways = {}
+    if args.source:
+        # A bridge across a board seam (Capitol Avenue) needs both boards' sources.
+        for src in args.source: ways.update(read_overpass(src))
+    else:
+        ways = read_ways(args.osm)
+    ways.setdefault(FULTON, (list(FULTON_OUTLINE), {}))
+    for k, pts in FULTON_WALKS.items(): ways.setdefault(k, (list(pts), {"highway": "footway", "footway": "sidewalk"}))
     output = HERE/"street-bridges.json"
     spans = json.loads(output.read_text()) if args.only else []
     for outline,edge_a,edge_b,roads,walks,widths in SPANS:
@@ -184,8 +207,8 @@ def main():
             continue
         road = [ways[i][0] for i in roads]
         rows = cross_sections(ways[outline][0],(edge_a,edge_b),np.array(sum(road,[])),widths)
-        # The south abutment of Capitol Avenue is outside the source/board.
-        ends = [rows[0]] if outline == 1451206619 else [rows[0],rows[-1]]
+        # The south abutment of Capitol Avenue lies in row 1: with its source too, both ends.
+        ends = [rows[0]] if outline == 1451206619 and not any(z > 1150 for _, z in ways[outline][0]) else [rows[0],rows[-1]]
         entry = dict(name=ways[roads[0]][1]["name"],outline=outline,sideWidthsM=widths,roads=road,
                      walks=[[ways[i][0] for i in side] for side in walks],rows=rows,
                      approaches=[approach(ways,row,roads,walks) for row in ends])
