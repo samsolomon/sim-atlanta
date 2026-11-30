@@ -143,7 +143,7 @@ A pure function (`city/stream/residency.ts`, unit tested) returns each area's de
 
 **Visibility.** Fog is by view depth, which is less than distance off the view axis: a point at
 distance `r` and angle `θ` off-axis has depth `r cos θ`. Anything in frame has `θ ≤ θc`, the
-frustum-corner half-angle, `θc = atan(tan(fov/2) · √(1 + aspect²))`: about 15° on a 1.6:1
+frustum-corner half-angle, `θc = atan(tan(fov/2) · √(1 + aspect²))`: about 20° on a 1.6:1
 desktop with City's 22° lens, and 54° at 7:1. So a box is at full fog in any direction the
 camera turns only if `eye · cos θc ≥ fogFar`. Visible therefore means `eye < fogFar / cos θc`
 or `shadow`. This is #435's margin, and the residency unit tests cover the wide-aspect case.
