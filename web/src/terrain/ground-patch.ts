@@ -1,4 +1,4 @@
-import { yieldPrint } from './ground-bake';
+import { bakeBytes, yieldPrint } from './ground-bake';
 import type { GroundPatch, GroundYield, PatchCapture } from './surface-build';
 
 /**
@@ -59,4 +59,13 @@ export function decodePatch(bytes: Uint8Array, yields: readonly GroundYield[]): 
   let o = 0;
   for (const [k, print, count] of header.blocks) { blocks.set(k, { print, faces: corners.subarray(o, o + count) }); o += count; }
   return { yields: new WeakSet(yields), blocks, xyz, node };
+}
+
+/** The area's patch bytes (gunzipped), or null when it has none or it cannot be read: the browser
+ * then clips the site's yields itself (patchStats counts the blocks either way). */
+export async function readGroundPatch(dir: string, quality: 'low' | 'high', signal?: AbortSignal): Promise<Uint8Array | null> {
+  let r: Response;
+  try { r = await fetch(`${dir}/${patchFile(quality)}`, { signal }); } catch (e) { if (signal?.aborted) throw e; return null; }
+  if (!r.ok) return null;
+  try { return new Uint8Array(await bakeBytes(r)); } catch (e) { if (signal?.aborted) throw e; return null; }
 }

@@ -34,7 +34,8 @@ import { auburnTransport } from '../city/sweet-auburn-transport';
 import { southConnectorTransport } from './south-connector-decks';
 import { eastBounds, northBounds } from '../city/board-footprint';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
-import { siteCutYields } from '../terrain/bank-breaklines';
+import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
+import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, terrainOpenings } from '../terrain/model';
 import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
@@ -167,13 +168,14 @@ async function readPatch(id: Patch | MidtownRow, quality: TerrainQuality, signal
     grid.manifest.bounds[k as keyof typeof context.bounds] !== v || context.bounds?.[k as keyof typeof context.bounds] !== v) || !context.roads.length || !context.buildings.length)
     throw Error('Wrong or incomplete square-board patch ' + id);
   const baked = await readBake(path, id, quality, grid, signal);
+  const patchBytes = CUT_SITES[id] ? await readGroundPatch(path, quality, signal) : null;
   const study = id === 'r16' ? rampStudySteps(grid, quality, joins(id)) : undefined;
   const ramp = study && (budget ? await runBudgeted(study, { budgetMs: budget, stats: sliceStats }) : runSync(study));
   // The orbit and the lower road still use the original exposed surface.
   const drawnGrid=ramp ? eastPortalBank(grid) : grid;
   const trail = ramp && northeastTrailStudy(grid.manifest.bounds, ramp.originalHeight);
   const slots = ramp && [...ramp.slots, ...(trail?.slots ?? [])];
-  return { id, grid:drawnGrid, context, ramp, trail, slots, baked };
+  return { id, grid:drawnGrid, context, ramp, trail, slots, baked, patchBytes };
 }
 
 /**
@@ -228,7 +230,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // One build, two drivers: a few ms per frame, or straight through under ?slice=0 and in Node.
   function* buildPatches(): Build<Map<Board, TrafficArea>> {
   try {
-    for (const [patchIndex, { id, grid, context, ramp, trail, slots, baked }] of patches.entries()) {
+    for (const [patchIndex, { id, grid, context, ramp, trail, slots, baked, patchBytes }] of patches.entries()) {
       if (!context.terrainTransport && Object.hasOwn(railRows, id)) {
         context.terrainTransport = { version: 1, roads: [], rail: northLineRail(id, brookwoodCorridorRail(railRows[id as keyof typeof railRows] as TransportRun[], grid)) };
       }
@@ -251,7 +253,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         openings: id === 'brookwood-station' ? northLinePortalSlots(grid) : id === 'south-band' ? capitolTunnelSlots() : undefined,
         extraSlots: slots,
         // Bank breaklines (road kit, Sam's F2): carved before streets drape, so they follow the bank.
-        yields: siteCutYields(id, (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city),
+        // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
+        ...((cuts) => ({ yields: cuts, patch: patchBytes ? decodePatch(patchBytes, cuts) : null }))(siteCutYields(id, (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city)),
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
         surface: takeSurface(patchIndex),

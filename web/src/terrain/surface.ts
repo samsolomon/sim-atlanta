@@ -75,6 +75,8 @@ export class GroundSurface {
    * baked) builds the surface here, so it is never left stale.
    */
   endBake() {
+    // Mounted: a later carve is a full rebuild, so the local carve's state need not stay in memory.
+    this.carveState = undefined;
     const replay = this.bake.replay;
     if (replay && !replay.failed && replay.builds < replay.baked.stages.length + 1) this.recover('fewer carves than baked');
   }
