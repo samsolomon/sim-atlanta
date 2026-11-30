@@ -133,3 +133,35 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
 - The south band's remaining +363 ms at 6x (+19%) is I-20's content: its ribbon-matched decks, their normals, height queries over more motorway decks and lanes, and I-20 traffic.
 - The coordinator accepts it for now. This task joins the bake work after the carve rollout.
 - North's remaining +182 ms is mostly F2's runtime carve, which the pipeline grading (road kit 4, step (a)) removes.
+
+## Road kit 4: cut-site bank patches (2026-11-29, PR pending)
+
+**Owner:** the road-kit agent (Studio). **Branch:** `samsolomon/local-carve`, rebased on main 1e26b5c67. Option A, approved by the coordinator: Sam's three sites only.
+
+**What it is**
+- `bank-breaklines.ts`: `boardCutYields` builds every cut's yields (surveyed `BANKS`, automatic banks, benches and deck-landing pads from `auto-banks.ts`). `siteCutYields` keeps those inside `CUT_SITES`:
+  - north-corner: F2, plus the Sweet Auburn ramp's north half;
+  - sweet-auburn: the ramp;
+  - downtown: the Connector cut at 800,-1139.
+  Other areas carve nothing new. It only works from ribbons, pavement, decks and walls within reach + 120 m of a site. That took boot from 13/9/22 ms to ~5/3/4 ms at 1x; `site-cut-yields.test.ts` checks the yields are identical.
+- The local carve (`surface-build.ts` `localCarveBlocks`): a carve rebuilds only the blocks its new yields touch, plus their ring. It falls back to a full rebuild for special boards, conformEdges, landing yields and bake record/replay. A yield floor must not read the surface it carves (documented on `GroundYield.floor`).
+- Ground patches (`ground-patch.ts`): `pnpm data:grade` (inside `pnpm data`, before `data:bake`) clips the site yields in Node and writes `ground-patch-{low,high}.bin.gz` beside each area's ground. The browser splices the pre-clipped faces of each block whose fingerprint matches, and clips the rest. A file made for other yields is ignored. `groundPatch` {adopted, fallbacks} is in the perf summary.
+
+**Results** (reported to the coordinator 2026-11-29)
+- **Bytes, gz:** 141.6 KiB Low / 144.9 KiB High in total (north-corner 96/100, downtown 39/39, sweet-auburn 6/6). Budget ~200 KB.
+- **6x Low gate (r23 / main 289d25247 / patched):**
+  - City ready 6942 / 6989 / 6936 ms;
+  - north sectionWorkMs 2288 / 2471 / 2419;
+  - downtown boot ready 6770 / 6835 / 6737.
+  - sectionWorkMs counts overlapping north/south slices (#768), so use ready time.
+- **Prod perf summary:** groundPatch 250 adopted, 8 fallbacks.
+- **Saw-tooth lint, High (before = `?nocut`):** total 7072 → 6984 m (north-corner 434 → 372, downtown 1240 → 1218). Cross-slope 11592 → 11396 m.
+- **Stills:** `docs/log/ui/road-kit/part4/patch-{SD,F2,SA,F2low}-{day,night}.jpg` (live r23 | patched).
+- **Packaging:** needs `pnpm data` (data:grade writes the patches) and `pnpm data:bake`, then a rebuild and deploy.
+
+**Open, next (coordinator's order)**
+1. One follow-up on the teeth along the Connector bank's top: a top-of-bank breakline to match the toe. The same follow-up takes the Sweet Auburn ramp bench (the ramp still rides the wall) and F2's notch left of the deck end.
+2. City-wide is ~3.0 MiB Low / 3.1 MiB High across 11 boards, and yields at runtime add ~4–19 ms per board at 1x. The coordinator takes that to Sam with stills after (1).
+3. Then: the ribbon sidewalk edge (OSM 1047515161 beside link 9236719, cam 199,-1540,-15,70,396), the motorway deck pre-build, and the Washington St lidar.
+- The grading attempt (5 m grid) is parked on `samsolomon/road-kit-grade-parked`; it can't make straight breaklines.
+- **Streaming's hold/keep work:** any GroundSurface snapshot must cover `carveState`. Whoever lands second rebases surface.ts hold()/revert().
