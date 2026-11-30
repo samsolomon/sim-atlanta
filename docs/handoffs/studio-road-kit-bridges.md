@@ -176,3 +176,32 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
   - Then pass `{ yields, patch }` to the area's terrain build (`model.ts` options → `surface.carveSteps(yields, patch)`); see `sections.ts` readPatch, `sweet-auburn-board.ts` and `city.ts`.
   - The browser must compute the identical yields: the file is refused when `PATCH_VERSION`, the terrain-code fingerprint (`bake-code.ts`) or `patchPrint(yields)` differ. A block is clipped live when its 3x3 heights, detail or slots fingerprint differs, or a non-patch yield reaches its neighbourhood.
 - **Cost:** see `perf summary groundPatch {adopted, fallbacks}`. Yields built at boot are not free: keep their producers local to the sites (as `boardCutYields`'s focus does).
+
+## The 150 m cut-site regression (#769) and its fix (2026-11-30)
+
+**What happened.** Release 25's gate found #769's cut sites drawing worse than release 24 at City's 150 m orbit: folds and a grey sliver across the at-grade lanes at Ellis, a notch and slits at F2, and facets and creases on the Connector bank. My stills were at 396 m, where it barely showed. From now on every terrain or carve PR carries 150 m and 396 m stills, day and night, at each touched site.
+
+**Release 25:** #772 turns the sites off. Every area carves release 24's yields, and the pixel compare at 26 cameras differs by at most 0.005% from release 24.
+
+**Causes,** found against controls (release 24's F2 bank and downtown's transport cuttings, both fine at 150 m):
+1. At-grade Connector lanes are painted on the ground (`connector-paint.ts`), so the terrain is their road surface. Benches and pads regraded the ground under ramps by design, and moved the ground under the lanes at 697 samples in north-corner (+2.6 m) and 112 in Sweet Auburn (−4.4 m). The controls move 8 and 0.
+2. Skirts (vertical walls) up to 4.8 m: banks cut off mid-band at a site's reach, shelves stepping at their outer edge, and runs of segments ending without a fade.
+3. Black dotted lines along facet edges on the banks: the ink pass. `&perf&nopass=ink` removes them, and GTAO plays no part. Every clip piece has its own vertices, so at a seam between pieces on different planes each side took only its own faces' normal, and the ink's normal-edge term fired along the seam. #769's slits were the same effect, made larger by causes 1 and 2.
+Ruled out against controls or renders: slivers (the controls have as many), overlapping banks (a blend made no visible difference; dropped), and mesh crumbs.
+
+**Fix** (branch `samsolomon/cut-sites-fix`, stacked on #772):
+- No benches or pads (coordinator: no yield moves the road surface).
+- Whole banks only.
+- Floors ease back to the original within 0.5 m of lane pavement, over 4 m.
+- Shelves meet the original at their outer edge.
+- Every run of segments fades at both ends.
+- `weldNormals` (surface-build): vertices of clipped blocks at one position average their normals within 35°, so real creases keep their ink. This is City-wide wherever ground is clipped, so it needs a pixel compare.
+- Tests: `cut-site-ground.test.ts` (no lane moves by more than 6 cm; no skirt over 0.55 m; both fail on #769's head) and `weld-normals.test.ts` (no weld across a crease over 35°; welds happen).
+- Dev flags: `?cutsites`, `?cutclass=`, `?noease`.
+- Patches: about 110 KiB Low / 113 KiB High gzipped.
+
+**Open task for Sam (coordinator, 2026-11-30): the Sweet Auburn ramp riding the cut wall.**
+- The ramp (9235919 and its neighbours, cam 1202,-556,25,70,150) is painted on the cut's ground, so it can only be levelled by moving the ground under it, which is now ruled out.
+- The fix is to draw at-grade ramps as their own surface: a ribbon mesh on a smoothed profile (like a deck at grade), the ground cut a few centimetres below its footprint (as transport cuttings are), and their paint taken out of the ground texture.
+- It touches the paint, the road lint's at-grade checks, traffic heights and the ground audit.
+- **Estimate:** 1 to 1.5 days for the Sweet Auburn ramps, more if it becomes the rule for all at-grade ramps.
