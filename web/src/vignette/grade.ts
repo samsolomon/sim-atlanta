@@ -9,10 +9,14 @@ import * as THREE from 'three';
  * returns the graded colour for display-space `c` at screen `uv` and its pre-grade luma `l`. City's
  * in-canvas glass (city/glass.ts) grades its blurred backings with the same function. */
 export const GRADE_GLSL = /* glsl */ `
+  uniform float uLift; // City's daylight lift: more saturation and mid contrast (0 = the plain grade)
   vec3 gradeColor(vec3 c, vec2 uv, out float l) {
     l = dot(c, vec3(0.299, 0.587, 0.114));
     vec3 g = (c - 0.5) * 1.12 + 0.5;                       // contrast
     g = mix(vec3(l), g, 1.14);                              // saturation
+    float mid = 4.0 * l * (1.0 - l);
+    g += uLift * 0.12 * (g - vec3(dot(g, vec3(0.299, 0.587, 0.114))));
+    g += uLift * mid * ((g - 0.46) * 0.14 + 0.012);
     g += mix(vec3(-0.035, -0.01, 0.05), vec3(0.03, 0.012, -0.03), smoothstep(0.15, 0.85, l)); // cool shade, warm light
     float vig = 1.0 - smoothstep(0.35, 1.15, length(uv - 0.5) * 1.4); // edges must be ordered in GLSL
     return g * mix(0.86, 1.0, vig);
@@ -32,6 +36,7 @@ export function gradeShader(o: { output?: boolean; after?: { uniforms: Record<st
       uTime: { value: 0 },
       uAmount: { value: 1 },
       uGrain: { value: 0.045 },
+      uLift: { value: 0 },
       uRes: { value: new THREE.Vector2(1024, 1024) },
       ...o.after?.uniforms,
     },
