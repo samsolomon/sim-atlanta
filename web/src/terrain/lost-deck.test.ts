@@ -92,4 +92,19 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     expect(Math.max(...gap)).toBeLessThan(-715);
     expect(clipAtWalls([{ pts: [[0, 0], [10, 0]] as [number, number][] }])).toHaveLength(1);
   });
+
+  it('mitres a cut wall round a bend: neighbouring flat-deck strips share their edges (no saw-tooth)', () => {
+    // A track bending 20 degrees at x = 40, deck 8 m above the bed on its left.
+    const bend = [{ kind: 'ground', cls: 'standard_gauge', pts: [[0, 0], [40, 0], [80, 14.6]] as [number, number][] }];
+    const cut = deckCutWalls(bend, (x, z) => { const along = z - (x > 40 ? (x - 40) * 0.364 : 0); return along > 7 ? -2 : -10; }, () => true);
+    const strips = cut.yields.filter(y => y.grade).map(y => y.ring);
+    expect(strips.length).toBeGreaterThan(10);
+    // One unbroken stretch on the deck side: each strip starts, near and far, where the previous one
+    // ended, through the bend at x = 40 too (square pieces left a wedge and an overlap there).
+    for (let i = 1; i < strips.length; i++) {
+      const [, prevQ, prevQFar] = strips[i - 1], [nextP, , , nextPFar] = strips[i];
+      expect(Math.hypot(prevQ[0] - nextP[0], prevQ[1] - nextP[1]), `near ${i}`).toBeLessThan(1e-6);
+      expect(Math.hypot(prevQFar[0] - nextPFar[0], prevQFar[1] - nextPFar[1]), `far ${i}`).toBeLessThan(1e-6);
+    }
+  });
 });

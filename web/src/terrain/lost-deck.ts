@@ -64,16 +64,33 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
   for (const r of tracks) {
     // One side of one track: its pieces, and one level coping for each unbroken stretch of them.
     for (const side of [1, -1]) {
-      type Piece = { p: [number, number]; q: [number, number]; bp: number; bq: number; top: number; out: (o: [number, number], d: number) => [number, number] };
+      type Piece = { p: [number, number]; q: [number, number]; bp: number; bq: number; top: number;
+        out: (o: [number, number], d: number) => [number, number]; op: (d: number) => [number, number]; oq: (d: number) => [number, number] };
       const stretches: Piece[][] = [[]];
+      // Normals mitred at the track's vertices and blended along each segment: a piece's offsets
+      // depend only on its two stations, so neighbouring rings share their edges exactly (square
+      // pieces round a bend overlapped on one side and left wedges on the other: a saw-tooth at the
+      // flat deck's outer edge, about 4 m apart).
+      const segN = r.pts.slice(1).map((b, i) => { const a = r.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+      const vertN = r.pts.map((_, i) => {
+        const a = segN[Math.max(0, i - 1)], b = segN[Math.min(segN.length - 1, i)], x = a[0] + b[0], z = a[1] + b[1], l = Math.hypot(x, z) || 1;
+        return [x / l, z / l];
+      });
       for (let i = 1; i < r.pts.length; i++) {
         const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], len = Math.hypot(bx - ax, bz - az);
         if (len < 0.5) continue;
         const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;
         const out = (o: [number, number], d: number): [number, number] => [o[0] + nx * side * d, o[1] + nz * side * d];
+        const normalAt = (t: number) => {
+          const x = vertN[i - 1][0] * (1 - t) + vertN[i][0] * t, z = vertN[i - 1][1] * (1 - t) + vertN[i][1] * t, l = Math.hypot(x, z) || 1;
+          return [x / l * side, z / l * side];
+        };
         for (let s = 0; s < len - 0.01; s += stepM) {
           const e = Math.min(s + stepM, len);
           const p: [number, number] = [ax + dx * s, az + dz * s], q: [number, number] = [ax + dx * e, az + dz * e];
+          const np = normalAt(s / len), nq = normalAt(e / len);
+          const op = (d: number): [number, number] => [p[0] + np[0] * d, p[1] + np[1] * d];
+          const oq = (d: number): [number, number] => [q[0] + nq[0] * d, q[1] + nq[1] * d];
           const bp = ground(...p), bq = ground(...q);
           const sp = out(p, halfM + DECK_AT), sq = out(q, halfM + DECK_AT);
           const gp = ground(...sp), gq = ground(...sq);
@@ -84,7 +101,7 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
             [halfM - 1, halfM + 4, halfM + 9, halfM + FLAT_M - 1].every(d => !otherTrack(r, ...out(p, d), halfM - 1.5) && !otherTrack(r, ...out(q, d), halfM - 1.5)) &&
             !ringNear(strip, decks);
           if (!deep) { if (stretches[stretches.length - 1].length) stretches.push([]); continue; }
-          stretches[stretches.length - 1].push({ p, q, bp: bp!, bq: bq!, top: (gp! + gq!) / 2, out });
+          stretches[stretches.length - 1].push({ p, q, bp: bp!, bq: bq!, top: (gp! + gq!) / 2, out, op, oq });
         }
       }
       for (const st of stretches) {
@@ -104,12 +121,12 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           from += len;
           const floorY = Math.min(x.bp, x.bq) - 0.15;
           // The corridor cut, out to the wall on this side and to the track's half-width on the other.
-          yields.push({ ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, -halfM), x.out(x.p, -halfM)], floor: () => floorY });
+          yields.push({ ring: [x.op(halfM), x.oq(halfM), x.oq(-halfM), x.op(-halfM)], floor: () => floorY });
           // Flat behind the coping, then back to the deck's own height by the strip's outer edge.
           const [ox, oz] = x.out([0, 0], 1), [wx, wz] = x.out(x.p, halfM);
           const offWall = (px: number, pz: number) => (px - wx) * ox + (pz - wz) * oz;
-          yields.push({ grade: true, ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, halfM + FLAT_M), x.out(x.p, halfM + FLAT_M)], floor: (px, pz, orig) => toward(coping, orig, blend(offWall(px, pz), FLAT_M)) });
-          walls.push({ a: x.out(x.p, halfM + 0.05), b: x.out(x.q, halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
+          yields.push({ grade: true, ring: [x.op(halfM), x.oq(halfM), x.oq(halfM + FLAT_M), x.op(halfM + FLAT_M)], floor: (px, pz, orig) => toward(coping, orig, blend(offWall(px, pz), FLAT_M)) });
+          walls.push({ a: x.op(halfM + 0.05), b: x.oq(halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
         }
       }
     }
