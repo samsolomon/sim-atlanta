@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { sunPosition } from '../vignette/time';
 import { fromWmo } from '../core/weather';
-import { cloudVeil } from './cloud-veil';
+import { cloudVeil, overcastShare } from './cloud-veil';
 
 const MORNING = sunPosition(new Date('2026-11-30T10:13:00-05:00')).elevation;
 const COVERS = [0, 0.1, 0.25, 0.41, 0.5, 0.65, 0.75, 0.85, 0.95, 1];
 
+describe('overcastShare', () => {
+  it('grows with the sun, from a fifth at the horizon to three fifths at a high sun', () => {
+    expect(overcastShare(-10)).toBeCloseTo(0.2, 10);
+    expect(overcastShare(4)).toBeCloseTo(0.2, 10);
+    expect(overcastShare(30)).toBeCloseTo(0.6, 10);
+    expect(overcastShare(80)).toBeCloseTo(0.6, 10);
+    for (let el = 5; el <= 30; el++) expect(overcastShare(el)).toBeGreaterThan(overcastShare(el - 1));
+  });
+});
+
 describe('cloudVeil', () => {
-  it('leaves clear and fully overcast skies as they were', () => {
+  it('takes nothing from a cloudless sky and everything from a full one', () => {
     expect(cloudVeil(0, MORNING, 0, 0, 0)).toBe(0);
     expect(cloudVeil(1, MORNING, 0, 0, 0)).toBe(1);
   });
