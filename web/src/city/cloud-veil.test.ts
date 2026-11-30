@@ -58,8 +58,12 @@ describe('applyCloud', () => {
 });
 
 describe('overcastShare', () => {
+  it('leaves blue hour and night with the whole fill', () => {
+    for (const el of [-55, -9, -4.7, -4.5]) expect(overcastShare(el)).toBe(1);
+  });
+
   it('grows with the sun, from a fifth at the horizon to three fifths at a high sun', () => {
-    expect(overcastShare(-10)).toBeCloseTo(0.2, 10);
+    expect(overcastShare(-0.5)).toBeCloseTo(0.2, 10);
     expect(overcastShare(4)).toBeCloseTo(0.2, 10);
     expect(overcastShare(30)).toBeCloseTo(0.6, 10);
     expect(overcastShare(80)).toBeCloseTo(0.6, 10);

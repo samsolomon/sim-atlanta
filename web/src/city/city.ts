@@ -37,6 +37,7 @@ import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
 import { applyCloud } from './cloud-veil';
+import { applySkyLook, gradeLift } from './sky-look';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
@@ -2314,6 +2315,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bg.lerp(pal.eveningHaze, 0.32 * beam);
     bg.lerp(pal.afterglow, 0.48 * twilight * sm(-7, -1, el));
     bg.lerp(pal.snowBg, wx.snow * day * 0.4);
+    // Amber low sun, cool shade, the weather-tinted backdrop and the daylight grade (sky-look.ts).
+    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz);
+    grade.uniforms.uLift.value = gradeLift(el);
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);

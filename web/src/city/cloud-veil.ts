@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { afterBlueHour, sm } from './twilight';
 
 /**
  * City's weather ladder: clear brightest, overcast dimmest (Sam, 2026-11-30). `applyCloud` puts the
@@ -12,18 +13,14 @@ import type * as THREE from 'three';
  * starts above 55%. So in dry daylight the sun's share follows the square of the cover: 0 and 1 are
  * unchanged, and the middle stays sunnier. Rain, snow, fog, low sun and night keep the linear cover.
  */
-const sm = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-
 /**
  * The share of overcast's extra, brighter sky fill (City's `diffuse` term) that applies at this sun
  * height. The full fill made an overcast noon brighter than a mostly clear one, and an overcast
  * golden hour brighter than a clear one (2026-11-30 stills). It is 0.6 at a high sun and falls to
- * 0.2 toward the horizon, where there is little daylight for cloud to scatter.
+ * 0.2 toward the horizon, where there is little daylight for cloud to scatter. Blue hour and night
+ * keep the whole fill (their daylight is nearly nothing), so they draw as before.
  */
-export const overcastShare = (sunElev: number) => 0.2 + 0.4 * sm(4, 30, sunElev);
+export const overcastShare = (sunElev: number) => 1 + (0.2 + 0.4 * sm(4, 30, sunElev) - 1) * afterBlueHour(sunElev);
 
 /** `cloud`, `rain`, `snow` and `fog` are 0..1; `sunElev` is in degrees. */
 export function cloudVeil(cloud: number, sunElev: number, rain: number, snow: number, fog: number): number {
