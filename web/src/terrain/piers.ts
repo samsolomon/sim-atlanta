@@ -37,6 +37,9 @@ export interface PierDeck {
   /** Width of the drawn deck, metres. */
   widthM: number;
   span: number;
+  /** A wide deck whose bent may stand without its middle column: two clear feet are enough (a rail
+   * viaduct skewed over the Connector, whose axis lands on lanes everywhere). */
+  anyFoot?: boolean;
 }
 
 export interface PierInputs {
@@ -107,9 +110,10 @@ export function placePiers({ decks, ground, clear }: PierInputs): Support[] {
       for (const o of offsets) {
         const x = p.x - p.dz * o, z = p.z + p.dx * o, g = ground(x, z);
         const ok = g !== null && top - g > MIN_PIER_HEIGHT_M && clear(x, z, p.dx, p.dz, deck);
-        if (!ok && o === 0) return null;
+        if (!ok && o === 0 && !deck.anyFoot) return null;
         if (ok) feet.push({ x, z, y: g! });
       }
+      if (deck.anyFoot && feet.length < 2) return null;
       return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth: offsets.length > 1 ? deck.widthM - 1 : 0 };
     };
     for (const s of pierStations(line.length, deck.span, s => !!at(s))) out.push(at(s)!);

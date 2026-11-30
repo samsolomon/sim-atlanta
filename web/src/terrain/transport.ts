@@ -1603,7 +1603,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (k <= 0) return false;
         return c >= rows[k].lo && c <= rows[k].hi;
       };
-      decks.push({ run, deckAt: (x, z) => (inside(x, z) ? surface(x, z) + 0.08 : null), depthM: 0.85, widthM, span: spanFor(run) });
+      decks.push({ run, deckAt: (x, z) => (inside(x, z) ? surface(x, z) + 0.08 : null), depthM: 0.85, widthM, span: spanFor(run), anyFoot: widthM > 18 });
     }
     const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
     const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();
