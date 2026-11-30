@@ -24,7 +24,7 @@ Numbers are tagged **M** (measured, with source) or **E** (estimate). Scripts an
 The east plan's I-20 strip (x −200…1800, z 1100…1500) is now inside row 1, so it drops out of the
 east: 28.8 km² remain there.
 
-**Two points the decisions leave open:**
+**Three points the decisions leave open:**
 
 1. **Grant Mansion is not wholly in the row.** Its footprint spans z 1471.3…1503.4, so 3.4 m of it
    lies past the edge: 364 of 386 m² (94%) is inside (M). **Recommendation:** model it with row 2,
@@ -32,6 +32,14 @@ east: 28.8 km² remain there.
    building there. The alternative is the landmark now, overhanging the board's edge by 3.4 m.
 2. **The GSU Convocation Center is in row 1** (z 1221…1306) and was not named, so this plan leaves
    it generic. The 2018 lidar predates it, so even its massing height needs a source.
+3. **The junction while row 1 is white.** The [white placeholder](white-placeholder.md) draws
+   buildings only; roads arrive with the colour. Row 1 is white at every opening shot and on the
+   full board, so at those views the flyovers would still stop at z 1100, which works against the
+   row's purpose. **Recommendation:** draw row 1's motorway decks with the placeholder, apart from
+   the rest of the row. That needs a way to build them without mounting the row (not designed), and
+   spends the decks' estimated +1 to 2 MB on Low and +2 to 3 on High in those views, against a
+   BofA High heap that is already near its ceiling. The alternative is to accept the cut until the
+   camera comes near.
 
 ## Row 1: `summerhill-north`
 
@@ -144,7 +152,8 @@ surface near the way and are not profiles (§4).
 
 **Not in the road kit yet** (M, `ways.json` on `main` `289d2524`): of 58 motorway and link ways
 (10.9 km) touching the row, **36 (6.5 km) are missing**, including 6 of the 9 bridge ways. The 29
-ramp runs at grade each have a camera in [`cameras.md`](log/south-band/cameras.md). Lanes are OSM
+ramp runs at grade each have a camera in [`cameras.md`](log/south-band/cameras.md); three of them
+aim south of the edge (z 1612…1638), at the middle of runs that mostly lie in row 2. Lanes are OSM
 tags; none of these has been surveyed.
 
 | Kind | Node | Lanes in → out | Camera |
@@ -171,10 +180,10 @@ the coordinator's go.
 
 | Step | Work | Checks, sized to risk |
 |---|---|---|
-| **0. Gates** | The bank-carve PR merged (#756 and 2c are in). The two open points above answered | None |
+| **0. Gates** | The bank-carve PR merged (#756 and 2c are in). The three open points above answered | None |
 | **1. Row data** | Register `summerhill-north` in `vignette.VIGNETTES`; archive its OSM snapshot; extend `square_board.py`, `expanded_canopy.py` and `stage-square-board.mjs`. Record counts and hashes ([checklist](expansion-checklist.md)) | Tests and build; contract test; 561 seam nodes match; counts match this section or the difference is explained. Needs `pnpm data` |
 | **2. Wiring, behind `?south=1`** | `sections.ts` bounds and neighbours; `square-mosaic.ts` south edge (it reads `south-band`'s); `CITY_AREA` maxZ 1500 in `carry.ts`; `underpass-drive.ts` bounds; `connector-paint.ts` row list; `road-kit-budget.json` row; placeholder and ground bakes | Tests and build, `pnpm test` browser tests (camera and board edges); `test:perf` with the flag off: no change |
-| **3. Streaming** | White first; mount by approach; unload; openers and full board stay white | `test:perf` A/B on every entry, plus a new approach route that **fails unless row 1 mounts inside the sample** (as `route:r16` does for R16), and only then judges the longest task, 300 ms or less at 6×; pan away and back returns memory; A16 by the coordinator |
+| **3. Streaming** | White first; mount by approach; unload; openers and full board stay white (with the motorway decks, if open point 3 says so) | `test:perf` A/B on every entry, plus a new approach route that **fails unless row 1 mounts inside the sample** (as `route:r16` does for R16), and only then judges the longest task, 300 ms or less at 6×; pan away and back returns memory; A16 by the coordinator |
 | **4. Junction** (the point of the row) | Add the 36 ways; continue the surveyed profiles past z 1100; R2–R5 decks, piers, parapets; the 8 diverges and 6 merges | `lint:roads` zero on the row, today's boards not worse; the crossing gate where relevant; stills R2–R5 and each gore; `pnpm data:bake` |
 | **5. Ground and banks** | Carve B1–B3 and the rest under the City-wide rule; Hill and Cherokee bridges (R6, R7) | `pnpm audit:ground`, both tiers; bank stills at the cameras above |
 | **6. Rail, streets, walks** | MARTA viaduct (R1); the A Line lanes and stop; walk bridges | Tests; follow a MARTA train across the seam; A Line buses at the real clock only |
@@ -217,8 +226,9 @@ corridor?
 that agree to within 30 m: OpenStreetMap ways named "Atlanta BeltLine … Trail" (108 ways, one of
 them proposed; read 2026-11-30 UTC), and Atlanta BeltLine Inc.'s published
 [corridor centre line](https://services1.arcgis.com/2delBzhixET903gV/arcgis/rest/services/Atlanta_BeltLine_Corridor_(line)/FeatureServer)
-(32.8 km, layer edited 2018). OSM lacks most of the planned northwest section, which the corridor
-line supplies; planned alignments can change. **Left out:** spurs and connector trails. OSM's
+(32.8 km, layer edited 2018, no licence stated; OSM alone gives the same board to within 30 m).
+OSM lacks most of the planned northwest section, which the corridor line supplies; planned
+alignments can change. **Left out:** spurs and connector trails. OSM's
 `relation/8408433` includes a northern spur to z −7419, 0.6 km past the loop.
 
 ## Survey of the full band

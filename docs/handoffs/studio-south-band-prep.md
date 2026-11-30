@@ -20,8 +20,8 @@ also gained the BeltLine loop's extent (87.1 km² board with a 300 m margin).
 
 ## Next
 
-1. Answer the plan's two open points: Grant Mansion crosses the edge by 3.4 m, and the Convocation
-   Center is in the row but unnamed.
+1. Answer the plan's three open points: Grant Mansion crosses the edge by 3.4 m; the Convocation
+   Center is in the row but unnamed; and the flyovers stop at z 1100 while row 1 is white.
 2. The row 1 build starts at the plan's "Build sequence, row 1" step 0: the bank-carve PR merged.
    #756 and 2c are already in.
 3. Re-measure against `test:perf` on the build's base: the plan's figures span several commits.
