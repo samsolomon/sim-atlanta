@@ -11,7 +11,7 @@ from square_board import PACK
 from vignette import ROOT, VIGNETTES, project
 
 SCENE = Path(ROOT) / "web/public/data/scene"
-PATCHES = ["north-band", "north-corner", "south-band", "south-corner"]
+PATCHES = ["north-band", "north-corner", "south-band", "south-corner", "summerhill-north"]
 CONTEXT = {name: PACK / name / "context.json" for name in PATCHES}
 CONTEXT.update({"downtown": SCENE / "downtown/vignette.json",
                 "king-memorial": SCENE / "king-memorial/context.json",

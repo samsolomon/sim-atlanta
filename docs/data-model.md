@@ -37,6 +37,14 @@ shows the tier only where someone might take a value as fact:
   condition rather than a guess. With a shifted clock, weather is a scene setting: show its
   control or icon, and name the sky illustrative.
 
+### Estimated building heights
+
+City boards take building heights from OpenStreetMap: a `height` tag, or a level count. Row 1 of the
+south band (`summerhill-north`) maps almost none, so its context fills the gap with Overture's
+estimate from USGS lidar or Microsoft ML Buildings and marks that building `hTier: "inferred"`.
+Mapped heights carry no `hTier`. An estimate above 14 m on a footprint under 300 m² (usually tree
+canopy) or under 2.5 m is dropped. The rows' `inputs.json` records every dropped id.
+
 ## Identifiers
 
 `<feed>:<kind>:<stable name>`, e.g. `marta:route:RED`, `marta:route:STREETCAR`,

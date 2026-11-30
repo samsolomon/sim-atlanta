@@ -1,0 +1,50 @@
+"""The height join of the rows south of today's board (square_board.py, overture_heights.py)."""
+import json
+import unittest
+
+from overture_heights import summarise
+from square_board import join_heights
+
+
+def building(ident, h=None, floors=None, **extra):
+    return dict(id=ident, h=h, floors=floors, **extra)
+
+
+class HeightJoin(unittest.TestCase):
+    def test_only_fills_buildings_osm_leaves_unmapped(self):
+        buildings = [building("osm:way:1"), building("osm:way:1/1"), building("osm:way:2", h=12.0),
+                     building("osm:way:3", floors=2), building("osm:way:4", parts=[{}]), building("osm:way:5")]
+        pack = {"heights": {f"osm:way:{i}": [6.0, "usgs-lidar", 500] for i in range(1, 5)}}
+        joined, dropped = join_heights(buildings, pack)
+        self.assertEqual(joined, {"usgs-lidar": 2})
+        self.assertEqual(dropped, [])
+        self.assertEqual([(b["h"], b.get("hTier")) for b in buildings],
+                         [(6.0, "inferred"), (6.0, "inferred"), (12.0, None), (None, None), (None, None), (None, None)])
+
+    def test_drops_canopy_on_small_footprints_and_sub_storey_heights(self):
+        cases = {1: (14.0, 299, True), 2: (14.1, 299, False), 3: (30.0, 300, True), 4: (2.4, 900, False), 5: (2.5, 90, True)}
+        buildings = [building(f"osm:way:{i}") for i in cases]
+        pack = {"heights": {f"osm:way:{i}": [h, "microsoft-ml", area] for i, (h, area, _) in cases.items()}}
+        _, dropped = join_heights(buildings, pack)
+        self.assertEqual([b["h"] is not None for b in buildings], [kept for _, _, kept in cases.values()])
+        self.assertEqual([d[0] for d in dropped], ["osm:way:2", "osm:way:4"])
+
+    def test_frozen_estimates_come_only_from_estimated_sources(self):
+        def row(record, height, source, dataset="OpenStreetMap"):
+            sources = [dict(property="", dataset=dataset, record_id=record)]
+            if source:
+                sources.append(dict(property="/properties/height", dataset=source))
+            ring = [[-84.39, 33.742], [-84.3899, 33.742], [-84.3899, 33.7421], [-84.39, 33.742]]
+            return dict(height=height, sources=json.dumps(sources), g=json.dumps(dict(type="Polygon", coordinates=[ring])))
+
+        pack = summarise([row("w7@2", 5.04, "USGS Lidar"), row("r8@1", 9.0, "Microsoft ML Buildings"),
+                          row("w9@1", 20.0, None), row("w10@1", None, None), row(None, 4.0, None, "Microsoft ML Buildings")])
+        self.assertEqual({k: v[:2] for k, v in pack["heights"].items()},
+                         {"osm:relation:8": [9.0, "microsoft-ml"], "osm:way:7": [5.0, "usgs-lidar"]})
+        self.assertEqual(len(pack["notFromOsm"]), 1)
+        with self.assertRaises(ValueError):
+            summarise([row("w11@1", 5.0, "A new source")])
+
+
+if __name__ == "__main__":
+    unittest.main()
