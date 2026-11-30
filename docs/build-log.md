@@ -4541,6 +4541,46 @@ snapshot will settle.
 
 ![R16 unmounted: white at the north edge](log/streaming/1b-r16-unmounted-white.jpg)
 
+## 2026-11-30: Why a mostly clear morning looked overcast
+
+Sam opened the map on a bright late-November morning reading "50° Mostly clear" and found it grey.
+The report was right: 41% cloud cover, most of it thin high cloud, and the weather model's own
+figure put direct sunlight close to a clear day's. City had taken that 41% off the sun linearly,
+cutting it by a third and greying the sky to match.
+
+Rendering the same view under each condition turned up something worse. Overcast drew brighter than
+mostly clear at noon, and brighter than clear at both golden hours, because full cloud added a
+generous sky fill that outshone the dimmed sun. Sunrise and sunset were lit like night. And the
+cream backdrop, the studio table the model stands on, was the same colour from 10:00 to 15:00.
+
+The surprise was which colour was on screen. City had been tinting its background amber at sunset
+for weeks, and no one had seen it: at City's camera angles the table covers the whole background, so
+only the table's colour counts.
+
+The fix is all constants and uniforms, with no new shader program:
+
+- Cloud takes the sun by the square of the cover in daylight, so 41% reads as a sunny day.
+- Overcast's extra fill follows the sun's height. At Sam's view, noon brightness now runs clear 124,
+  mostly clear 120, overcast 102 (before: 122, 108, 110).
+- Low sun is amber, with a cooler fill over the shaded sides.
+- The table takes the sky's colour: powder blue at a clear noon, soft peach by the horizon, grey under
+  cloud, and a deep blue through blue hour.
+- The grade lifts saturation and mid contrast, in daylight only.
+
+The first try at the table was a saturated blue and a solid orange. It looked right as a corner of a
+close view and wrong from far out, where the table fills the screen and read as a sky. The shipped
+colours sit about halfway back toward the old cream and grey. Because a flat table pixel passes only
+through tone mapping and the grade, a few lines that copy both predicted each new colour on screen to
+the exact value before anything was rendered.
+
+The city itself at blue hour and night is untouched. One view still disobeys the ladder: from the Centennial Park
+opener at noon the camera looks into the sun, sees mostly shaded walls, and overcast stays the
+brightest (86 against 83), though by far less than before (98 against 87).
+
+![Sam's view: today, first proposal, toned down](log/ui/weather-light/toned-sam-pair.jpg)
+
+![The full board, where the table is most of the picture](log/ui/weather-light/toned-board-high.jpg)
+
 ## 2026-11-30: The cloud that was a shadow box
 
 Sam circled a dark band running through Midtown in a sunrise render and asked whether it was a cloud.

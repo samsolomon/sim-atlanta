@@ -76,7 +76,13 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
   halfWidth: (r: TransportRun) => number = r => (r.crossSection?.width ?? roadWidth(r)) / 2,
   /** Dev: per sidewalk not merged, why its samples found no deck (nearest deck's verdict). */
   why?: Map<TransportRun, Record<string, number>>) {
-  const decks = drawable.map(r => ({ run: r, line: new Line(r.pts as P2[]), half: halfWidth(r) }));
+  const decks = drawable.map(r => {
+    // Its box grown by its half width and the reach: a sidewalk whose box misses it can't lie beside it
+    // (boot cost: every sample against every deck, ~26 ms at 1x downtown; the decks skipped are only
+    // ever 'far').
+    const half = halfWidth(r), g = half + OUTSIDE_EDGE_M + 1, xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
+    return { run: r, line: new Line(r.pts as P2[]), half, box: [Math.min(...xs) - g, Math.max(...xs) + g, Math.min(...zs) - g, Math.max(...zs) + g] };
+  });
   // How many decks end at each point: past a shared end the next deck carries on.
   const endKey = (p: readonly number[]) => `${p[0]},${p[1]}`;
   const endCount = new Map<string, number>();
@@ -91,6 +97,9 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
   for (const walk of roads) {
     if (walk.kind !== 'bridge' || walk.cls !== 'footway' || walk.sub !== 'sidewalk' || walk.pts.length < 2) continue;
     const wline = new Line(walk.pts as P2[]);
+    const wx = walk.pts.map(p => p[0]), wz = walk.pts.map(p => p[1]);
+    const [x0, x1, z0, z1] = [Math.min(...wx), Math.max(...wx), Math.min(...wz), Math.max(...wz)];
+    const near = new Set(decks.filter(d => d.box[0] <= x1 && d.box[1] >= x0 && d.box[2] <= z1 && d.box[3] >= z0));
     // Each sample: the deck it lies beside (if any), on which side, how far out, at what road station.
     const hits: ({ deck: number; side: 1 | -1; out: number; s: number; d: number; inside: boolean } | null)[] = [];
     // Every STEP_M, and always the sidewalk's own end (the end checks need it exactly).
@@ -103,6 +112,7 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
       let verdict = 'far', vd = Infinity;
       const judge = (v: string, d: number) => { if (d < vd) { vd = d; verdict = v; } };
       for (const [k, deck] of decks.entries()) {
+        if (!near.has(deck) || p.x < deck.box[0] || p.x > deck.box[1] || p.z < deck.box[2] || p.z > deck.box[3]) { if (why) judge('far', Infinity); continue; }
         const n = nearest(deck.line, p.x, p.z);
         if (n.d > deck.half + OUTSIDE_EDGE_M) { judge('far', n.d - deck.half); continue; }
         if (openEnd(deck, n.s)) { judge('pastEnd', n.d - deck.half); continue; }

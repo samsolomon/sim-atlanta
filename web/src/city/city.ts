@@ -36,6 +36,8 @@ import { FOLLOW_CAMERA, leadFirst, liveSource, needsHandoff, trainHidden, type F
 import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
+import { applyCloud } from './cloud-veil';
+import { applySkyLook, gradeLift } from './sky-look';
 import { installShadowEdgeFade, LOW_REACH_M, NEAR_REACH_M, stepShadowBox } from './shadow-box';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
@@ -2302,18 +2304,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     wx.snow += (atm.snow - wx.snow) * ease;
     wx.fog += (atm.fog - wx.fog) * ease;
     const cl = wx.cloud;
-    sun.intensity *= 1 - 0.85 * cl;
-    sun.color.lerp(pal.greySun, cl * 0.6);
-    hemi.color.lerp(pal.greySky, cl * 0.6 * day);
-    hemi.intensity += 0.25 * cl * day;
-    bg.lerp(day > 0.5 ? pal.greyBg : pal.greyBgNight, cl * 0.75);
-    // Dry cloud scatters daylight onto shaded walls and the ground. Keep the sun soft.
-    const dry = 1 - sm(0, 0.4, Math.max(wx.rain, wx.snow));
-    const diffuse = sm(0.55, 1, cl) * dry * (1 - sm(0.35, 0.85, wx.fog)) * day;
-    hemi.color.lerp(pal.overcastSky, diffuse);
-    hemi.groundColor.lerp(pal.overcastGround, diffuse);
-    hemi.intensity += 0.4 * diffuse;
-    bg.lerp(pal.overcastHaze, diffuse);
+    // Cloud dims and greys the clear-sky lights (cloud-veil.ts).
+    const dry = applyCloud({ sun, hemi, bg }, pal, wx, el, day);
     // The rising sun is east of the meridian. Ease from civil dawn into the morning sky.
     const morning = sm(-6, 2, el) * (1 - sm(4, 24, el)) * sm(0, 0.65, Math.sin(az))
       * dry * (1 - 0.75 * cl) * (1 - wx.fog);
@@ -2332,6 +2324,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bg.lerp(pal.eveningHaze, 0.32 * beam);
     bg.lerp(pal.afterglow, 0.48 * twilight * sm(-7, -1, el));
     bg.lerp(pal.snowBg, wx.snow * day * 0.4);
+    // Amber low sun, cool shade, the weather-tinted backdrop and the daylight grade (sky-look.ts).
+    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz);
+    grade.uniforms.uLift.value = gradeLift(el);
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);
