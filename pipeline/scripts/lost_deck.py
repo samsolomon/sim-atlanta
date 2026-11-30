@@ -157,12 +157,13 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
                     arr[:, k] = np.convolve(np.pad(arr[:, k], 2, mode='edge'), np.ones(5) / 5, 'valid')
                 keep = simplify(arr[:, :2], 1.5)  # few, long straight runs (calm at overview distance)
                 kept = arr[keep]
-                # A turn sharper than 100 degrees (a pocket's hairpin) splits the run.
+                # A corner is mitred shut in one run (splitting it left a wedge of ground standing in the
+                # corner); only a hairpin (a turn over 120 degrees, round a narrow finger) splits it.
                 pieces, cur = [], [kept[0]]
                 for k in range(1, len(kept)):
                     if len(cur) >= 2:
                         u = cur[-1][:2] - cur[-2][:2]; v = kept[k][:2] - cur[-1][:2]
-                        if np.dot(u, v) / (np.hypot(*u) * np.hypot(*v) + 1e-9) < -0.17:
+                        if np.dot(u, v) / (np.hypot(*u) * np.hypot(*v) + 1e-9) < -0.5:
                             pieces.append(cur); cur = [cur[-1]]
                     cur.append(kept[k])
                 pieces.append(cur)

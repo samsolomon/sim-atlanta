@@ -91,13 +91,24 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
       }
       for (const st of stretches) {
         if (!st.length) continue;
-        const tops = st.map(x => x.top).sort((a, b) => a - b), coping = tops[Math.floor(tops.length / 2)];
-        for (const x of st) {
+        // The coping runs straight along the stretch (a least-squares line through the deck heights
+        // beside it), so it follows the deck's own gentle grade: a level coping stepped against it.
+        const at: number[] = [];
+        let run = 0;
+        for (const x of st) { at.push(run + Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]) / 2); run += Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]); }
+        const n = st.length, ms = at.reduce((t, v) => t + v, 0) / n, mt = st.reduce((t, x) => t + x.top, 0) / n;
+        const vs = at.reduce((t, v) => t + (v - ms) ** 2, 0);
+        const slope = vs > 1e-6 ? at.reduce((t, v, k) => t + (v - ms) * (st[k].top - mt), 0) / vs : 0;
+        const line = (d: number) => mt + slope * (d - ms);
+        let from = 0;
+        for (const [k, x] of st.entries()) {
+          const len = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), cp = line(from), cq = line(from + len), coping = line(at[k]);
+          from += len;
           const floorY = Math.min(x.bp, x.bq) - 0.15;
           // The corridor cut, out to the wall on this side and to the track's half-width on the other.
           yields.push({ ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, -halfM), x.out(x.p, -halfM)], floor: () => floorY });
           yields.push({ grade: true, ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, halfM + FLAT_M), x.out(x.p, halfM + FLAT_M)], floor: () => coping });
-          walls.push({ a: x.out(x.p, halfM + 0.05), b: x.out(x.q, halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [coping + 0.3, coping + 0.3] });
+          walls.push({ a: x.out(x.p, halfM + 0.05), b: x.out(x.q, halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
         }
       }
     }
