@@ -39,13 +39,21 @@ function direction(r: Run): [number, number] {
   return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
 }
 
-/** Whether two bridge runs are tracks on one structure: they meet, or run side by side. */
+/** Whether two bridge runs are tracks on one structure: they run side by side, or split from one
+ * another, overlapping along their shared direction. Two bridges end to end (an at-grade stretch
+ * between them) are separate structures (Codex). */
 function together(a: Run, b: Run) {
   const [ax, az] = direction(a), [bx, bz] = direction(b);
   if (Math.abs(ax * bx + az * bz) < PARALLEL_COS) return false;
   const near = (p: Run, q: Run) => p.pts.some(([x, z]) => q.pts.some((_, i) => i > 0 && segDist(x, z, q.pts[i - 1], q.pts[i]) < NEIGHBOUR_M));
-  return near(a, b) || near(b, a);
+  if (!near(a, b) && !near(b, a)) return false;
+  const proj = (r: Run) => { const v = r.pts.map(([x, z]) => x * ax + z * az); return [Math.min(...v), Math.max(...v)]; };
+  const [a0, a1] = proj(a), [b0, b1] = proj(b);
+  return Math.min(a1, b1) - Math.max(a0, b0) > OVERLAP_M;
 }
+
+/** Two tracks share a structure only where they overlap along it by more than this. */
+const OVERLAP_M = 3;
 
 /** Standard-gauge bridge runs grouped into structures of two or more tracks. */
 export function railStructures<R extends Run>(rail: readonly R[]): RailStructure<R>[] {
@@ -277,6 +285,12 @@ export function drawRailDeck(quad: Quad, st: RailStructure, deck: Pick<RailDeck,
       face(lift(o0, PARAPET_M), lift(o1, PARAPET_M), lift(i1, PARAPET_M), lift(i0, PARAPET_M), UP, side);
       face(i0, i1, lift(i1, PARAPET_M), lift(i0, PARAPET_M), out.map(c => -c), side);
     }
+  }
+  // End faces: the slab's two ends close (Codex: an open end showed where a deck stands over low
+  // ground with no approach fill).
+  for (const [row, out] of [[rows[0], -1], [rows[rows.length - 1], 1]] as const) {
+    const l = at(row.s, row.lo, SLAB_TOP_M), r = at(row.s, row.hi, SLAB_TOP_M);
+    face(l, r, lift(r, -SLAB_DEPTH_M), lift(l, -SLAB_DEPTH_M), [st.dx * out, 0, st.dz * out], side);
   }
   // Wing walls: concrete faces on a fill's two long sides, from its level down past the ground
   // beside it, just outside the fill's own edge (the ground skirt stands on the edge itself).

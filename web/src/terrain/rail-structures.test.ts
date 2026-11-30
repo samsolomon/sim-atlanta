@@ -97,6 +97,15 @@ describe('rail viaducts as structures', () => {
     }
   });
 
+  it('keeps two bridges end to end apart (an at-grade stretch between them)', () => {
+    const runs = [
+      { kind: 'bridge', cls: 'standard_gauge', pts: [[0, 0], [30, 0]] as P2[] },
+      { kind: 'ground', cls: 'standard_gauge', pts: [[30, 0], [38, 0]] as P2[] },
+      { kind: 'bridge', cls: 'standard_gauge', pts: [[38, 0], [68, 0]] as P2[] },
+    ];
+    expect(railStructures(runs)).toEqual([]);
+  });
+
   it('leaves a single bridge track to its own deck', () => {
     expect(railStructures([{ kind: 'bridge', cls: 'standard_gauge', pts: [[0, 0], [50, 0]] }])).toEqual([]);
   });

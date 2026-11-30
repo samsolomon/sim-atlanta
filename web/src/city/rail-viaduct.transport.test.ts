@@ -69,10 +69,11 @@ describe('rail viaduct over the Connector, as built', () => {
         const x = p[0] + (q[0] - p[0]) * d / l, z = p[1] + (q[1] - p[1]) * d / l;
         ray.set(new THREE.Vector3(x, 40, z), down);
         const hits = ray.intersectObjects(meshes, false);
-        if (hits.length < 2) continue;
+        // The track strips are the freight mesh; the slab is the structure under them.
+        const track = hits.find(h => h.object.name === 'Freight track'), slab = hits.find(h => h.object.name !== 'Freight track');
+        if (!track || !slab) continue;
         probes++;
-        // The topmost surface is a track strip; the next one down is the deck under it.
-        const gap = hits[0].point.y - hits[1].point.y;
+        const gap = track.point.y - slab.point.y;
         if (gap > 0.25) bad.push(`${x.toFixed(1)},${z.toFixed(1)} +${gap.toFixed(2)}`);
       }
     }
