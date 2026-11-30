@@ -17,6 +17,8 @@ const STEP_M = 2;
 const MAX_OUT_M = 6, MIN_OUT_M = -0.5;
 /** Share of a sidewalk's samples that must lie beside one side of one ribbon deck. */
 const COVERED = 0.9;
+/** A shorter sidewalk way (a stub at a joint) keeps its own deck: a band over it would be a flap. */
+const MIN_LENGTH_M = 10;
 /** Its heading within this of the ribbon's (cosine): parallel, not crossing above or below. */
 const PARALLEL = Math.cos(15 * Math.PI / 180);
 /** The band reaches this far past the sidewalk's centreline, and is never narrower than BAND_MIN_M. */
@@ -39,16 +41,25 @@ export interface RibbonWalk {
 export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly Ribbon[], half: (r: Ribbon) => number) {
   const byRibbon = new Map<Ribbon, RibbonWalk[]>();
   const absorbed = new Set<TransportRun>();
+  // Each deck's box, grown by its half width and the reach: only those meeting a sidewalk's box can
+  // hold it (boot cost: every sample against every deck was ~8 ms at 1x downtown).
+  const boxes = decks.map(r => { const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), g = half(r) + MAX_OUT_M + 1;
+    return [Math.min(...xs) - g, Math.max(...xs) + g, Math.min(...zs) - g, Math.max(...zs) + g]; });
   for (const walk of roads) {
     if (walk.kind !== 'bridge' || walk.cls !== 'footway' || walk.sub !== 'sidewalk' || walk.pts.length < 2) continue;
     const line = new Line(walk.pts as P2[]);
+    if (line.length < MIN_LENGTH_M) continue;
+    const wx = walk.pts.map(p => p[0]), wz = walk.pts.map(p => p[1]);
+    const [x0, x1, z0, z1] = [Math.min(...wx), Math.max(...wx), Math.min(...wz), Math.max(...wz)];
+    const near = decks.filter((_, k) => boxes[k][0] <= x1 && boxes[k][1] >= x0 && boxes[k][2] <= z1 && boxes[k][3] >= z0);
+    if (!near.length) continue;
     const samples: number[] = [];
     for (let s = 0; s < line.length; s += STEP_M) samples.push(s);
     samples.push(line.length);
     const hits = samples.map(s => {
       const p = line.at(s);
       let best: { ribbon: Ribbon; side: 1 | -1; s: number; out: number } | null = null;
-      for (const r of decks) {
+      for (const r of near) {
         const a = alongOn(r, [p.x, p.z]);
         if (a.s <= 0.5 || a.s >= r.line.length - 0.5) continue;
         const row = sectionAt(r, a.s), w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
