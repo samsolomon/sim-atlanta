@@ -61,10 +61,15 @@ Settled with the coordinator:
 Done: `city/stream/boards.ts` (BoardEntry from sections' tables, plus tests), and City's driver
 reads its boards from it. `sections.ts` now exports `neighbors`.
 
+Also done: the placeholder file version 2 deck section (format, reader, round-trip tests; today's
+file stays version 1 and byte-identical) and the white deck ribbons in `buildArea` (after the
+landmark masses; tests check placement and outward faces).
+
 Next:
 1. Let sections register a board from the manifest (bounds, neighbours and row order), then a
    fake row that loads and unloads cleanly in Node (fingerprints).
-2. The WPH2 deck section: format, reader, bake, and the seam test.
+2. The deck bake (sample the row's built `deckAt` along its motorway and link bridge runs) and the
+   z 1100 seam test. It needs row 1 wired, so it waits for #779.
 3. Pipeline-written `scene/boards.json`, with types.ts and a contract test (needs `pnpm data`).
 4. Row 1, once #779 (row1-data: summerhill-north staged, not wired; about 150 KB download and
    6.2 MB Low / 10.8 MB High geometry when mounted) merges. Registering the row must delete the
