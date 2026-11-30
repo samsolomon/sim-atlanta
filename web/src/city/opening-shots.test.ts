@@ -63,14 +63,26 @@ describe('shot distance', () => {
     expect(shotDistance(s, 2.4)).toBe(1000);
     expect(shotDistance(s, 0.8)).toBe(2000);
     expect(shotDistance(s, 0.2)).toBe(3000);
-    expect(shotDistance({ ...s, minDist: 2400 }, 1.6)).toBe(2400);
-    expect(shotDistance({ ...s, minDist: 2400 }, 0.4)).toBe(3000);
+    expect(shotDistance({ ...s, minDist: { low: 2400 } }, 1.6, 'low')).toBe(2400);
+    expect(shotDistance({ ...s, minDist: { low: 2400 } }, 1.6, 'high')).toBe(1000);
+    expect(shotDistance({ ...s, minDist: { low: 2400 } }, 0.4, 'low')).toBe(3000);
   });
 });
 
 describe('the Ansley shot', () => {
-  it('opens no nearer than 2400 m (its near houses put High over 300 MB at 1287 m)', () => {
-    const ansley = OPENING_SHOTS.find(s => s.id === 'ansley');
-    expect(ansley?.minDist).toBeGreaterThanOrEqual(2400);
+  it('opens no nearer than 2400 m on Low, and only in wide windows unless pinned', () => {
+    const ansley = OPENING_SHOTS.find(s => s.id === 'ansley')!;
+    expect(ansley.minDist?.low).toBeGreaterThanOrEqual(2400);
+    expect(ansley.minDist?.high).toBeUndefined();
+    expect(ansley.wideOnly).toBe(true);
+    // A phone held upright never draws it, whatever the dice say (a fresh session each roll).
+    for (const r of [0, 0.34, 0.5, 0.67, 0.99]) { stubSession(); expect(pickOpeningShot(q(''), OPENING_SHOTS, () => r, 0.55)?.id).not.toBe('ansley'); }
+    // A wide window can.
+    stubSession();
+    expect(pickOpeningShot(q(''), OPENING_SHOTS, () => 0.5, 1.6)?.id).toBe('ansley');
+    // Turned upright later in the same session, the kept Ansley gives way to a phone shot.
+    expect(pickOpeningShot(q(''), OPENING_SHOTS, () => 0.5, 0.55)?.wideOnly).toBeFalsy();
+    // ?open=ansley pins it anywhere.
+    expect(pickOpeningShot(q('open=ansley'), OPENING_SHOTS, () => 0, 0.55)?.id).toBe('ansley');
   });
 });
