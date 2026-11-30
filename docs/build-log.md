@@ -4580,3 +4580,24 @@ brightest (86 against 83), though by far less than before (98 against 87).
 ![Sam's view: today, first proposal, toned down](log/ui/weather-light/toned-sam-pair.jpg)
 
 ![The full board, where the table is most of the picture](log/ui/weather-light/toned-board-high.jpg)
+
+## 2026-11-30: The cloud that was a shadow box
+
+Sam circled a dark band running through Midtown in a sunrise render and asked whether it was a cloud.
+It was not: City draws no cloud shadows. It was the sun's shadow map. City casts shadows only inside
+a box 1.4 km wide around the camera's target, and everything outside it is lit as if nothing stood
+between it and the sun. At noon nobody could tell. With the sun 5° up, buildings inside the box throw
+long shadows, the box stretches almost 4 km along the sun's direction, and a camera looking down that
+strip sees its two sides as two lines, with the ground between them 8% darker.
+
+Switching shadows off proved it: the board inside the box brightened from 81 to 93, and outside it
+did not change at all.
+
+The fix is a few lines in three.js's shadow lookup: shadow strength now fades toward every edge of
+the box. On desktops the shadows also reach farther as the camera backs off, from 700 m to 1,500 m
+either side. The reach and the fade move smoothly with zoom while the drawn box changes in 200 m
+steps, so nothing pops. Phones keep the small box and get only the fade. The wider box costs about 60
+more draws each time the shadow map redraws, and none in between.
+
+![Sunrise from Midtown, before: two edges and a darker middle](log/ui/shadow-edge/seam-before.jpg)
+![The same view after](log/ui/shadow-edge/seam-after.jpg)
