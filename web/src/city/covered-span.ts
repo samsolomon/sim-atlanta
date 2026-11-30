@@ -482,3 +482,36 @@ export function buildingCover(buildings: readonly { rings: P2[][] }[]) {
   return (x: number, z: number) => boxes.some(o => x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && pointInRing(x, z, o.r));
 }
 
+/** How far out an NS portal's apron reaches, and how much of it stays flat at the bed. */
+const APRON_M = 8, APRON_FLAT_M = 3;
+
+/**
+ * Aprons in front of the portals under the lost deck (Sam, 2026-11-30: "a bump, and the rail is
+ * disconnected"): the ground track draped on terrain that still ramped up to the deck behind the
+ * mouth, from the bed 3 m out to 3.8 m above it at the headwall. Each apron is a cut as wide as the
+ * opening: flat at the bed for APRON_FLAT_M, then blending back to the ground by APRON_M, so the open
+ * track runs on one level straight into the recess.
+ */
+export function portalApronYields(plans: readonly CoveredPlan[]) {
+  const out: { ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
+  for (const plan of plans) {
+    if (plan.spec.lid !== false) continue;
+    for (const p of plan.portals) {
+      // Wide enough for the outer tracks' full strips (the headwall, wider still, covers the margin).
+      const nx = -p.dz, nz = p.dx, w = p.half + TRACK_HALF_M;
+      // Outward from the face is -d; a little inside so the apron meets the recess slot.
+      const at = (d: number, c: number): [number, number] => [p.x + p.dx * d + nx * c, p.z + p.dz * d + nz * c];
+      const bed = p.bed - 0.15;
+      out.push({ ring: [at(0.5, -w), at(0.5, w), at(-APRON_FLAT_M, w), at(-APRON_FLAT_M, -w)], floor: () => bed });
+      out.push({
+        ring: [at(-APRON_FLAT_M, -w), at(-APRON_FLAT_M, w), at(-APRON_M, w), at(-APRON_M, -w)],
+        floor: (x, z, orig) => {
+          const d = -((x - p.x) * p.dx + (z - p.z) * p.dz), t = Math.max(0, Math.min(1, (d - APRON_FLAT_M) / (APRON_M - APRON_FLAT_M)));
+          const k = t * t * (3 - 2 * t);
+          return orig === undefined ? bed : Math.min(orig, bed + (orig - bed) * k);
+        },
+      });
+    }
+  }
+  return out;
+}
