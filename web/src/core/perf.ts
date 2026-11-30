@@ -15,6 +15,7 @@
 import type * as THREE from 'three';
 import { sectionWorkMs, sliceInput } from './slice';
 import { bakeStats } from '../terrain/ground-bake';
+import { patchStats } from '../terrain/surface-build';
 
 /** `scenery` is a terrain area's mixed scenery group until its builders tag buildings, trees and yards. */
 export type PerfCategory = 'terrain' | 'transport' | 'buildings' | 'trees' | 'vehicles' | 'landscape' | 'scenery' | 'placeholder' | 'other';
@@ -648,6 +649,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // sliced section's main-thread build work in ms (its slices summed), for ?perf&bake=1 A/B runs
     // (baked ground is off by default since release 20).
     groundBake: { adopted: bakeStats.adopted, fallbacks: bakeStats.fallbacks, reasons: bakeStats.reasons.slice(0, 8) },
+    // Cut-site ground patches (terrain/ground-patch.ts): blocks taken as built and blocks clipped here.
+    groundPatch: { adopted: patchStats.adopted, fallbacks: patchStats.fallbacks },
     sectionWorkMs: { ...sectionWorkMs },
   };
   const r = { summary, ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample };

@@ -4451,3 +4451,29 @@ Board-wide, only 3 sidewalks qualify: 1 in north-band and 2 downtown. 15 more ar
 The surprise came from the composites. The sidewalk this removes lay inside the road deck's width, a second, lower deck hidden under the road from Sam's camera, which changed by 29 pixels. The deck Sam actually saw is the bridge's east sidewalk. It runs beside a one-lane ramp that is a Downtown Connector ribbon, which a different drawer owns, so the sidewalk rule never saw it. That one is next.
 
 ![Spring Techwood west sidewalk](log/sidewalk-decks/1-spring-techwood-close-before-after.jpg)
+
+## 2026-11-29: Cutting the bank before the browser does
+
+The Connector runs through cuts, and on a 5 m height grid a cut's slope is a staircase: the bank's toe
+and top zig-zag a cell at a time, and Sam saw the saw-tooth from three cameras. The first fix was to
+grade the grid itself in the pipeline. It made F2 worse, because a straight breakline can't be drawn
+on a 5 m lattice; the grid's own triangles bend it. That work is parked.
+
+What did work was to keep clipping the mesh, as the browser already did, but to do it in advance.
+`pnpm data:grade` now clips the three sites' bank yields in Node and saves each 5 m block's
+finished triangles: 142 KiB gzipped at Low, 145 KiB at High. The browser checks a fingerprint of
+each block's heights and splices the stored faces in. 250 blocks are taken as stored and 8 are
+clipped live, because their openings differ in the browser. F2's carve went from about 25 ms to
+about 8 ms at 1x.
+
+The first timing gate said the saving had gone missing. North was 2.6% slower than main, and
+downtown's terrain stage was 150 ms slower at 6x. The cause was building the yields themselves:
+each area walked every Connector ribbon in the City to find benches and banks, and then kept only
+the few near its site. Limiting that to ribbons within 120 m of a site took 13, 9 and 22 ms down
+to about 5, 3 and 4 ms, with byte-identical yields. City now reaches ready in 6936 ms against
+release 23's 6942.
+
+The Connector cut at 800,-1139 shows the gain: its toe is now one straight line. The top edge
+still has faint teeth, which a matching top breakline is next to fix.
+
+![Connector cut at 800,-1139: release 23 | patched](log/ui/road-kit/part4/patch-SD-day.jpg)
