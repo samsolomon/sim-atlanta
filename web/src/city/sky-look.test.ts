@@ -18,15 +18,45 @@ function look(hm: string, cloud = 0, rain = 0, fog = 0) {
 const warmth = (c: THREE.Color) => c.r - c.b;
 
 describe('applySkyLook', () => {
-  it('changes nothing at blue hour or night, in any weather', () => {
-    for (const hm of ['17:50', '22:00', '06:30']) {
-      expect(at(hm).elevation).toBeLessThan(-4.5);
-      for (const [cloud, rain, fog] of [[0, 0, 0], [1, 0, 0], [1, 0.7, 0.3], [0.8, 0, 1]]) {
+  const SKIES = [[0, 0, 0], [1, 0, 0], [1, 0.7, 0.3], [0.8, 0, 1]];
+  const lightsAsBefore = (l: ReturnType<typeof look>) => {
+    expect([l.sun, l.fill, l.sunColor.getHexString(), l.sky.getHexString(), l.ground]).toEqual([1, 1.5, 'fff1da', 'e4ecf7', 'a48d72']);
+    expect(l.bg.getHexString()).toBe('e7e2d8');
+    expect(gradeLift(l.elevation)).toBe(0);
+  };
+
+  it('changes nothing at night, in any weather', () => {
+    for (const hm of ['22:00', '06:30']) {
+      expect(at(hm).elevation).toBeLessThan(-9);
+      for (const [cloud, rain, fog] of SKIES) {
         const l = look(hm, cloud, rain, fog);
-        expect([l.sun, l.fill, l.sunColor.getHexString(), l.sky.getHexString(), l.ground]).toEqual([1, 1.5, 'fff1da', 'e4ecf7', 'a48d72']);
-        expect([l.bg.getHexString(), l.table.getHexString(), l.backdrop.getHexString()]).toEqual(['e7e2d8', 'd8d2c6', '000000']);
+        lightsAsBefore(l);
+        expect([l.table.getHexString(), l.backdrop.getHexString()]).toEqual(['d8d2c6', '000000']);
       }
-      expect(gradeLift(at(hm).elevation)).toBe(0);
+    }
+  });
+
+  it('tints only the backdrop at blue hour', () => {
+    for (const hm of ['17:50', '07:02']) {
+      expect(at(hm).elevation).toBeGreaterThan(-5);
+      expect(at(hm).elevation).toBeLessThan(-4.5);
+      for (const [cloud, rain, fog] of SKIES) {
+        const l = look(hm, cloud, rain, fog);
+        lightsAsBefore(l);
+        expect(l.table.getHexString()).toBe('000000');
+        expect(l.backdrop.getHexString()).not.toBe('000000');
+      }
+      // Clear: a deep, quiet blue.
+      const clear = look(hm).backdrop;
+      expect(clear.b).toBeGreaterThan(clear.r);
+      expect(clear.b).toBeLessThan(0.1);
+    }
+  });
+
+  it('keeps the backdrop calm: no channel far from the others by day', () => {
+    for (const hm of ['07:54', '10:00', '12:26', '17:00', '17:30']) {
+      const c = look(hm).backdrop;
+      expect(Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)).toBeLessThan(0.2);
     }
   });
 
@@ -43,6 +73,13 @@ describe('applySkyLook', () => {
     expect(warmth(clear.backdrop)).toBeLessThan(warmth(mostly.backdrop));
     expect(warmth(mostly.backdrop)).toBeLessThan(warmth(overcast.backdrop));
     expect(Math.abs(warmth(overcast.backdrop))).toBeLessThan(0.03);
+  });
+
+  it('does not pale the blue-hour backdrop for snow as it does by day', () => {
+    const { elevation, azimuth } = at('17:50');
+    const table = new THREE.MeshLambertMaterial();
+    applySkyLook({ sun: new THREE.DirectionalLight(), hemi: new THREE.HemisphereLight(), bg: new THREE.Color(), table }, { cloud: 1, rain: 0, snow: 0.7, fog: 0.4 }, elevation, azimuth);
+    expect(table.emissive.g).toBeLessThan(0.1);
   });
 
   it('keeps a snow day pale, backdrop and haze alike', () => {
@@ -66,7 +103,7 @@ describe('applySkyLook', () => {
       expect(overcast.sun).toBe(1);
       expect(clear.sunColor.b).toBeLessThan(mostly.sunColor.b);
       expect(warmth(clear.backdrop)).toBeGreaterThan(warmth(mostly.backdrop));
-      expect(warmth(clear.backdrop)).toBeGreaterThan(0.2);
+      expect(warmth(clear.backdrop)).toBeGreaterThan(0.1);
       // The sky fill warms less than the sun does, so shaded sides stay cooler than lit ones.
       expect(warmth(clear.sky)).toBeLessThan(warmth(clear.sunColor));
     }

@@ -6,7 +6,8 @@ export const sm = (a: number, b: number, x: number) => {
 
 /**
  * The 2026-11-30 look's gate (Sam): 0 at blue hour and night, with the sun 4.5° or more below the
- * horizon, and 1 from half a degree below it. Everything the look changes is multiplied by this (or
- * starts higher), so blue hour and night draw as they did before it.
+ * horizon, and 1 from half a degree below it. The look's light and grade changes are multiplied by
+ * this (or start higher), so blue hour and night light the city as before. Only the backdrop's tint
+ * starts earlier (sky-look.ts).
  */
 export const afterBlueHour = (sunElev: number) => sm(-4.5, -0.5, sunElev);
