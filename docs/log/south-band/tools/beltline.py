@@ -110,7 +110,9 @@ loop = union(osm_box, abi_box)
 board = dict(minX=loop['minX'] - MARGIN, maxX=loop['maxX'] + MARGIN, minZ=loop['minZ'] - MARGIN, maxZ=loop['maxZ'] + MARGIN)
 today = dict(minX=-1000, maxX=1800, minZ=-6500, maxZ=1100)
 row1 = dict(minX=-1000, maxX=1800, minZ=1100, maxZ=1500)
-east = dict(minX=1800, maxX=5400, minZ=-6500, maxZ=1500)
+east_old = dict(minX=1800, maxX=5400, minZ=-6500, maxZ=1500)
+east = dict(minX=1800, maxX=board["maxX"], minZ=-6500, maxZ=1500)
+north = dict(minX=-1000, maxX=board["maxX"], minZ=-11000, maxZ=board["minZ"])
 report = dict(
     asOf=dict(osm=osm.get('osm3s', {}).get('timestamp_osm_base'), corridorLayerEdited='2018-10-17'),
     osmLoopTrails=dict(extent=osm_box, ways=len(trails), proposedWays=sum(t.get('highway') == 'proposed' for t, _ in trails)),
@@ -125,10 +127,10 @@ OUT.write_text(json.dumps(report, indent=1) + '\n')
 print(json.dumps(report, indent=1))
 
 halo = [pe.withStroke(linewidth=2.6, foreground='white')]
-fig, ax = plt.subplots(figsize=(9.6, 11.4), dpi=110)
-fig.subplots_adjust(left=0, right=1, top=1, bottom=.13)
+fig, ax = plt.subplots(figsize=(9.6, 14.2), dpi=110)
+fig.subplots_adjust(left=0, right=1, top=1, bottom=.105)
 ax.set_xlim(-5200, 6000)
-ax.set_ylim(4700, -7800)
+ax.set_ylim(4700, -11700)
 ax.set_aspect('equal')
 ax.set_xticks([])
 ax.set_yticks([])
@@ -145,7 +147,13 @@ def rect(b, **kw):
 
 rect(today, fc='#2d70d630', ec='#2d70d6', lw=2.2, zorder=2)
 rect(row1, fc='#c4571b55', ec='#c4571b', lw=2.2, zorder=3)
-rect(east, fc='#8a4fc41c', ec='#8a4fc4', lw=2, zorder=2)
+rect(east_old, fc='none', ec='#8a4fc4', lw=1, ls=(0, (2, 3)), zorder=2)
+rect(east, fc='#8a4fc433', ec='#8a4fc4', lw=2.2, zorder=2)
+rect(north, fc='#88888812', ec='#777777', lw=1.6, ls=(0, (6, 4)), zorder=2)
+for name, lon, lat in (('Lindbergh stn', -84.3696, 33.8233), ('Buckhead stn', -84.3672, 33.8478), ('Lenox stn', -84.3577, 33.8455)):
+    px, pz = project(lon, lat)
+    ax.plot(px, pz, 'o', ms=5, color='#555', mec='white', zorder=7)
+    ax.text(px + 90, pz, name, fontsize=8.5, va='center', color='#444', path_effects=halo, zorder=7)
 rect(board, fc='none', ec='#222222', lw=2.4, zorder=4)
 for line in corridor:
     ax.plot(*zip(*line), color='#1b8a5a', lw=1.6, ls=(0, (4, 3)), zorder=5)
@@ -154,7 +162,7 @@ for tags, line in trails:
         ax.plot(*zip(*line), color='#1b8a5a', lw=3.2, zorder=6, solid_capstyle='round')
 ax.plot(0, 0, 'o', ms=7, color='#222', mec='white', zorder=7)
 ax.text(90, 0, 'Five Points', fontsize=9, va='center', path_effects=halo, zorder=7)
-for text, x, z, colour in (("Today's board", 400, -5200, '#1c4c96'), ('East plan', 3600, -2600, '#5c2f8a'), ('Row 1', 400, 1330, '#8a3d10')):
+for text, x, z, colour in (("Today's board", 400, -5200, '#1c4c96'), ('East strip', 2650, -2600, '#5c2f8a'), ('Later: north toward Buckhead', 1250, -10600, '#555555'), ('(not committed)', 1250, -10250, '#555555'), ('old east plan', 4600, -6200, '#8a4fc4'), ('Row 1', 400, 1330, '#8a3d10')):
     ax.text(x, z, text, fontsize=11, ha='center', va='center', color=colour, weight='bold', path_effects=halo, zorder=7)
 ax.text((board['minX'] + board['maxX']) / 2, board['minZ'] - 130,
         f"BeltLine board: x {board['minX']}…{board['maxX']}, z {board['minZ']}…{board['maxZ']}  ({report['board']['km2']} km²)",
@@ -163,11 +171,13 @@ ax.plot((-4900, -2900), (4500, 4500), color='#222', lw=3)
 ax.text(-3900, 4420, '2 km', ha='center', fontsize=9)
 handles = [Patch(fc='#2d70d630', ec='#2d70d6', label=f"Today's board, {report['today']['km2']} km²"),
            Patch(fc='#c4571b55', ec='#c4571b', label='Row 1 (summerhill-north), 1.1 km²'),
-           Patch(fc='#8a4fc41c', ec='#8a4fc4', label=f"East plan, {report['eastPlan']['km2']} km²"),
+           Patch(fc='#8a4fc433', ec='#8a4fc4', label=f"East strip to the BeltLine edge, {km2(east)} km²"),
+           Patch(fc='none', ec='#8a4fc4', ls=':', label='Old east plan (to x 5400), superseded'),
+           Patch(fc='#88888812', ec='#777', ls='--', label=f"Possible later column north to Buckhead, {km2(north)} km²"),
            Patch(fc='none', ec='#222', label=f'Smallest board round the loop, {MARGIN} m margin'),
            Line2D([], [], color='#1b8a5a', lw=3.2, label='BeltLine loop trails mapped in OSM'),
            Line2D([], [], color='#1b8a5a', lw=1.6, ls='--', label='Corridor centre line, planned and built (ABI)')]
 fig.legend(handles=handles, loc='lower left', bbox_to_anchor=(.01, .025), ncol=2, fontsize=9, frameon=False)
 fig.text(.012, .007, 'Scene metres from Five Points. © OpenStreetMap contributors; Atlanta BeltLine, Inc. (corridor, layer edited 2018); '
-         'City of Atlanta DCP GIS (neighbourhoods). Prepared 2026-11-29.', fontsize=7.5, color='#555')
+         'City of Atlanta DCP GIS. Stations approximate. Updated 2026-11-29.', fontsize=7.5, color='#555')
 fig.savefig(PNG)
