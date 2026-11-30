@@ -68,6 +68,16 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
     if (!ray.intersectObjects(meshes, false).some(h => h.object.name === 'Freight track')) gaps.push(`(${x.toFixed(1)},${z.toFixed(1)})`);
   }
   expect(gaps).toEqual([]);
+  // One track, drawn once, over the 3 m in front of each mouth: the recess track and the open one
+  // overlapped there, out of phase, and the rails jogged (south portal, 2026-11-30: 2-3 layers).
+  const doubled: string[] = [];
+  for (const p of ns.portals) for (const c of [-4.4, 0, 4.4]) for (let d = -2.75; d <= -0.25; d += 0.5) {
+    const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c;
+    ray.set(new THREE.Vector3(x, 40, z), down);
+    const n = ray.intersectObjects(meshes, false).filter(h => h.object.name === 'Freight track').length;
+    if (n !== 1) doubled.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${n}`);
+  }
+  expect(doubled).toEqual([]);
   expect(samples).toBeGreaterThan(20);
   expect(bad).toEqual([]);
 }, 180_000);

@@ -362,6 +362,9 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
       bedAt: (x, z) => bedAlong(track, project(track.line, x, z)),
       // Each end draws into its own portal's recess (The CTR's two differ: 3 m and 8 m).
       drawEnds: plan.spec.extend ? 0 : [depthAt(plan, pts[0]) + lead, depthAt(plan, pts[pts.length - 1]) + lead],
+      // The open tracks at each mouth leave those metres to this one: drawn twice, out of phase, the
+      // rails jogged and the ballast seamed 3 m out (south portal, 2026-11-30).
+      trimOthers: lead ? [{ at: track.span.pts[0], m: lead }, { at: track.span.pts[track.span.pts.length - 1], m: lead }] : undefined,
     });
   }
   return runs;

@@ -37,6 +37,9 @@ export interface TransportRun {
   /** Draw the track and its freight treads only this far in from each end ([start, end], or one
    * depth for both): a covered span seen into its portals' recesses. 0 draws none. */
   drawEnds?: number | readonly [number, number];
+  /** Points where this run takes over another's drawing: any other run ending within 0.05 m of one
+   * leaves its last `m` metres there undrawn (treads kept), so the two meet end to end, not doubled. */
+  trimOthers?: readonly { at: P2; m: number }[];
   /** Distances at these endpoints on the illustrative westbound freight route. */
   freightS?: [number, number];
 }

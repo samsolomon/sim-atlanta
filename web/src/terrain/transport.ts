@@ -621,6 +621,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const railTrackIndex = new Map(railDecks.flatMap(d => d.st.runs.map((r, k) => [r, k] as const)));
   /** The structures drawn so far, read as a position attribute (tread triangles of decks already drawn). */
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
+  // Covered runs reach past their mouths over the open tracks' last metres: those stay undrawn.
+  const trims = data.rail.flatMap(r => r.trimOthers ?? []);
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
     if (run.pts.length < 2) return;
     // Only this matched freight strip shares the illustrative bed. Roads retain terrain support.
@@ -630,6 +632,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (!line.length) return;
     // A covered run draws only into its portals' recesses, each end to its own depth.
     const drawEnds = run.drawEnds === undefined ? undefined : typeof run.drawEnds === 'number' ? [run.drawEnds, run.drawEnds] as const : run.drawEnds;
+    const trimAt = (p: P2) => run.trimOthers ? 0 : trims.find(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)?.m ?? 0;
+    const trimEnds = [trimAt(run.pts[0]), trimAt(run.pts[run.pts.length - 1])] as const;
     const bridge = run.kind === 'bridge';
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
     // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
@@ -726,6 +730,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // recess between stations 0 and 2 m drew nothing).
     if (drawEnds) {
       for (const s of [drawEnds[0], line.length - drawEnds[1]]) if (s > 0 && s < line.length) stations.push(s);
+      stations.sort((a, b) => a - b);
+    }
+    if (trimEnds[0] || trimEnds[1]) {
+      for (const s of [trimEnds[0], line.length - trimEnds[1]]) if (s > 0 && s < line.length) stations.push(s);
       stations.sort((a, b) => a - b);
     }
     const seam = Math.min(width, line.length / 2);
@@ -1191,7 +1199,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           midpoint(s, section[0], section[1]);
         }
-        const seen = !drawEnds || (lastS + s) / 2 < drawEnds[0] || line.length - (lastS + s) / 2 < drawEnds[1];
+        const seen = (!drawEnds || (lastS + s) / 2 < drawEnds[0] || line.length - (lastS + s) / 2 < drawEnds[1])
+          && (lastS + s) / 2 >= trimEnds[0] && line.length - (lastS + s) / 2 >= trimEnds[1];
         // Whole dashes only: one the run's end would cut short is left out (no orphan fragments
         // where a ribbon ends at a joint).
         const drawQuad = prev && seen && (!dashed || ((lastS+s)/2 % 12 < 3 && Math.floor((lastS+s)/24)*12 + 3 <= line.length + 1e-6)) && (!paint || paint((lastS+s)/2));
