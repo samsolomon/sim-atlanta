@@ -17,14 +17,23 @@ Done:
   the fix reverted. Contract with road-kit: a GroundSurface snapshot or restore covers {geometry
   attributes, yields, starts, blockCols, carveState}. `carveState` landed with #769; the rebase on main restores it in both revert paths.
 
+Also done (2026-11-30, head after 6c8522cac):
+- `closeJoin`, `disconnect` (refuses while a dependant row is mounted) and `SquareMosaic.unmount`.
+- North Line `retract()` (tested: extend → retract restores bounds and heights; extend again
+  works) and Brookwood `unmountNorthFreight()`, both run from R16's dispose.
+- `city/stream/stream-city.ts`: the driver (4 ticks a second), wired into City behind `?stream=1`
+  or `=eager`. Only white-floor boards (R16) unmount; today's 12 are pinned. In view past 5 km it
+  dissolves (`placeholder.appear(id, done)`). A board with no white stays mounted.
+- Verified in headless dev on both tiers: R16 unmounts about 5.5 s after the camera leaves,
+  draws white, and remounts on return. Low geometry 191.5 → 162.1 MB and High 294 → 256.9 MB.
+  Geometry count is flat over 3 cycles; heap drifts about 0.8 MB a cycle (open). Numbers are in
+  the build log.
+
 Next:
-1. Unmount in City behind `?stream=1`: remove from `mosaic.areas` and `mosaic.patches`,
-   `closeJoin` on neighbours, North Line retract, `mountNorthFreight` restore, tree, traffic
-   and arterial unregistration, Brookwood, fragments and ghost, plinth and perimeter,
-   `placeholder.show`/`appear`.
-2. Wire `Residency` into City, using the session budget estimate (geometry plus per-board heap
-   constants).
-3. A growth-check perf entry that asserts R16 mounts, unmounts and frees its cost.
+1. Heap snapshot across cycles for the 0.8 MB drift.
+2. A growth-check perf entry: a route that asserts R16 mounts, unmounts and frees its cost, plus
+   `tiers` in the perf summary. It needs the perf lock.
+3. `pnpm review` (6.2 Sol), then the PR.
 
 ## State
 
