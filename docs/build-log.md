@@ -4416,3 +4416,24 @@ OpenStreetMap's trails and the BeltLine's own corridor line agree to within 30 m
 or 87 km² with a 300 m margin, four times today's board.
 
 ![The BeltLine loop against today's board](log/south-band/beltline-extent.png)
+
+## 2026-11-29: Eight bits of normal moved every window
+
+Release 24 packed ordinary buildings' colours, normals and facade styles into bytes. Its full board
+holds 12 MB less geometry on a phone and 16 MB less on a desktop than release 23's. Positions stayed in full precision, so
+the pictures were expected to match. They did not: on 17 of 44 comparison cameras between 0.5% and
+1.4% of pixels changed, and many of those were windows.
+
+The facade shader does not store a window grid. It computes each pixel's distance along its wall as
+the dot product of its position and a tangent taken from the normal, and the position is measured
+from the middle of the city. An 8-bit normal is off by up to about a third of a degree. At a
+kilometre out, that is several metres, enough to slide a wall's windows by a bay or more, and the
+lit windows at night go with them. The windows keep their size and spacing, so nothing looks broken
+until the two builds sit side by side. With packing switched off (`?perf&pack=off`) the new build
+matched the old one: 0% and 0.008% of pixels changed on two cameras, against 0.77% and 1.09%.
+
+The shift was accepted. The lesson is that a small error in a direction is not small when it is
+multiplied by a city-wide coordinate.
+
+![Release 23, release 24, and release 24 with packing off](log/release-24/windows-int8-normals.jpg)
+
