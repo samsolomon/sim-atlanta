@@ -29,11 +29,17 @@ Also done (2026-11-30, head after 6c8522cac):
   Geometry count is flat over 3 cycles; heap drifts about 0.8 MB a cycle (open). Numbers are in
   the build log.
 
+Review: two Codex rounds (6.2 Sol, medium), and all 10 findings were fixed (head 59322d711). One
+is bounded and stays open: after revert, the Station's replaced carved buffers stay in three.js's
+binding cache until its near ground draws again (one copy).
+
+Growth check: `low-r16-stay` (same route, no streaming) and `low-r16-visit` (`?stream=1`, which
+must unmount R16 and end ≥ 20 MB geometry and ≥ 8 MB heap below the pair). `PERF_ONLY=` runs just
+those entries. It's queued behind the perf lock (scratchpad `b1/growth.sh`).
+
 Next:
-1. Heap snapshot across cycles for the 0.8 MB drift.
-2. A growth-check perf entry: a route that asserts R16 mounts, unmounts and frees its cost, plus
-   `tiers` in the perf summary. It needs the perf lock.
-3. `pnpm review` (6.2 Sol), then the PR.
+1. Growth-check numbers, then open the PR (behind `?stream=1`).
+2. Heap snapshot across cycles for the 0.8 MB/cycle drift.
 
 ## State
 
