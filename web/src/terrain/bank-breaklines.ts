@@ -267,7 +267,9 @@ export function siteCutYields(area: string, ground: (x: number, z: number) => nu
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
   city: Parameters<typeof boardCutYields>[3]): GroundYield[] {
   const sites = CUT_SITES[area];
-  if (!sites) return [];
+  // Dev A/B (?nocut): the ground without the cut sites, for the saw-tooth lint's before count.
+  const nocut = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocut');
+  if (!sites || nocut) return [];
   return boardCutYields(ground, bounds, stepM, city).filter(y => {
     const cx = y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, cz = y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length;
     return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM);
