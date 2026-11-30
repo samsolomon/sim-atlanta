@@ -1,3 +1,4 @@
+import { isGradeDeck } from './grade-decks';
 import { deeringEdgeStart, deeringThrough, exitMain, exitRamp } from '../../../pipeline/prototypes/highway-four/deering';
 import { pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
@@ -134,7 +135,7 @@ function groundStrips(city: TerrainCity) {
       const a = part.pts[i - 1],
         b = part.pts[i];
       const r = matchRibbon(a, b, part.sub === 'link');
-      if (!r || r.kind !== 'ground') continue;
+      if (!r || r.kind !== 'ground' || isGradeDeck(r)) continue;
       const ranges = covered.get(r) ?? [];
       ranges.push([alongOn(r, a).s, alongOn(r, b).s]);
       covered.set(r, ranges);
@@ -144,7 +145,7 @@ function groundStrips(city: TerrainCity) {
     strips: { r: Ribbon; rows: Section[] }[] = [];
   for (const r of ribbons) {
     if (
-      r.kind !== 'ground' ||
+      r.kind !== 'ground' || isGradeDeck(r) ||
       !r.rows.some(
         (row) =>
           row.inner[0] > box.minX - 38 &&
@@ -349,7 +350,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   const onBoard = new Set(visible.map(v => v.r));
   const painted = new Set<string>();
   for (const g of gores) {
-    if (g.left.kind !== 'ground' || g.right.kind !== 'ground' || !onBoard.has(g.left) || !onBoard.has(g.right)) continue;
+    if (g.left.kind !== 'ground' || g.right.kind !== 'ground' || isGradeDeck(g.left) || isGradeDeck(g.right) || !onBoard.has(g.left) || !onBoard.has(g.right)) continue;
     if (!g.ring.some(([x, z]) => x > box.minX - 38 && x < box.maxX + 38 && z > box.minZ - 38 && z < box.maxZ + 38)) continue;
     painted.add(g.joint);
     const half = g.ring.length / 2, a = g.ring[0], b = g.ring[half - 1];

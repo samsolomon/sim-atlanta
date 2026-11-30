@@ -3,6 +3,8 @@ import decks from '../../../pipeline/prototypes/connector-footprint/sweet-auburn
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { deckWeightAt, laneGain, rampSpans } from '../terrain/ramp-decks';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
+import { matchRibbon } from '../terrain/connector-corridor';
+import { isGradeDeck } from '../terrain/grade-decks';
 import { Builder, Line, type P2 } from '../vignette/geom';
 
 const wayKey = (start: number[], end: number[]) => start.join(',') + '/' + end.join(',');
@@ -17,6 +19,15 @@ export function auburnTransport(context: TerrainCity): TerrainCity {
   const runs: TransportRun[] = [];
   const roads = context.roads.flatMap(road => {
     if (road.tunnel || road.pts.length < 2) return [road];
+    // A ramp at grade that draws as its own surface (grade-decks.ts): a deck run at grade, which
+    // carves the ground just below its slab. The board road stays for everything that reads it.
+    if (road.cls === 'motorway' && !road.bridge) {
+      const ribbon = matchRibbon(road.pts[0] as P2, road.pts[1] as P2, road.sub === 'link', 'ground');
+      if (ribbon && isGradeDeck(ribbon)) {
+        runs.push({ cls: road.cls, name: road.name, sub: road.sub ?? undefined, pts: road.pts, kind: 'bridge', gradeDeck: true, yieldsGround: () => true });
+        return [road];
+      }
+    }
     // Stacked ramps (ramp-decks.json) are registered on whole OSM ways, so a board
     // road clipped at a seam still finds its own measured spans.
     const surveyed = road.cls === 'motorway' && profiles.get(wayKey(road.pts[0], road.pts.at(-1)!));

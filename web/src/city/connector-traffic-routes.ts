@@ -1,3 +1,4 @@
+import { isGradeDeck } from '../terrain/grade-decks';
 import { Line, type P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import {
@@ -85,7 +86,8 @@ export function connectorTrafficRoutes(city: TerrainCity, neighbors: TerrainCity
       cls: 'motorway',
       name: ribbon.link ? null : 'Downtown Connector',
       sub: ribbon.link ? 'link' : null,
-      bridge: ribbon.kind === 'bridge',
+      // A grade deck (grade-decks.ts) is ridden on its own tread, as a bridge is.
+      bridge: ribbon.kind === 'bridge' || isGradeDeck(ribbon),
       tunnel: ribbon.kind === 'tunnel',
       pts: ribbon.pts,
     };

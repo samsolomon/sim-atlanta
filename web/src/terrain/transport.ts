@@ -27,6 +27,8 @@ import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
+/** A grade deck's centreline ground is averaged over this far either way (m), and it lies this far up. */
+const GRADE_SMOOTH_M = 12, GRADE_LIFT_M = 0.05;
 const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
 /** On a lane taper's widened rows: offsets within this far of an edge are measured from the widened
  * edge (its edge line), and the added lane's line runs this far inside the old edge, metres. */
@@ -832,7 +834,31 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       lands[0] ? Math.max(0, 1 - s / seam) : 0, lands[1] ? Math.max(0, 1 - (line.length - s) / seam) : 0);
     const raised = landsOn ? [terrainGround.raisedEnds?.get(start), terrainGround.raisedEnds?.get(end)] : [];
     const inferred = new Map<number, number>();
-    if (bridge && !profile) {
+    if (run.gradeDeck) {
+      // A grade deck (grade-decks.ts) lies on the ground: its centreline ground averaged over
+      // GRADE_SMOOTH_M either way, level across, a few centimetres up. None of a bridge's
+      // clearances, approaches or hull: it crosses nothing.
+      const centre = stations.map(s => { const p = line.at(s); return groundAt(p.x, p.z); });
+      const smooth = new Map<number, number>();
+      for (const s of stations) {
+        let sum = 0, n = 0;
+        for (const [j, t] of stations.entries()) if (Math.abs(t - s) <= GRADE_SMOOTH_M && centre[j] !== null) { sum += centre[j]!; n++; }
+        if (n) smooth.set(s, sum / n + GRADE_LIFT_M);
+      }
+      // Its ends meet what they join: another deck at that deck's height, the painted lanes or a
+      // street at the ground (its tread, drawn DECK_LIFT up, flush with them). The correction fades
+      // over GRADE_SMOOTH_M.
+      const endY = (p: P2, height: number | null, joined: boolean) => joined && height !== null ? height - sceneZero : (groundAt(...p) ?? null) !== null ? groundAt(...p)! - DECK_LIFT : null;
+      const y0 = startCut ? null : endY(start, h0 ?? null, !!joinStart), y1 = endCut ? null : endY(end, h1 ?? null, !!joinEnd);
+      const s0 = smooth.get(stations[0]), s1 = smooth.get(stations.at(-1)!);
+      for (const s of stations) {
+        let y = smooth.get(s);
+        if (y === undefined) continue;
+        if (y0 !== null && s0 !== undefined) y += (y0 - s0) * Math.max(0, 1 - s / GRADE_SMOOTH_M);
+        if (y1 !== null && s1 !== undefined) y += (y1 - s1) * Math.max(0, 1 - (line.length - s) / GRADE_SMOOTH_M);
+        inferred.set(s, y);
+      }
+    } else if (bridge && !profile) {
       // Sample the full tread width. Smooth the minimum upward along the span
       // so an intervening bank or crossing raises the approach on both sides.
       const below = new Map<Crossing, number>();
@@ -1163,7 +1189,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           // A shared viaduct deck is already level at its approaches and clears the Connector by ~9 m;
           // its own approach tracks are not routes beneath it (Codex: a 4.7 m lift at the east switch).
-          if (inferred.size && !shared && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
+          if (run.gradeDeck && inferred.has(s)) y = inferred.get(s)!;
+          else if (inferred.size && !shared && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
           if (textured && !shared) y = freightGrade(x, z, y);
           section.push([x, y + lift, z]);
@@ -1238,7 +1265,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             }
             // a, b sit at the previous station; c, d at this one.
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
-            const down = ([x, y, z]: number[], at = 0) => [x, y - thick[at], z];
+            // A grade deck's side faces reach the ground at every station (a kerb over the stepped
+            // DEM, never a gap under its edge); a bridge's stand its fixed depth.
+            const down = ([x, y, z]: number[], at = 0) => {
+              if (!run.gradeDeck) return [x, y - thick[at], z];
+              const g = terrainGround(x, z);
+              return [x, Math.min(y - thick[at], g === null ? y - thick[at] : g - .1), z];
+            };
             const [da, db, dc, dd] = [down(a), down(b), down(c, 1), down(d, 1)];
             if (leftSide && !sharedOpen[0]) structures.quad(a, d, dd, da, PAL.concreteDark);
             if (rightSide && !sharedOpen[1]) structures.quad(b, db, dc, c, PAL.concreteDark);
@@ -1670,7 +1703,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbonOf = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 ? matchRibbon(r.pts[0], r.pts[1], r.sub === 'link') : undefined;
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
-      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
+      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.gradeDeck || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);
