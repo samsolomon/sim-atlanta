@@ -1448,7 +1448,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return r.maxX >= t.x - h && r.minX <= t.x + h && r.maxZ >= t.z - h && r.minZ <= t.z + h;
     },
     needed: id => mosaic.holds(id as never),
-    wanted: id => id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible),
+    // Wanted: R16's loading rule (looking north within 5 km), or the orbit target stands on it.
+    wanted: id => {
+      const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
+      if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
+      return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
+    },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
     unmount: (id, inView) => unmountArea(id, inView),
     low,
@@ -1461,9 +1466,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!placeholder || ![...placeholder.ids].includes(id)) return;
     const go = () => {
       if (mosaic.patches.get(id as never) !== area) return;
-      // Called off: the board became needed or wanted during the dissolve (Show full board, a link,
-      // looking north again). The white dissolves back out, and the driver may ask again later.
-      if (mosaic.holds(id as never) || (id === 'r16' && square!.looksNorth(camera.position.distanceTo(controls.target), northVisible))) {
+      // Called off: the rules no longer permit it from the camera now (it came closer, or the board
+      // became needed or wanted during the dissolve). The white dissolves back out, and the driver
+      // may ask again later.
+      if (stream && !stream.permits(id)) {
         placeholder?.reveal(id);
         stream?.cancel(id);
         return;

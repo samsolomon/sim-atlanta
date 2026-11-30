@@ -78,6 +78,18 @@ export class StreamCity {
     this.residency = new Residency(this.specs, this.config, s => (host.mounted().has(s.id) ? 'full' : 'white'));
   }
 
+  /**
+   * Whether the rules still permit unmounting a board, from the camera now: City checks this when a
+   * dissolve finishes, since the camera may have come closer or the board become needed meanwhile.
+   */
+  permits(id: string) {
+    const b = this.host.boards.find(x => x.id === id), spec = this.specs.find(s => s.id === id);
+    if (!b || !spec) return false;
+    const c = this.host.camera;
+    const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id) };
+    return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
+  }
+
   /** City calls this when an unmount it was asked for is called off (the board became needed). */
   cancel(id: string) { this.leaving.delete(id); }
 

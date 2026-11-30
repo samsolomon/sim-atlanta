@@ -198,6 +198,8 @@ export class SquareMosaic {
   approach(x: number, z: number, quality: TerrainQuality, signal: AbortSignal,
     mounted: (areas: Map<Board, TrafficArea>, target?: Point) => void, failure: (d: Section) => void, northView?: () => NorthView) {
     this.latest = () => this.approach(x, z, quality, signal, mounted, failure, northView);
+    // A follow that ended leaves its last position behind; it no longer asks for rows.
+    if (this.seeking && performance.now() - this.soughtAt >= seekFreshMs) this.seeking = undefined;
     const target = this.wanted ?? { x, z };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
     const showNorth = this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking());
