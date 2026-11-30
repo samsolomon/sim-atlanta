@@ -118,6 +118,35 @@ it.skipIf(!ready)('draws the Station uncut until R16 commits, and puts it back w
     expect(station.terrainAt(...CENTRE)!).toBeLessThan(height - 1);
     expect(station.carved.length).toBeGreaterThan(carves);
 
+    // Unmounting R16 after its commit (streaming, docs/streaming-plan.md §4) puts the Station back
+    // as if R16 had never mounted: the same ground values (new buffers), heights, carves and far boxes.
+    const contents = () => [Array.from(drawn()[0]), Array.from(drawn()[1])];
+    const neverCut = [Array.from(original[0]), Array.from(original[1])];
+    const r16 = mounted.get('r16') as TrafficArea;
+    r16.northMount!.disposeBuildings();
+    r16.dispose(); mounted.delete('r16');
+    expect(contents()).toEqual(neverCut);
+    expect(station.terrainAt(...CENTRE)).toBe(height);
+    expect(station.carved.length).toBe(carves);
+    expect(farY0()).toEqual(farBefore);
+
+    // Mount it again, then carve the Station a second time (a third area): the kept snapshot is now
+    // stale, so the unmount must leave the ground alone rather than undo the later carve too.
+    await addSection('r16', mounted, 'low', new AbortController().signal, options);
+    expect(station.terrainAt(...CENTRE)!).toBeLessThan(height - 1);
+    const later = [[300, -5300], [306, -5300], [303, -5294]];
+    station.carve([{ ring: later, floor: () => -200 }]);
+    const afterLater = contents();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const again = mounted.get('r16') as TrafficArea;
+    again.northMount!.disposeBuildings();
+    again.dispose(); mounted.delete('r16');
+    expect(warn.mock.calls.some(c => /Station ground changed/.test(String(c[0])))).toBe(true);
+    warn.mockRestore();
+    expect(contents()).toEqual(afterLater);
+    // Remount for the clip checks below.
+    await addSection('r16', mounted, 'low', new AbortController().signal, options);
+
     // Every seam layer, the Station's fragments and both rows' shared buildings with their yards,
     // carries the perimeter clip, so none compiles an unclipped copy of the houses' or yards' program.
     const seamMeshes: Mesh[] = [];
