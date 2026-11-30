@@ -196,6 +196,7 @@ import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
+import { boardsFromSections } from './stream/boards';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -1519,8 +1520,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // over budget; today's 12 areas are pinned.
   const streamMode = query.get('stream');
   const stream = mosaic && square && (streamMode === '1' || streamMode === 'eager') ? new StreamCity({
-    boards: [...Object.entries(square.boardBounds)].filter(([id]) => id === 'downtown' || mosaic.loads(id))
-      .map(([id, bounds]) => { const white = id === 'r16' || square.isSouthRow(id); return { id, bounds, floor: white ? 'white' as const : 'far' as const, pinned: !white }; }),
+    // The board manifest (city/stream/boards.ts). Far-floor boards stay pinned until 1a frees detail.
+    boards: boardsFromSections().filter(b => b.pinned || mosaic.loads(b.id))
+      .map(b => ({ id: b.id, bounds: b.bounds, floor: b.floor, pinned: b.pinned || b.floor === 'far' })),
     mounted: () => mosaic.areas as ReadonlyMap<string, { group: THREE.Object3D }>,
     camera,
     fogFar: () => (scene.fog as THREE.Fog).far,
