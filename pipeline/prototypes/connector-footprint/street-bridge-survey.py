@@ -27,6 +27,14 @@ FULTON_WALKS = {
                  (32.75, 1321.18), (-48.06, 1321.18), (-50.12, 1320.37), (-58.07, 1320.14), (-72.3, 1319.71), (-74.89, 1320.51), (-189.0, 1319.45)],
     FULTON - 2: [(99.51, 1344.89), (59.65, 1344.45), (57.68, 1345.22), (40.73, 1345.09), (30.07, 1345.02), (-189.62, 1342.09)],
 }
+# The mapped sidewalks' tails, where each turns off the bridge to a crossing: City matches a sidewalk
+# way to the deck only if all of it lies on the deck's walk lines; one left out drew as a sidewalk
+# deck of its own beside the street deck (Sam, row 1, 2026-11-30).
+FULTON_WALK_TAILS = [
+    [[(58.38, 1320.11), (56.0, 1319.11)], [(34.41, 1318.85), (33.99, 1320.1)],
+     [(-50.12, 1320.37), (-51.18, 1318.45)], [(-71.23, 1318.38), (-72.3, 1319.71)]],
+    [[(57.68, 1345.22), (53.2, 1346.97)], [(31.0, 1347.08), (30.07, 1345.02)]],
+]
 
 # Outline, opposing outer edges (in travel order), road ways, sidewalk ways,
 # and approximate curb-to-parapet widths measured independently on each side.
@@ -43,6 +51,11 @@ SPANS = [
     # outline, so FULTON_OUTLINE is drawn from its mapped bridge sidewalks (south z ~1320, north
     # ~1345). Travel runs west, as both road ways do.
     (FULTON, [0,1], [3,2], [28688727,1135695874], [[FULTON - 1],[FULTON - 2]], [3.0,3.0]),
+    # Hill Street SE and Cherokee Avenue SE over I-20 (row 1): mapped outlines, which the 2019 lidar
+    # deck matches (x 1123-1147 and 1673-1697). Sidewalk widths estimated from the mapped sidewalk
+    # centrelines (1.7 and 2.0 m inside the outline).
+    (861150755, [0,9], [4,5], [38944615], [[861150758],[861150757]], [3.4,3.4]),
+    (861150754, [0,1,2], [8,7,6], [38944624], [[741276183],[741276187]], [4.0,4.0]),
 ]
 
 
@@ -152,6 +165,9 @@ def outward(ways, ids, near, walking):
         if walking and tags.get("footway") != "sidewalk": continue
         if not walking and tags.get("highway") != ways[ids[0]][1]["highway"]: continue
         options.append(q if q[0]==chain[-1] else q[::-1])
+    if walking and not options:
+        # A sidewalk that ends at the abutment (Hill and Cherokee): its landing is the bridge way alone.
+        return np.array(chain)
     continuation = max(options,key=len)
     return np.array(chain+continuation[1:] if walking else continuation)
 
@@ -210,7 +226,8 @@ def main():
         # The south abutment of Capitol Avenue lies in row 1: with its source too, both ends.
         ends = [rows[0]] if outline == 1451206619 and not any(z > 1150 for _, z in ways[outline][0]) else [rows[0],rows[-1]]
         entry = dict(name=ways[roads[0]][1]["name"],outline=outline,sideWidthsM=widths,roads=road,
-                     walks=[[ways[i][0] for i in side] for side in walks],rows=rows,
+                     walks=[[ways[i][0] for i in side]+([[list(p) for p in t] for t in FULTON_WALK_TAILS[k]] if outline == FULTON else [])
+                            for k,side in enumerate(walks)],rows=rows,
                      approaches=[approach(ways,row,roads,walks) for row in ends])
         spans = [d for d in spans if d["outline"] != outline] + [entry]
     output.write_text("[\n"+",\n".join("  "+json.dumps(d,separators=(",",":")) for d in spans)+"\n]\n")
