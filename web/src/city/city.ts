@@ -188,7 +188,7 @@ import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar 
 import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
-import { geometryBytes, HEAP_PER_GEOMETRY, StreamCity } from './stream/stream-city';
+import { geometryBytes, StreamCity } from './stream/stream-city';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -1452,8 +1452,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     baseline: () => {
       const all = geometryBytes(scene) / 1048576;
       const boards = [...mosaic.areas.values()].reduce((sum, a) => sum + geometryBytes(a.group) / 1048576, 0);
-      const geometryMB = Math.max(0, all - boards);
-      return { geometryMB, heapMB: geometryMB * HEAP_PER_GEOMETRY };
+      return { geometryMB: Math.max(0, all - boards), heapMB: 0 };
     },
     unmount: (id, inView) => unmountArea(id, inView),
     low,

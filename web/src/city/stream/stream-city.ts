@@ -12,16 +12,13 @@ import { decide, defaultConfig, fogEdge, Residency, type AreaSpec, type AreaView
 export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
 
 /**
- * Heap per MB of geometry (E). three.js keeps attribute arrays after upload, so an area's heap is
- * at least its geometry; builders and closures add more. Replace with per-board measured
- * constants from test:perf (the manifest's `cost`, increment 4).
+ * The session trigger reads geometry only: each tier's ceiling less its reserve (perf-budget.json).
+ * Heap has no reliable in-session reading (Safari has no performance.memory), and it doesn't scale
+ * with geometry as one constant: R16's unmount freed 29.4 MB of geometry and 15.7 MB of heap on
+ * Low, 37.1 and 15.2 on High (M, headless dev, 2026-11-30), while whole-scene heap runs 0.9–1.25×
+ * geometry. Heap stays gated by test:perf until boards carry measured heap costs (increment 4).
  */
-export const HEAP_PER_GEOMETRY = 1.6;
-
-/** Budgets the trigger compares against: each tier's ceiling less its reserve (perf-budget.json). */
-export const streamBudget = (low: boolean): Budget => low
-  ? { geometryMB: 190 - 25, heapMB: 340 - 40 }
-  : { geometryMB: 300 - 25, heapMB: 460 };
+export const streamBudget = (low: boolean): Budget => ({ geometryMB: low ? 190 - 25 : 300 - 25, heapMB: Infinity });
 
 /** Bytes of geometry under a root, each array once (as core/perf.ts's inventory counts them). */
 export function geometryBytes(root: THREE.Object3D) {
@@ -86,7 +83,7 @@ export class StreamCity {
       mb = area ? geometryBytes(area.group) / 1048576 : 0;
       if (area) this.costs.set(id, mb);
     }
-    return { geometryMB: mb, heapMB: mb * HEAP_PER_GEOMETRY };
+    return { geometryMB: mb, heapMB: 0 };
   }
 
   /** Eye distance to a board's box (the far switch's metric, with the ground at y 0). */
@@ -128,7 +125,7 @@ export class StreamCity {
       this.leaving.add(d.id);
       this.host.unmount(d.id, inView);
     }
-    if (over && !this.overLogged) console.warn('City streaming: over budget with nothing permitted to free');
+    if (over && !this.overLogged && import.meta.env.DEV) console.warn('City streaming: over budget with nothing permitted to free');
     this.overLogged = over;
   }
 

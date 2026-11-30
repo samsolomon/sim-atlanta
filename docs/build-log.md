@@ -4483,3 +4483,34 @@ still has faint teeth, which a matching top breakline is next to fix.
 Sam spotted freight rails "jumping" on the viaduct where six tracks cross the Connector east of downtown. OSM maps every track as its own way, and City drew each way as its own deck, so six coplanar slabs overlapped. They flickered against each other, a dark wedge opened where the tracks split, and near the east switch the per-track clearance rule lifted strips up to 4.7 m off the deck: it was clearing the bridge's own approach tracks as if they were roads beneath it. Now the tracks on one structure share one deck. It is level across at the shelf either side of the cut (−9.70 and −9.83 m; the old end heights came off the cut's slope and differed by 5 m side by side), with one slab tapered through the split, square ends, parapets on the sides, approach fills with wing walls, and a pier bent on the shoulders at the east end. It costs nothing: calls 0, programs 0, geometry −0.1 MB. The surprise was that the jumping wasn't height at all: the tracks already agreed to the centimetre, and the slabs were fighting for the same depth.
 
 ![The Connector rail viaduct, before and after](log/rail-viaduct/01-rail-viaduct-sam.jpg)
+
+### 2026-11-30 · The first area that leaves
+
+Until today nothing in City ever unloaded. Every area that mounted stayed for the session, so a
+trip up to R16 (the northern Brookwood row) cost memory that never came back. Streaming's first
+real step, behind `?stream=1`, lets R16 go. Once City is over its geometry budget and R16 is
+unwanted (past the fog, or more than 5 km away), it dissolves back to its white study model and
+unmounts.
+
+Unmounting turned out to be mostly undoing things. R16's mount cuts its seam buildings' yards into
+the Brookwood Station's ground, extends the North Line and Main 2 freight north, and opens the
+joins between the two rows. None of that had an undo. The ground was the subtle part: a mount
+holds the Station's ground while it carves, then releases the hold, and after that `revert()` did
+nothing. The fix keeps the pre-cut arrays (CPU only, the GPU copy is freed) until the unmount,
+and refuses to restore them if anything carved the Station since.
+
+Measured in headless dev with R16 mounted, then unmounted:
+
+| | Scene geometry | Heap after GC |
+|---|---|---|
+| Low | 191.5 → 162.1 MB | 238.5 → 222.8 MB |
+| High | 294.0 → 256.9 MB | 277.7 → 262.5 MB |
+
+Two surprises. First, Low at the R16 view was already at 191.5 MB, over its 190 MB ceiling, and
+until now it stayed there for the rest of the visit. Second, heap doesn't follow geometry by one
+ratio: R16 freed 29 MB of geometry but only 16 MB of heap. So the in-session trigger reads
+geometry only, and heap stays with `test:perf`. Three mount and unmount cycles left the geometry
+count flat (527, 529, 529 after each unmount). Heap crept up about 0.8 MB a cycle, which a heap
+snapshot will settle.
+
+![R16 unmounted: white at the north edge](log/streaming/1b-r16-unmounted-white.jpg)
