@@ -94,23 +94,39 @@ and street decks as building, so the bare-earth DEM drops them by 10–22 m.
 | NS bed, south cut / north trench | −10.3 / −12.7 | matches |
 
 City now does the following (`web/src/terrain/lost-deck.ts`, fixture
-`web/src/city/fixtures/lost-deck-downtown.json`, 8,563 nodes, 48 KB):
+`web/src/city/fixtures/lost-deck-downtown.json`, 7865 nodes and 34 wall lines, 50 KB, made by
+`pipeline/scripts/lost_deck.py`):
 
 - **Ground.** Where the lidar surface stands more than 6 m over the DEM, outside building
   footprints, City uses it as the ground. It covers the plaza, Andrew Young, the arena forecourt
-  and the GWCC entrances, with ramps grown along the street approaches. The fixture fills pits,
-  inpaints under footprints, smooths with a 5×5 median and feathers its edge over two nodes. It
-  never lowers the DEM. It applies only to the grid whose sha it was made from.
+  and the GWCC entrances, with ramps grown along the street approaches. The deck's outline is
+  closed and opened (no notches or one-node spurs), pits are filled, footprints inpainted and a
+  5×5 median taken over the deck's own nodes. It never lowers the DEM, and it applies only to the
+  grid whose sha it was made from.
+- **Edges: banks and walls** (Sam, 2026-11-29: calm banks, walls where the lidar shows a vertical
+  edge).
+  - Where the drop beside the deck is 6 m or less, one smooth bank (a half cosine, about twice as
+    wide as the drop, 5–30 m) runs from the deck edge down to grade.
+  - Where the lidar's own ground beside the deck is low (a sheer edge) and the drop is over 6 m,
+    the edge is a retaining wall. Its line is the deck outline as a smooth contour, simplified to
+    long straight runs (1.5 m), with corners mitred in one run. City grades the deck flat out to
+    the wall top, cuts the low side to its foot, and draws the wall in the cut walls' concrete.
+  - No wall yield comes within 9 m of a bridge (`nearDecks`), and roads split where they cross a
+    wall (`clipAtWalls`). The service way west off Andrew Young's end stops at the wall: OSM joins
+    it to the deck-level node, but the lidar puts it 24 m below at the foot of the wall.
 - **Under bridges.** The lidar surface includes the real decks and footbridges, and City draws
-  its own. Where a raised node stood through a drawn deck (133 nodes, worst 4.2 m, mostly under the
-  GWCC footbridges), it is capped 0.2 m under that deck. The caps are
-  `web/src/city/fixtures/lost-deck-caps.json` (288 nodes), measured against the decks transport
-  really draws by `web/src/city/lost-deck.transport.test.ts`, which fails on any new one.
+  its own. Raised nodes are capped 0.2 m under the deck transport really draws: 293 caps in
+  `web/src/city/fixtures/lost-deck-caps.json`. `web/src/city/lost-deck.transport.test.ts` fails on
+  any node, or any wall yield, that would stand through a drawn deck.
 - **Rail cuts.** The NS mains stay at their measured bed, in the open south cut to Centennial
-  Olympic Park Dr and in the trench between the GWCC halls. Where raised deck stands on both
-  sides more than 3 m over the bed, a cutting yield lowers the corridor and concrete walls line
-  it (`deckCutWalls`). Walls stand only along rail cuts.
-- **Portals.** Only at the mapped mouths, z −532 and −307. No NS lid block and no plaza fill.
+  Olympic Park Dr and in the trench between the GWCC halls. The outer track on each side carries
+  a straight cut wall 6.55 m out, down to the bed. Its coping follows a straight line along the
+  deck's grade, and the deck is graded flat 15 m behind it. Scan gaps within about 20 m of the cut
+  are filled to the deck.
+- **Portals.** Only at the mapped mouths, which agree with the lidar deck edge: south z −307
+  (lidar edge −307.5), north −532 (−530 to −535). The deck runs right up to each headwall, the
+  headwall top meets the deck, and the NS beds are read on the arriving track 3 m outside the mouth.
+  No NS lid block and no plaza fill.
 - **The Gulch deck.** The scan found a 0.9 ha raised site over the Gulch (x −280…−135, z −315…35,
   surface +2.0 m). It is the Gulch garage roof, not a street or walk, so it is skipped.
 - **Option 1** (the solid NS lid with an open west band) is kept at branch
@@ -142,7 +158,9 @@ limits.
 | Recess depth | 8 m | long enough to see a train enter |
 | Bed | straight grade between the drawn mouths, from the same ±2.1 m samples as the tread | — |
 | Precinct ground | 2018 lidar surface, pits filled, 5×5 median | USGS 3DEP; 2018 predates later Centennial Yards work |
-| Cut walls | ±6.5 m off each NS main, bed − 0.5 m to the deck + 0.2 m | estimated from the lidar edge |
+| Cut walls | 6.55 m off the outer NS track, bed − 0.5 m up to a coping on a straight line along the deck's grade; deck flat 15 m behind | estimated from the lidar edge |
+| Retaining walls | where the lidar edge is sheer and drops over 6 m; contour simplified to 1.5 m | lidar |
+| Banks | half cosine, about 2× the drop wide, 5–30 m | style (Sam: calm banks) |
 
 ## Segments
 
