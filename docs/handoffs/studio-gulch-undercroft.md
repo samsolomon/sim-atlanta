@@ -28,20 +28,23 @@
   - Stills: `docs/log/undercroft/13`–`16`.
   - The test:perf A/B (base 9c5afec59 vs head 8592f0043), the ground audit, test and build are in
     the PR body.
-- **State (2026-11-30, head c3d963b50, main 1e26b5c67 merged):** not ready to merge.
-  - Met: portals flush with the deck, a straight cut wall with a smooth coping, a continuous north
-    track, the service way stopping at its wall, budget (High +3.0 MB, calls -2, programs 0), test
-    and build green.
-  - Not met:
-    - wall-seam saw-tooth behind the west cut wall;
-    - stadium-side creases;
-    - a ground column at the service wall's corner;
-    - High-audit streets/ballast penetrations at (-592,-173) and the Gulch mouth.
-  - All of these wait for road-kit's breakline patches (`samsolomon/local-carve`; API in
-    `docs/handoffs/studio-road-kit-bridges.md`). The wall and deck-edge yields are already plain
-    GroundYield[] for that.
-- **Next:** wall seams and the stadium edge as breakline patches once road-kit's PR lands; re-aim
-  the north-portal close-up camera; NS freight from the plan.
+- **State (2026-11-30 09:40, local head 62ffa65a1, pushed 395df2d45):** not ready to merge.
+  - Pushed (CI green): the north mouth's west track gap. `sampleNow` (terrain/surface.ts, city-wide)
+    takes the nearest triangle within 1e-4 when a point falls in a float crack between clipped pieces.
+  - Committed, offline-verified, not yet rendered (merge-batches holds the lock until ~11:35):
+    - one corridor floor across a multi-track cut (the step beside the middle track jogged the
+      south switch's rails 0.16 m); High audit at that commit no worse than the last head;
+    - switch tracks at an NS mouth stand 15 mm apart (coincident sleepers flickered);
+    - the open track no longer doubles the recess track over the 3 m in front of each mouth;
+    - aprons read the cut ground (green at track-top height between the recess tracks);
+    - cut walls reach the headwalls, NS headwalls 4.5 m wider each side, the ground behind each NS
+      headwall filled to the deck (coordinator's faceted corner; the north notch).
+  - Next window: grade, bake, stills (Sam's cam and 150 m, day and night, both mouths; check the
+    rails for bumps), High audit, test, build; then push and report.
+  - Still open: stadium-side creases, the service wall's corner column, High-audit street sites
+    (-592,-173), the (-436,-79) wall-step exception, a perf rerun on the final head.
+  - Deploy: web rebuild plus `pnpm data:grade` and `pnpm data:bake` (the cut yields changed).
+- **Next:** the window above; then the stadium edge, NS freight from the plan.
 
 ## Rail viaduct over the Connector: PR #770
 
