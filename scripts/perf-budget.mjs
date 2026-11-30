@@ -67,6 +67,9 @@ try {
     const areas = b.areas ?? 12;
     if (s.areas < areas) { console.error(`${tier}: only ${s.areas} of ${areas} areas mounted; check the staged data`); failed = true; continue; }
     if (b.r16InSample && s.r16BuiltInSample !== true) { console.error(`${tier}: R16 did not finish mounting inside the sample, so its long tasks were not measured`); failed = true; continue; }
+    // Streaming's growth check: R16 must mount and then unmount inside the sample, or the memory
+    // figures below say nothing about unloading.
+    if (b.unmounts && !b.unmounts.every(id => s.unmounts?.includes(id))) { console.error(`${tier}: expected unmounts ${b.unmounts.join(', ')}; got ${JSON.stringify(s.unmounts ?? null)}`); failed = true; continue; }
     console.log(`\n${tier.toUpperCase()}            measured     ceiling      target`);
     const keys = [...new Set([...Object.keys(b.ceiling), ...Object.keys(b.target).filter(k => k in s)])];
     for (const k of keys) {

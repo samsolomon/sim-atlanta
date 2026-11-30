@@ -535,12 +535,15 @@ if (perfEnabled && typeof PerformanceObserver !== 'undefined') {
 /** Camera routes for ?perf=run&motion=route:<name>, flown out and back over a 20 s sample. `north`
  * runs Five Points to Brookwood at 700 m (areas and rings change under it); `zoomout` eases from a
  * 3 km to a 25 km orbit over Midtown, crossing the 10 km build distance early (far-level builds and swaps). */
-const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number }> = {
+const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number; travelMs?: number }> = {
   north: { dist: 700, bearing: 0, tilt: 50, path: [[400, -650], [400, -5300]] },
   zoomout: { dist: 3000, bearing: 0, tilt: 35, path: [[400, -2300], [400, -2300]], dists: [3000, 25000] },
   // Looks north into R16, which the default view leaves unloaded, so its whole mount lands in the
   // sample; long enough for a sliced mount on a throttled phone profile.
   r16: { dist: 900, bearing: 0, tilt: 50, path: [[400, -5200], [400, -6100]], sampleMs: 40000 },
+  // Streaming's growth check (?stream=1): out to R16 and back over 60 s, so R16 mounts, then a 40 s
+  // hold back at Five Points, where R16 is past the fog and City is over budget, so it unmounts.
+  r16visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -650], [400, -5600]], sampleMs: 100000, travelMs: 60000 },
 };
 function routeAt(path: [number, number][], u: number): [number, number] {
   const seg = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
@@ -588,8 +591,9 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
       if (!turning) return;
       if (motion === 'orbit') ctx?.rotate?.(((now - last) / 1000) * 12);
       else if (route) {
-        // Out and back: u runs 0 -> 1 -> 0 over the sample; a dolly eases its distance geometrically.
-        const k = Math.min(1, (now - t0) / sampleMs);
+        // Out and back: u runs 0 -> 1 -> 0 over the sample (or its travel time, then holds at the
+        // start); a dolly eases its distance geometrically.
+        const k = Math.min(1, (now - t0) / (route.travelMs ?? sampleMs));
         const u = k < 0.5 ? k * 2 : 2 - k * 2;
         const [x, z] = routeAt(route.path, u);
         const dist = route.dists ? route.dists[0] * Math.pow(route.dists[1] / route.dists[0], u) : route.dist;
@@ -639,6 +643,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     settled,
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.
     r16BuiltInSample: r16Built !== undefined && r16Built >= sampleStart,
+    // Streaming unmounts (city/stream/stream-city.ts), in order: the growth check needs R16's.
+    unmounts: phases.filter(p => p.name.startsWith('unmount:')).map(p => p.name.slice(8)),
     // Longest main-thread task during the sample, and how many passed 100 ms.
     // The longest task a visitor meets after the page is ready, while the other areas load.
     loadLongestTaskMs: at('ready') === null ? null : Math.max(0, ...longTasks.filter(l => l.start >= at('ready')! && l.start < sampleStart).map(l => l.ms)),
