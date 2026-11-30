@@ -54,3 +54,16 @@ before; under 0.03 m vertical and 0.25 m lateral after, one 0-10 m straddle buck
 `docs/log/north-line-ghosts/route-*.jpg`. Open: Sam's production report of MARTA cars pitching ~45 deg at
 x 377, z -1279 (Civic Center cut) is not reproduced: no drawn cars there, the downtown profile is smooth
 (within 3.4 deg), and City ignores the 2D map hash, so the exact camera is needed.
+
+## Sidewalk decks, narrow release (2026-11-29)
+
+Branch `samsolomon/sidewalk-decks`, head after c139ff04c, on main 8b17aee3d. Owner: hidden-vehicles.
+A `footway=sidewalk` bridge lying on one road deck, or within 1.5 m of its edge, along its whole length now
+draws as part of that deck, not as its own 2.5 m deck (`terrain/sidewalk-decks.ts`, the deck loop in
+`transport.ts`). No bands, no tails, nothing that ends within 10 m of an outer deck end. Merged: north-band 1 (OSM 636114863,
+Spring Techwood west sidewalk, 141 m) and downtown 2. lint:roads passes on both tiers, with stacked walk down 14 m² and 2 sites. Stills:
+`docs/log/sidewalk-decks/`. Codex reviewed two rounds before the rebase.
+
+Open: from Sam's camera the visible narrow deck is probably the east sidewalk (OSM 1047515161) beside the
+one-lane motorway link, which this release doesn't take. I asked the coordinator to pick: PR now plus a band follow-up, or hold
+(msg_810ff2dd4fb5). pnpm test and build are still to run under the perf lock, after the release 24 window.
