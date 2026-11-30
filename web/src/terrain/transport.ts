@@ -13,8 +13,10 @@ import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
 import { PAL } from '../vignette/world';
+import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
+import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
 import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
@@ -251,6 +253,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const bounds = city.bounds;
   const sceneZero = grid.manifest.vertical.sceneZeroNavd88M;
   const sidepaths = westsidePaths(city);
+  // A bridge's sidewalk mapped as its own way draws as a band of the road deck (sidewalk-decks.ts):
+  // paired just before the road decks are drawn, against the decks draw() will draw.
+  let sidewalks: { byRoad: Map<TransportRun, RoadBand[]>; attached: Set<TransportRun>; notMerged: TransportRun[]; remainders: TransportRun[] } =
+    { byRoad: new Map(), attached: new Set(), notMerged: [], remainders: [] };
   const freightTreads: FreightTreadPoint[][] = [];
   const footbridgeYields: GroundYield[] = [];
   const deckYields: GroundYield[] = [];
@@ -601,6 +607,18 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   /** Branch ribbons whose zone climbs away (no zone following); the gore wedge uses their own level. */
   const climbingRibbons = new Set<Ribbon>();
+  // Rail viaducts (Sam, 2026-11-29): the tracks on one structure ride one surface (scene y) and
+  // share one deck, drawn after the tracks; a lone track keeps its own deck.
+  const railDecks: { st: RailStructure<TransportRun>; deck: RailDeck; surface: (x: number, z: number) => number }[] = [];
+  for (const st of railStructures(data.rail)) {
+    // Levels read off the board's own ground, as the approach fills were (city.ts).
+    const deck = railDeck(st, data.rail, (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
+    // The freight corridor's schematic bank grade (freightGrade) lifts every freight track: the
+    // deck carries the same lift, so it stays under its tracks.
+    if (deck) railDecks.push({ st, deck, surface: (x, z) => freightGrade(x, z, deck.surface(x, z)) });
+  }
+  const railDeckOf = new Map(railDecks.flatMap(d => d.st.runs.map(r => [r, d.surface] as const)));
+  const railTrackIndex = new Map(railDecks.flatMap(d => d.st.runs.map((r, k) => [r, k] as const)));
   /** The structures drawn so far, read as a position attribute (tread triangles of decks already drawn). */
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
@@ -613,6 +631,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // A covered run draws only into its portals' recesses, each end to its own depth.
     const drawEnds = run.drawEnds === undefined ? undefined : typeof run.drawEnds === 'number' ? [run.drawEnds, run.drawEnds] as const : run.drawEnds;
     const bridge = run.kind === 'bridge';
+    const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
+    // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
+    // share a depth (sleepers against ballast flickered).
+    const sharedLift = shared ? (railTrackIndex.get(run) ?? 0) * 0.012 : 0;
     const onEdge = ([x, z]: P2) => x === bounds.minX || x === bounds.maxX || z === bounds.minZ || z === bounds.maxZ;
     const start = run.pts[0], end = run.pts[run.pts.length - 1];
     // An unsurveyed deck that meets another unsurveyed deck has no support there and
@@ -673,6 +695,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const gain = ribbon && profile && run.widenInto ? matchRibbon(end, run.widenInto, run.sub === 'link') : undefined;
     const gainEnds = gain && ribbon !== gain ? [sectionAt(ribbon!, alongOn(ribbon!, end).s), sectionAt(gain, alongOn(gain, end).s)] : undefined;
     const width = run.crossSection?.width ?? mapped;
+    // This road deck's sidewalk bands (sidewalk-decks.ts), by station along the owner road (a slice
+    // starts part-way along it). Its edge parapet gives way where a segment lies wholly in a band, only
+    // while the main deck's own bands are drawn. Never on a Connector ribbon deck.
+    const attachedWalks = bridge && use === 'road' && !ribbon ? sidewalks.byRoad.get(owner) : undefined;
+    const ownerStart = attachedWalks && owner !== run ? new Line(owner.pts).cum[Math.max(0, owner.pts.indexOf(run.pts[0]))] : 0;
+    let mainDeck = false;
+    const sidewalkOpen = (side: 1 | -1, s0: number, s1: number) =>
+      mainDeck && !!attachedWalks?.some(w => w.side === side && inBand(w, ownerStart + s0) && inBand(w, ownerStart + s1));
     // An approach carries the inventory deck width at the abutment and blends
     // to the mapped street width where its profile weight reaches bare earth.
     function taper(s: number) {
@@ -1111,9 +1141,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const [px,pz]=lateral(s,(offset+sh)*taper(s));
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
-          let y = bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
+          let y = shared ? shared(x, z) + sharedLift : bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
           if (y === null) break;
-          if (profile) {
+          if (shared) {
+            // The structure's surface already meets each track end's own height.
+          } else if (profile) {
             const vertex = line.vertexAt(s);
             const index = Math.min(Math.floor(vertex), profile.length - 2);
             y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
@@ -1137,9 +1169,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const ref = end ? h1! : h0!;
             if (!(end ? endCut : startCut) && ends[end][i] !== null) y += blend * (ends[end][i]! - (ref - sceneZero));
           }
-          if (inferred.size && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
+          // A shared viaduct deck is already level at its approaches and clears the Connector by ~9 m;
+          // its own approach tracks are not routes beneath it (Codex: a 4.7 m lift at the east switch).
+          if (inferred.size && !shared && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
-          if (textured) y = freightGrade(x, z, y);
+          if (textured && !shared) y = freightGrade(x, z, y);
           section.push([x, y + lift, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
@@ -1211,8 +1245,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (depth) {
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
             if (bridge && use === 'road') {
-              if (leftSide) parapet(a, d, b, c, 0);
-              if (rightSide) parapet(b, c, a, d, 1);
+              // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
+              if (leftSide && !sidewalkOpen(1, lastS, s)) parapet(a, d, b, c, 0);
+              if (rightSide && !sidewalkOpen(-1, lastS, s)) parapet(b, c, a, d, 1);
             }
             // a, b sit at the previous station; c, d at this one.
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
@@ -1243,7 +1278,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
 
     if (use === 'freight') {
-      strip(2.1, -2.1, 0.13, '#ffffff', bridge ? 0.85 : 0, true);
+      strip(2.1, -2.1, 0.13, '#ffffff', bridge && !shared ? 0.85 : 0, true);
     } else if (use === 'tram') {
       for (const offset of [-0.7175, 0.7175]) {
         strip(offset + .12, offset - .12, .06, '#534e48');
@@ -1278,12 +1313,22 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // markings drawn 3 cm above it.
       const uniform = !!run.deckWeight || (!!run.deckSurface && !landing);
       const bands = run.deckWeight ? 2 * Math.ceil(width / 6) : uniform ? Math.ceil(width / 6) : cuts.length - 1;
+      mainDeck = true;
       for (let i = 0; i < bands; i++) {
         const [l, r] = uniform ? [.5 - i/bands, .5 - (i+1)/bands] : [cuts[i], cuts[i + 1]];
         strip(width * l, width * r, DECK_LIFT, color,
           walkway ? .4 : .95, false, false, i === 0, i+1 === bands, landing ? nearLanding : undefined);
       }
       if (landing) strip(width * .5, -width * .5, DECK_LIFT, color, walkway ? .4 : .95, false, false, true, true, s => !nearLanding(s));
+      mainDeck = false;
+      // Each attached sidewalk (sidewalk-decks.ts): a band of this deck beyond its edge where the mapped
+      // sidewalk runs beside it, on the same tread, with the outer parapet.
+      for (const walk of attachedWalks ?? []) {
+        const inner = walk.side * width * .5, outer = walk.side * (width * .5 + walk.band);
+        const beside = (st: number) => inBand(walk, ownerStart + st);
+        if (walk.side > 0) strip(outer, inner, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, beside);
+        else strip(inner, outer, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, beside);
+      }
       // A deck over the Leonard Tate opening (sweet-auburn-transport.ts) can sit on
       // the misclassified freeway roof the board keeps beside the street. Lower the
       // drawn ground under its full width to just below the slab so terrain never
@@ -1431,8 +1476,37 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // zone (zoneOffset), so every owner is drawn first.
   const isBranch = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 && !!matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')?.rows.some(q => q.joined?.inner === 'none' || q.joined?.outer === 'none');
   const deckOrder = [...data.roads.filter(r => !isBranch(r)), ...data.roads.filter(isBranch)];
+  {
+    const walkwayRun = (r: TransportRun) => ['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(r.cls);
+    const ribbonDeck = (r: TransportRun) => r.cls === 'motorway' && !!matchRibbon(r.pts[0], r.pts[1], r.sub === 'link');
+    // An unprofiled deck cut at both ends (board edges, or joints to other unsurveyed decks, exactly as
+    // draw() decides) isn't drawn: it can't take in a sidewalk.
+    const onEdge = ([x, z]: readonly number[]) => x === bounds.minX || x === bounds.maxX || z === bounds.minZ || z === bounds.maxZ;
+    const cutBothEnds = (r: TransportRun) => {
+      const a = r.pts[0], e = r.pts[r.pts.length - 1], ja = deckJoins(a, r, r), je = deckJoins(e, r, r);
+      return (onEdge(a) || (ja && !je && !onEdge(e))) && (onEdge(e) || (je && !ja && !onEdge(a)));
+    };
+    const drawable = deckOrder.filter(r => r.kind === 'bridge' && r.pts.length > 1 && !r.replaced && !r.drawTread &&
+      !sharedDecks.has(r) && !bridgeRuns.has(r) && !walkwayRun(r) && !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
+    const why = import.meta.env.DEV ? new Map<TransportRun, Record<string, number>>() : undefined;
+    sidewalks = attachSidewalks(data.roads, drawable, r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : roadWidth(r))) / 2, why);
+    if (import.meta.env.DEV) (globalThis as { __sidewalkDecks?: unknown[] }).__sidewalkDecks = [
+      ...((globalThis as { __sidewalkDecks?: unknown[] }).__sidewalkDecks ?? []),
+      { board: String((city as { name?: string }).name), merged: sidewalks.attached.size, notMerged: sidewalks.notMerged.map(r => r.pts[0]),
+        // Dev: for each sidewalk not merged, the nearest road deck and why it isn't drawable.
+        why: sidewalks.notMerged.map(w => {
+          const m = new Line(w.pts).at(new Line(w.pts).length / 2);
+          let best: TransportRun | undefined, bd = Infinity;
+          for (const r of deckOrder) if (r.kind === 'bridge' && r.pts.length > 1 && !walkwayRun(r)) {
+            for (const q of r.pts) { const d = Math.hypot(q[0] - m.x, q[1] - m.z); if (d < bd) { bd = d; best = r; } }
+          }
+          return { at: [Math.round(m.x), Math.round(m.z)], road: best?.name ?? best?.cls, samples: why?.get(w), shared: best ? sharedDecks.has(best) : null,
+            bridgeRun: best ? bridgeRuns.has(best) : null, tread: !!best?.drawTread, ribbon: best ? ribbonDeck(best) : null, drawable: best ? drawable.includes(best) : null };
+        }),
+        mergedAt: [...sidewalks.attached].map(r => { const l = new Line(r.pts); const p = l.at(l.length / 2); return [Math.round(p.x), Math.round(p.z), Math.round(l.length)]; }) }];
+  }
   for (const road of deckOrder) {
-    if (sharedDecks.has(road) || bridgeRuns.has(road)) continue;
+    if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
     if (road.kind !== 'bridge' || road.pts.length < 2) continue;
     if (road.drawTread) {
       roadTreads.set(road, road.drawTread(structures, sceneZero, terrainGround));
@@ -1455,7 +1529,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     draw(from ? {...road,pts:road.pts.slice(from),deckNavd88M:road.deckNavd88M?.slice(from),deckWeight:road.deckWeight?.slice(from)} : road,'road',road);
     yield 'transport bridge ' + road.cls;
   }
+  // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
+  for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
+  for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
+    (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
   // Elevated gores (Sam's A5; road kit primitive 5): where a merge or diverge between two decks
   // parts, the wedge up to a lane apart is deck, at the two decks' surveyed levels, with chevrons.
   {
@@ -1570,11 +1648,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.
-  const hasBridge = seventeenth.pos.length > 0;
-  for (const builder of [structures, seventeenth, freight]) {
-    builder.pos.length = 0;
-    builder.col.length = 0;
-  }
+  const hasBridge = seventeenth.vertices > 0;
+  for (const builder of [structures, seventeenth, freight]) builder.release();
   uv.length = 0;
   let disposed = false;
   // Piers and bents under every elevated road deck (terrain/piers.ts), drawn City-wide as one
@@ -1587,13 +1662,29 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbonOf = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 ? matchRibbon(r.pts[0], r.pts[1], r.sub === 'link') : undefined;
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
-      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || bridgeRuns.has(run)) continue;
+      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);
       const widthM = half !== undefined ? 2 * half : ribbon ? ribbon.lanes * 3.55 + (ribbon.link ? 1.4 : 3.6) : walkway(run) ? 2.5 : deckWidthOf(run);
       const depthM = walkway(run) ? 0.4 : sharedDecks.has(run) ? (junctionRuns.includes(run) ? 0.85 : 0.8) : 0.95;
       decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span: spanFor(run) });
+    }
+    // Rail viaducts (rail-structures.ts): one pier line under each structure's deck, along its
+    // centreline, as wide as its outline (the deck slab is 0.85 m deep under the track's 0.08 m).
+    for (const { st, deck, surface } of railDecks) {
+      const rows = deck.rows;
+      if (rows.length < 2) continue;
+      const centre = rows.map(r => [st.ox + st.dx * r.s - st.dz * (r.lo + r.hi) / 2, st.oz + st.dz * r.s + st.dx * (r.lo + r.hi) / 2] as P2);
+      const widthM = rows.reduce((t, r) => t + (r.hi - r.lo), 0) / rows.length;
+      const run: TransportRun = { kind: 'bridge', cls: 'standard_gauge', pts: centre };
+      const inside = (x: number, z: number) => {
+        const s = (x - st.ox) * st.dx + (z - st.oz) * st.dz, c = -(x - st.ox) * st.dz + (z - st.oz) * st.dx;
+        const k = rows.findIndex(r => r.s >= s);
+        if (k <= 0) return false;
+        return c >= rows[k].lo && c <= rows[k].hi;
+      };
+      decks.push({ run, deckAt: (x, z) => (inside(x, z) ? surface(x, z) + 0.08 : null), depthM: 0.85, widthM, span: spanFor(run), anyFoot: widthM > 18 });
     }
     const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
     const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();

@@ -73,10 +73,7 @@ export function createCuratedLandscape(buildings: VBuilding[], site: VBuilding, 
       prev = cur;
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-  geometry.computeVertexNormals();
+  const geometry = b.geometry();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   mesh.castShadow = mesh.receiveShadow = true;
   const group = new THREE.Group();

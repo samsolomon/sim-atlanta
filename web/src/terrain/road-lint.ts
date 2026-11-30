@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ribbons, taperedJoints, type Ribbon, type Section } from './connector-corridor';
+import { ribbons, sectionAt, taperedJoints, type Ribbon, type Section } from './connector-corridor';
 
 /**
  * Road-kit lint (docs/road-kit.md): counts the violations of the road primitives in the
@@ -128,6 +128,12 @@ export interface BoardCounts {
   /** Metres of barrier standing on an edge a merge or diverge shares, upstream of its gore nose
    * (Sam's A5: the lanes peel off as open pavement; the barrier begins at the nose). */
   zoneBarrierM?: number;
+  /** Cut banks (road kit 4, Sam's saw-tooth): metres of a freeway cut's top edge, beside an at-grade
+   * Connector or I-20 ribbon, that zig-zags more than SAWTOOTH_M off its own running line. */
+  sawtoothM?: number;
+  /** Metres of at-grade Connector or I-20 ribbon whose drawn cross-section tilts more than
+   * CROSS_SLOPE_MAX (Sam's Sweet Auburn ramp on the cut wall). */
+  crossSlopeM?: number;
   /** Bridges over the Connector and I-20 on this board (a floor), and their defects (bridge kit):
    * open and lipped deck edge, deck body in the road below, under the 4.9 m clearance, a span
    * over 30 m with no support, a sag over 0.15 m, a grade break over 4%, an axis kink over 5°. */
@@ -145,6 +151,10 @@ export interface BoardCounts {
   approachDips?: number;
 }
 
+/** Cut lint (road kit 4): a cut is a rise of at least CUT_RISE_M within CUT_REACH_M of a ribbon's
+ * edge; its top edge is where the ground has made CUT_TOP_FRACTION of that rise; the edge zig-zags
+ * when it lies more than SAWTOOTH_M off its average over SAWTOOTH_WINDOW_M either side. */
+export const CUT_RISE_M = 2, CUT_REACH_M = 30, CUT_TOP_FRACTION = 0.9, SAWTOOTH_M = 1, SAWTOOTH_WINDOW_M = 10, CROSS_SLOPE_MAX = 0.06;
 /** Approach lint (Sam's F2): how far along the street from a deck end, and the deepest low point
  * that passes, metres. */
 export const APPROACH_REACH_M = 30, APPROACH_DIP_M = 0.15;
@@ -425,6 +435,57 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
           const wall = wallFaces.get(kk);
           if (top > -Infinity && wall !== undefined && wall > top + 0.3 && wall < top + 1.5) { out[bd.id].zoneBarrierM! += cell; flag('zoneBarrier', bd.id, kk, top); }
         }
+      }
+    }
+  }
+
+  // Cut banks and cross-slope (road kit 4), read on the drawn terrain beside and under every
+  // at-grade Connector and I-20 ribbon, every 2 m.
+  for (const s of Object.values(out)) { s.sawtoothM = 0; s.crossSlopeM = 0; }
+  for (const r of ribbons) {
+    if (r.kind !== 'ground') continue;
+    const tops: { inner: ({ x: number; z: number; o: number } | null)[]; outer: ({ x: number; z: number; o: number } | null)[] } = { inner: [], outer: [] };
+    for (let st = 0; st <= r.line.length; st += 2) {
+      const row = sectionAt(r, st);
+      const w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]);
+      if (w < 2) { tops.inner.push(null); tops.outer.push(null); continue; }
+      const ux = (row.outer[0] - row.inner[0]) / w, uz = (row.outer[1] - row.inner[1]) / w;
+      const bd = boardAt(...row.inner) ?? boardAt(...row.outer);
+      if (!bd) { tops.inner.push(null); tops.outer.push(null); continue; }
+      // Cross-slope, 0.5 m inside each edge.
+      // Each on its own board: the edges can lie either side of a seam (the Sweet Auburn ramp at z -520).
+      const own = (x: number, z: number) => (boardAt(x, z) ?? bd).terrainAt(x, z);
+      const hi = own(row.inner[0] + ux * 0.5, row.inner[1] + uz * 0.5), ho = own(row.outer[0] - ux * 0.5, row.outer[1] - uz * 0.5);
+      if (hi !== null && ho !== null && Math.abs(hi - ho) / Math.max(1, w - 1) > CROSS_SLOPE_MAX) {
+        out[bd.id].crossSlopeM! += 2;
+        const m = sectionAt(r, st), cx = (m.inner[0] + m.outer[0]) / 2, cz = (m.inner[1] + m.outer[1]) / 2;
+        flag('crossSlope', bd.id, key(Math.round(cx / cell), Math.round(cz / cell)), +(Math.abs(hi - ho) / (w - 1)).toFixed(3));
+      }
+      for (const side of ['inner', 'outer'] as const) {
+        const e = row[side], sx = side === 'inner' ? -ux : ux, sz = side === 'inner' ? -uz : uz;
+        const y0 = own(e[0], e[1]);
+        if (y0 === null) { tops[side].push(null); continue; }
+        const hs: number[] = [];
+        for (let d = 0.5; d <= CUT_REACH_M; d += 0.5) { const h = own(e[0] + sx * d, e[1] + sz * d); if (h === null) break; hs.push(h); }
+        const rise = Math.max(-Infinity, ...hs) - y0;
+        if (!(rise >= CUT_RISE_M)) { tops[side].push(null); continue; }
+        const k = hs.findIndex(h => h >= y0 + CUT_TOP_FRACTION * rise), o = (k + 1) * 0.5;
+        tops[side].push({ x: e[0] + sx * o, z: e[1] + sz * o, o });
+      }
+    }
+    for (const side of ['inner', 'outer'] as const) {
+      const t = tops[side], win = Math.round(SAWTOOTH_WINDOW_M / 2);
+      for (let i = 0; i < t.length; i++) {
+        const p = t[i];
+        if (!p) continue;
+        const near = t.slice(Math.max(0, i - win), i + win + 1).filter(Boolean) as { o: number }[];
+        if (near.length < win) continue;
+        const mean = near.reduce((a, q) => a + q.o, 0) / near.length;
+        if (Math.abs(p.o - mean) <= SAWTOOTH_M) continue;
+        const bd = boardAt(p.x, p.z);
+        if (!bd) continue;
+        out[bd.id].sawtoothM! += 2;
+        flag('sawtooth', bd.id, key(Math.round(p.x / cell), Math.round(p.z / cell)), +Math.abs(p.o - mean).toFixed(2));
       }
     }
   }

@@ -1,3 +1,5 @@
+import { siteCutYields } from '../terrain/bank-breaklines';
+import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { neighborhoodTrees, type NeighborhoodCanopy } from './neighborhood-trees';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { buildDowntownTerrain } from '../terrain/model';
@@ -40,10 +42,11 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
     if (!response.ok) throw new Error('Missing Sweet Auburn asset ' + name);
     return response;
   }
-  const [manifest, bytes, context] = await Promise.all([
+  const [manifest, bytes, context, patchBytes] = await Promise.all([
     asset('ground.json').then(r => r.json() as Promise<GroundManifest>),
     asset('ground.i16').then(r => r.arrayBuffer()),
     asset('context.json').then(r => r.json() as Promise<TerrainCity & NeighborhoodCanopy>),
+    readGroundPatch(base + '/scene/sweet-auburn', quality, signal),
   ]);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   signal.throwIfAborted();
@@ -61,6 +64,8 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
   const area = yield* buildDowntownTerrain(grid, city, neighborhoodTrees(context, quality), {
     simpleLeafClumps: context.treeLowCount !== undefined,
     quality, bottomY, join: [northWestJoin, northSouthJoin, ...extraJoins],
+    // The Sweet Auburn ramp's cut site (road kit 4) and the pipeline's patch of it (ground-patch.ts).
+    ...((cuts) => ({ yields: cuts, patch: patchBytes ? decodePatch(patchBytes, cuts) : null }))(siteCutYields('sweet-auburn', (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city)),
     finishFor: b => b.id === wheatStreetId ? wheatStreetTower : oddFellowsFinish(b) ?? edgewoodFinish(b) ?? irwinHouseFinish(b),
     // Trees join the City-wide batch only when the whole board is built.
     deferTrees: true,
@@ -69,6 +74,7 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
   try {
     const decks = yield* buildSurfaceTransport(city, grid, area.groundAt);
     yield* area.carveSteps(decks.cutting);
+    area.groundSurface.endBake();
     yield 'decks';
     const bridgeRuns = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge');
     const walls = leonardTateWalls(city, new GroundGrid(manifest, bytes), grid, (x, z) => {

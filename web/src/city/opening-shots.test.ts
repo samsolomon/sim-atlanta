@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OPENING_SHOTS, pickOpeningShot } from './opening-shots';
 import { FAR_BUILDINGS_M } from './far-board';
 import { bounds } from '../square-board/sections';
+import budget from '../core/perf-budget.json';
 
 /** A session store like the browser's, per test. */
 function stubSession() {
@@ -84,5 +85,20 @@ describe('the Ansley shot', () => {
     expect(pickOpeningShot(q(''), OPENING_SHOTS, () => 0.5, 0.55)?.wideOnly).toBeFalsy();
     // ?open=ansley pins it anywhere.
     expect(pickOpeningShot(q('open=ansley'), OPENING_SHOTS, () => 0, 0.55)?.id).toBe('ansley');
+  });
+});
+
+describe('opener budgets', () => {
+  type Entry = { tier?: string; viewport?: string; time?: string; query?: string; motion?: string; ceiling: Record<string, number> };
+  const entries = Object.entries(budget).filter(([k]) => !k.startsWith('_')) as unknown as [string, Entry][];
+  /** #765's High ceiling, MB. Raise it here and in perf-budget.json together, on purpose. */
+  const HIGH_HEAP_MB = 460;
+  // Without this, test:perf passes an opener that outgrows the heap: Ansley read 573 MB (#765).
+  // Desktop only: on a phone viewport the shot backs off, and measures a different view.
+  it.each([...OPENING_SHOTS.map(s => s.id), 'board'])('test:perf holds desktop High on ?open=%s to the heap ceiling', id => {
+    const gate = entries.filter(([name, e]) => (e.tier ?? name) === 'high' && e.viewport === 'desktop' && !e.time && !e.motion
+      && new URLSearchParams(e.query).get('open') === id);
+    expect(gate.length).toBeGreaterThan(0);
+    for (const [, e] of gate) expect(e.ceiling.heapAfterGcMB).toBeLessThanOrEqual(HIGH_HEAP_MB);
   });
 });

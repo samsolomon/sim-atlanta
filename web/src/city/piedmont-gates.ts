@@ -114,11 +114,7 @@ export function piedmontGates(ground: Ground, names: string[] = ['12th Street', 
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const lamps = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffb45a', emissiveIntensity: 0 });
   for (const [builder, mat] of [[b, material], [glow, lamps]] as const) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(builder.pos, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(builder.col, 3));
-    geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, mat);
+    const mesh = new THREE.Mesh(builder.geometry(), mat);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   }

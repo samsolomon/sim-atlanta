@@ -1,3 +1,6 @@
+import { railApproachYields } from '../terrain/rail-structures';
+import { siteCutYields } from '../terrain/bank-breaklines';
+import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { clipAtWalls, deckCutWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
@@ -317,13 +320,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   applyRampDecks(vd);
   // The downtown edge of the Capitol Gateway lid draws its streets on the lid.
   applyLids(vd);
-  let grid: GroundGrid | undefined, groundBytes: ArrayBuffer | undefined;
+  let grid: GroundGrid | undefined, groundBytes: ArrayBuffer | undefined, cutPatchBytes: Uint8Array | null = null;
   if (manifest.rail?.version === 1 && vd.terrainTransport?.version === 1) {
     try {
-      const [spec, bytes] = await Promise.all([
+      const [spec, bytes, patchBytes] = await Promise.all([
         asset('ground.json').then(r => r.json() as Promise<GroundManifest>),
         asset('ground.i16').then(r => r.arrayBuffer()),
+        // The Connector cut site's pipeline patch (road kit 4, ground-patch.ts); optional.
+        readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal),
       ]);
+      cutPatchBytes = patchBytes;
       // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
@@ -809,7 +815,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // The deck's retaining walls where its edge is sheer (terrain/lost-deck.ts), drawn like the cut walls.
         const edgeWalls = lostDeckWalls(ground.manifest, undefined, decks);
         cutWalls = { yields: [...cutWalls.yields, ...edgeWalls.yields], walls: [...cutWalls.walls, ...edgeWalls.walls] };
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutWalls.yields], bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
+        // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape;
+        // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
+        // here rather than taken from the cut patch.
+        const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;
@@ -952,6 +962,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         coveredSpans = coveredSpanData(plans);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         terrain!.carve(transport.cutting);
+        terrain!.groundSurface.endBake();
       });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;

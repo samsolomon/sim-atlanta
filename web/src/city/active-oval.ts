@@ -209,7 +209,7 @@ export function activeOval(bounds: Bounds, ground: Ground, quality: 'high' | 'lo
   group.add(solid.mesh, see);
   return {
     group,
-    triangles: solid.triangles + mesh.pos.length / 9,
+    triangles: solid.triangles + mesh.vertices / 3,
     dispose() { solid.dispose(); geometry.dispose(); material.dispose(); },
   };
 }

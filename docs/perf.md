@@ -53,6 +53,7 @@ vehicle layers, and downtown landmarks (buildings). An object's `userData.perf` 
 | `shadow=off` or `shadow=512` | No shadow map, or another map size |
 | `nopass=ink,grade,tilt,bloom,gtao` | Disable post passes (`ink` also drops the foliage mask) |
 | `post=off` | Render straight to the canvas, with no composer |
+| `release=off` | City's geometry builders keep their vertex arrays after `geometry()` (heap only, #765) |
 
 ## Device protocol
 
@@ -81,7 +82,7 @@ A Studio dry run at the A16 viewport (fps there is meaningless, but counts and m
 
 `web/src/core/perf-budget.json` holds two levels per tier, for the default open view with all 12 areas loaded:
 
-**The opener changed on 2026-11-28.** City now opens on a curated landmark shot (`web/src/city/opening-shots.ts`). The three shots are BofA Plaza, Ansley Park and Centennial Park. Each fresh visit picks one at random. On a phone held upright, a shot backs off to about 3.7 km so its landmark stays framed. **Since 2026-11-29 phones rotate between BofA and Centennial only.** Ansley is wide-window only (`wideOnly`), and `?open=ansley` still pins it on any device. High opens Ansley at 1287 m, which fits with 2c's packing and near-house freeing (283 MB, ceiling 300). Low keeps a 2400 m minimum for it (`minDist.low`). Sam approved re-basing the default-view budget on the opener. The `low`, `high` and `high-night` entries run the heaviest shot (`query: '&open=centennial'`); `high-bofa` checks High's geometry maximum. The `*-board` entries (`&open=board`) keep the full-board frame measured under its original ceilings and reserves.
+**The opener changed on 2026-11-28.** City now opens on a curated landmark shot (`web/src/city/opening-shots.ts`). The three shots are BofA Plaza, Ansley Park and Centennial Park. Each fresh visit picks one at random. On a phone held upright, a shot backs off to about 3.7 km so its landmark stays framed. **Since 2026-11-29 phones rotate between BofA and Centennial only.** Ansley is wide-window only (`wideOnly`), and `?open=ansley` still pins it on any device. High opens Ansley at 1287 m, which fits with 2c's packing and near-house freeing (283 MB, ceiling 300). Low keeps a 2400 m minimum for it (`minDist.low`). Sam approved re-basing the default-view budget on the opener. The `low`, `high` and `high-night` entries run the heaviest shot (`query: '&open=centennial'`); `high-bofa` and `high-ansley` check the other two shots (Ansley is High's geometry maximum since #753). The `*-board` entries (`&open=board`) keep the full-board frame measured under its original ceilings and reserves.
 
 | At open (frozen 2695332f) | BofA | Ansley | Centennial | Full board |
 | --- | ---: | ---: | ---: | ---: |
@@ -96,7 +97,31 @@ A Studio dry run at the A16 viewport (fps there is meaningless, but counts and m
 - Low's geometry reserve is re-based to the per-shot maximum: room ends at 185.
 - **High programs have zero headroom at open.** Centennial shows exactly 100. These are existing programs, compiled today when you zoom in, but any new program needs an offset.
 
-- **Ceiling:** about 10% above the 2026-11-23 measurement, enforced as a regression guard.
+### Heap after GC (#765, 2026-11-30)
+
+#753 opened Ansley at 1287 m on High and it read 572-576 MB, over the 570 ceiling, while `test:perf` passed:
+`high-ansley` had no heap ceiling. A heap snapshot showed 489 geometry builders (`vignette/geom.ts` `Builder`)
+still alive after boot, held by closures such as a landmark's `setNight`, with about 157 MB of `pos` and `col`
+number arrays that `geometry()` had already copied into typed arrays. `geometry()` now releases them.
+
+Studio, High, desktop viewport, three alternating runs each, main 991b7dd79 against the release
+(2026-11-20 14:00, 12 areas):
+
+| Opener | Heap after GC before, MB | After, MB | Geometry MB (both) |
+| --- | --- | --- | --- |
+| `?open=ansley` | 575 / 575 / 575 | **418 / 419 / 419** | 284.3 |
+| `?open=bofa` | 555 / 554 / 554 | **398 / 398 / 398** | 264.2 |
+| `?open=centennial` | 550 / 550 / 551 | **394 / 394 / 393** | 259.1 |
+| `?open=board` | 551 / 550 / 550 | **393 / 394 / 393** | 258.9 |
+
+Low falls from 428 to about 304 MB (Centennial, phone viewport). Geometry, triangles, calls and programs do not
+change. Every High opener and the pinned Ansley and Centennial shots on Low now carry a `heapAfterGcMB`
+ceiling (High 460, Low 340), and `opening-shots.test.ts` fails if a shot has no desktop High entry at or under 460 MB.
+
+When you write a builder: read `pos` and `col`, and finish drawing, before `geometry()`. Afterwards `pos` is
+empty and frozen (a late write throws, and so does a second `geometry()`); `vertices` still counts them.
+
+- **Ceiling:** about 10% above the 2026-11-23 measurement (heap: about 10% above 2026-11-30's heaviest opener), enforced as a regression guard.
 - **Target:** the goal, reported but not enforced. When a cut reaches a target, lower the ceiling.
 - **Reserve** (some entries): headroom under the ceiling that features may not spend (Low geometry 25 MB, High programs 10, High night calls 40; Sam, 2026-11-26). A figure above ceiling − reserve prints `IN RESERVE`. It doesn't fail the check; while a budget is inside its reserve, a PR that adds to it must offset that in the same PR (`docs/review-charter.md`, Budget reserves).
 
@@ -110,7 +135,7 @@ The JS heap is read after a forced GC (`HeapProfiler.collectGarbage`). Fps and t
 | Programs | 85 | 90 | 80 |
 | Texture MB | 118 | 125 | 100 |
 | Geometry MB | 174 | 190 | 200 |
-| JS heap after GC | 394 MB | 460 MB | 400 MB |
+| JS heap after GC | 304 MB since #765 (394 MB at 63d7e332) | 340 MB | 400 MB |
 | A16 fps (default view, still / panning), production bc32b09 | 24.8 / 25.1 (12.8 on the morning of 2026-11-23) | | 30 |
 | A16 ready, production bc32b09 | 10.6 s, all areas by ~22 s (#359 later cut ~1.85 s from data to ready) | | 8 s |
 
@@ -124,7 +149,7 @@ Low triangle headroom on 2026-11-23: 2.6M − 2.36M = 240k. About 30 building sk
 | Programs | 89 | 140 | 140 |
 | Texture MB | 808 | 890 | 500 |
 | Geometry MB | 286 | 300 | 250 |
-| JS heap after GC | 510 MB | 570 MB | 500 MB |
+| JS heap after GC | 394 MB since #765 (510 MB at 2447d8c0) | 460 MB | 500 MB |
 
 #421 halved high draws and triangles: GTAO had re-rendered the whole scene with a normal override.
 The draw ceiling leaves room for about ten building skins at +1 to +4 draws each.

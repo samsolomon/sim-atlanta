@@ -4473,3 +4473,75 @@ multiplied by a city-wide coordinate.
 
 ![Release 23, release 24, and release 24 with packing off](log/release-24/windows-int8-normals.jpg)
 
+### 2026-11-29 · A sidewalk hiding under its own bridge
+
+Sam pointed at a thin parapeted deck beside the Spring Techwood Connector bridge over the Downtown Connector and asked whether it was a real pedestrian bridge. It isn't. OpenStreetMap maps some bridges' sidewalks as ways of their own (`footway=sidewalk`, `bridge=yes`). City drew each as a 2.5 m deck with its own piers and parapets, and aerial imagery shows a single deck with a pale strip of sidewalk along it.
+
+The first release is deliberately narrow: a sidewalk lying wholly on a road deck, or within 1.5 m of its edge, stops drawing as its own deck. The rule went through five versions before Sam's sidewalk merged cleanly:
+- The bridge is split into several OSM ways and is renamed partway across (Spring Techwood Connector becomes Spring Street).
+- A parallel ramp kept winning the samples until each sample went to the deck whose edge was nearest, not whose centreline was.
+- A downtown sidewalk that ended at a deck end left a step there.
+
+Board-wide, only 3 sidewalks qualify: 1 in north-band and 2 downtown. 15 more are listed for the follow-up. lint:roads lost 14 m² of stacked walkway on both tiers, and nothing else moved.
+
+The surprise came from the composites. The sidewalk this removes lay inside the road deck's width, a second, lower deck hidden under the road from Sam's camera, which changed by 29 pixels. The deck Sam actually saw is the bridge's east sidewalk. It runs beside a one-lane ramp that is a Downtown Connector ribbon, which a different drawer owns, so the sidewalk rule never saw it. That one is next.
+
+![Spring Techwood west sidewalk](log/sidewalk-decks/1-spring-techwood-close-before-after.jpg)
+
+## 2026-11-29: Cutting the bank before the browser does
+
+The Connector runs through cuts, and on a 5 m height grid a cut's slope is a staircase: the bank's toe
+and top zig-zag a cell at a time, and Sam saw the saw-tooth from three cameras. The first fix was to
+grade the grid itself in the pipeline. It made F2 worse, because a straight breakline can't be drawn
+on a 5 m lattice; the grid's own triangles bend it. That work is parked.
+
+What did work was to keep clipping the mesh, as the browser already did, but to do it in advance.
+`pnpm data:grade` now clips the three sites' bank yields in Node and saves each 5 m block's
+finished triangles: 142 KiB gzipped at Low, 145 KiB at High. The browser checks a fingerprint of
+each block's heights and splices the stored faces in. 250 blocks are taken as stored and 8 are
+clipped live, because their openings differ in the browser. F2's carve went from about 25 ms to
+about 8 ms at 1x.
+
+The first timing gate said the saving had gone missing. North was 2.6% slower than main, and
+downtown's terrain stage was 150 ms slower at 6x. The cause was building the yields themselves:
+each area walked every Connector ribbon in the City to find benches and banks, and then kept only
+the few near its site. Limiting that to ribbons within 120 m of a site took 13, 9 and 22 ms down
+to about 5, 3 and 4 ms, with byte-identical yields. City now reaches ready in 6936 ms against
+release 23's 6942.
+
+The Connector cut at 800,-1139 shows the gain: its toe is now one straight line. The top edge
+still has faint teeth, which a matching top breakline is next to fix.
+
+![Connector cut at 800,-1139: release 23 | patched](log/ui/road-kit/part4/patch-SD-day.jpg)
+
+### 2026-11-30 · Six tracks, one bridge
+
+Sam spotted freight rails "jumping" on the viaduct where six tracks cross the Connector east of downtown. OSM maps every track as its own way, and City drew each way as its own deck, so six coplanar slabs overlapped. They flickered against each other, a dark wedge opened where the tracks split, and near the east switch the per-track clearance rule lifted strips up to 4.7 m off the deck: it was clearing the bridge's own approach tracks as if they were roads beneath it. Now the tracks on one structure share one deck. It is level across at the shelf either side of the cut (−9.70 and −9.83 m; the old end heights came off the cut's slope and differed by 5 m side by side), with one slab tapered through the split, square ends, parapets on the sides, approach fills with wing walls, and a pier bent on the shoulders at the east end. It costs nothing: calls 0, programs 0, geometry −0.1 MB. The surprise was that the jumping wasn't height at all: the tracks already agreed to the centimetre, and the slabs were fighting for the same depth.
+
+![The Connector rail viaduct, before and after](log/rail-viaduct/01-rail-viaduct-sam.jpg)
+
+## 2026-11-30: 150 MB of triangles nobody was reading
+
+The Ansley Park opening shot on a desktop held 575 MB of memory after garbage collection, 5 MB over
+its limit. The obvious fix was to open the shot farther away. A heap snapshot said otherwise.
+
+City draws most of its landmarks with a small builder: each triangle is pushed onto two ordinary
+JavaScript arrays, positions and colours, and `geometry()` then copies both into the compact typed
+arrays the graphics card takes. After that the plain arrays are dead weight. They were never
+collected, because each landmark returns a function that turns its windows on at night, and that
+function was written in the same scope as the builder, so it kept the builder, and everything in it,
+alive for as long as City ran. After boot there were 489 builders holding 157 MB of numbers nobody
+would read again.
+
+The fix is a few lines: `geometry()` empties the builder. The work was in proving nothing still
+looked. Five places read the arrays after handing them over, including the code that paints brick
+and stone onto landmarks, which counted vertices from the very array being released; left alone,
+every painted wall would have gone flat. The released array is now frozen, so a late write throws
+instead of drawing nothing.
+
+On the Studio the desktop openers fell by 155 to 157 MB (Ansley 575 to 419), and the phone view by
+about 124 MB. Geometry, triangles, draw calls and shader programs are identical, and every mesh
+except the moving traffic matches the old build byte for byte. The performance check had passed all
+along because the Ansley entry had no memory limit. Every desktop opener has one now.
+
+![Ansley opener: before 575 MB | after 419 MB](log/heap-765/ansley-before-after.jpg)

@@ -208,11 +208,7 @@ export function createClaraMeer(buildings: VBuilding[], site: VBuilding, _base: 
   const group = new THREE.Group();
   group.name = 'clara-meer';
   const make = (b: Builder, material: THREE.MeshLambertMaterial) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, material);
+    const mesh = new THREE.Mesh(b.geometry(), material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
