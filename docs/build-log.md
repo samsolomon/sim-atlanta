@@ -4563,11 +4563,20 @@ The fix is all constants and uniforms, with no new shader program:
 - Overcast's extra fill follows the sun's height. At Sam's view, noon brightness now runs clear 124,
   mostly clear 120, overcast 102 (before: 122, 108, 110).
 - Low sun is amber, with a cooler fill over the shaded sides.
-- The table takes the sky's colour: blue at a clear noon, rose and amber by the horizon, grey under cloud.
+- The table takes the sky's colour: powder blue at a clear noon, soft peach by the horizon, grey under
+  cloud, and a deep blue through blue hour.
 - The grade lifts saturation and mid contrast, in daylight only.
 
-Blue hour and night are untouched. One view still disobeys the ladder: from the Centennial Park
+The first try at the table was a saturated blue and a solid orange. It looked right as a corner of a
+close view and wrong from far out, where the table fills the screen and read as a sky. The shipped
+colours sit about halfway back toward the old cream and grey. Because a flat table pixel passes only
+through tone mapping and the grade, a few lines that copy both predicted each new colour on screen to
+the exact value before anything was rendered.
+
+The city itself at blue hour and night is untouched. One view still disobeys the ladder: from the Centennial Park
 opener at noon the camera looks into the sun, sees mostly shaded walls, and overcast stays the
 brightest (86 against 83), though by far less than before (98 against 87).
 
-![Sam's view: before and after at five times of day](log/ui/weather-light/look-sam-high.jpg)
+![Sam's view: today, first proposal, toned down](log/ui/weather-light/toned-sam-pair.jpg)
+
+![The full board, where the table is most of the picture](log/ui/weather-light/toned-board-high.jpg)

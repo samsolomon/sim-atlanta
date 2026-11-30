@@ -10,9 +10,10 @@ Claude. Two PRs for release 26; neither merges until the coordinator has seen th
 
 ## Next
 
-1. Coordinator: show Sam the golden-hour cells, then give the go.
-2. Open for Sam: the full-board view, where the tinted table fills the screen and reads as sky; noon at
-   the Centennial opener (overcast brightest); and the faint warm sun from 3° below the horizon.
+1. Coordinator: show Sam the toned-down frames (`toned-*.jpg`), then give merge-batches the go: this
+   PR first, then `samsolomon/shadow-edge`. Sam asked for the backdrop toned down; done.
+2. Open for Sam: noon at the Centennial opener (overcast brightest), and the faint warm sun from 3°
+   below the horizon.
 3. Merging both PRs conflicts in `web/src/city/city.ts` (the two new import lines: keep both) and
    `docs/build-log.md` (keep both entries). The local branch `study/merge-both` has that resolution;
    it built and passed the web tests.
