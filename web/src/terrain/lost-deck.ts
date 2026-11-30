@@ -52,7 +52,7 @@ export interface CutWall { a: [number, number]; b: [number, number]; bed: [numbe
  */
 export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: number, z: number) => boolean, halfM = 6.5, stepM = 4,
   decks: (x: number, z: number) => boolean = () => false) {
-  const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number) => number }[] = [];
+  const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
   const walls: CutWall[] = [];
   const tracks = rail.filter(r => r.kind === 'ground' && r.cls === 'standard_gauge' && !r.replaced && r.pts.length > 1);
   /** Whether another track runs within `reach` of a point (the wall belongs to the outer track). */
@@ -105,7 +105,10 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           const floorY = Math.min(x.bp, x.bq) - 0.15;
           // The corridor cut, out to the wall on this side and to the track's half-width on the other.
           yields.push({ ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, -halfM), x.out(x.p, -halfM)], floor: () => floorY });
-          yields.push({ grade: true, ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, halfM + FLAT_M), x.out(x.p, halfM + FLAT_M)], floor: () => coping });
+          // Flat behind the coping, then back to the deck's own height by the strip's outer edge.
+          const [ox, oz] = x.out([0, 0], 1), [wx, wz] = x.out(x.p, halfM);
+          const offWall = (px: number, pz: number) => (px - wx) * ox + (pz - wz) * oz;
+          yields.push({ grade: true, ring: [x.out(x.p, halfM), x.out(x.q, halfM), x.out(x.q, halfM + FLAT_M), x.out(x.p, halfM + FLAT_M)], floor: (px, pz, orig) => toward(coping, orig, blend(offWall(px, pz), FLAT_M)) });
           walls.push({ a: x.out(x.p, halfM + 0.05), b: x.out(x.q, halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
         }
       }
@@ -118,6 +121,14 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
 export const lostDeckApplies = (manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK) =>
   deck.gridSha256 === manifest.sha256 && deck.stepM === manifest.stepM;
 
+/** 0 on the wall's side of a band, 1 at its outer edge: flat for the first `flat` of it, then a smooth
+ * blend back to the ground's own height, so a band leaves no skirt at its outer edge. */
+const blend = (d: number, width: number, flat = 0.4) => {
+  const t = Math.max(0, Math.min(1, (d / width - flat) / (1 - flat)));
+  return t * t * (3 - 2 * t);
+};
+const toward = (base: number, orig: number | undefined, w: number) => (orig === undefined ? base : base + (orig - base) * w);
+
 /** How far either side of a deck-edge wall its yields reach: the deck graded flat to the wall top on
  * one side, the ground cut to the wall foot on the other, so the wall stands on a clean step. */
 const WALL_BAND_M = 5;
@@ -128,7 +139,7 @@ const WALL_BAND_M = 5;
  * (a smooth contour of the deck's outline, every 2 m). Walls draw two-sided, a little above the deck.
  */
 export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK, decks: (x: number, z: number) => boolean = () => false) {
-  const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number) => number }[] = [];
+  const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
   const walls: CutWall[] = [];
   if (!lostDeckApplies(manifest, deck)) return { yields, walls };
   for (const run of deck.walls ?? []) {
@@ -160,8 +171,11 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
       const high: [number, number][] = [[ax, az], [bx, bz], off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
       const low: [number, number][] = [[ax, az], off(i - 1, WALL_BAND_M), off(i, WALL_BAND_M), [bx, bz]];
       if (ringNear(high, decks) || ringNear(low, decks)) continue;
-      yields.push({ grade: true, ring: high, floor: (x, z) => at + (bt - at) * along(x, z) });
-      yields.push({ ring: low, floor: (x, z) => af + (bf - af) * along(x, z) - 0.05 });
+      // Distance from the wall line, along the piece's own normal.
+      const [snx, snz] = segN[i - 1];
+      const from = (x: number, z: number) => Math.abs((x - ax) * snx + (z - az) * snz);
+      yields.push({ grade: true, ring: high, floor: (x, z, orig) => toward(at + (bt - at) * along(x, z), orig, blend(from(x, z), WALL_BAND_M)) });
+      yields.push({ ring: low, floor: (x, z, orig) => toward(af + (bf - af) * along(x, z) - 0.05, orig, blend(from(x, z), WALL_BAND_M)) });
       walls.push({ a: off(i - 1, 0.05), b: off(i, 0.05), bed: [af - 0.5, bf - 0.5], top: [at + 0.3, bt + 0.3] });
     }
   }

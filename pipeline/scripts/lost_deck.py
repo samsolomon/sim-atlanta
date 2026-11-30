@@ -288,6 +288,20 @@ def fixture():
                 if np.hypot(ax+tt_*dx-x,az+tt_*dz-z)<7.5: return True
         return False
     walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal)
+    # A sheer edge no wall stands on (a run's end, a short loop dropped as a pocket) is banked like
+    # a small drop, so no column of steep ground stands beside a wall's end.
+    walled=np.zeros((R_,C),bool)
+    for w in walls:
+        for (ax,az,*_),(bx,bz,*_) in zip(w,w[1:]):
+            n=max(1,int(np.hypot(bx-ax,bz-az)))
+            for k in range(n+1):
+                x=ax+(bx-ax)*k/n; z=az+(bz-az)*k/n
+                i=int(round((z-b['minZ'])/5)); j=int(round((x-b['minX'])/5))
+                if 0<=i<R_ and 0<=j<C: walled[i,j]=True
+    near_wall=ndimage.distance_transform_edt(~walled,sampling=5)<=7.5
+    loose=sheer&~near_wall&(dist<width)
+    val[loose]=dem[loose]+0.5*(1+np.cos(np.pi*t[loose]))*drop[loose]
+    print('banked sheer nodes with no wall', int(loose.sum()))
     print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     apply=np.isfinite(val)
     # Bridges: the lidar surface includes the real decks (footbridges too), but City draws its own.
