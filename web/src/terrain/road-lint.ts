@@ -463,10 +463,10 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       }
       for (const side of ['inner', 'outer'] as const) {
         const e = row[side], sx = side === 'inner' ? -ux : ux, sz = side === 'inner' ? -uz : uz;
-        const y0 = bd.terrainAt(e[0], e[1]);
+        const y0 = own(e[0], e[1]);
         if (y0 === null) { tops[side].push(null); continue; }
         const hs: number[] = [];
-        for (let d = 0.5; d <= CUT_REACH_M; d += 0.5) { const h = bd.terrainAt(e[0] + sx * d, e[1] + sz * d); if (h === null) break; hs.push(h); }
+        for (let d = 0.5; d <= CUT_REACH_M; d += 0.5) { const h = own(e[0] + sx * d, e[1] + sz * d); if (h === null) break; hs.push(h); }
         const rise = Math.max(-Infinity, ...hs) - y0;
         if (!(rise >= CUT_RISE_M)) { tops[side].push(null); continue; }
         const k = hs.findIndex(h => h >= y0 + CUT_TOP_FRACTION * rise), o = (k + 1) * 0.5;

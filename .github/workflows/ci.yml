@@ -100,6 +100,7 @@ jobs:
           test -s web/public/data/ga/timetable.json
           test -s web/public/data/scene/square-board/r16/context.json
           test -s web/public/data/scene/placeholder/board.bin.gz
+          test -s web/public/data/scene/square-board/north-corner/ground-patch-low.bin.gz
 
       # The runner has no GPU, and City in software rendering misses the browser tests' time limits
       # even on a fast desktop. They run in every local `pnpm test` on a machine with a GPU.

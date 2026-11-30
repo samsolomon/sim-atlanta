@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { GroundGrid } from './grid';
 import { boardCutYields, CUT_SITES, siteCutYields } from './bank-breaklines';
@@ -9,7 +9,9 @@ import { yieldPrint } from './ground-bake';
 
 // siteCutYields works only near its sites (boot cost): its yields must be the board's own, kept to
 // the sites, and the staged patches must still be the ones made for them.
-it('keeps the board-wide cut yields at each site, and the staged patches accept them', () => {
+// Staged by pnpm data (data:grade); skipped without them, as the other data tests are (CI requires them).
+const staged = Object.keys(CUT_SITES).every(a => ['low', 'high'].every(q => existsSync(new URL(`ground-patch-${q}.bin.gz`, patchDir(a)))));
+it.skipIf(!staged)('keeps the board-wide cut yields at each site, and the staged patches accept them', () => {
   for (const [area, sites] of Object.entries(CUT_SITES)) {
     const dir = patchDir(area);
     const m = JSON.parse(readFileSync(new URL('ground.json', dir), 'utf8'));
@@ -24,6 +26,6 @@ it('keeps the board-wide cut yields at each site, and the staged patches accept 
     expect(yields.length, area).toBe(kept.length);
     expect(yieldPrint(yields), area).toBe(yieldPrint(kept));
     for (const q of ['low', 'high'] as const)
-      expect(decodePatch(new Uint8Array(gunzipSync(readFileSync(new URL(`ground-patch-${q}.bin.gz`, dir)))), yields), `${area} ${q}`).not.toBeNull();
+      expect(decodePatch(new Uint8Array(gunzipSync(readFileSync(new URL(`ground-patch-${q}.bin.gz`, dir)))), yields), `${area} ${q}: staged patch is stale, run pnpm data:grade`).not.toBeNull();
   }
 }, 300_000);

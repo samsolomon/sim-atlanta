@@ -1,14 +1,16 @@
 import { bakeBytes, yieldPrint } from './ground-bake';
+import groundBakeCode from './bake-code';
 import type { GroundPatch, GroundYield, PatchCapture } from './surface-build';
 
 /**
  * Ground patch files (road kit 4): the faces a set of cut yields carves, clipped by `pnpm data:grade`
  * and taken as built by the browser (surface-build GroundPatch). One file per area and tier:
  *
- *   u32 header bytes, header JSON { version, yieldPrint, blocks: [k, print, corners][] },
+ *   u32 header bytes, header JSON { version, code, yieldPrint, blocks: [k, print, corners][] },
  *   i32 corners (all blocks in order), f32 xyz (new vertices), i32 node (lowered node or -1).
  *
- * A file whose print (patchPrint) differs from the yields the browser computed is not used at all; a block
+ * A file made by other terrain code (bake-code.ts), or whose print (patchPrint) differs from the yields
+ * the browser computed, is not used at all; a block
  * whose print differs is clipped there (surface-build blockPrint).
  */
 export const PATCH_VERSION = 2;
@@ -42,7 +44,7 @@ export function encodePatch(capture: PatchCapture, yields: readonly GroundYield[
     }
     blocks.push([k, print, cs.length]);
   }
-  const header = new TextEncoder().encode(JSON.stringify({ version: PATCH_VERSION, yieldPrint: patchPrint(yields), blocks }));
+  const header = new TextEncoder().encode(JSON.stringify({ version: PATCH_VERSION, code: groundBakeCode, yieldPrint: patchPrint(yields), blocks }));
   const pad = (4 - (header.length % 4)) % 4;
   const out = new Uint8Array(4 + header.length + pad + 4 * (corners.length + xyz.length + node.length));
   const dv = new DataView(out.buffer);
@@ -66,8 +68,9 @@ function decode(bytes: Uint8Array, yields: readonly GroundYield[]): GroundPatch 
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const hl = dv.getUint32(0, true);
   if (bytes.byteLength < 4 + hl) return null;
-  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + hl))) as { version: number; yieldPrint: number; blocks: [number, number, number][] };
-  if (header.version !== PATCH_VERSION || header.yieldPrint !== patchPrint(yields)) return null;
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + hl))) as { version: number; code: string; yieldPrint: number; blocks: [number, number, number][] };
+  // Made by other clipping code (the terrain module's fingerprint, as bakes carry): clipped here.
+  if (header.version !== PATCH_VERSION || header.code !== groundBakeCode || header.yieldPrint !== patchPrint(yields)) return null;
   const total = header.blocks.reduce((a, b) => a + b[2], 0);
   let at = 4 + hl;
   if ((bytes.byteLength - at - 4 * total) % 16 || bytes.byteLength - at < 4 * total) return null;
