@@ -268,6 +268,7 @@ export function* createNorthLineSteps(
   yield 'north line spans';
   area.group.add(spans.mesh, spans.lamps);
   let height = (line: Line, along: number) => profile.at(line, along);
+  const stationHeight = height;
   let tops: RailTops | undefined;
   function extend(addedRails: THREE.Mesh) {
     const continuation = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts.map(([x, z]): P2 => [x, z]) })), -6500);
@@ -302,6 +303,20 @@ export function* createNorthLineSteps(
       return s <= seam ? profile.at(lines[i], s) : extensions[i].at(s - seam);
     };
   }
+  /**
+   * Undo extend (streaming: R16 unmounted). The line runs as it did before R16 mounted: the
+   * station's tracks, paths and heights, clipped at the row edge again.
+   */
+  function retract() {
+    if (current === lines) return;
+    for (const line of current) planes.delete(line);
+    for (const line of lines) planes.get(line)![1].constant = 5700;
+    Object.assign(bounds, stationBounds);
+    paths = stationPaths;
+    current = lines;
+    height = stationHeight;
+    tops = undefined;
+  }
   const darkness = { value: 0 };
   const planes = new Map<Line, THREE.Plane[]>();
   let portalParts!: ReturnType<typeof portal>;
@@ -332,6 +347,7 @@ export function* createNorthLineSteps(
   const xs = lines.flatMap((l) => l.pts.map((p) => p[0])),
     zs = lines.flatMap((l) => l.pts.map((p) => p[1]));
   const bounds = { minX: Math.min(...xs) - 60, maxX: Math.max(...xs) + 60, minZ: Math.min(...zs), maxZ: Math.max(...zs) + 60 };
+  const stationBounds = { ...bounds };
   const update = (states: TrainState[], dark: number) => {
     darkness.value = dark;
     (spans.lamps.material as THREE.MeshLambertMaterial).emissiveIntensity = dark * 0.9;
@@ -438,6 +454,6 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { extend, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
+  const api = Object.assign(update, { extend, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

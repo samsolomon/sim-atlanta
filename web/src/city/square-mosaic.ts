@@ -4,6 +4,8 @@ import type { TerrainQuality } from '../terrain/surface';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
+/** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
+export { bounds as boardBounds };
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
  * stand farther back, so an ordinary visit leaves R16 unloaded until the camera comes in
@@ -137,6 +139,16 @@ export class SquareMosaic {
     this.patches.delete(id);
     area.dispose();
     return true;
+  }
+
+  /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
+  holds(id: Board) {
+    const b = bounds[id];
+    if (this.fullBoard && (id !== 'r16' || this.fullNorth)) return true;
+    const w = this.wanted;
+    if (w && inside(b, w.x, w.z, 100)) return true;
+    const s = this.seeking;
+    return !!s && inside(b, s.x, s.z, seekMarginM);
   }
 
   point(x: number, z: number) {
