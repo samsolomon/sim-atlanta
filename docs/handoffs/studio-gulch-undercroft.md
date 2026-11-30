@@ -28,23 +28,19 @@
   - Stills: `docs/log/undercroft/13`–`16`.
   - The test:perf A/B (base 9c5afec59 vs head 8592f0043), the ground audit, test and build are in
     the PR body.
-- **State (2026-11-30 09:40, local head 62ffa65a1, pushed 395df2d45):** not ready to merge.
-  - Pushed (CI green): the north mouth's west track gap. `sampleNow` (terrain/surface.ts, city-wide)
-    takes the nearest triangle within 1e-4 when a point falls in a float crack between clipped pieces.
-  - Committed, offline-verified, not yet rendered (merge-batches holds the lock until ~11:35):
-    - one corridor floor across a multi-track cut (the step beside the middle track jogged the
-      south switch's rails 0.16 m); High audit at that commit no worse than the last head;
-    - switch tracks at an NS mouth stand 15 mm apart (coincident sleepers flickered);
-    - the open track no longer doubles the recess track over the 3 m in front of each mouth;
-    - aprons read the cut ground (green at track-top height between the recess tracks);
-    - cut walls reach the headwalls, NS headwalls 4.5 m wider each side, the ground behind each NS
-      headwall filled to the deck (coordinator's faceted corner; the north notch).
-  - Next window: grade, bake, stills (Sam's cam and 150 m, day and night, both mouths; check the
-    rails for bumps), High audit, test, build; then push and report.
+- **State (2026-11-30 16:00, pushed d8e7a909b, code 301a08448):** not ready to merge.
+  - Done and rendered (stills `docs/log/undercroft/21-*`, `22-portal-south.jpg`): north mouth track gap;
+    one corridor floor across a multi-track cut; switch tracks 15 mm apart; no doubled track at the
+    headwall; aprons read the cut ground; ballast wall to wall across each NS approach; cut walls reach
+    the headwalls; NS headwall wings 6.5 m; the ground behind each NS headwall filled to the deck
+    (the north notch); the 1 m north recess keeps its floor at the bed.
+  - Checks at 301a08448: test 384 files and build green; High audit rail ballast 2 sites (9 at c3d963b50).
+  - Known: a few facets just beyond the south headwall's right wing; the -3.9/-1.3 slope west of the
+    south headwall is the lidar's real level change (asked the coordinator).
   - Still open: stadium-side creases, the service wall's corner column, High-audit street sites
     (-592,-173), the (-436,-79) wall-step exception, a perf rerun on the final head.
-  - Deploy: web rebuild plus `pnpm data:grade` and `pnpm data:bake` (the cut yields changed).
-- **Next:** the window above; then the stadium edge, NS freight from the plan.
+  - Deploy: web rebuild plus `pnpm data:grade` and `pnpm data:bake`.
+- **Next:** the stadium-side creases, then the rest of the list; NS freight from the plan.
 
 ## Rail viaduct over the Connector: PR #770
 
