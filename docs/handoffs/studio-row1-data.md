@@ -13,12 +13,16 @@ sources, hashes and excluded ids are in
 - OSM: road-kit's snapshot, taken unchanged from `samsolomon/i20-row1-ways` @ 472fde1ae
   (sha256 311e7405…). It reached main with #777.
 - Tests: `south-rows.test.ts`, `test_south_rows.py`, and `rebake_buildings.py --check`.
+- Crowns (not in `inputs.json`): `pipeline/prototypes/expanded-canopy/summerhill-north.json`, 1,022
+  (458 on Low), sha256 `57cf8d1c9d046e14…`.
 
 ## For the next owners
 
 **Streaming (increment 4)**
 - Staged at `data/scene/square-board/summerhill-north/{ground.json,ground.i16,context.json}`.
 - The row is not in `sections.ts`, `midtown-rows.json` or any bake. Register it there.
+- When you register it, delete the "is not registered with City yet" test in
+  `web/src/square-board/south-rows.test.ts`: it fails as soon as the row is in `bounds`.
 - The white masses and WPH2 deck section are yours. `board.bin.gz` is unchanged here.
 - Parent seam: `south-band`, z 1100.
 
