@@ -26,6 +26,12 @@ it.skipIf(!existsSync(file))('takes Sam\'s east sidewalk into the link deck as a
   expect(Math.max(...widths)).toBeLessThan(6);
   // Smooth: no step over 0.25 m between stations 2 m apart.
   for (let i = 1; i < widths.length; i++) expect(Math.abs(widths[i] - widths[i - 1])).toBeLessThan(0.25);
+  // A short sidewalk mid-deck (12 m of the same one) draws only along itself, not the whole deck.
+  const piece = { ...east, pts: [[255.92, -1490], [256.08, -1502]] } as TransportRun;
+  const short = ribbonSidewalks([piece], decks, r => (r.lanes * 3.55 + (r.link ? 1.4 : 3.6)) / 2).byRibbon.get(link)?.[0];
+  expect(short).toBeDefined();
+  expect(short!.at(0)).toBeNull();
+  expect(short!.at(link.line.length)).toBeNull();
   console.log('band', widths.map(w => w.toFixed(2)).filter((_, i) => i % 6 === 0).join(' '), 'absorbed', absorbed.size);
 });
 
@@ -60,5 +66,15 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     // Between the link's lanes and the sidewalk, where the band runs: no parapet.
     const between = linkWalls.filter(([x, z]) => z < -1470 && z > -1530 && x > walkX(z) - 2.5 && x < walkX(z) - 0.5);
     expect(between).toEqual([]);
+    // Its south end, where the link deck starts over the trench, stands on an abutment: concrete
+    // reaching from the band down toward the ground, east of the link's edge (no pier stands there).
+    let deepest = Infinity;
+    transport.group.traverse(o => {
+      const p = (o as { geometry?: { getAttribute(n: string): { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } | undefined } }).geometry?.getAttribute('position');
+      if (p) for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (x > 249 && x < 254 && z > -1569 && z < -1563) deepest = Math.min(deepest, p.getY(i)); }
+    });
+    const tread = ground.sampleScene(251.5, -1566);
+    expect(tread).not.toBeNull();
+    expect(deepest, 'an abutment under the band\'s south end').toBeLessThan(-26);
   } finally { transport.dispose(); ground.geometry.dispose(); }
 }, 120_000);
