@@ -18,31 +18,41 @@ def point(lon, lat):
 
 # The south band's archive, then row 1's (summerhill-north, z 1100..1500; I-20 row 1 road prep,
 # coordinator 2026-11-30). A way in both keeps one record: the API returns a way's every node.
-elements = []
-for name in ("south-band", "summerhill-north"):
-    with gzip.open(here.parent / f"square-board/source/{name}.json.gz") as src:
-        elements += json.load(src)["elements"]
-nodes = {e["id"]: point(e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
-roads = {e["id"]: e for e in elements if e["type"] == "way" and e.get("tags", {}).get("highway") in ("motorway", "motorway_link")}
+def load(*names):
+    elements = []
+    for name in names:
+        with gzip.open(here.parent / f"square-board/source/{name}.json.gz") as src:
+            elements += json.load(src)["elements"]
+    nodes = {e["id"]: point(e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
+    roads = {e["id"]: e for e in elements if e["type"] == "way" and e.get("tags", {}).get("highway") in ("motorway", "motorway_link")}
+    return nodes, {k: e for k, e in roads.items() if all(n in nodes for n in e["nodes"])}
 
-# I-20's mainline and the Downtown Connector south of the City square, then every ramp reachable
-# from them end to end (as extract-ways.py walks the Connector's): the interchange's ramps meet
-# the Connector first.
-selected = {k for k, e in roads.items() if e["tags"].get("name") == "Ralph David Abernathy Freeway"
-            or (e["tags"].get("name") == "Downtown Connector" and any(z > 1100 for _, z in (nodes[n] for n in e["nodes"])))}
-while True:
-    ends = {tuple(nodes[roads[k]["nodes"][i]]) for k in selected for i in (0, -1)}
-    ends |= {tuple(nodes[n]) for k in selected if roads[k]["tags"]["highway"] == "motorway" for n in roads[k]["nodes"]}
-    more = {k for k, e in roads.items() if e["tags"]["highway"] == "motorway_link"
-            and (tuple(nodes[e["nodes"][0]]) in ends or tuple(nodes[e["nodes"][-1]]) in ends)}
-    if more <= selected:
-        break
-    selected |= more
+# The first pass (the City square) walks the south band's archive alone, as it always has; row 1
+# adds its own archive.
+nodes, roads = load("south-band")
+square_roads = roads
 
-# And every motorway and link way that touches row 1 (south-band-plan.md counts 58), reachable or not:
-# an HOV ramp there (793956996 -> 39160317) leaves the network for a surface street.
-selected |= {k for k, e in roads.items() if all(n in nodes for n in e["nodes"])
-             and any(-1000 < x < 1800 and 1100 < z < 1500 for x, z in (nodes[n] for n in e["nodes"]))}
+def reachable(seeds):
+    """Every ramp reachable end to end from the seeds (as extract-ways.py walks the Connector's)."""
+    selected = set(seeds)
+    while True:
+        ends = {tuple(nodes[roads[k]["nodes"][i]]) for k in selected for i in (0, -1)}
+        ends |= {tuple(nodes[n]) for k in selected if roads[k]["tags"]["highway"] == "motorway" for n in roads[k]["nodes"]}
+        more = {k for k, e in roads.items() if e["tags"]["highway"] == "motorway_link"
+                and (tuple(nodes[e["nodes"][0]]) in ends or tuple(nodes[e["nodes"][-1]]) in ends)}
+        if more <= selected:
+            return selected
+        selected |= more
+
+touches = lambda k, z0, z1: any(-1000 < x < 1800 and z0 < z < z1 for x, z in (nodes[n] for n in roads[k]["nodes"]))
+# I-20's mainline and its ramps that reach the City square (the first pass).
+selected = {k for k in reachable(k for k, e in roads.items() if e["tags"].get("name") == "Ralph David Abernathy Freeway") if touches(k, 700, 1100)}
+nodes, roads = load("south-band", "summerhill-north")
+# Row 1's interchange: ramps that meet the Downtown Connector first, the Connector itself south of
+# the square, and every motorway and link way touching the row (south-band-plan.md counts 58), reachable
+# or not (an HOV ramp, 793956996 -> 39160317, leaves the network for a surface street).
+south = reachable(k for k, e in roads.items() if e["tags"].get("name") == "Downtown Connector" and any(z > 1100 for _, z in (nodes[n] for n in e["nodes"])))
+selected |= {k for k in south | set(roads) if touches(k, 1100, 1500)}
 
 # A TIGER-imported ramp at the west interchange carries tunnel=yes, layer=-1, but no structure
 # crosses it in OSM or the board's roads: open road, drawn and driven at grade.
@@ -53,10 +63,6 @@ ways = json.loads(out.read_text())
 added = 0
 for k in sorted(selected):
     if str(k) in ways:
-        continue
-    # Only ways that touch row 1 (z 1100..1500; ways wholly in today's square were recorded by the
-    # first pass of this script, from the south band alone): ramps wholly beyond wait for row 2.
-    if not any(-1000 < x < 1800 and 1100 < z < 1500 for x, z in (nodes[n] for n in roads[k]["nodes"])):
         continue
     tags = roads[k]["tags"]
     concealed = (tags.get("covered") == "yes" or tags.get("tunnel") in ("yes", "building_passage")) and k not in open_road
