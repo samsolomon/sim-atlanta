@@ -45,6 +45,19 @@ describe('applySkyLook', () => {
     expect(Math.abs(warmth(overcast.backdrop))).toBeLessThan(0.03);
   });
 
+  it('keeps a snow day pale, backdrop and haze alike', () => {
+    const { elevation, azimuth } = at('12:26');
+    const sky = (snow: number) => {
+      const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight();
+      const bg = new THREE.Color(), table = new THREE.MeshLambertMaterial();
+      applySkyLook({ sun, hemi, bg, table }, { cloud: 1, rain: 0, snow, fog: 0.4 }, elevation, azimuth);
+      return { bg, backdrop: table.emissive };
+    };
+    const dry = sky(0), snowing = sky(0.7);
+    expect(snowing.backdrop.g).toBeGreaterThan(dry.backdrop.g + 0.05);
+    expect(snowing.bg.getHexString()).toBe(snowing.backdrop.getHexString());
+  });
+
   it('warms the golden hours, mostly clear a step less than clear and overcast not at all', () => {
     for (const hm of ['07:54', '17:00']) {
       const clear = look(hm), mostly = look(hm, 0.41), overcast = look(hm, 1);

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { afterBlueHour, sm } from './twilight';
 
 const C = (x: string) => new THREE.Color(x);
-const AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff');
+const SNOW_SKY = C('#eef0f2'), AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff');
 
 /** Backdrop colour stops by sun elevation (degrees). `am`/`pm` differ only near the horizon. */
 type Stops = readonly (readonly [number, THREE.Color])[];
@@ -60,7 +60,9 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   const grey = Math.min(1, Math.max(Math.pow(w.cloud, 1.5), w.rain * 1.4, w.fog, w.snow));
   ramp(sky, Math.sin(sunAz * Math.PI / 180) > 0 ? CLEAR_AM : CLEAR_PM, sunElev)
     .lerp(ramp(dull, DULL, sunElev), grey)
-    .multiplyScalar(1 - 0.3 * Math.min(1, w.rain));
+    .multiplyScalar(1 - 0.3 * Math.min(1, w.rain))
+    // Snow pales the sky and the haze, as City's snow sky did before this backdrop.
+    .lerp(SNOW_SKY, 0.4 * Math.min(1, w.snow));
   // The table shows exactly this colour, whatever lights it: its lit colour gives way to emission.
   l.table.color.multiplyScalar(1 - on);
   l.table.emissive.copy(sky).multiplyScalar(on);
