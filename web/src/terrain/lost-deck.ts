@@ -56,12 +56,8 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
   const walls: CutWall[] = [];
   const tracks = rail.filter(r => r.kind === 'ground' && r.cls === 'standard_gauge' && !r.replaced && r.pts.length > 1);
   /** Whether another track runs within `reach` of a point (the wall belongs to the outer track). */
-  const otherTrack = (self: Run, x: number, z: number, reach: number) => tracks.some(r => r !== self && r.pts.some((p, i) => {
-    if (i === 0) return false;
-    const a = r.pts[i - 1], dx = p[0] - a[0], dz = p[1] - a[1], l2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
-    return Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z) < reach;
-  }));
+  const trackIndex = segmentIndex(tracks);
+  const otherTrack = (self: Run, x: number, z: number, reach: number) => trackIndex(x, z, reach, self);
   // The deck is read this far out from the wall (beyond the generator's 9 m rail band) and graded
   // flat over FLAT_M behind the coping.
   const DECK_AT = 5, FLAT_M = 15;
@@ -81,10 +77,12 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           const bp = ground(...p), bq = ground(...q);
           const sp = out(p, halfM + DECK_AT), sq = out(q, halfM + DECK_AT);
           const gp = ground(...sp), gq = ground(...sq);
-          // No other track anywhere under the wall or the flat deck behind it.
-          const clear = [halfM - 1, halfM + 4, halfM + 9, halfM + FLAT_M - 1].every(d => !otherTrack(r, ...out(p, d), halfM - 1.5) && !otherTrack(r, ...out(q, d), halfM - 1.5));
+          // Cheap tests first (most of the board's track has no raised deck beside it), then: no other
+          // track anywhere under the wall or the flat deck behind it, and no bridge.
           const strip: [number, number][] = [out(p, halfM), out(q, halfM), out(q, halfM + FLAT_M), out(p, halfM + FLAT_M)];
-          const deep = bp !== null && bq !== null && gp !== null && gq !== null && clear && !ringNear(strip, decks) && raised(...sp) && raised(...sq) && Math.min(gp - bp, gq - bq) > 3;
+          const deep = bp !== null && bq !== null && gp !== null && gq !== null && raised(...sp) && raised(...sq) && Math.min(gp - bp, gq - bq) > 3 &&
+            [halfM - 1, halfM + 4, halfM + 9, halfM + FLAT_M - 1].every(d => !otherTrack(r, ...out(p, d), halfM - 1.5) && !otherTrack(r, ...out(q, d), halfM - 1.5)) &&
+            !ringNear(strip, decks);
           if (!deep) { if (stretches[stretches.length - 1].length) stretches.push([]); continue; }
           stretches[stretches.length - 1].push({ p, q, bp: bp!, bq: bq!, top: (gp! + gq!) / 2, out });
         }
@@ -175,12 +173,32 @@ type Pt = readonly [number, number];
 /** Whether a point lies within `reachM` of any bridge (road or rail deck): no yield ring may raise
  * or cut the ground there, or it stands through the deck (audit, 2026-11-29). */
 export function nearDecks(runs: readonly Run[], reachM = 9) {
-  const segs: [number, number, number, number][] = [];
-  for (const r of runs) if (r.kind === 'bridge') for (let i = 1; i < r.pts.length; i++) segs.push([r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1]]);
-  return (x: number, z: number) => segs.some(([ax, az, bx, bz]) => {
-    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-    return Math.hypot(ax + t * dx - x, az + t * dz - z) < reachM;
-  });
+  const near = segmentIndex(runs.filter(r => r.kind === 'bridge'));
+  return (x: number, z: number) => near(x, z, reachM);
+}
+
+/** A 20 m grid of polyline segments: whether any lies within `reach` of a point (reach under 20 m). */
+function segmentIndex(runs: readonly Run[]) {
+  const CELL = 20, cells = new Map<number, [number, number, number, number, Run][]>();
+  const key = (i: number, j: number) => i * 100003 + j;
+  for (const r of runs) for (let k = 1; k < r.pts.length; k++) {
+    const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k];
+    const i0 = Math.floor(Math.min(ax, bx) / CELL), i1 = Math.floor(Math.max(ax, bx) / CELL);
+    const j0 = Math.floor(Math.min(az, bz) / CELL), j1 = Math.floor(Math.max(az, bz) / CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const c = cells.get(key(i, j)) ?? [];
+      c.push([ax, az, bx, bz, r]); cells.set(key(i, j), c);
+    }
+  }
+  return (x: number, z: number, reach: number, except?: Run) => {
+    const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const [ax, az, bx, bz, r] of cells.get(key(i + di, j + dj)) ?? []) {
+      if (r === except) continue;
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      if (Math.hypot(ax + t * dx - x, az + t * dz - z) < reach) return true;
+    }
+    return false;
+  };
 }
 /** Whether a ring comes near a deck: its centre, or any point every 2 m along its edges. */
 const ringNear = (ring: readonly (readonly [number, number])[], near: (x: number, z: number) => boolean) => {
