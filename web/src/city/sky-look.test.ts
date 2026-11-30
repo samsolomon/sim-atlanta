@@ -70,4 +70,11 @@ describe('applySkyLook', () => {
     expect(shader.uniforms.uLift.value).toBe(0);
     expect(shader.fragmentShader.match(/uniform float uLift/g)).toHaveLength(1);
   });
+
+  it('lifts saturation and mid contrast in the grade, both by uLift', () => {
+    // The shader can't run here, so hold its two additions to the colour, each zero when uLift is.
+    const glsl = gradeShader().fragmentShader;
+    expect(glsl).toContain('g += uLift * 0.12 * (g - vec3(dot(g, vec3(0.299, 0.587, 0.114))));');
+    expect(glsl).toContain('g += uLift * mid * ((g - 0.46) * 0.14 + 0.012);');
+  });
 });
