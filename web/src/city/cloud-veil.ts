@@ -1,8 +1,10 @@
+import type * as THREE from 'three';
+
 /**
- * City's weather ladder: clear brightest, overcast dimmest (Sam, 2026-11-30).
- *
- * `cloudVeil` is how much of the reported cloud cover City takes out of the daytime sun and its
- * colour. `overcastShare` is how much of full cloud's extra sky fill applies at a sun height.
+ * City's weather ladder: clear brightest, overcast dimmest (Sam, 2026-11-30). `applyCloud` puts the
+ * sky's cloud on City's lights. `cloudVeil` is how much of the reported cover it takes out of the
+ * daytime sun and its colour, and `overcastShare` how much of full cloud's extra sky fill applies at
+ * a sun height.
  *
  * Cloud cover is the share of sky with any cloud in it, not the share of sunlight lost: a
  * "mostly clear" 40% (often thin high cloud) still reads as a sunny day. Taken linearly, it cut that
@@ -28,4 +30,33 @@ export function cloudVeil(cloud: number, sunElev: number, rain: number, snow: nu
   const dry = 1 - sm(0, 0.4, Math.max(rain, snow));
   const daylight = sm(6, 18, sunElev) * dry * (1 - sm(0.35, 0.85, fog));
   return cloud * (1 - daylight * (1 - cloud));
+}
+
+export interface CloudLights { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; bg: THREE.Color }
+export interface CloudPalette {
+  greySun: THREE.Color; greySky: THREE.Color; greyBg: THREE.Color; greyBgNight: THREE.Color;
+  overcastSky: THREE.Color; overcastGround: THREE.Color; overcastHaze: THREE.Color;
+}
+
+/**
+ * Dim and grey this frame's clear-sky lights for the cloud overhead. `day` is City's 0..1 daylight.
+ * Returns how dry the sky is (0 in rain or snow), which City's low-sun colours also use.
+ */
+export function applyCloud(l: CloudLights, pal: CloudPalette, w: { cloud: number; rain: number; snow: number; fog: number }, sunElev: number, day: number): number {
+  const cl = w.cloud;
+  // What the cover takes from the sun and colour: less than linear in dry daylight.
+  const veil = cloudVeil(cl, sunElev, w.rain, w.snow, w.fog);
+  l.sun.intensity *= 1 - 0.85 * veil;
+  l.sun.color.lerp(pal.greySun, veil * 0.6);
+  l.hemi.color.lerp(pal.greySky, veil * 0.6 * day);
+  l.hemi.intensity += 0.25 * cl * day;
+  l.bg.lerp(day > 0.5 ? pal.greyBg : pal.greyBgNight, veil * 0.75);
+  // Dry cloud scatters daylight onto shaded walls and the ground. Keep the sun soft.
+  const dry = 1 - sm(0, 0.4, Math.max(w.rain, w.snow));
+  const diffuse = sm(0.55, 1, cl) * dry * (1 - sm(0.35, 0.85, w.fog)) * day * overcastShare(sunElev);
+  l.hemi.color.lerp(pal.overcastSky, diffuse);
+  l.hemi.groundColor.lerp(pal.overcastGround, diffuse);
+  l.hemi.intensity += 0.4 * diffuse;
+  l.bg.lerp(pal.overcastHaze, diffuse);
+  return dry;
 }
