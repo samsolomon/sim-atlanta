@@ -182,7 +182,7 @@ The rules give each area the **lowest tier it may take**:
 
    **The High heap guarantee needs D5.** Returning to BofA after a row 1 visit leaves the row
    visible (about 583 MB of 570, E), and without D5 nothing may free it. So until Sam decides D5,
-   1b logs the over-budget state, and default-on (3) for row 1 waits on D5.
+   1b logs the over-budget state. Sam approved D5 on 2026-11-29, so the in-view unmount closes this gap.
 
    **Measuring the budget in a session.** `heapAfterGcMB` exists only in `perf-run.mjs`, which
    forces a GC over CDP. In a session, the trigger uses an estimate: the live `geometryMB` and
@@ -388,8 +388,14 @@ None of these block increments 1a to 4. They decide how far streaming takes City
   landmarks) and which stay white, within the budget? Recommendation: nearest the target first.
 - **D2 and D3 gate the east strip and beyond, not row 1** (coordinator, 2026-11-29). They are a
   future art decision: a closer far switch with a coloured far form for big boards.
-- **Coordinator defaults (2026-11-29):** D1 not by default; D4 counts as "far first, detail
-  streams in"; D5 goes to Sam with the recommendation below, and 1b builds it behind a flag.
+- **Decided (Sam, 2026-11-29):**
+  - **D5 yes.** White-floor boards that are unwanted, more than 5 km from the camera and over
+    budget may dissolve to white in view, with the 1 s dissolve (the reveal in reverse). This
+    unblocks default-on for row 1 once the rest passes.
+  - **D1:** areas behind the camera are not demoted by default. They are demoted only under
+    budget pressure, and only after the blink harness has measured it.
+  - **D4:** refilling from far after a zoom-out counts as "far first, detail streams in", with
+    the prefetch margin, and the harness reports the refill time.
 - **D4. Zooming out from a close view under budget pressure.** Areas demoted at the close view
   refill from far over a few seconds on a phone. Is that "far first, detail streams in", or a
   visible change? The prefetch margin (rule 4) shortens it, and the harness reports it.
