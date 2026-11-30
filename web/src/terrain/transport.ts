@@ -1099,7 +1099,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       run_.pts.push(b); run_.others.push(otherB);
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
-      paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null) {
+      paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
+      // A capped strip's first and last sections, for its end walls.
+      let firstSection: number[][] | null = null, lastSection: number[][] | null = null, secondSection: number[][] | null = null, beforeLast: number[][] | null = null;
       const offsets = [left, right];
       const ends = bridge ? [0, line.length].map(s => {
         return offsets.map(off => {
@@ -1251,8 +1253,29 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             structures.quad(da, dd, dc, db, PAL.concreteDark);
           }
         }
+        if (capEnds && section.length === 2) {
+          if (firstSection && !secondSection) secondSection = section;
+          firstSection ??= section; beforeLast = lastSection; lastSection = section;
+        }
         prev = section;
         lastS = s;
+      }
+      // An abutment at each end of a capped strip (a sidewalk band): its end stands on the ground, a
+      // concrete wall from the tread down to the terrain, never floating (Sam, #776).
+      // A block ABUTMENT_M deep into the band, faced on every side.
+      const ABUTMENT_M = .8;
+      if (capEnds) for (const [end, next] of [[firstSection, secondSection], [lastSection, beforeLast]] as const) {
+        if (!end || !next) continue;
+        const [a, b] = end, ga = terrainGround(a[0], a[2]), gb = terrainGround(b[0], b[2]);
+        if (ga === null || gb === null || Math.max(a[1] - ga, b[1] - gb) < .3) continue;
+        const into = (p: number[], q: number[]) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = Math.min(1, ABUTMENT_M / l); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]; };
+        const c = into(a, next[0]), d = into(b, next[1]);
+        const foot = (p: number[]) => [p[0], (terrainGround(p[0], p[2]) ?? Math.min(ga, gb)) - .2, p[2]];
+        const [fa, fb, fc, fd] = [foot(a), foot(b), foot(c), foot(d)];
+        structures.quad(a, b, fb, fa, PAL.concrete);
+        structures.quad(d, c, fc, fd, PAL.concrete);
+        structures.quad(b, d, fd, fb, PAL.concrete);
+        structures.quad(c, a, fa, fc, PAL.concrete);
       }
       flushWall(0);
       flushWall(1);
@@ -1324,8 +1347,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const w = walk.at(rs(st));
           return w === null ? null : walk.side > 0 ? [edge + w, edge] : [edge, edge - w];
         };
-        if (walk.side > 0) strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, undefined, undefined, offsetsAt);
-        else strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, undefined, undefined, offsetsAt);
+        if (walk.side > 0) strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, undefined, undefined, offsetsAt, true);
+        else strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, undefined, undefined, offsetsAt, true);
       }
       // A deck over the Leonard Tate opening (sweet-auburn-transport.ts) can sit on
       // the misclassified freeway roof the board keeps beside the street. Lower the

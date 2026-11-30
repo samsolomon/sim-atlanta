@@ -82,8 +82,10 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
       .map(h => ({ s: h.s, w: Math.max(BAND_MIN_M, h.out + BEYOND_CENTRE_M) })).sort((a, b) => a.s - b.s);
     const smooth = pts.map((p, i) => { const near = pts.slice(Math.max(0, i - SMOOTH), i + SMOOTH + 1); return { s: p.s, w: near.reduce((a, q) => a + q.w, 0) / near.length }; });
     const s0 = smooth[0].s, s1 = smooth[smooth.length - 1].s;
+    // The band runs the deck's whole length, to where it lands (on grade, or on the next deck), not
+    // only along the mapped sidewalk: ended over the trench it floated (Sam, #776). Beyond the
+    // sidewalk it keeps its end width.
     const at = (s: number) => {
-      if (s < s0 - STEP_M || s > s1 + STEP_M) return null;
       if (s <= s0) return smooth[0].w;
       if (s >= s1) return smooth[smooth.length - 1].w;
       let i = 1;
