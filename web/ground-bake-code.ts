@@ -13,7 +13,9 @@ const repo = join(import.meta.dirname, '..');
 /** Sources on the bake path: the whole terrain module (surface, tessellation, yields, normals,
  * the bake itself), the grading and landing it imports from the pipeline, the underpass floor
  * patches, and the Brookwood grid. Tests are left out. */
-const ROOTS = ['web/src/terrain', 'pipeline/prototypes/highway-four-ground', 'pipeline/prototypes/connector-footprint/underpass-floors.json', 'web/src/city/brookwood.ts'];
+export const ROOTS = ['web/src/terrain', 'pipeline/prototypes/highway-four-ground', 'pipeline/prototypes/connector-footprint/underpass-floors.json',
+  // The corridor's ways (connector-corridor.ts imports them): a ways-only change moves decks and carves.
+  'pipeline/prototypes/connector-footprint/ways.json', 'web/src/city/brookwood.ts'];
 
 function files(path: string): string[] {
   const full = join(repo, path);
