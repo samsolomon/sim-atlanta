@@ -94,6 +94,12 @@ def bounds_hold(name, x, z):
     return x0 <= x <= x1 and z0 <= z <= z1
 
 
+def heights_note(heights):
+    """The context's attribution of its estimated heights."""
+    return (f"Overture Maps {heights['release']} (USGS lidar and Microsoft ML Buildings estimates) "
+            "where OSM maps no height or levels; inferred.")
+
+
 def record(name, out, raw, context, heights):
     """The row's acceptance record (docs/expansion-checklist.md): inputs, counts and the hashes of
     the files as written in `out`."""
@@ -147,8 +153,7 @@ def bake_patch(tile, name, north_tile=None):
                        attribution="© OpenStreetMap contributors", sha256=hashlib.sha256(raw).hexdigest(),
                        url="https://api.openstreetmap.org/api/0.6/map.json?bbox="+bbox(name)))
     if heights:
-        context["source"]["heights"] = (f"Overture Maps {heights['release']} (USGS lidar and Microsoft ML Buildings "
-                                        "estimates) where OSM maps no height or levels; inferred.")
+        context["source"]["heights"] = heights_note(heights)
     if name == "south-band" or name in SOUTH_ROWS:
         context["terrainTransport"] = dict(version=1, roads=[], rail=south_freight(raw, manifest["bounds"]))
     (out / "context.json").write_text(json.dumps(context, separators=(",", ":"))+"\n")

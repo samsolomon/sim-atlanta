@@ -35,6 +35,15 @@ sources, hashes and excluded ids are in
 
 ## Look at these when the row first draws
 
+From the second Codex review (plausible; need the row wired to see):
+
+- `osm:way:271168933` is split at z 1100 and its halves' footprint minima differ by about 2.4 m, so
+  the two roofs may step. Camera `-972,1100,0,60,180`.
+- South-band's published crown at (1590.5, 1098.5), radius 7.5 m, may reach into the row's house
+  `osm:way:271020500`. Published crowns weren't moved. Camera `1594,1105,180,60,180`.
+
+Others:
+
 - 17 buildings across z 1100 draw at City's default height on both sides. Giving them estimates
   means changing south-band's context, which changes today's board.
 - GSU Convocation Center: 9.2 m, a Microsoft ML estimate. It is an arena, so likely low.

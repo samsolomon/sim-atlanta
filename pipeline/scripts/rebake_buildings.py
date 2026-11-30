@@ -1,7 +1,7 @@
 """Re-extract the building lists of every OSM board in the rectangle from its archived map.
 
 Only `buildings` is rewritten; terrain, roads, ground cover and sources are left as
-committed. A south row's `inputs.json` is refreshed with it. Run after changing `king_memorial_context.extract_context`:
+committed. A south row's height attribution and `inputs.json` are refreshed with them. Run after changing `king_memorial_context.extract_context`:
 
     .venv/bin/python pipeline/scripts/rebake_buildings.py [--check]
 
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from king_memorial_context import extract_context
-from square_board import SOUTH_ROWS, record, row_buildings
+from square_board import SOUTH_ROWS, heights_note, record, row_buildings
 from vignette import MIDTOWN_ROWS, ROOT
 
 PROTO = Path(ROOT) / "pipeline/prototypes"
@@ -37,6 +37,7 @@ def rebake(check=False):
         context["buildings"], _, _ = extract_context(raw, context["bounds"], **kwargs)
         if name in SOUTH_ROWS:
             context["buildings"], heights = row_buildings(name, context["buildings"])
+            context["source"]["heights"] = heights_note(heights)
         out = json.dumps(context, separators=(",", ":")) + "\n"
         stale = out != text
         if stale and not check:
