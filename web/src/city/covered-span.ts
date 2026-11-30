@@ -85,6 +85,9 @@ const SIDE_M = 1.5;
 /** Recess behind each portal face, where the track and train are still seen. */
 export const RECESS_M = 8;
 const HEADWALL_M = 1.4;
+/** An NS portal's headwall reaches past the cut walls beside its outer tracks (6.5 m out), so no notch
+ * opens between its end and theirs; the ground behind it is filled level with the deck over it. */
+const NS_WING_M = 4.5, NS_FILL_M = 7;
 
 const DARK = '#2b2926';
 const BLACK = '#0d0c0b';
@@ -399,10 +402,10 @@ function facing(b: Builder, dir: 1 | -1, p: number[], q: number[], r: number[], 
 }
 
 /** One portal: headwall round the opening, then the recess the track runs into. */
-function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => number | null) {
+function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => number | null, wing = HEADWALL_M) {
   const nx = -p.dz, nz = p.dx; // left of the heading into the lid
   const at = (along: number, across: number, y: number) => [p.x + p.dx * along + nx * across, y, p.z + p.dz * along + nz * across];
-  const top = p.bed + CLEARANCE_M, wall = p.half + HEADWALL_M;
+  const top = p.bed + CLEARANCE_M, wall = p.half + wing;
   // The headwall rises to the deck over the opening, or to the ground behind it where that is higher.
   let crown = top + DECK_M;
   for (const across of [-wall, 0, wall]) {
@@ -436,7 +439,7 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
   const before = b.pos.length / 9;
   const STEP = low ? 8 : 4;
   for (const plan of plans) {
-    for (const p of plan.portals) { drawPortal(b, p, terrain); stats.portals++; }
+    for (const p of plan.portals) { drawPortal(b, p, terrain, plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
     const axis = plan.axis, len = axis.length, half = plan.half + HEADWALL_M;
     const deck = (s: number) => soffitAt(plan, s) + DECK_M;
     // The lid is needed wherever nothing drawn already covers the track: no building over it and
@@ -509,6 +512,12 @@ export function buildingCover(buildings: readonly { rings: P2[][] }[]) {
   return (x: number, z: number) => boxes.some(o => x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && pointInRing(x, z, o.r));
 }
 
+/** Whether a point lies within `reachM` of an NS portal's mouth (under the lost deck). */
+export function nearNsMouth(plans: readonly CoveredPlan[], reachM = 25) {
+  const mouths = plans.filter(p => p.spec.lid === false).flatMap(p => p.portals);
+  return (x: number, z: number) => mouths.some(p => Math.hypot(x - p.x, z - p.z) < reachM + p.half);
+}
+
 /** How far out an NS portal's apron reaches, and how much of it stays flat at the bed. */
 const APRON_M = 8, APRON_FLAT_M = 3;
 
@@ -520,7 +529,7 @@ const APRON_M = 8, APRON_FLAT_M = 3;
  * track runs on one level straight into the recess.
  */
 export function portalApronYields(plans: readonly CoveredPlan[], height?: Height) {
-  const out: { ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
+  const out: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
   for (const plan of plans) {
     if (plan.spec.lid !== false) continue;
     for (const p of plan.portals) {
@@ -538,6 +547,17 @@ export function portalApronYields(plans: readonly CoveredPlan[], height?: Height
       }
       const bed = floor - 0.15;
       out.push({ ring: [at(0.5, -w), at(0.5, w), at(-APRON_FLAT_M, w), at(-APRON_FLAT_M, -w)], floor: () => bed });
+      // Behind the headwall, beside the opening and over it, the ground is the deck's: read NS_FILL_M
+      // further in. It sloped from the plaza down to the cut floor at the wall's end: a notch 7 m deep
+      // beside the headwall (coordinator, 2026-11-30: 'one flat deck').
+      if (height) {
+        const wide = p.half + NS_WING_M + 2;
+        out.push({ grade: true, ring: [at(0.7, -wide), at(0.7, wide), at(NS_FILL_M, wide), at(NS_FILL_M, -wide)], floor: (x, z, orig) => {
+          const d = (x - p.x) * p.dx + (z - p.z) * p.dz, k = NS_FILL_M + 1 - d;
+          const y = height(x + p.dx * k, z + p.dz * k);
+          return y !== null && Number.isFinite(y) ? y : orig ?? bed;
+        } });
+      }
       out.push({
         ring: [at(-APRON_FLAT_M, -w), at(-APRON_FLAT_M, w), at(-APRON_M, w), at(-APRON_M, -w)],
         floor: (x, z, orig) => {

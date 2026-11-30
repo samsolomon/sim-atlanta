@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
 import { deckCutWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
 import { prepareEastCut } from './east-cut';
@@ -67,8 +68,9 @@ describe('lost-deck ground under the decks City draws', () => {
     const ground = (x: number, z: number) => { const y = grid.sample(x, z); return y === null ? null : y - zero; };
     const raised = lostDeckNodeSet(m);
     const decks = nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]);
-    const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, decks);
     const edge = lostDeckWalls(m, undefined, decks);
+    const mouth = nearNsMouth(coveredPlans(mouthHeight(grid), city.terrainTransport.rail));
+    const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail], 9, (x, z) => !mouth(x, z)));
     const plain = { ...city, buildings: [], roads: [], rail: [] };
     const area = createDowntownTerrain(grid, plain, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields] });
     // The same terrain without the wall yields: what they changed is the difference.

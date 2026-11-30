@@ -6,7 +6,7 @@ import { GroundGrid } from '../terrain/grid';
 import { cutGround, deckCutWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
-import { coveredPlans, fitRecesses, mouthHeight, portalApronYields, withCoveredRail } from './covered-span';
+import { coveredPlans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { withoutTram } from './streetcar';
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
@@ -26,9 +26,10 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
   const ground = (x: number, z: number) => { const y = grid.sample(x, z); return y === null ? null : y - zero; };
   const raised = lostDeckNodeSet(m);
   const decks = nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]);
-  const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, decks);
   const edge = lostDeckWalls(m, undefined, decks);
   const spanPlans = coveredPlans(mouthHeight(grid), city.terrainTransport.rail);
+  const mouth = nearNsMouth(spanPlans);
+  const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail], 9, (x, z) => !mouth(x, z)));
   const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields, ...portalApronYields(spanPlans, cutGround(ground, cut.yields))] });
   const surface = withoutTram({ ...city, buildings: [], roads: [] });
   const plans = coveredPlans(mouthHeight(grid, area.groundAt), surface.terrainTransport!.rail);
@@ -100,6 +101,22 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
     if (g !== null && g > p.bed + 0.05) proud.push(`(${x.toFixed(1)},${z.toFixed(1)}) +${(g - p.bed).toFixed(2)}`);
   }
   expect(proud).toEqual([]);
+  // The deck beside and behind each NS headwall is flat: the west cut wall stopped 3.4 m short of the
+  // south headwall (a footbridge's reach) over a pit to -13.2, and the ground behind the headwall
+  // sloped down into the cut beside it (coordinator, 2026-11-30: 'one flat deck').
+  const south = ns.portals.reduce((a, q) => (q.z > a.z ? q : a));
+  const pit: string[] = [];
+  for (let z = south.z + 1; z <= south.z + 4; z += 0.5) for (let x = -583; x <= -579; x += 0.5) {
+    const g = area.groundAt(x, z);
+    if (g !== null && g < -4.5) pit.push(`(${x},${z.toFixed(1)}) ${g.toFixed(1)}`);
+  }
+  expect(pit).toEqual([]);
+  const notch: string[] = [];
+  for (const p of ns.portals) for (let c = -(p.half + 4); c <= p.half + 4; c += 1) for (const d of [1.5, 3]) {
+    const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c, g = area.groundAt(x, z), deck = area.groundAt(x + p.dx * 4, z + p.dz * 4);
+    if (g !== null && deck !== null && Math.abs(g - deck) > 0.5) notch.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(g - deck).toFixed(1)}`);
+  }
+  expect(notch).toEqual([]);
   expect(samples).toBeGreaterThan(20);
   expect(bad).toEqual([]);
 }, 180_000);

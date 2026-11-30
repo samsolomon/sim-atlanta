@@ -130,7 +130,14 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           const np = normalAt(s / len), nq = normalAt(e / len);
           const op = (d: number): [number, number] => [p[0] + np[0] * d, p[1] + np[1] * d];
           const oq = (d: number): [number, number] => [q[0] + nq[0] * d, q[1] + nq[1] * d];
-          const bp = ground(...p), bq = ground(...q);
+          // The bed under the piece: the lowest ground along it, not only at its ends. A piece ending at
+          // a portal mouth read the plaza deck over the mouth as its bed and failed the 3 m test, so the
+          // wall stopped 3.4 m short of the headwall over a pit (coordinator, 2026-11-30).
+          let bp = ground(...p), bq = ground(...q);
+          if (bp !== null && bq !== null) for (let t = 1; t < e - s; t += 1) {
+            const h = ground(ax + dx * (s + t), az + dz * (s + t));
+            if (h !== null && h < Math.max(bp, bq)) { if (bp > bq) bp = h; else bq = h; }
+          }
           const sp = out(p, halfM + DECK_AT), sq = out(q, halfM + DECK_AT);
           const gp = ground(...sp), gq = ground(...sq);
           // Cheap tests first (most of the board's track has no raised deck beside it), then: no other
@@ -344,9 +351,14 @@ type Pt = readonly [number, number];
 
 /** Whether a point lies within `reachM` of any bridge (road or rail deck): no yield ring may raise
  * or cut the ground there, or it stands through the deck (audit, 2026-11-29). */
-export function nearDecks(runs: readonly Run[], reachM = 9) {
-  const near = segmentIndex(runs.filter(r => r.kind === 'bridge'));
-  return (x: number, z: number) => near(x, z, reachM);
+export function nearDecks(runs: readonly Run[], reachM = 9, walkHere: (x: number, z: number) => boolean = () => true) {
+  // A footbridge counts except where `walkHere` says not: over the plaza 6 m north of the south NS
+  // mouth, its 9 m reach stopped the west cut wall 3.4 m short of the headwall, over a pit
+  // (coordinator, 2026-11-30). Elsewhere a shorter reach let a cut wall's blend over an edge wall.
+  const walk = (r: Run) => ['footway', 'pedestrian', 'path', 'cycleway', 'steps'].includes(r.cls);
+  const near = segmentIndex(runs.filter(r => r.kind === 'bridge' && !walk(r)));
+  const nearWalk = segmentIndex(runs.filter(r => r.kind === 'bridge' && walk(r)));
+  return (x: number, z: number) => near(x, z, reachM) || (nearWalk(x, z, reachM) && walkHere(x, z));
 }
 
 /** A 20 m grid of polyline segments: whether any lies within `reach` of a point (reach under 20 m). */

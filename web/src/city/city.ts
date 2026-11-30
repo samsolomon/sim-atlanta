@@ -63,7 +63,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
-import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, portalApronYields, withCoveredRail } from './covered-span';
+import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -809,11 +809,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // Rail cuts through the raised precinct get straight walls (terrain/lost-deck.ts).
         const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
         // No wall yield may raise or cut the ground under a bridge.
-        const decks = nearDecks([...(vd.terrainTransport?.roads ?? []), ...(vd.terrainTransport?.rail ?? [])]);
-        cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
-          (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)), 6.5, 4, decks);
+        const runs = [...(vd.terrainTransport?.roads ?? []), ...(vd.terrainTransport?.rail ?? [])];
+        const decks = nearDecks(runs);
         // The deck's retaining walls where its edge is sheer (terrain/lost-deck.ts), drawn like the cut walls.
         const edgeWalls = lostDeckWalls(ground.manifest, undefined, decks);
+        // Footbridges over the plaza at an NS mouth don't stop its cut wall short of the headwall.
+        const mouth = nearNsMouth(spanPlans);
+        cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
+          (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)), 6.5, 4, nearDecks(runs, 9, (x, z) => !mouth(x, z)));
         cutWalls = { yields: [...cutWalls.yields, ...edgeWalls.yields], walls: [...cutWalls.walls, ...edgeWalls.walls] };
         // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape;
         // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
