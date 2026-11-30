@@ -1,0 +1,25 @@
+# Studio weather light handoff (2026-11-30)
+
+Owner: the lighting agent on the Mac Studio (worktree `weather-light`). Coordinator: the Air City-view
+Claude. Two PRs for release 26; neither merges until the coordinator has seen the sheets and says go.
+
+- `samsolomon/weather-light` (this PR): the look. `web/src/city/cloud-veil.ts`, `sky-look.ts`,
+  `twilight.ts`, and `uLift` in `web/src/vignette/grade.ts`.
+- `samsolomon/shadow-edge`: the shadow edge fade and reach. The coordinator runs the A16 for it.
+- Both append to `docs/build-log.md`: whichever merges second resolves that.
+
+## Next
+
+1. Coordinator: show Sam the golden-hour cells, then give the go.
+2. Open for Sam: noon at the Centennial opener (overcast brightest), and the faint warm sun from 3°
+   below the horizon before sunrise.
+3. Not started: shadow reach on Low; a distance haze and a stronger key were studied and left out.
+
+## State
+
+- Study code (never merge): local branch `study/light-levers`.
+- Study sheets: branch `study/weather-light-sheets` on GitHub (public repo, about 60 MB of images).
+  Delete it once Sam has finished with the sheets.
+- Capture and sheet scripts lived in the session scratchpad and are not kept.
+- Data came from the `heap-765` worktree's staged `web/public/data`, plus `pnpm data:bake`.
+- Web only: no `pnpm data`; a release needs a `web/dist` rebuild.
