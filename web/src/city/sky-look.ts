@@ -50,12 +50,12 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   const amber = on * (1 - sm(4, 18, sunElev)) * open;
   l.sun.color.lerp(AMBER, 0.385 * amber);
   l.sun.intensity += 0.77 * amber * sm(-3, 1, sunElev);
-  l.hemi.color.lerp(WARM_SKY, 0.245 * amber);
-  l.hemi.groundColor.lerp(WARM_GROUND, 0.245 * amber);
+  l.hemi.color.lerp(WARM_SKY, 0.32 * amber);
+  l.hemi.groundColor.lerp(WARM_GROUND, 0.32 * amber);
   l.hemi.intensity += 0.35 * amber;
   // Then a cooler sky fill, so shaded sides stand against the warm key. Only while the sun is low:
   // noon keeps its brightness.
-  l.hemi.color.lerp(COOL_FILL, 0.25 * on * (1 - sm(6, 20, sunElev)) * open);
+  l.hemi.color.lerp(COOL_FILL, 0.15 * on * (1 - sm(6, 20, sunElev)) * open);
   // The backdrop: pale to saturated blue by sun height, rose or amber by the horizon, grey with cloud.
   const grey = Math.min(1, Math.max(Math.pow(w.cloud, 1.5), w.rain * 1.4, w.fog, w.snow));
   ramp(sky, Math.sin(sunAz * Math.PI / 180) > 0 ? CLEAR_AM : CLEAR_PM, sunElev)
