@@ -32,6 +32,9 @@ export function installShadowEdgeFade(): void {
 /** Half-widths, metres. */
 export const LOW_REACH_M = 520, NEAR_REACH_M = 700;
 const WIDE_REACH_M = 1500;
+/** The sun elevation (degrees) below which City's sun casts nothing: its amber twilight light starts
+ * here, so the box must not shrink sooner or a lit view would snap. */
+const SUN_OUT_DEG = -3;
 /** The orbit distances (m) at which High's shadows start to reach farther and reach farthest. */
 const NEAR_ORBIT_M = 1400, WIDE_ORBIT_M = 3000;
 /** The drawn box changes in steps, since each change redraws the shadow map and resizes its texels. */
@@ -44,7 +47,7 @@ const STEP_M = 200, SLACK_M = 50;
  */
 export function shadowReach(orbitM: number, sunElev: number, low: boolean): number {
   if (low) return LOW_REACH_M;
-  if (sunElev <= -1) return NEAR_REACH_M;
+  if (sunElev <= SUN_OUT_DEG) return NEAR_REACH_M;
   const grow = Math.min(1, Math.max(0, (orbitM - NEAR_ORBIT_M) / (WIDE_ORBIT_M - NEAR_ORBIT_M)));
   return NEAR_REACH_M + (WIDE_REACH_M - NEAR_REACH_M) * grow;
 }

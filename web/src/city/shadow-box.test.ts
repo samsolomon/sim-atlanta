@@ -40,8 +40,10 @@ describe('shadowReach', () => {
     }
   });
 
-  it('stays small with the sun down', () => {
-    for (const el of [-1, -30]) expect(shadowReach(8000, el, false)).toBe(700);
+  it('stays small with the sun out, and not before', () => {
+    for (const el of [-3, -30]) expect(shadowReach(8000, el, false)).toBe(700);
+    // City's twilight sun still casts light down to -3 degrees.
+    for (const el of [-2.9, -1, 0]) expect(shadowReach(8000, el, false)).toBe(1500);
   });
 });
 
