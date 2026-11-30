@@ -180,6 +180,23 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
   return { yields, walls };
 }
 
+/** Wall runs that meet end to end (the contour split them) joined into one, so their corner is
+ * mitred like any other and no column of ground stands in it. */
+function joinWallRuns(runs: readonly WallVertex[][]): WallVertex[][] {
+  const out = runs.map(r => [...r]);
+  const near = (a: WallVertex, b: WallVertex) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5;
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < out.length && !merged; i++) for (let j = 0; j < out.length && !merged; j++) {
+      if (i === j) continue;
+      const a = out[i], b = out[j];
+      if (near(a[a.length - 1], b[0])) { out[i] = [...a, ...b.slice(1)]; out.splice(j, 1); merged = true; }
+      else if (near(a[a.length - 1], b[b.length - 1])) { out[i] = [...a, ...[...b].reverse().slice(1)]; out.splice(j, 1); merged = true; }
+    }
+  }
+  return out;
+}
+
 /** Whether the fixture was made for this grid (it is applied, and its walls stand). */
 export const lostDeckApplies = (manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK) =>
   deck.gridSha256 === manifest.sha256 && deck.stepM === manifest.stepM;
@@ -209,7 +226,7 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
   const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
   const walls: CutWall[] = [];
   if (!lostDeckApplies(manifest, deck)) return { yields, walls };
-  for (const run of deck.walls ?? []) {
+  for (const run of joinWallRuns(deck.walls ?? [])) {
     // Mitred offsets: neighbouring pieces share their edges exactly, so no wedge of ground is left
     // standing at a joint (a spike in front of the wall).
     const n = run.length;
