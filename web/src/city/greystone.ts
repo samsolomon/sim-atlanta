@@ -175,11 +175,7 @@ export function createGreystone(buildings: VBuilding[], site: VBuilding, _base: 
   // aerial and the photo across the lake show; they belong to the site, up to about 47 m out.
   group.userData.footprint = { maxProjection: 48 };
   const make = (b: Builder, material: THREE.MeshLambertMaterial) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, material);
+    const mesh = new THREE.Mesh(b.geometry(), material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
@@ -195,7 +191,7 @@ export function createGreystone(buildings: VBuilding[], site: VBuilding, _base: 
     group,
     /** Warm pools on the deck under each twin-globe post, for the row's night light map. */
     pools: lamps.map(at => ({ at, r: 6 })),
-    triangles: (stone.pos.length + glow.pos.length + lit.pos.length) / 9,
+    triangles: (stone.vertices + glow.vertices + lit.vertices) / 3,
     setNight(night: number) {
       lampMaterial.emissiveIntensity = night * 3;
       // Lit openings under the eaves: warm, but dimmer than the globes.

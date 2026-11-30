@@ -1,4 +1,4 @@
-import { siteCutYields } from '../terrain/bank-breaklines';
+import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { neighborhoodTrees, type NeighborhoodCanopy } from './neighborhood-trees';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
@@ -46,7 +46,7 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
     asset('ground.json').then(r => r.json() as Promise<GroundManifest>),
     asset('ground.i16').then(r => r.arrayBuffer()),
     asset('context.json').then(r => r.json() as Promise<TerrainCity & NeighborhoodCanopy>),
-    readGroundPatch(base + '/scene/sweet-auburn', quality, signal),
+    CUT_SITES['sweet-auburn'] ? readGroundPatch(base + '/scene/sweet-auburn', quality, signal) : null,
   ]);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   signal.throwIfAborted();

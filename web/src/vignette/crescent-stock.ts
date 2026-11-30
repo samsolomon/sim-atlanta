@@ -326,7 +326,7 @@ export function finishStockGeometry(b: Builder, windows: Builder, lamps: Builder
   b.pos.push(...windows.pos, ...lamps.pos);
   b.col.push(...windows.col, ...lamps.col);
   const g = b.geometry();
-  const glow = new Float32Array(b.col.length / 3);
+  const glow = new Float32Array(b.vertices);
   glow.fill(1, baseCount, baseCount + windowCount);
   glow.fill(2, baseCount + windowCount);
   g.setAttribute('stockLight', new THREE.BufferAttribute(glow, 1));

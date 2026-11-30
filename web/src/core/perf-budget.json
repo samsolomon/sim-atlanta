@@ -1,6 +1,7 @@
 {
   "_doc": "City budgets per tier, checked by `pnpm test:perf` (scripts/perf-budget.mjs) on the default open view at 2026-11-20 14:00 with all 12 areas mounted; `high-night` repeats high at 22:00, where lit windows and lamps add draws and programs (calls ratcheted 630 -> 535 on 2026-11-27, when landmark lit panes moved into the wall draw: 629 -> 486; docs/facade-night.md). `ceiling` fails the check (regression guard, set ~10% over the 2026-11-23 measurement on main). `target` is the goal and is reported, not enforced, until a cut reaches it; then move the ceiling down. Counts and memory come from a headless Studio run and match the device; fps and A16 ready time come only from the A16 runs in docs/perf.md. Studio readyMs swings 2-4x with shader-cache state and machine load, so it is a target only; the A16 ready time is the real check. Program ceilings (2026-11-24) are the post-prewarm total plus two: core/prewarm.ts compiles at boot what used to compile at dusk, at night or in weather, so the count at ready rose while late compiles fell; the binding check for those is the sweep under _lateCompiles. The moving entries (low-north, low-zoomout) fly a camera route at 6x CPU in the A16's portrait canvas and fail if any main-thread task during the sample runs longer than longestTaskMs: a whole-board build in one idle or frame task (865 ms for #538's very-far ground) is a stall a visitor feels. route:north starts at 650 ms (2026-11-24, after #586: 268-589 ms over 7 runs on main, so 500 flaked) and zoomout at 500 ms (72-190 ms); ratchet both toward 300 as swap and build steps are sliced. summary.longTasks lists each task over 100 ms (start and duration in page ms) for attribution.",
   "_traffic": "Low also bounds road traffic at the default view (2026-11-26). trafficMean is the CPU ms per frame every traffic layer spends in update(), and trafficSamples the road-surface samples they take per frame. connectorMs and connectorSamplesPerCar isolate the Connector layer, whose deck sampling took release 17's iPhone traffic from 7 to 15 ms per frame (#682: 53 ms), until deckAt's tread index (2026-11-26). On the Studio at 1x, the fix measured 0.57 ms, about 117 samples, Connector 0.21 ms and 1.6 samples per car. The phone took 3.1 samples per car, because slow frames meet more untested height steps. Ceilings sit at about 40-90% over those figures. trafficMean was raised from 0.8 to 1.0 on 2026-11-26: an unchanged build read 0.67-0.86 that afternoon. At 1.0 it passes 7 of 8 unindexed runs, so connectorMs is the check that catches that regression (docs/perf.md). The sample counts are the stable checks: machine load does not change them.",
+  "_heap": "heapAfterGcMB gates every opener on High and the pinned Ansley and Centennial shots on Low (#765). #753 opened Ansley at 1287 m on High and it read 572-576 MB, over 570, while test:perf passed, because high-ansley had no heap ceiling. City builders now release their vertex arrays after geometry() (-155 MB High, -124 MB Low), so the ceilings moved down: High 570 -> 460, Low 460 -> 340, about 10% over the heaviest opener.",
   "_reserve": "Adopted by Sam 2026-11-26 (docs/scaling-plan.md section 4). `reserve` is the headroom kept under a ceiling that features may not spend; only Sam releases it. A figure above ceiling minus reserve is inside the reserve. test:perf prints IN RESERVE and lists those figures, but does not fail on them, because the rule compares a PR with its base: while a budget is inside its reserve, a PR that adds to it must remove at least as much in the same PR, and its body gives the before and after numbers (docs/review-charter.md, Budget reserves).",
   "_lateCompiles": {
     "_doc": "test:perf also sweeps the clock (dusk, night, late night, dawn) and weather on low and high after City is ready, and fails if any shader program compiles then: each late compile is a frame that stalls (100+ ms on the Studio). core/prewarm.ts compiles everything City has built but not drawn. These are the known exceptions, each matched against the late program's owners and cache key, with who is fixing it. Remove an entry when its fix lands.",
@@ -14,7 +15,7 @@
       "programs": 86,
       "textureMB": 125,
       "geometryMB": 190,
-      "heapAfterGcMB": 460,
+      "heapAfterGcMB": 340,
       "trafficMean": 1.0,
       "trafficSamples": 160,
       "connectorMs": 0.4,
@@ -46,6 +47,7 @@
     "ceiling": {
       "programs": 86,
       "geometryMB": 190,
+      "heapAfterGcMB": 340,
       "calls": 435,
       "triangles": 2060000
     },
@@ -59,7 +61,7 @@
       "programs": 86,
       "textureMB": 125,
       "geometryMB": 190,
-      "heapAfterGcMB": 460,
+      "heapAfterGcMB": 340,
       "trafficMean": 1.0,
       "trafficSamples": 160,
       "connectorMs": 0.4,
@@ -92,7 +94,7 @@
       "programs": 100,
       "textureMB": 890,
       "geometryMB": 300,
-      "heapAfterGcMB": 570
+      "heapAfterGcMB": 460
     },
     "reserve": {},
     "target": {
@@ -105,27 +107,29 @@
       "readyMs": 3000
     },
     "query": "&open=centennial",
-    "_doc": "Default open view on High, re-based on the landmark opener (Sam, 2026-11-28). Runs Centennial Olympic Park, the shot with the most programs: 100 at open, exactly the hard ceiling, so ZERO HEADROOM at open (existing programs that High compiles when zooming in, now shown at boot; any new program must offset). Geometry per shot: BofA 287.2 (checked by high-bofa), Ansley 277 at its 2400 m minimum, Centennial 277.1; the full board 276.6. Calls fall from 435 to 148-230."
+    "_doc": "Default open view on High, re-based on the landmark opener (Sam, 2026-11-28). Runs Centennial Olympic Park, the shot with the most programs: 100 at open, exactly the hard ceiling, so ZERO HEADROOM at open (existing programs that High compiles when zooming in, now shown at boot; any new program must offset). Geometry per shot (2026-11-30): Ansley 284 at 1287 m (checked by high-ansley), BofA 264, Centennial 259; the full board 259. Calls fall from 435 to 148-230."
   },
   "high-bofa": {
-    "_doc": "High on the BofA Plaza shot, the opener's geometry maximum (287.2 MB under the hard 300).",
+    "_doc": "High on the BofA Plaza shot: 264 MB geometry under the hard 300, 398 MB heap after GC (2026-11-30).",
     "tier": "high",
     "viewport": "desktop",
     "query": "&open=bofa",
     "ceiling": {
       "geometryMB": 300,
-      "programs": 100
+      "programs": 100,
+      "heapAfterGcMB": 460
     },
     "target": {}
   },
   "high-ansley": {
-    "_doc": "High on the Ansley Park shot, which opens no nearer than 2400 m (opening-shots.ts minDist): at 1287 m its near houses measured 355 MB, over the 300 ceiling. 277 MB at 2400 m.",
+    "_doc": "High on the Ansley Park shot, which opens at 1287 m (#753): the heaviest High opener (284 MB geometry; 419 MB heap after GC on 2026-11-30, 575-576 before #765).",
     "tier": "high",
     "viewport": "desktop",
     "query": "&open=ansley",
     "ceiling": {
       "geometryMB": 300,
-      "programs": 100
+      "programs": 100,
+      "heapAfterGcMB": 460
     },
     "target": {}
   },
@@ -137,7 +141,7 @@
       "programs": 100,
       "textureMB": 890,
       "geometryMB": 300,
-      "heapAfterGcMB": 570
+      "heapAfterGcMB": 460
     },
     "reserve": {
       "programs": 10
@@ -162,7 +166,8 @@
     "ceiling": {
       "triangles": 7500000,
       "calls": 535,
-      "programs": 100
+      "programs": 100,
+      "heapAfterGcMB": 460
     },
     "reserve": {
       "calls": 40
@@ -180,7 +185,8 @@
     "ceiling": {
       "triangles": 7500000,
       "calls": 535,
-      "programs": 100
+      "programs": 100,
+      "heapAfterGcMB": 460
     },
     "reserve": {
       "calls": 40
@@ -225,7 +231,7 @@
       "programs": 86,
       "textureMB": 125,
       "geometryMB": 190,
-      "heapAfterGcMB": 460
+      "heapAfterGcMB": 340
     }
   },
   "high-r16": {
@@ -244,7 +250,7 @@
       "programs": 100,
       "textureMB": 890,
       "geometryMB": 300,
-      "heapAfterGcMB": 570
+      "heapAfterGcMB": 460
     }
   },
   "low-zoomout": {

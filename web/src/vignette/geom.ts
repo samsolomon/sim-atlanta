@@ -10,6 +10,15 @@ export const packOff = (() => {
   return perf !== null && perf !== '0' && perf !== 'off' && q.get('pack') === 'off';
 })();
 
+/** `?perf&release=off`: builders keep their vertex arrays after geometry() (A/B runs). */
+export const releaseOff = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '');
+  const perf = q.get('perf');
+  return perf !== null && perf !== '0' && perf !== 'off' && q.get('release') === 'off';
+})();
+/** What a released Builder holds: empty, and frozen so a late push throws. */
+const RELEASED = Object.freeze([]) as unknown as number[];
+
 /**
  * Building vertex data in bytes (2c; 21 bytes less per vertex): colours as normalized bytes when
  * every channel lies in 0..1, normals as normalized signed bytes, the facade style id as a signed
@@ -123,10 +132,18 @@ export function hashStr(s: string) {
   return h >>> 0;
 }
 
-/** Accumulates triangles with per-vertex colour (non-indexed, so flat shading is free). */
+/**
+ * Accumulates triangles with per-vertex colour (non-indexed, so flat shading is free).
+ *
+ * geometry() hands the vertices over: it copies them into the geometry's typed arrays and releases
+ * `pos` and `col`. Closures keep many builders alive for as long as City runs, and these number
+ * arrays held about 150 MB of heap (#765). So read `pos` and `col`, and finish drawing, before
+ * geometry(); `vertices` still counts them afterwards.
+ */
 export class Builder {
   pos: number[] = [];
   col: number[] = [];
+  private releasedVertices = 0;
   private c = new THREE.Color();
   /** Parsed colours by string or hex number. Parsing a CSS string (plus the sRGB conversion) per
    * triangle was ~0.6 s of a phone's City load; the cached floats are the ones set() produces. */
@@ -193,11 +210,24 @@ export class Builder {
     for (let i = 0; i < p.length; i++) this.pos.push(p[i]);
     for (let i = 0; i < p.length / 3; i++) this.col.push(this.c.r, this.c.g, this.c.b);
   }
+  /** Vertices drawn, also after release. */
+  get vertices() {
+    return this.pos === RELEASED ? this.releasedVertices : this.pos.length / 3;
+  }
+  /** Drops the vertex arrays; the builder takes no more drawing. */
+  release() {
+    if (this.pos === RELEASED) return;
+    this.releasedVertices = this.pos.length / 3;
+    this.pos = this.col = RELEASED;
+  }
+  /** The drawn triangles as a geometry, once: the builder is released (see above). */
   geometry() {
+    if (this.pos === RELEASED) throw new Error('Builder.geometry(): the vertices are already released');
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.computeVertexNormals();
+    if (!releaseOff) this.release();
     return g;
   }
 }

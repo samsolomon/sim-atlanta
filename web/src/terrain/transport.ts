@@ -1625,11 +1625,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.
-  const hasBridge = seventeenth.pos.length > 0;
-  for (const builder of [structures, seventeenth, freight]) {
-    builder.pos.length = 0;
-    builder.col.length = 0;
-  }
+  const hasBridge = seventeenth.vertices > 0;
+  for (const builder of [structures, seventeenth, freight]) builder.release();
   uv.length = 0;
   let disposed = false;
   // Piers and bents under every elevated road deck (terrain/piers.ts), drawn City-wide as one

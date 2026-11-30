@@ -4484,6 +4484,32 @@ Sam spotted freight rails "jumping" on the viaduct where six tracks cross the Co
 
 ![The Connector rail viaduct, before and after](log/rail-viaduct/01-rail-viaduct-sam.jpg)
 
+## 2026-11-30: 150 MB of triangles nobody was reading
+
+The Ansley Park opening shot on a desktop held 575 MB of memory after garbage collection, 5 MB over
+its limit. The obvious fix was to open the shot farther away. A heap snapshot said otherwise.
+
+City draws most of its landmarks with a small builder: each triangle is pushed onto two ordinary
+JavaScript arrays, positions and colours, and `geometry()` then copies both into the compact typed
+arrays the graphics card takes. After that the plain arrays are dead weight. They were never
+collected, because each landmark returns a function that turns its windows on at night, and that
+function was written in the same scope as the builder, so it kept the builder, and everything in it,
+alive for as long as City ran. After boot there were 489 builders holding 157 MB of numbers nobody
+would read again.
+
+The fix is a few lines: `geometry()` empties the builder. The work was in proving nothing still
+looked. Five places read the arrays after handing them over, including the code that paints brick
+and stone onto landmarks, which counted vertices from the very array being released; left alone,
+every painted wall would have gone flat. The released array is now frozen, so a late write throws
+instead of drawing nothing.
+
+On the Studio the desktop openers fell by 155 to 157 MB (Ansley 575 to 419), and the phone view by
+about 124 MB. Geometry, triangles, draw calls and shader programs are identical, and every mesh
+except the moving traffic matches the old build byte for byte. The performance check had passed all
+along because the Ansley entry had no memory limit. Every desktop opener has one now.
+
+![Ansley opener: before 575 MB | after 419 MB](log/heap-765/ansley-before-after.jpg)
+
 ### 2026-11-30 · The first area that leaves
 
 Until today nothing in City ever unloaded. Every area that mounted stayed for the session, so a
