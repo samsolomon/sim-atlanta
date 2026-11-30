@@ -608,6 +608,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (deck) railDecks.push({ st, deck, surface: (x, z) => freightGrade(x, z, deck.surface(x, z)) });
   }
   const railDeckOf = new Map(railDecks.flatMap(d => d.st.runs.map(r => [r, d.surface] as const)));
+  const railTrackIndex = new Map(railDecks.flatMap(d => d.st.runs.map((r, k) => [r, k] as const)));
   /** The structures drawn so far, read as a position attribute (tread triangles of decks already drawn). */
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
@@ -618,6 +619,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (!line.length) return;
     const bridge = run.kind === 'bridge';
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
+    // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
+    // share a depth (sleepers against ballast flickered).
+    const sharedLift = shared ? (railTrackIndex.get(run) ?? 0) * 0.012 : 0;
     const onEdge = ([x, z]: P2) => x === bounds.minX || x === bounds.maxX || z === bounds.minZ || z === bounds.maxZ;
     const start = run.pts[0], end = run.pts[run.pts.length - 1];
     // An unsurveyed deck that meets another unsurveyed deck has no support there and
@@ -1107,7 +1111,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const [px,pz]=lateral(s,(offset+sh)*taper(s));
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
-          let y = shared ? shared(x, z) : bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
+          let y = shared ? shared(x, z) + sharedLift : bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
           if (y === null) break;
           if (shared) {
             // The structure's surface already meets each track end's own height.
@@ -1135,7 +1139,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const ref = end ? h1! : h0!;
             if (!(end ? endCut : startCut) && ends[end][i] !== null) y += blend * (ends[end][i]! - (ref - sceneZero));
           }
-          if (inferred.size && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
+          // A shared viaduct deck is already level at its approaches and clears the Connector by ~9 m;
+          // its own approach tracks are not routes beneath it (Codex: a 4.7 m lift at the east switch).
+          if (inferred.size && !shared && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
           if (textured && !shared) y = freightGrade(x, z, y);
           section.push([x, y + lift, z]);
