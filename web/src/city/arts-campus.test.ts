@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Box3, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Mesh, Raycaster, Vector3, Float32BufferAttribute } from 'three';
 import { readFileSync } from 'node:fs';
 import type { VBuilding } from '../vignette/world';
 import { Builder, pointInRing } from '../vignette/geom';
@@ -63,11 +63,12 @@ const piazza = (lawn: [number, number][]) => ({
   tables: [],
   benches: [],
 });
-const count = (b: Builder) => (b.geometry() as BufferGeometry).getAttribute('position').count;
+const count = (b: Builder) => b.vertices;
 
 /** Whether a slab triangle at height y covers local (u, v). */
 function covers(b: Builder, u: number, v: number, y: number) {
-  const pos = (b.geometry() as BufferGeometry).getAttribute('position');
+  // Read the builder's own vertices: covers() runs many times, and geometry() releases them.
+  const pos = new Float32BufferAttribute(b.pos, 3);
   for (let i = 0; i < pos.count; i += 3) {
     const t = [0, 1, 2].map((k) => [pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)]);
     if (t.some((p) => Math.abs(p[1] - y) > 0.005)) continue;

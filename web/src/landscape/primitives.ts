@@ -451,10 +451,7 @@ export function ornamentals(b: Builder, centre: P2, radius: number, ground: Grou
 
 /** One vertex-coloured mesh for everything appended: one draw call. */
 export function landscapeMesh(b: Builder) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-  geometry.computeVertexNormals();
+  const geometry = b.geometry();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
   // Far away, only the darkest colours (rich-black soil) lift toward a dark grey-brown,
   // so a bed never reads as a hole in the board. Everything brighter is untouched.
@@ -473,20 +470,17 @@ export function landscapeMesh(b: Builder) {
   // Bed planting: a child mesh inked at its silhouette only (one more draw when present).
   const planting = plantings.get(b);
   let plantMesh: THREE.Mesh | null = null, unregister = () => {};
-  if (planting && planting.pos.length) {
-    const pg = new THREE.BufferGeometry();
-    pg.setAttribute('position', new THREE.Float32BufferAttribute(planting.pos, 3));
-    pg.setAttribute('color', new THREE.Float32BufferAttribute(planting.col, 3));
-    pg.computeVertexNormals();
+  if (planting && planting.vertices) {
+    const pg = planting.geometry();
     plantMesh = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }));
     plantMesh.castShadow = plantMesh.receiveShadow = true;
     plantMesh.name = 'planting';
     mesh.add(plantMesh);
     unregister = inkFoliageMesh(plantMesh, 1);
   }
-  const plantTris = planting ? planting.pos.length / 9 : 0;
+  const plantTris = planting ? planting.vertices / 3 : 0;
   return {
-    mesh, triangles: b.pos.length / 9 + plantTris, draws: plantMesh ? 2 : 1,
+    mesh, triangles: b.vertices / 3 + plantTris, draws: plantMesh ? 2 : 1,
     dispose() {
       unregister();
       geometry.dispose(); material.dispose();

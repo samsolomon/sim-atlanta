@@ -6,7 +6,7 @@ import { bloom, flowerBed, hedge, landscapeMesh, ornamentals, retainingEdge, sea
 // A 2.4 m bank across z = -3…3 between two lawns.
 const bank = (_x: number, z: number) => { const t = Math.max(0, Math.min(1, (3 - z) / 6)); return 2.4 * t * t * (3 - 2 * t); };
 const ys = (b: Builder) => b.pos.filter((_, i) => i % 3 === 1);
-const tris = (b: Builder) => b.pos.length / 9;
+const tris = (b: Builder) => b.vertices / 3;
 
 it('stair runs reach the ground or the surveyed landings at both ends', () => {
   const b = new Builder();
@@ -50,8 +50,10 @@ it('beds drape on the ground and change colour with the season', () => {
     built.dispose();
     return colours;
   };
+  // landscapeMesh releases the builder's vertices: read the heights first.
+  const springYs = ys(spring);
   expect(plantingColours(spring)).not.toEqual(plantingColours(fall));
-  expect(Math.min(...ys(spring))).toBeGreaterThan(-.2);
+  expect(Math.min(...springYs)).toBeGreaterThan(-.2);
   // A raised mound lifts the middle of the bed, not its curb.
   const mound = new Builder();
   flowerBed(mound, ring, () => 0, { doy: 100, seed: 'x', mound: .8, flowers: 0 });

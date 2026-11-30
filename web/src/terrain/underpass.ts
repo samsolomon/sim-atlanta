@@ -382,7 +382,6 @@ export function underpassMesh(
   const pavementVertices = pavement.pos.length / 3;
   pavement.pos = pavement.pos.concat(walls.pos);
   pavement.col = pavement.col.concat(walls.col);
-  const geometry = pavement.geometry();
   const uv: number[] = [],
     coordinates: number[] = [];
   for (let i = 0; i < pavement.pos.length; i += 3) {
@@ -391,6 +390,7 @@ export function underpassMesh(
     coordinates.push(s, t, y + zero - site.floor(s), Number(i / 3 < pavementVertices));
     uv.push((x - bounds.minX) / (bounds.maxX - bounds.minX), (bounds.maxZ - z) / (bounds.maxZ - bounds.minZ));
   }
+  const geometry = pavement.geometry();
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.setAttribute('trenchCoord', new THREE.Float32BufferAttribute(coordinates, 4));
   const night = { value: 0 };

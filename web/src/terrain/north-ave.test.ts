@@ -27,7 +27,7 @@ it.each(['low', 'high'] as const)(
       structure = walls.geometry();
     const tris =
       (board.geometry.index!.count - before.geometry.index!.count) / 3 +
-      (floor.pos.length + walls.pos.length) / 9;
+      (floor.vertices + walls.vertices) / 3;
     console.info(quality, 'added board and structure triangles', tris);
     if (quality === 'low') expect(tris).toBeLessThan(5000);
     function hit(mesh: typeof street, s: number, t: number) {

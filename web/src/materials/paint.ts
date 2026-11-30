@@ -15,7 +15,7 @@ export const surfaceDefaults: { tier: SurfaceTier; enabled: boolean } = { tier: 
 export class SurfacePainter {
   private ranges: { start: number; end: number; surface: Surface }[] = [];
 
-  constructor(private readonly builder: { pos: number[] }) {}
+  constructor(private readonly builder: { pos: number[]; vertices: number }) {}
 
   /** Everything `draw` adds to this painter's builder gets `surface`. Nested paints: the innermost wins. */
   paint<T>(surface: Surface, draw: () => T): T {
@@ -28,7 +28,7 @@ export class SurfacePainter {
   get painted() { return this.ranges.some(r => r.end > r.start && r.surface.data[0] !== 0); }
 
   /** The `aSurface` attribute for the builder's geometry; unpainted vertices stay 0 (flat). */
-  attribute(count = this.builder.pos.length / 3) {
+  attribute(count = this.builder.vertices) {
     // Half floats: 8 bytes a vertex. Kinds, bonds and sizes in metres all fit comfortably.
     // The setters convert to half-float bits; unset vertices stay 0 (flat).
     const attribute = new Float16BufferAttribute(new Uint16Array(count * 4), 4), done = new Uint8Array(count);
