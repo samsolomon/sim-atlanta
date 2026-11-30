@@ -134,7 +134,7 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
 - The coordinator accepts it for now. This task joins the bake work after the carve rollout.
 - North's remaining +182 ms is mostly F2's runtime carve, which the pipeline grading (road kit 4, step (a)) removes.
 
-## Road kit 4: cut-site bank patches (2026-11-29, PR pending)
+## Road kit 4: cut-site bank patches (2026-11-29, PR #769)
 
 **Owner:** the road-kit agent (Studio). **Branch:** `samsolomon/local-carve`, rebased on main 1e26b5c67. Option A, approved by the coordinator: Sam's three sites only.
 
@@ -155,7 +155,7 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
   - downtown boot ready 6770 / 6835 / 6737.
   - sectionWorkMs counts overlapping north/south slices (#768), so use ready time.
 - **Prod perf summary:** groundPatch 250 adopted, 8 fallbacks.
-- **Saw-tooth lint, High (before = `?nocut`):** total 7072 → 6984 m (north-corner 434 → 372, downtown 1240 → 1218). Cross-slope 11592 → 11396 m.
+- **Saw-tooth lint, High, seam-aware (before = `?nocut`):** total 7108 → 7022 m (north-corner 442 → 380, downtown 1276 → 1254, auburn 160 → 158). Cross-slope 11644 → 11448 m.
 - **Stills:** `docs/log/ui/road-kit/part4/patch-{SD,F2,SA,F2low}-{day,night}.jpg` (live r23 | patched).
 - **Packaging:** needs `pnpm data` (data:grade writes the patches) and `pnpm data:bake`, then a rebuild and deploy.
 
