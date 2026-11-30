@@ -1,7 +1,7 @@
 # Studio heap handoff (#765, 2026-11-30)
 
 Owner: the heap agent on the Mac Studio (worktree `heap-765`, branch `samsolomon/heap-765`, from main
-991b7dd7, after #770). Coordinator: the Air City-view Claude. The PR is open; it merges only on the
+991b7dd7, after #770). Coordinator: the Air City-view Claude. PR #771 is open; it merges only on the
 coordinator's go.
 
 ## Done

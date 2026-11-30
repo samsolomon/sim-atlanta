@@ -82,7 +82,7 @@ A Studio dry run at the A16 viewport (fps there is meaningless, but counts and m
 
 `web/src/core/perf-budget.json` holds two levels per tier, for the default open view with all 12 areas loaded:
 
-**The opener changed on 2026-11-28.** City now opens on a curated landmark shot (`web/src/city/opening-shots.ts`). The three shots are BofA Plaza, Ansley Park and Centennial Park. Each fresh visit picks one at random. On a phone held upright, a shot backs off to about 3.7 km so its landmark stays framed. **Since 2026-11-29 phones rotate between BofA and Centennial only.** Ansley is wide-window only (`wideOnly`), and `?open=ansley` still pins it on any device. High opens Ansley at 1287 m, which fits with 2c's packing and near-house freeing (283 MB, ceiling 300). Low keeps a 2400 m minimum for it (`minDist.low`). Sam approved re-basing the default-view budget on the opener. The `low`, `high` and `high-night` entries run the heaviest shot (`query: '&open=centennial'`); `high-bofa` checks High's geometry maximum. The `*-board` entries (`&open=board`) keep the full-board frame measured under its original ceilings and reserves.
+**The opener changed on 2026-11-28.** City now opens on a curated landmark shot (`web/src/city/opening-shots.ts`). The three shots are BofA Plaza, Ansley Park and Centennial Park. Each fresh visit picks one at random. On a phone held upright, a shot backs off to about 3.7 km so its landmark stays framed. **Since 2026-11-29 phones rotate between BofA and Centennial only.** Ansley is wide-window only (`wideOnly`), and `?open=ansley` still pins it on any device. High opens Ansley at 1287 m, which fits with 2c's packing and near-house freeing (283 MB, ceiling 300). Low keeps a 2400 m minimum for it (`minDist.low`). Sam approved re-basing the default-view budget on the opener. The `low`, `high` and `high-night` entries run the heaviest shot (`query: '&open=centennial'`); `high-bofa` and `high-ansley` check the other two shots (Ansley is High's geometry maximum since #753). The `*-board` entries (`&open=board`) keep the full-board frame measured under its original ceilings and reserves.
 
 | At open (frozen 2695332f) | BofA | Ansley | Centennial | Full board |
 | --- | ---: | ---: | ---: | ---: |
@@ -135,7 +135,7 @@ The JS heap is read after a forced GC (`HeapProfiler.collectGarbage`). Fps and t
 | Programs | 85 | 90 | 80 |
 | Texture MB | 118 | 125 | 100 |
 | Geometry MB | 174 | 190 | 200 |
-| JS heap after GC | 394 MB | 340 MB (since #765) | 400 MB |
+| JS heap after GC | 304 MB since #765 (394 MB at 63d7e332) | 340 MB | 400 MB |
 | A16 fps (default view, still / panning), production bc32b09 | 24.8 / 25.1 (12.8 on the morning of 2026-11-23) | | 30 |
 | A16 ready, production bc32b09 | 10.6 s, all areas by ~22 s (#359 later cut ~1.85 s from data to ready) | | 8 s |
 
@@ -149,7 +149,7 @@ Low triangle headroom on 2026-11-23: 2.6M − 2.36M = 240k. About 30 building sk
 | Programs | 89 | 140 | 140 |
 | Texture MB | 808 | 890 | 500 |
 | Geometry MB | 286 | 300 | 250 |
-| JS heap after GC | 510 MB | 460 MB (since #765) | 500 MB |
+| JS heap after GC | 394 MB since #765 (510 MB at 2447d8c0) | 460 MB | 500 MB |
 
 #421 halved high draws and triangles: GTAO had re-rendered the whole scene with a normal override.
 The draw ceiling leaves room for about ten building skins at +1 to +4 draws each.
