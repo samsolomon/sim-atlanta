@@ -1,18 +1,235 @@
 # South band plan
 
-Draft for Sam, 2026-11-29. **Preparation only: no City code, scene geometry or board wiring.**
-It follows your order of 2026-11-28 ([east plan](east-extension-plan.md) §1): road kit, bridges,
-the I-20/Connector junction and a south band below I-20 all come before the east. The build starts
-after two road-kit PRs land, the I-20 junction (`samsolomon/road-kit-i20`, in flight) and its
-bank-carve follow-up.
+2026-11-29, updated the same day with Sam's decisions. **Preparation only: no City code, scene
+geometry or board wiring.** It follows the order of 2026-11-28 ([east plan](east-extension-plan.md)
+§1): road kit, bridges, the I-20/Connector junction and a south band below I-20 all come before the
+east.
+
+**Build now: row 1 only.** Of the two road-kit PRs it waited for, the I-20 junction has merged
+(#756). The bank carve has not.
 
 Numbers are tagged **M** (measured, with source) or **E** (estimate). Scripts and results are in
 [`log/south-band/`](log/south-band/tools/README.md).
 
-## Summary
+## Decisions (Sam, 2026-11-29)
+
+| Topic | Decision |
+|---|---|
+| **Purpose** | Get the roads and the I-20/Connector junction right: row 1 mainly exists to complete that interchange. Then the board grows east as far as needed |
+| **Scope** | Row 1 only, `summerhill-north` (x −1000…1800, z 1100…1500). Then the east extension toward Inman Park. `summerhill` and `peoplestown` are deferred |
+| **Outline** | The south edge sits at z 1500 for row 1 and the east alike, so the board stays rectangular |
+| **Landmarks** | Row 1: the Olympic cauldron as it stands today (re-check the announced move before shipping), and Grant Mansion if it is in the row. The stadium and Georgia Avenue wait for row 2 |
+| **Memory** | Stream rather than raise ceilings |
+
+The east plan's I-20 strip (x −200…1800, z 1100…1500) is now inside row 1, so it drops out of the
+east: 28.8 km² remain there.
+
+**Two points the decisions leave open:**
+
+1. **Grant Mansion is not wholly in the row.** Its footprint spans z 1471.3…1503.4, so 3.4 m of it
+   lies past the edge: 364 of 386 m² (94%) is inside (M). **Recommendation:** model it with row 2,
+   when it is whole, and let row 1 draw it as generic massing clipped at the edge, as for any
+   building there. The alternative is the landmark now, overhanging the board's edge by 3.4 m.
+2. **The GSU Convocation Center is in row 1** (z 1221…1306) and was not named, so this plan leaves
+   it generic. The 2018 lidar predates it, so even its massing height needs a source.
+
+## Row 1: `summerhill-north`
+
+### What is in it (M)
+
+| | |
+|---|---|
+| Bounds | x −1000…1800, z 1100…1500: **1.12 km²**, terrain 561 × 81 nodes, 286.2–322.1 m NAVD88, no gaps |
+| Neighbourhoods | Summerhill 0.34 km² (24%), Mechanicsville 0.40 (21%), Grant Park 0.34 (8%), Capitol Gateway 0.03 (10%) |
+| Content | 449 buildings, 742 road and path runs (60.5 km), 1,019 tree crowns (456 on Low) |
+| Roads | 15 road bridge ways, 14 walk bridges, 29 ramp runs at grade, 8 diverges, 6 merges, 12 banks |
+| Rail and transit | MARTA viaduct, with about 310 m of Red/Gold track in the northwest corner and **no station**. A Line stops at the Convocation Center (z 1367/1389). **No freight track and no FRA crossing** |
+| Files | `ground.i16` 91 KB (38 KB gz), `context.json` 258 KB (57 KB gz), OSM archive 307 KB gz |
+| Lost decks | None outside footprints. Every hard patch over 6 m is a mapped bridge (4 inside the row, 12,625 m², plus those crossing the north seam); the other 9 patches (2,900 m²) are canopy |
+
+**North seam, z 1100:** shared with today's `south-band` node for node (561 nodes). Ten bridge ways
+cross it.
+
+**South edge, z 1500:** it cuts no bridge; the nearest deck ends at z 1417, 83 m inside. It cuts
+the Connector's two mainlines and 7 ramp ways at grade, bank B6 (1,600 of its 4,600 m² stays
+inside), 21 building outlines, and Grant and Rosa L. Burney parks.
+
+### Memory and geometry
+
+The generic content was built headless with City's own area builder
+([`data/row-cost.json`](log/south-band/data/row-cost.json)). **That run predates 2c (#752)**,
+which packs generic buildings and houses, so their share is likely smaller now. Roads and landmarks
+are estimates.
+
+| Row 1, mounted at full detail | Low | High |
+|---|---:|---:|
+| Generic geometry, MB (M) | **6.0** | **10.7** |
+| of which terrain and other / buildings | 3.0 / 2.0 | 3.7 / 1.7 |
+| of which trees / landscape | 0.3 / 0.6 | 1.0 / 4.3 |
+| Highway decks, ramps, piers and parapets, MB (E)¹ | +1 to 2 | +2 to 3 |
+| Cauldron tower (and mansion, if built), MB (E) | up to +0.5 | up to +1 |
+| **Plan on, geometry MB (E)** | **7–9** | **13–15** |
+| Heap, MB (E)² | about 28 | 28 or more |
+| Triangles, generic (M) | 0.17 M | 0.30 M |
+| Meshes, generic: all / visible (M) | 25 / 21 | 25 / 23 |
+| Ground-map texture, MB (M) | 3.0 | 23.9 |
+| New programs (E) | 0 | 0 |
+| Download, both tiers (E) | about 150 KB (ground raw plus gzipped context) | same |
+| Row build in Node, ms (M, perf lock) | 84 | 102 |
+
+¹ Yardstick: #756 added I-20 to today's `south-band` for +1.3 MB on Low (M, its PR). The same
+direct build reads −13% to +39% against the real row loader on today's rows, so treat High's upper
+end as soft. A cross-check at 7.6–7.9 MB/km² gives 8.5–8.8 MB on Low.
+² At the scaling plan's ~25 MB/km², measured on Low.
+
+**As white placeholder** (E, from 0.17 MB/km²): about **+0.2 MB, +9k triangles, +1 draw (plus
+shadow), +15 KiB**, no programs.
+
+**Against today's ceilings.** "Today" figures come from different commits; re-measure on the
+build's base.
+
+| Check | Today | Ceiling (room ends at) | Mounted row 1 | Fits mounted? |
+|---|---:|---:|---:|---|
+| Low geometry, opening | ≈165 MB (E: 163.3 in #753, +1.3 from #756) | 190 (185) | +7–9 | Yes |
+| Low geometry, full board | ≈143 MB (E: 141.5 in #752 on an older base, +1.3) | 190 (165) | +7–9 | Yes |
+| High geometry, BofA opening | 262.5 MB (#753) | 300 | +13–15 | Yes |
+| High geometry, Ansley opening | 282.6 MB (#753) | 300 | +13–15 | Barely: 2–4 MB left |
+| **High heap, BofA opening** | ≈555 MB (E: 570–572 at release 23, less 2c's 18; not measured) | 570 | +28 or more | **No** |
+| High programs, opening | 100 (#753) | 100 | 0 (E) | Only at exactly 0 |
+| **High triangles** | 6.50 M (`16110fa6`, old) | 6.85 M | +0.30 M before roads | **At the limit** |
+| **High night calls, full board** | 486 (`df3207dd`) | 535 (495) | up to +23 plus decks | **No: into the reserve** |
+| Textures, Low / High | 108.7 / 772 MB (`16110fa6`) | 125 / 890 | +3 / +24 | Yes |
+
+So the decision to stream holds even for one row. Row 1 opens as white at every opening shot and on
+the full board, mounts when the camera comes near, and is unloaded when it leaves. **Area unload is
+still not built**; the east plan's E1 is the same work, so build it once, here.
+
+### Bridges
+
+The camera column is **unverified** (City cannot frame south of z 1100). Walk bridges and every
+other camera are in [`cameras.md`](log/south-band/cameras.md). Heights are the highest lidar
+surface near the way and are not profiles (§4).
+
+| Site | Ways | What (M) | Work | Camera |
+|---|---|---|---|---|
+| R1 MARTA viaduct over I-20 | 46225717, 319512604 | 670 m, to 17.6 m up; crosses the seam | One profile across the seam; no kit primitive covers it | `-790,1170,45,60,300` |
+| R2 West ramps | 38964506, 39160881 | 457 and 259 m, 13–14 m up; cross the seam | Profile joints at z 1100; stacked decks | `-150,1110,0,55,350` |
+| R3 I-20 ramps over the Connector | 181273020, 39160316, 39160317, 358753574, 316454390, 437099818, 39160320 | To 19.9 m up; reach z 1417; three cross the seam | Continue the surveyed profiles; gores and piers | `-20,1260,0,58,380` |
+| R4 Fulton Street | 1135695874, 28688727 | 230 and 59 m, **over ramps 39160316/317** (10 m between levels) | Stacked decks; piers among ramps | `-40,1332,25,62,220` |
+| R5 Capitol Avenue | 181272928, 1451206620 | Deck 313.9 m, z 1008…1160; crosses the seam | One profile; today's half stands alone | `354,1110,70,62,220` |
+| R6 Hill Street | 38944615 | 77 m, 9.3 m up | New street bridge | `1134,1170,75,62,180` |
+| R7 Cherokee Avenue | 38944624 | 70 m, 7.9 m up | New street bridge, 115 m from the east edge | `1685,1167,285,62,180` |
+
+### Banks
+
+12 banks touch the row: 25,675 m² as whole banks, **17,325 m² inside**. The three diagonal ones
+(B1–B3) are the likely saw-tooth cases for the bank carve.
+
+| Bank (centre) | Relief | Whole m² (inside) | Diagonal | Camera |
+|---|---:|---:|---:|---|
+| **B1** interchange, east (195, 1100), seam | 17.2 m | 4,850 (2,500) | **0.80** | `195,1100,127,62,377` |
+| **B2** I-20 west edge (−947, 1107), seam | 9.1 m | 1,250 (875) | **1.00** | `-945,1105,327,62,180` |
+| **B3** ramp below the interchange (115, 1275) | 6.0 m | 725 | **0.86** | `115,1275,126,62,160` |
+| B6 Connector east (15, 1565), cut by the edge | 13.0 m | 4,600 (1,600) | 0.11 | `15,1450,99,62,300` |
+| B11 I-20 north side, east (1675, 1140) | 12.3 m | 2,950 | 0.14 | `1675,1140,1,62,410` |
+| B12 I-20 south side, east (1602, 1205) | 9.9 m | 3,200 | 0.05 | `1600,1205,179,62,420` |
+| (1100, 1135) | 10.8 m | 1,475 | 0.00 | `1100,1135,4,62,170` |
+| (55, 1215) | 11.0 m | 1,400 | 0.36 | `55,1215,108,62,197` |
+| (355, 1170) | 9.0 m | 1,175 | 0.09 | `355,1170,187,62,160` |
+| (1220, 1115) | 8.6 m | 675 | 0.15 | `1220,1115,13,62,160` |
+| (710, 1215) | 7.3 m | 525 | 0.10 | `710,1215,355,62,160` |
+| (−540, 1050), seam | 11.6 m | 2,850 (225) | 0.10 | `-540,1100,146,62,241` |
+
+### Ramps, merges and diverges
+
+**Not in the road kit yet** (M, `ways.json` on `main` `289d2524`): of 58 motorway and link ways
+(10.9 km) touching the row, **36 (6.5 km) are missing**, including 6 of the 9 bridge ways. The 29
+ramp runs at grade each have a camera in [`cameras.md`](log/south-band/cameras.md). Lanes are OSM
+tags; none of these has been surveyed.
+
+| Kind | Node | Lanes in → out | Camera |
+|---|---|---|---|
+| diverge | 69132068 | 2 → untagged + 2 | `453,1101,296,55,160` |
+| diverge | 3869072671 | 2 → 1 + 1 | `1171,1113,286,55,160` |
+| merge | 69105822 | 1 + 1 → 2 | `368,1154,103,55,160` |
+| diverge | 69117472 | 6 → 1 + 5 | `1552,1155,270,55,160` |
+| merge | 69117457 | 5 + 1 → 6 | `1770,1155,270,55,160` |
+| diverge | 69145307 | 5 → 1 + 4 | `1290,1157,269,55,160` |
+| diverge | 69132053 | 4 → 2 + 3 | `883,1160,270,55,160` |
+| merge | 69103972 | 5 + 1 → 6 | `1443,1183,90,55,160` |
+| diverge | 469197300 | 6 → 5 + 1 | `1773,1184,90,55,160` |
+| merge | 69155077 | 3 + 2 → 5 | `751,1184,93,55,160` |
+| merge | 1037980626 | untagged + 5 → 5 | `1007,1185,84,55,160` |
+| merge | 69105678 | 1 + 1 → 2 | `-68,1245,182,55,160` |
+| diverge | 12999139735 | 5 → 4 + 1 | `-30,1271,187,55,160` |
+| diverge | 69105776 | 2 → 1 + 1 | `45,1325,19,55,160` |
+
+### Build sequence, row 1
+
+Each step is a branch. Visual steps need matched stills, day and night, Low and High. Merges need
+the coordinator's go.
+
+| Step | Work | Checks, sized to risk |
+|---|---|---|
+| **0. Gates** | The bank-carve PR merged (#756 and 2c are in). The two open points above answered | None |
+| **1. Row data** | Register `summerhill-north` in `vignette.VIGNETTES`; archive its OSM snapshot; extend `square_board.py`, `expanded_canopy.py` and `stage-square-board.mjs`. Record counts and hashes ([checklist](expansion-checklist.md)) | Tests and build; contract test; 561 seam nodes match; counts match this section or the difference is explained. Needs `pnpm data` |
+| **2. Wiring, behind `?south=1`** | `sections.ts` bounds and neighbours; `square-mosaic.ts` south edge (it reads `south-band`'s); `CITY_AREA` maxZ 1500 in `carry.ts`; `underpass-drive.ts` bounds; `connector-paint.ts` row list; `road-kit-budget.json` row; placeholder and ground bakes | Tests and build, `pnpm test` browser tests (camera and board edges); `test:perf` with the flag off: no change |
+| **3. Streaming** | White first; mount by approach; unload; openers and full board stay white | `test:perf` A/B on every entry; longest task 300 ms or less at 6×; pan away and back returns memory; A16 by the coordinator |
+| **4. Junction** (the point of the row) | Add the 36 ways; continue the surveyed profiles past z 1100; R2–R5 decks, piers, parapets; the 8 diverges and 6 merges | `lint:roads` zero on the row, today's boards not worse; the crossing gate where relevant; stills R2–R5 and each gore; `pnpm data:bake` |
+| **5. Ground and banks** | Carve B1–B3 and the rest under the City-wide rule; Hill and Cherokee bridges (R6, R7) | `pnpm audit:ground`, both tiers; bank stills at the cameras above |
+| **6. Rail, streets, walks** | MARTA viaduct (R1); the A Line lanes and stop; walk bridges | Tests; follow a MARTA train across the seam; A Line buses at the real clock only |
+| **7. Traffic and trees** | HPMS arterials and Connector routes continued to z 1500; canopy | Checklist density floors per road class; crown counts staged, loaded and drawn |
+| **8. Landmarks** | Olympic cauldron tower (OSM `way/260646639`; lidar top 38.6 m); Grant Mansion only if open point 1 says so. Sources in §5 | Photo and dimension rules; matched day and night (no night photo found yet); `test:perf` (0 programs) |
+| **9. Open** | Re-check the cauldron's move; Sam's still sheet (B1–B3, R1–R7, the cauldron, a full-board frame, a follow run); remove the flag | `pnpm test:release`, full perf pass, iPhone A/B at release. Deploy needs `pnpm data`, `pnpm data:bake`, a `web/dist` rebuild and a redeploy |
+
+Steps 1 and 2 touch no road-kit file and can start while step 0 is open, if the coordinator wants
+them to. Steps 4 and 5 cannot.
+
+## The BeltLine loop: how big a board?
+
+Asked by Sam: what extent encloses the whole Atlanta BeltLine loop, built trails and planned
+corridor?
+
+![BeltLine extent](log/south-band/beltline-extent.png)
+
+*Today's board (blue), row 1 (orange), the east plan (purple) and the smallest board round the loop
+(black).*
+
+| Extent (M) | x | z | Size | km² |
+|---|---|---|---|---:|
+| The loop itself | −3926 … 3192 | −6844 … 3842 | 7.1 × 10.7 km | 76.1 |
+| **Smallest square-edged board, 300 m margin** | **−4226 … 3492** | **−7144 … 4142** | **7.7 × 11.3 km** | **87.1** |
+| The same, snapped out to the 800 m lattice | −5000 … 3800 | −7300 … 4700 | 8.8 × 12.0 km | 105.6 |
+| That board widened to keep the east plan (x 5400) | −4226 … 5400 | −7144 … 4142 | 9.6 × 11.3 km | 108.6 |
+| Today's board | −1000 … 1800 | −6500 … 1100 | 2.8 × 7.6 km | 21.3 |
+| Today plus row 1 | −1000 … 1800 | −6500 … 1500 | 2.8 × 8.0 km | 22.4 |
+
+- **87.1 km² is 4.1 times today's board**, 64.7 km² more than today plus row 1.
+- From today's edges it reaches 3.2 km further west, 0.6 km further north and 3.0 km further south
+  (2.6 km past row 1).
+- The loop's east side stays within x 3192. The east plan runs 1.9 km past the loop board; 13.5 km²
+  of it lies inside.
+- A phone holds about 20 km² at full detail (scaling plan §3.1), so a board this size needs unload
+  and coarse levels (E).
+
+**Method and limits** ([`tools/beltline.py`](log/south-band/tools/beltline.py),
+[`data/beltline.json`](log/south-band/data/beltline.json)). The extent is the union of two sources
+that agree to within 30 m: OpenStreetMap ways named "Atlanta BeltLine … Trail" (108 ways, one of
+them proposed; read 2026-11-30 UTC), and Atlanta BeltLine Inc.'s published
+[corridor centre line](https://services1.arcgis.com/2delBzhixET903gV/arcgis/rest/services/Atlanta_BeltLine_Corridor_(line)/FeatureServer)
+(32.8 km, layer edited 2018). OSM lacks most of the planned northwest section, which the corridor
+line supplies; planned alignments can change. **Left out:** spurs and connector trails. OSM's
+`relation/8408433` includes a northern spur to z −7419, 0.6 km past the loop.
+
+## Survey of the full band
+
+Everything below is the survey of all three rows (z 1100…2800) as first prepared, before the
+decisions above. It remains the starting point for rows 2 and 3.
+
+### Survey summary
 
 1. **Extent.** x −1000…1800, z 1100…2800: **4.76 km²** (M) in three rows. It takes in 99% of
-   Summerhill, 76% of Mechanicsville and 31% of Peoplestown. At this south edge no bridge is cut.
+   Summerhill, 76% of Mechanicsville and 31% of Peoplestown. At that south edge no bridge is cut.
 2. **Data.** Every source covers it. The pinned DEM tile has no gaps. About 2,900 buildings,
    233 km of roads and paths, 4,776 tree crowns and 15.5 km of surface rail (M). Weak spots:
    building heights, and a 2018 DEM that predates much new construction.
@@ -22,21 +239,10 @@ Numbers are tagged **M** (measured, with source) or **E** (estimate). Scripts an
 4. **Roads.** 21 road bridge ways, 19 walk bridges, the MARTA viaduct, two level crossings, 23
    banks, 37 ramp runs at grade and 24 merges and diverges. 70 of the 92 motorway ways are not in
    the road kit's way list yet (M).
-5. **Perf is the gate.** The rows cannot be resident under today's ceilings (about 30 MB of
-   geometry on Low and 66 MB on High, generic content only). They must show as white until the
-   camera comes near, and be unloaded afterwards. Area unload is not built.
+5. **Perf is the gate.** The three rows cannot be resident under the ceilings (about 30 MB of
+   geometry on Low and 66 MB on High, generic content only).
 
-### Decisions for you
-
-| # | Question | Recommendation |
-|---|---|---|
-| 1 | **South edge:** z 2800, 2900 or 3100? (§1) | **2800.** 2900 is the alternative if the Pryor Road approach should sit well inside the board |
-| 2 | **Board outline later.** The east plan ends at z 1500; this band ends at 2800. Together they make a stepped outline | Accept the step. Decide at the east's opening whether it grows south |
-| 3 | **Landmarks** (§5): which, and in what order? | Stadium, cauldron tower, Georgia Avenue, then Convocation Center and Grant Mansion |
-| 4 | **Olympic cauldron.** A move of the cauldron itself was announced in June 2026 and is disputed; the tower stays | Model tower and cauldron as they stand, and re-check before the build |
-| 5 | **Memory** (§6): stream the rows, or raise ceilings? | Stream them. Raise nothing |
-
-## 1. Extent
+### 1. Extent
 
 ![Extent map](log/south-band/extent.png)
 
@@ -61,7 +267,7 @@ Longitude is −84.4024 … −84.3721 throughout: today's full width.
 - **Tiles.** On the east plan's lattice the band is 12 tiles: four columns (the last clipped at
   x 1800) by three rows (the first and last clipped) ([`tiles.json`](log/south-band/tiles.json)).
 - **Overlap with the east plan.** The band contains its whole I-20 strip (x −200…1800,
-  z 1100…1500, 0.8 km²). That item (two tiles and part of a third) drops out of the east.
+  z 1100…1500, 0.8 km²). Row 1 alone covers it.
 
 **South edge options** (M, [`tools/edges.py`](log/south-band/tools/edges.py)):
 
@@ -78,12 +284,12 @@ Summerhill 1.37 of 1.40, Grant Park 1.29 of 4.49, Peoplestown 0.42 of 1.37, Pitt
 2.07, and slivers of Capitol Gateway and Castleberry Hill. D.H. Stanton Park (z 3091 on) and the
 rest of Peoplestown stay outside every option but a further row.
 
-## 2. Data inventory
+### 2. Data inventory
 
 All counts are for z 1100…2800, measured 2026-11-29 ([`data/`](log/south-band/data/)). Times are
 wall time on the Mac Studio, taken without the perf lock unless noted: treat them as indicative.
 
-### Sources
+#### Sources
 
 | Source | In the band (M) | Bytes (M) | Bake time (M) | Tier |
 |---|---|---|---|---|
@@ -106,7 +312,7 @@ wall time on the Mac Studio, taken without the perf lock unless noted: treat the
 FRA counts: the bounded query was the box above against the staged file. Rows `summerhill-north`
 and `peoplestown` have zero crossings. `718060W` (Fortress Avenue, z 3028) is just south.
 
-### Per row
+#### Per row
 
 | Row | Buildings | Road runs | Crowns (Low) | Freight runs | `context.json` raw / gz | `ground.i16` raw / gz | OSM archive gz |
 |---|---:|---:|---|---:|---|---|---:|
@@ -123,7 +329,7 @@ Rows count a building that straddles a seam twice, so they total slightly over t
 - **Row build in Node** (M, median of 3 runs under the perf lock): Low 84 / 210 / 237 ms, High
   102 / 248 / 358 ms. At a phone's 6× that is several seconds of work to slice (E).
 
-### Gaps the build has to handle
+#### Gaps the build has to handle
 
 - **Heights.** OSM gives a height or level count for 92 of 2,864 buildings. Overture gives a
   height for 3,096 of 3,420, but 63 footprints under 300 m² read 20 m or more, which looks like
@@ -142,7 +348,7 @@ Rows count a building that straddles a seam twice, so they total slightly over t
 - **Not checked:** water polygons (the base extractor keeps none), sidewalks per street, golf
   (none expected).
 
-## 3. Lost-deck survey
+### 3. Lost-deck survey
 
 **Method.** As [`lost_deck.py`](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/gulch-undercroft/pipeline/scripts/lost_deck.py)
 (read from `samsolomon/gulch-undercroft`, not edited there): per 5 m node, the 25th percentile of
@@ -208,7 +414,7 @@ the first method; the second covers them.
 x −400…−315, z 1000…1015 (900 m², class 17) and x 345…355, z 980…995 (about 225 m²) match no OSM
 bridge way. The MARTA viaduct reads as class 6, not 17, which matters to whoever profiles it.
 
-## 4. Road and bridge risks
+### 4. Road and bridge risks
 
 The [road kit](road-kit.md) rule applies: every expansion board passes the road lint at zero for
 the primitives that exist when it lands. **Cameras are unverified**: City clamps its view to
@@ -222,7 +428,7 @@ road, 19 walk, 2 rail), 23 banks, 2 level crossings, the 46 ramp ways at grade (
 reads the upper one (ramp 437099818 reads Fulton Street's 305 m at its end). Profile each deck from
 its own returns.
 
-### Sites
+#### Sites
 
 | ID | Site | What the data shows (M unless marked) | Risk | Camera |
 |---|---|---|---|---|
@@ -242,7 +448,7 @@ its own returns.
 The lidar's two-level test also marks nodes at x 320, z 1942…1965, at the stadium's east side,
 3.3 m apart: a low deck under street-tree canopy (§3, stadium).
 
-### Banks
+#### Banks
 
 Banks are runs of 5 m nodes stepping more than 1.75 m, with 3 m or more of relief, near a
 motorway or railway. **Diagonal** is the share running 20–70° off the grid, where a 5 m lattice
@@ -269,10 +475,11 @@ B1–B5 are the case the bank-carve follow-up is for. Hand-placed breaklines
 (`terrain/bank-breaklines.ts`) do not scale to this many: the carve needs to find cliffs from the
 grid (road-kit.md, "Not done in part 2").
 
-### What the road kit does not have yet for this band
+#### What the road kit does not have yet for this band
 
 - **Ways.** 92 motorway and link ways (17.2 km) touch the band. 70 (12.7 km, including 11 of the
-  14 bridge ways) are missing from `connector-footprint/ways.json` at road-kit-i20 `9c37d9d0f`.
+  14 bridge ways) are missing from `connector-footprint/ways.json` on `main` `289d2524`, after
+  #756.
   `extract-ways.py` stops at z 1300, and `add-i20-ways.py` keeps only ways reaching north of
   z 1100, "ramps wholly beyond it wait for the south extension".
 - **At grade.** The 37 ramp runs and 24 merges and diverges are where the kit's merge, gore, taper
@@ -283,7 +490,7 @@ grid (road-kit.md, "Not done in part 2").
 - **Inventory.** `bridge-inventory.ts` covers Connector and I-20 crossings. Check it picks up R4,
   R6–R9 once the ways are added.
 
-## 5. Landmark shortlist
+### 5. Landmark shortlist
 
 Links only. **No third-party photo is committed.** I confirmed that the pages and files exist; I
 did not study the photos or compare angles. The build must do that, with day and night views, per
@@ -305,9 +512,9 @@ did not study the photos or compare angles. The build must do that, with day and
   (x −308, z 1156).
 - Landmarks use the material library first and add no programs (§6).
 
-## 6. Perf budget
+### 6. Perf budget
 
-### What the rows cost
+#### What the rows cost
 
 City's own area builder ran headless on the three staged rows, with every existing row measured
 the same way ([`rows_probe.bake.ts`](log/south-band/tools/rows_probe.bake.ts),
@@ -332,7 +539,7 @@ of a campus and freeway row, 7.6–7.9 MB/km² on Low ([scaling plan](https://gi
 Heap at that plan's ~25 MB/km² is about **+120 MB** (E; measured on Low only). High will not be
 lower.
 
-### Against `test:perf`
+#### Against `test:perf`
 
 | Check | Latest known | Ceiling | Room | Rows add | Fits? |
 |---|---:|---:|---:|---:|---|
@@ -350,12 +557,13 @@ lower.
 | High calls, full board | 435 | 475 | 40 | up to 72 (E) | **No** |
 | High night calls, full board | 486 (`df3207dd`) | 535 (reserve 40) | **9 to the reserve** | up to 72 (E) | **No** |
 
-Latest figures come from [`perf.md`](perf.md)'s frozen opener table (`2695332f`), the
+**These figures predate 2c (#752, #753) and #756**; the row 1 section has the newer ones. Latest
+figures at the survey came from [`perf.md`](perf.md)'s frozen opener table (`2695332f`), the
 [release 23 integrator handoff](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/integrator-handoff-r23/docs/handoffs/integrator-merge-batches.md)
 and the [east plan](east-extension-plan.md) §5. Commits differ, so re-measure on the build's base.
 Mesh counts are before frustum culling, so call figures are upper bounds for the visible pass.
 
-### What must be streamed or LOD'd
+#### What must be streamed or LOD'd
 
 1. **White first, always.** Every south row opens as its [white placeholder](white-placeholder.md):
    about **+0.8 MB, +40k triangles, +3 draws (plus shadows), +62 KiB** download, 0 programs (E,
@@ -369,8 +577,8 @@ Mesh counts are before frustum culling, so call figures are upper bounds for the
    white or a far form, and the loader must not fetch them for an opening shot.
 3. **Load by approach, and unload.** Area unload (scaling plan increment 3) is not built. Without
    it, one pan south leaves High near 340 MB of geometry (E). **This is a prerequisite.**
-4. **Free memory first.** 2c (free near houses and pack buildings, about −18 MB on Low, E) is on
-   `samsolomon/2c-free-pack`.
+4. **Free memory first.** Done: 2c merged (#752), −13.5 MB on Low's full board and −18 MB on High
+   (M, its PR).
 5. **Near-only detail.** On High, draw planting and ground cover only near the camera (28.5 MB at
    stake) and give the NS yard a coarse far track (9.4 MB). `peoplestown` is the row to watch.
 6. **Programs: zero new.** Reuse library materials and existing road materials. The probe found no
@@ -378,30 +586,16 @@ Mesh counts are before frustum culling, so call figures are upper bounds for the
    Covered tracks, stadium lights and A Line stations are the likely places to slip.
 7. **Boot.** Each row mount must keep its longest task at or under 300 ms at 6× (east plan §5).
 
-## 7. Build sequence
+### 7. Rows 2 and 3, deferred
 
-Each step is a branch. Visual steps need matched stills, day and night, Low and High. Merges need
-the coordinator's go.
-
-| Step | Work | Checks, sized to risk |
-|---|---|---|
-| **0. Gates** | road-kit-i20 and the bank-carve PR merged. Your decisions above. 2c merged. Area unload planned with an owner | None |
-| **1. Row data** | Register the rows in `vignette.VIGNETTES`; archive the three OSM snapshots; extend `square_board.py`, `expanded_canopy.py` and `stage-square-board.mjs`. Record counts and hashes ([checklist](expansion-checklist.md)) | Tests and build; contract test; seam nodes match; counts match §2 or the difference is explained. Needs `pnpm data` |
-| **2. Wiring, behind `?south=1`** | `sections.ts` bounds and neighbours; `square-mosaic.ts` south edge (it reads `south-band`'s); `CITY_AREA` in `carry.ts`; `underpass-drive.ts` bounds; `connector-paint.ts` row list; placeholder bake | Tests and build, `pnpm test` browser tests (camera and board edges), `test:perf` with the flag off: no change |
-| **3. Loading and memory** | White first; load by approach; unload; keep openers and full board off the near form | `test:perf` A/B on every entry; longest task at 6×; a pan-away-and-back memory check; A16 by the coordinator |
-| **4. Ground and banks** | Terrain mount, B1–B12 carve, stadium seating | `pnpm audit:ground`, both tiers; bank stills at the §4 cameras |
-| **5. Connector and I-20** | Add the 70 ways; surveyed profiles past z 1100; R2–R9 bridges, piers, parapets, gores | `lint:roads` zero on the three rows, today's 13 not worse; the crossing gate where relevant; stills R2–R9; `pnpm data:bake` |
-| **6. Streets and rail** | R10–R12, the NS yard and freight (`illustrative`), MARTA Red/Gold viaduct, A Line lanes and stations | Tests; A Line buses at the real clock against the live feed, or a recorded replay (City draws none on a shifted clock); follow a freight and a MARTA train across the seams |
-| **7. Traffic and trees** | HPMS arterials and Connector routes continued; canopy | Checklist density floors per road class; crown counts staged, loaded and drawn |
-| **8. Landmarks** | §5 in approved order, one PR each | Photo and dimension rules; matched day and night; `test:perf` (0 programs) |
-| **9. Open** | Remove the flag after your still sheet: B1–B5, R3–R9, the stadium, Georgia Avenue, a full-board frame, a follow run | `pnpm test:release`, full perf pass, iPhone A/B at release. Deploy needs `pnpm data`, a `web/dist` rebuild and a redeploy |
-
-Steps 1 and 2 touch no road-kit file and can start while step 0 is open, if the coordinator wants
-them to. Steps 4 and 5 cannot.
+No sequence yet: when scheduled they follow row 1's. They add R8–R12, banks B4–B10 (B9 is the
+largest), the NS yard and its crossings, the A Line's other stops, the stadium, Georgia Avenue and
+the home-run wall.
 
 ## Not done here
 
 - No City code, scene geometry, board wiring or `test:perf` run.
 - No browser views: City cannot frame anything south of z 1100 yet.
+- The row 1 update re-measured nothing: no build probe, `test:perf` or lidar pass was run for it.
 - Photos were located, not studied. No Street View pass.
 - HPMS segments were counted, not matched to drawn roads.

@@ -4409,3 +4409,10 @@ High has no memory or shader headroom on its opening shot, so the new neighbourh
 arrive as white study models and fill in as the camera approaches.
 
 ![South band survey: bridges, banks and canopy false positives](log/south-band/survey.png)
+
+Sam's call the same day: build only the first row, the one that completes the I-20 junction, then
+grow east. The longer view came with a question, how big a board would hold the whole BeltLine.
+OpenStreetMap's trails and the BeltLine's own corridor line agree to within 30 m: 7.1 by 10.7 km,
+or 87 km² with a 300 m margin, four times today's board.
+
+![The BeltLine loop against today's board](log/south-band/beltline-extent.png)

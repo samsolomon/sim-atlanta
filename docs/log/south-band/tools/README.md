@@ -2,8 +2,8 @@
 
 The scripts behind [`docs/south-band-plan.md`](../../../south-band-plan.md). They measure only:
 nothing here writes under `pipeline/` or `web/`. Results are in [`../data/`](../data/),
-[`../cameras.md`](../cameras.md), [`../tiles.json`](../tiles.json), [`../extent.png`](../extent.png)
-and [`../survey.png`](../survey.png).
+[`../cameras.md`](../cameras.md), [`../tiles.json`](../tiles.json), [`../extent.png`](../extent.png),
+[`../survey.png`](../survey.png) and [`../beltline-extent.png`](../beltline-extent.png).
 
 ## Setup
 
@@ -47,6 +47,7 @@ py $T/structures.py $R $S/osm-seam $S/scan $D/data/lost-deck-sites.json $D/data/
 py $T/stacked.py $R $S/osm-seam $S/surface.npz $D/data/structures.json $D/data/stacked.json $D/cameras.md
 py $T/maps.py $R $S/osm-seam $S/scan $D/data/structures.json $D/data/lost-deck-sites.json $D/data/lost-deck-checks.json $D
 py $T/edges.py $R $S/osm-edge                                    # needs OSM reaching z 3135
+py $T/beltline.py $R $S/beltline $D/data/beltline.json $D/beltline-extent.png
 ```
 
 For the committed results, `$S/osm-seam` also held an OSM snapshot of z 2700…3135, so that
