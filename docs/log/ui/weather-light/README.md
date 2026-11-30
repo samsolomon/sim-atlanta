@@ -40,3 +40,10 @@ redraw frames:
 | High, Centennial opener | 149 | 189 |
 | Low, Sam's view | 93 | 150 |
 | Low, Centennial opener | 103 | 135 |
+
+## The dark band at low sun
+
+It is the shadow camera's box, not a cloud (City draws no cloud shadows).
+
+- [Shadows on and off, with the box outlined](C-1-band.jpg)
+- [Longer reach and an edge fade](C-2-band-fixes.jpg)
