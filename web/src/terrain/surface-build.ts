@@ -140,7 +140,7 @@ export const patchStats = { adopted: 0, fallbacks: 0 };
  * nodes), its block ranges and detail, and its node and lowered vertices. */
 export interface LocalCarvePrev {
   pos: ArrayLike<number>; uv: ArrayLike<number>; indices: ArrayLike<number>; starts: Uint32Array;
-  detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number>;
+  detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number>; clipped: ReadonlySet<number>;
 }
 /** A local carve (road kit; Sam's cut banks): rebuild only `blocks` (those the new yields reach and
  * every neighbour, since skirts look one block around), keep every other block's faces as built. */
@@ -463,7 +463,12 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         patch.capture.into.set(k, { print: blockPrint(spec, heights, detail, slots, k), corners });
       }
     }
-    const result = { pos, uv, indices, starts, blockCols, state: { detail, remap, lowered } };
+    // Every block a footprint clipped (yields, openings): the only ones with vertices that share a
+    // position, which weldNormals mends. A local carve keeps the earlier ones.
+    const clipped = new Set<number>(local?.prev.clipped);
+    for (const k of yieldBlocks.keys()) clipped.add(k);
+    for (const k of slots.keys()) clipped.add(k);
+    const result = { pos, uv, indices, starts, blockCols, clipped, state: { detail, remap, lowered, clipped } };
     if (yieldList.some(y=>y.conformEdges)) {
       const blocks = new Set<number>();
       for (const [k,ys] of yieldBlocks) if (ys.some(y=>y.conformEdges)) blocks.add(k);
@@ -714,6 +719,57 @@ export function* typedSteps<T extends Float32Array | Uint16Array | Uint32Array>(
   return out;
 }
 
+/** Normals within this angle of each other weld where clip pieces meet (cos 35°). */
+const WELD_COS = Math.cos(35 * Math.PI / 180);
+
+/**
+ * Normals mended where clip pieces meet. Clipping gives every piece its own vertices, so at a
+ * seam between pieces on different planes each side took only its own faces' normal, and the ink
+ * drew the seam as a dotted black line (the cut sites' banks at 150 m, 2026-11-30). A vertex takes
+ * the mean of its own normal and those at its position within 35°: seams inside one surface close,
+ * and real creases (a bank's toe, a deck's edge, a wall's foot) keep both sides. Only vertices of
+ * `blocks` (the clipped ones) can share a position; the result is independent of vertex order.
+ */
+export function weldNormals(pos: ArrayLike<number>, raw: Float32Array, indices: ArrayLike<number>, starts: ArrayLike<number>, blocks: Iterable<number>) {
+  const steps = weldNormalsSteps(pos, raw, indices, starts, blocks);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+
+/** weldNormals as a build that yields every few thousand vertices (the same result). */
+export function* weldNormalsSteps(pos: ArrayLike<number>, raw: Float32Array, indices: ArrayLike<number>, starts: ArrayLike<number>, blocks: Iterable<number>): Build<Float32Array> {
+  const out = raw.slice(), groups = new Map<number, number[]>(), seen = new Uint8Array(raw.length / 3);
+  let work = 0;
+  // Keyed by plan position to 0.1 mm (x and z within ±10 km); heights are compared within a group.
+  for (const k of blocks) {
+    for (let t = starts[k]; t < starts[k + 1]; t++) {
+      const v = indices[t];
+      if (seen[v]) continue;
+      seen[v] = 1;
+      const key = (Math.round(pos[3 * v] * 1e4) + 1e8) * 2e8 + Math.round(pos[3 * v + 2] * 1e4) + 1e8;
+      const g = groups.get(key);
+      if (g) g.push(v); else groups.set(key, [v]);
+    }
+    if ((work += starts[k + 1] - starts[k]) > 20000) { work = 0; yield 'ground normals'; }
+  }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    for (const v of g) {
+      let x = 0, y = 0, z = 0;
+      // A vertex only degenerate faces touch has no normal of its own: it takes its neighbours'.
+      const none = raw[3 * v] === 0 && raw[3 * v + 1] === 0 && raw[3 * v + 2] === 0;
+      for (const u of g) {
+        if (Math.abs(pos[3 * u + 1] - pos[3 * v + 1]) > 1e-4) continue;
+        if (!none && raw[3 * u] * raw[3 * v] + raw[3 * u + 1] * raw[3 * v + 1] + raw[3 * u + 2] * raw[3 * v + 2] < WELD_COS) continue;
+        x += raw[3 * u]; y += raw[3 * u + 1]; z += raw[3 * u + 2];
+      }
+      const inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      out[3 * v] = x * inv; out[3 * v + 1] = y * inv; out[3 * v + 2] = z * inv;
+    }
+    if ((work += g.length * g.length) > 20000) { work = 0; yield 'ground normals'; }
+  }
+  return out;
+}
+
 /** vertexNormals as a build that yields every few thousand triangles (same result); `label`
  * names its steps (far normals, or ground normals for a near re-cut). */
 export function* vertexNormalsSteps(pos: ArrayLike<number>, indices: ArrayLike<number>, label = 'far normals'): Build<Float32Array> {
@@ -750,7 +806,7 @@ export function buildSurfaceArrays(input: { spec: SurfaceSpec; heights: Float32A
   const { spec, heights, minY, quality, openings = [], join, farErrorM, farLower = false } = input;
   const t = tessellate(spec, heights, quality, openings, join);
   const pos = new Float32Array(t.pos);
-  const near = { pos, uv: new Float32Array(t.uv), normal: vertexNormals(pos, t.indices), index: indexOf(t.indices, pos.length / 3) };
+  const near = { pos, uv: new Float32Array(t.uv), normal: weldNormals(pos, vertexNormals(pos, t.indices), t.indices, t.starts, t.clipped), index: indexOf(t.indices, pos.length / 3) };
   let far;
   if (farErrorM !== undefined) {
     const f = farSurface(spec, heights, openings, farErrorM, 160, farLower);

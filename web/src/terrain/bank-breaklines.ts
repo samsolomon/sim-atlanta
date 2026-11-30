@@ -263,21 +263,21 @@ export function boardCutYields(ground: (x: number, z: number) => number | null,
 }
 
 /**
- * The cut sites (road kit 4, coordinator 2026-11-29: Sam's three sites first): F2's surveyed bank and
- * its landing, the Sweet Auburn on-ramp on the cut wall (it crosses the north-corner / sweet-auburn
- * seam), and the Connector cut at Sam's cam 800,-1139 (the bank along 437103197's outer side).
+ * The cut sites (road kit 4, coordinator 2026-11-29: Sam's three sites first): F2's surveyed bank,
+ * the Sweet Auburn on-ramp's cut (it crosses the north-corner / sweet-auburn seam), and the
+ * Connector cut at Sam's cam 800,-1139 (the bank along 437103197's outer side).
  *
- * Off (release 25, 2026-11-30): at City's 150 m orbit the sites drew worse than release 24. Their
- * yields moved the ground under draped at-grade pavement, and clipping left sliver triangles. Until
- * that is fixed no area carves its cut sites, and each carves release 24's yields instead
- * (boardBankYields, the surveyed F2 bank), clipped in the browser; no patch is read or written.
+ * Release 25 had them off: at City's 150 m orbit they drew worse than release 24. Benches and pads
+ * moved the ground under the at-grade lanes, which are painted on it; banks were cut off mid-band at
+ * a site's edge; shelves and skipped segments left steps; overlapping banks cracked. All fixed
+ * (cutSiteYields), and held by cut-site-ground.test.ts. Sweet Auburn's own site carved only a bench.
  */
-export const PLANNED_CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {
+export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {
   'north-corner': [{ at: [1155, -697], reachM: 95 }, { at: [1218, -560], reachM: 75 }],
-  'sweet-auburn': [{ at: [1236, -510], reachM: 55 }],
   downtown: [{ at: [780, -1085], reachM: 85 }],
 };
-export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {};
+/** Dev (?cutsites) and tests: the sites as planned. */
+export const PLANNED_CUT_SITES = CUT_SITES;
 
 /** A ribbon this far beyond every cut site's reach (metres) is left out of its area's cut yields:
  * its banks and benches lie well past the reach (a bank's yields stay within ~40 m of its ribbon). */
@@ -308,51 +308,12 @@ export function cutSiteYields(sites: readonly { at: P2; reachM: number }[], grou
   // at the site's edge (that left a wall metres high, Connector 2026-11-30).
   const centre = (y: GroundYield) => [y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length];
   const kept = new Set(all.filter(y => { const [cx, cz] = centre(y); return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM); }).map(y => y.group));
-  return blendOverlaps(offPavement(all.filter(y => kept.has(y.group))));
+  // Dev A/B: ?noease leaves the floors as they are near lanes.
+  const dev = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+  const whole = all.filter(y => kept.has(y.group));
+  return dev?.has('noease') ? whole : offPavement(whole);
 }
 
-/** Overlapping yields blend over this far inside each one's edge, metres. */
-const BLEND_M = 2;
-
-/**
- * One continuous floor for all the yields: where several hold a point (banks of neighbouring
- * ribbons in one cut), their floors blend, each weighted by how far inside its own ring the point
- * lies (none at its edge). The surface keeps the last graded yield's floor, so before this a vertex
- * on an overlap's edge took one bank's floor or the other's by rounding: cracks metres high on the
- * Connector's bank (846.6,-1030.6, 2026-11-30).
- */
-export function blendOverlaps(yields: readonly GroundYield[]): GroundYield[] {
-  const C = 8, cells = new Map<string, number[]>();
-  const box = yields.map(y => { const xs = y.ring.map(p => p[0]), zs = y.ring.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
-  box.forEach((b, k) => { for (let i = Math.floor(b[0] / C); i <= Math.floor(b[1] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[3] / C); j++) { const key = i + ',' + j; let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(k); } });
-  const sign = yields.map(y => Math.sign(signedArea(y.ring as P2[])) || 1);
-  /** How far inside the convex ring (x, z) lies, or -1 outside. */
-  const depth = (k: number, x: number, z: number) => {
-    const r = yields[k].ring; let d = Infinity;
-    for (let i = 0; i < r.length; i++) {
-      const a = r[i], b = r[(i + 1) % r.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez);
-      if (!l) continue;
-      const side = sign[k] * (ex * (z - a[1]) - ez * (x - a[0])) / l;
-      if (side < -1e-6) return -1;
-      d = Math.min(d, side);
-    }
-    return d;
-  };
-  const floors = yields.map(y => y.floor);
-  const floor = (self: number) => (x: number, z: number, original?: number) => {
-    let sum = 0, weights = 0, any = 0, count = 0;
-    for (const k of cells.get(Math.floor(x / C) + ',' + Math.floor(z / C)) ?? []) {
-      if (x < box[k][0] - 1e-6 || x > box[k][1] + 1e-6 || z < box[k][2] - 1e-6 || z > box[k][3] + 1e-6) continue;
-      const d = depth(k, x, z);
-      if (d < 0) continue;
-      const f = floors[k](x, z, original), w = Math.min(1, d / BLEND_M);
-      sum += w * f; weights += w; any += f; count++;
-    }
-    // On shared edges only (all weights nil) the floors agree: their mean. Nothing held it: its own.
-    return weights > 0 ? sum / weights : count ? any / count : floors[self](x, z, original);
-  };
-  return yields.map((y, k) => ({ ...y, floor: floor(k) }));
-}
 
 /** At-grade Connector pavement keeps its ground within this much of its edge, metres (the lanes
  * are painted on the ground), and a yield eases back to its own floor over PAVEMENT_EASE_M beyond. */
@@ -365,7 +326,9 @@ const PAVEMENT_KEEP_M = 0.5, PAVEMENT_EASE_M = 4;
  * no skirt) is added where a yield meets the pavement.
  */
 export function offPavement(yields: readonly GroundYield[]): GroundYield[] {
-  const near = pavementDistance(PAVEMENT_KEEP_M + PAVEMENT_EASE_M);
+  if (!yields.length) return [];
+  const xs = yields.flatMap(y => y.ring.map(p => p[0])), zs = yields.flatMap(y => y.ring.map(p => p[1]));
+  const near = pavementDistance(PAVEMENT_KEEP_M + PAVEMENT_EASE_M, [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
   return yields.map(y => {
     const xs = y.ring.map(p => p[0]), zs = y.ring.map(p => p[1]);
     if (!near.any(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs))) return y;
@@ -380,11 +343,12 @@ export function offPavement(yields: readonly GroundYield[]): GroundYield[] {
 }
 
 /** Distance from a point to the nearest at-grade Connector lane quad (0 inside one), up to `reach`. */
-function pavementDistance(reach: number) {
+function pavementDistance(reach: number, box: readonly [number, number, number, number]) {
   const C = 16, cells = new Map<string, { a: P2; b: P2; c: P2; d: P2 }[]>();
   for (const r of ribbons) if (r.kind === 'ground') for (let k = 1; k < r.rows.length; k++) {
     const q = { a: r.rows[k - 1].inner, b: r.rows[k].inner, c: r.rows[k].outer, d: r.rows[k - 1].outer };
     const xs = [q.a[0], q.b[0], q.c[0], q.d[0]], zs = [q.a[1], q.b[1], q.c[1], q.d[1]];
+    if (Math.min(...xs) > box[1] + reach || Math.max(...xs) < box[0] - reach || Math.min(...zs) > box[3] + reach || Math.max(...zs) < box[2] - reach) continue;
     for (let i = Math.floor((Math.min(...xs) - reach) / C); i <= Math.floor((Math.max(...xs) + reach) / C); i++)
       for (let j = Math.floor((Math.min(...zs) - reach) / C); j <= Math.floor((Math.max(...zs) + reach) / C); j++) {
         const key = i + ',' + j; let list = cells.get(key); if (!list) cells.set(key, list = []); list.push(q);

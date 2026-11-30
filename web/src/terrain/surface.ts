@@ -4,7 +4,7 @@ import { GroundGrid } from './grid';
 import { runSync, type Build } from '../core/slice';
 import { type OpenSlot } from './openings';
 import { bakeStats, heightsPrint, Read, yieldPrint, type BakedArrays, type GroundBake } from './ground-bake';
-import { farSurface, farSurfaceSteps, localCarveBlocks, localNormals, typedSteps, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type GroundPatch, type PatchCapture, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
+import { farSurface, farSurfaceSteps, localCarveBlocks, localNormals, weldNormalsSteps, typedSteps, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type GroundPatch, type PatchCapture, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
 
 export { joinList, type GroundYield, type JoiningEdge, type TerrainJoins, type TerrainQuality } from './surface-build';
 
@@ -32,7 +32,9 @@ export class GroundSurface {
   static fullCarves = false;
   private yields: GroundYield[] = [];
   /** The last tessellation's block detail and node and lowered vertices, for a local carve. */
-  private carveState?: { detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number> };
+  /** What a local carve builds on: the last build's block detail, node map, lowered vertices,
+   * clipped blocks and unwelded normals (weldNormals reads these, so a local weld matches a full one). */
+  private carveState?: { detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number>; clipped: ReadonlySet<number>; rawNormal: Float32Array };
   /** Blocks the next tessellation rebuilds alone (a local carve), or undefined for a full build. */
   private localBlocks?: Set<number>;
   /** A pipeline patch the next tessellation takes its patched blocks from, and a capture request. */
@@ -238,19 +240,21 @@ export class GroundSurface {
       this.heights = heights;
       this.minY = minY;
     }
-    const g = this.geometry, local: (LocalCarve & { prevNormal: ArrayLike<number> }) | undefined = this.localBlocks && this.carveState ? { blocks: this.localBlocks, prevNormal: g.getAttribute('normal').array, prev: {
+    const g = this.geometry, local: (LocalCarve & { prevNormal: ArrayLike<number> }) | undefined = this.localBlocks && this.carveState ? { blocks: this.localBlocks, prevNormal: this.carveState.rawNormal, prev: {
       pos: g.getAttribute('position').array, uv: g.getAttribute('uv').array, indices: g.index!.array, starts: this.starts, ...this.carveState } } : undefined;
-    const { pos, uv, indices, starts, blockCols, state } = yield* tessellateSteps(spec, this.heights, this.quality, this.openings, this.join, this.yields, local, this.patch || this.capture ? { take: this.patch, capture: this.capture } : undefined);
+    const { pos, uv, indices, starts, blockCols, clipped, state } = yield* tessellateSteps(spec, this.heights, this.quality, this.openings, this.join, this.yields, local, this.patch || this.capture ? { take: this.patch, capture: this.capture } : undefined);
     yield 'ground rows';
     // The normals read the positions as float32, as computeVertexNormals reads the attribute,
     // and sum in a float32 array as it does: the same bytes, a chunk per step.
     const position = new THREE.Float32BufferAttribute(pos, 3);
     // A local carve sums normals again only around the blocks it rebuilt (the same float32 values).
-    const normal = local ? localNormals(position.array, indices, starts, blockCols, local.blocks, local.prevNormal) : yield* vertexNormalsSteps(position.array, indices, 'ground normals');
+    const raw = local ? localNormals(position.array, indices, starts, blockCols, local.blocks, local.prevNormal) : yield* vertexNormalsSteps(position.array, indices, 'ground normals');
+    yield 'ground normals';
+    const normal = yield* weldNormalsSteps(position.array, raw, indices, starts, clipped);
     // Nothing of the old mesh changes until here, so a cancelled rebuild leaves it whole.
     this.starts = starts;
     this.blockCols = blockCols;
-    this.carveState = state;
+    this.carveState = { ...state, rawNormal: raw };
     // A rebuild (carve) changes the vertex count, so cached bounds are stale too.
     this.geometry.boundingBox = this.geometry.boundingSphere = null;
     this.geometry.setAttribute('position', position);
