@@ -18,22 +18,30 @@ references are to main `289d25247` (release 24 packaging).
    and its memory freed. Every area always draws at least white. Unloading steps down one tier
    at a time, and loading starts from the tier already drawn.
 2. **Today's look sets the rules, not a new LOD.** An area may drop a tier only where that tier
-   already draws the same pixels today: past the far switch (15 km, eye to box), past the live
-   fog's full strength (outside the shadow box too), or never loaded (R16). #435's fog cull is
-   the precedent; it passed the blink test. The only transition anyone sees is the existing 1 s
-   stipple dissolve.
-3. **The constraint, stated plainly: at a phone opener, today's rules free nothing.** The phone
+   already draws the same pixels today: past the far switch (15 km, eye to box, Low only), past
+   the live fog's full strength (outside the shadow box too), or never loaded (R16). #435's fog
+   cull is the precedent; it passed the blink test. The only transition anyone sees is the
+   existing 1 s stipple dissolve. **High has no far form today** (`terrain/model.ts`, `farBoard
+   && quality === 'low'`): it draws full detail at every distance, so on High an area drops to
+   far only where nobody can see it.
+2a. **Demotion is driven by the budget, not by distance alone.** The rules say how low an area
+   *may* go; it actually goes only when the resident set is over budget. Today's full board
+   (≈143 MB on Low) is under budget, so nothing churns when you zoom out and back.
+3. **The constraint, stated plainly: at an opener, today's rules free nothing.** The phone
    opener orbit is up to 3 × 1,287 = 3,861 m, so fog reaches full strength at about 11.6 km.
-   Every area on today's 21 km² board lies inside both that and the 15 km switch. Streaming meets
-   "at or below today's" at the openers by being equal there. The savings come at close views
-   (the memory peak) and at the full board.
+   Every area on today's 21 km² board lies inside both that and the 15 km switch. On desktop
+   (fog 3.9 km) only R16 is past the fog, and it isn't loaded. Streaming meets "at or below
+   today's" at the openers by being equal there. The savings come at close views (the memory
+   peak, under budget pressure) and on boards bigger than today's.
 4. **Far alone can't carry growth.** Far keeps about 3.2 MB/km² of Low geometry (E). That is
    about 270 MB over the 85 km² BeltLine board, against 165 MB usable. Unmounting to white
    (0.17 MB/km², M) is on the critical path, and so is a decision on what a phone sees inside
    15 km on a large board (§9).
-5. **Row 1 fits without that decision.** `summerhill-north` is white at every opener and on the
-   full board, and mounts only near the camera, as R16 does today. Increment 4 can land it under
-   today's rules.
+5. **Row 1 loads under today's rules; unloading it in view needs a decision.** `summerhill-north`
+   is white at every opener and on the full board, and mounts only when wanted, as R16 does
+   today. Once visited, though, it stays inside the fog at every opener, so only an in-view
+   unmount (a dissolve to white) frees it. On High that matters: BofA's heap is ≈555 of 570 MB
+   and the row adds 28 or more (south-band plan). That is D5 in §9.
 6. **Increments**, each a small PR behind `?stream=1` until increment 3: 1a frees detail
    (full ↔ far), 1b unmounts (far ↔ white) with the undo paths, 2 adds the scheduler and frame
    budget, 3 turns it on, and 4 adds the manifest and a new board (§8).
@@ -56,7 +64,7 @@ board asks for it. Until then it draws white.
 
 | Switch | Value | Metric | Code |
 |---|---|---|---|
-| Far form (buildings → white masses on Low, coloured boxes on High) | out at 15 km, in at 13.5 km | eye to the area's 3D box | `FAR_BUILDINGS_M`, `terrain/model.ts` `update()` |
+| Far form, **Low only** (generic buildings and houses → white masses; coloured boxes under `whitefar=off`). High has none | out at 15 km, in at 13.5 km | eye to the area's 3D box | `FAR_BUILDINGS_M`, `terrain/model.ts` `update()` |
 | Fog, full strength | orbit × (3.0 − 1.25 f), f = max(fog, rain/2) | view depth | `city.ts` ~2260 |
 | Landmark batch cells, far version | Low out 3.5 km, in 3.1 km. High 7.0 / 6.3 km | eye to cell box | `LANDMARK_LOD`, `materials/landmark-batch.ts` |
 | Near houses freed (2c, #752) | hidden and past `FREE_AT × SWITCH_M` for `FREE_AFTER_MS` | per tile | `city/house-lod.ts` |
@@ -71,10 +79,11 @@ board asks for it. Until then it draws white.
 |---|---:|---:|---:|---|
 | Opening (Centennial or BofA) | ≈165 | 262.5 (BofA) | ≈555 (E) | south-band plan, from #753 and #756 |
 | Full board | ≈143 | — | — | #752, plus #756 |
-| Midtown street (close) | 209.5 | 319.1 | — | perf-architecture §2.2 (older base) |
+| Midtown street (close) | 209.5 | 319.1 | — | perf-architecture §2.2, before #752: re-measure |
 
-The close view is the memory peak, and it is over the Low ceiling. Near houses (2c) and the near
-ground re-cut already swap there.
+The close view was the memory peak, and it predates 2c (#752), which frees near houses there.
+`perf-budget.json` has no close-view entry, so increment 1a adds `low-street` and `high-street`
+and re-measures before claiming any saving.
 
 Geometry by layer at the opening view on Low (perf-architecture §2.2, 148.9 MB on 19 km², older
 base): ground 14.0, houses 9.3, generic buildings 28.5, surface decks and rails 25.1, other
@@ -82,15 +91,23 @@ transport 16.1, yards and ground cover 8.0, landmark batches about 37, trees and
 
 ## 2. The tiers
 
-| Tier | What draws | What is resident | Low geometry per km² |
-|---|---|---|---:|
-| **Full** | Today's area, with its own near and far switches (houses, landmark cells, the far form) | Everything today's build holds | 7.6–7.9 (M, R16 pair) |
-| **Far** | Exactly what the area draws past 15 km today: real ground and ground map, decks, rails, yards, trees, the landmark batches' far versions, and white masses on Low or coloured far boxes on High | Today's build minus generic buildings, roof clutter, house tiles and the near landmark geometry | ≈3.2 (E: 14 + 25.1 + 8 + ~6 + ~8 of far versions, over 19 km²) |
-| **White** | The baked placeholder: paper ground, skirt, white masses | One placeholder mesh. The area is unmounted | 0.17 (M, white-placeholder.md) |
+| Tier | What draws | What is resident | Low geometry /km² | Low heap /km² | High geometry /km² | High ground map /km² |
+|---|---|---|---:|---:|---:|---:|
+| **Full** | Today's area, with its own near and far switches (houses, landmark cells, Low's far form) | Everything today's build holds | 7.6–7.9 (M, R16 pair) | ≈25 (M, scaling plan) | ≈12 (E: row 1's 13–15 MB per 1.12 km²) | 21.8 (M, R16) |
+| **Far** | Low: exactly what the area draws past 15 km today (real ground and map, decks, rails, yards, trees, landmark far versions, white masses). High: the same, but no today's equivalent exists, so only while invisible | Today's build minus generic buildings, roof clutter, house tiles and near landmark geometry. The parsed context stays, for the rebuild | ≈3.2 (E: 14 + 25.1 + 8 + ~6 + ~8 of far versions, over 19 km²) | unknown: 1a measures | ≈5 (E, same layers) | 21.8 (kept) |
+| **White** | The baked placeholder: paper ground, skirt, white masses | One placeholder mesh. The area is unmounted | 0.17 (M, white-placeholder.md) | ≈0.2 (E) | 0.17 (M) | 0 |
 
-Far is not a new LOD. It is the far form City already draws past the switch, with the hidden near
-detail freed instead of hidden. On Low, white masses are the far form (Sam's option B,
-2026-11-28). Increment 1a measures far's real cost. Until then, the 3.2 is an estimate.
+Far is not a new LOD. On Low it is the far form City already draws past the switch, with the
+hidden near detail freed instead of hidden (white masses are the far form: Sam's option B,
+2026-11-28). On High, the area draws the placeholder's white generic masses in the freed
+buildings' place, which is not today's look, so High enters far only past the fog and outside
+the shadow box, and must be full again before it comes into view (rule 4's prefetch). If a
+zoom outruns the rebuild, High shows white masses dissolving to colour, as Low does at a load.
+Increment 1a measures far's real cost on both tiers. Until then, its columns are estimates.
+
+High's heap wall (≈555 of 570 at BofA) is not relieved at the openers by any tier rule, because
+nothing there is invisible. It is relieved by keeping new boards white until wanted (row 1), and
+after a visit, only by D5.
 
 What the arithmetic means (Low geometry, MB; 165 usable):
 
@@ -100,7 +117,7 @@ What the arithmetic means (Low geometry, MB; 165 usable):
 | With row 1, 22.3 km² | ≈174 | ≈71 | 3.8 |
 | BeltLine square, ~85 km² | ≈660 | ≈270 | 14.5 |
 
-Today's board fits all far, so the full board keeps today's look with detail freed. The BeltLine
+Today's board fits all far, so under budget pressure Low's full board could free its detail and keep today's look. Today it is under budget, so it frees nothing. The BeltLine
 board fits neither all full nor all far. Most of it is white at any one time. That is the
 look decision in §9.
 
@@ -122,35 +139,52 @@ A pure function (`city/stream/residency.ts`, unit tested) returns each area's de
   every seam's anchor. It stays full through increment 3.
 - the current tier and how long it has held.
 
-The rules, in order:
+**Visibility.** Visible means `eye < fogFar` or `shadow`. Fog is by view depth, and the eye's
+distance to the box is never less than any of its points' depth, so `eye ≥ fogFar` guarantees the
+whole box is at full fog in any direction the camera turns. That is stricter than #435's cull,
+which tightened the test by the cosine of the frustum-corner angle. Rotation-invariant is the
+point: the frustum isn't an input, so a rotation never finds a demoted area (§9, D1).
+
+The rules give each area the **lowest tier it may take**:
 
 1. Pinned or needed → full.
-2. Visible means `eye < fogFar` or `shadow`.
-3. Visible and `eye < 13.5 km` (the far switch's in-distance) → full.
-4. Visible and `eye ≥ 15 km` → far. City draws the far form there today. Between 13.5 and
-   15 km, the area keeps its tier, as the far switch does.
-5. Not visible → the floor.
-6. **Hysteresis.** Promote at the in-distances, plus a prefetch margin: `eye < 1.25 × fogFar`,
+2. **Far-floor areas** (today's 12):
+   - visible and `eye < 13.5 km` (the far switch's in-distance) → full;
+   - visible and `eye ≥ 15 km` → far on Low, where the far form draws today; full on High,
+     which has no far form;
+   - between 13.5 and 15 km, the area keeps its tier, as the far switch does;
+   - not visible → far.
+3. **White-floor areas** (R16, new boards) keep today's R16 rule for loading. They are full only
+   when **wanted**: the camera looks at them within 5 km (`looksNorth`, generalised to any
+   board's box), a destination lies inside, a followed vehicle is within 600 m, or Show full
+   board asks. Otherwise their lowest tier is white if they are not visible. While they are
+   visible and unwanted, it is far on Low past 15 km and full otherwise, unless D5 allows an
+   in-view unmount.
+4. **Hysteresis.** Promote at the in-distances, plus a prefetch margin: `eye < 1.25 × fogFar`,
    or within reach of the camera's zoom and pan velocity over the next second. Demote only past
    the out-distances (15 km, `1.5 × fogFar`) and after a 5 s dwell, as #435's rings and 2c's
    house timer do. A camera that wobbles across a boundary never reloads an area.
-7. **Budget.** If the resident set's measured cost exceeds the tier budget (Low 165 MB of
-   geometry, High 300 MB of geometry and 570 MB of heap, each less its reserve), demote the
-   least recently visible areas that are **not visible**, full → far first, then far → white.
-   If that isn't enough, log it in dev and in the perf summary, and draw what's there. Through
-   increment 3, streaming never demotes a visible area to save memory. That is §9's decision.
+5. **The budget is the trigger.** A demotion the rules permit runs only while the resident set's
+   measured cost is over the tier budget: Low 165 MB of geometry (190 less the 25 reserve) and
+   ≤ 420 MB heap after GC (460 less 40); High 300 MB geometry and ≤ 570 MB heap. Then demote the
+   least recently visible permitted areas, full → far first, then far → white. Under budget, an
+   area keeps what it has, so a zoom out and back rebuilds nothing. If the permitted demotions
+   aren't enough, log it in dev and in the perf summary, and draw what's there. Through
+   increment 3, streaming never demotes a visible area to save memory beyond what rule 2 permits
+   (§9, D1 and D5). `?stream=eager` applies every permitted demotion, to measure what each
+   view can free.
 
-For today's board, rule 7 never fires (it all fits), and rules 3 to 5 reproduce today's pixels.
-The frustum isn't an input. A rotation must never find a demoted area (§9, D1).
+For today's board under budget, nothing demotes, and the pixels are today's.
 
-Where the rules save memory on today's board (E, measured in 1a):
+What the rules permit on today's board (E; 1a measures it with `?stream=eager`):
 
-| View | Areas that drop | Why |
+| View | Areas that may drop | Why |
 |---|---|---|
 | Phone openers | none | Fog is at ~11.6 km and the switch at 15 km. Everything is visible and near |
 | Desktop openers (orbit 1,287 m, fog 3.9 km) | R16 only, which isn't loaded anyway | BofA's eye sits near (1105, −1396). Brookwood Station is about 3.5 km away, inside the fog |
-| Close and street views (orbit 150–600 m, fog 0.45–1.8 km) | most areas, down to far | The memory peak (Low 209 MB). Only the areas near the target stay full |
-| Full board (21–25 km) | every area except downtown, down to far | Past 15 km. The far form already draws there today |
+| Close and street views (orbit 150–600 m, fog 0.45–1.8 km) | most areas, to far, on both tiers | Was the memory peak (Low 209 MB before #752). Only areas near the target stay full |
+| Full board on Low (21–25 km) | every area except downtown, to far | Past 15 km. The far form already draws there today |
+| Full board on High | none | Visible, and High has no far form |
 
 ## 4. Eviction: what each step frees
 
@@ -163,15 +197,17 @@ which. The area stays mounted: its ground, joins, seams, decks, trees and regist
 so this step undoes nothing on its neighbours.
 
 **Far → white (increment 1b)** unmounts the area. It frees all its geometry, its ground map
-texture (21.8 MB/km² on High, M) and its parsed context, and shows the placeholder with
-`show(id)` (§5). This is the step with undo paths. Scaling plan §3.2 lists them, and they are
+texture (21.8 MB/km² on High, M) and its parsed context. The placeholder covers it first with
+`appear(id)`, the dissolve, or with `show(id)` at once when the area is invisible (§5). Only
+white-floor areas (R16, new boards) ever take this step: today's 12 never unmount. This is the
+step with undo paths. Scaling plan §3.2 lists them, and they are
 still missing on 289d2524:
 
 | Mount effect | Undo needed |
 |---|---|
-| Seam cut in a neighbour's ground (`holdGround`, then `release()` at commit; `revert()` is a no-op after `release()`) | Keep the hold's snapshot until unload. `release()` shows the carved ground but keeps the pre-carve arrays, and unload calls `revert()`. If a third area carved the neighbour since, rebuild the neighbour as a sliced mount and log it. Cost: one copy of the neighbour's near ground arrays per mounted seam, 1–2 MB on Low (E), counted in the budget |
+| Seam cut in a neighbour's ground (`holdGround`, then `release()` at commit; `revert()` is a no-op after `release()`) | Keep the hold's snapshot until unload, **for white-floor areas only**, so today's 12 cost nothing extra at the openers. `release()` shows the carved ground but keeps the pre-carve arrays, and unload calls `revert()`. If a third area carved the neighbour since, rebuild the neighbour as a sliced mount and log it. Cost: one copy of the neighbour's near ground arrays per such seam, 1–2 MB on Low (E), counted in the budget |
 | `connect()` → `openJoin` on both sides | `closeJoin` on the neighbour, and removal from `mosaic.areas` |
-| `northLine.extend(rails)` | `retract`: trains stop at the loaded end and draw on the coarse level past it |
+| `northLine.extend(rails)` | `retract`, back to the North Line City runs before R16 mounts (without R16's rails) |
 | `mountNorthFreight` (freight edge and height function) | Restore both |
 | `commitTrees` and the City-wide tree batch | Unregister the area's crowns |
 | Connector traffic boards, Midtown arterials | Rebuild them without the area (`extendConnectorTraffic` and `extendMidtownArterials` grow only today) |
@@ -202,16 +238,19 @@ references, and 1a's measure is heap after GC from a heap snapshot diff, not `ge
 
 Every transition reuses a dissolve Sam has already approved. Nothing new is drawn:
 
-- **Full → far** is today's far switch. `FarForm.toFar()` dissolves the white masses in over the
-  buildings, and they hide once covered. Streaming then frees them, at least one dissolve later.
-  The area is forced to far until it is full again.
+- **Full → far** on Low is today's far switch. `FarForm.toFar()` dissolves the white masses in
+  over the buildings, and they hide once covered. Streaming then frees them, at least one
+  dissolve later. The area is forced to far until it is full again. On High the area is
+  invisible when it demotes (rule 2), so it frees in place with no dissolve.
 - **Far → full**: build the detail hidden (sliced, §6), then `hideNear(false)` and `toNear()`,
   the existing dissolve out of white. Until the detail is built, the area draws far, which is
   Sam's "far first, detail streams in". On High, the far form is coloured boxes, so this reads
   as today's far switch.
-- **Far → white**: `placeholder.appear(id)` dissolves the paper ground and masses in over the
-  area, which is unmounted once covered. The white masses match the far form's on Low, so on
-  Low only the ground changes, and only behind the dissolve.
+- **Far → white** (white-floor areas only): when the area is invisible, `placeholder.show(id)`
+  and unmount in the same frame. In view (only if D5 allows it), `placeholder.appear(id)`
+  dissolves the paper ground and masses in over the area, which is unmounted once covered. The
+  area's own trees, decks and lamps go with it at the unmount frame, as they arrive with the
+  colour at a load. City-wide trees and rail stay, floating over white as they do before a load.
 - **White → far or full**: today's `reveal(id)`, unchanged.
 - **Reversal mid-dissolve** starts from the range drawn now, as the far switch already does.
 
@@ -219,7 +258,10 @@ Every transition reuses a dissolve Sam has already approved. Nothing new is draw
 grain (compare with `nopass=grade`). During motion, the only allowed difference is the 1 s
 dissolve, and the harness counts frames where an area inside 15 km and inside the fog draws its
 far form while stream-off draws full ("far-near frames"). That count must be 0 at settle and is
-reported for dolly and zoom.
+reported for dolly and zoom. Because nothing demotes at the openers or the board under budget,
+the blink set must include views where demotion happens: the close views (`low-street`,
+`high-street`) under `?stream=eager`, at 14:00, 22:00 and in rain (rain shrinks the fog), plus a
+zoom from a close view out to the board and back.
 
 **Gaps that already exist** and that white inherits: City-wide trees and rail float over white
 areas (white-placeholder.md, known gaps), and 13 buildings have no baked mass (Ebenezer and
@@ -287,9 +329,9 @@ Each is one PR from main, behind `?stream=1` (any build) until increment 3.
 
 | # | What | Done when | Deploy |
 |---|---|---|---|
-| **1a** | **Free detail** (full ↔ far) for today's 12 areas, using the residency function's visibility and far rules. Downtown pinned | Residency unit tests. A fingerprint test: build → free → rebuild matches a never-freed area (meshes, materials, program keys, clip planes, layers). `test:perf` A/B, both tiers, at the close view, the openers and the board: geometry and heap after GC. A blink pair at the openers and the board | Rebuild |
+| **1a** | **Free detail** (full ↔ far) for today's 12 areas, using the residency function's visibility and far rules. Downtown pinned | Residency unit tests. A fingerprint test: build → free → rebuild matches a never-freed area (meshes, materials, program keys, clip planes, layers). New `low-street` and `high-street` perf entries. `test:perf` A/B, both tiers, with and without `?stream=eager`, at the close views, the openers and the board: geometry and heap after GC. Blink pairs at the openers, the board and the close views (day, night, rain) | Rebuild |
 | **1b** | **Unmount** (far ↔ white), R16 first, with §4's undo paths and the kept seam snapshot | Mount R16, commit, unload, then fingerprint Brookwood Station against one that never had R16: ground, joins, fragments, freight edge, North Line extent, tree registries, traffic boards. Add a seam yard to the fixture, so dropping the snapshot fails the test. The growth check (`route:north` out and back): geometry and heap within +10% | Rebuild |
-| **2** | **Scheduler**: priorities, prefetch, sliced demotion, budget eviction (rule 7) | Long-task gates (§6), including `low-dolly-stream`. A 6× headless A/B against release 24 for ready and section build work (the merge-batches gate harness) | Rebuild |
+| **2** | **Scheduler**: priorities, prefetch, sliced demotion, budget trigger (rule 5) | Long-task gates (§6), including `low-dolly-stream`. A 6× headless A/B against release 24 for ready and section build work (the merge-batches gate harness) | Rebuild |
 | **3** | **On by default** | Blink at the default camera, the three openers, wide, the board and a dolly, at 14:00 and 22:00 on both tiers. `test:perf` at or below today's on both tiers. The coordinator's A16 gate | Rebuild, redeploy |
 | **4** | **Manifest and a new board**: a fake row in tests, then `summerhill-north` | The fake row loads and unloads cleanly in Node (fingerprints). Row 1 cold-starts and runs Show full board per the checklist row | `pnpm data`, rebuild, redeploy |
 
@@ -319,9 +361,14 @@ None of these block increments 1a to 4. They decide how far streaming takes City
   to the far-LOD owner, and streaming takes the distance as a parameter.
 - **D3. The full board on a large board.** Which areas get far (real ground and coloured
   landmarks) and which stay white, within the budget? Recommendation: nearest the target first.
-- **D4. Zooming out from a close view.** Areas refill from far over a few seconds on a phone. Is
-  that "far first, detail streams in", or a visible change? The prefetch margin (rule 6) shortens
-  it, and the harness reports it.
+- **D4. Zooming out from a close view under budget pressure.** Areas demoted at the close view
+  refill from far over a few seconds on a phone. Is that "far first, detail streams in", or a
+  visible change? The prefetch margin (rule 4) shortens it, and the harness reports it.
+- **D5. Unmounting a visited new board in view.** After a visit, row 1 stays inside the fog at
+  every opener, so it can only be freed by dissolving it to white in view (the load's reveal in
+  reverse). Without that, a visit costs Low +7–9 MB and High +28 MB of heap or more, and High's
+  BofA heap goes over its ceiling. Recommendation: allow it for white-floor boards that are
+  unwanted, past 5 km, and over budget, with the 1 s dissolve.
 
 ## 10. Risks
 
@@ -333,6 +380,6 @@ None of these block increments 1a to 4. They decide how far streaming takes City
 - **Shared code.** The kept seam snapshot is in `terrain/model.ts`'s hold. Carve code belongs to
   road-kit-bridges, so 1b goes through the coordinator before touching it.
 - **Truth tiers.** Unchanged. Vehicles simulate from live or timetable data whatever is loaded,
-  and cards read the same fields. A train over a white area draws at the coarse height, as City-wide
-  rail does today.
+  and cards read the same fields. Past an unmounted R16, the North Line runs as it does today
+  before R16 mounts.
 - **Perf runs.** Every timed run holds `~/Developer/perf.lock`, and windows stay short.
