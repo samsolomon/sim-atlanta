@@ -13,6 +13,13 @@ import { World, type BuildingFinish, type VBuilding, type VData } from '../vigne
  * the nearest house in the tile, so it doesn't pop; a 10 % band either side stops it flickering.
  */
 export const SWITCH_M = 1000, TILE_M = 800;
+/** A near version hidden this long, and past FREE_AT × SWITCH_M from the camera, is freed (2c);
+ * coming back builds it again (one tile per frame). `?perf&freenear=off` keeps them, for A/B runs. */
+export const FREE_AFTER_MS = 5000, FREE_AT = 1.3;
+const freeNearOff = (() => {
+  const p = new URLSearchParams(globalThis.location?.search ?? '');
+  return p.has('perf') && p.get('perf') !== '0' && p.get('perf') !== 'off' && p.get('freenear') === 'off';
+})();
 /** Far tiles merge into blocks of SUPER x SUPER tiles, drawn as one mesh while every tile in it is far. */
 export const SUPER = 3;
 /** `?perf&blocks=off` (or `batch=off`) draws every far tile on its own, for A/B runs from one build. */
@@ -74,12 +81,13 @@ function build(houses: VBuilding[], o: HouseLodOptions, finish: Finish) {
 }
 
 /** build() as a build that yields every few houses (core/slice.ts). */
-function* buildWorld(houses: VBuilding[], o: HouseLodOptions, finish: Finish) {
+function* buildWorld(houses: VBuilding[], o: HouseLodOptions, finish: Finish, pack = true) {
   class Houses extends World {
     override ground(x: number, z: number) { return o.ground(x, z) ?? 0; }
   }
   const world = new Houses({ bounds: o.bounds, buildings: houses, roads: [], rail: [] } as unknown as VData, null,
     { terrain: 'flat', clumps: 3, lightMapMax: 256 } as never);
+  world.pack = pack;
   yield* world.buildingSteps(o.foundation, o.roofUnits, finish);
   // Drop empty meshes (no lit glass or roof clutter on far houses), so they never cost a draw.
   for (const m of [...world.group.children]) {
@@ -140,6 +148,19 @@ export class HouseTile extends THREE.LOD {
   /** Whether the near version is up (after the last update). */
   get isNear() { return this.showingNear; }
   private readonly box = new THREE.Box3();
+  /** Since when the near version has been hidden and past the free band (ms), or null. */
+  private farSince: number | null = null;
+  /** Free the near version (its geometry, materials and light map); ensureNear builds it again. */
+  freeNear(evenIfShown = false) {
+    if (!this.nearWorld || (this.showingNear && !evenIfShown)) return;
+    // Shown but about to be hidden with no update (the wide view hides the tile in the same frame):
+    // fall back to the far version, which the next update rechecks.
+    if (this.showingNear) { this.showingNear = false; this.near.visible = false; this.farWorld.group.visible = true; }
+    this.nearWorld.group.removeFromParent();
+    this.nearWorld.dispose();
+    this.nearWorld = null;
+    changed = true;
+  }
   constructor(readonly houses: VBuilding[], readonly o: HouseLodOptions, readonly farWorld: World,
     readonly state: { night: number; wet: number }) {
     super();
@@ -171,6 +192,12 @@ export class HouseTile extends THREE.LOD {
     }
     if (want !== this.showingNear) changed = true;
     this.showingNear = want;
+    // Counted from the first update that finds it hidden and far, so a long gap between frames
+    // never frees a tile on the update that first hides it.
+    const now = performance.now();
+    if (want || d < SWITCH_M * FREE_AT || !this.nearWorld) this.farSince = null;
+    else if (this.farSince === null) this.farSince = now;
+    else if (!force && !freeNearOff && now - this.farSince > FREE_AFTER_MS) this.freeNear();
     this.near.visible = want;
     this.farWorld.group.visible = !want;
   }
@@ -277,7 +304,8 @@ export function* buildHouseLod(o: HouseLodOptions) {
   const tiles: HouseTile[] = [];
   const blocks = new Map<string, HouseTile[]>();
   for (const [key, houses] of cells) {
-    const far = yield* buildWorld(houses, o, o.far);
+    // `?perf&housefar=0` keeps the old float far houses (compactFar and the packing both skipped).
+    const far = yield* buildWorld(houses, o, o.far, !houseFarOff);
     const tile = new HouseTile(houses, o, houseFarOff ? far : compactFar(far), state);
     if (o.force === 'near') tile.ensureNear();
     tiles.push(tile);
@@ -311,6 +339,8 @@ export function* buildHouseLod(o: HouseLodOptions) {
       // Past the very-far ground orbit every house is about 2 px: one box each (farFarMesh)
       // instead of the far blocks and tiles.
       if (d.farHouses !== undefined && farFar) for (const c of group.children) c.visible = c === farFar ? d.farHouses : !d.farHouses;
+      // The wide view hides the tiles, so their updates (and timers) stop: free their near houses now.
+      if (d.farHouses && !freeNearOff) for (const t of tiles) t.freeNear(true);
       if (d.houseShadows === undefined) return;
       group.traverse(m => { if ((m as THREE.Mesh).isMesh) m.castShadow = d.houseShadows!; });
     },
