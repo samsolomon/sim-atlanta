@@ -42,9 +42,10 @@ references are to main `289d25247` (release 24 packaging).
    today. Once visited, though, it stays inside the fog at every opener, so only an in-view
    unmount (a dissolve to white) frees it. On High that matters: BofA's heap is ≈555 of 570 MB
    and the row adds 28 or more (south-band plan). That is D5 in §9.
-6. **Increments**, each a small PR behind `?stream=1` until increment 3: 1a frees detail
-   (full ↔ far), 1b unmounts (far ↔ white) with the undo paths, 2 adds the scheduler and frame
-   budget, 3 turns it on, and 4 adds the manifest and a new board (§8).
+6. **Increments**, each a small PR behind `?stream=1` until increment 3, in this order: 1b
+   unmounts (far ↔ white) with the undo paths and the budget trigger, 4 adds the manifest and a
+   new board, 2 adds the scheduler and frame budget, 3 turns it on, and 1a frees detail
+   (full ↔ far) last (§8).
 
 ## 1. What we start from
 
@@ -327,13 +328,22 @@ interface BoardEntry {
 
 Each is one PR from main, behind `?stream=1` (any build) until increment 3.
 
+Order of record (coordinator, 2026-11-29): the critical path is white-floor boards that load
+when wanted and unload after a visit, because Sam's next expansions are row 1, then the east
+strip, then north toward Buckhead (x −1,000…~3,500, z −11,000…1,500, about 56 km²), then the
+rest of the BeltLine. 1a, the riskiest (in-place building rebuilds), moves last.
+
 | # | What | Done when | Deploy |
 |---|---|---|---|
-| **1a** | **Free detail** (full ↔ far) for today's 12 areas, using the residency function's visibility and far rules. Downtown pinned | Residency unit tests. A fingerprint test: build → free → rebuild matches a never-freed area (meshes, materials, program keys, clip planes, layers). New `low-street` and `high-street` perf entries. `test:perf` A/B, both tiers, with and without `?stream=eager`, at the close views, the openers and the board: geometry and heap after GC. Blink pairs at the openers, the board and the close views (day, night, rain) | Rebuild |
-| **1b** | **Unmount** (far ↔ white), R16 first, with §4's undo paths and the kept seam snapshot | Mount R16, commit, unload, then fingerprint Brookwood Station against one that never had R16: ground, joins, fragments, freight edge, North Line extent, tree registries, traffic boards. Add a seam yard to the fixture, so dropping the snapshot fails the test. The growth check (`route:north` out and back): geometry and heap within +10% | Rebuild |
-| **2** | **Scheduler**: priorities, prefetch, sliced demotion, budget trigger (rule 5) | Long-task gates (§6), including `low-dolly-stream`. A 6× headless A/B against release 24 for ready and section build work (the merge-batches gate harness) | Rebuild |
-| **3** | **On by default** | Blink at the default camera, the three openers, wide, the board and a dolly, at 14:00 and 22:00 on both tiers. `test:perf` at or below today's on both tiers. The coordinator's A16 gate | Rebuild, redeploy |
-| **4** | **Manifest and a new board**: a fake row in tests, then `summerhill-north` | The fake row loads and unloads cleanly in Node (fingerprints). Row 1 cold-starts and runs Show full board per the checklist row | `pnpm data`, rebuild, redeploy |
+| **1b** | **Unmount** (far ↔ white), R16 first, with §4's undo paths and the kept seam snapshot. Includes the residency function for white-floor boards and the budget trigger (rule 5), so a visit can't leave High over its 570 MB heap ceiling. The in-view dissolve to white (D5) exists behind its own flag | Mount R16, commit, unload, then fingerprint Brookwood Station against one that never had R16: ground, joins, fragments, freight edge, North Line extent, tree registries, traffic boards. Add a seam yard to the fixture, so dropping the snapshot fails the test. The growth check (`route:north` out and back): geometry and heap within +10% | Rebuild |
+| **4** | **Manifest and a new board**: a fake row in tests, then a white-floor `summerhill-north` stub | The fake row loads and unloads cleanly in Node (fingerprints). Row 1 cold-starts and runs Show full board per the checklist row | `pnpm data`, rebuild, redeploy |
+| **2** | **Scheduler**: priorities, prefetch, sliced demotion | Long-task gates (§6), including `low-dolly-stream`. A 6× headless A/B against release 24 for ready and section build work (the merge-batches gate harness) | Rebuild |
+| **3** | **On by default** for the white-floor path | Blink at the default camera, the three openers, wide, the board and a dolly, at 14:00 and 22:00 on both tiers. `test:perf` at or below today's on both tiers. The coordinator's A16 gate | Rebuild, redeploy |
+| **1a** | **Free detail** (full ↔ far) for today's 12 areas, as a close-view memory win. Downtown pinned | Residency unit tests. A fingerprint test: build → free → rebuild matches a never-freed area (meshes, materials, program keys, clip planes, layers). New `low-street` and `high-street` perf entries. `test:perf` A/B, both tiers, with and without `?stream=eager`, at the close views, the openers and the board: geometry and heap after GC. Blink pairs at the openers, the board and the close views (day, night, rain) | Rebuild |
+
+**1b doesn't need the scheduler.** Loads keep using `SquareMosaic.approach()`, which already
+slices builds. Unmount is a dispose plus the undo paths, run a few disposals per frame. The
+scheduler (2) adds priorities and prefetch on top.
 
 `test:perf` keeps failing below 12 mounted areas. Far areas are mounted, so the count holds. The
 summary gains `tiers` (areas per tier) and `streamFreedMB`.
@@ -361,6 +371,10 @@ None of these block increments 1a to 4. They decide how far streaming takes City
   to the far-LOD owner, and streaming takes the distance as a parameter.
 - **D3. The full board on a large board.** Which areas get far (real ground and coloured
   landmarks) and which stay white, within the budget? Recommendation: nearest the target first.
+- **D2 and D3 gate the east strip and beyond, not row 1** (coordinator, 2026-11-29). They are a
+  future art decision: a closer far switch with a coloured far form for big boards.
+- **Coordinator defaults (2026-11-29):** D1 not by default; D4 counts as "far first, detail
+  streams in"; D5 goes to Sam with the recommendation below, and 1b builds it behind a flag.
 - **D4. Zooming out from a close view under budget pressure.** Areas demoted at the close view
   refill from far over a few seconds on a phone. Is that "far first, detail streams in", or a
   visible change? The prefetch margin (rule 4) shortens it, and the harness reports it.
