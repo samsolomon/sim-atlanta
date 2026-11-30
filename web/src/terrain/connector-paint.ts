@@ -17,25 +17,54 @@ import {
 } from './connector-corridor';
 import { connectorLanes, connectorPoint } from './connector-lanes';
 
-const bands = new PlacementIndex<{ ring: P2[]; ribbon: Ribbon; minX: number; maxX: number; minZ: number; maxZ: number }>();
+// 16 m cells: a lane quad is about 8 m long, and the deck parapet probes ask thousands of points a
+// board (64 m cells handed each probe every quad in a 64 m square).
+const bands = new PlacementIndex<{ ring: P2[]; ribbon: Ribbon; minX: number; maxX: number; minZ: number; maxZ: number }>(16); // BAND_CELL_M
 for (const r of ribbons) {
   for (let i = 1; i < r.rows.length; i++) {
     const a = r.rows[i - 1],
       b = r.rows[i];
     const ring = [a.inner, b.inner, b.outer, a.outer];
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
-    bands.add({ ring, ribbon: r, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, ring, 4);
+    bands.add({ ring, ribbon: r, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, ring, 4); // BAND_PAD_M
   }
+}
+/** Lane quads that can lie within `reach` of (x, z): the point's own cell holds every quad within
+ * BAND_PAD_M; a larger reach (a deck's half width plus its probes) gathers every cell it touches. */
+const BAND_CELL_M = 16, BAND_PAD_M = 4;
+type Band = { ring: P2[]; ribbon: Ribbon; minX: number; maxX: number; minZ: number; maxZ: number };
+function bandsNear(x: number, z: number, reach: number): readonly Band[] {
+  if (reach <= BAND_PAD_M) return bands.at(x, z);
+  const out = new Set<Band>();
+  for (let cx = Math.floor((x - reach) / BAND_CELL_M); cx <= Math.floor((x + reach) / BAND_CELL_M); cx++)
+    for (let cz = Math.floor((z - reach) / BAND_CELL_M); cz <= Math.floor((z + reach) / BAND_CELL_M); cz++)
+      for (const b of bands.at(cx * BAND_CELL_M, cz * BAND_CELL_M)) out.add(b);
+  return [...out];
 }
 /** The Connector ribbons whose rendered lanes hold (x, z), within the margin. */
 export function connectorLanesAt(x: number, z: number, margin = 0, except?: ReadonlySet<Ribbon>) {
   const reach = Math.max(margin, 0) + 1e-6, out = new Set<Ribbon>();
-  for (const { ring, ribbon, minX, maxX, minZ, maxZ } of bands.at(x, z)) {
+  for (const { ring, ribbon, minX, maxX, minZ, maxZ } of bandsNear(x, z, reach)) {
     if (out.has(ribbon) || except?.has(ribbon)) continue;
     if (x < minX - reach || x > maxX + reach || z < minZ - reach || z > maxZ + reach) continue;
     if (pointInRing(x, z, ring) || (margin > 0 && ring.some((a, i) => segDist(x, z, a, ring[(i + 1) % 4]) < margin))) out.add(ribbon);
   }
   return out;
+}
+/** Whether some Connector ribbon whose rendered lanes hold (x, z), within the margin, passes `test`:
+ * connectorLanesAt without building the set, stopping at the first that passes (the deck parapet
+ * probes ask this nine times a segment). */
+export function someConnectorLane(x: number, z: number, margin: number, except: ReadonlySet<Ribbon> | undefined, test: (r: Ribbon) => boolean) {
+  const reach = Math.max(margin, 0) + 1e-6;
+  let tried: Ribbon[] | undefined;
+  for (const { ring, ribbon, minX, maxX, minZ, maxZ } of bandsNear(x, z, reach)) {
+    if (except?.has(ribbon) || tried?.includes(ribbon)) continue;
+    if (x < minX - reach || x > maxX + reach || z < minZ - reach || z > maxZ + reach) continue;
+    if (!(pointInRing(x, z, ring) || (margin > 0 && ring.some((a, i) => segDist(x, z, a, ring[(i + 1) % 4]) < margin)))) continue;
+    if (test(ribbon)) return true;
+    (tried ??= []).push(ribbon);
+  }
+  return false;
 }
 /** Whether (x, z) lies on a rendered Connector lane. `except` ignores a deck's own ribbons,
  * so a flyover can ask only about the lanes that pass beneath it. */
@@ -43,8 +72,7 @@ export function inConnectorLanes(x: number, z: number, margin = 0, except?: Read
   // A cell holds many lane quads; a point farther than the margin from a quad's box is
   // neither inside it nor that near an edge.
   const reach = Math.max(margin, 0) + 1e-6;
-  return bands
-    .at(x, z)
+  return bandsNear(x, z, reach)
     .some(
       ({ ring, ribbon, minX, maxX, minZ, maxZ }) =>
         x >= minX - reach && x <= maxX + reach && z >= minZ - reach && z <= maxZ + reach &&

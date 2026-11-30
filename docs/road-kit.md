@@ -108,6 +108,11 @@ Shared inputs:
   - Three-way splits (the MLK fork): one zone for all branches.
 - **Cost on Low.** Fewer triangles than today (one surface instead of overlapping ribbons), plus gore paint in the board texture.
 - **Test.** Lint `surface-overlap` (primitive 6) at every merge node, plus `gore-paint`: every diverge has a generated gore.
+- **Unbalanced deck merges and diverges (road kit 3, Sam's M3).** Where a pair carries more lanes than the single carriageway (3 + 1 into 3), the ramp does not taper inside its neighbour to the lane's corner.
+  - It abuts the mainline along the shoulder, and the single carriageway starts as wide as both and tapers the extra lane out over 30 m (`taperBranch`, `BRANCH_TAPER_M`), eased at both ends.
+  - The shoulder on that side eases from the ramp's 0.7 m to the carriageway's 1.8 m, so the ramp wall runs on as one line.
+  - Ramp traffic drives the added space and eases into its lane.
+  - Decks only, and only where the ramp runs 40 m and the carriageway 36 m (M3 at -16,961 and -168,888 today). At grade the ground paint keeps the edge line on the unwidened section, so a widened ribbon showed a shoulder patch past it.
 
 ### 6. Overlap rule
 
@@ -127,6 +132,7 @@ Shared inputs:
   - A lane narrower than 2.5 m has no line.
   - Merge and diverge zones use the combined count, with gore lines and chevrons generated.
   - Lane-drop arrows and "exit only" markings are optional (from `turn:lanes`).
+  - Through a taper the lane lines stay on their lanes (the section before widening), and the added lane's line runs just inside the old edge until the added width closes. Only whole dashes are drawn: a dash a deck's end would cut short is left out (Sam's M3 nit).
 - **Failure cases.** Lanes on decks are drawn as tread paint (raised 0.03 m today), and at grade as board paint. Both read the same cross-section.
 - **Cost on Low.** None beyond today.
 - **Test.** Lint `paint-lanes`: the number of drawn lane lines equals lanes − 1 at sampled stations.
