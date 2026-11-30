@@ -1,4 +1,4 @@
-import { seatLandingEdges } from '../../../pipeline/prototypes/highway-four-ground/landing';
+import { isLandingFloor, seatLandingEdges } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { gradeSouthboundSteps } from '../../../pipeline/prototypes/highway-four-ground/grade';
 import { runSync, type Build } from '../core/slice';
 /**
@@ -128,17 +128,45 @@ export function tessellate(spec: SurfaceSpec, heights: Float32Array, quality: Te
 /** Footprint tests after which a tessellation yields early. */
 const WORK_PER_STEP = 1_500;
 
+/** What a local carve needs of the previous build: its mesh (float32 positions are exact for grid
+ * nodes), its block ranges and detail, and its node and lowered vertices. */
+export interface LocalCarvePrev {
+  pos: ArrayLike<number>; uv: ArrayLike<number>; indices: ArrayLike<number>; starts: Uint32Array;
+  detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number>;
+}
+/** A local carve (road kit; Sam's cut banks): rebuild only `blocks` (those the new yields reach and
+ * every neighbour, since skirts look one block around), keep every other block's faces as built. */
+export interface LocalCarve { prev: LocalCarvePrev; blocks: Set<number> }
+/** The blocks a local carve rebuilds for these new yields, or null when only a full build is right:
+ * a board whose grid is regraded after tessellation (gradeSouthbound) or a yield that conforms cut
+ * edges or seats landings, all of which work across the whole mesh. */
+export function localCarveBlocks(spec: SurfaceSpec, added: readonly GroundYield[], all: readonly GroundYield[]) {
+  const { bounds, stepM, rows, cols } = spec;
+  if (bounds.minX === -1000 && bounds.maxX === 1800 && ((bounds.minZ === -6500 && bounds.maxZ === -5700) || (bounds.minZ === -4900 && bounds.maxZ === -4100))) return null;
+  if (all.some(y => y.conformEdges) || all.some(isLandingFloor)) return null;
+  const blockCols = Math.ceil((cols - 1) / 2), blockRows = Math.ceil((rows - 1) / 2);
+  const blocks = new Set<number>();
+  for (const y of added.map(yieldPlanes)) {
+    const c0 = Math.floor((y.minX - bounds.minX) / (2 * stepM)) - 1, c1 = Math.floor((y.maxX - bounds.minX) / (2 * stepM)) + 1;
+    const r0 = Math.floor((y.minZ - bounds.minZ) / (2 * stepM)) - 1, r1 = Math.floor((y.maxZ - bounds.minZ) / (2 * stepM)) + 1;
+    for (let r = Math.max(0, r0); r <= Math.min(blockRows - 1, r1); r++)
+      for (let c = Math.max(0, c0); c <= Math.min(blockCols - 1, c1); c++) blocks.add(r * blockCols + c);
+  }
+  return blocks;
+}
+
 /** tessellate as a build that yields every 2 block rows, sooner where footprints are dense
  * (core/slice.ts); same triangles, same order. */
 export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quality: TerrainQuality,
-  openings: readonly OpenSlot[] = [], join?: TerrainJoins, yieldList: readonly GroundYield[] = []) {
+  openings: readonly OpenSlot[] = [], join?: TerrainJoins, yieldList: readonly GroundYield[] = [], local?: LocalCarve) {
     const { rows, cols, stepM, bounds } = spec;
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
-    const detail = new Uint8Array(blockRows * blockCols);
+    // A local carve keeps the previous build's block detail (it depends on heights and joins only).
+    const detail = local ? local.prev.detail : new Uint8Array(blockRows * blockCols);
     const starts = new Uint32Array(detail.length + 1);
     const joins = joinList(join);
-    for (let k = 0; k < detail.length; k++) {
+    if (!local) for (let k = 0; k < detail.length; k++) {
       const x = 2 * (k % blockCols), z = 2 * Math.floor(k / blockCols);
       const bx = bounds.minX + x * stepM, bz = bounds.minZ + z * stepM, size = 2 * stepM;
       const onJoin = joins.some(edge => 'x' in edge
@@ -154,8 +182,10 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         Math.abs(heights[(a + b) / 2] - (heights[a] + heights[b]) / 2) <= 0.20;
       if (!(close(nw, ne) && close(nw, sw) && close(ne, sw) && close(ne, se) && close(sw, se))) detail[k] = 1;
     }
-    const pos: number[] = [], uv: number[] = [], indices: number[] = [];
-    const remap = new Int32Array(heights.length).fill(-1);
+    // A local carve starts from the previous mesh: its vertices stay (untouched blocks keep using
+    // them), and the touched blocks' faces are rebuilt onto them, new vertices appended.
+    const pos: number[] = local ? Array.from(local.prev.pos) : [], uv: number[] = local ? Array.from(local.prev.uv) : [], indices: number[] = [];
+    const remap = local ? local.prev.remap.slice() : new Int32Array(heights.length).fill(-1);
     const add = (x: number, y: number, z: number) => {
       const i = pos.length / 3;
       pos.push(x, y, z);
@@ -212,7 +242,9 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
       }
       return list;
     };
-    const lowered = new Map<number, number>();
+    // A local carve seeds the previous build's lowered vertices: a node an untouched block also
+    // lowers keeps one vertex (one normal), as a full build would, where its height still agrees.
+    const lowered = new Map<number, number>(local?.prev.lowered);
     const lower = (i: number) => {
       const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2];
       let f = Infinity;
@@ -225,6 +257,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
       f = Math.min(designed, f);
       if (Math.abs(y - f) < 1e-7) return i;
       let j = lowered.get(i);
+      if (j !== undefined && Math.abs(pos[3 * j + 1] - f) > 1e-4) j = undefined;
       if (j === undefined) lowered.set(i, j = add(x, f, z));
       return j;
     };
@@ -296,6 +329,10 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     for (let k = 0; k < detail.length; k++) {
       if (k % (2 * blockCols) === 2 * blockCols - 1 || work > WORK_PER_STEP) { yield 'ground rows'; work = 0; }
       starts[k] = indices.length;
+      if (local && !local.blocks.has(k)) {
+        for (let t = local.prev.starts[k]; t < local.prev.starts[k + 1]; t++) indices.push(local.prev.indices[t]);
+        continue;
+      }
       blockSlots = slots.get(k);
       blockYields = yieldBlocks.get(k);
       const bx = k % blockCols, bz = Math.floor(k / blockCols);
@@ -336,7 +373,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
       }
     }
     starts[detail.length] = indices.length;
-    const result = { pos, uv, indices, starts, blockCols };
+    const result = { pos, uv, indices, starts, blockCols, state: { detail, remap, lowered } };
     if (yieldList.some(y=>y.conformEdges)) {
       const blocks = new Set<number>();
       for (const [k,ys] of yieldBlocks) if (ys.some(y=>y.conformEdges)) blocks.add(k);

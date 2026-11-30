@@ -4,7 +4,7 @@ import { GroundGrid } from './grid';
 import { runSync, type Build } from '../core/slice';
 import { type OpenSlot } from './openings';
 import { bakeStats, heightsPrint, Read, yieldPrint, type BakedArrays, type GroundBake } from './ground-bake';
-import { farSurface, farSurfaceSteps, typedSteps, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
+import { farSurface, farSurfaceSteps, localCarveBlocks, typedSteps, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
 
 export { joinList, type GroundYield, type JoiningEdge, type TerrainJoins, type TerrainQuality } from './surface-build';
 
@@ -28,7 +28,13 @@ export class GroundSurface {
   minY!: number;
   private starts!: Uint32Array;
   private blockCols!: number;
+  /** Tests: carve with full builds only (to compare a local carve against). */
+  static fullCarves = false;
   private yields: GroundYield[] = [];
+  /** The last tessellation's block detail and node and lowered vertices, for a local carve. */
+  private carveState?: { detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number> };
+  /** Blocks the next tessellation rebuilds alone (a local carve), or undefined for a full build. */
+  private localBlocks?: Set<number>;
   /** Low tier draws a far mesh for distant boards (terrain/model.ts). `?ground=old` turns it off for A/B runs. */
   static farLow = true;
   /** Scene heights per grid node, as drawn (NaN in voids). */
@@ -85,6 +91,7 @@ export class GroundSurface {
 
   /** Take a mesh built off the main thread; a later carve rebuilds here as usual. */
   private adopt(b: BuiltSurface) {
+    this.carveState = undefined;
     this.prebuiltFar = b.far;
     this.minY = b.minY;
     this.heights = b.heights;
@@ -119,7 +126,14 @@ export class GroundSurface {
     });
     if (!inside.length) return;
     this.yields = [...this.yields, ...inside];
-    yield* this.buildSteps();
+    // A local carve (road kit): only the blocks the new yields reach are rebuilt, the rest kept as
+    // built, so a carve costs its own ground, not the board's. A bake recording or replaying keeps
+    // the full build its tape describes.
+    const { record, replay } = this.bake;
+    const blocks = this.carveState && !record && !(replay && !replay.failed) && !GroundSurface.fullCarves
+      ? localCarveBlocks(surfaceSpec(this.grid), inside, this.yields) : null;
+    this.localBlocks = blocks ?? undefined;
+    try { yield* this.buildSteps(); } finally { this.localBlocks = undefined; }
   }
 
   /**
@@ -133,13 +147,14 @@ export class GroundSurface {
     const shown = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(this.geometry.attributes)) shown.setAttribute(name, attribute);
     shown.setIndex(this.geometry.index);
-    const { yields, starts, blockCols } = this;
+    const { yields, starts, blockCols, carveState } = this;
     return {
       shown,
       revert: () => {
         this.yields = yields;
         this.starts = starts;
         this.blockCols = blockCols;
+        this.carveState = carveState;
         this.geometry.boundingBox = this.geometry.boundingSphere = null;
         for (const [name, attribute] of Object.entries(shown.attributes)) this.geometry.setAttribute(name, attribute);
         this.geometry.setIndex(shown.index);
@@ -186,6 +201,7 @@ export class GroundSurface {
 
   /** A baked surface (already shaded), as its re-cut would have left it. */
   private adoptBaked(b: BakedArrays) {
+    this.carveState = undefined;
     this.starts = b.starts;
     this.blockCols = b.blockCols;
     this.geometry.boundingBox = this.geometry.boundingSphere = null;
@@ -202,7 +218,9 @@ export class GroundSurface {
       this.heights = heights;
       this.minY = minY;
     }
-    const { pos, uv, indices, starts, blockCols } = yield* tessellateSteps(spec, this.heights, this.quality, this.openings, this.join, this.yields);
+    const g = this.geometry, local: LocalCarve | undefined = this.localBlocks && this.carveState ? { blocks: this.localBlocks, prev: {
+      pos: g.getAttribute('position').array, uv: g.getAttribute('uv').array, indices: g.index!.array, starts: this.starts, ...this.carveState } } : undefined;
+    const { pos, uv, indices, starts, blockCols, state } = yield* tessellateSteps(spec, this.heights, this.quality, this.openings, this.join, this.yields, local);
     yield 'ground rows';
     // The normals read the positions as float32, as computeVertexNormals reads the attribute,
     // and sum in a float32 array as it does: the same bytes, a chunk per step.
@@ -211,6 +229,7 @@ export class GroundSurface {
     // Nothing of the old mesh changes until here, so a cancelled rebuild leaves it whole.
     this.starts = starts;
     this.blockCols = blockCols;
+    this.carveState = state;
     // A rebuild (carve) changes the vertex count, so cached bounds are stale too.
     this.geometry.boundingBox = this.geometry.boundingSphere = null;
     this.geometry.setAttribute('position', position);
