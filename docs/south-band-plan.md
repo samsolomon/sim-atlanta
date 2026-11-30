@@ -201,8 +201,12 @@ corridor?
 
 ![BeltLine extent](log/south-band/beltline-extent.png)
 
-*Today's board (blue), row 1 (orange), the east plan (purple) and the smallest board round the loop
-(black).*
+*Today's board (blue), row 1 (orange), the east strip (purple; the old east plan dotted), a possible
+later north column (grey, dashed) and the smallest board round the loop (black).*
+
+**Sam's target (2026-11-29):** a BeltLine-first board, with the east strip trimmed to the BeltLine
+board's edge (x 1800 … 3492, 13.5 km²) in place of the old east plan to x 5400 (superseded), and
+possibly a later column north toward Buckhead (not committed).
 
 | Extent (M) | x | z | Size | km² |
 |---|---|---|---|---:|
