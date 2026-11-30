@@ -26,6 +26,8 @@ sys.path.insert(0, str(ROOT / "pipeline" / "scripts"))
 from king_memorial_corridor import K, LAT0, LON0, R, ept_points
 
 AREAS = {
+    # Row 1's I-20/Connector interchange (south-band-plan.md R2-R5), across the z 1100 seam.
+    "i20-row1": box(-320, 930, 150, 1420),
     "freedom-parkway": box(880, -900, 1700, -430),
     "mlk": box(530, 540, 690, 625),
     "baker": box(840, -900, 1060, -760),
@@ -42,7 +44,8 @@ def drawn_grids():
     patches = json.loads((HERE / "underpass-floors.json").read_text())
     auburn = json.loads((HERE / "sweet-auburn-decks.json").read_text())["underpass"]
     out = []
-    for name in ["downtown-ground", "square-board/north-band", "square-board/north-corner", "sweet-auburn/ground"]:
+    for name in ["downtown-ground", "square-board/north-band", "square-board/north-corner", "sweet-auburn/ground",
+                 "square-board/south-band", "square-board/summerhill-north"]:
         d = ROOT / "pipeline" / "prototypes" / name
         m = json.loads((d / "ground.json").read_text())
         a = np.fromfile(d / "ground.i16", dtype="<i2").astype(float)

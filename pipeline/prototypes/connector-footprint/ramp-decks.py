@@ -29,6 +29,9 @@ STEPS = {
     # are Sweet Auburn surveyed decks. 1450884836 between 9239459's fill and
     # 38974038 was drawn on the ground, leaving 38974038 to start 6.86 m in the air.
     "auburn-edge": [1450884836],
+    # Row 1's I-20/Connector interchange (south-band-plan.md R2, R3): the west ramps, and the ramps
+    # over the Connector, surveyed across the z 1100 seam.
+    "row1": [38964506, 39160881, 181273020, 39160316, 39160317, 358753574, 316454390, 437099818, 39160320],
 }
 # Only these stations of a way are drawn here (clipped, not just filtered).
 # The MLK street bridge's west approach (street-bridges.json, streetPortals)
