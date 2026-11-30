@@ -36,6 +36,7 @@ import { FOLLOW_CAMERA, leadFirst, liveSource, needsHandoff, trainHidden, type F
 import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
+import { EDGE_FADE_RADIUS, installShadowEdgeFade, LOW_REACH_M, shadowReach } from './shadow-box';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
@@ -1201,13 +1202,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const hemi = new THREE.HemisphereLight('#e4ecf7', '#a48d72', 1.5);
   const sun = new THREE.DirectionalLight('#fff1da', 2.8);
   sun.castShadow = true;
-  // The shadow box follows the camera's target, so shadows stay sharp wherever you look.
-  const SH = low ? 520 : 700;
+  // The shadow box follows the camera's target, so shadows stay sharp wherever you look. Its strength
+  // fades toward its edges, and on High it grows with the orbit (shadow-box.ts).
+  installShadowEdgeFade();
+  sun.shadow.radius = EDGE_FADE_RADIUS;
+  let reach = low ? LOW_REACH_M : 700; // the box's half-width, m
   const sc = sun.shadow.camera;
-  sc.left = -SH;
-  sc.right = SH;
-  sc.top = SH;
-  sc.bottom = -SH;
+  const fitShadowBox = () => {
+    sc.left = -reach;
+    sc.right = reach;
+    sc.top = reach;
+    sc.bottom = -reach;
+    sc.updateProjectionMatrix();
+  };
+  fitShadowBox();
   sc.near = 100;
   sc.far = 4000;
   const shadowSize = typeof perfOverrides.shadow === 'number' ? perfOverrides.shadow : low ? 1024 : 4096;
@@ -1441,10 +1449,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     mounted: () => mosaic.areas as ReadonlyMap<string, { group: THREE.Object3D }>,
     camera,
     fogFar: () => (scene.fog as THREE.Fog).far,
-    // The shadow box follows the target, ±SH in light space: a square of 1.5 × SH around the
+    // The shadow box follows the target, ±reach in light space: a square of 1.5 × reach around the
     // target covers it for every sun azimuth, with a margin for the light's offset.
     inShadow: r => {
-      const t = controls.target, h = SH * 1.5;
+      const t = controls.target, h = reach * 1.5;
       return r.maxX >= t.x - h && r.minX <= t.x + h && r.maxZ >= t.z - h && r.minZ <= t.z + h;
     },
     needed: id => mosaic.holds(id as never),
@@ -2074,7 +2082,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // On high, a target more than half the box from the centre (a fast pan when zoomed out)
   // redraws at once, so the shadowed patch never trails the view. Low keeps the gap.
   const SHADOW_GAP_MS = SHADOW_STEP_M ? 250 : 0;
-  const shadowTexel = (2 * SH) / shadowSize;
   const lightX = new THREE.Vector3(), lightY = new THREE.Vector3(), lightZ = new THREE.Vector3();
   const shadowCentre = new THREE.Vector3();
   let shadowDrawnAt = -Infinity;
@@ -2111,6 +2118,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const t = controls.target;
     const orbit = camera.position.distanceTo(t);
     const farAt = farShadowAt(el);
+    const nextReach = shadowReach(orbit, el, low, reach);
+    if (nextReach !== reach) {
+      reach = nextReach;
+      // The map is sampled through the matrix of its last draw, so this shows at the next redraw.
+      fitShadowBox();
+      shadowLodDirty = true;
+    }
     // Full strength inside 0.85x, none beyond 1x; casters off once beyond (strength is 0 there).
     sun.shadow.intensity = Number.isFinite(farAt) ? THREE.MathUtils.clamp((farAt - orbit) / (0.15 * farAt), 0, 1) : 1;
     if (perfEnabled) shadowDebug = { orbit: Math.round(orbit), farAt: Math.round(farAt), intensity: sun.shadow.intensity, far: shadowsFar, elev: Math.round(el * 10) / 10 };
@@ -2139,7 +2153,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Capped at a quarter of the shadow box (260 m on low): an uncapped 0.15 x orbit is ~3.2 km at
     // the default view, three times the box, and with the 0.6 hysteresis the target could pan ~1.9 km
     // away from its shadows before the box followed. Far orbits are the far-shadow rule's to handle.
-    const step = low && SHADOW_STEP_M && !perfOverrides.shadowGapOld ? shadowStepM(camera.position.distanceTo(t), SHADOW_STEP_M, 2 * SH) : SHADOW_STEP_M;
+    const step = low && SHADOW_STEP_M && !perfOverrides.shadowGapOld ? shadowStepM(camera.position.distanceTo(t), SHADOW_STEP_M, 2 * reach) : SHADOW_STEP_M;
     const snap = (v: number) => step ? Math.round(v / step) * step : v;
     const sx = snap(t.x), sz = snap(t.z);
     const now = performance.now();
@@ -2148,7 +2162,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // cannot flip the shadow box back and forth.
     const off = (v: number, c: number) => Math.abs(v - c) > step * 0.6;
     const moved = SHADOW_STEP_M ? off(t.x, shadowTarget.x) || off(t.z, shadowTarget.z) : t.distanceToSquared(shadowTarget) > 1;
-    const far = !low && Math.max(Math.abs(t.x - shadowTarget.x), Math.abs(t.z - shadowTarget.z)) > SH / 2;
+    const far = !low && Math.max(Math.abs(t.x - shadowTarget.x), Math.abs(t.z - shadowTarget.z)) > reach / 2;
     const turned = Math.abs(el - shadowElev) > 0.1 || Math.abs(atm.sunAz - shadowAz) > 0.1;
     // The gap applies to sun moves too, so a sped-up clock cannot redraw every frame.
     // Far from the board the centre still follows the target (the light sits over it; a session
@@ -2167,6 +2181,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     lightX.crossVectors(sun.shadow.camera.up, lightZ).normalize();
     lightY.crossVectors(lightZ, lightX);
     shadowCentre.set(lx, 0, lz);
+    const shadowTexel = (2 * reach) / shadowSize;
     const q = (v: number) => Math.round(v / shadowTexel) * shadowTexel - v;
     shadowCentre.addScaledVector(lightX, q(shadowCentre.dot(lightX))).addScaledVector(lightY, q(shadowCentre.dot(lightY)));
     sun.target.position.copy(shadowCentre);
