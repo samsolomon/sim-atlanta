@@ -367,7 +367,8 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
       drawEnds: plan.spec.extend ? 0 : [depthAt(plan, pts[0]) + lead, depthAt(plan, pts[pts.length - 1]) + lead],
       // The open tracks at each mouth leave those metres to this one: drawn twice, out of phase, the
       // rails jogged and the ballast seamed 3 m out (south portal, 2026-11-30).
-      trimOthers: lead ? [{ at: track.span.pts[0], m: lead }, { at: track.span.pts[track.span.pts.length - 1], m: lead }] : undefined,
+      // 5 cm short of the lead, so the two overlap rather than meet on one edge (a hairline gap).
+      trimOthers: lead ? [{ at: track.span.pts[0], m: lead - 0.05 }, { at: track.span.pts[track.span.pts.length - 1], m: lead - 0.05 }] : undefined,
     });
   }
   return runs;

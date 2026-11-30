@@ -80,6 +80,18 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
     if (n !== 1) doubled.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${n}`);
   }
   expect(doubled).toEqual([]);
+  // Ballast wall to wall across the approach near each mouth: tracks leaving a portal 4.9 m apart
+  // and converging left a green wedge between their 4.2 m strips (coordinator, 2026-11-30).
+  const wedge: string[] = [];
+  for (const p of ns.portals) {
+    const cs = [-4.4, 0, 4.4].map(c => c), lo = Math.min(...cs), hi = Math.max(...cs);
+    for (const d of [-1.5, -4, -8, -12, -16]) for (let c = lo; c <= hi; c += 0.25) {
+      const x = p.x + p.dx * d - p.dz * c, z = p.z + p.dz * d + p.dx * c;
+      ray.set(new THREE.Vector3(x, 40, z), down);
+      if (!ray.intersectObjects(meshes, false).some(h => h.object.name === 'Freight track')) wedge.push(`(${x.toFixed(1)},${z.toFixed(1)})`);
+    }
+  }
+  expect(wedge).toEqual([]);
   // Where two open tracks overlap at a switch outside a mouth, both lie at one height. Only the outer
   // track's corridor was cut, ending 1.6 m beside the middle track on a 0.4 m step; the diverging
   // track's ballast draped up over it and its rails ran 0.16 m over the other's: jogged rails.

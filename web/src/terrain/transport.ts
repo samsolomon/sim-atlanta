@@ -622,6 +622,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   /** The structures drawn so far, read as a position attribute (tread triangles of decks already drawn). */
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
   // Covered runs reach past their mouths over the open tracks' last metres: those stay undrawn.
+  const MOUTH_WIDEN_M = 0.45, MOUTH_WIDEN_LEN_M = 40;
   const trims = data.rail.flatMap(r => r.trimOthers ?? []);
   const mouthRuns = data.rail.filter(r => !r.trimOthers && r.pts.length > 1 && [r.pts[0], r.pts[r.pts.length - 1]]
     .some(p => trims.some(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)));
@@ -639,6 +640,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // Open tracks that leave a mouth overlap at its switch, and at a crossover between mouths, on one
     // floor: each stands 15 mm over the last (the shared-deck rule below), or their sleepers flicker.
     const stackLift = Math.max(0, mouthRuns.indexOf(run)) * 0.015;
+    // ...and widen by up to MOUTH_WIDEN_M a side at the mouth, fading over MOUTH_WIDEN_LEN_M: tracks
+    // leaving one portal 4.9 m apart and converging left green ground in a wedge between their 4.2 m
+    // strips (south portal, 2026-11-30).
+    const mouthEnds = mouthRuns.includes(run) ? [0, 1].filter(e => trimAt(e ? run.pts[run.pts.length - 1] : run.pts[0])) : [];
+    const mouthWiden = (s: number) => {
+      // A recess track draws only its lead and recess: as wide as the open tracks at the mouth.
+      if (use === 'freight' && run.trimOthers) return 1 + MOUTH_WIDEN_M / 2.1;
+      let k = 0;
+      for (const e of mouthEnds) k = Math.max(k, 1 - (e ? line.length - s : s) / MOUTH_WIDEN_LEN_M);
+      return 1 + Math.max(0, k) * MOUTH_WIDEN_M / 2.1;
+    };
     const bridge = run.kind === 'bridge';
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
     // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
@@ -716,7 +728,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // to the mapped street width where its profile weight reaches bare earth.
     function taper(s: number) {
       const weights = run.deckWeight;
-      if (!weights || !run.crossSection) return 1;
+      if (!weights || !run.crossSection) return mouthWiden(s);
       const vertex = line.vertexAt(s), index = Math.min(Math.floor(vertex), weights.length - 2);
       const weight = weights[index] + (weights[index+1]-weights[index])*(vertex-index);
       return (mapped + weight * (width - mapped)) / width;
