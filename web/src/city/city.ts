@@ -36,6 +36,7 @@ import { FOLLOW_CAMERA, leadFirst, liveSource, needsHandoff, trainHidden, type F
 import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
+import { cloudVeil } from './cloud-veil';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
@@ -2293,11 +2294,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     wx.snow += (atm.snow - wx.snow) * ease;
     wx.fog += (atm.fog - wx.fog) * ease;
     const cl = wx.cloud;
-    sun.intensity *= 1 - 0.85 * cl;
-    sun.color.lerp(pal.greySun, cl * 0.6);
-    hemi.color.lerp(pal.greySky, cl * 0.6 * day);
+    // What the cover takes from the sun and colour: less than linear in dry daylight (cloud-veil.ts).
+    const veil = cloudVeil(cl, el, wx.rain, wx.snow, wx.fog);
+    sun.intensity *= 1 - 0.85 * veil;
+    sun.color.lerp(pal.greySun, veil * 0.6);
+    hemi.color.lerp(pal.greySky, veil * 0.6 * day);
     hemi.intensity += 0.25 * cl * day;
-    bg.lerp(day > 0.5 ? pal.greyBg : pal.greyBgNight, cl * 0.75);
+    bg.lerp(day > 0.5 ? pal.greyBg : pal.greyBgNight, veil * 0.75);
     // Dry cloud scatters daylight onto shaded walls and the ground. Keep the sun soft.
     const dry = 1 - sm(0, 0.4, Math.max(wx.rain, wx.snow));
     const diffuse = sm(0.55, 1, cl) * dry * (1 - sm(0.35, 0.85, wx.fog)) * day;
