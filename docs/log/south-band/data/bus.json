@@ -1,0 +1,36 @@
+{
+ "feedSha256": "f4a36309f42858d3c55bf46298395471621ba6ec1888a141c543a1190a52e2e1",
+ "day": "20261203",
+ "routes": [
+  {
+   "route": "A",
+   "type": 3,
+   "trips": 200
+  },
+  {
+   "route": "20",
+   "type": 3,
+   "trips": 142
+  },
+  {
+   "route": "49",
+   "type": 3,
+   "trips": 113
+  },
+  {
+   "route": "55",
+   "type": 3,
+   "trips": 92
+  },
+  {
+   "route": "7",
+   "type": 3,
+   "trips": 80
+  },
+  {
+   "route": "42",
+   "type": 3,
+   "trips": 80
+  }
+ ]
+}

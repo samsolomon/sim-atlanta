@@ -1,0 +1,99 @@
+{
+ "envelope": [
+  -84.40241652602548,
+  33.728719029815714,
+  -84.37213025315413,
+  33.744007475999034
+ ],
+ "segments": 362,
+ "years": [
+  2024
+ ],
+ "byFunctionalSystem": {
+  "1": {
+   "segments": 105,
+   "withAadt": 102,
+   "maxAadt": 326000,
+   "names": [
+    "DOWNTOWN CONNECTOR;",
+    "I-20;"
+   ]
+  },
+  "3": {
+   "segments": 11,
+   "withAadt": 11,
+   "maxAadt": 12100,
+   "names": [
+    "Ralph D Abernathy Blvd SW;"
+   ]
+  },
+  "4": {
+   "segments": 22,
+   "withAadt": 22,
+   "maxAadt": 19800,
+   "names": [
+    "Central Ave SW;",
+    "Hank Aaron Dr SW;",
+    "Pryor St SW;",
+    "Pulliam St SW;",
+    "Ralph D Abernathy Blvd SW;",
+    "Washington St SW;"
+   ]
+  },
+  "5": {
+   "segments": 53,
+   "withAadt": 53,
+   "maxAadt": 9950,
+   "names": [
+    "Atlanta Ave SE;",
+    "Cherokee Ave SE;",
+    "Fulton St Ext SE;",
+    "Fulton St SE;",
+    "Fulton St SW;",
+    "Georgia Ave SE;",
+    "Glenwood Ave SE;",
+    "Hill St SE;",
+    "McDaniel St SW;",
+    "Ormond St SW;",
+    "Pulliam St SW;",
+    "Sydney St SE;",
+    "Windsor St SW;"
+   ]
+  },
+  "6": {
+   "segments": 2,
+   "withAadt": 2,
+   "maxAadt": 4870,
+   "names": [
+    "Glenwood Ave SE;"
+   ]
+  },
+  "7": {
+   "segments": 169,
+   "withAadt": 169,
+   "maxAadt": 2250,
+   "names": [
+    "Adamson St SW;",
+    "Alice St SW;",
+    "Ami St SE;",
+    "Atlanta Ave SW;",
+    "Augusta Ave SE;",
+    "Augusta Pl SE;",
+    "Bass St SE;",
+    "Bass St SW;",
+    "Bill Lucas Dr SE;",
+    "Bill Lucas Dr SW;",
+    "Broyles St SE;",
+    "Buena Vista Ave SW;",
+    "Cherokee Ave SE;",
+    "Cherokee Pl SE;",
+    "Connally St SE;",
+    "Cooper St SW;",
+    "Crew St SW;",
+    "Crumley St SE;",
+    "Crumley St SW;",
+    "Doane St SW;"
+   ]
+  }
+ }
+}

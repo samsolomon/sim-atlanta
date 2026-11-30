@@ -17,7 +17,8 @@ it.each([null, 14])('seats tires and paint on the Marchon surface when the recor
   const geo = (mesh as Mesh).geometry;
   const positions = geo.getAttribute('position'), colors = geo.getAttribute('color');
   const tire = new Color('#242528'), paint = new Color('#ece6d4'), concrete = new Color('#a6a69e');
-  const near = (a: Color, b: Color) => Math.abs(a.r-b.r) + Math.abs(a.g-b.g) + Math.abs(a.b-b.b) < 1e-6;
+  // Building colours are stored as bytes (vignette/geom.ts compactAttributes): match within a byte step.
+  const near = (a: Color, b: Color) => Math.abs(a.r-b.r) + Math.abs(a.g-b.g) + Math.abs(a.b-b.b) < 3 * 0.5 / 255 + 1e-6;
   const contacts = new Set<string>();
   let stripes = 0, parapet = -Infinity;
   for (let i = 0; i < positions.count; i++) {

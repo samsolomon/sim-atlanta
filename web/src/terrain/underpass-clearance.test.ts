@@ -85,6 +85,9 @@ for (const quality of ['low', 'high'] as const)
                 [x, z] = stripePoint(sectionAt(r, s), f);
               const roof = light.ceiling(x, z);
               if (roof === null) continue;
+              // Within half its length of the City's south edge the 14 m vehicle reaches past the cut
+              // board (where cars are clipped): I-20 under Capitol Avenue meets that edge.
+              if (name === 'south-band' && city.bounds.maxZ - z < 7.5) continue;
               const y = at(x, z, road);
               expect(y, String([r.id, x, z])).not.toBeNull();
               const { dx, dz } = r.line.at(s),

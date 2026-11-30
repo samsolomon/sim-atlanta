@@ -1,0 +1,745 @@
+{
+ "extent": {
+  "x": [
+   -1000,
+   1800
+  ],
+  "z": [
+   1100,
+   2800
+  ],
+  "km2": 4.76
+ },
+ "rows": {
+  "summerhill-north": {
+   "ground": {
+    "rows": 81,
+    "cols": 561,
+    "bytes": 90882,
+    "gz": 38341,
+    "noData": 0,
+    "navd88": [
+     286.2,
+     322.1
+    ],
+    "seconds": 0.16
+   },
+   "context": {
+    "seconds": 0.17,
+    "bytes": 233795,
+    "gz": 50093,
+    "buildings": 449,
+    "heightOrLevels": 12,
+    "footprintM2": 143105,
+    "ringVertices": 3749,
+    "roadRuns": 742,
+    "roadKm": 60.5,
+    "roadKmByClass": {
+     "footway": 23.6,
+     "service": 11.5,
+     "residential": 7.8,
+     "motorway_link": 6.9,
+     "motorway": 4.0,
+     "tertiary": 3.3,
+     "secondary": 2.5,
+     "path": 0.2,
+     "unclassified": 0.2,
+     "pedestrian": 0.2,
+     "cycleway": 0.1,
+     "secondary_link": 0.1,
+     "steps": 0.0
+    },
+    "bridgeRuns": 29,
+    "tunnelRuns": 0,
+    "ground": {
+     "park": 3,
+     "parking": 14,
+     "grass": 7,
+     "pitch": 5,
+     "garden": 2
+    }
+   },
+   "osmRailM": {
+    "subway": 157,
+    "subway/bridge": 456
+   },
+   "osmNodes": {
+    "highway=traffic_signals": 9,
+    "highway=stop": 2,
+    "highway=crossing": 181,
+    "highway=motorway_junction": 6,
+    "highway=bus_stop": 0,
+    "railway=level_crossing": 0,
+    "railway=switch": 0,
+    "railway=signal": 0
+   },
+   "overture": {
+    "buildings": 526,
+    "height": 459,
+    "floors": 6,
+    "heightOver20m": 15,
+    "sources": {
+     "OpenStreetMap": 498,
+     "Microsoft ML Buildings": 28
+    },
+    "parts": 6
+   },
+   "fraCrossings": [],
+   "narnArcs": {
+    "count": 0,
+    "km": 0.0,
+    "arcs": []
+   },
+   "gtfsRail": {
+    "marta:route:GOLD": {
+     "path": "marta:path:155197",
+     "metres": 305,
+     "start": [
+      -1000.0,
+      1262.2
+     ],
+     "end": [
+      -743.62,
+      1100.0
+     ]
+    },
+    "marta:route:RED": {
+     "path": "marta:path:155235",
+     "metres": 313,
+     "start": [
+      -1000.0,
+      1267.21
+     ],
+     "end": [
+      -737.73,
+      1100.0
+     ]
+    }
+   },
+   "gtfsRailStops": []
+  },
+  "summerhill": {
+   "ground": {
+    "rows": 161,
+    "cols": 561,
+    "bytes": 180642,
+    "gz": 78542,
+    "noData": 0,
+    "navd88": [
+     281.1,
+     319.1
+    ],
+    "seconds": 0.17
+   },
+   "context": {
+    "seconds": 0.17,
+    "bytes": 565617,
+    "gz": 118542,
+    "buildings": 1346,
+    "heightOrLevels": 39,
+    "footprintM2": 353704,
+    "ringVertices": 10139,
+    "roadRuns": 1629,
+    "roadKm": 116.4,
+    "roadKmByClass": {
+     "footway": 57.6,
+     "residential": 21.4,
+     "service": 19.3,
+     "secondary": 6.5,
+     "tertiary": 3.6,
+     "motorway_link": 3.2,
+     "motorway": 1.6,
+     "pedestrian": 1.0,
+     "cycleway": 0.8,
+     "path": 0.5,
+     "unclassified": 0.5,
+     "steps": 0.1,
+     "secondary_link": 0.1,
+     "tertiary_link": 0.1
+    },
+    "bridgeRuns": 8,
+    "tunnelRuns": 0,
+    "ground": {
+     "park": 7,
+     "pitch": 18,
+     "parking": 21,
+     "grass": 4,
+     "garden": 2
+    }
+   },
+   "osmRailM": {
+    "rail": 2638,
+    "disused": 431,
+    "miniature": 69,
+    "disused/tunnel": 147,
+    "abandoned": 358,
+    "rail/tunnel": 106,
+    "miniature/tunnel": 2
+   },
+   "osmNodes": {
+    "highway=traffic_signals": 18,
+    "highway=stop": 5,
+    "highway=crossing": 540,
+    "highway=motorway_junction": 3,
+    "highway=bus_stop": 13,
+    "railway=level_crossing": 4,
+    "railway=switch": 12,
+    "railway=signal": 4
+   },
+   "overture": {
+    "buildings": 1573,
+    "height": 1458,
+    "floors": 37,
+    "heightOver20m": 35,
+    "sources": {
+     "OpenStreetMap": 1470,
+     "Microsoft ML Buildings": 103
+    },
+    "parts": 0
+   },
+   "fraCrossings": [
+    {
+     "arcId": "narn:arc:474414",
+     "city": "ATLANTA",
+     "dayTrains": 12,
+     "id": "fra:crossing:718058V",
+     "maxSpeedMph": 60,
+     "nightTrains": 8,
+     "passengerTrains": 0,
+     "position": "At Grade",
+     "railroad": "Norfolk Southern Railway Company",
+     "street": "MCDANIEL ST",
+     "x": -931,
+     "z": 2105
+    }
+   ],
+   "narnArcs": {
+    "count": 8,
+    "km": 1.07,
+    "arcs": [
+     {
+      "id": "narn:arc:455433",
+      "net": "M",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": "ATLANTA SOUTH DISTRICT",
+      "tpd": 26,
+      "tpdTier": "inferred",
+      "tracks": 2,
+      "metresInside": 220
+     },
+     {
+      "id": "narn:arc:474414",
+      "net": "M",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": "ATLANTA SOUTH DISTRICT",
+      "tpd": 20,
+      "tpdTier": "reported",
+      "tracks": 2,
+      "metresInside": 124
+     },
+     {
+      "id": "narn:arc:464145",
+      "net": "O",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 217
+     },
+     {
+      "id": "narn:arc:466737",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 138
+     },
+     {
+      "id": "narn:arc:466738",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 42
+     },
+     {
+      "id": "narn:arc:466739",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 13
+     },
+     {
+      "id": "narn:arc:468328",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": 26,
+      "tpdTier": "reported",
+      "tracks": 0,
+      "metresInside": 147
+     },
+     {
+      "id": "narn:arc:468330",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 171
+     }
+    ]
+   },
+   "gtfsRail": {},
+   "gtfsRailStops": []
+  },
+  "peoplestown": {
+   "ground": {
+    "rows": 101,
+    "cols": 561,
+    "bytes": 113322,
+    "gz": 52314,
+    "noData": 0,
+    "navd88": [
+     273.9,
+     323.8
+    ],
+    "seconds": 0.15
+   },
+   "context": {
+    "seconds": 0.16,
+    "bytes": 352772,
+    "gz": 74624,
+    "buildings": 1108,
+    "heightOrLevels": 44,
+    "footprintM2": 215689,
+    "ringVertices": 8062,
+    "roadRuns": 724,
+    "roadKm": 56.3,
+    "roadKmByClass": {
+     "footway": 29.2,
+     "residential": 11.8,
+     "service": 6.7,
+     "tertiary": 4.9,
+     "secondary": 1.1,
+     "motorway": 1.0,
+     "unclassified": 0.6,
+     "motorway_link": 0.5,
+     "cycleway": 0.3,
+     "pedestrian": 0.1,
+     "path": 0.1,
+     "secondary_link": 0.0,
+     "steps": 0.0
+    },
+    "bridgeRuns": 3,
+    "tunnelRuns": 0,
+    "ground": {
+     "park": 6,
+     "parking": 5,
+     "grass": 3
+    }
+   },
+   "osmRailM": {
+    "rail": 12851,
+    "disused": 815,
+    "miniature": 217,
+    "disused/tunnel": 55,
+    "abandoned": 71,
+    "rail/tunnel": 289,
+    "razed": 95
+   },
+   "osmNodes": {
+    "highway=traffic_signals": 3,
+    "highway=stop": 4,
+    "highway=crossing": 241,
+    "highway=motorway_junction": 2,
+    "highway=bus_stop": 2,
+    "railway=level_crossing": 1,
+    "railway=switch": 11,
+    "railway=signal": 0
+   },
+   "overture": {
+    "buildings": 1321,
+    "height": 1179,
+    "floors": 43,
+    "heightOver20m": 17,
+    "sources": {
+     "OpenStreetMap": 1244,
+     "Microsoft ML Buildings": 77
+    },
+    "parts": 0
+   },
+   "fraCrossings": [],
+   "narnArcs": {
+    "count": 6,
+    "km": 2.95,
+    "arcs": [
+     {
+      "id": "narn:arc:455433",
+      "net": "M",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": "ATLANTA SOUTH DISTRICT",
+      "tpd": 26,
+      "tpdTier": "inferred",
+      "tracks": 2,
+      "metresInside": 616
+     },
+     {
+      "id": "narn:arc:466737",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 68
+     },
+     {
+      "id": "narn:arc:468328",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": 26,
+      "tpdTier": "reported",
+      "tracks": 0,
+      "metresInside": 605
+     },
+     {
+      "id": "narn:arc:468329",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 534
+     },
+     {
+      "id": "narn:arc:468330",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 612
+     },
+     {
+      "id": "narn:arc:456068",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 515
+     }
+    ]
+   },
+   "gtfsRail": {},
+   "gtfsRailStops": []
+  },
+  "band": {
+   "context": {
+    "seconds": 0.23,
+    "bytes": 1125213,
+    "gz": 239866,
+    "buildings": 2864,
+    "heightOrLevels": 92,
+    "footprintM2": 712498,
+    "ringVertices": 21792,
+    "roadRuns": 2940,
+    "roadKm": 233.1,
+    "roadKmByClass": {
+     "footway": 110.4,
+     "residential": 41.0,
+     "service": 37.5,
+     "tertiary": 11.8,
+     "motorway_link": 10.5,
+     "secondary": 10.1,
+     "motorway": 6.6,
+     "unclassified": 1.3,
+     "pedestrian": 1.3,
+     "cycleway": 1.3,
+     "path": 0.8,
+     "secondary_link": 0.2,
+     "steps": 0.2,
+     "tertiary_link": 0.1
+    },
+    "bridgeRuns": 40,
+    "tunnelRuns": 0,
+    "ground": {
+     "park": 11,
+     "pitch": 20,
+     "parking": 35,
+     "grass": 14,
+     "garden": 4
+    }
+   },
+   "osmRailM": {
+    "subway": 157,
+    "subway/bridge": 456,
+    "rail": 15489,
+    "disused": 1246,
+    "miniature": 286,
+    "disused/tunnel": 202,
+    "abandoned": 429,
+    "rail/tunnel": 395,
+    "miniature/tunnel": 2,
+    "razed": 95
+   },
+   "osmNodes": {
+    "highway=traffic_signals": 30,
+    "highway=stop": 11,
+    "highway=crossing": 962,
+    "highway=motorway_junction": 11,
+    "highway=bus_stop": 15,
+    "railway=level_crossing": 5,
+    "railway=switch": 23,
+    "railway=signal": 4
+   },
+   "overture": {
+    "buildings": 3420,
+    "height": 3096,
+    "floors": 86,
+    "heightOver20m": 67,
+    "sources": {
+     "OpenStreetMap": 3212,
+     "Microsoft ML Buildings": 208
+    },
+    "parts": 6
+   },
+   "fraCrossings": [
+    {
+     "arcId": "narn:arc:474414",
+     "city": "ATLANTA",
+     "dayTrains": 12,
+     "id": "fra:crossing:718058V",
+     "maxSpeedMph": 60,
+     "nightTrains": 8,
+     "passengerTrains": 0,
+     "position": "At Grade",
+     "railroad": "Norfolk Southern Railway Company",
+     "street": "MCDANIEL ST",
+     "x": -931,
+     "z": 2105
+    }
+   ],
+   "narnArcs": {
+    "count": 10,
+    "km": 4.02,
+    "arcs": [
+     {
+      "id": "narn:arc:455433",
+      "net": "M",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": "ATLANTA SOUTH DISTRICT",
+      "tpd": 26,
+      "tpdTier": "inferred",
+      "tracks": 2,
+      "metresInside": 836
+     },
+     {
+      "id": "narn:arc:474414",
+      "net": "M",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": "ATLANTA SOUTH DISTRICT",
+      "tpd": 20,
+      "tpdTier": "reported",
+      "tracks": 2,
+      "metresInside": 124
+     },
+     {
+      "id": "narn:arc:464145",
+      "net": "O",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 217
+     },
+     {
+      "id": "narn:arc:466737",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 206
+     },
+     {
+      "id": "narn:arc:466738",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 42
+     },
+     {
+      "id": "narn:arc:466739",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 13
+     },
+     {
+      "id": "narn:arc:468328",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": 26,
+      "tpdTier": "reported",
+      "tracks": 0,
+      "metresInside": 752
+     },
+     {
+      "id": "narn:arc:468329",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 534
+     },
+     {
+      "id": "narn:arc:468330",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 783
+     },
+     {
+      "id": "narn:arc:456068",
+      "net": "Y",
+      "owner": "NS",
+      "passenger": false,
+      "rights": [],
+      "subdiv": null,
+      "tpd": null,
+      "tpdTier": null,
+      "tracks": 0,
+      "metresInside": 515
+     }
+    ]
+   },
+   "gtfsRail": {
+    "marta:route:GOLD": {
+     "path": "marta:path:155197",
+     "metres": 305,
+     "start": [
+      -1000.0,
+      1262.2
+     ],
+     "end": [
+      -743.62,
+      1100.0
+     ]
+    },
+    "marta:route:RED": {
+     "path": "marta:path:155235",
+     "metres": 313,
+     "start": [
+      -1000.0,
+      1267.21
+     ],
+     "end": [
+      -737.73,
+      1100.0
+     ]
+    }
+   },
+   "gtfsRailStops": []
+  }
+ },
+ "osmRows": {
+  "summerhill-north": {
+   "bytes": 3868619,
+   "gz": 306694
+  },
+  "summerhill": {
+   "bytes": 5621206,
+   "gz": 437861
+  },
+  "peoplestown": {
+   "bytes": 3891800,
+   "gz": 295373
+  }
+ },
+ "busRoutesFile": {
+  "topKeys": [
+   "29130",
+   "29131",
+   "29132",
+   "29133",
+   "29134",
+   "29135"
+  ],
+  "bytes": 1081
+ }
+}

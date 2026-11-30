@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { World, type VBuilding, type VData } from './world';
 import { Builder, pointInRing, segDist, type P2 } from './geom';
 
+/** Three channels' rounding when colours are packed to bytes (vignette/geom.ts compactAttributes). */
+const BYTE = 3 * 0.5 / 255 + 1e-6;
 import { appendParkedSedan } from './parked-sedan';
 
 const butler: VBuilding = {
@@ -208,8 +210,9 @@ it.each([
     const r = colours.getX(i),
       green = colours.getY(i),
       b = colours.getZ(i);
-    hasFinish ||= Math.abs(r - facade.r) + Math.abs(green - facade.g) + Math.abs(b - facade.b) < 1e-5;
-    if (Math.abs(r - tire.r) + Math.abs(green - tire.g) + Math.abs(b - tire.b) < 1e-5 && positions.getY(i) === roof) {
+    // Building colours are stored as bytes (vignette/geom.ts compactAttributes): match within a byte step.
+    hasFinish ||= Math.abs(r - facade.r) + Math.abs(green - facade.g) + Math.abs(b - facade.b) < BYTE;
+    if (Math.abs(r - tire.r) + Math.abs(green - tire.g) + Math.abs(b - tire.b) < BYTE && positions.getY(i) === roof) {
       contacts.add(positions.getX(i) + ',' + positions.getZ(i));
     }
   }
@@ -330,7 +333,7 @@ it.each(steelDecks)('keeps $name inside its own footprint and seats all four tir
       throw new Error(deck.name + ' extends past its surveyed perimeter');
     if (
       Math.abs(colour.getX(i) - tire.r) + Math.abs(colour.getY(i) - tire.g) + Math.abs(colour.getZ(i) - tire.b) >
-      1e-5
+      BYTE
     )
       continue;
     tireVertices++;
@@ -343,7 +346,7 @@ it.each(steelDecks)('keeps $name inside its own footprint and seats all four tir
       const hits = new Raycaster(new Vector3(x, y + 0.5, z), new Vector3(0, -1, 0)).intersectObject(mesh);
       // Find the actual upper parking pavement under the contact patch. A tire
       // over either lower circulation ramp cannot satisfy this check.
-      const pavementHit = hits.find(({ face }) => face && Math.abs(colour.getX(face.a) - pavementColour.r) < 1e-6);
+      const pavementHit = hits.find(({ face }) => face && Math.abs(colour.getX(face.a) - pavementColour.r) < BYTE);
       expect(pavementHit?.point.y).toBeCloseTo(y, 3);
       contacts.add(key);
     }

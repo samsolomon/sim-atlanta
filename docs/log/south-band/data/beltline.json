@@ -1,0 +1,86 @@
+{
+ "asOf": {
+  "osm": "2026-11-30T01:13:28Z",
+  "corridorLayerEdited": "2018-10-17"
+ },
+ "osmLoopTrails": {
+  "extent": {
+   "minX": -3926,
+   "maxX": 3192,
+   "minZ": -6814,
+   "maxZ": 3842
+  },
+  "ways": 108,
+  "proposedWays": 1
+ },
+ "abiCorridor": {
+  "extent": {
+   "minX": -3925,
+   "maxX": 3192,
+   "minZ": -6844,
+   "maxZ": 3841
+  },
+  "km": 32.8
+ },
+ "loop": {
+  "extent": {
+   "minX": -3926,
+   "maxX": 3192,
+   "minZ": -6844,
+   "maxZ": 3842
+  },
+  "widthM": 7118,
+  "heightM": 10686,
+  "bboxKm2": 76.1
+ },
+ "board": {
+  "marginM": 300,
+  "extent": {
+   "minX": -4226,
+   "maxX": 3492,
+   "minZ": -7144,
+   "maxZ": 4142
+  },
+  "widthM": 7718,
+  "heightM": 11286,
+  "km2": 87.1
+ },
+ "boardOnLattice": {
+  "extent": {
+   "minX": -5000,
+   "maxX": 3800,
+   "minZ": -7300,
+   "maxZ": 4700
+  },
+  "km2": 105.6
+ },
+ "today": {
+  "extent": {
+   "minX": -1000,
+   "maxX": 1800,
+   "minZ": -6500,
+   "maxZ": 1100
+  },
+  "km2": 21.3
+ },
+ "todayPlusRow1Km2": 22.4,
+ "eastPlan": {
+  "extent": {
+   "minX": 1800,
+   "maxX": 5400,
+   "minZ": -6500,
+   "maxZ": 1500
+  },
+  "km2": 28.8,
+  "insideBoardKm2": 13.5
+ },
+ "boardWithEastPlan": {
+  "extent": {
+   "minX": -4226,
+   "maxX": 5400,
+   "minZ": -7144,
+   "maxZ": 4142
+  },
+  "km2": 108.6
+ }
+}

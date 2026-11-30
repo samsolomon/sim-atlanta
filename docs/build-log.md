@@ -4372,3 +4372,68 @@ side: the GTFS shape and the mapped tracks disagree by a track's width. Feeding 
 tracks and car height) into the ghost alignment's end took that to under 0.03 m and 0.25 m.
 
 ![Five Points routes](log/north-line-ghosts/route-five-points.jpg)
+
+### 2026-11-29 · I-20 meets the Connector, and a ramp that aimed at a corner
+
+Road kit 3 brought I-20 onto the board as 52 corridor ribbons from the south-band archive. Sam's review found one shape problem the kit had built in on purpose. Where a one-lane ramp joins a three-lane deck (3 + 1 into 3), the corridor squeezed the ramp inside its neighbour, so its outer edge and wall angled in to the corner of the lane. Real merges don't do that. The ramp runs along the shoulder, and the combined carriageway is briefly four lanes wide before the extra lane tapers out. The fix widens the single carriageway at the node to span both, then eases it back over 30 m, and eases the shoulder from the ramp's 0.7 m to the mainline's 1.8 m. Without that last step the wall stepped 1.1 m at the joint.
+
+Three surprises:
+- The same rule painted a grey shoulder patch into the grass at grade, because the ground paint draws its edge line on the old section. Decks only, for now.
+- Once the ramp sat outside the old lanes, its traffic dead-ended mid-deck: the routes only join lane ends within 5 cm. Those two ramps now drive the added lane and merge. Exactly two of 125 routes changed City-wide.
+- The wall-on-a-shared-edge lint jumped from 39 to 101 m with nothing visible. It was reading a long, angled wall triangle's bounding box, which covered the mainline's edge 4 m away. Read by the face's own footprint, it fell to 5 m.
+
+Cost: no new programs, +214 triangles on Low.
+
+Sam's second note, a dip just before the F2 deck, turned out to run across the street, not along it. The centre line climbs cleanly. At the deck's cut-side corner, the end panel drops half a metre to the raw ground and the ground hollows. That's a level pad and bench, the same piece the Sweet Auburn ramp needs, so it goes with the City-wide cut-bank carve in the next PR.
+
+[M3 before and after](log/ui/road-kit/part3/M3-taper-before-after.jpg) · [at the node](log/ui/road-kit/part3/M3n-taper-before-after.jpg) · [lane paint](log/ui/road-kit/part3/dash-M3-before-after.jpg)
+
+## 2026-11-29: South of I-20, measured before building
+
+The next band is 4.76 km² below I-20: Summerhill, most of Mechanicsville and the top of Peoplestown
+([plan](south-band-plan.md)). This was preparation only, so the work was all measurement.
+
+The edge moved because of one bridge. A round z 2700 cuts the Pryor Road bridge and two footbridges;
+z 2800 cuts nothing.
+
+Downtown's lesson was that a bare-earth elevation model drops decks the lidar files as buildings. So
+the survey looked for surfaces more than 6 m above the ground again, and found 80 patches off the
+mapped bridges, nearly 4 hectares. They were trees. The same lidar that called a plaza a building
+calls oak canopy one too. What told them apart was texture: a deck returns one pulse and is flat to
+within 0.3 m inside a 5 m cell, while the "buildings" in the woods returned several and varied by 1
+to 14 m. No lost deck turned up outside a building footprint. The stadium needs its own look.
+
+The other surprise was cost. City's own builder, run headless on the three new rows, drew about
+30 MB of geometry on a phone and 66 MB on a desktop, before a single bridge or landmark. Desktop
+High has no memory or shader headroom on its opening shot, so the new neighbourhoods will have to
+arrive as white study models and fill in as the camera approaches.
+
+![South band survey: bridges, banks and canopy false positives](log/south-band/survey.png)
+
+Sam's call the same day: build only the first row, the one that completes the I-20 junction, then
+grow east. The longer view came with a question, how big a board would hold the whole BeltLine.
+OpenStreetMap's trails and the BeltLine's own corridor line agree to within 30 m: 7.1 by 10.7 km,
+or 87 km² with a 300 m margin, four times today's board.
+
+![The BeltLine loop against today's board](log/south-band/beltline-extent.png)
+
+## 2026-11-29: Eight bits of normal moved every window
+
+Release 24 packed ordinary buildings' colours, normals and facade styles into bytes. Its full board
+holds 12 MB less geometry on a phone and 16 MB less on a desktop than release 23's. Positions stayed in full precision, so
+the pictures were expected to match. They did not: on 17 of 44 comparison cameras between 0.5% and
+1.4% of pixels changed, and many of those were windows.
+
+The facade shader does not store a window grid. It computes each pixel's distance along its wall as
+the dot product of its position and a tangent taken from the normal, and the position is measured
+from the middle of the city. An 8-bit normal is off by up to about a third of a degree. At a
+kilometre out, that is several metres, enough to slide a wall's windows by a bay or more, and the
+lit windows at night go with them. The windows keep their size and spacing, so nothing looks broken
+until the two builds sit side by side. With packing switched off (`?perf&pack=off`) the new build
+matched the old one: 0% and 0.008% of pixels changed on two cameras, against 0.77% and 1.09%.
+
+The shift was accepted. The lesson is that a small error in a direction is not small when it is
+multiplied by a city-wide coordinate.
+
+![Release 23, release 24, and release 24 with packing off](log/release-24/windows-int8-normals.jpg)
+
