@@ -75,7 +75,7 @@ export const bounds: Record<Board, GroundManifest['bounds']> = {
 };
 
 // Order preserves the existing City loaders' first two skirt indices.
-const neighbors: Record<Board, Board[]> = {
+export const neighbors: Record<Board, Board[]> = {
   downtown: ['king', 'auburn', 'north-band', 'north-corner', 'south-band', 'south-corner'],
   king: ['downtown', 'auburn', 'south-corner'],
   auburn: ['downtown', 'king', 'north-corner'],
