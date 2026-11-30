@@ -1,3 +1,4 @@
+import { railApproachYields } from '../terrain/rail-structures';
 import { siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
@@ -791,9 +792,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
         const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
-        // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape.
+        // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape;
+        // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
+        // here rather than taken from the cut patch.
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : [])], deferFarBoxes: true });
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : [])], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;

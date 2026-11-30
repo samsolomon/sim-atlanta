@@ -4477,3 +4477,9 @@ The Connector cut at 800,-1139 shows the gain: its toe is now one straight line.
 still has faint teeth, which a matching top breakline is next to fix.
 
 ![Connector cut at 800,-1139: release 23 | patched](log/ui/road-kit/part4/patch-SD-day.jpg)
+
+### 2026-11-30 · Six tracks, one bridge
+
+Sam spotted freight rails "jumping" on the viaduct where six tracks cross the Connector east of downtown. OSM maps every track as its own way, and City drew each way as its own deck, so six coplanar slabs overlapped. They flickered against each other, a dark wedge opened where the tracks split, and near the east switch the per-track clearance rule lifted strips up to 4.7 m off the deck: it was clearing the bridge's own approach tracks as if they were roads beneath it. Now the tracks on one structure share one deck. It is level across at the shelf either side of the cut (−9.70 and −9.83 m; the old end heights came off the cut's slope and differed by 5 m side by side), with one slab tapered through the split, square ends, parapets on the sides, approach fills with wing walls, and a pier bent on the shoulders at the east end. It costs nothing: calls 0, programs 0, geometry −0.1 MB. The surprise was that the jumping wasn't height at all: the tracks already agreed to the centimetre, and the slabs were fighting for the same depth.
+
+![The Connector rail viaduct, before and after](log/rail-viaduct/01-rail-viaduct-sam.jpg)
