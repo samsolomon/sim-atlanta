@@ -35,9 +35,11 @@ sources, hashes and excluded ids are in
 
 ## Look at these when the row first draws
 
+- 17 buildings across z 1100 draw at City's default height on both sides. Giving them estimates
+  means changing south-band's context, which changes today's board.
 - GSU Convocation Center: 9.2 m, a Microsoft ML estimate. It is an arena, so likely low.
-- Mechanicsville Branch Library (`osm:way:1056284749`): 26.7 m from USGS lidar. Looks high for
-  the building; canopy over it is the likely cause (not checked in imagery).
+- Mechanicsville Branch Library (`osm:way:1056284749`) is one of the 17. Overture's lidar figure
+  for it is 26.7 m, which looks high (not checked in imagery): verify before using it.
 - Other estimates over 14 m on footprints of 300 m² or more are kept as they come.
 
 ## State

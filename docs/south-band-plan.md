@@ -215,9 +215,10 @@ excluded or dropped ids), and `pnpm data` stages it beside today's boards. To re
 | `context.json`, raw / gz | 258 / 57 KB | **263 / 58 KB** | Height estimates |
 | Generic geometry, Low / High | 6.0 / 10.7 MB | **5.7 / 10.3 MB** | Headless build on this base, now with 1.5 MB of unprofiled decks and rails |
 
-- **Heights.** OSM maps a height or level count for 12 of the 448. Overture estimates fill 409
-  (`hTier: "inferred"`; 218 Microsoft ML, 191 USGS lidar), 23 are dropped as canopy or under a
-  storey, and 27 buildings keep City's default. The 28 Overture footprints that aren't in OSM are
+- **Heights.** OSM maps a height or level count for 12 of the 448. Overture estimates fill 392
+  (`hTier: "inferred"`; 210 Microsoft ML, 182 USGS lidar), 23 are dropped as canopy or under a
+  storey, and 44 buildings keep City's default. That includes the 17 across z 1100: each takes the
+  height south-band publishes for its other half (none), so one building has one roof. The 28 Overture footprints that aren't in OSM are
   not added, as on today's outer rows.
 - **Decks.** Ramp ways in R2 and R3 are bridge runs that meet south-band's at z 1100. No deck
   profiles are surveyed past the seam (road kit). R1 stays with MARTA's own rail data.

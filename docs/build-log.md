@@ -4594,7 +4594,9 @@ Overture has an estimate for most of the rest, from two sources that err in oppo
 a check against the 2018 lidar: Microsoft's imagery model reads a median 1.7 m under the lidar roof
 returns, while the lidar-derived figures run high where trees overhang, putting a 157 m² house at
 25 m. So estimates are marked inferred, and 23 that were taller than 14 m on a footprint under
-300 m², or shorter than a storey, are dropped.
+300 m², or shorter than a storey, are dropped. Review caught a second trap: 17 buildings straddle
+the seam, where the published half has no height, so an estimate on the new half would have given
+one building two roofs. Both halves keep City's default.
 
 Adding a board can also move the old ones: the tree bake measures clearances across every board
 it is given. The row is baked on its own, shown just the 14 m strip of south band across the seam.

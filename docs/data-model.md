@@ -43,7 +43,8 @@ City boards take building heights from OpenStreetMap: a `height` tag, or a level
 south band (`summerhill-north`) maps almost none, so its context fills the gap with Overture's
 estimate from USGS lidar or Microsoft ML Buildings and marks that building `hTier: "inferred"`.
 Mapped heights carry no `hTier`. An estimate above 14 m on a footprint under 300 m² (usually tree
-canopy) or under 2.5 m is dropped. The rows' `inputs.json` records every dropped id.
+canopy) or under 2.5 m is dropped. A building across the northern seam takes its published half's
+height instead. The rows' `inputs.json` records every dropped id.
 
 ## Identifiers
 

@@ -75,6 +75,17 @@ describe('summerhill-north data', () => {
       for (const [x, z] of inside) expect(Math.min(...decks.map(p => Math.hypot(p[0] - x, p[1] - z))), `${x},${z}`).toBeLessThan(0.05);
     });
 
+  it('gives a building across z 1100 the same height on both sides', () => {
+    const published = new Map(north.buildings.map(b => [b.id.split('/')[0], b]));
+    const across = context.buildings.filter(b => published.has(b.id.split('/')[0]));
+    expect(across).toHaveLength(inputs.overture.acrossNorthSeam.length);
+    expect(across.length).toBeGreaterThan(0);
+    for (const b of across) {
+      const other = published.get(b.id.split('/')[0])!;
+      expect([b.h, b.floors, b.hTier], b.id).toEqual([other.h, other.floors, other.hTier]);
+    }
+  });
+
   it('keeps Grant Mansion for row 2 and the Convocation Center generic', () => {
     const ids = context.buildings.map(b => b.id.split('/')[0]);
     expect(ids).not.toContain('osm:way:271021207');

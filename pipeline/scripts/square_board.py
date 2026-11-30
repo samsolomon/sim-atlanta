@@ -51,13 +51,15 @@ def south_freight(raw, bounds):
     return rails
 
 
-def join_heights(buildings, pack):
+def join_heights(buildings, pack, drawn_north=()):
     """Give each building OSM maps no height or levels for its frozen Overture estimate, marked
-    `hTier: inferred`. Returns how many were joined by source, and the dropped estimates."""
+    `hTier: inferred`. Returns how many were joined by source, and the dropped estimates. Buildings
+    in `drawn_north` are left alone: the northern neighbour draws their other half."""
     joined, dropped = {}, []
     for building in buildings:
         ref = building["id"].split("/")[0]
-        if building["h"] is not None or building["floors"] is not None or building.get("parts") or ref not in pack["heights"]:
+        if (ref in drawn_north or building["h"] is not None or building["floors"] is not None
+                or building.get("parts") or ref not in pack["heights"]):
             continue
         height, source, area = pack["heights"][ref]
         if height < MIN_HEIGHT_M or (area < SMALL_M2 and height > SMALL_MAX_M):
@@ -69,13 +71,21 @@ def join_heights(buildings, pack):
 
 
 def row_buildings(name, buildings):
-    """A south row's buildings from its map's: exclusions removed, height estimates joined."""
+    """A south row's buildings from its map's: exclusions removed, height estimates joined. A
+    building across the northern seam keeps the height its published half has, so the two agree."""
     kept = [b for b in buildings if b["id"].split("/")[0] not in EXCLUDED[name]]
+    north = {b["id"].split("/")[0]: b for b in
+             json.loads((PACK / SOUTH_ROWS[name] / "context.json").read_bytes())["buildings"]}
+    across = sorted({b["id"].split("/")[0] for b in kept} & set(north))
+    for building in kept:
+        ref = building["id"].split("/")[0]
+        if ref in north:
+            building.update(h=north[ref]["h"], floors=north[ref]["floors"])
     frozen = (PACK / "overture" / f"{name}.json.gz").read_bytes()
     pack = json.loads(gzip.decompress(frozen))
-    joined, dropped = join_heights(kept, pack)
+    joined, dropped = join_heights(kept, pack, set(across))
     return kept, dict(release=pack["release"], sha256=hashlib.sha256(frozen).hexdigest(),
-                      joined=dict(sorted(joined.items())), dropped=dropped,
+                      joined=dict(sorted(joined.items())), dropped=dropped, acrossNorthSeam=across,
                       footprintsNotUsed=sum(bounds_hold(name, x, z) for x, z, _ in pack["notFromOsm"]))
 
 
@@ -84,16 +94,17 @@ def bounds_hold(name, x, z):
     return x0 <= x <= x1 and z0 <= z <= z1
 
 
-def record(name, out, raw, buildings, roads, ground, heights):
-    """The row's acceptance record (docs/expansion-checklist.md): inputs, counts and hashes."""
+def record(name, out, raw, context, heights):
+    """The row's acceptance record (docs/expansion-checklist.md): inputs, counts and the hashes of
+    the files as written in `out`."""
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-    excluded = EXCLUDED[name]
-    return dict(
-        row=name, bounds=json.loads((out / "ground.json").read_text())["bounds"], north=SOUTH_ROWS[name],
+    buildings, roads = context["buildings"], context["roads"]
+    return json.dumps(dict(
+        row=name, bounds=context["bounds"], north=SOUTH_ROWS[name],
         osm=dict(file=f"source/{name}.json.gz", sha256=sha(PACK / "source" / f"{name}.json.gz"),
                  jsonSha256=hashlib.sha256(raw).hexdigest(), bbox=bbox(name)),
         overture=dict(file=f"overture/{name}.json.gz", **heights),
-        excluded=excluded,
+        excluded=EXCLUDED[name],
         counts=dict(
             buildings=len(buildings),
             heights=dict(osmHeight=sum(b["h"] is not None and "hTier" not in b for b in buildings),
@@ -101,8 +112,8 @@ def record(name, out, raw, buildings, roads, ground, heights):
                          inferred=sum("hTier" in b for b in buildings),
                          cityDefault=sum(b["h"] is None and b["floors"] is None for b in buildings)),
             roads=len(roads), bridgeRuns=sum(r["bridge"] for r in roads),
-            tunnelRuns=sum(r["tunnel"] for r in roads), ground=len(ground)),
-        outputs={file: sha(out / file) for file in ("ground.json", "ground.i16", "context.json")})
+            tunnelRuns=sum(r["tunnel"] for r in roads), ground=len(context["ground"])),
+        outputs={file: sha(out / file) for file in ("ground.json", "ground.i16", "context.json")}), indent=1) + "\n"
 
 
 def bake_patch(tile, name, north_tile=None):
@@ -142,7 +153,7 @@ def bake_patch(tile, name, north_tile=None):
         context["terrainTransport"] = dict(version=1, roads=[], rail=south_freight(raw, manifest["bounds"]))
     (out / "context.json").write_text(json.dumps(context, separators=(",", ":"))+"\n")
     if heights:
-        (out / "inputs.json").write_text(json.dumps(record(name, out, raw, buildings, roads, ground, heights), indent=1) + "\n")
+        (out / "inputs.json").write_text(record(name, out, raw, context, heights))
     print(name, len(buildings), "buildings,", len(roads), "road/path runs")
 
 

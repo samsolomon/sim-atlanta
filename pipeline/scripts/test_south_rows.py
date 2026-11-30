@@ -21,6 +21,12 @@ class HeightJoin(unittest.TestCase):
         self.assertEqual([(b["h"], b.get("hTier")) for b in buildings],
                          [(6.0, "inferred"), (6.0, "inferred"), (12.0, None), (None, None), (None, None), (None, None)])
 
+    def test_leaves_a_building_the_northern_neighbour_also_draws(self):
+        buildings = [building("osm:way:1/1"), building("osm:way:2")]
+        pack = {"heights": {f"osm:way:{i}": [6.0, "usgs-lidar", 500] for i in (1, 2)}}
+        join_heights(buildings, pack, {"osm:way:1"})
+        self.assertEqual([b["h"] for b in buildings], [None, 6.0])
+
     def test_drops_canopy_on_small_footprints_and_sub_storey_heights(self):
         cases = {1: (14.0, 299, True), 2: (14.1, 299, False), 3: (30.0, 300, True), 4: (2.4, 900, False), 5: (2.5, 90, True)}
         buildings = [building(f"osm:way:{i}") for i in cases]

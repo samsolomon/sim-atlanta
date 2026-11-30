@@ -18,8 +18,8 @@
   "release": "2026-11-18.0",
   "sha256": "f4ceccc13a6208436823fd1498a5783745cc1b49f322b96651142084f12a8986",
   "joined": {
-   "microsoft-ml": 218,
-   "usgs-lidar": 191
+   "microsoft-ml": 210,
+   "usgs-lidar": 182
   },
   "dropped": [
    [
@@ -161,6 +161,25 @@
     237
    ]
   ],
+  "acrossNorthSeam": [
+   "osm:way:1056284749",
+   "osm:way:271020389",
+   "osm:way:271020399",
+   "osm:way:271020403",
+   "osm:way:271020406",
+   "osm:way:271020412",
+   "osm:way:271020428",
+   "osm:way:271020430",
+   "osm:way:271020458",
+   "osm:way:271021197",
+   "osm:way:271021199",
+   "osm:way:271021540",
+   "osm:way:271021625",
+   "osm:way:271021635",
+   "osm:way:271022486",
+   "osm:way:271165630",
+   "osm:way:271168933"
+  ],
   "footprintsNotUsed": 28
  },
  "excluded": {
@@ -171,8 +190,8 @@
   "heights": {
    "osmHeight": 1,
    "osmLevelsOnly": 11,
-   "inferred": 409,
-   "cityDefault": 27
+   "inferred": 392,
+   "cityDefault": 44
   },
   "roads": 742,
   "bridgeRuns": 29,
@@ -182,6 +201,6 @@
  "outputs": {
   "ground.json": "bb23221819fb828865750adb3ab550f46ee94e7debf7456224a7c873dfab5c33",
   "ground.i16": "abcf89544cbf3fd9c9e73233a4673f9539f61af9a610607e9b3fa482f1433c8c",
-  "context.json": "490973363e386cf01eeb5e15931b81d9f7de7903053ea0af7a4e14943670e555"
+  "context.json": "04e5a71f02063f73d356ffe2046fd49f161bdf79eb6070b2f4dfd0cfe9a0361c"
  }
 }

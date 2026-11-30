@@ -1,7 +1,7 @@
 """Re-extract the building lists of every OSM board in the rectangle from its archived map.
 
 Only `buildings` is rewritten; terrain, roads, ground cover and sources are left as
-committed. Run after changing `king_memorial_context.extract_context`:
+committed. A south row's `inputs.json` is refreshed with it. Run after changing `king_memorial_context.extract_context`:
 
     .venv/bin/python pipeline/scripts/rebake_buildings.py [--check]
 
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from king_memorial_context import extract_context
-from square_board import SOUTH_ROWS, row_buildings
+from square_board import SOUTH_ROWS, record, row_buildings
 from vignette import MIDTOWN_ROWS, ROOT
 
 PROTO = Path(ROOT) / "pipeline/prototypes"
@@ -36,13 +36,23 @@ def rebake(check=False):
         raw = gzip.decompress(source.read_bytes())
         context["buildings"], _, _ = extract_context(raw, context["bounds"], **kwargs)
         if name in SOUTH_ROWS:
-            context["buildings"], _ = row_buildings(name, context["buildings"])
+            context["buildings"], heights = row_buildings(name, context["buildings"])
         out = json.dumps(context, separators=(",", ":")) + "\n"
-        if out != text:
+        stale = out != text
+        if stale and not check:
+            path.write_text(out)
+        if name in SOUTH_ROWS:
+            # The row's acceptance record holds the context's hash and height counts.
+            inputs = path.with_name("inputs.json")
+            if stale and check:
+                pass
+            elif (current := record(name, path.parent, raw, context, heights)) != inputs.read_text():
+                stale = True
+                if not check:
+                    inputs.write_text(current)
+        if stale:
             changed.append(name)
-            if not check:
-                path.write_text(out)
-        print(name, len(context["buildings"]), "buildings", "changed" if out != text else "unchanged")
+        print(name, len(context["buildings"]), "buildings", "changed" if stale else "unchanged")
     return changed
 
 
