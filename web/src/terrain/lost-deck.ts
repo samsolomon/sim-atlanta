@@ -9,6 +9,7 @@
  * halls) and the ground under road and rail bridges keep the DEM.
  */
 import type { GroundManifest } from './grid';
+import { pointInRing } from '../vignette/geom';
 import fixture from '../city/fixtures/lost-deck-downtown.json';
 
 /** A wall vertex: x, z, deck top and ground at the foot (scene y), and the unit normal to the low side. */
@@ -216,6 +217,26 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
     }
   }
   return { yields, walls };
+}
+
+/** The ground with the corridor cuts applied (the lowest cut floor over a point, where under it):
+ * what a portal's apron reads, so it lies under the tracks' own bed and not the uncut ground's
+ * (0.29 m over it at the south portal: green between the recess tracks, 2026-11-30). */
+export function cutGround(ground: Height, yields: readonly { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[]): Height {
+  const cuts = yields.filter(y => !y.grade).map(y => {
+    const xs = y.ring.map(p => p[0]), zs = y.ring.map(p => p[1]);
+    return { y, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
+  });
+  return (x, z) => {
+    const g = ground(x, z);
+    if (g === null) return null;
+    let h = g;
+    for (const { y, box } of cuts) {
+      if (x < box[0] || x > box[1] || z < box[2] || z > box[3] || !pointInRing(x, z, y.ring)) continue;
+      h = Math.min(h, y.floor(x, z, g));
+    }
+    return h;
+  };
 }
 
 /** Wall runs that meet end to end (the contour split them) joined into one, so their corner is
