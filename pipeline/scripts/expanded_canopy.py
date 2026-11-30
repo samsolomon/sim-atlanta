@@ -175,7 +175,35 @@ def bake(tile, names=BOARDS, out=PACK / "expanded-canopy/crowns.json", crop="exp
     return cover, boards, pack
 
 
+# The seam strip a south row sees of its northern neighbour: a crown reaches 10 m and clears
+# obstacles by 1.3 radii plus .75 m.
+HALO_M = 14
+
+
+def bake_south_row(tile, name, north, out=PACK / "expanded-canopy"):
+    """Crowns for a row south of today's board, alone, so the published boards' crowns don't move.
+    The northern neighbour's published crowns keep their spacing, and its buildings and roads
+    within reach of the seam keep the row's crowns off them."""
+    row = json.loads((PACK / "square-board" / name / "context.json").read_bytes())
+    neighbor = json.loads((PACK / "square-board" / north / "context.json").read_bytes())
+    published = json.loads((PACK / "expanded-canopy/crowns.json").read_text())[north]["trees"]
+    seam = row["bounds"]["minZ"]
+    # Placed after the row, so it only widens the grid the row's clearances are measured on.
+    halo = dict(neighbor, name="halo", trees=[], bounds=dict(row["bounds"], minZ=seam - HALO_M, maxZ=seam))
+    target = out / f"{name}.json"
+    bake(tile, out=target, crop=name, neighboring_crowns=published, contexts={name: row, "halo": halo})
+    pack = json.loads(target.read_text())
+    del pack["halo"]
+    target.write_text(json.dumps(pack, separators=(",", ":")) + "\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tile", type=Path)
-    bake(parser.parse_args().tile)
+    parser.add_argument("--south-row", help="Bake one row south of today's board into <row>.json")
+    args = parser.parse_args()
+    if args.south_row:
+        from square_board import SOUTH_ROWS
+        bake_south_row(args.tile, args.south_row, SOUTH_ROWS[args.south_row])
+    else:
+        bake(args.tile)

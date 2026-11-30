@@ -194,6 +194,36 @@ the coordinator's go.
 Steps 1 and 2 touch no road-kit file and can start while step 0 is open, if the coordinator wants
 them to. Steps 4 and 5 cannot.
 
+### Step 1: staged (2026-11-30)
+
+The row's data is staged and City doesn't load it. It lives in
+`pipeline/prototypes/square-board/summerhill-north/` (its `inputs.json` records sources, hashes and
+excluded or dropped ids), and `pnpm data` stages it beside today's boards. To rebake it:
+
+```sh
+.venv/bin/python pipeline/scripts/overture_heights.py summerhill-north   # only for a new Overture release
+.venv/bin/python pipeline/scripts/square_board.py "$TIF" --section south-rows
+.venv/bin/python pipeline/scripts/expanded_canopy.py "$UTC" --south-row summerhill-north
+```
+
+| Against this plan | Plan | Staged | Why |
+|---|---|---|---|
+| Buildings | 449 | **448** | Grant Mansion goes to row 2 |
+| Road and path runs | 742 | 742 | |
+| Crowns (Low) | 1,019 (456) | **1,022 (458)** | The row is baked alone against south-band's seam strip; the survey baked three rows at once |
+| Terrain | 561 × 81, 286.2–322.1 m | same | 561 seam nodes match |
+| `context.json`, raw / gz | 258 / 57 KB | **263 / 58 KB** | Height estimates |
+| Generic geometry, Low / High | 6.0 / 10.7 MB | **6.2 / 10.8 MB** | Headless build on main `d5f015847`: 2.0 MB of it is unprofiled decks (1.5 in the survey; 0.5 arrived with road kit's row 1 ways, #777) |
+
+- **Heights.** OSM maps a height or level count for 12 of the 448. Overture estimates fill 392
+  (`hTier: "inferred"`; 210 Microsoft ML, 182 USGS lidar), 23 are dropped as canopy or under a
+  storey, and 44 buildings keep City's default. That includes the 17 across z 1100: each takes the
+  height south-band publishes for its other half (none), so one building has one roof. The 28 Overture footprints that aren't in OSM are
+  not added, as on today's outer rows.
+- **Decks.** Ramp ways in R2 and R3 are bridge runs that meet south-band's at z 1100. No deck
+  profiles are surveyed past the seam (road kit). R1 stays with MARTA's own rail data.
+- **White placeholder.** Streaming bakes the row's masses from this data in its increment 4.
+
 ## The BeltLine loop: how big a board?
 
 Asked by Sam: what extent encloses the whole Atlanta BeltLine loop, built trails and planned

@@ -1,4 +1,4 @@
-"""Rebuild both optional square-board sections from the archived OSM maps and pinned DEM."""
+"""Rebuild the square-board sections and south rows from the archived OSM maps and pinned DEM."""
 import argparse
 import gzip
 import hashlib
@@ -15,6 +15,15 @@ PACK = Path(ROOT) / "pipeline/prototypes/square-board"
 DOWNTOWN = PACK.parent / "downtown-ground"
 KING = PACK.parent / "king-memorial/ground"
 AUBURN = PACK.parent / "sweet-auburn/ground"
+# South of today's board (docs/south-band-plan.md): each row's northern neighbour, which its terrain
+# must match node for node, and the buildings its context leaves out.
+SOUTH_ROWS = {"summerhill-north": "south-band"}
+EXCLUDED = {"summerhill-north": {
+    "osm:way:271021207": "Lemuel P. Grant Mansion crosses z 1500 by 3.4 m; it comes with row 2 (Sam, 2026-11-29)"}}
+# An Overture height is an estimate. On a small footprint, one above City's tallest house
+# (web/src/city/residential.ts) is tree canopy more often than roof; one under a storey is no
+# building. Both are dropped, and the building keeps City's default height.
+SMALL_M2, SMALL_MAX_M, MIN_HEIGHT_M = 300, 14, 2.5
 
 
 def bbox(name):
@@ -42,12 +51,85 @@ def south_freight(raw, bounds):
     return rails
 
 
+def join_heights(buildings, pack, drawn_north=()):
+    """Give each building OSM maps no height or levels for its frozen Overture estimate, marked
+    `hTier: inferred`. Returns how many were joined by source, and the dropped estimates. Buildings
+    in `drawn_north` are left alone: the northern neighbour draws their other half."""
+    joined, dropped = {}, []
+    for building in buildings:
+        ref = building["id"].split("/")[0]
+        if (ref in drawn_north or building["h"] is not None or building["floors"] is not None
+                or building.get("parts") or ref not in pack["heights"]):
+            continue
+        height, source, area = pack["heights"][ref]
+        if height < MIN_HEIGHT_M or (area < SMALL_M2 and height > SMALL_MAX_M):
+            dropped.append([building["id"], height, source, area])
+            continue
+        building.update(h=height, hTier="inferred")
+        joined[source] = joined.get(source, 0) + 1
+    return joined, dropped
+
+
+def row_buildings(name, buildings):
+    """A south row's buildings from its map's: exclusions removed, height estimates joined. A
+    building across the northern seam keeps the height its published half has, so the two agree."""
+    kept = [b for b in buildings if b["id"].split("/")[0] not in EXCLUDED[name]]
+    north = {b["id"].split("/")[0]: b for b in
+             json.loads((PACK / SOUTH_ROWS[name] / "context.json").read_bytes())["buildings"]}
+    across = sorted({b["id"].split("/")[0] for b in kept} & set(north))
+    for building in kept:
+        ref = building["id"].split("/")[0]
+        if ref in north:
+            building.update(h=north[ref]["h"], floors=north[ref]["floors"])
+    frozen = (PACK / "overture" / f"{name}.json.gz").read_bytes()
+    pack = json.loads(gzip.decompress(frozen))
+    joined, dropped = join_heights(kept, pack, set(across))
+    return kept, dict(release=pack["release"], sha256=hashlib.sha256(frozen).hexdigest(),
+                      joined=dict(sorted(joined.items())), dropped=dropped, acrossNorthSeam=across,
+                      footprintsNotUsed=sum(bounds_hold(name, x, z) for x, z, _ in pack["notFromOsm"]))
+
+
+def bounds_hold(name, x, z):
+    (x0, x1), (z0, z1) = VIGNETTES[name]["x"], VIGNETTES[name]["z"]
+    return x0 <= x <= x1 and z0 <= z <= z1
+
+
+def heights_note(heights):
+    """The context's attribution of its estimated heights."""
+    return (f"Overture Maps {heights['release']} (USGS lidar and Microsoft ML Buildings estimates) "
+            "where OSM maps no height or levels; inferred.")
+
+
+def record(name, out, raw, context, heights):
+    """The row's acceptance record (docs/expansion-checklist.md): inputs, counts and the hashes of
+    the files as written in `out`."""
+    sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    buildings, roads = context["buildings"], context["roads"]
+    return json.dumps(dict(
+        row=name, bounds=context["bounds"], north=SOUTH_ROWS[name],
+        osm=dict(file=f"source/{name}.json.gz", sha256=sha(PACK / "source" / f"{name}.json.gz"),
+                 jsonSha256=hashlib.sha256(raw).hexdigest(), bbox=bbox(name)),
+        overture=dict(file=f"overture/{name}.json.gz", **heights),
+        excluded=EXCLUDED[name],
+        counts=dict(
+            buildings=len(buildings),
+            heights=dict(osmHeight=sum(b["h"] is not None and "hTier" not in b for b in buildings),
+                         osmLevelsOnly=sum(b["h"] is None and b["floors"] is not None for b in buildings),
+                         inferred=sum("hTier" in b for b in buildings),
+                         cityDefault=sum(b["h"] is None and b["floors"] is None for b in buildings)),
+            roads=len(roads), bridgeRuns=sum(r["bridge"] for r in roads),
+            tunnelRuns=sum(r["tunnel"] for r in roads), ground=len(context["ground"])),
+        outputs={file: sha(out / file) for file in ("ground.json", "ground.i16", "context.json")}), indent=1) + "\n"
+
+
 def bake_patch(tile, name, north_tile=None):
     out = PACK / name
     reference = DOWNTOWN
     if name in MIDTOWN_ROWS:
         previous = next((key for key, row in MIDTOWN_ROWS.items() if row["minZ"] == MIDTOWN_ROWS[name]["maxZ"]), "north-band")
         reference = PACK / previous
+    if name in SOUTH_ROWS:
+        reference = PACK / SOUTH_ROWS[name]
     terrain.bake(tile, out, name, reference, north_tile)
     manifest = json.loads((out / "ground.json").read_text())
     if manifest["noDataCount"]:
@@ -63,20 +145,27 @@ def bake_patch(tile, name, north_tile=None):
     for road in roads:
         if road["cls"].endswith("_link"):
             road["cls"], road["sub"] = road["cls"][:-5], "link"
+    heights = None
+    if name in SOUTH_ROWS:
+        buildings, heights = row_buildings(name, buildings)
     context = dict(name=name, bounds=manifest["bounds"], buildings=buildings, roads=roads,
                    ground=ground, trees=[], rail=[], source=dict(
                        attribution="© OpenStreetMap contributors", sha256=hashlib.sha256(raw).hexdigest(),
                        url="https://api.openstreetmap.org/api/0.6/map.json?bbox="+bbox(name)))
-    if name == "south-band":
+    if heights:
+        context["source"]["heights"] = heights_note(heights)
+    if name == "south-band" or name in SOUTH_ROWS:
         context["terrainTransport"] = dict(version=1, roads=[], rail=south_freight(raw, manifest["bounds"]))
     (out / "context.json").write_text(json.dumps(context, separators=(",", ":"))+"\n")
+    if heights:
+        (out / "inputs.json").write_text(record(name, out, raw, context, heights))
     print(name, len(buildings), "buildings,", len(roads), "road/path runs")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tile", type=Path)
-    parser.add_argument("--section", choices=["north", "south", "midtown"])
+    parser.add_argument("--section", choices=["north", "south", "midtown", "south-rows"])
     parser.add_argument("--north-tile", type=Path, help="Adjacent pinned x74y375 GeoTIFF for Midtown")
     parser.add_argument("--row", choices=list(MIDTOWN_ROWS), help="Bake a single Midtown row against its predecessor")
     args = parser.parse_args()
@@ -85,6 +174,9 @@ if __name__ == "__main__":
     if (args.section == "midtown") != (args.north_tile is not None):
         parser.error("--section midtown requires --north-tile and uses it exclusively")
     for section in [args.section] if args.section else ["north", "south"]:
-        names = ([args.row] if args.row else list(MIDTOWN_ROWS)) if section == "midtown" else [f"{section}-band", f"{section}-corner"]
+        if section == "midtown":
+            names = [args.row] if args.row else list(MIDTOWN_ROWS)
+        else:
+            names = list(SOUTH_ROWS) if section == "south-rows" else [f"{section}-band", f"{section}-corner"]
         for name in names:
             bake_patch(args.tile, name, args.north_tile)

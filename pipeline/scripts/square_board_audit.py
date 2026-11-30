@@ -7,11 +7,11 @@ from pathlib import Path
 from shapely.geometry import LineString, box, shape
 from shapely.ops import transform
 
-from square_board import PACK
+from square_board import PACK, SOUTH_ROWS
 from vignette import ROOT, VIGNETTES, project
 
 SCENE = Path(ROOT) / "web/public/data/scene"
-PATCHES = ["north-band", "north-corner", "south-band", "south-corner"]
+PATCHES = ["north-band", "north-corner", "south-band", "south-corner", "summerhill-north"]
 CONTEXT = {name: PACK / name / "context.json" for name in PATCHES}
 CONTEXT.update({"downtown": SCENE / "downtown/vignette.json",
                 "king-memorial": SCENE / "king-memorial/context.json",
@@ -42,7 +42,7 @@ def report():
                      for f in source["features"]]
     roads = {key: json.loads(file.read_bytes())["roads"] for key, file in CONTEXT.items()}
     for i, name in enumerate(PATCHES):
-        data = [p.read_bytes() for p in (PACK / name).iterdir() if p.is_file()]
+        data = [p.read_bytes() for p in (PACK / name).iterdir() if p.is_file() and p.name != "inputs.json"]
         area = rect(name)
         clipped = sorted(((area.intersection(poly).area / 10000, place) for place, poly in neighborhoods),
                          reverse=True)
@@ -82,7 +82,8 @@ def figure(path):
             draw.rectangle((*xy(x,z),*xy(e,s)),fill=colors[color],outline=ink,width=2)
         for key in old:
             tile(key,key)
-        for key in PATCHES:
+        # The figure compares the two square-board additions; rows south of them are outside it.
+        for key in [p for p in PATCHES if p not in SOUTH_ROWS]:
             if i or key.endswith("corner"):
                 tile(key,key.split("-")[0] if i else "gap")
         for x,z,text in [(0,-400,"Downtown"),(1400,-95,"Sweet Auburn"),(1400,460,"King Memorial"),

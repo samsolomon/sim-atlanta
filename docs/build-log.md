@@ -4601,3 +4601,26 @@ more draws each time the shadow map redraws, and none in between.
 
 ![Sunrise from Midtown, before: two edges and a darker middle](log/ui/shadow-edge/seam-before.jpg)
 ![The same view after](log/ui/shadow-edge/seam-after.jpg)
+
+### 2026-11-30 · The first strip south of I-20, as data
+
+City stops at z 1100, in the middle of the I-20 interchange. The first row south of it,
+`summerhill-north` (2.8 km by 400 m), is now staged: 561 by 81 terrain nodes, 448 buildings, 742
+road and path runs and 1,022 tree crowns, about 150 KB as the host would send it. Nothing draws it
+yet. Its terrain matches today's south band at all 561 seam nodes, all 65 road and walk ends at the
+seam meet, and City's headless builder makes it in 6.2 MB of geometry on Low and 10.8 on High.
+
+The surprise was height. OpenStreetMap gives a height or level count for 12 of the 448 buildings.
+Overture has an estimate for most of the rest, from two sources that err in opposite directions on
+a check against the 2018 lidar: Microsoft's imagery model reads a median 1.7 m under the lidar roof
+returns, while the lidar-derived figures run high where trees overhang, putting a 157 m² house at
+25 m. So estimates are marked inferred, and 23 that were taller than 14 m on a footprint under
+300 m², or shorter than a storey, are dropped. Review caught a second trap: 17 buildings straddle
+the seam, where the published half has no height, so an estimate on the new half would have given
+one building two roofs. Both halves keep City's default.
+
+Adding a board can also move the old ones: the tree bake measures clearances across every board
+it is given. The row is baked on its own, shown just the 14 m strip of south band across the seam.
+Today's staged boards came out byte for byte as before, with identical road-lint counts.
+
+![Plan of the staged row: bridge runs in orange, estimated heights in blue](log/row1-data/plan.png)
