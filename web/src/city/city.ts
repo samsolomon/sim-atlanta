@@ -392,7 +392,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       northLines.set(area, yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; }));
     })();
   }
-  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow);
+  // ?stream=1 also loads the south band's rows (row 1, summerhill-north) when wanted, white-floor.
+  const streamSouth = query.get('stream') === '1' || query.get('stream') === 'eager';
+  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
@@ -1314,8 +1316,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       freezeStatic(area.scenery);
     }
     area.setSeason(local(new Date(options.clockMs())).doy);
-    if (squareButton && mosaic) squareButton.textContent = mosaic.areas.size === mosaic.areaCount
-      ? 'Frame the full board' : `Show full board (${mosaic.areas.size}/${mosaic.areaCount} areas loaded)`;
+    if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
+      ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
     renderer.shadowMap.needsUpdate = true;
   }
   function attachBrookwood(area: NonNullable<typeof east>) {
@@ -1441,7 +1443,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const streamMode = query.get('stream');
   const stream = mosaic && square && (streamMode === '1' || streamMode === 'eager') ? new StreamCity({
     boards: [...Object.entries(square.boardBounds)].filter(([id]) => id === 'downtown' || mosaic.loads(id))
-      .map(([id, bounds]) => ({ id, bounds, floor: id === 'r16' ? 'white' as const : 'far' as const, pinned: id !== 'r16' })),
+      .map(([id, bounds]) => { const white = id === 'r16' || square.isSouthRow(id); return { id, bounds, floor: white ? 'white' as const : 'far' as const, pinned: !white }; }),
     mounted: () => mosaic.areas as ReadonlyMap<string, { group: THREE.Object3D }>,
     camera,
     fogFar: () => (scene.fog as THREE.Fog).far,
@@ -1485,8 +1487,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       updatePlinth(mosaicBase());
       extendConnectorTraffic();
       void extendMidtownArterials([id]);
-      if (squareButton) squareButton.textContent = mosaic.areas.size === mosaic.areaCount
-        ? 'Frame the full board' : `Show full board (${mosaic.areas.size}/${mosaic.areaCount} areas loaded)`;
+      if (squareButton) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
+        ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
       requestPrewarm();
       nightDirty = true;
       renderer.shadowMap.needsUpdate = true;

@@ -1,6 +1,6 @@
 /**
  * The committed data of row 1 of the south band, `summerhill-north` (docs/south-band-plan.md).
- * City doesn't load it yet; these checks hold what the wiring will rely on.
+ * City loads it under ?stream=1 (a white-floor row, docs/streaming-plan.md); these checks hold what the wiring relies on.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { sceneToLonLat } from '../core/places';
 import { GroundGrid } from '../terrain/grid';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
-import { bounds, verifySeam } from './sections';
+import { bounds, joins, southRows, verifySeam } from './sections';
 
 const prototypes = new URL('../../../pipeline/prototypes/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, prototypes));
@@ -44,8 +44,12 @@ describe('summerhill-north data', () => {
     expect(context.roads).toHaveLength(inputs.counts.roads);
   });
 
-  it('is not registered with City yet', () => {
-    expect(Object.keys(bounds)).not.toContain('summerhill-north');
+  it('is registered as the first south row, south of the south band', () => {
+    expect(bounds['summerhill-north']).toEqual(box);
+    expect(southRows[0]).toBe('summerhill-north');
+    expect(joins('summerhill-north')).toEqual([{ z: 1100, minX: -1000, maxX: 1800 }]);
+    // Joined last, so the band's existing joins (and their wall names) keep their indices.
+    expect(joins('south-band').at(-1)).toEqual({ z: 1100, minX: -1000, maxX: 1800 });
   });
 
   it("continues south-band's ground node for node", () => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { bounds } from '../square-board/sections';
+import { bounds, isSouthRow } from '../square-board/sections';
 import { fullBoardFrame, looksNorth, mosaicPlinth, mountedBounds, nearestPoint, nearSection, northLookM } from './square-mosaic';
 
 it('clamps the camera and walnut base to the same available ground during a partial load', () => {
@@ -26,7 +26,8 @@ it('clamps the camera and walnut base to the same available ground during a part
 
 it('clips canopy to the mounted rows, so a missing north row leaves no crowns past the walnut lip', () => {
   const lip = 8;
-  const full = Object.values(bounds);
+  // The full board: south rows are white-floor and not part of it (they load only when wanted).
+  const full = Object.entries(bounds).filter(([id]) => !isSouthRow(id)).map(([, r]) => r);
   // Brookwood station failed to load: the board, and its canopy, end at brookwood-south.
   const station = full.filter(r => r !== bounds.r16);
   const partial = station.filter(r => r !== bounds['brookwood-station']);

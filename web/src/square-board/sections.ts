@@ -60,14 +60,24 @@ export type Patch = `${Direction}-${'band' | 'corner'}`;
 const rowBounds = { ...trackedRows, r16: { minZ: -6500, maxZ: -5700 } };
 export type MidtownRow = keyof typeof rowBounds;
 export const midtownRows = (Object.keys(rowBounds) as MidtownRow[]).sort((a, b) => rowBounds[b].maxZ - rowBounds[a].maxZ);
-export type Section = Direction | MidtownRow;
-export type Board = Patch | MidtownRow | 'downtown' | 'king' | 'auburn';
+/**
+ * The south band's rows (docs/south-band-plan.md), white-floor boards: they load when wanted and
+ * unmount to white (docs/streaming-plan.md). Each mounts on the row north of it, the first on the
+ * south band. City requests them only under ?stream=1 until streaming is on by default.
+ */
+const southRowBounds = { 'summerhill-north': { minZ: 1100, maxZ: 1500 } };
+export type SouthRow = keyof typeof southRowBounds;
+export const southRows = (Object.keys(southRowBounds) as SouthRow[]).sort((a, b) => southRowBounds[a].minZ - southRowBounds[b].minZ);
+export const isSouthRow = (id: string): id is SouthRow => Object.hasOwn(southRowBounds, id);
+export type Section = Direction | MidtownRow | SouthRow;
+export type Board = Patch | MidtownRow | SouthRow | 'downtown' | 'king' | 'auburn';
 export type Area = ReturnType<typeof createDowntownTerrain>;
 export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?: (x:number,z:number)=>number|null; northTread?: (x:number,z:number)=>number|null; northMount?: NorthRowMount };
 export const bounds: Record<Board, GroundManifest['bounds']> = {
   downtown: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 },
   king: eastBounds, auburn: northBounds,
   ...Object.fromEntries(midtownRows.map(id => [id, { minX: -1000, maxX: 1800, ...rowBounds[id] }])) as Record<MidtownRow, GroundManifest['bounds']>,
+  ...Object.fromEntries(southRows.map(id => [id, { minX: -1000, maxX: 1800, ...southRowBounds[id] }])) as Record<SouthRow, GroundManifest['bounds']>,
   'north-band': { minX: -1000, maxX: 1800, minZ: -1700, maxZ: -1300 },
   'north-corner': { minX: 1000, maxX: 1800, minZ: -1300, maxZ: -520 },
   'south-corner': { minX: 1000, maxX: 1800, minZ: 640, maxZ: 700 },
@@ -82,7 +92,9 @@ const neighbors: Record<Board, Board[]> = {
   'north-band': ['downtown', 'north-corner', 'midtown-south'],
   ...Object.fromEntries(midtownRows.map((id, i) => [id, [midtownRows[i-1] ?? 'north-band', ...midtownRows.slice(i+1, i+2)]])) as Record<MidtownRow, Board[]>,
   'north-corner': ['north-band', 'downtown', 'auburn'],
-  'south-band': ['downtown', 'south-corner'],
+  // A south row joins at the end, so the band's existing join indices (skirt walls) keep their names.
+  'south-band': ['downtown', 'south-corner', southRows[0]],
+  ...Object.fromEntries(southRows.map((id, i) => [id, [southRows[i-1] ?? 'south-band', ...southRows.slice(i+1, i+2)]])) as Record<SouthRow, Board[]>,
   'south-corner': ['south-band', 'downtown', 'king'],
 };
 
@@ -176,7 +188,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   return new GroundGrid(manifest, terrain);
 }
 
-async function readPatch(id: Patch | MidtownRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid) {
+async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid) {
   const path = dataRoot + '/scene/square-board/' + id;
   const [grid, context]: [GroundGrid, TerrainCity & NeighborhoodCanopy & { name: string }] = await Promise.all([
     gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
@@ -225,7 +237,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   record?: (id: Board) => BakeRecorder | undefined }) {
   const square = direction === 'north' || direction === 'south';
   if (!square && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
-  const ids: (Patch | MidtownRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
+  const ids: (Patch | MidtownRow | SouthRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const budget = sliceBudget();
   const [patches] = await Promise.all([
     Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood))),

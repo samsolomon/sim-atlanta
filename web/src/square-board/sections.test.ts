@@ -139,7 +139,8 @@ it.each(['high', 'low'] as const)('preserves all exterior and internal seam node
       const b = bounds[id];
       boardArea += (b.maxX - b.minX) * (b.maxZ - b.minZ);
       for (const [i, edge] of joins(id).entries()) {
-        const exterior = id === 'north-band' && 'z' in edge && edge.z === -1700;
+        // The north band's far edge, and the south band's edge to row 1 (a south row, not mounted here).
+        const exterior = (id === 'north-band' && 'z' in edge && edge.z === -1700) || (id === 'south-band' && 'z' in edge && edge.z === 1100);
         expect(area.board.getObjectByName(i ? 'joining edge ' + i : 'joining edge')?.visible).toBe(exterior);
         const vertical = 'x' in edge;
         for (let v = vertical ? edge.minZ : edge.minX; v <= (vertical ? edge.maxZ : edge.maxX); v += 2.5) {

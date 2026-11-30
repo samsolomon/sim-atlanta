@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, southRows, isSouthRow, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds };
+export { bounds as boardBounds, isSouthRow };
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
  * stand farther back, so an ordinary visit leaves R16 unloaded until the camera comes in
@@ -17,6 +17,8 @@ export const looksNorth = (orbitM: number, inView: () => boolean) => orbitM <= n
 export interface NorthView { orbitM: number; inView: () => boolean }
 /** A vehicle this close to an unmounted row loads it, so a follow has ground to run onto. */
 const seekMarginM = 600;
+/** The orbit target this close to a south row loads it. */
+const southReachM = 300;
 /** A seek older than this no longer holds a board for streaming (the follow ended). */
 const seekFreshMs = 5000;
 
@@ -94,11 +96,17 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
 }
 
 export class SquareMosaic {
+  /** `south`: load the south band's rows when wanted (?stream=1 until streaming is on by default). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
-    private readonly prepare?: PrepareRow) {}
+    private readonly prepare?: PrepareRow, readonly south = false) {}
+  /** The full board's areas. South rows are white-floor and stay white on the full board, so they don't count. */
   get areaCount() { return 7 + (this.midtown ? midtownRows.length : 0); }
+  /** Mounted areas that count toward the full board (areaCount). */
+  get countedAreas() { return [...this.areas.keys()].filter(id => !isSouthRow(id)).length; }
   /** Whether this mosaic ever loads an area (the square alone never loads the Midtown rows). */
-  loads(id: string) { return id in bounds && id !== 'downtown' && (this.midtown || !(midtownRows as string[]).includes(id)); }
+  loads(id: string) {
+    return id in bounds && id !== 'downtown' && (this.midtown || !(midtownRows as string[]).includes(id)) && (this.south || !isSouthRow(id));
+  }
   get northEdge() { return this.midtown ? bounds[midtownRows.at(-1)!].minZ : bounds['north-band'].minZ; }
   get bounds(): Rect { return { ...bounds['south-band'], minZ: this.northEdge }; }
   /** The north edge a full-board view frames: R16 counts only when asked for or already mounted. */
@@ -163,6 +171,7 @@ export class SquareMosaic {
       this.wanted = { x, z };
       return;
     }
+    if (this.south && southRows.some(id => !this.patches.has(id) && inside(bounds[id], x, z))) { this.wanted = { x, z }; return; }
     for (const d of ['north', 'south'] as const) {
       if (!this.patches.has(`${d}-band`) && (inside(bounds[`${d}-band`], x, z) || inside(bounds[`${d}-corner`], x, z))) {
         this.wanted = { x, z }; break;
@@ -213,6 +222,15 @@ export class SquareMosaic {
       const next = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
       if (next && (next !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(next);
     }
+    // A south row loads when the target (or a destination, or a followed vehicle) is on it or close,
+    // once the row north of it is in: the south band for the first.
+    if (this.south) for (const id of southRows) {
+      if (this.patches.has(id)) continue;
+      const parentIn = this.areas.has(southRows[southRows.indexOf(id) - 1] ?? 'south-band');
+      if (parentIn && (inside(bounds[id], target.x, target.z, southReachM) || sought(id))) requested.push(id);
+      break;
+    }
+    if (this.south && southRows.some(id => !this.patches.has(id) && inside(bounds[id], target.x, target.z, southReachM)) && !requested.includes('south')) requested.push('south');
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
