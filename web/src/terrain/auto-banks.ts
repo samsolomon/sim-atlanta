@@ -1,5 +1,5 @@
 import type { P2 } from '../vignette/geom';
-import { ribbons, sectionAt } from './connector-corridor';
+import { ribbons, sectionAt, type Ribbon } from './connector-corridor';
 import type { Bank } from './bank-breaklines';
 
 /**
@@ -22,12 +22,12 @@ const STEP_M = 6, AXIS_OUT_M = 0.6, TOP_MARGIN_M = 3, FOOT_MARGIN_M = 1, LANDING
 
 export function autoBanks(ground: (x: number, z: number) => number | null,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number },
-  landings: readonly P2[] = [], surveyed: readonly Bank[] = []): Bank[] {
+  landings: readonly P2[] = [], surveyed: readonly Bank[] = [], rs: readonly Ribbon[] = ribbons): Bank[] {
   const out: Bank[] = [];
   const inBounds = (p: P2) => p[0] > bounds.minX && p[0] < bounds.maxX && p[1] > bounds.minZ && p[1] < bounds.maxZ;
   // Surveyed banks keep their ground: a station within this of one's axis is left to it.
   const nearSurveyed = (p: P2) => surveyed.some(b => b.axis.some((q, i) => i > 0 && segDistance(p, b.axis[i - 1], q) < 20));
-  for (const r of ribbons) {
+  for (const r of rs) {
     if (r.kind !== 'ground' || r.line.length < STEP_M * AUTO_MIN_STATIONS) continue;
     for (const side of ['inner', 'outer'] as const) {
       type St = { p: P2; o: P2; top: number; toe: number } | null;
@@ -111,10 +111,10 @@ const BENCH_STEP_M = 3, BENCH_CORE_M = 1, BENCH_EASE_M = 2.5, BENCH_SMOOTH_M = 1
 export interface Bench { quads: { ring: P2[]; floor: (x: number, z: number, original?: number) => number }[]; core: { ring: P2[]; y: (x: number, z: number) => number }[] }
 
 export function benches(ground: (x: number, z: number) => number | null,
-  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): Bench {
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, rs: readonly Ribbon[] = ribbons): Bench {
   const out: Bench = { quads: [], core: [] };
   const inside = (p: P2) => p[0] > bounds.minX + 6 && p[0] < bounds.maxX - 6 && p[1] > bounds.minZ + 6 && p[1] < bounds.maxZ - 6;
-  for (const r of ribbons) {
+  for (const r of rs) {
     // Ramps only: a carriageway's own trench floor is graded with the cut (gradeSouthboundSteps).
     if (r.kind !== 'ground' || !r.link || r.line.length < BENCH_STEP_M * BENCH_MIN_STATIONS) continue;
     const rows: { s: number; inner: P2; outer: P2; u: P2; mid: P2; y: number | null; tilt: boolean }[] = [];

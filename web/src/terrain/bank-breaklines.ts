@@ -222,13 +222,19 @@ export function boardBankYields(ground: (x: number, z: number) => number | null,
  */
 export function boardCutYields(ground: (x: number, z: number) => number | null,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
-  city: { buildings?: { rings: P2[][] }[]; terrainTransport?: { roads: { kind?: string; cls: string; sub?: string | null; name?: string | null; pts: P2[] }[] } }): GroundYield[] {
+  city: { buildings?: { rings: P2[][] }[]; terrainTransport?: { roads: { kind?: string; cls: string; sub?: string | null; name?: string | null; pts: P2[] }[] } },
+  focus?: readonly { at: P2; reachM: number }[]): GroundYield[] {
   const inside = { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM };
+  // With a focus (siteCutYields keeps the yields in its discs and drops the rest), only ribbons
+  // within FOCUS_MARGIN_M of a disc: the others' benches and banks would only be dropped, at boot cost.
+  const close = (p: P2) => !focus || focus.some(f => Math.hypot(p[0] - f.at[0], p[1] - f.at[1]) < f.reachM + FOCUS_MARGIN_M);
+  const near = focus ? ribbons.filter(r => r.rows.some(q => close(q.inner) || close(q.outer))) : ribbons;
+  // Pavement, decks and walls likewise (a bank's stops look a few metres from its stations).
   const pavement: [P2, P2][] = [];
   for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
-    for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
+    for (let k = 1; k < r.rows.length; k++) if (close(r.rows[k - 1][side]) || close(r.rows[k][side])) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
   // Deck landings: a deck end no other deck continues.
-  const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge' && r.pts.length > 1);
+  const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge' && r.pts.length > 1 && r.pts.some(close));
   const landings: { p: P2; dir: P2; width: number; cls: string }[] = [];
   for (const d of decks) for (const last of [false, true]) {
     const p = last ? d.pts.at(-1)! : d.pts[0], q = last ? d.pts.at(-2)! : d.pts[1];
@@ -237,11 +243,11 @@ export function boardCutYields(ground: (x: number, z: number) => number | null,
     landings.push({ p, dir: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], width: roadWidth(d), cls: d.cls });
   }
   const walls: [P2, P2][] = [];
-  for (const b of city.buildings ?? []) for (const ring of b.rings.slice(0, 1)) for (let i = 0; i < ring.length; i++) walls.push([ring[i], ring[(i + 1) % ring.length]]);
-  const bench = benches(ground, bounds);
+  for (const b of city.buildings ?? []) for (const ring of b.rings.slice(0, 1)) if (ring.some(close)) for (let i = 0; i < ring.length; i++) walls.push([ring[i], ring[(i + 1) % ring.length]]);
+  const bench = benches(ground, bounds, near);
   pads(bench, ground, landings, bounds);
   const read = benchGround(ground, bench);
-  const banks = [...BANKS, ...autoBanks(read, inside, landings.map(l => l.p), BANKS)];
+  const banks = [...BANKS, ...autoBanks(read, inside, landings.map(l => l.p), BANKS, near)];
   const out = bankYields(banks, read, inside, pavement, [], walls);
   for (const q of bench.quads) {
     const c = clip(q.ring.map(p => [p[0], 0, p[1]]), inside);
@@ -262,6 +268,10 @@ export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {
   downtown: [{ at: [780, -1085], reachM: 85 }],
 };
 
+/** A ribbon this far beyond every cut site's reach (metres) is left out of its area's cut yields:
+ * its banks and benches lie well past the reach (a bank's yields stay within ~40 m of its ribbon). */
+const FOCUS_MARGIN_M = 120;
+
 /** boardCutYields kept to an area's CUT_SITES (and its surveyed BANKS); none elsewhere. */
 export function siteCutYields(area: string, ground: (x: number, z: number) => number | null,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
@@ -270,7 +280,7 @@ export function siteCutYields(area: string, ground: (x: number, z: number) => nu
   // Dev A/B (?nocut): the ground without the cut sites, for the saw-tooth lint's before count.
   const nocut = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocut');
   if (!sites || nocut) return [];
-  return boardCutYields(ground, bounds, stepM, city).filter(y => {
+  return boardCutYields(ground, bounds, stepM, city, sites).filter(y => {
     const cx = y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, cz = y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length;
     return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM);
   });
