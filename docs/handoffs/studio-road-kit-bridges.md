@@ -165,3 +165,14 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
 3. Then: the ribbon sidewalk edge (OSM 1047515161 beside link 9236719, cam 199,-1540,-15,70,396), the motorway deck pre-build, and the Washington St lidar.
 - The grading attempt (5 m grid) is parked on `samsolomon/road-kit-grade-parked`; it can't make straight breaklines.
 - **Streaming's hold/keep work:** any GroundSurface snapshot must cover `carveState`. Whoever lands second rebases surface.ts hold()/revert().
+
+**Ground patch API (for any ground breaklines, not only cut banks; gulch-undercroft's walls and deck edges next)**
+- **Input:** any `GroundYield[]` for a board: a plan ring plus `floor(x, z, original?)`. A 3D breakline or polygon is a set of yields whose floors are planes (`cutting.ts` `plane`). `grade: true` lets a floor fill as well as cut. The floor must not read the surface being carved.
+- **Producer (Node, `pnpm data:grade` → `web/scripts/grade-ground.grade.ts` → `ground-patch.node.ts` `writePatches`):**
+  - `new GroundSurface(grid, quality).capturePatch(yields)`, then `encodePatch(capture, yields)`, gzipped to `<area dir>/ground-patch-{low,high}.bin.gz`.
+  - Yields come from `siteCutYields(area, …)` today. To add another set, concatenate it into the same per-area list in **both** the producer and the browser (one file per area and tier).
+- **Consumer (browser):**
+  - `readGroundPatch(dir, quality, signal)` reads the bytes, and `decodePatch(bytes, yields)` returns the patch, or null.
+  - Then pass `{ yields, patch }` to the area's terrain build (`model.ts` options → `surface.carveSteps(yields, patch)`); see `sections.ts` readPatch, `sweet-auburn-board.ts` and `city.ts`.
+  - The browser must compute the identical yields: the file is refused when `PATCH_VERSION`, the terrain-code fingerprint (`bake-code.ts`) or `patchPrint(yields)` differ. A block is clipped live when its 3x3 heights, detail or slots fingerprint differs, or a non-patch yield reaches its neighbourhood.
+- **Cost:** see `perf summary groundPatch {adopted, fallbacks}`. Yields built at boot are not free: keep their producers local to the sites (as `boardCutYields`'s focus does).
