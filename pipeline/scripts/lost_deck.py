@@ -287,8 +287,6 @@ def fixture():
                 dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1; tt_=min(1,max(0,((x-ax)*dx+(z-az)*dz)/l2))
                 if np.hypot(ax+tt_*dx-x,az+tt_*dz-z)<7.5: return True
         return False
-    walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal)
-    print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     apply=np.isfinite(val)
     # Bridges: the lidar surface includes the real decks (footbridges too), but City draws its own.
     # web/src/city/lost-deck.transport.test.ts measures each raised node against the decks
@@ -300,6 +298,10 @@ def fixture():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
         print('capped under bridges', len(caps))
+    # Walls are traced from the final heights, after the caps: a wall beside a bridge stood to the
+    # uncapped deck, metres above the capped ground it retained.
+    walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal)
+    print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     # Never lower the drawn ground.
     val=np.where(apply,np.maximum(val,dem),np.nan)
     rows=[]

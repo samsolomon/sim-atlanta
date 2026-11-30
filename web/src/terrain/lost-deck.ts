@@ -50,17 +50,55 @@ export interface CutWall { a: [number, number]; b: [number, number]; bed: [numbe
  * edge is a clean vertical skirt, not a 5 m saw-tooth), and a concrete face is drawn on each side.
  * Only where the deck raise made the step: elsewhere the ground is as measured.
  */
+/**
+ * Track runs joined end to end where one continues another (ends within 0.5 m, heading within 30
+ * degrees, and no third run at the joint): one wall and one coping line along the whole track, not
+ * two overlapping ones with a step at the joint.
+ */
+function chainRuns(runs: readonly Run[]): Run[] {
+  const key = (p: readonly [number, number]) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
+  const at = new Map<string, number[]>();
+  runs.forEach((r, i) => { for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) at.set(key(p), [...(at.get(key(p)) ?? []), i]); });
+  const used = new Set<number>(), out: Run[] = [];
+  const heading = (a: readonly [number, number], b: readonly [number, number]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  for (let i = 0; i < runs.length; i++) {
+    if (used.has(i)) continue;
+    used.add(i);
+    let pts = [...runs[i].pts] as [number, number][];
+    for (const forward of [true, false]) {
+      for (;;) {
+        const end = forward ? pts[pts.length - 1] : pts[0], prev = forward ? pts[pts.length - 2] : pts[1];
+        const there = (at.get(key(end)) ?? []).filter(k => !used.has(k));
+        if (there.length !== 1 || (at.get(key(end)) ?? []).length !== 2) break;
+        const k = there[0], o = runs[k].pts as [number, number][];
+        const next = Math.hypot(o[0][0] - end[0], o[0][1] - end[1]) < 0.5 ? o : [...o].reverse();
+        const h0 = heading(prev, end), h1 = heading(next[0], next[1]);
+        if (h0[0] * h1[0] + h0[1] * h1[1] < Math.cos(Math.PI / 6)) break;
+        used.add(k);
+        pts = forward ? [...pts, ...next.slice(1)] : [...[...next].reverse().slice(0, -1), ...pts];
+      }
+    }
+    out.push({ ...runs[i], pts });
+  }
+  return out;
+}
+
 export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: number, z: number) => boolean, halfM = 6.5, stepM = 4,
   decks: (x: number, z: number) => boolean = () => false) {
   const yields: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
   const walls: CutWall[] = [];
-  const tracks = rail.filter(r => r.kind === 'ground' && r.cls === 'standard_gauge' && !r.replaced && r.pts.length > 1);
+  const tracks = chainRuns(rail.filter(r => r.kind === 'ground' && r.cls === 'standard_gauge' && !r.replaced && r.pts.length > 1));
   /** Whether another track runs within `reach` of a point (the wall belongs to the outer track). */
   const trackIndex = segmentIndex(tracks);
   const otherTrack = (self: Run, x: number, z: number, reach: number) => trackIndex(x, z, reach, self);
   // The deck is read this far out from the wall (beyond the generator's 9 m rail band) and graded
   // flat over FLAT_M behind the coping.
-  const DECK_AT = 5, FLAT_M = 15;
+  const DECK_AT = 5, FLAT_M = 15, FLAT_IN_M = 6;
+  const built: [number, number][][] = [];
+  const segDistance = (p: [number, number], a: [number, number], b: [number, number]) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
+    return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dz - p[1]);
+  };
   for (const r of tracks) {
     // One side of one track: its pieces, and one level coping for each unbroken stretch of them.
     for (const side of [1, -1]) {
@@ -117,6 +155,10 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
         const line = (d: number) => mt + slope * (d - ms);
         let from = 0;
         for (const [k, x] of st.entries()) {
+          // A wall another track already raised here (two tracks' walls within 1.5 m): one wall, one deck.
+          const mid: [number, number] = x.op(halfM).map((v, i) => (v + x.oq(halfM)[i]) / 2) as [number, number];
+          if (built.some(([a, b]) => segDistance(mid, a, b) < 1.5)) { from += Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]); continue; }
+          built.push([x.op(halfM), x.oq(halfM)]);
           const len = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), cp = line(from), cq = line(from + len), coping = line(at[k]);
           from += len;
           const floorY = Math.min(x.bp, x.bq) - 0.15;
@@ -125,7 +167,11 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
           // Flat behind the coping, then back to the deck's own height by the strip's outer edge.
           const [ox, oz] = x.out([0, 0], 1), [wx, wz] = x.out(x.p, halfM);
           const offWall = (px: number, pz: number) => (px - wx) * ox + (pz - wz) * oz;
-          yields.push({ grade: true, ring: [x.op(halfM), x.oq(halfM), x.oq(halfM + FLAT_M), x.op(halfM + FLAT_M)], floor: (px, pz, orig) => toward(coping, orig, blend(offWall(px, pz), FLAT_M)) });
+          // The deck side starts SEAM_M beyond the cut (see lostDeckWalls: a shared edge took the bed).
+          // Flat to FLAT_IN_M, then a second ring blends back to the deck: its inner edge is a row of
+          // vertices, so the flat part stays flat (one ring ramped straight from coping to deck).
+          yields.push({ grade: true, ring: [x.op(halfM + SEAM_M), x.oq(halfM + SEAM_M), x.oq(halfM + FLAT_IN_M), x.op(halfM + FLAT_IN_M)], floor: () => coping });
+          yields.push({ grade: true, ring: [x.op(halfM + FLAT_IN_M), x.oq(halfM + FLAT_IN_M), x.oq(halfM + FLAT_M), x.op(halfM + FLAT_M)], floor: (px, pz, orig) => toward(coping, orig, blend(offWall(px, pz) - FLAT_IN_M, FLAT_M - FLAT_IN_M, 0)) });
           walls.push({ a: x.op(halfM + 0.05), b: x.oq(halfM + 0.05), bed: [x.bp - 0.5, x.bq - 0.5], top: [cp + 0.3, cq + 0.3] });
         }
       }
@@ -149,6 +195,10 @@ const toward = (base: number, orig: number | undefined, w: number) => (orig === 
 /** How far either side of a deck-edge wall its yields reach: the deck graded flat to the wall top on
  * one side, the ground cut to the wall foot on the other, so the wall stands on a clean step. */
 const WALL_BAND_M = 5;
+/** The gap between a wall's two yield bands, inside the wall (its face stands 0.05 m out). */
+const SEAM_M = 0.02;
+/** Each wall band is flat out to this, then blends back to the ground. */
+const BAND_IN_M = 2;
 
 /**
  * Retaining walls along the deck's edge (Sam, 2026-11-29): where the lidar shows a sheer edge with
@@ -185,14 +235,26 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
         const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
         return Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
       };
-      const high: [number, number][] = [[ax, az], [bx, bz], off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
+      // The deck side starts SEAM_M inside the wall line: a vertex the two bands shared took the lower
+      // floor, so the deck's first 5 m cell sloped down to the foot (a saw-tooth seam). Apart, the
+      // step is a vertical face inside the wall's thickness, behind its face.
+      const high: [number, number][] = [off(i - 1, -SEAM_M), off(i, -SEAM_M), off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
       const low: [number, number][] = [[ax, az], off(i - 1, WALL_BAND_M), off(i, WALL_BAND_M), [bx, bz]];
       if (ringNear(high, decks) || ringNear(low, decks)) continue;
+      // Each band is a flat ring out to BAND_IN_M and a blend ring beyond (a vertex row between).
+      const highIn: [number, number][] = [off(i - 1, -SEAM_M), off(i, -SEAM_M), off(i, -BAND_IN_M), off(i - 1, -BAND_IN_M)];
+      const highOut: [number, number][] = [off(i - 1, -BAND_IN_M), off(i, -BAND_IN_M), off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
+      const lowIn: [number, number][] = [[ax, az], off(i - 1, BAND_IN_M), off(i, BAND_IN_M), [bx, bz]];
+      const lowOut: [number, number][] = [off(i - 1, BAND_IN_M), off(i - 1, WALL_BAND_M), off(i, WALL_BAND_M), off(i, BAND_IN_M)];
       // Distance from the wall line, along the piece's own normal.
       const [snx, snz] = segN[i - 1];
       const from = (x: number, z: number) => Math.abs((x - ax) * snx + (z - az) * snz);
-      yields.push({ grade: true, ring: high, floor: (x, z, orig) => toward(at + (bt - at) * along(x, z), orig, blend(from(x, z), WALL_BAND_M)) });
-      yields.push({ ring: low, floor: (x, z, orig) => toward(af + (bf - af) * along(x, z) - 0.05, orig, blend(from(x, z), WALL_BAND_M)) });
+      const topAt = (x: number, z: number) => at + (bt - at) * along(x, z), footAt = (x: number, z: number) => af + (bf - af) * along(x, z) - 0.05;
+      const out = (x: number, z: number) => blend(from(x, z) - BAND_IN_M, WALL_BAND_M - BAND_IN_M, 0);
+      yields.push({ grade: true, ring: highIn, floor: topAt });
+      yields.push({ grade: true, ring: highOut, floor: (x, z, orig) => toward(topAt(x, z), orig, out(x, z)) });
+      yields.push({ ring: lowIn, floor: footAt });
+      yields.push({ ring: lowOut, floor: (x, z, orig) => toward(footAt(x, z), orig, out(x, z)) });
       walls.push({ a: off(i - 1, 0.05), b: off(i, 0.05), bed: [af - 0.5, bf - 0.5], top: [at + 0.3, bt + 0.3] });
     }
   }

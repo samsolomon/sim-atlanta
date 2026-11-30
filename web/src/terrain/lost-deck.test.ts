@@ -61,7 +61,7 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     for (const run of walls) {
       expect(run.length).toBeGreaterThanOrEqual(2);
       for (const [, , top, foot, nx, nz] of run) {
-        expect(top - foot).toBeGreaterThan(4); // 6 m at the node; the line's heights are smoothed
+        expect(top - foot).toBeGreaterThan(3); // 6 m at the node; the line's heights are smoothed (and capped beside bridges)
         expect(Math.hypot(nx, nz)).toBeCloseTo(1, 2);
       }
       // A smooth contour (simplified to 0.35 m), not the grid's 5 m staircase: no hairpin (a turn over 120°).
@@ -97,7 +97,8 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     // A track bending 20 degrees at x = 40, deck 8 m above the bed on its left.
     const bend = [{ kind: 'ground', cls: 'standard_gauge', pts: [[0, 0], [40, 0], [80, 14.6]] as [number, number][] }];
     const cut = deckCutWalls(bend, (x, z) => { const along = z - (x > 40 ? (x - 40) * 0.364 : 0); return along > 7 ? -2 : -10; }, () => true);
-    const strips = cut.yields.filter(y => y.grade).map(y => y.ring);
+    // The flat rings next to the wall (each strip is a flat ring and a blend ring beyond).
+    const strips = cut.yields.filter(y => y.grade && Math.hypot(y.ring[2][0] - y.ring[1][0], y.ring[2][1] - y.ring[1][1]) < 7).map(y => y.ring);
     expect(strips.length).toBeGreaterThan(10);
     // One unbroken stretch on the deck side: each strip starts, near and far, where the previous one
     // ended, through the bend at x = 40 too (square pieces left a wedge and an overlap there).
