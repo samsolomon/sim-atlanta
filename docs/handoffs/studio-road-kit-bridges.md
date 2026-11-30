@@ -205,3 +205,17 @@ Ruled out against controls or renders: slivers (the controls have as many), over
 - The fix is to draw at-grade ramps as their own surface: a ribbon mesh on a smoothed profile (like a deck at grade), the ground cut a few centimetres below its footprint (as transport cuttings are), and their paint taken out of the ground texture.
 - It touches the paint, the road lint's at-grade checks, traffic heights and the ground audit.
 - **Estimate:** 1 to 1.5 days for the Sweet Auburn ramps, more if it becomes the rule for all at-grade ramps.
+
+**Parked (2026-11-30, coordinator's rule: land only if better than r24 at 150 m and at Sam's 396 m cams).** Production compare at `samsolomon/cut-sites-fix` (weld included) against #772's build, sites off, at 79 cameras:
+- Every release and plaza camera outside the sites is unchanged (at most 0.01%), so the weld and ease have no visible effect elsewhere.
+- At 396 m the Connector's toe win holds.
+- At 150 m it is still not better than r24:
+  - the Connector bank keeps dark diagonal slits, and the building on the cut's top shifts outline (ground under it moved);
+  - Sweet Auburn keeps a few specks, and its trees shift.
+- Ink is confirmed as the specks' source (`&perf&nopass=ink`), but welding normals within 35° didn't remove them, so the remaining seams must differ by more than 35°, or by something other than normals.
+- Release 25 and main stay on #772 (sites off). The branch is pushed and unmerged.
+
+Next attempt, if Sam wants the banks:
+1. Find what the ink reads at a remaining slit (its normal and depth buffers at 1218,-560 and at the Connector's slits; a crease over 35° there would be a real fold to smooth in the floors).
+2. Stop the bank top under building footprints: the walls stop the top today, but the shelf still moves the ground under the building.
+3. Then re-run this compare.
