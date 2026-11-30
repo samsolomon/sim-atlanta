@@ -22,7 +22,14 @@ function looseEnds(rail: readonly TransportRun[], bounds: { minX: number; maxX: 
   rail.forEach((r, i) => {
     for (const at of [r.pts[0], r.pts[r.pts.length - 1]]) {
       if (edge(at)) continue;
-      if (rail.some((s, k) => k !== i && s.pts.some(q => near(q, at, 2.5)))) continue;
+      // Connected: on (or within 2.5 m of) another run's line, not only at one of its vertices (an NS
+      // recess track starts 3 m along the open track it overlaps).
+      const onLine = (s: TransportRun) => s.pts.some((q, j) => near(q, at, 2.5) || (j > 0 && (() => {
+        const a = s.pts[j - 1], dx = q[0] - a[0], dz = q[1] - a[1], l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / l2));
+        return Math.hypot(a[0] + t * dx - at[0], a[1] + t * dz - at[1]) < 2.5;
+      })()));
+      if (rail.some((s, k) => k !== i && onLine(s))) continue;
       out.push(at);
     }
   });
@@ -69,9 +76,9 @@ describe('covered runs', () => {
   it.skipIf(!staged)('draw track only into a portal recess, CSX and NS alike', () => {
     const runs = coveredRuns(coveredPlans(flat, drawn()), drawn());
     expect(runs.filter(r => r.name?.startsWith('Norfolk')).length).toBeGreaterThan(0);
-    // NS spans (under the lost deck) start their track 1.2 m in front of the headwall, at the slot's front.
+    // NS spans (under the lost deck) start their track 3 m in front of the headwall, overlapping the open track.
     for (const r of runs) {
-      const lead = r.name?.startsWith('Norfolk') ? 1.2 : 0;
+      const lead = r.name?.startsWith('Norfolk') ? 3 : 0;
       expect(r.drawEnds).toEqual([RECESS_M + lead, RECESS_M + lead]);
     }
   });

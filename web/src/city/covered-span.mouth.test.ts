@@ -29,7 +29,7 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
   const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, decks);
   const edge = lostDeckWalls(m, undefined, decks);
   const spanPlans = coveredPlans(mouthHeight(grid), city.terrainTransport.rail);
-  const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields, ...portalApronYields(spanPlans)] });
+  const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields, ...portalApronYields(spanPlans, ground)] });
   const surface = withoutTram({ ...city, buildings: [], roads: [] });
   const plans = coveredPlans(mouthHeight(grid, area.groundAt), surface.terrainTransport!.rail);
   fitRecesses(plans, city.buildings);
@@ -53,8 +53,8 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
       const h = ray.intersectObjects(meshes, false).find(h => h.object.name === 'Freight track');
       if (!h) { last = null; continue; }
       samples++;
-      // Flat at the bed by the mouth; beyond the apron's 3 m flat it may follow the approach's own grade.
-      if (Math.abs(h.point.y - p.bed) > 0.25 + Math.max(0, -d - 3) * 0.2) bad.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(h.point.y - p.bed).toFixed(2)} off the bed`);
+      // Flat at the bed by the mouth (the track rides 0.13 m over it, the bed reads within ~0.15 m); beyond the apron's 3 m flat it may follow the approach's own grade.
+      if (Math.abs(h.point.y - p.bed) > 0.35 + Math.max(0, -d - 3) * 0.2) bad.push(`(${x.toFixed(1)},${z.toFixed(1)}) ${(h.point.y - p.bed).toFixed(2)} off the bed`);
       if (last !== null && Math.abs(h.point.y - last) > 0.25) bad.push(`(${x.toFixed(1)},${z.toFixed(1)}) step ${(h.point.y - last).toFixed(2)}`);
       last = h.point.y;
     }

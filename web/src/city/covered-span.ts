@@ -167,8 +167,9 @@ export function mouthHeight(grid: Ground, drawn?: Height, cut?: { freight: Trans
   }, { fixed });
 }
 
-/** How far in front of an NS headwall the recess track starts (the slot's front edge, plus overlap). */
-const MOUTH_LEAD_M = 1.2;
+/** How far in front of an NS headwall the recess track starts. The slot opens 1 m out, and the open
+ * track's last 2 m quad over it is dropped, so it stops up to 3 m out: the two overlap (0.15 m apart). */
+const MOUTH_LEAD_M = 3;
 
 /** How far outside a mouth its bed is read (metres along the track). */
 const MOUTH_SAMPLE_M = 3;
@@ -227,7 +228,19 @@ export function coveredPlans(height: Height, rail: readonly TransportRun[] = [])
       // itself the ground can already be the deck standing over the portal (the lost deck).
       const out = (p: ReturnType<Line['at']>, sign: number) => ({ ...p, x: p.x + p.dx * sign * MOUTH_SAMPLE_M, z: p.z + p.dz * sign * MOUTH_SAMPLE_M });
       const shift = spec.lid === false ? 1 : 0; // only the NS span stands under the lost deck
-      const a = treadAt(height, out(line.at(0), -shift)) ?? treadAt(height, line.at(0)), b = treadAt(height, out(line.at(line.length), shift)) ?? treadAt(height, line.at(line.length));
+      // Under the lost deck the bed is the approach's own: the lowest tread 3-12 m out. Read from the
+      // uncarved ground, one sample 3 m out sat on the slope up to the deck (1.2 m high at the south
+      // mouth), and the recess slot's floor stood that high in front of the headwall.
+      const approachBed = (p: ReturnType<Line['at']>, sign: number) => {
+        let low: number | null = null;
+        for (let d = MOUTH_SAMPLE_M; d <= 12; d++) {
+          const y = treadAt(height, { ...p, x: p.x + p.dx * sign * d, z: p.z + p.dz * sign * d });
+          if (y !== null && Number.isFinite(y)) low = low === null ? y : Math.min(low, y);
+        }
+        return low;
+      };
+      const a = (shift ? approachBed(line.at(0), -1) : null) ?? treadAt(height, line.at(0));
+      const b = (shift ? approachBed(line.at(line.length), 1) : null) ?? treadAt(height, line.at(line.length));
       if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) throw new Error(`Covered span ${spec.id}: no ground at a mouth`);
       tracks.push({ span, line, ends: [a, b] });
     }
@@ -335,8 +348,8 @@ export function coveredRuns(plans: readonly CoveredPlan[], rail: readonly Transp
   for (const plan of plans) for (const track of plan.tracks) {
     let pts = track.span.pts;
     const a = freightAt(pts[0]), b = freightAt(pts[pts.length - 1]);
-    // Under the lost deck the recess slot opens 1 m in front of the headwall, where the open track,
-    // with no ground under it, stops: the recess track starts there too, so the two meet with no gap
+    // Under the lost deck the recess slot opens 1 m in front of the headwall, and the open track, with
+    // no ground under its last quad, stops up to 3 m out: the recess track starts there, so the two meet with no gap
     // (Sam: "the rail is disconnected"). No freight runs here, so no chainage moves.
     const lead = plan.spec.lid === false ? MOUTH_LEAD_M : 0;
     if (lead) {
@@ -503,7 +516,7 @@ const APRON_M = 8, APRON_FLAT_M = 3;
  * opening: flat at the bed for APRON_FLAT_M, then blending back to the ground by APRON_M, so the open
  * track runs on one level straight into the recess.
  */
-export function portalApronYields(plans: readonly CoveredPlan[]) {
+export function portalApronYields(plans: readonly CoveredPlan[], height?: Height) {
   const out: { ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
   for (const plan of plans) {
     if (plan.spec.lid !== false) continue;
@@ -512,7 +525,15 @@ export function portalApronYields(plans: readonly CoveredPlan[]) {
       const nx = -p.dz, nz = p.dx, w = p.half + TRACK_HALF_M;
       // Outward from the face is -d; a little inside so the apron meets the recess slot.
       const at = (d: number, c: number): [number, number] => [p.x + p.dx * d + nx * c, p.z + p.dz * d + nz * c];
-      const bed = p.bed - 0.15;
+      // The floor is the approach's own bed: the lowest ground 3-12 m out along the track. Read before
+      // the ground is carved, the plan's bed sits on the slope up to the deck (1.2 m high at the
+      // south mouth), and the apron left that much ground over the recess track's start.
+      let floor = p.bed;
+      if (height) for (let d = 3; d <= 12; d++) {
+        const y = height(p.x - p.dx * d, p.z - p.dz * d);
+        if (y !== null && Number.isFinite(y)) floor = Math.min(floor, y);
+      }
+      const bed = floor - 0.15;
       out.push({ ring: [at(0.5, -w), at(0.5, w), at(-APRON_FLAT_M, w), at(-APRON_FLAT_M, -w)], floor: () => bed });
       out.push({
         ring: [at(-APRON_FLAT_M, -w), at(-APRON_FLAT_M, w), at(-APRON_M, w), at(-APRON_M, -w)],
