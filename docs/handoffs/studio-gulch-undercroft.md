@@ -28,9 +28,20 @@
   - Stills: `docs/log/undercroft/13`–`16`.
   - The test:perf A/B (base 9c5afec59 vs head 8592f0043), the ground audit, test and build are in
     the PR body.
-- **Open:** creases where the lidar deck edge drops to the stadium forecourt north of Andrew
-  Young. They are ragged, not a grid saw-tooth. Sam's call whether to smooth the mask outline.
-- **Next:** build the NS freight from the plan.
+- **State (2026-11-30, head c3d963b50, main 1e26b5c67 merged):** not ready to merge.
+  - Met: portals flush with the deck, a straight cut wall with a smooth coping, a continuous north
+    track, the service way stopping at its wall, budget (High +3.0 MB, calls -2, programs 0), test
+    and build green.
+  - Not met:
+    - wall-seam saw-tooth behind the west cut wall;
+    - stadium-side creases;
+    - a ground column at the service wall's corner;
+    - High-audit streets/ballast penetrations at (-592,-173) and the Gulch mouth.
+  - All of these wait for road-kit's breakline patches (`samsolomon/local-carve`; API in
+    `docs/handoffs/studio-road-kit-bridges.md`). The wall and deck-edge yields are already plain
+    GroundYield[] for that.
+- **Next:** wall seams and the stadium edge as breakline patches once road-kit's PR lands; re-aim
+  the north-portal close-up camera; NS freight from the plan.
 
 ## Parallel: rail viaduct over the Connector (Sam, 2026-11-29)
 
