@@ -4437,3 +4437,17 @@ multiplied by a city-wide coordinate.
 
 ![Release 23, release 24, and release 24 with packing off](log/release-24/windows-int8-normals.jpg)
 
+### 2026-11-29 · A sidewalk hiding under its own bridge
+
+Sam pointed at a thin parapeted deck beside the Spring Techwood Connector bridge over the Downtown Connector and asked whether it was a real pedestrian bridge. It isn't. OpenStreetMap maps some bridges' sidewalks as ways of their own (`footway=sidewalk`, `bridge=yes`). City drew each as a 2.5 m deck with its own piers and parapets, and aerial imagery shows a single deck with a pale strip of sidewalk along it.
+
+The first release is deliberately narrow: a sidewalk lying wholly on a road deck, or within 1.5 m of its edge, stops drawing as its own deck. The rule went through five versions before Sam's sidewalk merged cleanly:
+- The bridge is split into several OSM ways and is renamed partway across (Spring Techwood Connector becomes Spring Street).
+- A parallel ramp kept winning the samples until each sample went to the deck whose edge was nearest, not whose centreline was.
+- A downtown sidewalk that ended at a deck end left a step there.
+
+Board-wide, only 3 sidewalks qualify: 1 in north-band and 2 downtown. 15 more are listed for the follow-up. lint:roads lost 14 m² of stacked walkway on both tiers, and nothing else moved.
+
+The surprise came from the composites. The sidewalk this removes lay inside the road deck's width, a second, lower deck hidden under the road from Sam's camera, which changed by 29 pixels. The deck Sam actually saw is the bridge's east sidewalk. It runs beside a one-lane ramp that is a Downtown Connector ribbon, which a different drawer owns, so the sidewalk rule never saw it. That one is next.
+
+![Spring Techwood west sidewalk](log/sidewalk-decks/1-spring-techwood-close-before-after.jpg)

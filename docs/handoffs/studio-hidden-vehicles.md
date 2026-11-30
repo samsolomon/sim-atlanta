@@ -64,6 +64,7 @@ draws as part of that deck, not as its own 2.5 m deck (`terrain/sidewalk-decks.t
 Spring Techwood west sidewalk, 141 m) and downtown 2. lint:roads passes on both tiers, with stacked walk down 14 m² and 2 sites. Stills:
 `docs/log/sidewalk-decks/`. Codex reviewed two rounds before the rebase.
 
-Open: from Sam's camera the visible narrow deck is probably the east sidewalk (OSM 1047515161) beside the
-one-lane motorway link, which this release doesn't take. I asked the coordinator to pick: PR now plus a band follow-up, or hold
-(msg_810ff2dd4fb5). pnpm test and build are still to run under the perf lock, after the release 24 window.
+Open: Sam's screenshot marks the east sidewalk (OSM 1047515161). It runs beside the one-lane motorway link, which is a
+Connector ribbon (way 9236719) drawn by the corridor code, so the rule never sees it. The coordinator chose to open the narrow PR now,
+then do a follow-up whose acceptance is Sam's camera. The ribbon route ((a) road-kit adds the sidewalk edge, (b) drop the separate deck, or
+(c) clear me to touch ribbons) is with the coordinator (msg_e4ae36eb8e6a). pnpm test and build are still to run under the perf lock, after the release 24 window.
