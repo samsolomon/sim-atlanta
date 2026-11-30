@@ -42,16 +42,25 @@ def fetch(path, requests):
             try:
                 request = urllib.request.Request(url, data=body, headers={'User-Agent': 'sim-atlanta-pipeline'})
                 data = json.load(urllib.request.urlopen(request, timeout=150))
-                if data.get('elements') or data.get('features'):
+                if complete(data):
                     path.write_text(json.dumps(data))
                     break
-                print('empty result, retrying', url)
+                print('empty or partial result, retrying', url, data.get('remark') or data.get('error'))
             except Exception as error:  # noqa: BLE001
                 print('retry', attempt + 1, url, error)
             time.sleep(8 * (attempt + 1))
         else:
             raise SystemExit(f'no result for {path.name}')
-    return json.loads(path.read_text())
+    data = json.loads(path.read_text())
+    if not complete(data):
+        raise SystemExit(f'{path.name} is empty or partial: delete it and run again')
+    return data
+
+
+def complete(data):
+    """Rows, and no sign of a cut-off answer: an Overpass remark or an ArcGIS error or transfer limit."""
+    limited = data.get('exceededTransferLimit') or (data.get('properties') or {}).get('exceededTransferLimit')
+    return bool(data.get('elements') or data.get('features')) and not (data.get('remark') or data.get('error') or limited)
 
 
 CACHE.mkdir(parents=True, exist_ok=True)

@@ -94,7 +94,7 @@ build's base.
 | Low geometry, full board | ≈143 MB (E: 141.5 in #752 on an older base, +1.3) | 190 (165) | +7–9 | Yes |
 | High geometry, BofA opening | 262.5 MB (#753) | 300 | +13–15 | Yes |
 | High geometry, Ansley opening | 282.6 MB (#753) | 300 | +13–15 | Barely: 2–4 MB left |
-| **High heap, BofA opening** | ≈555 MB (E: 570–572 at release 23, less 2c's 18; not measured) | 570 | +28 or more | **No** |
+| **High heap, BofA opening** | ≈555 MB (E, not measured on this shot: 570–572 at release 23, less the 18 MB of heap #752 saved on the full board, plus #756's 1–3) | 570 | +28 or more | **No** |
 | High programs, opening | 100 (#753) | 100 | 0 (E) | Only at exactly 0 |
 | **High triangles** | 6.50 M (`16110fa6`, old) | 6.85 M | +0.30 M before roads | **At the limit** |
 | **High night calls, full board** | 486 (`df3207dd`) | 535 (495) | up to +23 plus decks | **No: into the reserve** |
@@ -116,7 +116,7 @@ surface near the way and are not profiles (§4).
 | R2 West ramps | 38964506, 39160881 | 457 and 259 m, 13–14 m up; cross the seam | Profile joints at z 1100; stacked decks | `-150,1110,0,55,350` |
 | R3 I-20 ramps over the Connector | 181273020, 39160316, 39160317, 358753574, 316454390, 437099818, 39160320 | To 19.9 m up; reach z 1417; three cross the seam | Continue the surveyed profiles; gores and piers | `-20,1260,0,58,380` |
 | R4 Fulton Street | 1135695874, 28688727 | 230 and 59 m, **over ramps 39160316/317** (10 m between levels) | Stacked decks; piers among ramps | `-40,1332,25,62,220` |
-| R5 Capitol Avenue | 181272928, 1451206620 | Deck 313.9 m, z 1008…1160; crosses the seam | One profile; today's half stands alone | `354,1110,70,62,220` |
+| R5 Capitol Avenue | 181272928, 1451206620 | 145 and 8 m long, deck at 313.9 m NAVD88, z 1008…1160; crosses the seam | One profile; today's half stands alone | `354,1110,70,62,220` |
 | R6 Hill Street | 38944615 | 77 m, 9.3 m up | New street bridge | `1134,1170,75,62,180` |
 | R7 Cherokee Avenue | 38944624 | 70 m, 7.9 m up | New street bridge, 115 m from the east edge | `1685,1167,285,62,180` |
 
@@ -174,7 +174,7 @@ the coordinator's go.
 | **0. Gates** | The bank-carve PR merged (#756 and 2c are in). The two open points above answered | None |
 | **1. Row data** | Register `summerhill-north` in `vignette.VIGNETTES`; archive its OSM snapshot; extend `square_board.py`, `expanded_canopy.py` and `stage-square-board.mjs`. Record counts and hashes ([checklist](expansion-checklist.md)) | Tests and build; contract test; 561 seam nodes match; counts match this section or the difference is explained. Needs `pnpm data` |
 | **2. Wiring, behind `?south=1`** | `sections.ts` bounds and neighbours; `square-mosaic.ts` south edge (it reads `south-band`'s); `CITY_AREA` maxZ 1500 in `carry.ts`; `underpass-drive.ts` bounds; `connector-paint.ts` row list; `road-kit-budget.json` row; placeholder and ground bakes | Tests and build, `pnpm test` browser tests (camera and board edges); `test:perf` with the flag off: no change |
-| **3. Streaming** | White first; mount by approach; unload; openers and full board stay white | `test:perf` A/B on every entry; longest task 300 ms or less at 6×; pan away and back returns memory; A16 by the coordinator |
+| **3. Streaming** | White first; mount by approach; unload; openers and full board stay white | `test:perf` A/B on every entry, plus a new approach route that **fails unless row 1 mounts inside the sample** (as `route:r16` does for R16), and only then judges the longest task, 300 ms or less at 6×; pan away and back returns memory; A16 by the coordinator |
 | **4. Junction** (the point of the row) | Add the 36 ways; continue the surveyed profiles past z 1100; R2–R5 decks, piers, parapets; the 8 diverges and 6 merges | `lint:roads` zero on the row, today's boards not worse; the crossing gate where relevant; stills R2–R5 and each gore; `pnpm data:bake` |
 | **5. Ground and banks** | Carve B1–B3 and the rest under the City-wide rule; Hill and Cherokee bridges (R6, R7) | `pnpm audit:ground`, both tiers; bank stills at the cameras above |
 | **6. Rail, streets, walks** | MARTA viaduct (R1); the A Line lanes and stop; walk bridges | Tests; follow a MARTA train across the seam; A Line buses at the real clock only |
@@ -435,8 +435,8 @@ its own returns.
 | R1 | MARTA South Line viaduct over I-20 | Two ways, 670 m, to 17.6 m up; crosses the z 1100 seam; leaves the west edge at z ≈ 1265 | Not a transport run, so no kit primitive covers it. One profile across the seam | `-790,1170,45,60,300` |
 | R2 | West ramps at the seam | Ways 38964506 (457 m) and 39160881 (259 m), 13–14 m up, over Pryor and Pulliam | Stacked decks; profile joints at z 1100 | `-150,1110,0,55,350` |
 | R3 | I-20 ramp ends over the Connector | Ways 39160316 (482 m), 39160317 (388 m) and short pieces to z 1417 | The surveyed south-band profiles end at z 1100 and must continue | `-20,1260,0,58,380` |
-| R4 | Fulton Street bridge | 230 m + 59 m with walks both sides, deck 305.3 m, **over two ramp decks** (10 m between levels) | Stacked decks, piers among ramps | `-40,1332,25,62,220` |
-| R5 | Capitol Avenue over I-20 | Deck 313.9 m, z 1008…1160, walks both sides | Straddles the seam; today's half is profiled alone (the Ellis Street failure) | `354,1110,70,62,220` |
+| R4 | Fulton Street bridge | 230 m + 59 m with walks both sides, deck at 305.3 m NAVD88, **over two ramp decks** (10 m between levels) | Stacked decks, piers among ramps | `-40,1332,25,62,220` |
+| R5 | Capitol Avenue over I-20 | Deck at 313.9 m NAVD88, z 1008…1160, walks both sides | Straddles the seam; today's half is profiled alone (the Ellis Street failure) | `354,1110,70,62,220` |
 | R6 | Hill Street over I-20 | 77 m, 9.3 m up, walks both sides | New street bridge: piers, parapets, abutments | `1134,1170,75,62,180` |
 | R7 | Cherokee Avenue over I-20 | 70 m, 7.9 m up, walks both sides | As R6, 115 m from the east edge | `1685,1167,285,62,180` |
 | R8 | Abernathy Boulevard under the Connector | Three decks near 297 m (two mainlines and a ramp) and two flyovers near 305 m, z 1780…1927; ways 39160893 and 39160907 run side by side 8 m apart in level | **Worst stack in the band**; flyover supports; merges on structure | `-150,1895,85,65,260` |
