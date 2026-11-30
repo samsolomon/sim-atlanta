@@ -45,3 +45,26 @@ Next:
 
 No dev servers, Chrome or perf lock held. `web/public/data` was copied from the
 road-kit-bridges worktree (b5b4b04e4) for the Node tests.
+
+## Increment 4 (branch `samsolomon/streaming-4-manifest`, stacked on #773; started 2026-11-30)
+
+Settled with the coordinator:
+- **Placeholder decks.** A WPH2 deck section in `board.bin.gz`: per-run centrelines (x, z, top y),
+  width and depth, sampled from the row's built `deckAt`, extruded as white ribbons with 0 new
+  programs. Decks go last in an area's draw range, so they never draw over real decks.
+- **The seam gate.** Row 1's deck runs crossing z 1100 must match south-band's `deckAt` within 0.1 m,
+  or row 1's decks stay out of the file.
+- **Row 1's masses.** I bake them from row1-data's staged data, and only when the row is wired
+  (~0.2 MB on Low). Deck profiles past z 1100 depend on road-kit B (lidar survey).
+- **Heap drift.** No leak: the snapshot diff is train-car pools plus JIT warm-up (#773 comment).
+
+Done: `city/stream/boards.ts` (BoardEntry from sections' tables, plus tests), and City's driver
+reads its boards from it. `sections.ts` now exports `neighbors`.
+
+Next:
+1. Let sections register a board from the manifest (bounds, neighbours and row order), then a
+   fake row that loads and unloads cleanly in Node (fingerprints).
+2. The WPH2 deck section: format, reader, bake, and the seam test.
+3. Pipeline-written `scene/boards.json`, with types.ts and a contract test (needs `pnpm data`).
+4. Row 1 stub, once row1-data's data is staged.
+
