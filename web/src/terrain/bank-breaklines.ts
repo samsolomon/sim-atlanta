@@ -249,3 +249,27 @@ export function boardCutYields(ground: (x: number, z: number) => number | null,
   }
   return out;
 }
+
+/**
+ * The cut sites carved now (road kit 4, coordinator 2026-11-29: Sam's three sites first, a byte
+ * budget per area before any City-wide rollout): F2's surveyed bank and its landing, the Sweet
+ * Auburn on-ramp on the cut wall (it crosses the north-corner / sweet-auburn seam), and the
+ * Connector cut at Sam's cam 800,-1139 (the bank along 437103197's outer side).
+ */
+export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {
+  'north-corner': [{ at: [1155, -697], reachM: 95 }, { at: [1218, -560], reachM: 75 }],
+  'sweet-auburn': [{ at: [1236, -510], reachM: 55 }],
+  downtown: [{ at: [780, -1085], reachM: 85 }],
+};
+
+/** boardCutYields kept to an area's CUT_SITES (and its surveyed BANKS); none elsewhere. */
+export function siteCutYields(area: string, ground: (x: number, z: number) => number | null,
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
+  city: Parameters<typeof boardCutYields>[3]): GroundYield[] {
+  const sites = CUT_SITES[area];
+  if (!sites) return [];
+  return boardCutYields(ground, bounds, stepM, city).filter(y => {
+    const cx = y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, cz = y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length;
+    return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM);
+  });
+}

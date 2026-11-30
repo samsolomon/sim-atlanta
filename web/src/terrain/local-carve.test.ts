@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
 import { boardBankYields } from './bank-breaklines';
-import type { GroundYield } from './surface-build';
+import { patchStats, type GroundYield } from './surface-build';
+import { decodePatch, encodePatch } from './ground-patch';
 
 // A local carve rebuilds only the blocks its yields reach; it must draw exactly what a full rebuild
 // draws: block by block, the same triangles in the same order, with the same normals.
@@ -64,5 +65,36 @@ describe('local carve', () => {
       }
       expect(worstS).toBeLessThan(1e-4);
     }
+  }, 60_000);
+
+  for (const quality of ['low', 'high'] as const) it(`takes a pipeline patch as built: the same surface as clipping (${quality})`, () => {
+    const clipped = new GroundSurface(grid, quality);
+    clipped.carve(banks);
+    const bytes = encodePatch(new GroundSurface(grid, quality).capturePatch(banks), banks);
+    const patch = decodePatch(bytes, banks)!;
+    expect(patch).not.toBeNull();
+    // A patch made for other yields is refused whole.
+    expect(decodePatch(bytes, banks.slice(1))).toBeNull();
+    const before = { ...patchStats };
+    const patched = new GroundSurface(grid, quality);
+    patched.carve(banks, patch);
+    expect(patchStats.adopted - before.adopted).toBe(patch.blocks.size);
+    expect(patchStats.fallbacks - before.fallbacks).toBe(0);
+    const a = triangles(patched), b = triangles(clipped);
+    let worstP = 0, worstN = 0, compared = 0;
+    const counts: string[] = [];
+    for (let k = 0; k < a.length; k++) {
+      if (a[k].length !== b[k].length) { counts.push(`block ${k}: ${a[k].length} vs ${b[k].length}`); continue; }
+      for (let t = 0; t < a[k].length; t++, compared++) for (let j = 0; j < 9; j++) {
+        worstP = Math.max(worstP, Math.abs(a[k][t].pos[j] - b[k][t].pos[j]));
+        const dn = Math.abs(a[k][t].nor[j] - b[k][t].nor[j]);
+        worstN = Math.max(worstN, dn);
+      }
+    }
+    expect(counts.slice(0, 5)).toEqual([]);
+    expect(compared).toBeGreaterThan(1000);
+    expect(worstP).toBeLessThan(1e-4);
+    expect(worstN).toBeLessThan(1e-4);
+    console.log('patch bytes', quality, bytes.length, 'blocks', patch.blocks.size);
   }, 60_000);
 });

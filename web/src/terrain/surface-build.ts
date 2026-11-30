@@ -71,7 +71,7 @@ export function yieldPlanes(y: GroundYield) {
     return (x: number, _y: number, z: number) => sign * ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / len;
   });
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
-  return { planes, reach: cornerReach(ring, sign), grade: y.grade, conformEdges:y.conformEdges, floor: y.floor, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  return { source: y, planes, reach: cornerReach(ring, sign), grade: y.grade, conformEdges:y.conformEdges, floor: y.floor, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 }
 
 
@@ -127,6 +127,8 @@ export function tessellate(spec: SurfaceSpec, heights: Float32Array, quality: Te
 
 /** Footprint tests after which a tessellation yields early. */
 const WORK_PER_STEP = 1_500;
+/** Patched blocks taken as built and patched blocks clipped at runtime (perf summary). */
+export const patchStats = { adopted: 0, fallbacks: 0 };
 
 /** What a local carve needs of the previous build: its mesh (float32 positions are exact for grid
  * nodes), its block ranges and detail, and its node and lowered vertices. */
@@ -137,6 +139,39 @@ export interface LocalCarvePrev {
 /** A local carve (road kit; Sam's cut banks): rebuild only `blocks` (those the new yields reach and
  * every neighbour, since skirts look one block around), keep every other block's faces as built. */
 export interface LocalCarve { prev: LocalCarvePrev; blocks: Set<number> }
+
+/**
+ * A ground patch (road kit 4, coordinator 2026-11-29): the faces of the blocks a set of cut yields
+ * carves, clipped in the pipeline (`pnpm data:grade`), so the browser takes them as built instead of
+ * clipping. Per block: its fingerprint (blockPrint) and its faces, each corner a grid node
+ * (`-1 - node`), a lowered grid node (an index into `xyz` with `node[i] >= 0`) or a new vertex.
+ */
+export interface GroundPatch {
+  yields: WeakSet<GroundYield>;
+  blocks: Map<number, { print: number; faces: Int32Array }>;
+  xyz: Float32Array;
+  node: Int32Array;
+}
+/** Faces a tessellation captured for a patch, per block, with each corner's provenance. */
+export type PatchCapture = Map<number, { print: number; corners: ({ node: number } | { xyz: [number, number, number]; lowered?: number; id: number })[] }>;
+
+/** A block's fingerprint: what its faces depend on besides its yields (FNV-1a over the node
+ * heights of it and its neighbours, their detail and openings). A patched block whose print differs
+ * at runtime is clipped there instead. */
+export function blockPrint(spec: SurfaceSpec, heights: Float32Array, detail: Uint8Array, slotBlocks: ReadonlyMap<number, unknown[]>, k: number) {
+  const { rows, cols } = spec, blockCols = Math.ceil((cols - 1) / 2), blockRows = Math.ceil((rows - 1) / 2);
+  const bx = k % blockCols, bz = Math.floor(k / blockCols);
+  let h = 0x811c9dc5 >>> 0;
+  const mix = (v: number) => { h ^= v >>> 0; h = Math.imul(h, 0x01000193) >>> 0; };
+  const f = new Float32Array(1), u = new Uint32Array(f.buffer);
+  for (let r = Math.max(0, 2 * bz - 2); r <= Math.min(rows - 1, 2 * bz + 4); r++)
+    for (let c = Math.max(0, 2 * bx - 2); c <= Math.min(cols - 1, 2 * bx + 4); c++) { f[0] = heights[r * cols + c]; mix(u[0]); }
+  for (let r = bz - 1; r <= bz + 1; r++) for (let c = bx - 1; c <= bx + 1; c++) {
+    if (r < 0 || c < 0 || r >= blockRows || c >= blockCols) { mix(0xffffffff); continue; }
+    mix(detail[r * blockCols + c]); mix(slotBlocks.get(r * blockCols + c)?.length ?? 0);
+  }
+  return h;
+}
 /** The blocks a local carve rebuilds for these new yields, or null when only a full build is right:
  * a board whose grid is regraded after tessellation (gradeSouthbound) or a yield that conforms cut
  * edges or seats landings, all of which work across the whole mesh. */
@@ -158,7 +193,8 @@ export function localCarveBlocks(spec: SurfaceSpec, added: readonly GroundYield[
 /** tessellate as a build that yields every 2 block rows, sooner where footprints are dense
  * (core/slice.ts); same triangles, same order. */
 export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quality: TerrainQuality,
-  openings: readonly OpenSlot[] = [], join?: TerrainJoins, yieldList: readonly GroundYield[] = [], local?: LocalCarve) {
+  openings: readonly OpenSlot[] = [], join?: TerrainJoins, yieldList: readonly GroundYield[] = [], local?: LocalCarve,
+  patch?: { take?: GroundPatch; capture?: { blocks: Set<number>; into: PatchCapture } }) {
     const { rows, cols, stepM, bounds } = spec;
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
@@ -184,7 +220,8 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     }
     // A local carve starts from the previous mesh: its vertices stay (untouched blocks keep using
     // them), and the touched blocks' faces are rebuilt onto them, new vertices appended.
-    const pos: number[] = local ? Array.from(local.prev.pos) : [], uv: number[] = local ? Array.from(local.prev.uv) : [], indices: number[] = [];
+    const plain = (a: ArrayLike<number>) => { const out = new Array<number>(a.length); for (let i = 0; i < a.length; i++) out[i] = a[i]; return out; };
+    const pos: number[] = local ? plain(local.prev.pos) : [], uv: number[] = local ? plain(local.prev.uv) : [], indices: number[] = [];
     const remap = local ? local.prev.remap.slice() : new Int32Array(heights.length).fill(-1);
     const add = (x: number, y: number, z: number) => {
       const i = pos.length / 3;
@@ -229,6 +266,16 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     // lowest floor of every yield that contains it, so faces of neighbouring yields meet
     // at the same height, and a skirt is drawn only where no yield lies beyond the edge.
     // Cached per block: a dense run of yields is asked for once per clipped vertex.
+    // A block takes its patch only where every yield in it and its neighbours is the patch's own.
+    const patchable = (k: number) => {
+      const t = patch?.take; if (!t) return false;
+      const bx = k % blockCols, bz = Math.floor(k / blockCols);
+      for (let r = bz - 1; r <= bz + 1; r++) for (let c = bx - 1; c <= bx + 1; c++) {
+        if (r < 0 || c < 0 || r >= blockRows || c >= blockCols) continue;
+        for (const y of yieldBlocks.get(r * blockCols + c) ?? []) if (!t.yields.has(y.source)) return false;
+      }
+      return true;
+    };
     const nearby = new Map<number, ReturnType<typeof yieldPlanes>[]>();
     const nearYields = (x: number, z: number) => {
       const c = Math.floor((x - bounds.minX) / (2 * stepM)), r = Math.floor((z - bounds.minZ) / (2 * stepM));
@@ -333,6 +380,29 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         for (let t = local.prev.starts[k]; t < local.prev.starts[k + 1]; t++) indices.push(local.prev.indices[t]);
         continue;
       }
+      // A patched block: its faces as the pipeline clipped them, where nothing but the patch's own
+      // yields reaches it or its neighbours and its fingerprint still holds.
+      const taken = patch?.take?.blocks.get(k);
+      if (taken && patchable(k) && blockPrint(spec, heights, detail, slots, k) === taken.print) {
+        const fresh = new Map<number, number>();
+        const corner = (ref: number) => {
+          if (ref < 0) return vertex(-1 - ref);
+          let v = fresh.get(ref);
+          if (v === undefined) {
+            const t = patch!.take!, n = t.node[ref];
+            const key = n >= 0 ? vertex(n) : -1;
+            if (key >= 0) { const known = lowered.get(key); if (known !== undefined && Math.abs(pos[3 * known + 1] - t.xyz[3 * ref + 1]) <= 1e-4) v = known; }
+            if (v === undefined) v = add(t.xyz[3 * ref], t.xyz[3 * ref + 1], t.xyz[3 * ref + 2]);
+            if (key >= 0) lowered.set(key, v);
+            fresh.set(ref, v);
+          }
+          return v;
+        };
+        for (let t = 0; t < taken.faces.length; t++) indices.push(corner(taken.faces[t]));
+        patchStats.adopted++;
+        continue;
+      }
+      if (taken) patchStats.fallbacks++;
       blockSlots = slots.get(k);
       blockYields = yieldBlocks.get(k);
       const bx = k % blockCols, bz = Math.floor(k / blockCols);
@@ -373,6 +443,20 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
       }
     }
     starts[detail.length] = indices.length;
+    if (patch?.capture) {
+      const nodeOf = new Map<number, number>(), loweredOf = new Map<number, number>();
+      for (let n = 0; n < remap.length; n++) if (remap[n] >= 0) nodeOf.set(remap[n], n);
+      // lowered is keyed by the vertex it lowers; a patch names a lowered grid node by its node.
+      for (const [i, v] of lowered) { const n = nodeOf.get(i); if (n !== undefined) loweredOf.set(v, n); }
+      for (const k of patch.capture.blocks) {
+        const corners: ({ node: number } | { xyz: [number, number, number]; lowered?: number; id: number })[] = [];
+        for (let t = starts[k]; t < starts[k + 1]; t++) {
+          const v = indices[t], n = nodeOf.get(v);
+          corners.push(n !== undefined ? { node: n } : { xyz: [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]], lowered: loweredOf.get(v), id: v });
+        }
+        patch.capture.into.set(k, { print: blockPrint(spec, heights, detail, slots, k), corners });
+      }
+    }
     const result = { pos, uv, indices, starts, blockCols, state: { detail, remap, lowered } };
     if (yieldList.some(y=>y.conformEdges)) {
       const blocks = new Set<number>();
@@ -668,4 +752,41 @@ export function buildSurfaceArrays(input: { spec: SurfaceSpec; heights: Float32A
     far = { errorM: farErrorM, lower: farLower, pos: fp, uv: new Float32Array(f.uv), normal: vertexNormals(fp, f.indices), index: indexOf(f.indices, fp.length / 3) };
   }
   return { heights, minY, ...near, starts: t.starts, blockCols: t.blockCols, far };
+}
+
+/**
+ * Normals after a local carve: the previous build's, with every vertex the rebuilt blocks use summed
+ * again over the faces of those blocks and their neighbours (a vertex is only ever shared between
+ * neighbouring blocks), in index order, as vertexNormalsSteps sums them: the same float32 result.
+ */
+export function localNormals(pos: ArrayLike<number>, indices: ArrayLike<number>, starts: Uint32Array, blockCols: number,
+  blocks: ReadonlySet<number>, prev: ArrayLike<number>) {
+  const n = new Float32Array(pos.length), keep = Math.min(prev.length, pos.length);
+  if (prev instanceof Float32Array) n.set(prev.subarray(0, keep)); else for (let i = 0; i < keep; i++) n[i] = prev[i];
+  const blockRows = (starts.length - 1) / blockCols;
+  const touched = new Uint8Array(pos.length / 3), list: number[] = [];
+  for (const k of blocks) for (let t = starts[k]; t < starts[k + 1]; t++) { const v = indices[t]; if (!touched[v]) { touched[v] = 1; list.push(v); } }
+  for (const v of list) { n[3 * v] = 0; n[3 * v + 1] = 0; n[3 * v + 2] = 0; }
+  const near = new Uint8Array(starts.length - 1);
+  for (const k of blocks) {
+    const bx = k % blockCols, bz = Math.floor(k / blockCols);
+    for (let r = Math.max(0, bz - 1); r <= Math.min(blockRows - 1, bz + 1); r++)
+      for (let c = Math.max(0, bx - 1); c <= Math.min(blockCols - 1, bx + 1); c++) near[r * blockCols + c] = 1;
+  }
+  for (let k = 0; k < near.length; k++) if (near[k]) for (let i = starts[k]; i < starts[k + 1]; i += 3) {
+    const ia = indices[i], ib = indices[i + 1], ic = indices[i + 2];
+    if (!touched[ia] && !touched[ib] && !touched[ic]) continue;
+    const a = ia * 3, b = ib * 3, c = ic * 3;
+    const ax = pos[a], ay = pos[a + 1], az = pos[a + 2], bx = pos[b], by = pos[b + 1], bz = pos[b + 2], cx = pos[c], cy = pos[c + 1], cz = pos[c + 2];
+    const ux = cx - bx, uy = cy - by, uz = cz - bz, vx = ax - bx, vy = ay - by, vz = az - bz;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (touched[ia]) { n[a] += nx; n[a + 1] += ny; n[a + 2] += nz; }
+    if (touched[ib]) { n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; }
+    if (touched[ic]) { n[c] += nx; n[c + 1] += ny; n[c + 2] += nz; }
+  }
+  for (const v of list) {
+    const k = 3 * v, inv = 1 / (Math.sqrt(n[k] * n[k] + n[k + 1] * n[k + 1] + n[k + 2] * n[k + 2]) || 1);
+    n[k] *= inv; n[k + 1] *= inv; n[k + 2] *= inv;
+  }
+  return n;
 }
