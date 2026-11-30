@@ -36,7 +36,7 @@ import { FOLLOW_CAMERA, leadFirst, liveSource, needsHandoff, trainHidden, type F
 import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
-import { EDGE_FADE_RADIUS, installShadowEdgeFade, LOW_REACH_M, shadowReach } from './shadow-box';
+import { installShadowEdgeFade, LOW_REACH_M, NEAR_REACH_M, stepShadowBox } from './shadow-box';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
@@ -261,6 +261,9 @@ export function pickQuality(): Quality {
 }
 
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+
+// Before City compiles any lit material: the sun's shadow fades toward its box's edges.
+installShadowEdgeFade();
 
 export async function createCity(container: HTMLElement, rf: RoutesFile, quality = pickQuality(), options: {
   signal?: AbortSignal;
@@ -1204,18 +1207,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   sun.castShadow = true;
   // The shadow box follows the camera's target, so shadows stay sharp wherever you look. Its strength
   // fades toward its edges, and on High it grows with the orbit (shadow-box.ts).
-  installShadowEdgeFade();
-  sun.shadow.radius = EDGE_FADE_RADIUS;
-  let reach = low ? LOW_REACH_M : 700; // the box's half-width, m
+  // The drawn box's half-width, m.
+  let reach = stepShadowBox(sun.shadow, 0, 90, low, low ? LOW_REACH_M : NEAR_REACH_M);
   const sc = sun.shadow.camera;
-  const fitShadowBox = () => {
-    sc.left = -reach;
-    sc.right = reach;
-    sc.top = reach;
-    sc.bottom = -reach;
-    sc.updateProjectionMatrix();
-  };
-  fitShadowBox();
   sc.near = 100;
   sc.far = 4000;
   const shadowSize = typeof perfOverrides.shadow === 'number' ? perfOverrides.shadow : low ? 1024 : 4096;
@@ -2118,12 +2112,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const t = controls.target;
     const orbit = camera.position.distanceTo(t);
     const farAt = farShadowAt(el);
-    const nextReach = shadowReach(orbit, el, low, reach);
+    const nextReach = stepShadowBox(sun.shadow, orbit, el, low, reach);
     if (nextReach !== reach) {
       reach = nextReach;
-      // The map is sampled through the matrix of its last draw, so this shows at the next redraw.
-      fitShadowBox();
+      // A resized box redraws at once: the fade's span is already measured against it.
       shadowLodDirty = true;
+      shadowDrawnAt = -Infinity;
     }
     // Full strength inside 0.85x, none beyond 1x; casters off once beyond (strength is 0 there).
     sun.shadow.intensity = Number.isFinite(farAt) ? THREE.MathUtils.clamp((farAt - orbit) / (0.15 * farAt), 0, 1) : 1;
