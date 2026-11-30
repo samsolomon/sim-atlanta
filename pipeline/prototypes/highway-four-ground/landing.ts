@@ -3,6 +3,8 @@ import type { Build } from '../../../web/src/core/slice';
 
 type Vertex = readonly [number, number, number];
 const landingFloors = new WeakSet<GroundYield>();
+/** Whether a yield is a seated landing floor (seatLandingEdges works across the whole mesh). */
+export const isLandingFloor = (y: GroundYield) => landingFloors.has(y);
 
 interface LandingTriangle {
   way: number;

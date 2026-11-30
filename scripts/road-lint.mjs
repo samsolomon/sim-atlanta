@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** Coverage floors: these fall only when the lint stops seeing something. */
 const FLOORS = ['treadM2', 'elevatedM2', 'bridges'];
 /** Reported, not held: a parapet raises it, an abutment lowers it (approachDips: until its deck ends follow the board-wide joint rule). */
-const INFO = ['edgeM', 'walledM', 'approachDips'];
+const INFO = ['edgeM', 'walledM', 'approachDips', 'sawtoothM', 'crossSlopeM'];
 
 let server = null, base = arg('url', null);
 if (!base) {

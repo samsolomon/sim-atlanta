@@ -142,6 +142,8 @@ export interface DowntownTerrainOptions {
   /** Hard surfaces built outside this area that its drawn ground gives way to. Carved with the
    * area's own, before streets and sidewalks sample the ground. */
   yields?: readonly GroundYield[];
+  /** The cut sites' pipeline patch (ground-patch.ts): their blocks taken as built, not clipped. */
+  patch?: import('./surface-build').GroundPatch | null;
   /** False leaves landmark meshes in their own groups, for tests that inspect a mounted model. */
   batchLandmarks?: boolean;
   contours?: Contours;
@@ -528,7 +530,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     !sceneryCity.buildings.some(b => b.id === piedmontHospitalId);
   const piedmont = hasPiedmont ? piedmontGarden(Object.assign((x: number, z: number) => groundAt(x, z), { triangles: mesh }), options.quality) : null;
   const yields = [...(options.yields ?? []), ...golfBowlYields(city), ...golfTeeGrades(city, bare), ...landmarks.flatMap(l => (l as { yields?: GroundYield[] }).yields ?? []), ...(winn?.yields ?? []), ...(piedmont?.yields ?? [])];
-  if (yields.length) yield* mesh.carveSteps(yields);
+  if (yields.length) yield* mesh.carveSteps(yields, options.patch ?? undefined);
   yield 'carve';
   // Low tier: a far mesh (2 m error, cells up to 160 m) drawn instead of the board's own
   // triangles once the camera is over 2.5 km away. Render-only: placement, the audit and
