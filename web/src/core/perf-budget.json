@@ -292,7 +292,7 @@
     },
     "frees": {
       "vs": "low-r16-stay",
-      "geometryMB": 20,
+      "geometryMB": 12,
       "heapAfterGcMB": 8
     }
   }
