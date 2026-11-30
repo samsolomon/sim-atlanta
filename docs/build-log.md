@@ -4587,7 +4587,7 @@ City stops at z 1100, in the middle of the I-20 interchange. The first row south
 `summerhill-north` (2.8 km by 400 m), is now staged: 561 by 81 terrain nodes, 448 buildings, 742
 road and path runs and 1,022 tree crowns, about 150 KB as the host would send it. Nothing draws it
 yet. Its terrain matches today's south band at all 561 seam nodes, all 65 road and walk ends at the
-seam meet, and City's headless builder makes it in 5.7 MB of geometry on Low and 10.3 on High.
+seam meet, and City's headless builder makes it in 6.2 MB of geometry on Low and 10.8 on High.
 
 The surprise was height. OpenStreetMap gives a height or level count for 12 of the 448 buildings.
 Overture has an estimate for most of the rest, from two sources that err in opposite directions on

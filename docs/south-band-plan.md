@@ -213,7 +213,7 @@ excluded or dropped ids), and `pnpm data` stages it beside today's boards. To re
 | Crowns (Low) | 1,019 (456) | **1,022 (458)** | The row is baked alone against south-band's seam strip; the survey baked three rows at once |
 | Terrain | 561 × 81, 286.2–322.1 m | same | 561 seam nodes match |
 | `context.json`, raw / gz | 258 / 57 KB | **263 / 58 KB** | Height estimates |
-| Generic geometry, Low / High | 6.0 / 10.7 MB | **5.7 / 10.3 MB** | Headless build on this base, now with 1.5 MB of unprofiled decks and rails |
+| Generic geometry, Low / High | 6.0 / 10.7 MB | **6.2 / 10.8 MB** | Headless build on main `d5f015847`: 2.0 MB of it is unprofiled decks (1.5 in the survey; 0.5 arrived with road kit's row 1 ways, #777) |
 
 - **Heights.** OSM maps a height or level count for 12 of the 448. Overture estimates fill 392
   (`hTier: "inferred"`; 210 Microsoft ML, 182 USGS lidar), 23 are dropped as canopy or under a

@@ -11,7 +11,7 @@ sources, hashes and excluded ids are in
 `pipeline/prototypes/square-board/summerhill-north/inputs.json`.
 
 - OSM: road-kit's snapshot, taken unchanged from `samsolomon/i20-row1-ways` @ 472fde1ae
-  (sha256 311e7405…). Both PRs add the same file.
+  (sha256 311e7405…). It reached main with #777.
 - Tests: `south-rows.test.ts`, `test_south_rows.py`, and `rebake_buildings.py --check`.
 
 ## For the next owners
