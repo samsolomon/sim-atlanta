@@ -32,4 +32,12 @@ describe('disconnect', () => {
     expect(() => disconnect(mounted, a)).toThrow(/unmount r16 first/);
     expect(mounted.has(a)).toBe(true);
   });
+
+  it('refuses to unmount the south band a south row stands on', () => {
+    const mounted = new Map<Board, Area>([['south-band', fake('south-band').area], ['summerhill-north', fake('summerhill-north').area]]);
+    expect(() => disconnect(mounted, 'south-band')).toThrow(/unmount summerhill-north first/);
+    disconnect(mounted, 'summerhill-north');
+    disconnect(mounted, 'south-band');
+    expect(mounted.size).toBe(0);
+  });
 });

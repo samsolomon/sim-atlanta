@@ -72,6 +72,13 @@ function area(ring: P2[]) {
   return Math.abs(a) / 2;
 }
 
+/** A footprint smaller than this, or with a half-width under MIN_HOUSE_HALF_M, is never planned
+ * as a house: it stands as a generic box. */
+const MIN_HOUSE_M2 = 25, MIN_HOUSE_HALF_M = 2;
+/** Whether a house-class footprint is too small or too narrow to be roofed as a house. */
+export const houseSliver = (b: VBuilding) => (b.cls === 'house' || b.cls === 'detached') &&
+  (area(b.rings[0]) < MIN_HOUSE_M2 || (oriented(b.rings[0])?.half ?? 0) < MIN_HOUSE_HALF_M);
+
 /** Minimum-area oriented rectangle from the footprint's edge directions. */
 function oriented(ring: P2[]) {
   let best: { u: P2; long: number; half: number; centre: P2; area: number } | null = null;
@@ -126,7 +133,7 @@ function plan(b: VBuilding, street: (x: number, z: number) => number, quality: '
   const generalResidential = b.cls === 'residential' ||
     ((!b.cls || b.cls === 'yes' || b.cls === 'building') && residentialLand.has(b.id));
   if (!HOMES.has(b.cls ?? '') && !generalResidential) return null;
-  if (size < 25 || (b.floors ?? 0) > 3 || (b.h ?? 0) > 14) return null;
+  if (size < MIN_HOUSE_M2 || (b.floors ?? 0) > 3 || (b.h ?? 0) > 14) return null;
   // A residential district or broad residential tag can include apartment slabs and towers.
   // Require positive low-rise evidence; preserve named blocks and the original mass otherwise.
   if (generalResidential && (!(b.floors || b.h) || (b.h ?? 0) > 11.5 || b.name || size > 800)) return null;
@@ -134,7 +141,7 @@ function plan(b: VBuilding, street: (x: number, z: number) => number, quality: '
   if (size > 1000 || (size > 450 && b.name)) return null;
   if (!specificHouse && !generalResidential && size > 450) return null;
   const box = oriented(ring);
-  if (!box || box.half < 2) return null;
+  if (!box || box.half < MIN_HOUSE_HALF_M) return null;
   const [shapeTag, material] = tags[b.id] ?? [null, null, null];
   const r = rng(hashStr(b.id));
   const fill = size / (4 * box.long * box.half), aspect = box.long / box.half;
