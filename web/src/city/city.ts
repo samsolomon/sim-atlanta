@@ -342,8 +342,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
       if (lostDeckApplies(spec)) {
-        vd.roads = clipAtWalls(vd.roads);
-        vd.terrainTransport!.roads = [...vd.terrainTransport!.roads.filter(r => r.kind !== 'ground'), ...clipAtWalls(vd.terrainTransport!.roads.filter(r => r.kind === 'ground'))];
+        const { walls } = lostDeckWalls(spec, undefined, nearDecks([...vd.terrainTransport!.roads, ...vd.terrainTransport!.rail]));
+        vd.roads = clipAtWalls(vd.roads, walls);
+        vd.terrainTransport!.roads = [...vd.terrainTransport!.roads.filter(r => r.kind !== 'ground'), ...clipAtWalls(vd.terrainTransport!.roads.filter(r => r.kind === 'ground'), walls)];
       }
     } catch {
       options.signal?.throwIfAborted();

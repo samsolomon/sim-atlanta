@@ -176,14 +176,16 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged || !existsSync(resolve(dir, 'arterials.json')))('keeps every arterial run on its road', () => {
     const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), file = json('arterials.json');
+    const { walls } = lostDeckWalls(json('ground.json'), undefined, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]));
     applyRampDecks(city);
     applyLids(city);
-    const before = loadArterials(file, city), after = loadArterials(file, { roads: clipAtWalls(city.roads) });
+    const before = loadArterials(file, city), after = loadArterials(file, { roads: clipAtWalls(city.roads, walls) });
     const runs = (a: typeof before) => a.corridors.flatMap(c => c.runs.map(r => r.run)).sort((p, q) => p - q);
     expect(runs(before).length).toBeGreaterThan(100);
-    // Run 528, Mitchell Street Southwest, crosses an edge wall near (-668, 9): its road is cut
-    // there, so its cars are not drawn down the wall.
-    expect(runs(before).filter(i => !runs(after).includes(i))).toEqual([528]);
+    // Mitchell Street Southwest (run 528) was cut where its wall pieces are left out beside a
+    // bridge: only drawn walls cut a street.
+    expect(walls.length).toBeGreaterThan(15);
+    expect(runs(after)).toEqual(runs(before));
   });
 
   // Between the Gulch mouth's two parking decks the scan saw the deck over the service ramps; the

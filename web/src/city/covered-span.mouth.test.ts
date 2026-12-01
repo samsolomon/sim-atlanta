@@ -92,6 +92,26 @@ it.skipIf(!staged)('runs each NS track into its portal on one level: no bump or 
     }
   }
   expect(wedge).toEqual([]);
+  // The widening is ballast only: across every freight triangle by the mouths the texture still runs
+  // 4.2 m to its width, so the rails keep their gauge (stretched to 5.1 m, 1.44 m rails drew 1.74 m).
+  const stretched: string[] = [];
+  let faces = 0;
+  for (const mm of meshes.filter(o => o.name === 'Freight track')) {
+    const at = mm.geometry.attributes.position, uvs = mm.geometry.attributes.uv, index = mm.geometry.index;
+    const corner = (k: number) => { const i = index ? index.getX(k) : k; const v = new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(mm.matrixWorld); return [v.x, v.z, uvs.getX(i)]; };
+    for (let k = 0; k + 2 < (index ? index.count : at.count); k += 3) {
+      const [a, b, c] = [corner(k), corner(k + 1), corner(k + 2)];
+      if (!ns.portals.some(p => Math.hypot(a[0] - p.x, a[1] - p.z) < 14)) continue;
+      const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      if (Math.abs(det) < 0.5) continue; // slivers: their gradient is all rounding
+      const gx = ((b[2] - a[2]) * (c[1] - a[1]) - (c[2] - a[2]) * (b[1] - a[1])) / det, gz = ((c[2] - a[2]) * (b[0] - a[0]) - (b[2] - a[2]) * (c[0] - a[0])) / det;
+      const across = Math.hypot(gx, gz) * 4.2;
+      faces++;
+      if (across < 0.9 || across > 1.15) stretched.push(`(${a[0].toFixed(1)},${a[1].toFixed(1)}) ${across.toFixed(2)}`);
+    }
+  }
+  expect(faces).toBeGreaterThan(40);
+  expect(stretched).toEqual([]);
   // Where two open tracks overlap at a switch outside a mouth, both lie at one height. Only the outer
   // track's corridor was cut, ending 1.6 m beside the middle track on a 0.4 m step; the diverging
   // track's ballast draped up over it and its rails ran 0.16 m over the other's: jogged rails.

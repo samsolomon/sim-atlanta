@@ -1310,12 +1310,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const graded = textured && !bridge && run !== cut?.freight && !run.bedAt;
           // Ground ballast may draw after the loop, so it keeps this quad's own start station.
           const s0 = lastS;
+          // The texture's across coordinate: where a strip widens at a mouth, the extra ballast runs
+          // past the texture's edge (it repeats the edge) and the rails keep their gauge.
+          const wide = (at: number) => run.deckWeight && run.crossSection ? 1 : mouthWiden(at);
+          const u = (side: number, at: number) => .5 + (side - .5) * wide(at);
           const draw = (flat: boolean) => { const lastS = s0; if (!flat && graded && drawn) {
             // Ground ballast follows the drawn terrain between its 2 m stations, so a
             // crease in the bank can't show through it (terrain/drape.ts). The raise is
             // capped at 25 cm: a graded cut sits below its bank on purpose, and the
             // freight treads (and trains) keep the station heights.
-            const corners = [[a, 0, lastS], [b, 1, lastS], [c, 1, s], [d, 0, s]] as const;
+            const corners = [[a, u(0, lastS), lastS], [b, u(1, lastS), lastS], [c, u(1, s), s], [d, u(0, s), s]] as const;
             for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]]) {
               const tri = [corners[i], corners[j], corners[k]];
               drapeTriangle(drawn, tri[0][0], tri[1][0], tri[2][0], lift, (...vs) => {
@@ -1326,7 +1330,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             }
           } else {
             (textured ? freight : structures).quad(a, b, c, d, color);
-            if (textured) uv.push(0, lastS / .8, 1, lastS / .8, 1, s / .8, 0, lastS / .8, 1, s / .8, 0, s / .8);
+            if (textured) uv.push(u(0, lastS), lastS / .8, u(1, lastS), lastS / .8, u(1, s), s / .8, u(0, lastS), lastS / .8, u(1, s), s / .8, u(0, s), s / .8);
           } };
           if (graded) {
             if (!ballast) { ballastRuns.push(ballast = []); pending.set(ballast, []); }

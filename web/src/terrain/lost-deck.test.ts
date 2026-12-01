@@ -85,12 +85,13 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
 
   it('splits the service way off Andrew Young at the wall (it does not drape down it)', () => {
     const way = { cls: 'service', pts: [[-703.64, -450.99], [-751.62, -450.31]] as [number, number][] };
-    const pieces = clipAtWalls([way]);
+    const { walls } = lostDeckWalls({ sha256: (fixture as { gridSha256: string }).gridSha256, stepM: 5 });
+    const pieces = clipAtWalls([way], walls);
     expect(pieces).toHaveLength(2);
     const gap = [pieces[0].pts[pieces[0].pts.length - 1][0], pieces[1].pts[0][0]];
     expect(Math.min(...gap)).toBeGreaterThan(-730);
     expect(Math.max(...gap)).toBeLessThan(-715);
-    expect(clipAtWalls([{ pts: [[0, 0], [10, 0]] as [number, number][] }])).toHaveLength(1);
+    expect(clipAtWalls([{ pts: [[0, 0], [10, 0]] as [number, number][] }], walls)).toHaveLength(1);
   });
 
   it('mitres a cut wall round a bend: neighbouring flat-deck strips share their edges (no saw-tooth)', () => {
