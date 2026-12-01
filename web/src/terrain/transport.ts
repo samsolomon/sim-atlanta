@@ -896,7 +896,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (!onEdge(e)) return [px,pz];
       const p=line.at(s), across = e[0]===bounds.minX || e[0]===bounds.maxX;
       const step = across ? (e[0]-px)/p.nz : (e[1]-pz)/-p.nx;
-      if (!Number.isFinite(step) || Math.abs(step) > 6) return [px,pz];
+      // A longer slide would mean a near-parallel crossing. 10 m takes 38964506, which crosses
+      // z 1100 at 26 degrees and needs 8.5 m: at 6 m both halves kept square ends, two holes.
+      if (!Number.isFinite(step) || Math.abs(step) > 10) return [px,pz];
       return across ? [e[0], pz-step*p.nx] : [px+step*p.nz, e[1]];
     }
     // A road deck that lands on the board, not on another deck or the board's edge,

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { cityRoadHeight } from '../city/road-height';
+import { auburnTransport } from '../city/sweet-auburn-transport';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -75,5 +76,28 @@ it('draws each surveyed way once where row 1 spans (ramp-decks.json) also reach 
       return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < 3;
     }));
     expect(on.length, `runs within 3 m of ${x},${z}`).toBe(1);
+  }
+});
+
+it('meets row 1 along the whole seam where 38964506 crosses z 1100 at 26 degrees', () => {
+  const build = (name: string) => {
+    const root = new URL(`../../../pipeline/prototypes/square-board/${name}/`, import.meta.url);
+    const json = (f: string) => JSON.parse(readFileSync(new URL(f, root), 'utf8'));
+    const city = name === 'south-band' ? southConnectorTransport(json('context.json')) : auburnTransport(json('context.json'));
+    const grid = new GroundGrid(json('ground.json'), Uint8Array.from(readFileSync(new URL('ground.i16', root))).buffer);
+    const floor = new GroundSurface(grid, 'high');
+    const built = createSurfaceTransport(city, grid, floor.sampleScene.bind(floor));
+    const decks = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.cls === 'motorway');
+    return { built, covered: (z: number) => Array.from({ length: 140 }, (_, i) => 20 + i / 2)
+      .filter(x => decks.some(r => built.deckAt(x, z, r) !== null)) };
+  };
+  const band = build('south-band'), row = build('summerhill-north');
+  try {
+    const north = new Set(band.covered(1099.9)), south = row.covered(1100.1);
+    // About 19 m of seam: each half ended square before, sharing none of it.
+    expect(south.filter(x => north.has(x)).length * .5).toBeGreaterThan(17);
+  } finally {
+    band.built.dispose();
+    row.built.dispose();
   }
 });
