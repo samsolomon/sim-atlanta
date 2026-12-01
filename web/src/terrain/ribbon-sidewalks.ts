@@ -25,6 +25,8 @@ const PARALLEL = Math.cos(15 * Math.PI / 180);
 const BEYOND_CENTRE_M = 1, BAND_MIN_M = 1.5;
 /** A band runs on past its sidewalk to the deck's end only if that end is this near (m). */
 const EXTEND_M = 30;
+/** A deck station this near a handed band end counts as on it (the run's line against the ribbon's). */
+const HAND_TOLERANCE_M = 0.25;
 /** Band widths are averaged over this many samples either side: the band widens without steps. */
 const SMOOTH = 3;
 
@@ -34,6 +36,9 @@ export interface RibbonWalk {
   walk: TransportRun;
   /** The band's width beyond the deck's edge at ribbon station s (m), or null where it doesn't run. */
   at(s: number): number | null;
+  /** Ends of the sidewalk where a footway bridge of its own walks off the deck: the band stops
+   * there. */
+  handsTo: P2[];
 }
 
 /**
@@ -45,6 +50,9 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
   drawn: (r: Ribbon, s: number) => boolean = () => true) {
   const byRibbon = new Map<Ribbon, RibbonWalk[]>();
   const absorbed = new Set<TransportRun>();
+  const footways = roads.filter(r => r.kind === 'bridge' && r.cls === 'footway' && r.pts.length > 1);
+  const joins: { band: RibbonWalk; end: P2; s: 0 | 1; by: TransportRun[] }[] = [];
+  const flags = new Map<RibbonWalk, boolean[]>();
   // Each deck's box, grown by its half width and the reach: only those meeting a sidewalk's box can
   // hold it (boot cost: every sample against every deck was ~8 ms at 1x downtown).
   const boxes = decks.map(r => { const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), g = half(r) + MAX_OUT_M + 1;
@@ -87,11 +95,13 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
     // The band runs on to the deck's end where that is near (it lands there, on grade or on the next
     // deck), not stopping over the trench, where it floated (Sam, #776); beyond the sidewalk it keeps
     // its end width. A deck end farther off: the band ends with the sidewalk (on its abutment), or a
-    // short sidewalk would draw along a whole long deck.
+    // short sidewalk would draw along a whole long deck. Where the walk leaves the deck on a footway
+    // bridge of its own (handsTo), the band ends there exactly.
     const toStart = s0 <= EXTEND_M, toEnd = first.ribbon.line.length - s1 <= EXTEND_M;
+    const hands = [false, false];
     const at = (s: number) => {
-      if (s <= s0) return toStart || s >= s0 - STEP_M ? smooth[0].w : null;
-      if (s >= s1) return toEnd || s <= s1 + STEP_M ? smooth[smooth.length - 1].w : null;
+      if (s <= s0) return hands[0] ? (s >= s0 - HAND_TOLERANCE_M ? smooth[0].w : null) : toStart || s >= s0 - STEP_M ? smooth[0].w : null;
+      if (s >= s1) return hands[1] ? (s <= s1 + HAND_TOLERANCE_M ? smooth[smooth.length - 1].w : null) : toEnd || s <= s1 + STEP_M ? smooth[smooth.length - 1].w : null;
       let i = 1;
       while (smooth[i].s < s) i++;
       const a = smooth[i - 1], b = smooth[i], f = (s - a.s) / (b.s - a.s || 1);
@@ -99,8 +109,20 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
     };
     absorbed.add(walk);
     const list = byRibbon.get(first.ribbon) ?? [];
-    list.push({ side: first.side, walk, at });
+    const band: RibbonWalk = { side: first.side, walk, at, handsTo: [] };
+    list.push(band);
     byRibbon.set(first.ribbon, list);
+    for (const end of [walk.pts[0], walk.pts[walk.pts.length - 1]] as P2[]) {
+      const by = footways.filter(o => o !== walk && [o.pts[0], o.pts[o.pts.length - 1]].some(q => Math.hypot(q[0] - end[0], q[1] - end[1]) < .05));
+      const s = alongOn(first.ribbon, end).s;
+      if (by.length) joins.push({ band, end, s: Math.abs(s - s0) < Math.abs(s - s1) ? 0 : 1, by });
+    }
+    flags.set(band, hands);
+  }
+  // A walk hands over only to a footway that isn't itself a band: two bands join end to end.
+  for (const j of joins) if (j.by.every(o => !absorbed.has(o))) {
+    flags.get(j.band)![j.s] = true;
+    j.band.handsTo.push(j.end);
   }
   return { byRibbon, absorbed };
 }

@@ -792,6 +792,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const attachedWalks = bridge && use === 'road' && !ribbon ? sidewalks.byRoad.get(owner) : undefined;
     const ownerStart = attachedWalks && owner !== run ? new Line(owner.pts).cum[Math.max(0, owner.pts.indexOf(run.pts[0]))] : 0;
     let mainDeck = false;
+    const goreS = ribbon && run.outerSharedTo ? alongOn(ribbon, run.outerSharedTo).s : null;
     // A ribbon deck's sidewalk bands (ribbon-sidewalks.ts), by ribbon station.
     const ribbonBands = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon) : undefined;
     const ribbonStation = new Map<number, number>();
@@ -849,6 +850,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (s>0 && s<line.length && Math.hypot(line.at(s).x-pt.x,line.at(s).z-pt.z)<1) { stations.push(s); dashOnly.delete(s); }
       }
       stations.sort((a,b)=>a-b);
+    }
+    // Where a ribbon band hands its walk to a footway bridge, a station exactly there.
+    const handsTo = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon)?.flatMap(w => w.handsTo) : undefined;
+    if (handsTo?.length) {
+      for (const p of handsTo) for (let i = 1; i < run.pts.length; i++) {
+        const [ax, az] = run.pts[i - 1], dx = run.pts[i][0] - ax, dz = run.pts[i][1] - az, l = Math.hypot(dx, dz);
+        const t = ((p[0] - ax) * dx + (p[1] - az) * dz) / (l * l || 1);
+        if (t <= 0 || t >= 1 || Math.abs((p[0] - ax) * dz - (p[1] - az) * dx) / (l || 1) > 12) continue;
+        stations.push(line.cum[i - 1] + t * l);
+      }
+      stations.sort((a, b) => a - b);
     }
     // A ramp mouth breaks the deck where its centre and edges cross the street deck, and eases
     // onto it over MOUTH_FADE_M.
@@ -1194,6 +1206,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
       if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
       if (mouth && onMouth(mouth, (a[0]+b[0])/2, (a[2]+b[2])/2)) { flushWall(side); return; }
+      // A ramp deck's outer edge is open up to its gore nose with the street deck beside it: one deck
+      // there, split by paint (Sam, Spring Techwood, 2026-12-01).
+      if (side === 1 && goreS !== null && alongOn(ribbon!, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s < goreS) { flushWall(side); return; }
       // A merging street deck's edge inside its mate is open: the two are one deck there (F2).
       if (mergeMates.has(run)) {
         const p = offsetFrom(a, otherA, .5), q = offsetFrom(b, otherB, .5);
@@ -1446,7 +1461,25 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // that deck: no block there, which stood as a pier under the sidewalk (Sam, Spring Techwood).
       const joinsDeck = (p: P2) => data!.roads.some(o => o !== owner && o.kind === 'bridge' && o.pts.length > 1 &&
         [o.pts[0], o.pts[o.pts.length - 1]].some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .05));
-      const openEnd = [capFirstS <= 1e-6 && joinsDeck(start), capLastS >= line.length - 1e-6 && joinsDeck(end)];
+      // Nor where the walk leaves the band on a footway bridge of its own (ribbon-sidewalks.ts).
+      const hands = (section: number[][] | null) => !!section && !!handsTo?.some(p => segDist(p[0], p[1], [section[0][0], section[0][2]], [section[1][0], section[1][2]]) < 1.5);
+      const openEnd = [capFirstS <= 1e-6 && joinsDeck(start) || hands(firstSection),
+        capLastS >= line.length - 1e-6 && joinsDeck(end) || hands(lastSection)];
+      // A rail across a handed band end, from the deck's edge to the walk's near edge.
+      if (capEnds) for (const [end, next] of [[firstSection, secondSection], [lastSection, beforeLast]] as const) {
+        if (!end || !next || !hands(end)) continue;
+        const p = handsTo!.find(q => segDist(q[0], q[1], [end[0][0], end[0][2]], [end[1][0], end[1][2]]) < 1.5)!;
+        const far = (i: number) => Math.hypot(end[i][0] - p[0], end[i][2] - p[1]);
+        const inner = far(0) > far(1) ? 0 : 1, a = end[inner], b = end[1 - inner];
+        const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+        const along = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[2]) * (b[2] - a[2])) / span;
+        const f = (along - roadWidth({ cls: 'footway' }) / 2) / span;
+        if (f * span < .3) continue;
+        const mix = (u: number[], v: number[]) => u.map((x, i) => x + (v[i] - x) * Math.min(1, f));
+        flushWall(0);
+        wallRuns[0] = { pts: [a, mix(a, b)], others: [next[inner], mix(next[inner], next[1 - inner])] };
+        flushWall(0);
+      }
       if (capEnds) for (const [k, [end, next]] of ([[firstSection, secondSection], [lastSection, beforeLast]] as const).entries()) {
         if (!end || !next || openEnd[k]) continue;
         const [a, b] = end, ga = terrainGround(a[0], a[2]), gb = terrainGround(b[0], b[2]);
