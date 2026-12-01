@@ -3,6 +3,25 @@
 Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordinator: the Air city-view Claude. Worktree: `road-kit-bridges`. This replaces `studio-connector-repairs.md` for the road kit.
 
 
+## CURRENT STATE (2026-12-01, road-kit on Sonnet)
+
+Read this section first. The 22:20 section below is the one this session started from.
+
+- **#784** merged (release 26). The coordinator agreed the mitre widen is a later PR with a still per node.
+- **Row 1 B** is on `samsolomon/i20-row1-decks`, stacked on streaming's #786 (`e157939df`). Retarget the PR to main after #786 merges.
+  - Fulton's three ramp mouths (`rampMouthCuts`, `?nomouth` in dev); 39160321's span; Capitol's 3 + 3 lanes and approach taper; Cherokee's south-east landing; 38964506 across z 1100 (`STEEP_SEAMS`: one grade, one plane within 10 m of the node), which is also the coordinator's "jog" at cam 41.8,1100; #784's lint exception.
+- **Checks** (before = #786's head): road lint on today's boards passes both tiers, only south-band moves (open edge 161 to 156 m). Row 1 lint: open edge 121 to 106 m, stacked walk 90 to 0 m², stacked road 331 to 455 m² (ramps now 4 cm under Fulton, as planned, plus the seam row). Ground audit (High; the Low tier hangs headless): no named layer changes. 53-camera compare: Capitol and the seam, and single aliasing pixels elsewhere (at most 0.011%). 13 close stills and 74 stills in `docs/log/ui/road-kit/i20-row1/b/`.
+- **Not done / open:**
+  - **Row 1 is not at zero on the lint**, before or after. **Gores are unpainted** (12 missing on row 1 both sides): the gores and tapers step is still to build.
+  - Perf A/B done (2026-12-01, `be906546a` against `e157939df`): `test:perf` passes both sides, today's boards unchanged in geometry (±0.1 MB), calls, programs and textures; low-r16 longest task 363 to 394 ms (one run each, ceiling 500). Row 1 mounted at Low, three runs each: geometry 159.1 to 159.4 MB, +1,370 triangles, calls, programs, textures and ready unchanged.
+  - Codex: a third round (coordinator's) covered the seam rework, mouth cleanups, lint exception and narrowed drop: three findings, all fixed in `be906546a`; that fix commit itself is unreviewed.
+  - Row 1 lint, ground audit and the 74 sheets ran before the last three mouth-only changes (band edge, narrower drop, per-edge faces); the narrowed drop has its own stills.
+  - A 0.3 m kink in the upper edge of 38964506 at the seam; a thin deck-edge line across each mouth close in.
+  - At-grade I-20 at the seam: untouched; streaming's 8 m blend reads as a smear close in.
+- **Coordinator, 2026-12-01:** merge #789 behind `?stream=1` after #786, then build gores and tapers; before the merge request, a perf A/B and one more Codex round. Fulton's sidewalk drop is narrowed to the slab plus a 1.5 m kerb return (done; it was the 24 m mapped crossing). Today's board changes accepted. On today's board 38964506's south-band half now ends in a long point along z 1100.
+- Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
+- Lock-window scripts live in this session's scratchpad `tools/` (`winA/B2/C.sh`, `road-lint-row1.mjs`, `ground-audit-row1.mjs`); camera lists in `docs/log/ui/road-kit/i20-row1/cameras/`.
+
 ## CURRENT STATE: handoff to the next session (2026-11-30, 22:20 EST)
 
 Read this section first. Older sections below are history. The coordinator relaunches this worktree on Sonnet.
