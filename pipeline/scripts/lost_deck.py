@@ -25,6 +25,14 @@ B = ROOT / 'web/public/data/scene/downtown'
 OUT = ROOT / 'data/raw/lost-deck'
 FIXTURE = Path(os.environ.get('LOST_DECK_FIXTURE', ROOT / 'web/src/city/fixtures/lost-deck-downtown.json'))
 MAXD = 12  # EPT depth: about 1 point per 0.5 m2 over the board
+# The deck's stadium side, north of Andrew Young (x0, x1, z0, z1). Bounded by hand: here the edge is
+# one wall wherever it stands over 6 m, and the ground grid agrees with it (Sam, 2026-11-30: ragged
+# creases; five walls with scan holes and marginal nodes between them, and the 5 m staircase of
+# raised nodes zig-zagging across the line).
+STADIUM_EDGE = (-800, -700, -516, -300)
+# Behind such a wall the grid is deck out to SNAP_M; in front of it the raised nodes go out to
+# SNAP_M, and the banks filled into its gaps out to BANK_M (the widest bank is 30 m).
+SNAP_M, BANK_M = 7.5, 35
 
 
 def grid():
@@ -127,7 +135,57 @@ def simplify(pts, tol):
             keep[a + 1 + k] = True; stack += [(a, a + 1 + k), (a + 1 + k, b)]
     return keep
 
-def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
+def follow_foot(arr, keep, tol=0.8):
+    """More vertices along each straight run wherever its foot leaves a straight line by `tol`
+    metres (the ground in front steps down 5 m along one 45 m piece), set on the run's own line so
+    the wall stays straight in plan. Moves those rows of `arr` onto the line; returns the kept mask."""
+    keep = keep.copy(); idx = np.flatnonzero(keep)
+    for a, c in zip(idx[:-1], idx[1:]):
+        if c <= a + 1: continue
+        p, d = arr[a, :2].copy(), arr[c, :2] - arr[a, :2]; l = np.hypot(*d) or 1
+        along = np.clip((arr[a:c + 1, :2] - p) @ d / (l * l), 0, 1)
+        extra = simplify(np.stack([along * l, arr[a:c + 1, 3]], 1), tol)
+        for k in np.flatnonzero(extra[1:-1]) + 1:
+            keep[a + k] = True; arr[a + k, :2] = p + d * along[k]
+    return keep
+
+
+def in_box(box, x, z):
+    return box[0] <= x <= box[1] and box[2] <= z <= box[3]
+
+
+def snap_to_walls(val, deck, dem, walls, X, Z, box):
+    """The grid made to agree with the walls in `box`: nodes behind one stand at its top, nodes in
+    front are the DEM again. Nodes beyond a run's ends keep what they had."""
+    val = val.copy()
+    runs = [w for w in walls if any(in_box(box, v[0], v[1]) for v in w)]
+    segs = [(w, k) for w in runs for k in range(1, len(w))]
+    if not segs: return val
+    near = (X >= box[0] - BANK_M) & (X <= box[1] + SNAP_M) & (Z >= box[2]) & (Z <= box[3])
+    for i, j in zip(*np.nonzero(near)):
+        x, z = X[i, j], Z[i, j]; best = None
+        for w, k in segs:
+            a, c = w[k - 1], w[k]
+            dx, dz = c[0] - a[0], c[1] - a[1]; l2 = dx * dx + dz * dz or 1
+            raw = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = min(1.0, max(0.0, raw))
+            d = math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
+            if best is None or d < best[0]:
+                end = (k == 1 and raw < 0) or (k == len(w) - 1 and raw > 1)
+                # The segment's own normal, turned toward its low side.
+                nx, nz = -dz / math.sqrt(l2), dx / math.sqrt(l2)
+                if nx * (a[4] + c[4]) + nz * (a[5] + c[5]) < 0: nx, nz = -nx, -nz
+                front = (x - a[0] - dx * t) * nx + (z - a[1] - dz * t) * nz > 0
+                best = (d, end, front, a[2] + (c[2] - a[2]) * t)
+        d, end, front, top = best
+        if end: continue
+        if front:
+            if d <= SNAP_M or (d <= BANK_M and not deck[i, j]): val[i, j] = np.nan
+        elif d <= SNAP_M and not (deck[i, j] and np.isfinite(val[i, j])):
+            val[i, j] = max(top, dem[i, j])
+    return val
+
+
+def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False, force=lambda x, z: False):
     """Wall lines along the deck's edge where the ground beside it is sheer: the deck outline as a
     smooth contour (no 5 m staircase), cut into runs where its low side is sheer, every 2 m, with the
     deck height (top), the ground at the foot and the unit normal toward the low side.
@@ -156,6 +214,7 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
                 for k in (2, 3):  # light smoothing of the heights along the run
                     arr[:, k] = np.convolve(np.pad(arr[:, k], 2, mode='edge'), np.ones(5) / 5, 'valid')
                 keep = simplify(arr[:, :2], 1.5)  # few, long straight runs (calm at overview distance)
+                if any(force(*v[:2]) for v in arr): keep = follow_foot(arr, keep)
                 kept = arr[keep]
                 # A corner is mitred shut in one run (splitting it left a wedge of ground standing in the
                 # corner); only a hairpin (a turn over 120 degrees, round a narrow finger) splits it.
@@ -177,10 +236,11 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False):
             x, z = pts[k]
             lo = (nx, nz) if bil(field, x + nx * 2.5, z + nz * 2.5) < bil(field, x - nx * 2.5, z - nz * 2.5) else (-nx, -nz)
             i, j = node(x + lo[0] * 2.5, z + lo[1] * 2.5)
-            if not sheer[i, j] or skip(x, z): flush(); continue
             hi_i, hi_j = node(x - lo[0] * 2.5, z - lo[1] * 2.5)
             top = deckv[hi_i, hi_j] if np.isfinite(deckv[hi_i, hi_j]) else val[di[i, j], dj[i, j]]
             foot = bil(dem, x + lo[0] * 3, z + lo[1] * 3)
+            # `force`: a wall wherever the drop is over 6 m, whatever the lidar says beside it.
+            if skip(x, z) or not (sheer[i, j] or (force(x, z) and top - foot > 6)): flush(); continue
             run.append([x, z, top, foot, lo[0], lo[1]])
         flush()
     return out
@@ -300,8 +360,13 @@ def fixture():
         print('capped under bridges', len(caps))
     # Walls are traced from the final heights, after the caps: a wall beside a bridge stood to the
     # uncapped deck, metres above the capped ground it retained.
-    walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal)
+    walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal,force=lambda x,z: in_box(STADIUM_EDGE,x,z))
     print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
+    val=snap_to_walls(val,deck,dem,walls,X,Z,STADIUM_EDGE)
+    if caps_path.exists():
+        for r, c, y in caps:
+            if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
+    apply=np.isfinite(val)
     # Never lower the drawn ground.
     val=np.where(apply,np.maximum(val,dem),np.nan)
     rows=[]
@@ -311,7 +376,7 @@ def fixture():
         # runs of consecutive columns
         for run in np.split(cols,np.flatnonzero(np.diff(cols)>1)+1):
             rows.append([int(i),int(run[0]),[int(round((val[i,c]+Z0)*10)) for c in run]])
-    out={'version':1,'board':'downtown','gridSha256':m['sha256'],'stepM':5,'walls':walls,
+    out={'version':1,'board':'downtown','gridSha256':m['sha256'],'stepM':5,'walls':walls,'snapped':list(STADIUM_EDGE),
          'source':'USGS 3DEP GA_Statewide_B2_2018 EPT, classes 2/6/17, 25th percentile per 5 m node (pipeline/scripts/lost_deck.py)',
          'units':'NAVD88 decimetres, absolute','rows':rows}
     p=FIXTURE

@@ -14,7 +14,9 @@ import fixture from '../city/fixtures/lost-deck-downtown.json';
 
 /** A wall vertex: x, z, deck top and ground at the foot (scene y), and the unit normal to the low side. */
 type WallVertex = [number, number, number, number, number, number];
-type Deck = { version: 1; board: string; gridSha256: string; stepM: number; rows: [number, number, number[]][]; walls?: WallVertex[][] };
+type Deck = { version: 1; board: string; gridSha256: string; stepM: number; rows: [number, number, number[]][]; walls?: WallVertex[][];
+  /** x0, x1, z0, z1 where the grid was made to agree with the walls (lost_deck.py snap_to_walls). */
+  snapped?: number[] };
 const DECK = fixture as unknown as Deck;
 
 /** Raise the lost-deck nodes in place (absolute NAVD88 dm, like the grid). Returns the bytes. */
@@ -285,6 +287,10 @@ const WALL_BAND_M = 5;
 const SEAM_M = 0.02;
 /** Each wall band is flat out to this, then blends back to the ground. */
 const BAND_IN_M = 2;
+/** Where the grid agrees with the walls, the bands are flat past a 5 m cell's diagonal (7.1 m): a
+ * cell the wall crosses has nodes on both sides, and a blend nearer than that drew its slope as a
+ * pit behind the coping and a tooth at the foot, every 5 m along a diagonal wall. */
+const SNAPPED_IN_M = 7.5, SNAPPED_BAND_M = 10;
 
 /**
  * Retaining walls along the deck's edge (Sam, 2026-11-29): where the lidar shows a sheer edge with
@@ -316,6 +322,9 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
     for (let i = 1; i < n; i++) {
       const [ax, az, at, af] = run[i - 1], [bx, bz, bt, bf] = run[i];
       if (Math.max(at, bt) - Math.min(af, bf) < 1) continue;
+      const [x0, x1, z0, z1] = deck.snapped ?? [], mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      const wide = mx >= x0 && mx <= x1 && mz >= z0 && mz <= z1;
+      const inM = wide ? SNAPPED_IN_M : BAND_IN_M, bandM = wide ? SNAPPED_BAND_M : WALL_BAND_M;
       // Heights run straight along the piece, so neighbours meet at the same height.
       const along = (x: number, z: number) => {
         const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
@@ -324,19 +333,19 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
       // The deck side starts SEAM_M inside the wall line: a vertex the two bands shared took the lower
       // floor, so the deck's first 5 m cell sloped down to the foot (a saw-tooth seam). Apart, the
       // step is a vertical face inside the wall's thickness, behind its face.
-      const high: [number, number][] = [off(i - 1, -SEAM_M), off(i, -SEAM_M), off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
-      const low: [number, number][] = [[ax, az], off(i - 1, WALL_BAND_M), off(i, WALL_BAND_M), [bx, bz]];
+      const high: [number, number][] = [off(i - 1, -SEAM_M), off(i, -SEAM_M), off(i, -bandM), off(i - 1, -bandM)];
+      const low: [number, number][] = [[ax, az], off(i - 1, bandM), off(i, bandM), [bx, bz]];
       if (ringNear(high, decks) || ringNear(low, decks)) continue;
-      // Each band is a flat ring out to BAND_IN_M and a blend ring beyond (a vertex row between).
-      const highIn: [number, number][] = [off(i - 1, -SEAM_M), off(i, -SEAM_M), off(i, -BAND_IN_M), off(i - 1, -BAND_IN_M)];
-      const highOut: [number, number][] = [off(i - 1, -BAND_IN_M), off(i, -BAND_IN_M), off(i, -WALL_BAND_M), off(i - 1, -WALL_BAND_M)];
-      const lowIn: [number, number][] = [[ax, az], off(i - 1, BAND_IN_M), off(i, BAND_IN_M), [bx, bz]];
-      const lowOut: [number, number][] = [off(i - 1, BAND_IN_M), off(i - 1, WALL_BAND_M), off(i, WALL_BAND_M), off(i, BAND_IN_M)];
+      // Each band is a flat ring out to inM and a blend ring beyond (a vertex row between).
+      const highIn: [number, number][] = [off(i - 1, -SEAM_M), off(i, -SEAM_M), off(i, -inM), off(i - 1, -inM)];
+      const highOut: [number, number][] = [off(i - 1, -inM), off(i, -inM), off(i, -bandM), off(i - 1, -bandM)];
+      const lowIn: [number, number][] = [[ax, az], off(i - 1, inM), off(i, inM), [bx, bz]];
+      const lowOut: [number, number][] = [off(i - 1, inM), off(i - 1, bandM), off(i, bandM), off(i, inM)];
       // Distance from the wall line, along the piece's own normal.
       const [snx, snz] = segN[i - 1];
       const from = (x: number, z: number) => Math.abs((x - ax) * snx + (z - az) * snz);
       const topAt = (x: number, z: number) => at + (bt - at) * along(x, z), footAt = (x: number, z: number) => af + (bf - af) * along(x, z) - 0.05;
-      const out = (x: number, z: number) => blend(from(x, z) - BAND_IN_M, WALL_BAND_M - BAND_IN_M, 0);
+      const out = (x: number, z: number) => blend(from(x, z) - inM, bandM - inM, 0);
       yields.push({ grade: true, ring: highIn, floor: topAt });
       yields.push({ grade: true, ring: highOut, floor: (x, z, orig) => toward(topAt(x, z), orig, out(x, z)) });
       yields.push({ ring: lowIn, floor: footAt });

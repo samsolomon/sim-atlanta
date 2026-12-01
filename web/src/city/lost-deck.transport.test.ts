@@ -8,6 +8,7 @@ import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
 import { prepareEastCut } from './east-cut';
 import { withoutTram } from './streetcar';
+import fixture from './fixtures/lost-deck-downtown.json';
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'scene.json', 'ground.json', 'ground.i16', '../../ga/routes.json'].every(f => existsSync(resolve(dir, f)));
@@ -106,4 +107,41 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     expect(ramps).toEqual([]);
   }, 180_000);
+
+  // Sam's stadium-side creases (2026-11-30): five short walls with gaps between them, and the 5 m
+  // staircase of raised nodes zig-zagging across the line, drew a ragged edge, teeth along each
+  // coping and a column of ground at the service way. The edge is one wall, and the ground agrees.
+  it.skipIf(!staged)('keeps the stadium side one clean wall', () => {
+    const ctx: object = new Proxy({}, { get: () => () => ctx });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), m = json('ground.json');
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const edge = lostDeckWalls(m, undefined, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]));
+    const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: edge.yields });
+    const runs = (fixture.walls as number[][][]).filter(run => run.some(([x, z]) => x > -800 && x < -700 && z > -516 && z < -300));
+    const drawn = edge.walls.filter(w => w.a[0] > -800 && w.a[0] < -700);
+    const gaps: number[] = [];
+    for (let z = -306; z >= -512; z -= 1) {
+      if (!drawn.some(w => (w.a[1] - z) * (w.b[1] - z) <= 0)) gaps.push(z);
+    }
+    expect(gaps, 'z with no wall').toEqual([]);
+    const bad: string[] = [];
+    for (const run of runs) for (let i = 1; i < run.length; i++) {
+      const [ax, az, at, af, anx, anz] = run[i - 1], [bx, bz, bt, bf, bnx, bnz] = run[i];
+      const len = Math.hypot(bx - ax, bz - az);
+      let nx = -(bz - az) / len, nz = (bx - ax) / len;
+      if (nx * (anx + bnx) + nz * (anz + bnz) < 0) { nx = -nx; nz = -nz; }
+      // Clear of the corners, where the neighbouring piece's side takes over.
+      for (let s = 3; s <= len - 3; s += 1) {
+        const t = s / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t, top = at + (bt - at) * t, foot = af + (bf - af) * t;
+        for (let d = 0.5; d <= 8; d += 0.5) {
+          const high = area.groundAt(x - nx * d, z - nz * d), low = area.groundAt(x + nx * d, z + nz * d);
+          if (high !== null && high < top - 0.8) bad.push(`pit behind ${x.toFixed(0)},${z.toFixed(0)} d${d} ${(high - top).toFixed(1)}`);
+          if (low !== null && low > foot + 2) bad.push(`tooth in front ${x.toFixed(0)},${z.toFixed(0)} d${d} +${(low - foot).toFixed(1)}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  }, 60_000);
 });
