@@ -36,7 +36,7 @@ import { eastBounds, northBounds } from '../city/board-footprint';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
-import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, terrainOpenings } from '../terrain/model';
+import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
 import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
@@ -153,7 +153,7 @@ export function disconnect(mounted: Map<Board, Area>, id: Board) {
   const area = mounted.get(id);
   if (!area) return;
   // A row mounts on its first neighbour (addSection), so a dependant unmounts first.
-  const dependant = [...mounted.keys()].find(d => (midtownRows as Board[]).includes(d) && neighbors[d][0] === id);
+  const dependant = [...mounted.keys()].find(d => [...midtownRows, ...southRows].some(row => row === d) && neighbors[d][0] === id);
   if (dependant) throw Error(`${id} has ${dependant} mounted on it; unmount ${dependant} first`);
   mounted.delete(id);
   neighbors[id].forEach((other, i) => {
@@ -229,6 +229,21 @@ async function readBake(path: string, id: string, quality: TerrainQuality, grid:
   return baked;
 }
 
+/**
+ * A building the seam clips in two stands on one floor. The south row's half takes the mounted half's
+ * floor, because a footing fitted to each half alone steps the roof (3 m on osm:way:271168933).
+ * The mounted half is already on screen, so it never moves.
+ */
+export function seamFoundations<T extends TerrainCity>(city: T, parent: TrafficArea): T {
+  const published = new Map(parent.connectorBoard.city.buildings.map(b => [b.id.split('/')[0], b]));
+  return { ...city, buildings: city.buildings.map(building => {
+    const other = published.get(building.id.split('/')[0]);
+    if (!other) return building;
+    const floorY = other.floorY ?? foundation(other.rings, parent.groundAt, parent.grid.manifest.stepM / 2);
+    return floorY === null ? building : { ...building, floorY };
+  }) };
+}
+
 /** Work a page adds to a row's build, as its last steps before the row connects to the board. */
 export type PrepareRow = (id: Board, area: TrafficArea) => Build<void> | undefined;
 
@@ -267,7 +282,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
-      const city = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
+      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
+      const city = isSouthRow(id) ? seamFoundations(mapped, mounted.get(neighbors[id][0]) as TrafficArea) : mapped;
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
