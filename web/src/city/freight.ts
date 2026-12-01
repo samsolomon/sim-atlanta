@@ -21,7 +21,8 @@ export const DOWNTOWN_SLOT_MS = 15 * 60 * 1000;
 export const DOWNTOWN_ENTRY_MS = ENTRY_MS;
 const MIN_SECTION_M = 12;
 
-function visibleSections(runs: FreightTreadPoint[][]) {
+/** The tread runs CityFreight draws a train on: runs joined where they meet on the chainage and in space. */
+export function visibleSections(runs: FreightTreadPoint[][]) {
   const oriented = runs.filter(run => run.length >= 2).map(run =>
     run[0].s < run[run.length - 1].s ? run : [...run].reverse()).sort((a, b) => a[0].s - b[0].s);
   const sections: FreightTreadPoint[][] = [];

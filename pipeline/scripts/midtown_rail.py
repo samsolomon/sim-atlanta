@@ -1,4 +1,7 @@
-"""Bake visible OSM track outside the hand-built Brookwood alignment into the web bundle."""
+"""Bake visible OSM track outside the hand-built Brookwood alignment into the web bundle.
+
+Also bakes the square board's north band (z -1700 to -1300), whose patch carries no rail of its
+own: standard gauge only there, because that row's MARTA is drawn by the North Line guideway."""
 import gzip
 import json
 from pathlib import Path
@@ -18,8 +21,9 @@ station_tracks = {
 }
 owned = {way: sorted([brookwood[key][0][0], brookwood[key][-1][0]])
          for key, ways in station_tracks.items() for way in ways}
-rows = {}
-for row in MIDTOWN_ROWS:
+# Rows other scripts own (r16) are kept as they are.
+rows = json.loads((fixtures / "midtown-rail.json").read_text())
+for row in [*MIDTOWN_ROWS, "north-band"]:
     with gzip.open(pack / "source" / (row + ".json.gz")) as source:
         elements = json.load(source)["elements"]
     nodes = {e["id"]: project(e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
@@ -29,6 +33,8 @@ for row in MIDTOWN_ROWS:
         tags = way.get("tags", {})
         kind = tags.get("railway")
         if way["type"] != "way" or kind not in ("subway", "rail") or tags.get("tunnel", "no") != "no":
+            continue
+        if row == "north-band" and kind != "rail":
             continue
         clips = [bounds]
         if way["id"] in owned:

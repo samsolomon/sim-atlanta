@@ -3,6 +3,7 @@ import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
+import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
@@ -50,7 +51,7 @@ import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
-import { World, type Alignment, type VData } from '../vignette/world';
+import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { inConnectorLanes } from '../terrain/connector-paint';
@@ -65,6 +66,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
+import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -335,8 +337,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
-      groundBytes = bytes;
-      grid = new GroundGrid(spec, bytes);
+      // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
+      groundBytes = lostDeckGround(spec, bytes);
+      grid = new GroundGrid(spec, groundBytes);
+      // No at-grade road drapes down one of its retaining walls.
+      if (lostDeckApplies(spec)) {
+        vd.roads = clipAtWalls(vd.roads);
+        vd.terrainTransport!.roads = [...vd.terrainTransport!.roads.filter(r => r.kind !== 'ground'), ...clipAtWalls(vd.terrainTransport!.roads.filter(r => r.kind === 'ground'))];
+      }
     } catch {
       options.signal?.throwIfAborted();
       // Older or partially refreshed caches can still render the legacy profiles.
@@ -490,6 +498,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let downtownPlinth: THREE.Mesh | undefined;
   const eastController = new AbortController();
   let transport: ReturnType<typeof createSurfaceTransport> | undefined;
+  let coveredStats: ReturnType<typeof drawCoveredSpans> | undefined;
+  let cutWalls: ReturnType<typeof deckCutWalls> = { yields: [], walls: [] };
+  /** Covered-span lids and portals, for the hidden-vehicles ghosts (covered-span.ts). */
+  let coveredSpans: ReturnType<typeof coveredSpanData> = [];
   let streetcarDowntown: ReturnType<typeof buildStreetcarTrack> | undefined;
   // Street surface under the streetcar, per board, for its track and its cars.
   const streetcarSurface: { bounds: { minX: number; maxX: number; minZ: number; maxZ: number }; height: (x: number, z: number) => number | null }[] = [];
@@ -799,11 +811,27 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
         const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
+        // Covered spans (covered-span.ts): portal recess slots.
+        const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
+        // Recess depths first: the aprons and the fill behind each headwall read them.
+        fitRecesses(spanPlans, vd.buildings);
+        // Rail cuts through the raised precinct get straight walls (terrain/lost-deck.ts).
+        const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
+        // No wall yield may raise or cut the ground under a bridge.
+        const runs = [...(vd.terrainTransport?.roads ?? []), ...(vd.terrainTransport?.rail ?? [])];
+        const decks = nearDecks(runs);
+        // The deck's retaining walls where its edge is sheer (terrain/lost-deck.ts), drawn like the cut walls.
+        const edgeWalls = lostDeckWalls(ground.manifest, undefined, decks);
+        // Footbridges over the plaza at an NS mouth don't stop its cut wall short of the headwall.
+        const mouth = nearNsMouth(spanPlans);
+        cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
+          (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)), 6.5, 4, nearDecks(runs, 9, (x, z) => !mouth(x, z)));
+        cutWalls = joinWalls(cutWalls, edgeWalls);
         // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape;
         // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
         // here rather than taken from the cut patch.
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : [])], deferFarBoxes: true });
+        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;
@@ -926,7 +954,28 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         terrain!.addFar(farBoxesDowntown, farRoots);
       });
       await build('sidewalks and trails', () => { travellers = cityTravellers(vd, terrain!.groundAt, low); });
-      await build('streets and freight', () => { transport = createSurfaceTransport(withoutTram(americasMart?.surfaceData(drawn) ?? drawn), ground, terrain!.groundAt, cut); terrain!.carve(transport.cutting); terrain!.groundSurface.endBake(); });
+      await build('streets and freight', () => {
+        // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
+        const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
+        const plans = coveredPlans(mouthHeight(ground, terrain!.groundAt, cut), surface.terrainTransport?.rail);
+        fitRecesses(plans, vd.buildings);
+        const withCovered = withCoveredRail(surface, plans);
+        const covers = buildingCover(vd.buildings);
+        transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
+          b => {
+            coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low);
+            // Both faces: a wall is seen from the cut and, over its coping, from the deck.
+            for (const w of cutWalls.walls) {
+              const [p, q, r, t] = [[w.a[0], w.bed[0], w.a[1]], [w.b[0], w.bed[1], w.b[1]], [w.b[0], w.top[1], w.b[1]], [w.a[0], w.top[0], w.a[1]]];
+              b.quad(p, q, r, t, PAL.concreteDark);
+              b.quad(p, t, r, q, PAL.concreteDark);
+            }
+          });
+        coveredSpans = coveredSpanData(plans);
+        if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
+        terrain!.carve(transport.cutting);
+        terrain!.groundSurface.endBake();
+      });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;
       await build('board', () => { world.setOpenCuts(marta); world.buildBoard(); });
