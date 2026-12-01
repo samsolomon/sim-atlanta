@@ -200,17 +200,22 @@ export class CityFreight {
     return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
   }
   /**
-   * Where follow should aim while the passage is wholly under a cover: the end nearer a portal (the
-   * tail just gone in, or the lead about to come out), so the aim moves on from the car it last framed
-   * rather than jumping a train's length. False off the mapped track.
+   * Where follow should aim while the passage is wholly under a cover: from the tail, as it goes in, to
+   * the lead, as it comes out, in step with the room left behind and ahead. The drawn follow ends on the
+   * last car in and starts on the first car out (vehicle-follow.ts), so the aim never jumps (a jump over
+   * 8 m moves the camera in one frame). False off the mapped track.
    */
   leadAt(clockMs: number, target: THREE.Vector3) {
-    const { units } = this.at(clockMs);
+    const { units, dir } = this.at(clockMs);
     if (!units.length) return false;
-    const ends = [units[0], units[units.length - 1]];
-    const portal = (s: number) => Math.min(...this.gaps.filter(g => s >= g.s0 && s <= g.s1).flatMap(g => [s - g.s0, g.s1 - s]), Infinity);
-    const near = ends[0] === ends[1] || portal(ends[0].center) <= portal(ends[1].center) ? ends[0] : ends[1];
-    return this.treadAt(near.center, target);
+    const lead = units[0], tail = units[units.length - 1];
+    const g = this.gaps.find(g => [lead, tail].every(u => u.center >= g.s0 && u.center <= g.s1));
+    if (!g) return this.treadAt(lead.center, target) || this.treadAt(tail.center, target);
+    const rear = tail.center - dir * tail.length / 2, front = lead.center + dir * lead.length / 2;
+    const behind = Math.max(0, (rear - (dir === 1 ? g.s0 : g.s1)) * dir);
+    const ahead = Math.max(0, ((dir === 1 ? g.s1 : g.s0) - front) * dir);
+    const u = behind + ahead > 0 ? behind / (behind + ahead) : 0.5;
+    return this.treadAt(tail.center + (lead.center - tail.center) * u, target);
   }
 
   /** The hidden stretches between drawn sections (tunnel, lid), chainage and end positions. */

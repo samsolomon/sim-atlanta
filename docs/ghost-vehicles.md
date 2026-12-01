@@ -161,14 +161,14 @@ ghosts, in rust, using the same ink look as #737. Unselected, nothing draws.
 - **Codes:** 24 and 25 on alternate cars, so the ink outlines every break (seen along the track, a box's end face
   covers a plain coupler gap). Translucent fill: 0.45 by day, 0.5 at night.
 - **Whole route:** every cover on the route shows its track, portal to portal, wherever the train is (Sam,
-  2026-11-29, as for MARTA routes). Rust dashes (code 28, above the cars' codes, so a car wins over the track
-  beneath it), built once.
+  2026-11-29, as for MARTA routes). Dashes in code 28 (above the cars' codes, so a car wins over the track
+  beneath it): rust by day, cream at night like the MARTA route dashes. Built once.
 - **Proxy boxes** (final), 1.6 m short of each car: one batch. With the dashes (freight's own clip set, so their
   own batch) a selected freight train costs +2 calls at most. `?freightghost=real` (dev or ?perf) draws each
   kind's own shape (a batch per kind; wells keep the box, since their load can't ride a ghost batch). `off`
   draws none.
 - **Truth:** freight stays `illustrative` on its card, including while it is wholly under a cover (follow keeps
-  it, aiming at the end nearer a portal). A ghost adds no claim.
+  it, sliding the aim from the tail going in to the lead coming out). A ghost adds no claim.
 - **The NS span** under Georgia International Plaza carries no illustrative freight, so it has no ghosts.
 
 Not in 3b (coordinator, 2026-11-28):
