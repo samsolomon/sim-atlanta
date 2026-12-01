@@ -156,7 +156,8 @@ export class SquareMosaic {
   /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
   holds(id: Board) {
     const b = bounds[id];
-    if (this.fullBoard && (id !== 'r16' || this.fullNorth)) return true;
+    // South rows are not part of the full board (they stay white on it), so asking for it doesn't hold them.
+    if (this.fullBoard && !isSouthRow(id) && (id !== 'r16' || this.fullNorth)) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     const s = this.seeking;

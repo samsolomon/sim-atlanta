@@ -94,3 +94,12 @@ it('counts a south row as on the board, and holds a follow into it, only when it
     }
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('does not hold a south row for the full board, which never includes it', () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true);
+  mosaic.requestFullBoard(false);
+  expect(mosaic.holds('south-band')).toBe(true);
+  expect(mosaic.holds('summerhill-north')).toBe(false);
+  mosaic.seek({ x: 400, z: 1300 });
+  expect(mosaic.holds('summerhill-north')).toBe(true);
+});

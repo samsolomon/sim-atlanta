@@ -47,7 +47,9 @@ Road-kit stacks on it for their row 1 stills (samsolomon/i20-row1-decks).
    open, `disconnect` and dispose, then check the south band's join-2 wall shows again.
 3. `pnpm review` with `REVIEW_CODEX_MODEL=gpt-6.2-sol REVIEW_CODEX_EFFORT=medium`, two rounds
    at most, then open the PR. Hand the merge go to merge-batches; never `gh pr merge` yourself.
-   Say in the PR: rebuild only, and nothing changes without `?stream=1`.
+   Say in the PR: needs `pnpm data` (or `node scripts/stage-square-board.mjs` on a checkout whose
+   `web/public/data` predates row 1's staging, #779), a rebuild and a redeploy; nothing changes
+   without `?stream=1`.
 
 ### B. `samsolomon/streaming-4-manifest` (head ae3bb95f1). Stale base (the old pre-merge 1b branch)
 

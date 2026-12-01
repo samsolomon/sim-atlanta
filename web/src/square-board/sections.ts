@@ -33,6 +33,7 @@ import { northConnectorGround, northConnectorTransport } from './connector-groun
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import { southConnectorTransport } from './south-connector-decks';
 import { eastBounds, northBounds } from '../city/board-footprint';
+import { houseSliver } from '../city/residential';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -230,17 +231,19 @@ async function readBake(path: string, id: string, quality: TerrainQuality, grid:
 }
 
 /**
- * A building the seam clips in two stands on one floor. The south row's half takes the mounted half's
- * floor, because a footing fitted to each half alone steps the roof (3 m on osm:way:271168933).
- * The mounted half is already on screen, so it never moves.
+ * A building the seam clips in two reads as one. The south row's half takes the mounted half's floor,
+ * because a footing fitted to each half alone steps the roof (3 m on osm:way:271168933). A house's
+ * sliver too small to roof is left out when the mounted half is roofed: it would stand as a flat 8 m
+ * box against the pitched roof. The mounted half is already on screen, so it never changes.
  */
-export function seamFoundations<T extends TerrainCity>(city: T, parent: TrafficArea): T {
+export function seamBuildings<T extends TerrainCity>(city: T, parent: TrafficArea): T {
   const published = new Map(parent.connectorBoard.city.buildings.map(b => [b.id.split('/')[0], b]));
-  return { ...city, buildings: city.buildings.map(building => {
+  return { ...city, buildings: city.buildings.flatMap(building => {
     const other = published.get(building.id.split('/')[0]);
-    if (!other) return building;
+    if (!other) return [building];
+    if (houseSliver(building) && !houseSliver(other)) return [];
     const floorY = other.floorY ?? foundation(other.rings, parent.groundAt, parent.grid.manifest.stepM / 2);
-    return floorY === null ? building : { ...building, floorY };
+    return [floorY === null ? building : { ...building, floorY }];
   }) };
 }
 
@@ -287,7 +290,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
       const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
-      const city = isSouthRow(id) ? seamFoundations(mapped, mounted.get(neighbors[id][0]) as TrafficArea) : mapped;
+      const city = isSouthRow(id) ? seamBuildings(mapped, mounted.get(neighbors[id][0]) as TrafficArea) : mapped;
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;

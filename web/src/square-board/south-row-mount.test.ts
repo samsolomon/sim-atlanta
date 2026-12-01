@@ -11,6 +11,8 @@ const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
 const ready = staged(['south-band', 'south-corner', 'summerhill-north']);
 /** A building z 1100 clips in two, whose halves' own footings differ by 3 m. */
 const SPLIT = 'osm:way:271168933';
+/** A house the seam cuts with 9 m² past it: too small to roof. */
+const SLIVER = 'osm:way:271021199';
 
 it.skipIf(!ready)('mounts row 1 on the south band, and unmounts it again', async () => {
   const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
@@ -42,6 +44,10 @@ it.skipIf(!ready)('mounts row 1 on the south band, and unmounts it again', async
     const footing = (area: TrafficArea) => foundation(half(area).rings, area.groundAt, area.grid.manifest.stepM / 2)!;
     expect(Math.abs(footing(row) - footing(band)), 'the halves no longer differ, so this checks nothing').toBeGreaterThanOrEqual(2);
     expect(half(row).floorY).toBe(footing(band));
+
+    // The house's sliver is left out, and the published half stays.
+    const has = (area: TrafficArea, id: string) => area.connectorBoard.city.buildings.some(b => b.id.split('/')[0] === id);
+    expect([has(band, SLIVER), has(row, SLIVER)]).toEqual([true, false]);
 
     disconnect(mounted, 'summerhill-north');
     row.dispose();
