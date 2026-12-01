@@ -28,17 +28,14 @@ so road kit's stacked work stays valid).
 - **Tests.** `south-row-mount.test.ts` (mount, unmount, remount), `north-seam-texture.test.ts`,
   and additions to `disconnect`, `square-mosaic` and `south-rows`.
 - **Review.** Codex `gpt-6.2-sol` medium, two rounds, all eight findings fixed. No third round.
-- **Checks.** `test:release` and `build` passed on `f4ae1b097`. Merge head `01845f79b` (with #784):
-  tsc and 120 focused tests passed locally; CI covers `test:release` and the build.
+- **Checks.** On merge head `47c573c6a` (main with #744, #749, #788, #790): `data:grade`,
+  `data:bake`, `pnpm build` and `test:release` (395 web files, 1,933 passed, 1 skipped) pass. The
+  seam stills and the `?stream=eager` check (row 1 stays mounted, both tiers) ran on it. The
+  scripts are in the 2026-12-01 session's scratchpad, `seam779/run4.sh`.
 
-**Owed before the merge go** (held while release 26 packaging has the perf lock):
-1. Re-shoot `cam=1758,1100,0,55,150` on the PR head, both tiers. The sliver stills predate
-   `1459702a3`; check for gaps or odd leftovers where halves are dropped. Add a captioned
-   before/after sheet (`4-row1-seam-buildings-before-after.jpg`).
-2. Browser check with `?stream=eager`: after row 1 mounts, look away and confirm it stays mounted
-   (`unmountArea` returns early without a white entry, `city.ts`; no test reaches it).
-3. `pnpm build` on the final head. Scripts: scratchpad `seam779/run2.sh` (re-create `.venv` as a
-   symlink to `~/Developer/sim-atlanta-pyenv`; never commit it).
+**After #786 and road kit's row 1 gores are both in** (`samsolomon/i20-row1-gores`, stacked on
+#789): that branch gives row 1 the south band's Connector paint (`isConnectorCity` missed it).
+Re-shoot `cam=354,1080,0,55,150`; drop or narrow the 8 m ground fade if it smears the painted lanes.
 
 **Seen, not fixed:** the Capitol Avenue deck ends at z 1100 until road kit's row 1 visual work; a
 faint paint step on I-20 at the seam; seam houses with two roofable halves show two roofs; a jog in

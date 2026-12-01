@@ -45,6 +45,15 @@ GULCH_RAMPS = (-300, -200, -345, -260)
 # draws. The DEM stays (the street at its real grade, its cars with it) and no wall stands across
 # it. The second box takes in the wall pieces along the removed ground's sides.
 UNDERPASS = (-672, -636, -40, 20)
+# South of the stadium the deck filled under its footprint ran on past the forecourt as a blocky
+# bank (a row of 5 m teeth), and raised nodes stood over the street at the bridge landing. The DEM
+# stays, south of one wall along the forecourt's end (west end first; its east end turns down past
+# a footway, which would otherwise climb the step beside it).
+STADIUM_SOUTH = (-860, -722, -107, -25)
+# The walls are clipped 3 m short of that box's east side: the pieces there still cut the sidewalks
+# that would otherwise climb the 8.6 m left to the raised ground.
+STADIUM_SOUTH_WALLS = (-860, -725, -107, -25)
+STADIUM_SOUTH_WALL = ((-776.0, -108.0), (-726.14, -106.0), (-722.0, -102.5))
 UNDERPASS_WALLS = (-672, -636, -43, 24)
 
 
@@ -424,6 +433,22 @@ def fixture():
     x0,x1,z0,z1=UNDERPASS
     val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)]=np.nan
     walls=walls_outside(walls,UNDERPASS_WALLS)
+    x0,x1,z0,z1=STADIUM_SOUTH
+    val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)]=np.nan
+    walls=walls_outside(walls,STADIUM_SOUTH_WALLS)
+    node=lambda x,z: (int(round((z-b['minZ'])/5)),int(round((x-b['minX'])/5)))
+    line=STADIUM_SOUTH_WALL
+    # Normals toward the low side (south), averaged at the bend.
+    seg=[(-(c[1]-a[1])/math.dist(a,c),(c[0]-a[0])/math.dist(a,c)) for a,c in zip(line,line[1:])]
+    # The deck behind each vertex; where the scan left that node unset, the others' level.
+    tops=np.array([val[node(x,z-3)] for x,z in line])
+    if not np.isfinite(tops).any(): raise SystemExit('STADIUM_SOUTH_WALL: no deck behind it')
+    tops=np.where(np.isfinite(tops),tops,np.nanmean(tops))
+    south=[]
+    for k,((x,z),top) in enumerate(zip(line,tops)):
+        n=np.add(seg[max(0,k-1)],seg[min(len(seg)-1,k)]); n=n/np.linalg.norm(n)
+        south.append([x,z,round(float(top),2),round(float(dem[node(x+3*n[0],z+3*n[1])]),2),round(float(n[0]),3),round(float(n[1]),3)])
+    walls.append(south)
     if caps_path.exists():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
