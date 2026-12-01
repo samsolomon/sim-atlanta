@@ -4784,3 +4784,12 @@ per frame did not move, which says nothing about the GPU.
 
 ![Spring Techwood, release 24 above, release 26 below: the separate sidewalk deck is now a band](log/release-26/spring-techwood-sidewalk-r24-r26.jpg)
 
+### 2026-12-01 — A building's footprint is not a deck
+
+The last bank holding the release stood south of the stadium: a row of 5 m teeth beside Martin
+Luther King Jr. Drive and a wedge of grass over the road where its bridge lands. The audit had
+reported it as one 1.09 m poke. The cause was our own rule that buildings beside the lost deck take
+the deck under them, which ran on 50 m into the stadium's footprint. Keeping the bare ground there,
+below one straight wall at the forecourt's end, matches the ground without the lost deck.
+
+![South of the stadium: before, after, without the lost deck](log/undercroft/38-stadium-south.jpg)
