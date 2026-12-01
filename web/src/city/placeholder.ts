@@ -25,8 +25,13 @@ export const placeholderFile = 'scene/placeholder/board.bin.gz';
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
 export { MARK_RECTS } from '../vignette/ink';
 /** Night: City's night blue (bgNight, tableNight), a little lifted (Sam, 2026-11-27). */
-const NIGHT_COLOR = new THREE.Color('#47547c');
-const NIGHT_EMISSIVE = new THREE.Color('#2b3554');
+/**
+ * After dark the white takes the loaded ground's albedo (the ground map's base fill,
+ * terrain/ground-map.ts) and no emissive, so City's own night light darkens it as it darkens the
+ * real ground beside it. The old lifted blue (#47547c, emissive #2b3554) glowed: on the full board at
+ * blue hour and night an unloaded row read as a bright blue rectangle (Sam, 2026-11-30).
+ */
+const NIGHT_COLOR = new THREE.Color('#b5bd97');
 /** Share of the dissolve spent on the masses; the ground and skirt go in the rest. */
 const MASS_SHARE = 0.65;
 
@@ -405,7 +410,6 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     /** City's darkness (0 day, 1 night): white by day, a lifted night blue by night. */
     setNight(night: number) {
       material.color.copy(day).lerp(NIGHT_COLOR, night);
-      material.emissive.copy(NIGHT_EMISSIVE).multiplyScalar(night);
     },
     /**
      * The areas drawn white now, as minX, minZ, maxX, maxZ per area, for the ink pass's cream night
