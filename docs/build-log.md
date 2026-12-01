@@ -4635,9 +4635,11 @@ where facades catch the sun, the same light looks right.
 So only wide views change. From 4 km of camera distance, easing in to full strength at 6.5 km, the
 low sun's sky fill gets stronger (+0.8) and warmer (30% toward the golden-hour peach), and the table
 steps down 8%. Everything within 4 km, which includes every opening shot even on a phone held
-upright, draws as before, and so do noon, blue hour, night and overcast: 24 of 24 matched Low stills
-there are pixel-identical to main, and the 24 High ones differ only as much as main differs from
-itself. No new shader programs; it is four uniform values.
+upright, draws as before, and so do noon, blue hour, night, rain, fog and a fully covered sky. Under
+partial cloud the lift scales with the open sky: mostly clear (41% cloud) gets about 60% of it, a 90%
+overcast 10%. Of the matched stills the change should not touch, all 24 on Low are pixel-identical to
+main, and the 24 on High differ only as much as main differs from itself. No new shader programs; it
+only changes light and backdrop values.
 
 The measurement was more use than the eye. Masking the table out of each frame, the full board at
 sunset -30 went from 102 to 127 in mean brightness against its table's 167 and 159 (High; Low went

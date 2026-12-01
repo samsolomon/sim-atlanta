@@ -149,7 +149,15 @@ describe('applySkyLook', () => {
     }
   });
 
-  it('changes nothing on wide views at noon, blue hour or night, or under overcast, rain or fog', () => {
+  it('scales the wide-view lift by the open sky, down to a tenth of it under 90% cloud', () => {
+    for (const hm of ['07:54', '17:00']) {
+      const added = (cloud: number) => look(hm, cloud, 0, 0, FULL_BOARD_M).fill - look(hm, cloud).fill;
+      expect(added(0.41) / added(0)).toBeCloseTo(0.59, 5);
+      expect(added(0.9) / added(0)).toBeCloseTo(0.1, 5);
+    }
+  });
+
+  it('changes nothing on wide views at noon, blue hour or night, or under full cloud, rain or fog', () => {
     for (const hm of ['10:00', '12:26', '17:50', '07:02', '22:00', '06:30']) {
       for (const [cloud, rain, fog] of [[0.05, 0, 0], [0.41, 0, 0], ...SKIES]) {
         expect(drawn(look(hm, cloud, rain, fog, FULL_BOARD_M))).toEqual(drawn(look(hm, cloud, rain, fog)));

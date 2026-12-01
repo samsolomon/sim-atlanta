@@ -68,7 +68,8 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   l.hemi.color.lerp(COOL_FILL, 0.15 * on * (1 - sm(6, 20, sunElev)) * open);
   // From far out the board is mostly roofs and ground, which a grazing sun barely reaches, so it
   // read dim and muddy beside the peach table. On wide views only, lift its warm sky fill (and take
-  // the table down a notch, below). It leaves with the sun, so twilight keeps its own balance.
+  // the table down a notch, below). Like the amber, it scales with the open sky, and it leaves with
+  // the sun, so twilight keeps its own balance.
   const lift = amber * sm(-3, 3, sunElev) * wideView(orbitM);
   l.hemi.color.lerp(WARM_SKY, 0.3 * lift);
   l.hemi.groundColor.lerp(WARM_GROUND, 0.3 * lift);
