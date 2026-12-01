@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { expect, it } from 'vitest';
-import { bounds } from '../square-board/sections';
-import { fullBoardFrame, looksNorth, mosaicPlinth, mountedBounds, nearestPoint, nearSection, northLookM } from './square-mosaic';
+import { expect, it, vi } from 'vitest';
+import { bounds, isSouthRow } from '../square-board/sections';
+import { fullBoardFrame, looksNorth, mosaicPlinth, mountedBounds, nearestPoint, nearSection, northLookM, SquareMosaic } from './square-mosaic';
 
 it('clamps the camera and walnut base to the same available ground during a partial load', () => {
   const rects = [bounds.downtown, bounds['north-band'], bounds['north-corner']];
@@ -26,7 +26,8 @@ it('clamps the camera and walnut base to the same available ground during a part
 
 it('clips canopy to the mounted rows, so a missing north row leaves no crowns past the walnut lip', () => {
   const lip = 8;
-  const full = Object.values(bounds);
+  // The full board: south rows are white-floor and not part of it (they load only when wanted).
+  const full = Object.entries(bounds).filter(([id]) => !isSouthRow(id)).map(([, r]) => r);
   // Brookwood station failed to load: the board, and its canopy, end at brookwood-south.
   const station = full.filter(r => r !== bounds.r16);
   const partial = station.filter(r => r !== bounds['brookwood-station']);
@@ -74,4 +75,31 @@ it('SquareMosaic.loads names only the areas the board will load (white placehold
     expect(midtown.loads('downtown')).toBe(false);
     expect(midtown.loads('nowhere')).toBe(false);
   }
+});
+
+it('counts a south row as on the board, and holds a follow into it, only when it loads south rows', () => {
+  // Loads that never finish: what is asked for, and what a follow waits on.
+  vi.stubGlobal('fetch', () => new Promise(() => { }));
+  vi.stubGlobal('location', { search: '' });
+  try {
+    const inRow = { x: 400, z: 1300 };
+    for (const south of [true, false]) {
+      const mosaic = new SquareMosaic('/data', true, undefined, undefined, south);
+      expect(mosaic.bounds.maxZ).toBe(south ? 1500 : 1100);
+      expect(mosaic.pending(inRow)).toBe(false);
+      // A followed vehicle in the row, with the camera downtown and no south band yet.
+      mosaic.seek(inRow);
+      mosaic.approach(0, 0, 'low', new AbortController().signal, () => { }, () => { });
+      expect(mosaic.pending(inRow), `south ${south}`).toBe(south);
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('does not hold a south row for the full board, which never includes it', () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true);
+  mosaic.requestFullBoard(false);
+  expect(mosaic.holds('south-band')).toBe(true);
+  expect(mosaic.holds('summerhill-north')).toBe(false);
+  mosaic.seek({ x: 400, z: 1300 });
+  expect(mosaic.holds('summerhill-north')).toBe(true);
 });
