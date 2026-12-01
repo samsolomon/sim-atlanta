@@ -274,16 +274,23 @@ it('ghosts follow the covered track where it bows, not the chord between its mou
   freight.dispose(); short.dispose();
 });
 
-it('brings up a cover’s track as the train nears its portal, before any car is in', () => {
+it('shows every cover’s track while selected, wherever the train is, and none when unselected', () => {
   const edges: THREE.Plane[] = [];
-  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], edges);
+  // Two covers, 100-350 m and 1000-1100 m: 25 and 10 dashes.
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(1000, 0)], [point(1100, 0), point(1200, 0)]], edges);
   const ghosts = new CityGhosts();
   freight.ghosts = ghosts;
-  ghosts.begin(); freight.update(at(70)); ghosts.end();
-  expect(freight.ghostCars).toBe(0);
-  expect(ghosts.track(edges).n).toBe(25);
+  // The lead at 20 m: no car is under either cover yet.
   ghosts.begin(); freight.update(at(20)); ghosts.end();
+  expect(freight.ghostCars).toBe(0);
+  expect(ghosts.track(edges).n).toBe(35);
+  // The next frame holds the same dashes (cached), not a second copy.
+  ghosts.begin(); freight.update(at(21)); ghosts.end();
+  expect(ghosts.track(edges).n).toBe(35);
+  freight.ghosts = null;
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
   expect(ghosts.track(edges).n).toBe(0);
+  expect(ghosts.count).toBe(0);
   freight.dispose();
 });
 

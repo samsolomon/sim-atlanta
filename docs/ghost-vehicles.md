@@ -149,23 +149,27 @@ been selected underground." Underground and covered trains no longer draw as gho
   on the next frame.
 - The depth-cued tunnel codes (8–23) are now used only by platforms. Trains draw as x-ray (code 3).
 
-## Freight under covered spans (step 3b, 2026-11-28)
+## Freight under covered spans (step 3b, 2026-11-28; whole route 2026-12-01)
 
 CSX freight is drawn only on its drawn treads. Each covered span (gulch-undercroft's covered-span.ts) ends the
 tread at the back of its portal's recess, so a passage's cars disappear under the Courtland, Five Points, Gulch
-and CTR lids. CityFreight now places those cars as ghosts, in rust, using the same ink look as #737:
+and CTR lids. While the downtown freight train is selected or followed, CityFreight places those cars as
+ghosts, in rust, using the same ink look as #737. Unselected, nothing draws.
 - **Placement:** from its own passage chainage (`at`), in the gaps between drawn sections. Cars ride the covered
-  run's track, linear in chainage, blended to meet both drawn tread ends exactly. A car astride a mouth keeps the
-  gap side of that section's own cut plane.
-- **Codes:** 24 and 27 on alternate cars, so the ink outlines every break (seen along the track, a box's end face
+  run's track, linear in chainage between its mapped mouths, blended to meet both drawn tread ends exactly. A car
+  astride a mouth keeps the gap side of that section's own cut plane. A car longer than its cover gets none.
+- **Codes:** 24 and 25 on alternate cars, so the ink outlines every break (seen along the track, a box's end face
   covers a plain coupler gap). Translucent fill: 0.45 by day, 0.5 at night.
-- **Proxy boxes** by default, 1.6 m short of each car: one batch. With the cover's dashes (freight's own
-  clip set, so their own batch) a selected freight train costs +2 calls. `?freightghost=real` (dev or ?perf)
-  draws each kind's own shape (a batch per kind; wells keep the box, since their load can't ride a ghost batch).
-  `off` draws none. Sam chooses between proxy and real from the stills in `docs/log/ghost-3b/`.
-- **Track dashes:** the cover's track, ahead of and behind the train, as rust dashes (code 25), cream at night.
-  They draw in a track batch on freight's clip set: the second of its two calls.
-- **Truth:** freight stays `illustrative` on its card. A ghost adds no claim.
+- **Whole route:** every cover on the route shows its track, portal to portal, wherever the train is (Sam,
+  2026-11-29, as for MARTA routes). Rust dashes (code 28, above the cars' codes, so a car wins over the track
+  beneath it), built once.
+- **Proxy boxes** (final), 1.6 m short of each car: one batch. With the dashes (freight's own clip set, so their
+  own batch) a selected freight train costs +2 calls at most. `?freightghost=real` (dev or ?perf) draws each
+  kind's own shape (a batch per kind; wells keep the box, since their load can't ride a ghost batch). `off`
+  draws none.
+- **Truth:** freight stays `illustrative` on its card, including while it is wholly under a cover (follow keeps
+  it, aiming at the end nearer a portal). A ghost adds no claim.
+- **The NS span** under Georgia International Plaza carries no illustrative freight, so it has no ghosts.
 
 Not in 3b (coordinator, 2026-11-28):
 - **Buses and cars:** no bus runs in a road tunnel, and a blink under a bridge deck isn't worth a call.
