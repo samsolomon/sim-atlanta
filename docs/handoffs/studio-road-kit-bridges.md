@@ -207,3 +207,11 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
 **Parked:**
 - The grade decks (`samsolomon/ramp-grade-decks`) wait on Sam's call on the ink-seam root fix.
 - The cut-site fix (`samsolomon/cut-sites-fix`) is parked.
+## Spring Techwood joints (release 26, 2026-11-30)
+
+- Branch `samsolomon/spring-techwood-joints`. Owner: road-kit-bridges.
+- Mitred deck ends at `MITRE_NODES` (transport.ts `deckMitres`). The straightest pair at each node shares one end section; a branch end keeps its square end. Dev A/B: `?nomitre`.
+- The lower bridge's tie row (connector-ground `tie`). No abutment block where a ribbon band runs to its deck's end and that deck joins another deck.
+- Stills: `docs/log/ui/road-kit/spring-techwood-joints/`.
+- Widen proposal (coordinator): `mitre-candidates.tsv` lists 30 joints City-wide with a 2–39° turn. Excluded: downtown, king and auburn; ribbon decks ignore the mitre.
+- Next: the same joint primitive at Fulton's three ramp mouths in row 1 B (branch `samsolomon/i20-row1-decks` follow-up).
