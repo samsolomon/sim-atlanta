@@ -4637,8 +4637,9 @@ low sun's sky fill gets stronger (+0.8) and warmer (30% toward the golden-hour p
 steps down 8%. Everything within 4 km, which includes every opening shot even on a phone held
 upright, draws as before, and so do noon, blue hour, night, steady rain, thick fog and a fully
 covered sky. Short of those, the lift scales with the open sky: mostly clear (41% cloud) gets about
-60% of it, a 90% overcast 10%, and 80% fog 20% (before its cloud takes its share). Of the matched stills the change should not touch, all 24 on Low are pixel-identical to
-main, and the 24 on High differ only as much as main differs from itself. No new shader programs; it
+60% of it, a 90% overcast 10%, and 80% fog 20% (before its cloud takes its share). Of the matched stills the change should not touch, each of the 24 on Low matches a
+run of main pixel for pixel (both vary slightly from run to run), and the 24 on High, with identical
+light values, differ only as much as main differs from itself. No new shader programs; it
 only changes light and backdrop values.
 
 The measurement was more use than the eye. Masking the table out of each frame, the full board at
@@ -4646,5 +4647,9 @@ sunset -30 went from 102 to 127 in mean brightness against its table's 167 and 1
 from 124 to 149), and its warmth (red minus blue) from 40 against 65 to 71 against 62. Raising the
 key light, the obvious lever, did almost nothing: +1.0 bought 3 levels of brightness, where the same
 step of fill bought 30.
+
+It is a partial fix by the average. The board's brightest tenth now reaches past the table on the full
+board (175 against 159 on High, from 147 against 167), but roads and shade hold the mean below it,
+and under a mostly clear sunset the city is still a shade cooler than the table.
 
 ![Golden hour on wide views, before and after](log/ui/lowsun-wide/golden-hour-wide.jpg)
