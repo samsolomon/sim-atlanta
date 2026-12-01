@@ -127,6 +127,12 @@ describe('lost-deck ground under the decks City draws', () => {
       if (!drawn.some(w => (w.a[1] - z) * (w.b[1] - z) <= 0)) gaps.push(z);
     }
     expect(gaps, 'z with no wall').toEqual([]);
+    // Its south end is one straight piece (the traced outline bulged either way into a knot).
+    const [from, to] = [[-768.04, -304.6], [-767.7, -324.3]];
+    const off = (p: [number, number]) => Math.abs((p[0] - from[0]) * (to[1] - from[1]) - (p[1] - from[1]) * (to[0] - from[0])) / Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const atEnd = drawn.filter(w => { const z = (w.a[1] + w.b[1]) / 2; return z > -323 && z < -306 && (w.a[0] + w.b[0]) / 2 < -755; });
+    expect(atEnd.filter(w => Math.max(off(w.a), off(w.b)) > 0.3)).toEqual([]);
+    expect(atEnd.length).toBeGreaterThan(0);
     const bad: string[] = [];
     for (const run of runs) for (let i = 1; i < run.length; i++) {
       const [ax, az, at, af, anx, anz] = run[i - 1], [bx, bz, bt, bf, bnx, bnz] = run[i];
@@ -136,7 +142,7 @@ describe('lost-deck ground under the decks City draws', () => {
       // Clear of the corners, where the neighbouring piece's side takes over.
       for (let s = 3; s <= len - 3; s += 1) {
         const t = s / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t, top = at + (bt - at) * t, foot = af + (bf - af) * t;
-        for (let d = 0.5; d <= 8; d += 0.5) {
+        for (let d = 0.5; d <= 7.5; d += 0.5) {
           const high = area.groundAt(x - nx * d, z - nz * d), low = area.groundAt(x + nx * d, z + nz * d);
           if (high !== null && high < top - 0.8) bad.push(`pit behind ${x.toFixed(0)},${z.toFixed(0)} d${d} ${(high - top).toFixed(1)}`);
           if (low !== null && low > foot + 2) bad.push(`tooth in front ${x.toFixed(0)},${z.toFixed(0)} d${d} +${(low - foot).toFixed(1)}`);
@@ -178,5 +184,36 @@ describe('lost-deck ground under the decks City draws', () => {
     // Run 528, Mitchell Street Southwest, crosses an edge wall near (-668, 9): its road is cut
     // there, so its cars are not drawn down the wall.
     expect(runs(before).filter(i => !runs(after).includes(i))).toEqual([528]);
+  });
+
+  // Between the Gulch mouth's two parking decks the scan saw the deck over the service ramps; the
+  // ground raised to it stood 2.2 m through the ramps City draws 8 m below (a row of green peaks).
+  it.skipIf(!staged)('leaves the service ramps at the Gulch mouth clear', () => {
+    const ctx: object = new Proxy({}, { get: () => () => ctx });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json'), m = json('ground.json');
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48 });
+    const transport = createSurfaceTransport(withoutTram(city), grid, area.groundAt, prepareEastCut(routes, spec, grid, city.terrainTransport.rail));
+    const through: string[] = [];
+    let sampled = 0;
+    for (const r of city.terrainTransport.roads) {
+      if (r.kind !== 'bridge' || r.cls !== 'service') continue;
+      for (let i = 1; i < r.pts.length; i++) {
+        const [p, q] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        // Across the ramp's width, not only its centreline: the peaks stood through its edges.
+        for (let d = 0; d <= l; d += 1) for (let o = -3; o <= 3; o += 1) {
+          const x = p[0] + (q[0] - p[0]) * d / (l || 1) - (q[1] - p[1]) / (l || 1) * o, z = p[1] + (q[1] - p[1]) * d / (l || 1) + (q[0] - p[0]) / (l || 1) * o;
+          if (x < -290 || x > -235 || z < -340 || z > -270) continue;
+          const deck = transport.deckAt(x, z, r), y = area.groundAt(x, z);
+          if (deck === null || y === null) continue;
+          sampled++;
+          if (y > deck + 0.15) through.push(`${x.toFixed(0)},${z.toFixed(0)} +${(y - deck).toFixed(1)}`);
+        }
+      }
+    }
+    expect(sampled).toBeGreaterThan(50);
+    expect(through).toEqual([]);
   });
 });

@@ -33,6 +33,14 @@ STADIUM_EDGE = (-800, -700, -516, -300)
 # Behind such a wall the grid is deck out to SNAP_M; in front of it the raised nodes go out to
 # SNAP_M, and the banks filled into its gaps out to BANK_M (the widest bank is 30 m).
 SNAP_M, BANK_M = 7.5, 35
+# The south end of that wall runs straight from its first point past the lower terrace: the traced
+# outline bulged 4 m either way over 20 m, a ragged knot at the wall's end.
+STRAIGHT_END = (-775, -760, -323, -306)
+# Between the two parking decks at the Gulch mouth the scan's surface is the deck over the service
+# ramps, which City draws as bridges 8 m down: raised ground stood 2 m through them in a row of
+# green peaks. The DEM stays there, except beside the street bridge across their north end, whose
+# own deck sits on this ground (dropping it too lowered the deck, and the ground never got under it).
+GULCH_RAMPS = (-300, -200, -345, -260)
 
 
 def grid():
@@ -214,7 +222,10 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False, force=l
                 for k in (2, 3):  # light smoothing of the heights along the run
                     arr[:, k] = np.convolve(np.pad(arr[:, k], 2, mode='edge'), np.ones(5) / 5, 'valid')
                 keep = simplify(arr[:, :2], 1.5)  # few, long straight runs (calm at overview distance)
-                if any(force(*v[:2]) for v in arr): keep = follow_foot(arr, keep)
+                if any(force(*v[:2]) for v in arr):
+                    for k in np.flatnonzero(keep[1:-1]) + 1:
+                        if in_box(STRAIGHT_END, *arr[k, :2]): keep[k] = False
+                    keep = follow_foot(arr, keep)
                 kept = arr[keep]
                 # A corner is mitred shut in one run (splitting it left a wedge of ground standing in the
                 # corner); only a hairpin (a turn over 120 degrees, round a narrow finger) splits it.
@@ -363,6 +374,14 @@ def fixture():
     walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal,force=lambda x,z: in_box(STADIUM_EDGE,x,z))
     print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     val=snap_to_walls(val,deck,dem,walls,X,Z,STADIUM_EDGE)
+    x0,x1,z0,z1=GULCH_RAMPS
+    streets=np.zeros((R_,C),bool)
+    for r in tt['roads']:
+        if r['kind']!='bridge' or r['cls']=='service': continue
+        for (ax,az),(bx,bz) in zip(r['pts'],r['pts'][1:]):
+            dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1; s=np.clip(((X-ax)*dx+(Z-az)*dz)/l2,0,1)
+            streets|=np.hypot(ax+s*dx-X,az+s*dz-Z)<9
+    val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)&~streets]=np.nan
     if caps_path.exists():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
