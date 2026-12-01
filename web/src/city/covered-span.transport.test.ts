@@ -48,6 +48,13 @@ it.skipIf(!staged)('runs the illustrative freight into every covered CSX portal,
   const withCovered = createSurfaceTransport(withCoveredRail(surface, plans), grid, area.groundAt);
   expect(into(withCovered.freightTreads)).toEqual([true, true, true, true]);
   expect(under(withCovered.freightTreads)).toEqual([false, false, false, false]);
+  // The hidden-vehicles ghosts (freight.ts) take every gap between drawn sections for a cover and
+  // place its cars along the covered run there: each gap lies on one run's freight distances, within
+  // 3 m of its mouths (City, with its lost-deck ground, stops up to 2 m short of some).
+  const sections = visibleSections(withCovered.freightTreads);
+  const gaps = sections.slice(1).map((b, i) => [sections[i][sections[i].length - 1].s, b[0].s]);
+  expect(gaps.filter(([lo, hi]) => !csx.some(r => lo >= Math.min(...r.freightS!) - 3 && hi <= Math.max(...r.freightS!) + 3))).toEqual([]);
+  expect(gaps.length).toBeGreaterThan(0);
   // No track is drawn under a lid: freight mesh triangles stay off each covered run's middle.
   const mesh = withCovered.group.getObjectByName('Freight track') as unknown as { geometry: { getAttribute(n: string): { count: number; getX(i: number): number; getZ(i: number): number } } };
   const pos = mesh.geometry.getAttribute('position');

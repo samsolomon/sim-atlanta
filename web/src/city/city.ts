@@ -66,7 +66,7 @@ import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
-import { buildingCover, coveredPlans, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
+import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { cityTravellers, type Traveller } from './walkways';
@@ -79,7 +79,7 @@ import { createStreetcarCars, streetcarCovers } from './streetcar-cars';
 import { streetcarTraffic } from './streetcar-traffic';
 import { buildStreetcarStops, platformFootprints, platformSites, streetcarStops } from './streetcar-stops';
 import { orbitNear } from './depth-range';
-import { CityFreight } from './freight';
+import { CityFreight, FREIGHT_ID } from './freight';
 import { freightNight } from './freight-batches';
 import { HeadlightPools } from './headlight-pools';
 import { CityBuses, busRuns } from './buses';
@@ -502,6 +502,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let cutWalls: ReturnType<typeof deckCutWalls> = { yields: [], walls: [] };
   /** Covered-span lids and portals, for the hidden-vehicles ghosts (covered-span.ts). */
   let coveredSpans: ReturnType<typeof coveredSpanData> = [];
+  // The covered CSX runs with their freight distances: hidden freight ghosts ride them (freight.ts).
+  let coveredFreight: ReturnType<typeof coveredRuns> = [];
   let streetcarDowntown: ReturnType<typeof buildStreetcarTrack> | undefined;
   // Street surface under the streetcar, per board, for its track and its cars.
   const streetcarSurface: { bounds: { minX: number; maxX: number; minZ: number; maxZ: number }; height: (x: number, z: number) => number | null }[] = [];
@@ -972,6 +974,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             }
           });
         coveredSpans = coveredSpanData(plans);
+        coveredFreight = coveredRuns(plans, surface.terrainTransport?.rail ?? []);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         terrain!.carve(transport.cutting);
         terrain!.groundSurface.endBake();
@@ -1152,6 +1155,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const lightPools = low || (import.meta.env.DEV && query.get('pools') === '0') ? null : new HeadlightPools(640);
   if (lightPools) scene.add(lightPools.mesh, lightPools.template);
   if (freight) scene.add(freight.group);
+  // Freight under the covered spans as rust ghosts (illustrative, like the cars). `?freightghost=` (dev
+  // or ?perf): `real` draws each car kind's own shape (a batch per kind), `off` none; default proxy boxes.
+  const freightGhostMode = (perfEnabled || import.meta.env.DEV) ? query.get('freightghost') : null;
+  const freightGhosts = !!freight && freightGhostMode !== 'off';
+  if (freight && freightGhosts) {
+    freight.ghostMode = freightGhostMode === 'real' ? 'real' : 'proxy';
+    freight.setCovered(coveredFreight);
+  }
   // Live buses on the drawn streets: terrain-painted ground and exact bridge treads, or the
   // flat board's ribbons when there is no measured ground.
   const busStreets = busRuns(vd, !!(grid && vd.terrainTransport));
@@ -2427,7 +2438,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .filter(c => c.userData.trainId === v.id));
-      if (!cars.length) return null;
+      if (!cars.length) {
+        // Wholly under a cover: follow keeps the selected downtown passage by its lead's place there.
+        if (freight && String(v.id).startsWith(FREIGHT_ID) && freight.leadAt(options.clockMs(), freightLead))
+          return { id: v.id, tier: 'illustrative', x: freightLead.x, z: freightLead.z, cars: [], hidden: 'covered' };
+        return null;
+      }
       return { id: v.id, tier: 'illustrative', x: cars[0].x, z: cars[0].z, cars, hidden: null };
     }
     if (v.kind === 'bus') {
@@ -2439,6 +2455,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
+  const freightLead = new THREE.Vector3();
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
   const xraySelf: THREE.Vector3[] = [];
   const ghostView = new THREE.Frustum(), ghostViewMatrix = new THREE.Matrix4();
@@ -2603,6 +2620,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (ghostsLive) xrayOthers(xray);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
+    // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
+    const picked = options.follow?.vehicle ?? options.selected?.() ?? null;
+    const freightPicked = picked?.kind === 'freight' && String(picked.id).startsWith(FREIGHT_ID);
+    if (freight) freight.ghosts = ghostsLive && freightGhosts && freightPicked ? ghosts : null;
     freight?.update(sceneTime);
     brookwood?.updateFreight(sceneTime);
     const followed = options.follow?.vehicle;
@@ -2942,7 +2963,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     };
-    (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount };
+    (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, freight, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount };
     // Dev-only: which landmark meshes draw on their own, and why (materials/landmark-batch.ts).
     (window as unknown as Record<string, unknown>).__landmarkBatchReport = landmarkBatchReport;
     // Dev-only ground-contact audit (see terrain/ground-audit.ts): window.__groundAudit().
@@ -3076,6 +3097,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     drawnAt: (trainId: string) => drawnAt(trainId, trains.group.children, [...(brookwood?.cars.children ?? []), ...streetcar.cars()]),
     freightPassage: (trainId: string) => {
+      // The downtown passage from its own clock: its card stays right while all its cars are covered.
+      const downtown = trainId.startsWith(FREIGHT_ID) ? freight?.describe(options.clockMs()) : null;
+      if (downtown) return { kind: 'freight', id: trainId, ...downtown };
       const car = [...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .find(c => c.visible && c.userData.trainId === trainId);
       return car ? { kind: 'freight', id: trainId, line: car.userData.line, railroad: car.userData.railroad,

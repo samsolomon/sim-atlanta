@@ -4709,3 +4709,39 @@ slot. The flickering crosswalk beside it was a footway deck lying exactly level 
 crosses; 5 cm, clear of the road's paint too, settled it.
 
 ![Junction, before and after](log/undercroft/34-cop-junction.jpg)
+
+## 2026-11-28: freight under the Gulch lids, and why the cars merged into a ribbon
+
+Step 3b put CSX freight under the covered spans as rust ghosts. CityFreight already knew where every unit was by
+chainage, so the ghosts come from the same number that places the drawn cars. They ride the covered run's track
+between the two drawn tread ends, plus a correction blended across the gap, so they meet both ends exactly with no
+knowledge of the tread's height offset. A passage puts cars under the Gulch lid at 12:01:30-12:02:15, every 15 minutes
+in alternating directions.
+
+The surprise was the look. The first spike was one long rust ribbon. Each proxy box stopped 1.8 m short of the next,
+but from City's tilt, with the track running toward the camera, each 4.2 m box's end face covers that gap, and one
+code means one silhouette to the ink. Alternating two codes on alternate cars makes the ink draw every break. It
+costs one draw call for the whole train.
+
+![Freight into the CTR and Gulch covers, re-shot 2026-12-01](log/ghost-3b/portals-ctr-gulch.jpg)
+
+## 2026-12-01: freight ghosts meet the lost-deck portals
+
+The freight ghosts were built against a raised plaza that no longer exists. After the rebase, a selected freight train
+shows all four CSX covers, portal to portal, wherever it is (75 track dashes), as a selected MARTA train shows its
+tunnels. It costs two draw calls while selected and none otherwise.
+
+Three surprises, each found by measuring City rather than trusting the unit tests:
+- The view first chosen to show it, over Georgia International Plaza, shows nothing. The span under the plaza is
+  Norfolk Southern's, and the illustrative freight runs only on the CSX line east of that frame.
+- At three of the eight portals City's drawn track stops 1–2 m outside the mouth, though a test that builds the
+  track without City's raised ground reaches into all of them. The ghost path fell back to a straight chord there and
+  jumped about 1 m.
+- A short train wholly under a cover made the follow camera snap from its tail to its lead, about 109 m, in one
+  frame. The aim now slides from one to the other.
+
+![Selected and unselected over the CTR and Gulch covers](log/ghost-3b/csx-overview.jpg)
+
+[Five Points and Courtland portals](log/ghost-3b/portals-five-points-courtland.jpg) ·
+[Unselected portals](log/ghost-3b/portals-unselected.jpg) ·
+[The plaza frame](log/ghost-3b/plaza-overview.jpg)
