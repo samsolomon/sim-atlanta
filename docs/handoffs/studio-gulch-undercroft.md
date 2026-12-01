@@ -40,7 +40,33 @@
   - Still open: stadium-side creases, the service wall's corner column, High-audit street sites
     (-592,-173), the (-436,-79) wall-step exception, a perf rerun on the final head.
   - Deploy: web rebuild plus `pnpm data:grade` and `pnpm data:bake`.
-- **Next:** the stadium-side creases, then the rest of the list; NS freight from the plan.
+- **Next steps, in order** (each: fix, offline test in `covered-span.mouth.test.ts` or
+  `lost-deck.transport.test.ts` that fails with the fix reverted, then one lock window, then push and
+  reply to the coordinator with a BEFORE|AFTER composite):
+  1. Stadium-side creases (Sam's merge bar; see still 17 in `docs/log/undercroft/`).
+  2. The service wall's corner column (`service-wall-day` cam -722,-451,60,58,90).
+  3. A few facets just beyond the south headwall's right wing (about x -552, z -308).
+  4. High-audit street sites: asphalt worst 1.9 m at (-592,-173); Gulch mouth streets.
+  5. The (-436,-79) wall-step exception in `lost-deck.transport.test.ts` (cause unknown).
+  6. Perf A/B on the final head (`pnpm test:perf`, timed: take the lock), PR body update, Codex
+     review (`REVIEW_CODEX_MODEL=gpt-6.2-sol`, at most 2 rounds), then the merge go goes to
+     merge-batches, never `gh pr merge`.
+- **Open decisions:** the -3.9/-1.3 slope west of the south headwall: real lidar level change, kept;
+  asked the coordinator whether Sam wants it flattened.
+- **Gotchas:**
+  - Every yield change makes the staged ground patches stale: run `pnpm data:grade` (then
+    `data:bake`) before `pnpm test`, or `site-cut-yields.test.ts` fails.
+  - Tests mirror City's yields by hand (`covered-span.mouth.test.ts`, `lost-deck.transport.test.ts`):
+    when City's call changes (`nearDecks(runs, 9, !mouth)`, `fitRecesses` before the aprons,
+    `cutGround` for the aprons), change the tests the same way.
+  - Yields are 5 m-grid vertices: a floor is evaluated only at vertices and ring corners, so a flat
+    vs blend floor needs a ring edge between them; shared edges take the lower cut floor.
+  - Probe offline first: copy the mouth test's harness into a `zz-*.test.ts`, print `area.groundAt`
+    grids and ray hits on 'Freight track', delete it before committing.
+  - Lock windows: `~/Developer/undercroft-tools/window.sh` (grade, bake, 8 stills, High audit,
+    test, build; untimed). Edit its `w50`/`a50` names per run. `composite.mjs` with `B=<dir>
+    A=<dir>` writes captioned BEFORE|AFTER images; the last stills are in `shots/a55`
+    (code 301a08448). Never edit the worktree while a window's Vite runs.
 
 ## Rail viaduct over the Connector: PR #770
 
