@@ -266,3 +266,17 @@ it('keeps the unspanned part of a sliced board ramp on the board (release 18 ell
   expect(through([1125, -686]).map(r => r.bridge)).toEqual([false]);
   expect(through([1065, -760]).some(r => r.bridge)).toBe(true);
 });
+
+it('carries row 1 ramp 437099818 on down its continuation to the ground, with no step at their joint', () => {
+  const row = new URL('../../../pipeline/prototypes/square-board/summerhill-north/', import.meta.url);
+  const runs = auburnTransport(JSON.parse(readFileSync(new URL('context.json', row), 'utf8'))).terrainTransport!.roads
+    .filter(r => r.kind === 'bridge' && r.cls === 'motorway' && r.deckNavd88M);
+  const joint = [44.1, 1283.28];
+  const at = (p: number[]) => Math.hypot(p[0] - joint[0], p[1] - joint[1]) < .05;
+  const upper = runs.find(r => at(r.pts.at(-1)!))!, lower = runs.find(r => at(r.pts[0]))!;
+  expect(lower.deckNavd88M![0]).toBeCloseTo(upper.deckNavd88M!.at(-1)!, 3);
+  // 39160321 comes down to the drawn ground about 75 m on (survey span, tied at its low end).
+  expect(lower.pts.at(-1)![1]).toBeGreaterThan(1200);
+  expect(lower.pts.at(-1)![1]).toBeLessThan(1220);
+  expect(lower.deckNavd88M!.at(-1)).toBeLessThan(300);
+});
