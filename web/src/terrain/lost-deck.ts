@@ -382,8 +382,9 @@ const WALKS = ['footway', 'pedestrian', 'path', 'cycleway', 'steps'];
 const DECK_SEATS: readonly { at: Pt; y: number }[] = [{ at: [-593.48, -175.44], y: 2.05 }];
 
 /** A walkway deck within this of a seat is drawn WALK_LIFT_M high: level with the road deck it
- * crosses there, the two flickered through each other. */
-const SEAT_WALKS_M = 25, WALK_LIFT_M = 0.03;
+ * crosses there, the two flickered through each other. The lift clears the road's paint too, drawn
+ * 3 cm over its tread. */
+const SEAT_WALKS_M = 25, WALK_LIFT_M = 0.05;
 
 /** Hand the seats to the transport, which holds a road deck's end at its `raisedEnds` height. */
 export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], number> }, roads: readonly (Run & { treadLift?: number })[]) {

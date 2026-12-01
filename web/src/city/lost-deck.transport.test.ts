@@ -245,7 +245,8 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     expect(Math.max(...levels) - Math.min(...levels), levels.join()).toBeLessThan(0.25);
     expect(through).toEqual([]);
-    // And the walkway crossing the road there lies over it, not level with it (they flickered).
+    // And the walkway crossing the road there lies over it and over its paint (3 cm above the
+    // tread), not level with either (they flickered).
     const level: string[] = [];
     let crossings = 0;
     const walks = surface.terrainTransport!.roads.filter((r: { kind: string; cls: string; pts: [number, number][] }) => r.kind === 'bridge' && r.cls === 'footway' &&
@@ -258,7 +259,7 @@ describe('lost-deck ground under the decks City draws', () => {
           const under = transport.deckAt(x, z, r);
           if (over === null || under === null || Math.abs(over - under) > 0.1) continue;
           crossings++;
-          if (over - under < 0.015) level.push(`${x.toFixed(1)},${z.toFixed(1)} ${(over - under).toFixed(3)}`);
+          if (over - under < 0.045) level.push(`${x.toFixed(1)},${z.toFixed(1)} ${(over - under).toFixed(3)}`);
         }
       }
     }

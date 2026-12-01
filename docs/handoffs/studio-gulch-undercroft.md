@@ -26,10 +26,10 @@
 - **State (2026-12-01 07:00):** #744 merged as d4663080d. Follow-up PR on
   `samsolomon/undercroft-followups` fixes (a) and (d), which block release 27 (coordinator).
   - (d) Mitchell Street SW: the raised ground there was the lidar's view of the bridge deck.
-    `UNDERPASS` in `lost_deck.py` keeps the DEM (63 nodes) and drops the wall pieces along it; the
+    `UNDERPASS` in `lost_deck.py` keeps the DEM (59 nodes) and drops the wall pieces along it; the
     street is at grade, 6.1 m under the decks, and all arterial runs resolve (`33`).
   - (a) Centennial Olympic Park Drive: three decks met at 1.66, 0.63 and 2.03 m. `seatDecks`
-    (`lost-deck.ts`) holds that node at 2.05 and draws the walkways within 25 m 3 cm up (`34`).
+    (`lost-deck.ts`) holds that node at 2.05 and draws the walkways within 25 m 5 cm up, over the road's paint (`34`).
   - Still open: (b) small pokes at a footway (-368,-17) and a pedestrian bridge (-716,-88); (c) flat
     ground steps beside the north portal walls. The High audit's worst downtown asphalt site is now
     (-780,-40), 1.09 m (was 1.9 m at the junction). (b) needs deck seating; capping the ground under
