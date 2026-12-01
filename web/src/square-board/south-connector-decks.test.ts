@@ -89,7 +89,7 @@ it('meets row 1 along the whole seam where 38964506 crosses z 1100 at 26 degrees
     const floor = new GroundSurface(grid, 'high');
     const built = createSurfaceTransport(city, grid, floor.sampleScene.bind(floor));
     const decks = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.cls === 'motorway');
-    return { built, covered: (z: number) => Array.from({ length: 140 }, (_, i) => 20 + i / 2)
+    return { built, roads: decks, covered: (z: number) => Array.from({ length: 140 }, (_, i) => 20 + i / 2)
       .filter(x => decks.some(r => built.deckAt(x, z, r) !== null)) };
   };
   const band = build('south-band'), row = build('summerhill-north');
@@ -97,19 +97,31 @@ it('meets row 1 along the whole seam where 38964506 crosses z 1100 at 26 degrees
     const north = new Set(band.covered(1099.9)), south = row.covered(1100.1);
     // About 19 m of seam: each half ended square before, sharing none of it.
     expect(south.filter(x => north.has(x)).length * .5).toBeGreaterThan(17);
-    // And no lip on the seam itself: across the deck between its walls, everything standing on
-    // z 1100 is at the tread's height (corners slid there at their own station's height stood
-    // up to 0.46 m off it).
+    // The two treads meet at one height along it (the seam falls with the ramp, about 1 m).
+    const tread = (half: typeof band, x: number, z: number) => Math.max(...half.roads.map(r => half.built.deckAt(x, z, r) ?? -Infinity));
+    for (let x = 33; x <= 50.5; x += .5) expect(Math.abs(tread(band, x, 1099.97) - tread(row, x, 1100.03)), `x ${x}`).toBeLessThan(.03);
+    // Nor short of it: 20 cm apart on either half, the tread never steps (it did by 0.4 m where
+    // only the corners past the seam moved).
+    for (const [half, from, to] of [[band, 1092, 1099.7], [row, 1100.1, 1107.8]] as const)
+      for (let x = 25; x <= 60; x += .5) for (let z = from; z + .2 <= to + 1e-6; z += .2) {
+        const a = tread(half, x, z), b = tread(half, x, z + .2);
+        if (Number.isFinite(a) && Number.isFinite(b)) expect(Math.abs(a - b), `${x},${z.toFixed(1)}`).toBeLessThan(.1);
+      }
+    // And no lip on the seam itself: across the deck between its walls, what stands at one point
+    // of z 1100 stands at one height (corners slid there at their own station's height stood up
+    // to 0.5 m off their neighbours).
     for (const { built: half } of [band, row]) {
-      const heights: number[] = [];
+      const at = new Map<number, number[]>();
       half.group.traverse(o => {
         if (!(o instanceof Mesh)) return;
         const p = o.geometry.getAttribute('position');
-        for (let i = 0; i < p.count; i++)
-          if (Math.abs(p.getZ(i) - 1100) < .01 && p.getX(i) > 33 && p.getX(i) < 50.5) heights.push(p.getY(i));
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i);
+          if (Math.abs(p.getZ(i) - 1100) < .01 && x > 33 && x < 50.5) at.set(Math.round(x * 10), [...at.get(Math.round(x * 10)) ?? [], p.getY(i)]);
+        }
       });
-      expect(heights.length).toBeGreaterThan(0);
-      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(.06);
+      expect(at.size).toBeGreaterThan(0);
+      for (const [x, ys] of at) expect(Math.max(...ys) - Math.min(...ys), `x ${x / 10}`).toBeLessThan(.06);
     }
   } finally {
     band.built.dispose();

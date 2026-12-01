@@ -28,8 +28,10 @@ import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
 const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
-/** A profiled deck's end corners slide up to STEEP_SLIDE_M onto a board seam; one needing more
- * than SEAM_SLIDE_M also draws the corners that reach past the seam as the end's own. */
+/** Seam ends crossed so obliquely that their corners need more than the usual SEAM_SLIDE_M, listed
+ * with the one grade both halves carry along the seam there. 38964506 crosses z 1100 at 26 degrees
+ * and needs 8.5 m; the south band's survey falls 6.3% to this node and row 1's 6.9% after it. */
+export const STEEP_SEAMS: { node: P2; grade: number }[] = [{ node: [41.78, 1100], grade: -.066 }];
 const SEAM_SLIDE_M = 6, STEEP_SLIDE_M = 10;
 /** On a lane taper's widened rows: offsets within this far of an edge are measured from the widened
  * edge (its edge line), and the added lane's line runs this far inside the old edge, metres. */
@@ -898,30 +900,33 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (s!==0 && s!==line.length) return [px,pz];
       const e = s===0 ? start : end;
       if (!onEdge(e)) return [px,pz];
-      return slid(line.at(s), e, e[0]===bounds.minX || e[0]===bounds.maxX, px, pz) ?? [px,pz];
-    }
-    /** (px, pz) slid along the run at p onto the board edge through e, or null past the longest
-     * slide (a near-parallel crossing). */
-    function slid(p: ReturnType<Line['at']>, e: P2, across: boolean, px: number, pz: number): P2 | null {
+      const p=line.at(s), across = e[0]===bounds.minX || e[0]===bounds.maxX;
       const step = across ? (e[0]-px)/p.nz : (e[1]-pz)/-p.nx;
-      if (!Number.isFinite(step) || Math.abs(step) > STEEP_SLIDE_M) return null;
+      // A longer slide would mean a near-parallel crossing.
+      if (!Number.isFinite(step) || Math.abs(step) > (steepSeam(e) ? STEEP_SLIDE_M : SEAM_SLIDE_M)) return [px,pz];
       return across ? [e[0], pz-step*p.nx] : [px+step*p.nz, e[1]];
     }
-    /** The station a corner is drawn at. A crossing so oblique that stations short of the end also
-     * reach past the seam draws those corners as the end's own, place and height: clamped to the
-     * edge their parapets ran across the other board's half, and slid there at their own heights
-     * they left a lip (38964506, which needs 8.5 m of slide). */
-    function seamStation(s: number, off: number) {
-      if (!profile || s === 0 || s === line.length) return s;
-      for (const [e, at] of [[start, 0], [end, line.length]] as const) {
-        if (!onEdge(e)) continue;
-        const p = line.at(at), across = e[0]===bounds.minX || e[0]===bounds.maxX;
-        const reach = width / 2 * Math.abs(across ? p.nx / p.nz : p.nz / p.nx);
-        if (reach <= SEAM_SLIDE_M || reach > STEEP_SLIDE_M || Math.abs(s - at) > reach + 1) continue;
-        const [x, z] = lateral(s, off);
-        if (across ? x < bounds.minX || x > bounds.maxX : z < bounds.minZ || z > bounds.maxZ) return at;
+    function steepSeam(e: P2) {
+      return STEEP_SEAMS.find(q => Math.hypot(q.node[0]-e[0], q.node[1]-e[1]) < .05);
+    }
+    /** A profiled deck corner as drawn: the station it is taken at, and, where it lands on a listed
+     * steep seam, its height above the end's node. Corners reaching past that seam are drawn as the
+     * end's own (clamped to the edge, their parapets ran across the other board's half), and every
+     * corner on the seam takes the shared grade at where it lands along the run, so both halves
+     * agree and no corner stands off its neighbours. */
+    function corner(s: number, off: number): { at: number; rise: number | null } {
+      if (profile) for (const [e, tip] of [[start, 0], [end, line.length]] as const) {
+        const seamed = Math.abs(s - tip) <= STEEP_SLIDE_M + 1 && onEdge(e) && steepSeam(e);
+        if (!seamed) continue;
+        const across = e[0]===bounds.minX || e[0]===bounds.maxX;
+        let [x, z] = lateral(s, off), at = s;
+        if (s !== tip && (across ? x < bounds.minX || x > bounds.maxX : z < bounds.minZ || z > bounds.maxZ))
+          [x, z] = lateral(at = tip, off);
+        if (Math.abs(across ? x - e[0] : z - e[1]) > .01) return { at, rise: null };
+        const p = line.at(tip);
+        return { at: tip, rise: seamed.grade * ((x - e[0]) * p.dx + (z - e[1]) * p.dz) };
       }
-      return s;
+      return { at: s, rise: null };
     }
     // A road deck that lands on the board, not on another deck or the board's edge,
     // follows the board across its width over the last seam (keeping its 12 cm tread).
@@ -1235,7 +1240,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const own = offsetsAt ? offsetsAt(s) : null;
         if (sh === null || (offsetsAt && !own)) { prev = null; continue; }
         for (const [i, offset] of offsets.entries()) {
-          const off = ((own ? own[i] : offset)+sh)*taper(s), at = seamStation(s, off);
+          const off = ((own ? own[i] : offset)+sh)*taper(s), { at, rise } = corner(s, off);
           const [px,pz]=lateral(at,off);
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
@@ -1246,7 +1251,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           } else if (profile) {
             const vertex = line.vertexAt(at);
             const index = Math.min(Math.floor(vertex), profile.length - 2);
-            y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
+            y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) + (rise ?? 0) - sceneZero;
             const surface = run.deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
             if (run.deckWeight) {
