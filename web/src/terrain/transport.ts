@@ -243,6 +243,7 @@ export const MITRE_NODES: P2[] = [
   [264.58, -1576.21], // the Spring Street tertiary link's two pieces
   [246.03, -1566.67], // the Spring Techwood Connector's two pieces, beside the link's diverge
   [245.92, -1572.02], // Spring Street into the Connector
+  [248.57, -1620.48], // Spring Street's two pieces at the tertiary link's diverge (6.6 degrees)
 ];
 /** The most a mitred joint turns (radians): sharper is a junction, not a continuation. */
 export const MITRE_MAX_TURN = Math.PI / 4;

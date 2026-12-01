@@ -4,7 +4,7 @@ import { northConnectorTransport } from '../square-board/connector-ground';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport, deckMitres, MITRE_NODES } from './transport';
-import { roadWidth } from './transport-data';
+import { roadWidth, type TransportRun } from './transport-data';
 
 const dir = new URL('../../../pipeline/prototypes/square-board/north-band/', import.meta.url);
 const read = (n: string) => readFileSync(new URL(n, dir));
@@ -19,7 +19,9 @@ it('closes the bend at each mitred Spring Techwood joint, both decks at one heig
   const decks = createSurfaceTransport(city, grid, ground.sampleScene.bind(ground));
   try {
     for (const node of MITRE_NODES) {
-      const pair = [...mitres.keys()].filter(r => [r.pts[0], r.pts.at(-1)!].some(p => Math.hypot(p[0] - node[0], p[1] - node[1]) < .05));
+      // The mitred pair (a third end at a diverge keeps its square end).
+      const at = (r: TransportRun) => [r.pts[0], r.pts.at(-1)!].findIndex(p => Math.hypot(p[0] - node[0], p[1] - node[1]) < .05);
+      const pair = [...mitres.keys()].filter(r => at(r) >= 0 && mitres.get(r)![at(r)]);
       expect(pair.length, `${node}`).toBe(2);
       // Across the joint at both edges, 0.3 m inside: a deck under every point, the two at one height.
       const [a] = pair, t = mitres.get(a)![Math.hypot(a.pts[0][0] - node[0], a.pts[0][1] - node[1]) < .05 ? 0 : 1]!;
