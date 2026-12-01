@@ -23,35 +23,22 @@
 - **Fallback:** option 1 (the solid NS lid with the open west band) is at branch
   `samsolomon/gulch-undercroft-option1` (2daa51d21).
 - **Ghosts:** hidden-vehicles (3b) builds freight ghosts on `coveredSpanData`.
-- **Deploy:** web rebuild plus `pnpm data:bake`. No `pnpm data`.
-- **Evidence:**
-  - Stills: `docs/log/undercroft/13`–`16`.
-  - The test:perf A/B (base 9c5afec59 vs head 8592f0043), the ground audit, test and build are in
-    the PR body.
-- **State (2026-11-30 23:00, Sonnet session, code 2a12910d3, main bb35e981a merged):** not ready to merge.
-  - **Done and rendered** (stills `docs/log/undercroft/23-stadium-wall.jpg`, `24-stadium-face.jpg`,
-    at 04bdbfd44): the stadium side is one wall from z -305 to -515, grid agreeing (steps 1 and 2).
-    High audit then equalled 301a08448 on every downtown street, ballast and bridge-approach layer.
-  - **Done, tested offline, NOT rendered:** wall steps get their own vertices (`crisp` yields: the
-    shading teeth, probably also step 3's facets); `joinWalls` (step 5, the (-436,-79) exception is
-    gone); Codex r1's P2: clipping roads at walls shifted `arterials.json`'s road indices and 135
-    arterial runs lost their cars (fixed; run 528, Mitchell Street SW, still drops: an edge wall
-    crosses the street near (-668, 9), a 6 m step in a real street; look at it in the render).
-  - **Step 4 (open, diagnosed):** the High-audit street sites are bridge decks pierced by raised
-    nodes, not yields: COP Dr junction (-591,-174) by 1.7 m, service decks under the Gulch garage
-    near (-263,-287) by 2.2 m, a footway (-368,-17) by 1.6 m. `lost-deck.transport.test.ts` case 1
-    misses them (it samples only round each node). Capping the ground under every deck sample did
-    not converge in 6 passes (deck landings seat on the ground and follow it down) and rewrote walls
-    near the south portal, so it was reverted. A fix has to act on the deck seating or lower only
-    the drawn ground after the walls are traced.
-- **Next steps, in order:**
-  1. Render window (`window2.sh`: before/after for `crisp` and `joinWalls`, stadium, portals vs
-     `shots/a55`, step 4 sites, Mitchell Street, High audit). Composites with `composite.py`.
-  2. Fix what the render shows; decide step 4 with the coordinator if it shows.
-  3. Perf A/B on the final head against origin/main (`pnpm test:perf`, timed: take the lock), PR
-     body update, Codex round 2 (`REVIEW_CODEX_MODEL=gpt-6.2-sol`, the last round), then send the
-     coordinator the head; the merge go goes to merge-batches, never `gh pr merge`.
-  - Deploy: web rebuild plus `pnpm data:grade` and `pnpm data:bake`.
+- **State (2026-12-01 05:45, Sonnet session, code a4a7c3eb5, main b2e2b8c08 merged):** ready; merge
+  request with the coordinator (release 27). Do not `gh pr merge`: the go goes to merge-batches.
+  - Done and rendered: stadium side (`docs/log/undercroft/23`, `24`, `27`), wall shading (`25`),
+    NS portals (`26`), Gulch mouth and the wall's south end (`28`), streets cut only at drawn walls
+    (`29`), rail gauge at the mouths (`30`).
+  - Checks: CI green on 9857d5375; High ground audit at 846875f23 (downtown rail ballast 29 -> 0,
+    `streets` worst 1.75 -> 0.09 m, asphalt worst still 1.9 m); `test:perf` passed on base b2e2b8c08
+    and head 9857d5375 (programs +0, calls +0 to +2, geometry High +3.7 MB, Low +0.7 MB); Codex
+    rounds 1 and 2, confirmed findings fixed (a4a7c3eb5 not re-reviewed: two-round limit).
+- **Follow-ups (accepted by the coordinator):** (a) COP Dr junction (-592,-173), ground through the
+  deck up to 1.9 m, visible at 150 m (`31`), not apparent at 396 m (`32`); (b) small pokes at a
+  footway (-368,-17) and a pedestrian bridge (-716,-88); (c) flat ground steps beside the north
+  portal walls. (a) and (b): the node-only test misses them, and capping the ground under whole
+  decks did not converge (deck landings seat on the ground and follow it down), so the fix is in
+  the deck seating, or a ground-only lowering after the walls are traced.
+- **Deploy:** `pnpm data:grade` and `pnpm data:bake`, then the web rebuild. No `pnpm data`.
 - **Open decisions:** the -3.9/-1.3 slope west of the south headwall: real lidar level change, kept;
   asked the coordinator whether Sam wants it flattened.
 - **Gotchas:**
@@ -59,16 +46,21 @@
     `data:bake`) before `pnpm test`, or `site-cut-yields.test.ts` fails.
   - Tests mirror City's yields by hand (`covered-span.mouth.test.ts`, `lost-deck.transport.test.ts`):
     when City's call changes (`nearDecks(runs, 9, !mouth)`, `fitRecesses` before the aprons,
-    `cutGround` for the aprons, `joinWalls`), change the tests the same way.
+    `cutGround` for the aprons, `joinWalls`, `clipAtWalls` with the drawn walls), change the tests
+    the same way.
   - Yields are 5 m-grid vertices: a floor is evaluated only at vertices and ring corners, so a flat
     vs blend floor needs a ring edge between them; shared edges take the lower cut floor, and where
     two grade yields overlap the last one the build meets wins.
   - The stadium side is bounded by hand: `STADIUM_EDGE` in `lost_deck.py` (the fixture records it
-    as `snapped`, where `lostDeckWalls` widens its flat bands past a cell's diagonal).
+    as `snapped`, where `lostDeckWalls` widens its flat bands past a cell's diagonal). Also by
+    hand: `STRAIGHT_END` (that wall's south end) and `GULCH_RAMPS` (DEM kept between the Gulch
+    mouth's parking decks).
   - Probe offline first: copy the mouth test's harness into a `zz-*.test.ts`, print `area.groundAt`
     grids and ray hits, delete it before committing.
-  - Tools in `~/Developer/undercroft-tools/`: `shots.mjs`, `composite.py` (PIL, no Chrome),
-    `composite.mjs`, `window.sh`; latest portal stills `shots/a55`, stadium `shots/st-after`.
+  - Tools in `~/Developer/undercroft-tools/`: `shots.mjs`, `composite.py` and `comp3.py` (PIL, no
+    Chrome), `composite.mjs`, `window.sh`, `window2.sh`, `window5.sh` (before/after by swapping the
+    HEAD files, restored by a trap), `plan.py`, `drawn.py`; latest stills `shots/w5` (roads,
+    portals) and `shots/w4` (all other cams); perf logs `perf-base.log`, `perf-head.log`.
     Never edit the worktree while a window's Vite runs.
   - CI runs the full tests and build on every push; a new push cancels the running check.
 
