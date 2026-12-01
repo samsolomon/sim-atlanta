@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Mesh } from 'three';
 import { expect, it } from 'vitest';
 import { cityRoadHeight } from '../city/road-height';
 import { auburnTransport } from '../city/sweet-auburn-transport';
@@ -96,6 +97,20 @@ it('meets row 1 along the whole seam where 38964506 crosses z 1100 at 26 degrees
     const north = new Set(band.covered(1099.9)), south = row.covered(1100.1);
     // About 19 m of seam: each half ended square before, sharing none of it.
     expect(south.filter(x => north.has(x)).length * .5).toBeGreaterThan(17);
+    // And no lip on the seam itself: across the deck between its walls, everything standing on
+    // z 1100 is at the tread's height (corners slid there at their own station's height stood
+    // up to 0.46 m off it).
+    for (const { built: half } of [band, row]) {
+      const heights: number[] = [];
+      half.group.traverse(o => {
+        if (!(o instanceof Mesh)) return;
+        const p = o.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++)
+          if (Math.abs(p.getZ(i) - 1100) < .01 && p.getX(i) > 33 && p.getX(i) < 50.5) heights.push(p.getY(i));
+      });
+      expect(heights.length).toBeGreaterThan(0);
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(.06);
+    }
   } finally {
     band.built.dispose();
     row.built.dispose();

@@ -29,7 +29,7 @@ type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & 
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
 const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
 /** A profiled deck's end corners slide up to STEEP_SLIDE_M onto a board seam; one needing more
- * than SEAM_SLIDE_M also slides the corners short of its end. */
+ * than SEAM_SLIDE_M also draws the corners that reach past the seam as the end's own. */
 const SEAM_SLIDE_M = 6, STEEP_SLIDE_M = 10;
 /** On a lane taper's widened rows: offsets within this far of an edge are measured from the widened
  * edge (its edge line), and the added lane's line runs this far inside the old edge, metres. */
@@ -895,20 +895,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // 0.6 m wedge on each side (the Baker flyovers at x = 1000).
     function onSeam(s:number,px:number,pz:number): P2 {
       if (!profile) return [px,pz];
-      if (s!==0 && s!==line.length) {
-        // A crossing so oblique that stations short of the end also reach past the seam: those
-        // corners slide back onto it too. Clamped straight to the edge, their parapets ran
-        // across the other board's half (38964506, which needs 8.5 m of slide).
-        for (const [e, at] of [[start, 0], [end, line.length]] as const) {
-          if (!onEdge(e)) continue;
-          const reach = seamSlide(e, at);
-          if (reach <= SEAM_SLIDE_M || reach > STEEP_SLIDE_M || Math.abs(s - at) > reach + 1) continue;
-          const across = e[0]===bounds.minX || e[0]===bounds.maxX;
-          if (!(across ? px < bounds.minX || px > bounds.maxX : pz < bounds.minZ || pz > bounds.maxZ)) continue;
-          return slid(line.at(s), e, across, px, pz) ?? [px,pz];
-        }
-        return [px,pz];
-      }
+      if (s!==0 && s!==line.length) return [px,pz];
       const e = s===0 ? start : end;
       if (!onEdge(e)) return [px,pz];
       return slid(line.at(s), e, e[0]===bounds.minX || e[0]===bounds.maxX, px, pz) ?? [px,pz];
@@ -920,10 +907,21 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (!Number.isFinite(step) || Math.abs(step) > STEEP_SLIDE_M) return null;
       return across ? [e[0], pz-step*p.nx] : [px+step*p.nz, e[1]];
     }
-    /** How far this deck's edge corners slide at the end on the board edge through e. */
-    function seamSlide(e: P2, at: number) {
-      const p = line.at(at), across = e[0]===bounds.minX || e[0]===bounds.maxX;
-      return width / 2 * Math.abs(across ? p.nx / p.nz : p.nz / p.nx);
+    /** The station a corner is drawn at. A crossing so oblique that stations short of the end also
+     * reach past the seam draws those corners as the end's own, place and height: clamped to the
+     * edge their parapets ran across the other board's half, and slid there at their own heights
+     * they left a lip (38964506, which needs 8.5 m of slide). */
+    function seamStation(s: number, off: number) {
+      if (!profile || s === 0 || s === line.length) return s;
+      for (const [e, at] of [[start, 0], [end, line.length]] as const) {
+        if (!onEdge(e)) continue;
+        const p = line.at(at), across = e[0]===bounds.minX || e[0]===bounds.maxX;
+        const reach = width / 2 * Math.abs(across ? p.nx / p.nz : p.nz / p.nx);
+        if (reach <= SEAM_SLIDE_M || reach > STEEP_SLIDE_M || Math.abs(s - at) > reach + 1) continue;
+        const [x, z] = lateral(s, off);
+        if (across ? x < bounds.minX || x > bounds.maxX : z < bounds.minZ || z > bounds.maxZ) return at;
+      }
+      return s;
     }
     // A road deck that lands on the board, not on another deck or the board's edge,
     // follows the board across its width over the last seam (keeping its 12 cm tread).
@@ -1237,7 +1235,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const own = offsetsAt ? offsetsAt(s) : null;
         if (sh === null || (offsetsAt && !own)) { prev = null; continue; }
         for (const [i, offset] of offsets.entries()) {
-          const [px,pz]=lateral(s,((own ? own[i] : offset)+sh)*taper(s));
+          const off = ((own ? own[i] : offset)+sh)*taper(s), at = seamStation(s, off);
+          const [px,pz]=lateral(at,off);
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
           let y = shared ? shared(x, z) + sharedLift : bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
@@ -1245,7 +1244,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (shared) {
             // The structure's surface already meets each track end's own height.
           } else if (profile) {
-            const vertex = line.vertexAt(s);
+            const vertex = line.vertexAt(at);
             const index = Math.min(Math.floor(vertex), profile.length - 2);
             y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
             const surface = run.deckSurface?.(x, z);
@@ -1258,8 +1257,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             }
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
-            y += jointLift[0] * Math.max(0, 1 - s / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - s) / JOINT_BLEND_M);
-            y += zoneLiftAt(s);
+            y += jointLift[0] * Math.max(0, 1 - at / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - at) / JOINT_BLEND_M);
+            y += zoneLiftAt(at);
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
             // samples inside the freeway never set the height of the span.
