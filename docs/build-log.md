@@ -4847,3 +4847,5 @@ Switching it off was not one line. The grid check that already gated the raised 
 Norfolk Southern portals standing in the open on bare earth, one wall builder read the deck's data
 without asking, and the freight ghosts would have drawn straight lines across any break in the
 track. The switch now covers all of them.
+
+![Release 27 with the lost deck off, against the live site](log/undercroft/49-r27-off-plaza-gwcc.jpg)
