@@ -4692,3 +4692,20 @@ row of green peaks. Keeping the bare-earth ground between the two parking decks 
 ground audit's worst general street site from 1.75 m to 9 cm.
 
 ![Gulch mouth, before and after](log/undercroft/28-gulch-mouth.jpg)
+
+### 2026-12-01 — The ground under a bridge was the bridge
+
+Two faults held the release. Mitchell Street's underpass held 6.5 m of ground: the 2018 lidar saw
+the deck of the bridge overhead, and we had raised the terrain to it, under the same bridge we
+draw ourselves. Keeping the bare-earth ground there (59 nodes) put the street back at grade, with
+6.1 m of clearance and its traffic.
+
+![Mitchell Street, before and after](log/undercroft/33-mitchell-underpass.jpg)
+
+On Centennial Olympic Park Drive a green slot in the road turned out not to be ground. A deck
+without a survey takes each end from whatever lies under its width, and beside a rail cut the three
+decks meeting there started at 1.66, 0.63 and 2.03 m. Holding the junction at one level closed the
+slot. The flickering crosswalk beside it was a footway deck lying exactly level with the road it
+crosses; 5 cm, clear of the road's paint too, settled it.
+
+![Junction, before and after](log/undercroft/34-cop-junction.jpg)
