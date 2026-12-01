@@ -7,8 +7,10 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 
 Read this section first. **PR #796**, branch `samsolomon/spring-techwood-landing` (main through #795
 merged in). It goes before the row 1 gores (#793, `samsolomon/i20-row1-gores`, CI green, waiting).
-Next: the coordinator judges the divider (walled on both decks from z -1503 on) and gives the merge
-go to merge-batches. Codex: both rounds used; d6aba7034, df3eab8d9, 144e57d78 and 2c4acf800 unreviewed.
+Coordinator (2026-12-01): the walls past the split stay (each deck needs its own parapet); a third
+Codex round, then main merged, lint passing everywhere, then the merge request. Done: round three's
+one finding (cars on the covered 10 m of the link had no height) is fixed in `867e888f0` with a test;
+`lint:roads` passes both tiers on the merged head. That fix is itself unreviewed.
 
 - **Sidewalk.** The band stops where the mapped bridge way ends (256.4,-1555). The footway beyond it
   is a 36 m deck to grade (`330.22,-1493.45/…` in connector-ground.ts, tied at the landing), with a
