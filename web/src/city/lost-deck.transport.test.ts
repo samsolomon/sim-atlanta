@@ -257,7 +257,7 @@ describe('lost-deck ground under the decks City draws', () => {
         const x = p[0] + (q[0] - p[0]) * d / l, z = p[1] + (q[1] - p[1]) * d / l, over = transport.deckAt(x, z, w);
         for (const r of meeting) {
           const under = transport.deckAt(x, z, r);
-          if (over === null || under === null || Math.abs(over - under) > 0.1) continue;
+          if (over === null || under === null || Math.abs(over - under) > 0.3) continue;
           crossings++;
           if (over - under < 0.045) level.push(`${x.toFixed(1)},${z.toFixed(1)} ${(over - under).toFixed(3)}`);
         }

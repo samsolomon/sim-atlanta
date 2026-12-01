@@ -42,6 +42,8 @@ export interface TransportRun {
   trimOthers?: readonly { at: P2; m: number }[];
   /** A deck drawn this far over its level (m): a walkway lying level across a road deck flickers. */
   treadLift?: number;
+  /** A deck no lower than `y` within `radius` of `at` (a walkway beside a seated junction). */
+  deckFloor?: { at: P2; radius: number; y: number };
   /** Distances at these endpoints on the illustrative westbound freight route. */
   freightS?: [number, number];
 }

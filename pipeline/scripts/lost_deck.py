@@ -40,25 +40,27 @@ SNAP_M, BANK_M = 7.5, 35
 # The south end of that wall runs straight from its first point past the lower terrace: the traced
 # outline bulged 4 m either way over 20 m, a ragged knot at the wall's end.
 STRAIGHT_END = (-775, -760, -323, -306)
-# Between the two parking decks at the Gulch mouth the scan's surface is the deck over the service
-# ramps, which City draws as bridges 8 m down: raised ground stood 2 m through them in a row of
-# green peaks. The DEM stays there, except beside the street bridge across their north end, whose
-# own deck sits on this ground (dropping it too lowered the deck, and the ground never got under it).
-GULCH_RAMPS = (-300, -200, -345, -260)
-# Mitchell Street passes under a bridge here: what the scan saw is the bridge's own deck, which City
-# draws. The DEM stays (the street at its real grade, its cars with it) and no wall stands across
-# it. The second box takes in the wall pieces along the removed ground's sides.
-UNDERPASS = (-672, -636, -40, 20)
-# South of the stadium the deck filled under its footprint ran on past the forecourt as a blocky
-# bank (a row of 5 m teeth), and raised nodes stood over the street at the bridge landing. The DEM
-# stays, south of one wall along the forecourt's end (west end first; its east end turns down past
-# a footway, which would otherwise climb the step beside it).
-STADIUM_SOUTH = (-860, -722, -107, -25)
-# The walls are clipped 3 m short of that box's east side: the pieces there still cut the sidewalks
-# that would otherwise climb the 8.6 m left to the raised ground.
-STADIUM_SOUTH_WALLS = (-860, -725, -107, -25)
-STADIUM_SOUTH_WALL = ((-776.0, -108.0), (-726.14, -106.0), (-722.0, -102.5))
-UNDERPASS_WALLS = (-672, -636, -43, 24)
+# The real precinct (scene x, z). The lidar cannot tell a deck on the ground from a viaduct over the
+# rail gulch, so the raise is bounded by hand (2026-12-01): south of this line, and under the Gulch
+# garage, the ground stays bare and the streets stand on piers. West to east along its south side:
+# the end of the stadium's forecourt, just past Centennial Olympic Park Dr's junction (the street
+# comes down to Martin Luther King Jr. Drive on piers from there: with raised ground under its
+# lower half, its deck climbed 6 m to clear it), and the south-east side of the street that runs over
+# the CSX portal by the Omni.
+PRECINCT = ((-1000, -700), (-190, -700), (-190, -415), (-230, -380), (-262, -352), (-266, -348), (-281, -342),
+            (-285, -334), (-309, -314), (-328, -303), (-341, -295), (-353, -284), (-374, -287), (-388, -275),
+            (-409, -272), (-420, -266), (-440, -246), (-465, -242), (-480, -234), (-499, -234), (-516, -225),
+            (-523, -207), (-523, -189), (-529, -168), (-532, -167), (-545, -187), (-560, -195), (-570, -138),
+            (-598, -136), (-616, -156), (-626, -172), (-646, -188), (-676, -212), (-690, -214), (-698, -200), (-698, -175),
+            (-704, -142), (-717, -110), (-722, -102.5), (-726.14, -106), (-776, -108), (-1000, -108))
+# The stretches of that line with no traced wall: a wall wherever the deck stands over WALL_DROP_M
+# above the ground in front (each walked east to west, the deck on its right).
+PRECINCT_WALLS = (((-570, -138), (-598, -136), (-616, -156), (-626, -172), (-646, -188), (-676, -212), (-690, -214),
+                   (-698, -200), (-698, -175), (-704, -142), (-717, -110), (-722, -102.5), (-726.14, -106), (-776, -108)),
+                  ((-281, -342), (-285, -334), (-309, -314), (-328, -303), (-341, -295), (-353, -284)),
+                  ((-190, -415), (-230, -380), (-262, -352), (-266, -348)))
+# Traced walls this far outside the line are the line's own; further out they are cut away.
+PRECINCT_SLACK_M, WALL_DROP_M = 3, 3
 
 
 def grid():
@@ -176,10 +178,23 @@ def follow_foot(arr, keep, tol=0.8):
     return keep
 
 
-def walls_outside(walls, box):
-    """The wall runs with the parts inside `box` cut away (a piece is clipped at the box's edge, its
-    heights and normal interpolated there: dropped whole, a piece mostly outside took a footway's
-    cut with it and the footway climbed 9 m). Parts under 0.5 m are left out."""
+def edge_distance(ring, x, z):
+    return open_distance(ring + ring[:1], x, z)
+
+
+def open_distance(line, x, z):
+    best = math.inf
+    for a, c in zip(line, line[1:]):
+        dx, dz = c[0] - a[0], c[1] - a[1]; l2 = dx * dx + dz * dz or 1
+        t = min(1.0, max(0.0, ((x - a[0]) * dx + (z - a[1]) * dz) / l2))
+        best = min(best, math.hypot(x - a[0] - dx * t, z - a[1] - dz * t))
+    return best
+
+
+def walls_within(walls, keep, step=0.25):
+    """The wall runs with the stretches where keep(x, z) is false cut away (a piece is clipped where
+    it crosses, its heights and normal interpolated there: dropped whole, a piece mostly outside took
+    a footway's cut with it and the footway climbed 9 m). Parts under 0.5 m are left out."""
     out = []
     for w in walls:
         run = []
@@ -187,27 +202,58 @@ def walls_outside(walls, box):
             if len(run) > 1: out.append(list(run))
             run.clear()
         for a, c in zip(w, w[1:]):
-            # Liang-Barsky: the stretch of a -> c that lies inside the box.
-            t0, t1 = 0.0, 1.0
-            for p, q in ((a[0] - c[0], a[0] - box[0]), (c[0] - a[0], box[1] - a[0]), (a[1] - c[1], a[1] - box[2]), (c[1] - a[1], box[3] - a[1])):
-                if p == 0:
-                    if q < 0: t0, t1 = 1.0, 0.0
-                elif p < 0: t0 = max(t0, q / p)
-                else: t1 = min(t1, q / p)
             def at(t):
-                v = [float(u + (w - u) * t) for u, w in zip(a, c)]
+                v = [float(u + (q - u) * t) for u, q in zip(a, c)]
                 l = math.hypot(v[4], v[5]) or 1
                 return [round(v[0], 2), round(v[1], 2), round(v[2], 2), round(v[3], 2), round(v[4] / l, 3), round(v[5] / l, 3)]
-            length = math.hypot(c[0] - a[0], c[1] - a[1])
-            parts = [(0.0, 1.0)] if t0 >= t1 else [(0.0, t0), (t1, 1.0)]
-            for s0, s1 in parts:
-                if (s1 - s0) * length < 0.5: continue
-                first = a if s0 == 0 else at(s0)
-                if not run or run[-1] != first: flush(); run.append(first)
-                run.append(c if s1 == 1 else at(s1))
-            if t0 < t1 and (1 - t1) * length < 0.5: flush()
+            length = math.hypot(c[0] - a[0], c[1] - a[1]); n = max(2, int(length / step) + 1)
+            ts = [k / n for k in range(n + 1)]
+            inside = [keep(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t) for t in ts]
+            k = 0
+            while k <= n:
+                if not inside[k]: flush(); k += 1; continue
+                j = k
+                while j < n and inside[j + 1]: j += 1
+                if (ts[j] - ts[k]) * length >= 0.5:
+                    first = a if k == 0 else at(ts[k])
+                    if not run or run[-1] != first: flush(); run.append(first)
+                    run.append(c if j == n else at(ts[j]))
+                if j < n: flush()
+                k = j + 1
         flush()
     return out
+
+
+def line_walls(line, val, dem, X, Z, b, step=6.0):
+    """Walls along a line with the deck on its right as walked (seen from above, x east, z south):
+    the deck's height read 4 m behind, the ground 3 m in front, kept where the drop is over
+    WALL_DROP_M."""
+    R_, C = val.shape
+    node = lambda x, z: (int(np.clip(round((z - b['minZ']) / 5), 0, R_ - 1)), int(np.clip(round((x - b['minX']) / 5), 0, C - 1)))
+    pts = []
+    for a, c in zip(line, line[1:]):
+        length = math.dist(a, c); n = max(1, int(math.ceil(length / step)))
+        dx, dz = (c[0] - a[0]) / length, (c[1] - a[1]) / length
+        # The unit normal toward the low side: to the left of the walk.
+        normal = (dz, -dx)
+        for k in range(n + 1):
+            if k == 0 and pts: pts[-1][2] = tuple(np.add(pts[-1][2], normal)); continue
+            pts.append([a[0] + dx * length * k / n, a[1] + dz * length * k / n, normal])
+    runs, run = [], []
+    for x, z, normal in pts:
+        nx, nz = np.array(normal) / np.linalg.norm(normal)
+        behind = [val[node(x - d * nx, z - d * nz)] for d in (4, 6, 9)]
+        behind = [v for v in behind if np.isfinite(v)]
+        foot = float(dem[node(x + 3 * nx, z + 3 * nz)])
+        if not behind or behind[0] - foot <= WALL_DROP_M:
+            if len(run) > 1: runs.append(run)
+            run = []; continue
+        run.append([round(float(x), 2), round(float(z), 2), round(float(max(behind)), 2), round(foot, 2), round(float(nx), 3), round(float(nz), 3)])
+    if len(run) > 1: runs.append(run)
+    for r in runs:  # light smoothing of the tops along the run
+        tops = np.convolve(np.pad([v[2] for v in r], 2, mode='edge'), np.ones(5) / 5, 'valid')
+        for v, top in zip(r, tops): v[2] = round(float(top), 2)
+    return runs
 
 
 def in_box(box, x, z):
@@ -311,6 +357,7 @@ def trace_walls(deck, sheer, val, dem, X, Z, b, skip=lambda x, z: False, force=l
 
 def fixture():
     from scipy import ndimage
+    from matplotlib.path import Path as MP
     m, dem = grid(); b = m['bounds']; R_, C = m['rows'], m['cols']; Z0 = m['vertical']['sceneZeroNavd88M']
     surf = np.load(OUT / 'surface.npz')['surf']
     k = np.load(OUT / 'mask.npz'); lost, bld, lab = k['lost'], k['bld'], k['lab']
@@ -427,33 +474,17 @@ def fixture():
     walls=trace_walls(deck,sheer,val,dem,X,Z,b,skip=at_portal,force=lambda x,z: in_box(STADIUM_EDGE,x,z))
     print('walls',len(walls),'runs',sum(len(w) for w in walls),'vertices')
     val=snap_to_walls(val,deck,dem,walls,X,Z,STADIUM_EDGE)
-    x0,x1,z0,z1=GULCH_RAMPS
-    streets=np.zeros((R_,C),bool)
-    for r in tt['roads']:
-        if r['kind']!='bridge' or r['cls']=='service': continue
-        for (ax,az),(bx,bz) in zip(r['pts'],r['pts'][1:]):
-            dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1; s=np.clip(((X-ax)*dx+(Z-az)*dz)/l2,0,1)
-            streets|=np.hypot(ax+s*dx-X,az+s*dz-Z)<9
-    val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)&~streets]=np.nan
-    x0,x1,z0,z1=UNDERPASS
-    val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)]=np.nan
-    walls=walls_outside(walls,UNDERPASS_WALLS)
-    x0,x1,z0,z1=STADIUM_SOUTH
-    val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)]=np.nan
-    walls=walls_outside(walls,STADIUM_SOUTH_WALLS)
-    node=lambda x,z: (int(round((z-b['minZ'])/5)),int(round((x-b['minX'])/5)))
-    line=STADIUM_SOUTH_WALL
-    # Normals toward the low side (south), averaged at the bend.
-    seg=[(-(c[1]-a[1])/math.dist(a,c),(c[0]-a[0])/math.dist(a,c)) for a,c in zip(line,line[1:])]
-    # The deck behind each vertex; where the scan left that node unset, the others' level.
-    tops=np.array([val[node(x,z-3)] for x,z in line])
-    if not np.isfinite(tops).any(): raise SystemExit('STADIUM_SOUTH_WALL: no deck behind it')
-    tops=np.where(np.isfinite(tops),tops,np.nanmean(tops))
-    south=[]
-    for k,((x,z),top) in enumerate(zip(line,tops)):
-        n=np.add(seg[max(0,k-1)],seg[min(len(seg)-1,k)]); n=n/np.linalg.norm(n)
-        south.append([x,z,round(float(top),2),round(float(dem[node(x+3*n[0],z+3*n[1])]),2),round(float(n[0]),3),round(float(n[1]),3)])
-    walls.append(south)
+    # The precinct's own bound: outside it the ground is bare, and only the walls on its line stay.
+    ring=[(float(x),float(z)) for x,z in PRECINCT]
+    inside_ring=MP(ring).contains_points(np.stack([X.ravel(),Z.ravel()],1)).reshape(X.shape)
+    val[~inside_ring]=np.nan
+    outline=MP(ring)
+    lines=[[(float(x),float(z)) for x,z in line] for line in PRECINCT_WALLS]
+    def own(x,z):  # a traced wall stays inside the line, or on it where the line has no wall of its own
+        if any(open_distance(line,x,z)<=PRECINCT_SLACK_M+1 for line in lines): return False
+        return outline.contains_point((x,z)) or edge_distance(ring,x,z)<=PRECINCT_SLACK_M
+    walls=walls_within(walls,own)
+    for line in PRECINCT_WALLS: walls+=line_walls(line,val,dem,X,Z,b)
     if caps_path.exists():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])

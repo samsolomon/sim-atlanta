@@ -66,7 +66,7 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
   const walls = (fixture as unknown as { walls: W[][] }).walls;
 
   it('retains the deck with walls where its edge is sheer: over 6 m of drop, a smooth line, the low side known', () => {
-    expect(walls.length).toBeGreaterThan(15);
+    expect(walls.length).toBeGreaterThan(10);
     for (const run of walls) {
       expect(run.length).toBeGreaterThanOrEqual(2);
       for (const [, , top, foot, nx, nz] of run) {
@@ -102,11 +102,25 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     expect(clipAtWalls([{ pts: [[0, 0], [10, 0]] as [number, number][] }])).toHaveLength(1);
   });
 
-  it('keeps the cut north of the Mitchell Street underpass, where the ground still steps', () => {
-    // The wall piece there starts inside the underpass's box: dropped whole, a footway climbed 9 m.
-    expect(clipAtWalls([{ pts: [[-631.8, -48.2], [-637.4, -44.7]] as [number, number][] }])).toHaveLength(2);
-    // ...and none across the underpass itself, where the street runs at grade.
-    expect(clipAtWalls([{ pts: [[-682.17, 8.9], [-632, 14.23]] as [number, number][] }])).toHaveLength(1);
+  // The lidar cannot tell a deck on the ground from a viaduct over the rail gulch, so the raise is
+  // bounded by hand (2026-12-01): outside the precinct the ground is bare and the streets stand on
+  // piers. Before, it stood in banks and lumps under them.
+  it.skipIf(!staged)('leaves the ground bare under the viaducts and the Gulch garage', () => {
+    const bytes = Uint8Array.from(readFileSync(new URL('ground.i16', dir))).buffer;
+    const before = new Int16Array(bytes.slice(0));
+    const after = new Int16Array(lostDeckGround(manifest, bytes));
+    const b = manifest.bounds;
+    const node = (x: number, z: number) => Math.round((z - b.minZ) / 5) * manifest.cols + Math.round((x - b.minX) / 5);
+    // Martin Luther King Jr. Drive's viaduct, the rail yard, the courthouse, the street south of the
+    // arena, the Gulch garage (the coordinator's and Sam's sites).
+    for (const [x, z] of [[-715, -55], [-660, -70], [-475, 95], [-455, -50], [-385, 30], [-410, -230], [-330, -255]] as const)
+      for (let dx = -10; dx <= 10; dx += 5) for (let dz = -10; dz <= 10; dz += 5) {
+        const i = node(x + dx, z + dz);
+        expect(after[i], `${x + dx},${z + dz}`).toBe(before[i]);
+      }
+    // ...and the street over the CSX portal by the Omni stands on the deck.
+    const i = node(-290, -355);
+    expect((after[i] - before[i]) * manifest.scaleM).toBeGreaterThan(6);
   });
 
   it('mitres a cut wall round a bend: neighbouring flat-deck strips share their edges (no saw-tooth)', () => {

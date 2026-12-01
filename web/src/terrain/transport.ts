@@ -1022,6 +1022,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         // structural datum and carry that level across the clearance span.
         // No drawn ground under the whole width (a deck over an undercroft slot): keep the chord.
         if (!Number.isFinite(minimum)) minimum = h0! + (h1! - h0!) * (s / line.length) - sceneZero;
+        // A walkway beside a seated junction stands no lower than the road there (lost deck).
+        const floor = run.deckFloor;
+        if (floor && Math.hypot(p.x - floor.at[0], p.z - floor.at[1]) < floor.radius) minimum = Math.max(minimum, floor.y);
         const raisedEnd = s < seam ? raised[0] : line.length - s < seam ? raised[1] : undefined;
         if (raisedEnd !== undefined) minimum = (s === 0 || s === line.length)
           ? raisedEnd : Math.max(minimum, raisedEnd);

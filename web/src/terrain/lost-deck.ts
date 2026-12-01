@@ -379,19 +379,21 @@ const WALKS = ['footway', 'pedestrian', 'path', 'cycleway', 'steps'];
 /** Bridge junctions seated at one height (scene y). A deck without a survey takes each end from the
  * ground under its width, and beside the NS cut the three decks meeting on Centennial Olympic Park
  * Drive started at 1.66, 0.63 and 2.03: a slot in the roadway with the ground standing through it. */
-const DECK_SEATS: readonly { at: Pt; y: number }[] = [{ at: [-593.48, -175.44], y: 2.05 }];
+const DECK_SEATS: readonly { at: Pt; y: number; walkFloor: number }[] = [{ at: [-593.48, -175.44], y: 2.05, walkFloor: 2.45 }];
 
-/** A walkway deck within this of a seat is drawn WALK_LIFT_M high: level with the road deck it
- * crosses there, the two flickered through each other. The lift clears the road's paint too, drawn
- * 3 cm over its tread. */
-const SEAT_WALKS_M = 25, WALK_LIFT_M = 0.05;
+/** A walkway deck within SEAT_WALKS_M of a seat is drawn WALK_LIFT_M high: level with the road deck
+ * it crosses there, the two flickered through each other. The lift clears the road's paint too, drawn
+ * 3 cm over its tread. Within FLOOR_M of the seat it also stands no lower than `walkFloor`, the
+ * road's level there: running off to the bare ground beside the junction, it sagged under the road. */
+const SEAT_WALKS_M = 25, WALK_LIFT_M = 0.05, FLOOR_M = 14;
 
 /** Hand the seats to the transport, which holds a road deck's end at its `raisedEnds` height. */
-export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], number> }, roads: readonly (Run & { treadLift?: number })[]) {
+export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], number> }, roads: readonly (Run & { treadLift?: number; deckFloor?: { at: Pt; radius: number; y: number } })[]) {
   const ends = ground.raisedEnds ?? (ground.raisedEnds = new WeakMap());
   for (const r of roads) {
     if (r.kind !== 'bridge' || r.pts.length < 2) continue;
-    if (WALKS.includes(r.cls) && r.pts.some(p => DECK_SEATS.some(s => Math.hypot(p[0] - s.at[0], p[1] - s.at[1]) < SEAT_WALKS_M))) r.treadLift = WALK_LIFT_M;
+    const beside = WALKS.includes(r.cls) ? DECK_SEATS.find(s => r.pts.some(p => Math.hypot(p[0] - s.at[0], p[1] - s.at[1]) < SEAT_WALKS_M)) : undefined;
+    if (beside) { r.treadLift = WALK_LIFT_M; r.deckFloor = { at: beside.at, radius: FLOOR_M, y: beside.walkFloor }; }
     for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) {
       const seat = DECK_SEATS.find(s => Math.hypot(p[0] - s.at[0], p[1] - s.at[1]) < 0.05);
       if (seat) ends.set(p as [number, number], seat.y);
