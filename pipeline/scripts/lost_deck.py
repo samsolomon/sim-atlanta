@@ -32,8 +32,9 @@ DECK_TOP_M = 8
 # The Congress Center's two south entrances (x0, x1, z0, z1): the scan's surface there is the steel
 # canopies, and taken as deck it stood 9 m over the doors and buried the frontage (2026-12-01). No
 # ground there rises past the forecourt's own level, which the lidar shows just south of them
-# (terrain/lost-deck.ts GWCC_FRONT_Y; the landmark stands its doors on it).
-GWCC_FRONTS, GWCC_FRONT_Y = ((-552, -455, -545, -496), (-718, -660, -512, -486)), -2.4
+# (terrain/lost-deck.ts GWCC_FRONT_Y; the landmark stands its doors on it), and the raise round them
+# climbs from it no steeper than GWCC_BANK.
+GWCC_FRONTS, GWCC_FRONT_Y, GWCC_BANK = ((-552, -455, -545, -496), (-718, -660, -512, -486)), -2.4, 0.3
 # The deck's stadium side, north of Andrew Young (x0, x1, z0, z1). Bounded by hand: here the edge is
 # one wall wherever it stands over 6 m, and the ground grid agrees with it (Sam, 2026-11-30: ragged
 # creases; five walls with scan holes and marginal nodes between them, and the 5 m staircase of
@@ -462,10 +463,9 @@ def fixture():
     if caps_path.exists():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
-    for box in GWCC_FRONTS:
-        x0,x1,z0,z1=box
-        front=(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)&np.isfinite(val)
-        val[front]=np.minimum(val[front],GWCC_FRONT_Y)
+    for x0,x1,z0,z1 in GWCC_FRONTS:
+        away=np.hypot(np.maximum(0,np.maximum(x0-X,X-x1)),np.maximum(0,np.maximum(z0-Z,Z-z1)))
+        val=np.where(np.isfinite(val),np.minimum(val,GWCC_FRONT_Y+GWCC_BANK*away),np.nan)
     apply=np.isfinite(val)
     # Never lower the drawn ground.
     val=np.where(apply,np.maximum(val,dem),np.nan)

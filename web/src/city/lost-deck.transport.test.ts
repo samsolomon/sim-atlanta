@@ -6,7 +6,7 @@ import { clipAtWalls, deckCutWalls, joinWalls, lostDeck, lostDeckGround, lostDec
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
-import { Vector3, type Mesh } from 'three';
+import { Raycaster, Vector3, type Mesh } from 'three';
 import { prepareEastCut } from './east-cut';
 import { withoutTram } from './streetcar';
 import { loadArterials } from './arterials';
@@ -15,7 +15,7 @@ import { applyLids } from '../terrain/lids';
 import { cityRoadHeight } from './road-height';
 import fixture from './fixtures/lost-deck-downtown.json';
 import { GWCC_FRONT_Y } from '../terrain/lost-deck';
-import { entrances } from './congress-center';
+import { createCongressCenter, entrances } from './congress-center';
 
 // The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
 lostDeck.on = true;
@@ -381,6 +381,15 @@ describe('lost-deck ground under the decks City draws', () => {
         if (y > GWCC_FRONT_Y + 0.15 || y < GWCC_FRONT_Y - 1) off.push(`${x},${z} ${(y - GWCC_FRONT_Y).toFixed(1)}`);
       }
       expect(off).toEqual([]);
+    }
+    // ...and the landmark as drawn stands them there: the underside of a ray dropped on each
+    // canopy's lowest step is 7.16 m over its door sill.
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const model = createCongressCenter(json('vignette.json').buildings, grid)!;
+    model.group.updateMatrixWorld(true);
+    for (const e of doors) {
+      const hit = new Raycaster(new Vector3(e.x + 2, 100, e.z + 7.6), new Vector3(0, -1, 0)).intersectObject(model.group)[0];
+      expect(hit.point.y).toBeCloseTo(GWCC_FRONT_Y + 7.16, 1);
     }
   });
 });
