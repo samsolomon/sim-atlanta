@@ -47,4 +47,26 @@ describe('placeholder decks', () => {
     // Every deck vertex lies within half the width of the centreline (z 400 ± 60).
     for (const v of deckVerts) expect(Math.abs(pos.getZ(v) - 400)).toBeLessThanOrEqual(60);
   });
+  it('stay out of the far form even when the area counts no landmarks', () => {
+    const d = data(true), masses = data(false);
+    const far = buildArea({ ...d, area: { ...d.area, landmarks: 0 } });
+    expect(far.genericEnd).toBe(buildArea({ ...masses, area: { ...masses.area, landmarks: 0 } }).massEnd);
+    expect(far.massEnd).toBeGreaterThan(far.genericEnd!);
+  });
+  it('close their joints at a bend: both segments end on one mitred cross-section', () => {
+    // A right angle at (200, 400): along +x, then along +z.
+    const d = data(true);
+    const bent = buildArea({ ...d, deckP: Int16Array.from([0, 400, 50, 200, 400, 50, 200, 600, 50]) });
+    const g = bent.geometry, pos = g.getAttribute('position'), nrm = g.getAttribute('normal'), idx = g.index!;
+    const tops = new Map<string, number>();
+    for (let k = without.massEnd; k < bent.massEnd; k += 3) {
+      const v = [0, 1, 2].map(i => idx.getX(k + i));
+      if (nrm.getY(v[0]) < 0.9) continue;
+      for (const i of new Set(v)) tops.set(`${pos.getX(i)},${pos.getZ(i)}:${i}`, i);
+    }
+    // The joint's two corners (60 dm out along the mitre both ways) are on both segments' tops.
+    const at = (x: number, z: number) => [...tops.keys()].filter(key => key.startsWith(`${x},${z}:`)).length;
+    expect([at(140, 460), at(260, 340)]).toEqual([2, 2]);
+  });
 });
+

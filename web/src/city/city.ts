@@ -414,11 +414,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
-    // Under ?stream=1 the south rows' white comes in its own file; without it, a row just stays mounted.
-    const [data, south] = await Promise.all([m.loadPlaceholder(DATA, options.signal),
-      streamSouth ? m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile) : null]);
-    return data && { m, data: [...data, ...south ?? []] };
+    const data = await m.loadPlaceholder(DATA, options.signal);
+    return data && { m, data };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
+  // Under ?stream=1 the south rows' white comes in a file of its own, fetched beside the board's and
+  // never waited for with it; without it a row just stays mounted.
+  const southPlaceholder = mosaic && streamSouth
+    ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
+    : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
   // loaded area's generic buildings and houses as its white masses beyond the far switch, and never
@@ -2959,6 +2962,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
     placeholderSettled();
+    void southPlaceholder.then(rows => {
+      if (!rows || options.signal?.aborted || cityDisposed) return;
+      for (const d of rows) {
+        const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
+        if (freezeOn) freezeStatic(mesh);
+        // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
+        if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
+      }
+    });
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);

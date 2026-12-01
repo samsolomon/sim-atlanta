@@ -112,7 +112,7 @@ export interface SeamGate {
 /**
  * Whether a row's decks meet the mounted row north of it across the seam at `z`: every row bridge
  * run ending there must continue a bridge run of the other side, within `tolerance` metres of its
- * height just either side of the seam, at the centreline and across the width. No pair at all fails:
+ * height just either side of the seam, across the whole width the two share. No pair at all fails:
  * a gate that compared nothing has checked nothing.
  */
 export function seamGate(row: SeamSide, north: SeamSide, z: number, tolerance = TOLERANCE_M): SeamGate {
@@ -123,7 +123,7 @@ export function seamGate(row: SeamSide, north: SeamSide, z: number, tolerance = 
   for (const run of row.runs.filter(roadBridge)) for (const end of ends(run)) {
     const partners = north.runs.filter(o => roadBridge(o) && ends(o).some(p => Math.abs(p[0] - end[0]) < 0.5));
     let compared = 0, worst = 0;
-    for (const other of partners) for (let dx = -8; dx <= 8; dx += 0.5) {
+    for (const other of partners) for (let dx = -REACH_M; dx <= REACH_M; dx += PROBE_M) {
       const a = row.deckAt(end[0] + dx, z + d, run), b = north.deckAt(end[0] + dx, z - d, other);
       if (a === null || b === null) continue;
       compared++;

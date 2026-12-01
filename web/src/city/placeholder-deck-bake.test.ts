@@ -47,6 +47,13 @@ describe('seam gate', () => {
     expect(seamGate(row, { runs: [north], deckAt: tilted }, 1100).failures).toHaveLength(1);
   });
 
+  it('checks a wide deck to its edges', () => {
+    // 24 m of tread: level in the middle, 0.4 m high only on the outer 3 m of one side.
+    const wide = { runs: [south], deckAt: deck(-2, 22, 1100, 1200, () => 8) };
+    const lipped: DeckAt = (x, z) => (x >= -2 && x <= 22 && z <= 1100 ? (x > 19 ? 8.4 : 8) : null);
+    expect(seamGate(wide, { runs: [north], deckAt: lipped }, 1100).failures).toHaveLength(1);
+  });
+
   it('fails a row deck with nothing north of it, and a seam no deck crosses', () => {
     expect(seamGate(row, { runs: [], deckAt: () => null }, 1100).failures).toHaveLength(1);
     expect(seamGate({ runs: [], deckAt: () => null }, band(8), 1100)).toMatchObject({ pairs: 0, failures: ['no deck crosses z 1100'] });

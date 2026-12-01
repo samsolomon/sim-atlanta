@@ -189,6 +189,8 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     for (let t = 0; t < n - 2; t++) tri(top + roof[(rt + t) * 3], top + roof[(rt + t) * 3 + 1], top + roof[(rt + t) * 3 + 2]);
     at += n; rt += n - 2;
   }
+  // With no landmarks the far form ends where the masses do, before any decks.
+  if (firstLandmark === ringN.length) genericEnd = k;
   // Decks last, after the landmark masses: they draw and dissolve with the white, and the far form's
   // range [groundEnd, genericEnd) never reaches them, so they never draw over a mounted row's decks.
   const quad = (a: number[], b2: number[], c: number[], e: number[]) => {
@@ -202,22 +204,31 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     const n = deckN[i], half = deckWD[i * 2] / 2, depth = deckWD[i * 2 + 1];
     if (n < 2) continue;
     const P = (j: number) => [deckP[(pt + j) * 3], deckP[(pt + j) * 3 + 2], deckP[(pt + j) * 3 + 1]]; // x, top y, z
-    // Corners at point j for segment (j0 → j1): left and right of its direction, top and soffit.
-    const corners = (j: number, j0: number, j1: number) => {
-      const [x, yy, z] = P(j), a = P(j0), c = P(j1);
-      const dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
-      const ox = Math.round(-dz / l * half), oz = Math.round(dx / l * half);
-      return { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
+    // The cross-section at point j: left and right of the run, top and soffit. Both segments at a
+    // bend use the same one, mitred between their directions, so the joint has no gap or overlap.
+    const side = (j0: number, j1: number): [number, number] => {
+      const a = P(j0), c = P(j1), dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
+      return [-dz / l, dx / l];
     };
+    const corners = Array.from({ length: n }, (_, j) => {
+      const into = side(Math.max(0, j - 1), Math.max(1, j)), away = side(Math.min(n - 2, j), Math.min(n - 1, j + 1));
+      let mx = into[0] + away[0], mz = into[1] + away[1];
+      const l = Math.hypot(mx, mz);
+      [mx, mz] = l > 1e-6 ? [mx / l, mz / l] : into;
+      // A mitre reaches out by 1 / cos(half the bend); a hairpin is held to twice the half width.
+      const reach = half / Math.max(0.5, mx * into[0] + mz * into[1]);
+      const [x, yy, z] = P(j), ox = Math.round(mx * reach), oz = Math.round(mz * reach);
+      return { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
+    });
     for (let j = 0; j < n - 1; j++) {
-      const a = corners(j, j, j + 1), c = corners(j + 1, j, j + 1);
+      const a = corners[j], c = corners[j + 1];
       // Each quad's (b − a) × (e − a) points out (placeholder-decks.test.ts checks every face).
       quad(a.lt, c.lt, c.rt, a.rt);     // top
       quad(a.rb, c.rb, c.lb, a.lb);     // soffit
       quad(a.lb, c.lb, c.lt, a.lt);     // left side
       quad(a.rt, c.rt, c.rb, a.rb);     // right side
     }
-    const s0 = corners(0, 0, 1), s1 = corners(n - 1, n - 2, n - 1);
+    const s0 = corners[0], s1 = corners[n - 1];
     quad(s0.rt, s0.rb, s0.lb, s0.lt);   // start cap
     quad(s1.lt, s1.lb, s1.rb, s1.rt);   // end cap
   }
@@ -227,7 +238,6 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  if (firstLandmark === ringN.length) genericEnd = k;
   return { geometry, skirtEnd, groundEnd, massEnd: k, genericEnd };
 }
 
