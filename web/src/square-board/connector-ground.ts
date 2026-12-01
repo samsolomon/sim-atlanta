@@ -64,7 +64,9 @@ function covers([[x0,z0],[x1,z1],width]: typeof floors[number], x: number, z: nu
 type Road = TerrainCity['roads'][number];
 // Full-precision end keys distinguish the two branches of the overpass. The
 // profile follows source vertices through adjoining OSM ways to exposed pavement.
-type Deck = { first: number; heights: number[]; split?: number };
+// `tie`: the last row meets the drawn terrain (a deckWeight of 0 there, as ramp-decks.json's tie rows):
+// the lidar abutment stood 0.39 m over the board road it lands on (Sam, Spring Techwood, 2026-11-30).
+type Deck = { first: number; heights: number[]; split?: number; tie?: boolean };
 const decks: Record<string, Deck> = {
   '250.44,-1700/248.57,-1620.48': { split: 1.88, first: 2, heights: [302.70,302.87] },
   '248.57,-1620.48/245.92,-1572.02': { first: 0, heights: [302.87,303.19,303.61] },
@@ -74,11 +76,11 @@ const decks: Record<string, Deck> = {
   '251.24,-1442.89/229.28,-1300': { first: 0, heights: [300.22,299.30] },
   '234.7,-1444.28/159.52,-1324.34': { split: .28, first: 0, heights: [299.09,298.24] },
   '248.57,-1620.48/264.58,-1576.21': { first: 0, heights: [302.87,303.23,303.31,303.58] },
-  '264.58,-1576.21/309.18,-1524.57': { split: .5, first: 0, heights: [303.58,303.82] },
+  '264.58,-1576.21/309.18,-1524.57': { split: .5, first: 0, heights: [303.58,303.82], tie: true },
 };
 
 export function northConnectorTransport(context: TerrainCity) {
-  const heightsByPoints = new Map<Road['pts'], number[]>();
+  const heightsByPoints = new Map<Road['pts'], number[]>(), ties = new Set<Road['pts']>();
   const roads = context.roads.flatMap(road => {
     let pts = road.pts;
     const deck = decks[pts[0] + '/' + pts.at(-1)];
@@ -92,6 +94,7 @@ export function northConnectorTransport(context: TerrainCity) {
     const { first, heights } = deck, last = first+heights.length-1;
     const tread = pts.slice(first,last+1);
     heightsByPoints.set(tread,heights);
+    if (deck.tie) ties.add(tread);
     const parts: Road[] = [];
     if (first) parts.push({ ...road, pts: pts.slice(0,first+1) });
     parts.push({ ...road, bridge: true, pts: tread });
@@ -102,6 +105,7 @@ export function northConnectorTransport(context: TerrainCity) {
   for (const part of city.terrainTransport!.roads) {
     const profile = heightsByPoints.get(part.pts);
     if (profile) part.deckNavd88M = profile;
+    if (profile && ties.has(part.pts)) part.deckWeight = profile.map((_, i) => i === profile.length - 1 ? 0 : 1);
   }
   return city;
 }
