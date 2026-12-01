@@ -1358,8 +1358,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
             const down = ([x, y, z]: number[], at = 0) => [x, y - thick[at], z];
             const [da, db, dc, dd] = [down(a), down(b), down(c, 1), down(d, 1)];
-            if (leftSide && !sharedOpen[0]) structures.quad(a, d, dd, da, PAL.concreteDark);
-            if (rightSide && !sharedOpen[1]) structures.quad(b, db, dc, c, PAL.concreteDark);
+            // Under a street deck (a ramp mouth) the side faces are buried 4 cm down and only showed
+            // as a hairline through its pavement.
+            const buried = !!mouth && onMouth(mouth, (a[0]+c[0])/2, (a[2]+c[2])/2);
+            if (leftSide && !sharedOpen[0] && !buried) structures.quad(a, d, dd, da, PAL.concreteDark);
+            if (rightSide && !sharedOpen[1] && !buried) structures.quad(b, db, dc, c, PAL.concreteDark);
             buriedFaces?.add(structures.pos.length / 3);
             buriedFaces?.add(structures.pos.length / 3 + 3);
             // A road deck's top casts the deck's shadow, so its underside is redundant far away.
