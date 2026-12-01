@@ -50,6 +50,9 @@ UNDERPASS = (-672, -636, -40, 20)
 # stays, south of one wall along the forecourt's end (west end first; its east end turns down past
 # a footway, which would otherwise climb the step beside it).
 STADIUM_SOUTH = (-860, -722, -107, -25)
+# The walls are clipped 3 m short of that box's east side: the pieces there still cut the sidewalks
+# that would otherwise climb the 8.6 m left to the raised ground.
+STADIUM_SOUTH_WALLS = (-860, -725, -107, -25)
 STADIUM_SOUTH_WALL = ((-776.0, -108.0), (-726.14, -106.0), (-722.0, -102.5))
 UNDERPASS_WALLS = (-672, -636, -43, 24)
 
@@ -432,7 +435,7 @@ def fixture():
     walls=walls_outside(walls,UNDERPASS_WALLS)
     x0,x1,z0,z1=STADIUM_SOUTH
     val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)]=np.nan
-    walls=walls_outside(walls,STADIUM_SOUTH)
+    walls=walls_outside(walls,STADIUM_SOUTH_WALLS)
     node=lambda x,z: (int(round((z-b['minZ'])/5)),int(round((x-b['minX'])/5)))
     line=STADIUM_SOUTH_WALL
     # Normals toward the low side (south), averaged at the bend.
