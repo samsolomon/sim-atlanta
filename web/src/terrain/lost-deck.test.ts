@@ -1,8 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fixture from '../city/fixtures/lost-deck-downtown.json';
-import { clipAtWalls, deckCutWalls, lostDeckGround, lostDeckNodes, lostDeckWalls } from './lost-deck';
+import { clipAtWalls, deckCutWalls, lostDeck, lostDeckGround, lostDeckNodes, lostDeckNodeSet, lostDeckWalls } from './lost-deck';
 import spans from '../city/fixtures/undercroft-rail.json';
+import { coveredPlans } from '../city/covered-span';
+
+// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+const shipped = lostDeck.on;
+lostDeck.on = true;
 
 const dir = new URL('../../public/data/scene/downtown/', import.meta.url);
 const staged = existsSync(new URL('ground.i16', dir));
@@ -39,6 +44,21 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     const { rows, walls } = fixture as unknown as { rows: [number, number, number[]][]; walls: number[][][] };
     expect(Math.max(...rows.flatMap(r => r[2])) / 10 - 323.8).toBeLessThanOrEqual(8);
     expect(Math.max(...walls.flatMap(w => w.map(v => v[2])))).toBeLessThanOrEqual(8);
+  });
+
+  it('ships switched off', () => expect(shipped).toBe(false));
+
+  // Off is what ships: nothing of the deck may reach the board, or its walls stand on bare ground.
+  it.skipIf(!staged)('leaves the board alone while it is switched off', () => {
+    lostDeck.on = false;
+    try {
+      const bytes = Uint8Array.from(readFileSync(new URL('ground.i16', dir))).buffer;
+      const bare = new Int16Array(bytes.slice(0));
+      expect(new Int16Array(lostDeckGround(manifest, bytes))).toEqual(bare);
+      expect(lostDeckWalls(manifest)).toEqual({ yields: [], walls: [] });
+      expect(lostDeckNodeSet(manifest).size).toBe(0);
+      expect(coveredPlans(() => 0)).toEqual([]);
+    } finally { lostDeck.on = true; }
   });
 
   it('is a no-op on another grid', () => {

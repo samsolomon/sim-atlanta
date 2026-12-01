@@ -2,11 +2,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, joinWalls, lostDeck, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
-import { Vector3, type Mesh } from 'three';
+import { Raycaster, Vector3, type Mesh } from 'three';
 import { prepareEastCut } from './east-cut';
 import { withoutTram } from './streetcar';
 import { loadArterials } from './arterials';
@@ -14,6 +14,11 @@ import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
 import { cityRoadHeight } from './road-height';
 import fixture from './fixtures/lost-deck-downtown.json';
+import { GWCC_FRONT_Y } from '../terrain/lost-deck';
+import { createCongressCenter, entrances } from './congress-center';
+
+// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+lostDeck.on = true;
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'scene.json', 'ground.json', 'ground.i16', '../../ga/routes.json'].every(f => existsSync(resolve(dir, f)));
@@ -357,5 +362,41 @@ describe('lost-deck ground under the decks City draws', () => {
       }
     }
     expect(climbs).toEqual([]);
+  });
+
+  // The raised plaza buried the Congress Center's entrance canopies: the lidar surface there is the
+  // canopies themselves, 9 m over the doors (Sam, 2026-12-01). The forecourt stays at the plaza's
+  // level and the doors stand on it.
+  it.skipIf(!staged)('keeps the Congress Center doors on their forecourt, nothing raised past them', () => {
+    const m = JSON.parse(readFileSync(resolve(dir, 'ground.json'), 'utf8'));
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const zero = m.vertical.sceneZeroNavd88M, datum = grid.sample(-778, -750)! - zero;
+    const doors = entrances(GWCC_FRONT_Y - datum);
+    expect(doors).toHaveLength(2);
+    for (const e of doors) {
+      expect(datum + e.floor).toBeCloseTo(GWCC_FRONT_Y, 5);
+      const off: string[] = [];
+      for (let x = e.x - e.width / 2 + 1; x < e.x + e.width / 2; x += 2) for (let z = e.z - 3; z <= e.z + 12; z += 1) {
+        const y = grid.sample(x, z)! - zero;
+        if (y > GWCC_FRONT_Y + 0.15 || y < GWCC_FRONT_Y - 1) off.push(`${x},${z} ${(y - GWCC_FRONT_Y).toFixed(1)}`);
+      }
+      expect(off).toEqual([]);
+    }
+    // ...and the landmark as drawn stands them there: the underside of a ray dropped on each
+    // canopy's lowest step is 7.16 m over its door sill.
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const model = createCongressCenter(json('vignette.json').buildings, grid)!;
+    model.group.updateMatrixWorld(true);
+    for (const e of doors) {
+      const hit = new Raycaster(new Vector3(e.x + 2, 100, e.z + 7.6), new Vector3(0, -1, 0)).intersectObject(model.group)[0];
+      expect(hit.point.y).toBeCloseTo(GWCC_FRONT_Y + 7.16, 1);
+      // A lobby roof as high as the glass stands behind it, over any raised ground there.
+      for (let x = e.x - e.width / 2 + 3; x < e.x + e.width / 2; x += 6) for (let z = e.z - 26; z <= e.z - 5; z += 4) {
+        const roof = new Raycaster(new Vector3(x, 100, z), new Vector3(0, -1, 0)).intersectObject(model.group)[0];
+        if (!roof) continue; // outside the campus outline
+        expect(roof.point.y, `roof ${x},${z}`).toBeGreaterThanOrEqual(datum + e.top - 0.1);
+        expect(grid.sample(x, z)! - zero, `ground ${x},${z}`).toBeLessThan(roof.point.y);
+      }
+    }
   });
 });

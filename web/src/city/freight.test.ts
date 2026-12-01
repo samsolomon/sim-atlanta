@@ -290,6 +290,18 @@ it('carries the covered path through a gap that reaches past its run’s mouths,
   freight.dispose();
 });
 
+it('shows no ghost at all where City has no covered span, however the drawn track breaks', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  freight.setCovered([]);
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(freight.ghostCars).toBe(0);
+  expect(ghosts.track(edges).n).toBe(0);
+  freight.dispose();
+});
+
 it('shows every cover’s track while selected, wherever the train is, and none when unselected', () => {
   const edges: THREE.Plane[] = [];
   // Two covers, 100-350 m and 1000-1100 m: 25 and 10 dashes.

@@ -4,6 +4,10 @@ import { slotPlanes } from '../terrain/openings';
 import type { TransportRun } from '../terrain/transport-data';
 import { Builder, type P2 } from '../vignette/geom';
 import { CLEARANCE_M, COVERED, COVERED_SPANS, RECESS_M, bedAlong, buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses } from './covered-span';
+import { lostDeck } from '../terrain/lost-deck';
+
+// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+lostDeck.on = true;
 
 const vignette = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const staged = existsSync(vignette);

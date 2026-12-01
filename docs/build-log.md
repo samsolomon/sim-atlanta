@@ -4834,3 +4834,30 @@ the plaza deck's own depth on its west side. What caught it was not a picture bu
 had printed: the fixture's own maximum. It is now a test.
 
 ![The courthouse and the arena, before and after](log/undercroft/42-spike-396.jpg)
+
+### 2026-12-01 — The plaza waits a release
+
+The lost deck went back in its box for one release. Raising the ground to the plaza put the
+Georgia World Congress Center's entrance canopies under it: the building was modelled on the bare
+grade, and at 396 m its colonnade read as a line in the grass. Release 27 ships with the raise, the
+portals that need it and the freight ghosts under them switched off by one constant, so those places
+look as they do on the live site, and the work stays in the code with its tests.
+
+Switching it off was not one line. The grid check that already gated the raised ground left the
+Norfolk Southern portals standing in the open on bare earth, one wall builder read the deck's data
+without asking, and the freight ghosts would have drawn straight lines across any break in the
+track. The switch now covers all of them.
+
+![Release 27 with the lost deck off, against the live site](log/undercroft/49-r27-off-plaza-gwcc.jpg)
+
+### 2026-12-01 — The doors go back on the pavement
+
+The lidar surface the plaza is raised from had read the Congress Center's own entrance canopies as
+ground, so the raise stood 9 m over the doors. The fix is one number measured just south of them:
+the forecourt's level, 2.4 m below the scene's datum. No raised ground passes it along either
+entrance, both entrances stand on it (the west one 6 m higher than before, the east one 1 m), and a
+lobby volume rises behind each so no ground shows through a low roof. Venue photographs show both
+doors on paving level with the plaza, under white steel canopies lit in colour at night; the night
+lighting is not modelled yet.
+
+![The Congress Center frontage with the plaza on](log/undercroft/54-gwcc-forecourt-396.jpg)
