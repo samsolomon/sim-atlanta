@@ -3,6 +3,21 @@
 Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordinator: the Air city-view Claude. Worktree: `road-kit-bridges`. This replaces `studio-connector-repairs.md` for the road kit.
 
 
+## CURRENT STATE (2026-11-30, 23:00 EST, road-kit on Sonnet)
+
+Read this section first. The 22:20 section below is the one this session started from.
+
+- **#784** merged (release 26). The coordinator agreed the mitre widen is a later PR with a still per node.
+- **Row 1 B** is on `samsolomon/i20-row1-decks`, restacked on streaming's #786 head `e157939df`. No PR yet; it merges after #786.
+  - Done: Fulton's three ramp mouths (`?nomouth` A/B in dev); 39160321's span; Capitol's 3 + 3 lanes with an approach taper; Cherokee's south-east landing; 38964506 across the z 1100 seam (`STEEP_SEAMS`, one shared grade, one plane within 10 m of the node). This is also the coordinator's "jog" at cam 41.8,1100.
+  - Codex (gpt-6.2-sol, medium): both rounds used, findings fixed. **The seam rework after round 2 is unreviewed**; say so in the PR.
+  - Checked offline only (targeted vitest, a software raster, `roadLint` in vitest without ground paint). **No browser still, bake, full test run, lint, audit or compare yet**: release 26 packaging holds the Studio lock (told at 22:34, 3-4 h). Wait for merge-batches to say it is released.
+  - Open edges left on row 1 offline are at street-deck ends, where offline has no approach meshes. Offline stacked road rose 331 to 455 m²: the ramps now sit 4 cm under Fulton (the approved plan) plus the seam row. Its gores are all at grade, so only the browser lint counts them.
+- **Today's boards change in two places:** Capitol's lane paint and north approach, and 38964506's south band half now ending along z 1100.
+- **Look decision to name in the report:** Fulton's sidewalk drops over the whole mapped crossing (about 24 m), while the parapet opens only across the ramp slab.
+- **Lock windows** (scripts in this session's scratchpad `tools/`; camera lists in `docs/log/ui/road-kit/i20-row1/cameras/`): `winA.sh` (grade, bake, `pnpm test`, 13 close stills before and after), `winB.sh` (road lint and ground audit on today's boards and, with `road-lint-row1.mjs` / `ground-audit-row1.mjs`, row 1 under `?stream=1`; 2 builds; 53-camera compare), `winC.sh` (74 stills). Before = a worktree at `e157939df`; after = this worktree.
+- Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
+
 ## CURRENT STATE: handoff to the next session (2026-11-30, 22:20 EST)
 
 Read this section first. Older sections below are history. The coordinator relaunches this worktree on Sonnet.
