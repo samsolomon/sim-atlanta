@@ -1238,6 +1238,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         // Only a segment wholly upstream of that point (a little slack for the edge's skew there).
         const past = (p: number[]) => ((p[0] - ox) * dx + (p[2] - oz) * dz) / Math.hypot(dx, dz) - Math.hypot(dx, dz);
         if ((past(a) + past(b)) / 2 < 0 && Math.max(past(a), past(b)) < .5) { sharedOpen[side] = true; flushWall(side); return; }
+        // Past it the two are separate structures with a gap between: walled, as past any gore nose
+        // (the lane probe below would open it where the two run level).
+        if (past(a) < GORE_WALL_M) {
+          if (!run_.pts.length) { run_.pts.push(a); run_.others.push(otherA); }
+          run_.pts.push(b); run_.others.push(otherB);
+          return;
+        }
       }
       // A merging street deck's edge inside its mate is open: the two are one deck there (F2).
       if (mergeMates.has(run)) {

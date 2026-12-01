@@ -4851,7 +4851,7 @@ The wall came down by making the two decks one surface: the ramp follows the str
 0.4 to 0.5 m under its own lidar, and starts at the street deck's edge, with painted lines opening
 into a point. They get a wall again 64 m from the joint, where their edges part. The road lint
 rejected two drafts. Laying the ramp 15 mm under the street counted as 266 m² of stacked road
-against a limit of 249 (it is now 146, from 241 before), and moving the ramp's wall off the street's
+against a limit of 249 (it is now 149, from 241 before), and moving the ramp's wall off the street's
 lanes left 6 m of bridge edge with nothing on it.
 
 ![Spring Techwood from Sam's angle: before, the sidewalk ends where the decks merge; after, it walks off to grade and the ramp opens from the street with painted lines](log/ui/road-kit/spring-techwood-landing/match-day-before-after.jpg)

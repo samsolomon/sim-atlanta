@@ -109,6 +109,10 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     const [linkRun, street] = ['motorway', 'primary'].map(c => runs.find(r => r.cls === c)!);
     // The Connector owns the surface they share: the link starts at its east edge, level with it.
     const edge = (z: number) => z < -1555.13 ? 250.2 + (-1555.13 - z) * (253.5 - 250.2) / (1570.3 - 1555.13) : 249.17 + (-1501.33 - z) * (250.2 - 249.17) / (1555.13 - 1501.33);
+    // Past the nose the Connector's own edge is walled too (the gap there is open air), and not before.
+    const mine = g.__wallRuns.filter(w => w.cls === 'primary' && w.side === 0).flatMap(w => w.pts).filter(([x, z]) => x > 244 && z > -1566 && z < -1480);
+    expect(Math.min(...mine.map(([, z]) => z))).toBeGreaterThan(-1505);
+    expect(Math.min(...mine.map(([, z]) => z)), 'walled from the nose').toBeLessThan(-1502);
     // The link's east parapet runs from the node: along the Connector's edge while the link lies on
     // that deck, never across its pavement, so no edge there is left open.
     const east = g.__wallRuns.filter(w => w.ribbon === '9236719/0' && w.side === 0).flatMap(w => w.pts);
