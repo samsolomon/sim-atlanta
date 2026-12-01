@@ -2404,7 +2404,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bg.lerp(pal.afterglow, 0.48 * twilight * sm(-7, -1, el));
     bg.lerp(pal.snowBg, wx.snow * day * 0.4);
     // Amber low sun, cool shade, the weather-tinted backdrop and the daylight grade (sky-look.ts).
-    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz);
+    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit);
     grade.uniforms.uLift.value = gradeLift(el);
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
