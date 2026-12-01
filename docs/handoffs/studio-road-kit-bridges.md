@@ -5,8 +5,10 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 
 ## CURRENT STATE: Spring Techwood landing, Sam's live-site fix (2026-12-01, 13:00 EST)
 
-Read this section first. Branch `samsolomon/spring-techwood-landing` (from `main` 050795afa). It
-goes before the row 1 gores (#793, `samsolomon/i20-row1-gores`, CI green, waiting).
+Read this section first. **PR #796**, branch `samsolomon/spring-techwood-landing` (main through #795
+merged in). It goes before the row 1 gores (#793, `samsolomon/i20-row1-gores`, CI green, waiting).
+Next: the coordinator judges the divider (walled on both decks from z -1503 on) and gives the merge
+go to merge-batches. Codex: both rounds used; d6aba7034, df3eab8d9, 144e57d78 and 2c4acf800 unreviewed.
 
 - **Sidewalk.** The band stops where the mapped bridge way ends (256.4,-1555). The footway beyond it
   is a 36 m deck to grade (`330.22,-1493.45/…` in connector-ground.ts, tied at the landing), with a
@@ -19,7 +21,7 @@ goes before the row 1 gores (#793, `samsolomon/i20-row1-gores`, CI green, waitin
 - **Reverses #784** (band to the deck's end). Its north-band lint exception is retired.
 - Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
 - Stills: `docs/log/ui/road-kit/spring-techwood-landing/`.
-- Window scripts: session scratchpad `tools/winST1/2/3.sh`, cameras `st-*.md`.
+- Window scripts: session scratchpad `tools/winST1-4.sh`, cameras `st-*.md`.
 - Also open, not here: downtown road lint is over budget on `main` since #744 (gulch's sweep).
 
 ## CURRENT STATE (2026-12-01, road-kit on Sonnet)
