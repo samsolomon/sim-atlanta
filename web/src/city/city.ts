@@ -3,7 +3,7 @@ import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { clipAtWalls, cutGround, deckCutWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
@@ -826,7 +826,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const mouth = nearNsMouth(spanPlans);
         cutWalls = deckCutWalls(vd.terrainTransport?.rail ?? [], (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; },
           (x, z) => raisedNodes.has(Math.round((z - gb.minZ) / step) * ground.manifest.cols + Math.round((x - gb.minX) / step)), 6.5, 4, nearDecks(runs, 9, (x, z) => !mouth(x, z)));
-        cutWalls = { yields: [...cutWalls.yields, ...edgeWalls.yields], walls: [...cutWalls.walls, ...edgeWalls.walls] };
+        cutWalls = joinWalls(cutWalls, edgeWalls);
         // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape;
         // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
         // here rather than taken from the cut patch.

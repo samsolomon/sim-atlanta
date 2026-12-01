@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { deckCutWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -74,7 +74,8 @@ describe('lost-deck ground under the decks City draws', () => {
     const mouth = nearNsMouth(coveredPlans(mouthHeight(grid), city.terrainTransport.rail));
     const cut = deckCutWalls(city.terrainTransport.rail, ground, (x, z) => raised.has(Math.round((z - b.minZ) / 5) * m.cols + Math.round((x - b.minX) / 5)), 6.5, 4, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail], 9, (x, z) => !mouth(x, z)));
     const plain = { ...city, buildings: [], roads: [], rail: [] };
-    const area = createDowntownTerrain(grid, plain, [], { quality: 'high', bottomY: -48, yields: [...cut.yields, ...edge.yields] });
+    const joined = joinWalls(cut, edge);
+    const area = createDowntownTerrain(grid, plain, [], { quality: 'high', bottomY: -48, yields: joined.yields });
     // The same terrain without the wall yields: what they changed is the difference.
     const bare = createDowntownTerrain(grid, plain, [], { quality: 'high', bottomY: -48 });
     const transport = createSurfaceTransport(withoutTram(city), grid, area.groundAt, prepareEastCut(routes, spec, grid, city.terrainTransport.rail));
@@ -95,13 +96,9 @@ describe('lost-deck ground under the decks City draws', () => {
     expect(cut.walls.length + edge.walls.length).toBeGreaterThan(40);
     // Each wall stands on a clean step: half a metre beside it on its high side the deck is already
     // at its coping (a shared yield edge took the lower floor and the deck sloped down a 5 m cell).
-    // OPEN (#744's list): the edge wall at (-436, -79) reads a 1.2 m slope beside it, cause not yet
-    // found (its yields say flat; its render shows nothing obvious). It is the one known exception.
-    const known = (x: number, z: number) => Math.hypot(x + 436, z + 79) < 3;
     const ramps: string[] = [];
     for (const w of [...cut.walls, ...edge.walls]) {
       const mx = (w.a[0] + w.b[0]) / 2, mz = (w.a[1] + w.b[1]) / 2, dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], l = Math.hypot(dx, dz) || 1;
-      if (known(mx, mz)) continue;
       const nx = -dz / l, nz = dx / l, top = (w.top[0] + w.top[1]) / 2 - 0.3;
       const sides = [area.groundAt(mx + nx * 0.6, mz + nz * 0.6), area.groundAt(mx - nx * 0.6, mz - nz * 0.6)].filter((y): y is number => y !== null);
       if (sides.length === 2 && Math.max(...sides) < top - 0.6) ramps.push(`${mx.toFixed(0)},${mz.toFixed(0)} ${(Math.max(...sides) - top).toFixed(2)}`);

@@ -9,6 +9,7 @@
  * halls) and the ground under road and rail bridges keep the DEM.
  */
 import type { GroundManifest } from './grid';
+import { footprintContains, yieldPlanes } from './surface-build';
 import { pointInRing } from '../vignette/geom';
 import fixture from '../city/fixtures/lost-deck-downtown.json';
 
@@ -356,6 +357,20 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
     }
   }
   return { yields: crisp(yields), walls };
+}
+
+type Walls = ReturnType<typeof deckCutWalls>;
+
+/** The cut walls and the deck-edge walls together. Where a cut wall's graded deck overlaps an edge
+ * wall's, the edge wall's height holds: a vertex took whichever grade the surface build met last,
+ * and the deck sloped 1.2 m down beside the edge wall at (-436, -79). */
+export function joinWalls(cut: Walls, edge: Walls): Walls {
+  const own = edge.yields.filter(y => y.grade).map(yieldPlanes);
+  const yields = cut.yields.map(y => !y.grade ? y : { ...y, floor: (x: number, z: number, orig?: number) => {
+    const e = own.find(o => footprintContains(o, x, z, 1e-6));
+    return e ? e.floor(x, z, orig) : y.floor(x, z, orig);
+  } });
+  return { yields: [...yields, ...edge.yields], walls: [...cut.walls, ...edge.walls] };
 }
 
 type Pt = readonly [number, number];
