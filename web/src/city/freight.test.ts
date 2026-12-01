@@ -276,14 +276,17 @@ it('ghosts follow the covered track where it bows, not the chord between its mou
 
 it('carries the covered path through a gap that reaches past its run’s mouths, with no jump', () => {
   const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(354, 0), point(400, 0)]], []);
-  // The drawn track stops 2 m short of each mouth, as City's does at some portals.
-  freight.setCovered([{ pts: [[102, 0], [352, 0]], freightS: [102, 352], bedAt: () => 0 }]);
+  // The drawn track stops 2 m short of each mouth, as City's does at some portals. The covered run bows
+  // 30 m to the side, so a straight chord across the gap would show.
+  const bow: [number, number][] = Array.from({ length: 26 }, (_, i) => [102 + 10 * i, 30 * Math.sin(Math.PI * i / 25)]);
+  freight.setCovered([{ pts: bow, freightS: [102, 352], bedAt: () => 0 }]);
   const treadAt = (freight as unknown as { treadAt(s: number, t: THREE.Vector3): boolean }).treadAt.bind(freight);
-  const p = new THREE.Vector3(), xs: number[] = [];
-  for (let s = 99; s <= 355; s += 0.5) { expect(treadAt(s, p)).toBe(true); xs.push(p.x); }
-  const steps = xs.slice(1).map((x, i) => x - xs[i]);
+  const p = new THREE.Vector3(), path: THREE.Vector3[] = [];
+  for (let s = 99; s <= 355; s += 0.5) { expect(treadAt(s, p)).toBe(true); path.push(p.clone()); }
+  const steps = path.slice(1).map((q, i) => q.distanceTo(path[i]));
   expect(Math.min(...steps)).toBeGreaterThan(0.4);
-  expect(Math.max(...steps)).toBeLessThan(0.6);
+  expect(Math.max(...steps)).toBeLessThan(0.7);
+  expect(Math.max(...path.map(q => q.z))).toBeGreaterThan(25);
   freight.dispose();
 });
 
@@ -309,9 +312,13 @@ it('shows every cover’s track while selected, wherever the train is, and none 
 
 it('describes the passage and finds its lead under a cover, from its own clock', () => {
   const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], []);
-  const d = freight.describe(at(200));
+  const d = freight.describe(at(200))!;
   expect(d.consist).toBe(passageSummary(freight.passage(0)));
   expect(d.lead).toBe(freight.passage(0).units[0].kind);
+  // Every unit past the end of the mapped track (400 m): there is no passage to describe.
+  const trainM = freight.passage(0).units.reduce((a, u) => a + FREIGHT_LENGTH[u.kind] + 1, 0);
+  expect(freight.describe(at(400 + trainM - 20))).not.toBeNull();
+  expect(freight.describe(at(400 + trainM + 5))).toBeNull();
   // A cover longer than any passage (100-2000 m). While wholly inside, the aim starts on the tail just
   // gone in, ends on the lead about to come out, and slides between them: it never snaps from one to the
   // other (follow moves a gap over 8 m in one frame).

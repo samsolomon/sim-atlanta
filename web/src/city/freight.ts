@@ -199,9 +199,13 @@ export class CityFreight {
   }
 
   private gapList?: { s0: number; s1: number; from: THREE.Vector3; to: THREE.Vector3 }[];
-  /** The passage at a clock as its card shows it: consist and lead, whether its cars are drawn or covered. */
+  /**
+   * The passage at a clock as its card shows it: consist and lead, whether its cars are drawn or
+   * covered. Null once no unit is on the mapped track (between passages in a slot).
+   */
   describe(clockMs: number) {
-    const { passage } = this.at(clockMs);
+    const { passage, units } = this.at(clockMs), end = this.firstS + this.spanM;
+    if (!units.some(u => u.center + u.length / 2 > this.firstS && u.center - u.length / 2 < end)) return null;
     return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
   }
   /**

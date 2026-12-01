@@ -3098,7 +3098,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     drawnAt: (trainId: string) => drawnAt(trainId, trains.group.children, [...(brookwood?.cars.children ?? []), ...streetcar.cars()]),
     freightPassage: (trainId: string) => {
       // The downtown passage from its own clock: its card stays right while all its cars are covered.
-      if (freight && trainId.startsWith(FREIGHT_ID)) return { kind: 'freight', id: trainId, ...freight.describe(options.clockMs()) };
+      const downtown = trainId.startsWith(FREIGHT_ID) ? freight?.describe(options.clockMs()) : null;
+      if (downtown) return { kind: 'freight', id: trainId, ...downtown };
       const car = [...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .find(c => c.visible && c.userData.trainId === trainId);
       return car ? { kind: 'freight', id: trainId, line: car.userData.line, railroad: car.userData.railroad,
