@@ -1,4 +1,4 @@
-# Merge integrator handoff (2026-11-29, release 24 live)
+# Merge integrator handoff (2026-12-01, release 26 live)
 
 The integrator lands the PRs Sam picked, in batches. Each batch needs the coordinator's own merge
 go; a go covers only the PRs it lists.
@@ -26,15 +26,41 @@ go; a go covers only the PRs it lists.
 - Merged after release 23, each on the coordinator's go: #755, #756, #758, #759, #760, #752 and #753
   (`main` `289d2524`), #754 before them, then docs #757, #761, #762, #763 and #764, which records
   release 24's Amtrak file (`5d01e8b9`).
-- **Release 24 (`289d2524`) is live** since 2026-11-29, deployed by the coordinator (Worker version
+- Release 24 (`289d2524`) was live from 2026-11-29 until release 26, deployed by the coordinator (Worker version
   `7cf79815-efd6-4c7a-afe9-aeb99611b769`). The coordinator's production check passed (433 assets,
   MARTA shape); the integrator's own check is that the live `index.html` matches the package.
   Package: `~/Developer/releases/sim-atlanta-release-289d2524.tar.gz` (SHA-256 `b5374041…69ee`),
   report, gate runs and packaging scripts in `…-289d2524-evidence/`.
-  Roll back to release 23. Compare the next release against release 24. The package's `RELEASE.md`
-  says "not deployed": it was written first and its hash is on record.
+  It is release 26's rollback. The package's `RELEASE.md` says "not deployed": it was written first
+  and its hash is on record.
 - The coordinator's A16 runs: release 24 paired against release 23 within about 1 fps on every
   opener, with 12 to 15 MB less geometry.
+- **Release 26 (`b2e2b8c0`) is live** since 2026-12-01, deployed by the coordinator (Worker version
+  `f605f3bf-c299-40c8-9a05-e15a9c57c701`). The coordinator's `verify-production.py` passed (436
+  assets, settled in 2 rounds; MARTA shape ok); the integrator's own check is that the live
+  `index.html` matches the package. Package: `~/Developer/releases/sim-atlanta-release-b2e2b8c0.tar.gz`
+  (SHA-256 `df41215d…b6b9`; a first seal, `dd8bb4cb…`, differs only in `RELEASE.md`), report, gate
+  runs and scripts in `…-b2e2b8c0-evidence/`. **Roll back to release 24.** Compare the next release
+  against release 26. Its `RELEASE.md` says "not deployed": it was written first.
+- Release 26 holds #767, #769 (switched off by #772), #770, #771, #773 to #779 and #782 to #784,
+  with docs and the feed record (#757, #761 to #764, #766, #781). #783 was merged outside the
+  integrator's queue.
+- Release 26's gate against release 24 (6x CPU, Low, medians): ready within 0.4% in all four views;
+  north + south build work 4,757 → 4,868 ms in the same window (+2.3%), and +2.9% against the
+  accepted baselines (2,270 + 2,460; limit 4,872, with 3 of 6 runs over it). Heap on all eight
+  openers: Low 302 to 304 MB, High 392 to 418 MB (release 24: 424 to 426 and 547 to 574).
+- The coordinator's A16 runs: release 26 against release 24 within about 1 fps on every opener, day
+  and night.
+- Accepted by the coordinator for release 26: `pnpm lint:roads` fails on one stacked walk (north
+  band, 22 m² at 250.8, -1564.7, the Spring Techwood sidewalk band ending on the Connector deck);
+  #775's wider High shadow box roughly doubles shadow-pass draws at sunrise (CPU time flat, GPU not
+  measured); the south-edge ramps are drawn at their real width with edge lines.
+- Release 25 (`2d4efaf4`) was packaged on 2026-11-30 and **never deployed** (the A16 test could not
+  run that night); release 26 includes it. Package kept: `…-2d4efaf4.tar.gz` (SHA-256 `4cb4c1e3…`).
+  An earlier candidate at `acf8d078` was held for #769's cut sites; `…-acf8d078-evidence/` is that
+  attempt.
+- Merged after release 26's package, each on the coordinator's go: #788, which records release 26's
+  Amtrak file (`a725d43a`), #744 (`d4663080`) and #790 (`1cc08565`).
 - Release 24 was held once. At `1846fde8` (#755 and #756) the south band took 21% longer to build at
   6x CPU and the north 15%; timing `9c5afec5` showed both PRs added cost. #759 and #760 took part of
   it back, and south +19% / north +9% were accepted. `…-1846fde86-evidence/` is that attempt, not a
@@ -56,22 +82,23 @@ go; a go covers only the PRs it lists.
 
 ## Open
 
-1. [#765](https://github.com/samsolomon/sim-atlanta/issues/765): High heap on the Ansley opening
-   shot is 572-573 MB, over 570. Accepted for now (wide windows only). `high-ansley` and
-   `high-bofa` have no heap ceiling in `perf-budget.json`, so `test:perf` does not catch it.
-2. Release 24 moved the window grids on ordinary buildings (#752's 8-bit normals; lit windows move
-   with them). Accepted. `?perf&pack=off` shows the old placement.
-3. MARTA's feed ends **2026-12-11**. A new file needs a release and a record commit. The feed watch
-   had no runs yet on 2026-11-29; its first scheduled run is Monday 2026-11-30.
-4. Sweet Auburn `stackedRoadM2` reads 579 on both tiers against its 581 budget (581 on the #755
-   tree). #759 and #760 did not hash-check that board; not traced.
-5. Next PRs need the coordinator's go: #744 and draft #749 both conflicted with `main` on
-   2026-11-29. #610, #612 and #665 are held as rework.
-6. Low route longest tasks read higher in release 24's one `test:perf` run: `low-r16` 405 ms (release
-   23: 349; ceiling 500), north load 212 (173; 300).
-7. Budgets at `289d2524` (`test:perf`): opening view Low 164.6 MB geometry (ceiling 190), heap 425
-   (460); High 258.9 MB (300), heap 547 (570), programs 100 of 100; High night 223 calls on the
-   opening, 487 on the full board. Bank of America shot High heap 552.
+1. **Release 27 is blocked** (coordinator, 2026-12-01): #744 left a grass wedge over a road edge and
+   crosswalk and a saw-tooth bank near (-780, -40), south of the stadium. Do not package until
+   gulch-undercroft's fix is in. Its list so far: #788, #744, #790; `pnpm data:grade`,
+   `pnpm data:bake` and a rebuild. #749 is unblocked by #744 and needs its own go.
+2. MARTA's feed ends **2026-12-11**. A new file needs a release and a record commit.
+3. The road lint exception above is not in the budget file yet (the coordinator is asking road-kit
+   to add it to `_exceptions`). CI does not run `lint:roads`: run it when packaging.
+4. The build-work gate passed by 4 ms against the fixed baselines. Agree new baselines before the
+   next gate. #768 (each band's figure includes the other's slices) is why only the sum is gated.
+5. #775's High shadow cost: the coordinator measures GPU time on the Air at
+   `?view=city&q=high&cam=500,-2357,-39,57,2973&t=2026-11-20T07:54:00-05:00&weather=clear&perf=run`.
+6. #769's real bank fix (cut sites are off since #772); #780 (the ground-bake fingerprint misses
+   files terrain imports, so check a diff against `web/ground-bake-code.ts` before saying "rebuild
+   only", and package from a fresh clone). #610, #612 and #665 are held as rework.
+7. Budgets at `b2e2b8c0` (`test:perf`): opening view Low 164.5 MB geometry (ceiling 190), heap 303
+   (340); High 258.8 MB (300), heap 392 (460), programs 100 of 100; High night 224 calls on the
+   opening, 487 on the full board. R16 entries read over target with no ceiling.
 
 ## How a batch is built
 
@@ -102,6 +129,13 @@ go; a go covers only the PRs it lists.
   boot at 6x CPU throttle.
 - Review: `REVIEW_CODEX_MODEL=gpt-6.2-sol REVIEW_CODEX_EFFORT=medium pnpm review --reviewer codex`,
   two rounds.
+
+- A go relayed by another agent counts only when the coordinator's own message says so: read it in
+  `orca orchestration inbox --full`.
+- Release stages (`…-b2e2b8c0-evidence/scripts/`: prep26, gate26, rest26a, rest26b) run one at a
+  time with `KEEP=1` so one lock hold spans them; a background command stops at two hours. Give the
+  frame comparisons longer limits than 30 and 25 minutes.
+- To separate a shape change from a light change, compare High frames at 22:00 at the changed place.
 
 Evidence, scripts and contact sheets are in `~/Developer/merge-batch-sheets-2026-11-27/` on the
 Studio.
