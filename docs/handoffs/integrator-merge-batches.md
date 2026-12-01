@@ -60,7 +60,9 @@ go; a go covers only the PRs it lists.
   An earlier candidate at `acf8d078` was held for #769's cut sites; `…-acf8d078-evidence/` is that
   attempt.
 - Merged after release 26's package, each on the coordinator's go: #788, which records release 26's
-  Amtrak file (`a725d43a`), #744 (`d4663080`) and #790 (`1cc08565`).
+  Amtrak file (`a725d43a`), #744 (`d4663080`), #790 (`1cc08565`) and #749 (`1dc78724`). #749 was
+  merged on the coordinator's choice with `build:app` and its CI while new headless Chromes hung (see
+  below); a full `pnpm build` on `1dc78724` passed afterwards.
 - Release 24 was held once. At `1846fde8` (#755 and #756) the south band took 21% longer to build at
   6x CPU and the north 15%; timing `9c5afec5` showed both PRs added cost. #759 and #760 took part of
   it back, and south +19% / north +9% were accepted. `…-1846fde86-evidence/` is that attempt, not a
@@ -84,8 +86,10 @@ go; a go covers only the PRs it lists.
 
 1. **Release 27 is blocked** (coordinator, 2026-12-01): #744 left a grass wedge over a road edge and
    crosswalk and a saw-tooth bank near (-780, -40), south of the stadium. Do not package until
-   gulch-undercroft's fix is in. Its list so far: #788, #744, #790; `pnpm data:grade`,
-   `pnpm data:bake` and a rebuild. #749 is unblocked by #744 and needs its own go.
+   gulch-undercroft's fix is in. Its list so far: #788, #744, #790, #749; `pnpm data:grade`,
+   `pnpm data:bake` and a rebuild. Its gate adds one check: with the freight train selected, High at
+   night at `cam=-250,-380,20,45,520` holds 101 programs (ceiling 100, on `main` too; `test:perf`
+   measures other views). Report it from the release compare.
 2. MARTA's feed ends **2026-12-11**. A new file needs a release and a record commit.
 3. The road lint exception above is not in the budget file yet (the coordinator is asking road-kit
    to add it to `_exceptions`). CI does not run `lint:roads`: run it when packaging.
@@ -136,6 +140,9 @@ go; a go covers only the PRs it lists.
   time with `KEEP=1` so one lock hold spans them; a background command stops at two hours. Give the
   frame comparisons longer limits than 30 and 25 minutes.
 - To separate a shape change from a light change, compare High frames at 22:00 at the changed place.
+- If Chrome "did not report its DevTools port", try `timeout 8 pbpaste >/dev/null`. On 2026-12-01 the
+  macOS clipboard service stopped answering and every new Chrome hung at startup until `pboard` was
+  restarted (with Sam's approval). Do not kill a system process without it.
 
 Evidence, scripts and contact sheets are in `~/Developer/merge-batch-sheets-2026-11-27/` on the
 Studio.
