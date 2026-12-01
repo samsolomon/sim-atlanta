@@ -110,6 +110,9 @@ export function rampMouths(city: TerrainCity): RampMouth[] {
 const MOUTH_UNDER_M = 0.04;
 export const MOUTH_FADE_M = 6;
 const MOUTH_STEP_M = 0.25;
+/** The sidewalk drops this far past each side of the ramp's slab, as a kerb return does at a ramp
+ * mouth (an estimate; coordinator, 2026-12-01). It stays raised on either side. */
+export const KERB_RETURN_M = 1.5;
 const LANE_M = 3.55, LINK_SHOULDERS_M = 1.4;
 
 /** One ramp's mouth in a street deck: where it crosses the deck's side edge. */
@@ -120,7 +123,7 @@ export type MouthCut = {
   side: 0 | 1;
   /** The ramp slab's span across that side edge, in row stations (row i plus a share of i to i+1). */
   open: [number, number];
-  /** The span whose sidewalk drops to road level: the mapped crossing, and at least the slab. */
+  /** The span whose sidewalk drops to road level: the slab and a kerb return either side. */
   drop: [number, number];
   /** Centreline points where the centre and each slab edge cross the deck edge. */
   cross: P2[];
@@ -167,7 +170,6 @@ export function rampMouthCuts(city: TerrainCity): Map<TransportRun, MouthCut[]> 
   const cached = cutsByCity.get(city);
   if (cached) return cached;
   const out = new Map<TransportRun, MouthCut[]>();
-  const mounted = mountedDecks(city);
   for (const { run, end, deck } of rampMouths(city)) {
     const ribbon = matchRibbon(run.pts[0], run.pts[1], true);
     const half = (ribbon ? ribbon.lanes * LANE_M + LINK_SHOULDERS_M : run.crossSection?.width ?? roadWidth(run)) / 2;
@@ -201,13 +203,13 @@ export function rampMouthCuts(city: TerrainCity): Map<TransportRun, MouthCut[]> 
     const edges = crossings.slice(1).filter((c) => c.side === side).map((c) => c.u);
     if (edges.length < 2) continue;
     const open: [number, number] = [Math.min(...edges), Math.max(...edges)];
-    const drop: [number, number] = [...open];
-    for (const walk of mounted.find((m) => m.deck === deck)!.walks[side]) {
-      if (walk.sub !== 'crossing') continue;
-      const us = walk.pts.map((p) => onSide(deck, side, p).u);
-      const [a, b] = [Math.min(...us), Math.max(...us)];
-      if (a < open[1] && b > open[0]) [drop[0], drop[1]] = [Math.min(drop[0], a), Math.max(drop[1], b)];
-    }
+    // A kerb return in row stations, by the length of the side edge's span it falls in.
+    const edge = sideLine(deck, side), last = deck.rows.length - 1;
+    const past = (u: number) => {
+      const i = Math.min(Math.floor(u), last - 1);
+      return KERB_RETURN_M / distance(edge[i], edge[i + 1]);
+    };
+    const drop: [number, number] = [Math.max(0, open[0] - past(open[0])), Math.min(last, open[1] + past(open[1]))];
     out.set(run, [...(out.get(run) ?? []), { run, deck, side, open, drop, cross: crossings.map((c) => c.centre) }]);
   }
   cutsByCity.set(city, out);
@@ -283,8 +285,8 @@ export function drawStreetBridges(
       const [x, z] = position(row, f);
       return [x, mix(row[2], row[5], f) - zero + lift, z];
     }
-    // Ramp mouths in this deck's edges: the sidewalk drops to road level over each crossing and
-    // the parapet opens across the ramp's own slab (road kit, Fulton Street).
+    // Ramp mouths in this deck's edges: the parapet opens across the ramp's own slab and the
+    // sidewalk drops to road level a kerb return wider (road kit, Fulton Street).
     const mine = cuts.filter((c) => c.deck === deck);
     const within = (side: number, u: number, span: 'open' | 'drop') =>
       mine.some((c) => c.side === side && u > c[span][0] && u < c[span][1]);

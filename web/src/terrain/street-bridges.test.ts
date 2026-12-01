@@ -5,7 +5,7 @@ import { northConnectorTransport } from '../square-board/connector-ground';
 import { southConnectorTransport } from '../square-board/south-connector-decks';
 import { Builder } from '../vignette/geom';
 import { PAL } from '../vignette/world';
-import { deckSurfaceAt, drawStreetBridges, rampMouthCuts, rampMouths } from './street-bridges';
+import { deckSurfaceAt, drawStreetBridges, KERB_RETURN_M, rampMouthCuts, rampMouths } from './street-bridges';
 import { GroundSurface } from './surface';
 import { GroundGrid } from './grid';
 import { createSurfaceTransport } from './transport';
@@ -291,10 +291,15 @@ describe('ramp mouths', () => {
           return c.u > cut.open[0] + inset && c.u < cut.open[1] - inset && c.f > .004 && c.f < .5;
         });
         expect(over.slice(0, 5).map(v => [v.x, v.y + z0, v.z].map(n => +n.toFixed(2))), `mouth ${cut.cross[0]}`).toEqual([]);
-        // The sidewalk is at road level across the whole mapped crossing.
-        expect(cut.drop[0]).toBeLessThanOrEqual(cut.open[0]);
-        expect(cut.drop[1]).toBeGreaterThanOrEqual(cut.open[1]);
-        expect(cut.drop[1] - cut.drop[0]).toBeGreaterThan(cut.open[1] - cut.open[0]);
+        // The sidewalk is at road level across the slab and a kerb return either side, no wider
+        // (it dropped over the whole 24 m mapped crossing).
+        const metres = (u: number) => {
+          const i = Math.min(Math.floor(u), deck.rows.length - 2), t = u - i, k = side ? 3 : 0;
+          return deck.rows[i][k] + t * (deck.rows[i + 1][k] - deck.rows[i][k]);
+        };
+        for (const end of [0, 1] as const) expect(Math.abs(metres(cut.drop[end]) - metres(cut.open[end]))).toBeCloseTo(KERB_RETURN_M, 1);
+        expect(cut.drop[0]).toBeLessThan(cut.open[0]);
+        expect(cut.drop[1]).toBeGreaterThan(cut.open[1]);
         expect(side).toBeGreaterThanOrEqual(0);
       }
     } finally {
