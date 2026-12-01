@@ -109,6 +109,11 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     const [linkRun, street] = ['motorway', 'primary'].map(c => runs.find(r => r.cls === c)!);
     // The Connector owns the surface they share: the link starts at its east edge, level with it.
     const edge = (z: number) => z < -1555.13 ? 250.2 + (-1555.13 - z) * (253.5 - 250.2) / (1570.3 - 1555.13) : 249.17 + (-1501.33 - z) * (250.2 - 249.17) / (1555.13 - 1501.33);
+    // The link's east parapet runs from the node: along the Connector's edge while the link lies on
+    // that deck, never across its pavement, so no edge there is left open.
+    const east = g.__wallRuns.filter(w => w.ribbon === '9236719/0' && w.side === 0).flatMap(w => w.pts);
+    expect(Math.min(...east.map(([, z]) => z)), 'walled from the node').toBeLessThan(-1565);
+    for (const [x, z] of east.filter(([, z]) => z < -1556)) expect(x, `wall inside the Connector at ${z}`).toBeGreaterThan(edge(z) - .15);
     for (const z of [-1554, -1540, -1525, -1505]) {
       const [a, b] = [transport.deckAt(edge(z) + .3, z, linkRun), transport.deckAt(edge(z) - .3, z, street)];
       expect([a, b].every(v => typeof v === 'number'), `both decks at ${z}`).toBe(true);
@@ -127,9 +132,6 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
       }
     });
     expect(under, 'no link tread under the Connector').toBe(0);
-    // Nor on its east edge while that lies on the Connector's deck (to z -1558.5).
-    const east = g.__wallRuns.filter(w => w.ribbon === '9236719/0' && w.side === 0).flatMap(w => w.pts);
-    expect(Math.min(...east.map(([, z]) => z)), 'no wall across the Connector').toBeGreaterThan(-1559.5);
     // No block or pier under the band where the walk leaves it, only the deck.
     let deepest = Infinity;
     transport.group.traverse(o => {

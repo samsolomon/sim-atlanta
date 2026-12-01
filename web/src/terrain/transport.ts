@@ -158,6 +158,8 @@ export const ZONE_FOLLOW_MAX_M = 0.5;
 export const ZONE_SEPARATION_M = 1.5;
 /** On an open shared edge the side face is left out only where the decks are this close in height, metres. */
 export const SEAM_FLUSH_M = 0.3;
+/** The width kept of a ribbon deck wholly covered by the deck beside, metres (its parapet's own). */
+const COVERED_SLIVER_M = .3;
 /** Past a gore nose the formerly shared edge is always walled for this distance, metres. */
 export const GORE_WALL_M = 80;
 /** Two decks meeting at a node close a lip between them over this length each, metres. */
@@ -894,9 +896,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // meet at the lane edge instead of lying across each other by their shoulders. Beside a
     // sibling at grade the deck keeps its shoulder and parapet.
     function uncovered(row: { s: number; inner: P2; outer: P2; covered?: { inner?: number; outer?: number } }, f: number) {
-      // The deck beside covers it past that deck's edge (2 cm under it, so no crack shows).
+      // The deck beside covers it past that deck's edge (2 cm under it, so no crack shows). Where it
+      // covers all of it, a sliver stays along that edge, carrying this deck's side 0 parapet there.
       const edge = crossing(row);
-      if (edge !== null) f = Math.min(f, edge + .02 / (Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1));
+      if (edge !== null) {
+        const w = Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1, under = edge + .02 / w;
+        // The side 0 edge itself (and anything beyond it) moves out to that edge; the rest stays at
+        // least the sliver's width further on.
+        const side0 = -(mapped - travelWidth) / 2 / travelWidth;
+        f = Math.min(f, f <= side0 + 1e-9 ? under : Math.max(under, Math.min(side0, under) + COVERED_SLIVER_M / w));
+      }
       for (const side of ['inner', 'outer'] as const) {
         const other = joinedAt(ribbon!, row.s, side) && joinedWith(ribbon!, row.s, side);
         if (!other || !decked(other, side === 'inner' ? row.inner : row.outer)) continue;

@@ -83,9 +83,10 @@ const decks: Record<string, Deck> = {
   // below its own lidar rows, which it rejoins over the next 40 m. The Connector owns the surface they
   // share: the link's deck stops at its edge.
   '246.03,-1566.67/251.24,-1442.89': { split: 2.558, first: 0, heights: [303.64,303.535,302.763,302.235,301.93,301.23,300.22],
-    // Up to the nose its west edge is on the Connector (its east edge as well for the first 8 m), and
-    // its lane lines start where it has opened a lane's room beside the Connector.
-    joins: { sharedEdges: [{ side: 1, to: [251.72,-1503] }, { side: 0, to: [248.56,-1558.5] }], linesFrom: [249.25,-1556],
+    // Up to the nose its west edge is on the Connector. For the first 8 m it is wholly on it, and its
+    // east parapet runs along the Connector's edge; its lane lines start where it has opened a lane's
+    // room beside the Connector.
+    joins: { sharedEdges: [{ side: 1, to: [251.72,-1503] }], linesFrom: [249.25,-1556],
       coveredBeyond: [[253.5,-1570.3],[250.2,-1555.13],[249.17,-1501.33],[248.7,-1490]] } },
   // The bridge's east sidewalk walks off the deck onto the mapped footway where that meets grade
   // (Sam, 2026-12-01): north of the bridge way, a 36 m walk from the deck round to the landing;
