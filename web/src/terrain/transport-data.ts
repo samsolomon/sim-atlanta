@@ -40,6 +40,8 @@ export interface TransportRun {
   /** Points where this run takes over another's drawing: any other run ending within 0.05 m of one
    * leaves its last `m` metres there undrawn (treads kept), so the two meet end to end, not doubled. */
   trimOthers?: readonly { at: P2; m: number }[];
+  /** A deck drawn this far over its level (m): a walkway lying level across a road deck flickers. */
+  treadLift?: number;
   /** Distances at these endpoints on the illustrative westbound freight route. */
   freightS?: [number, number];
 }

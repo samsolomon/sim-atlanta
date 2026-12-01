@@ -3,7 +3,7 @@ import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks, seatDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
@@ -961,6 +961,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         fitRecesses(plans, vd.buildings);
         const withCovered = withCoveredRail(surface, plans);
         const covers = buildingCover(vd.buildings);
+        if (lostDeckApplies(ground.manifest)) seatDecks(terrain!.groundAt, withCovered.terrainTransport?.roads ?? []);
         transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => {
             coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low);

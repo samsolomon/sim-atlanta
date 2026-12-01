@@ -41,6 +41,11 @@ STRAIGHT_END = (-775, -760, -323, -306)
 # green peaks. The DEM stays there, except beside the street bridge across their north end, whose
 # own deck sits on this ground (dropping it too lowered the deck, and the ground never got under it).
 GULCH_RAMPS = (-300, -200, -345, -260)
+# Mitchell Street passes under a bridge here: what the scan saw is the bridge's own deck, which City
+# draws. The DEM stays (the street at its real grade, its cars with it) and no wall stands across
+# it. The second box takes in the wall pieces along the removed ground's sides.
+UNDERPASS = (-672, -636, -40, 20)
+UNDERPASS_WALLS = (-672, -636, -43, 24)
 
 
 def grid():
@@ -156,6 +161,20 @@ def follow_foot(arr, keep, tol=0.8):
         for k in np.flatnonzero(extra[1:-1]) + 1:
             keep[a + k] = True; arr[a + k, :2] = p + d * along[k]
     return keep
+
+
+def walls_outside(walls, box):
+    """The wall runs without the pieces whose middle lies in `box`."""
+    out = []
+    for w in walls:
+        run = [w[0]]
+        for a, c in zip(w, w[1:]):
+            if in_box(box, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2):
+                if len(run) > 1: out.append(run)
+                run = [c]
+            else: run.append(c)
+        if len(run) > 1: out.append(run)
+    return out
 
 
 def in_box(box, x, z):
@@ -382,6 +401,9 @@ def fixture():
             dx,dz=bx-ax,bz-az; l2=dx*dx+dz*dz or 1; s=np.clip(((X-ax)*dx+(Z-az)*dz)/l2,0,1)
             streets|=np.hypot(ax+s*dx-X,az+s*dz-Z)<9
     val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)&~streets]=np.nan
+    x0,x1,z0,z1=UNDERPASS
+    val[(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1)]=np.nan
+    walls=walls_outside(walls,UNDERPASS_WALLS)
     if caps_path.exists():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])

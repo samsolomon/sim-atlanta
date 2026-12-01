@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks, seatDecks } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -181,10 +181,8 @@ describe('lost-deck ground under the decks City draws', () => {
     const before = loadArterials(file, city), after = loadArterials(file, { roads: clipAtWalls(city.roads) });
     const runs = (a: typeof before) => a.corridors.flatMap(c => c.runs.map(r => r.run)).sort((p, q) => p - q);
     expect(runs(before).length).toBeGreaterThan(100);
-    // Run 528, Mitchell Street Southwest, is cut at x -668 and -648, so no cars are drawn there:
-    // raised ground under the bridge fills its underpass, 6.5 m over the street (an open follow-up).
-    // Its wall pieces there are not drawn, but running the street on sent the cars up that step.
-    expect(runs(before).filter(i => !runs(after).includes(i))).toEqual([528]);
+    // Mitchell Street Southwest (run 528) too: it was cut where raised ground filled its underpass.
+    expect(runs(after)).toEqual(runs(before));
   });
 
   // Between the Gulch mouth's two parking decks the scan saw the deck over the service ramps; the
@@ -216,5 +214,55 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     expect(sampled).toBeGreaterThan(50);
     expect(through).toEqual([]);
+  });
+
+  // The three decks meeting on Centennial Olympic Park Drive started at 1.66, 0.63 and 2.03 m: a slot
+  // in the roadway, the ground standing through it (the audit's worst street site, 1.9 m).
+  it.skipIf(!staged)('seats the Centennial Olympic Park Drive junction on one level, clear of the ground', () => {
+    const ctx: object = new Proxy({}, { get: () => () => ctx });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json'), m = json('ground.json');
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48 });
+    const surface = withoutTram(city);
+    seatDecks(area.groundAt, surface.terrainTransport!.roads);
+    const transport = createSurfaceTransport(surface, grid, area.groundAt, prepareEastCut(routes, spec, grid, city.terrainTransport.rail));
+    const node = [-593.48, -175.44];
+    const meeting = surface.terrainTransport!.roads.filter((r: { kind: string; cls: string; pts: [number, number][] }) => r.kind === 'bridge' && r.cls === 'tertiary' &&
+      [r.pts[0], r.pts[r.pts.length - 1]].some((p: [number, number]) => Math.hypot(p[0] - node[0], p[1] - node[1]) < 0.05));
+    expect(meeting).toHaveLength(3);
+    const levels: number[] = [], through: string[] = [];
+    for (const r of meeting) {
+      const pts = Math.hypot(r.pts[0][0] - node[0], r.pts[0][1] - node[1]) < 0.05 ? r.pts : [...r.pts].reverse();
+      const [p, q] = [pts[0], pts[1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      levels.push(transport.deckAt(p[0] + (q[0] - p[0]) * 0.3 / l, p[1] + (q[1] - p[1]) * 0.3 / l, r)!);
+      for (let d = 0.3; d <= Math.min(l, 8); d += 0.5) for (let o = -3; o <= 3; o += 1) {
+        const x = p[0] + (q[0] - p[0]) * d / l - (q[1] - p[1]) / l * o, z = p[1] + (q[1] - p[1]) * d / l + (q[0] - p[0]) / l * o;
+        const deck = transport.deckAt(x, z, r), y = area.groundAt(x, z);
+        if (deck !== null && y !== null && y > deck + 0.05) through.push(`${x.toFixed(1)},${z.toFixed(1)} +${(y - deck).toFixed(2)}`);
+      }
+    }
+    expect(Math.max(...levels) - Math.min(...levels), levels.join()).toBeLessThan(0.25);
+    expect(through).toEqual([]);
+    // And the walkway crossing the road there lies over it, not level with it (they flickered).
+    const level: string[] = [];
+    let crossings = 0;
+    const walks = surface.terrainTransport!.roads.filter((r: { kind: string; cls: string; pts: [number, number][] }) => r.kind === 'bridge' && r.cls === 'footway' &&
+      r.pts.some(p => Math.hypot(p[0] - node[0], p[1] - node[1]) < 25));
+    for (const w of walks) for (let i = 1; i < w.pts.length; i++) {
+      const [p, q] = [w.pts[i - 1], w.pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      for (let d = 0.5; d < l; d += 1) {
+        const x = p[0] + (q[0] - p[0]) * d / l, z = p[1] + (q[1] - p[1]) * d / l, over = transport.deckAt(x, z, w);
+        for (const r of meeting) {
+          const under = transport.deckAt(x, z, r);
+          if (over === null || under === null || Math.abs(over - under) > 0.1) continue;
+          crossings++;
+          if (over - under < 0.015) level.push(`${x.toFixed(1)},${z.toFixed(1)} ${(over - under).toFixed(3)}`);
+        }
+      }
+    }
+    expect(crossings).toBeGreaterThan(3);
+    expect(level).toEqual([]);
   });
 });

@@ -374,6 +374,29 @@ export function joinWalls(cut: Walls, edge: Walls): Walls {
 }
 
 type Pt = readonly [number, number];
+const WALKS = ['footway', 'pedestrian', 'path', 'cycleway', 'steps'];
+
+/** Bridge junctions seated at one height (scene y). A deck without a survey takes each end from the
+ * ground under its width, and beside the NS cut the three decks meeting on Centennial Olympic Park
+ * Drive started at 1.66, 0.63 and 2.03: a slot in the roadway with the ground standing through it. */
+const DECK_SEATS: readonly { at: Pt; y: number }[] = [{ at: [-593.48, -175.44], y: 2.05 }];
+
+/** A walkway deck within this of a seat is drawn WALK_LIFT_M high: level with the road deck it
+ * crosses there, the two flickered through each other. */
+const SEAT_WALKS_M = 25, WALK_LIFT_M = 0.03;
+
+/** Hand the seats to the transport, which holds a road deck's end at its `raisedEnds` height. */
+export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], number> }, roads: readonly (Run & { treadLift?: number })[]) {
+  const ends = ground.raisedEnds ?? (ground.raisedEnds = new WeakMap());
+  for (const r of roads) {
+    if (r.kind !== 'bridge' || r.pts.length < 2) continue;
+    if (WALKS.includes(r.cls) && r.pts.some(p => DECK_SEATS.some(s => Math.hypot(p[0] - s.at[0], p[1] - s.at[1]) < SEAT_WALKS_M))) r.treadLift = WALK_LIFT_M;
+    for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) {
+      const seat = DECK_SEATS.find(s => Math.hypot(p[0] - s.at[0], p[1] - s.at[1]) < 0.05);
+      if (seat) ends.set(p as [number, number], seat.y);
+    }
+  }
+}
 
 /** Whether a point lies within `reachM` of any bridge (road or rail deck): no yield ring may raise
  * or cut the ground there, or it stands through the deck (audit, 2026-11-29). */
@@ -381,7 +404,7 @@ export function nearDecks(runs: readonly Run[], reachM = 9, walkHere: (x: number
   // A footbridge counts except where `walkHere` says not: over the plaza 6 m north of the south NS
   // mouth, its 9 m reach stopped the west cut wall 3.4 m short of the headwall, over a pit
   // (coordinator, 2026-11-30). Elsewhere a shorter reach let a cut wall's blend over an edge wall.
-  const walk = (r: Run) => ['footway', 'pedestrian', 'path', 'cycleway', 'steps'].includes(r.cls);
+  const walk = (r: Run) => WALKS.includes(r.cls);
   const near = segmentIndex(runs.filter(r => r.kind === 'bridge' && !walk(r)));
   const nearWalk = segmentIndex(runs.filter(r => r.kind === 'bridge' && walk(r)));
   return (x: number, z: number) => near(x, z, reachM) || (nearWalk(x, z, reachM) && walkHere(x, z));

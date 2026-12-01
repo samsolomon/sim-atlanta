@@ -1204,6 +1204,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
       paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
       if (use === 'freight') lift += stackLift;
+      lift += run.treadLift ?? 0;
       // A capped strip's first and last sections, for its end walls.
       let firstSection: number[][] | null = null, lastSection: number[][] | null = null, secondSection: number[][] | null = null, beforeLast: number[][] | null = null;
       let capFirstS = -1, capLastS = -1;
