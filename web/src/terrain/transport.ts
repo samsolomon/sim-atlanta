@@ -15,6 +15,7 @@ import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, 
 import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
+import { lostDeckApplies, seatDecks } from './lost-deck';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -290,6 +291,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): Build<SurfaceTransport> {
   const data = city.terrainTransport;
   if (data?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
+  // Junctions seated at one level on the lost deck's ground (lost-deck.ts DECK_SEATS).
+  if (lostDeckApplies(grid.manifest)) seatDecks(terrainGround, data.roads);
   const group = new THREE.Group();
   group.name = 'Surface transport';
   group.userData.structuralHeightTier = 'illustrative';

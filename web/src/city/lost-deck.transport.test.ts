@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks, seatDecks } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -12,6 +12,7 @@ import { withoutTram } from './streetcar';
 import { loadArterials } from './arterials';
 import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
+import { cityRoadHeight } from './road-height';
 import fixture from './fixtures/lost-deck-downtown.json';
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
@@ -226,7 +227,6 @@ describe('lost-deck ground under the decks City draws', () => {
     const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
     const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48 });
     const surface = withoutTram(city);
-    seatDecks(area.groundAt, surface.terrainTransport!.roads);
     const transport = createSurfaceTransport(surface, grid, area.groundAt, prepareEastCut(routes, spec, grid, city.terrainTransport.rail));
     const node = [-593.48, -175.44];
     const meeting = surface.terrainTransport!.roads.filter((r: { kind: string; cls: string; pts: [number, number][] }) => r.kind === 'bridge' && r.cls === 'tertiary' &&
@@ -264,5 +264,49 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     expect(crossings).toBeGreaterThan(3);
     expect(level).toEqual([]);
+  });
+
+  // Mitchell Street's cars ride the height City gives them. Raised ground under the bridge (the
+  // lidar's view of its deck) once stood 6.5 m over the street there: resolving the arterial run
+  // alone does not see that.
+  it.skipIf(!staged)('runs Mitchell Street at its real grade under the bridge', () => {
+    const ctx: object = new Proxy({}, { get: () => () => ctx });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json'), m = json('ground.json');
+    applyRampDecks(city);
+    applyLids(city);
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const bare = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const walls = lostDeckWalls(m, undefined, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]));
+    const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48, yields: walls.yields });
+    const transport = createSurfaceTransport(withoutTram(city), grid, area.groundAt, prepareEastCut(routes, spec, grid, city.terrainTransport.rail));
+    const road = clipAtWalls(city.roads)[528] as typeof city.roads[number];
+    expect(road.name).toBe('Mitchell Street Southwest');
+    const height = cityRoadHeight(city, area.groundAt, transport.deckAt);
+    const bridges = city.terrainTransport.roads.filter((r: { kind: string }) => r.kind === 'bridge');
+    const off: string[] = [], low: string[] = [];
+    let sampled = 0, covered = 0;
+    for (let i = 1; i < road.pts.length; i++) {
+      const [p, q] = [road.pts[i - 1], road.pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      for (let d = 0; d < l; d += 1) {
+        const x = p[0] + (q[0] - p[0]) * d / l, z = p[1] + (q[1] - p[1]) * d / l;
+        if (x < -690 || x > -632) continue;
+        const y = height(x, z, road)!, real = bare.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+        sampled++;
+        if (Math.abs(y - real) > 0.3) off.push(`${x.toFixed(0)},${z.toFixed(0)} ${(y - real).toFixed(1)}`);
+        for (const r of bridges) {
+          const deck = transport.deckAt(x, z, r);
+          if (deck === null) continue;
+          covered++;
+          if (deck - y < 4) low.push(`${x.toFixed(0)},${z.toFixed(0)} ${(deck - y).toFixed(1)}`);
+        }
+      }
+    }
+    expect(sampled).toBeGreaterThan(40);
+    expect(covered).toBeGreaterThan(5);
+    expect(off).toEqual([]);
+    expect(low).toEqual([]);
+    expect(road.pts.length).toBe(city.roads[528].pts.length); // not cut at a wall
   });
 });
