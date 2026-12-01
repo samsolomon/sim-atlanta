@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { ribbons } from './connector-corridor';
+import { alongOn, ribbons } from './connector-corridor';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import type { TransportRun } from './transport-data';
 
@@ -40,6 +40,16 @@ it.skipIf(!existsSync(file))('takes Sam\'s east sidewalk into the link deck as a
   expect(handed.at(14)).not.toBeNull();
   expect(handed.at(link.line.length)).not.toBeNull();
   expect(band.handsTo).toEqual([]);
+  // The walk's last leg bends off the deck (its end sample fails the heading test): the band still
+  // reaches the handover (Codex).
+  const bent = { ...east, pts: [[254.86, -1442.58], [256.31, -1550.55], [259.5, -1555.05]] } as TransportRun;
+  const on = { ...east, pts: [[259.5, -1555.05], [272, -1556]] } as TransportRun;
+  const reach = ribbonSidewalks([bent, on], decks, r => (r.lanes * 3.55 + (r.link ? 1.4 : 3.6)) / 2).byRibbon.get(link)!.find(w => w.walk === bent)!;
+  expect(reach.handsTo).toEqual([[259.5, -1555.05]]);
+  const end = alongOn(link, [259.5, -1555.05]).s;
+  expect(reach.at(end)).not.toBeNull();
+  expect(reach.at(end + 4)).not.toBeNull();
+  expect(reach.at(end - 2)).toBeNull();
   console.log('band', widths.map(w => w.toFixed(2)).filter((_, i) => i % 6 === 0).join(' '), 'absorbed', absorbed.size);
 });
 
@@ -87,9 +97,10 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     // Between the link's lanes and the sidewalk, where the band runs: no parapet.
     const between = linkWalls.filter(([x, z]) => z < -1470 && z > -1530 && x > walkX(z) - 2.5 && x < walkX(z) - 0.5);
     expect(between).toEqual([]);
-    // Up to the gore (z -1501) no parapet on the link's west edge, and no step to the Connector's deck.
+    // Up to the gore (z -1503) no parapet on the link's west edge, and no step to the Connector's deck.
     const west = g.__wallRuns.filter(w => w.ribbon === '9236719/0' && w.side === 1).flatMap(w => w.pts);
-    expect(Math.min(...west.map(([, z]) => z))).toBeGreaterThan(-1503);
+    expect(Math.min(...west.map(([, z]) => z))).toBeGreaterThan(-1505);
+    expect(Math.min(...west.map(([, z]) => z)), 'walled from where the edges part').toBeLessThan(-1502);
     expect(west.length, 'walled past the gore').toBeGreaterThan(1);
     const runs = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.pts[0][0] === 246.03);
     const [linkRun, street] = ['motorway', 'primary'].map(c => runs.find(r => r.cls === c)!);

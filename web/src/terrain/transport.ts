@@ -851,10 +851,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       stations.sort((a,b)=>a-b);
     }
-    // Where a ribbon band hands its walk to a footway bridge, a station exactly there.
+    // A station exactly where a ribbon band hands its walk to a footway bridge, and at the nose a
+    // shared edge ends (TransportRun.sharedEdge): walls and side faces change there.
     const handsTo = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon)?.flatMap(w => w.handsTo) : undefined;
-    if (handsTo?.length) {
-      for (const p of handsTo) for (let i = 1; i < run.pts.length; i++) {
+    const cutAt = [...handsTo ?? [], ...run.sharedEdge ? [run.sharedEdge.to] : []];
+    if (cutAt.length) {
+      for (const p of cutAt) for (let i = 1; i < run.pts.length; i++) {
         const [ax, az] = run.pts[i - 1], dx = run.pts[i][0] - ax, dz = run.pts[i][1] - az, l = Math.hypot(dx, dz);
         const t = ((p[0] - ax) * dx + (p[1] - az) * dz) / (l * l || 1);
         if (t <= 0 || t >= 1 || Math.abs((p[0] - ax) * dz - (p[1] - az) * dx) / (l || 1) > 12) continue;
@@ -1210,7 +1212,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // wall and no side face to show as a hairline (Sam, Spring Techwood, 2026-12-01).
       if (gore?.side === side) {
         const [ox, oz] = run.pts[0], dx = gore.to[0] - ox, dz = gore.to[1] - oz;
-        if (((a[0]+b[0])/2 - ox) * dx + ((a[2]+b[2])/2 - oz) * dz < dx * dx + dz * dz) { sharedOpen[side] = true; flushWall(side); return; }
+        // Only a segment wholly upstream of the nose (a little slack for the edge's skew there).
+        const past = (p: number[]) => ((p[0] - ox) * dx + (p[2] - oz) * dz) / Math.hypot(dx, dz) - Math.hypot(dx, dz);
+        if ((past(a) + past(b)) / 2 < 0 && Math.max(past(a), past(b)) < .5) { sharedOpen[side] = true; flushWall(side); return; }
       }
       // A merging street deck's edge inside its mate is open: the two are one deck there (F2).
       if (mergeMates.has(run)) {

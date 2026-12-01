@@ -76,12 +76,12 @@ const decks: Record<string, Deck> = {
   '248.57,-1620.48/245.92,-1572.02': { first: 0, heights: [302.87,303.19,303.61] },
   '245.92,-1572.02/246.03,-1566.67': { first: 0, heights: [303.61,303.64] },
   '246.03,-1566.67/234.7,-1444.28': { first: 0, heights: [303.64,303.55,302.25,301.18,299.94,299.09],
-    sharedEdge: { side: 0, to: [242.73,-1501.33] } },
+    sharedEdge: { side: 0, to: [242.76,-1503] } },
   // The one-lane link and the Spring Techwood Connector are one deck up to their gore nose (Sam,
   // 2026-12-01): to the added row there the link lies 15 mm under the Connector's profile (as a branch
   // under its owner), 0.4-0.5 m below its own lidar rows, which it rejoins over the next 40 m.
   '246.03,-1566.67/251.24,-1442.89': { split: 2.558, first: 0, heights: [303.64,303.535,302.763,302.235,301.93,301.23,300.22],
-    sharedEdge: { side: 1, to: [251.76,-1501.33] } },
+    sharedEdge: { side: 1, to: [251.72,-1503] } },
   // The bridge's east sidewalk walks off the deck onto the mapped footway where that meets grade
   // (Sam, 2026-12-01): north of the bridge way, a 36 m walk from the deck round to the landing;
   // south of it, 16 m of footway beside the link's next deck, taken in as that deck's band.
