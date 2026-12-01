@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { northConnectorTransport } from '../square-board/connector-ground';
 import { southConnectorTransport } from '../square-board/south-connector-decks';
 import { Builder } from '../vignette/geom';
+import { PAL } from '../vignette/world';
 import { deckSurfaceAt, drawStreetBridges, rampMouthCuts, rampMouths } from './street-bridges';
 import { GroundSurface } from './surface';
 import { GroundGrid } from './grid';
@@ -299,4 +300,31 @@ describe('ramp mouths', () => {
       built.dispose();
     }
   });
+});
+
+it('paints Capitol Avenue as three lanes each way, between its curbs, and no other deck', async () => {
+  const { auburnTransport } = await import('../city/sweet-auburn-transport');
+  const row = 'square-board/summerhill-north';
+  const city = auburnTransport(JSON.parse(read(row + '/context.json').toString()));
+  const g = loadGrid(row), z0 = g.manifest.vertical.sceneZeroNavd88M;
+  const builder = new Builder();
+  drawStreetBridges(city, z0, (x, z) => (g.sample(x, z) ?? z0) - z0, builder, new Map());
+  const white = new THREE.Color(PAL.lineWhite);
+  const survey = JSON.parse(readFileSync(new URL('connector-footprint/street-bridges.json', root), 'utf8'));
+  const capitol = survey.find((d: { name: string }) => d.name === 'Capitol Avenue Southeast');
+  expect(capitol.lanes).toEqual([3, 3]);
+  const shares = new Set<number>();
+  for (let i = 0; i < builder.pos.length; i += 9) {
+    if (Math.abs(builder.col[i] - white.r) > 1e-4 || Math.abs(builder.col[i + 2] - white.b) > 1e-4) continue;
+    const x = (builder.pos[i] + builder.pos[i + 3] + builder.pos[i + 6]) / 3,
+      z = (builder.pos[i + 2] + builder.pos[i + 5] + builder.pos[i + 8]) / 3;
+    expect(x > 338 && x < 369 && z > 998 && z < 1164, `white paint at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
+    const r = capitol.rows.reduce((best: number[], q: number[]) => Math.abs((q[1] + q[4]) / 2 - z) < Math.abs((best[1] + best[4]) / 2 - z) ? q : best);
+    const f = (x - r[0]) / (r[3] - r[0]);
+    expect(f).toBeGreaterThan(r[6]);
+    expect(f).toBeLessThan(r[8]);
+    shares.add(Math.round((f - r[6]) / (r[8] - r[6]) * 6));
+  }
+  // Two lane lines on each side of the centre (sixths 1, 2, 4 and 5 of the roadway).
+  expect([...shares].sort()).toEqual([1, 2, 4, 5]);
 });

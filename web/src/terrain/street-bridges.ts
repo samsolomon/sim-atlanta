@@ -17,6 +17,17 @@ function position(row: number[], fraction: number): P2 {
   return [mix(row[0], row[3], fraction), mix(row[1], row[4], fraction)];
 }
 
+/** Dashed lane lines: 3 m of paint every 12 m, as on the ramps. */
+const DASH_M = 3, DASH_EVERY_M = 12, LANE_LINE_M = 0.14;
+
+/** A deck's lane lines on the half of its row left (0) or right (1) of the centre line, as shares of
+ * the way across at a row. Empty without a surveyed lane count (street-bridges.json lanes). */
+function laneShares(deck: Deck, half: 0 | 1, row: number[]): number[] {
+  const n = ('lanes' in deck ? (deck.lanes as number[])[half] : 0);
+  const curb = row[half ? 8 : 6];
+  return Array.from({ length: Math.max(0, n - 1) }, (_, k) => mix(row[7], curb, (k + 1) / n));
+}
+
 function overlaps(deck: Deck, b: Box) {
   return deck.rows.some(
     (r) =>
@@ -341,6 +352,30 @@ export function drawStreetBridges(
         }
       }
     }
+    // Lane lines on a deck with a surveyed lane count (Capitol Avenue, 3 each way), dashed by
+    // distance along the deck, each dash split at the rows it crosses.
+    const along = [0];
+    for (let i = 1; i < rows.length; i++)
+      along.push(along[i - 1] + distance(position(rows[i - 1], .5), position(rows[i], .5)));
+    for (let from = DASH_EVERY_M / 4; from + DASH_M <= along.at(-1)!; from += DASH_EVERY_M) {
+      const station = (d: number) => {
+        const i = Math.max(1, along.findIndex((v) => v >= d));
+        return i - 1 + (d - along[i - 1]) / (along[i] - along[i - 1]);
+      };
+      const [u0, u1] = [station(from), station(from + DASH_M)];
+      const cuts = [u0, ...rows.map((_, i) => i).filter((i) => i > u0 && i < u1), u1];
+      for (let k = 1; k < cuts.length; k++) {
+        const a = rowAt(cuts[k - 1]), b = rowAt(cuts[k]);
+        for (const half of [0, 1] as const) {
+          const there = laneShares(deck, half, b);
+          laneShares(deck, half, a).forEach((f, j) => {
+            const wa = LANE_LINE_M / distance(position(a, 0), position(a, 1)),
+              wb = LANE_LINE_M / distance(position(b, 0), position(b, 1));
+            face([point(a, f - wa, .136), point(b, there[j] - wb, .136), point(b, there[j] + wb, .136), point(a, f + wa, .136)], PAL.lineWhite);
+          });
+        }
+      }
+    }
     // The dropped band's riser at each end, and the parapet's end cap at each side of an opening.
     for (const c of mine) {
       const band = (row: number[]) => (c.side ? [row[8], 1] : [0, row[6]]);
@@ -368,7 +403,7 @@ export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city:
     for (const [x, z] of points.slice(1)) ctx.lineTo(x, z);
   }
   for (const { deck } of mountedDecks(city)) {
-    for (const approach of deck.approaches) {
+    for (const [end, approach] of deck.approaches.entries()) {
       ctx.fillStyle = PAL.asphalt;
       path(approach.pavement);
       ctx.fill();
@@ -381,6 +416,23 @@ export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city:
       ctx.lineWidth = 0.24;
       path(approach.centre);
       ctx.stroke();
+      // The deck's lanes narrow onto the street: each line runs on into the approach as it tapers,
+      // the outer ones ending first.
+      const row = end === 0 ? deck.rows[0] : deck.rows.at(-1)!;
+      const [far1, far0] = [approach.pavement[2], approach.pavement[3]];
+      ctx.strokeStyle = PAL.lineWhite;
+      ctx.lineWidth = LANE_LINE_M * 2;
+      ctx.setLineDash([DASH_M, DASH_EVERY_M - DASH_M]);
+      for (const half of [0, 1] as const) {
+        laneShares(deck, half, row).forEach((f, k, all) => {
+          const from = position(row, f), share = (f - row[6]) / (row[8] - row[6]);
+          const to = [mix(far0[0], far1[0], share), mix(far0[1], far1[1], share)];
+          const reach = 1 - (k + 1) / (all.length + 1);
+          path([from, [mix(from[0], to[0], reach), mix(from[1], to[1], reach)]]);
+          ctx.stroke();
+        });
+      }
+      ctx.setLineDash([]);
     }
   }
 }

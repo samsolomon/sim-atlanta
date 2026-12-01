@@ -59,6 +59,9 @@ SPANS = [
 ]
 
 
+# Decks whose lanes are painted, from their road ways' OSM lane tags (Capitol Avenue: 3 each way).
+LANES = {1451206619}
+
 def read_ways(path):
     root = ET.parse(path).getroot()
     scale = math.pi/180 * R
@@ -229,7 +232,12 @@ def main():
                      walks=[[ways[i][0] for i in side]+([[list(p) for p in t] for t in FULTON_WALK_TAILS[k]] if outline == FULTON else [])
                             for k,side in enumerate(walks)],rows=rows,
                      approaches=[approach(ways,row,roads,walks) for row in ends])
-        spans = [d for d in spans if d["outline"] != outline] + [entry]
+        if outline in LANES:
+            tags = next(t for t in (ways[i][1] for i in roads) if "lanes:forward" in t)
+            entry["lanes"] = [int(tags["lanes:forward"]),int(tags["lanes:backward"])]
+        # A re-baked deck keeps its place in the file.
+        at = next((i for i,d in enumerate(spans) if d["outline"] == outline),len(spans))
+        spans[at:at+1] = [entry]
     output.write_text("[\n"+",\n".join("  "+json.dumps(d,separators=(",",":")) for d in spans)+"\n]\n")
 
 
