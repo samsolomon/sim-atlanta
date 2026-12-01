@@ -4641,3 +4641,27 @@ being right once a board is only loaded when someone goes there.
 
 ![Before: the row's half of the building stands 3 m higher](log/streaming/4-row1-roof-before.jpg)
 ![After: one roof](log/streaming/4-row1-roof-after.jpg)
+
+### 2026-12-01 · Where ramps meet a street, and a seam crossed at 26 degrees
+
+The first row south of I-20 had ramps ending on Fulton Street with their walls and lane lines
+running across the street, while Fulton's own sidewalk and parapet ran across the ramps. Now each
+ramp passes 4 cm under the deck, the sidewalk drops over the mapped crossing and the parapet opens
+exactly as wide as the ramp's slab. The ramps passing 11 m below end inside the same outline, so
+the rule matches on height, and a sweep of every board finds exactly three mouths.
+
+The surprise was one ramp deck that crosses the board seam at 26 degrees. Each board draws its own
+half, and a deck end slides along the road onto the seam, but only up to 6 m. This one needs 8.5 m,
+so both halves kept square ends and left two triangular holes. Raising the limit closed the holes
+and stood walls across the lanes. Moving those corners removed the walls and left a 0.46 m lip.
+Giving them the end's height left a 0.4 m step beside the seam, which only the road lint noticed.
+The last fault was a lane line that sank under its own road. The two halves come from different
+lidar profiles, falling 6.3% and 6.9% there, and the answer was to put both on one plane for 10 m
+either side of the node.
+
+Lane counts came from OpenStreetMap: Capitol Avenue is three lanes each way. Cherokee Avenue's
+missing sidewalk corner turned out to be a landing with an area of 0.015 m², because the mapped
+sidewalk continues only as a crossing.
+
+![Before and after at the seam](log/ui/road-kit/i20-row1/b/seam-38964506-before-after.jpg)
+![Fulton's east ramp mouth](log/ui/road-kit/i20-row1/b/mouth-east-before-after.jpg)
