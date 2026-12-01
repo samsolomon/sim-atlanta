@@ -20,9 +20,16 @@ type Deck = { version: 1; board: string; gridSha256: string; stepM: number; rows
   snapped?: number[] };
 const DECK = fixture as unknown as Deck;
 
+/** The one switch for everything that stands on the raised deck: the ground, its walls and track
+ * cuts, the seated junction, and every covered span, portal and freight ghost
+ * (city/covered-span.ts). Off since 2026-12-01 (Sam:
+ * release 27 ships without it): the raise buried the Congress Center's entrance canopies. It comes
+ * back once that frontage stands on the deck. Tests turn it on; so does `&deck=on` on a dev server. */
+export const lostDeck = { on: false };
+
 /** Raise the lost-deck nodes in place (absolute NAVD88 dm, like the grid). Returns the bytes. */
 export function lostDeckGround(manifest: GroundManifest, bytes: ArrayBuffer, deck: Deck = DECK) {
-  if (deck.gridSha256 !== manifest.sha256 || deck.stepM !== manifest.stepM) return bytes;
+  if (!lostDeckApplies(manifest, deck)) return bytes;
   const data = new DataView(bytes), cols = manifest.cols, scale = manifest.scaleM;
   for (const [row, col, values] of deck.rows) {
     for (let k = 0; k < values.length; k++) {
@@ -37,9 +44,10 @@ export function lostDeckGround(manifest: GroundManifest, bytes: ArrayBuffer, dec
 /** How many nodes the fixture raises (for checks). */
 export const lostDeckNodes = DECK.rows.reduce((n, r) => n + r[2].length, 0);
 
-/** Ground nodes the fixture raises, as row * cols + col. */
+/** Ground nodes the fixture raises, as row * cols + col: none while the deck is switched off. */
 export function lostDeckNodeSet(manifest: { cols: number }, deck: Deck = DECK) {
   const set = new Set<number>();
+  if (!lostDeck.on) return set;
   for (const [row, col, values] of deck.rows) for (let k = 0; k < values.length; k++) set.add(row * manifest.cols + col + k);
   return set;
 }
@@ -268,9 +276,10 @@ function joinWallRuns(runs: readonly WallVertex[][]): WallVertex[][] {
   return out;
 }
 
-/** Whether the fixture was made for this grid (it is applied, and its walls stand). */
+/** Whether the deck is switched on and the fixture was made for this grid (it is applied, and its
+ * walls stand). */
 export const lostDeckApplies = (manifest: Pick<GroundManifest, 'sha256' | 'stepM'>, deck: Deck = DECK) =>
-  deck.gridSha256 === manifest.sha256 && deck.stepM === manifest.stepM;
+  lostDeck.on && deck.gridSha256 === manifest.sha256 && deck.stepM === manifest.stepM;
 
 /** 0 on the wall's side of a band, 1 at its outer edge: flat for the first `flat` of it, then a smooth
  * blend back to the ground's own height, so a band leaves no skirt at its outer edge. */

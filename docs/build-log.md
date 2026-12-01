@@ -4661,6 +4661,35 @@ Today's staged boards came out byte for byte as before, with identical road-lint
 
 ![Plan of the staged row: bridge runs in orange, estimated heights in blue](log/row1-data/plan.png)
 
+### 2026-11-30 · Golden hour from far away
+
+At golden hour the full board looked muddy on its own table. The table is a flat peach that ignores
+the lights, while the city under it is, from far out, mostly roofs and ground. A sun 5° up reaches a
+horizontal surface at about 9% of its strength, so those surfaces live on sky fill alone. Close in,
+where facades catch the sun, the same light looks right.
+
+So only wide views change. From 4 km of camera distance, easing in to full strength at 6.5 km, the
+low sun's sky fill gets stronger (+0.8) and warmer (30% toward the golden-hour peach), and the table
+steps down 8%. Everything within 4 km, which includes every opening shot even on a phone held
+upright, draws as before, and so do noon, blue hour, night, steady rain, thick fog and a fully
+covered sky. Short of those, the lift scales with the open sky: mostly clear (41% cloud) gets about
+60% of it, a 90% overcast 10%, and 80% fog 20% (before its cloud takes its share). Of the matched stills the change should not touch, each of the 24 on Low matches a
+run of main pixel for pixel (both vary slightly from run to run), and the 24 on High, with identical
+light values, differ only as much as main differs from itself. No new shader programs; it
+only changes light and backdrop values.
+
+The measurement was more use than the eye. Masking the table out of each frame, the full board at
+sunset -30 went from 102 to 127 in mean brightness against its table's 167 and 159 (High; Low went
+from 124 to 149), and its warmth (red minus blue) from 40 against 65 to 71 against 62. Raising the
+key light, the obvious lever, did almost nothing: +1.0 bought 3 levels of brightness, where the same
+step of fill bought 30.
+
+It is a partial fix by the average. The board's brightest tenth now reaches past the table on the full
+board (175 against 159 on High, from 147 against 167), but roads and shade hold the mean below it,
+and under a mostly clear sunset the city is still a shade cooler than the table.
+
+![Golden hour on wide views, before and after](log/ui/lowsun-wide/golden-hour-wide.jpg)
+
 ### 2026-11-30 · The first strip south of I-20 draws, behind `?stream=1`
 
 City now loads `summerhill-north`, the first row south of I-20, when the camera, a search result or
@@ -4818,6 +4847,37 @@ the deck under them, which ran on 50 m into the stadium's footprint. Keeping the
 below one straight wall at the forecourt's end, matches the ground without the lost deck.
 
 ![South of the stadium: before, after, without the lost deck](log/undercroft/38-stadium-south.jpg)
+
+### 2026-12-01 — A mountain through the courthouse
+A ground spike about 100 m high stood through the Richard B. Russell Federal Building on the main
+branch from the day the lost deck merged, and none of my stills or audits had framed it. The surface
+the deck is read from includes building returns. Nodes of the tower's roof, just outside its mapped
+footprint, were taken as deck, and the rule that slopes the deck's edge down to the street spread
+them 30 m: the ground stood 106 m above the bare grid. The same fault raised nodes inside State Farm
+Arena by up to 31.6 m, and two of its green cones showed against the arena's wall.
+
+The fix is one bound: no deck in this precinct stands more than 8 m above the scene's datum (the
+plaza streets are at 0 to 3, and 99% of the surface is under 6), so anything higher is a roof and is
+filled from the deck round it. The largest lift in the fixture went from 106.5 m to 24.7 m, which is
+the plaza deck's own depth on its west side. What caught it was not a picture but a number nobody
+had printed: the fixture's own maximum. It is now a test.
+
+![The courthouse and the arena, before and after](log/undercroft/42-spike-396.jpg)
+
+### 2026-12-01 — The plaza waits a release
+
+The lost deck went back in its box for one release. Raising the ground to the plaza put the
+Georgia World Congress Center's entrance canopies under it: the building was modelled on the bare
+grade, and at 396 m its colonnade read as a line in the grass. Release 27 ships with the raise, the
+portals that need it and the freight ghosts under them switched off by one constant, so those places
+look as they do on the live site, and the work stays in the code with its tests.
+
+Switching it off was not one line. The grid check that already gated the raised ground left the
+Norfolk Southern portals standing in the open on bare earth, one wall builder read the deck's data
+without asking, and the freight ghosts would have drawn straight lines across any break in the
+track. The switch now covers all of them.
+
+![Release 27 with the lost deck off, against the live site](log/undercroft/49-r27-off-plaza-gwcc.jpg)
 
 ### 2026-12-01 · The gores were one name away
 
