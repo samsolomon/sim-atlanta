@@ -4373,6 +4373,42 @@ tracks and car height) into the ghost alignment's end took that to under 0.03 m 
 
 ![Five Points routes](log/north-line-ghosts/route-five-points.jpg)
 
+### 2026-11-28 · The Gulch is a platform, not a tunnel
+
+Sam's correction to the "tracks to nowhere": downtown's freight doesn't tunnel. Around the Congress Center and through the Gulch, street level is a deck on columns, and the NS and CSX mains run underneath it. City now draws all 1,214 m of covered track (seven spans, five decks). The track continues under each deck on a bed graded straight between the mouths, beneath a soffit 7 m up, which is AREMA's freight clearance. Columns stand down both sides. The Gulch deck and the 90 Central Ave garage, which stood on the track at grade, are now slabs on a 9 m column grid. All of it goes into a mesh City already draws, so it adds no draw calls and no shader programs. The CSX train now runs under the decks instead of vanishing at each one. The surprise came from the lidar: the bare-earth model had filtered out the Red Deck garage, so City's Georgia International Plaza sits 2 to 7 m *below* the tracks it really covers. The plaza deck is drawn at its real height over the tracks only, and raising the whole plaza is left as a follow-up. The same branch also draws the north band's missing 400 m of track. [Research, estimates and segment table](undercroft.md)
+
+
+### 2026-11-28 · Covered rail is a tunnel after all
+
+Sam reviewed the undercroft the same evening. He liked the CSX train vanishing into its mouth, but the long deck on stilts over the plaza lawn didn't read like the real place, and real multi-level decks are too varied to model. So we reworked it into one primitive: a solid lid, a portal, and ghosts later.
+- **Portals:** all ten mouths now share one headwall and opening. The opening is sized to freight clearance, with an 8 m dark recess behind it.
+- **Lids:** a lid is drawn only where nothing on the board already covers the track. That turned out to be just one place, the Norfolk Southern corridor from the GWCC halls to the Red Deck. The CTR, the garages and Five Points already cover theirs.
+- **Train:** the CSX train now runs into the recess and stops being drawn, so it no longer costs draw calls under the lid.
+- **Columns** are gone.
+
+The surprise was the slot cut for each recess. Any building whose footprint the slot touched lost its foundation and silently disappeared, which is how a whole parking garage went missing. [Research and segments](undercroft.md)
+
+![NS mains into the GWCC trench portal, before and after](log/undercroft/01-gwcc-portal.jpg)
+
+### 2026-11-29 · The plaza goes back on its deck
+
+Sam settled the covered-rail lid at Georgia International Plaza: raise the plaza instead of standing a slab on its lawn. The bare-earth survey had stripped out the parking garage the plaza sits on, so City drew the lawn several metres below the tracks it really covers. Now the plaza is a graded fill at deck height. Its paths, trees, lamps and kiosks ride up with it, because they are placed after the ground is shaped.
+- **Edges:** the plaza banks back to the ground just inside its edge, so the edge no longer shows a saw-tooth of grass spikes, and retaining faces stand along it.
+- **Andrew Young International Blvd:** it now crosses the rail on the plaza deck and ramps down to the arena.
+- **Bridges:** decks over covered track now clear the track's bed instead of the ground drawn above it.
+
+The surprise was how far the missing deck reaches. The road's west end and the stadium apron sit on the same lost structure, which is next on the list. [Notes](undercroft.md)
+
+### 2026-11-29 · The lost deck: a whole precinct back at its real height
+
+The raised plaza fill read as a podium. A plaza standing on its own block over low ground isn't how the place feels on the street. A 30-minute check against the 2018 USGS lidar showed why: the plaza isn't the only thing that's too low. The lidar's classifier calls the decks round the plaza "building", so the bare-earth model drops all of them: the plaza by 15.6 m, Andrew Young International Blvd by 21.7 m and the arena forecourt by 9.6 m. Only the NS rail beds matched (−10.3 and −12.7 m, both within centimetres).
+
+So City now uses the lidar's surface as the ground wherever it stands more than 6 m over the bare earth, outside buildings. The scan found 122 such sites (28.6 ha) on the downtown board. The precinct round the plaza is 10.7 ha of them, and 8,563 ground nodes (5 m) take its surface. The script fills pits, inpaints under footprints, smooths with a 5×5 median and feathers the edge over two nodes. It never lowers the ground. The NS mains keep their measured bed in the real open cuts, with concrete walls only along those cuts, and portals only at the two mapped mouths. The drawn lid block and the plaza fill are both gone. The Gulch deck turned up as the next-biggest site (0.9 ha), but it is a garage roof, so it stays a building.
+
+The surprise was how little the code needed: one 48 KB fixture of node heights, applied before anything samples the ground, and everything placed afterwards, roads, paths, trees and lamps, lands on the deck on its own. Calls +1, programs 0, Low geometry +0.6 MB. [Notes](undercroft.md)
+
+![The precinct at its lidar grade, before and after](log/undercroft/13-lost-deck-overview.jpg)
+
 ### 2026-11-29 · I-20 meets the Connector, and a ramp that aimed at a corner
 
 Road kit 3 brought I-20 onto the board as 52 corridor ribbons from the south-band archive. Sam's review found one shape problem the kit had built in on purpose. Where a one-lane ramp joins a three-lane deck (3 + 1 into 3), the corridor squeezed the ramp inside its neighbour, so its outer edge and wall angled in to the corner of the lane. Real merges don't do that. The ramp runs along the shoulder, and the combined carriageway is briefly four lanes wide before the extra lane tapers out. The fix widens the single carriageway at the node to span both, then eases it back over 30 m, and eases the shoulder from the ramp's 0.7 m to the mainline's 1.8 m. Without that last step the wall stepped 1.1 m at the joint.
@@ -4666,3 +4702,88 @@ sidewalk continues only as a crossing.
 
 ![Before and after at the seam](log/ui/road-kit/i20-row1/b/seam-38964506-before-after.jpg)
 ![Fulton's east ramp mouth](log/ui/road-kit/i20-row1/b/mouth-east-before-after.jpg)
+
+### 2026-12-01 — The saw teeth were shading, and a clean street climbed a hill
+
+The deck's stadium side drew as a ragged crease. It was five short retaining walls with four gaps
+between them (scan holes, a small building, two marginal samples) and a 5 m ground grid
+zig-zagging across the line. Making it one wall, with the grid agreeing, took 23 changed ground
+nodes.
+
+Small dark teeth stayed along its top and foot, and they were not geometry. Each wall's hidden
+vertical step shared vertices with the flat ground beside it, and vertex normals are weighted by
+area, so a face 20 m tall won: 59 of 115 flat triangles beside the straightest wall had a corner
+normal tilted more than 25 degrees. Giving the step vertices of its own removed every tooth without
+moving a height.
+
+![Stadium side, before and after](log/undercroft/27-stadium-final.jpg)
+
+Review found a worse bug that no still would have shown. Streets are cut where they cross a wall,
+and the cut inserted the new pieces into the road list in place. The arterial traffic bake names
+roads by their position in that list, so 135 of 148 runs quietly found no road and downtown lost
+most of its cars. Pieces now go to the end of the list.
+
+Then a fix went too far. Where a wall piece is left out beside a bridge, we stopped cutting the
+street, and the stills looked better: continuous roads under every bridge. Sampling the height the
+cars ride at showed Mitchell Street climbing 6.5 m in about 4 m onto raised scan ground that fills
+the underpass, then dropping back, all hidden by the bridge above. The cut went back in. The fill
+is still there to fix.
+
+At the Gulch mouth, the same kind of scan ground stood up to 2.2 m through the service ramps as a
+row of green peaks. Keeping the bare-earth ground between the two parking decks took the downtown
+ground audit's worst general street site from 1.75 m to 9 cm.
+
+![Gulch mouth, before and after](log/undercroft/28-gulch-mouth.jpg)
+
+### 2026-12-01 — The ground under a bridge was the bridge
+
+Two faults held the release. Mitchell Street's underpass held 6.5 m of ground: the 2018 lidar saw
+the deck of the bridge overhead, and we had raised the terrain to it, under the same bridge we
+draw ourselves. Keeping the bare-earth ground there (59 nodes) put the street back at grade, with
+6.1 m of clearance and its traffic.
+
+![Mitchell Street, before and after](log/undercroft/33-mitchell-underpass.jpg)
+
+On Centennial Olympic Park Drive a green slot in the road turned out not to be ground. A deck
+without a survey takes each end from whatever lies under its width, and beside a rail cut the three
+decks meeting there started at 1.66, 0.63 and 2.03 m. Holding the junction at one level closed the
+slot. The flickering crosswalk beside it was a footway deck lying exactly level with the road it
+crosses; 5 cm, clear of the road's paint too, settled it.
+
+![Junction, before and after](log/undercroft/34-cop-junction.jpg)
+
+## 2026-11-28: freight under the Gulch lids, and why the cars merged into a ribbon
+
+Step 3b put CSX freight under the covered spans as rust ghosts. CityFreight already knew where every unit was by
+chainage, so the ghosts come from the same number that places the drawn cars. They ride the covered run's track
+between the two drawn tread ends, plus a correction blended across the gap, so they meet both ends exactly with no
+knowledge of the tread's height offset. A passage puts cars under the Gulch lid at 12:01:30-12:02:15, every 15 minutes
+in alternating directions.
+
+The surprise was the look. The first spike was one long rust ribbon. Each proxy box stopped 1.8 m short of the next,
+but from City's tilt, with the track running toward the camera, each 4.2 m box's end face covers that gap, and one
+code means one silhouette to the ink. Alternating two codes on alternate cars makes the ink draw every break. It
+costs one draw call for the whole train.
+
+![Freight into the CTR and Gulch covers, re-shot 2026-12-01](log/ghost-3b/portals-ctr-gulch.jpg)
+
+## 2026-12-01: freight ghosts meet the lost-deck portals
+
+The freight ghosts were built against a raised plaza that no longer exists. After the rebase, a selected freight train
+shows all four CSX covers, portal to portal, wherever it is (75 track dashes), as a selected MARTA train shows its
+tunnels. It costs two draw calls while selected and none otherwise.
+
+Three surprises, each found by measuring City rather than trusting the unit tests:
+- The view first chosen to show it, over Georgia International Plaza, shows nothing. The span under the plaza is
+  Norfolk Southern's, and the illustrative freight runs only on the CSX line east of that frame.
+- At three of the eight portals City's drawn track stops 1–2 m outside the mouth, though a test that builds the
+  track without City's raised ground reaches into all of them. The ghost path fell back to a straight chord there and
+  jumped about 1 m.
+- A short train wholly under a cover made the follow camera snap from its tail to its lead, about 109 m, in one
+  frame. The aim now slides from one to the other.
+
+![Selected and unselected over the CTR and Gulch covers](log/ghost-3b/csx-overview.jpg)
+
+[Five Points and Courtland portals](log/ghost-3b/portals-five-points-courtland.jpg) ·
+[Unselected portals](log/ghost-3b/portals-unselected.jpg) ·
+[The plaza frame](log/ghost-3b/plaza-overview.jpg)

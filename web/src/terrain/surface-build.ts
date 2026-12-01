@@ -26,6 +26,10 @@ export interface GroundYield {
   /** A graded earth surface can also fill below its design height. Other yields only cut. */
   grade?: boolean;
   conformEdges?: boolean;
+  /** The step at this ring gets vertices of its own, each side of it apart. A step sharing the flat
+   * ground's vertices averages its vertical normal into them: a dark tooth on every triangle along
+   * the edge, which shows where the step is metres high (the lost deck's walls). */
+  crisp?: boolean;
   ring: readonly (readonly [number, number])[];
   /** Never reads the surface being carved: a local carve keeps the blocks no new yield touches as
    * they were, where a full rebuild would evaluate every floor again on the carved surface. */
@@ -73,7 +77,7 @@ export function yieldPlanes(y: GroundYield) {
     return (x: number, _y: number, z: number) => sign * ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / len;
   });
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
-  return { source: y, planes, reach: cornerReach(ring, sign), grade: y.grade, conformEdges:y.conformEdges, floor: y.floor, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  return { source: y, planes, reach: cornerReach(ring, sign), grade: y.grade, conformEdges:y.conformEdges, crisp: y.crisp, floor: y.floor, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 }
 
 
@@ -369,8 +373,10 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
           const side = y.planes[edge](mx - ez / el * 1e-3, 0, mz + ex / el * 1e-3) < 0 ? 1 : -1;
           const bx = mx - side * ez / el * 1e-3, bz = mz + side * ex / el * 1e-3;
           if (nearYields(bx, bz).some(other => other !== y && footprintContains(other, bx, bz, 0))) continue;
-          emit([p, q, low[n], low[k]].filter((v, i, all) => all.indexOf(v) === i));
-          emit([low[k], low[n], q, p].filter((v, i, all) => all.indexOf(v) === i));
+          for (const side of [[p, q, low[n], low[k]], [low[k], low[n], q, p]]) {
+            const face = side.filter((v, i, all) => all.indexOf(v) === i);
+            emit(y.crisp ? face.map(v => add(pos[3*v], pos[3*v+1], pos[3*v+2])) : face);
+          }
         }
         return outside;
       });
