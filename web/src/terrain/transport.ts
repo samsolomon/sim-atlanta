@@ -28,6 +28,9 @@ import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
 const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
+/** A profiled deck's end corners slide up to STEEP_SLIDE_M onto a board seam; one needing more
+ * than SEAM_SLIDE_M also slides the corners short of its end. */
+const SEAM_SLIDE_M = 6, STEEP_SLIDE_M = 10;
 /** On a lane taper's widened rows: offsets within this far of an edge are measured from the widened
  * edge (its edge line), and the added lane's line runs this far inside the old edge, metres. */
 const EDGE_BAND_M = 0.25, ADDED_LINE_M = 0.5;
@@ -891,15 +894,36 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // board's half meets it edge to edge. Clamping a perpendicular end row left a
     // 0.6 m wedge on each side (the Baker flyovers at x = 1000).
     function onSeam(s:number,px:number,pz:number): P2 {
-      if (!profile || (s!==0 && s!==line.length)) return [px,pz];
+      if (!profile) return [px,pz];
+      if (s!==0 && s!==line.length) {
+        // A crossing so oblique that stations short of the end also reach past the seam: those
+        // corners slide back onto it too. Clamped straight to the edge, their parapets ran
+        // across the other board's half (38964506, which needs 8.5 m of slide).
+        for (const [e, at] of [[start, 0], [end, line.length]] as const) {
+          if (!onEdge(e)) continue;
+          const reach = seamSlide(e, at);
+          if (reach <= SEAM_SLIDE_M || reach > STEEP_SLIDE_M || Math.abs(s - at) > reach + 1) continue;
+          const across = e[0]===bounds.minX || e[0]===bounds.maxX;
+          if (!(across ? px < bounds.minX || px > bounds.maxX : pz < bounds.minZ || pz > bounds.maxZ)) continue;
+          return slid(line.at(s), e, across, px, pz) ?? [px,pz];
+        }
+        return [px,pz];
+      }
       const e = s===0 ? start : end;
       if (!onEdge(e)) return [px,pz];
-      const p=line.at(s), across = e[0]===bounds.minX || e[0]===bounds.maxX;
+      return slid(line.at(s), e, e[0]===bounds.minX || e[0]===bounds.maxX, px, pz) ?? [px,pz];
+    }
+    /** (px, pz) slid along the run at p onto the board edge through e, or null past the longest
+     * slide (a near-parallel crossing). */
+    function slid(p: ReturnType<Line['at']>, e: P2, across: boolean, px: number, pz: number): P2 | null {
       const step = across ? (e[0]-px)/p.nz : (e[1]-pz)/-p.nx;
-      // A longer slide would mean a near-parallel crossing. 10 m takes 38964506, which crosses
-      // z 1100 at 26 degrees and needs 8.5 m: at 6 m both halves kept square ends, two holes.
-      if (!Number.isFinite(step) || Math.abs(step) > 10) return [px,pz];
+      if (!Number.isFinite(step) || Math.abs(step) > STEEP_SLIDE_M) return null;
       return across ? [e[0], pz-step*p.nx] : [px+step*p.nz, e[1]];
+    }
+    /** How far this deck's edge corners slide at the end on the board edge through e. */
+    function seamSlide(e: P2, at: number) {
+      const p = line.at(at), across = e[0]===bounds.minX || e[0]===bounds.maxX;
+      return width / 2 * Math.abs(across ? p.nx / p.nz : p.nz / p.nx);
     }
     // A road deck that lands on the board, not on another deck or the board's edge,
     // follows the board across its width over the last seam (keeping its 12 cm tread).
@@ -1561,7 +1585,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       previous=section;
     }
   }
-  const sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads);
+  const sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   const junctionWidths = new Map<TransportRun, number>();

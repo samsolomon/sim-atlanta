@@ -175,24 +175,26 @@ export function rampMouthCuts(city: TerrainCity): Map<TransportRun, MouthCut[]> 
     // The slab's centre and two edges, walked from the mouth outward until each leaves the deck.
     const crossings: { u: number; side: 0 | 1; centre: P2 }[] = [];
     for (const share of [0, -1, 1]) {
-      let before: P2 | null = null;
-      for (let s = 0; s <= line.length; s += MOUTH_STEP_M) {
+      const edgeAt = (s: number): P2 => {
         const p = line.at(s);
-        let at: P2 = [p.x + share * half * p.nx, p.z + share * half * p.nz];
-        if (ribbon && share) {
-          const row = sectionAt(ribbon, alongOn(ribbon, [p.x, p.z]).s), travel = ribbon.lanes * LANE_M;
-          const beyond = LINK_SHOULDERS_M / 2 / travel;
-          at = stripePoint(row, share < 0 ? -beyond : 1 + beyond);
-        }
-        if (deckSurfaceAt(deck, ...at) === null) {
-          if (before) {
-            const side = onSide(deck, 0, at).d < onSide(deck, 1, at).d ? 0 : 1;
-            crossings.push({ u: onSide(deck, side, [(before[0] + at[0]) / 2, (before[1] + at[1]) / 2]).u, side, centre: [p.x, p.z] });
-          }
-          break;
-        }
-        before = at;
+        if (!share) return [p.x, p.z];
+        if (!ribbon) return [p.x + share * half * p.nx, p.z + share * half * p.nz];
+        const row = sectionAt(ribbon, alongOn(ribbon, [p.x, p.z]).s), beyond = LINK_SHOULDERS_M / 2 / (ribbon.lanes * LANE_M);
+        return stripePoint(row, share < 0 ? -beyond : 1 + beyond);
+      };
+      const onDeck = (s: number) => deckSurfaceAt(deck, ...edgeAt(s)) !== null;
+      let out = 0;
+      while (out <= line.length && onDeck(out)) out += MOUTH_STEP_M;
+      if (!out || out > line.length) continue;
+      // Bisected to the edge itself: the step alone left up to 12 cm of parapet in the slab.
+      let inside = out - MOUTH_STEP_M;
+      for (let i = 0; i < 20; i++) {
+        const mid = (inside + out) / 2;
+        if (onDeck(mid)) inside = mid; else out = mid;
       }
+      const at = edgeAt(inside), side = onSide(deck, 0, at).d < onSide(deck, 1, at).d ? 0 : 1;
+      const centre = line.at(inside);
+      crossings.push({ u: onSide(deck, side, at).u, side, centre: [centre.x, centre.z] });
     }
     if (crossings.length < 3) continue;
     const side = crossings[0].side;
@@ -422,7 +424,8 @@ export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city:
       const [far1, far0] = [approach.pavement[2], approach.pavement[3]];
       ctx.strokeStyle = PAL.lineWhite;
       ctx.lineWidth = LANE_LINE_M * 2;
-      ctx.setLineDash([DASH_M, DASH_EVERY_M - DASH_M]);
+      // Short gaps, so the inner line visibly runs further than the outer on these short tapers.
+      ctx.setLineDash([DASH_M, DASH_M]);
       for (const half of [0, 1] as const) {
         laneShares(deck, half, row).forEach((f, k, all) => {
           const from = position(row, f), share = (f - row[6]) / (row[8] - row[6]);

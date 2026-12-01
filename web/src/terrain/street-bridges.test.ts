@@ -280,14 +280,15 @@ describe('ramp mouths', () => {
           }
           return null;
         };
-        const inset = .3 / 24;
+        const inset = .03 / 24;
         const over = points.filter(v => {
           const on = deckSurfaceAt(deck, v.x, v.z);
           if (on === null || v.y <= on - z0 + .12 + .021) return false;
           const c = across(v.x, v.z);
           if (!c) return false;
           // The mouth: the ramp's slab from the deck's edge to the middle of the street.
-          return c.u > cut.open[0] + inset && c.u < cut.open[1] - inset && c.f > -.001 && c.f < .5;
+          // Walls may end on the edge itself: from 10 cm in (the deck is 25.6 m across).
+          return c.u > cut.open[0] + inset && c.u < cut.open[1] - inset && c.f > .004 && c.f < .5;
         });
         expect(over.slice(0, 5).map(v => [v.x, v.y + z0, v.z].map(n => +n.toFixed(2))), `mouth ${cut.cross[0]}`).toEqual([]);
         // The sidewalk is at road level across the whole mapped crossing.
