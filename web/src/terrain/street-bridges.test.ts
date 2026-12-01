@@ -328,3 +328,15 @@ it('paints Capitol Avenue as three lanes each way, between its curbs, and no oth
   // Two lane lines on each side of the centre (sixths 1, 2, 4 and 5 of the roadway).
   expect([...shares].sort()).toEqual([1, 2, 4, 5]);
 });
+
+it('gives every surveyed sidewalk landing some length', () => {
+  const survey = JSON.parse(readFileSync(new URL('connector-footprint/street-bridges.json', root), 'utf8'));
+  for (const deck of survey) for (const approach of deck.approaches) for (const quad of approach.walks) {
+    const area = Math.abs(quad.reduce((n: number, p: number[], i: number) => {
+      const q = quad[(i + 1) % quad.length];
+      return n + p[0] * q[1] - q[0] * p[1];
+    }, 0)) / 2;
+    // Cherokee's south-east corner had a 0.015 m² landing: its sidewalk goes on only as a crossing.
+    expect(area, `${deck.name} ${quad[0]}`).toBeGreaterThan(.5);
+  }
+});

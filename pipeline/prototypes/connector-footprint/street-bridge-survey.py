@@ -169,7 +169,12 @@ def outward(ways, ids, near, walking):
         if not walking and tags.get("highway") != ways[ids[0]][1]["highway"]: continue
         options.append(q if q[0]==chain[-1] else q[::-1])
     if walking and not options:
-        # A sidewalk that ends at the abutment (Hill and Cherokee): its landing is the bridge way alone.
+        # Cherokee's south-east sidewalk goes on only as a mapped crossing, which first runs beside
+        # the street: the landing follows it (the bridge way alone gave a zero-length landing).
+        options = [q if q[0]==chain[-1] else q[::-1] for q,tags in ways.values()
+                   if tags.get("footway") == "crossing" and chain[-1] in (q[0],q[-1])]
+    if walking and not options:
+        # A sidewalk that ends at the abutment: its landing is the bridge way alone.
         return np.array(chain)
     continuation = max(options,key=len)
     return np.array(chain+continuation[1:] if walking else continuation)
