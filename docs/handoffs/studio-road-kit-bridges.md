@@ -17,7 +17,7 @@ Read this section first. The 22:20 section below is the one this session started
   - Codex: two rounds used. The seam rework, the buried ramp side faces, the dropped band's edge and the lint exception came after them, unreviewed.
   - A 0.3 m kink in the upper edge of 38964506 at the seam; a thin deck-edge line across each mouth close in.
   - At-grade I-20 at the seam: untouched; streaming's 8 m blend reads as a smear close in.
-- **Look decisions:** Fulton's sidewalk drops over the whole mapped crossing (about 24 m), the parapet only across the slab. On today's board 38964506's south-band half now ends in a long point along z 1100.
+- **Coordinator, 2026-12-01:** merge #789 behind `?stream=1` after #786, then build gores and tapers; before the merge request, a perf A/B and one more Codex round. Fulton's sidewalk drop is narrowed to the slab plus a 1.5 m kerb return (done; it was the 24 m mapped crossing). Today's board changes accepted. On today's board 38964506's south-band half now ends in a long point along z 1100.
 - Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
 - Lock-window scripts live in this session's scratchpad `tools/` (`winA/B2/C.sh`, `road-lint-row1.mjs`, `ground-audit-row1.mjs`); camera lists in `docs/log/ui/road-kit/i20-row1/cameras/`.
 

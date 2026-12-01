@@ -4646,8 +4646,9 @@ being right once a board is only loaded when someone goes there.
 
 The first row south of I-20 had ramps ending on Fulton Street with their walls and lane lines
 running across the street, while Fulton's own sidewalk and parapet ran across the ramps. Now each
-ramp passes 4 cm under the deck, the sidewalk drops over the mapped crossing and the parapet opens
-exactly as wide as the ramp's slab. The ramps passing 11 m below end inside the same outline, so
+ramp passes 4 cm under the deck, the parapet opens exactly as wide as the ramp's slab and the
+sidewalk drops that wide plus a 1.5 m kerb return either side (the first cut dropped it over the
+whole 24 m mapped crossing). The ramps passing 11 m below end inside the same outline, so
 the rule matches on height, and a sweep of every board finds exactly three mouths.
 
 The surprise was one ramp deck that crosses the board seam at 26 degrees. Each board draws its own

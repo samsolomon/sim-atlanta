@@ -1,3 +1,6 @@
+Closer than 150 m needs a dev server (production ignores `mindist` and holds the orbit at 150 m):
+swap the host for `http://localhost:5173`. The capture scripts do this.
+
 - [mouth-west](https://atlanta.solomon.io/?view=city&dev&stream=1&weather=clear&speed=0&q=high&t=2026-11-20T14:00:00-05:00&cam=-59,1325,20,50,70&mindist=20)
 - [mouth-east](https://atlanta.solomon.io/?view=city&dev&stream=1&weather=clear&speed=0&q=high&t=2026-11-20T14:00:00-05:00&cam=41,1332,20,50,70&mindist=20)
 - [mouth-east-south](https://atlanta.solomon.io/?view=city&dev&stream=1&weather=clear&speed=0&q=high&t=2026-11-20T14:00:00-05:00&cam=41,1340,200,50,70&mindist=20)
