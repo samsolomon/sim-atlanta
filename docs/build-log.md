@@ -4746,6 +4746,26 @@ Three surprises, each found by measuring City rather than trusting the unit test
 [Unselected portals](log/ghost-3b/portals-unselected.jpg) ·
 [The plaza frame](log/ghost-3b/plaza-overview.jpg)
 
+## 2026-12-01: Release 26, and a gate passed by 4 milliseconds
+
+Release 26 went live carrying two releases' worth of work: release 25 was packaged but its phone
+test could not run that night, so it was folded into the next one. Every opening shot now holds 120
+to 155 MB less memory than the release before it on the live site (phones 424–426 MB to 302–304,
+desktops 547–574 to 392–418), the light and night changes arrived, and the Spring Techwood sidewalk
+is part of its bridge.
+
+The build-time gate was the close call. At a 6x-throttled CPU, building the north and south bands
+took 4,868 ms against a limit of 4,872 set from the previous accepted figures: three of the six runs
+were over it, and the median passed. Re-measuring the old release in the same window gave 4,757 ms,
+so the same build also read +2.3% against a 3% limit.
+
+Two surprises came after the numbers. A road check that CI does not run failed on one patch:
+22 m² where the new sidewalk band ends on top of another deck, which is what it was designed to do.
+And the wider desktop shadows cost twice the shadow-pass draws at sunrise (91 to 179) while CPU time
+per frame did not move, which says nothing about the GPU.
+
+![Spring Techwood, release 24 above, release 26 below: the separate sidewalk deck is now a band](log/release-26/spring-techwood-sidewalk-r24-r26.jpg)
+
 ### 2026-12-01 — A building's footprint is not a deck
 
 The last bank holding the release stood south of the stadium: a row of 5 m teeth beside Martin
