@@ -66,8 +66,9 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     // Between the link's lanes and the sidewalk, where the band runs: no parapet.
     const between = linkWalls.filter(([x, z]) => z < -1470 && z > -1530 && x > walkX(z) - 2.5 && x < walkX(z) - 0.5);
     expect(between).toEqual([]);
-    // Its south end, where the link deck starts over the trench, stands on an abutment: concrete
-    // reaching from the band down toward the ground, east of the link's edge (no pier stands there).
+    // Its south end, where the link deck starts on the Connector's deck 9.7 m over the ground, stops
+    // against that deck with no block under it: a block there stood as a pier under the sidewalk
+    // (Sam, Spring Techwood joints, 2026-11-30; #778 had stood one there).
     let deepest = Infinity;
     transport.group.traverse(o => {
       const p = (o as { geometry?: { getAttribute(n: string): { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } | undefined } }).geometry?.getAttribute('position');
@@ -75,6 +76,6 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     });
     const tread = ground.sampleScene(251.5, -1566);
     expect(tread).not.toBeNull();
-    expect(deepest, 'an abutment under the band\'s south end').toBeLessThan(-26);
+    expect(deepest, 'no block under the band\'s south end, only the deck').toBeGreaterThan(-22);
   } finally { transport.dispose(); ground.geometry.dispose(); }
 }, 120_000);
