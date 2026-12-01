@@ -4660,3 +4660,35 @@ it is given. The row is baked on its own, shown just the 14 m strip of south ban
 Today's staged boards came out byte for byte as before, with identical road-lint counts.
 
 ![Plan of the staged row: bridge runs in orange, estimated heights in blue](log/row1-data/plan.png)
+
+### 2026-12-01 — The saw teeth were shading, and a clean street climbed a hill
+
+The deck's stadium side drew as a ragged crease. It was five short retaining walls with four gaps
+between them (scan holes, a small building, two marginal samples) and a 5 m ground grid
+zig-zagging across the line. Making it one wall, with the grid agreeing, took 23 changed ground
+nodes.
+
+Small dark teeth stayed along its top and foot, and they were not geometry. Each wall's hidden
+vertical step shared vertices with the flat ground beside it, and vertex normals are weighted by
+area, so a face 20 m tall won: 59 of 115 flat triangles beside the straightest wall had a corner
+normal tilted more than 25 degrees. Giving the step vertices of its own removed every tooth without
+moving a height.
+
+![Stadium side, before and after](log/undercroft/27-stadium-final.jpg)
+
+Review found a worse bug that no still would have shown. Streets are cut where they cross a wall,
+and the cut inserted the new pieces into the road list in place. The arterial traffic bake names
+roads by their position in that list, so 135 of 148 runs quietly found no road and downtown lost
+most of its cars. Pieces now go to the end of the list.
+
+Then a fix went too far. Where a wall piece is left out beside a bridge, we stopped cutting the
+street, and the stills looked better: continuous roads under every bridge. Sampling the height the
+cars ride at showed Mitchell Street climbing 6.5 m in about 4 m onto raised scan ground that fills
+the underpass, then dropping back, all hidden by the bridge above. The cut went back in. The fill
+is still there to fix.
+
+At the Gulch mouth, the same kind of scan ground stood up to 2.2 m through the service ramps as a
+row of green peaks. Keeping the bare-earth ground between the two parking decks took the downtown
+ground audit's worst general street site from 1.75 m to 9 cm.
+
+![Gulch mouth, before and after](log/undercroft/28-gulch-mouth.jpg)
