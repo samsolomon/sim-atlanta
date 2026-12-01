@@ -72,8 +72,11 @@ ribbons after the carve rollout; then this rule drops the separate deck. Don't t
 ## Step 3b: freight ghosts, PR #749 (2026-12-01)
 
 **Owner:** hidden-vehicles (Sonnet, session 5459d057). Remote branch `samsolomon/ghost-3b`, local
-`samsolomon/ghost-3b-v5`, rebased onto main with #744 and #790. **Next:** the coordinator's merge go, which goes to
-merge-batches (don't merge). Release 27 deploy for this PR alone: web rebuild and redeploy.
+`samsolomon/ghost-3b-v5`, rebased onto main with #744 and #790. **State (2026-12-01): done.** The coordinator sent
+the merge go for head 8f09c64a9 to merge-batches, for release 27. This PR needs only a web rebuild and redeploy.
+Nothing is left for this worktree; the portal track ends below go to gulch-undercroft through the coordinator.
+No servers, browsers, scratch worktrees or perf lock are held. This note is on `samsolomon/ghost-3b-handoff`, so
+the PR head stayed put.
 
 **Sam's rules (decided):** ghosts only for a selected or followed train; for freight, every covered span on its route
 shows its track, portal to portal, wherever the train is (as for MARTA); proxy boxes; rust; `illustrative`; freight
