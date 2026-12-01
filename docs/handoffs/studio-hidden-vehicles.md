@@ -81,15 +81,18 @@ only.
 
 **Checks on f337b667a:** `pnpm test` (Rust 20, web 1,928 with 1 skipped, worker 10; pipeline checks skipped, no
 `.venv`) and `pnpm build` pass. `test:perf` passed on the pre-rebase head (7f7f2fdc6, main d4663080d); unselected
-counts matched main on low, high, high-board and high-night. Selected freight costs +1 call on Low and +2 on High
-night, no programs. With freight selected, that High night view holds 101 programs on main too (ceiling 100, measured
-only at the budget views). Codex (gpt-6.2-sol, medium): two rounds; the round 2 fixes weren't re-reviewed.
+counts matched main on low, high, high-board and high-night. Selected freight (ghosts off against on, same build,
+clock held) costs +2 calls on Low and High night, 0 programs, +0.2 MB; Low CPU update p50 2.8 → 2.9 ms at 6x. That
+High night view holds 101 programs with freight selected whether ghosts are on or off, and on main (ceiling 100;
+`test:perf` measures other views). City check on f337b667a: four CSX covers, 75 dashes, nothing unselected or with
+a MARTA train selected. Codex (gpt-6.2-sol, medium): two rounds; the round 2 fixes weren't re-reviewed.
 
 **Stills:** `docs/log/ghost-3b/`. The plaza frame (`-600,-380,20,45,520`) shows no ghosts: the span under the plaza
 is Norfolk Southern's and carries no illustrative freight. `-250,-380,20,45,520` shows the CTR and Gulch covers.
 
 **Open, not this PR (gulch-undercroft's code):** in City the drawn CSX treads stop 1-2 m outside three mouths
 (CTR north-west, Five Points north-west, Courtland south-east) instead of running into the recess;
-`covered-span.transport.test.ts` builds without the lost-deck ground and passes. Ghosts allow for it.
+`covered-span.transport.test.ts` builds without the lost-deck ground and passes. Ghosts allow for it. At the CTR
+south-east mouth the drawn track also climbs 1.2 m in its last 2 m.
 
 **Not checked:** follow on a train wholly under a cover was unit-tested, not watched in a browser. No phone run.
