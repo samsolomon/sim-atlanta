@@ -176,3 +176,34 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
   - Then pass `{ yields, patch }` to the area's terrain build (`model.ts` options → `surface.carveSteps(yields, patch)`); see `sections.ts` readPatch, `sweet-auburn-board.ts` and `city.ts`.
   - The browser must compute the identical yields: the file is refused when `PATCH_VERSION`, the terrain-code fingerprint (`bake-code.ts`) or `patchPrint(yields)` differ. A block is clipped live when its 3x3 heights, detail or slots fingerprint differs, or a non-patch yield reaches its neighbourhood.
 - **Cost:** see `perf summary groundPatch {adopted, fallbacks}`. Yields built at boot are not free: keep their producers local to the sites (as `boardCutYields`'s focus does).
+
+## Row 1 road prep (I-20/Connector junction south of z 1100), 2026-11-30
+
+**A, #777 (merged):**
+- Row 1's OSM snapshot: `pipeline/prototypes/square-board/source/summerhill-north.json.gz`. `row1-data` reads it.
+- The 36 motorway and link ways touching row 1 are in `ways.json`. `add-i20-ways.py` makes two passes: the City square from the south band's archive alone, then row 1.
+- A taper's inserted start row takes its neighbours' push.
+
+**Sidewalk band ends, #778:** merge go given for release 26.
+
+**B, branch `samsolomon/i20-row1-decks` (in progress, no PR):**
+- Survey:
+  - `ramp-register.py` area `i20-row1`, with the south-band and row 1 grids for the drawn ground.
+  - `ramp-decks.py` step `row1` spans R2 (38964506, 39160881) and R3 (181273020, 39160316, 39160317, 358753574, 316454390, 437099818, 39160320).
+  - Plots: `docs/log/ui/road-kit/i20-row1/deck-survey-profiles.svg` (accepted by the coordinator).
+- `street-bridge-survey.py`:
+  - Fulton Street (R4): synthetic outline and sidewalks from its mapped bridge sidewalks (`FULTON = -1135695874`). It sits 11.2 m above 39160316 and 10.4 m above 39160317.
+  - Capitol Avenue (R5): re-baked from both boards' sources, so it has both approaches. `--source` takes several archives.
+- Node check (row 1 transport by `southConnectorTransport`): 33 bridge runs, including all 9 ramps, Fulton, Hill, Cherokee and Capitol.
+- Seam deck heights at z 1100, row 1 vs south band: 39160881 2.7 cm, 39160316 2.0 cm, 39160317 0.9 cm, 181273020 0.4 cm. For 38964506 the probe at x 41.8 hit no tread.
+- **Lidar cache:** this worktree's `data/raw/ept` was copied from studio-connector-repairs and south-band-prep. Run the surveys with `../studio-connector-repairs/.venv/bin/python` (it has laspy).
+
+**Next:**
+1. Row 1 stills: City doesn't mount row 1 until streaming's increment 4. Don't wire it here. Ask the coordinator for a `?stream=1` build from streaming.
+2. Seam stills on today's south band for the five seam-crossing ways go to the coordinator before merge.
+3. Then gores and tapers at the 8 diverges and 6 merges (owners already resolve), lint, the ground audit, and a perf A/B.
+4. Deploy needs `pnpm data:bake`, a rebuild and a redeploy.
+
+**Parked:**
+- The grade decks (`samsolomon/ramp-grade-decks`) wait on Sam's call on the ink-seam root fix.
+- The cut-site fix (`samsolomon/cut-sites-fix`) is parked.
