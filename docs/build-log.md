@@ -4624,3 +4624,25 @@ it is given. The row is baked on its own, shown just the 14 m strip of south ban
 Today's staged boards came out byte for byte as before, with identical road-lint counts.
 
 ![Plan of the staged row: bridge runs in orange, estimated heights in blue](log/row1-data/plan.png)
+
+### 2026-11-30 · Golden hour from far away
+
+At golden hour the full board looked muddy on its own table. The table is a flat peach that ignores
+the lights, while the city under it is, from far out, mostly roofs and ground. A sun 5° up reaches a
+horizontal surface at about 9% of its strength, so those surfaces live on sky fill alone. Close in,
+where facades catch the sun, the same light looks right.
+
+So only wide views change. From 4 km of camera distance, easing in to full strength at 6.5 km, the
+low sun's sky fill gets stronger (+0.8) and warmer (30% toward the golden-hour peach), and the table
+steps down 8%. Everything within 4 km, which includes every opening shot even on a phone held
+upright, draws as before, and so do noon, blue hour, night and overcast: 24 of 24 matched Low stills
+there are pixel-identical to main, and the 24 High ones differ only as much as main differs from
+itself. No new shader programs; it is four uniform values.
+
+The measurement was more use than the eye. Masking the table out of each frame, the full board at
+sunset -30 went from 102 to 127 in mean brightness against its table's 167 and 159 (High; Low went
+from 124 to 149), and its warmth (red minus blue) from 40 against 65 to 71 against 62. Raising the
+key light, the obvious lever, did almost nothing: +1.0 bought 3 levels of brightness, where the same
+step of fill bought 30.
+
+![Golden hour on wide views, before and after](log/ui/lowsun-wide/golden-hour-wide.jpg)
