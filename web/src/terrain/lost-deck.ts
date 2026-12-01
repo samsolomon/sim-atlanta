@@ -27,6 +27,10 @@ const DECK = fixture as unknown as Deck;
  * back once that frontage stands on the deck. Tests turn it on; so does `&deck=on` on a dev server. */
 export const lostDeck = { on: false };
 
+/** The Congress Center's forecourt, scene y: no raised ground passes it along the two south
+ * entrances (lost_deck.py GWCC_FRONTS), and the landmark stands their doors on it. */
+export const GWCC_FRONT_Y = -2.4;
+
 /** Raise the lost-deck nodes in place (absolute NAVD88 dm, like the grid). Returns the bytes. */
 export function lostDeckGround(manifest: GroundManifest, bytes: ArrayBuffer, deck: Deck = DECK) {
   if (!lostDeckApplies(manifest, deck)) return bytes;

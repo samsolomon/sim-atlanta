@@ -14,6 +14,8 @@ import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
 import { cityRoadHeight } from './road-height';
 import fixture from './fixtures/lost-deck-downtown.json';
+import { GWCC_FRONT_Y } from '../terrain/lost-deck';
+import { entrances } from './congress-center';
 
 // The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
 lostDeck.on = true;
@@ -360,5 +362,25 @@ describe('lost-deck ground under the decks City draws', () => {
       }
     }
     expect(climbs).toEqual([]);
+  });
+
+  // The raised plaza buried the Congress Center's entrance canopies: the lidar surface there is the
+  // canopies themselves, 9 m over the doors (Sam, 2026-12-01). The forecourt stays at the plaza's
+  // level and the doors stand on it.
+  it.skipIf(!staged)('keeps the Congress Center doors on their forecourt, nothing raised past them', () => {
+    const m = JSON.parse(readFileSync(resolve(dir, 'ground.json'), 'utf8'));
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const zero = m.vertical.sceneZeroNavd88M, datum = grid.sample(-778, -750)! - zero;
+    const doors = entrances(GWCC_FRONT_Y - datum);
+    expect(doors).toHaveLength(2);
+    for (const e of doors) {
+      expect(datum + e.floor).toBeCloseTo(GWCC_FRONT_Y, 5);
+      const off: string[] = [];
+      for (let x = e.x - e.width / 2 + 1; x < e.x + e.width / 2; x += 2) for (let z = e.z - 3; z <= e.z + 12; z += 1) {
+        const y = grid.sample(x, z)! - zero;
+        if (y > GWCC_FRONT_Y + 0.15 || y < GWCC_FRONT_Y - 1) off.push(`${x},${z} ${(y - GWCC_FRONT_Y).toFixed(1)}`);
+      }
+      expect(off).toEqual([]);
+    }
   });
 });

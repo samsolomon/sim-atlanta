@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import type { GroundGrid } from '../terrain/grid';
+import { GWCC_FRONT_Y, lostDeckApplies } from '../terrain/lost-deck';
 
 const CAMPUS_ID = '46ba7ea2-3735-47a8-b77d-997b486ea866';
 // The imported footprint includes the A/B rail crossing and two open service courts.
@@ -60,6 +61,15 @@ function volume(b: Builder, triangles: P2[][], [west, east, north, south]: Rect,
 
 // A and B share an elevated southern lobby across the railway. Both public entrances
 // have a sloped glazed face and a projecting white truss, sized from the venue's photos.
+// `floor` and `top` are heights over the campus datum, read from the bare ground.
+const ENTRANCES = [{ x: -503, z: -534, width: 80, floor: 23, top: 33, bays: 8 }, { x: -689, z: -501, width: 45, floor: 18, top: 30, bays: 6 }] as const;
+
+/** The two south entrances as drawn. On the raised plaza (`forecourt`, a height over the datum) both
+ * stand on the forecourt, as photographs show them: paving level with the plaza under the canopies. */
+export function entrances(forecourt: number | null) {
+  return ENTRANCES.map(e => forecourt === null ? e : { ...e, floor: forecourt, top: e.top + forecourt - e.floor });
+}
+
 function entrance(b: Builder, x: number, z: number, width: number, floor: number, top: number, bays: number, foundation: number) {
   const left = x - width / 2, right = x + width / 2;
   b.quad([left, floor, z], [right, floor, z], [right, top, z - 3], [left, top, z - 3], glass);
@@ -166,8 +176,8 @@ export function createCongressCenter(buildings: VBuilding[], grid: GroundGrid) {
   region([-445, -392, -549, -483], 21, 30, '#bdbcb1', sand);
   octagon(b, -418, -518, 45, 58, 9, 30, 38);
   region([-554, -458, -560, -537], 21, 33, '#aaa9a0', sand);
-  entrance(b, -503, -534, 80, 23, 33, 8, bottom);
-  entrance(b, -689, -501, 45, 18, 30, 6, bottom);
+  const forecourt = lostDeckApplies(grid.manifest) ? GWCC_FRONT_Y - (datum - grid.manifest.vertical.sceneZeroNavd88M) : null;
+  for (const e of entrances(forecourt)) entrance(b, e.x, e.z, e.width, e.floor, e.top, e.bays, bottom);
 
   // Two observed rows across C and the long axes of A/B. Recessed grilles are drawn
   // on top of raised curbs so the mechanical plant remains legible from the tracks.
