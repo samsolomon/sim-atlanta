@@ -154,6 +154,7 @@ export class CityFreight {
   ghostMode: 'proxy' | 'real' = 'proxy';
   ghostCars = 0;
   private covered: { a: number; b: number; line: Line; y: (x: number, z: number) => number }[] = [];
+  private uncovered = false;
   private ghostNose = new THREE.Vector3();
   private ghostTail = new THREE.Vector3();
   private ghostMatrix = new THREE.Matrix4();
@@ -167,6 +168,8 @@ export class CityFreight {
    * the gap each fills. A hidden unit is placed along one, linear in chainage between its mouths.
    */
   setCovered(runs: readonly { pts: readonly P2[]; freightS?: [number, number]; bedAt?: (x: number, z: number) => number }[]) {
+    // No covered span, no ghosts: a break in the drawn track is then just where the track stops.
+    this.uncovered = runs.length === 0;
     this.covered = runs.filter(r => r.freightS && r.pts.length > 1)
       .map(r => ({ a: r.freightS![0], b: r.freightS![1], line: new Line(r.pts as P2[]), y: r.bedAt ?? (() => 0) }));
     this.dashList = undefined;
@@ -283,7 +286,7 @@ export class CityFreight {
     }
     this.draws = this.batches.finish();
     this.ghostCars = 0;
-    if (this.ghosts) this.placeGhosts(at.units, dir);
+    if (this.ghosts && !this.uncovered) this.placeGhosts(at.units, dir);
   }
 
   /** Units in a gap between drawn sections, or astride one's end: their hidden part, in rust. */
