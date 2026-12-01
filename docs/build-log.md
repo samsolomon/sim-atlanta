@@ -4635,9 +4635,9 @@ where facades catch the sun, the same light looks right.
 So only wide views change. From 4 km of camera distance, easing in to full strength at 6.5 km, the
 low sun's sky fill gets stronger (+0.8) and warmer (30% toward the golden-hour peach), and the table
 steps down 8%. Everything within 4 km, which includes every opening shot even on a phone held
-upright, draws as before, and so do noon, blue hour, night, rain, fog and a fully covered sky. Under
-partial cloud the lift scales with the open sky: mostly clear (41% cloud) gets about 60% of it, a 90%
-overcast 10%. Of the matched stills the change should not touch, all 24 on Low are pixel-identical to
+upright, draws as before, and so do noon, blue hour, night, steady rain, thick fog and a fully
+covered sky. Short of those, the lift scales with the open sky: mostly clear (41% cloud) gets about
+60% of it, a 90% overcast 10%, and 80% fog 20% (before its cloud takes its share). Of the matched stills the change should not touch, all 24 on Low are pixel-identical to
 main, and the 24 on High differ only as much as main differs from itself. No new shader programs; it
 only changes light and backdrop values.
 

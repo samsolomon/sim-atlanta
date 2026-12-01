@@ -149,11 +149,13 @@ describe('applySkyLook', () => {
     }
   });
 
-  it('scales the wide-view lift by the open sky, down to a tenth of it under 90% cloud', () => {
+  it('scales the wide-view lift by the open sky: partial cloud and partial fog each take their share', () => {
     for (const hm of ['07:54', '17:00']) {
       const added = (cloud: number) => look(hm, cloud, 0, 0, FULL_BOARD_M).fill - look(hm, cloud).fill;
       expect(added(0.41) / added(0)).toBeCloseTo(0.59, 5);
       expect(added(0.9) / added(0)).toBeCloseTo(0.1, 5);
+      const foggy = look(hm, 0, 0, 0.8, FULL_BOARD_M).fill - look(hm, 0, 0, 0.8).fill;
+      expect(foggy / added(0)).toBeCloseTo(0.2, 5);
     }
   });
 
