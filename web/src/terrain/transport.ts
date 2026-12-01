@@ -32,7 +32,7 @@ const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERAN
  * with the one grade both halves carry along the seam there. 38964506 crosses z 1100 at 26 degrees
  * and needs 8.5 m; the south band's survey falls 6.3% to this node and row 1's 6.9% after it. */
 export const STEEP_SEAMS: { node: P2; grade: number }[] = [{ node: [41.78, 1100], grade: -.066 }];
-const SEAM_SLIDE_M = 6, STEEP_SLIDE_M = 10;
+const SEAM_SLIDE_M = 6, STEEP_SLIDE_M = 10, SEAM_PLANE_M = 10;
 /** On a lane taper's widened rows: offsets within this far of an edge are measured from the widened
  * edge (its edge line), and the added lane's line runs this far inside the old edge, metres. */
 const EDGE_BAND_M = 0.25, ADDED_LINE_M = 0.5;
@@ -909,24 +909,27 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     function steepSeam(e: P2) {
       return STEEP_SEAMS.find(q => Math.hypot(q.node[0]-e[0], q.node[1]-e[1]) < .05);
     }
-    /** A profiled deck corner as drawn: the station it is taken at, and, where it lands on a listed
-     * steep seam, its height above the end's node. Corners reaching past that seam are drawn as the
-     * end's own (clamped to the edge, their parapets ran across the other board's half), and every
-     * corner on the seam takes the shared grade at where it lands along the run, so both halves
-     * agree and no corner stands off its neighbours. */
-    function corner(s: number, off: number): { at: number; rise: number | null } {
+    /** A profiled deck corner as drawn: the station it is taken at and, near a listed steep seam,
+     * the plane it lies on (rise above the end's node, with its share of the deck's own profile).
+     * Corners reaching past that seam are drawn as the end's own (clamped to the edge, their
+     * parapets ran across the other board's half). Within SEAM_PLANE_M of the node both halves lie
+     * on one plane at the shared grade, easing back to their own surveys by twice that, so they
+     * agree on the seam and no line sinks under its tread. */
+    function corner(s: number, off: number): { at: number; plane: { height: number; share: number } | null } {
       if (profile) for (const [e, tip] of [[start, 0], [end, line.length]] as const) {
-        const seamed = Math.abs(s - tip) <= STEEP_SLIDE_M + 1 && onEdge(e) && steepSeam(e);
-        if (!seamed) continue;
+        if (Math.abs(s - tip) > 2 * SEAM_PLANE_M || !onEdge(e)) continue;
+        const seam = steepSeam(e);
+        if (!seam) continue;
         const across = e[0]===bounds.minX || e[0]===bounds.maxX;
         let [x, z] = lateral(s, off), at = s;
         if (s !== tip && (across ? x < bounds.minX || x > bounds.maxX : z < bounds.minZ || z > bounds.maxZ))
           [x, z] = lateral(at = tip, off);
-        if (Math.abs(across ? x - e[0] : z - e[1]) > .01) return { at, rise: null };
-        const p = line.at(tip);
-        return { at: tip, rise: seamed.grade * ((x - e[0]) * p.dx + (z - e[1]) * p.dz) };
+        const p = line.at(tip), d = (x - e[0]) * p.dx + (z - e[1]) * p.dz;
+        const t = Math.max(0, Math.min(1, 2 - Math.abs(d) / SEAM_PLANE_M));
+        const node = profile[tip === 0 ? 0 : profile.length - 1];
+        return { at, plane: { height: node + seam.grade * d, share: 1 - t * t * (3 - 2 * t) } };
       }
-      return { at: s, rise: null };
+      return { at: s, plane: null };
     }
     // A road deck that lands on the board, not on another deck or the board's edge,
     // follows the board across its width over the last seam (keeping its 12 cm tread).
@@ -1240,7 +1243,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const own = offsetsAt ? offsetsAt(s) : null;
         if (sh === null || (offsetsAt && !own)) { prev = null; continue; }
         for (const [i, offset] of offsets.entries()) {
-          const off = ((own ? own[i] : offset)+sh)*taper(s), { at, rise } = corner(s, off);
+          const off = ((own ? own[i] : offset)+sh)*taper(s), { at, plane } = corner(s, off);
           const [px,pz]=lateral(at,off);
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
@@ -1251,7 +1254,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           } else if (profile) {
             const vertex = line.vertexAt(at);
             const index = Math.min(Math.floor(vertex), profile.length - 2);
-            y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) + (rise ?? 0) - sceneZero;
+            y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
+            if (plane) y = plane.height - sceneZero + plane.share * (y - (plane.height - sceneZero));
             const surface = run.deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
             if (run.deckWeight) {
