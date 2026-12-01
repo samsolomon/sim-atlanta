@@ -3,16 +3,17 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { sunPosition } from '../vignette/time';
 import { gradeShader } from '../vignette/grade';
-import { applySkyLook, gradeLift } from './sky-look';
+import { OPENING_SHOTS, shotDistance } from './opening-shots';
+import { applySkyLook, gradeLift, wideView } from './sky-look';
 
 const at = (hm: string) => sunPosition(new Date(`2026-11-30T${hm}:00-05:00`));
 
 /** City's lights as they stand before the look, then the look applied at a time of 2026-11-30. */
-function look(hm: string, cloud = 0, rain = 0, fog = 0) {
+function look(hm: string, cloud = 0, rain = 0, fog = 0, orbitM = 0) {
   const { elevation, azimuth } = at(hm);
   const sun = new THREE.DirectionalLight('#fff1da', 1), hemi = new THREE.HemisphereLight('#e4ecf7', '#a48d72', 1.5);
   const bg = new THREE.Color('#e7e2d8'), table = new THREE.MeshLambertMaterial({ color: '#d8d2c6' });
-  applySkyLook({ sun, hemi, bg, table }, { cloud, rain, snow: 0, fog }, elevation, azimuth);
+  applySkyLook({ sun, hemi, bg, table }, { cloud, rain, snow: 0, fog }, elevation, azimuth, orbitM);
   return { elevation, sun: sun.intensity, sunColor: sun.color, fill: hemi.intensity, sky: hemi.color, ground: hemi.groundColor.getHexString(), bg, table: table.color, backdrop: table.emissive };
 }
 const warmth = (c: THREE.Color) => c.r - c.b;
@@ -109,9 +110,86 @@ describe('applySkyLook', () => {
     }
   });
 
+  /** Every number the look sets, for exact comparisons. */
+  const drawn = (l: ReturnType<typeof look>) => [l.sun, l.sunColor.toArray(), l.fill, l.sky.toArray(), l.ground, l.bg.toArray(), l.table.toArray(), l.backdrop.toArray()];
+  const FULL_BOARD_M = 20000;
+
+  it('leaves every view within 4 km as it was, every opening shot among them', () => {
+    // The widest an opening shot gets: any shot, either tier, on a tall narrow window.
+    const widest = Math.max(...OPENING_SHOTS.flatMap(s => (['low', 'high'] as const).map(q => shotDistance(s, 0.1, q))));
+    expect(widest).toBeLessThan(4000);
+    // Sam's Midtown view (2973 m) too.
+    for (const orbit of [150, 1287, 2973, widest, 4000]) {
+      expect(wideView(orbit)).toBe(0);
+      for (const hm of ['07:54', '17:00']) for (const cloud of [0.05, 0.41]) {
+        expect(drawn(look(hm, cloud, 0, 0, orbit))).toEqual(drawn(look(hm, cloud)));
+      }
+    }
+  });
+
+  it('lifts the board and softens the table on wide views at golden hour, mostly clear a step less', () => {
+    for (const hm of ['07:54', '17:00']) {
+      const lifted = [0.05, 0.41].map(cloud => {
+        const near = look(hm, cloud), wide = look(hm, cloud, 0, 0, FULL_BOARD_M);
+        // The key is left alone; the sky fill and its ground bounce get stronger and warmer.
+        expect([wide.sun, wide.sunColor.toArray()]).toEqual([near.sun, near.sunColor.toArray()]);
+        expect(wide.fill).toBeGreaterThan(near.fill + 0.4);
+        expect(warmth(wide.sky)).toBeGreaterThan(warmth(near.sky));
+        expect(wide.ground).not.toBe(near.ground);
+        // The table steps down a little, and the haze with it, still warm and calm.
+        for (const c of ['r', 'g', 'b'] as const) {
+          expect(wide.backdrop[c] / near.backdrop[c]).toBeGreaterThan(0.9);
+          expect(wide.backdrop[c] / near.backdrop[c]).toBeLessThan(0.97);
+        }
+        expect(wide.bg.getHexString()).toBe(wide.backdrop.getHexString());
+        expect(Math.max(...wide.backdrop.toArray()) - Math.min(...wide.backdrop.toArray())).toBeLessThan(0.2);
+        return wide.fill - near.fill;
+      });
+      expect(lifted[1]).toBeLessThan(lifted[0]);
+    }
+  });
+
+  it('scales the wide-view lift by the open sky: partial cloud and partial fog each take their share', () => {
+    for (const hm of ['07:54', '17:00']) {
+      const added = (cloud: number) => look(hm, cloud, 0, 0, FULL_BOARD_M).fill - look(hm, cloud).fill;
+      expect(added(0.41) / added(0)).toBeCloseTo(0.59, 5);
+      expect(added(0.9) / added(0)).toBeCloseTo(0.1, 5);
+      const foggy = look(hm, 0, 0, 0.8, FULL_BOARD_M).fill - look(hm, 0, 0, 0.8).fill;
+      expect(foggy / added(0)).toBeCloseTo(0.2, 5);
+    }
+  });
+
+  it('changes nothing on wide views at noon, blue hour or night, or under full cloud, rain or fog', () => {
+    for (const hm of ['10:00', '12:26', '17:50', '07:02', '22:00', '06:30']) {
+      for (const [cloud, rain, fog] of [[0.05, 0, 0], [0.41, 0, 0], ...SKIES]) {
+        expect(drawn(look(hm, cloud, rain, fog, FULL_BOARD_M))).toEqual(drawn(look(hm, cloud, rain, fog)));
+      }
+    }
+    for (const hm of ['07:54', '17:00']) for (const [cloud, rain, fog] of SKIES.slice(1)) {
+      expect(drawn(look(hm, cloud, rain, fog, FULL_BOARD_M))).toEqual(drawn(look(hm, cloud, rain, fog)));
+    }
+  });
+
+  it('eases in with the zoom and out with the sun, with no jump', () => {
+    const added = (hm: string, orbit: number) => look(hm, 0, 0, 0, orbit).fill - look(hm).fill;
+    let last = 0;
+    for (let orbit = 3900; orbit <= 6600; orbit += 50) {
+      const now = added('17:00', orbit);
+      expect(now).toBeGreaterThanOrEqual(last);
+      expect(now - last).toBeLessThan(0.03);
+      last = now;
+    }
+    expect(added('17:00', 6500)).toBe(added('17:00', FULL_BOARD_M));
+    // 17:25 to 17:40, the sun setting: the lift only falls.
+    const dusk = [25, 28, 31, 34, 37, 40].map(m => added(`17:${m}`, FULL_BOARD_M));
+    for (let i = 1; i < dusk.length; i++) expect(dusk[i]).toBeLessThan(dusk[i - 1]);
+    expect(dusk[5]).toBeLessThan(0.05);
+  });
+
   it('is applied by City, with the grade lift', () => {
     const src = readFileSync(new URL('./city.ts', import.meta.url), 'utf8');
-    expect(src).toContain('applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz)');
+    expect(src).toContain('applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit)');
+    expect(src).toContain('const orbit = camera.position.distanceTo(t);');
     expect(src).toContain('grade.uniforms.uLift.value = gradeLift(el)');
   });
 
