@@ -4818,3 +4818,20 @@ the deck under them, which ran on 50 m into the stadium's footprint. Keeping the
 below one straight wall at the forecourt's end, matches the ground without the lost deck.
 
 ![South of the stadium: before, after, without the lost deck](log/undercroft/38-stadium-south.jpg)
+
+### 2026-12-01 — A mountain through the courthouse
+
+A ground spike about 100 m high stood through the Richard B. Russell Federal Building on the main
+branch for a day, and none of my stills or audits had framed it. The lidar surface the lost deck
+reads includes building returns. Nodes of the tower's roof, just outside its mapped footprint, were
+taken as deck, and the rule that slopes the deck's edge down to the street spread them 30 m: the
+ground stood 106 m above the bare grid. The same fault raised nodes inside State Farm Arena by up
+to 31.6 m, and two of its green cones showed against the arena's wall.
+
+The fix is one bound: no deck in this precinct stands more than 8 m above the scene's datum (the
+plaza streets are at 0 to 3, and 99% of the surface is under 6), so anything higher is a roof and is
+filled from the deck round it. The largest lift in the fixture went from 106.5 m to 24.7 m, which is
+the true depth of the plaza deck on its west side. What caught it was not a picture but a number
+nobody had printed: the fixture's own maximum. It is now a test.
+
+![The courthouse and the arena, before and after](log/undercroft/42-spike-396.jpg)
