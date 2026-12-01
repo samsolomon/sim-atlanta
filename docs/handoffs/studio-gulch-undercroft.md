@@ -28,29 +28,30 @@
   - Stills: `docs/log/undercroft/13`–`16`.
   - The test:perf A/B (base 9c5afec59 vs head 8592f0043), the ground audit, test and build are in
     the PR body.
-- **State (2026-11-30 16:00, pushed d8e7a909b, code 301a08448):** not ready to merge.
-  - Done and rendered (stills `docs/log/undercroft/21-*`, `22-portal-south.jpg`): north mouth track gap;
-    one corridor floor across a multi-track cut; switch tracks 15 mm apart; no doubled track at the
-    headwall; aprons read the cut ground; ballast wall to wall across each NS approach; cut walls reach
-    the headwalls; NS headwall wings 6.5 m; the ground behind each NS headwall filled to the deck
-    (the north notch); the 1 m north recess keeps its floor at the bed.
-  - Checks at 301a08448: test 384 files and build green; High audit rail ballast 2 sites (9 at c3d963b50).
-  - Known: a few facets just beyond the south headwall's right wing; the -3.9/-1.3 slope west of the
-    south headwall is the lidar's real level change (asked the coordinator).
-  - Still open: stadium-side creases, the service wall's corner column, High-audit street sites
-    (-592,-173), the (-436,-79) wall-step exception, a perf rerun on the final head.
+- **State (2026-11-30 23:00, Sonnet session, code 2a12910d3, main bb35e981a merged):** not ready to merge.
+  - **Done and rendered** (stills `docs/log/undercroft/23-stadium-wall.jpg`, `24-stadium-face.jpg`,
+    at 04bdbfd44): the stadium side is one wall from z -305 to -515, grid agreeing (steps 1 and 2).
+    High audit then equalled 301a08448 on every downtown street, ballast and bridge-approach layer.
+  - **Done, tested offline, NOT rendered:** wall steps get their own vertices (`crisp` yields: the
+    shading teeth, probably also step 3's facets); `joinWalls` (step 5, the (-436,-79) exception is
+    gone); Codex r1's P2: clipping roads at walls shifted `arterials.json`'s road indices and 135
+    arterial runs lost their cars (fixed; run 528, Mitchell Street SW, still drops: an edge wall
+    crosses the street near (-668, 9), a 6 m step in a real street; look at it in the render).
+  - **Step 4 (open, diagnosed):** the High-audit street sites are bridge decks pierced by raised
+    nodes, not yields: COP Dr junction (-591,-174) by 1.7 m, service decks under the Gulch garage
+    near (-263,-287) by 2.2 m, a footway (-368,-17) by 1.6 m. `lost-deck.transport.test.ts` case 1
+    misses them (it samples only round each node). Capping the ground under every deck sample did
+    not converge in 6 passes (deck landings seat on the ground and follow it down) and rewrote walls
+    near the south portal, so it was reverted. A fix has to act on the deck seating or lower only
+    the drawn ground after the walls are traced.
+- **Next steps, in order:**
+  1. Render window (`window2.sh`: before/after for `crisp` and `joinWalls`, stadium, portals vs
+     `shots/a55`, step 4 sites, Mitchell Street, High audit). Composites with `composite.py`.
+  2. Fix what the render shows; decide step 4 with the coordinator if it shows.
+  3. Perf A/B on the final head against origin/main (`pnpm test:perf`, timed: take the lock), PR
+     body update, Codex round 2 (`REVIEW_CODEX_MODEL=gpt-6.2-sol`, the last round), then send the
+     coordinator the head; the merge go goes to merge-batches, never `gh pr merge`.
   - Deploy: web rebuild plus `pnpm data:grade` and `pnpm data:bake`.
-- **Next steps, in order** (each: fix, offline test in `covered-span.mouth.test.ts` or
-  `lost-deck.transport.test.ts` that fails with the fix reverted, then one lock window, then push and
-  reply to the coordinator with a BEFORE|AFTER composite):
-  1. Stadium-side creases (Sam's merge bar; see still 17 in `docs/log/undercroft/`).
-  2. The service wall's corner column (`service-wall-day` cam -722,-451,60,58,90).
-  3. A few facets just beyond the south headwall's right wing (about x -552, z -308).
-  4. High-audit street sites: asphalt worst 1.9 m at (-592,-173); Gulch mouth streets.
-  5. The (-436,-79) wall-step exception in `lost-deck.transport.test.ts` (cause unknown).
-  6. Perf A/B on the final head (`pnpm test:perf`, timed: take the lock), PR body update, Codex
-     review (`REVIEW_CODEX_MODEL=gpt-6.2-sol`, at most 2 rounds), then the merge go goes to
-     merge-batches, never `gh pr merge`.
 - **Open decisions:** the -3.9/-1.3 slope west of the south headwall: real lidar level change, kept;
   asked the coordinator whether Sam wants it flattened.
 - **Gotchas:**
@@ -58,15 +59,18 @@
     `data:bake`) before `pnpm test`, or `site-cut-yields.test.ts` fails.
   - Tests mirror City's yields by hand (`covered-span.mouth.test.ts`, `lost-deck.transport.test.ts`):
     when City's call changes (`nearDecks(runs, 9, !mouth)`, `fitRecesses` before the aprons,
-    `cutGround` for the aprons), change the tests the same way.
+    `cutGround` for the aprons, `joinWalls`), change the tests the same way.
   - Yields are 5 m-grid vertices: a floor is evaluated only at vertices and ring corners, so a flat
-    vs blend floor needs a ring edge between them; shared edges take the lower cut floor.
+    vs blend floor needs a ring edge between them; shared edges take the lower cut floor, and where
+    two grade yields overlap the last one the build meets wins.
+  - The stadium side is bounded by hand: `STADIUM_EDGE` in `lost_deck.py` (the fixture records it
+    as `snapped`, where `lostDeckWalls` widens its flat bands past a cell's diagonal).
   - Probe offline first: copy the mouth test's harness into a `zz-*.test.ts`, print `area.groundAt`
-    grids and ray hits on 'Freight track', delete it before committing.
-  - Lock windows: `~/Developer/undercroft-tools/window.sh` (grade, bake, 8 stills, High audit,
-    test, build; untimed). Edit its `w50`/`a50` names per run. `composite.mjs` with `B=<dir>
-    A=<dir>` writes captioned BEFORE|AFTER images; the last stills are in `shots/a55`
-    (code 301a08448). Never edit the worktree while a window's Vite runs.
+    grids and ray hits, delete it before committing.
+  - Tools in `~/Developer/undercroft-tools/`: `shots.mjs`, `composite.py` (PIL, no Chrome),
+    `composite.mjs`, `window.sh`; latest portal stills `shots/a55`, stadium `shots/st-after`.
+    Never edit the worktree while a window's Vite runs.
+  - CI runs the full tests and build on every push; a new push cancels the running check.
 
 ## Rail viaduct over the Connector: PR #770
 
