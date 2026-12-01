@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, joinWalls, lostDeck, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -14,6 +14,9 @@ import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
 import { cityRoadHeight } from './road-height';
 import fixture from './fixtures/lost-deck-downtown.json';
+
+// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+lostDeck.on = true;
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'scene.json', 'ground.json', 'ground.i16', '../../ga/routes.json'].every(f => existsSync(resolve(dir, f)));
