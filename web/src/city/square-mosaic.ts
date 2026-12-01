@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, southRows, isSouthRow, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, southRows, isSouthRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds, isSouthRow };
+export { bounds as boardBounds, isSouthRow, neighbors as boardNeighbors };
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
  * stand farther back, so an ordinary visit leaves R16 unloaded until the camera comes in

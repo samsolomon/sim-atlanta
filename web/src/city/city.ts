@@ -4,6 +4,8 @@ import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { joinGroundMaps } from './north-seam-texture';
+/** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
+const SOUTH_SEAM_BLEND_PX = 16;
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
 import type { TrafficArea as SeamArea } from '../square-board/sections';
@@ -1379,6 +1381,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (holdAreas) return;
     if (areasHeld && mosaic && !needed) { heldAt = { x, z }; return; }
     mosaic?.approach(x, z, quality, eastController.signal, (added, target) => {
+      // A south row's ground map joins the row north of it: shared filter footprint, and an 8 m
+      // colour blend where the two contexts paint the edge differently. Undone when the row unmounts.
+      for (const [id, row] of added) {
+        if (!square!.isSouthRow(id)) continue;
+        const parent = mosaic!.areas.get(square!.boardNeighbors[id][0]);
+        if (!parent) continue;
+        const restore = joinGroundMaps(parent.board.material.map as THREE.CanvasTexture, row.board.material.map as THREE.CanvasTexture, SOUTH_SEAM_BLEND_PX);
+        const disposeRow = row.dispose.bind(row);
+        row.dispose = () => { restore(); disposeRow(); };
+      }
       const northernRow = added.get('r16');
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
