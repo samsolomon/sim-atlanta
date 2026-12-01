@@ -2,13 +2,16 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, joinWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
 import { Vector3, type Mesh } from 'three';
 import { prepareEastCut } from './east-cut';
 import { withoutTram } from './streetcar';
+import { loadArterials } from './arterials';
+import { applyRampDecks } from '../terrain/ramp-decks';
+import { applyLids } from '../terrain/lids';
 import fixture from './fixtures/lost-deck-downtown.json';
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
@@ -161,4 +164,19 @@ describe('lost-deck ground under the decks City draws', () => {
     expect(flat).toBeGreaterThan(50);
     expect(tilted).toBe(0);
   }, 60_000);
+
+  // The arterial bake names roads by their index in vignette.json. Clipping inserted pieces in
+  // place and shifted them: 142 of the 155 runs found no road, so downtown lost its traffic (Codex).
+  it.skipIf(!staged || !existsSync(resolve(dir, 'arterials.json')))('keeps every arterial run on its road', () => {
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), file = json('arterials.json');
+    applyRampDecks(city);
+    applyLids(city);
+    const before = loadArterials(file, city), after = loadArterials(file, { roads: clipAtWalls(city.roads) });
+    const runs = (a: typeof before) => a.corridors.flatMap(c => c.runs.map(r => r.run)).sort((p, q) => p - q);
+    expect(runs(before).length).toBeGreaterThan(100);
+    // Run 528, Mitchell Street Southwest, crosses an edge wall near (-668, 9): its road is cut
+    // there, so its cars are not drawn down the wall.
+    expect(runs(before).filter(i => !runs(after).includes(i))).toEqual([528]);
+  });
 });

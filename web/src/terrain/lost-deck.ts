@@ -429,13 +429,17 @@ function crossAt(p: Pt, q: Pt, a: Pt, b: Pt) {
 /**
  * At-grade roads split where they cross a deck-edge wall, a metre clear either side, so none drapes
  * down the wall: the deck piece ends at the wall top and the lower piece starts at its foot (the
- * service way off Andrew Young's west end, which OSM joins to the deck-level node).
+ * service way off Andrew Young's west end, which OSM joins to the deck-level node). Bridges and
+ * tunnels don't drape, so they pass whole. Every road keeps its place in the list (the traffic
+ * bakes name roads by index): its first piece stands there, the others follow the last road.
  */
-export function clipAtWalls<R extends { pts: [number, number][] }>(roads: readonly R[], deck: Deck = DECK, clearM = 1): R[] {
+export function clipAtWalls<R extends { pts: [number, number][]; bridge?: boolean; tunnel?: boolean }>(roads: readonly R[], deck: Deck = DECK, clearM = 1): R[] {
   const lines = (deck.walls ?? []).flatMap(run => run.slice(1).map((v, i) => [[run[i][0], run[i][1]], [v[0], v[1]]] as [Pt, Pt]));
   if (!lines.length) return [...roads];
-  const out: R[] = [];
+  const out: R[] = [], extra: R[] = [];
   for (const r of roads) {
+    if (r.bridge || r.tunnel) { out.push(r); continue; }
+    const pieces: R[] = [];
     let piece: [number, number][] = [r.pts[0]];
     for (let i = 1; i < r.pts.length; i++) {
       const p = r.pts[i - 1], q = r.pts[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
@@ -443,12 +447,15 @@ export function clipAtWalls<R extends { pts: [number, number][] }>(roads: readon
       for (const t of ts) {
         const t0 = Math.max(0, t - clearM / len), t1 = Math.min(1, t + clearM / len);
         piece.push([p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0]);
-        if (piece.length > 1) out.push({ ...r, pts: piece });
+        if (piece.length > 1) pieces.push({ ...r, pts: piece });
         piece = [[p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1]];
       }
       piece.push(q);
     }
-    if (piece.length > 1) out.push({ ...r, pts: piece });
+    if (piece.length > 1) pieces.push({ ...r, pts: piece });
+    // A road no wall crosses is itself still.
+    out.push(pieces.length > 1 ? pieces[0] : r);
+    extra.push(...pieces.slice(1));
   }
-  return out;
+  return [...out, ...extra];
 }
