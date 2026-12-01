@@ -28,16 +28,21 @@ so road kit's stacked work stays valid).
 - **Tests.** `south-row-mount.test.ts` (mount, unmount, remount), `north-seam-texture.test.ts`,
   and additions to `disconnect`, `square-mosaic` and `south-rows`.
 - **Review.** Codex `gpt-6.2-sol` medium, two rounds, all eight findings fixed. No third round.
-- **Checks.** `test:release` and `build` passed on `f4ae1b097`. `1459702a3` (narrow house
-  halves) had tsc and 18 focused tests locally; CI covers the rest.
+- **Checks.** `test:release` and `build` passed on `f4ae1b097`. Merge head `01845f79b` (with #784):
+  tsc and 120 focused tests passed locally; CI covers `test:release` and the build.
 
-**Still owed** (held for release 26 packaging, which has the perf lock):
-1. Re-shoot `cam=1758,1100,0,55,150` on `1459702a3` and add a captioned before/after sheet for it
-   (`4-row1-seam-buildings-before-after.jpg`; the before is the flat box beside the teal house).
-2. `pnpm build` on the final head before the merge go.
+**Owed before the merge go** (held while release 26 packaging has the perf lock):
+1. Re-shoot `cam=1758,1100,0,55,150` on the PR head, both tiers. The sliver stills predate
+   `1459702a3`; check for gaps or odd leftovers where halves are dropped. Add a captioned
+   before/after sheet (`4-row1-seam-buildings-before-after.jpg`).
+2. Browser check with `?stream=eager`: after row 1 mounts, look away and confirm it stays mounted
+   (`unmountArea` returns early without a white entry, `city.ts`; no test reaches it).
+3. `pnpm build` on the final head. Scripts: scratchpad `seam779/run2.sh` (re-create `.venv` as a
+   symlink to `~/Developer/sim-atlanta-pyenv`; never commit it).
 
 **Seen, not fixed:** the Capitol Avenue deck ends at z 1100 until road kit's row 1 visual work; a
-faint paint step on I-20 at the seam; seam houses with two roofable halves show two roofs.
+faint paint step on I-20 at the seam; seam houses with two roofable halves show two roofs; a jog in
+an elevated ramp's deck joint at `cam=41.8,1100,0,60,100`, both tiers (road kit's item from #783).
 
 ### B. `samsolomon/streaming-4-manifest` (head ae3bb95f1). Stale base (the old pre-merge 1b branch)
 
