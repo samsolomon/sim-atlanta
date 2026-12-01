@@ -4818,3 +4818,18 @@ the deck under them, which ran on 50 m into the stadium's footprint. Keeping the
 below one straight wall at the forecourt's end, matches the ground without the lost deck.
 
 ![South of the stadium: before, after, without the lost deck](log/undercroft/38-stadium-south.jpg)
+
+### 2026-12-01 · The gores were one name away
+
+Row 1's freeway had no gores, and the lint counted twelve missing. The geometry was all there:
+every one of the row's fourteen merges and diverges already had a computed wedge. The row was
+simply missing from the list of boards that get Connector paint, so I-20 south of z 1100 drew with
+the generic road painter: thin two-lane stripes, no shoulders, no median, and a different look from
+the board next door, which a seam blend had been smoothing over. Adding `summerhill-north` to the
+list painted twelve gores; the other two open east of the row's edge.
+
+Turning it on also ran ramp edge lines across the streets the ramps end on. Junction boxes, built
+for one junction on the Connector, cover the three row 1 ramps that cross a street. The first test
+passed with no chevrons drawn at all, which review caught.
+
+![Row 1's I-20 at one diverge, before and after](log/ui/road-kit/i20-row1/gores/sheet-gores-150-day-2.jpg)

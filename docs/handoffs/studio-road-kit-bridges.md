@@ -3,6 +3,15 @@
 Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordinator: the Air city-view Claude. Worktree: `road-kit-bridges`. This replaces `studio-connector-repairs.md` for the road kit.
 
 
+## CURRENT STATE: row 1 gores (2026-12-01, 10:35 EST)
+
+- **#789 merged** (050795afa). Deploy: `data:grade` + `data:bake` + rebuild + redeploy.
+- **Gores branch** `samsolomon/i20-row1-gores`, main merged. `summerhill-north` added to `isConnectorCity`, junction boxes at Hill Street (two) and Capitol at Pollard, chevron test. Row 1 only (`?stream=1`).
+  - Checks (against #789's head `ee3e5cf7e`, before main's #792): row 1 lint changes only goresMissing 12 to 2 (both open east of the edge); High ground audit identical; 53-camera compare, today's boards: single flickering pixels (at most 0.017%); perf at 6x Low, row 1 mounted, 3 runs each: geometry 161.8 to 161.9 MB, +1,068 triangles, ready unchanged, row 1 section work about 1393 to 1443 ms (median). Codex one round, 2 findings fixed (the junction boxes and test are unreviewed).
+  - Open: the z 1100 seam blend (streaming's) now covers matching paint and could be dropped; the Shirley Clarke Franklin ramp joins along its street (no box); south-band's own ramp still paints across Hill Street (today's board, unchanged).
+- **Open from #789, on today's board:** a speckled (flickering) strip along 38964506's cut edge at z 1100 (`gores/open-seam-edge-speckle.png`).
+- Main's downtown lint is over budget since #744 (reported to the coordinator for gulch).
+
 ## CURRENT STATE (2026-12-01, road-kit on Sonnet)
 
 Read this section first. The 22:20 section below is the one this session started from.
