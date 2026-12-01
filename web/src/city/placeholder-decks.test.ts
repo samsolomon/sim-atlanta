@@ -68,5 +68,21 @@ describe('placeholder decks', () => {
     const at = (x: number, z: number) => [...tops.keys()].filter(key => key.startsWith(`${x},${z}:`)).length;
     expect([at(140, 460), at(260, 340)]).toEqual([2, 2]);
   });
+  it('ends flush with the area edge it runs onto, whatever the skew', () => {
+    // From the area's north edge (z 0) into it, 30 degrees off the edge's normal.
+    const d = data(true);
+    const skewed = buildArea({ ...d, deckP: Int16Array.from([100, 0, 50, 100 + 231, 400, 50, 100 + 231, 800, 50]) });
+    const g = skewed.geometry, pos = g.getAttribute('position'), idx = g.index!;
+    const startCap = new Set<number>();
+    for (let k = without.massEnd; k < skewed.massEnd; k++) { const v = idx.getX(k); if (pos.getZ(v) <= 0) startCap.add(v); }
+    // Corners on the edge, none beyond it, and both sides of the deck reach it.
+    expect(startCap.size).toBeGreaterThanOrEqual(4);
+    for (const v of startCap) expect(pos.getZ(v)).toBe(0);
+    let beyond = 0;
+    for (let k = without.massEnd; k < skewed.massEnd; k++) if (pos.getZ(idx.getX(k)) < 0) beyond++;
+    expect(beyond).toBe(0);
+    // The two edge corners at the top are 120 dm apart across the cut: a slanted cap, wider than the deck.
+    const xs = [...startCap].filter(v => pos.getY(v) === 50).map(v => pos.getX(v));
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(120);
+  });
 });
-

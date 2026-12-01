@@ -210,6 +210,15 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
       const a = P(j0), c = P(j1), dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
       return [-dz / l, dx / l];
     };
+    // A run that ends on the area's north or south edge (a seam with the board beside it) ends flush
+    // with that edge, on a cut along it, as the neighbour's deck does: a cap square to a skewed run
+    // would overlap the deck there on one side and leave a wedge on the other.
+    const edgesDm = [dm(b.minZ - area.oz), dm(b.maxZ - area.oz)];
+    // Slide corner c along the run's direction (dx, dz) onto the edge plane at `plane`.
+    const flush = (c: number[], dx: number, dz: number, plane: number) => {
+      const t = (plane - c[2]) / dz;
+      return [Math.round(c[0] + dx * t), c[1], Math.round(plane)];
+    };
     const corners = Array.from({ length: n }, (_, j) => {
       const into = side(Math.max(0, j - 1), Math.max(1, j)), away = side(Math.min(n - 2, j), Math.min(n - 1, j + 1));
       let mx = into[0] + away[0], mz = into[1] + away[1];
@@ -218,7 +227,15 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
       // A mitre reaches out by 1 / cos(half the bend); a hairpin is held to twice the half width.
       const reach = half / Math.max(0.5, mx * into[0] + mz * into[1]);
       const [x, yy, z] = P(j), ox = Math.round(mx * reach), oz = Math.round(mz * reach);
-      return { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
+      const out = { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
+      // The two ends of the run, slid along it onto the edge (a middle point is never on one).
+      if (j === 0 || j === n - 1) {
+        const at = P(j), other = P(j === 0 ? 1 : n - 2), dx = at[0] - other[0], dz = at[2] - other[2];
+        const plane = edgesDm.find(e => Math.abs(at[2] - e) <= 3);
+        if (plane !== undefined && Math.abs(dz) >= 0.05 * Math.hypot(dx, dz))
+          for (const key of ['lt', 'rt', 'lb', 'rb'] as const) out[key] = flush(out[key], dx, dz, plane);
+      }
+      return out;
     });
     for (let j = 0; j < n - 1; j++) {
       const a = corners[j], c = corners[j + 1];
