@@ -22,7 +22,8 @@ export interface BoardEntry {
   floor: 'far' | 'white';
   /** Built at boot and every seam's anchor: never unmounts. */
   pinned?: boolean;
-  /** Whether the white placeholder file covers it (downtown builds its white at runtime). */
+  /** Whether a baked white placeholder file covers it: board.bin.gz, or south.bin.gz for the south
+   * rows. Downtown builds its white at runtime. */
   placeholder: boolean;
 }
 
@@ -36,8 +37,7 @@ export function boardsFromSections(): BoardEntry[] {
       parent: row ? neighbors[id][0] : undefined,
       floor: id === 'r16' || isSouthRow(id) ? 'white' : 'far',
       pinned: id === 'downtown' || undefined,
-      // South rows have no white masses until they are baked.
-      placeholder: id !== 'downtown' && !isSouthRow(id),
+      placeholder: id !== 'downtown',
     };
   });
 }

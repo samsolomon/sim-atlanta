@@ -414,8 +414,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
-    const data = await m.loadPlaceholder(DATA, options.signal);
-    return data && { m, data };
+    // Under ?stream=1 the south rows' white comes in its own file; without it, a row just stays mounted.
+    const [data, south] = await Promise.all([m.loadPlaceholder(DATA, options.signal),
+      streamSouth ? m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile) : null]);
+    return data && { m, data: [...data, ...south ?? []] };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
@@ -1533,10 +1535,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return r.maxX >= t.x - h && r.minX <= t.x + h && r.maxZ >= t.z - h && r.minZ <= t.z + h;
     },
     needed: id => mosaic.holds(id as never),
-    // Wanted: R16's loading rule (looking north within 5 km), or the orbit target stands on it.
+    // Wanted: R16's loading rule (looking north within 5 km), a south row's (the target within its
+    // reach), or the orbit target stands on it.
     wanted: id => {
       const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
       if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
+      if (mosaic.reaches(id as never, t.x, t.z)) return true;
       return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,

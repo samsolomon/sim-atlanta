@@ -22,6 +22,9 @@ import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-mod
 import type { FarBox } from './far-board';
 
 export const placeholderFile = 'scene/placeholder/board.bin.gz';
+/** The south rows' white masses and decks, fetched only where City loads those rows (?stream=1), so
+ * the default board downloads and draws what it did. */
+export const southPlaceholderFile = 'scene/placeholder/south.bin.gz';
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
 export { MARK_RECTS } from '../vignette/ink';
 /** Night: City's night blue (bgNight, tableNight), a little lifted (Sam, 2026-11-27). */
@@ -50,11 +53,11 @@ const pinnedFade = (() => {
   return { id, p: Number(p) };
 })();
 
-export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal): Promise<PlaceholderAreaData[] | null> {
+export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal, file = placeholderFile): Promise<PlaceholderAreaData[] | null> {
   if (placeholderOff) return null;
   try {
-    const r = await fetch(`${dataRoot}/${placeholderFile}`, { signal });
-    if (!r.ok) throw Error(`${placeholderFile} (${r.status})`);
+    const r = await fetch(`${dataRoot}/${file}`, { signal });
+    if (!r.ok) throw Error(`${file} (${r.status})`);
     return decodePlaceholder(await bakeBytes(r));
   } catch (error) {
     // Older data (no bake yet) or a failed fetch: City shows what it did before.
