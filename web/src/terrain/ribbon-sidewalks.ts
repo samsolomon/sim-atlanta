@@ -41,6 +41,14 @@ export interface RibbonWalk {
   handsTo: P2[];
 }
 
+/** A point across ribbon r at station s: the unit from its inner edge to its outer, and the point's
+ * offset from the centre along that. */
+function across(r: Ribbon, s: number, x: number, z: number) {
+  const row = sectionAt(r, s), w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
+  const ux = (row.outer[0] - row.inner[0]) / w, uz = (row.outer[1] - row.inner[1]) / w;
+  return { ux, uz, lat: (x - (row.inner[0] + row.outer[0]) / 2) * ux + (z - (row.inner[1] + row.outer[1]) / 2) * uz };
+}
+
 /**
  * The sidewalk bridges that run beside a ribbon deck, as bands of those ribbons. `half` is a ribbon
  * deck's half width (its lanes and shoulders, as transport.ts draws it).
@@ -52,9 +60,9 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
   const absorbed = new Set<TransportRun>();
   const footways = roads.filter(r => r.kind === 'bridge' && r.cls === 'footway' && r.pts.length > 1);
   const joins: { band: RibbonWalk; end: P2; s: number; end01: 0 | 1; by: TransportRun[] }[] = [];
-  const flags = new Map<RibbonWalk, (number | null)[]>();
-  /** Per band, its sampled widths before and after smoothing. */
-  const widths = new Map<RibbonWalk, Record<'raw' | 'smooth', { s: number; w: number }[]>>();
+  /** Per band, its handed ends and its sampled widths before and after smoothing. */
+  const handed = new Map<RibbonWalk, { hands: boolean[]; raw: { s: number; w: number }[]; smooth: { s: number; w: number }[] }>();
+  const ribbonOf = new Map<RibbonWalk, Ribbon>();
   // Each deck's box, grown by its half width and the reach: only those meeting a sidewalk's box can
   // hold it (boot cost: every sample against every deck was ~8 ms at 1x downtown).
   const boxes = decks.map(r => { const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), g = half(r) + MAX_OUT_M + 1;
@@ -76,12 +84,9 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
       for (const r of near) {
         const a = alongOn(r, [p.x, p.z]);
         if (a.s <= 0.5 || a.s >= r.line.length - 0.5 || !drawn(r, a.s)) continue;
-        const row = sectionAt(r, a.s), w = Math.hypot(row.outer[0] - row.inner[0], row.outer[1] - row.inner[1]) || 1;
-        const ux = (row.outer[0] - row.inner[0]) / w, uz = (row.outer[1] - row.inner[1]) / w;
+        const { ux, uz, lat } = across(r, a.s, p.x, p.z), out = Math.abs(lat) - half(r);
         // Across the ribbon: its heading is square to the row.
         if (Math.abs(p.dx * -uz + p.dz * ux) < PARALLEL) continue;
-        const cx = (row.inner[0] + row.outer[0]) / 2, cz = (row.inner[1] + row.outer[1]) / 2;
-        const lat = (p.x - cx) * ux + (p.z - cz) * uz, out = Math.abs(lat) - half(r);
         if (out < MIN_OUT_M || out > MAX_OUT_M) continue;
         if (!best || out < best.out) best = { ribbon: r, side: lat > 0 ? -1 : 1, s: a.s, out };
       }
@@ -100,14 +105,13 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
     // short sidewalk would draw along a whole long deck. Where the walk leaves the deck on a footway
     // bridge of its own (handsTo), the band ends there exactly.
     const toStart = s0 <= EXTEND_M, toEnd = first.ribbon.line.length - s1 <= EXTEND_M;
-    /** Per end handed to a footway, the ribbon station the band stops at (the walk's own end, which
-     * may lie past its last sample beside the deck). */
-    const hands: (number | null)[] = [null, null];
+    /** Per end handed to a footway, whether the band stops at its first or last sample (set below,
+     * with a sample at the walk's own end). */
+    const hands = [false, false];
     const at = (s: number) => {
-      const [from, to] = hands;
-      if ((from !== null && s < from - HAND_TOLERANCE_M) || (to !== null && s > to + HAND_TOLERANCE_M)) return null;
-      if (s <= s0) return from !== null || toStart || s >= s0 - STEP_M ? smooth[0].w : null;
-      if (s >= s1) return to !== null || toEnd || s <= s1 + STEP_M ? smooth[smooth.length - 1].w : null;
+      const head = smooth[0], last = smooth[smooth.length - 1];
+      if (s <= head.s) return (hands[0] ? s >= head.s - HAND_TOLERANCE_M : toStart || s >= head.s - STEP_M) ? head.w : null;
+      if (s >= last.s) return (hands[1] ? s <= last.s + HAND_TOLERANCE_M : toEnd || s <= last.s + STEP_M) ? last.w : null;
       let i = 1;
       while (smooth[i].s < s) i++;
       const a = smooth[i - 1], b = smooth[i], f = (s - a.s) / (b.s - a.s || 1);
@@ -116,6 +120,7 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
     absorbed.add(walk);
     const list = byRibbon.get(first.ribbon) ?? [];
     const band: RibbonWalk = { side: first.side, walk, at, handsTo: [] };
+    ribbonOf.set(band, first.ribbon);
     list.push(band);
     byRibbon.set(first.ribbon, list);
     for (const end of [walk.pts[0], walk.pts[walk.pts.length - 1]] as P2[]) {
@@ -123,20 +128,25 @@ export function ribbonSidewalks(roads: readonly TransportRun[], decks: readonly 
       const s = alongOn(first.ribbon, end).s;
       if (by.length) joins.push({ band, end, s, end01: Math.abs(s - s0) < Math.abs(s - s1) ? 0 : 1, by });
     }
-    flags.set(band, hands);
-    widths.set(band, { raw: pts, smooth });
+    handed.set(band, { hands, raw: pts, smooth });
   }
   // A walk hands over only to a footway that isn't itself a band: two bands join end to end.
   for (const j of joins) if (j.by.every(o => !absorbed.has(o))) {
-    flags.get(j.band)![j.end01] = j.s;
-    j.band.handsTo.push(j.end);
-    // At a handed end the band comes back from its smoothed width to the sidewalk's own, so its
-    // parapet runs straight on into the footway's.
-    const { raw, smooth } = widths.get(j.band)!;
-    for (let k = 0; k < SMOOTH && k < smooth.length; k++) {
-      const i = j.end01 ? smooth.length - 1 - k : k;
-      smooth[i].w = raw[i].w + (smooth[i].w - raw[i].w) * k / SMOOTH;
+    const { hands, raw, smooth } = handed.get(j.band)!, r = ribbonOf.get(j.band)!;
+    // The band ends at the walk's own end, as wide there as that lies out: its last leg may bend off
+    // the deck, past the samples beside it. Its parapet then runs straight on into the footway's.
+    const w = Math.max(BAND_MIN_M, Math.abs(across(r, j.s, j.end[0], j.end[1]).lat) - half(r) + BEYOND_CENTRE_M);
+    for (const list of [raw, smooth]) {
+      const kept = list.filter(p => j.end01 ? p.s < j.s - HAND_TOLERANCE_M : p.s > j.s + HAND_TOLERANCE_M);
+      list.splice(0, list.length, ...j.end01 ? [...kept, { s: j.s, w }] : [{ s: j.s, w }, ...kept]);
     }
+    // Back from the smoothed width to the sidewalk's own over the last samples.
+    for (let k = 1; k < SMOOTH && k < smooth.length; k++) {
+      const i = j.end01 ? smooth.length - 1 - k : k, own = raw[j.end01 ? raw.length - 1 - k : k];
+      smooth[i].w = own.w + (smooth[i].w - own.w) * k / SMOOTH;
+    }
+    hands[j.end01] = true;
+    j.band.handsTo.push(j.end);
   }
   return { byRibbon, absorbed };
 }

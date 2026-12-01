@@ -49,6 +49,9 @@ it.skipIf(!existsSync(file))('takes Sam\'s east sidewalk into the link deck as a
   const end = alongOn(link, [259.5, -1555.05]).s;
   expect(reach.at(end)).not.toBeNull();
   expect(reach.at(end + 4)).not.toBeNull();
+  // As wide there as the walk's end lies out (1 m past it), so it meets the footway.
+  const row = alongOn(link, [256.31, -1550.55]).s;
+  expect(reach.at(end)! - reach.at(row)!, 'widens out to the bend').toBeGreaterThan(2);
   expect(reach.at(end - 2)).toBeNull();
   console.log('band', widths.map(w => w.toFixed(2)).filter((_, i) => i % 6 === 0).join(' '), 'absorbed', absorbed.size);
 });
@@ -105,7 +108,11 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     const runs = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.pts[0][0] === 246.03);
     const [linkRun, street] = ['motorway', 'primary'].map(c => runs.find(r => r.cls === c)!);
     for (const [x, z] of [[247, -1560], [248.5, -1555], [249, -1540], [249, -1525], [249.2, -1505]])
-      expect(Math.abs(transport.deckAt(x, z, linkRun)! - transport.deckAt(x, z, street)!), `level at ${z}`).toBeLessThan(0.04);
+    {
+      const [a, b] = [transport.deckAt(x, z, linkRun), transport.deckAt(x, z, street)];
+      expect([a, b].every(v => typeof v === 'number'), `both decks cover ${x},${z}`).toBe(true);
+      expect(Math.abs(a! - b!), `level at ${z}`).toBeLessThan(0.04);
+    }
     // No block or pier under the band where the walk leaves it, only the deck.
     let deepest = Infinity;
     transport.group.traverse(o => {
