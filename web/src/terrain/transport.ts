@@ -22,7 +22,7 @@ import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } f
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
-import { drawStreetBridges } from './street-bridges';
+import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
 import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
@@ -490,6 +490,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const devOff = (k: string) => import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
   const mergeMates = devOff('nomerge') ? new Map<TransportRun, MergeMate[]>() : streetMerges(data.roads);
   const mitres = devOff('nomitre') ? new Map<TransportRun, [P2 | null, P2 | null]>() : deckMitres(data.roads);
+  // Ramp decks that meet a surveyed street deck (road kit, Fulton's ramp mouths): they pass just
+  // under it, with no parapet or lines across it. Dev A/B: ?nomouth.
+  const mouths = devOff('nomouth') ? new Map<TransportRun, MouthCut[]>() : rampMouthCuts(city);
   /** A drawn piece of a run keeps the run's mitre only at the ends it shares with it. */
   const sameEnds = (piece: TransportRun, run: TransportRun): [P2 | null, P2 | null] | undefined => {
     const m = mitres.get(run);
@@ -800,6 +803,19 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       stations.sort((a,b)=>a-b);
     }
+    // A ramp mouth breaks the deck where its centre and edges cross the street deck, and eases
+    // onto it over MOUTH_FADE_M.
+    const mouth = bridge && use === 'road' ? mouths.get(owner) : undefined;
+    if (mouth) {
+      for (const c of mouth.flatMap(m => m.cross)) for (let i = 1; i < run.pts.length; i++) {
+        const [ax, az] = run.pts[i - 1], dx = run.pts[i][0] - ax, dz = run.pts[i][1] - az, l = Math.hypot(dx, dz);
+        const t = ((c[0] - ax) * dx + (c[1] - az) * dz) / (l * l || 1);
+        if (t < 0 || t > 1 || Math.abs((c[0] - ax) * dz - (c[1] - az) * dx) / (l || 1) > .05) continue;
+        const at = line.cum[i - 1] + t * l;
+        for (const d of [-MOUTH_FADE_M, -MOUTH_FADE_M / 2, 0, MOUTH_FADE_M / 2, MOUTH_FADE_M]) if (at + d > 0 && at + d < line.length) stations.push(at + d);
+      }
+      stations.sort((a, b) => a - b);
+    }
     // A fused viaduct's measured surface is not flat between stations: it keeps every one.
     // So does any deck whose ribbon shares, covers or tapers an edge anywhere (its edges move row
     // by row), and any deck beside a Connector lane (its parapet opens and closes per segment, so a
@@ -1100,6 +1116,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // segment carries none.
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
       if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
+      if (mouth && onMouth(mouth, (a[0]+b[0])/2, (a[2]+b[2])/2)) { flushWall(side); return; }
       // A merging street deck's edge inside its mate is open: the two are one deck there (F2).
       if (mergeMates.has(run)) {
         const p = offsetFrom(a, otherA, .5), q = offsetFrom(b, otherB, .5);
@@ -1229,10 +1246,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           // its own approach tracks are not routes beneath it (Codex: a 4.7 m lift at the east switch).
           if (inferred.size && !shared && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
+          if (mouth) y += mouthLift(mouth, x, z, y + sceneZero);
           if (textured && !shared) y = freightGrade(x, z, y);
           section.push([x, y + lift, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
+        if (mouth && (color === PAL.lineWhite || color === PAL.lineYellow) &&
+          section.some(([x, , z]) => onMouth(mouth, x, z))) { prev = null; continue; }
         if (range && range.every(Number.isFinite)) {
           if (!prev) {
             tread = [];

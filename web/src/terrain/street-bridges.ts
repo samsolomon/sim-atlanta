@@ -1,7 +1,8 @@
 import survey from '../../../pipeline/prototypes/connector-footprint/street-bridges.json';
-import { Builder, segDist, type P2 } from '../vignette/geom';
+import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
-import type { TerrainCity, TransportRun } from './transport-data';
+import { alongOn, matchRibbon, sectionAt, stripePoint } from './connector-corridor';
+import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 
 type Point = [number, number, number]; // x, scene y, z
 type Box = TerrainCity['bounds'];
@@ -61,6 +62,145 @@ function mountedDecks(city: TerrainCity) {
   return result;
 }
 
+/** A motorway-link ramp deck ending within this height of a surveyed street deck's surface meets it
+ * (road kit, Fulton Street's ramp mouths). The ramps 11 m below also end inside Fulton's outline. */
+export const MOUTH_GAP_M = 1.5;
+export type RampMouth = { run: TransportRun; end: number; deck: Deck; gapM: number };
+
+/** The surveyed surface (NAVD88) at a plan point on a deck, or null off its rows. */
+export function deckSurfaceAt(deck: Deck, x: number, z: number): number | null {
+  for (let i = 1; i < deck.rows.length; i++) {
+    const a = deck.rows[i - 1], b = deck.rows[i];
+    for (const [p, q, r] of [[a.slice(0, 3), b.slice(0, 3), b.slice(3, 6)], [a.slice(0, 3), b.slice(3, 6), a.slice(3, 6)]]) {
+      const d = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]);
+      if (!d) continue;
+      const u = ((q[1] - r[1]) * (x - r[0]) + (r[0] - q[0]) * (z - r[1])) / d;
+      const v = ((r[1] - p[1]) * (x - r[0]) + (p[0] - r[0]) * (z - r[1])) / d;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return u * p[2] + v * q[2] + (1 - u - v) * r[2];
+    }
+  }
+  return null;
+}
+
+/** Every ramp deck end that meets a surveyed street deck on this board. */
+export function rampMouths(city: TerrainCity): RampMouth[] {
+  const ramps = city.terrainTransport?.roads.filter(r => r.kind === 'bridge' && r.cls === 'motorway' &&
+    r.sub === 'link' && r.deckNavd88M && r.pts.length > 1 && !r.replaced) ?? [];
+  return mountedDecks(city).flatMap(({ deck }) => ramps.flatMap(run => [0, run.pts.length - 1].flatMap(end => {
+    const h = deckSurfaceAt(deck, ...run.pts[end]);
+    if (h === null) return [];
+    const gapM = run.deckNavd88M![end] - h;
+    return Math.abs(gapM) <= MOUTH_GAP_M ? [{ run, end, deck, gapM }] : [];
+  })));
+}
+
+/** A ramp's tread sits this far under the deck it meets, and the correction fades over this
+ * distance past the deck's edge (road kit, Fulton Street's ramp mouths). */
+const MOUTH_UNDER_M = 0.04;
+export const MOUTH_FADE_M = 6;
+const MOUTH_STEP_M = 0.25;
+const LANE_M = 3.55, LINK_SHOULDERS_M = 1.4;
+
+/** One ramp's mouth in a street deck: where it crosses the deck's side edge. */
+export type MouthCut = {
+  run: TransportRun;
+  deck: Deck;
+  /** The deck side it comes in from: 0 is the first row edge, 1 the second. */
+  side: 0 | 1;
+  /** The ramp slab's span across that side edge, in row stations (row i plus a share of i to i+1). */
+  open: [number, number];
+  /** The span whose sidewalk drops to road level: the mapped crossing, and at least the slab. */
+  drop: [number, number];
+  /** Centreline points where the centre and each slab edge cross the deck edge. */
+  cross: P2[];
+};
+
+function sideLine(deck: Deck, side: 0 | 1): P2[] {
+  return deck.rows.map((r) => (side ? [r[3], r[4]] : [r[0], r[1]]) as P2);
+}
+
+/** The row station of a point's nearest place on a side edge, and that place. */
+function onSide(deck: Deck, side: 0 | 1, [x, z]: P2): { u: number; at: P2; d: number } {
+  const line = sideLine(deck, side);
+  let best = { u: 0, at: line[0], d: Infinity };
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const at: P2 = [ax + t * dx, az + t * dz], d = Math.hypot(x - at[0], z - at[1]);
+    if (d < best.d) best = { u: i - 1 + t, at, d };
+  }
+  return best;
+}
+
+/** The signed height change (metres) that lays a ramp's tread just under the deck it meets:
+ * the full difference on the deck, fading to nothing MOUTH_FADE_M past its edge. `navd` is the
+ * ramp's own height at (x, z). */
+export function mouthLift(cuts: readonly MouthCut[], x: number, z: number, navd: number): number {
+  for (const { deck, side } of cuts) {
+    const on = deckSurfaceAt(deck, x, z);
+    if (on !== null) return on - MOUTH_UNDER_M - navd;
+    const near = onSide(deck, side, [x, z]);
+    if (near.d >= MOUTH_FADE_M) continue;
+    const i = Math.min(Math.floor(near.u), deck.rows.length - 2), t = near.u - i, k = side ? 5 : 2;
+    return (mix(deck.rows[i][k], deck.rows[i + 1][k], t) - MOUTH_UNDER_M - navd) * (1 - near.d / MOUTH_FADE_M);
+  }
+  return 0;
+}
+
+export const onMouth = (cuts: readonly MouthCut[], x: number, z: number) =>
+  cuts.some(({ deck }) => deckSurfaceAt(deck, x, z) !== null);
+
+const cutsByCity = new WeakMap<TerrainCity, Map<TransportRun, MouthCut[]>>();
+/** Each ramp mouth's cut through its street deck's edge, by ramp run. */
+export function rampMouthCuts(city: TerrainCity): Map<TransportRun, MouthCut[]> {
+  const cached = cutsByCity.get(city);
+  if (cached) return cached;
+  const out = new Map<TransportRun, MouthCut[]>();
+  const mounted = mountedDecks(city);
+  for (const { run, end, deck } of rampMouths(city)) {
+    const ribbon = matchRibbon(run.pts[0], run.pts[1], true);
+    const half = (ribbon ? ribbon.lanes * LANE_M + LINK_SHOULDERS_M : run.crossSection?.width ?? roadWidth(run)) / 2;
+    const line = new Line(end === 0 ? run.pts : [...run.pts].reverse());
+    // The slab's centre and two edges, walked from the mouth outward until each leaves the deck.
+    const crossings: { u: number; side: 0 | 1; centre: P2 }[] = [];
+    for (const share of [0, -1, 1]) {
+      let before: P2 | null = null;
+      for (let s = 0; s <= line.length; s += MOUTH_STEP_M) {
+        const p = line.at(s);
+        let at: P2 = [p.x + share * half * p.nx, p.z + share * half * p.nz];
+        if (ribbon && share) {
+          const row = sectionAt(ribbon, alongOn(ribbon, [p.x, p.z]).s), travel = ribbon.lanes * LANE_M;
+          const beyond = LINK_SHOULDERS_M / 2 / travel;
+          at = stripePoint(row, share < 0 ? -beyond : 1 + beyond);
+        }
+        if (deckSurfaceAt(deck, ...at) === null) {
+          if (before) {
+            const side = onSide(deck, 0, at).d < onSide(deck, 1, at).d ? 0 : 1;
+            crossings.push({ u: onSide(deck, side, [(before[0] + at[0]) / 2, (before[1] + at[1]) / 2]).u, side, centre: [p.x, p.z] });
+          }
+          break;
+        }
+        before = at;
+      }
+    }
+    if (crossings.length < 3) continue;
+    const side = crossings[0].side;
+    const edges = crossings.slice(1).filter((c) => c.side === side).map((c) => c.u);
+    if (edges.length < 2) continue;
+    const open: [number, number] = [Math.min(...edges), Math.max(...edges)];
+    const drop: [number, number] = [...open];
+    for (const walk of mounted.find((m) => m.deck === deck)!.walks[side]) {
+      if (walk.sub !== 'crossing') continue;
+      const us = walk.pts.map((p) => onSide(deck, side, p).u);
+      const [a, b] = [Math.min(...us), Math.max(...us)];
+      if (a < open[1] && b > open[0]) [drop[0], drop[1]] = [Math.min(drop[0], a), Math.max(drop[1], b)];
+    }
+    out.set(run, [...(out.get(run) ?? []), { run, deck, side, open, drop, cross: crossings.map((c) => c.centre) }]);
+  }
+  cutsByCity.set(city, out);
+  return out;
+}
+
 // The upper surface continues landward from the surveyed abutment. Use the
 // connected street direction even when the deck crosses the bank obliquely.
 export function streetPortals(city: TerrainCity) {
@@ -107,8 +247,10 @@ export function drawStreetBridges(
   _ground: Ground,
   builder: Builder,
   treads: Map<TransportRun, number[]>,
+  mouths: ReadonlyMap<TransportRun, MouthCut[]> = rampMouthCuts(city),
 ) {
   const replaced = new Set<TransportRun>();
+  const cuts = [...mouths.values()].flat();
   for (const { deck, streets, walks } of mountedDecks(city)) {
     for (const r of [...streets, ...walks.flat()]) replaced.add(r);
     function face(points: Point[], color: string, owners: TransportRun[] = []) {
@@ -124,61 +266,92 @@ export function drawStreetBridges(
       }
     }
     const { rows } = deck;
-    function point(i: number, f: number, lift: number): Point {
-      const row = rows[i], [x, z] = position(row, f);
+    function point(row: number[], f: number, lift: number): Point {
+      const [x, z] = position(row, f);
       return [x, mix(row[2], row[5], f) - zero + lift, z];
     }
+    // Ramp mouths in this deck's edges: the sidewalk drops to road level over each crossing and
+    // the parapet opens across the ramp's own slab (road kit, Fulton Street).
+    const mine = cuts.filter((c) => c.deck === deck);
+    const within = (side: number, u: number, span: 'open' | 'drop') =>
+      mine.some((c) => c.side === side && u > c[span][0] && u < c[span][1]);
+    const breaks = mine.flatMap((c) => [...c.open, ...c.drop]);
+    const rowAt = (u: number) => {
+      const i = Math.min(Math.floor(u), rows.length - 2), t = u - i;
+      return rows[i].map((v, k) => mix(v, rows[i + 1][k], t));
+    };
+    const pavement = 0.12,
+      sidewalk = 0.27,
+      parapet = 1.0;
     for (let i = 1; i < rows.length; i++) {
-      const a = rows[i - 1],
-        b = rows[i];
-      function strip(
-        leftA: number,
-        rightA: number,
-        leftB: number,
-        rightB: number,
-        height: number,
-        color: string,
-        owners?: TransportRun[],
-      ) {
-        face(
-          [
-            point(i - 1, leftA, height),
-            point(i, leftB, height),
-            point(i, rightB, height),
-            point(i - 1, rightA, height),
-          ],
-          color,
-          owners,
-        );
+      const stations = [...new Set([i - 1, i, ...breaks.filter((u) => u > i - 1 + 1e-6 && u < i - 1e-6)])].sort((p, q) => p - q);
+      for (let k = 1; k < stations.length; k++) {
+        const a = stations[k - 1] === i - 1 ? rows[i - 1] : rowAt(stations[k - 1]),
+          b = stations[k] === i ? rows[i] : rowAt(stations[k]),
+          mid = (stations[k - 1] + stations[k]) / 2;
+        const dropped = [within(0, mid, 'drop'), within(1, mid, 'drop')],
+          open = [within(0, mid, 'open'), within(1, mid, 'open')];
+        function strip(
+          leftA: number,
+          rightA: number,
+          leftB: number,
+          rightB: number,
+          height: number,
+          color: string,
+          owners?: TransportRun[],
+        ) {
+          face(
+            [
+              point(a, leftA, height),
+              point(b, leftB, height),
+              point(b, rightB, height),
+              point(a, rightA, height),
+            ],
+            color,
+            owners,
+          );
+        }
+        function wall(fa: number, fb: number, base: number, top: number, color: string) {
+          face([point(a, fa, base), point(b, fb, base), point(b, fb, top), point(a, fa, top)], color);
+        }
+        strip(a[6], a[7], b[6], b[7], pavement, PAL.asphalt, streets);
+        strip(a[7], a[8], b[7], b[8], pavement, PAL.asphalt, streets);
+        strip(0, a[6], 0, b[6], dropped[0] ? pavement : sidewalk, dropped[0] ? PAL.asphalt : PAL.sidewalk, walks[0]);
+        strip(a[8], 1, b[8], 1, dropped[1] ? pavement : sidewalk, dropped[1] ? PAL.asphalt : PAL.sidewalk, walks[1]);
+        if (!dropped[0]) wall(a[6], b[6], pavement, sidewalk, PAL.concrete);
+        if (!dropped[1]) wall(a[8], b[8], pavement, sidewalk, PAL.concrete);
+        const da = 0.12 / distance(position(a, 0), position(a, 1)),
+          db = 0.12 / distance(position(b, 0), position(b, 1));
+        strip(a[7] - da, a[7] + da, b[7] - db, b[7] + db, pavement + 0.016, PAL.lineYellow);
+        for (const side of [0, 1]) {
+          const sign = side ? -1 : 1;
+          const fa = side + sign * da * 2.2,
+            fb = side + sign * db * 2.2;
+          wall(side, side, -0.8, open[side] ? pavement : parapet, PAL.concreteDark);
+          if (open[side]) continue;
+          wall(fa, fb, dropped[side] ? pavement : sidewalk, parapet, PAL.concrete);
+          strip(
+            Math.min(fa, side),
+            Math.max(fa, side),
+            Math.min(fb, side),
+            Math.max(fb, side),
+            parapet,
+            PAL.concrete,
+          );
+        }
       }
-      function wall(fa: number, fb: number, base: number, top: number, color: string) {
-        face([point(i - 1, fa, base), point(i, fb, base), point(i, fb, top), point(i - 1, fa, top)], color);
+    }
+    // The dropped band's riser at each end, and the parapet's end cap at each side of an opening.
+    for (const c of mine) {
+      const band = (row: number[]) => (c.side ? [row[8], 1] : [0, row[6]]);
+      for (const u of c.drop) {
+        if (u <= 0 || u >= rows.length - 1) continue;
+        const row = rowAt(u), [f, g] = band(row);
+        face([point(row, f, pavement), point(row, g, pavement), point(row, g, sidewalk), point(row, f, sidewalk)], PAL.concrete);
       }
-      const pavement = 0.12,
-        sidewalk = 0.27;
-      strip(a[6], a[7], b[6], b[7], pavement, PAL.asphalt, streets);
-      strip(a[7], a[8], b[7], b[8], pavement, PAL.asphalt, streets);
-      strip(0, a[6], 0, b[6], sidewalk, PAL.sidewalk, walks[0]);
-      strip(a[8], 1, b[8], 1, sidewalk, PAL.sidewalk, walks[1]);
-      wall(a[6], b[6], pavement, sidewalk, PAL.concrete);
-      wall(a[8], b[8], pavement, sidewalk, PAL.concrete);
-      const da = 0.12 / distance(position(a, 0), position(a, 1)),
-        db = 0.12 / distance(position(b, 0), position(b, 1));
-      strip(a[7] - da, a[7] + da, b[7] - db, b[7] + db, pavement + 0.016, PAL.lineYellow);
-      for (const side of [0, 1]) {
-        const sign = side ? -1 : 1;
-        const fa = side + sign * da * 2.2,
-          fb = side + sign * db * 2.2;
-        wall(side, side, -0.8, 1.0, PAL.concreteDark);
-        wall(fa, fb, sidewalk, 1.0, PAL.concrete);
-        strip(
-          Math.min(fa, side),
-          Math.max(fa, side),
-          Math.min(fb, side),
-          Math.max(fb, side),
-          1.0,
-          PAL.concrete,
-        );
+      for (const u of c.open) {
+        const row = rowAt(u), cap = c.side + (c.side ? -1 : 1) * (0.12 / distance(position(row, 0), position(row, 1))) * 2.2;
+        face([point(row, c.side, pavement), point(row, cap, pavement), point(row, cap, parapet), point(row, c.side, parapet)], PAL.concrete);
       }
     }
   }

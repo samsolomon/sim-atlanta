@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { northConnectorTransport } from '../square-board/connector-ground';
 import { southConnectorTransport } from '../square-board/south-connector-decks';
 import { Builder } from '../vignette/geom';
-import { drawStreetBridges } from './street-bridges';
+import { deckSurfaceAt, drawStreetBridges, rampMouthCuts, rampMouths } from './street-bridges';
+import { GroundSurface } from './surface';
 import { GroundGrid } from './grid';
 import { createSurfaceTransport } from './transport';
 import type { TerrainCity, TransportRun } from './transport-data';
@@ -217,4 +218,85 @@ it('draws every row 1 street bridge as one deck, its sidewalks on the slab', asy
   const names = new Set([...replaced].map(r => r.name).filter(Boolean));
   for (const n of ['Fulton Street Southwest', 'Capitol Avenue Southeast', 'Hill Street Southeast', 'Cherokee Avenue Southeast']) expect(names).toContain(n);
   expect([...replaced].filter(r => r.cls === 'footway').length).toBeGreaterThanOrEqual(14);
+});
+
+// Fulton's three ramp mouths (Sam, row 1 first look): the ramps end on the street deck, and each
+// one's parapets and lines ran into Fulton's roadway while Fulton's sidewalk and parapet ran across it.
+describe('ramp mouths', () => {
+  const boardCity = async (name: string) => {
+    const { auburnTransport } = await import('../city/sweet-auburn-transport');
+    const context = JSON.parse(read('square-board/' + name + '/context.json').toString());
+    return name === 'north-band' ? northConnectorTransport(context)
+      : name === 'south-band' ? southConnectorTransport(context) : auburnTransport(context);
+  };
+
+  it('finds three, all on Fulton Street, and none on any other board with a street deck', async () => {
+    for (const name of ['north-band', 'north-corner', 'south-band']) expect(rampMouths(await boardCity(name)), name).toEqual([]);
+    const mouths = rampMouths(await boardCity('summerhill-north'));
+    expect(mouths.map(m => m.deck.name)).toEqual(Array(3).fill('Fulton Street Southwest'));
+    expect(mouths.map(m => m.run.pts[m.end].map(Math.round).join()).sort()).toEqual(['-59,1332', '41,1332', '41,1332']);
+    // Each meets the deck within a few centimetres; the ramps passing under it are 11 m below.
+    for (const m of mouths) expect(Math.abs(m.gapM)).toBeLessThan(.2);
+  });
+
+  it('keeps each ramp under Fulton and opens its edge across the ramp slab', async () => {
+    const city = await boardCity('summerhill-north');
+    const g = loadGrid('square-board/summerhill-north'), z0 = g.manifest.vertical.sceneZeroNavd88M;
+    const floor = new GroundSurface(g, 'high');
+    const cuts = [...rampMouthCuts(city).values()].flat();
+    expect(cuts).toHaveLength(3);
+    const built = createSurfaceTransport(city, g, floor.sampleScene.bind(floor));
+    try {
+      const points: THREE.Vector3[] = [];
+      for (const mesh of built.group.children) {
+        if (!(mesh instanceof THREE.Mesh)) continue;
+        const p = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+        const n = index ? index.count : p.count;
+        const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, index ? index.getX(i) : i);
+        for (let i = 0; i < n; i += 3) {
+          const t = [at(i), at(i + 1), at(i + 2)];
+          // Corners, edge midpoints and the centre, each drawn a little inside its triangle.
+          const centre = t[0].clone().add(t[1]).add(t[2]).divideScalar(3);
+          for (const v of [t[0], t[1], t[2], t[0].clone().lerp(t[1], .5), t[1].clone().lerp(t[2], .5), t[2].clone().lerp(t[0], .5)])
+            points.push(v.clone().lerp(centre, .01));
+          points.push(centre);
+        }
+      }
+      for (const cut of cuts) {
+        const { deck, side } = cut;
+        // Deck coordinates of a plan point: the row station whose cross line passes through it, and
+        // its share of the way across from the ramp's side.
+        const across = (x: number, z: number) => {
+          for (let i = 1; i < deck.rows.length; i++) {
+            const a = deck.rows[i - 1], b = deck.rows[i];
+            const at = (t: number) => [0, 1, 3, 4].map(k => a[k] + t * (b[k] - a[k]));
+            const off = (t: number) => { const [px, pz, qx, qz] = at(t); return (x - px) * (qz - pz) - (z - pz) * (qx - px); };
+            let lo = 0, hi = 1;
+            if (off(lo) * off(hi) > 0) continue;
+            for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (off(lo) * off(mid) <= 0) hi = mid; else lo = mid; }
+            const [px, pz, qx, qz] = at(lo), f = ((x - px) * (qx - px) + (z - pz) * (qz - pz)) / ((qx - px) ** 2 + (qz - pz) ** 2);
+            return { u: i - 1 + lo, f: side ? 1 - f : f };
+          }
+          return null;
+        };
+        const inset = .3 / 24;
+        const over = points.filter(v => {
+          const on = deckSurfaceAt(deck, v.x, v.z);
+          if (on === null || v.y <= on - z0 + .12 + .021) return false;
+          const c = across(v.x, v.z);
+          if (!c) return false;
+          // The mouth: the ramp's slab from the deck's edge to the middle of the street.
+          return c.u > cut.open[0] + inset && c.u < cut.open[1] - inset && c.f > -.001 && c.f < .5;
+        });
+        expect(over.slice(0, 5).map(v => [v.x, v.y + z0, v.z].map(n => +n.toFixed(2))), `mouth ${cut.cross[0]}`).toEqual([]);
+        // The sidewalk is at road level across the whole mapped crossing.
+        expect(cut.drop[0]).toBeLessThanOrEqual(cut.open[0]);
+        expect(cut.drop[1]).toBeGreaterThanOrEqual(cut.open[1]);
+        expect(cut.drop[1] - cut.drop[0]).toBeGreaterThan(cut.open[1] - cut.open[0]);
+        expect(side).toBeGreaterThanOrEqual(0);
+      }
+    } finally {
+      built.dispose();
+    }
+  });
 });
