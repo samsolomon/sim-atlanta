@@ -30,6 +30,7 @@ import type { TransportRun } from '../terrain/transport-data';
 import { Line, pointInRing, segDist, type Builder, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import fixture from './fixtures/undercroft-rail.json';
+import { lostDeck } from '../terrain/lost-deck';
 
 type Span = { source: string; between: [number, number]; minRadius: number | null; pts: P2[] };
 export const COVERED_SPANS = fixture as unknown as Span[];
@@ -218,10 +219,12 @@ function walk(rail: readonly TransportRun[], from: P2, heading: [number, number]
   return out;
 }
 
-/** Plans for every covered span, with mouth heights from `height` and extensions along `rail`. */
+/** Plans for every covered span, with mouth heights from `height` and extensions along `rail`.
+ * None while the lost deck is off (release 27): no lids, portals, covered track or ghosts. The
+ * Norfolk Southern portals need the raised plaza, and the CSX ones wait for the street over them. */
 export function coveredPlans(height: Height, rail: readonly TransportRun[] = []): CoveredPlan[] {
   const plans: CoveredPlan[] = [];
-  for (const spec of COVERED) {
+  for (const spec of lostDeck.on ? COVERED : []) {
     const tracks: CoveredTrack[] = [];
     for (const start of spec.spans) {
       const span = COVERED_SPANS.find(s => near(s.pts[0], start, 1));
