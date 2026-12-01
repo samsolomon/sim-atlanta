@@ -46,6 +46,8 @@ export function lostDeckNodeSet(manifest: { cols: number }, deck: Deck = DECK) {
 type Run = { kind: string; cls: string; pts: readonly (readonly [number, number])[]; replaced?: boolean };
 type Height = (x: number, z: number) => number | null;
 export interface CutWall { a: [number, number]; b: [number, number]; bed: [number, number]; top: [number, number] }
+/** Every step these walls stand on is metres high: its own vertices, so no shading teeth. */
+const crisp = <Y extends object>(yields: Y[]): (Y & { crisp?: boolean })[] => yields.map(y => ({ ...y, crisp: true }));
 
 /**
  * Where the raised deck now stands over a freight track (the rail cuts through the precinct), the
@@ -225,7 +227,7 @@ export function deckCutWalls(rail: readonly Run[], ground: Height, raised: (x: n
       }
     }
   }
-  return { yields, walls };
+  return { yields: crisp(yields), walls };
 }
 
 /** The ground with the corridor cuts applied (the lowest cut floor over a point, where under it):
@@ -353,7 +355,7 @@ export function lostDeckWalls(manifest: Pick<GroundManifest, 'sha256' | 'stepM'>
       walls.push({ a: off(i - 1, 0.05), b: off(i, 0.05), bed: [af - 0.5, bf - 0.5], top: [at + 0.3, bt + 0.3] });
     }
   }
-  return { yields, walls };
+  return { yields: crisp(yields), walls };
 }
 
 type Pt = readonly [number, number];

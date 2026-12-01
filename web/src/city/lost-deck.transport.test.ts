@@ -6,6 +6,7 @@ import { deckCutWalls, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
+import { Vector3, type Mesh } from 'three';
 import { prepareEastCut } from './east-cut';
 import { withoutTram } from './streetcar';
 import fixture from './fixtures/lost-deck-downtown.json';
@@ -143,5 +144,24 @@ describe('lost-deck ground under the decks City draws', () => {
       }
     }
     expect(bad).toEqual([]);
+    // Nor does the shading draw teeth: the hidden step behind the face shared the flat deck's
+    // vertices, and its vertical normal darkened every triangle along the edge (59 of 115 beside
+    // the straight wall, 2026-11-30).
+    let flat = 0, tilted = 0;
+    area.group.traverse(o => {
+      const g = (o as Mesh).geometry;
+      if (!g?.index || !g.attributes.normal) return;
+      const p = g.attributes.position, n = g.attributes.normal;
+      for (let t = 0; t < g.index.count; t += 3) {
+        const v = [0, 1, 2].map(k => g.index!.getX(t + k));
+        if (!v.every(i => p.getX(i) > -723.6 && p.getX(i) < -713 && p.getZ(i) > -448 && p.getZ(i) < -412)) continue;
+        const [a, b, c] = v.map(i => new Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+        if (b.sub(a).cross(c.sub(a)).normalize().y < 0.99) continue; // only faces that lie flat
+        flat++;
+        if (v.some(i => n.getY(i) < 0.9)) tilted++;
+      }
+    });
+    expect(flat).toBeGreaterThan(50);
+    expect(tilted).toBe(0);
   }, 60_000);
 });
