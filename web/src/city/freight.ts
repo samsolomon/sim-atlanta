@@ -171,12 +171,17 @@ export class CityFreight {
       .map(r => ({ a: r.freightS![0], b: r.freightS![1], line: new Line(r.pts as P2[]), y: r.bedAt ?? (() => 0) }));
     this.dashList = undefined;
   }
-  /** On the covered run (or a straight line where none matches) at chainage s, before the end blend. */
+  /**
+   * On the gap's covered run (or a straight line where none matches) at chainage s, before the end blend.
+   * A gap can reach a metre or two past its run's mouths (City's drawn track stops short of some): the
+   * run carries on along its end tangent there.
+   */
   private runAt(g: { s0: number; s1: number; from: THREE.Vector3; to: THREE.Vector3 }, s: number, target: THREE.Vector3) {
-    const run = this.covered.find(r => s >= Math.min(r.a, r.b) - 1 && s <= Math.max(r.a, r.b) + 1);
+    const run = this.covered.find(r => Math.min(r.a, r.b) < g.s1 && Math.max(r.a, r.b) > g.s0);
     if (!run) return target.lerpVectors(g.from, g.to, (s - g.s0) / (g.s1 - g.s0 || 1));
-    const p = run.line.at(Math.min(run.line.length, Math.max(0, (s - run.a) / (run.b - run.a || 1) * run.line.length)));
-    return target.set(p.x, run.y(p.x, p.z), p.z);
+    const u = (s - run.a) / (run.b - run.a || 1) * run.line.length, on = Math.min(run.line.length, Math.max(0, u));
+    const p = run.line.at(on), x = p.x + p.dx * (u - on), z = p.z + p.dz * (u - on);
+    return target.set(x, run.y(x, z), z);
   }
   /** Where the tread runs at chainage s: a drawn section's, or through a gap, meeting both ends exactly. */
   private treadAt(s: number, target: THREE.Vector3) {

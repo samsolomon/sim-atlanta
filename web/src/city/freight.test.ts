@@ -274,6 +274,19 @@ it('ghosts follow the covered track where it bows, not the chord between its mou
   freight.dispose(); short.dispose();
 });
 
+it('carries the covered path through a gap that reaches past its run’s mouths, with no jump', () => {
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(354, 0), point(400, 0)]], []);
+  // The drawn track stops 2 m short of each mouth, as City's does at some portals.
+  freight.setCovered([{ pts: [[102, 0], [352, 0]], freightS: [102, 352], bedAt: () => 0 }]);
+  const treadAt = (freight as unknown as { treadAt(s: number, t: THREE.Vector3): boolean }).treadAt.bind(freight);
+  const p = new THREE.Vector3(), xs: number[] = [];
+  for (let s = 99; s <= 355; s += 0.5) { expect(treadAt(s, p)).toBe(true); xs.push(p.x); }
+  const steps = xs.slice(1).map((x, i) => x - xs[i]);
+  expect(Math.min(...steps)).toBeGreaterThan(0.4);
+  expect(Math.max(...steps)).toBeLessThan(0.6);
+  freight.dispose();
+});
+
 it('shows every cover’s track while selected, wherever the train is, and none when unselected', () => {
   const edges: THREE.Plane[] = [];
   // Two covers, 100-350 m and 1000-1100 m: 25 and 10 dashes.
