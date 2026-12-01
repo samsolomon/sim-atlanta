@@ -249,11 +249,15 @@ export type PrepareRow = (id: Board, area: TrafficArea) => Build<void> | undefin
 
 export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow;
   /** The bake script: record this row's ground (terrain/ground-bake.ts) instead of replaying a bake. */
-  record?: (id: Board) => BakeRecorder | undefined }) {
+  record?: (id: Board) => BakeRecorder | undefined;
+  /** City loads south rows (?stream=1). Only then does the south band build its z 1100 edge as a join:
+   * a join keeps full ground detail there on Low, which today's board doesn't have. */
+  southRows?: boolean }) {
   const square = direction === 'north' || direction === 'south';
   if (!square && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
   const ids: (Patch | MidtownRow | SouthRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const budget = sliceBudget();
+  const buildJoins = (id: Board) => id === 'south-band' && !options?.southRows ? joins(id).filter((_, i) => !isSouthRow(neighbors[id][i])) : joins(id);
   const [patches] = await Promise.all([
     Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood))),
     // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off).
@@ -264,7 +268,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // synchronous area build, which then adopts it. Same triangles (terrain/surface.test.ts).
   const surfaces = surfaceWorker() ? await Promise.all(patches.map(({ id, grid, slots }) => prebuildSurface(grid, quality,
     terrainOpenings(grid, { extraSlots: slots, underpass: id === 'midtown-south' ? northAvenue : undefined, openings: id === 'brookwood-station' ? northLinePortalSlots(grid) : id === 'south-band' ? capitolTunnelSlots() : undefined }),
-    joins(id), quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, FAR_GROUND_SETTLED))) : undefined;
+    buildJoins(id), quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, FAR_GROUND_SETTLED))) : undefined;
   signal.throwIfAborted();
   // Hand each prebuilt surface over once and drop it here: the area's closures keep this scope
   // alive, and a deck carve replaces the near arrays, which must not stay reachable (+13 MB on
@@ -291,7 +295,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
-        bottomY: mounted.get('downtown')!.bottomY, join: joins(id),
+        bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
         separateBuilding: id === 'brookwood-station' ? 'osm:way:265350477' : id === 'north-band' ? options?.northBuilding : undefined,
         lights: id in rowBounds ? midtownLights : undefined,
         underpass: id === 'midtown-south' ? northAvenue : undefined,

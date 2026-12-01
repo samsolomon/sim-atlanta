@@ -25,13 +25,13 @@ it.skipIf(!ready)('mounts row 1 on the south band, and unmounts it again', async
   const mounted = new Map<Board, Area>([['downtown', downtown]]);
   const signal = new AbortController().signal;
   try {
-    await addSection('south', mounted, 'low', signal);
+    await addSection('south', mounted, 'low', signal, { southRows: true });
     const band = mounted.get('south-band') as TrafficArea;
     // South band's join 2 faces row 1: an edge wall until the row mounts.
     const bandWall = () => band.board.getObjectByName('joining edge 2')!.visible;
     expect(bandWall()).toBe(true);
 
-    await addSection('summerhill-north', mounted, 'low', signal);
+    await addSection('summerhill-north', mounted, 'low', signal, { southRows: true });
     const row = mounted.get('summerhill-north') as TrafficArea;
     const rowWall = () => row.board.getObjectByName('joining edge')!.visible;
     expect(bandWall()).toBe(false);
@@ -49,7 +49,7 @@ it.skipIf(!ready)('mounts row 1 on the south band, and unmounts it again', async
     expect(bandWall()).toBe(true);
 
     // And again: a second visit mounts the same way.
-    await addSection('summerhill-north', mounted, 'low', signal);
+    await addSection('summerhill-north', mounted, 'low', signal, { southRows: true });
     expect(bandWall()).toBe(false);
     expect(half(mounted.get('summerhill-north') as TrafficArea).floorY).toBe(footing(band));
   } finally {

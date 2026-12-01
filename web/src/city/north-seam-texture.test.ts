@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
+import { joinGroundMaps } from './north-seam-texture';
+
+/** Enough of a 2D canvas for the seam join: whole-image and 1:1 region copies. */
+class Canvas {
+  private w = 0; private h = 0; data = new Uint8ClampedArray();
+  get width() { return this.w; } set width(w: number) { this.w = w; this.data = new Uint8ClampedArray(w * this.h * 4); }
+  get height() { return this.h; } set height(h: number) { this.h = h; this.data = new Uint8ClampedArray(this.w * h * 4); }
+  row(y: number) { return Array.from(this.data.slice(y * this.w * 4, y * this.w * 4 + 3)); }
+  getContext() {
+    const put = (from: Uint8ClampedArray, fromW: number, sx: number, sy: number, w: number, h: number, dx: number, dy: number) => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (dy + y >= this.h || dx + x >= this.w) continue;
+        this.data.set(from.subarray(((sy + y) * fromW + sx + x) * 4, ((sy + y) * fromW + sx + x) * 4 + 4), ((dy + y) * this.w + dx + x) * 4);
+      }
+    };
+    return {
+      drawImage: (c: Canvas, ...a: number[]) => a.length === 2
+        ? put(c.data, c.w, 0, 0, c.w, c.h, a[0], a[1]) : put(c.data, c.w, a[0], a[1], a[2], a[3], a[4], a[5]),
+      getImageData: (x: number, y: number, w: number, h: number) => {
+        const data = new Uint8ClampedArray(w * h * 4);
+        for (let r = 0; r < h; r++) data.set(this.data.subarray(((y + r) * this.w + x) * 4, ((y + r) * this.w + x + w) * 4), r * w * 4);
+        return { data, width: w, height: h };
+      },
+      putImageData: (image: { data: Uint8ClampedArray; width: number; height: number }, x: number, y: number) =>
+        put(image.data, image.width, 0, 0, image.width, image.height, x, y),
+    };
+  }
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+const filled = (value: number) => {
+  const canvas = new Canvas();
+  canvas.width = 2; canvas.height = 32;
+  canvas.data.fill(value);
+  return canvas;
+};
+const map = (canvas: Canvas) => new THREE.CanvasTexture(canvas as unknown as HTMLCanvasElement);
+
+it('blends two differently painted edges so both maps sample the same pixels across the seam', () => {
+  vi.stubGlobal('document', { createElement: () => new Canvas() });
+  const a = filled(200), b = filled(100), north = map(a), south = map(b);
+  const restore = joinGroundMaps(north, south, 8);
+  const n = north.image as unknown as Canvas, s = south.image as unknown as Canvas;
+  // North: 32 own rows, then 16 filter rows of the south. South: 16 of the north, then its own.
+  // Each edge row moves halfway to the two edges' mean (150), and the filter rows carry that paint.
+  expect([n.row(31), s.row(16)]).toEqual([[175, 175, 175], [125, 125, 125]]);
+  for (let k = -8; k < 8; k++) expect(n.row(32 + k), `row ${k} of the seam`).toEqual(s.row(16 + k));
+  // The gradient ends at the band: untouched paint beyond it.
+  expect(n.row(31 - 8)).toEqual([200, 200, 200]);
+  expect(s.row(16 + 8)).toEqual([100, 100, 100]);
+  restore();
+  expect(north.image).toBe(a);
+  expect(south.image).toBe(b);
+  expect([a.row(31), b.row(0)]).toEqual([[200, 200, 200], [100, 100, 100]]);
+});
