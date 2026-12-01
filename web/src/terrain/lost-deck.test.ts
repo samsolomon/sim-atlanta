@@ -32,6 +32,15 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     for (let i = 0; i < after.length; i++) expect(after[i] >= before[i]).toBe(true);
   });
 
+  // The scan's surface includes roofs. Taken as deck, the Russell Federal Building's raised the
+  // ground 106 m, up through the courthouse (2026-12-01). The plaza streets stand about 0-3 m on the
+  // scene's datum (NAVD88 323.8 m); nothing the fixture raises may pass 8.
+  it('raises no node and no wall above the highest deck', () => {
+    const { rows, walls } = fixture as unknown as { rows: [number, number, number[]][]; walls: number[][][] };
+    expect(Math.max(...rows.flatMap(r => r[2])) / 10 - 323.8).toBeLessThanOrEqual(8);
+    expect(Math.max(...walls.flatMap(w => w.map(v => v[2])))).toBeLessThanOrEqual(8);
+  });
+
   it('is a no-op on another grid', () => {
     const bytes = new Int16Array([1, 2, 3]).buffer;
     expect(new Int16Array(lostDeckGround({ sha256: 'other', stepM: 5, cols: 3, scaleM: 0.1, noData: -32768 } as never, bytes))).toEqual(new Int16Array([1, 2, 3]));
