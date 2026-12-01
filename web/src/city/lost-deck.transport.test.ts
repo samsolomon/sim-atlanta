@@ -310,4 +310,32 @@ describe('lost-deck ground under the decks City draws', () => {
     expect(low).toEqual([]);
     expect(road.pts.length).toBe(city.roads[528].pts.length); // not cut at a wall
   });
+
+  // South of the stadium, raised ground filled under its footprint stood in a blocky bank beside
+  // Martin Luther King Jr. Drive and over its edge at the bridge landing. The ground there is the
+  // DEM again, south of one wall along the forecourt's end.
+  it.skipIf(!staged)('keeps the bare ground south of the stadium, below one wall', () => {
+    const ctx: object = new Proxy({}, { get: () => () => ctx });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), m = json('ground.json');
+    const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
+    const bare = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const walls = lostDeckWalls(m, undefined, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]));
+    const plain = { ...city, buildings: [], roads: [], rail: [] };
+    const draw = (g: GroundGrid, yields = walls.yields) => createDowntownTerrain(g, plain, [], { quality: 'high', bottomY: -48, yields });
+    const area = draw(grid), was = draw(bare, []);
+    const proud: string[] = [];
+    for (let x = -850; x <= -730; x += 2) for (let z = -94; z <= -32; z += 2) {
+      const y = area.groundAt(x, z), real = was.groundAt(x, z);
+      if (y !== null && real !== null && y - real > 0.3) proud.push(`${x},${z} +${(y - real).toFixed(1)}`);
+    }
+    expect(proud).toEqual([]);
+    // The wall along the forecourt's end is drawn from end to end.
+    const gaps: number[] = [];
+    for (let x = -774; x <= -728; x += 1) {
+      if (!walls.walls.some(w => (w.a[0] - x) * (w.b[0] - x) <= 0 && Math.abs(w.a[1] + 107) < 3)) gaps.push(x);
+    }
+    expect(gaps).toEqual([]);
+  });
 });

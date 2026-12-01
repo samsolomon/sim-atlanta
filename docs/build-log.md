@@ -4709,3 +4709,13 @@ slot. The flickering crosswalk beside it was a footway deck lying exactly level 
 crosses; 5 cm, clear of the road's paint too, settled it.
 
 ![Junction, before and after](log/undercroft/34-cop-junction.jpg)
+
+### 2026-12-01 — A building's footprint is not a deck
+
+The last bank holding the release stood south of the stadium: a row of 5 m teeth beside Martin
+Luther King Jr. Drive and a wedge of grass over the road where its bridge lands. The audit had
+reported it as one 1.09 m poke. The cause was our own rule that buildings beside the lost deck take
+the deck under them, which ran on 50 m into the stadium's footprint. Keeping the bare ground there,
+below one straight wall at the forecourt's end, matches the ground without the lost deck.
+
+![South of the stadium: before, after, without the lost deck](log/undercroft/38-stadium-south.jpg)

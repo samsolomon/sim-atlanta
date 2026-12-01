@@ -23,21 +23,18 @@
 - **Fallback:** option 1 (the solid NS lid with the open west band) is at branch
   `samsolomon/gulch-undercroft-option1` (2daa51d21).
 - **Ghosts:** hidden-vehicles (3b) builds freight ghosts on `coveredSpanData`.
-- **State (2026-12-01 07:25):** #744 merged as d4663080d. Follow-up PR #790
-  (`samsolomon/undercroft-followups`) fixes (a) and (d), which block release 27 (coordinator);
-  its merge request is with the coordinator, and a go is handed to merge-batches.
-  - (d) Mitchell Street SW: the raised ground there was the lidar's view of the bridge deck.
-    `UNDERPASS` in `lost_deck.py` keeps the DEM (59 nodes) and clips the wall pieces away at
-    `UNDERPASS_WALLS` (dropping them whole took a footway's cut and it climbed 9 m); the street is
-    at grade, 6.1 m under the decks, and all arterial runs resolve (`33`).
-  - (a) Centennial Olympic Park Drive: three decks met at 1.66, 0.63 and 2.03 m. `seatDecks`
-    (`lost-deck.ts`) holds that node at 2.05 and draws the walkways within 25 m 5 cm up, over the road's paint (`34`).
+- **State (2026-12-01 08:50):** #744 (d4663080d) and #790 (1cc08565e) merged. PR on
+  `samsolomon/undercroft-bc` fixes the bank south of the stadium, which holds release 27.
+  - The deck filled under the stadium footprint ran on past the forecourt (a 5 m saw-tooth bank to
+    the street) and stood over Martin Luther King Jr. Drive at the bridge landing. `STADIUM_SOUTH`
+    keeps the DEM there, below one wall (`STADIUM_SOUTH_WALL`); stills `36`, `38`.
+  - The High ground audit for it is still to run: new headless Chrome launches hung on the Studio
+    from about 08:30 on 2026-12-01 (macOS pboard not answering).
+  - Next, in order (coordinator): the four CSX portal mouths (CTR NW and SE, Five Points NW,
+    Courtland SE: track stops 1-2 m outside, CTR SE climbs 1.2 m in its last 2 m), 150 m stills of
+    each; then the Mitchell Street south-end ink crease (`37`), (b) and (c).
   - Still open: (b) small pokes at a footway (-368,-17) and a pedestrian bridge (-716,-88); (c) flat
-    ground steps beside the north portal walls. The High audit's worst downtown asphalt site is now
-    (-780,-40), 1.09 m (was 1.9 m at the junction). (b) needs deck seating; capping the ground under
-    whole decks did not converge.
-  - #744's checks: CI, `test:perf` against b2e2b8c08 (programs +0, calls +0 to +2, geometry High
-    +3.7 MB, Low +0.7 MB), two Codex rounds.
+    ground steps beside the north portal walls; a small bump near (-665,-45) seen from 396 m.
 - **Deploy:** `pnpm data:grade` and `pnpm data:bake`, then the web rebuild. No `pnpm data`.
 - **Open decisions:** the -3.9/-1.3 slope west of the south headwall: real lidar level change, kept;
   asked the coordinator whether Sam wants it flattened.
