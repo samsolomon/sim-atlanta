@@ -1,5 +1,6 @@
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import { lidRoads } from '../terrain/lids';
+import { follows } from '../terrain/street-bridges';
 import { Line, type P2 } from '../vignette/geom';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 
@@ -51,7 +52,12 @@ const key = (pts: P2[]) => pts[0] + '/' + pts.at(-1);
 export function southConnectorTransport(context: TerrainCity): TerrainCity {
   // Streets and walks on the Capitol Gateway lid are board pavement (lids.ts).
   const city = auburnTransport(lidRoads(context));
-  const roads: TransportRun[] = city.terrainTransport!.roads.filter(r => !surveyed[key(r.pts)]);
+  // A surveyed way's runs are replaced below. Ways that cross into row 1 also carry ramp-decks.json
+  // spans (row 1 B), which auburnTransport slices into pieces: matched by geometry, not by key, or
+  // each was drawn twice (stacked-road lint, 2026-11-30).
+  const lines = context.roads.filter(r => r.cls === 'motorway' && surveyed[key(r.pts)]).map(r => r.pts);
+  const roads: TransportRun[] = city.terrainTransport!.roads.filter(r =>
+    !surveyed[key(r.pts)] && !(r.cls === 'motorway' && follows(r.pts, lines)));
   const sources = city.roads.map(road => {
     const samples = road.cls === 'motorway' && surveyed[key(road.pts)];
     if (!samples) return road;

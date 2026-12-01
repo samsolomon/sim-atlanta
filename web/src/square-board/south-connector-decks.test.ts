@@ -62,3 +62,18 @@ it('joins the five downtown freight treads at the south seam and follows each ma
     [-773.15, 953.85], [-767.22, 959.02], [-751.86, 967.13], [-747.94, 972.08], [-742.82, 976.99],
   ]);
 });
+
+it('draws each surveyed way once where row 1 spans (ramp-decks.json) also reach the band', () => {
+  // Row 1 B registered nine ways that cross z 1100; auburnTransport sliced their band halves into
+  // deck pieces beside this survey's own runs, two decks on one way (stacked-road lint, 2026-11-30).
+  const runs = southConnectorTransport(context).terrainTransport!.roads.filter(r => r.cls === 'motorway' && r.kind === 'bridge');
+  for (const [x, z] of [[-117.9, 1055.8], [128.8, 1031.5], [-73.2, 1066.1], [114.5, 950.6], [-200.7, 1016.5]]) {
+    const on = runs.filter(r => r.pts.some((b, i) => {
+      if (!i) return false;
+      const a = r.pts[i - 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+      return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < 3;
+    }));
+    expect(on.length, `runs within 3 m of ${x},${z}`).toBe(1);
+  }
+});

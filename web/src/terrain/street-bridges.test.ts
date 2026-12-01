@@ -203,3 +203,18 @@ it('draws Jackson Street as one deck with its sidewalks on the slab', async () =
     expect((r[8] - r[6]) * width).toBeCloseTo(13.4, 0);
   }
 });
+
+it('draws every row 1 street bridge as one deck, its sidewalks on the slab', async () => {
+  // Sam, row 1 first look (2026-11-30): Fulton's sidewalks stood as decks of their own beside the
+  // street deck. Fulton, Capitol, Hill and Cherokee each carry every mapped bridge sidewalk.
+  const { auburnTransport } = await import('../city/sweet-auburn-transport');
+  const row = 'square-board/summerhill-north';
+  const city = auburnTransport(JSON.parse(read(row + '/context.json').toString()));
+  const g = loadGrid(row), z0 = g.manifest.vertical.sceneZeroNavd88M;
+  const replaced = drawStreetBridges(city, z0, (x, z) => (g.sample(x, z) ?? z0) - z0, new Builder(), new Map());
+  const own = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && !r.cls.startsWith('motorway') && !replaced.has(r));
+  expect(own.map(r => `${r.cls} ${r.name ?? r.sub} ${r.pts[0].map(Math.round)}`)).toEqual([]);
+  const names = new Set([...replaced].map(r => r.name).filter(Boolean));
+  for (const n of ['Fulton Street Southwest', 'Capitol Avenue Southeast', 'Hill Street Southeast', 'Cherokee Avenue Southeast']) expect(names).toContain(n);
+  expect([...replaced].filter(r => r.cls === 'footway').length).toBeGreaterThanOrEqual(14);
+});
