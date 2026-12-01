@@ -4677,6 +4677,7 @@ being right once a board is only loaded when someone goes there.
 
 ![Before: the row's half of the building stands 3 m higher](log/streaming/4-row1-roof-before.jpg)
 ![After: one roof](log/streaming/4-row1-roof-after.jpg)
+![The roof step and the offcut boxes, before and after](log/streaming/4-row1-seam-buildings-before-after.jpg)
 
 ### 2026-12-01 — The saw teeth were shading, and a clean street climbed a hill
 
