@@ -4723,4 +4723,25 @@ but from City's tilt, with the track running toward the camera, each 4.2 m box's
 code means one silhouette to the ink. Alternating two codes on alternate cars makes the ink draw every break. It
 costs one draw call for the whole train.
 
-![Freight under the Gulch lid](log/ghost-3b/freight-gulch-day.jpg)
+![Freight into the CTR and Gulch covers, re-shot 2026-12-01](log/ghost-3b/portals-ctr-gulch.jpg)
+
+## 2026-12-01: freight ghosts meet the lost-deck portals
+
+The freight ghosts were built against a raised plaza that no longer exists. After the rebase, a selected freight train
+shows all four CSX covers, portal to portal, wherever it is (75 track dashes), as a selected MARTA train shows its
+tunnels. It costs two draw calls while selected and none otherwise.
+
+Three surprises, each found by measuring City rather than trusting the unit tests:
+- The view first chosen to show it, over Georgia International Plaza, shows nothing. The span under the plaza is
+  Norfolk Southern's, and the illustrative freight runs only on the CSX line east of that frame.
+- At three of the eight portals City's drawn track stops 1–2 m outside the mouth, though a test that builds the
+  track without City's raised ground reaches into all of them. The ghost path fell back to a straight chord there and
+  jumped about 1 m.
+- A short train wholly under a cover made the follow camera snap from its tail to its lead, about 109 m, in one
+  frame. The aim now slides from one to the other.
+
+![Selected and unselected over the CTR and Gulch covers](log/ghost-3b/csx-overview.jpg)
+
+[Five Points and Courtland portals](log/ghost-3b/portals-five-points-courtland.jpg) ·
+[Unselected portals](log/ghost-3b/portals-unselected.jpg) ·
+[The plaza frame](log/ghost-3b/plaza-overview.jpg)
