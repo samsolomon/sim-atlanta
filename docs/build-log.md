@@ -4819,6 +4819,22 @@ below one straight wall at the forecourt's end, matches the ground without the l
 
 ![South of the stadium: before, after, without the lost deck](log/undercroft/38-stadium-south.jpg)
 
+### 2026-12-01 — A mountain through the courthouse
+A ground spike about 100 m high stood through the Richard B. Russell Federal Building on the main
+branch from the day the lost deck merged, and none of my stills or audits had framed it. The surface
+the deck is read from includes building returns. Nodes of the tower's roof, just outside its mapped
+footprint, were taken as deck, and the rule that slopes the deck's edge down to the street spread
+them 30 m: the ground stood 106 m above the bare grid. The same fault raised nodes inside State Farm
+Arena by up to 31.6 m, and two of its green cones showed against the arena's wall.
+
+The fix is one bound: no deck in this precinct stands more than 8 m above the scene's datum (the
+plaza streets are at 0 to 3, and 99% of the surface is under 6), so anything higher is a roof and is
+filled from the deck round it. The largest lift in the fixture went from 106.5 m to 24.7 m, which is
+the plaza deck's own depth on its west side. What caught it was not a picture but a number nobody
+had printed: the fixture's own maximum. It is now a test.
+
+![The courthouse and the arena, before and after](log/undercroft/42-spike-396.jpg)
+
 ### 2026-12-01 — A sidewalk that ended in the road
 
 Sam's screenshot from the live site showed the Spring Techwood bridge's sidewalk running down to
@@ -4839,4 +4855,3 @@ against a limit of 249 (it is now 146, from 241 before), and moving the ramp's w
 lanes left 6 m of bridge edge with nothing on it.
 
 ![Spring Techwood from Sam's angle: before, the sidewalk ends where the decks merge; after, it walks off to grade and the ramp opens from the street with painted lines](log/ui/road-kit/spring-techwood-landing/match-day-before-after.jpg)
-

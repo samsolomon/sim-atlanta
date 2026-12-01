@@ -25,6 +25,10 @@ B = ROOT / 'web/public/data/scene/downtown'
 OUT = ROOT / 'data/raw/lost-deck'
 FIXTURE = Path(os.environ.get('LOST_DECK_FIXTURE', ROOT / 'web/src/city/fixtures/lost-deck-downtown.json'))
 MAXD = 12  # EPT depth: about 1 point per 0.5 m2 over the board
+# No deck here stands higher than this (metres on the scene's datum): the plaza streets are about
+# 0-3 and 99% of the precinct's surface is under 6. Above it the scan saw a roof (the Russell Federal
+# Building's, the arena's): taken as deck, a roof raised the ground 106 m through the courthouse.
+DECK_TOP_M = 8
 # The deck's stadium side, north of Andrew Young (x0, x1, z0, z1). Bounded by hand: here the edge is
 # one wall wherever it stands over 6 m, and the ground grid agrees with it (Sam, 2026-11-30: ragged
 # creases; five walls with scan holes and marginal nodes between them, and the 5 m staircase of
@@ -362,8 +366,9 @@ def fixture():
     pits|=calm&~region
     region=calm|(region&ndimage.binary_erosion(calm,structure=disk(1)))
     # Values: the lidar surface, lightly smoothed; building interiors inside the region filled from it.
-    val=np.where(region&~pits,surf,np.nan)
-    fill_extra=pits
+    roof=region&(surf>DECK_TOP_M)  # filled from the deck round it, like a pit
+    val=np.where(region&~pits&~roof,surf,np.nan)
+    fill_extra=pits|roof
     # Building footprints on or beside the deck take the deck under them (no sunken buildings).
     inside=(ndimage.binary_fill_holes(region)|ndimage.binary_dilation(region,iterations=10))&bld&~(np.isfinite(lift)&(lift<2))
     fill=(inside&~region)|fill_extra
