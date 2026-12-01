@@ -6,7 +6,8 @@ Sam's decisions (2026-11-27):
 - Areas fade from white to colour as they load, as City's opening does.
 - Content is buildings only: white masses with ink on one plain paper ground, seated at true height. Streets,
   trees, rail and water arrive with the colour.
-- At night the masses take a bluish tone (City's night blue, a little lifted) with cream ink.
+- At night the masses take the loaded ground's night look (its albedo, lit by City's night light) with cream ink
+  (Sam, 2026-11-30; it was a lifted blue that glowed).
   By day they stay white with dark ink.
 - Unloading (increment 3, later) drops an area back to white, never to blank.
 
@@ -127,8 +128,13 @@ where it stands higher, and only mid-dissolve.
 
 ## Night
 
-The material colour moves from white to `#47547c`, and the emissive from 0 to `#2b3554`, with City's darkness.
-The values were chosen against the 22:00 stills (`docs/log/white-placeholder/03-day-night.jpg`).
+With City's darkness, the material colour moves from white to the loaded ground's albedo (`#b5bd97`, the
+ground map's base fill), with no emissive. City's own night light then darkens it just as it darkens the real
+ground beside it (Sam, 2026-11-30). The first version used a lifted blue (`#47547c`, emissive `#2b3554`).
+That glowed: on the full board at blue hour and night, unloaded R16 read as a bright blue rectangle against the
+navy table (`07-night-ground-before-after.jpg`). On Low the same material is the far form's white masses, so
+loaded areas' masses now also read dark and ground-toned at night rather than blue (`08-night-ground-low.jpg`).
+Day is unchanged.
 
 The ink pass draws its lines cream (`#efe6cf`) where the nearest surface under a line lies inside an area
 still drawn white. It reconstructs that surface from depth through the inverse view-projection, and tests it

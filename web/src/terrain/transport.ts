@@ -16,6 +16,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
+import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
 import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
@@ -238,6 +239,53 @@ export function streetMerges(roads: readonly TransportRun[], nodes: readonly P2[
   return out;
 }
 
+/** Deck joints mitred (road kit, Sam's Spring Techwood joints, 2026-11-30): where two decks continue
+ * each other at a node with a turn, each slab ended square to its own last segment, opening a V on the
+ * bend's outside and a parapet step. Listed nodes only for now (as MERGE_NODES). */
+export const MITRE_NODES: P2[] = [
+  [264.58, -1576.21], // the Spring Street tertiary link's two pieces
+  [246.03, -1566.67], // the Spring Techwood Connector's two pieces, beside the link's diverge
+  [245.92, -1572.02], // Spring Street into the Connector
+  [248.57, -1620.48], // Spring Street's two pieces at the tertiary link's diverge (6.6 degrees)
+];
+/** The most a mitred joint turns (radians): sharper is a junction, not a continuation. */
+export const MITRE_MAX_TURN = Math.PI / 4;
+/** For each mitred deck end, the through tangent at the node, in the run's own direction: both runs
+ * of a pair share one end section, along the tangents' bisector. At each listed node the straightest
+ * pair of drawn bridge ends is mitred; a third end (a branch) keeps its square end. */
+export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[] = MITRE_NODES) {
+  const out = new Map<TransportRun, [P2 | null, P2 | null]>();
+  for (const node of nodes) {
+    // Each end at the node, with its outward direction (away from the node along the run).
+    const ends: { run: TransportRun; last: boolean; out: P2 }[] = [];
+    for (const r of roads) {
+      if (r.kind !== 'bridge' || r.pts.length < 2 || r.replaced) continue;
+      for (const last of [false, true]) {
+        const n = last ? r.pts[r.pts.length - 1] : r.pts[0], q = last ? r.pts[r.pts.length - 2] : r.pts[1];
+        if (Math.hypot(n[0] - node[0], n[1] - node[1]) > .05) continue;
+        const l = Math.hypot(q[0] - n[0], q[1] - n[1]);
+        if (l) ends.push({ run: r, last, out: [(q[0] - n[0]) / l, (q[1] - n[1]) / l] });
+      }
+    }
+    let best: [typeof ends[number], typeof ends[number]] | null = null, bestTurn = MITRE_MAX_TURN;
+    for (const a of ends) for (const b of ends) {
+      if (a === b || a.run === b.run) continue;
+      // Straight through: the two outward directions are opposite.
+      const turn = Math.acos(Math.max(-1, Math.min(1, -(a.out[0] * b.out[0] + a.out[1] * b.out[1]))));
+      if (turn < bestTurn) { bestTurn = turn; best = [a, b]; }
+    }
+    if (!best || bestTurn < 1e-3) continue;
+    for (const [a, b] of [best, [best[1], best[0]]] as const) {
+      // The through direction in a's own travel: away from the node at its start, into it at its end.
+      const sign = a.last ? -1 : 1, tx = sign * (a.out[0] - b.out[0]), tz = sign * (a.out[1] - b.out[1]), l = Math.hypot(tx, tz);
+      const e = out.get(a.run) ?? [null, null];
+      e[a.last ? 1 : 0] = [tx / l, tz / l];
+      out.set(a.run, e);
+    }
+  }
+  return out;
+}
+
 export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
   cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): Build<SurfaceTransport> {
   const data = city.terrainTransport;
@@ -257,6 +305,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // paired just before the road decks are drawn, against the decks draw() will draw.
   let sidewalks: { byRoad: Map<TransportRun, RoadBand[]>; attached: Set<TransportRun>; notMerged: TransportRun[]; remainders: TransportRun[] } =
     { byRoad: new Map(), attached: new Set(), notMerged: [], remainders: [] };
+  // Sidewalk bridges beside Connector ribbon decks: bands of those decks (ribbon-sidewalks.ts).
+  let ribbonWalks: ReturnType<typeof ribbonSidewalks> = { byRibbon: new Map(), absorbed: new Set() };
   const freightTreads: FreightTreadPoint[][] = [];
   const footbridgeYields: GroundYield[] = [];
   const deckYields: GroundYield[] = [];
@@ -444,6 +494,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // Dev A/B (?nomerge, ?nobank): attribute lint counts to the street-merge and bank rules.
   const devOff = (k: string) => import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
   const mergeMates = devOff('nomerge') ? new Map<TransportRun, MergeMate[]>() : streetMerges(data.roads);
+  const mitres = devOff('nomitre') ? new Map<TransportRun, [P2 | null, P2 | null]>() : deckMitres(data.roads);
+  /** A drawn piece of a run keeps the run's mitre only at the ends it shares with it. */
+  const sameEnds = (piece: TransportRun, run: TransportRun): [P2 | null, P2 | null] | undefined => {
+    const m = mitres.get(run);
+    if (!m) return undefined;
+    const eq = (a: P2, b: P2) => a[0] === b[0] && a[1] === b[1];
+    return [eq(piece.pts[0], run.pts[0]) ? m[0] : null, eq(piece.pts[piece.pts.length - 1], run.pts[run.pts.length - 1]) ? m[1] : null];
+  };
   /** Whether (x, z) lies on a merge mate of this deck, at least `margin` inside its edge (only a wider
    * mate, with `minorOnly`: the narrower deck's lines give way, the wider's run through). */
   const onMate = (run: TransportRun, x: number, z: number, margin: number, minorOnly = false) =>
@@ -652,6 +710,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       return 1 + Math.max(0, k) * MOUTH_WIDEN_M / 2.1;
     };
     const bridge = run.kind === 'bridge';
+    const mitre = bridge ? sameEnds(run, owner) : undefined;
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
     // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
     // share a depth (sleepers against ballast flickered).
@@ -722,8 +781,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const attachedWalks = bridge && use === 'road' && !ribbon ? sidewalks.byRoad.get(owner) : undefined;
     const ownerStart = attachedWalks && owner !== run ? new Line(owner.pts).cum[Math.max(0, owner.pts.indexOf(run.pts[0]))] : 0;
     let mainDeck = false;
+    // A ribbon deck's sidewalk bands (ribbon-sidewalks.ts), by ribbon station.
+    const ribbonBands = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon) : undefined;
+    const ribbonStation = new Map<number, number>();
+    const rs = (st: number) => { let v = ribbonStation.get(st); if (v === undefined) { const p = line.at(st); ribbonStation.set(st, v = alongOn(ribbon!, [p.x, p.z]).s); } return v; };
     const sidewalkOpen = (side: 1 | -1, s0: number, s1: number) =>
-      mainDeck && !!attachedWalks?.some(w => w.side === side && inBand(w, ownerStart + s0) && inBand(w, ownerStart + s1));
+      mainDeck && (!!attachedWalks?.some(w => w.side === side && inBand(w, ownerStart + s0) && inBand(w, ownerStart + s1)) ||
+        !!ribbonBands?.some(w => w.side === side && w.at(rs(s0)) !== null && w.at(rs(s1)) !== null));
     // An approach carries the inventory deck width at the abutment and blends
     // to the mapped street width where its profile weight reaches bare earth.
     function taper(s: number) {
@@ -809,7 +873,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const rowAt = new Map<number, Section>();
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
-      if (!ribbon) return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
+      if (!ribbon) {
+        // A mitred end: the section lies along the joint's bisector, as wide across the run.
+        const m = s === 0 ? mitre?.[0] : s === line.length ? mitre?.[1] : null;
+        if (m) { const k = off / (m[0]*p.dx + m[1]*p.dz); return [p.x + k*m[1], p.z - k*m[0]]; }
+        return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
+      }
       let row=rowAt.get(s);
       if (!row) rowAt.set(s, row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s));
       if (!gainEnds) {
@@ -1133,8 +1202,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       run_.pts.push(b); run_.others.push(otherB);
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
-      paint?: (s: number) => boolean, shift?: (s: number) => number | null) {
+      paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
       if (use === 'freight') lift += stackLift;
+      // A capped strip's first and last sections, for its end walls.
+      let firstSection: number[][] | null = null, lastSection: number[][] | null = null, secondSection: number[][] | null = null, beforeLast: number[][] | null = null;
+      let capFirstS = -1, capLastS = -1;
       const offsets = [left, right];
       const ends = bridge ? [0, line.length].map(s => {
         return offsets.map(off => {
@@ -1155,16 +1227,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         tread!.push({ s: distance, position: new THREE.Vector3(
           (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) });
       }
-      for (const s of dashed || paint || shift ? stations : structural) {
+      for (const s of dashed || paint || shift || offsetsAt ? stations : structural) {
         if (prev && s === lastS) continue;
         const p = line.at(s);
         const section: number[][] = [];
         // A line that moves across the deck (a lane taper's line): offsets shift per station, and
-        // the line breaks where there is none.
+        // the line breaks where there is none. A band that widens: its own offsets per station.
         const sh = shift ? shift(s) : 0;
-        if (sh === null) { prev = null; continue; }
+        const own = offsetsAt ? offsetsAt(s) : null;
+        if (sh === null || (offsetsAt && !own)) { prev = null; continue; }
         for (const [i, offset] of offsets.entries()) {
-          const [px,pz]=lateral(s,(offset+sh)*taper(s));
+          const [px,pz]=lateral(s,((own ? own[i] : offset)+sh)*taper(s));
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
           let y = shared ? shared(x, z) + sharedLift : bridge ? h0! + (h1! - h0!) * (s / line.length) - sceneZero : groundAt(x, z);
@@ -1291,8 +1364,35 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             structures.quad(da, dd, dc, db, PAL.concreteDark);
           }
         }
+        if (capEnds && section.length === 2) {
+          if (firstSection && !secondSection) secondSection = section;
+          if (!firstSection) capFirstS = s;
+          firstSection ??= section; beforeLast = lastSection; lastSection = section; capLastS = s;
+        }
         prev = section;
         lastS = s;
+      }
+      // An abutment at each end of a capped strip (a sidewalk band): its end stands on the ground, a
+      // concrete wall from the tread down to the terrain, never floating (Sam, #776).
+      // A block ABUTMENT_M deep into the band, faced on every side.
+      const ABUTMENT_M = .8;
+      // A band that runs to its deck's end where the deck joins another deck stops in the air against
+      // that deck: no block there, which stood as a pier under the sidewalk (Sam, Spring Techwood).
+      const joinsDeck = (p: P2) => data!.roads.some(o => o !== owner && o.kind === 'bridge' && o.pts.length > 1 &&
+        [o.pts[0], o.pts[o.pts.length - 1]].some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .05));
+      const openEnd = [capFirstS <= 1e-6 && joinsDeck(start), capLastS >= line.length - 1e-6 && joinsDeck(end)];
+      if (capEnds) for (const [k, [end, next]] of ([[firstSection, secondSection], [lastSection, beforeLast]] as const).entries()) {
+        if (!end || !next || openEnd[k]) continue;
+        const [a, b] = end, ga = terrainGround(a[0], a[2]), gb = terrainGround(b[0], b[2]);
+        if (ga === null || gb === null || Math.max(a[1] - ga, b[1] - gb) < .3) continue;
+        const into = (p: number[], q: number[]) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = Math.min(1, ABUTMENT_M / l); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]; };
+        const c = into(a, next[0]), d = into(b, next[1]);
+        const foot = (p: number[]) => [p[0], (terrainGround(p[0], p[2]) ?? Math.min(ga, gb)) - .2, p[2]];
+        const [fa, fb, fc, fd] = [foot(a), foot(b), foot(c), foot(d)];
+        structures.quad(a, b, fb, fa, PAL.concrete);
+        structures.quad(d, c, fc, fd, PAL.concrete);
+        structures.quad(b, d, fd, fb, PAL.concrete);
+        structures.quad(c, a, fa, fc, PAL.concrete);
       }
       flushWall(0);
       flushWall(1);
@@ -1355,6 +1455,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const beside = (st: number) => inBand(walk, ownerStart + st);
         if (walk.side > 0) strip(outer, inner, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, beside);
         else strip(inner, outer, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, beside);
+      }
+      // Each ribbon sidewalk band: beyond the deck's edge on that side, as wide as the sidewalk is
+      // out (smoothly, ribbon-sidewalks.ts), with the parapet on its outer edge.
+      for (const walk of ribbonBands ?? []) {
+        const edge = walk.side * width * .5;
+        const offsetsAt = (st: number): [number, number] | null => {
+          const w = walk.at(rs(st));
+          return w === null ? null : walk.side > 0 ? [edge + w, edge] : [edge, edge - w];
+        };
+        if (walk.side > 0) strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, undefined, undefined, offsetsAt, true);
+        else strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, undefined, undefined, offsetsAt, true);
       }
       // A deck over the Leonard Tate opening (sweet-auburn-transport.ts) can sit on
       // the misclassified freeway roof the board keeps beside the street. Lower the
@@ -1517,6 +1628,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       !sharedDecks.has(r) && !bridgeRuns.has(r) && !walkwayRun(r) && !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
     const why = import.meta.env.DEV ? new Map<TransportRun, Record<string, number>>() : undefined;
     sidewalks = attachSidewalks(data.roads, drawable, r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : roadWidth(r))) / 2, why);
+    // Each ribbon's deck runs on this board, as station intervals: a band is drawn only on them.
+    const deckSpans = new Map<Ribbon, [number, number][]>();
+    for (const run of data.roads.filter(ribbonDeck)) {
+      const r = matchRibbon(run.pts[0], run.pts[1], run.sub === 'link');
+      if (!r) continue;
+      const a = alongOn(r, run.pts[0] as P2).s, e = alongOn(r, run.pts[run.pts.length - 1] as P2).s;
+      deckSpans.set(r, [...(deckSpans.get(r) ?? []), [Math.min(a, e), Math.max(a, e)]]);
+    }
+    ribbonWalks = ribbonSidewalks(data.roads.filter(r => !sidewalks.attached.has(r)), [...deckSpans.keys()], r => (r.lanes * 3.55 + (r.link ? 1.4 : 3.6)) / 2,
+      (r, s) => !!deckSpans.get(r)?.some(([a, e]) => s >= a - 0.5 && s <= e + 0.5));
+    for (const walk of ribbonWalks.absorbed) sidewalks.attached.add(walk);
     if (import.meta.env.DEV) (globalThis as { __sidewalkDecks?: unknown[] }).__sidewalkDecks = [
       ...((globalThis as { __sidewalkDecks?: unknown[] }).__sidewalkDecks ?? []),
       { board: String((city as { name?: string }).name), merged: sidewalks.attached.size, notMerged: sidewalks.notMerged.map(r => r.pts[0]),

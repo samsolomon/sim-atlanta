@@ -6,6 +6,7 @@
  */
 import { boxFromVertices, dominantWallStyle, type FarBox } from '../city/far-board';
 import * as THREE from 'three';
+import type { Tier } from '../model/types';
 import { runSync, type Build } from '../core/slice';
 import { appendWoodruffWall, woodruffLot } from './woodruff-shopfronts';
 import { appendParkingDeck } from './parking-deck';
@@ -38,6 +39,9 @@ export interface VBuilding {
   cls?: string | null;
   id: string;
   h: number | null;
+  /** Set when `h` is an estimate (Overture lidar or ML, joined to a south row's context), not the
+   * mapped OSM height. */
+  hTier?: Extract<Tier, 'inferred'>;
   floors: number | null;
   rings: P2[][];
   /** Mapped building parts drawn in place of the whole footprint. */

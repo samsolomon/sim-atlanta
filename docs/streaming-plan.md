@@ -83,6 +83,12 @@ board asks for it. Until then it draws white.
 | Full board | ≈143 | — | — | #752, plus #756 |
 | Midtown street (close) | 209.5 | 319.1 | — | perf-architecture §2.2, before #752: re-measure |
 
+**Heap after a north route is a target (coordinator, 2026-11-30).** 1b's growth check measured
+Low heap after GC at 482 MB after flying to R16 and back with R16 kept, and 432 MB with streaming
+unmounting it (`low-r16-stay`, `low-r16-visit`, A16 viewport). The openers are held to 340. 1b
+returns 50 MB of that; increments 1a (free detail) and 4 (white-floor rows) should bring the
+north route under the openers' ceiling, and their PRs report it.
+
 The close view was the memory peak, and it predates 2c (#752), which frees near houses there.
 `perf-budget.json` has no close-view entry, so increment 1a adds `low-street` and `high-street`
 and re-measures before claiming any saving.

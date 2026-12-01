@@ -25,5 +25,7 @@ run(['-m', 'unittest', 'test_terrain_transport']);
 run(['-m', 'unittest', 'test_feed_watch']);
 // The Capitol Gateway lid re-baselines only the gate's Capitol site (docs/connector-interchanges.md).
 run(['-m', 'unittest', 'test_gate_sites']);
+// The height join of the rows south of today's board.
+run(['-m', 'unittest', 'test_south_rows']);
 // Every committed OSM board context must match what the extractor produces now.
 run(['rebake_buildings.py', '--check']);

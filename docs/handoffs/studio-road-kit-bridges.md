@@ -2,6 +2,43 @@
 
 Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordinator: the Air city-view Claude. Worktree: `road-kit-bridges`. This replaces `studio-connector-repairs.md` for the road kit.
 
+
+## CURRENT STATE: handoff to the next session (2026-11-30, 22:20 EST)
+
+Read this section first. Older sections below are history. The coordinator relaunches this worktree on Sonnet.
+
+**In flight**
+1. **PR #784, Spring Techwood joints** (release 26). Branch `samsolomon/spring-techwood-joints`, worktree at the scratch path `.../scratchpad/jointwt`; recreate it with `git worktree add` if it is gone.
+   - Has: mitred deck ends at `MITRE_NODES`, a 3 m tie row for the lower bridge, and no block under the band's south end.
+   - When CI is green: send the merge go to **merge-batches**, not the coordinator, and don't `gh pr merge` yourself. Include the head, CI, `pnpm build` and the Deploy line (`pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy).
+   - Then send the coordinator `mitre-candidates.tsv` (30 City-wide joints) as the proposal to widen `MITRE_NODES`.
+2. **Row 1 B** (I-20/Connector south of z 1100). PR #783 (survey data) is merged. The remaining work goes on a fresh branch off main, rendered on top of streaming's `samsolomon/streaming-4-row1-mount` (now fad8460c3, the seam colour fix). Row 1 shows only under `?stream=1&dev`, and B merges after streaming's PR. In order:
+   1. **Fulton's three ramp mouths** (x -59 from the north; x 41 from north and south). Fulton's sidewalk band and parapet cross each mouth, and each ramp's slab, parapets and lines run into Fulton's roadway. Still: `docs/log/ui/road-kit/i20-row1/fulton-ramp-mouth-west-close.jpg`.
+      - Plan, approved:
+        - (a) drop Fulton's band to road level and open its parapet across each ramp slab's width, at the mapped crossings (x 34–58, -72 to -50);
+        - (b) keep each ramp's slab so cars keep their tread, but sink it under Fulton's pavement (+0.12; bands +0.27), open its parapets and drop its lines inside the outline (the street-merge `onMate`/`mateLift` pattern in transport.ts).
+      - Gate on height (within ~1.5 m of the deck), not plan position: the ramps 11 m below also end inside Fulton's outline.
+      - List the runs the gate matches on every board first; any hit on today's boards is a visible change.
+      - Street-bridge decks are drawn in `street-bridges.ts` `drawStreetBridges` (rows 0–8: edge xyz, curb, centre, curb).
+   2. **Ramp 437099818 ends 8 m in the air** at 44.10,1283.28: its continuation 39160321 has no measured profile (Codex). Add 39160321 to `ramp-decks.py` STEPS `row1` (it is in `ramp-register.json`), regenerate, and check the landing.
+   3. **Capitol Avenue lane markings:** paint lanes from OSM's lanes tag (1451206620: 6 lanes, 3+3, turn lanes), plus the approach transition. The width is real (lidar, accepted).
+   4. Cherokee's SE corner at 150 m: a possible zero-length landing quad (outward() fallback in street-bridge-survey.py).
+   5. A possible tread gap on 38964506 at the seam (41.8,1100): verify with `&dev&mindist=20&cam=41.8,1100,0,60,100`.
+   6. Check the at-grade I-20 lanes at the z 1100 seam in the stills (streaming now fades them over 8 m).
+   7. Then gores and tapers at the 8 diverges and 6 merges, lint, the ground audit and a perf A/B.
+   8. Stills: Sam's three spots at 150 and 396 m, day and night, before (mount only) and after; Sam's view `400,1300,0,55,1200`.
+   - Deploy: data:grade + data:bake + rebuild + redeploy.
+
+**Parked (Sam decides):** grade decks (`samsolomon/ramp-grade-decks`) and the cut sites (`samsolomon/cut-sites-fix`) wait on the ink-seam root fix.
+
+**Gotchas**
+- **Studio lock:** take `~/Developer/perf.lock` (mkdir) for lint, captures, builds and bakes, with trap-release. Never pkill by pattern; kill only your own PIDs.
+- **Lint:** main's Low-tier lint can hang ("1/13 areas loaded"). Wrap each step in `timeout`.
+- **Python:** `studio-connector-repairs` is gone. Use `../gulch-undercroft/.venv/bin/python` (numpy, laspy) for the surveys; the lidar cache is in this worktree's `data/raw/ept`.
+- **Joint checks:** a joint check over transport runs misses ways drawn as board roads (both the 44,1283 step and the 271,-1568 landing were found that way). Sample the ground too.
+- **Reviews:** Grok (opencode) is out of credits. Use Codex: `REVIEW_CODEX_MODEL=gpt-6.2-sol REVIEW_CODEX_EFFORT=medium pnpm review --reviewer codex --base origin/main`.
+- **Rendering row 1:** use a stacked worktree, your branch merged with origin/samsolomon/streaming-4-row1-mount, with symlinked node_modules and web/public/data. Scratch tools that existed: fixcap.mjs (one Chrome, cams from md), compose.mjs (before/after composites), and frames-all.mjs at `~/Developer/releases/sim-atlanta-release-acf8d078-evidence/scripts/`.
+
 ## Step 1: road kit part 1, PR #710 (ready, waiting for the coordinator's go)
 
 - **Branch:** `samsolomon/road-kit-1-overlaps`, rebased on main 1bb33244. The lint and `test:perf` A/B ran on main 2dd5711e. The 34 commits between are buildings, ghosts and UI, with no road, terrain or data change.
@@ -176,3 +213,42 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
   - Then pass `{ yields, patch }` to the area's terrain build (`model.ts` options → `surface.carveSteps(yields, patch)`); see `sections.ts` readPatch, `sweet-auburn-board.ts` and `city.ts`.
   - The browser must compute the identical yields: the file is refused when `PATCH_VERSION`, the terrain-code fingerprint (`bake-code.ts`) or `patchPrint(yields)` differ. A block is clipped live when its 3x3 heights, detail or slots fingerprint differs, or a non-patch yield reaches its neighbourhood.
 - **Cost:** see `perf summary groundPatch {adopted, fallbacks}`. Yields built at boot are not free: keep their producers local to the sites (as `boardCutYields`'s focus does).
+
+## Row 1 road prep (I-20/Connector junction south of z 1100), 2026-11-30
+
+**A, #777 (merged):**
+- Row 1's OSM snapshot: `pipeline/prototypes/square-board/source/summerhill-north.json.gz`. `row1-data` reads it.
+- The 36 motorway and link ways touching row 1 are in `ways.json`. `add-i20-ways.py` makes two passes: the City square from the south band's archive alone, then row 1.
+- A taper's inserted start row takes its neighbours' push.
+
+**Sidewalk band ends, #778:** merge go given for release 26.
+
+**B, branch `samsolomon/i20-row1-decks` (in progress, no PR):**
+- Survey:
+  - `ramp-register.py` area `i20-row1`, with the south-band and row 1 grids for the drawn ground.
+  - `ramp-decks.py` step `row1` spans R2 (38964506, 39160881) and R3 (181273020, 39160316, 39160317, 358753574, 316454390, 437099818, 39160320).
+  - Plots: `docs/log/ui/road-kit/i20-row1/deck-survey-profiles.svg` (accepted by the coordinator).
+- `street-bridge-survey.py`:
+  - Fulton Street (R4): synthetic outline and sidewalks from its mapped bridge sidewalks (`FULTON = -1135695874`). It sits 11.2 m above 39160316 and 10.4 m above 39160317.
+  - Capitol Avenue (R5): re-baked from both boards' sources, so it has both approaches. `--source` takes several archives.
+- Node check (row 1 transport by `southConnectorTransport`): 33 bridge runs, including all 9 ramps, Fulton, Hill, Cherokee and Capitol.
+- Seam deck heights at z 1100, row 1 vs south band: 39160881 2.7 cm, 39160316 2.0 cm, 39160317 0.9 cm, 181273020 0.4 cm. For 38964506 the probe at x 41.8 hit no tread.
+- **Lidar cache:** this worktree's `data/raw/ept` was copied from studio-connector-repairs and south-band-prep. Run the surveys with `../studio-connector-repairs/.venv/bin/python` (it has laspy).
+
+**Next:**
+1. Row 1 stills: City doesn't mount row 1 until streaming's increment 4. Don't wire it here. Ask the coordinator for a `?stream=1` build from streaming.
+2. Seam stills on today's south band for the five seam-crossing ways go to the coordinator before merge.
+3. Then gores and tapers at the 8 diverges and 6 merges (owners already resolve), lint, the ground audit, and a perf A/B.
+4. Deploy needs `pnpm data:bake`, a rebuild and a redeploy.
+
+**Parked:**
+- The grade decks (`samsolomon/ramp-grade-decks`) wait on Sam's call on the ink-seam root fix.
+- The cut-site fix (`samsolomon/cut-sites-fix`) is parked.
+## Spring Techwood joints (release 26, 2026-11-30)
+
+- Branch `samsolomon/spring-techwood-joints`. Owner: road-kit-bridges.
+- Mitred deck ends at `MITRE_NODES` (transport.ts `deckMitres`). The straightest pair at each node shares one end section; a branch end keeps its square end. Dev A/B: `?nomitre`.
+- The lower bridge's tie row (connector-ground `tie`). No abutment block where a ribbon band runs to its deck's end and that deck joins another deck.
+- Stills: `docs/log/ui/road-kit/spring-techwood-joints/`.
+- Widen proposal (coordinator): `mitre-candidates.tsv` lists 30 joints City-wide with a 2–39° turn. Excluded: downtown, king and auburn; ribbon decks ignore the mitre.
+- Next: the same joint primitive at Fulton's three ramp mouths in row 1 B (branch `samsolomon/i20-row1-decks` follow-up).

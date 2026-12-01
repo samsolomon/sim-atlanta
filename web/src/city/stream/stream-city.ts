@@ -1,0 +1,165 @@
+/**
+ * City's streaming driver (?stream=1, docs/streaming-plan.md). Increment 1b: white-floor boards
+ * (R16; new rows in increment 4) unmount to their white placeholder when unwanted and over budget.
+ * Today's 12 areas are pinned until increment 1a frees their detail. Loads still go through
+ * SquareMosaic.approach(), which already slices builds.
+ *
+ * Runs a few times a second, not every frame; it reads the camera and the mounted set only.
+ */
+import type * as THREE from 'three';
+import { decide, defaultConfig, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
+
+export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
+
+/**
+ * The session trigger reads geometry only: each tier's ceiling less its reserve (perf-budget.json).
+ * Heap has no reliable in-session reading (Safari has no performance.memory), and it doesn't scale
+ * with geometry as one constant: R16's unmount freed 29.4 MB of geometry and 15.7 MB of heap on
+ * Low, 37.1 and 15.2 on High (M, headless dev, 2026-11-30), while whole-scene heap runs 0.9–1.25×
+ * geometry. Heap stays gated by test:perf until boards carry measured heap costs (increment 4).
+ */
+export const streamBudget = (low: boolean): Budget => ({ geometryMB: low ? 190 - 25 : 300 - 25, heapMB: Infinity });
+
+/** Bytes of geometry under a root, each array once (as core/perf.ts's inventory counts them). */
+export function geometryBytes(root: THREE.Object3D) {
+  const seen = new Set<ArrayBufferLike | ArrayLike<number>>();
+  let bytes = 0;
+  root.traverse(o => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!g?.attributes) return;
+    for (const a of [...Object.values(g.attributes), g.index, (o as THREE.InstancedMesh).instanceMatrix]) {
+      const arr = (a as THREE.BufferAttribute | null | undefined)?.array as (ArrayLike<number> & { byteLength?: number }) | undefined;
+      if (!arr || seen.has(arr)) continue;
+      seen.add(arr);
+      bytes += arr.byteLength ?? 0;
+    }
+  });
+  return bytes;
+}
+
+export interface StreamHost {
+  /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */
+  boards: readonly { id: string; bounds: Rect; floor: 'far' | 'white'; pinned?: boolean }[];
+  /** Mounted areas now (mosaic.areas). */
+  mounted(): ReadonlyMap<string, { group: THREE.Object3D }>;
+  camera: THREE.PerspectiveCamera;
+  fogFar(): number;
+  /** Whether a board's box meets the shadow camera's box. */
+  inShadow(r: Rect): boolean;
+  needed(id: string): boolean;
+  wanted(id: string): boolean;
+  /** All geometry City holds now (MB), each array once. */
+  sceneGeometryMB(): number;
+  /** Run the undo paths and unmount; `inView` dissolves the white in first (D5). */
+  unmount(id: string, inView: boolean): void;
+  low: boolean;
+}
+
+export class StreamCity {
+  readonly residency: Residency;
+  private readonly specs: AreaSpec[];
+  private last = -Infinity;
+  /** White-floor boards' geometry and everything else's, measured fresh (at most every `measureMs`). */
+  private measured: { at: number; base: number; boards: Map<string, number> } | null = null;
+  /** Ids unmounting now (a dissolve under way) and since when; dropped once gone, or retried after `leaveMs`. */
+  private readonly leaving = new Map<string, number>();
+  /** Over budget with nothing permitted to free: logged once per episode. */
+  private overLogged = false;
+  readonly config: ReturnType<typeof defaultConfig>;
+  private readonly eager: boolean;
+  /** A dissolve takes 1 s; past this, a fade that never called back (a far-form swap took it) is retried. */
+  static leaveMs = 3000;
+  static measureMs = 1000;
+
+  constructor(private readonly host: StreamHost, eager = false) {
+    this.config = defaultConfig(host.low);
+    this.eager = eager;
+    this.specs = host.boards.map(b => ({ id: b.id, floor: b.floor, pinned: b.pinned }));
+    this.residency = new Residency(this.specs, this.config, s => (host.mounted().has(s.id) ? 'full' : 'white'));
+  }
+
+  /**
+   * Whether the rules still permit unmounting a board, from the camera now: City checks this when a
+   * dissolve finishes, since the camera may have come closer or the board become needed meanwhile.
+   */
+  permits(id: string) {
+    const b = this.host.boards.find(x => x.id === id), spec = this.specs.find(s => s.id === id);
+    if (!b || !spec) return false;
+    const c = this.host.camera;
+    const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id) };
+    return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
+  }
+
+  /** City calls this when an unmount it was asked for is called off (the board became needed). */
+  cancel(id: string) { this.leaving.delete(id); }
+
+  /**
+   * Only white-floor boards can go (1b), so pinned boards count in the base. Measured fresh, so a
+   * ground LOD swap or anything City adds later is in the sum: one scene traverse, only while an
+   * unwanted white-floor board is mounted, at most once a second.
+   */
+  private measure(now: number) {
+    if (this.measured && now - this.measured.at < StreamCity.measureMs) return this.measured;
+    const boards = new Map<string, number>();
+    let sum = 0;
+    for (const s of this.specs) {
+      const area = s.floor === 'white' ? this.host.mounted().get(s.id) : undefined;
+      if (!area) continue;
+      const mb = geometryBytes(area.group) / 1048576;
+      boards.set(s.id, mb);
+      sum += mb;
+    }
+    this.measured = { at: now, base: Math.max(0, this.host.sceneGeometryMB() - sum), boards };
+    return this.measured;
+  }
+
+  /** Eye distance to a board's box (the far switch's metric, with the ground at y 0). */
+  private eye(r: Rect) {
+    const p = this.host.camera.position;
+    const dx = Math.max(r.minX - p.x, 0, p.x - r.maxX), dz = Math.max(r.minZ - p.z, 0, p.z - r.maxZ);
+    return Math.hypot(dx, dz, Math.max(0, p.y));
+  }
+
+  /** Call every frame; it works at most every `everyMs`. */
+  tick(now: number, everyMs = 250) {
+    if (now - this.last < everyMs) return;
+    this.last = now;
+    const mounted = this.host.mounted();
+    for (const [id, since] of this.leaving) if (!mounted.has(id) || now - since > StreamCity.leaveMs) this.leaving.delete(id);
+    // Mounts happen outside this driver (approach): sync the tiers.
+    for (const s of this.specs) {
+      const tier = this.residency.tier(s.id);
+      if (mounted.has(s.id) && tier === 'white') this.residency.set(s.id, 'full');
+      if (!mounted.has(s.id) && tier !== 'white') this.residency.set(s.id, 'white');
+    }
+    const c = this.host.camera;
+    const edge = fogEdge(this.host.fogFar(), c.fov, c.aspect);
+    const views = new Map<string, AreaView>();
+    let candidate = false;
+    for (const b of this.host.boards) {
+      if (this.leaving.has(b.id)) continue;
+      const v = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id) };
+      views.set(b.id, v);
+      if (b.floor === 'white' && mounted.has(b.id) && !v.needed && !v.wanted) candidate = true;
+    }
+    // With nothing that could go, the dwell timers still run, against a budget that can't bind.
+    const m = candidate ? this.measure(now) : null;
+    const budget = m ? { geometryMB: this.budget.geometryMB - m.base, heapMB: Infinity } : { geometryMB: Infinity, heapMB: Infinity };
+    const cost = (id: string, t: Tier): Cost => ({ geometryMB: t === 'white' ? 0 : m?.boards.get(id) ?? 0, heapMB: 0 });
+    const { demote, over } = this.residency.update(now, views, edge, budget, cost, this.eager);
+    for (const d of demote) {
+      if (d.to !== 'white') continue; // 1a: full → far
+      const v = views.get(d.id)!;
+      const inView = v.shadow || v.eye < edge;
+      // Rule 3 permits an in-view unmount only past 5 km (D5); recheck against the same view.
+      if (inView && decide(this.specs.find(s => s.id === d.id)!, v, 'full', edge, this.config).min !== 'white') continue;
+      this.leaving.set(d.id, now);
+      this.measured = null;
+      this.host.unmount(d.id, inView);
+    }
+    if (over && !this.overLogged && import.meta.env.DEV) console.warn('City streaming: over budget with nothing permitted to free');
+    this.overLogged = over;
+  }
+
+  private get budget() { return streamBudget(this.host.low); }
+}

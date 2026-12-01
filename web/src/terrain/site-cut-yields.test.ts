@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { GroundGrid } from './grid';
-import { boardCutYields, CUT_SITES, siteCutYields } from './bank-breaklines';
+import { boardBankYields, boardCutYields, CUT_SITES, siteCutYields } from './bank-breaklines';
 import { patchCity, patchDir } from './ground-patch.node';
 import { decodePatch } from './ground-patch';
 import { yieldPrint } from './ground-bake';
@@ -29,3 +29,19 @@ it.skipIf(!staged)('keeps the board-wide cut yields at each site, and the staged
       expect(decodePatch(new Uint8Array(gunzipSync(readFileSync(new URL(`ground-patch-${q}.bin.gz`, dir)))), yields), `${area} ${q}: staged patch is stale, run pnpm data:grade`).not.toBeNull();
   }
 }, 300_000);
+
+// The cut sites are off (release 25): every area carves release 24's yields, the surveyed F2 bank in
+// north-corner and nothing in downtown or Sweet Auburn.
+it('carves release 24\'s yields while the cut sites are off', () => {
+  expect(CUT_SITES).toEqual({});
+  for (const area of ['north-corner', 'sweet-auburn', 'downtown']) {
+    const dir = patchDir(area);
+    if (!existsSync(new URL('ground.json', dir))) continue;
+    const m = JSON.parse(readFileSync(new URL('ground.json', dir), 'utf8'));
+    const grid = new GroundGrid(m, Uint8Array.from(readFileSync(new URL('ground.i16', dir))).buffer);
+    const ground = (x: number, z: number) => { const h = grid.sample(x, z); return h === null ? null : h - m.vertical.sceneZeroNavd88M; };
+    const yields = siteCutYields(area, ground, m.bounds, m.stepM, patchCity(area));
+    expect(yieldPrint(yields), area).toBe(yieldPrint(boardBankYields(ground, m.bounds, m.stepM)));
+    expect(yields.length > 0, area).toBe(area === 'north-corner');
+  }
+});

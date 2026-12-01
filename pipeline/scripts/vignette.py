@@ -29,6 +29,8 @@ VIGNETTES = {
     "north-corner": {"x": (1000., 1800.), "z": (-1300., -520.)},
     "south-band": {"x": (-1000., 1800.), "z": (700., 1100.)},
     "south-corner": {"x": (1000., 1800.), "z": (640., 700.)},
+    # Row 1 of the south band (docs/south-band-plan.md). Staged data only: City doesn't load it yet.
+    "summerhill-north": {"x": (-1000., 1800.), "z": (1100., 1500.)},
     "sweet-auburn": {"x": (1000.0, 1800.0), "z": (-520.0, 280.0)},
 }
 

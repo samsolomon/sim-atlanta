@@ -1,5 +1,5 @@
 import { railApproachYields } from '../terrain/rail-structures';
-import { siteCutYields } from '../terrain/bank-breaklines';
+import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
@@ -37,6 +37,9 @@ import { FOLLOW_CAMERA, leadFirst, liveSource, needsHandoff, trainHidden, type F
 import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
+import { applyCloud } from './cloud-veil';
+import { applySkyLook, gradeLift } from './sky-look';
+import { installShadowEdgeFade, LOW_REACH_M, NEAR_REACH_M, stepShadowBox } from './shadow-box';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
@@ -190,6 +193,7 @@ import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar 
 import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
+import { geometryBytes, StreamCity } from './stream/stream-city';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -262,6 +266,9 @@ export function pickQuality(): Quality {
 
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 
+// Before City compiles any lit material: the sun's shadow fades toward its box's edges.
+installShadowEdgeFade();
+
 export async function createCity(container: HTMLElement, rf: RoutesFile, quality = pickQuality(), options: {
   signal?: AbortSignal;
   progress?: (label: string) => void;
@@ -327,7 +334,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         asset('ground.json').then(r => r.json() as Promise<GroundManifest>),
         asset('ground.i16').then(r => r.arrayBuffer()),
         // The Connector cut site's pipeline patch (road kit 4, ground-patch.ts); optional.
-        readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal),
+        CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
       // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
@@ -1249,13 +1256,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const hemi = new THREE.HemisphereLight('#e4ecf7', '#a48d72', 1.5);
   const sun = new THREE.DirectionalLight('#fff1da', 2.8);
   sun.castShadow = true;
-  // The shadow box follows the camera's target, so shadows stay sharp wherever you look.
-  const SH = low ? 520 : 700;
+  // The shadow box follows the camera's target, so shadows stay sharp wherever you look. Its strength
+  // fades toward its edges, and on High it grows with the orbit (shadow-box.ts).
+  // The drawn box's half-width, m.
+  let reach = stepShadowBox(sun.shadow, 0, 90, low, low ? LOW_REACH_M : NEAR_REACH_M);
   const sc = sun.shadow.camera;
-  sc.left = -SH;
-  sc.right = SH;
-  sc.top = SH;
-  sc.bottom = -SH;
   sc.near = 100;
   sc.far = 4000;
   const shadowSize = typeof perfOverrides.shadow === 'number' ? perfOverrides.shadow : low ? 1024 : 4096;
@@ -1441,6 +1446,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           });
           for (const material of materials) material.dispose();
           restoreMaps();
+          // Streaming unmount (docs/streaming-plan.md §4): the North Line and Main 2 freight end at
+          // the Station's edge again, as before R16 mounted.
+          northLine?.retract();
+          preparedBrookwood?.unmountNorthFreight();
           disposeBuildings();
           seamNormals.reset();
           disposeArea();
@@ -1474,6 +1483,67 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
     }, direction => areaResult(direction, `Could not load the ${direction} section.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
+  }
+  // Streaming (docs/streaming-plan.md), behind ?stream=1 (or =eager, every permitted demotion) until
+  // increment 3. 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
+  // over budget; today's 12 areas are pinned.
+  const streamMode = query.get('stream');
+  const stream = mosaic && square && (streamMode === '1' || streamMode === 'eager') ? new StreamCity({
+    boards: [...Object.entries(square.boardBounds)].filter(([id]) => id === 'downtown' || mosaic.loads(id))
+      .map(([id, bounds]) => ({ id, bounds, floor: id === 'r16' ? 'white' as const : 'far' as const, pinned: id !== 'r16' })),
+    mounted: () => mosaic.areas as ReadonlyMap<string, { group: THREE.Object3D }>,
+    camera,
+    fogFar: () => (scene.fog as THREE.Fog).far,
+    // The shadow box follows the target, ±reach in light space: a square of 1.5 × reach around the
+    // target covers it for every sun azimuth, with a margin for the light's offset.
+    inShadow: r => {
+      const t = controls.target, h = reach * 1.5;
+      return r.maxX >= t.x - h && r.minX <= t.x + h && r.maxZ >= t.z - h && r.minZ <= t.z + h;
+    },
+    needed: id => mosaic.holds(id as never),
+    // Wanted: R16's loading rule (looking north within 5 km), or the orbit target stands on it.
+    wanted: id => {
+      const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
+      if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
+      return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
+    },
+    sceneGeometryMB: () => geometryBytes(scene) / 1048576,
+    unmount: (id, inView) => unmountArea(id, inView),
+    low,
+  }, streamMode === 'eager') : undefined;
+  /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
+  function unmountArea(id: string, inView: boolean) {
+    const area = mosaic?.patches.get(id as never);
+    if (!mosaic || !area) return;
+    // Never a blank square: without this board's white (file missing or old), it stays mounted.
+    if (!placeholder || ![...placeholder.ids].includes(id)) return;
+    const go = () => {
+      if (mosaic.patches.get(id as never) !== area) return;
+      // Called off: the rules no longer permit it from the camera now (it came closer, or the board
+      // became needed or wanted during the dissolve). The white dissolves back out, and the driver
+      // may ask again later.
+      if (stream && !stream.permits(id)) {
+        placeholder?.reveal(id);
+        stream?.cancel(id);
+        return;
+      }
+      const i = scenery.indexOf(area.group);
+      if (i >= 0) scenery.splice(i, 1);
+      try { mosaic.unmount(id as never); }
+      catch (error) { console.warn('City streaming: unmount refused', error); return; }
+      updatePlinth(mosaicBase());
+      extendConnectorTraffic();
+      void extendMidtownArterials([id]);
+      if (squareButton) squareButton.textContent = mosaic.areas.size === mosaic.areaCount
+        ? 'Frame the full board' : `Show full board (${mosaic.areas.size}/${mosaic.areaCount} areas loaded)`;
+      requestPrewarm();
+      nightDirty = true;
+      renderer.shadowMap.needsUpdate = true;
+      perf.phase(`unmount:${id}`);
+    };
+    // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
+    if (inView && placeholder) placeholder.appear(id, go);
+    else { placeholder?.show(id); go(); }
   }
   function approachNorth(x: number, z: number) {
     if (holdAreas) return;
@@ -2057,7 +2127,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // On high, a target more than half the box from the centre (a fast pan when zoomed out)
   // redraws at once, so the shadowed patch never trails the view. Low keeps the gap.
   const SHADOW_GAP_MS = SHADOW_STEP_M ? 250 : 0;
-  const shadowTexel = (2 * SH) / shadowSize;
   const lightX = new THREE.Vector3(), lightY = new THREE.Vector3(), lightZ = new THREE.Vector3();
   const shadowCentre = new THREE.Vector3();
   let shadowDrawnAt = -Infinity;
@@ -2094,6 +2163,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const t = controls.target;
     const orbit = camera.position.distanceTo(t);
     const farAt = farShadowAt(el);
+    const nextReach = stepShadowBox(sun.shadow, orbit, el, low, reach);
+    if (nextReach !== reach) {
+      reach = nextReach;
+      // A resized box redraws at once: the fade's span is already measured against it.
+      shadowLodDirty = true;
+      shadowDrawnAt = -Infinity;
+    }
     // Full strength inside 0.85x, none beyond 1x; casters off once beyond (strength is 0 there).
     sun.shadow.intensity = Number.isFinite(farAt) ? THREE.MathUtils.clamp((farAt - orbit) / (0.15 * farAt), 0, 1) : 1;
     if (perfEnabled) shadowDebug = { orbit: Math.round(orbit), farAt: Math.round(farAt), intensity: sun.shadow.intensity, far: shadowsFar, elev: Math.round(el * 10) / 10 };
@@ -2122,7 +2198,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Capped at a quarter of the shadow box (260 m on low): an uncapped 0.15 x orbit is ~3.2 km at
     // the default view, three times the box, and with the 0.6 hysteresis the target could pan ~1.9 km
     // away from its shadows before the box followed. Far orbits are the far-shadow rule's to handle.
-    const step = low && SHADOW_STEP_M && !perfOverrides.shadowGapOld ? shadowStepM(camera.position.distanceTo(t), SHADOW_STEP_M, 2 * SH) : SHADOW_STEP_M;
+    const step = low && SHADOW_STEP_M && !perfOverrides.shadowGapOld ? shadowStepM(camera.position.distanceTo(t), SHADOW_STEP_M, 2 * reach) : SHADOW_STEP_M;
     const snap = (v: number) => step ? Math.round(v / step) * step : v;
     const sx = snap(t.x), sz = snap(t.z);
     const now = performance.now();
@@ -2131,7 +2207,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // cannot flip the shadow box back and forth.
     const off = (v: number, c: number) => Math.abs(v - c) > step * 0.6;
     const moved = SHADOW_STEP_M ? off(t.x, shadowTarget.x) || off(t.z, shadowTarget.z) : t.distanceToSquared(shadowTarget) > 1;
-    const far = !low && Math.max(Math.abs(t.x - shadowTarget.x), Math.abs(t.z - shadowTarget.z)) > SH / 2;
+    const far = !low && Math.max(Math.abs(t.x - shadowTarget.x), Math.abs(t.z - shadowTarget.z)) > reach / 2;
     const turned = Math.abs(el - shadowElev) > 0.1 || Math.abs(atm.sunAz - shadowAz) > 0.1;
     // The gap applies to sun moves too, so a sped-up clock cannot redraw every frame.
     // Far from the board the centre still follows the target (the light sits over it; a session
@@ -2150,6 +2226,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     lightX.crossVectors(sun.shadow.camera.up, lightZ).normalize();
     lightY.crossVectors(lightZ, lightX);
     shadowCentre.set(lx, 0, lz);
+    const shadowTexel = (2 * reach) / shadowSize;
     const q = (v: number) => Math.round(v / shadowTexel) * shadowTexel - v;
     shadowCentre.addScaledVector(lightX, q(shadowCentre.dot(lightX))).addScaledVector(lightY, q(shadowCentre.dot(lightY)));
     sun.target.position.copy(shadowCentre);
@@ -2276,18 +2353,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     wx.snow += (atm.snow - wx.snow) * ease;
     wx.fog += (atm.fog - wx.fog) * ease;
     const cl = wx.cloud;
-    sun.intensity *= 1 - 0.85 * cl;
-    sun.color.lerp(pal.greySun, cl * 0.6);
-    hemi.color.lerp(pal.greySky, cl * 0.6 * day);
-    hemi.intensity += 0.25 * cl * day;
-    bg.lerp(day > 0.5 ? pal.greyBg : pal.greyBgNight, cl * 0.75);
-    // Dry cloud scatters daylight onto shaded walls and the ground. Keep the sun soft.
-    const dry = 1 - sm(0, 0.4, Math.max(wx.rain, wx.snow));
-    const diffuse = sm(0.55, 1, cl) * dry * (1 - sm(0.35, 0.85, wx.fog)) * day;
-    hemi.color.lerp(pal.overcastSky, diffuse);
-    hemi.groundColor.lerp(pal.overcastGround, diffuse);
-    hemi.intensity += 0.4 * diffuse;
-    bg.lerp(pal.overcastHaze, diffuse);
+    // Cloud dims and greys the clear-sky lights (cloud-veil.ts).
+    const dry = applyCloud({ sun, hemi, bg }, pal, wx, el, day);
     // The rising sun is east of the meridian. Ease from civil dawn into the morning sky.
     const morning = sm(-6, 2, el) * (1 - sm(4, 24, el)) * sm(0, 0.65, Math.sin(az))
       * dry * (1 - 0.75 * cl) * (1 - wx.fog);
@@ -2306,6 +2373,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bg.lerp(pal.eveningHaze, 0.32 * beam);
     bg.lerp(pal.afterglow, 0.48 * twilight * sm(-7, -1, el));
     bg.lerp(pal.snowBg, wx.snow * day * 0.4);
+    // Amber low sun, cool shade, the weather-tinted backdrop and the daylight grade (sky-look.ts).
+    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz);
+    grade.uniforms.uLift.value = gradeLift(el);
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);
@@ -2645,6 +2715,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ink.uniforms.uStrength.value = 0.9;
     if (placeholder) {
       placeholder.update(ts);
+      stream?.tick(ts);
       // Night blue with cream ink after dark; white while the opening's white model holds.
       const dark = whiteModel?.phase === 'white' ? 0 : atm.dark;
       placeholder.setNight(dark);

@@ -4545,3 +4545,118 @@ except the moving traffic matches the old build byte for byte. The performance c
 along because the Ansley entry had no memory limit. Every desktop opener has one now.
 
 ![Ansley opener: before 575 MB | after 419 MB](log/heap-765/ansley-before-after.jpg)
+
+### 2026-11-30 · The first area that leaves
+
+Until today nothing in City ever unloaded. Every area that mounted stayed for the session, so a
+trip up to R16 (the northern Brookwood row) cost memory that never came back. Streaming's first
+real step, behind `?stream=1`, lets R16 go. Once City is over its geometry budget and R16 is
+unwanted (past the fog, or more than 5 km away), it dissolves back to its white study model and
+unmounts.
+
+Unmounting turned out to be mostly undoing things. R16's mount cuts its seam buildings' yards into
+the Brookwood Station's ground, extends the North Line and Main 2 freight north, and opens the
+joins between the two rows. None of that had an undo. The ground was the subtle part: a mount
+holds the Station's ground while it carves, then releases the hold, and after that `revert()` did
+nothing. The fix keeps the pre-cut arrays (CPU only, the GPU copy is freed) until the unmount,
+and refuses to restore them if anything carved the Station since.
+
+Measured in headless dev with R16 mounted, then unmounted:
+
+| | Scene geometry | Heap after GC |
+|---|---|---|
+| Low | 191.5 → 162.1 MB | 238.5 → 222.8 MB |
+| High | 294.0 → 256.9 MB | 277.7 → 262.5 MB |
+
+Two surprises. First, Low at the R16 view was already at 191.5 MB, over its 190 MB ceiling, and
+until now it stayed there for the rest of the visit. Second, heap doesn't follow geometry by one
+ratio: R16 freed 29 MB of geometry but only 16 MB of heap. So the in-session trigger reads
+geometry only, and heap stays with `test:perf`. Three mount and unmount cycles left the geometry
+count flat (527, 529, 529 after each unmount). Heap crept up about 0.8 MB a cycle, which a heap
+snapshot will settle.
+
+![R16 unmounted: white at the north edge](log/streaming/1b-r16-unmounted-white.jpg)
+
+## 2026-11-30: Why a mostly clear morning looked overcast
+
+Sam opened the map on a bright late-November morning reading "50° Mostly clear" and found it grey.
+The report was right: 41% cloud cover, most of it thin high cloud, and the weather model's own
+figure put direct sunlight close to a clear day's. City had taken that 41% off the sun linearly,
+cutting it by a third and greying the sky to match.
+
+Rendering the same view under each condition turned up something worse. Overcast drew brighter than
+mostly clear at noon, and brighter than clear at both golden hours, because full cloud added a
+generous sky fill that outshone the dimmed sun. Sunrise and sunset were lit like night. And the
+cream backdrop, the studio table the model stands on, was the same colour from 10:00 to 15:00.
+
+The surprise was which colour was on screen. City had been tinting its background amber at sunset
+for weeks, and no one had seen it: at City's camera angles the table covers the whole background, so
+only the table's colour counts.
+
+The fix is all constants and uniforms, with no new shader program:
+
+- Cloud takes the sun by the square of the cover in daylight, so 41% reads as a sunny day.
+- Overcast's extra fill follows the sun's height. At Sam's view, noon brightness now runs clear 124,
+  mostly clear 120, overcast 102 (before: 122, 108, 110).
+- Low sun is amber, with a cooler fill over the shaded sides.
+- The table takes the sky's colour: powder blue at a clear noon, soft peach by the horizon, grey under
+  cloud, and a deep blue through blue hour.
+- The grade lifts saturation and mid contrast, in daylight only.
+
+The first try at the table was a saturated blue and a solid orange. It looked right as a corner of a
+close view and wrong from far out, where the table fills the screen and read as a sky. The shipped
+colours sit about halfway back toward the old cream and grey. Because a flat table pixel passes only
+through tone mapping and the grade, a few lines that copy both predicted each new colour on screen to
+the exact value before anything was rendered.
+
+The city itself at blue hour and night is untouched. One view still disobeys the ladder: from the Centennial Park
+opener at noon the camera looks into the sun, sees mostly shaded walls, and overcast stays the
+brightest (86 against 83), though by far less than before (98 against 87).
+
+![Sam's view: today, first proposal, toned down](log/ui/weather-light/toned-sam-pair.jpg)
+
+![The full board, where the table is most of the picture](log/ui/weather-light/toned-board-high.jpg)
+
+## 2026-11-30: The cloud that was a shadow box
+
+Sam circled a dark band running through Midtown in a sunrise render and asked whether it was a cloud.
+It was not: City draws no cloud shadows. It was the sun's shadow map. City casts shadows only inside
+a box 1.4 km wide around the camera's target, and everything outside it is lit as if nothing stood
+between it and the sun. At noon nobody could tell. With the sun 5° up, buildings inside the box throw
+long shadows, the box stretches almost 4 km along the sun's direction, and a camera looking down that
+strip sees its two sides as two lines, with the ground between them 8% darker.
+
+Switching shadows off proved it: the board inside the box brightened from 81 to 93, and outside it
+did not change at all.
+
+The fix is a few lines in three.js's shadow lookup: shadow strength now fades toward every edge of
+the box. On desktops the shadows also reach farther as the camera backs off, from 700 m to 1,500 m
+either side. The reach and the fade move smoothly with zoom while the drawn box changes in 200 m
+steps, so nothing pops. Phones keep the small box and get only the fade. The wider box costs about 60
+more draws each time the shadow map redraws, and none in between.
+
+![Sunrise from Midtown, before: two edges and a darker middle](log/ui/shadow-edge/seam-before.jpg)
+![The same view after](log/ui/shadow-edge/seam-after.jpg)
+
+### 2026-11-30 · The first strip south of I-20, as data
+
+City stops at z 1100, in the middle of the I-20 interchange. The first row south of it,
+`summerhill-north` (2.8 km by 400 m), is now staged: 561 by 81 terrain nodes, 448 buildings, 742
+road and path runs and 1,022 tree crowns, about 150 KB as the host would send it. Nothing draws it
+yet. Its terrain matches today's south band at all 561 seam nodes, all 65 road and walk ends at the
+seam meet, and City's headless builder makes it in 6.2 MB of geometry on Low and 10.8 on High.
+
+The surprise was height. OpenStreetMap gives a height or level count for 12 of the 448 buildings.
+Overture has an estimate for most of the rest, from two sources that err in opposite directions on
+a check against the 2018 lidar: Microsoft's imagery model reads a median 1.7 m under the lidar roof
+returns, while the lidar-derived figures run high where trees overhang, putting a 157 m² house at
+25 m. So estimates are marked inferred, and 23 that were taller than 14 m on a footprint under
+300 m², or shorter than a storey, are dropped. Review caught a second trap: 17 buildings straddle
+the seam, where the published half has no height, so an estimate on the new half would have given
+one building two roofs. Both halves keep City's default.
+
+Adding a board can also move the old ones: the tree bake measures clearances across every board
+it is given. The row is baked on its own, shown just the 14 m strip of south band across the seam.
+Today's staged boards came out byte for byte as before, with identical road-lint counts.
+
+![Plan of the staged row: bridge runs in orange, estimated heights in blue](log/row1-data/plan.png)

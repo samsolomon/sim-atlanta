@@ -1,0 +1,206 @@
+{
+ "row": "summerhill-north",
+ "bounds": {
+  "minX": -1000.0,
+  "maxX": 1800.0,
+  "minZ": 1100.0,
+  "maxZ": 1500.0
+ },
+ "north": "south-band",
+ "osm": {
+  "file": "source/summerhill-north.json.gz",
+  "sha256": "311e7405945caaa9b6d02775a52b0366e83ce2e31ab2cfc1a653157ab0c36b9d",
+  "jsonSha256": "61c1b659c93cbb1fdb3cc307d2f918027d8988c664ceb47dbc63832687924f2a",
+  "bbox": "-84.402795,33.740095,-84.371752,33.744322"
+ },
+ "overture": {
+  "file": "overture/summerhill-north.json.gz",
+  "release": "2026-11-18.0",
+  "sha256": "f4ceccc13a6208436823fd1498a5783745cc1b49f322b96651142084f12a8986",
+  "joined": {
+   "microsoft-ml": 210,
+   "usgs-lidar": 182
+  },
+  "dropped": [
+   [
+    "osm:way:271020210",
+    19.3,
+    "usgs-lidar",
+    194
+   ],
+   [
+    "osm:way:271020597",
+    25.3,
+    "usgs-lidar",
+    157
+   ],
+   [
+    "osm:way:271020646",
+    16.8,
+    "usgs-lidar",
+    248
+   ],
+   [
+    "osm:way:271020665",
+    21.3,
+    "usgs-lidar",
+    242
+   ],
+   [
+    "osm:way:271020682",
+    15.7,
+    "usgs-lidar",
+    123
+   ],
+   [
+    "osm:way:271020700",
+    20.0,
+    "usgs-lidar",
+    214
+   ],
+   [
+    "osm:way:271020724",
+    22.4,
+    "usgs-lidar",
+    251
+   ],
+   [
+    "osm:way:271020771",
+    18.4,
+    "usgs-lidar",
+    204
+   ],
+   [
+    "osm:way:271020919",
+    19.3,
+    "usgs-lidar",
+    113
+   ],
+   [
+    "osm:way:271021233",
+    23.1,
+    "usgs-lidar",
+    51
+   ],
+   [
+    "osm:way:271021486",
+    19.5,
+    "usgs-lidar",
+    55
+   ],
+   [
+    "osm:way:271021570",
+    19.7,
+    "usgs-lidar",
+    213
+   ],
+   [
+    "osm:way:271165513",
+    2.4,
+    "microsoft-ml",
+    185
+   ],
+   [
+    "osm:way:271165564",
+    2.2,
+    "usgs-lidar",
+    183
+   ],
+   [
+    "osm:way:271165582",
+    19.8,
+    "usgs-lidar",
+    156
+   ],
+   [
+    "osm:way:271165591",
+    21.2,
+    "usgs-lidar",
+    100
+   ],
+   [
+    "osm:way:271165647",
+    24.1,
+    "usgs-lidar",
+    152
+   ],
+   [
+    "osm:way:271165662",
+    20.2,
+    "usgs-lidar",
+    185
+   ],
+   [
+    "osm:way:271165663",
+    20.4,
+    "usgs-lidar",
+    168
+   ],
+   [
+    "osm:way:271165666",
+    16.5,
+    "usgs-lidar",
+    131
+   ],
+   [
+    "osm:way:271165675",
+    20.0,
+    "usgs-lidar",
+    111
+   ],
+   [
+    "osm:way:536777369",
+    16.9,
+    "usgs-lidar",
+    142
+   ],
+   [
+    "osm:way:854342416",
+    2.2,
+    "microsoft-ml",
+    237
+   ]
+  ],
+  "acrossNorthSeam": [
+   "osm:way:1056284749",
+   "osm:way:271020389",
+   "osm:way:271020399",
+   "osm:way:271020403",
+   "osm:way:271020406",
+   "osm:way:271020412",
+   "osm:way:271020428",
+   "osm:way:271020430",
+   "osm:way:271020458",
+   "osm:way:271021197",
+   "osm:way:271021199",
+   "osm:way:271021540",
+   "osm:way:271021625",
+   "osm:way:271021635",
+   "osm:way:271022486",
+   "osm:way:271165630",
+   "osm:way:271168933"
+  ],
+  "footprintsNotUsed": 28
+ },
+ "excluded": {
+  "osm:way:271021207": "Lemuel P. Grant Mansion crosses z 1500 by 3.4 m; it comes with row 2 (Sam, 2026-11-29)"
+ },
+ "counts": {
+  "buildings": 448,
+  "heights": {
+   "osmHeight": 1,
+   "osmLevelsOnly": 11,
+   "inferred": 392,
+   "cityDefault": 44
+  },
+  "roads": 742,
+  "bridgeRuns": 29,
+  "tunnelRuns": 0,
+  "ground": 31
+ },
+ "outputs": {
+  "ground.json": "bb23221819fb828865750adb3ab550f46ee94e7debf7456224a7c873dfab5c33",
+  "ground.i16": "abcf89544cbf3fd9c9e73233a4673f9539f61af9a610607e9b3fa482f1433c8c",
+  "context.json": "04e5a71f02063f73d356ffe2046fd49f161bdf79eb6070b2f4dfd0cfe9a0361c"
+ }
+}

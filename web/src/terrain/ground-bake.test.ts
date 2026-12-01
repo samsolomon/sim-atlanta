@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { groundBakeCode } from '../../ground-bake-code';
+import { groundBakeCode, ROOTS } from '../../ground-bake-code';
 import * as THREE from 'three';
 import { afterEach, expect, it } from 'vitest';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -101,6 +101,19 @@ it('the code fingerprint changes when any source on the bake path is edited', ()
     expect(groundBakeCode(roots, dir)).toBe(before);
     writeFileSync(join(dir, 'web/src/terrain/surface-build.ts'), 'export const merge = 0.25;');
     expect(groundBakeCode(roots, dir)).not.toBe(before);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it('fingerprints the corridor\'s ways: a ways.json-only change makes a staged bake stale', () => {
+  const ways = 'pipeline/prototypes/connector-footprint/ways.json';
+  expect(ROOTS).toContain(ways);
+  const dir = mkdtempSync(join(tmpdir(), 'bake-code-ways-'));
+  try {
+    mkdirSync(join(dir, 'pipeline/prototypes/connector-footprint'), { recursive: true });
+    writeFileSync(join(dir, ways), '{"1":{"lanes":1}}');
+    const before = groundBakeCode([ways], dir);
+    writeFileSync(join(dir, ways), '{"1":{"lanes":2}}');
+    expect(groundBakeCode([ways], dir)).not.toBe(before);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

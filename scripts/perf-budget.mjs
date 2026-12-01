@@ -38,8 +38,12 @@ if (!up || exited) { server.kill(); rmSync(tmp, { recursive: true, force: true }
 let failed = false;
 let retries = 0;
 const inReserve = [];
+// Each entry's summary, for entries judged against another (`frees`).
+const results = {};
 try {
-  for (const [tier, b] of Object.entries(budget).filter(([k]) => !k.startsWith('_'))) {
+  // PERF_ONLY=low-r16-stay,low-r16-visit runs just those entries (a measurement, not the budget check).
+  const only = process.env.PERF_ONLY?.split(',');
+  for (const [tier, b] of Object.entries(budget).filter(([k]) => !k.startsWith('_') && (!only || only.includes(k)))) {
     const json = join(tmp, `${tier}.json`);
     // An entry may name its tier and clock (high-night is the high tier at 22:00).
     // An entry may also name a camera motion and a CPU throttle (the moving long-task checks).
@@ -67,6 +71,22 @@ try {
     const areas = b.areas ?? 12;
     if (s.areas < areas) { console.error(`${tier}: only ${s.areas} of ${areas} areas mounted; check the staged data`); failed = true; continue; }
     if (b.r16InSample && s.r16BuiltInSample !== true) { console.error(`${tier}: R16 did not finish mounting inside the sample, so its long tasks were not measured`); failed = true; continue; }
+    // Streaming's growth check: R16 must mount and then unmount inside the sample, or the memory
+    // figures below say nothing about unloading.
+    if (b.unmounts && !b.unmounts.every(id => s.unmounts?.includes(id))) { console.error(`${tier}: expected unmounts ${b.unmounts.join(', ')}; got ${JSON.stringify(s.unmounts ?? null)}`); failed = true; continue; }
+    results[tier] = s;
+    // Unloading must give memory back: end at least `frees` below the paired run that keeps it.
+    if (b.frees) {
+      const pair = results[b.frees.vs];
+      if (!pair) { console.error(`${tier}: ${b.frees.vs} must run first (and pass its own checks)`); failed = true; continue; }
+      for (const k of ['geometryMB', 'heapAfterGcMB']) {
+        if (b.frees[k] === undefined) continue;
+        const freed = (pair[k] ?? NaN) - (s[k] ?? NaN);
+        const ok = freed >= b.frees[k];
+        console.log(`${tier}: ${k} ${s[k]} vs ${b.frees.vs} ${pair[k]}: freed ${Number.isFinite(freed) ? freed.toFixed(1) : 'n/a'} (needs ${b.frees[k]})${ok ? '' : '  FAIL'}`);
+        if (!ok) failed = true;
+      }
+    }
     console.log(`\n${tier.toUpperCase()}            measured     ceiling      target`);
     const keys = [...new Set([...Object.keys(b.ceiling), ...Object.keys(b.target).filter(k => k in s)])];
     for (const k of keys) {

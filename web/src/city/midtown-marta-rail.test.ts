@@ -226,3 +226,28 @@ it('gives the ghost tunnel its mouth height on the original tracks, also once th
   // `height` now takes the joined lines; the mouth still answers on the originals, unchanged.
   expect(lines.map((l) => y(l, 1))).toEqual(before);
 });
+
+it('retracts to the station-only line when R16 unmounts (streaming)', () => {
+  const area = new Group(),
+    cars = new Group();
+  const line = tracks[1];
+  const coords = line.pts.flatMap((p) => sceneToLonLat(origin, ...p));
+  const rf = {
+    paths: [{ id: 'test', coords, cum: [...line.cum], routeId: 'marta:route:RED' }],
+    routes: [{ id: 'marta:route:RED', color: '#d1282f' }],
+  } as unknown as RoutesFile;
+  const north = createNorthLine({ group: area, groundAt: () => -8.13 }, rf, origin, cars)!;
+  const bounds = { ...north.bounds! };
+  const { lines, y } = north.mouth;
+  const before = lines.map((l) => y(l, 1));
+  const rails = new BoxGeometry();
+  rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
+  north.extend(new MeshClass(rails, new MeshBasicMaterial()));
+  expect(north.bounds!.minZ, 'extend reaches north').toBeLessThan(bounds.minZ);
+  north.retract();
+  expect(north.bounds).toEqual(bounds);
+  expect(lines.map((l) => y(l, 1))).toEqual(before);
+  // Extending again after a retract works as the first time did (R16 visited twice).
+  north.extend(new MeshClass(rails, new MeshBasicMaterial()));
+  expect(north.bounds!.minZ).toBeLessThan(bounds.minZ);
+});
