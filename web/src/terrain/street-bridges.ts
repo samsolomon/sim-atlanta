@@ -329,12 +329,15 @@ export function drawStreetBridges(
         }
         strip(a[6], a[7], b[6], b[7], pavement, PAL.asphalt, streets);
         strip(a[7], a[8], b[7], b[8], pavement, PAL.asphalt, streets);
-        strip(0, a[6], 0, b[6], dropped[0] ? pavement : sidewalk, dropped[0] ? PAL.asphalt : PAL.sidewalk, walks[0]);
-        strip(a[8], 1, b[8], 1, dropped[1] ? pavement : sidewalk, dropped[1] ? PAL.asphalt : PAL.sidewalk, walks[1]);
-        if (!dropped[0]) wall(a[6], b[6], pavement, sidewalk, PAL.concrete);
-        if (!dropped[1]) wall(a[8], b[8], pavement, sidewalk, PAL.concrete);
         const da = 0.12 / distance(position(a, 0), position(a, 1)),
           db = 0.12 / distance(position(b, 0), position(b, 1));
+        // Where a lowered band still has its parapet, it stops at the parapet's inner face: its edge
+        // on the outer face showed as dark dots along the wall.
+        const under = [0, 1].map((side) => dropped[side] && !open[side] ? 2.2 : 0);
+        strip(under[0] * da, a[6], under[0] * db, b[6], dropped[0] ? pavement : sidewalk, dropped[0] ? PAL.asphalt : PAL.sidewalk, walks[0]);
+        strip(a[8], 1 - under[1] * da, b[8], 1 - under[1] * db, dropped[1] ? pavement : sidewalk, dropped[1] ? PAL.asphalt : PAL.sidewalk, walks[1]);
+        if (!dropped[0]) wall(a[6], b[6], pavement, sidewalk, PAL.concrete);
+        if (!dropped[1]) wall(a[8], b[8], pavement, sidewalk, PAL.concrete);
         strip(a[7] - da, a[7] + da, b[7] - db, b[7] + db, pavement + 0.016, PAL.lineYellow);
         for (const side of [0, 1]) {
           const sign = side ? -1 : 1;
