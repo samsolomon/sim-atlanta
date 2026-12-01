@@ -72,11 +72,12 @@ function area(ring: P2[]) {
   return Math.abs(a) / 2;
 }
 
-/** A footprint smaller than this is never planned as a house: it stands as a generic box. */
-const MIN_HOUSE_M2 = 25;
-/** Whether a house-class footprint is too small to be roofed as a house. */
-export const houseSliver = (b: VBuilding) =>
-  (b.cls === 'house' || b.cls === 'detached') && area(b.rings[0]) < MIN_HOUSE_M2;
+/** A footprint smaller than this, or with a half-width under MIN_HOUSE_HALF_M, is never planned
+ * as a house: it stands as a generic box. */
+const MIN_HOUSE_M2 = 25, MIN_HOUSE_HALF_M = 2;
+/** Whether a house-class footprint is too small or too narrow to be roofed as a house. */
+export const houseSliver = (b: VBuilding) => (b.cls === 'house' || b.cls === 'detached') &&
+  (area(b.rings[0]) < MIN_HOUSE_M2 || (oriented(b.rings[0])?.half ?? 0) < MIN_HOUSE_HALF_M);
 
 /** Minimum-area oriented rectangle from the footprint's edge directions. */
 function oriented(ring: P2[]) {
@@ -140,7 +141,7 @@ function plan(b: VBuilding, street: (x: number, z: number) => number, quality: '
   if (size > 1000 || (size > 450 && b.name)) return null;
   if (!specificHouse && !generalResidential && size > 450) return null;
   const box = oriented(ring);
-  if (!box || box.half < 2) return null;
+  if (!box || box.half < MIN_HOUSE_HALF_M) return null;
   const [shapeTag, material] = tags[b.id] ?? [null, null, null];
   const r = rng(hashStr(b.id));
   const fill = size / (4 * box.long * box.half), aspect = box.long / box.half;

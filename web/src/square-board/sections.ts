@@ -233,8 +233,8 @@ async function readBake(path: string, id: string, quality: TerrainQuality, grid:
 /**
  * A building the seam clips in two reads as one. The south row's half takes the mounted half's floor,
  * because a footing fitted to each half alone steps the roof (3 m on osm:way:271168933). A house's
- * sliver too small to roof is left out when the mounted half is roofed: it would stand as a flat 8 m
- * box against the pitched roof. The mounted half is already on screen, so it never changes.
+ * sliver too small or narrow to roof is left out when the mounted half can be roofed: it would stand
+ * as a flat 8 m box against the pitched roof. The mounted half is already on screen, so it never changes.
  */
 export function seamBuildings<T extends TerrainCity>(city: T, parent: TrafficArea): T {
   const published = new Map(parent.connectorBoard.city.buildings.map(b => [b.id.split('/')[0], b]));
