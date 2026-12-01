@@ -59,7 +59,7 @@ function fnv() {
 export function yieldPrint(yields: readonly import('./surface-build').GroundYield[]) {
   const h = fnv();
   for (const y of yields) {
-    h.add((y.grade ? 1 : 0) + (y.conformEdges ? 2 : 0));
+    h.add((y.grade ? 1 : 0) + (y.conformEdges ? 2 : 0) + (y.crisp ? 4 : 0));
     let cx = 0, cz = 0;
     for (const [x, z] of y.ring) { h.add(x); h.add(z); cx += x / y.ring.length; cz += z / y.ring.length; }
     for (const [x, z] of [...y.ring, [cx, cz] as const]) { let v: number; try { v = y.floor(x, z, 0); } catch { v = -1e300; } h.add(v); }

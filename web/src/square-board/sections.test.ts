@@ -139,8 +139,12 @@ it.each(['high', 'low'] as const)('preserves all exterior and internal seam node
       const b = bounds[id];
       boardArea += (b.maxX - b.minX) * (b.maxZ - b.minZ);
       for (const [i, edge] of joins(id).entries()) {
+        // The north band's far edge is exterior. The south band's edge to row 1 is no join without south rows.
         const exterior = id === 'north-band' && 'z' in edge && edge.z === -1700;
-        expect(area.board.getObjectByName(i ? 'joining edge ' + i : 'joining edge')?.visible).toBe(exterior);
+        const wall = id === 'south-band' && 'z' in edge && edge.z === 1100 ? undefined : exterior;
+        expect(area.board.getObjectByName(i ? 'joining edge ' + i : 'joining edge')?.visible).toBe(wall);
+        // Without a join there, Low keeps its coarse ground along that edge (today's board).
+        if (wall === undefined) continue;
         const vertical = 'x' in edge;
         for (let v = vertical ? edge.minZ : edge.minX; v <= (vertical ? edge.maxZ : edge.maxX); v += 2.5) {
           const x = vertical ? edge.x : v, z = vertical ? v : edge.z;

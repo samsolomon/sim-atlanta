@@ -2,6 +2,62 @@
 
 Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordinator: the Air city-view Claude. Worktree: `road-kit-bridges`. This replaces `studio-connector-repairs.md` for the road kit.
 
+
+## CURRENT STATE (2026-12-01, road-kit on Sonnet)
+
+Read this section first. The 22:20 section below is the one this session started from.
+
+- **#784** merged (release 26). The coordinator agreed the mitre widen is a later PR with a still per node.
+- **Row 1 B** is on `samsolomon/i20-row1-decks`, stacked on streaming's #786 (`e157939df`). Retarget the PR to main after #786 merges.
+  - Fulton's three ramp mouths (`rampMouthCuts`, `?nomouth` in dev); 39160321's span; Capitol's 3 + 3 lanes and approach taper; Cherokee's south-east landing; 38964506 across z 1100 (`STEEP_SEAMS`: one grade, one plane within 10 m of the node), which is also the coordinator's "jog" at cam 41.8,1100; #784's lint exception.
+- **Checks** (before = #786's head): road lint on today's boards passes both tiers, only south-band moves (open edge 161 to 156 m). Row 1 lint: open edge 121 to 106 m, stacked walk 90 to 0 m², stacked road 331 to 455 m² (ramps now 4 cm under Fulton, as planned, plus the seam row). Ground audit (High; the Low tier hangs headless): no named layer changes. 53-camera compare: Capitol and the seam, and single aliasing pixels elsewhere (at most 0.011%). 13 close stills and 74 stills in `docs/log/ui/road-kit/i20-row1/b/`.
+- **Not done / open:**
+  - **Row 1 is not at zero on the lint**, before or after. **Gores are unpainted** (12 missing on row 1 both sides): the gores and tapers step is still to build.
+  - Perf A/B done (2026-12-01, `be906546a` against `e157939df`): `test:perf` passes both sides, today's boards unchanged in geometry (±0.1 MB), calls, programs and textures; low-r16 longest task 363 to 394 ms (one run each, ceiling 500). Row 1 mounted at Low, three runs each: geometry 159.1 to 159.4 MB, +1,370 triangles, calls, programs, textures and ready unchanged.
+  - Codex: a third round (coordinator's) covered the seam rework, mouth cleanups, lint exception and narrowed drop: three findings, all fixed in `be906546a`; that fix commit itself is unreviewed.
+  - Row 1 lint, ground audit and the 74 sheets ran before the last three mouth-only changes (band edge, narrower drop, per-edge faces); the narrowed drop has its own stills.
+  - A 0.3 m kink in the upper edge of 38964506 at the seam; a thin deck-edge line across each mouth close in.
+  - At-grade I-20 at the seam: untouched; streaming's 8 m blend reads as a smear close in.
+- **Coordinator, 2026-12-01:** merge #789 behind `?stream=1` after #786, then build gores and tapers; before the merge request, a perf A/B and one more Codex round. Fulton's sidewalk drop is narrowed to the slab plus a 1.5 m kerb return (done; it was the 24 m mapped crossing). Today's board changes accepted. On today's board 38964506's south-band half now ends in a long point along z 1100.
+- Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
+- Lock-window scripts live in this session's scratchpad `tools/` (`winA/B2/C.sh`, `road-lint-row1.mjs`, `ground-audit-row1.mjs`); camera lists in `docs/log/ui/road-kit/i20-row1/cameras/`.
+
+## CURRENT STATE: handoff to the next session (2026-11-30, 22:20 EST)
+
+Read this section first. Older sections below are history. The coordinator relaunches this worktree on Sonnet.
+
+**In flight**
+1. **PR #784, Spring Techwood joints** (release 26). Branch `samsolomon/spring-techwood-joints`, worktree at the scratch path `.../scratchpad/jointwt`; recreate it with `git worktree add` if it is gone.
+   - Has: mitred deck ends at `MITRE_NODES`, a 3 m tie row for the lower bridge, and no block under the band's south end.
+   - When CI is green: send the merge go to **merge-batches**, not the coordinator, and don't `gh pr merge` yourself. Include the head, CI, `pnpm build` and the Deploy line (`pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy).
+   - Then send the coordinator `mitre-candidates.tsv` (30 City-wide joints) as the proposal to widen `MITRE_NODES`.
+2. **Row 1 B** (I-20/Connector south of z 1100). PR #783 (survey data) is merged. The remaining work goes on a fresh branch off main, rendered on top of streaming's `samsolomon/streaming-4-row1-mount` (now fad8460c3, the seam colour fix). Row 1 shows only under `?stream=1&dev`, and B merges after streaming's PR. In order:
+   1. **Fulton's three ramp mouths** (x -59 from the north; x 41 from north and south). Fulton's sidewalk band and parapet cross each mouth, and each ramp's slab, parapets and lines run into Fulton's roadway. Still: `docs/log/ui/road-kit/i20-row1/fulton-ramp-mouth-west-close.jpg`.
+      - Plan, approved:
+        - (a) drop Fulton's band to road level and open its parapet across each ramp slab's width, at the mapped crossings (x 34–58, -72 to -50);
+        - (b) keep each ramp's slab so cars keep their tread, but sink it under Fulton's pavement (+0.12; bands +0.27), open its parapets and drop its lines inside the outline (the street-merge `onMate`/`mateLift` pattern in transport.ts).
+      - Gate on height (within ~1.5 m of the deck), not plan position: the ramps 11 m below also end inside Fulton's outline.
+      - List the runs the gate matches on every board first; any hit on today's boards is a visible change.
+      - Street-bridge decks are drawn in `street-bridges.ts` `drawStreetBridges` (rows 0–8: edge xyz, curb, centre, curb).
+   2. **Ramp 437099818 ends 8 m in the air** at 44.10,1283.28: its continuation 39160321 has no measured profile (Codex). Add 39160321 to `ramp-decks.py` STEPS `row1` (it is in `ramp-register.json`), regenerate, and check the landing.
+   3. **Capitol Avenue lane markings:** paint lanes from OSM's lanes tag (1451206620: 6 lanes, 3+3, turn lanes), plus the approach transition. The width is real (lidar, accepted).
+   4. Cherokee's SE corner at 150 m: a possible zero-length landing quad (outward() fallback in street-bridge-survey.py).
+   5. A possible tread gap on 38964506 at the seam (41.8,1100): verify with `&dev&mindist=20&cam=41.8,1100,0,60,100`.
+   6. Check the at-grade I-20 lanes at the z 1100 seam in the stills (streaming now fades them over 8 m).
+   7. Then gores and tapers at the 8 diverges and 6 merges, lint, the ground audit and a perf A/B.
+   8. Stills: Sam's three spots at 150 and 396 m, day and night, before (mount only) and after; Sam's view `400,1300,0,55,1200`.
+   - Deploy: data:grade + data:bake + rebuild + redeploy.
+
+**Parked (Sam decides):** grade decks (`samsolomon/ramp-grade-decks`) and the cut sites (`samsolomon/cut-sites-fix`) wait on the ink-seam root fix.
+
+**Gotchas**
+- **Studio lock:** take `~/Developer/perf.lock` (mkdir) for lint, captures, builds and bakes, with trap-release. Never pkill by pattern; kill only your own PIDs.
+- **Lint:** main's Low-tier lint can hang ("1/13 areas loaded"). Wrap each step in `timeout`.
+- **Python:** `studio-connector-repairs` is gone. Use `../gulch-undercroft/.venv/bin/python` (numpy, laspy) for the surveys; the lidar cache is in this worktree's `data/raw/ept`.
+- **Joint checks:** a joint check over transport runs misses ways drawn as board roads (both the 44,1283 step and the 271,-1568 landing were found that way). Sample the ground too.
+- **Reviews:** Grok (opencode) is out of credits. Use Codex: `REVIEW_CODEX_MODEL=gpt-6.2-sol REVIEW_CODEX_EFFORT=medium pnpm review --reviewer codex --base origin/main`.
+- **Rendering row 1:** use a stacked worktree, your branch merged with origin/samsolomon/streaming-4-row1-mount, with symlinked node_modules and web/public/data. Scratch tools that existed: fixcap.mjs (one Chrome, cams from md), compose.mjs (before/after composites), and frames-all.mjs at `~/Developer/releases/sim-atlanta-release-acf8d078-evidence/scripts/`.
+
 ## Step 1: road kit part 1, PR #710 (ready, waiting for the coordinator's go)
 
 - **Branch:** `samsolomon/road-kit-1-overlaps`, rebased on main 1bb33244. The lint and `test:perf` A/B ran on main 2dd5711e. The 34 commits between are buildings, ghosts and UI, with no road, terrain or data change.
@@ -207,3 +263,11 @@ Release 24's gate found section build work up at 6x CPU (Low, full board): south
 **Parked:**
 - The grade decks (`samsolomon/ramp-grade-decks`) wait on Sam's call on the ink-seam root fix.
 - The cut-site fix (`samsolomon/cut-sites-fix`) is parked.
+## Spring Techwood joints (release 26, 2026-11-30)
+
+- Branch `samsolomon/spring-techwood-joints`. Owner: road-kit-bridges.
+- Mitred deck ends at `MITRE_NODES` (transport.ts `deckMitres`). The straightest pair at each node shares one end section; a branch end keeps its square end. Dev A/B: `?nomitre`.
+- The lower bridge's tie row (connector-ground `tie`). No abutment block where a ribbon band runs to its deck's end and that deck joins another deck.
+- Stills: `docs/log/ui/road-kit/spring-techwood-joints/`.
+- Widen proposal (coordinator): `mitre-candidates.tsv` lists 30 joints City-wide with a 2–39° turn. Excluded: downtown, king and auburn; ribbon decks ignore the mitre.
+- Next: the same joint primitive at Fulton's three ramp mouths in row 1 B (branch `samsolomon/i20-row1-decks` follow-up).

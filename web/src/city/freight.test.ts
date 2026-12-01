@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { CityFreight, DOWNTOWN_ENTRY_MS, DOWNTOWN_SLOT_MS } from './freight';
+import { passageSummary } from './freight-consist';
+import { CityGhosts, GHOST, GHOST_SCALE } from './ghosts';
 import { FREIGHT_LENGTH } from '../vignette/freight-stock';
 import { FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
 import { BOX_40_SCALE } from '../vignette/intermodal';
@@ -195,4 +197,169 @@ it('builds locomotives with their lamps and lights only the lead’s at night', 
   } finally {
     freight.dispose();
   }
+});
+
+it('ghosts the units under a cover in rust, on a line meeting both drawn ends, clipped where astride a mouth', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0), point(100)], [point(350), point(400)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  // The covered run's bed is 0; the drawn tread rises 0.02 per metre: the end blend carries it across.
+  freight.setCovered([{ pts: [[100, 0], [350, 0]], freightS: [100, 350], bedAt: () => 0 }]);
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(freight.ghostCars).toBeGreaterThan(3);
+  const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
+  expect(b.n).toBe(freight.ghostCars);
+  // Alternate cars alternate codes (24, 25): the ink outlines each break between cars.
+  const codes = Array.from({ length: b.n }, (_, i) => Math.round((b.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE));
+  expect(new Set(codes)).toEqual(new Set([GHOST.freight, GHOST.freightAlt]));
+  const clips = b.mesh.geometry.getAttribute('aGhostClip').array as Float32Array;
+  let clipped = 0;
+  for (let i = 0; i < b.n; i++) {
+    const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    expect(p.y).toBeCloseTo(p.x * 0.02, 2);
+    expect(Math.abs(p.z)).toBeLessThan(0.01);
+    if (clips[4 * i + 3] !== 1 || clips[4 * i] !== 0) {
+      clipped++;
+      // It keeps the covered side of the 100 m mouth, not the drawn side.
+      const keep = (x: number) => clips[4 * i] * x + clips[4 * i + 1] * x * 0.02 + clips[4 * i + 3];
+      expect(keep(105)).toBeGreaterThan(0);
+      expect(keep(95)).toBeLessThan(0);
+    }
+  }
+  // Only the car astride the 100 m mouth is clipped (the head at 250 m hasn't reached 350 m).
+  expect(clipped).toBe(1);
+  // The cover's whole track, portal to portal, as dashes in the route track batch (code 28, above the
+  // cars' so a car wins over the track beneath it), every 10 m along the gap on the tread.
+  const t = ghosts.track(edges);
+  expect(t.n).toBe(25);
+  expect(GHOST.freightTrack).toBeGreaterThan(Math.max(GHOST.freight, GHOST.freightAlt));
+  for (let i = 0; i < t.n; i++) {
+    expect(Math.round((t.mesh.geometry.getAttribute('aGhost').array[i] as number) * GHOST_SCALE)).toBe(GHOST.freightTrack);
+    const m = new THREE.Matrix4(); t.mesh.getMatrixAt(i, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    expect(p.x).toBeGreaterThan(100); expect(p.x).toBeLessThan(350);
+    expect(p.y).toBeCloseTo(p.x * 0.02, 2);
+  }
+  // No ghosts without a CityGhosts.
+  freight.ghosts = null;
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(freight.ghostCars).toBe(0);
+  freight.dispose();
+});
+
+it('ghosts follow the covered track where it bows, not the chord between its mouths; dashes stay inside', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  // The covered run bows 30 m to the side between the mouths (chainage 100 to 350 along it).
+  const bow: [number, number][] = Array.from({ length: 26 }, (_, i) => [100 + 10 * i, 30 * Math.sin(Math.PI * i / 25)]);
+  freight.setCovered([{ pts: bow, freightS: [100, 350], bedAt: () => 0 }]);
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
+  const zs = Array.from({ length: b.n }, (_, i) => { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m).z; });
+  expect(Math.max(...zs)).toBeGreaterThan(15);
+  // A gap 100-136 m with the head at 110 m: the last whole dash ends by 136 m.
+  const short = new CityFreight([[point(0, 0), point(100, 0)], [point(136, 0), point(400, 0)]], edges);
+  short.ghosts = ghosts;
+  ghosts.begin(); short.update(at(110)); ghosts.end();
+  const t = ghosts.track(edges);
+  expect(t.n).toBeGreaterThan(0);
+  for (let i = 0; i < t.n; i++) {
+    const m = new THREE.Matrix4(); t.mesh.getMatrixAt(i, m);
+    expect(new THREE.Vector3().setFromMatrixPosition(m).x + 5.5 / 2).toBeLessThanOrEqual(136.01);
+  }
+  freight.dispose(); short.dispose();
+});
+
+it('carries the covered path through a gap that reaches past its run’s mouths, with no jump', () => {
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(354, 0), point(400, 0)]], []);
+  // The drawn track stops 2 m short of each mouth, as City's does at some portals. The covered run bows
+  // 30 m to the side, so a straight chord across the gap would show.
+  const bow: [number, number][] = Array.from({ length: 26 }, (_, i) => [102 + 10 * i, 30 * Math.sin(Math.PI * i / 25)]);
+  freight.setCovered([{ pts: bow, freightS: [102, 352], bedAt: () => 0 }]);
+  const treadAt = (freight as unknown as { treadAt(s: number, t: THREE.Vector3): boolean }).treadAt.bind(freight);
+  const p = new THREE.Vector3(), path: THREE.Vector3[] = [];
+  for (let s = 99; s <= 355; s += 0.5) { expect(treadAt(s, p)).toBe(true); path.push(p.clone()); }
+  const steps = path.slice(1).map((q, i) => q.distanceTo(path[i]));
+  expect(Math.min(...steps)).toBeGreaterThan(0.4);
+  expect(Math.max(...steps)).toBeLessThan(0.7);
+  expect(Math.max(...path.map(q => q.z))).toBeGreaterThan(25);
+  freight.dispose();
+});
+
+it('shows no ghost at all where City has no covered span, however the drawn track breaks', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  freight.setCovered([]);
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(freight.ghostCars).toBe(0);
+  expect(ghosts.track(edges).n).toBe(0);
+  freight.dispose();
+});
+
+it('shows every cover’s track while selected, wherever the train is, and none when unselected', () => {
+  const edges: THREE.Plane[] = [];
+  // Two covers, 100-350 m and 1000-1100 m: 25 and 10 dashes.
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(1000, 0)], [point(1100, 0), point(1200, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  // The lead at 20 m: no car is under either cover yet.
+  ghosts.begin(); freight.update(at(20)); ghosts.end();
+  expect(freight.ghostCars).toBe(0);
+  expect(ghosts.track(edges).n).toBe(35);
+  // The next frame holds the same dashes (cached), not a second copy.
+  ghosts.begin(); freight.update(at(21)); ghosts.end();
+  expect(ghosts.track(edges).n).toBe(35);
+  freight.ghosts = null;
+  ghosts.begin(); freight.update(at(250)); ghosts.end();
+  expect(ghosts.track(edges).n).toBe(0);
+  expect(ghosts.count).toBe(0);
+  freight.dispose();
+});
+
+it('describes the passage and finds its lead under a cover, from its own clock', () => {
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(350, 0), point(400, 0)]], []);
+  const d = freight.describe(at(200))!;
+  expect(d.consist).toBe(passageSummary(freight.passage(0)));
+  expect(d.lead).toBe(freight.passage(0).units[0].kind);
+  // Every unit past the end of the mapped track (400 m): there is no passage to describe.
+  const trainM = freight.passage(0).units.reduce((a, u) => a + FREIGHT_LENGTH[u.kind] + 1, 0);
+  expect(freight.describe(at(400 + trainM - 20))).not.toBeNull();
+  expect(freight.describe(at(400 + trainM + 5))).toBeNull();
+  // A cover longer than any passage (100-2000 m). While wholly inside, the aim starts on the tail just
+  // gone in, ends on the lead about to come out, and slides between them: it never snaps from one to the
+  // other (follow moves a gap over 8 m in one frame).
+  const long = new CityFreight([[point(0, 0), point(100, 0)], [point(2000, 0), point(2100, 0)]], []);
+  const len = long.passage(0).units.reduce((a, u) => a + FREIGHT_LENGTH[u.kind] + 1, 0);
+  expect(len).toBeLessThan(1800);
+  const p = new THREE.Vector3(), aims: number[] = [];
+  for (let head = 100 + len + 1; head < 2000; head += 1) {
+    expect(long.leadAt(at(head), p)).toBe(true);
+    aims.push(p.x);
+  }
+  expect(aims[0]).toBeLessThan(140);
+  expect(aims[aims.length - 1]).toBeGreaterThan(long.at(at(1999)).units[0].center - 20);
+  // Per metre the train moves, the aim moves its own metre plus its share of the train's length.
+  const bound = 1.5 * (1 + len / (1900 - len));
+  expect(Math.max(...aims.slice(1).map((x, i) => Math.abs(x - aims[i])))).toBeLessThan(bound);
+  long.dispose();
+  freight.dispose();
+});
+
+it('gives no ghost to a car longer than its cover (it spans both portals)', () => {
+  const edges: THREE.Plane[] = [];
+  const freight = new CityFreight([[point(0, 0), point(100, 0)], [point(110, 0), point(400, 0)]], edges);
+  const ghosts = new CityGhosts();
+  freight.ghosts = ghosts;
+  const lead = freight.passage(0).units[0], length = FREIGHT_LENGTH[lead.kind];
+  // The lead centred on the 10 m cover: both its ends are out on drawn track.
+  ghosts.begin(); freight.update(at(105 + length / 2)); ghosts.end();
+  const b = ghosts.batch('freight proxy', () => new THREE.BufferGeometry(), edges, 64);
+  for (let i = 0; i < b.n; i++) { const m = new THREE.Matrix4(); b.mesh.getMatrixAt(i, m); expect(Math.abs(new THREE.Vector3().setFromMatrixPosition(m).x - 105)).toBeGreaterThan(1); }
+  freight.dispose();
 });

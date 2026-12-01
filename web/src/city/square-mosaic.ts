@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, southRows, isSouthRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds };
+export { bounds as boardBounds, isSouthRow, neighbors as boardNeighbors };
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
  * stand farther back, so an ordinary visit leaves R16 unloaded until the camera comes in
@@ -17,6 +17,8 @@ export const looksNorth = (orbitM: number, inView: () => boolean) => orbitM <= n
 export interface NorthView { orbitM: number; inView: () => boolean }
 /** A vehicle this close to an unmounted row loads it, so a follow has ground to run onto. */
 const seekMarginM = 600;
+/** The orbit target this close to a south row loads it. */
+const southReachM = 300;
 /** A seek older than this no longer holds a board for streaming (the follow ended). */
 const seekFreshMs = 5000;
 
@@ -94,13 +96,21 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
 }
 
 export class SquareMosaic {
+  /** `south`: load the south band's rows when wanted (?stream=1 until streaming is on by default). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
-    private readonly prepare?: PrepareRow) {}
+    private readonly prepare?: PrepareRow, readonly south = false) {}
+  /** The full board's areas. South rows are white-floor and stay white on the full board, so they don't count. */
   get areaCount() { return 7 + (this.midtown ? midtownRows.length : 0); }
+  /** Mounted areas that count toward the full board (areaCount). */
+  get countedAreas() { return [...this.areas.keys()].filter(id => !isSouthRow(id)).length; }
   /** Whether this mosaic ever loads an area (the square alone never loads the Midtown rows). */
-  loads(id: string) { return id in bounds && id !== 'downtown' && (this.midtown || !(midtownRows as string[]).includes(id)); }
+  loads(id: string) {
+    return id in bounds && id !== 'downtown' && (this.midtown || !(midtownRows as string[]).includes(id)) && (this.south || !isSouthRow(id));
+  }
   get northEdge() { return this.midtown ? bounds[midtownRows.at(-1)!].minZ : bounds['north-band'].minZ; }
-  get bounds(): Rect { return { ...bounds['south-band'], minZ: this.northEdge }; }
+  get southEdge() { return bounds[this.south ? southRows.at(-1)! : 'south-band'].maxZ; }
+  /** Everywhere this mosaic can mount ground, south rows included when it loads them. */
+  get bounds(): Rect { return { ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge }; }
   /** The north edge a full-board view frames: R16 counts only when asked for or already mounted. */
   framedNorthEdge(includeNorth = false) {
     return !this.midtown || includeNorth || this.areas.has('r16') ? this.northEdge : bounds['brookwood-station'].minZ;
@@ -146,7 +156,8 @@ export class SquareMosaic {
   /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
   holds(id: Board) {
     const b = bounds[id];
-    if (this.fullBoard && (id !== 'r16' || this.fullNorth)) return true;
+    // South rows are not part of the full board (they stay white on it), so asking for it doesn't hold them.
+    if (this.fullBoard && !isSouthRow(id) && (id !== 'r16' || this.fullNorth)) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     const s = this.seeking;
@@ -163,6 +174,7 @@ export class SquareMosaic {
       this.wanted = { x, z };
       return;
     }
+    if (this.south && southRows.some(id => !this.patches.has(id) && inside(bounds[id], x, z))) { this.wanted = { x, z }; return; }
     for (const d of ['north', 'south'] as const) {
       if (!this.patches.has(`${d}-band`) && (inside(bounds[`${d}-band`], x, z) || inside(bounds[`${d}-corner`], x, z))) {
         this.wanted = { x, z }; break;
@@ -186,13 +198,13 @@ export class SquareMosaic {
   /** True while a sought vehicle stands in a row that a load under way can still deliver. */
   pending(p: Point) {
     const s = this.seeking;
-    if (!this.midtown || !s) return false;
-    const row = midtownRows.findIndex(id => !this.areas.has(id) &&
-      inside(bounds[id], p.x, p.z) && inside(bounds[id], s.x, s.z, seekMarginM));
-    if (row < 0) return false;
-    // The row arrives only by way of the north band and every row before it.
-    const path: Section[] = ['north', ...midtownRows.slice(0, row + 1)];
-    return !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d));
+    if (!s) return false;
+    const coming = (id: Board) => !this.areas.has(id) && inside(bounds[id], p.x, p.z) && inside(bounds[id], s.x, s.z, seekMarginM);
+    const row = this.midtown ? midtownRows.findIndex(coming) : -1, southRow = this.south ? southRows.findIndex(coming) : -1;
+    // A row arrives only by way of its band and every row before it.
+    const path: Section[] | undefined = row >= 0 ? ['north', ...midtownRows.slice(0, row + 1)] :
+      southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] : undefined;
+    return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d));
   }
 
   approach(x: number, z: number, quality: TerrainQuality, signal: AbortSignal,
@@ -213,13 +225,23 @@ export class SquareMosaic {
       const next = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
       if (next && (next !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(next);
     }
+    // A south row loads when the target (or a destination, or a followed vehicle) is on it or close,
+    // once the row north of it is in: the south band for the first.
+    if (this.south) for (const id of southRows) {
+      if (this.patches.has(id)) continue;
+      const parentIn = this.areas.has(southRows[southRows.indexOf(id) - 1] ?? 'south-band');
+      if (parentIn && (inside(bounds[id], target.x, target.z, southReachM) || sought(id))) requested.push(id);
+      break;
+    }
+    // A wanted south row asks for the south band too, from wherever the camera is.
+    if (this.south && southRows.some(id => !this.patches.has(id) && (inside(bounds[id], target.x, target.z, southReachM) || sought(id))) && !requested.includes('south')) requested.push('south');
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
-      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare }).then(added => {
+      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;

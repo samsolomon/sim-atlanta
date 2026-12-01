@@ -177,12 +177,13 @@ describe('placeholder look', () => {
 describe('staged placeholder', async () => {
   const { existsSync, readFileSync } = await import('node:fs');
   const { gunzipSync } = await import('node:zlib');
-  const { bounds } = await import('../square-board/sections');
+  const { bounds, isSouthRow } = await import('../square-board/sections');
   const file = new URL('../../public/data/scene/placeholder/board.bin.gz', import.meta.url);
   it.skipIf(!existsSync(file))('covers every area City loads after boot, at its bounds', () => {
     const areas = decodePlaceholder(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
     const ids = areas.map(a => a.area.id).sort();
-    expect(ids).toEqual(Object.keys(bounds).filter(id => id !== 'downtown').sort());
+    // South rows (?stream=1) have no white masses until they are baked: past z 1100 the board ends, as today.
+    expect(ids).toEqual(Object.keys(bounds).filter(id => id !== 'downtown' && !isSouthRow(id)).sort());
     for (const a of areas) {
       expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
       // Masses stand on the board: every ring vertex inside its area's bounds, give or take a metre.

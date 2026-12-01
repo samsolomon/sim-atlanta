@@ -416,6 +416,10 @@ export class GroundSurface {
     const u = (x - bounds.minX) / stepM / 2, v = (z - bounds.minZ) / stepM / 2;
     const lastX = Math.ceil((cols - 1) / 2) - 1, lastZ = Math.ceil((rows - 1) / 2) - 1;
     const pos = this.geometry.getAttribute('position'), idx = this.geometry.index!;
+    // A point on the shared edge of two clipped yield pieces can fall in a float32 crack between
+    // them and miss both (the NS track's stations sit on its corridor rings' vertices: a 6 m gap in
+    // the north-mouth track). With no exact hit, take the nearest triangle within 1e-4 of its edge.
+    let near = -1e-4, nearY: number | null = null;
     // A point exactly on a block boundary may belong to the valid side of a hole.
     for (let bz = Math.min(Math.floor(v), lastZ); bz >= Math.max(0, Math.ceil(v) - 1); bz--) {
       for (let bx = Math.min(Math.floor(u), lastX); bx >= Math.max(0, Math.ceil(u) - 1); bx--) {
@@ -431,10 +435,12 @@ export class GroundSurface {
           const wb = ((x - ax) * ez - (z - az) * ex) / det;
           const wc = (dx * (z - az) - dz * (x - ax)) / det;
           const wa = 1 - wb - wc;
-          if (Math.min(wa, wb, wc) >= -1e-9) return wa * pos.getY(a) + wb * pos.getY(b) + wc * pos.getY(c);
+          const w = Math.min(wa, wb, wc);
+          if (w >= -1e-9) return wa * pos.getY(a) + wb * pos.getY(b) + wc * pos.getY(c);
+          if (w > near) { near = w; nearY = wa * pos.getY(a) + wb * pos.getY(b) + wc * pos.getY(c); }
         }
       }
     }
-    return null;
+    return nearY;
   }
 }

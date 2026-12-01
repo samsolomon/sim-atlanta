@@ -59,6 +59,9 @@ SPANS = [
 ]
 
 
+# Decks whose lanes are painted, from their road ways' OSM lane tags (Capitol Avenue: 3 each way).
+LANES = {1451206619}
+
 def read_ways(path):
     root = ET.parse(path).getroot()
     scale = math.pi/180 * R
@@ -166,7 +169,12 @@ def outward(ways, ids, near, walking):
         if not walking and tags.get("highway") != ways[ids[0]][1]["highway"]: continue
         options.append(q if q[0]==chain[-1] else q[::-1])
     if walking and not options:
-        # A sidewalk that ends at the abutment (Hill and Cherokee): its landing is the bridge way alone.
+        # Cherokee's south-east sidewalk goes on only as a mapped crossing, which first runs beside
+        # the street: the landing follows it (the bridge way alone gave a zero-length landing).
+        options = [q if q[0]==chain[-1] else q[::-1] for q,tags in ways.values()
+                   if tags.get("footway") == "crossing" and chain[-1] in (q[0],q[-1])]
+    if walking and not options:
+        # A sidewalk that ends at the abutment: its landing is the bridge way alone.
         return np.array(chain)
     continuation = max(options,key=len)
     return np.array(chain+continuation[1:] if walking else continuation)
@@ -229,7 +237,12 @@ def main():
                      walks=[[ways[i][0] for i in side]+([[list(p) for p in t] for t in FULTON_WALK_TAILS[k]] if outline == FULTON else [])
                             for k,side in enumerate(walks)],rows=rows,
                      approaches=[approach(ways,row,roads,walks) for row in ends])
-        spans = [d for d in spans if d["outline"] != outline] + [entry]
+        if outline in LANES:
+            tags = next(t for t in (ways[i][1] for i in roads) if "lanes:forward" in t)
+            entry["lanes"] = [int(tags["lanes:forward"]),int(tags["lanes:backward"])]
+        # A re-baked deck keeps its place in the file.
+        at = next((i for i,d in enumerate(spans) if d["outline"] == outline),len(spans))
+        spans[at:at+1] = [entry]
     output.write_text("[\n"+",\n".join("  "+json.dumps(d,separators=(",",":")) for d in spans)+"\n]\n")
 
 
