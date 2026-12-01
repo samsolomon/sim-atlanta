@@ -792,7 +792,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const attachedWalks = bridge && use === 'road' && !ribbon ? sidewalks.byRoad.get(owner) : undefined;
     const ownerStart = attachedWalks && owner !== run ? new Line(owner.pts).cum[Math.max(0, owner.pts.indexOf(run.pts[0]))] : 0;
     let mainDeck = false;
-    const gore = run.sharedEdge;
     // A ribbon deck's sidewalk bands (ribbon-sidewalks.ts), by ribbon station.
     const ribbonBands = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon) : undefined;
     const ribbonStation = new Map<number, number>();
@@ -852,9 +851,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       stations.sort((a,b)=>a-b);
     }
     // A station exactly where a ribbon band hands its walk to a footway bridge, and at the nose a
-    // shared edge ends (TransportRun.sharedEdge): walls and side faces change there.
+    // shared edge ends or its lines start (TransportRun.sharedEdges, linesFrom).
     const handsTo = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon)?.flatMap(w => w.handsTo) : undefined;
-    const cutAt = [...handsTo ?? [], ...run.sharedEdge ? [run.sharedEdge.to] : []];
+    const cutAt = [...handsTo ?? [], ...run.sharedEdges?.map(e => e.to) ?? [], ...run.linesFrom ? [run.linesFrom] : []];
     if (cutAt.length) {
       for (const p of cutAt) for (let i = 1; i < run.pts.length; i++) {
         const [ax, az] = run.pts[i - 1], dx = run.pts[i][0] - ax, dz = run.pts[i][1] - az, l = Math.hypot(dx, dz);
@@ -895,6 +894,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // meet at the lane edge instead of lying across each other by their shoulders. Beside a
     // sibling at grade the deck keeps its shoulder and parapet.
     function uncovered(row: { s: number; inner: P2; outer: P2; covered?: { inner?: number; outer?: number } }, f: number) {
+      // The deck beside covers it past that deck's edge (2 cm under it, so no crack shows).
+      const edge = crossing(row);
+      if (edge !== null) f = Math.min(f, edge + .02 / (Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1));
       for (const side of ['inner', 'outer'] as const) {
         const other = joinedAt(ribbon!, row.s, side) && joinedWith(ribbon!, row.s, side);
         if (!other || !decked(other, side === 'inner' ? row.inner : row.outer)) continue;
@@ -905,6 +907,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (row.covered.inner) f = Math.max(f, row.covered.inner / w);
       if (row.covered.outer) f = Math.min(f, 1 - row.covered.outer / w);
       return f;
+    }
+    /** Where a row, inner edge (0) to outer (1) and on, crosses the edge of the deck covering it. */
+    function crossing({ inner: [ix, iz], outer: [ox, oz] }: { inner: P2; outer: P2 }) {
+      const edge = run.coveredBeyond;
+      for (let i = 1; edge && i < edge.length; i++) {
+        const [ax, az] = edge[i - 1], ex = edge[i][0] - ax, ez = edge[i][1] - az, dx = ox - ix, dz = oz - iz;
+        const det = ex * dz - ez * dx, u = det ? ((ix - ax) * dz - (iz - az) * dx) / det : -1;
+        if (u >= 0 && u <= 1) return ((ix - ax) * ez - (iz - az) * ex) / det;
+      }
+      return null;
     }
     // The ribbon's section at a station, once per station: every lateral offset there projects the
     // same axis point (a ribbon deck asks for several offsets per station, strip after strip).
@@ -1208,11 +1220,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
       if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
       if (mouth && onMouth(mouth, (a[0]+b[0])/2, (a[2]+b[2])/2)) { flushWall(side); return; }
-      // An edge on the deck beside it, up to their gore nose: one deck there, split by paint, with no
-      // wall and no side face to show as a hairline (Sam, Spring Techwood, 2026-12-01).
-      if (gore?.side === side) {
-        const [ox, oz] = run.pts[0], dx = gore.to[0] - ox, dz = gore.to[1] - oz;
-        // Only a segment wholly upstream of the nose (a little slack for the edge's skew there).
+      // An edge on the deck beside it (up to their gore nose): one deck there, split by paint, with no
+      // wall across the other's lanes and no side face to show as a hairline (Sam, Spring Techwood,
+      // 2026-12-01).
+      const shares = run.sharedEdges?.find(e => e.side === side);
+      if (shares) {
+        const [ox, oz] = run.pts[0], dx = shares.to[0] - ox, dz = shares.to[1] - oz;
+        // Only a segment wholly upstream of that point (a little slack for the edge's skew there).
         const past = (p: number[]) => ((p[0] - ox) * dx + (p[2] - oz) * dz) / Math.hypot(dx, dz) - Math.hypot(dx, dz);
         if ((past(a) + past(b)) / 2 < 0 && Math.max(past(a), past(b)) < .5) { sharedOpen[side] = true; flushWall(side); return; }
       }
@@ -1638,8 +1652,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const at0 = alongOn(ribbon, start).s;
           const flag = (s: number) => joinedAt(ribbon, at0 + s, edge);
           const shared = ribbon.rows.some(row => row.joined?.[edge]);
+          // Where another deck covers this one's start, its edge lines begin past that (linesFrom).
+          const from = run.linesFrom ? Math.hypot(run.linesFrom[0] - run.pts[0][0], run.linesFrom[1] - run.pts[0][1]) : 0;
+          // Where the deck beside covers its edge, the line runs just inside that deck's edge.
+          const beside = edge === 'outer' && run.coveredBeyond ? (s: number): [number, number] => {
+            const p = line.at(s), row = sectionAt(ribbon, alongOn(ribbon, [p.x, p.z]).s), at = crossing(row);
+            const w = Math.hypot(row.outer[0]-row.inner[0], row.outer[1]-row.inner[1]) || 1;
+            const mid = at === null ? offset : Math.max(offset, (.5 - at) * travelWidth + .31 * travelWidth / w);
+            return [mid + .14, mid - .14];
+          } : undefined;
           strip(offset+.14,offset-.14,.15,i===0 && !ribbon.link ? PAL.lineYellow : PAL.lineWhite,0,false,false,true,true,
-            shared ? s => !flag(s) : undefined);
+            shared || from ? s => s >= from && !(shared && flag(s)) : undefined, undefined, beside);
           if (shared) strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3 && Math.floor(s / 12) * 12 + 3 <= line.length + 1e-6);
         }
         // A lane taper on a deck (connector-corridor TAPER_M) paints its opening lane's line the way

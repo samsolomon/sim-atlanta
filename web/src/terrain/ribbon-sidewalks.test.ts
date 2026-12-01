@@ -107,12 +107,29 @@ it.skipIf(!existsSync(new URL('ground.json', dir)))('draws Sam\'s east sidewalk 
     expect(west.length, 'walled past the gore').toBeGreaterThan(1);
     const runs = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.pts[0][0] === 246.03);
     const [linkRun, street] = ['motorway', 'primary'].map(c => runs.find(r => r.cls === c)!);
-    for (const [x, z] of [[247, -1560], [248.5, -1555], [249, -1540], [249, -1525], [249.2, -1505]])
-    {
-      const [a, b] = [transport.deckAt(x, z, linkRun), transport.deckAt(x, z, street)];
-      expect([a, b].every(v => typeof v === 'number'), `both decks cover ${x},${z}`).toBe(true);
+    // The Connector owns the surface they share: the link starts at its east edge, level with it.
+    const edge = (z: number) => z < -1555.13 ? 250.2 + (-1555.13 - z) * (253.5 - 250.2) / (1570.3 - 1555.13) : 249.17 + (-1501.33 - z) * (250.2 - 249.17) / (1555.13 - 1501.33);
+    for (const z of [-1554, -1540, -1525, -1505]) {
+      const [a, b] = [transport.deckAt(edge(z) + .3, z, linkRun), transport.deckAt(edge(z) - .3, z, street)];
+      expect([a, b].every(v => typeof v === 'number'), `both decks at ${z}`).toBe(true);
       expect(Math.abs(a! - b!), `level at ${z}`).toBeLessThan(0.04);
     }
+    // No flat link surface (15 mm under the Connector's) lies more than 0.5 m inside its edge.
+    let under = 0;
+    transport.group.traverse(o => {
+      const p = (o as { geometry?: { getAttribute(n: string): { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } | undefined } }).geometry?.getAttribute('position');
+      if (!p) return;
+      for (let i = 0; i + 2 < p.count; i += 3) {
+        const [x, y, z] = [p.getX, p.getY, p.getZ].map(get => (get.call(p, i) + get.call(p, i + 1) + get.call(p, i + 2)) / 3);
+        if (z < -1552 || z > -1510 || x < 246 || x > edge(z) - .5) continue;
+        const top = transport.deckAt(x, z, street)!;
+        if (y < top - .008 && y > top - .025) under++;
+      }
+    });
+    expect(under, 'no link tread under the Connector').toBe(0);
+    // Nor on its east edge while that lies on the Connector's deck (to z -1558.5).
+    const east = g.__wallRuns.filter(w => w.ribbon === '9236719/0' && w.side === 0).flatMap(w => w.pts);
+    expect(Math.min(...east.map(([, z]) => z)), 'no wall across the Connector').toBeGreaterThan(-1559.5);
     // No block or pier under the band where the walk leaves it, only the deck.
     let deepest = Infinity;
     transport.group.traverse(o => {
