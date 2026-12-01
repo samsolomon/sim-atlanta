@@ -26,10 +26,18 @@ it('closes the bend at each mitred Spring Techwood joint, both decks at one heig
       // Across the joint at both edges, 0.3 m inside: a deck under every point, the two at one height.
       const [a] = pair, t = mitres.get(a)![Math.hypot(a.pts[0][0] - node[0], a.pts[0][1] - node[1]) < .05 ? 0 : 1]!;
       const half = Math.min(...pair.map(r => (r.crossSection?.width ?? roadWidth(r)) / 2)) - .3;
-      for (const side of [-1, 1]) for (const along of [-.4, -.15, .15, .4]) {
-        const x = node[0] + t[1] * side * half + t[0] * along, z = node[1] - t[0] * side * half + t[1] * along;
-        const ys = pair.map(r => decks.deckAt(x, z, r)).filter((y): y is number => y !== null);
-        expect(ys.length, `deck at ${x.toFixed(2)},${z.toFixed(2)} (node ${node})`).toBeGreaterThan(0);
+      // Probes 5 cm either side of the joint catch even the Spring Street seam (a 1.4 degree turn opens
+      // about 0.1 m there); across the joint the deck holds one height (the 2 cm rule).
+      for (const side of [-1, 1]) {
+        const ys: number[] = [];
+        for (const along of [-.4, -.15, -.05, .05, .15, .4]) {
+          const x = node[0] + t[1] * side * half + t[0] * along, z = node[1] - t[0] * side * half + t[1] * along;
+          const here = pair.map(r => decks.deckAt(x, z, r)).filter((y): y is number => y !== null);
+          expect(here.length, `deck at ${x.toFixed(2)},${z.toFixed(2)} (node ${node})`).toBeGreaterThan(0);
+          ys.push(here[0]);
+        }
+        // ys[2] and ys[3]: the probes 5 cm either side (each covered by one deck, asserted above).
+        expect(Math.abs(ys[2] - ys[3]), `step across ${node}`).toBeLessThan(.02);
       }
     }
     // The lower bridge lands on the board road at 271.3,-1568.3: its end on the drawn ground, where
