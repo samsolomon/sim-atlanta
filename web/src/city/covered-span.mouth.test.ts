@@ -8,6 +8,10 @@ import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
 import { coveredPlans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { withoutTram } from './streetcar';
+import { lostDeck } from '../terrain/lost-deck';
+
+// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+lostDeck.on = true;
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'ground.json', 'ground.i16'].every(f => existsSync(resolve(dir, f)));

@@ -3,7 +3,7 @@ import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 /** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
 const SOUTH_SEAM_BLEND_PX = 16;
@@ -340,6 +340,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       ]);
       cutPatchBytes = patchBytes;
       // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
+      // Switched off in production; a dev server can show it for review, on the grid it was made for.
+      if (import.meta.env.DEV && new URLSearchParams(location.search).get('deck') === 'on') {
+        lostDeck.on = true;
+        lostDeck.on = lostDeckApplies(spec);
+      }
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
