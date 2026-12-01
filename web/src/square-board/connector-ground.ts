@@ -1,5 +1,5 @@
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
-import type { TerrainCity } from '../terrain/transport-data';
+import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import northBandFloors from '../../../pipeline/prototypes/connector-footprint/north-band-floors.json';
@@ -62,26 +62,26 @@ function covers([[x0,z0],[x1,z1],width]: typeof floors[number], x: number, z: nu
   return t >= 0 && t <= 1 && Math.abs(side) < width + step;
 }
 
-type Road = TerrainCity['roads'][number];
+type Road = TerrainCity['roads'][number] & Pick<TransportRun, 'sharedEdge'>;
 // Full-precision end keys distinguish the two branches of the overpass. The
 // profile follows source vertices through adjoining OSM ways to exposed pavement.
 // `tie`: the last row meets the drawn terrain over that many metres (a deckWeight of 0 there, as
 // ramp-decks.json's tie rows): the lidar abutment stood 0.39 m over the board road it lands on (Sam,
 // Spring Techwood, 2026-11-30). Only the landing blends: over the whole slab the low ground beside the
 // bank pulled it into a sag.
-// `tieStart` is the same blend at the first row. `sharedTo`: the deck's outer edge lies on the street
-// deck beside it up to that point, their gore nose (TransportRun.outerSharedTo).
-type Deck = { first: number; heights: number[]; split?: number; tie?: number; tieStart?: number; sharedTo?: P2 };
+// `tieStart` is the same blend at the first row. `sharedEdge`: TransportRun.sharedEdge.
+type Deck = { first: number; heights: number[]; split?: number; tie?: number; tieStart?: number; sharedEdge?: Road['sharedEdge'] };
 const decks: Record<string, Deck> = {
   '250.44,-1700/248.57,-1620.48': { split: 1.88, first: 2, heights: [302.70,302.87] },
   '248.57,-1620.48/245.92,-1572.02': { first: 0, heights: [302.87,303.19,303.61] },
   '245.92,-1572.02/246.03,-1566.67': { first: 0, heights: [303.61,303.64] },
-  '246.03,-1566.67/234.7,-1444.28': { first: 0, heights: [303.64,303.55,302.25,301.18,299.94,299.09] },
+  '246.03,-1566.67/234.7,-1444.28': { first: 0, heights: [303.64,303.55,302.25,301.18,299.94,299.09],
+    sharedEdge: { side: 0, to: [242.73,-1501.33] } },
   // The one-lane link and the Spring Techwood Connector are one deck up to their gore nose (Sam,
   // 2026-12-01): to the added row there the link lies 15 mm under the Connector's profile (as a branch
   // under its owner), 0.4-0.5 m below its own lidar rows, which it rejoins over the next 40 m.
   '246.03,-1566.67/251.24,-1442.89': { split: 2.558, first: 0, heights: [303.64,303.535,302.763,302.235,301.93,301.23,300.22],
-    sharedTo: [251.76,-1501.33] },
+    sharedEdge: { side: 1, to: [251.76,-1501.33] } },
   // The bridge's east sidewalk walks off the deck onto the mapped footway where that meets grade
   // (Sam, 2026-12-01): north of the bridge way, a 36 m walk from the deck round to the landing;
   // south of it, 16 m of footway beside the link's next deck, taken in as that deck's band.
@@ -95,7 +95,7 @@ const decks: Record<string, Deck> = {
 };
 
 export function northConnectorTransport(context: TerrainCity) {
-  const heightsByPoints = new Map<Road['pts'], number[]>(), shared = new Map<Road['pts'], P2>();
+  const heightsByPoints = new Map<Road['pts'], number[]>(), shared = new Map<Road['pts'], NonNullable<Road['sharedEdge']>>();
   /** Per tied deck, its row that meets the drawn terrain. */
   const ties = new Map<Road['pts'], number>();
   const roads = context.roads.flatMap(road => {
@@ -123,7 +123,7 @@ export function northConnectorTransport(context: TerrainCity) {
       heights = [heights[0], heights[0]+f*(heights[1]-heights[0]), ...heights.slice(1)];
       ties.set(tread, 0);
     }
-    if (deck.sharedTo) shared.set(tread, deck.sharedTo);
+    if (deck.sharedEdge) shared.set(tread, deck.sharedEdge);
     heightsByPoints.set(tread,heights);
     const parts: Road[] = [];
     if (first) parts.push({ ...road, pts: pts.slice(0,first+1) });
@@ -137,7 +137,7 @@ export function northConnectorTransport(context: TerrainCity) {
     if (profile) part.deckNavd88M = profile;
     const tie = ties.get(part.pts);
     if (profile && tie !== undefined) part.deckWeight = profile.map((_, i) => i === tie ? 0 : 1);
-    if (shared.has(part.pts)) part.outerSharedTo = shared.get(part.pts);
+    if (shared.has(part.pts)) part.sharedEdge = shared.get(part.pts);
   }
   return city;
 }

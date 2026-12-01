@@ -792,7 +792,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const attachedWalks = bridge && use === 'road' && !ribbon ? sidewalks.byRoad.get(owner) : undefined;
     const ownerStart = attachedWalks && owner !== run ? new Line(owner.pts).cum[Math.max(0, owner.pts.indexOf(run.pts[0]))] : 0;
     let mainDeck = false;
-    const goreS = ribbon && run.outerSharedTo ? alongOn(ribbon, run.outerSharedTo).s : null;
+    const gore = run.sharedEdge;
     // A ribbon deck's sidewalk bands (ribbon-sidewalks.ts), by ribbon station.
     const ribbonBands = bridge && use === 'road' && ribbon ? ribbonWalks.byRibbon.get(ribbon) : undefined;
     const ribbonStation = new Map<number, number>();
@@ -1206,9 +1206,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
       if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
       if (mouth && onMouth(mouth, (a[0]+b[0])/2, (a[2]+b[2])/2)) { flushWall(side); return; }
-      // A ramp deck's outer edge is open up to its gore nose with the street deck beside it: one deck
-      // there, split by paint (Sam, Spring Techwood, 2026-12-01).
-      if (side === 1 && goreS !== null && alongOn(ribbon!, [(a[0]+b[0])/2, (a[2]+b[2])/2]).s < goreS) { flushWall(side); return; }
+      // An edge on the deck beside it, up to their gore nose: one deck there, split by paint, with no
+      // wall and no side face to show as a hairline (Sam, Spring Techwood, 2026-12-01).
+      if (gore?.side === side) {
+        const [ox, oz] = run.pts[0], dx = gore.to[0] - ox, dz = gore.to[1] - oz;
+        if (((a[0]+b[0])/2 - ox) * dx + ((a[2]+b[2])/2 - oz) * dz < dx * dx + dz * dz) { sharedOpen[side] = true; flushWall(side); return; }
+      }
       // A merging street deck's edge inside its mate is open: the two are one deck there (F2).
       if (mergeMates.has(run)) {
         const p = offsetFrom(a, otherA, .5), q = offsetFrom(b, otherB, .5);

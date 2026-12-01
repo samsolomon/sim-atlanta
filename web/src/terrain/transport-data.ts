@@ -24,9 +24,10 @@ export interface TransportRun {
   /** A point just inside the next way where OSM adds a lane at this deck's end:
    * the deck widens across its length to that ribbon's section (ramp-decks.ts). */
   widenInto?: P2;
-  /** A ramp deck whose outer edge lies on the street deck beside it, from its start to this point
-   * (their gore nose): no parapet there (square-board/connector-ground.ts). */
-  outerSharedTo?: P2;
+  /** An edge that lies on the deck beside it from the run's start to `to` (their gore nose): no
+   * parapet or side face there. Side 0 is the positive lateral offsets', 1 the negative
+   * (square-board/connector-ground.ts). */
+  sharedEdge?: { side: 0 | 1; to: P2 };
   /** Share of the deck profile at each approach vertex. Zero meets local terrain. */
   deckWeight?: number[];
   /** Original directed centerline before resampling a measured deck or its approach. */
