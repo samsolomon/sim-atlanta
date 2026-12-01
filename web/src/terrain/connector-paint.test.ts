@@ -1,8 +1,8 @@
-import { ribbons, stripePoint } from './connector-corridor';
+import { gores, ribbons, stripePoint } from './connector-corridor';
 import { expect, it } from 'vitest';
 import type { P2 } from '../vignette/geom';
 import { connectorLanes, connectorPoint } from './connector-lanes';
-import { inConnectorLanes, paintConnector } from './connector-paint';
+import { inConnectorLanes, paintConnector, paintedGores } from './connector-paint';
 
 const city = { name: 'downtown', roads: [], buildings: [], rail: [],
   bounds: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 } };
@@ -97,4 +97,17 @@ it('draws a merge or diverge edge once: dashed by its owner, not by the other br
       expect(dashed.some(s => s.points.some(q => q[0] === p[0] && q[1] === p[1]))).toBe(true);
     }
   }
+});
+
+it('paints row 1 south of I-20 as Connector pavement, with every gore on the board', () => {
+  const { ctx, strokes } = recording();
+  paintConnector(ctx, { ...city, name: 'summerhill-north', bounds: { minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500 } } as typeof city, .5);
+  expect(strokes.length).toBeGreaterThan(0);
+  const painted = paintedGores.get('summerhill-north')!;
+  const unpainted = gores.filter(g => {
+    const [x, z] = g.joint.split(',').map(Number);
+    return x >= -1000 && x < 1800 && z >= 1100 && z < 1500 && !painted.has(g.joint);
+  }).map(g => g.joint);
+  // These two wedges open east of the row's edge (x 1893 to 1974): there is no pavement to paint yet.
+  expect(unpainted.sort()).toEqual(['1770.24,1154.96', '1772.9,1184.27']);
 });
