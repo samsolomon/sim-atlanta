@@ -15,6 +15,7 @@ import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, 
 import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
+import { lostDeckApplies, seatDecks } from './lost-deck';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -109,8 +110,8 @@ function acceptedBox(p: THREE.BufferAttribute, i: number): [number, number, numb
 }
 
 export function createSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
-  cut?: { freight: TransportRun; treadY: number }): SurfaceTransport {
-  return runSync(buildSurfaceTransport(city, grid, terrainGround, cut));
+  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): SurfaceTransport {
+  return runSync(buildSurfaceTransport(city, grid, terrainGround, cut, extra));
 }
 
 /**
@@ -209,6 +210,9 @@ export const builtTransports = new Map<TerrainCity, {
 /** Dev: every unsurveyed deck joint whose height comes across the join (road-kit review). */
 export const acrossJoints: { board: string; at: P2; before: number | null; after: number }[] = [];
 
+/** More structure drawn into the shared structural mesh (city/covered-span.ts): no extra draw call. */
+export type StructureExtra = (structures: Builder) => void;
+
 export type MergeMate = { run: TransportRun; half: number; node: P2; minor: boolean };
 /** Street decks merging into one (road kit, Sam's F2): for each street deck, the others ending at
  * one of its end nodes from the same side, less than MERGE_ANGLE apart. On at the listed nodes only
@@ -289,9 +293,11 @@ export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[] 
 }
 
 export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
-  cut?: { freight: TransportRun; treadY: number }): Build<SurfaceTransport> {
+  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): Build<SurfaceTransport> {
   const data = city.terrainTransport;
   if (data?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
+  // Junctions seated at one level on the lost deck's ground (lost-deck.ts DECK_SEATS).
+  if (lostDeckApplies(grid.manifest)) seatDecks(terrainGround, data.roads);
   const group = new THREE.Group();
   group.name = 'Surface transport';
   group.userData.structuralHeightTier = 'illustrative';
@@ -409,12 +415,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
 
   // Nearby mapped surface routes constrain the inferred underside of an
   // unsurveyed deck. Parallel ways and continuations at its abutments do not.
-  type Crossing = { a: P2; b: P2; radius: number; clearance: number };
+  /** `bed`: a covered run's illustrative bed, which a deck over it clears (not the ground above it). */
+  type Crossing = { a: P2; b: P2; radius: number; clearance: number; bed?: (x: number, z: number) => number };
   const crossings = new PlacementIndex<Crossing>();
-  function indexCrossing(pts: P2[], radius: number, clearance: number) {
+  function indexCrossing(pts: P2[], radius: number, clearance: number, bed?: (x: number, z: number) => number) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
-      crossings.add({ a, b, radius, clearance }, [a, b], radius);
+      crossings.add({ a, b, radius, clearance, bed }, [a, b], radius);
     }
   }
   const surfaceJunctions = new Set<string>();
@@ -427,7 +434,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     indexCrossing(road.pts, roadWidth(road) / 2,
       ['path','footway','steps','pedestrian','cycleway'].includes(road.cls) ? 2.5 : 5);
   }
-  for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7);
+  // A covered run lies under its lid: a deck over it clears its bed, not the ground over it.
+  for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7, rail.bedAt);
 
   // Connector ribbons drawn as decks on this board, as station intervals (for shared edges).
   const deckIntervals = new Map<Ribbon, [number, number][]>(), deckRuns = new Map<Ribbon, TransportRun[]>();
@@ -682,12 +690,36 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const railTrackIndex = new Map(railDecks.flatMap(d => d.st.runs.map((r, k) => [r, k] as const)));
   /** The structures drawn so far, read as a position attribute (tread triangles of decks already drawn). */
   const builtPositions = { getX: (i: number) => structures.pos[3 * i], getY: (i: number) => structures.pos[3 * i + 1], getZ: (i: number) => structures.pos[3 * i + 2] } as unknown as THREE.BufferAttribute;
+  // Covered runs reach past their mouths over the open tracks' last metres: those stay undrawn.
+  const MOUTH_WIDEN_M = 0.45, MOUTH_WIDEN_LEN_M = 40;
+  const trims = data.rail.flatMap(r => r.trimOthers ?? []);
+  const mouthRuns = data.rail.filter(r => !r.trimOthers && r.pts.length > 1 && [r.pts[0], r.pts[r.pts.length - 1]]
+    .some(p => trims.some(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)));
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
     if (run.pts.length < 2) return;
     // Only this matched freight strip shares the illustrative bed. Roads retain terrain support.
-    const groundAt: GroundAt = cut && run === cut.freight ? () => cut.treadY - .13 : (x,z) => terrainGround(x,z,run);
+    const bed = run.bedAt;
+    const groundAt: GroundAt = bed ? (x,z) => bed(x,z) : cut && run === cut.freight ? () => cut.treadY - .13 : (x,z) => terrainGround(x,z,run);
     const line = new Line(run.pts);
     if (!line.length) return;
+    // A covered run draws only into its portals' recesses, each end to its own depth.
+    const drawEnds = run.drawEnds === undefined ? undefined : typeof run.drawEnds === 'number' ? [run.drawEnds, run.drawEnds] as const : run.drawEnds;
+    const trimAt = (p: P2) => run.trimOthers ? 0 : trims.find(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)?.m ?? 0;
+    const trimEnds = [trimAt(run.pts[0]), trimAt(run.pts[run.pts.length - 1])] as const;
+    // Open tracks that leave a mouth overlap at its switch, and at a crossover between mouths, on one
+    // floor: each stands 15 mm over the last (the shared-deck rule below), or their sleepers flicker.
+    const stackLift = Math.max(0, mouthRuns.indexOf(run)) * 0.015;
+    // ...and widen by up to MOUTH_WIDEN_M a side at the mouth, fading over MOUTH_WIDEN_LEN_M: tracks
+    // leaving one portal 4.9 m apart and converging left green ground in a wedge between their 4.2 m
+    // strips (south portal, 2026-11-30).
+    const mouthEnds = mouthRuns.includes(run) ? [0, 1].filter(e => trimAt(e ? run.pts[run.pts.length - 1] : run.pts[0])) : [];
+    const mouthWiden = (s: number) => {
+      // A recess track draws only its lead and recess: as wide as the open tracks at the mouth.
+      if (use === 'freight' && run.trimOthers) return 1 + MOUTH_WIDEN_M / 2.1;
+      let k = 0;
+      for (const e of mouthEnds) k = Math.max(k, 1 - (e ? line.length - s : s) / MOUTH_WIDEN_LEN_M);
+      return 1 + Math.max(0, k) * MOUTH_WIDEN_M / 2.1;
+    };
     const bridge = run.kind === 'bridge';
     const mitre = bridge ? sameEnds(run, owner) : undefined;
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
@@ -771,7 +803,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // to the mapped street width where its profile weight reaches bare earth.
     function taper(s: number) {
       const weights = run.deckWeight;
-      if (!weights || !run.crossSection) return 1;
+      if (!weights || !run.crossSection) return mouthWiden(s);
       const vertex = line.vertexAt(s), index = Math.min(Math.floor(vertex), weights.length - 2);
       const weight = weights[index] + (weights[index+1]-weights[index])*(vertex-index);
       return (mapped + weight * (width - mapped)) / width;
@@ -786,6 +818,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (line.cum[i] > line.cum[i - 1]) stations.push(line.cum[i]);
     }
 
+    // A covered run's track ends exactly at the back of each recess, however shallow (Codex: a 1 m
+    // recess between stations 0 and 2 m drew nothing).
+    if (drawEnds) {
+      for (const s of [drawEnds[0], line.length - drawEnds[1]]) if (s > 0 && s < line.length) stations.push(s);
+      stations.sort((a, b) => a - b);
+    }
+    if (trimEnds[0] || trimEnds[1]) {
+      for (const s of [trimEnds[0], line.length - trimEnds[1]]) if (s > 0 && s < line.length) stations.push(s);
+      stations.sort((a, b) => a - b);
+    }
     const seam = Math.min(width, line.length / 2);
     if (bridge) {
       stations.push(seam, line.length - seam);
@@ -939,7 +981,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // 1 at a landing end, 0 a seam away: the slab thins into the road over that seam.
     const settle = (s: number) => Math.max(
       lands[0] ? Math.max(0, 1 - s / seam) : 0, lands[1] ? Math.max(0, 1 - (line.length - s) / seam) : 0);
-    const raised = landsOn ? [terrainGround.raisedEnds?.get(start), terrainGround.raisedEnds?.get(end)] : [];
+    // An approach raised over a terrain opening (an undercroft slot) has no measured end.
+    const raised = landsOn ? [terrainGround.raisedEnds?.get(start), terrainGround.raisedEnds?.get(end)].map(h => h !== undefined && Number.isFinite(h) ? h : undefined) : [];
     const inferred = new Map<number, number>();
     if (bridge && !profile) {
       // Sample the full tread width. Smooth the minimum upward along the span
@@ -969,14 +1012,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const h = groundAt(x,z);
           if (h !== null) minimum = Math.max(minimum,h);
         }
-        for (const [{radius, clearance}, at] of below) {
+        for (const [{radius, clearance, bed}, at] of below) {
           if (Math.abs(at - s) > radius) continue;
           // Clear the route where it crosses, not the bank under each nearby station.
-          const c = line.at(at), h = groundAt(c.x, c.z);
+          const c = line.at(at), h = bed ? bed(c.x, c.z) : groundAt(c.x, c.z);
           if (h !== null) minimum = Math.max(minimum, h + clearance + 1);
         }
         // The approach already includes the tread lift. At its edge use the
         // structural datum and carry that level across the clearance span.
+        // No drawn ground under the whole width (a deck over an undercroft slot): keep the chord.
+        if (!Number.isFinite(minimum)) minimum = h0! + (h1! - h0!) * (s / line.length) - sceneZero;
         const raisedEnd = s < seam ? raised[0] : line.length - s < seam ? raised[1] : undefined;
         if (raisedEnd !== undefined) minimum = (s === 0 || s === line.length)
           ? raisedEnd : Math.max(minimum, raisedEnd);
@@ -1210,6 +1255,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
       paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
+      if (use === 'freight') lift += stackLift;
+      lift += run.treadLift ?? 0;
       // A capped strip's first and last sections, for its end walls.
       let firstSection: number[][] | null = null, lastSection: number[][] | null = null, secondSection: number[][] | null = null, beforeLast: number[][] | null = null;
       let capFirstS = -1, capLastS = -1;
@@ -1287,8 +1334,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
         if (mouth && (color === PAL.lineWhite || color === PAL.lineYellow) &&
           section.some(([x, , z]) => onMouth(mouth, x, z))) { prev = null; continue; }
-        if (range && range.every(Number.isFinite)) {
-          if (!prev) {
+        // A covered run (drawEnds) carries treads only as far as it draws: the train runs into a
+        // portal's recess and is clipped there, not drawn on under the lid.
+        const treadHere = !drawEnds || s <= drawEnds[0] + 1e-6 || line.length - s <= drawEnds[1] + 1e-6;
+        if (!treadHere) tread = undefined;
+        if (range && range.every(Number.isFinite) && treadHere) {
+          if (!prev || !tread) {
             tread = [];
             freightTreads.push(tread);
           } else {
@@ -1297,9 +1348,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           midpoint(s, section[0], section[1]);
         }
+        const seen = (!drawEnds || (lastS + s) / 2 < drawEnds[0] || line.length - (lastS + s) / 2 < drawEnds[1])
+          && (lastS + s) / 2 >= trimEnds[0] && line.length - (lastS + s) / 2 >= trimEnds[1];
         // Whole dashes only: one the run's end would cut short is left out (no orphan fragments
         // where a ribbon ends at a joint).
-        const drawQuad = prev && (!dashed || ((lastS+s)/2 % 12 < 3 && Math.floor((lastS+s)/24)*12 + 3 <= line.length + 1e-6)) && (!paint || paint((lastS+s)/2));
+        const drawQuad = prev && seen && (!dashed || ((lastS+s)/2 % 12 < 3 && Math.floor((lastS+s)/24)*12 + 3 <= line.length + 1e-6)) && (!paint || paint((lastS+s)/2));
         // A skipped quad breaks the ballast run, so quads either side aren't neighbours.
         if (!drawQuad) ballast = null;
         if (prev && drawQuad) {
@@ -1312,15 +1365,19 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (use === 'road' && depth > 0) roadTop.push(structures.pos.length / 3, structures.pos.length / 3 + 3);
           const drawn = (terrainGround as DrapeGround).triangles;
           // Ground ballast, for graded cuttings. The East cut's freight sits in its own slot.
-          const graded = textured && !bridge && run !== cut?.freight;
+          const graded = textured && !bridge && run !== cut?.freight && !run.bedAt;
           // Ground ballast may draw after the loop, so it keeps this quad's own start station.
           const s0 = lastS;
+          // The texture's across coordinate: where a strip widens at a mouth, the extra ballast runs
+          // past the texture's edge (it repeats the edge) and the rails keep their gauge.
+          const wide = (at: number) => run.deckWeight && run.crossSection ? 1 : mouthWiden(at);
+          const u = (side: number, at: number) => .5 + (side - .5) * wide(at);
           const draw = (flat: boolean) => { const lastS = s0; if (!flat && graded && drawn) {
             // Ground ballast follows the drawn terrain between its 2 m stations, so a
             // crease in the bank can't show through it (terrain/drape.ts). The raise is
             // capped at 25 cm: a graded cut sits below its bank on purpose, and the
             // freight treads (and trains) keep the station heights.
-            const corners = [[a, 0, lastS], [b, 1, lastS], [c, 1, s], [d, 0, s]] as const;
+            const corners = [[a, u(0, lastS), lastS], [b, u(1, lastS), lastS], [c, u(1, s), s], [d, u(0, s), s]] as const;
             for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]]) {
               const tri = [corners[i], corners[j], corners[k]];
               drapeTriangle(drawn, tri[0][0], tri[1][0], tri[2][0], lift, (...vs) => {
@@ -1331,7 +1388,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             }
           } else {
             (textured ? freight : structures).quad(a, b, c, d, color);
-            if (textured) uv.push(0, lastS / .8, 1, lastS / .8, 1, s / .8, 0, lastS / .8, 1, s / .8, 0, s / .8);
+            if (textured) uv.push(u(0, lastS), lastS / .8, u(1, lastS), lastS / .8, u(1, s), s / .8, u(0, lastS), lastS / .8, u(1, s), s / .8, u(0, s), s / .8);
           } };
           if (graded) {
             if (!ballast) { ballastRuns.push(ballast = []); pending.set(ballast, []); }
@@ -1745,6 +1802,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     if (import.meta.env.DEV && deckGores.size) paintedGores.set(String((city as { name?: string }).name) + '#decks', deckGores);
   }
+  if (extra) { extra(structures); yield 'transport extra'; }
   // Mesh assembly (far ordering, registerFar) runs as one step from here: a build closed between
   // assemblies would otherwise leave a registered far form and this texture behind.
   yield 'transport meshes';
