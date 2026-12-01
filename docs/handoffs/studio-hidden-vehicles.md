@@ -71,9 +71,60 @@ ribbons after the carve rollout; then this rule drops the separate deck. Don't t
 
 ## Step 3b: freight ghosts (2026-11-28)
 
-- **Branch:** `samsolomon/ghost-3b`, which is #746 plus gulch-undercroft's tip (2daa51d21). Stack the PR on #744
-  and #746, and merge it after both.
-- **Scope:** freight only. Buses, cars and Amtrak are out (coordinator), and the streetcar is never hidden.
-- **Style:** proxy (+1 call), pending Sam's choice between proxy and real (`?freightghost=real`).
-- **Review:** Codex, two rounds, all fixed. Two of round 2's fixes belonged to #746 and went there.
-- **Stills:** `docs/log/ghost-3b/`. Perf A/B: see the PR.
+## Step 3b: freight ghosts, PR #749 (handoff to the next session, 2026-12-01)
+
+**Owner:** the next hidden-vehicles session (Sonnet). The Opus session stopped here to save usage. **State:** draft
+PR #749, remote branch `samsolomon/ghost-3b` (local `samsolomon/ghost-3b-v4`), head a13cee299, stacked on #744's old head
+d8d75a291. #746 and #751 are merged. #744 (gulch-undercroft, lost-deck plaza) is merging now; that's what unblocks this.
+
+### Sam's rules (all decided; don't reopen)
+- Ghosts show **only while a train is selected** (or followed). Nothing ghosts for unselected trains (#751, supersedes the fade).
+- For the selected train, show its **whole route and the whole covered track, portal to portal**, from the moment it enters, not a
+  window around the train.
+- Freight style is **proxy boxes, final**: `?freightghost=proxy` (default; `real` and `off` are dev and `?perf` only).
+  Alternate cars use alternate codes (24/25) so the ink draws every car break; 28 is freight's track dashes.
+- Freight is **rust** (`#c2410c`, service colour, not agency) and stays **`illustrative`** on its card, including
+  while it's wholly under a cover (city.ts returns `hidden: 'covered'`, tier `illustrative`).
+- Scope is **freight only**. No buses, cars or Amtrak; the streetcar is never hidden.
+
+### What #749 changes
+- `city/freight.ts`: `setCovered(runs)` takes the covered CSX runs with their `freightS` chainage; ghost cars are placed
+  along each span's polyline, linear in s between the mouths. `leadAt()` keeps follow/card working under a cover.
+  `PROXY` box (3.1 x 4.2 m, length minus a 1.6 m gap) or the real kinds; one batch, MAX_UNITS cap.
+- `city/city.ts`: `coveredRuns(plans, rail)` gives `coveredFreight`; ghosts are live only when `picked.kind === 'freight'`
+  and the id starts with `FREIGHT_ID`. `__cityDev.freight` is exposed.
+- `city/ghosts.ts` codes 24/25/28, `vignette/ink.ts` rust and violet uniforms (26/27 intercity are reserved, unused).
+- `main.ts`: `selected()` includes freight; dev `__selectFreight()`.
+- Tests: `city/freight.test.ts` (122 lines). Stills: `docs/log/ghost-3b/`.
+
+### What moved in #744 since d8d75a291 (rebase onto main after it merges)
+- **Plaza removed.** `plazaFor`, `plazaYields`, `drawPlazaEdges`, `PLAZA_NAME` and `Plaza` are gone. The lost-deck ground
+  (`terrain/lost-deck.ts`: `lostDeckGround`, `lostDeckWalls`, `cutGround` and others) replaces the DEM for the precinct, so the
+  whole precinct is raised before anything reads the ground. #749's city.ts import line still lists the plaza functions;
+  take #744's import and add `coveredRuns`.
+- **NS span (`ns-gwcc-plaza`) has `lid: false`**: no drawn lid, portals only, and the `extend` entries are gone.
+  `NS_WING_M` 6.5 headwalls, `portalApronYields` aprons and `nearNsMouth` are new.
+- **`coveredRuns` changed.** Under `lid: false` the track gets a 3 m lead point prepended and appended (`MOUTH_LEAD_M`).
+  `drawEnds` is now a **per-end array** (`[depthAt(start)+lead, depthAt(end)+lead]`; the CTR's portals differ, 3 m and 8 m)
+  instead of one min depth, and there's a new `trimOthers`. `freightS` is unchanged (no freight on NS). Check that
+  `setCovered`'s s to polyline mapping still uses the span's own ends, not the lead points.
+- **Mouth beds** are read 3 m outside each mouth (`MOUTH_SAMPLE_M`), with NS using the approach's lowest tread 3-12 m out.
+  So ghost heights (`bedAt`) near the mouths moved; re-check that ghosts meet the drawn cars at each portal.
+- `freight.ts`: `visibleSections` is now exported (a one-line conflict with #749's freight.ts edits is likely).
+- city.ts also gained rail cut walls (`deckCutWalls`, `clipAtWalls`) and the streaming white dissolve. They aren't
+  #749's concern, but expect textual conflicts around the terrain build.
+
+### Next steps
+1. After #744 merges: `git rebase origin/main` (or `--onto origin/main d8d75a291`), resolve as above, then `tsc` and
+   `vitest run src/city/freight.test.ts`.
+2. Run `pnpm data:bake` (any terrain-module change makes the staged bake stale) and `pnpm test`.
+3. Re-shoot `docs/log/ghost-3b/` stills (day, night, freight entering, at the Gulch) with freight selected via
+   `__selectFreight()`. Check that the ghost joins the drawn train at each CSX portal and that nothing shows when unselected.
+4. Perf: +1 call for the proxy batch, 0 new programs (borrows the ghost program). Measure under `~/Developer/perf.lock`.
+5. Codex review (`REVIEW_CODEX_MODEL=gpt-6.2-sol REVIEW_CODEX_EFFORT=medium pnpm review --reviewer codex`), up to 2 rounds;
+   then mark ready and send the coordinator the head with stills. Don't merge; merges go via merge-batches.
+
+### Rules of the house (Studio)
+Take `~/Developer/perf.lock` for every timed or lint run and check its owner before any browser load. Never pkill by pattern.
+Drive only your own Chrome. Never print API keys. Message the coordinator only for decisions, blockers or completion
+(`orca orchestration reply --id <their msg id> --from orca_session_id:d40d148c-a9c0-46da-921c-1d44a283188a`).
