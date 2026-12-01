@@ -3,6 +3,25 @@
 Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordinator: the Air city-view Claude. Worktree: `road-kit-bridges`. This replaces `studio-connector-repairs.md` for the road kit.
 
 
+## CURRENT STATE: Spring Techwood landing, Sam's live-site fix (2026-12-01, 13:00 EST)
+
+Read this section first. Branch `samsolomon/spring-techwood-landing` (from `main` 050795afa). It
+goes before the row 1 gores (#793, `samsolomon/i20-row1-gores`, CI green, waiting).
+
+- **Sidewalk.** The band stops where the mapped bridge way ends (256.4,-1555). The footway beyond it
+  is a 36 m deck to grade (`330.22,-1493.45/…` in connector-ground.ts, tied at the landing), with a
+  rail across the band's end. At z -1443 the footway beside the link's next deck is that deck's band.
+  `ribbon-sidewalks.ts`: `handsTo`, a band ends where a footway bridge carries the walk on.
+- **Divider.** The link follows the Connector's profile (15 mm under) to z -1503, where their edges
+  part, and stops at the Connector's edge (`TransportRun.coveredBeyond`); `sharedEdges` opens its
+  west wall to there and `linesFrom` starts its lines. Its east wall runs along the Connector's edge
+  from the node. Past z -1503 both decks keep their walls: two structures with a growing gap.
+- **Reverses #784** (band to the deck's end). Its north-band lint exception is retired.
+- Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
+- Stills: `docs/log/ui/road-kit/spring-techwood-landing/`.
+- Window scripts: session scratchpad `tools/winST1/2/3.sh`, cameras `st-*.md`.
+- Also open, not here: downtown road lint is over budget on `main` since #744 (gulch's sweep).
+
 ## CURRENT STATE (2026-12-01, road-kit on Sonnet)
 
 Read this section first. The 22:20 section below is the one this session started from.
