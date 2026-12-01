@@ -440,11 +440,13 @@ def fixture():
     line=STADIUM_SOUTH_WALL
     # Normals toward the low side (south), averaged at the bend.
     seg=[(-(c[1]-a[1])/math.dist(a,c),(c[0]-a[0])/math.dist(a,c)) for a,c in zip(line,line[1:])]
+    # The deck behind each vertex; where the scan left that node unset, the others' level.
+    tops=np.array([val[node(x,z-3)] for x,z in line])
+    if not np.isfinite(tops).any(): raise SystemExit('STADIUM_SOUTH_WALL: no deck behind it')
+    tops=np.where(np.isfinite(tops),tops,np.nanmean(tops))
     south=[]
-    for k,(x,z) in enumerate(line):
+    for k,((x,z),top) in enumerate(zip(line,tops)):
         n=np.add(seg[max(0,k-1)],seg[min(len(seg)-1,k)]); n=n/np.linalg.norm(n)
-        top=val[node(x,z-3)]
-        if not np.isfinite(top): top=south[-1][2]
         south.append([x,z,round(float(top),2),round(float(dem[node(x+3*n[0],z+3*n[1])]),2),round(float(n[0]),3),round(float(n[1]),3)])
     walls.append(south)
     if caps_path.exists():
