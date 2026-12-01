@@ -177,7 +177,12 @@ export function createCongressCenter(buildings: VBuilding[], grid: GroundGrid) {
   octagon(b, -418, -518, 45, 58, 9, 30, 38);
   region([-554, -458, -560, -537], 21, 33, '#aaa9a0', sand);
   const forecourt = lostDeckApplies(grid.manifest) ? GWCC_FRONT_Y - (datum - grid.manifest.vertical.sceneZeroNavd88M) : null;
-  for (const e of entrances(forecourt)) entrance(b, e.x, e.z, e.width, e.floor, e.top, e.bays, bottom);
+  for (const e of entrances(forecourt)) {
+    entrance(b, e.x, e.z, e.width, e.floor, e.top, e.bays, bottom);
+    // Stood on the raised forecourt, the glass rises past the low roofs behind it, and the plaza's
+    // ground would show through them: the lobby it fronts rises with it (estimated 27 m deep).
+    if (forecourt !== null) region([e.x - e.width / 2, e.x + e.width / 2, e.z - 30, e.z - 3], 21, e.top, '#c8c7bd', sand);
+  }
 
   // Two observed rows across C and the long axes of A/B. Recessed grilles are drawn
   // on top of raised curbs so the mechanical plant remains legible from the tracks.

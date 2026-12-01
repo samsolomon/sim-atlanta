@@ -390,6 +390,13 @@ describe('lost-deck ground under the decks City draws', () => {
     for (const e of doors) {
       const hit = new Raycaster(new Vector3(e.x + 2, 100, e.z + 7.6), new Vector3(0, -1, 0)).intersectObject(model.group)[0];
       expect(hit.point.y).toBeCloseTo(GWCC_FRONT_Y + 7.16, 1);
+      // A lobby roof as high as the glass stands behind it, over any raised ground there.
+      for (let x = e.x - e.width / 2 + 3; x < e.x + e.width / 2; x += 6) for (let z = e.z - 26; z <= e.z - 5; z += 4) {
+        const roof = new Raycaster(new Vector3(x, 100, z), new Vector3(0, -1, 0)).intersectObject(model.group)[0];
+        if (!roof) continue; // outside the campus outline
+        expect(roof.point.y, `roof ${x},${z}`).toBeGreaterThanOrEqual(datum + e.top - 0.1);
+        expect(grid.sample(x, z)! - zero, `ground ${x},${z}`).toBeLessThan(roof.point.y);
+      }
     }
   });
 });
