@@ -14,42 +14,30 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
 
 ## Increment 4: two branches
 
-### A. `samsolomon/streaming-4-row1-mount` (head: this commit; base main a03965e4d). The active one, not yet a PR
+### A. `samsolomon/streaming-4-row1-mount`: the row 1 PR
 
-Road-kit stacks on it for their row 1 stills (samsolomon/i20-row1-decks).
+Owner since 2026-11-30: the Sonnet streaming session (`d71479b6`). Main is merged in (no rebase,
+so road kit's stacked work stays valid).
 
-- **Registration.** `sections.ts` gains south rows: `southRows`, `isSouthRow`, and exported
-  `neighbors`. summerhill-north is x −1000..1800, z 1100..1500, joined last in south-band's
-  neighbour list so the band's existing wall names keep their indices.
-- **Loading.** `SquareMosaic(…, south)` loads a south row after the south band when the orbit
-  target is within 300 m of it, or a destination or followed vehicle is on it. `countedAreas`
-  leaves south rows out, since they stay white on the full board. City passes `south = ?stream=1`.
-  The stream driver treats south rows as white-floor. Row 1 has no baked white yet, so it stays
-  mounted once loaded: `unmountArea` refuses without a placeholder entry, so a square is never
-  left blank.
-- **Seam colour.** `joinGroundMaps(north, south, blendPx)` adds an optional blend (16 px, about
-  8 m). A south row joins its parent's map at mount and restores both at unmount. R16 keeps
-  blend 0. The cause was that the contexts paint the edge differently (base fill against grass).
-  Heights, normals, UVs, materials and shadows were all probed and match.
-- **Tests.** `south-rows.test.ts` now checks the registration (the "not registered" test is
-  gone). `sections.test.ts` (the south band's edge to row 1 is exterior until row 1 mounts) and
-  `square-mosaic.test.ts` (the full board excludes south rows) were updated. 73 tests pass; tsc
-  is clean.
-- **Stills.** `docs/log/streaming/4-row1-mounted-high.jpg` and
-  `4-row1-seam-blend-before-after.jpg`.
-- **URL.** `/?view=city&dev&stream=1&cam=400,1300,0,55,1200`
+- **Registration, loading, seam colour.** South rows in `sections.ts`; `SquareMosaic(…, south)`
+  loads a row within 300 m of the target, a destination or a followed vehicle, only under
+  `?stream=1`. The south band builds its z 1100 join only then (`addSection` option `southRows`),
+  so Low's ground without it is today's. Row 1 has no baked white yet, so it stays mounted.
+- **Seam buildings** (`seamBuildings`): the row's half takes the south band half's floor, and a
+  house's half too small or narrow to roof is left out when the other half can be roofed.
+- **Tests.** `south-row-mount.test.ts` (mount, unmount, remount), `north-seam-texture.test.ts`,
+  and additions to `disconnect`, `square-mosaic` and `south-rows`.
+- **Review.** Codex `gpt-6.2-sol` medium, two rounds, all eight findings fixed. No third round.
+- **Checks.** `test:release` and `build` passed on `f4ae1b097`. `1459702a3` (narrow house
+  halves) had tsc and 18 focused tests locally; CI covers the rest.
 
-**Next, in order:**
-1. Check the two plausible #779 items now that row 1 is wired: a roof step and a crown at the
-   seam. Look at the z 1100 seam in a browser on both tiers.
-2. A Node test that mounts and unmounts row 1, modelled on `square-board/station-hold.test.ts`:
-   mount downtown and the south section, `addSection('summerhill-north')`, check the joins are
-   open, `disconnect` and dispose, then check the south band's join-2 wall shows again.
-3. `pnpm review` with `REVIEW_CODEX_MODEL=gpt-6.2-sol REVIEW_CODEX_EFFORT=medium`, two rounds
-   at most, then open the PR. Hand the merge go to merge-batches; never `gh pr merge` yourself.
-   Say in the PR: needs `pnpm data` (or `node scripts/stage-square-board.mjs` on a checkout whose
-   `web/public/data` predates row 1's staging, #779), a rebuild and a redeploy; nothing changes
-   without `?stream=1`.
+**Still owed** (held for release 26 packaging, which has the perf lock):
+1. Re-shoot `cam=1758,1100,0,55,150` on `1459702a3` and add a captioned before/after sheet for it
+   (`4-row1-seam-buildings-before-after.jpg`; the before is the flat box beside the teal house).
+2. `pnpm build` on the final head before the merge go.
+
+**Seen, not fixed:** the Capitol Avenue deck ends at z 1100 until road kit's row 1 visual work; a
+faint paint step on I-20 at the seam; seam houses with two roofable halves show two roofs.
 
 ### B. `samsolomon/streaming-4-manifest` (head ae3bb95f1). Stale base (the old pre-merge 1b branch)
 

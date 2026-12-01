@@ -4624,3 +4624,20 @@ it is given. The row is baked on its own, shown just the 14 m strip of south ban
 Today's staged boards came out byte for byte as before, with identical road-lint counts.
 
 ![Plan of the staged row: bridge runs in orange, estimated heights in blue](log/row1-data/plan.png)
+
+### 2026-11-30 · The first strip south of I-20 draws, behind `?stream=1`
+
+City now loads `summerhill-north`, the first row south of I-20, when the camera, a search result or
+a followed vehicle comes within reach of it. Without `?stream=1` nothing changes. Drawing the row
+showed what staging it as data couldn't: the seam at z 1100 cuts buildings in two, and City treats
+each half as a whole building. Each half took a footing from its own lowest corner, so one roof
+stepped by 3 m. Houses fared worse. A 9 m² or 4 m-wide offcut is too small for the house planner,
+so it stood as a flat 8 m box beside the house's pitched half. Now the row's half sits on the
+published half's floor, and offcuts that can't be roofed are left out.
+
+Registering the row also broke two tests that the first, narrower test run never reached: the white
+placeholder's manifest and the full board's texture budget both counted every board, which stops
+being right once a board is only loaded when someone goes there.
+
+![Before: the row's half of the building stands 3 m higher](log/streaming/4-row1-roof-before.jpg)
+![After: one roof](log/streaming/4-row1-roof-after.jpg)
