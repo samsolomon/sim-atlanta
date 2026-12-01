@@ -220,11 +220,11 @@ function walk(rail: readonly TransportRun[], from: P2, heading: [number, number]
 }
 
 /** Plans for every covered span, with mouth heights from `height` and extensions along `rail`.
- * A span with no lid of its own (Norfolk Southern, under the lost-deck plaza) is left out while the
- * deck is off: its portals would stand in the open on the bare ground. */
+ * None while the lost deck is off (release 27): no lids, portals, covered track or ghosts. The
+ * Norfolk Southern portals need the raised plaza, and the CSX ones wait for the street over them. */
 export function coveredPlans(height: Height, rail: readonly TransportRun[] = []): CoveredPlan[] {
   const plans: CoveredPlan[] = [];
-  for (const spec of COVERED.filter(s => lostDeck.on || s.lid !== false)) {
+  for (const spec of lostDeck.on ? COVERED : []) {
     const tracks: CoveredTrack[] = [];
     for (const start of spec.spans) {
       const span = COVERED_SPANS.find(s => near(s.pts[0], start, 1));

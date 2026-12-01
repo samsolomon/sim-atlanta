@@ -340,8 +340,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       ]);
       cutPatchBytes = patchBytes;
       // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
-      // Switched off in production; a dev server can show it for review.
-      if (import.meta.env.DEV && new URLSearchParams(location.search).get('deck') === 'on') lostDeck.on = true;
+      // Switched off in production; a dev server can show it for review, on the grid it was made for.
+      if (import.meta.env.DEV && new URLSearchParams(location.search).get('deck') === 'on') {
+        lostDeck.on = true;
+        lostDeck.on = lostDeckApplies(spec);
+      }
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
@@ -1164,7 +1167,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Freight under the covered spans as rust ghosts (illustrative, like the cars). `?freightghost=` (dev
   // or ?perf): `real` draws each car kind's own shape (a batch per kind), `off` none; default proxy boxes.
   const freightGhostMode = (perfEnabled || import.meta.env.DEV) ? query.get('freightghost') : null;
-  const freightGhosts = !!freight && freightGhostMode !== 'off';
+  // No covered span, no ghosts: a break in the drawn track is then just where the track stops.
+  const freightGhosts = !!freight && coveredFreight.length > 0 && freightGhostMode !== 'off';
   if (freight && freightGhosts) {
     freight.ghostMode = freightGhostMode === 'real' ? 'real' : 'proxy';
     freight.setCovered(coveredFreight);

@@ -8,6 +8,10 @@ import { withoutTram } from './streetcar';
 import { coveredPlans, fitRecesses, mouthHeight, withCoveredRail } from './covered-span';
 import { visibleSections } from './freight';
 import type { FreightTreadPoint } from '../terrain/transport';
+import { lostDeck } from '../terrain/lost-deck';
+
+// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+lostDeck.on = true;
 
 // What City hands CityFreight: the downtown transport built with the covered runs added, as
 // city.ts does (withCoveredRail).

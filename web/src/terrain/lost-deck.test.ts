@@ -6,6 +6,7 @@ import spans from '../city/fixtures/undercroft-rail.json';
 import { coveredPlans } from '../city/covered-span';
 
 // The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+const shipped = lostDeck.on;
 lostDeck.on = true;
 
 const dir = new URL('../../public/data/scene/downtown/', import.meta.url);
@@ -45,6 +46,8 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     expect(Math.max(...walls.flatMap(w => w.map(v => v[2])))).toBeLessThanOrEqual(8);
   });
 
+  it('ships switched off', () => expect(shipped).toBe(false));
+
   // Off is what ships: nothing of the deck may reach the board, or its walls stand on bare ground.
   it.skipIf(!staged)('leaves the board alone while it is switched off', () => {
     lostDeck.on = false;
@@ -54,9 +57,7 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
       expect(new Int16Array(lostDeckGround(manifest, bytes))).toEqual(bare);
       expect(lostDeckWalls(manifest)).toEqual({ yields: [], walls: [] });
       expect(lostDeckNodeSet(manifest).size).toBe(0);
-      const ids = coveredPlans(() => 0).map(p => p.spec.id);
-      expect(ids).not.toContain('ns-gwcc-plaza');
-      expect(ids).toContain('csx-ctr');
+      expect(coveredPlans(() => 0)).toEqual([]);
     } finally { lostDeck.on = true; }
   });
 
