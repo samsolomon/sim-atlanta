@@ -243,7 +243,7 @@ describe('lost-deck ground under the decks City draws', () => {
         if (deck !== null && y !== null && y > deck + 0.05) through.push(`${x.toFixed(1)},${z.toFixed(1)} +${(y - deck).toFixed(2)}`);
       }
     }
-    expect(Math.max(...levels) - Math.min(...levels), levels.join()).toBeLessThan(0.25);
+    expect(Math.max(...levels) - Math.min(...levels), levels.join()).toBeLessThan(0.05);
     expect(through).toEqual([]);
     // And the walkway crossing the road there lies over it and over its paint (3 cm above the
     // tread), not level with either (they flickered).

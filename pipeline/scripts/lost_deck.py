@@ -164,16 +164,36 @@ def follow_foot(arr, keep, tol=0.8):
 
 
 def walls_outside(walls, box):
-    """The wall runs without the pieces whose middle lies in `box`."""
+    """The wall runs with the parts inside `box` cut away (a piece is clipped at the box's edge, its
+    heights and normal interpolated there: dropped whole, a piece mostly outside took a footway's
+    cut with it and the footway climbed 9 m). Parts under 0.5 m are left out."""
     out = []
     for w in walls:
-        run = [w[0]]
+        run = []
+        def flush():
+            if len(run) > 1: out.append(list(run))
+            run.clear()
         for a, c in zip(w, w[1:]):
-            if in_box(box, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2):
-                if len(run) > 1: out.append(run)
-                run = [c]
-            else: run.append(c)
-        if len(run) > 1: out.append(run)
+            # Liang-Barsky: the stretch of a -> c that lies inside the box.
+            t0, t1 = 0.0, 1.0
+            for p, q in ((a[0] - c[0], a[0] - box[0]), (c[0] - a[0], box[1] - a[0]), (a[1] - c[1], a[1] - box[2]), (c[1] - a[1], box[3] - a[1])):
+                if p == 0:
+                    if q < 0: t0, t1 = 1.0, 0.0
+                elif p < 0: t0 = max(t0, q / p)
+                else: t1 = min(t1, q / p)
+            def at(t):
+                v = [float(u + (w - u) * t) for u, w in zip(a, c)]
+                l = math.hypot(v[4], v[5]) or 1
+                return [round(v[0], 2), round(v[1], 2), round(v[2], 2), round(v[3], 2), round(v[4] / l, 3), round(v[5] / l, 3)]
+            length = math.hypot(c[0] - a[0], c[1] - a[1])
+            parts = [(0.0, 1.0)] if t0 >= t1 else [(0.0, t0), (t1, 1.0)]
+            for s0, s1 in parts:
+                if (s1 - s0) * length < 0.5: continue
+                first = a if s0 == 0 else at(s0)
+                if not run or run[-1] != first: flush(); run.append(first)
+                run.append(c if s1 == 1 else at(s1))
+            if t0 < t1 and (1 - t1) * length < 0.5: flush()
+        flush()
     return out
 
 

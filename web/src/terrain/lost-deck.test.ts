@@ -93,6 +93,13 @@ describe('lost-deck ground (the precinct round Georgia International Plaza)', ()
     expect(clipAtWalls([{ pts: [[0, 0], [10, 0]] as [number, number][] }])).toHaveLength(1);
   });
 
+  it('keeps the cut north of the Mitchell Street underpass, where the ground still steps', () => {
+    // The wall piece there starts inside the underpass's box: dropped whole, a footway climbed 9 m.
+    expect(clipAtWalls([{ pts: [[-631.8, -48.2], [-637.4, -44.7]] as [number, number][] }])).toHaveLength(2);
+    // ...and none across the underpass itself, where the street runs at grade.
+    expect(clipAtWalls([{ pts: [[-682.17, 8.9], [-632, 14.23]] as [number, number][] }])).toHaveLength(1);
+  });
+
   it('mitres a cut wall round a bend: neighbouring flat-deck strips share their edges (no saw-tooth)', () => {
     // A track bending 20 degrees at x = 40, deck 8 m above the bed on its left.
     const bend = [{ kind: 'ground', cls: 'standard_gauge', pts: [[0, 0], [40, 0], [80, 14.6]] as [number, number][] }];

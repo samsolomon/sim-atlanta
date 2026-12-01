@@ -23,11 +23,13 @@
 - **Fallback:** option 1 (the solid NS lid with the open west band) is at branch
   `samsolomon/gulch-undercroft-option1` (2daa51d21).
 - **Ghosts:** hidden-vehicles (3b) builds freight ghosts on `coveredSpanData`.
-- **State (2026-12-01 07:00):** #744 merged as d4663080d. Follow-up PR on
-  `samsolomon/undercroft-followups` fixes (a) and (d), which block release 27 (coordinator).
+- **State (2026-12-01 07:25):** #744 merged as d4663080d. Follow-up PR #790
+  (`samsolomon/undercroft-followups`) fixes (a) and (d), which block release 27 (coordinator);
+  its merge request is with the coordinator, and a go is handed to merge-batches.
   - (d) Mitchell Street SW: the raised ground there was the lidar's view of the bridge deck.
-    `UNDERPASS` in `lost_deck.py` keeps the DEM (59 nodes) and drops the wall pieces along it; the
-    street is at grade, 6.1 m under the decks, and all arterial runs resolve (`33`).
+    `UNDERPASS` in `lost_deck.py` keeps the DEM (59 nodes) and clips the wall pieces away at
+    `UNDERPASS_WALLS` (dropping them whole took a footway's cut and it climbed 9 m); the street is
+    at grade, 6.1 m under the decks, and all arterial runs resolve (`33`).
   - (a) Centennial Olympic Park Drive: three decks met at 1.66, 0.63 and 2.03 m. `seatDecks`
     (`lost-deck.ts`) holds that node at 2.05 and draws the walkways within 25 m 5 cm up, over the road's paint (`34`).
   - Still open: (b) small pokes at a footway (-368,-17) and a pedestrian bridge (-716,-88); (c) flat
@@ -44,7 +46,7 @@
     `data:bake`) before `pnpm test`, or `site-cut-yields.test.ts` fails.
   - Tests mirror City's yields by hand (`covered-span.mouth.test.ts`, `lost-deck.transport.test.ts`):
     when City's call changes (`nearDecks(runs, 9, !mouth)`, `fitRecesses` before the aprons,
-    `cutGround` for the aprons, `joinWalls`, `seatDecks`), change the tests the same way.
+    `cutGround` for the aprons, `joinWalls`), change the tests the same way.
   - Yields are 5 m-grid vertices: a floor is evaluated only at vertices and ring corners, so a flat
     vs blend floor needs a ring edge between them; shared edges take the lower cut floor, and where
     two grade yields overlap the last one the build meets wins.
