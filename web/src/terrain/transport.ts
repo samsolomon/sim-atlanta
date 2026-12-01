@@ -236,6 +236,53 @@ export function streetMerges(roads: readonly TransportRun[], nodes: readonly P2[
   return out;
 }
 
+/** Deck joints mitred (road kit, Sam's Spring Techwood joints, 2026-11-30): where two decks continue
+ * each other at a node with a turn, each slab ended square to its own last segment, opening a V on the
+ * bend's outside and a parapet step. Listed nodes only for now (as MERGE_NODES). */
+export const MITRE_NODES: P2[] = [
+  [264.58, -1576.21], // the Spring Street tertiary link's two pieces
+  [246.03, -1566.67], // the Spring Techwood Connector's two pieces, beside the link's diverge
+  [245.92, -1572.02], // Spring Street into the Connector
+  [248.57, -1620.48], // Spring Street's two pieces at the tertiary link's diverge (6.6 degrees)
+];
+/** The most a mitred joint turns (radians): sharper is a junction, not a continuation. */
+export const MITRE_MAX_TURN = Math.PI / 4;
+/** For each mitred deck end, the through tangent at the node, in the run's own direction: both runs
+ * of a pair share one end section, along the tangents' bisector. At each listed node the straightest
+ * pair of drawn bridge ends is mitred; a third end (a branch) keeps its square end. */
+export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[] = MITRE_NODES) {
+  const out = new Map<TransportRun, [P2 | null, P2 | null]>();
+  for (const node of nodes) {
+    // Each end at the node, with its outward direction (away from the node along the run).
+    const ends: { run: TransportRun; last: boolean; out: P2 }[] = [];
+    for (const r of roads) {
+      if (r.kind !== 'bridge' || r.pts.length < 2 || r.replaced) continue;
+      for (const last of [false, true]) {
+        const n = last ? r.pts[r.pts.length - 1] : r.pts[0], q = last ? r.pts[r.pts.length - 2] : r.pts[1];
+        if (Math.hypot(n[0] - node[0], n[1] - node[1]) > .05) continue;
+        const l = Math.hypot(q[0] - n[0], q[1] - n[1]);
+        if (l) ends.push({ run: r, last, out: [(q[0] - n[0]) / l, (q[1] - n[1]) / l] });
+      }
+    }
+    let best: [typeof ends[number], typeof ends[number]] | null = null, bestTurn = MITRE_MAX_TURN;
+    for (const a of ends) for (const b of ends) {
+      if (a === b || a.run === b.run) continue;
+      // Straight through: the two outward directions are opposite.
+      const turn = Math.acos(Math.max(-1, Math.min(1, -(a.out[0] * b.out[0] + a.out[1] * b.out[1]))));
+      if (turn < bestTurn) { bestTurn = turn; best = [a, b]; }
+    }
+    if (!best || bestTurn < 1e-3) continue;
+    for (const [a, b] of [best, [best[1], best[0]]] as const) {
+      // The through direction in a's own travel: away from the node at its start, into it at its end.
+      const sign = a.last ? -1 : 1, tx = sign * (a.out[0] - b.out[0]), tz = sign * (a.out[1] - b.out[1]), l = Math.hypot(tx, tz);
+      const e = out.get(a.run) ?? [null, null];
+      e[a.last ? 1 : 0] = [tx / l, tz / l];
+      out.set(a.run, e);
+    }
+  }
+  return out;
+}
+
 export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
   cut?: { freight: TransportRun; treadY: number }): Build<SurfaceTransport> {
   const data = city.terrainTransport;
@@ -442,6 +489,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // Dev A/B (?nomerge, ?nobank): attribute lint counts to the street-merge and bank rules.
   const devOff = (k: string) => import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
   const mergeMates = devOff('nomerge') ? new Map<TransportRun, MergeMate[]>() : streetMerges(data.roads);
+  const mitres = devOff('nomitre') ? new Map<TransportRun, [P2 | null, P2 | null]>() : deckMitres(data.roads);
+  /** A drawn piece of a run keeps the run's mitre only at the ends it shares with it. */
+  const sameEnds = (piece: TransportRun, run: TransportRun): [P2 | null, P2 | null] | undefined => {
+    const m = mitres.get(run);
+    if (!m) return undefined;
+    const eq = (a: P2, b: P2) => a[0] === b[0] && a[1] === b[1];
+    return [eq(piece.pts[0], run.pts[0]) ? m[0] : null, eq(piece.pts[piece.pts.length - 1], run.pts[run.pts.length - 1]) ? m[1] : null];
+  };
   /** Whether (x, z) lies on a merge mate of this deck, at least `margin` inside its edge (only a wider
    * mate, with `minorOnly`: the narrower deck's lines give way, the wider's run through). */
   const onMate = (run: TransportRun, x: number, z: number, margin: number, minorOnly = false) =>
@@ -626,6 +681,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const line = new Line(run.pts);
     if (!line.length) return;
     const bridge = run.kind === 'bridge';
+    const mitre = bridge ? sameEnds(run, owner) : undefined;
     const shared = bridge && use === 'freight' ? railDeckOf.get(run) : undefined;
     // Tracks on one deck each stand 12 mm above the last, so strips overlapping at a switch never
     // share a depth (sleepers against ballast flickered).
@@ -778,7 +834,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const rowAt = new Map<number, Section>();
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
-      if (!ribbon) return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
+      if (!ribbon) {
+        // A mitred end: the section lies along the joint's bisector, as wide across the run.
+        const m = s === 0 ? mitre?.[0] : s === line.length ? mitre?.[1] : null;
+        if (m) { const k = off / (m[0]*p.dx + m[1]*p.dz); return [p.x + k*m[1], p.z - k*m[0]]; }
+        return onSeam(s,p.x+off*p.nx,p.z+off*p.nz);
+      }
       let row=rowAt.get(s);
       if (!row) rowAt.set(s, row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s));
       if (!gainEnds) {
@@ -1102,6 +1163,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
       // A capped strip's first and last sections, for its end walls.
       let firstSection: number[][] | null = null, lastSection: number[][] | null = null, secondSection: number[][] | null = null, beforeLast: number[][] | null = null;
+      let capFirstS = -1, capLastS = -1;
       const offsets = [left, right];
       const ends = bridge ? [0, line.length].map(s => {
         return offsets.map(off => {
@@ -1255,7 +1317,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }
         if (capEnds && section.length === 2) {
           if (firstSection && !secondSection) secondSection = section;
-          firstSection ??= section; beforeLast = lastSection; lastSection = section;
+          if (!firstSection) capFirstS = s;
+          firstSection ??= section; beforeLast = lastSection; lastSection = section; capLastS = s;
         }
         prev = section;
         lastS = s;
@@ -1264,8 +1327,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // concrete wall from the tread down to the terrain, never floating (Sam, #776).
       // A block ABUTMENT_M deep into the band, faced on every side.
       const ABUTMENT_M = .8;
-      if (capEnds) for (const [end, next] of [[firstSection, secondSection], [lastSection, beforeLast]] as const) {
-        if (!end || !next) continue;
+      // A band that runs to its deck's end where the deck joins another deck stops in the air against
+      // that deck: no block there, which stood as a pier under the sidewalk (Sam, Spring Techwood).
+      const joinsDeck = (p: P2) => data!.roads.some(o => o !== owner && o.kind === 'bridge' && o.pts.length > 1 &&
+        [o.pts[0], o.pts[o.pts.length - 1]].some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .05));
+      const openEnd = [capFirstS <= 1e-6 && joinsDeck(start), capLastS >= line.length - 1e-6 && joinsDeck(end)];
+      if (capEnds) for (const [k, [end, next]] of ([[firstSection, secondSection], [lastSection, beforeLast]] as const).entries()) {
+        if (!end || !next || openEnd[k]) continue;
         const [a, b] = end, ga = terrainGround(a[0], a[2]), gb = terrainGround(b[0], b[2]);
         if (ga === null || gb === null || Math.max(a[1] - ga, b[1] - gb) < .3) continue;
         const into = (p: number[], q: number[]) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = Math.min(1, ABUTMENT_M / l); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]; };

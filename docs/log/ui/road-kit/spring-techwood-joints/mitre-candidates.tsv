@@ -1,0 +1,31 @@
+board	node	turn_deg	cls	name
+brookwood-south	175.47,-4653.77	3.1	motorway	Buford-Spring Connector
+brookwood-south	95.37,-4215.77	7.0	motorway/link	
+brookwood-south	1707.31,-4197.86	28.1	footway	Kendeda Canopy Walk
+brookwood-south	105.65,-4205.85	3.2	footway/crossing	
+brookwood-south	-99.02,-4177.08	8.6	footway/sidewalk	
+brookwood-south	99.02,-4233.13	6.2	footway/crossing	
+brookwood-south	107.05,-4208.92	3.0	footway/crossing	
+midtown-central	-454.91,-2856.97	5.7	footway	
+midtown-south	-213.65,-1955.04	38.7	footway	
+north-band	246.03,-1566.67	12.7	primary	Spring Techwood Connector
+north-band	234.70,-1444.28	6.3	primary	Spring Techwood Connector
+north-band	264.58,-1576.21	14.4	tertiary/link	
+north-band	248.57,-1620.48	6.6	primary	Spring Street Northwest
+north-corner	1055.72,-604.16	9.6	motorway/link	
+north-corner	1047.01,-780.13	4.7	motorway/link	
+north-corner	1053.98,-773.57	3.5	motorway/link	
+north-corner	1048.08,-766.59	4.0	motorway/link	
+north-corner	1041.09,-773.05	5.7	motorway/link	
+north-corner	1147.46,-701.47	2.2	secondary	Andrew Young International Boulevard Northeast
+north-corner	1098.35,-542.00	5.9	secondary	Ellis Street Northeast
+south-band	140.29,915.18	4.6	motorway/link	
+south-band	190.74,1098.60	6.7	motorway/link	
+south-band	-129.51,878.23	3.2	motorway/link	
+south-band	-16.27,961.29	3.7	motorway	Ralph David Abernathy Freeway
+south-band	26.65,968.92	2.4	motorway	Ralph David Abernathy Freeway
+south-band	190.06,1018.38	4.0	motorway	Ralph David Abernathy Freeway
+south-band	204.40,994.33	3.7	motorway	Ralph David Abernathy Freeway
+south-band	46.51,947.44	2.8	motorway	Ralph David Abernathy Freeway
+south-band	-306.11,1009.87	2.9	motorway/link	
+summerhill-north	-46.23,1219.78	3.1	motorway/link	
