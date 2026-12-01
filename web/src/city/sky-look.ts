@@ -1,7 +1,8 @@
 /**
  * City's low sun, sky fill, backdrop and grade by sun height and weather (Sam, 2026-11-30: colours
- * felt flat; a clear noon should read bluer, sunrise and sunset amber). Applied after the clear-sky
- * and cloud lighting each frame. Constants and uniforms only: no shader program is added.
+ * felt flat; a clear noon should read bluer, sunrise and sunset amber), with a lift for wide views at
+ * low sun. Applied after the clear-sky and cloud lighting each frame. Constants and uniforms only: no
+ * shader program is added.
  */
 import * as THREE from 'three';
 import { afterBlueHour, sm } from './twilight';
@@ -35,13 +36,19 @@ export interface SkyLights {
 /** How much of the grade's extra saturation and mid contrast applies: daylight only. */
 export const gradeLift = (sunElev: number) => sm(-2, 4, sunElev);
 
+/** How much of the wide-view lift applies at this orbit distance (metres): none within 4 km, so
+ * every opening shot draws as before (a phone held upright opens up to 3.86 km out), and all of it
+ * from 6.5 km (Sam, 2026-11-30). */
+export const wideView = (orbitM: number) => sm(4000, 6500, orbitM);
+
 const sky = new THREE.Color(), dull = new THREE.Color();
 
 /**
  * Adjust this frame's lights and backdrop. City resets `table.color` and every light before calling,
- * so nothing accumulates. `sunElev` and `sunAz` are degrees (azimuth clockwise from north).
+ * so nothing accumulates. `sunElev` and `sunAz` are degrees (azimuth clockwise from north);
+ * `orbitM` is the camera's distance to its target.
  */
-export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz: number): void {
+export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz: number, orbitM = 0): void {
   const on = afterBlueHour(sunElev);
   /** The backdrop alone starts earlier, so it keeps a tint through blue hour; none at night. */
   const dusk = sm(-9, -5, sunElev);
@@ -59,6 +66,13 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   // Then a cooler sky fill, so shaded sides stand against the warm key. Only while the sun is low:
   // noon keeps its brightness.
   l.hemi.color.lerp(COOL_FILL, 0.15 * on * (1 - sm(6, 20, sunElev)) * open);
+  // From far out the board is mostly roofs and ground, which a grazing sun barely reaches, so it
+  // read dim and muddy beside the peach table. On wide views only, lift its warm sky fill (and take
+  // the table down a notch, below). It leaves with the sun, so twilight keeps its own balance.
+  const lift = amber * sm(-3, 3, sunElev) * wideView(orbitM);
+  l.hemi.color.lerp(WARM_SKY, 0.3 * lift);
+  l.hemi.groundColor.lerp(WARM_GROUND, 0.3 * lift);
+  l.hemi.intensity += 0.8 * lift;
   // The backdrop: pale to saturated blue by sun height, rose or amber by the horizon, grey with cloud.
   const grey = Math.min(1, Math.max(Math.pow(w.cloud, 1.5), w.rain * 1.4, w.fog, w.snow));
   ramp(sky, Math.sin(sunAz * Math.PI / 180) > 0 ? CLEAR_AM : CLEAR_PM, sunElev)
@@ -66,6 +80,7 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
     .multiplyScalar(1 - 0.3 * Math.min(1, w.rain))
     // Snow pales the sky and the haze, as City's snow sky did before this backdrop.
     .lerp(SNOW_SKY, 0.4 * Math.min(1, w.snow) * on);
+  sky.multiplyScalar(1 - 0.08 * lift);
   // The table shows exactly this colour, whatever lights it: its lit colour gives way to emission.
   l.table.color.multiplyScalar(1 - dusk);
   l.table.emissive.copy(sky).multiplyScalar(dusk);
