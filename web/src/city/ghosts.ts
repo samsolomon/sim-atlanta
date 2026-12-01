@@ -36,8 +36,11 @@ import { busMaterial } from '../vignette/xcelsior';
  * shallower level covers a deeper one. vignette/ink.ts decodes the same table.
  *   1–3    x-ray: bus, streetcar, train (the selected vehicle's service colour)
  *   8–23   city rail in tunnel: train 8 + 2d, platform 9 + 2d
+ *   24, 25 freight under cover, alternate cars (rust; illustrative: the change of code inks each car's
+ *          break, however the cars overlap on screen); 26, 27 intercity (violet); 28 freight track
+ *          dashes (above the cars, so a car always wins over the track beneath it)
  *   48–55  route track, nearest the camera to farthest (ink holds a day floor)
- * Codes 24–47 and 56–63 are free (intercity, freight and road windows next).
+ * Codes 29–47 and 56–63 are free.
  */
 export const GHOST_SCALE = 64;
 export const GHOST = {
@@ -48,7 +51,12 @@ export const GHOST = {
   tunnel: 8,
   tunnelDeepest: 22,
   platform: 9,
-  /** Track window, at the train. */
+  /** Freight and intercity under a covered span (city/freight.ts): their service colours. */
+  freight: 24,
+  freightAlt: 25,
+  intercity: 26,
+  freightTrack: 28,
+  /** Route track, nearest the camera. */
   track: 48,
   trackFaintest: 55,
 } as const;
@@ -127,6 +135,7 @@ class Batch {
   add(matrix: THREE.Matrix4, level: number, clip?: THREE.Vector4 | null) {
     if (this.n >= this.cap) return false;
     this.lastKey = ''; // instances added one by one: no chunk key to reuse
+    this.unchanged = false; // appended after an unchanged chunk set: it still uploads
     this.mesh.setMatrixAt(this.n, matrix);
     this.level.array[this.n] = level / GHOST_SCALE;
     if (this.clip) (clip ?? KEEP_ALL).toArray(this.clip.array as Float32Array, this.n * 4);

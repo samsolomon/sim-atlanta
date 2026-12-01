@@ -4,6 +4,15 @@ import * as THREE from 'three';
 import type { FreightTreadPoint } from '../terrain/transport';
 import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING } from '../vignette/freight-stock';
 import { COUPLER_GAP, MAX_UNITS, maxTrainLength, passageSummary, planPassage, type LineProfile, type Passage } from './freight-consist';
+import { freightGeometry } from '../vignette/freight-stock';
+import { Line, type P2 } from '../vignette/geom';
+import { GHOST, type CityGhosts } from './ghosts';
+
+/** A ghost freight car's stand-in: one box, its length scaled per unit (the proxy option). */
+const PROXY = new THREE.BoxGeometry(3.1, 4.2, 1).translate(0, 2.1, 0);
+/** The break between proxy boxes (m), and the track dashes under a cover. */
+const PROXY_GAP = 1.6;
+const DASH = { pitch: 10, length: 5.5 } as const;
 
 // A replayable model railway passage. Its phase, speed and consist are illustrative.
 const ENTRY_MS = Date.parse('2026-11-20T19:12:02Z');
@@ -15,11 +24,14 @@ const SPEED_MPS = 4.5;
 export const DOWNTOWN_PROFILE: LineProfile = { railroad: 'csx', recipes: { manifest: 0.55, intermodal: 0.15, unit: 0.3 } };
 export const DOWNTOWN_LINE = 'Atlanta Terminal Subdivision';
 const LINE_ID = 'csx:downtown';
+/** The downtown passage's train id (poses' userData.trainId): a freight selection names it. */
+export const FREIGHT_ID = 'illustrative:freight:downtown';
 /** One passage per slot, alternating direction. Fixed from the epoch so every tier and reload
  * agrees on the slot; long enough for the longest train to cross the mapped track (asserted). */
 export const DOWNTOWN_SLOT_MS = 15 * 60 * 1000;
 export const DOWNTOWN_ENTRY_MS = ENTRY_MS;
 const MIN_SECTION_M = 12;
+const TURN = new THREE.Quaternion(0, 1, 0, 0);
 
 /** The tread runs CityFreight draws a train on: runs joined where they meet on the chainage and in space. */
 export function visibleSections(runs: FreightTreadPoint[][]) {
@@ -98,12 +110,12 @@ export class CityFreight {
     for (const m of materials) this.batches.prewarm(m);
     const poses = Array.from({ length: MAX_UNITS }, () => {
       const pose = this.batches.createPose(materials[0]);
-      pose.userData.trainId = 'illustrative:freight:downtown';
+      pose.userData.trainId = FREIGHT_ID;
       pose.userData.line = DOWNTOWN_LINE;
       pose.userData.railroad = 'csx';
       return pose;
     });
-    return { points, start: points[0].s, end: points[last].s, poses, materials };
+    return { points, start: points[0].s, end: points[last].s, poses, materials, startCut, endCut };
   }
 
   passage(slot: number) {
@@ -115,14 +127,117 @@ export class CityFreight {
     return p;
   }
 
-  update(clockMs: number) {
+  /**
+   * Where the passage is at a clock: its direction, the lead's front coupler (`head`) and each unit's
+   * centre chainage. Pure: ghosts and dev readouts place hidden units from it.
+   */
+  at(clockMs: number) {
     const since = clockMs - ENTRY_MS;
     const slot = Math.floor(since / DOWNTOWN_SLOT_MS);
     const passage = this.passage(slot);
     const travelled = (since - slot * DOWNTOWN_SLOT_MS) * SPEED_MPS / 1000;
     // Even slots run up the chainage, odd slots down it. `head` is the lead's front coupler.
-    const dir = slot % 2 ? -1 : 1;
+    const dir: 1 | -1 = slot % 2 ? -1 : 1;
     const head = dir === 1 ? this.firstS + travelled : this.firstS + this.spanM - travelled;
+    let front = head;
+    const units = passage.units.map(unit => {
+      const length = FREIGHT_LENGTH[unit.kind];
+      const center = front - dir * length / 2;
+      front -= dir * (length + COUPLER_GAP);
+      return { unit, length, center };
+    });
+    return { passage, dir, head, units };
+  }
+
+  /** Ghosts for units under a cover (city/ghosts.ts), rust: `proxy` boxes or the `real` car shapes. */
+  ghosts: CityGhosts | null = null;
+  ghostMode: 'proxy' | 'real' = 'proxy';
+  ghostCars = 0;
+  private covered: { a: number; b: number; line: Line; y: (x: number, z: number) => number }[] = [];
+  private ghostNose = new THREE.Vector3();
+  private ghostTail = new THREE.Vector3();
+  private ghostMatrix = new THREE.Matrix4();
+  private ghostQuat = new THREE.Quaternion();
+  private ghostScale = new THREE.Vector3();
+  private ghostClip = new THREE.Vector4();
+  private gapFrom = new THREE.Vector3();
+  private gapTo = new THREE.Vector3();
+  /**
+   * The covered runs (covered-span.ts coveredRuns): their track and bed, and the freight distances of
+   * the gap each fills. A hidden unit is placed along one, linear in chainage between its mouths.
+   */
+  setCovered(runs: readonly { pts: readonly P2[]; freightS?: [number, number]; bedAt?: (x: number, z: number) => number }[]) {
+    this.covered = runs.filter(r => r.freightS && r.pts.length > 1)
+      .map(r => ({ a: r.freightS![0], b: r.freightS![1], line: new Line(r.pts as P2[]), y: r.bedAt ?? (() => 0) }));
+    this.dashList = undefined;
+  }
+  /**
+   * On the gap's covered run (or a straight line where none matches) at chainage s, before the end blend.
+   * A gap can reach a metre or two past its run's mouths (City's drawn track stops short of some): the
+   * run carries on along its end tangent there.
+   */
+  private runAt(g: { s0: number; s1: number; from: THREE.Vector3; to: THREE.Vector3 }, s: number, target: THREE.Vector3) {
+    const run = this.covered.find(r => Math.min(r.a, r.b) < g.s1 && Math.max(r.a, r.b) > g.s0);
+    if (!run) return target.lerpVectors(g.from, g.to, (s - g.s0) / (g.s1 - g.s0 || 1));
+    const u = (s - run.a) / (run.b - run.a || 1) * run.line.length, on = Math.min(run.line.length, Math.max(0, u));
+    const p = run.line.at(on), x = p.x + p.dx * (u - on), z = p.z + p.dz * (u - on);
+    return target.set(x, run.y(x, z), z);
+  }
+  /** Where the tread runs at chainage s: a drawn section's, or through a gap, meeting both ends exactly. */
+  private treadAt(s: number, target: THREE.Vector3) {
+    for (const section of this.sections) if (s >= section.start && s <= section.end) { sample(section.points, s, target); return true; }
+    for (const g of this.gaps) {
+      if (s < g.s0 || s > g.s1) continue;
+      // The run's own position, plus the offset to each drawn end blended across the gap: exact at both.
+      this.runAt(g, g.s0, this.gapFrom); this.gapFrom.subVectors(g.from, this.gapFrom);
+      this.runAt(g, g.s1, this.gapTo); this.gapTo.subVectors(g.to, this.gapTo);
+      const t = (s - g.s0) / (g.s1 - g.s0 || 1);
+      this.runAt(g, s, target).add(this.gapFrom.lerp(this.gapTo, t));
+      return true;
+    }
+    return false;
+  }
+
+  private gapList?: { s0: number; s1: number; from: THREE.Vector3; to: THREE.Vector3 }[];
+  /**
+   * The passage at a clock as its card shows it: consist and lead, whether its cars are drawn or
+   * covered. Null once no unit is on the mapped track (between passages in a slot).
+   */
+  describe(clockMs: number) {
+    const { passage, units } = this.at(clockMs), end = this.firstS + this.spanM;
+    if (!units.some(u => u.center + u.length / 2 > this.firstS && u.center - u.length / 2 < end)) return null;
+    return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
+  }
+  /**
+   * Where follow should aim while the passage is wholly under a cover: from the tail, as it goes in, to
+   * the lead, as it comes out, in step with the room left behind and ahead. The drawn follow ends on the
+   * last car in and starts on the first car out (vehicle-follow.ts), so the aim never jumps (a jump over
+   * 8 m moves the camera in one frame). False off the mapped track.
+   */
+  leadAt(clockMs: number, target: THREE.Vector3) {
+    const { units, dir } = this.at(clockMs);
+    if (!units.length) return false;
+    const lead = units[0], tail = units[units.length - 1];
+    const g = this.gaps.find(g => [lead, tail].every(u => u.center >= g.s0 && u.center <= g.s1));
+    if (!g) return this.treadAt(lead.center, target) || this.treadAt(tail.center, target);
+    const rear = tail.center - dir * tail.length / 2, front = lead.center + dir * lead.length / 2;
+    const behind = Math.max(0, (rear - (dir === 1 ? g.s0 : g.s1)) * dir);
+    const ahead = Math.max(0, ((dir === 1 ? g.s1 : g.s0) - front) * dir);
+    const u = behind + ahead > 0 ? behind / (behind + ahead) : 0.5;
+    return this.treadAt(tail.center + (lead.center - tail.center) * u, target);
+  }
+
+  /** The hidden stretches between drawn sections (tunnel, lid), chainage and end positions. */
+  get gaps() {
+    // Sections never change: built once (treadAt asks for every car end and dash, every frame).
+    return this.gapList ??= this.sections.slice(1).map((b, i) => {
+      const a = this.sections[i];
+      return { s0: a.end, s1: b.start, from: a.points[a.points.length - 1].position, to: b.points[0].position };
+    });
+  }
+
+  update(clockMs: number) {
+    const at = this.at(clockMs), { passage, dir, head } = at;
     const summary = passageSummary(passage);
     this.visibleCars = 0;
     this.batches.begin();
@@ -167,6 +282,60 @@ export class CityFreight {
       });
     }
     this.draws = this.batches.finish();
+    this.ghostCars = 0;
+    if (this.ghosts) this.placeGhosts(at.units, dir);
+  }
+
+  /** Units in a gap between drawn sections, or astride one's end: their hidden part, in rust. */
+  private placeGhosts(units: ReturnType<CityFreight['at']>['units'], dir: 1 | -1) {
+    const gaps = this.gaps;
+    units.forEach(({ unit, length, center }, i) => {
+      const lo = center - length / 2, hi = center + length / 2;
+      const gi = gaps.findIndex(g => hi > g.s0 && lo < g.s1);
+      // A car longer than its cover (spanning both portals) has one clip plane to give: skip its ghost.
+      if (gi < 0 || (lo < gaps[gi].s0 && hi > gaps[gi].s1)) return;
+      const truck = dir * FREIGHT_TRUCK_SPACING[unit.kind] / 2;
+      if (!this.treadAt(center + truck, this.ghostNose) || !this.treadAt(center - truck, this.ghostTail)) return;
+      this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
+      if (unit.flip) this.ghostQuat.multiply(TURN);
+      // Real shapes, except wells: their containers come per car from a load the ghost batch can't
+      // carry (an empty well would show the default double stack), so wells keep the proxy box.
+      const proxy = this.ghostMode === 'proxy' || unit.kind.startsWith('well');
+      // A visible break between proxy boxes, so a train reads as cars, not a ribbon.
+      this.ghostScale.set(1, 1, proxy ? Math.max(1, length - PROXY_GAP) : 1);
+      this.ghostMatrix.compose(this.gapFrom.addVectors(this.ghostNose, this.ghostTail).multiplyScalar(0.5), this.ghostQuat, this.ghostScale);
+      // Astride a mouth, keep the gap side of that section end (the drawn car is clipped to the other).
+      const g = gaps[gi];
+      let clip: THREE.Vector4 | null = null;
+      const end = lo < g.s0 ? this.sections[gi].endCut : hi > g.s1 ? this.sections[gi + 1].startCut : null;
+      if (end) clip = this.ghostClip.set(-end.normal.x, -end.normal.y, -end.normal.z, -end.constant);
+      const batch = proxy
+        ? this.ghosts!.batch('freight proxy', () => PROXY, this.edges, MAX_UNITS)
+        : this.ghosts!.batch(`freight ${unit.kind}`, () => freightGeometry(unit.kind, { low: false, leadFront: true }), this.edges, MAX_UNITS);
+      // Alternate cars take the alternate code: the ink outlines where the code changes, each car's break.
+      if (batch.add(this.ghostMatrix, i % 2 ? GHOST.freightAlt : GHOST.freight, clip)) this.ghostCars++;
+    });
+    // Every cover on the route shows its whole track, portal to portal, wherever the train is (Sam, as
+    // for MARTA routes), as dashes in the route track's batch. Their code is above the cars', so under a
+    // car the car wins and its breaks stay inked.
+    const track = this.ghosts!.track(this.edges);
+    for (const dash of this.dashes) track.add(dash, GHOST.freightTrack);
+  }
+
+  private dashList?: THREE.Matrix4[];
+  /** The covers' track dashes, built once: sections and covered runs don't change after setCovered. */
+  private get dashes() {
+    return this.dashList ??= this.gaps.flatMap(g => {
+      const out: THREE.Matrix4[] = [];
+      // Each whole dash inside the gap: none reaches past a portal onto drawn track.
+      for (let s = g.s0 + DASH.pitch / 2; s + DASH.length / 2 <= g.s1; s += DASH.pitch) {
+        if (!this.treadAt(s, this.ghostNose) || !this.treadAt(Math.min(g.s1, s + 1), this.ghostTail)) continue;
+        this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.ghostNose, this.ghostTail, THREE.Object3D.DEFAULT_UP));
+        this.ghostScale.set(1, 1, DASH.length);
+        out.push(new THREE.Matrix4().compose(this.ghostNose, this.ghostQuat, this.ghostScale));
+      }
+      return out;
+    });
   }
 
   dispose() {
