@@ -24,6 +24,15 @@ export interface TransportRun {
   /** A point just inside the next way where OSM adds a lane at this deck's end:
    * the deck widens across its length to that ribbon's section (ramp-decks.ts). */
   widenInto?: P2;
+  /** Edges that lie on the deck beside this one from the run's start to `to`: no parapet or side
+   * face there. Side 0 is the positive lateral offsets', 1 the negative
+   * (square-board/connector-ground.ts). */
+  sharedEdges?: { side: 0 | 1; to: P2 }[];
+  /** The side 1 edge of the deck beside this one, where that covers it: a ribbon deck stops there
+   * (one surface owner), and its side 1 lane line runs just inside. */
+  coveredBeyond?: P2[];
+  /** The deck's lane edge lines start here, past where the deck beside it covers its start. */
+  linesFrom?: P2;
   /** Share of the deck profile at each approach vertex. Zero meets local terrain. */
   deckWeight?: number[];
   /** Original directed centerline before resampling a measured deck or its approach. */
