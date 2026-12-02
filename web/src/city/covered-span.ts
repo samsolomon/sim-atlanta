@@ -90,6 +90,8 @@ const TRACK_HALF_M = 2.1;
 const SIDE_M = 1.5;
 /** Recess behind each portal face, where the track and train are still seen. */
 export const RECESS_M = 8;
+/** No lid this close to a flush mouth (its street stands on the ground over the tunnel). */
+const FLUSH_BARE_M = 30;
 const HEADWALL_M = 1.4;
 /** An NS portal's headwall reaches past the cut walls beside its outer tracks (6.5 m out), so no notch
  * opens between its end and theirs; the ground behind it is filled level with the deck over it. */
@@ -461,6 +463,8 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
     // the ground below the deck. It starts behind each portal's headwall.
     const needs = (s: number) => {
       if (plan.spec.lid === false) return false;
+      // Under the street over a flush mouth the ground is the cover: no slab on top of it.
+      if ((plan.portals[1].flush && len - s < FLUSH_BARE_M) || (plan.portals[0].flush && s < FLUSH_BARE_M)) return false;
       const q = axis.at(s);
       if (covers(q.x, q.z)) return false;
       return [-plan.half, 0, plan.half].some(d => (terrain(q.x + q.nx * d, q.z + q.nz * d) ?? -Infinity) < deck(s) - 0.3);
