@@ -14,6 +14,8 @@ import { roadWidth, type TerrainCity } from './transport-data';
 export const JUNCTIONS: P2[] = [
   // F2: Andrew Young International Boulevard crosses the at-grade Connector ramp to Freedom Parkway.
   [1171.5, -714.2],
+  // South band, today's board: the ramp (949953909) ending on Hill Street Southeast, north of the seam.
+  [1134.98, 1088.49],
 ];
 
 type Carriageway = { dir: P2; half: number };

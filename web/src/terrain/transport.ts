@@ -983,6 +983,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (!Number.isFinite(step) || Math.abs(step) > (steepSeam(e) ? STEEP_SLIDE_M : SEAM_SLIDE_M)) return [px,pz];
       return across ? [e[0], pz-step*p.nx] : [px+step*p.nz, e[1]];
     }
+    const steepEnds = !!profile && [start, end].some(e => onEdge(e) && !!steepSeam(e));
     function steepSeam(e: P2) {
       return STEEP_SEAMS.find(q => Math.hypot(q.node[0]-e[0], q.node[1]-e[1]) < .05);
     }
@@ -1288,6 +1289,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // a pushed sibling deck lying alongside a metre lower keeps the wall. An unsurveyed deck's
       // level is its own drawn tread.
       const opens = (x: number, z: number, y: number) => {
+        // A probe past the board's edge at a listed steep seam lands on the same ramp's own
+        // continuation in the next board, which opened the parapet along the slid corner (the kink).
+        if (steepEnds && (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ)) return false;
         // Neighbouring segments probe exactly the same points: asked once per deck. Exact keys, so two
         // probes a hair apart either side of the margin never share an answer.
         const key = x + ',' + z + ',' + y;
@@ -1480,6 +1484,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // the viaduct's only horizontal shadow caster and must stay in the far prefix.
             if (use !== 'freight') dropNext(1);
             structures.quad(da, dd, dc, db, PAL.concreteDark);
+            // A profiled deck that ends on a listed steep seam is open there: from outside the cut shows the
+            // inside of its side faces (a speckled strip at 38964506's seam). Close the end; the
+            // neighbouring board's half closes its own, back to back inside the joined deck.
+            if (profile && use === 'road') {
+              if (lastS === 0 && onEdge(start) && steepSeam(start)) structures.quad(a, da, db, b, PAL.concreteDark);
+              if (s === line.length && onEdge(end) && steepSeam(end)) structures.quad(d, c, dc, dd, PAL.concreteDark);
+            }
           }
         }
         if (capEnds && section.length === 2) {
