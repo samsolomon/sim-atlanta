@@ -334,7 +334,8 @@
     },
     "frees": {
       "vs": "low-row1-stay",
-      "geometryMB": 4
+      "geometryMB": 4,
+      "heapAfterGcMB": 5
     }
   }
 }
