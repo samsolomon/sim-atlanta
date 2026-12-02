@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { clipAtWalls, deckCutWalls, joinWalls, lostDeck, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, deckCutWalls, joinWalls, lostDeck, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks, walksToGrade } from '../terrain/lost-deck';
 import { coveredPlans, mouthHeight, nearNsMouth } from './covered-span';
 import { createDowntownTerrain } from '../terrain/model';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -25,12 +25,23 @@ const staged = ['vignette.json', 'scene.json', 'ground.json', 'ground.i16', '../
 /** Where pipeline/scripts/lost_deck.py reads the caps this test writes (with LOST_DECK_CAPS set). */
 const CAPS = resolve(__dirname, 'fixtures/lost-deck-caps.json');
 
+/** The staged file; the vignette comes as City hands it on (the CTR's footways and service ways on
+ * the raised ground are ground, not decks: walksToGrade). */
+const json = (f: string) => {
+  const data = JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+  if (f !== 'vignette.json') return data;
+  const m = JSON.parse(readFileSync(resolve(dir, 'ground.json'), 'utf8')), nodes = lostDeckNodeSet(m), b = m.bounds;
+  const raised = (x: number, z: number) => nodes.has(Math.round((z - b.minZ) / m.stepM) * m.cols + Math.round((x - b.minX) / m.stepM));
+  data.roads = walksToGrade(data.roads, raised, (r: { bridge?: boolean }) => !!r.bridge, (r: object) => ({ ...r, bridge: false }));
+  data.terrainTransport.roads = walksToGrade(data.terrainTransport.roads, raised, (r: { kind: string }) => r.kind === 'bridge', (r: object) => ({ ...r, kind: 'ground' }));
+  return data;
+};
+
 describe('lost-deck ground under the decks City draws', () => {
   // The lidar surface includes the real decks and footbridges; City draws its own. A raised node
   // standing through a drawn deck shows as ground through the street (audit, 2026-11-29: 362
   // asphalt samples, worst 2.48 m, before the caps).
   it.skipIf(!staged)('raises no node through a road or rail deck', () => {
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json');
     const m = json('ground.json');
     const raw = Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer;
@@ -71,7 +82,6 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged)('shapes no ground through a deck with its wall yields', () => {
     const ctx: object = new Proxy({}, { get: () => () => ctx });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json');
     const m = json('ground.json');
     const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
@@ -121,7 +131,6 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged)('keeps the stadium side one clean wall', () => {
     const ctx: object = new Proxy({}, { get: () => () => ctx });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), m = json('ground.json');
     const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
     const edge = lostDeckWalls(m, undefined, nearDecks([...city.terrainTransport.roads, ...city.terrainTransport.rail]));
@@ -180,7 +189,6 @@ describe('lost-deck ground under the decks City draws', () => {
   // The arterial bake names roads by their index in vignette.json. Clipping inserted pieces in
   // place and shifted them: 142 of the 155 runs found no road, so downtown lost its traffic (Codex).
   it.skipIf(!staged || !existsSync(resolve(dir, 'arterials.json')))('keeps every arterial run on its road', () => {
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), file = json('arterials.json');
     applyRampDecks(city);
     applyLids(city);
@@ -196,7 +204,6 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged)('leaves the service ramps at the Gulch mouth clear', () => {
     const ctx: object = new Proxy({}, { get: () => () => ctx });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json'), m = json('ground.json');
     const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
     const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48 });
@@ -227,7 +234,6 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged)('seats the Centennial Olympic Park Drive junction on one level, clear of the ground', () => {
     const ctx: object = new Proxy({}, { get: () => () => ctx });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json'), m = json('ground.json');
     const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
     const area = createDowntownTerrain(grid, { ...city, buildings: [], roads: [], rail: [] }, [], { quality: 'high', bottomY: -48 });
@@ -278,7 +284,6 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged)('runs Mitchell Street at its real grade under the bridge', () => {
     const ctx: object = new Proxy({}, { get: () => () => ctx });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), spec = json('scene.json'), routes = json('../../ga/routes.json'), m = json('ground.json');
     applyRampDecks(city);
     applyLids(city);
@@ -322,7 +327,6 @@ describe('lost-deck ground under the decks City draws', () => {
   it.skipIf(!staged)('keeps the bare ground south of the stadium, below one wall', () => {
     const ctx: object = new Proxy({}, { get: () => () => ctx });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const city = json('vignette.json'), m = json('ground.json');
     const grid = new GroundGrid(m, lostDeckGround(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer));
     const bare = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
@@ -384,7 +388,6 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     // ...and the landmark as drawn stands them there: the underside of a ray dropped on each
     // canopy's lowest step is 7.16 m over its door sill.
-    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     const model = createCongressCenter(json('vignette.json').buildings, grid)!;
     model.group.updateMatrixWorld(true);
     for (const e of doors) {

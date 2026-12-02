@@ -414,6 +414,55 @@ export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], numbe
   }
 }
 
+/** Where the street and its footways stand on the raised ground over CSX's tunnel at the CTR (Sam,
+ * 2026-12-02: sidewalks in front of the Omni are not elevated). OSM draws the footways and service
+ * ways there as bridges over the open cut; once the ground is the street's own level they are
+ * ground, drawn on it. Only a stretch on raised nodes within GRADE_RADIUS_M of GRADE_AT goes down;
+ * the part over the open cut stays a deck. */
+const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 45, GRADE_MIN_M = 3;
+
+/**
+ * Split the walkway and service decks at the CTR junction where they run on raised ground: the
+ * stretch on the raised nodes (`raised`) is returned as ground (`atGrade`), the rest keeps its
+ * deck. Every run keeps its place in the list (traffic bakes name roads by index): its first piece
+ * stands there, the others follow the last road. `isDeck` and `ground` read and write a run's kind
+ * (the transport's `kind` or the scene's `bridge` flag).
+ */
+export function walksToGrade<R extends { cls: string; pts: [number, number][] }>(
+  roads: readonly R[], raised: (x: number, z: number) => boolean, isDeck: (r: R) => boolean, ground: (r: R) => R,
+): R[] {
+  const near = (x: number, z: number) => Math.hypot(x - GRADE_AT[0], z - GRADE_AT[1]) < GRADE_RADIUS_M && raised(x, z);
+  const out: R[] = [], extra: R[] = [];
+  for (const r of roads) {
+    if (!isDeck(r) || !(WALKS.includes(r.cls) || r.cls === 'service') || r.pts.length < 2 || !r.pts.some(p => near(p[0], p[1]))) { out.push(r); continue; }
+    // Walk the run every metre; a point is down when it is on raised ground near the junction.
+    const pieces: { down: boolean; pts: [number, number][] }[] = [];
+    const add = (down: boolean, p: [number, number]) => {
+      const last = pieces[pieces.length - 1];
+      if (last && last.down === down) last.pts.push(p);
+      else { last?.pts.push(p); pieces.push({ down, pts: [p] }); }
+    };
+    add(near(r.pts[0][0], r.pts[0][1]), r.pts[0]);
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        // The sampled points between vertices are dropped from a straight stretch; only the
+        // change of state and the original vertices are kept.
+        const down = near(x, z), last = pieces[pieces.length - 1];
+        if (k === n) add(down, [bx, bz]);
+        else if (last.down !== down) add(down, [x, z]);
+      }
+    }
+    // A stretch too short to matter stays as it was: no sliver ground piece.
+    const length = (p: [number, number][]) => p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
+    if (!pieces.some(p => p.down && length(p.pts) >= GRADE_MIN_M)) { out.push(r); continue; }
+    const made = pieces.filter(p => p.pts.length > 1).map(p => (p.down && length(p.pts) >= GRADE_MIN_M ? ground({ ...r, pts: p.pts }) : { ...r, pts: p.pts }));
+    out.push(made[0]); extra.push(...made.slice(1));
+  }
+  return [...out, ...extra];
+}
+
 /** Whether a point lies within `reachM` of any bridge (road or rail deck): no yield ring may raise
  * or cut the ground there, or it stands through the deck (audit, 2026-11-29). */
 export function nearDecks(runs: readonly Run[], reachM = 9, walkHere: (x: number, z: number) => boolean = () => true) {

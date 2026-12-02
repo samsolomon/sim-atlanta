@@ -3,7 +3,7 @@ import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
-import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
+import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks, walksToGrade } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
 /** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
 const SOUTH_SEAM_BLEND_PX = 16;
@@ -349,8 +349,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
       if (lostDeckApplies(spec)) {
-        vd.roads = clipAtWalls(vd.roads);
-        vd.terrainTransport!.roads = [...vd.terrainTransport!.roads.filter(r => r.kind !== 'ground'), ...clipAtWalls(vd.terrainTransport!.roads.filter(r => r.kind === 'ground'))];
+        // The footways and service ways over the CTR's tunnel stand on the street's own ground.
+        const nodes = lostDeckNodeSet(spec), sb = spec.bounds;
+        const raised = (x: number, z: number) => nodes.has(Math.round((z - sb.minZ) / spec.stepM) * spec.cols + Math.round((x - sb.minX) / spec.stepM));
+        vd.roads = clipAtWalls(walksToGrade(vd.roads, raised, r => !!r.bridge, r => ({ ...r, bridge: false })));
+        const tt = walksToGrade(vd.terrainTransport!.roads, raised, r => r.kind === 'bridge', r => ({ ...r, kind: 'ground' as const }));
+        vd.terrainTransport!.roads = [...tt.filter(r => r.kind !== 'ground'), ...clipAtWalls(tt.filter(r => r.kind === 'ground'))];
       }
     } catch {
       options.signal?.throwIfAborted();
