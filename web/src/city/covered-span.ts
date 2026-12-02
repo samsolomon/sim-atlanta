@@ -252,8 +252,10 @@ export function coveredPlans(height: Height, rail: readonly TransportRun[] = [])
         }
         return low;
       };
-      const a = (shift ? approachBed(line.at(0), -1) : null) ?? treadAt(height, line.at(0));
-      const b = (shift ? approachBed(line.at(line.length), 1) : null) ?? treadAt(height, line.at(line.length));
+      // A flush mouth sits under a street on the raised ground: its bed is the approach's too.
+      const flushAt = (p: { x: number; z: number }) => (spec.flush ?? []).some(f => near(f, [p.x, p.z], 1.5));
+      const a = (shift || flushAt(line.at(0)) ? approachBed(line.at(0), -1) : null) ?? treadAt(height, line.at(0));
+      const b = (shift || flushAt(line.at(line.length)) ? approachBed(line.at(line.length), 1) : null) ?? treadAt(height, line.at(line.length));
       if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) throw new Error(`Covered span ${spec.id}: no ground at a mouth`);
       tracks.push({ span, line, ends: [a, b] });
     }
