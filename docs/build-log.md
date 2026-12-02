@@ -4899,3 +4899,20 @@ against a limit of 249 (it is now 149, from 241 before), and moving the ramp's w
 lanes left 6 m of bridge edge with nothing on it.
 
 ![Spring Techwood from Sam's angle: before, the sidewalk ends where the decks merge; after, it walks off to grade and the ramp opens from the street with painted lines](log/ui/road-kit/spring-techwood-landing/match-day-before-after.jpg)
+
+### 2026-12-02 · Why a ramp's guard wall stopped 5.6 m short of its own corner
+
+Three small faults on today's south-band board, all at row 1's seam. The ramp 38964506 crosses z 1100 at
+26 degrees, so its half ends in a 19 m diagonal cut. That cut was open: from outside you saw the inside of
+its side faces, the speckled strip. It now has an end face (4 quads, 24 vertices, only on the listed steep
+seam). The left parapet stopped 5.6 m before the corner and the slab's side faces ran on bare. The lane probe
+that opens a parapet beside another lane steps 0.7 to 1.8 m inward, and near the slid corner that step
+crossed z 1100 and landed on the same ramp's own continuation in the next board, so the wall opened itself.
+A probe outside the board no longer counts at a steep seam. The other fix is a junction box where the south
+band's ramp 949953909 ends on Hill Street at (1134.98, 1088.49); its lines had run across the street.
+
+Geometry hashes of every mesh before and after: the only mesh that changes is "Decks and embedded rails",
+by +24 vertices. Road lint passes both tiers; only south-band moves (open edge 156 to 151 m).
+
+![Hill Street](log/ui/road-kit/row1-followups/hill-150-day-before-after.jpg)
+![38964506's cut end](log/ui/road-kit/row1-followups/seam-cut-end-before-after.jpg)
