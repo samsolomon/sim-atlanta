@@ -4878,3 +4878,24 @@ without asking, and the freight ghosts would have drawn straight lines across an
 track. The switch now covers all of them.
 
 ![Release 27 with the lost deck off, against the live site](log/undercroft/49-r27-off-plaza-gwcc.jpg)
+
+### 2026-12-01 — A sidewalk that ended in the road
+
+Sam's screenshot from the live site showed the Spring Techwood bridge's sidewalk running down to
+where the one-lane ramp meets the street, and stopping there, in what read as the roadway. A long
+wall stood between the ramp and the street beside it. We had asked for the first part ourselves two
+days earlier, when we ran the sidewalk to the end of the deck so it would not stop over the trench.
+
+The map had the better answer. Where the bridge's sidewalk way ends, the footway carries on, turns
+back and runs diagonally off toward the street. The ground under that point is 9.5 m below the deck
+and only comes up to it 36 m along, so the walk got its own small bridge to that spot. The same
+footway at the other end of the bridge now stays beside the ramp until it lands.
+
+The wall came down by making the two decks one surface: the ramp follows the street deck's height,
+0.4 to 0.5 m under its own lidar, and starts at the street deck's edge, with painted lines opening
+into a point. They get a wall again 64 m from the joint, where their edges part. The road lint
+rejected two drafts. Laying the ramp 15 mm under the street counted as 266 m² of stacked road
+against a limit of 249 (it is now 149, from 241 before), and moving the ramp's wall off the street's
+lanes left 6 m of bridge edge with nothing on it.
+
+![Spring Techwood from Sam's angle: before, the sidewalk ends where the decks merge; after, it walks off to grade and the ramp opens from the street with painted lines](log/ui/road-kit/spring-techwood-landing/match-day-before-after.jpg)
