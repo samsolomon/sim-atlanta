@@ -34,6 +34,11 @@ DECK_TOP_M = 8
 # ground there rises past the forecourt's own level, which the lidar shows just south of them
 # (terrain/lost-deck.ts GWCC_FRONT_Y; the landmark stands its doors on it), and the raise round them
 # climbs from it no steeper than GWCC_BANK.
+# Where CSX's tunnel under The CTR comes out south-east of the street, the scan sees the open slot
+# a little way under the street (nodes 1-3 m low in a pocket 20 m wide): the ground there is the
+# street's own level, so it covers the track right to the headwall (Sam, 2026-12-01). The mouth,
+# the way the track leaves it, and the street's level there.
+CTR_MOUTH, CTR_MOUTH_HEADING, CTR_MOUTH_Y, CTR_MOUTH_HALF_M = (-273.76, -344.77), (0.354, 0.937), -2.4, 12
 GWCC_FRONTS, GWCC_FRONT_Y, GWCC_BANK = ((-552, -455, -545, -496), (-718, -660, -512, -486)), -2.4, 0.3
 # The deck's stadium side, north of Andrew Young (x0, x1, z0, z1). Bounded by hand: here the edge is
 # one wall wherever it stands over 6 m, and the ground grid agrees with it (Sam, 2026-11-30: ragged
@@ -491,6 +496,10 @@ def fixture():
         return outline.contains_point((x,z)) or edge_distance(ring,x,z)<=PRECINCT_SLACK_M
     walls=walls_within(walls,own)
     for line in PRECINCT_WALLS: walls+=line_walls(line,val,dem,X,Z,b)
+    behind=(X-CTR_MOUTH[0])*CTR_MOUTH_HEADING[0]+(Z-CTR_MOUTH[1])*CTR_MOUTH_HEADING[1]
+    across=np.abs(-(X-CTR_MOUTH[0])*CTR_MOUTH_HEADING[1]+(Z-CTR_MOUTH[1])*CTR_MOUTH_HEADING[0])
+    pocket=np.isfinite(val)&(behind<-1)&(behind>-40)&(across<=CTR_MOUTH_HALF_M)&(val<CTR_MOUTH_Y)
+    val[pocket]=CTR_MOUTH_Y
     if caps_path.exists():
         for r, c, y in caps:
             if np.isfinite(val[r, c]): val[r, c] = max(min(val[r, c], y), dem[r, c])
