@@ -23,18 +23,35 @@
 - **Fallback:** option 1 (the solid NS lid with the open west band) is at branch
   `samsolomon/gulch-undercroft-option1` (2daa51d21).
 - **Ghosts:** hidden-vehicles (3b) builds freight ghosts on `coveredSpanData`.
-- **State (2026-12-01 08:50):** #744 (d4663080d) and #790 (1cc08565e) merged. PR on
-  `samsolomon/undercroft-bc` fixes the bank south of the stadium, which holds release 27.
-  - The deck filled under the stadium footprint ran on past the forecourt (a 5 m saw-tooth bank to
-    the street) and stood over Martin Luther King Jr. Drive at the bridge landing. `STADIUM_SOUTH`
-    keeps the DEM there, below one wall (`STADIUM_SOUTH_WALL`); stills `36`, `38`.
-  - The High ground audit for it is still to run: new headless Chrome launches hung on the Studio
-    from about 08:30 on 2026-12-01 (macOS pboard not answering).
-  - Next, in order (coordinator): the four CSX portal mouths (CTR NW and SE, Five Points NW,
-    Courtland SE: track stops 1-2 m outside, CTR SE climbs 1.2 m in its last 2 m), 150 m stills of
-    each; then the Mitchell Street south-end ink crease (`37`), (b) and (c).
-  - Still open: (b) small pokes at a footway (-368,-17) and a pedestrian bridge (-716,-88); (c) flat
-    ground steps beside the north portal walls; a small bump near (-665,-45) seen from 396 m.
+- **State (2026-12-02):** release 27 ships with the lost deck **off** (Sam, 2026-12-01).
+  - **Switch:** `lostDeck.on` in `web/src/terrain/lost-deck.ts`, default `false` (#795). Off gates the
+    raised ground, walls, track cuts, the seated COP junction and every covered span, portal and
+    freight ghost. A dev server turns it on with `&deck=on`. Tests set it on at the top of the file.
+  - **Merged:** #744, #790, #792, #794 (a roof read as deck made a 100 m spike through the Russell
+    Federal Building; `DECK_TOP_M` and a test on the fixture's maximum), #795 (the switch).
+  - **Open PR #797** (`samsolomon/undercroft-frontage`): the Congress Center doors on their
+    forecourt (the lidar read the canopies as ground), for when the plaza returns.
+  - **Boundary work** (`samsolomon/undercroft-precinct`, stacked on #797; stills `58`, `59`): one
+    hand boundary (`PRECINCT` in `pipeline/scripts/lost_deck.py`) holds the raise to the real
+    precinct. South of it (MLK viaduct, rail yard, footbridges, courthouse, Gulch garage) the ground
+    is bare and the streets stand on piers, as on the live site. The boundary replaces the three
+    patch boxes. The walkway beside the COP junction has a height floor (`deckFloor`).
+  - **To turn the plaza on (release 28):** all of these, in order. (1) #797 merged and Sam has seen
+    the frontage. (2) The boundary branch finished: the CTR portal (the street and footways over it at
+    grade, headwall flush, CSX cut walls to the track; Sam's request), the grass wedge at the
+    stadium's south-east corner, the lumps on the bank south-west of COP Dr, and
+    `pnpm lint:roads` back within budget (plaza on: downtown stacked road 297 against 268, sites 27
+    against 25, step 276 against 273; the rest are bridges stacked at one level on the raised
+    ground). (3) The ground audit explained (plaza on: GWCC 65,022 samples against 51,951 off).
+    (4) Then flip `lostDeck.on`, and run the checks again at the Low tier.
+  - **Caps loop:** `lost-deck-caps.json` only grows. After changing the boundary, restart it from
+    main's file, or stale caps pit the ground.
+  - **Still open from before:** (b) small pokes at a footway (-368,-17) and a pedestrian bridge
+    (-716,-88); (c) flat ground steps beside the north portal walls; the CSX mouths (track stops 1-2 m
+    outside; CTR SE climbs 1.2 m in its last 2 m).
+  - **Tools** (not in the repo): `~/Developer/undercroft-tools/` holds the stills runner
+    (`shots.mjs`; `shots-live.mjs` captures the live site), and the lock-window scripts that stage
+    data, take the perf lock and render.
 - **Deploy:** `pnpm data:grade` and `pnpm data:bake`, then the web rebuild. No `pnpm data`.
 - **Open decisions:** the -3.9/-1.3 slope west of the south headwall: real lidar level change, kept;
   asked the coordinator whether Sam wants it flattened.
