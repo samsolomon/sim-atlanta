@@ -68,7 +68,7 @@ const TRAIL_KEY = 'perf-trail';
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
 export const perfOverrides = (() => {
-  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null };
+  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false };
   const pr = Number(params.get('pr'));
   const sh = params.get('shadow');
   return {
@@ -90,6 +90,8 @@ export const perfOverrides = (() => {
     wheelPlaneOff: params.get('wheelplane') === '0',
     /** &sampleweight=1: northern US 19 courses keep the fleet share of their flow (no 2x weight). */
     sampleWeightOff: params.get('sampleweight') === '1',
+    /** &streamhold=1: streaming never unmounts a board (the growth checks' "stay" runs, with streaming otherwise as in the visit). */
+    streamHold: params.get('streamhold') === '1',
   };
 })();
 

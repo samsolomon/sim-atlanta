@@ -1555,7 +1555,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const area = mosaic?.patches.get(id as never);
     if (!mosaic || !area) return;
     // Never a blank square: without this board's white (file missing or old), it stays mounted.
-    if (!placeholder || ![...placeholder.ids].includes(id)) return;
+    if (!placeholder || ![...placeholder.ids].includes(id) || perfOverrides.streamHold) return;
     const go = () => {
       if (mosaic.patches.get(id as never) !== area) return;
       // Called off: the rules no longer permit it from the camera now (it came closer, or the board
