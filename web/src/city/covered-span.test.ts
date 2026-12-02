@@ -83,7 +83,8 @@ describe('covered runs', () => {
     // NS spans (under the lost deck) start their track 3 m in front of the headwall, overlapping the open track.
     for (const r of runs) {
       const lead = r.name?.startsWith('Norfolk') ? 3 : 0;
-      expect(r.drawEnds).toEqual([RECESS_M + lead, RECESS_M + lead]);
+      // The CTR's south-east mouth has no recess (the street stands on the ground over it): 1 m.
+      expect(r.drawEnds).toEqual(r.name?.includes('The CTR') ? [RECESS_M + lead, 1 + lead] : [RECESS_M + lead, RECESS_M + lead]);
     }
   });
 
@@ -129,7 +130,7 @@ describe('covered-span lids and portals', () => {
   it('cuts one valid slot per portal, up to the opening top', () => {
     const plans = coveredPlans(flat);
     const slots = coveredSlots(plans);
-    expect(slots).toHaveLength(plans.length * 2);
+    expect(slots).toHaveLength(plans.length * 2 - 1); // the flush CTR mouth has no slot
     for (const s of slots) {
       expect(() => slotPlanes(s)).not.toThrow();
       expect(s.cutHeightM).toBeCloseTo(CLEARANCE_M + 0.4, 6);
@@ -157,20 +158,20 @@ describe('covered-span lids and portals', () => {
     const plans = coveredPlans(flat);
     const p = plans[0].portals[0];
     const box: P2[] = [[p.x - 4, p.z - 4], [p.x + 4, p.z - 4], [p.x + 4, p.z + 4], [p.x - 4, p.z + 4]];
-    expect(coveredSlots(plans, [{ rings: [box] }])).toHaveLength(plans.length * 2 - 1);
+    expect(coveredSlots(plans, [{ rings: [box] }])).toHaveLength(plans.length * 2 - 2);
     expect(plans[0].portals[0].depth).toBeLessThan(2);
     // A footprint at the far end of a recess shortens its slot instead of dropping it.
     const far = [p.x + p.dx * 9, p.z + p.dz * 9];
     const back: P2[] = [[far[0] - 1, far[1] - 1], [far[0] + 1, far[1] - 1], [far[0] + 1, far[1] + 1], [far[0] - 1, far[1] + 1]];
     const slots = coveredSlots(plans, [{ rings: [back] }]);
-    expect(slots).toHaveLength(plans.length * 2);
+    expect(slots).toHaveLength(plans.length * 2 - 1);
     const first = slots[0], len = Math.hypot(first.end[0] - first.start[0], first.end[2] - first.start[2]) - 1;
     expect(len).toBeGreaterThanOrEqual(2);
     expect(len).toBeLessThan(RECESS_M);
     // The recess (back wall, track and treads) ends where its slot does.
     expect(plans[0].portals[0].depth + 0.5).toBeCloseTo(len, 6);
     // A CSX span's track and treads stop at its shallower recess.
-    const csx = plans[1], q = csx.portals[0], c = [q.x + q.dx * 7, q.z + q.dz * 7];
+    const csx = plans.find(x => x.spec.id === 'csx-gulch')!, q = csx.portals[0], c = [q.x + q.dx * 7, q.z + q.dz * 7];
     fitRecesses([csx], [{ rings: [[[c[0] - 1, c[1] - 1], [c[0] + 1, c[1] - 1], [c[0] + 1, c[1] + 1], [c[0] - 1, c[1] + 1]]] }]);
     expect(q.depth).toBeLessThan(RECESS_M);
     // Each end draws to its own recess: the shortened one, and the other at full depth.

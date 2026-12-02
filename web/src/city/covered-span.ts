@@ -49,6 +49,9 @@ export interface CoveredSpec {
   evidence: string;
   /** false: no drawn lid; the board's own ground (or a building) covers the whole span. */
   lid?: boolean;
+  /** Mouths (scene metres, 1.5 m tolerance) with no recess: a street stands on the ground over the
+   * tunnel right to the headwall, so there is no slot to cover (the CTR's south-east mouth). */
+  flush?: P2[];
 }
 
 export const COVERED: CoveredSpec[] = [
@@ -60,6 +63,8 @@ export const COVERED: CoveredSpec[] = [
   },
   {
     id: 'csx-ctr', name: 'CSX under Centennial Olympic Park Dr, the Omni and The CTR', spans: [[-367.71, -592.44]],
+    // Its south-east mouth is under the street on the raised plaza (Sam, 2026-12-01).
+    flush: [[-273.76, -344.77]],
     evidence: 'The main runs in a slot between garages into an opening under the Omni and The CTR (OSM 9254104 tunnel=yes).',
   },
   {
@@ -122,6 +127,8 @@ export interface Portal {
   /** Recess depth behind the face: RECESS_M, or less where a building footprint stops the terrain
    * slot short (fitRecesses). */
   depth: number;
+  /** No recess: the ground over the tunnel is the street, flush to the headwall (CoveredSpec.flush). */
+  flush?: boolean;
 }
 
 export interface CoveredPlan {
@@ -269,9 +276,10 @@ export function coveredPlans(height: Height, rail: readonly TransportRun[] = [])
     const beds: [number, number] = spec.extend
       ? [treadAt(height, ends[0]) ?? middle.ends[0], treadAt(height, ends[1]) ?? middle.ends[1]]
       : [middle.ends[0], middle.ends[1]];
+    const flush = (p: P2) => (spec.flush ?? []).some(f => near(f, p, 1.5));
     const portals: [Portal, Portal] = [
-      { x: ends[0].x, z: ends[0].z, dx: ends[0].dx, dz: ends[0].dz, half, bed: beds[0], depth: RECESS_M },
-      { x: ends[1].x, z: ends[1].z, dx: -ends[1].dx, dz: -ends[1].dz, half, bed: beds[1], depth: RECESS_M },
+      { x: ends[0].x, z: ends[0].z, dx: ends[0].dx, dz: ends[0].dz, half, bed: beds[0], depth: flush([ends[0].x, ends[0].z]) ? 1 : RECESS_M, flush: flush([ends[0].x, ends[0].z]) },
+      { x: ends[1].x, z: ends[1].z, dx: -ends[1].dx, dz: -ends[1].dz, half, bed: beds[1], depth: flush([ends[1].x, ends[1].z]) ? 1 : RECESS_M, flush: flush([ends[1].x, ends[1].z]) },
     ];
     plans.push({ spec, tracks, axis, half, beds, portals });
   }
@@ -308,6 +316,7 @@ export function coveredSlots(plans: readonly CoveredPlan[], buildings: readonly 
  */
 export function fitRecesses(plans: readonly CoveredPlan[], buildings: readonly { rings: P2[][] }[]) {
   for (const plan of plans) for (const p of plan.portals) {
+    if (p.flush) continue;
     let depth = RECESS_M;
     while (depth >= 1.5 && touchesBuilding(p, plan.half + 0.2, depth + 0.5, buildings, -1)) depth -= 1;
     p.depth = Math.max(depth, 1);
