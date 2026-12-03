@@ -335,9 +335,14 @@ interface BoardEntry {
 
 - **Through increment 3**, `city/stream/boards.ts` builds these records from `sections.ts`'s
   tables (`bounds`, `neighbors`, `midtown-rows.json`). No data change, no `pnpm data`.
-- **In increment 4**, the pipeline writes `web/public/data/scene/boards.json`. The type goes in
-  `web/src/model/types.ts` with a `*.contract.test.ts`, and `sections.ts` reads it. That
-  increment needs `pnpm data`, a `web/dist` rebuild and a redeploy, and its PR says so.
+- **In increment 4**, `pnpm data:bake` writes `web/public/data/scene/boards.json` from those tables
+  (`scripts/boards.bake.ts`). The type is `BoardsFile` in `web/src/model/types.ts`, and
+  `city/stream/boards.contract.test.ts` holds the file to the tables and to the files it names.
+  Nothing reads it yet: reading it, so that a board registers by data alone, needs `bounds`,
+  `neighbors` and the other tables in `sections.ts` to load asynchronously, and about thirty
+  modules read them as constants at import. That waits for the first board with no code of its own
+  (the east strip). `cost` (measured MB per tier) is not written yet either, nor a baked-ground
+  file per board.
 - **Per-board build code stays in code**, keyed by id: today's `id === 'r16'` branches in
   `addSection`. The manifest says where a board is and how it joins. Code says what's special
   about it.

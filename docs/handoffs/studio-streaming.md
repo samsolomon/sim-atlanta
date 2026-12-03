@@ -42,8 +42,7 @@ option `southRows`), so Low's ground without it is today's.
   `low-row1-stay` and `low-row1-visit` (route `row1visit`).
 - **Manifest.** `city/stream/boards.ts` builds `BoardEntry` records from `sections.ts`; City's
   driver reads its boards from it; row 1 is white-floor, parented on the south band.
-- **Not in this PR: the pipeline-written `scene/boards.json`** (`types.ts` entry, contract test,
-  `sections.ts` reading it). It changes what loads at boot for every visitor, so it gets its own PR.
+- **`scene/boards.json`** is its own PR (`samsolomon/streaming-4-boards-json`): the bake writes it, the contract test holds it. Nothing reads it yet (see plan §7).
 - **Review.** Codex `gpt-6.2-sol` medium, two rounds: 4 findings in round 1, 2 in round 2 (one
   not a defect: with `board.bin.gz` missing there is no white, so row 1 stays mounted, the
   designed fallback). The round 2 fix (flush deck ends) is unreviewed.

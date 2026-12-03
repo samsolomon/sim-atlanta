@@ -16,15 +16,12 @@
  * At night the ink pass draws lines cream inside the areas still white (vignette/ink.ts uMark).
  */
 import * as THREE from 'three';
-import { decodePlaceholder, type PlaceholderAreaData } from './placeholder-data';
+import { decodePlaceholder, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
 import type { FarBox } from './far-board';
 
-export const placeholderFile = 'scene/placeholder/board.bin.gz';
-/** The south rows' white masses and decks, fetched only where City loads those rows (?stream=1), so
- * the default board downloads and draws what it did. */
-export const southPlaceholderFile = 'scene/placeholder/south.bin.gz';
+export { placeholderFile, southPlaceholderFile };
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
 export { MARK_RECTS } from '../vignette/ink';
 /** Night: City's night blue (bgNight, tableNight), a little lifted (Sam, 2026-11-27). */

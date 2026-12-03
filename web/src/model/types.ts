@@ -232,3 +232,32 @@ export interface BusFeed {
 }
 
 export type BusRoutes = Record<Id, string>; // raw GTFS route_id → stable public short name
+
+/** A board's rectangle in scene metres (x east, z south). */
+export interface BoardRect { minX: number; maxX: number; minZ: number; maxZ: number }
+
+/** One board City can mount: a record of `scene/boards.json` (docs/streaming-plan.md §7). */
+export interface BoardRecord {
+  /** Stable id, e.g. 'brookwood-station'. */
+  id: Id;
+  bounds: BoardRect;
+  /** Joining neighbours, in skirt order (a join's index is its position here). */
+  neighbors: Id[];
+  /** The load unit: the north and south sections each load a band and a corner together. */
+  section: string;
+  /** The board its seam layers stand on: it unmounts first (a row on the row before it). */
+  parent?: Id;
+  /** far: always mounted today; white: loads when wanted, unmounts to white (R16, new rows). */
+  floor: 'far' | 'white';
+  /** Built at boot and every seam's anchor: never unmounts. */
+  pinned?: boolean;
+  /** Data files the board loads, relative to the data root (a baked ground is not listed yet). */
+  files: { ground: string; context: string };
+  /** The baked white placeholder file that covers it, relative to the data root, or null (downtown
+   * builds its white at runtime). */
+  placeholder: string | null;
+}
+
+/** `scene/boards.json`, written by `pnpm data:bake` from the tables in square-board/sections.ts. */
+export interface BoardsFile { version: 1; boards: BoardRecord[] }
+
