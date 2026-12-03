@@ -1225,7 +1225,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   /** The running Connector traffic's clip planes, shared with its materials. */
   let trafficPlanes: THREE.Plane[] | undefined;
-  let trafficBuiltAt = -Infinity;
   /**
    * Streaming unmounts: the area's cars are clipped away at once, and the rebuild without it (Midtown's
    * arterials still in one task) waits until the camera is still, but no longer than TRAFFIC_WAIT_MS: a followed vehicle keeps the camera moving for as long as it lasts,
@@ -1246,8 +1245,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       else setTimeout(run, Math.min(500, left));
     };
     const run = () => {
-      // A mount since has already rebuilt the traffic for what is mounted now.
-      if (eastController.signal.aborted || trafficBuiltAt >= asked) return;
+      // A mount since has rebuilt the traffic for what is mounted now, or is doing so.
+      if (eastController.signal.aborted || trafficRejoin.startedSince(asked)) return;
       const moving = sliceInput.dragging || performance.now() - sliceInput.inputAt < SHARE.idleAfterMs;
       if (moving && performance.now() - asked < TRAFFIC_WAIT_MS) { later(); return; }
       extendConnectorTraffic();
@@ -1258,7 +1257,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   function* joinConnectorTraffic(): Build<void> {
     if (!trafficOptions || eastController.signal.aborted) return;
     // The boards mounted when the rebuild starts: any mount or unmount after this replaces it.
-    const started = performance.now();
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
     const options = { ...trafficOptions, neighbors, clippingPlanes };
@@ -1270,7 +1268,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     traffic?.dispose();
     traffic = joined;
     trafficPlanes = clippingPlanes;
-    trafficBuiltAt = started;
     scene.add(joined.group);
   }
   // Midtown's arterials join as their rows mount: HPMS volumes, illustrative positions.

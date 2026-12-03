@@ -56,6 +56,19 @@ it('never applies a cancelled build, whether or not it had started', async () =>
   expect(applied).toEqual([]);
 });
 
+it('says whether a build since a time stands, so a deferred rebuild does not restart one under way', async () => {
+  const { latest, build, next } = stage();
+  const before = performance.now();
+  expect(latest.startedSince(before)).toBe(false);
+  void latest.start(build('a'));
+  // Still under way.
+  await next();
+  expect(latest.startedSince(before)).toBe(true);
+  expect(latest.startedSince(performance.now() + 1)).toBe(false);
+  latest.cancel();
+  expect(latest.startedSince(before)).toBe(false);
+});
+
 it('runs at once without a budget (?slice=0, Node)', () => {
   const applied: number[] = [];
   void new LatestBuild(null).start(function* () { yield; applied.push(1); });

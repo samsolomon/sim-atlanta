@@ -13,12 +13,14 @@ const afterFrame = () => new Promise<unknown>(resolve => requestAnimationFrame((
 /** Runs one stepped build at a time: starting or cancelling stops the one under way at its next step. */
 export class LatestBuild {
   private newest = 0;
+  private startedAt = -Infinity;
   /** `budget` null runs each build at once (?slice=0, Node). */
   constructor(private readonly budget: BudgetOptions['budgetMs'] | null = sliceBudget(), private readonly nextTask: () => Promise<unknown> = afterFrame) { }
 
   /** `build` is called when its first step runs, and applies its own result in its last. */
   async start(build: () => Build<void>) {
     const id = ++this.newest;
+    this.startedAt = performance.now();
     if (!this.budget) { runSync(build()); return; }
     const superseded = () => id !== this.newest;
     function* whileNewest(): Build<void> {
@@ -34,5 +36,11 @@ export class LatestBuild {
     await runBudgeted(whileNewest(), { budgetMs: this.budget, nextFrame: this.nextTask });
   }
 
-  cancel() { this.newest++; }
+  cancel() {
+    this.newest++;
+    this.startedAt = -Infinity;
+  }
+
+  /** Whether a build started at or after `time` stands (under way or done), so none need be started for it. */
+  startedSince(time: number) { return this.startedAt >= time; }
 }
