@@ -43,14 +43,19 @@
     `lost_deck.py fixture` and the caps test until it passes). Stills `docs/log/undercroft/70`-`73`
     (SE cams need tilt 10-20 to clear the garage). Left: ground shards east of the headwall and a
     dark triangle on its west bank; then items 3-5. Lint and the audit not yet re-run.
-  - **To turn the plaza on (release 28):** all of these, in order. (1) #797 merged and Sam has seen
-    the frontage. (2) The boundary branch finished: the CTR portal (the street and footways over it at
-    grade, headwall flush, CSX cut walls to the track; Sam's request), the grass wedge at the
-    stadium's south-east corner, the lumps on the bank south-west of COP Dr, and
-    `pnpm lint:roads` back within budget (plaza on: downtown stacked road 297 against 268, sites 27
-    against 25, step 276 against 273; the rest are bridges stacked at one level on the raised
-    ground). (3) The ground audit explained (plaza on: GWCC 65,022 samples against 51,951 off).
-    (4) Then flip `lostDeck.on`, and run the checks again at the Low tier.
+  - **Plaza on, 2026-12-03 (`356c92063`):** `pnpm lint:roads` downtown is within budget except step
+    length 276 m against 273 (single cells below the 3-cell site size; one at (-526,-71)) and the
+    tread and elevated coverage floors (63,719 and 41,317 m2 against 66,532 and 43,676: decks that
+    are now ground). Stacked road 231 against 268. High audit: downtown ground samples 4,746 (off
+    2,744), of which 1,962 are the freight track under the street at the flush CTR mouth (by design);
+    GWCC 65,022 against 51,951 off, not yet explained.
+  - **To turn the plaza on:** (1) #797 merged and Sam has seen the frontage. (2) Coordinator's call
+    on the step length and the new floors (`web/src/core/road-kit-budget.json`). (3) The GWCC audit
+    rise explained. (4) Visual: the grass wedge at the stadium's south-east corner, the lumps on the
+    bank south-west of COP Dr, ground shards beside the CTR headwall. (5) Flip `lostDeck.on`, then
+    the checks again, stills day and night against live, and a review.
+  - **Lint and audit:** `~/Developer/undercroft-tools/window-la.sh <name>` (stages data, takes the
+    perf lock, plaza on).
   - **Caps loop:** `lost-deck-caps.json` only grows. After changing the boundary, restart it from
     main's file, or stale caps pit the ground.
   - **Still open from before:** (b) small pokes at a footway (-368,-17) and a pedestrian bridge
