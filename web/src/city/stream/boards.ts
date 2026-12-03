@@ -1,30 +1,28 @@
 /**
- * The board manifest (docs/streaming-plan.md §7): one record per board City can mount. Through
- * increment 4's first step it is built from square-board/sections.ts's tables, so nothing in the
- * data changes; the pipeline writes the same records to scene/boards.json once a new board ships.
- * Per-board build code stays in code, keyed by id.
+ * The board manifest (docs/streaming-plan.md §7): one record per board City can mount. Built from
+ * square-board/sections.ts's tables and written to scene/boards.json by `pnpm data:bake`
+ * (scripts/boards.bake.ts); boards.contract.test.ts holds the two together and holds every file
+ * the records name. Per-board build code stays in code, keyed by id.
+ *
+ * Nothing reads the file yet. Reading it, so that a board registers by data alone, needs
+ * `bounds`, `neighbors` and the rest of sections.ts's tables to load asynchronously: about thirty
+ * modules read them as constants at import. That waits for the first board with no code of its own.
  */
+import type { BoardRecord } from '../../model/types';
+import { placeholderFile, southPlaceholderFile } from '../placeholder-data';
 import { bounds, isSouthRow, midtownRows, neighbors, type Board } from '../../square-board/sections';
 
-export interface BoardRect { minX: number; maxX: number; minZ: number; maxZ: number }
+export type { BoardRect, BoardRecord, BoardsFile } from '../../model/types';
+/** A board's manifest record. */
+export type BoardEntry = BoardRecord;
 
-export interface BoardEntry {
-  /** Stable id, e.g. 'brookwood-station'. */
-  id: string;
-  bounds: BoardRect;
-  /** Joining neighbours, in skirt order (a join's index is its position here). */
-  neighbors: string[];
-  /** The load unit: the north and south sections each load a band and a corner together. */
-  section: string;
-  /** The board its seam layers stand on: it unmounts first (a row on the row before it). */
-  parent?: string;
-  /** far: always mounted today; white: loads when wanted, unmounts to white (R16, new rows). */
-  floor: 'far' | 'white';
-  /** Built at boot and every seam's anchor: never unmounts. */
-  pinned?: boolean;
-  /** Whether a baked white placeholder file covers it: board.bin.gz, or south.bin.gz for the south
-   * rows. Downtown builds its white at runtime. */
-  placeholder: boolean;
+/** The data files a board loads (the same paths City's loaders and the bake read). */
+export function boardFiles(id: string): BoardRecord['files'] {
+  const [dir, context] = id === 'downtown' ? ['scene/downtown', 'vignette.json']
+    : id === 'king' ? ['scene/king-memorial', 'context.json']
+    : id === 'auburn' ? ['scene/sweet-auburn', 'context.json']
+    : [`scene/square-board/${id}`, 'context.json'];
+  return { ground: `${dir}/ground.json`, context: `${dir}/${context}` };
 }
 
 /** Today's boards, from the tables City already uses. */
@@ -34,10 +32,11 @@ export function boardsFromSections(): BoardEntry[] {
     const section = id.startsWith('north-') ? 'north' : id.startsWith('south-') ? 'south' : id;
     return {
       id, bounds: { ...bounds[id] }, neighbors: [...neighbors[id]], section,
-      parent: row ? neighbors[id][0] : undefined,
+      ...(row ? { parent: neighbors[id][0] } : {}),
       floor: id === 'r16' || isSouthRow(id) ? 'white' : 'far',
-      pinned: id === 'downtown' || undefined,
-      placeholder: id !== 'downtown',
+      ...(id === 'downtown' ? { pinned: true } : {}),
+      files: boardFiles(id),
+      placeholder: id === 'downtown' ? null : isSouthRow(id) ? southPlaceholderFile : placeholderFile,
     };
   });
 }

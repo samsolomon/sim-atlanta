@@ -10,11 +10,11 @@ const touch = (a: { minX: number; maxX: number; minZ: number; maxZ: number }, b:
 describe('board manifest (from sections)', () => {
   it('lists the 14 boards, downtown pinned, R16 and the south rows white-floor', () => {
     expect(boards).toHaveLength(14);
-    expect(byId.get('downtown')).toMatchObject({ pinned: true, placeholder: false, floor: 'far' });
+    expect(byId.get('downtown')).toMatchObject({ pinned: true, placeholder: null, floor: 'far' });
     expect(byId.get('r16')).toMatchObject({ floor: 'white', parent: 'brookwood-station', section: 'r16' });
     expect(byId.get('north-corner')!.section).toBe('north');
     // Row 1 loads alone, stands on the south band, and unloads to its baked white.
-    expect(byId.get('summerhill-north')).toMatchObject({ floor: 'white', parent: 'south-band', section: 'summerhill-north', placeholder: true });
+    expect(byId.get('summerhill-north')).toMatchObject({ floor: 'white', parent: 'south-band', section: 'summerhill-north', placeholder: 'scene/placeholder/south.bin.gz' });
   });
   it('has symmetric neighbours that share an edge, and no overlaps', () => {
     for (const b of boards) for (const n of b.neighbors) {

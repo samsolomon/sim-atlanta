@@ -18,6 +18,12 @@
  * A file is written as version 1 unless some area has decks, so today's file is unchanged.
  */
 
+/** The white placeholder's files, relative to the data root. */
+export const placeholderFile = 'scene/placeholder/board.bin.gz';
+/** The south rows' white masses and decks, fetched only where City loads those rows (?stream=1), so
+ * the default board downloads and draws what it did. */
+export const southPlaceholderFile = 'scene/placeholder/south.bin.gz';
+
 export interface PlaceholderArea {
   id: string;
   /** Origin of the area's ring coordinates (scene metres). */
