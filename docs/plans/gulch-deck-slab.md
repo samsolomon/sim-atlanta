@@ -21,9 +21,10 @@ paving and parking planters are not lawn).
 - **Footprint:** where the 2018 lidar surface stands more than 4 m over the bare earth, inside the
   hand boundary (`PRECINCT`), with straight edges (smoothed outline, 2.5 m simplification), minus
   buildings over 600 m². About 7.5 ha. Rail open cuts stay open.
-- **Heights:** one flat deck at the Congress Center forecourts' level (-2.7 on the scene datum) and
-  the raised street past the arena (+1.6). The plaza reads about 1.4 m higher in the lidar; a second
-  deck level put an inked step line across the paving. No sloping top, no 5 m grid.
+- **Height:** one flat deck at the base of the arena's ATLANTA sign (-1.6 on the scene datum; Sam,
+  2026-12-03), close to the lidar's plaza (-1.3) and Andrew Young (-1.7), about 1.4 m above the
+  Congress Center forecourts (-3.0). A second level put an inked step line across the paving. The
+  street past the arena is part of it, with a ramp (about 6%) down to r28's own deck at each end.
 - A small committed fixture of polygons, `{ y, rings }`. No ground fixture, caps or wall traces.
 
 ## Slab or ground

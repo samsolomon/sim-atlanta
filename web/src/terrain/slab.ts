@@ -1,11 +1,12 @@
 /**
- * The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md): flat levels standing over the
+ * The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md): a flat deck and two ramps standing over the
  * drawn ground, which stays as it is. The top is drawn with the board's own ground material and map,
  * so its lawns, paths and street paint come up with it; the edges are concrete. Footprint, heights
  * and lawns: city/fixtures/gulch-slab.json (pipeline/scripts/gulch_slab.py).
  *
  * Off in production. Increment 1: the slab, its paint, trees and small buildings. Cars, figures,
- * lamps and picking still read the ground (increment 2); ramps and portals are increment 3.
+ * lamps and picking still read the ground (increment 2); the other ramps and the portals are
+ * increment 3.
  */
 import * as THREE from 'three';
 import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
@@ -14,18 +15,32 @@ import fixture from '../city/fixtures/gulch-slab.json';
 /** The switch. Only a dev server turns it on (`&slab=on`); tests set it. */
 export const slab = { on: false };
 
-/** `street`: the raised street by the arena and its landing, with a lighter edge. */
-type Level = { y: number; rings: P2[][]; street?: boolean };
+/** `street`: the street past the arena, with a lighter edge. `ys`: a ramp, its height at each of
+ * its four corners (top, bottom, bottom, top). */
+type Level = { y: number; rings: P2[][]; street?: boolean; ys?: number[] };
 const DATA = fixture as unknown as { gridSha256: string; slabs: Level[]; lawn: P2[][][] };
 
 export const slabApplies = (manifest: { sha256: string }) => slab.on && manifest.sha256 === DATA.gridSha256;
 
 const inside = (x: number, z: number, rings: P2[][]) => pointInRing(x, z, rings[0]) && !rings.slice(1).some(r => pointInRing(x, z, r));
 
-/** The slab's top at a point (the highest terrace over it), or null off the slab. */
+/** A level's height at a point inside it: flat, or the ramp's two triangles. */
+function heightIn(level: Level, x: number, z: number): number {
+  if (!level.ys) return level.y;
+  const p = level.rings[0], h = level.ys;
+  for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]]) {
+    const d = (p[j][1] - p[k][1]) * (p[i][0] - p[k][0]) + (p[k][0] - p[j][0]) * (p[i][1] - p[k][1]);
+    const u = ((p[j][1] - p[k][1]) * (x - p[k][0]) + (p[k][0] - p[j][0]) * (z - p[k][1])) / d;
+    const v = ((p[k][1] - p[i][1]) * (x - p[k][0]) + (p[i][0] - p[k][0]) * (z - p[k][1])) / d;
+    if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return h[i] * u + h[j] * v + h[k] * (1 - u - v);
+  }
+  return level.y;
+}
+
+/** The slab's top at a point (the highest level or ramp over it), or null off the slab. */
 export function slabAt(x: number, z: number): number | null {
   let y: number | null = null;
-  for (const level of DATA.slabs) if ((y === null || level.y > y) && inside(x, z, level.rings)) y = level.y;
+  for (const level of DATA.slabs) if (inside(x, z, level.rings)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
   return y;
 }
 
@@ -62,18 +77,22 @@ export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
-/** The terraces' tops: flat, wound up, with the ground surface's own map coordinates. */
+/** The deck's and the ramps' tops: wound up, with the ground surface's own map coordinates. */
 export function slabTop(bounds: Bounds): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], normal: number[] = [];
   for (const level of DATA.slabs) {
     const contour = level.rings.map(r => r.map(([x, z]) => new THREE.Vector2(x, z)));
     const pts = level.rings.flat();
-    for (const t of THREE.ShapeUtils.triangulateShape(contour[0], contour.slice(1))) {
-      let [p, q, r] = t.map(i => pts[i]);
-      if ((q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) < 0) [q, r] = [r, q];
-      for (const [x, z] of [p, q, r]) {
-        pos.push(x, level.y, z);
-        normal.push(0, 1, 0);
+    // A ramp's two triangles are the ones heightIn reads.
+    for (const t of level.ys ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(contour[0], contour.slice(1))) {
+      let [i, j, k] = t;
+      const [a, b, c] = [pts[i], pts[j], pts[k]];
+      if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [j, k] = [k, j];
+      const corners = [i, j, k].map(n => new THREE.Vector3(pts[n][0], level.ys?.[n] ?? level.y, pts[n][1]));
+      const up = new THREE.Triangle(...(corners as [THREE.Vector3, THREE.Vector3, THREE.Vector3])).getNormal(new THREE.Vector3());
+      for (const { x, y, z } of corners) {
+        pos.push(x, y, z);
+        normal.push(up.x, up.y, up.z);
         uv.push((x - bounds.minX) / (bounds.maxX - bounds.minX), (bounds.maxZ - z) / (bounds.maxZ - bounds.minZ));
       }
     }
@@ -94,12 +113,15 @@ const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
 const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#d9d3c7', post: '#bdb6a7' };
 
-/** The edges of every terrace, down to the terrace or the ground beyond. `rails` keeps piers off tracks. */
-export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[]): THREE.BufferGeometry {
+/** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
+ * tracks in `rails` and the streets in `roads`. A ramp's foot, where it meets r28's deck, has none. */
+export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
   const nearTrack = (x: number, z: number) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4.5));
-  const wall = (p: P2, q: P2, low: number, high: number, color: string) => {
-    const f = [[p[0], low, p[1]], [q[0], low, q[1]], [q[0], high, q[1]], [p[0], high, p[1]]];
+  const streets = roads.filter(r => !['footway', 'steps', 'path', 'cycleway', 'pedestrian'].includes(r.cls));
+  const onStreet = (x: number, z: number) => streets.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4));
+  const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
+    const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
     b.quad(f[0], f[1], f[2], f[3], color);
     b.quad(f[0], f[3], f[2], f[1], color);
   };
@@ -107,6 +129,8 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
     const edge = level.street ? STREET_EDGE : DECK_EDGE;
     let along = 0;
     for (let i = 0; i < ring.length; i++) {
+      if (level.ys && i === 1) continue; // the ramp's foot
+      const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
       const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (len < 0.1) continue;
       let nx = -(c[1] - a[1]) / len, nz = (c[0] - a[0]) / len;
@@ -120,17 +144,18 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const below = Math.max(beside ?? -Infinity, g ?? -Infinity);
         const from = along;
         along += len / n;
-        if (!Number.isFinite(below) || level.y - below < 0.15) continue;
-        if (beside !== null || level.y - below <= OPEN_OVER_M) { wall(p, q, below - 0.3, level.y, edge.face); continue; }
-        wall(p, q, level.y - edge.fascia, level.y, edge.face);
+        const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
+        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) continue;
+        if (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
+        wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
         for (let y = level.y - FLOOR_EVERY_M; edge.floors && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
-        if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p)) {
+        if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p) && !onStreet(...p)) {
           const tx = (c[0] - a[0]) / len * edge.pier / 2, tz = (c[1] - a[1]) / len * edge.pier / 2;
           const corner = (s: number, d: number): P2 => [p[0] + tx * s - nx * d, p[1] + tz * s - nz * d];
           const w = edge.pier;
           const sides: [P2, P2][] = [[corner(-1, 0), corner(1, 0)], [corner(1, 0), corner(1, w)], [corner(1, w), corner(-1, w)], [corner(-1, w), corner(-1, 0)]];
           const foot = (ground(...p) ?? below) - 0.3;
-          for (const [s, t] of sides) wall(s, t, foot, level.y - edge.fascia, edge.post);
+          for (const [s, t] of sides) wall(s, t, foot, yp - edge.fascia, edge.post);
         }
       }
     }

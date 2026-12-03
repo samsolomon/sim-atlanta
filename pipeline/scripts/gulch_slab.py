@@ -1,5 +1,5 @@
 """The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md). The ground stays as drawn; this
-writes the deck's footprint, flat heights and lawns to web/src/city/fixtures/gulch-slab.json.
+writes the deck's footprint, its level, the arena street's ramps and the lawns to web/src/city/fixtures/gulch-slab.json.
 
 Footprint and heights: the 2018 USGS lidar surface per ground node (lost_deck.py scan) where it
 stands over MIN_LIFT_M above the bare earth, below the roof bound, inside the hand boundary, minus
@@ -40,14 +40,20 @@ X0, X1, Z0_, Z1 = -860, -200, -600, -90
 # Lawns kept of the index's patches, one point in each, checked against the aerial. The other
 # patches are tree crowns over paving, parking planters and banks.
 LAWNS = ((-667, -446), (-636, -445), (-592, -444), (-560, -443), (-660, -390), (-645, -280), (-610, -260))
-# The raised street past the arena, by hand: straight sides, square ends. RAISED is the part the
-# lidar reads over the upper cut; LANDING runs on at the deck's height to where the street meets
-# the ground. SOUTH is the raster outline they replace (the street and everything south of it); it
-# starts 0.2 m inside LANDING, so the two overlap there: edge to edge, rounding left pinholes.
-RAISED = ((-502.9, -259.0), (-362.9, -317.0), (-353.6, -294.5), (-493.6, -236.5))
-LANDING = ((-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5))
-SOUTH = ((-502.9, -259.0), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-480, -150))
-
+# The deck's level: the State Farm Arena plinth, the base of its ATLANTA sign
+# (web/src/city/state-farm-arena.ts: the ground at (-515, -323) plus 10.5). Sam, 2026-12-03.
+DECK_Y = -1.6
+# The street past the arena, by hand: straight sides, part of the deck. SOUTH is the raster outline
+# it replaces (the street and everything south of it); it starts 0.2 m inside STREET, so the two
+# overlap there: edge to edge, rounding left pinholes.
+STREET = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5), (-493.6, -236.5))
+SOUTH = ((-502.8, -258.8), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-480, -150))
+# The street's two ramps down to r28's own deck, ring order: top, bottom, bottom, top. The top edge
+# lies 0.2 m inside STREET; the bottom stands 8 cm over the r28 deck it meets (about 6%).
+RAMPS = (
+    (((-502.7, -259.1), (-545.5, -233.6), (-538.5, -219.2), (-493.4, -236.6)), -4.69),   # toward COP Dr
+    (((-236.5, -411.6), (-197.0, -439.7), (-185.0, -426.3), (-219.1, -388.3)), -4.72),   # to grade, east
+)
 
 def lonlat(x, z, m):
     h = m['horizontal']; k = math.cos(math.radians(h['originLat']))
@@ -149,22 +155,12 @@ def main():
     mask = ndimage.binary_opening(mask | front, iterations=3)
     lab, _ = ndimage.label(mask)
     mask = lab == lab[int(-380 - Z0_), int(-620 - X0)]
-    # Two flat levels from the lidar surface: the deck, at the Congress Center forecourts' height
-    # (one level, so no step crosses the paving; the plaza reads about 1.4 m higher in the lidar),
-    # and the raised street over it.
-    heights = ndimage.distance_transform_edt(~deck5, return_distances=False, return_indices=True)
-    heights = ndimage.median_filter(np.where(deck5, surf, surf[tuple(heights)]), 5)
-    h = ndimage.uniform_filter(ndimage.map_coordinates(heights, at5, order=1), 9)
-    LOW, UPPER = -1.9, 0.6
-    h = np.where(front, LOW - 0.8, h)
-    deck_y, upper_y = (round(float(np.median(h[mask & band])), 1) for band in (h <= LOW, h > UPPER))
-    shape = lambda part: unary_union([Polygon(r[0], r[1:]).buffer(0) for r in polygons(part, xs, zs, 4.5, 400)])
-    deck = shape(ndimage.binary_opening(mask, iterations=5))
-    upper = shape(ndimage.binary_opening(mask & (h > UPPER), iterations=5))
-    raised = Polygon(RAISED)
-    others = [g for g in getattr(upper, 'geoms', [upper]) if g.intersection(raised).area < 0.2 * g.area]
-    slabs = rings_of(deck.difference(Polygon(SOUTH)), deck_y) + rings_of(Polygon(LANDING), deck_y, True) \
-        + rings_of(raised, upper_y, True) + [s for g in others for s in rings_of(g, upper_y)]
+    # One flat deck (a second level put an inked step line across the paving), with the arena
+    # street and its ramps.
+    shape = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in polygons(ndimage.binary_opening(mask, iterations=5), xs, zs, 4.5, 400)])
+    slabs = rings_of(shape.difference(Polygon(SOUTH)), DECK_Y) + rings_of(Polygon(STREET), DECK_Y, True)
+    for ring, foot in RAMPS:
+        slabs.append({'y': DECK_Y, 'ys': [DECK_Y, foot, foot, DECK_Y], 'street': True, 'rings': [[list(p) for p in ring]]})
     red, nir = naip(m)
     veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
     # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.
@@ -181,7 +177,7 @@ def main():
                'sources': {'surface': 'USGS 3DEP GA_Statewide_B2_2018 lidar (pipeline/scripts/lost_deck.py scan)',
                            'lawn': f'USDA NAIP {NAIP_DATE} via {NAIP_URL} (raster {NAIP_ID}), NDVI > {NDVI_LAWN}; inferred'},
                'slabs': slabs, 'lawn': lawn}, open(OUT, 'w'), separators=(',', ':'))
-    print('levels', deck_y, upper_y, 'slab polygons', len(slabs), 'footprint m2', int(mask.sum()), 'lawn m2', int(veg.sum()), 'lawns', len(lawn), 'bytes', OUT.stat().st_size)
+    print('deck', DECK_Y, 'slab polygons', len(slabs), 'footprint m2', int(mask.sum()), 'lawn m2', int(veg.sum()), 'lawns', len(lawn), 'bytes', OUT.stat().st_size)
 
 
 if __name__ == '__main__':

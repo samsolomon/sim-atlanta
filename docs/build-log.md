@@ -5023,3 +5023,11 @@ The cross-line at two bridge starts was the road paint ending exactly where the 
 The cross-line at the deck starts was on all 18 street-deck ends, not two. The first fix painted 2 m further under the deck; applied everywhere it left patches of pavement on the ground below five bridges, visible beside their abutments, because the ground map is one picture shared by everything under a point. The fix that holds changes only where the approach reads that picture: 1.5 m back from the paint's edge. Nothing new is painted.
 
 ![Eighteen deck ends, before and after](log/ui/road-kit/deck-ends/deck-ends-before-after.jpg)
+
+### 2026-12-03 · A deck built over the ground, not out of it
+
+Raising the Gulch's ground to the lidar's heights made slopes, draped footways and raised paths, and half a day of patching each exposed the next fault. The deck is now what it is in life: a structure over ground that does not change. Its top reuses the board's own ground map, so streets and paths come up with it, over 7.7 ha with a 4 KB fixture. Seven lawns come from a vegetation index on 2023 aerial imagery, kept only where the photo shows turf. Behind a dev flag; production draws as before.
+
+Two things surprised us. A 1.4 m step between two deck levels draws as a long black line across the paving, so the deck became one level. And a row of tiny black crosses by the arena was not poles or lamps: two polygons met edge to edge, coordinates rounded to 10 cm left pinholes, and the ink outlined each one.
+
+![The released city beside the slab, by day](log/undercroft/slab1-day.jpg)
