@@ -181,7 +181,7 @@ import { createOlympia } from './olympia-building';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
-import { slab } from '../terrain/slab';
+import { onSlab, roadOnSlab, slab } from '../terrain/slab';
 import { mapGestures } from './map-gestures';
 import { createWhiteModel } from './white-model';
 import type { Placeholder } from './placeholder';
@@ -977,7 +977,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         }
         terrain!.addFar(farBoxesDowntown, farRoots);
       });
-      await build('sidewalks and trails', () => { travellers = cityTravellers(vd, terrain!.groundAt, low); });
+      await build('sidewalks and trails', () => { travellers = cityTravellers(vd, onSlab(ground.manifest, terrain!.groundAt), low); });
       await build('streets and freight', () => {
         // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
         const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
@@ -1038,7 +1038,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         world.group.add(platforms.group);
       }
     });
-    await build('lights', () => world.buildLights(terrain?.board, terrain?.groundAt, terrain ? inConnectorLanes : undefined));
+    await build('lights', () => world.buildLights(terrain?.board, terrain && onSlab(grid!.manifest, terrain.groundAt), terrain ? inConnectorLanes : undefined));
   } catch (err) {
     disposeBoard();
     throw err;
@@ -1194,8 +1194,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
   const buses = new CityBuses({
     runs: busStreets,
-    groundAt: terrain ? terrain.groundAt : flatY,
-    deckAt: transport ? transport.deckAt : (x, z) => Math.max(0.2, flatY(x, z)),
+    groundAt: terrain ? onSlab(grid!.manifest, terrain.groundAt) : flatY,
+    deckAt: transport ? roadOnSlab(grid!.manifest, transport.deckAt) : (x, z) => Math.max(0.2, flatY(x, z)),
     origin: manifest.origin,
     bounds: b,
   });
@@ -1207,7 +1207,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // A model car never drives through a live bus or a drawn streetcar: it skips that frame.
         busOccupies: (x: number, y: number, z: number, lengthM: number, headingRad: number) =>
           buses.occupies(x, y, z, lengthM, headingRad) || streetcarCovers(streetcar, x, y, z, lengthM, headingRad),
-        roadHeight: cityRoadHeight(vd, terrain.groundAt, transport?.deckAt) }
+        roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt)) }
     : undefined;
   let traffic = trafficOptions && new ConnectorTraffic(trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
@@ -1318,7 +1318,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     : undefined;
   if (traffic) scene.add(traffic.group);
   if (arterials) scene.add(arterials.group);
-  const figures = terrain && travellers.length ? new StreetFigures(travellers, terrain.groundAt, low,
+  const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
     midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined) : undefined;
   if (figures) scene.add(figures.group);
   const cx = (b.minX + b.maxX) / 2;

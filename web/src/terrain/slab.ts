@@ -44,6 +44,26 @@ export function slabAt(x: number, z: number): number | null {
   return y;
 }
 
+type Height<A extends unknown[]> = (x: number, z: number, ...rest: A) => number | null;
+
+/** A ground lookup for things that stand on the deck (figures, lamps, buses): the slab's top over its
+ * footprint, else `base`. `base` itself when the slab does not apply. */
+export function onSlab<A extends unknown[]>(manifest: { sha256: string }, base: Height<A>): Height<A> {
+  return slabApplies(manifest) ? (x, z, ...rest) => slabAt(x, z) ?? base(x, z, ...rest) : base;
+}
+
+/** A road or deck height for what drives on it: raised to the slab where it lies under it. A way
+ * that already stands above keeps its height, and a tunnel stays where it is. */
+export function roadOnSlab<R extends object>(manifest: { sha256: string }, base: Height<[R]>): Height<[R]> {
+  if (!slabApplies(manifest)) return base;
+  return (x, z, road) => {
+    const h = base(x, z, road);
+    if ((road as { tunnel?: boolean }).tunnel) return h;
+    const top = slabAt(x, z);
+    return top !== null && (h === null || h < top) ? top : h;
+  };
+}
+
 type Way = { cls: string; pts: P2[]; bridge?: boolean; tunnel?: boolean; kind?: string };
 
 /** The stretches of a way that lie on the slab. */
