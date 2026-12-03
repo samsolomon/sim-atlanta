@@ -2,11 +2,12 @@ import type { VRoad } from '../vignette/world';
 import type { TerrainCity } from '../terrain/transport-data';
 import { arterialTrafficRoutes, type ArterialCorridor } from './arterial-traffic-routes';
 import { ARTERIAL_TRAFFIC_CAP } from './arterial-traffic';
-import { RoadTraffic, type RoadTrafficOptions } from './road-traffic';
+import { RoadTraffic, type RoadTrafficOptions, type TrafficCourse } from './road-traffic';
 import bake from './fixtures/midtown-arterials.json';
 import northBake from '../../../pipeline/prototypes/north-arterials/runs.json';
 import signalPoints from './fixtures/midtown-signals.json';
-import { arterialTurns } from './arterial-turns';
+import { arterialTurnSteps } from './arterial-turns';
+import { runSync, type Build } from '../core/slice';
 import { perfOverrides } from '../core/perf';
 
 /** A mounted Midtown row: its drawn roads and the sampler that seats a car on them. */
@@ -77,15 +78,26 @@ export function midtownArterialCorridors(boards: readonly MidtownTrafficBoard[])
   return { corridors: [...corridors.values()], heights, bounds, skipped, drifted, hasNorth };
 }
 
+type MidtownRoutes = ReturnType<typeof midtownArterialCorridors> & { courses: TrafficCourse[] };
 /** Illustrative car positions on Midtown's arterials. Volumes are HPMS AADT (inferred),
  * shaped by the hourly profile, exactly as downtown's ArterialTraffic; trips follow one
  * corridor or a signalised turn and fade at unresolved endpoints. Buses are never drawn here. */
 export class MidtownArterialTraffic extends RoadTraffic {
-  constructor(opts: Omit<RoadTrafficOptions, 'city' | 'roadHeight'>, boards: readonly MidtownTrafficBoard[]) {
-    const { corridors, heights, bounds, hasNorth } = midtownArterialCorridors(boards);
+  /** The routes the constructor would build, as steps, for a rebuild spread over frames. */
+  static *routeSteps(boards: readonly MidtownTrafficBoard[]): Build<MidtownRoutes> {
+    const plan = midtownArterialCorridors(boards);
+    yield 'arterial corridors';
+    const signals = plan.hasNorth ? [...signalPoints, ...northBake.signals] : signalPoints;
+    const lanes = plan.bounds ? arterialTrafficRoutes(plan.corridors, plan.bounds) : null;
+    yield 'arterial routes';
+    const courses = lanes ? yield* arterialTurnSteps(lanes, plan.corridors, signals as [number, number][]) : [];
+    return { ...plan, courses };
+  }
+
+  constructor(opts: Omit<RoadTrafficOptions, 'city' | 'roadHeight'>, boards: readonly MidtownTrafficBoard[],
+    routes: MidtownRoutes = runSync(MidtownArterialTraffic.routeSteps(boards))) {
+    const { corridors, heights, bounds, hasNorth, courses } = routes;
     const city = { ...(boards[0]?.city ?? {}), bounds: bounds ?? { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } } as TerrainCity;
-    const signals = hasNorth ? [...signalPoints, ...northBake.signals] : signalPoints;
-    const courses = bounds ? arterialTurns(arterialTrafficRoutes(corridors, bounds), corridors, signals as [number, number][]) : [];
     if (hasNorth && !perfOverrides.sampleWeightOff) {
       // Reserve a larger share for the two continuous US 19 paths on the
       // northern rows. The fixed fleet still uses the published directional flow.

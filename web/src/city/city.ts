@@ -1236,8 +1236,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (traffic) traffic.poolPlanes = trafficPlanes ?? null;
     if (midtownArterials) midtownArterials.poolPlanes = perimeter || null;
     trafficHeightsStale = true;
-    // A rejoin under way holds the unmounted area; the one below (or a later mount's) replaces it.
+    // A rejoin under way holds the unmounted area; the one below (or a later mount's) replaces it. An
+    // arterial rebuild holds only arterial rows, so only losing one of those stops it.
     trafficRejoin.cancel();
+    if (trafficRow(id)) { midtownBuild++; midtownRejoin.cancel(); }
     const asked = performance.now();
     const later = () => {
       const left = Math.max(1, asked + TRAFFIC_WAIT_MS - performance.now());
@@ -1245,12 +1247,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       else setTimeout(run, Math.min(500, left));
     };
     const run = () => {
-      // A mount since has rebuilt the traffic for what is mounted now, or is doing so.
-      if (eastController.signal.aborted || trafficRejoin.startedSince(asked)) return;
+      // A mount since has rebuilt a layer for what is mounted now, or is doing so.
+      const connector = !trafficRejoin.startedSince(asked), arterials = trafficRow(id) && !midtownRejoin.startedSince(asked);
+      if (eastController.signal.aborted || (!connector && !arterials)) return;
       const moving = sliceInput.dragging || performance.now() - sliceInput.inputAt < SHARE.idleAfterMs;
       if (moving && performance.now() - asked < TRAFFIC_WAIT_MS) { later(); return; }
-      extendConnectorTraffic();
-      void extendMidtownArterials([id]);
+      if (connector) extendConnectorTraffic();
+      if (arterials) void extendMidtownArterials([id]);
     };
     later();
   }
@@ -1273,20 +1276,27 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Midtown's arterials join as their rows mount: HPMS volumes, illustrative positions.
   let midtownArterials: import('./midtown-arterial-traffic').MidtownArterialTraffic | undefined;
   let midtownBuild = 0;
+  const midtownRejoin = new LatestBuild();
+  function trafficRow(id: string) { return id === 'r16' || Object.hasOwn(midtownRowBounds, id); }
   async function extendMidtownArterials(added: Iterable<string>) {
-    const trafficRow = (id: string) => id === 'r16' || Object.hasOwn(midtownRowBounds, id);
     if (!trafficOptions || !mosaic || ![...added].some(trafficRow)) return;
     const build = ++midtownBuild;
     const { MidtownArterialTraffic } = await import('./midtown-arterial-traffic');
     if (build !== midtownBuild || eastController.signal.aborted) return;
-    const boards = [...mosaic.patches].filter(([id]) => trafficRow(id))
-      .map(([row, a]) => ({ row, ...a.connectorBoard }));
     const { city: _city, roadHeight: _height, ...shared } = trafficOptions;
-    // Share the four-plane shader variants with downtown. The perimeter moves as rows mount.
-    const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter }, boards);
-    midtownArterials?.dispose();
-    midtownArterials = next;
-    scene.add(next.group);
+    midtownRejoin.start(function* (): Build<void> {
+      if (!mosaic || eastController.signal.aborted) return;
+      const boards = [...mosaic.patches].filter(([id]) => trafficRow(id))
+        .map(([row, a]) => ({ row, ...a.connectorBoard }));
+      const routes = yield* MidtownArterialTraffic.routeSteps(boards);
+      yield 'arterial layer';
+      if (eastController.signal.aborted) return;
+      // Share the four-plane shader variants with downtown. The perimeter moves as rows mount.
+      const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter }, boards, routes);
+      midtownArterials?.dispose();
+      midtownArterials = next;
+      scene.add(next.group);
+    }).catch(error => console.warn('City: arterial rebuild failed', error));
   }
   const corridors = trafficOptions && loadArterials(arterialData, vd).corridors;
   const movingBlocks = trafficOptions && options.scheduledStreetcarsAt
