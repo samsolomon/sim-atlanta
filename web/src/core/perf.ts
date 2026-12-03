@@ -549,6 +549,9 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // The same for a south row (?stream=eager): from Midtown down to row 1 and back, then a 40 s hold
   // over 5 km north of it, where it unmounts.
   row1visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -4500], [400, 1300]], sampleMs: 100000, travelMs: 60000 },
+  // Streaming's scheduler (?stream=1): a dolly from the street at row 1 out to the board, panning north,
+  // and back, so prefetch, the build turns and row 1's mount land in the sample.
+  dollystream: { dist: 150, bearing: 0, tilt: 50, path: [[400, 1300], [400, -2300]], dists: [150, 12000], sampleMs: 40000 },
 };
 function routeAt(path: [number, number][], u: number): [number, number] {
   const seg = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));

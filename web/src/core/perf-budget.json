@@ -337,5 +337,33 @@
       "geometryMB": 4,
       "heapAfterGcMB": 5
     }
+  },
+  "low-dolly-stream": {
+    "_doc": "The streaming scheduler's moving check (docs/streaming-plan.md §6), ?stream=1 at 6x CPU: a dolly from the street at row 1 out to the board and back. No long task past the other moving routes', and Low's heap stays under its ceiling.",
+    "tier": "low",
+    "viewport": "a16",
+    "cpu": 6,
+    "query": "&stream=1",
+    "motion": "route:dollystream",
+    "ceiling": {
+      "longestTaskMs": 500,
+      "heapAfterGcMB": 340
+    },
+    "target": {
+      "longestTaskMs": 150
+    }
+  },
+  "high-dolly-stream": {
+    "_doc": "The same dolly on High: its heap ceiling after the sample.",
+    "tier": "high",
+    "viewport": "desktop",
+    "query": "&stream=1",
+    "motion": "route:dollystream",
+    "ceiling": {
+      "heapAfterGcMB": 460
+    },
+    "target": {
+      "heapAfterGcMB": 460
+    }
   }
 }
