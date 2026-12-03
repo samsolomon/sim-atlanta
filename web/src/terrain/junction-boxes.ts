@@ -18,6 +18,8 @@ export const JUNCTIONS: P2[] = [
   [1134.5, 1126.4], // Hill Street Southeast, north of its bridge
   [1135.2, 1233.5], // Hill Street Southeast at Glenwood Avenue
   [353.6, 1199], // Capitol Avenue at Pollard Boulevard
+  // South band, today's board: the ramp (949953909) ending on Hill Street Southeast, north of the seam.
+  [1134.98, 1088.49],
 ];
 
 type Carriageway = { dir: P2; half: number };

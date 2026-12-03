@@ -164,7 +164,7 @@ export function capitolTunnelFloor(mouths: readonly (Mouth & { floor: number })[
 export function capitolTunnel(ground: (x: number, z: number) => number | null) {
   const body = new Builder(), lamps = new Builder();
   const mouths: (Mouth & { floor: number })[] = [];
-  const concrete = '#aaa293', face = '#9d9587', bank = '#9fab78';
+  const concrete = '#aaa293', face = '#9d9587', bank = '#afb995';
   const shade = (along: number) =>
     '#' + new THREE.Color('#5a574f').lerp(new THREE.Color('#070706'), Math.pow(Math.min(1, along / 18), 0.7)).getHexString();
   for (const m of capitolMouths()) {
@@ -182,7 +182,8 @@ export function capitolTunnel(ground: (x: number, z: number) => number | null) {
     body.quad(v(f - 0.4, -w - 0.6, wallTop), v(f - 0.4, w + 0.6, wallTop), v(f + 0.4, w + 0.6, wallTop), v(f + 0.4, -w - 0.6, wallTop), concrete);
     body.quad(v(f - 0.4, -w - 0.6, ceiling - 0.05), v(f - 0.4, w + 0.6, ceiling - 0.05), v(f - 0.4, w + 0.6, wallTop), v(f - 0.4, -w - 0.6, wallTop), concrete);
     // Where the bank still slopes down to the face within one grid cell, a ground-coloured
-    // slab just under the raised bank closes it; elsewhere the bank hides it.
+    // slab just under the raised bank closes it; elsewhere the bank hides it. Its colour is the
+    // lit ground's (matched in City stills): the earlier greener one read as a shelf at 150 m.
     body.quad(v(f + 0.4, -w - 0.6, wallTop - 0.05), v(f + 0.4, w + 0.6, wallTop - 0.05), v(BOX_M, w + 0.6, wallTop - 0.05), v(BOX_M, -w - 0.6, wallTop - 0.05), bank);
     for (const side of [-1, 1]) {
       const x0 = side * w, x1 = side * (w + 0.6);

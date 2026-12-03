@@ -103,6 +103,17 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
     }
     return null;
   };
+  // A ramp deck covered from its start by the street deck beside it (TransportRun.coveredBeyond)
+  // draws no tread where covered: a car there rides that deck, which starts at the same node.
+  const coverTread = (x: number, z: number, part: TransportRun) => {
+    if (!part.coveredBeyond) return null;
+    for (const other of parts) {
+      if (other === part || other.kind !== 'bridge' || other.pts[0][0] !== part.pts[0][0] || other.pts[0][1] !== part.pts[0][1]) continue;
+      const tread = deckAt?.(x, z, other);
+      if (tread != null) return tread;
+    }
+    return null;
+  };
   return (x: number, z: number, road: VRoad) => {
     const ground = !road.bridge && !road.tunnel;
     // The directed OSM lane owner can be tagged ground even where the Sweet
@@ -122,14 +133,14 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
     const onRoad = nearest([x,z],road.pts);
     for (const part of candidates) {
       if (part.sourceAxis) {
-        const tread = deckAt?.(x,z,part) ?? (part.kind === 'bridge' ? ownerTread(x,z,part) : null);
+        const tread = deckAt?.(x,z,part) ?? (part.kind === 'bridge' ? ownerTread(x,z,part) ?? coverTread(x,z,part) : null);
         if (tread != null) return tread;
         continue;
       }
       const near = nearest([onRoad.x,onRoad.z],part.pts);
       if (near.distance > .08 || near.ux*onRoad.ux + near.uz*onRoad.uz < .98) continue;
       if (part.kind === 'ground') return groundAt(x,z,road);
-      return deckAt?.(x,z,part) ?? noseTread(x,z,part) ?? ownerTread(x,z,part);
+      return deckAt?.(x,z,part) ?? noseTread(x,z,part) ?? ownerTread(x,z,part) ?? coverTread(x,z,part);
     }
     return ground ? groundAt(x,z,road) : null;
   };

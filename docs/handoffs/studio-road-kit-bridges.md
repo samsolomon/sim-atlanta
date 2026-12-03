@@ -9,8 +9,30 @@ Updated 2026-11-28. **Owner:** the road-kit agent (Claude, Mac Studio). Coordina
 - **Gores branch** `samsolomon/i20-row1-gores`, main merged. `summerhill-north` added to `isConnectorCity`, junction boxes at Hill Street (two) and Capitol at Pollard, chevron test. Row 1 only (`?stream=1`).
   - Checks (against #789's head `ee3e5cf7e`, before main's #792): row 1 lint changes only goresMissing 12 to 2 (both open east of the edge); High ground audit identical; 53-camera compare, today's boards: single flickering pixels (at most 0.017%); perf at 6x Low, row 1 mounted, 3 runs each: geometry 161.8 to 161.9 MB, +1,068 triangles, ready unchanged, row 1 section work about 1393 to 1443 ms (median). Codex one round, 2 findings fixed (the junction boxes and test are unreviewed).
   - Open: the z 1100 seam blend (streaming's) now covers matching paint and could be dropped; the Shirley Clarke Franklin ramp joins along its street (no box); south-band's own ramp still paints across Hill Street (today's board, unchanged).
-- **Open from #789, on today's board:** a speckled (flickering) strip along 38964506's cut edge at z 1100 (`gores/open-seam-edge-speckle.png`).
+- **From #789, on today's board:** the speckled strip, the seam kink and the south band's Hill Street paint are addressed in #800 (merged; see `studio-road-kit-followups.md`). Shirley Clarke Franklin's junction stays parked.
 - Main's downtown lint is over budget since #744 (reported to the coordinator for gulch).
+## CURRENT STATE: Spring Techwood landing, Sam's live-site fix (2026-12-01, 13:00 EST)
+
+Read this section first. **PR #796**, branch `samsolomon/spring-techwood-landing` (main through #795
+merged in). It goes before the row 1 gores (#793, `samsolomon/i20-row1-gores`, CI green, waiting).
+Coordinator (2026-12-01): the walls past the split stay (each deck needs its own parapet); a third
+Codex round, then main merged, lint passing everywhere, then the merge request. Done: round three's
+one finding (cars on the covered 10 m of the link had no height) is fixed in `867e888f0` with a test;
+`lint:roads` passes both tiers on the merged head. That fix is itself unreviewed.
+
+- **Sidewalk.** The band stops where the mapped bridge way ends (256.4,-1555). The footway beyond it
+  is a 36 m deck to grade (`330.22,-1493.45/…` in connector-ground.ts, tied at the landing), with a
+  rail across the band's end. At z -1443 the footway beside the link's next deck is that deck's band.
+  `ribbon-sidewalks.ts`: `handsTo`, a band ends where a footway bridge carries the walk on.
+- **Divider.** The link follows the Connector's profile (15 mm under) to z -1503, where their edges
+  part, and stops at the Connector's edge (`TransportRun.coveredBeyond`); `sharedEdges` opens its
+  west wall to there and `linesFrom` starts its lines. Its east wall runs along the Connector's edge
+  from the node. Past z -1503 both decks keep their walls: two structures with a growing gap.
+- **Reverses #784** (band to the deck's end). Its north-band lint exception is retired.
+- Deploy: `pnpm data:grade` + `pnpm data:bake` + rebuild + redeploy.
+- Stills: `docs/log/ui/road-kit/spring-techwood-landing/`.
+- Window scripts: session scratchpad `tools/winST1-4.sh`, cameras `st-*.md`.
+- Also open, not here: downtown road lint is over budget on `main` since #744 (gulch's sweep).
 
 ## CURRENT STATE (2026-12-01, road-kit on Sonnet)
 
