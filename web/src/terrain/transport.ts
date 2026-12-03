@@ -16,6 +16,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
+import { hideCovered, slabApplies, slabCovers } from './slab';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -1836,6 +1837,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
   for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
+  // The road decks' triangles end here: the ones the Gulch slab may cover (slab.ts).
+  const roadTriangles = structures.pos.length / 9, underSlab = slabApplies(grid.manifest);
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
   for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
     (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
@@ -1904,10 +1907,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (!builder.pos.length) continue;
     const geometry = builder.geometry();
     const isFreight = builder === freight;
+    let covered: number[] = [];
     if (builder === structures) {
       const marking = colourDrop(geometry, [PAL.lineWhite, PAL.lineYellow]);
       const { keep, newOfOld } = orderForFar(geometry, t => farDrop.has(t) || marking(t));
       farKeep = keep;
+      if (underSlab) covered = Array.from({ length: roadTriangles }, (_, t) => newOfOld[t]);
       // deckAt and the ground audit index triangles by their first vertex.
       const remap = (i: number) => 3 * newOfOld[i / 3];
       for (const [run, list] of roadTreads) if (!bridgeRuns.has(run)) roadTreads.set(run, list.map(remap));
@@ -1919,6 +1924,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     if (builder === seventeenth) bridgePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
     if (builder === structures) structurePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
+    // Drawn without them; deck heights still read the whole deck (structurePositions).
+    if (covered.length) geometry.setAttribute('position', hideCovered(geometry.getAttribute('position') as THREE.BufferAttribute, covered, (x, z) => terrainGround(x, z)));
     if (isFreight) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
       map: isFreight ? map : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -2026,7 +2033,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
-      setPiers(city, supportMatrices(supports));
+      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports));
     };
     const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);

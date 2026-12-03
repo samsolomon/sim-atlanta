@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Raycaster, Vector3 } from 'three';
+import { Raycaster, Vector3, type Mesh } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { slab, slabApplies, slabAt, slabPaint, slabTop } from './slab';
+import { slab, slabApplies, slabAt, slabCovers, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 
 const shipped = slab.on;
@@ -62,6 +62,27 @@ describe('the Gulch deck as a built slab', () => {
         .map((r: never) => transport.deckAt(x, z, r)).filter((y: number | null) => y !== null) as number[];
       expect(Math.min(...decks.map(y => Math.abs(y - slabAt(x, z)!)))).toBeLessThan(0.35);
     }
+  });
+
+  it.skipIf(!staged)('draws no bridge deck under itself, and still reads that deck\'s height', () => {
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+    // Drawn faces under the middle of the arena street (clear of its ground), and r28's deck height there.
+    const [x, z] = [-358, -300];
+    const run = (on: boolean) => {
+      slab.on = on;
+      const city = json('vignette.json'), transport = createSurfaceTransport(city, grid, ground);
+      const mesh = transport.group.getObjectByName('Decks and embedded rails') as Mesh;
+      const ray = new Raycaster(new Vector3(x, -1.7, z), new Vector3(0, -1, 0), 0, -1.7 - ground(x, z) - 1.5);
+      const decks = city.terrainTransport.roads.filter((r: { kind: string }) => r.kind === 'bridge')
+        .map((r: never) => transport.deckAt(x, z, r)).filter((y: number | null) => y !== null) as number[];
+      return { hits: ray.intersectObject(mesh).length, deck: Math.max(...decks) };
+    };
+    const before = run(false), after = run(true);
+    expect(slabCovers(x, before.deck, z, ground)).toBe(true);
+    expect(before.hits).toBeGreaterThan(0);
+    expect(after.hits).toBe(0);
+    expect(after.deck).toBe(before.deck);
   });
 
   it('winds its top up, with the ground map coordinates', () => {

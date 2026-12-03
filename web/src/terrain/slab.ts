@@ -104,6 +104,31 @@ export function slabTop(bounds: Bounds): THREE.BufferGeometry {
   return g;
 }
 
+/** How far under the slab, and how far over the ground, a deck's face is before it counts as covered. */
+const COVERED_M = 0.1, ELEVATED_M = 1.5;
+
+/** Whether the slab covers a deck at this point and height: under the slab and clear of the ground. */
+export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null): boolean {
+  const top = slabAt(x, z);
+  return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
+}
+
+/**
+ * Bridge decks the slab covers are not drawn: a copy of `position` with each of these triangles that
+ * the slab covers (at its middle) shrunk to a point. The triangle order is kept, and so is the
+ * original, which the deck heights are read from.
+ */
+export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable<number>, ground: (x: number, z: number) => number | null): THREE.BufferAttribute {
+  const out = position.clone(), v = out.array;
+  for (const t of triangles) {
+    const o = 9 * t;
+    const mid = (k: number) => (v[o + k] + v[o + 3 + k] + v[o + 6 + k]) / 3;
+    if (!slabCovers(mid(0), mid(1), mid(2), ground)) continue;
+    for (let k = 3; k < 9; k++) v[o + k] = v[o + (k % 3)];
+  }
+  return out;
+}
+
 /** A face taller than this stands on piers with open floors (the deck over the garages); shorter
  * ones, the steps between terraces, are solid. */
 const OPEN_OVER_M = 5;
