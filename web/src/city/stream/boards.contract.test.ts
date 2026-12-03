@@ -1,6 +1,7 @@
 /**
  * scene/boards.json (written by `pnpm data:bake`, scripts/boards.bake.ts) against the tables it comes
- * from, the types, and the files its records name. Skipped without staged data.
+ * from, the types, and the files its records name. Skipped only where no data is staged at all: with
+ * staged data, a missing manifest fails.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -11,13 +12,18 @@ import { boardsFromSections } from './boards';
 
 const data = new URL('../../../public/data/', import.meta.url);
 const file = new URL('scene/boards.json', data);
-const staged = existsSync(file);
+const staged = existsSync(new URL('scene/placeholder/board.bin.gz', data));
 
 describe.skipIf(!staged)('scene/boards.json', () => {
-  const manifest: BoardsFile = staged ? JSON.parse(readFileSync(file, 'utf8')) : null!;
+  const manifest: BoardsFile = staged && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { version: 1, boards: [] };
+
+  it('has been baked', () => {
+    expect(existsSync(file), 'run pnpm data:bake: it writes scene/boards.json').toBe(true);
+  });
 
   it('is the tables sections.ts registers, so a stale bake fails here', () => {
     expect(manifest.version).toBe(1);
+    expect(manifest.boards.length).toBeGreaterThan(0);
     expect(manifest.boards).toEqual(JSON.parse(JSON.stringify(boardsFromSections())));
   });
 

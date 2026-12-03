@@ -327,9 +327,10 @@ interface BoardEntry {
   parent?: string;                 // seam dependency; unloads first (r16 → brookwood-station)
   floor: 'far' | 'white';          // today's 12: far; r16 and new boards: white
   pinned?: boolean;                // downtown
-  files: { ground: string; context: string; bake?: string };
-  placeholder: boolean;            // has baked masses in placeholder/board.bin.gz
-  cost?: { low: TierCost; high: TierCost }; // measured MB per tier, written by the bake
+  files: { ground: string; context: string };  // data-root paths; a baked-ground file per board is not listed yet
+  placeholder: string | null;      // the baked white file that holds it (board.bin.gz, or south.bin.gz for
+                                   // south rows), or null (downtown builds its white at runtime)
+  // not written yet: cost?: { low: TierCost; high: TierCost }, measured MB per tier
 }
 ```
 
