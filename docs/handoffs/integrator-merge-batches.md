@@ -1,4 +1,4 @@
-# Merge integrator handoff (2026-12-03, release 27 live)
+# Merge integrator handoff (2026-12-03, release 28 live)
 
 The integrator lands the PRs Sam picked, in batches. Each batch needs the coordinator's own merge
 go; a go covers only the PRs it lists.
@@ -42,12 +42,27 @@ go; a go covers only the PRs it lists.
   (SHA-256 `df41215d…b6b9`; a first seal, `dd8bb4cb…`, differs only in `RELEASE.md`), report, gate
   runs and scripts in `…-b2e2b8c0-evidence/`. **Roll back to release 24.** Compare the next release
   It is release 27's rollback. Its `RELEASE.md` says "not deployed": it was written first.
-- **Release 27 (`20d34c1e`) is live** since 2026-12-02, deployed by the coordinator (Worker version
+- Release 27 (`20d34c1e`) was live from 2026-12-02 until release 28, deployed by the coordinator (Worker version
   `364cdfae-c905-4db9-a637-72999637e95b`; `verify-production.py` passed: 436 assets, MARTA shape ok).
   Package: `~/Developer/releases/sim-atlanta-release-20d34c1e.tar.gz` (SHA-256 `5543edd9…e133`),
-  report, gate runs and scripts in `…-20d34c1e-evidence/`. **Roll back to release 26.** Compare the
-  next release against release 27. The coordinator's A16 runs, release 27 against 26 (two paired
+  report, gate runs and scripts in `…-20d34c1e-evidence/`. It is release 28's rollback. The coordinator's A16 runs, release 27 against 26 (two paired
   passes): every opener within about 1.5 fps, day and night, with ready equal or faster.
+- **Release 28 (`32f9dac5`) is live** since 2026-12-03, deployed by the coordinator (Worker version
+  `592e98af-efe1-4f75-9763-db05fed2368a`; `verify-production.py` passed: 435 assets, MARTA shape ok).
+  Package: `~/Developer/releases/sim-atlanta-release-32f9dac5.tar.gz` (SHA-256 `dbb087f2…917e`),
+  report, gate runs and scripts in `…-32f9dac5-evidence/`. **Roll back to release 27.** Compare the
+  next release against release 28. The coordinator's A16 runs, release 28 against 27: every opener
+  within about 1.5 fps, day and night; Centennial at night re-run four times paired read 30.2 fps on
+  release 28 against 28.4 on 27.
+- Release 28 holds #793, #798, #800, #801, #803 and #804, with the feed record #799 and docs #802.
+  The lost deck is still off. On today's board: ramp lines stop at the Hill Street junction, way
+  38964506's cut end is closed (#800), and the Capitol portal slabs take the ground's colour (#801).
+  Row 1 stays behind `?stream=1`.
+- Release 28's gate against release 27 (6x CPU, Low, medians) was flat: ready within 0.4% in all four
+  views, north + south build work 4,853 → 4,856 ms, "streets and freight" +10 to 12 ms. Heap on the
+  eight openers: Low 304 to 306 MB, High 396 to 421 MB. `test:perf` and `lint:roads` passed; the
+  ground audit ran on High only, where one downtown row varies between runs (read as moving vehicles,
+  not verified). 110 frames; the 44 public cameras within 0.01%.
 - Release 27 holds #744, #749, #785, #786, #789, #790, #792, #794, #795 and #796, with the docs and
   feed record #788 and #791. **The lost deck (the raised Gulch plaza, covered spans and freight
   ghosts) is switched off** (`lostDeck.on`, #795): the plaza, portals and Congress Center look as on
@@ -105,24 +120,26 @@ go; a go covers only the PRs it lists.
 
 ## Open
 
-1. **Release 28** is where the lost deck returns. gulch-undercroft's list (`lost-deck-release-state`
-   memory): lift or cap the Congress Center frontage, a hand-drawn precinct boundary, and the CTR
-   portal with its street at grade. Check a generated terrain fixture's extremes, not only stills.
-   Its gate should include `lint:roads` on both tiers and the High ground audit.
-2. MARTA's feed ends **2026-12-11**. A new file needs a release and a record commit.
-3. The ground audit's Low tier hangs and prints nothing (the full run also does not exit): give it
-   a short limit and find out why before relying on it.
-4. "Streets and freight" at startup is +50 to 60 ms against release 26 and terrain +6 to 20 ms, so
-   ready is +2.0% against a limit of 3%: the next release has little room. #768 (each band's figure
-   includes the other's slices) is why only the sum is gated; agree baselines at release 27's figures.
-5. The High night CSX view (`cam=-250,-380,20,45,520`) holds 101 programs, ceiling 100, on releases 26
-   and 27 alike. `test:perf` measures other views; the coordinator accepted it as known.
+1. **Release 29 is the plaza release** (the lost deck returns): stand by for the coordinator. The
+   readiness list is gulch-undercroft's (`lost-deck-release-state` memory, and #797): the Congress
+   Center frontage, a hand-drawn precinct boundary and the CTR portal with its street at grade. Check
+   a generated terrain fixture's extremes, not only stills. Its gate should include `lint:roads` on
+   both tiers and the High ground audit.
+2. MARTA's feed ends **2026-12-11**. A new file needs a release and a record commit before then.
+3. The ground audit's Low tier hangs and prints nothing (the full run also does not exit): give High
+   a short limit, and find out why before relying on Low.
+4. "Streets and freight" at startup has crept up (release 27: +50 to 60 ms over 26; release 28: +10
+   to 12 ms more). #768 (each band's build figure includes the other's slices) is why only the sum is
+   gated.
+5. The High night CSX view (`cam=-250,-380,20,45,520`) read 101 programs, ceiling 100, on releases 26
+   and 27 (not remeasured on 28). `test:perf` measures other views; the coordinator accepted it.
 6. #769's real bank fix (cut sites are off since #772); #780 (the ground-bake fingerprint misses
    files terrain imports, so check a diff against `web/ground-bake-code.ts` before saying "rebuild
-   only", and package from a fresh clone). #610, #612 and #665 are held as rework.
-7. Budgets at `20d34c1e` (`test:perf`, release 27): opening view Low 164.9 MB geometry (ceiling 190),
+   only", and package from a fresh clone). #610, #612 and #665 are held as rework. #804: ink on clip
+   seams blocks row 1 default-on.
+7. Budgets at `32f9dac5` (`test:perf`, release 28): opening view Low 164.9 MB geometry (ceiling 190),
    heap 305 (340); High 260.9 MB (300), heap 396 (460), programs 100 of 100; High night 224 calls on
-   the opening, 487 on the full board. R16 entries read over target with no ceiling.
+   the opening, 488 on the full board.
 
 ## How a batch is built
 
@@ -163,6 +180,9 @@ go; a go covers only the PRs it lists.
   `~/Developer/merge-batch-sheets-2026-11-27/tools/merge-pr.sh` (CI, build of the merge ref and the head,
   `--match-head-commit`, tree check). After a reboot, `…-20d34c1e-evidence/scripts/recover27.sh` rebuilds the
   release clones from a package's own data.
+- Release 28's scripts are the latest set: copy them from `…-32f9dac5-evidence/scripts/`
+  (staging copy in `~/Developer/merge-batch-sheets-2026-11-27/rel28/`), rename and rebase them onto
+  the new live release.
 - A frame stage of about 130 views needs more than an hour; set each limit for the list's size.
 - To separate a shape change from a light change, compare High frames at 22:00 at the changed place.
 - If Chrome "did not report its DevTools port", try `timeout 8 pbpaste >/dev/null`. On 2026-12-01 the
