@@ -93,8 +93,19 @@ narrow the 8 m ground fade if it smears the painted lanes.
 - **Flip branch** `samsolomon/streaming-3-flip` (not merged): streaming on unless `?stream=0`
   (`city/stream/mode.ts`); `low-r16-stay` pins `stream=0`. With main's #811 (2026-12-03): blink
   36 of 36 match, seam gate 6 pairs worst 0.085 m, stills in
-  `docs/log/streaming/3-flip-row1-sites.jpg`. Owed on it: `test:perf` vs main (item 4), the A16 run
-  (item 5), and the coordinator's go.
+  `docs/log/streaming/3-flip-row1-sites.jpg`.
+- **Item 4 (done, accepted):** `test:perf` flip against main d687607f5 passed. Low default geometry is
+  165.1 MB against streaming's 165 MB Low session budget; note it in the flip PR.
+- **Item 5, first A16 run (75853f69, 2026-12-03):** openers and the still mount match `stream=0`; the
+  traffic rebuild broke the 100 ms rule at row 1's mount and unmount. Sliced in PR #813, merged
+  into this branch; a second A16 run is owed (`dollystream`, `row1visit` default, eager and
+  `stream=0`, `r16visit` default and `stream=0`).
+- **Default-on gate (coordinator):** streaming's own per-frame work under 100 ms on the phone, never
+  stacked with a near-house build in one task, and no route's long task over the `stream=0`
+  control's worst in the same phase.
+- **Owed:** the second A16 run, #813's merge go, then the coordinator's go for the flip. A
+  `dollystream` pass whose `mounts` lack `summerhill-north` is invalid (one Studio pass in four:
+  R16 was requested early in the pan and held the one build turn; cause of the request not found).
 
 ## Then increment 1a (estimates sent to the coordinator)
 
