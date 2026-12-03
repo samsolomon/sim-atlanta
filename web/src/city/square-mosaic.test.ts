@@ -124,3 +124,21 @@ it('heads for a south row from the pan before the target reaches it, only when s
     }
   } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
 });
+
+it('ranks a section asked for only as a prefetch behind one the camera asks for now', () => {
+  vi.stubGlobal('fetch', () => new Promise(() => { }));
+  vi.stubGlobal('location', { search: '' });
+  let now = 1000;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  try {
+    const mosaic = new SquareMosaic('/data', true, undefined, undefined, true);
+    const rank = (s: string) => (mosaic as unknown as { rank(s: string): { priority: number } }).rank(s).priority;
+    const at = (z: number) => mosaic.approach(0, z, 'low', new AbortController().signal, () => { }, () => { });
+    // Panning south from well short of the south band's reach: the band is only wanted for row 1 ahead.
+    at(200); now += 100; at(260);
+    expect(rank('south')).toBe(2);
+    // The camera arrives: the row's reach asks for the band now.
+    now += 100; at(900);
+    expect(rank('south')).toBe(1);
+  } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
+});

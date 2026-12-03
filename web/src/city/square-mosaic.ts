@@ -20,6 +20,8 @@ export interface NorthView { orbitM: number; inView: () => boolean }
 const seekMarginM = 600;
 /** The orbit target this close to a south row loads it. */
 const southReachM = 300;
+/** A speculative build the camera stopped heading for before its turn: dropped, not failed. */
+const dropped = new Error('prefetch no longer wanted');
 /** A prefetched board is held this long after the camera was last heading for it. */
 const prefetchHoldMs = 3000;
 /** A seek older than this no longer holds a board for streaming (the follow ended). */
@@ -113,6 +115,8 @@ export class SquareMosaic {
   private readonly heading = new Map<Board, number>();
   private moved?: { x: number; z: number; at: number; orbit: number };
   private lastTarget: Point = { x: 0, z: 0 };
+  /** Sections the newest request asked for only because the camera is heading there. */
+  private speculative = new Set<Section>();
   /** The full board's areas. South rows are white-floor and stay white on the full board, so they don't count. */
   get areaCount() { return 7 + (this.midtown ? midtownRows.length : 0); }
   /** Mounted areas that count toward the full board (areaCount). */
@@ -258,6 +262,7 @@ export class SquareMosaic {
     const lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
     const requested: Section[] = [];
+    const speculative = new Set<Section>();
     if (lastRow >= 0 || this.fullBoard || nearSection('north', x, z)) requested.push('north');
     if (this.fullBoard || nearSection('south', x, z)) requested.push('south');
     if (lastRow >= 0 && this.areas.has('north-band')) {
@@ -269,7 +274,7 @@ export class SquareMosaic {
       const view = nextOrbit === undefined ? undefined : northView?.();
       if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
-      if (this.headingFor('r16')) requested.push('r16');
+      if (this.headingFor('r16')) { requested.push('r16'); speculative.add('r16'); }
     }
     // A south row loads when the target (or a destination, or a followed vehicle) is on it or close,
     // once the row north of it is in: the south band for the first.
@@ -277,12 +282,17 @@ export class SquareMosaic {
       if (this.patches.has(id)) continue;
       const parentIn = this.areas.has(southRows[southRows.indexOf(id) - 1] ?? 'south-band');
       if (next && this.reaches(id, next.x, next.z)) head(id);
-      if (parentIn && (this.reaches(id, target.x, target.z) || sought(id) || this.headingFor(id))) requested.push(id);
+      const now = this.reaches(id, target.x, target.z) || sought(id);
+      if (parentIn && (now || this.headingFor(id))) { requested.push(id); if (!now) speculative.add(id); }
       break;
     }
     // A wanted south row asks for the south band too, from wherever the camera is.
-    if (this.south && southRows.some(id => !this.patches.has(id) && (this.reaches(id, target.x, target.z) || sought(id) ||
-      this.headingFor(id))) && !requested.includes('south')) requested.push('south');
+    if (this.south && !requested.includes('south')) {
+      const waiting = southRows.filter(id => !this.patches.has(id));
+      const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id));
+      if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
+    }
+    this.speculative = speculative;
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
@@ -291,7 +301,13 @@ export class SquareMosaic {
       this.loading.add(direction);
       let release: (() => void) | undefined;
       const turns = this.turns;
-      const turn = turns && (async () => { release = await turns.take(() => this.rank(direction)); });
+      const prefetched = speculative.has(direction);
+      let taken: Promise<void> | undefined;
+      const turn = turns && (() => taken ??= turns.take(() => this.rank(direction)).then(r => {
+        release = r;
+        // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
+        if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
+      }));
       const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, turn }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
@@ -302,7 +318,7 @@ export class SquareMosaic {
         if (this.fullBoard || this.wanted || this.seeking) this.latest?.();
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
-        if (!signal.aborted && this.requested.includes(direction)) {
+        if (!signal.aborted && error !== dropped && this.requested.includes(direction)) {
           this.failed.add(direction);
           failure(direction);
           console.warn(direction + ' City terrain unavailable', error);
@@ -311,6 +327,8 @@ export class SquareMosaic {
       this.inflight.add(load);
     }
   }
+  private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
+
   /** How soon a section's build should start, from the newest request. */
   private rank(section: Section): Rank {
     const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
@@ -319,9 +337,7 @@ export class SquareMosaic {
       const b = bounds[id];
       return Math.hypot(Math.max(b.minX - t.x, 0, t.x - b.maxX), Math.max(b.minZ - t.z, 0, t.z - b.maxZ));
     }));
-    const needed = ids.some(id => this.needs(id));
-    const prefetch = !needed && ids.every(id => this.heading.has(id)) && distance > southReachM;
-    return { priority: needed ? 0 : prefetch ? 2 : 1, distance };
+    return { priority: ids.some(id => this.needs(id)) ? 0 : this.speculative.has(section) ? 2 : 1, distance };
   }
 
   /** Resolves once no section load (or follow-up load it started) is still running. */
