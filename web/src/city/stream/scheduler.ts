@@ -54,3 +54,15 @@ export function ahead(from: { x: number; z: number }, then: number, to: { x: num
   const k = Math.min(aheadMs / dt, maxM / step);
   return { x: to.x + dx * k, z: to.z + dz * k };
 }
+
+/**
+ * The orbit a zoom-in under way will reach `aheadMs` later. Null when it isn't zooming in or the step
+ * is too old. Never nearer than `minShare` of the orbit now: after a long task, two checks a few ms
+ * apart can span a whole frame's zoom, which reads as a jump to the ground (A16, 2026-12-03: the
+ * dolly's 10.5 km to 9.7 km in 22 ms asked for R16, which held the one build turn).
+ */
+export function zoomAhead(was: number, then: number, orbit: number, now: number, aheadMs = 1000, minShare = 0.6) {
+  const dt = now - then;
+  if (!(dt > 0) || dt > 500 || !(orbit < was)) return null;
+  return Math.max(orbit * minShare, orbit - (was - orbit) * aheadMs / dt);
+}

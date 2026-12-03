@@ -31,6 +31,8 @@ export function* mountNorthRowSteps(north: TrafficArea, station: TrafficArea, qu
   });
   yield 'rail supports';
   const norcross = norcrossNorthRails(north.groundAt, north.grid.manifest.vertical.sceneZeroNavd88M);
+  // The row's mount follows in the same task (City extends the North Line): not on top of these rails.
+  yield 'Norcross rails';
   structures.add(sides, supports, mountMayson(), rails, norcross.mesh);
   north.group.add(structures);
   return { structures, rails, freightRailhead: norcross.freightRailhead, commit: seam.commit, disposeBuildings: seam.dispose };

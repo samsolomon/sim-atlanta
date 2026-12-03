@@ -5035,6 +5035,12 @@ Each car model is now built once and copied, and the lanes are worked out a shar
 
 The lesson: a profile with the feature switched off is what separates its cost from the app's.
 
+### 2026-12-03 · A stalled frame read as a dive to the ground
+
+On the A16, the dolly test never loaded the row it was flying to, both passes: R16, kilometres the other way, had been requested and held the one build slot. The zoom prefetch predicted where the orbit would be in a second from the last step alone. After a long task, two checks 22 ms apart spanned a whole frame's zoom, 10,545 m to 9,695 m, which extrapolates to an orbit of 0 m. That passed the "looking north from close in" test while the camera was still far out with R16 in view.
+
+The prediction is now never under 60% of the current orbit. On the Studio it reproduced only once the frames were stalled on purpose (350 ms every 1.2 s): 2 of 2 runs requested R16 before the fix, none of 2 after. The lesson: a rate taken from one frame step is only as steady as the frames.
+
 ### 2026-12-03 · A deck built over the ground, not out of it
 
 Raising the Gulch's ground to the lidar's heights made slopes, draped footways and raised paths, and half a day of patching each exposed the next fault. The deck is now what it is in life: a structure over ground that does not change. Its top reuses the board's own ground map, so streets and paths come up with it, over 7.7 ha with a 4 KB fixture. Seven lawns come from a vegetation index on 2023 aerial imagery, kept only where the photo shows turf. Behind a dev flag; production draws as before.
