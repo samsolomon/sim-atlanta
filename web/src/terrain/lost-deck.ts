@@ -420,6 +420,9 @@ export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], numbe
  * ground, drawn on it. Only a stretch on raised nodes within GRADE_RADIUS_M of GRADE_AT goes down;
  * the part over the open cut stays a deck. */
 const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 100, GRADE_MIN_M = 3;
+// A service way and the street's decks lay stacked at one level where they meet west of the arena
+// (road lint, 2026-12-03): the service way there is ground too. The street keeps its deck.
+const SERVICE_AT: Pt = [-530, -233], SERVICE_RADIUS_M = 30;
 
 /**
  * Split the walkway, service and street (Centennial Olympic Park Dr) decks at the CTR junction where they run on raised ground: the
@@ -431,9 +434,10 @@ const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 100, GRADE_MIN_M = 3;
 export function walksToGrade<R extends { cls: string; pts: [number, number][] }>(
   roads: readonly R[], raised: (x: number, z: number) => boolean, isDeck: (r: R) => boolean, ground: (r: R) => R,
 ): R[] {
-  const near = (x: number, z: number) => Math.hypot(x - GRADE_AT[0], z - GRADE_AT[1]) < GRADE_RADIUS_M && raised(x, z);
+  const within = (at: Pt, radius: number, x: number, z: number) => Math.hypot(x - at[0], z - at[1]) < radius && raised(x, z);
   const out: R[] = [], extra: R[] = [];
   for (const r of roads) {
+    const near = (x: number, z: number) => within(GRADE_AT, GRADE_RADIUS_M, x, z) || (r.cls === 'service' && within(SERVICE_AT, SERVICE_RADIUS_M, x, z));
     if (!isDeck(r) || !(WALKS.includes(r.cls) || r.cls === 'service' || r.cls === 'tertiary') || r.pts.length < 2 || !r.pts.some(p => near(p[0], p[1]))) { out.push(r); continue; }
     // Walk the run every metre; a point is down when it is on raised ground near the junction.
     const pieces: { down: boolean; pts: [number, number][] }[] = [];
