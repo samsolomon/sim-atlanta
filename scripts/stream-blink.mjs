@@ -4,7 +4,7 @@
  * ?stream=1 must look the same at the same cameras, except where row 1 is.
  *
  *   node scripts/stream-blink.mjs --url http://127.0.0.1:5173 --out <dir> [--tiers high,low]
- *     [--times 14:00,22:00] [--views bofa,board] [--flag 0.05]
+ *     [--times 14:00,22:00] [--views bofa,board] [--flag 0.05] [--no-mask]
  *
  * Needs a dev server (it moves the camera with window.__setView) and staged data. Per tier and time
  * it loads City three times (off, off again, ?stream=1), visits every view in each, and counts the
@@ -12,6 +12,8 @@
  * camera sees it. Off against off is the noise floor (film grain, anything that moves); a view is
  * flagged when stream-on exceeds it by more than --flag percent of the frame. Writes report.json,
  * the frames, and a diff picture for each flagged view. Exits 1 if any view is flagged.
+ *
+ * --no-mask is the check's own check: row 1 is then compared too, so views that show it must be flagged.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,6 +26,7 @@ const out = resolve(opt('--out', 'stream-blink'));
 const tiers = opt('--tiers', 'high,low').split(',');
 const times = opt('--times', '14:00,22:00').split(',');
 const flag = Number(opt('--flag', 0.05));
+const unmasked = args.includes('--no-mask');
 const THRESHOLD = 32;
 const SIZE = [1280, 800];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -162,8 +165,9 @@ for (const tier of tiers) for (const time of times) {
   await session('about:blank', async ({ ev }) => {
     for (const id of views) {
       // The same mask for both comparisons: the row as the streaming frame sees it.
-      const noise = await compare(ev, off[id].file, again[id].file, on[id].mask, false);
-      const stream = await compare(ev, off[id].file, on[id].file, on[id].mask, true);
+      const mask = unmasked ? [] : on[id].mask;
+      const noise = await compare(ev, off[id].file, again[id].file, mask, false);
+      const stream = await compare(ev, off[id].file, on[id].file, mask, true);
       const flagged = stream.percent - noise.percent > flag;
       if (flagged) writeFileSync(join(out, `${id}-${tier}-${time.replace(':', '')}-diff.png`), Buffer.from(stream.png, 'base64'));
       const row = { view: id, tier, time, noisePercent: +noise.percent.toFixed(3), streamPercent: +stream.percent.toFixed(3), maskedPercent: +stream.maskedPercent.toFixed(1), flagged };

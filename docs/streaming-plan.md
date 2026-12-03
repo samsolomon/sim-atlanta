@@ -368,6 +368,11 @@ rest of the BeltLine. 1a, the riskiest (in-place building rebuilds), moves last.
 | **3** | **On by default** for the white-floor path | Blink at the default camera, the three openers, wide, the board and a dolly, at 14:00 and 22:00 on both tiers. `test:perf` at or below today's on both tiers. The coordinator's A16 gate | Rebuild, redeploy |
 | **1a** | **Free detail** (full ↔ far) for today's 12 areas, as a close-view memory win. Downtown pinned | Residency unit tests. A fingerprint test: build → free → rebuild matches a never-freed area (meshes, materials, program keys, clip planes, layers). New `low-street` and `high-street` perf entries. `test:perf` A/B, both tiers, with and without `?stream=eager`, at the close views, the openers and the board: geometry and heap after GC. Blink pairs at the openers, the board and the close views (day, night, rain) | Rebuild |
 
+The blink check is `scripts/stream-blink.mjs` (dev server; stream off against on at the openers, the
+board, a wide view and three dolly stops, both tiers, 14:00 and 22:00, row 1's footprint left out).
+On 2026-12-03 (main `0f79e299`) all 32 views matched, and its `--no-mask` self-test flags the views
+that show row 1. It compares settled frames: what happens during a transition it does not see.
+
 **1b doesn't need the scheduler.** Loads keep using `SquareMosaic.approach()`, which already
 slices builds. Unmount is a dispose plus the undo paths, run a few disposals per frame. The
 scheduler (2) adds priorities and prefetch on top.
