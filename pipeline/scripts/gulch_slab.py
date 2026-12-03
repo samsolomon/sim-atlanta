@@ -114,7 +114,7 @@ def rings_of(geom, y, street=False):
     out = []
     for g in getattr(geom, 'geoms', [geom]):
         if g.area < 100 or g.area / g.length < 3: continue  # slivers left by the street cut
-        rings = [g.exterior] + [i for i in g.interiors if i.area >= 50]
+        rings = [g.exterior] + [i for i in g.interiors if Polygon(i).area >= 50]
         out.append({'y': y, **({'street': True} if street else {}),
                     'rings': [[[round(a, 1), round(c, 1)] for a, c in list(r.coords)[:-1]] for r in rings]})
     return out
