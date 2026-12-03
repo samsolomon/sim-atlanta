@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { onSlab, roadOnSlab, slab, slabApplies, slabAt, slabCovers, slabPaint, slabTop } from './slab';
+import { onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 
 const shipped = slab.on;
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'ground.json', 'ground.i16'].every(f => existsSync(resolve(dir, f)));
 const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+const flat = fixture.slabs.filter(s => !('ys' in s));
 afterEach(() => { slab.on = false; vi.unstubAllGlobals(); });
 
 describe('the Gulch deck as a built slab', () => {
@@ -22,7 +23,7 @@ describe('the Gulch deck as a built slab', () => {
 
   // A lidar scan reads roofs and canopies too: print and bound the highest terrace.
   it('stands nothing above the deck heights the lidar shows', () => {
-    const levels = [...new Set(fixture.slabs.map(s => s.y))].sort((a, b) => a - b);
+    const levels = flat.map(s => s.y).sort((a, b) => a - b);
     expect(levels[0]).toBeGreaterThan(-6);
     expect(levels.at(-1)).toBeLessThanOrEqual(3);
   });
@@ -42,25 +43,31 @@ describe('the Gulch deck as a built slab', () => {
 
   // A step in the deck inks a line across the paving: one level, the arena street part of it.
   it('is one level, at the base of the ATLANTA sign, from the doors to the arena street', () => {
-    expect(new Set(fixture.slabs.map(s => s.y))).toEqual(new Set([-1.6]));
+    expect(new Set(flat.map(s => s.y))).toEqual(new Set([-1.6]));
     for (const [x, z] of [[-689, -495], [-503, -522], [-625, -380], [-430, -277], [-280, -358]]) expect(slabAt(x, z)).toBe(-1.6);
   });
 
-  // Where the street leaves that level it ramps down to r28's own deck: no step at either foot.
-  it.skipIf(!staged)('ramps gently from the arena street onto r28\'s deck at both ends', () => {
+  // Where a street leaves that level it ramps down to what r28 draws there: no step at any foot.
+  it.skipIf(!staged)('ramps gently onto r28\'s streets, from the arena street and Andrew Young Blvd', () => {
     const m = json('ground.json'), city = json('vignette.json');
     const grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
-    const transport = createSurfaceTransport(city, grid, (x, z) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M);
+    const ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+    const transport = createSurfaceTransport(city, grid, ground);
     const ramps = (fixture.slabs as { ys?: number[]; rings: number[][][] }[]).filter(s => s.ys);
-    expect(ramps.length).toBe(2);
+    const mid = (ring: number[][], i: number, j: number) => [(ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2];
     for (const { ys, rings: [ring] } of ramps) {
-      const mid = (i: number, j: number) => [(ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2];
-      const [top, foot] = [mid(0, 3), mid(1, 2)];
+      const [top, foot] = [mid(ring, 0, 3), mid(ring, 1, 2)];
       expect((ys![0] - ys![1]) / Math.hypot(foot[0] - top[0], foot[1] - top[1])).toBeLessThan(0.08);
+    }
+    // A piece's foot is the deck, the next piece's top, or the street r28 draws.
+    const ends = ramps.filter(r => !ramps.some(o => Math.hypot(mid(o.rings[0], 0, 3)[0] - mid(r.rings[0], 1, 2)[0], mid(o.rings[0], 0, 3)[1] - mid(r.rings[0], 1, 2)[1]) < 0.5));
+    expect(ends.length).toBe(4);
+    for (const { rings: [ring] } of ends) {
+      const [top, foot] = [mid(ring, 0, 3), mid(ring, 1, 2)];
       const [x, z] = [foot[0] + (top[0] - foot[0]) * 0.02, foot[1] + (top[1] - foot[1]) * 0.02];
-      const decks = city.terrainTransport.roads.filter((r: { cls: string; kind: string }) => r.cls === 'tertiary' && r.kind === 'bridge')
-        .map((r: never) => transport.deckAt(x, z, r)).filter((y: number | null) => y !== null) as number[];
-      expect(Math.min(...decks.map(y => Math.abs(y - slabAt(x, z)!)))).toBeLessThan(0.35);
+      const under = city.terrainTransport.roads.filter((r: { cls: string }) => r.cls === 'tertiary')
+        .map((r: { kind: string }) => r.kind === 'bridge' ? transport.deckAt(x, z, r as never) : null).filter((y: number | null) => y !== null) as number[];
+      expect(Math.min(...[...under, ground(x, z)].map(y => Math.abs(y - slabAt(x, z)!)))).toBeLessThan(0.35);
     }
   });
 
@@ -97,6 +104,16 @@ describe('the Gulch deck as a built slab', () => {
     expect(driven(-625, -380, { y: 3 })).toBe(3);
     expect(driven(0, 0, { y: -12 })).toBe(-12);
     expect(roadOnSlab(manifest, () => null)(-625, -380, {})).toBeNull();
+  });
+
+  it('blanks the ground under the flat deck and leaves the ramps\' ground painted', () => {
+    const filled: [number, number][][] = [];
+    let path: [number, number][] = [];
+    const ctx = { setTransform() {}, closePath() {}, fillStyle: '', beginPath: () => { path = []; }, fill: () => filled.push(path),
+      moveTo: (x: number, z: number) => path.push([x, z]), lineTo: (x: number, z: number) => path.push([x, z]) };
+    paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds());
+    expect(filled.length).toBe(flat.length);
+    expect(filled.flat().length).toBe(flat.flatMap(l => l.rings).flat().length);
   });
 
   it('winds its top up, with the ground map coordinates', () => {

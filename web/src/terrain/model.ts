@@ -117,7 +117,7 @@ import { bridgeApproaches } from './bridge-approaches';
 import { streetPortals } from './street-bridges';
 import { junctionPortals, onJunction } from './junction-decks';
 import { groundMap } from './ground-map';
-import { slabApplies, slabAt, slabEdges, slabPaint, slabTop } from './slab';
+import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabPaint, slabTop } from './slab';
 import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
 import { replacedBy, treeSitesIn } from '../trees/sites';
@@ -393,13 +393,20 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (options.surface || options.bake) options = { ...options, surface: undefined, bake: undefined };
   yield 'ground surface';
   const bare = (x: number, z: number) => mesh.sampleScene(x, z);
-  // The built deck (terrain/slab.ts): its paving and lawns join the ground map, which its top shares.
+  // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets.
   const decked = slabApplies(grid.manifest);
   const roadCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
-  const paintCity = decked ? slabPaint(roadCity) : roadCity;
-  const board = makeBoard(mesh, paintCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
+  const board = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
+  // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
+  let deckMaterial: THREE.MeshLambertMaterial | null = null;
+  if (decked) {
+    paintBelow(board.material.map!.image, city.bounds);
+    deckMaterial = board.material.clone();
+    deckMaterial.onBeforeCompile = board.material.onBeforeCompile;
+    deckMaterial.map = groundMap({ ...slabPaint(roadCity), bounds: slabBounds() }, options.quality);
+  }
   yield 'board';
-  const trench = options.underpass && underpassMesh(options.underpass, city.bounds, board.material.map, bare, zero, boardLines(options.underpass, paintCity.roads));
+  const trench = options.underpass && underpassMesh(options.underpass, city.bounds, board.material.map, bare, zero, boardLines(options.underpass, roadCity.roads));
   if (trench) board.add(trench.mesh);
   const lighting = underpassLights(city,mesh,board.material.map);
   if (lighting) board.add(lighting.group);
@@ -867,14 +874,16 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (!options.deferTrees) commitTrees();
   const group = new THREE.Group();
   group.add(board, scenery.group);
-  if (decked) {
-    // The top draws with the board's own material: its map, so its lawns and paths, and no new program.
-    const top = new THREE.Mesh(slabTop(grid.manifest.bounds), board.material);
+  const deck: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  if (deckMaterial) {
+    // The board material's shader with the deck's map: no new program.
+    const top = new THREE.Mesh(slabTop(slabBounds()), deckMaterial);
     const edges = new THREE.Mesh(slabEdges(bare, city.terrainTransport?.rail ?? [], city.terrainTransport?.roads ?? []), new THREE.MeshLambertMaterial({ vertexColors: true }));
     top.name = 'Gulch deck top';
     edges.name = 'Gulch deck edges';
     top.receiveShadow = edges.receiveShadow = edges.castShadow = true;
     group.add(top, edges);
+    deck.push(top, edges);
   }
   return {
     /** Build a deferred far form (deferFarBoxes), spread over frames. Resolves once it can show,
@@ -1011,6 +1020,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     setWet(factor: number) {
       trench?.setWet(factor);
       board.material.color.setScalar(1 - 0.3 * factor);
+      deckMaterial?.color.setScalar(1 - 0.3 * factor);
       scenery.setWet(factor);
       houses.setWet(factor);
       species?.setWet(factor);
@@ -1019,6 +1029,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     dispose() {
       group.removeFromParent();
       board.material.map?.dispose();
+      deckMaterial?.map?.dispose();
+      for (const mesh of deck) { mesh.geometry.dispose(); mesh.material.dispose(); }
       board.traverse(obj => {
         if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); obj.material.dispose(); }
       });

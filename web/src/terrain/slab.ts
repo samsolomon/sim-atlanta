@@ -98,7 +98,29 @@ export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
-/** The deck's and the ramps' tops: wound up, with the ground surface's own map coordinates. */
+/** The ground the deck's own map covers: the slab's extent. */
+export function slabBounds(): Bounds {
+  const pts = DATA.slabs.flatMap(l => l.rings[0]), xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  return { minX: Math.floor(Math.min(...xs)), maxX: Math.ceil(Math.max(...xs)), minZ: Math.floor(Math.min(...zs)), maxZ: Math.ceil(Math.max(...zs)) };
+}
+
+const BELOW = '#8f897d';
+
+/** What lies under the flat deck is not drawn: plain bare concrete over its footprint on the board's
+ * map (whose streets and lawns the deck's own map carries). Ramps keep the ground's paint. */
+export function paintBelow(canvas: { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null }, bounds: Bounds) {
+  const ctx = canvas.getContext('2d')!, sx = canvas.width / (bounds.maxX - bounds.minX), sz = canvas.height / (bounds.maxZ - bounds.minZ);
+  ctx.setTransform(sx, 0, 0, sz, -bounds.minX * sx, -bounds.minZ * sz);
+  ctx.fillStyle = BELOW;
+  for (const level of DATA.slabs) {
+    if (level.ys) continue;
+    ctx.beginPath();
+    for (const ring of level.rings) { ring.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); }
+    ctx.fill('evenodd');
+  }
+}
+
+/** The deck's and the ramps' tops: wound up, with map coordinates over `bounds`. */
 export function slabTop(bounds: Bounds): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], normal: number[] = [];
   for (const level of DATA.slabs) {

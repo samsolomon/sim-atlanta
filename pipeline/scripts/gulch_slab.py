@@ -1,5 +1,5 @@
 """The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md). The ground stays as drawn; this
-writes the deck's footprint, its level, the arena street's ramps and the lawns to web/src/city/fixtures/gulch-slab.json.
+writes the deck's footprint, its level, the street ramps and the lawns to web/src/city/fixtures/gulch-slab.json.
 
 Footprint and heights: the 2018 USGS lidar surface per ground node (lost_deck.py scan) where it
 stands over MIN_LIFT_M above the bare earth, below the roof bound, inside the hand boundary, minus
@@ -59,6 +59,30 @@ RAMPS = (
     (((-500.0, -252.7), (-544.3, -231.1), (-539.7, -221.7), (-496.1, -243.0)), -4.80),   # toward COP Dr
     (((-230.9, -404.1), (-194.8, -436.7), (-187.8, -428.9), (-224.7, -395.8)), -4.80),   # to grade, east
 )
+# Andrew Young Blvd leaves the deck twice, each as a chain of ramp pieces along the way:
+# (centre line from the deck outwards, width, height at the far end).
+ROAD_RAMPS = (
+    # East: r28 lays the street on the low ground, which rises to meet it here (about 2%); wide
+    # enough for the street and its sidewalks.
+    (((-446.0, -452.4), (-425.0, -454.0), (-414.0, -456.0), (-395.0, -461.0), (-390.5, -463.0)), 15.0, -2.85),
+    # South leg (OSM 9255398) to the Centennial Olympic Park Dr junction's r28 decks (about 7%).
+    (((-696.5, -285.8), (-690.0, -269.1), (-682.4, -257.5), (-669.4, -242.2), (-651.5, -225.4), (-643.3, -218.5),
+      (-622.3, -199.8), (-605.2, -186.0), (-601.3, -182.5)), 10.4, -11.22),
+)
+
+
+def ramp_chain(line, width, foot):
+    """The pieces of a road ramp as (ring, [top, foot]), mitred, falling evenly along the line."""
+    pts = np.array(line); steps = np.diff(pts, axis=0); lengths = np.hypot(*steps.T)
+    units = steps / lengths[:, None]; normals = np.stack([-units[:, 1], units[:, 0]], 1)
+    sides = [normals[0]]
+    for a, c in zip(normals, normals[1:]):
+        sides.append((a + c) / (1 + a @ c))
+    sides.append(normals[-1])
+    at = np.concatenate([[0], np.cumsum(lengths)]) / lengths.sum()
+    heights = [round(float(DECK_Y + (foot - DECK_Y) * t), 2) for t in at]
+    left, right = ([[round(float(v), 1) for v in p + side * s * width / 2] for p, side in zip(pts, sides)] for s in (1, -1))
+    return [((left[i], left[i + 1], right[i + 1], right[i]), heights[i:i + 2]) for i in range(len(line) - 1)]
 
 def lonlat(x, z, m):
     h = m['horizontal']; k = math.cos(math.radians(h['originLat']))
@@ -163,11 +187,18 @@ def main():
     # One flat deck (a second level put an inked step line across the paving), with the arena
     # street and its ramps.
     shape = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in polygons(ndimage.binary_opening(mask, iterations=5), xs, zs, 4.5, 400)])
-    deck = shape.difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS]))
+    chains = [ramp_chain(*c) for c in ROAD_RAMPS]
+    # The deck is cut for each road ramp from 0.2 m along it, so the two overlap at its top.
+    cuts = []
+    for (line, width, _), chain in zip(ROAD_RAMPS, chains):
+        a, c = np.array(line[0]), np.array(line[1]); u = (c - a) / math.dist(a, c); n = np.array((-u[1], u[0]))
+        lip = Polygon([a + n * width, a - n * width, a - n * width + u * 0.2, a + n * width + u * 0.2])
+        cuts += [Polygon(r).difference(lip) for r, _ in chain]
+    deck = shape.difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS] + cuts))
     arena = Polygon(next(b for b in v['buildings'] if b.get('id') == ARENA_ID)['rings'][0]).buffer(-0.1)
     slabs = rings_of(deck.difference(arena), DECK_Y) + rings_of(Polygon(STREET).difference(arena), DECK_Y, True)
-    for ring, foot in RAMPS:
-        slabs.append({'y': DECK_Y, 'ys': [DECK_Y, foot, foot, DECK_Y], 'street': True, 'rings': [[list(p) for p in ring]]})
+    for ring, (top, foot) in [(r, (DECK_Y, f)) for r, f in RAMPS] + [piece for chain in chains for piece in chain]:
+        slabs.append({'y': top, 'ys': [top, foot, foot, top], 'street': True, 'rings': [[list(p) for p in ring]]})
     red, nir = naip(m)
     veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
     # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.
