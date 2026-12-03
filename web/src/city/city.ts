@@ -2041,29 +2041,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // A load cancelled while building must not take over from the City that replaced it.
   if (!options.signal?.aborted) perf.attach(perfContext);
 
-  // Double-click glides to the board surface, ignoring trains, trees and buildings.
+  /** A point the orbit target is gliding to (framing a place). */
   let glideTo: THREE.Vector3 | null = null;
-  const ndc = new THREE.Vector2();
-  const ray = new THREE.Raycaster();
-  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const onDbl = (ev: MouseEvent) => {
-    const r = renderer.domElement.getBoundingClientRect();
-    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
-    const hit = new THREE.Vector3();
-    if (terrain) {
-      const boards = mosaic ? Array.from(mosaic.areas.values(), a => a.board) : east && north ? [terrain.board, east.board, north.board] : east ? [terrain.board, east.board] : [terrain.board];
-      // The Gulch deck's top (dev flag) is a surface of its own over the downtown board.
-      const deck = terrain.group.getObjectByName('Gulch deck top');
-      const surface = ray.intersectObjects(deck ? [...boards, deck] : boards, false)[0];
-      if (surface) {
-        glideTo = surface.point;
-        glideTo.y = targetY(glideTo.x, glideTo.z);
-      }
-    } else if (ray.ray.intersectPlane(groundPlane, hit) && world.inBounds(hit.x, hit.z)) glideTo = hit;
-    if (glideTo) manualCamera();
-  };
-  renderer.domElement.addEventListener('dblclick', onDbl);
   const cancelPendingTarget = () => {
     mosaic?.cancelTarget();
     pendingNorthTarget = undefined;
@@ -2144,8 +2123,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera, trains.group, buses.positions, edges, scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group));
   });
   const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference }) : undefined;
-  // Maps-style input zooms on double-click instead of gliding to the clicked point.
-  if (options.mapGestures) renderer.domElement.removeEventListener('dblclick', onDbl);
   if (squareButton && mosaic) {
     squareButton.type = 'button';
     squareButton.textContent = 'Show full board';
@@ -3240,7 +3217,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       renderer.domElement.removeEventListener('pointercancel', dropGesture);
       // A drag held while City leaves gets no 'end'.
       releaseCamera();
-      renderer.domElement.removeEventListener('dblclick', onDbl);
       controls.dispose();
       sun.shadow.dispose();
       figures?.dispose();
