@@ -103,9 +103,16 @@ narrow the 8 m ground fade if it smears the painted lanes.
 - **Default-on gate (coordinator):** streaming's own per-frame work under 100 ms on the phone, never
   stacked with a near-house build in one task, and no route's long task over the `stream=0`
   control's worst in the same phase.
-- **Owed:** the second A16 run, #813's merge go, then the coordinator's go for the flip. A
-  `dollystream` pass whose `mounts` lack `summerhill-north` is invalid (one Studio pass in four:
-  R16 was requested early in the pan and held the one build turn; cause of the request not found).
+- **Second A16 run (ed8b79b4):** the slice holds (nothing over 0 ms within 1.5 s of an unload; row 1
+  mount 136-152 ms, near-house). #813 merged (`7cb5f873`). `dollystream` was invalid in both passes:
+  the zoom prefetch requested R16 after a stalled frame. Fixed in PR #814, merged into this branch,
+  with R16's two mount rail steps split. Return-phase tasks are the same near-house builds with
+  streaming on or off at 6x.
+- **Flip branch Codex round 1 (131974bd):** the perf gate could count a remounted row twice (fixed);
+  open, plausible: watch the z 1100 seam during row 1's dissolve at night on `route:dollystream`.
+- **Owed:** the third A16 run (`dollystream`, `row1visit` default and `stream=0`, 3 passes), #814's
+  merge go, then the coordinator's go for the flip. A `dollystream` pass whose `mounts` lack
+  `summerhill-north` is invalid.
 
 ## Then increment 1a (estimates sent to the coordinator)
 
