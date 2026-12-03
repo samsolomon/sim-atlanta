@@ -39,7 +39,7 @@ JUNCTION, JUNCTION_RADIUS_M = (-593.5, -175.4), 120
 X0, X1, Z0_, Z1 = -860, -200, -600, -90
 # Lawns kept of the index's patches, one point in each, checked against the aerial. The other
 # patches are tree crowns over paving, parking planters and banks.
-LAWNS = ((-667, -446), (-636, -445), (-592, -444), (-560, -443), (-660, -390), (-557, -318), (-645, -280), (-610, -260))
+LAWNS = ((-667, -446), (-636, -445), (-592, -444), (-560, -443), (-660, -390), (-645, -280), (-610, -260))
 # The raised street past the arena, by hand: straight sides, square ends. RAISED is the part the
 # lidar reads over the upper cut; LANDING runs on at the deck's height to where the street meets
 # the ground. SOUTH is the raster outline they replace (the street and everything south of it); it
