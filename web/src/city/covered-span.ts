@@ -425,9 +425,11 @@ function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => nu
   const top = p.bed + CLEARANCE_M, wall = p.half + wing;
   // The headwall rises to the deck over the opening, or to the ground behind it where that is higher.
   let crown = top + DECK_M;
-  for (const across of [-wall, 0, wall]) {
+  // A flush mouth's headwall tops out at the street over it, no higher: its wings stood up as a
+  // post where the ground beside the street rises (coordinator, 2026-12-02).
+  for (const across of p.flush ? [0] : [-wall, 0, wall]) {
     const g = terrain(p.x + p.dx * (p.depth + 1) + nx * across, p.z + p.dz * (p.depth + 1) + nz * across);
-    if (g !== null) crown = Math.max(crown, Math.min(g + 0.3, top + 12));
+    if (g !== null) crown = Math.max(crown, Math.min(g + (p.flush ? 0 : 0.3), top + 12));
   }
   const foot = p.bed - 1.5;
   // Face: two piers and a lintel, and the top and side returns of the headwall's thickness.
@@ -456,7 +458,7 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
   const before = b.pos.length / 9;
   const STEP = low ? 8 : 4;
   for (const plan of plans) {
-    for (const p of plan.portals) { drawPortal(b, p, terrain, plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
+    for (const p of plan.portals) { drawPortal(b, p, terrain, p.flush ? 1 : plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
     const axis = plan.axis, len = axis.length, half = plan.half + HEADWALL_M;
     const deck = (s: number) => soffitAt(plan, s) + DECK_M;
     // The lid is needed wherever nothing drawn already covers the track: no building over it and
@@ -539,6 +541,27 @@ export function nearNsMouth(plans: readonly CoveredPlan[], reachM = 25) {
 
 /** How far out an NS portal's apron reaches, and how much of it stays flat at the bed. */
 const APRON_M = 8, APRON_FLAT_M = 3;
+
+/** How far behind a flush mouth (under the street) the ground is held at the street's own level,
+ * and how far to each side. The rail cut's corridor ran on 5-10 m past the headwall under the
+ * street, leaving a dark notch in it (coordinator, 2026-12-02). */
+const FLUSH_FILL_M = 18, FLUSH_SIDE_M = 14;
+
+/** Grade yields that keep the ground over a flush mouth level with the street: the cut corridors
+ * stop at the headwall. The level is the ground FLUSH_FILL_M further in, where nothing was cut. */
+export function flushMouthYields(plans: readonly CoveredPlan[], height: Height) {
+  const out: { grade?: boolean; ring: [number, number][]; floor: (x: number, z: number, orig?: number) => number }[] = [];
+  for (const plan of plans) for (const p of plan.portals) {
+    if (!p.flush) continue;
+    const nx = -p.dz, nz = p.dx, w = p.half + FLUSH_SIDE_M;
+    const at = (d: number, c: number): [number, number] => [p.x + p.dx * d + nx * c, p.z + p.dz * d + nz * c];
+    const level = height(p.x + p.dx * FLUSH_FILL_M, p.z + p.dz * FLUSH_FILL_M);
+    if (level === null || !Number.isFinite(level)) continue;
+    // Raise the notch to the street's level; ground already higher stays as it is.
+    out.push({ grade: true, ring: [at(0.3, -w), at(0.3, w), at(FLUSH_FILL_M, w), at(FLUSH_FILL_M, -w)], floor: (x, z, orig) => (orig === undefined ? level : Math.max(orig, level)) });
+  }
+  return out;
+}
 
 /**
  * Aprons in front of the portals under the lost deck (Sam, 2026-11-30: "a bump, and the rail is
