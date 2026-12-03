@@ -458,7 +458,7 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
   const before = b.pos.length / 9;
   const STEP = low ? 8 : 4;
   for (const plan of plans) {
-    for (const p of plan.portals) { drawPortal(b, p, terrain, p.flush ? 1 : plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
+    for (const p of plan.portals) { drawPortal(b, p, terrain, p.flush ? FLUSH_WING_M : plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
     const axis = plan.axis, len = axis.length, half = plan.half + HEADWALL_M;
     const deck = (s: number) => soffitAt(plan, s) + DECK_M;
     // The lid is needed wherever nothing drawn already covers the track: no building over it and
@@ -546,6 +546,9 @@ const APRON_M = 8, APRON_FLAT_M = 3;
  * and how far to each side. The rail cut's corridor ran on 5-10 m past the headwall under the
  * street, leaving a dark notch in it (coordinator, 2026-12-02). */
 const FLUSH_FILL_M = 18, FLUSH_SIDE_M = 14;
+/** A flush mouth's headwall runs on each side as the street's retaining wall, top at the street:
+ * the ground steps from the street to the cut floor behind one straight face, not in shards. */
+const FLUSH_WING_M = 12;
 
 /** Grade yields that keep the ground over a flush mouth level with the street: the cut corridors
  * stop at the headwall. The level is the ground FLUSH_FILL_M further in, where nothing was cut. */
