@@ -20,8 +20,8 @@
 
 /** The white placeholder's files, relative to the data root. */
 export const placeholderFile = 'scene/placeholder/board.bin.gz';
-/** The south rows' white masses and decks, fetched only where City loads those rows (?stream=1), so
- * the default board downloads and draws what it did. */
+/** The south rows' white masses and decks, fetched only where City loads those rows (streaming, so not
+ * under ?stream=0). */
 export const southPlaceholderFile = 'scene/placeholder/south.bin.gz';
 
 export interface PlaceholderArea {

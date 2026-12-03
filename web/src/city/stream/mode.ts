@@ -1,0 +1,11 @@
+/**
+ * What `?stream` asks for. Streaming is on unless `?stream=0` (docs/streaming-plan.md §8): south rows
+ * load when wanted and white-floor boards unload to their white. `?stream=eager` takes every unload the
+ * rules permit, to measure what a view can free.
+ */
+export type StreamMode = 'off' | 'on' | 'eager';
+
+export function streamMode(query: URLSearchParams): StreamMode {
+  const v = query.get('stream');
+  return v === '0' ? 'off' : v === 'eager' ? 'eager' : 'on';
+}
