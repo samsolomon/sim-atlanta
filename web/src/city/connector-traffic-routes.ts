@@ -1,3 +1,4 @@
+import { runSync, type Build } from '../core/slice';
 import { Line, type P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import {
@@ -75,6 +76,11 @@ function clipped(points: P2[], boxes: Box[]) {
 }
 
 export function connectorTrafficRoutes(city: TerrainCity, neighbors: TerrainCity[] = []): TrafficLane[] {
+  return runSync(connectorTrafficRouteSteps(city, neighbors));
+}
+
+/** The same, yielding after each ribbon and each route's start, for City to spread over frames. */
+export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: TerrainCity[] = []): Build<TrafficLane[]> {
   const boxes = [city, ...neighbors].map((c) => c.bounds);
   const pieces: Piece[] = [],
     starts = new Map<string, Piece>();
@@ -110,6 +116,7 @@ export function connectorTrafficRoutes(city: TerrainCity, neighbors: TerrainCity
         if (p.startsWay) starts.set(laneKey(p), p);
       }
     }
+    yield 'connector ribbon';
   }
   // A branch taper (connector-corridor taperBranch) widens the single carriageway beside the
   // ramp: the ramp's lane ends in the added space, outside the lane it joins. Its traffic drives
@@ -184,7 +191,11 @@ export function connectorTrafficRoutes(city: TerrainCity, neighbors: TerrainCity
     }
     for (const p of next) travel([...chain, p], share / next.length);
   }
-  for (const p of pieces) if (!p.incoming) travel([p], 1 / Math.max(6, p.ribbon.lanes));
+  yield 'connector joins';
+  for (const p of pieces) if (!p.incoming) {
+    travel([p], 1 / Math.max(6, p.ribbon.lanes));
+    yield 'connector route';
+  }
   for (const dir of ['northbound', 'southbound'] as const) {
     const crossing = result.filter((r) => r.crossing && r.direction === dir);
     const total = crossing.reduce((sum, r) => sum + r.share, 0);

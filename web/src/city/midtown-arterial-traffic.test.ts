@@ -81,3 +81,16 @@ it('carries both directions of Peachtree through its name change and the R16 cut
   expect(crossing).toHaveLength(2);
   expect(crossing.map(c => Math.sign(c.line.pts.at(-1)![1] - c.line.pts[0][1])).sort()).toEqual([-1, 1]);
 });
+
+it('builds the same courses spread over frames', async () => {
+  const { MidtownArterialTraffic } = await import('./midtown-arterial-traffic');
+  const { runEveryStep, runSync } = await import('../core/slice');
+  let yields = 0;
+  const stepped = await runEveryStep(MidtownArterialTraffic.routeSteps(all), () => yields++);
+  const shape = (courses: typeof stepped.courses) => courses.map(({ line, roads, ...course }) =>
+    ({ ...course, pts: line.pts, roads: roads.map(r => r.pts) }));
+  expect(stepped.courses.length).toBeGreaterThan(0);
+  expect(shape(stepped.courses)).toEqual(shape(runSync(MidtownArterialTraffic.routeSteps(all)).courses));
+  // Several per course: no one step carries the signal search.
+  expect(yields).toBeGreaterThan(stepped.courses.length);
+});

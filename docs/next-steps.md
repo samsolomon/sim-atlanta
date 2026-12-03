@@ -68,6 +68,12 @@ The biggest phone problem left is about 10 s of frozen page before ready (iPhone
 - **The fix:** slice them like area builds: yield between landmark builders, and use the existing step forms for terrain, batches and transport.
 - **Where to start:** the profile is `~/Developer/sim-atlanta-boot-profile-f0c5ef55/PROFILE.md` on the Studio, and the integrator handoff has the plan.
 
+### 3b. The phone: near-house builds freeze a moving camera
+`HouseTile.ensureNear` (`web/src/city/house-lod.ts`) builds a tile's near houses in one go inside a render frame: one a frame, no slicing. It is on main with or without streaming.
+- **Measured (2026-12-03, A16, `route:row1visit`, flip build 75853f69):** the three tasks on the way back north (about 50, 55 and 58 s into the sample) were 116–518 ms. At 6x on the Studio each is 170–220 ms, almost all `buildingSteps` and `dressRoof`, and the same tasks appear with `stream=0`.
+- **The fix:** step the near build and run it a share of each frame, keeping the mid form until it is ready.
+- **Streaming's gate until then:** its own per-frame work stays under 100 ms on the phone, and never shares a long task with a house build.
+
 ### 4. The Connector: road kit (`docs/road-kit.md`)
 Draft #710 is part 1 (overlaps, merge and diverge with one surface owner). Its next step is in `docs/handoffs/studio-connector-repairs.md`. Then:
 - part 2, parapets, at 0 net draw calls (High night is at 629/630);

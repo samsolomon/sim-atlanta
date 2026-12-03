@@ -2,7 +2,8 @@ import { junctionConnection } from '../terrain/junction-markings';
 import { Line, type P2 } from '../vignette/geom';
 import type { TrafficCourse } from './road-traffic';
 import type { ArterialCorridor } from './arterial-traffic-routes';
-import { clusterSignals, courseSignals, withSignals } from './traffic-signals';
+import { clusterSignals, courseSignals, withSignalSteps } from './traffic-signals';
+import { runSync } from '../core/slice';
 
 /** Illustrative share of incoming flow, not measured turning counts. */
 export const TURN_SHARE = .15;
@@ -11,6 +12,11 @@ type Arm = { course: TrafficCourse; s: number; node: string; point: P2 };
 /** Derive directed arms from resolved courses, which already enforce one-way travel.
  * Only mapped, signalised shared nodes receive turns. No coordinate-only joins. */
 export function arterialTurns(courses: TrafficCourse[], corridors: readonly ArterialCorridor[], points: readonly P2[]) {
+  return runSync(arterialTurnSteps(courses, corridors, points));
+}
+
+/** The same, yielding after each course's arms and stop lines. */
+export function* arterialTurnSteps(courses: TrafficCourse[], corridors: readonly ArterialCorridor[], points: readonly P2[]) {
   const incoming: Arm[] = [], outgoing: Arm[] = [];
   for (const course of courses) {
     if (course.closed) continue;
@@ -24,9 +30,14 @@ export function arterialTurns(courses: TrafficCourse[], corridors: readonly Arte
       outgoing.push({ course, s: course.line.cum[first], node: forward ? run.from : run.to, point: forward ? a : b });
       incoming.push({ course, s: course.line.cum[last], node: forward ? run.to : run.from, point: forward ? b : a });
     }
+    yield 'turn arms';
   }
   const clusters = clusterSignals(points);
-  const approachStops = new Map(courses.map(c => [c, courseSignals(c.line, clusters, 20, c.roads)]));
+  const approachStops = new Map<TrafficCourse, ReturnType<typeof courseSignals>>();
+  for (const c of courses) {
+    approachStops.set(c, courseSignals(c.line, clusters, 20, c.roads));
+    yield 'approach stops';
+  }
   const turns = new Map<TrafficCourse, TrafficCourse[]>();
   for (const a of incoming) for (const b of outgoing) {
     if (a.course === b.course || a.node !== b.node || Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1]) > .5) continue;
@@ -92,5 +103,6 @@ export function arterialTurns(courses: TrafficCourse[], corridors: readonly Arte
     }
   }
   // Reference axes must be established by straight courses before curved ones.
-  return withSignals([...result.filter(c=>!c.turnSignal),...result.filter(c=>c.turnSignal)],points);
+  yield 'turns';
+  return yield* withSignalSteps([...result.filter(c=>!c.turnSignal),...result.filter(c=>c.turnSignal)],points);
 }

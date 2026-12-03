@@ -5023,3 +5023,14 @@ The cross-line at two bridge starts was the road paint ending exactly where the 
 The cross-line at the deck starts was on all 18 street-deck ends, not two. The first fix painted 2 m further under the deck; applied everywhere it left patches of pavement on the ground below five bridges, visible beside their abutments, because the ground map is one picture shared by everything under a point. The fix that holds changes only where the approach reads that picture: 1.5 m back from the paint's edge. Nothing new is painted.
 
 ![Eighteen deck ends, before and after](log/ui/road-kit/deck-ends/deck-ends-before-after.jpg)
+
+### 2026-12-03 · The freeze after the camera stopped
+
+The phone run of streaming showed a freeze about three seconds after the camera stopped. A CPU profile of the same routes at 6x slowdown put names to every long task, and two guesses were wrong. The three biggest-looking freezes on the way back were near houses being built, which happens with streaming off too; they are now their own item. Streaming's own share was rebuilding the road traffic when an area loads or unloads, in one task: half of it working out the lanes again, and 40% building the same seven car models again.
+
+Each car model is now built once and copied, and the lanes are worked out a share of each frame, in tasks separate from the frame's drawing. At 6x:
+
+- the task where row 1 loads went from 246–260 ms to 141–148 ms, about 100 ms of it that row's own houses;
+- no task over 100 ms follows row 1's or R16's unload (R16's was 109 ms, from the Midtown arterials).
+
+The lesson: a profile with the feature switched off is what separates its cost from the app's.

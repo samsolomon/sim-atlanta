@@ -79,6 +79,14 @@ const models = ['sedan', 'suv', 'box', 'hatch', 'pickup', 'van', 'semi'] as cons
 /** High-tier car mix, as cumulative shares of the non-truck slots. */
 const CAR_MIX: [Kind, number][] = [['sedan', .40], ['suv', .67], ['hatch', .79], ['pickup', .92], ['van', 1]];
 type Kind = typeof models[number];
+/** Each car model is built once (18–43 ms for the sedan alone at 6x CPU, on every traffic rejoin);
+ * a layer takes its own copy, with its own buffers, to add instance attributes to and dispose. */
+const templates = new Map<Kind, THREE.BufferGeometry>();
+function carGeometry(kind: Kind) {
+  let template = templates.get(kind);
+  if (!template) templates.set(kind, template = vehicleGeometry(kind));
+  return template.clone();
+}
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
   city: TerrainCity;
@@ -287,7 +295,7 @@ export class RoadTraffic {
     for (const kind of models) {
       const count = this.slots.filter(s => s.kind === kind).length;
       if (!count) continue;
-      const mesh = new THREE.InstancedMesh(vehicleGeometry(kind), this.material, count);
+      const mesh = new THREE.InstancedMesh(carGeometry(kind), this.material, count);
       if (opts.fitWheelPlane) this.contactAxles.set(kind, outerAxles(mesh.geometry.getAttribute('position')));
       mesh.geometry.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
         .setUsage(THREE.DynamicDrawUsage));
