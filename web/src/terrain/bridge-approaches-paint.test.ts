@@ -30,6 +30,7 @@ describe('street approach paint at the deck row', () => {
       if (row) {
         expect(shift).toBeCloseTo(PAINT_INSET_M, 1);
         expect(px - x).toBeCloseTo(row.direction[0] * PAINT_INSET_M, 1);
+        expect(pz - z).toBeCloseTo(row.direction[1] * PAINT_INSET_M, 1);
         onRow++;
       } else {
         expect(shift).toBeLessThan(0.05);
