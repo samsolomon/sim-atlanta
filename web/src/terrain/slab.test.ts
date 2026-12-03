@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { slab, slabApplies, slabAt, slabCovers, slabPaint, slabTop } from './slab';
+import { onSlab, roadOnSlab, slab, slabApplies, slabAt, slabCovers, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 
 const shipped = slab.on;
@@ -83,6 +83,20 @@ describe('the Gulch deck as a built slab', () => {
     expect(before.hits).toBeGreaterThan(0);
     expect(after.hits).toBe(0);
     expect(after.deck).toBe(before.deck);
+  });
+
+  it('stands what moves on the deck, and leaves tunnels and higher ways alone', () => {
+    const manifest = { sha256: (fixture as { gridSha256: string }).gridSha256 };
+    const ground = () => -12, road = (_x: number, _z: number, r: { tunnel?: boolean; y: number }) => r.y;
+    expect(onSlab(manifest, ground)).toBe(ground);
+    slab.on = true;
+    const stood = onSlab(manifest, ground), driven = roadOnSlab(manifest, road);
+    expect([stood(-625, -380), stood(0, 0)]).toEqual([-1.6, -12]);
+    expect(driven(-625, -380, { y: -12 })).toBe(-1.6);
+    expect(driven(-625, -380, { y: -12, tunnel: true })).toBe(-12);
+    expect(driven(-625, -380, { y: 3 })).toBe(3);
+    expect(driven(0, 0, { y: -12 })).toBe(-12);
+    expect(roadOnSlab(manifest, () => null)(-625, -380, {})).toBeNull();
   });
 
   it('winds its top up, with the ground map coordinates', () => {
