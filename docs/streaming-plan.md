@@ -370,8 +370,11 @@ rest of the BeltLine. 1a, the riskiest (in-place building rebuilds), moves last.
 
 The blink check is `scripts/stream-blink.mjs` (dev server; stream off against on at the openers, the
 board, a wide view and three dolly stops, both tiers, 14:00 and 22:00, row 1's footprint left out).
-On 2026-12-03 (main `0f79e299`) all 32 views matched, and its `--no-mask` self-test flags the views
-that show row 1. It compares settled frames: what happens during a transition it does not see.
+On 2026-12-03 (main `0f79e299`) all 36 views matched (9 views, 2 tiers, 2 times), and its
+`--no-mask` self-test flags the views that show row 1. At the stop that mounts row 1, High differs by
+up to 0.05% outside the row: mounting an area rebuilds the Connector traffic, so cars sit elsewhere on
+the south band, as with any area mount today. It compares settled frames: what happens during a
+transition it does not see.
 
 **1b doesn't need the scheduler.** Loads keep using `SquareMosaic.approach()`, which already
 slices builds. Unmount is a dispose plus the undo paths, run a few disposals per frame. The

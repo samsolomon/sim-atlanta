@@ -82,8 +82,10 @@ narrow the 8 m ground fade if it smears the painted lanes.
   (`square-mosaic.prefetch.test.ts`); a failed prefetch waits 30 s.
 - **Default-on is blocked** by the paint hand-over at the bridge approaches at row 1 (road kit's
   correction to #804, 2026-12-03: not ink). Road kit is fixing it. No flip PR until then.
-- **Blink check built** (`scripts/stream-blink.mjs`): 32 of 32 views matched on `0f79e299`;
-  `--no-mask` flags board, dolly-6000 and dolly-2000. Settled frames only.
+- **Blink check built** (`scripts/stream-blink.mjs`): 36 of 36 views matched on `0f79e299`
+  (2026-12-03; Low at night needed one automatic recapture of a half-built stream-off frame);
+  `--no-mask` flags board, dolly-6000 and dolly-2000. `dolly-900` on High reads up to 0.05% (flag
+  line) from Connector cars re-seated by row 1's mount. Settled frames only.
 - **Next, when unblocked** (coordinator's OK on the 5-line plan): flip white-floor boards on by
   default (`?stream=0` off); the blink harness (may be built before); `test:perf` vs main with row 1's
   white and south-join cost against Low's 1.5 MB headroom; the A16 run on frozen builds.
