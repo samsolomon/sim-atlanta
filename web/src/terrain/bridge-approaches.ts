@@ -39,6 +39,8 @@ export interface Portal {
   /** An inferred landing (transport.ts landingPortals): no link ramp starts on it. */
   landing?: boolean;
   landingPoint?: P2;
+  /** The edge row samples the ground paint this far along the approach instead (UVs only). */
+  paintInsetM?: number;
 }
 
 // The gridded bare earth may continue at freeway level several cells beyond
@@ -54,6 +56,8 @@ export function bridgeApproaches(
   const top = new Builder(),
     walls = new Builder(),
     uv: number[] = [];
+  /** Vertices that sample the ground map somewhere other than straight below themselves. */
+  const paintAt = new WeakMap<number[], P2>();
   const index = new PlacementIndex<number>(16);
   /** Where each approach meets the board: point(u, d) is u ∈ [0, 1] across the toe,
    * d metres back from the toe toward the structure. */
@@ -84,7 +88,7 @@ export function bridgeApproaches(
       i,
       [a, b, c].map((p) => [p[0], p[2]]),
     );
-    for (const [x, , z] of [a, b, c])
+    for (const [x, z] of [a, b, c].map((p) => paintAt.get(p) ?? [p[0], p[2]]))
       uv.push(
         (x - bounds.minX) / (bounds.maxX - bounds.minX),
         (bounds.maxZ - z) / (bounds.maxZ - bounds.minZ),
@@ -95,7 +99,7 @@ export function bridgeApproaches(
     direction: [dx, dz],
     curbs,
     slope,
-    landing, landingPoint,
+    landing, landingPoint, paintInsetM,
   } of portals) {
     portalIndex++;
     const xy = (f: number, s: number): P2 => [
@@ -161,11 +165,13 @@ export function bridgeApproaches(
       const [x, z] = xy(f, s),
         t = s / length;
       const remaining = slope === undefined ? 1 - t : 1 - t * t * (3 - 2 * t);
-      return [
+      const point: [number, number, number] = [
         x,
         Math.max(profile(f)[s / step] + lift * remaining, (bare(x, z) ?? -Infinity) + 0.003 * (1 - t)),
         z,
       ];
+      if (paintInsetM && s === 0) paintAt.set(point, xy(f, paintInsetM));
+      return point;
     }
     for (let k = 0; k < bands.length - 1; k++) {
       const lift = k === 0 || k === 3 ? 0.27 : 0.12;
