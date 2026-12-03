@@ -69,7 +69,6 @@ try {
     // A partial board comes in under every ceiling, so it must fail rather than pass quietly.
     // An entry whose route mounts R16 needs all 13, with R16 built inside the sample.
     const areas = b.areas ?? 12;
-    // A board the run must mount and streaming then unloads (a route ending far from it) still counts.
     // A route's own row that streaming mounted and took back counts too, once.
     const have = new Set([...s.areaIds, ...(b.mounts ?? []).filter(id => s.unmounts?.includes(id))]).size;
     if (have < areas) { console.error(`${tier}: only ${have} of ${areas} areas mounted; check the staged data`); failed = true; continue; }
