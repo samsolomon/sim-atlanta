@@ -4,6 +4,9 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
+Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it
+off (`south.bin.gz`, the z 1100 join and the south rows' loading all follow that).
+
 ## Merged
 
 | PR | What |
@@ -11,6 +14,11 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
 | #763 | The plan (increment 0), with Sam's decisions D1, D4 and D5 recorded in §9 |
 | #773 | 1b: R16 unmounts to white behind `?stream=1` (`city/stream/residency.ts`, `stream-city.ts`; seam snapshot `keep()`; `closeJoin`/`disconnect`/`SquareMosaic.unmount`; North Line `retract`; `unmountNorthFreight`; growth check `low-r16-stay`/`low-r16-visit`, re-timed: −16.9 MB geometry, −44 MB heap) |
 | #782 | The white placeholder at night takes the ground's albedo `#b5bd97` with no emissive, instead of glowing blue |
+| #786, #798, #803 | Increment 4: row 1 mounts, draws white and unloads; `scene/boards.json` |
+| #806 | Increment 2: the scheduler |
+| #808, #810 | Increment 3's carried items and the blink check |
+| #813, #814 | The phone gate: traffic rebuild sliced; zoom prefetch clamp |
+| #816 | Streaming on by default |
 
 ## Increment 4
 
@@ -22,7 +30,7 @@ target, a destination or a followed vehicle), the seam ground blend, the seam bu
 mount/unmount test. The south band builds its z 1100 join only under `?stream=1` (`addSection`
 option `southRows`), so Low's ground without it is today's.
 
-### This PR: `samsolomon/streaming-4-decks`, row 1 draws white and unloads
+### Merged: #798, row 1 draws white and unloads
 
 - **`south.bin.gz`** (12.5 KiB gz): row 1's 442 white masses (286 of 286 footprints over 150 m²
   covered) and 16 white flyover decks, baked after the board's own file, so `board.bin.gz` is
@@ -55,7 +63,7 @@ narrow the 8 m ground fade if it smears the painted lanes.
 **Still open, not mine:** the Capitol Avenue deck ending at z 1100 and the ramp deck jog at
 `cam=41.8,1100,0,60,100` were road kit's (#789 took them up); check them with row 1 loaded.
 
-## Increment 2: the scheduler (PR from `samsolomon/streaming-2-scheduler`)
+## Increment 2: the scheduler (#806)
 
 - `city/stream/scheduler.ts`: `BuildTurns` (one build at a time, ranked when a turn is handed out:
   needed, then nearest, then speculative) and `ahead()` (the pan 1 s on, capped at 600 m).
@@ -77,8 +85,8 @@ narrow the 8 m ground fade if it smears the painted lanes.
 
 - **Carried items** (`samsolomon/streaming-3-carried`): the unmount's long task was the Connector
   traffic rebuild (99 ms row 1, 79 ms R16 at 6x; disposing is 3-5 ms). Its cars and headlight pools
-  are clipped at once and the rebuild waits for a still camera (at most 15 s). It is deferred, not
-  sliced: about 100 ms (R16 also 128 ms) still runs in idle time. Tests for the three prefetch paths
+  are clipped at once and the rebuild waits for a still camera (at most 15 s). It was deferred there, not
+  sliced (#813 sliced it later). Tests for the three prefetch paths
   (`square-mosaic.prefetch.test.ts`); a failed prefetch waits 30 s.
 - **Blink check** (`scripts/stream-blink.mjs`): 36 of 36 views match outside row 1 (settled frames
   only; `dolly-900` on High reads up to 0.05% from re-seated Connector cars, accepted).
