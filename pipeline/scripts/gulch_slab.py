@@ -1,10 +1,10 @@
 """The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md). The ground stays as drawn; this
-writes the deck's footprint, flat terrace heights and lawns to web/src/city/fixtures/gulch-slab.json.
+writes the deck's footprint, flat heights and lawns to web/src/city/fixtures/gulch-slab.json.
 
 Footprint and heights: the 2018 USGS lidar surface per ground node (lost_deck.py scan) where it
 stands over MIN_LIFT_M above the bare earth, below the roof bound, inside the hand boundary, minus
 large buildings. Lawn: USDA NAIP aerial imagery (public domain, 2023-10-08, 0.6 m, four bands;
-USGS service in NAIP_URL), vegetation index over NDVI_LAWN. The image is downloaded to
+USGS service in NAIP_URL), vegetation index over NDVI_LAWN, paths bridged and only the patches in LAWNS kept. The image is downloaded to
 data/raw/gulch-slab and never committed. Lawn is an inference from that index.
 
 usage: python3 pipeline/scripts/gulch_slab.py   (needs data/raw/lost-deck/surface.npz)"""
@@ -15,6 +15,8 @@ from scipy import ndimage
 import contourpy
 from matplotlib.path import Path as MP
 from PIL import Image
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
 B = ROOT / 'web/public/data/scene/downtown'
@@ -35,6 +37,15 @@ BOUNDARY = ((-745, -600), (-190, -600), (-190, -415), (-230, -380), (-266, -348)
 # short of its decks within this radius, 18 m from a street's centre and 6 m from a footway's.
 JUNCTION, JUNCTION_RADIUS_M = (-593.5, -175.4), 120
 X0, X1, Z0_, Z1 = -860, -200, -600, -90
+# Lawns kept of the index's patches, one point in each, checked against the aerial. The other
+# patches are tree crowns over paving, parking planters and banks.
+LAWNS = ((-667, -446), (-636, -445), (-592, -444), (-560, -443), (-660, -390), (-557, -318), (-645, -280), (-610, -260))
+# The raised street past the arena, by hand: straight sides, square ends. RAISED is the part the
+# lidar reads over the upper cut; LANDING runs on at the deck's height to where the street meets
+# the ground. SOUTH is the raster outline they replace (the street and everything south of it).
+RAISED = ((-502.9, -259.0), (-362.9, -317.0), (-353.6, -294.5), (-493.6, -236.5))
+LANDING = ((-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5))
+SOUTH = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-150, -480), (-150, -200), (-480, -150))
 
 
 def lonlat(x, z, m):
@@ -86,6 +97,17 @@ def polygons(mask, xs, zs, tol, min_m2):
     return out
 
 
+def rings_of(geom, y, street=False):
+    """Slab entries of a shapely (multi)polygon, slivers dropped."""
+    out = []
+    for g in getattr(geom, 'geoms', [geom]):
+        if g.area < 100 or g.area / g.length < 3: continue  # slivers left by the street cut
+        rings = [g.exterior] + [i for i in g.interiors if i.area >= 50]
+        out.append({'y': y, **({'street': True} if street else {}),
+                    'rings': [[[round(a, 1), round(c, 1)] for a, c in list(r.coords)[:-1]] for r in rings]})
+    return out
+
+
 def main():
     m = json.load(open(B / 'ground.json')); b = m['bounds']; Z0 = m['vertical']['sceneZeroNavd88M']
     dem = np.frombuffer(open(B / 'ground.i16', 'rb').read(), dtype='<i2').reshape(m['rows'], m['cols']) * m['scaleM'] - Z0
@@ -126,28 +148,39 @@ def main():
     mask = ndimage.binary_opening(mask | front, iterations=3)
     lab, _ = ndimage.label(mask)
     mask = lab == lab[int(-380 - Z0_), int(-620 - X0)]
-    # Three flat terraces from the lidar surface.
-    heights = ndimage.median_filter(np.where(deck5, surf, np.nan_to_num(np.where(deck5, surf, 0))), 3)
-    known = ndimage.distance_transform_edt(~deck5, return_distances=False, return_indices=True)
-    heights = ndimage.median_filter(np.where(deck5, surf, surf[tuple(known)]), 5)
+    # Two flat levels from the lidar surface: the deck, at the Congress Center forecourts' height
+    # (one level, so no step crosses the paving; the plaza reads about 1.4 m higher in the lidar),
+    # and the raised street over it.
+    heights = ndimage.distance_transform_edt(~deck5, return_distances=False, return_indices=True)
+    heights = ndimage.median_filter(np.where(deck5, surf, surf[tuple(heights)]), 5)
     h = ndimage.uniform_filter(ndimage.map_coordinates(heights, at5, order=1), 9)
-    CUTS = (-1.9, 0.6)
-    h = np.where(front, CUTS[0] - 0.8, h)
-    bands = [h <= CUTS[0], (h > CUTS[0]) & (h <= CUTS[1]), h > CUTS[1]]
-    levels = [round(float(np.median(h[mask & band])), 1) for band in bands]
-    slabs = []
-    for y, floor in zip(levels, (-1e9,) + CUTS):
-        part = ndimage.binary_opening(mask & (h > floor), iterations=5)
-        slabs += [{'y': y, 'rings': rings} for rings in polygons(part, xs, zs, 4.5, 400)]
+    LOW, UPPER = -1.9, 0.6
+    h = np.where(front, LOW - 0.8, h)
+    deck_y, upper_y = (round(float(np.median(h[mask & band])), 1) for band in (h <= LOW, h > UPPER))
+    shape = lambda part: unary_union([Polygon(r[0], r[1:]).buffer(0) for r in polygons(part, xs, zs, 4.5, 400)])
+    deck = shape(ndimage.binary_opening(mask, iterations=5))
+    upper = shape(ndimage.binary_opening(mask & (h > UPPER), iterations=5))
+    raised = Polygon(RAISED)
+    others = [g for g in getattr(upper, 'geoms', [upper]) if g.intersection(raised).area < 0.2 * g.area]
+    slabs = rings_of(deck.difference(Polygon(SOUTH)), deck_y) + rings_of(Polygon(LANDING), deck_y, True) \
+        + rings_of(raised, upper_y, True) + [s for g in others for s in rings_of(g, upper_y)]
     red, nir = naip(m)
     veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
-    veg = ndimage.binary_opening(ndimage.binary_closing(veg, iterations=3), iterations=1) & mask
-    lawn = polygons(veg, xs, zs, 0.8, 25)
+    # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.
+    veg = ndimage.binary_closing(veg, iterations=3)
+    holes, n = ndimage.label(ndimage.binary_fill_holes(veg) & ~veg)
+    veg |= np.isin(holes, [i for i in range(1, n + 1) if (holes == i).sum() < 50])
+    veg = ndimage.binary_opening(veg, iterations=2) & mask
+    patches, _ = ndimage.label(veg)
+    seeds = [int(patches[int(z - Z0_), int(x - X0)]) for x, z in LAWNS]
+    assert all(seeds), ('a lawn seed is off its patch', seeds)
+    veg = np.isin(patches, seeds)
+    lawn = polygons(veg, xs, zs, 1.5, 25)
     json.dump({'version': 1, 'board': 'downtown', 'gridSha256': m['sha256'],
                'sources': {'surface': 'USGS 3DEP GA_Statewide_B2_2018 lidar (pipeline/scripts/lost_deck.py scan)',
                            'lawn': f'USDA NAIP {NAIP_DATE} via {NAIP_URL} (raster {NAIP_ID}), NDVI > {NDVI_LAWN}; inferred'},
                'slabs': slabs, 'lawn': lawn}, open(OUT, 'w'), separators=(',', ':'))
-    print('levels', levels, 'slab polygons', len(slabs), 'footprint m2', int(mask.sum()), 'lawn m2', int(veg.sum()), 'lawns', len(lawn), 'bytes', OUT.stat().st_size)
+    print('levels', deck_y, upper_y, 'slab polygons', len(slabs), 'footprint m2', int(mask.sum()), 'lawn m2', int(veg.sum()), 'lawns', len(lawn), 'bytes', OUT.stat().st_size)
 
 
 if __name__ == '__main__':

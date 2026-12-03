@@ -1,5 +1,5 @@
 /**
- * The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md): flat terraces standing over the
+ * The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md): flat levels standing over the
  * drawn ground, which stays as it is. The top is drawn with the board's own ground material and map,
  * so its lawns, paths and street paint come up with it; the edges are concrete. Footprint, heights
  * and lawns: city/fixtures/gulch-slab.json (pipeline/scripts/gulch_slab.py).
@@ -14,7 +14,8 @@ import fixture from '../city/fixtures/gulch-slab.json';
 /** The switch. Only a dev server turns it on (`&slab=on`); tests set it. */
 export const slab = { on: false };
 
-type Level = { y: number; rings: P2[][] };
+/** `street`: the raised street by the arena and its landing, with a lighter edge. */
+type Level = { y: number; rings: P2[][]; street?: boolean };
 const DATA = fixture as unknown as { gridSha256: string; slabs: Level[]; lawn: P2[][][] };
 
 export const slabApplies = (manifest: { sha256: string }) => slab.on && manifest.sha256 === DATA.gridSha256;
@@ -89,6 +90,9 @@ export function slabTop(bounds: Bounds): THREE.BufferGeometry {
 const OPEN_OVER_M = 5;
 const FASCIA_M = 1.6, FLOOR_EVERY_M = 5, FLOOR_M = 0.35, PIER_EVERY_M = 14, PIER_M = 1.2, STEP_M = 3;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
+/** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
+const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
+const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#d9d3c7', post: '#bdb6a7' };
 
 /** The edges of every terrace, down to the terrace or the ground beyond. `rails` keeps piers off tracks. */
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[]): THREE.BufferGeometry {
@@ -100,6 +104,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
     b.quad(f[0], f[3], f[2], f[1], color);
   };
   for (const level of DATA.slabs) for (const ring of level.rings) {
+    const edge = level.street ? STREET_EDGE : DECK_EDGE;
     let along = 0;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -116,15 +121,16 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const from = along;
         along += len / n;
         if (!Number.isFinite(below) || level.y - below < 0.15) continue;
-        if (beside !== null || level.y - below <= OPEN_OVER_M) { wall(p, q, below - 0.3, level.y, FACE); continue; }
-        wall(p, q, level.y - FASCIA_M, level.y, FACE);
-        for (let y = level.y - FLOOR_EVERY_M; y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
-        if (Math.floor(from / PIER_EVERY_M) !== Math.floor(along / PIER_EVERY_M) && !nearTrack(...p)) {
-          const tx = (c[0] - a[0]) / len * PIER_M / 2, tz = (c[1] - a[1]) / len * PIER_M / 2;
+        if (beside !== null || level.y - below <= OPEN_OVER_M) { wall(p, q, below - 0.3, level.y, edge.face); continue; }
+        wall(p, q, level.y - edge.fascia, level.y, edge.face);
+        for (let y = level.y - FLOOR_EVERY_M; edge.floors && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
+        if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p)) {
+          const tx = (c[0] - a[0]) / len * edge.pier / 2, tz = (c[1] - a[1]) / len * edge.pier / 2;
           const corner = (s: number, d: number): P2 => [p[0] + tx * s - nx * d, p[1] + tz * s - nz * d];
-          const sides: [P2, P2][] = [[corner(-1, 0), corner(1, 0)], [corner(1, 0), corner(1, PIER_M)], [corner(1, PIER_M), corner(-1, PIER_M)], [corner(-1, PIER_M), corner(-1, 0)]];
+          const w = edge.pier;
+          const sides: [P2, P2][] = [[corner(-1, 0), corner(1, 0)], [corner(1, 0), corner(1, w)], [corner(1, w), corner(-1, w)], [corner(-1, w), corner(-1, 0)]];
           const foot = (ground(...p) ?? below) - 0.3;
-          for (const [s, t] of sides) wall(s, t, foot, level.y - FASCIA_M, PIER);
+          for (const [s, t] of sides) wall(s, t, foot, level.y - edge.fascia, edge.post);
         }
       }
     }

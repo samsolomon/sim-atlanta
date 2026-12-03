@@ -12,15 +12,18 @@ figures, lamps, picking, traffic); (3) ramps and edges (Centennial Olympic Park 
 portals).
 
 Lawn comes from USDA NAIP aerial imagery (2023-10-08, four bands; the vegetation index), an
-inference; the image is not committed.
+inference; the image is not committed. Paths are bridged, holes under 50 m2 filled and the
+outline simplified by 1.5 m; only patches checked against the aerial are kept (tree crowns over
+paving and parking planters are not lawn).
 
 ## What the slab is built from
 
 - **Footprint:** where the 2018 lidar surface stands more than 4 m over the bare earth, inside the
   hand boundary (`PRECINCT`), with straight edges (smoothed outline, 2.5 m simplification), minus
   buildings over 600 m². About 7.5 ha. Rail open cuts stay open.
-- **Heights:** three flat terraces from the lidar (about -2.6, -1.0 and +1.8 on the scene datum;
-  the precinct's 10th-90th percentile is -3.2 to +2.0). No sloping top, no 5 m grid.
+- **Heights:** one flat deck at the Congress Center forecourts' level (-2.7 on the scene datum) and
+  the raised street past the arena (+1.6). The plaza reads about 1.4 m higher in the lidar; a second
+  deck level put an inked step line across the paving. No sloping top, no 5 m grid.
 - A small committed fixture of polygons, `{ y, rings }`. No ground fixture, caps or wall traces.
 
 ## Slab or ground

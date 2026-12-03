@@ -40,6 +40,22 @@ describe('the Gulch deck as a built slab', () => {
     expect(painted.roads).toBe(city.roads);
   });
 
+  // A step in the deck inks a line across the paving: the doors and the lawn share one level.
+  it('keeps the doors and the plaza on one level, and the raised street square', () => {
+    for (const [x, z] of [[-689, -495], [-503, -522], [-686, -451], [-625, -380]]) expect(slabAt(x, z)).toBe(slabAt(-625, -380));
+    const street = (fixture.slabs as { street?: boolean; rings: number[][][] }[]).filter(s => s.street);
+    expect(street.length).toBe(2);
+    for (const { rings: [ring] } of street) {
+      expect(ring.length).toBe(4);
+      // Its two ends are cut across the street (the second and fourth sides), within 15 degrees of square.
+      for (const [e, side] of [[1, 0], [3, 2]]) {
+        const v = (i: number) => [ring[(i + 1) % 4][0] - ring[i][0], ring[(i + 1) % 4][1] - ring[i][1]];
+        const a = v(e), b = v(side);
+        expect(Math.abs(a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b)).toBeLessThan(0.26);
+      }
+    }
+  });
+
   it('winds its top up, with the ground map coordinates', () => {
     const g = slabTop({ minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 });
     const p = g.getAttribute('position'), uv = g.getAttribute('uv');
