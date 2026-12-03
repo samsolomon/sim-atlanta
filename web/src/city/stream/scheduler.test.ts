@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ahead, BuildTurns, type Rank } from './scheduler';
+import { ahead, BuildTurns, zoomAhead, type Rank } from './scheduler';
 
 const settle = () => new Promise(r => setTimeout(r, 0));
 
@@ -38,5 +38,18 @@ describe('prefetch point', () => {
     expect(ahead({ x: 0, z: 0 }, 0, { x: 0, z: 0 }, 100)).toBeNull();
     expect(ahead({ x: 0, z: 0 }, 0, { x: 0, z: 10 }, 900)).toBeNull();
     expect(ahead({ x: 0, z: 0 }, 0, { x: 0, z: 3000 }, 100)).toBeNull();
+  });
+});
+
+describe('prefetch orbit', () => {
+  it('looks a second ahead along a steady zoom-in, never past 60% of the orbit now', () => {
+    expect(zoomAhead(10000, 0, 9800, 100)).toBe(7800);
+    // The A16 dolly's stall: one frame's zoom in 22 ms.
+    expect(zoomAhead(10545, 0, 9695, 22)).toBeCloseTo(9695 * 0.6);
+  });
+  it('predicts nothing when zooming out, still, or after a long gap', () => {
+    expect(zoomAhead(9000, 0, 9100, 100)).toBeNull();
+    expect(zoomAhead(9000, 0, 9000, 100)).toBeNull();
+    expect(zoomAhead(9000, 0, 8000, 900)).toBeNull();
   });
 });

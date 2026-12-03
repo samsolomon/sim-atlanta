@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addSection, bounds, midtownRows, southRows, isSouthRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
-import { ahead, BuildTurns, type Rank } from './stream/scheduler';
+import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
@@ -253,8 +253,7 @@ export class SquareMosaic {
         this.moved = { x, z, at: now, orbit };
         if (last && !this.prefetchPaused && !this.wanted) {
           next = ahead(last, last.at, { x, z }, now);
-          const dt = now - last.at;
-          if (dt > 0 && dt <= 500 && orbit < last.orbit) nextOrbit = Math.max(0, orbit - (last.orbit - orbit) * 1000 / dt);
+          nextOrbit = zoomAhead(last.orbit, last.at, orbit, now) ?? undefined;
         }
       }
     }
