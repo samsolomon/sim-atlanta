@@ -93,13 +93,11 @@ narrow the 8 m ground fade if it smears the painted lanes.
   (`/?view=city&q=low&t=2026-11-20T22:00:00-05:00&perf=run&motion=route:dollystream`, return leg).
 - **Low priority:** the phone's return-leg stall (`docs/next-steps.md` 3c).
 
-## Then increment 1a (estimates sent to the coordinator)
+## Next
 
-- **2. Scheduler** (8–12 h plus about 1 h of lock): priorities, prefetch, sliced demotion, a
-  `low-dolly-stream` entry, and a 6× A/B against r24.
-- **3. Default-on** for the white-floor path (6–10 h): the blink harness (openers, wide, board,
-  dolly; both tiers; 14:00 and 22:00), `test:perf` on both tiers, then the coordinator's A16 gate.
-- **1a. Free detail** on today's 12 areas: last; plan §8.
+- **Increment 1a:** free detail on today's 12 areas (plan §8).
+- **Later:** read `scene/boards.json` (async `sections.ts`) when the first board with no code of its
+  own arrives.
 
 ## Decisions (Sam, 2026-11-29; plan §9)
 
