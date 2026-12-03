@@ -4890,7 +4890,7 @@ doors on paving level with the plaza, under white steel canopies lit in colour a
 lighting is not modelled yet.
 
 ![The Congress Center frontage with the plaza on](log/undercroft/54-gwcc-forecourt-396.jpg)
-=======
+
 ### 2026-12-01 — A sidewalk that ended in the road
 
 Sam's screenshot from the live site showed the Spring Techwood bridge's sidewalk running down to
@@ -4954,4 +4954,3 @@ views. A road check that release 26 had failed passes again.
 Two numbers moved the wrong way: startup streets and freight, 50 to 60 ms slower, and the ground audit's
 Low tier, which printed nothing and hung on both builds.
 
->>>>>>> origin/main

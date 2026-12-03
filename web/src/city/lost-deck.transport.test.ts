@@ -32,8 +32,8 @@ const json = (f: string) => {
   if (f !== 'vignette.json') return data;
   const m = JSON.parse(readFileSync(resolve(dir, 'ground.json'), 'utf8')), nodes = lostDeckNodeSet(m), b = m.bounds;
   const raised = (x: number, z: number) => nodes.has(Math.round((z - b.minZ) / m.stepM) * m.cols + Math.round((x - b.minX) / m.stepM));
-  data.roads = walksToGrade(data.roads, raised, (r: { bridge?: boolean }) => !!r.bridge, (r: object) => ({ ...r, bridge: false }));
-  data.terrainTransport.roads = walksToGrade(data.terrainTransport.roads, raised, (r: { kind: string }) => r.kind === 'bridge', (r: object) => ({ ...r, kind: 'ground' }));
+  data.roads = walksToGrade(data.roads, raised, (r: any) => !!r.bridge, (r: any) => ({ ...r, bridge: false }));
+  data.terrainTransport.roads = walksToGrade(data.terrainTransport.roads, raised, (r: any) => r.kind === 'bridge', (r: any) => ({ ...r, kind: 'ground' }));
   return data;
 };
 
