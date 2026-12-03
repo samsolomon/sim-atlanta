@@ -339,13 +339,13 @@
     }
   },
   "low-dolly-stream": {
-    "_doc": "The streaming scheduler's moving check (docs/streaming-plan.md §6), ?stream=1 at 6x CPU: a dolly from the street at row 1 out to the board and back. Row 1 can't be mounted at the default view, so `areas` 13 means it built inside the sample. No long task past the other moving routes', and Low's heap stays under its ceiling.",
+    "_doc": "Streaming's moving gate (docs/streaming-plan.md §6), ?stream=1 at 6x CPU: from the board view, a dolly in and pan south to row 1's street, and back. Row 1 must mount inside the sample (`mounts`); no long task past the other moving routes, and Low's heap under its ceiling. It gates cost; the order and prefetch themselves are unit tested.",
     "tier": "low",
     "viewport": "a16",
     "cpu": 6,
     "query": "&stream=1",
     "motion": "route:dollystream",
-    "areas": 13,
+    "mounts": ["summerhill-north"],
     "ceiling": {
       "longestTaskMs": 500,
       "heapAfterGcMB": 340
@@ -360,7 +360,7 @@
     "viewport": "desktop",
     "query": "&stream=1",
     "motion": "route:dollystream",
-    "areas": 13,
+    "mounts": ["summerhill-north"],
     "ceiling": {
       "heapAfterGcMB": 460
     },

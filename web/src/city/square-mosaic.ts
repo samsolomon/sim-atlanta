@@ -315,10 +315,13 @@ export class SquareMosaic {
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
         mounted(added, reached ? p : undefined);
-        if (this.fullBoard || this.wanted || this.seeking) this.latest?.();
+        // A prefetched row waiting on this one asks again, though the camera may have stopped.
+        if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere()) this.latest?.();
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
-        if (!signal.aborted && error !== dropped && this.requested.includes(direction)) {
+        // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.
+        if (error !== dropped && !signal.aborted && prefetched && this.speculative.has(direction)) console.warn(direction + ' City terrain prefetch failed', error);
+        else if (!signal.aborted && error !== dropped && this.requested.includes(direction)) {
           this.failed.add(direction);
           failure(direction);
           console.warn(direction + ' City terrain unavailable', error);

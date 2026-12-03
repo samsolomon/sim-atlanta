@@ -74,6 +74,8 @@ try {
     // Streaming's growth check: R16 must mount and then unmount inside the sample, or the memory
     // figures below say nothing about unloading.
     if (b.unmounts && !b.unmounts.every(id => s.unmounts?.includes(id))) { console.error(`${tier}: expected unmounts ${b.unmounts.join(', ')}; got ${JSON.stringify(s.unmounts ?? null)}`); failed = true; continue; }
+    // A moving check that must build a board while it moves.
+    if (b.mounts && !b.mounts.every(id => s.mounts?.includes(id))) { console.error(`${tier}: expected mounts ${b.mounts.join(', ')} inside the sample; got ${JSON.stringify(s.mounts ?? null)}`); failed = true; continue; }
     results[tier] = s;
     // Unloading must give memory back: end at least `frees` below the paired run that keeps it.
     if (b.frees) {
