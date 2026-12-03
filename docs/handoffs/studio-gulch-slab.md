@@ -12,8 +12,9 @@
   the arena is part of it, ramping down to r28's streets; piers stay.
 - **Increment 1:** merged 2026-12-03 as #815 (`9a26bb81a`); #797 closed. r29 needs `pnpm data:bake` and a rebuild.
 - **Increment 2** (`samsolomon/gulch-slab-2`): figures, lamps, buses, car heights and the orbit aim
-  read the deck (`onSlab`, `roadOnSlab` in `slab.ts`). The two lookups have a unit test;
-  figures and buses have not been seen in a browser. PR waits for the coordinator's go.
+  read the deck (`onSlab`, `roadOnSlab` in `slab.ts`). Walkers seen on the deck
+  (`slab2-walkers.jpg`); buses and the double-click glide have not been tried in a browser. Buses and
+  walkers step off the deck where a street leaves it until increment 3 ramps those edges. PR waits for the coordinator's go.
 - **Next:** increment 3, approved 2026-12-03 from
   `samsolomon/gulch-under-roads` (`docs/plans/gulch-under-roads.md`): deck-level roads on the slab
   only, their copy below removed (ground paint too), ramped at the edges; tunnels left as they are;
