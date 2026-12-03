@@ -136,6 +136,27 @@ it('keeps a lane corner inside a profile step at its own height', async () => {
   }
 });
 
+it('gives each layer its own copy of a car model, so disposing one leaves the others', async () => {
+  const { RoadTraffic } = await import('./road-traffic');
+  const { Line } = await import('../vignette/geom');
+  const road = { cls: 'primary', name: '', bridge: false, tunnel: false, pts: [[0, 0], [0, 900]] } as never;
+  const course = { line: new Line([[0, 0], [0, 900]]), roads: [road], speedMps: 10, dailyFlow: 100_000, truckShare: 0 };
+  const make = () => new RoadTraffic({ city: { bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 950 }, roads: [], buildings: [], rail: [] } as never,
+    quality: 'low', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: () => 0 }, [course], 8, 1, 'test');
+  const [a, b] = [make(), make()];
+  const geometries = (layer: InstanceType<typeof RoadTraffic>) => (layer.group.children as THREE.InstancedMesh[]).map(m => m.geometry);
+  const [first, second] = [geometries(a), geometries(b)];
+  expect(first.length).toBeGreaterThan(0);
+  for (const [i, g] of first.entries()) {
+    expect(second[i]).not.toBe(g);
+    expect(second[i].getAttribute('position').array).not.toBe(g.getAttribute('position').array);
+    expect(second[i].getAttribute('position').array).toEqual(g.getAttribute('position').array);
+    expect(second[i].getAttribute('braking')).not.toBe(g.getAttribute('braking'));
+  }
+  a.dispose();
+  b.dispose();
+});
+
 describe.skipIf(!staged)('road traffic’s cached height profile on a hard surface', () => {
   const vd = staged ? J('vignette.json') : null!;
   const hourly = staged ? J('traffic.json').hourly : null!;

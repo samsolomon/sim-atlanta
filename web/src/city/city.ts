@@ -200,6 +200,7 @@ import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
 import { shadowStepM } from './shadow-step';
@@ -1204,18 +1205,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let traffic = trafficOptions && new ConnectorTraffic(trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
-  let trafficQueued = false;
-  /** Rejoin Connector traffic across the mounted boards: in a page that builds in steps, on the
-   * next frame, once for however many boards mounted, so no mount carries it. */
+  const trafficRejoin = new LatestBuild();
+  /** Rejoin Connector traffic across the mounted boards: in a page that builds in steps, a share of
+   * each frame from the next one, so no mount carries it. The old cars stay until it is done. */
   function extendConnectorTraffic() {
     trafficHeightsStale = true;
-    if (!trafficOptions || trafficQueued) return;
-    if (!sliceBudget()) { joinConnectorTraffic(); return; }
-    trafficQueued = true;
-    requestAnimationFrame(() => {
-      trafficQueued = false;
-      if (!eastController.signal.aborted) joinConnectorTraffic();
-    });
+    if (!trafficOptions) return;
+    trafficRejoin.start(joinConnectorTraffic).catch(error => console.warn('City: traffic rejoin failed', error));
   }
   /** The traffic's clip: downtown's edges, reaching to whatever else is mounted now. */
   function fitTrafficPlanes(planes: THREE.Plane[]) {
@@ -1231,9 +1227,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let trafficPlanes: THREE.Plane[] | undefined;
   let trafficBuiltAt = -Infinity;
   /**
-   * Streaming unmounts: rebuilding the traffic without the area is a long task (99 ms for row 1 at 6x
-   * CPU), so its cars are clipped away at once and the rebuild waits until the camera is still, but
-   * no longer than TRAFFIC_WAIT_MS: a followed vehicle keeps the camera moving for as long as it lasts,
+   * Streaming unmounts: the area's cars are clipped away at once, and the rebuild without it (Midtown's
+   * arterials still in one task) waits until the camera is still, but no longer than TRAFFIC_WAIT_MS: a followed vehicle keeps the camera moving for as long as it lasts,
    * and the old traffic holds the unmounted area's roads and heights.
    */
   function rebuildTrafficWhenQuiet(id: string) {
@@ -1242,6 +1237,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (traffic) traffic.poolPlanes = trafficPlanes ?? null;
     if (midtownArterials) midtownArterials.poolPlanes = perimeter || null;
     trafficHeightsStale = true;
+    // A rejoin under way holds the unmounted area; the one below (or a later mount's) replaces it.
+    trafficRejoin.cancel();
     const asked = performance.now();
     const later = () => {
       const left = Math.max(1, asked + TRAFFIC_WAIT_MS - performance.now());
@@ -1258,16 +1255,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     };
     later();
   }
-  function joinConnectorTraffic() {
-    if (!trafficOptions) return;
+  function* joinConnectorTraffic(): Build<void> {
+    if (!trafficOptions || eastController.signal.aborted) return;
+    // The boards mounted when the rebuild starts: any mount or unmount after this replaces it.
+    const started = performance.now();
     const clippingPlanes = edges.map(p => p.clone());
-    fitTrafficPlanes(clippingPlanes);
-    trafficPlanes = clippingPlanes;
-    trafficBuiltAt = performance.now();
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
-    const joined = new ConnectorTraffic({ ...trafficOptions, neighbors, clippingPlanes });
+    const options = { ...trafficOptions, neighbors, clippingPlanes };
+    const routes = yield* ConnectorTraffic.routeSteps(options);
+    yield 'connector layer';
+    if (eastController.signal.aborted) return;
+    fitTrafficPlanes(clippingPlanes);
+    const joined = new ConnectorTraffic(options, routes);
     traffic?.dispose();
     traffic = joined;
+    trafficPlanes = clippingPlanes;
+    trafficBuiltAt = started;
     scene.add(joined.group);
   }
   // Midtown's arterials join as their rows mount: HPMS volumes, illustrative positions.

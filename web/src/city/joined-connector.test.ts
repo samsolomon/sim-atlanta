@@ -14,7 +14,8 @@ import { auburnGround, auburnTransport } from './sweet-auburn-transport';
 import { cityRoadHeight } from './road-height';
 import { ConnectorTraffic, CONNECTOR_TRAFFIC_CAP } from './connector-traffic';
 import { northConnectorGround } from '../square-board/connector-ground';
-import { connectorTrafficRoutes } from './connector-traffic-routes';
+import { connectorTrafficRoutes, connectorTrafficRouteSteps } from './connector-traffic-routes';
+import { runEveryStep } from '../core/slice';
 import { connectorSectionAtStation, laneKey, successors, ribbons, sectionAt, stripePoint } from '../terrain/connector-corridor';
 
 const auburn = new URL('../../../pipeline/prototypes/sweet-auburn/', import.meta.url);
@@ -84,6 +85,19 @@ it.skipIf(!existsSync(downtown))('uses a single car budget across the two easter
     }
     expect(seen).toEqual(new Set([1,2,3]));
   } finally { layer.dispose(); }
+});
+
+it('builds the same routes spread over frames, in steps no single one of which is the build', async () => {
+  const [north, midtown] = ['north-band', 'midtown-south'].map(id => JSON.parse(readFileSync(
+    new URL(`../../../pipeline/prototypes/square-board/${id}/context.json`, import.meta.url), 'utf8')) as TerrainCity);
+  let yields = 0;
+  const stepped = await runEveryStep(connectorTrafficRouteSteps(north, [midtown]), () => yields++);
+  const shape = (lanes: ReturnType<typeof connectorTrafficRoutes>) => lanes.map(({ line, roads, ...lane }) =>
+    ({ ...lane, pts: line.pts, roads: roads.map(r => r.pts) }));
+  expect(stepped.length).toBeGreaterThan(0);
+  expect(shape(stepped)).toEqual(shape(connectorTrafficRoutes(north, [midtown])));
+  // At least one per ribbon.
+  expect(yields).toBeGreaterThan(ribbons.length);
 });
 
 it('carries the seven Midtown approach lanes across the 249C split and the low-tier ground join', () => {
