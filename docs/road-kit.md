@@ -255,8 +255,10 @@ Raised in Grok's review of D, and written up for Sam. No code.
 
 Each step: a branch, matched stills, Grok review, and the lint ratchet lowered in the same PR.
 
-## Row 1 default-on waits on the paint hand-over at the bridge approaches (corrected 2026-12-03)
+## Row 1 default-on: the deck-start cross-lines (fixed 2026-12-03)
 
-Row 1 (`summerhill-north`) stays behind `?stream=1` until the cross-lines at the approach ends are fixed. At Hill Street North (1134.5, 1126.4) a straight line crosses the road and footways where the deck meets the approach, and Capitol/Pollard (353.6, 1199) has faint lines across the road.
+Row 1 (`summerhill-north`) was held behind `?stream=1` for a line across the road and footways at two deck starts, Hill Street North (1134.5, 1126.4) and Capitol Avenue at its row-1 end (353, 1160). The first diagnosis (#804) blamed ink and was wrong: `nopass=` is read only under `?perf`, so its "ink off" stills had ink on.
 
-The first diagnosis (#804) blamed ink and was wrong: `nopass=` is read only under `?perf`, so its "ink off" stills had ink on. With ink really off (`&perf&nopass=ink`) both cross-lines remain. At Hill, swapping the approach mesh's ground texture for a flat colour removes the line, so the likely cause is ground paint stopping at the approach end. Ink does draw the dotted line down both deck kerbs at 150 m (parked; a City-wide look change). The dots on the approach side are not ink and are not identified. Detail and stills: `docs/handoffs/studio-road-kit-ink-seam-plan.md`.
+The cause was paint. The approach's road and footway fill stopped exactly on the deck's first row, and that edge blended with the grass behind it. `paintStreetBridgeApproaches` now runs the paint 2 m under the deck at those two ends (`UNDERLAP_ENDS`). The other 16 mounted-deck ends are unchanged and have not been checked for the same line.
+
+Still open: a second faint line at Capitol/Pollard above the crosswalks (unidentified), the dots on the approach side (not ink, unidentified), and the dotted ink down the deck kerbs (parked: a City-wide look change). Detail: `docs/handoffs/studio-road-kit-approach-handover.md`.
