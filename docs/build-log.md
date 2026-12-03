@@ -4879,6 +4879,20 @@ track. The switch now covers all of them.
 
 ![Release 27 with the lost deck off, against the live site](log/undercroft/49-r27-off-plaza-gwcc.jpg)
 
+### 2026-12-01 · The gores were one name away
+
+Row 1's freeway had no gores, and the lint counted twelve missing. The geometry was all there:
+every one of the row's fourteen merges and diverges already had a computed wedge. The row was
+simply missing from the list of boards that get Connector paint, so I-20 south of z 1100 drew with
+the generic road painter: thin two-lane stripes, no shoulders, no median, and a different look from
+the board next door, which a seam blend had been smoothing over. Adding `summerhill-north` to the
+list painted twelve gores; the other two open east of the row's edge.
+
+Turning it on also ran ramp edge lines across the streets the ramps end on. Junction boxes, built
+for one junction on the Connector, cover the three row 1 ramps that cross a street. The first test
+passed with no chevrons drawn at all, which review caught.
+
+![Row 1's I-20 at one diverge, before and after](log/ui/road-kit/i20-row1/gores/sheet-gores-150-day-2.jpg)
 ### 2026-12-01 — A sidewalk that ended in the road
 
 Sam's screenshot from the live site showed the Spring Techwood bridge's sidewalk running down to
