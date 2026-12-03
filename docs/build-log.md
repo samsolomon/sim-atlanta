@@ -4923,3 +4923,22 @@ The Capitol Gateway portals have a ground-coloured slab behind each headwall, cl
 
 ![Portal close-up](log/ui/road-kit/capitol-tunnel-nits/portal-close-day-before-after.jpg)
 ![150 m](log/ui/road-kit/capitol-tunnel-nits/ne150a-day-before-after.jpg)
+
+## 2026-12-02: Release 27, three reboots and a deck that stayed off
+
+Release 27 was ready to gate when the Studio rebooted three times in six minutes and macOS cleared
+`/tmp`, taking the working copy and half the measurements with it. The package, built before, was
+untouched. The copies were rebuilt from the package's own staged data, and the check that mattered was
+that the hashed app files came out byte for byte the same (0 differences), so the gate could be run again
+on the same code. It took 45 minutes in one clean window and passed: ready +1.1% to +2.0% against
+release 26, north and south build work +1.0%.
+
+What changed on the site is small by design. The raised plaza, the covered spans and the freight ghosts
+were built and then switched off, because the raise had buried the Congress Center's entrance canopies;
+the pictures of those places match the live site to 0.03% of pixels. The visible gains are the Spring
+Techwood sidewalk, which now walks off its bridge to the ground, and a lift of the low-sun light on wide
+views. A road check that release 26 had failed passes again.
+
+Two numbers moved the wrong way: startup streets and freight, 50 to 60 ms slower, and the ground audit's
+Low tier, which printed nothing and hung on both builds.
+
