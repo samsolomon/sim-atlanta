@@ -994,6 +994,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
               b.quad(p, t, r, q, PAL.concreteDark);
             }
           });
+        // Under the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on
+        // far enough forward to draw them through the deck above (footway railings, as rows of dots).
+        // The constant offset stays, so decks still win over the ground they lie on.
+        if (slab.on) transport.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.polygonOffset) m.polygonOffsetFactor = 0; });
         coveredSpans = coveredSpanData(plans);
         coveredFreight = coveredRuns(plans, surface.terrainTransport?.rail ?? []);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };

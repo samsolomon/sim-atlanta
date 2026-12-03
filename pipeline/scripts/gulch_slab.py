@@ -47,7 +47,10 @@ DECK_Y = -1.6
 # it replaces (the street and everything south of it); it starts 0.2 m inside STREET, so the two
 # overlap there: edge to edge, rounding left pinholes.
 STREET = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5), (-493.6, -236.5))
-SOUTH = ((-502.8, -258.8), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-480, -150))
+SOUTH = ((-514.0, -254.4), (-502.8, -258.8), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-500, -150))
+# State Farm Arena's outline: its plinth ledge stands at DECK_Y, so the deck stops 10 cm inside the
+# wall instead of lying over it.
+ARENA_ID = '274e7277-5fe9-4a57-9e5c-01a6e6458c8a'
 # The street's two ramps down to r28's own deck, ring order: top, bottom, bottom, top. The top edge
 # lies 0.2 m inside STREET; the bottom ends 3 cm under the r28 deck it meets (no step to ink) (about 6%). A ramp is
 # that deck's width (10.4 m) all along: wider, the railings of the footway decks beside it came
@@ -161,7 +164,8 @@ def main():
     # street and its ramps.
     shape = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in polygons(ndimage.binary_opening(mask, iterations=5), xs, zs, 4.5, 400)])
     deck = shape.difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS]))
-    slabs = rings_of(deck, DECK_Y) + rings_of(Polygon(STREET), DECK_Y, True)
+    arena = Polygon(next(b for b in v['buildings'] if b.get('id') == ARENA_ID)['rings'][0]).buffer(-0.1)
+    slabs = rings_of(deck.difference(arena), DECK_Y) + rings_of(Polygon(STREET).difference(arena), DECK_Y, True)
     for ring, foot in RAMPS:
         slabs.append({'y': DECK_Y, 'ys': [DECK_Y, foot, foot, DECK_Y], 'street': True, 'rings': [[list(p) for p in ring]]})
     red, nir = naip(m)
