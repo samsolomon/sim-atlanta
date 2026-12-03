@@ -1229,6 +1229,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   /** The running Connector traffic's clip planes, shared with its materials. */
   let trafficPlanes: THREE.Plane[] | undefined;
+  let trafficBuiltAt = -Infinity;
   /**
    * Streaming unmounts: rebuilding the traffic without the area is a long task (99 ms for row 1 at 6x
    * CPU), so its cars are clipped away at once and the rebuild waits until the camera is still, but
@@ -1237,14 +1238,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
    */
   function rebuildTrafficWhenQuiet(id: string) {
     if (trafficPlanes) fitTrafficPlanes(trafficPlanes);
+    // Their headlight pools go with them (the arterials' cars are clipped to `perimeter`, already moved).
+    if (traffic) traffic.poolPlanes = trafficPlanes ?? null;
+    if (midtownArterials) midtownArterials.poolPlanes = perimeter || null;
     trafficHeightsStale = true;
     const asked = performance.now();
     const later = () => {
-      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 5000 });
-      else setTimeout(run, 500);
+      const left = Math.max(1, asked + TRAFFIC_WAIT_MS - performance.now());
+      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: Math.min(5000, left) });
+      else setTimeout(run, Math.min(500, left));
     };
     const run = () => {
-      if (eastController.signal.aborted) return;
+      // A mount since has already rebuilt the traffic for what is mounted now.
+      if (eastController.signal.aborted || trafficBuiltAt >= asked) return;
       const moving = sliceInput.dragging || performance.now() - sliceInput.inputAt < SHARE.idleAfterMs;
       if (moving && performance.now() - asked < TRAFFIC_WAIT_MS) { later(); return; }
       extendConnectorTraffic();
@@ -1257,6 +1263,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const clippingPlanes = edges.map(p => p.clone());
     fitTrafficPlanes(clippingPlanes);
     trafficPlanes = clippingPlanes;
+    trafficBuiltAt = performance.now();
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
     const joined = new ConnectorTraffic({ ...trafficOptions, neighbors, clippingPlanes });
     traffic?.dispose();
