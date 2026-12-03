@@ -414,7 +414,11 @@ describe('lost-deck ground under the decks City draws', () => {
     const ray = new Raycaster(), down = new Vector3(0, -1, 0), buried: string[] = [];
     const xs = campus.rings[0].map((p: number[]) => p[0]), zs = campus.rings[0].map((p: number[]) => p[1]);
     let sampled = 0;
-    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 4) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 4) {
+    // 4 m over the footprint, and 1 m along the south band, where a 1 m strip once slipped between.
+    const at: [number, number][] = [];
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 4) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 4) at.push([x, z]);
+    for (let x = -752; x <= -430; x += 1) for (let z = -565; z <= -482; z += 1) at.push([x + 0.5, z]);
+    for (const [x, z] of at) {
       // The two door forecourts, and the paving along the foot of the B octagon (z south of -482).
       const forecourt = (x >= -552 && x <= -455 && z > -537) || (x >= -718 && x <= -660 && z > -504) || z > -482;
       if (forecourt) continue;
@@ -427,5 +431,5 @@ describe('lost-deck ground under the decks City draws', () => {
     }
     expect(sampled).toBeGreaterThan(1000);
     expect(buried).toEqual([]);
-  });
+  }, 120_000);
 });

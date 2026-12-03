@@ -67,6 +67,7 @@ const ENTRANCES = [{ x: -503, z: -534, width: 80, floor: 23, top: 33, bays: 8 },
 /** Roofs south of the halls that stand under the raised plaza, and the scene height each rises to. */
 const SOUTH_ROOFS: readonly [Rect, number][] = [
   [[-751, -650, -562, -498], 2], // west strip, and behind the west entrance
+  [[-661, -650, -498, -482], -1.8], // the strip between the west forecourt and the B octagon (Codex)
   [[-590, -543, -562, -482], 3], // the lobby across the railway
   [[-463, -440, -562, -494], 1], // east of the east entrance
 ];
