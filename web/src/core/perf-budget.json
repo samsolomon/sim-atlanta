@@ -301,5 +301,41 @@
       "geometryMB": 12,
       "heapAfterGcMB": 8
     }
+  },
+  "low-row1-stay": {
+    "_doc": "Row 1's growth pair: the same route and streaming as low-row1-visit, but &streamhold=1 keeps every board mounted. Records the memory row 1 holds; it has no ceilings of its own.",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&stream=eager&streamhold=1",
+    "motion": "route:row1visit",
+    "areas": 13,
+    "ceiling": {},
+    "target": {
+      "geometryMB": 190,
+      "heapAfterGcMB": 340
+    }
+  },
+  "low-row1-visit": {
+    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay.",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&stream=eager",
+    "motion": "route:row1visit",
+    "areas": 12,
+    "unmounts": [
+      "summerhill-north"
+    ],
+    "ceiling": {
+      "geometryMB": 190
+    },
+    "target": {
+      "geometryMB": 165,
+      "heapAfterGcMB": 340
+    },
+    "frees": {
+      "vs": "low-row1-stay",
+      "geometryMB": 4,
+      "heapAfterGcMB": 5
+    }
   }
 }

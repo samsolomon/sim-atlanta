@@ -153,6 +153,9 @@ export class SquareMosaic {
     return true;
   }
 
+  /** Whether the orbit target stands near enough a south row to load it. The streaming driver asks the
+   * same, so a row it just loaded is never one it wants to unload from the same view. */
+  reaches(id: Board, x: number, z: number) { return isSouthRow(id) && inside(bounds[id], x, z, southReachM); }
   /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
   holds(id: Board) {
     const b = bounds[id];
@@ -230,11 +233,11 @@ export class SquareMosaic {
     if (this.south) for (const id of southRows) {
       if (this.patches.has(id)) continue;
       const parentIn = this.areas.has(southRows[southRows.indexOf(id) - 1] ?? 'south-band');
-      if (parentIn && (inside(bounds[id], target.x, target.z, southReachM) || sought(id))) requested.push(id);
+      if (parentIn && (this.reaches(id, target.x, target.z) || sought(id))) requested.push(id);
       break;
     }
     // A wanted south row asks for the south band too, from wherever the camera is.
-    if (this.south && southRows.some(id => !this.patches.has(id) && (inside(bounds[id], target.x, target.z, southReachM) || sought(id))) && !requested.includes('south')) requested.push('south');
+    if (this.south && southRows.some(id => !this.patches.has(id) && (this.reaches(id, target.x, target.z) || sought(id))) && !requested.includes('south')) requested.push('south');
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {

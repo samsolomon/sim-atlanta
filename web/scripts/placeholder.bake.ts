@@ -12,10 +12,11 @@ import { dataRoot, stubPage } from '../src/terrain/ground-bake.node';
 it('bakes the white placeholder', async () => {
   const restore = stubPage();
   try {
-    const { file, report } = await bakePlaceholder();
+    const { file, southFile, report } = await bakePlaceholder();
     const dir = new URL('scene/placeholder/', dataRoot);
     mkdirSync(dir, { recursive: true });
     writeFileSync(new URL('board.bin.gz', dir), file);
+    writeFileSync(new URL('south.bin.gz', dir), southFile);
     console.log(report);
   } finally { restore(); }
 });

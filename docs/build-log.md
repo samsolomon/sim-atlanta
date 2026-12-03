@@ -4942,3 +4942,24 @@ views. A road check that release 26 had failed passes again.
 Two numbers moved the wrong way: startup streets and freight, 50 to 60 ms slower, and the ground audit's
 Low tier, which printed nothing and hung on both builds.
 
+### 2026-12-02 · The strip south of I-20 can go back to white
+
+Row 1 came in a week ago as something City loaded and never let go. Giving it a way back needed
+three things: white masses for its 442 buildings, white decks for its flyovers, and a rule that
+stops the driver unloading a row it would reload from the same view.
+
+The masses went in a file of their own, 12.5 KB, fetched only with `?stream=1`. The board's own
+file comes out byte for byte as before, which is the easiest way to know the default board is
+untouched. The decks were the surprise. Their heights come from the row's built decks, sampled
+every 10 m, and they have to meet the south band's decks at z 1100 within 10 cm or the file goes
+without them. They met within 6 cm. The review caught two ways the white could still be wrong
+where the real thing was right: a ramp crossing the seam at 26 degrees ends in a square cap that
+overlaps the neighbour's deck on one side and leaves a wedge on the other, so white deck ends are
+now cut flush with the edge; and the same bends opened gaps between segments, so segments mitre.
+
+The loop was the quiet one. The driver wanted a row only when the camera target stood on it, and
+the loader loaded it within 300 m. A target 200 m north of the seam, from 6 km out, would have
+loaded the row, unloaded it, and loaded it again for as long as someone looked.
+
+![Row 1 white, loaded, and white again, at one camera](log/streaming/4-row1-white-visit.jpg)
+
