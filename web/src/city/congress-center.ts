@@ -64,6 +64,13 @@ function volume(b: Builder, triangles: P2[][], [west, east, north, south]: Rect,
 // `floor` and `top` are heights over the campus datum, read from the bare ground.
 const ENTRANCES = [{ x: -503, z: -534, width: 80, floor: 23, top: 33, bays: 8 }, { x: -689, z: -501, width: 45, floor: 18, top: 30, bays: 6 }] as const;
 
+/** Roofs south of the halls that stand under the raised plaza, and the scene height each rises to. */
+const SOUTH_ROOFS: readonly [Rect, number][] = [
+  [[-751, -650, -562, -498], 2], // west strip, and behind the west entrance
+  [[-590, -543, -562, -482], 3], // the lobby across the railway
+  [[-463, -440, -562, -494], 1], // east of the east entrance
+];
+
 /** The two south entrances as drawn. On the raised plaza (`forecourt`, a height over the datum) both
  * stand on the forecourt, as photographs show them: paving level with the plaza under the canopies. */
 export function entrances(forecourt: number | null) {
@@ -183,6 +190,10 @@ export function createCongressCenter(buildings: VBuilding[], grid: GroundGrid) {
     // ground would show through them: the lobby it fronts rises with it (estimated 27 m deep).
     if (forecourt !== null) region([e.x - e.width / 2, e.x + e.width / 2, e.z - 30, e.z - 3], 21, e.top, '#c8c7bd', sand);
   }
+  // The raised plaza also stood over the low roofs beside the doors, sized from the bare ground: the
+  // lobby across the railway and the strips either side rise just above it (heights estimated; no
+  // photograph used measures them).
+  if (forecourt !== null) for (const [rect, y] of SOUTH_ROOFS) region(rect, 21, y - (datum - grid.manifest.vertical.sceneZeroNavd88M), '#c8c7bd', sand);
 
   // Two observed rows across C and the long axes of A/B. Recessed grilles are drawn
   // on top of raised curbs so the mechanical plant remains legible from the tracks.
