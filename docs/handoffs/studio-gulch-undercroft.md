@@ -58,10 +58,13 @@
     by the top-surface test in `lost-deck.transport.test.ts`.
   - **#797** (Congress Center doors and roofs): open; the coordinator is putting the flat added
     roofs to Sam. Do not merge yet.
-  - **Still rough with the plaza on:** stepped facets at the stadium's south-east corner (the
-    footbridge there stops wall yields); a lumpy bank south of the arena beside the diagonal street;
-    a jagged ground edge east of the NS south portal; ledges at the NS north portal; small shards
-    east of the CTR headwall.
+  - **Still rough with the plaza on** (2026-12-03, after the NS south portal fix, still `84`):
+    stepped facets at the stadium's south-east corner; ledges at the NS north portal; the lumpy bank
+    south of the arena (grading the footway deck there made it drape down the bank: reverted); a torn
+    bank and shards at the CTR portal. The last two have one cause: decks along or across that edge
+    stop the wall yields (`nearDecks`), so the 5 m ground grid shows as the face. Fixing them means
+    drawing retaining walls as structure geometry under those decks (as the portal headwalls are
+    drawn), about half a day each.
   - **To turn the plaza on:** Sam's view of `80`-`83` and of #797, those faults as Sam rules, then
     flip `lostDeck.on` with the budget change, checks at both tiers, a review.
   - **Run scripts:** `~/Developer/undercroft-tools/window-la.sh`, `window-final.sh`,

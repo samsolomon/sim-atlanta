@@ -423,6 +423,10 @@ const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 100, GRADE_MIN_M = 3;
 // A service way and the street's decks lay stacked at one level where they meet west of the arena
 // (road lint, 2026-12-03): the service way there is ground too. The street keeps its deck.
 const SERVICE_AT: Pt = [-530, -233], SERVICE_RADIUS_M = 30;
+// A footway deck along an edge of the raise stops its walls (no wall cuts under a deck): the one
+// east of the Norfolk Southern south portal left a torn bank past the cut wall's end (2026-12-03).
+// On raised ground it is ground. (The one south of the arena was tried too: it draped down the bank.)
+const WALKS_TO_GRADE: readonly [Pt, number][] = [[[-542, -280], 45]];
 
 /**
  * Split the walkway, service and street (Centennial Olympic Park Dr) decks at the CTR junction where they run on raised ground: the
@@ -437,7 +441,8 @@ export function walksToGrade<R extends { cls: string; pts: [number, number][] }>
   const within = (at: Pt, radius: number, x: number, z: number) => Math.hypot(x - at[0], z - at[1]) < radius && raised(x, z);
   const out: R[] = [], extra: R[] = [];
   for (const r of roads) {
-    const near = (x: number, z: number) => within(GRADE_AT, GRADE_RADIUS_M, x, z) || (r.cls === 'service' && within(SERVICE_AT, SERVICE_RADIUS_M, x, z));
+    const near = (x: number, z: number) => within(GRADE_AT, GRADE_RADIUS_M, x, z) || (r.cls === 'service' && within(SERVICE_AT, SERVICE_RADIUS_M, x, z)) ||
+      (WALKS.includes(r.cls) && WALKS_TO_GRADE.some(([at, radius]) => within(at, radius, x, z)));
     if (!isDeck(r) || !(WALKS.includes(r.cls) || r.cls === 'service' || r.cls === 'tertiary') || r.pts.length < 2 || !r.pts.some(p => near(p[0], p[1]))) { out.push(r); continue; }
     // Walk the run every metre; a point is down when it is on raised ground near the junction.
     const pieces: { down: boolean; pts: [number, number][] }[] = [];
