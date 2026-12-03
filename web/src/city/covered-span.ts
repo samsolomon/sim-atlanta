@@ -471,10 +471,21 @@ function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: 
       stations.push({ x, z, nx, nz, top: terrain(x - nx * STREET_BACK_M, z - nz * STREET_BACK_M) ?? NaN });
     }
   }
-  // One calm coping line: the street's level, averaged along the wall.
+  // One calm coping line: the street's level, averaged along the wall, and never under the ground
+  // the coping covers (it showed through, 2026-12-03). Each station reads a station's length either
+  // way, so the straight coping between two stations clears it too.
+  const under = (i: number) => {
+    const q = stations[i];
+    let high = -Infinity;
+    for (let along = -RETAIN_STEP_M; along <= RETAIN_STEP_M; along += 0.5) for (let out = -RETAIN_BACK_M; out <= q.out; out += 0.5) {
+      const y = terrain(q.x - q.nz * along + q.nx * out, q.z + q.nx * along + q.nz * out);
+      if (y !== null) high = Math.max(high, y);
+    }
+    return high;
+  };
   const level = stations.map((_, i) => {
     const near = stations.slice(Math.max(0, i - 3), i + 4).map(q => q.top).filter(Number.isFinite);
-    return near.length ? near.reduce((t, v) => t + v, 0) / near.length + 0.15 : NaN;
+    return near.length ? Math.max(near.reduce((t, v) => t + v, 0) / near.length + 0.15, under(i) + 0.05) : NaN;
   });
   const at = (i: number, out: number, y: number) => [stations[i].x + stations[i].nx * out, y, stations[i].z + stations[i].nz * out];
   const wall = (p: number[], q: number[], r: number[], t: number[]) => { b.quad(p, q, r, t, WALL); b.quad(p, t, r, q, WALL); };
