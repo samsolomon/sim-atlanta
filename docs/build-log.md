@@ -4916,3 +4916,10 @@ by +24 vertices. Road lint passes both tiers; only south-band moves (open edge 1
 
 ![Hill Street](log/ui/road-kit/row1-followups/hill-150-day-before-after.jpg)
 ![38964506's cut end](log/ui/road-kit/row1-followups/seam-cut-end-before-after.jpg)
+
+### 2026-12-02 · A slab that matched nothing
+
+The Capitol Gateway portals have a ground-coloured slab behind each headwall, closing the gap where the bank still slopes within one 5 m grid cell. Taking it out showed why it is there: through the gaps you look straight into the tube. What was wrong was its colour. The slab is vertex-coloured, the ground a graded texture, so a hex that looked right in the source rendered as a darker, greener shelf. Three tries by eye (pale grey, bright green, then a lit-ground match, `#afb995`) settled it; the edge where slab meets bank is still the bank's own sawtooth, which only grading the terrain would remove. The dark nubs at the apron cut are the board's clay strata faces poking through at the slot's edge. They belong to the terrain's cut-edge skirts, so they stay (see handoff).
+
+![Portal close-up](log/ui/road-kit/capitol-tunnel-nits/portal-close-day-before-after.jpg)
+![150 m](log/ui/road-kit/capitol-tunnel-nits/ne150a-day-before-after.jpg)
