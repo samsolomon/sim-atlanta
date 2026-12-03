@@ -43,19 +43,30 @@
     `lost_deck.py fixture` and the caps test until it passes). Stills `docs/log/undercroft/70`-`73`
     (SE cams need tilt 10-20 to clear the garage). Left: ground shards east of the headwall and a
     dark triangle on its west bank; then items 3-5. Lint and the audit not yet re-run.
-  - **Plaza on, 2026-12-03 (`356c92063`):** `pnpm lint:roads` downtown is within budget except step
-    length 276 m against 273 (single cells below the 3-cell site size; one at (-526,-71)) and the
-    tread and elevated coverage floors (63,719 and 41,317 m2 against 66,532 and 43,676: decks that
-    are now ground). Stacked road 231 against 268. High audit: downtown ground samples 4,746 (off
-    2,744), of which 1,962 are the freight track under the street at the flush CTR mouth (by design);
-    GWCC 65,022 against 51,951 off, not yet explained.
-  - **To turn the plaza on:** (1) #797 merged and Sam has seen the frontage. (2) Coordinator's call
-    on the step length and the new floors (`web/src/core/road-kit-budget.json`). (3) The GWCC audit
-    rise explained. (4) Visual: the grass wedge at the stadium's south-east corner, the lumps on the
-    bank south-west of COP Dr, ground shards beside the CTR headwall. (5) Flip `lostDeck.on`, then
-    the checks again, stills day and night against live, and a review.
-  - **Lint and audit:** `~/Developer/undercroft-tools/window-la.sh <name>` (stages data, takes the
-    perf lock, plaza on).
+  - **Plaza on, 2026-12-03 05:35 (`36932210c`, stills `80`-`83` against live r28):** downtown
+    `pnpm lint:roads` is within budget except step length 276 m against 273 and the two coverage
+    floors (tread 63,719 against 66,532, elevated 41,195 against 43,676: decks that are ground now).
+    The coordinator accepted the 3 m as a named exception and floors lowered to the measured values
+    less at most 1%, in the PR that turns the plaza on. Step sites (x,z cells): (-638,-72) 70,
+    (-658,20) 58, (-576,-1131) 44, (538,97) 16, (-290,43) 10, (-293,38) 10, (115,-1278) 10,
+    (-432,-46) 8, (123,-1278) 6, (-996,-319) 3, (-647,-1115) 3, (107,-1286) 3, (-482,98) 2,
+    (-286,44) 2, (-526,-71) 1, (-246,-145) 1, (122,-1269) 1. All are as with the plaza off except
+    (-526,-71), the one new cell.
+  - **Ground audit:** downtown ground samples 4,746 (off 2,744); 1,970 are the freight track under
+    the street at the flush CTR mouth. GWCC 65,022 against 51,951: the audit counts every mesh face,
+    including the old low roofs now hidden inside the raised volumes; what a viewer can see is held
+    by the top-surface test in `lost-deck.transport.test.ts`.
+  - **#797** (Congress Center doors and roofs): open; the coordinator is putting the flat added
+    roofs to Sam. Do not merge yet.
+  - **Still rough with the plaza on:** stepped facets at the stadium's south-east corner (the
+    footbridge there stops wall yields); a lumpy bank south of the arena beside the diagonal street;
+    a jagged ground edge east of the NS south portal; ledges at the NS north portal; small shards
+    east of the CTR headwall.
+  - **To turn the plaza on:** Sam's view of `80`-`83` and of #797, those faults as Sam rules, then
+    flip `lostDeck.on` with the budget change, checks at both tiers, a review.
+  - **Run scripts:** `~/Developer/undercroft-tools/window-la.sh`, `window-final.sh`,
+    `window-sam.sh`, `window-gw.sh` (each stages data and takes the perf lock). Background runs need
+    a 2 h limit: other agents hold the lock for long stretches.
   - **Caps loop:** `lost-deck-caps.json` only grows. After changing the boundary, restart it from
     main's file, or stale caps pit the ground.
   - **Still open from before:** (b) small pokes at a footway (-368,-17) and a pedestrian bridge
