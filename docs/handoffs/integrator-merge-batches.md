@@ -1,4 +1,4 @@
-# Merge integrator handoff (2026-12-01, release 26 live)
+# Merge integrator handoff (2026-12-03, release 27 live)
 
 The integrator lands the PRs Sam picked, in batches. Each batch needs the coordinator's own merge
 go; a go covers only the PRs it lists.
@@ -35,13 +35,34 @@ go; a go covers only the PRs it lists.
   and its hash is on record.
 - The coordinator's A16 runs: release 24 paired against release 23 within about 1 fps on every
   opener, with 12 to 15 MB less geometry.
-- **Release 26 (`b2e2b8c0`) is live** since 2026-12-01, deployed by the coordinator (Worker version
+- Release 26 (`b2e2b8c0`) was live from 2026-12-01 until release 27, deployed by the coordinator (Worker version
   `f605f3bf-c299-40c8-9a05-e15a9c57c701`). The coordinator's `verify-production.py` passed (436
   assets, settled in 2 rounds; MARTA shape ok); the integrator's own check is that the live
   `index.html` matches the package. Package: `~/Developer/releases/sim-atlanta-release-b2e2b8c0.tar.gz`
   (SHA-256 `df41215d…b6b9`; a first seal, `dd8bb4cb…`, differs only in `RELEASE.md`), report, gate
   runs and scripts in `…-b2e2b8c0-evidence/`. **Roll back to release 24.** Compare the next release
-  against release 26. Its `RELEASE.md` says "not deployed": it was written first.
+  It is release 27's rollback. Its `RELEASE.md` says "not deployed": it was written first.
+- **Release 27 (`20d34c1e`) is live** since 2026-12-02, deployed by the coordinator (Worker version
+  `364cdfae-c905-4db9-a637-72999637e95b`; `verify-production.py` passed: 436 assets, MARTA shape ok).
+  Package: `~/Developer/releases/sim-atlanta-release-20d34c1e.tar.gz` (SHA-256 `5543edd9…e133`),
+  report, gate runs and scripts in `…-20d34c1e-evidence/`. **Roll back to release 26.** Compare the
+  next release against release 27. The coordinator's A16 runs, release 27 against 26 (two paired
+  passes): every opener within about 1.5 fps, day and night, with ready equal or faster.
+- Release 27 holds #744, #749, #785, #786, #789, #790, #792, #794, #795 and #796, with the docs and
+  feed record #788 and #791. **The lost deck (the raised Gulch plaza, covered spans and freight
+  ghosts) is switched off** (`lostDeck.on`, #795): the plaza, portals and Congress Center look as on
+  release 26. Row 1 loads only behind `?stream=1`.
+- Release 27's gate against release 26 (6x CPU, Low, medians): ready +2.0% default, +1.1% board,
+  +1.2% south and +1.3% on the area runs (limit 3%); north + south build work 4,896 → 4,945 ms
+  (+1.0%); "streets and freight" +50 to 60 ms and terrain +6 to 20 ms (not separated by PR). Heap on
+  the eight openers: Low 304 to 306 MB, High 395 to 422 MB. `lint:roads` passes on both tiers; the
+  ground audit ran on High only (the Low tier prints nothing and hangs, on both builds); the High
+  night CSX view reads 101 programs on releases 26 and 27 alike, and its freight-selected state was
+  not measured. 143 frames, 44 public cameras within 0.014%.
+- Release 27 was packaged across three Studio reboots (13:36 to 13:42 on 2 December): `/tmp` was
+  cleared, the clones were rebuilt from the package's own data and the gate was rerun in full.
+- Merged after release 27's package, on the coordinator's go: #799, which records release 27's Amtrak
+  file (`614dc9ee`). #800 and #801 are on `main` too (not the integrator's).
 - Release 26 holds #767, #769 (switched off by #772), #770, #771, #773 to #779 and #782 to #784,
   with docs and the feed record (#757, #761 to #764, #766, #781). #783 was merged outside the
   integrator's queue.
@@ -84,25 +105,24 @@ go; a go covers only the PRs it lists.
 
 ## Open
 
-1. **Release 27 is blocked** (coordinator, 2026-12-01): #744 left a grass wedge over a road edge and
-   crosswalk and a saw-tooth bank near (-780, -40), south of the stadium. Do not package until
-   gulch-undercroft's fix is in. Its list so far: #788, #744, #790, #749; `pnpm data:grade`,
-   `pnpm data:bake` and a rebuild. Its gate adds one check: with the freight train selected, High at
-   night at `cam=-250,-380,20,45,520` holds 101 programs (ceiling 100, on `main` too; `test:perf`
-   measures other views). Report it from the release compare.
+1. **Release 28** is where the lost deck returns. gulch-undercroft's list (`lost-deck-release-state`
+   memory): lift or cap the Congress Center frontage, a hand-drawn precinct boundary, and the CTR
+   portal with its street at grade. Check a generated terrain fixture's extremes, not only stills.
+   Its gate should include `lint:roads` on both tiers and the High ground audit.
 2. MARTA's feed ends **2026-12-11**. A new file needs a release and a record commit.
-3. The road lint exception above is not in the budget file yet (the coordinator is asking road-kit
-   to add it to `_exceptions`). CI does not run `lint:roads`: run it when packaging.
-4. The build-work gate passed by 4 ms against the fixed baselines. Agree new baselines before the
-   next gate. #768 (each band's figure includes the other's slices) is why only the sum is gated.
-5. #775's High shadow cost: the coordinator measures GPU time on the Air at
-   `?view=city&q=high&cam=500,-2357,-39,57,2973&t=2026-11-20T07:54:00-05:00&weather=clear&perf=run`.
+3. The ground audit's Low tier hangs and prints nothing (the full run also does not exit): give it
+   a short limit and find out why before relying on it.
+4. "Streets and freight" at startup is +50 to 60 ms against release 26 and terrain +6 to 20 ms, so
+   ready is +2.0% against a limit of 3%: the next release has little room. #768 (each band's figure
+   includes the other's slices) is why only the sum is gated; agree baselines at release 27's figures.
+5. The High night CSX view (`cam=-250,-380,20,45,520`) holds 101 programs, ceiling 100, on releases 26
+   and 27 alike. `test:perf` measures other views; the coordinator accepted it as known.
 6. #769's real bank fix (cut sites are off since #772); #780 (the ground-bake fingerprint misses
    files terrain imports, so check a diff against `web/ground-bake-code.ts` before saying "rebuild
    only", and package from a fresh clone). #610, #612 and #665 are held as rework.
-7. Budgets at `b2e2b8c0` (`test:perf`): opening view Low 164.5 MB geometry (ceiling 190), heap 303
-   (340); High 258.8 MB (300), heap 392 (460), programs 100 of 100; High night 224 calls on the
-   opening, 487 on the full board. R16 entries read over target with no ceiling.
+7. Budgets at `20d34c1e` (`test:perf`, release 27): opening view Low 164.9 MB geometry (ceiling 190),
+   heap 305 (340); High 260.9 MB (300), heap 396 (460), programs 100 of 100; High night 224 calls on
+   the opening, 487 on the full board. R16 entries read over target with no ceiling.
 
 ## How a batch is built
 
@@ -139,6 +159,11 @@ go; a go covers only the PRs it lists.
 - Release stages (`…-b2e2b8c0-evidence/scripts/`: prep26, gate26, rest26a, rest26b) run one at a
   time with `KEEP=1` so one lock hold spans them; a background command stops at two hours. Give the
   frame comparisons longer limits than 30 and 25 minutes.
+- `/tmp` is cleared on reboot: keep tools under `~/Developer`. The merge helper is
+  `~/Developer/merge-batch-sheets-2026-11-27/tools/merge-pr.sh` (CI, build of the merge ref and the head,
+  `--match-head-commit`, tree check). After a reboot, `…-20d34c1e-evidence/scripts/recover27.sh` rebuilds the
+  release clones from a package's own data.
+- A frame stage of about 130 views needs more than an hour; set each limit for the list's size.
 - To separate a shape change from a light change, compare High frames at 22:00 at the changed place.
 - If Chrome "did not report its DevTools port", try `timeout 8 pbpaste >/dev/null`. On 2026-12-01 the
   macOS clipboard service stopped answering and every new Chrome hung at startup until `pboard` was

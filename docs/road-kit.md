@@ -242,7 +242,7 @@ Raised in Grok's review of D, and written up for Sam. No code.
 ## Carried nits (from the Capitol tunnel, #701)
 
 - **Bank slab shelf.** Where the raised bank still slopes within one 5 m grid cell of a portal face, the closing slab shows as a slightly lighter shelf. It belongs to abutments and fill (part 3): grade the bank to the headwall instead of closing it with a slab.
-- **Nubs at road level.** A couple of tunnel openings show small dark nubs where the apron's cut meets the bed. They belong to the overlap rule's ground checks (part 1 or part 3).
+- **Nubs at road level.** A couple of tunnel openings show small dark nubs where the apron's cut meets the bed. They belong to the overlap rule's ground checks (part 1 or part 3). Found 2026-12-02 (#801): they are the board's clay strata faces (`strata()` in `vignette/world.ts`) at the apron slot's edge, so they join the **parked cut-bank list** (cut-site banks, ink on clip seams, yields moving ground under painted lanes). The slab shelf was fixed by colour only; grading the bank to the headwall is the same terrain carve and stays parked.
 
 ## Order of work
 
