@@ -197,7 +197,7 @@ import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, la
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
-import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { cameraWatch, releaseCamera, runBudgeted, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
 import { shadowStepM } from './shadow-step';
@@ -1215,18 +1215,43 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!eastController.signal.aborted) joinConnectorTraffic();
     });
   }
+  /** The traffic's clip: downtown's edges, reaching to whatever else is mounted now. */
+  function fitTrafficPlanes(planes: THREE.Plane[]) {
+    edges.forEach((edge, i) => planes[i].copy(edge));
+    if (east) planes[1].constant = east.bounds.maxX;
+    for (const { bounds: r } of mosaic?.areas.values() ?? []) {
+      planes[1].constant = Math.max(planes[1].constant, r.maxX);
+      planes[2].constant = Math.max(planes[2].constant, -r.minZ);
+      planes[3].constant = Math.max(planes[3].constant, r.maxZ);
+    }
+  }
+  /** The running Connector traffic's clip planes, shared with its materials. */
+  let trafficPlanes: THREE.Plane[] | undefined;
+  /**
+   * Streaming unmounts: rebuilding the traffic without the area is a long task (99 ms for row 1 at 6x
+   * CPU), so its cars are clipped away at once and the rebuild waits until the camera is still.
+   */
+  function rebuildTrafficWhenQuiet(id: string) {
+    if (trafficPlanes) fitTrafficPlanes(trafficPlanes);
+    trafficHeightsStale = true;
+    const later = () => {
+      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 5000 });
+      else setTimeout(run, 500);
+    };
+    const run = () => {
+      if (eastController.signal.aborted) return;
+      if (sliceInput.dragging || performance.now() - sliceInput.inputAt < SHARE.idleAfterMs) { later(); return; }
+      extendConnectorTraffic();
+      void extendMidtownArterials([id]);
+    };
+    later();
+  }
   function joinConnectorTraffic() {
     if (!trafficOptions) return;
     const clippingPlanes = edges.map(p => p.clone());
-    if (east) clippingPlanes[1].constant = east.bounds.maxX;
+    fitTrafficPlanes(clippingPlanes);
+    trafficPlanes = clippingPlanes;
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
-    if (mosaic) {
-      for (const { bounds: r } of mosaic.areas.values()) {
-        clippingPlanes[1].constant = Math.max(clippingPlanes[1].constant, r.maxX);
-        clippingPlanes[2].constant = Math.max(clippingPlanes[2].constant, -r.minZ);
-        clippingPlanes[3].constant = Math.max(clippingPlanes[3].constant, r.maxZ);
-      }
-    }
     const joined = new ConnectorTraffic({ ...trafficOptions, neighbors, clippingPlanes });
     traffic?.dispose();
     traffic = joined;
@@ -1572,8 +1597,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       try { mosaic.unmount(id as never); }
       catch (error) { console.warn('City streaming: unmount refused', error); return; }
       updatePlinth(mosaicBase());
-      extendConnectorTraffic();
-      void extendMidtownArterials([id]);
+      rebuildTrafficWhenQuiet(id);
       if (squareButton) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
         ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
       requestPrewarm();
