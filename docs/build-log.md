@@ -5017,3 +5017,9 @@ A road seam was written up as the ink pass's fault because it "vanished with ink
 The cross-line at two bridge starts was the road paint ending exactly where the deck begins: the canvas edge blended asphalt with the grass behind it, and at about 0.49 m a texel that is a visible olive hairline. Painting 2 m further, under the deck where nobody sees it, removes it on both tiers.
 
 ![Hill Street at 150 m, before and after](log/ui/road-kit/approach-handover/hill-150-ink-on.jpg)
+
+### 2026-12-03 · Move the sample, not the paint
+
+The cross-line at the deck starts was on all 18 street-deck ends, not two. The first fix painted 2 m further under the deck; applied everywhere it left patches of pavement on the ground below five bridges, visible beside their abutments, because the ground map is one picture shared by everything under a point. The fix that holds changes only where the approach reads that picture: 1.5 m back from the paint's edge. Nothing new is painted.
+
+![Eighteen deck ends, before and after](log/ui/road-kit/deck-ends/deck-ends-before-after.jpg)
