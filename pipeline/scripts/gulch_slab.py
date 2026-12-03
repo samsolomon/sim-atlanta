@@ -49,10 +49,11 @@ DECK_Y = -1.6
 STREET = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5), (-493.6, -236.5))
 SOUTH = ((-502.8, -258.8), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-480, -150))
 # The street's two ramps down to r28's own deck, ring order: top, bottom, bottom, top. The top edge
-# lies 0.2 m inside STREET; the bottom stands 8 cm over the r28 deck it meets (about 6%).
+# lies 0.2 m inside STREET; the bottom stands 8 cm over the r28 deck it meets (about 6%) and
+# is that deck's width (about 10 m).
 RAMPS = (
-    (((-502.7, -259.1), (-545.5, -233.6), (-538.5, -219.2), (-493.4, -236.6)), -4.69),   # toward COP Dr
-    (((-236.5, -411.6), (-197.0, -439.7), (-185.0, -426.3), (-219.1, -388.3)), -4.72),   # to grade, east
+    (((-502.7, -259.1), (-544.2, -230.9), (-539.8, -221.9), (-493.4, -236.6)), -4.69),   # toward COP Dr
+    (((-236.5, -411.6), (-194.7, -436.5), (-188.0, -429.1), (-219.1, -388.3)), -4.72),   # to grade, east
 )
 
 def lonlat(x, z, m):
@@ -158,7 +159,8 @@ def main():
     # One flat deck (a second level put an inked step line across the paving), with the arena
     # street and its ramps.
     shape = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in polygons(ndimage.binary_opening(mask, iterations=5), xs, zs, 4.5, 400)])
-    slabs = rings_of(shape.difference(Polygon(SOUTH)), DECK_Y) + rings_of(Polygon(STREET), DECK_Y, True)
+    deck = shape.difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS]))
+    slabs = rings_of(deck, DECK_Y) + rings_of(Polygon(STREET), DECK_Y, True)
     for ring, foot in RAMPS:
         slabs.append({'y': DECK_Y, 'ys': [DECK_Y, foot, foot, DECK_Y], 'street': True, 'rings': [[list(p) for p in ring]]})
     red, nir = naip(m)
