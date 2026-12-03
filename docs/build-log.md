@@ -5047,6 +5047,6 @@ Raising the Gulch's ground to the lidar's heights made slopes, draped footways a
 
 Two things surprised us. A 1.4 m step between two deck levels draws as a long black line across the paving, so the deck became one level. And a row of tiny black crosses by the arena was not poles or lamps: two polygons met edge to edge, coordinates rounded to 10 cm left pinholes, and the ink outlined each one.
 
-A second set of dot rows was the released road bridge under the new street: its railing posts drew through the deck above. The slab now leaves the bridge decks it covers, and their piers, undrawn, while their heights stay readable.
+A second set of dot rows was the released road bridge under the new street: its railing posts drew through the deck above. The slab now leaves the bridge decks it covers, and their piers, undrawn, while their heights stay readable. Rows of dots stayed at the west ramp until the slab view also dropped the part of that offset that grows with the angle; both fixes are needed.
 
 ![The released city beside the slab, by day](log/undercroft/slab1-day.jpg)
