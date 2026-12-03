@@ -5030,4 +5030,6 @@ Raising the Gulch's ground to the lidar's heights made slopes, draped footways a
 
 Two things surprised us. A 1.4 m step between two deck levels draws as a long black line across the paving, so the deck became one level. And a row of tiny black crosses by the arena was not poles or lamps: two polygons met edge to edge, coordinates rounded to 10 cm left pinholes, and the ink outlined each one.
 
+A second set of dot rows was different: the released road material pulls itself forward in depth by an amount that grows with the viewing angle, so railing posts 3 m under the deck drew through it. With the slab on, only the constant part of that offset stays.
+
 ![The released city beside the slab, by day](log/undercroft/slab1-day.jpg)
