@@ -1,0 +1,42 @@
+# Roads under the Gulch slab (research for increment 3; no code)
+
+![Plan of the slab footprint with each vehicle way numbered and classed](../log/undercroft/under-roads.png)
+
+Sources: OpenStreetMap ways and tags (fetched 2026-12-03, © OpenStreetMap contributors, ODbL); USGS 3DEP 2018 lidar, 25th percentile of ground, building and bridge-deck returns per 5 m node; USDA NAIP aerial of 2023-10-08 (looked at, not committed). Street View links are for feel only and **have not been opened** for this table.
+
+The lidar sees only the top surface, so a reading near the slab shows a deck is there, not what runs beneath it. Heights are metres on the scene datum; the slab top is -1.6. Classes are a judgement from tags, lidar and the aerial.
+
+| # | OSM way | Name | Tags | Under the slab (m) | Lidar 10 / 50 / 90% | Bare earth, median | r28 draws it as | Class | Why | Look |
+|-|-|-|-|-|-|-|-|-|-|-|
+| 1 | [588143151](https://www.openstreetmap.org/way/588143151) | Mangum Street Southwest | service; lanes=4, layer=-2, tunnel=yes | 484 of 761 | -3.2 / -2.0 / -1.3 | -20.8 | not drawn 100% | (a) | tagged tunnel, layer -2; not visible from above | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.758077,-84.399002) |
+| 2 | [54032245](https://www.openstreetmap.org/way/54032245) | Andrew Young International Boulevard | tertiary; lanes=2, oneway=yes | 257 of 472 | -3.5 / -2.2 / -1.7 | -20.7 | ground 98%, bridge 2% | (b) | open street with a planted median in the aerial | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757957,-84.397663) |
+| 3 | [1051329143](https://www.openstreetmap.org/way/1051329143) | Centennial Olympic Park Drive Northwest | tertiary; bridge=yes, layer=1, oneway=yes | 212 of 212 | -4.6 / -2.3 / 0.2 | -9.6 | bridge 100% | (b) | the arena street itself (done in increment 1) | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757166,-84.394505) |
+| 4 | [40868318](https://www.openstreetmap.org/way/40868318) | Centennial Olympic Park Drive Northwest | tertiary; bridge=yes, layer=1, maxheight=default, oneway=yes | 200 of 272 | 1.1 / 1.9 / 2.2 | -11.1 | bridge 100% | (b) | the arena street itself (done); lidar reads it about 3.5 m above our level | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756287,-84.396473) |
+| 5 | [1076599849](https://www.openstreetmap.org/way/1076599849) | (unnamed service) | service; oneway=yes | 144 of 144 | -1.5 / -0.6 / -0.5 | -16.1 | not drawn 95%, ground 5% | (b) | plaza loop drive, visible from above | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757325,-84.397616) |
+| 6 | [562444411](https://www.openstreetmap.org/way/562444411) | State Farm Drive | service; none | 130 of 130 | -3.4 / -3.4 / -2.2 | -14.8 | ground 100% | (b) | visible among the surface parking beside the arena | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757295,-84.397314) |
+| 7 | [1192732429](https://www.openstreetmap.org/way/1192732429) | Andrew Young International Boulevard | tertiary; none | 125 of 125 | -2.0 / -1.9 / -1.8 | -23.3 | ground 100% | (b) | open street in the aerial | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.75738,-84.399224) |
+| 8 | [1076599850](https://www.openstreetmap.org/way/1076599850) | (unnamed service) | service; oneway=yes | 122 of 122 | -1.5 / -1.3 / -1.3 | -13.5 | not drawn 94%, ground 6% | (b) | plaza loop drive, visible from above | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757413,-84.397903) |
+| 9 | [1361048984](https://www.openstreetmap.org/way/1361048984) | (unnamed service) | service; none | 113 of 116 | -1.3 / -0.6 / 1.1 | -17.2 | ground 100% | (b) | visible drive from the loop to the south edge | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756441,-84.398137) |
+| 10 | [892687884](https://www.openstreetmap.org/way/892687884) | (unnamed service) | service; none | 91 of 91 | -5.8 / -3.4 / -1.9 | -19.9 | not drawn 96%, bridge 4% | (c) | crosses under the lawn bank in the aerial; no tags, so unverified | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756633,-84.398712) |
+| 11 | [1034650216](https://www.openstreetmap.org/way/1034650216) | (unnamed service) | service; layer=-1, tunnel=yes | 79 of 115 | -2.8 / -2.5 / -2.2 | -22.5 | not drawn 100% | (a) | tagged tunnel, layer -1 | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.758299,-84.399521) |
+| 12 | [9255398](https://www.openstreetmap.org/way/9255398) | Andrew Young International Boulevard | tertiary; bridge=yes, layer=1 | 75 of 128 | -1.9 / -1.6 / -0.6 | -16.6 | bridge 95%, ground 5% | (b) | bridge, layer 1, at the slab height | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756516,-84.39915) |
+| 13 | [1545451832](https://www.openstreetmap.org/way/1545451832) | State Farm Drive | service; bridge=yes, layer=1 | 58 of 64 | -1.2 / -0.0 / 1.2 | -13.2 | bridge 100% | (b) | bridge, layer 1, over the tracks | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756447,-84.397335) |
+| 14 | [54032240](https://www.openstreetmap.org/way/54032240) | (unnamed service) | service; layer=-1, level=-1, tunnel=yes | 50 of 320 | -3.1 / 0.7 / 1.1 | -9.4 | not drawn 69%, bridge 31% | (a) | tagged tunnel, level -1 | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756722,-84.395482) |
+| 15 | [1070156020](https://www.openstreetmap.org/way/1070156020) | (unnamed service) | service; level=4 | 19 of 48 | -2.1 / -2.1 / -2.0 | -26.2 | not drawn 80%, ground 20% | (c) | tagged level 4: a parking level | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757956,-84.399297) |
+| 16 | [881500237](https://www.openstreetmap.org/way/881500237) | Andrew Young International Boulevard | tertiary; bridge=yes, lanes=2, layer=1, oneway=yes | 15 of 15 | -2.0 / -2.0 / -1.9 | -25.8 | bridge 75%, ground 25% | (b) | bridge, layer 1, at the slab height | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757956,-84.399124) |
+| 17 | [1528184761](https://www.openstreetmap.org/way/1528184761) | Forever Ever Lane | service; bridge=yes, layer=1 | 11 of 157 | -1.5 / 2.0 / 2.0 | -13.4 | bridge 100% | (b) | bridge, layer 1; meets the arena street | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756249,-84.396479) |
+| 18 | [40850538](https://www.openstreetmap.org/way/40850538) | State Farm Drive | service; none | 10 of 10 | -3.3 / -3.3 / -3.3 | -17.4 | ground 100% | (b) | end of State Farm Drive | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.757925,-84.397295) |
+| 19 | [1047000859](https://www.openstreetmap.org/way/1047000859) | (unnamed service) | service; bridge=yes, layer=1, service=driveway | 10 of 51 | 1.0 / 1.1 / 1.1 | -10.7 | bridge 100% | (c) | driveway bridge off the arena street | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.756539,-84.395561) |
+| 20 | [1390568368](https://www.openstreetmap.org/way/1390568368) | (unnamed service) | service; bridge=yes, layer=1, service=driveway | 10 of 10 | 0.9 / 0.9 / 0.9 | -10.4 | bridge 100% | (c) | driveway bridge off the arena street | [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.75657,-84.395519) |
+
+## What this says
+
+- Most roads that show under the slab are not down there. Andrew Young International Boulevard, State Farm Drive and the plaza drives are deck-level streets; r28 laid some of them on the bare earth 12–23 m below.
+- The roads that really run underneath are tagged tunnels (Mangum Street and two service ways). r28 draws little or none of them.
+- The street past the arena is Centennial Olympic Park Drive in OpenStreetMap, not Andrew Young or Marietta.
+
+## Proposed treatment (increment 3)
+
+1. (b): keep each on the slab, where its paint already is. Stop drawing its r28 copy below, ground paint included (the ground under the deck needs its own map, or a mask in the shared one). Ramp it at the footprint edge to its r28 street. Traffic and figures follow through `slabAt` (increment 2).
+2. (a): leave them under the deck as tunnels. Add nothing now; if one is drawn later, draw it dark and covered.
+3. (c): draw nothing below, and no street on top.
