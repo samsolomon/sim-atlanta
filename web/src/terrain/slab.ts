@@ -106,10 +106,18 @@ export function slabTop(bounds: Bounds): THREE.BufferGeometry {
 
 /** How far under the slab, and how far over the ground, a deck's face is before it counts as covered. */
 const COVERED_M = 0.1, ELEVATED_M = 1.5;
+/** The released street's own sidewalks run up to this far outside the new street's edge; they go with it. */
+const SIDEWALK_REACH_M = 4;
+
+/** The street's height if this point is just outside it, else null. */
+function besideStreet(x: number, z: number): number | null {
+  const near = DATA.slabs.find(l => l.street && !l.ys && l.rings[0].some((p, i, r) => segDist(x, z, p, r[(i + 1) % r.length]) <= SIDEWALK_REACH_M));
+  return near?.y ?? null;
+}
 
 /** Whether the slab covers a deck at this point and height: under the slab and clear of the ground. */
 export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null): boolean {
-  const top = slabAt(x, z);
+  const top = slabAt(x, z) ?? besideStreet(x, z);
   return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
 }
 
