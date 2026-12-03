@@ -59,12 +59,11 @@
   - **#797** (Congress Center doors and roofs): open; the coordinator is putting the flat added
     roofs to Sam. Do not merge yet.
   - **CTR retaining wall** (`CoveredSpec.retaining`, `drawRetaining` in `covered-span.ts`; still
-    `85`): structure along the street's south edge either side of the flush mouth, gap at the steps.
-    It covers the torn bank with a plain concrete ledge; small stepped pieces remain by the headwall.
-    Lint unchanged except the tread floor (63,276, was 63,719); the audit's downtown `streets` layer
-    rose 1,926 to 3,676. All 1,750 are ground standing over the wall's coping (13% of its samples;
-    the audit does not sample vertical faces; with and without the wall at `1742c1763`): a defect in
-    the wall to fix if Sam keeps it (set the coping level from the highest ground under its band).
+    `86`): structure along the street's south edge either side of the flush mouth, gap at the steps.
+    `f83a0cd02` adds it; `dc19ca79b` and `1a067aaf0` raise the coping over the ground under it
+    (revert all three together to drop it). Audit with the coping raised equals no wall (downtown
+    ground 4,751, `streets` 1,926). It is 3 m wide in front and behind and runs over the garage roof's
+    edge; a narrower, building-aware variant never applied. Waiting on Sam: keep or drop.
   - **Still rough with the plaza on:** stepped facets at the stadium's south-east corner; ledges at
     the NS north portal; the lumpy bank south of the arena (decks along that edge stop the wall
     yields; grading its footway made it drape down the bank).
