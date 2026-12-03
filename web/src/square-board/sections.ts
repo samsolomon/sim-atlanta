@@ -73,7 +73,9 @@ export const isSouthRow = (id: string): id is SouthRow => Object.hasOwn(southRow
 export type Section = Direction | MidtownRow | SouthRow;
 export type Board = Patch | MidtownRow | SouthRow | 'downtown' | 'king' | 'auburn';
 export type Area = ReturnType<typeof createDowntownTerrain>;
-export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?: (x:number,z:number)=>number|null; northTread?: (x:number,z:number)=>number|null; northMount?: NorthRowMount };
+export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?: (x:number,z:number)=>number|null; northTread?: (x:number,z:number)=>number|null; northMount?: NorthRowMount;
+  /** The height of one of this area's transport runs' drawn tread at (x, z), or null off it. */
+  deckAt?: (x:number,z:number,run:TransportRun)=>number|null };
 export const bounds: Record<Board, GroundManifest['bounds']> = {
   downtown: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 },
   king: eastBounds, auburn: northBounds,
@@ -371,7 +373,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           ? (x,z,road) => ramp.roadHeight(x,z,road.pts) ?? stockRoadHeight(x,z,road) : stockRoadHeight;
         yield 'piers and road heights';
         added.set(id, {
-          ...area, northTread, orbitGround: ramp?.originalHeight,
+          ...area, northTread, orbitGround: ramp?.originalHeight, deckAt: deckHeight,
           setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); },
           connectorBoard: { city, roadHeight: id !== 'midtown-south' ? roadHeight : (x, z, road) => {
             if (road.name === northAvenue.roadName) {

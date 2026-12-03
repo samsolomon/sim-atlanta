@@ -8,12 +8,16 @@ import { roadWidth, type TerrainCity } from './transport-data';
  * surface. No lane line, centreline or dash of either road runs through it: the box is painted
  * as plain pavement after every line, and only tagged crossings are drawn on top.
  *
- * The rule is general; this part switches it on at F2's junction only. The City-wide pass is sized
+ * The rule is general; it is switched on at the listed junctions only. The City-wide pass is sized
  * in docs/intersections-sizing.md and turns it on for every street junction.
  */
 export const JUNCTIONS: P2[] = [
   // F2: Andrew Young International Boulevard crosses the at-grade Connector ramp to Freedom Parkway.
   [1171.5, -714.2],
+  // Row 1 (south of I-20): at-grade ramps ending on a street, whose Connector paint ran across it.
+  [1134.5, 1126.4], // Hill Street Southeast, north of its bridge
+  [1135.2, 1233.5], // Hill Street Southeast at Glenwood Avenue
+  [353.6, 1199], // Capitol Avenue at Pollard Boulevard
   // South band, today's board: the ramp (949953909) ending on Hill Street Southeast, north of the seam.
   [1134.98, 1088.49],
 ];

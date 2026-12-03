@@ -196,6 +196,7 @@ import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
+import { boardsFromSections } from './stream/boards';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -416,6 +417,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const data = await m.loadPlaceholder(DATA, options.signal);
     return data && { m, data };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
+  // Under ?stream=1 the south rows' white comes in a file of its own, fetched beside the board's and
+  // never waited for with it; without it a row just stays mounted.
+  const southPlaceholder = mosaic && streamSouth
+    ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
+    : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
   // loaded area's generic buildings and houses as its white masses beyond the far switch, and never
@@ -1519,8 +1525,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // over budget; today's 12 areas are pinned.
   const streamMode = query.get('stream');
   const stream = mosaic && square && (streamMode === '1' || streamMode === 'eager') ? new StreamCity({
-    boards: [...Object.entries(square.boardBounds)].filter(([id]) => id === 'downtown' || mosaic.loads(id))
-      .map(([id, bounds]) => { const white = id === 'r16' || square.isSouthRow(id); return { id, bounds, floor: white ? 'white' as const : 'far' as const, pinned: !white }; }),
+    // The board manifest (city/stream/boards.ts). Far-floor boards stay pinned until 1a frees detail.
+    boards: boardsFromSections().filter(b => b.pinned || mosaic.loads(b.id))
+      .map(b => ({ id: b.id, bounds: b.bounds, floor: b.floor, pinned: b.pinned || b.floor === 'far' })),
     mounted: () => mosaic.areas as ReadonlyMap<string, { group: THREE.Object3D }>,
     camera,
     fogFar: () => (scene.fog as THREE.Fog).far,
@@ -1531,10 +1538,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return r.maxX >= t.x - h && r.minX <= t.x + h && r.maxZ >= t.z - h && r.minZ <= t.z + h;
     },
     needed: id => mosaic.holds(id as never),
-    // Wanted: R16's loading rule (looking north within 5 km), or the orbit target stands on it.
+    // Wanted: R16's loading rule (looking north within 5 km), a south row's (the target within its
+    // reach), or the orbit target stands on it.
     wanted: id => {
       const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
       if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
+      if (mosaic.reaches(id as never, t.x, t.z)) return true;
       return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
@@ -1546,7 +1555,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const area = mosaic?.patches.get(id as never);
     if (!mosaic || !area) return;
     // Never a blank square: without this board's white (file missing or old), it stays mounted.
-    if (!placeholder || ![...placeholder.ids].includes(id)) return;
+    if (!placeholder || ![...placeholder.ids].includes(id) || perfOverrides.streamHold) return;
     const go = () => {
       if (mosaic.patches.get(id as never) !== area) return;
       // Called off: the rules no longer permit it from the camera now (it came closer, or the board
@@ -2953,6 +2962,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
     placeholderSettled();
+    void southPlaceholder.then(rows => {
+      if (!rows || options.signal?.aborted || cityDisposed) return;
+      for (const d of rows) {
+        const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
+        if (freezeOn) freezeStatic(mesh);
+        // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
+        if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
+      }
+    });
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);

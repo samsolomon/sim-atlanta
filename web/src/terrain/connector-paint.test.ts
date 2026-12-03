@@ -1,8 +1,8 @@
-import { ribbons, stripePoint } from './connector-corridor';
+import { gores, ribbons, stripePoint } from './connector-corridor';
 import { expect, it } from 'vitest';
 import type { P2 } from '../vignette/geom';
 import { connectorLanes, connectorPoint } from './connector-lanes';
-import { inConnectorLanes, paintConnector } from './connector-paint';
+import { inConnectorLanes, paintConnector, paintedGores } from './connector-paint';
 
 const city = { name: 'downtown', roads: [], buildings: [], rail: [],
   bounds: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 } };
@@ -97,4 +97,26 @@ it('draws a merge or diverge edge once: dashed by its owner, not by the other br
       expect(dashed.some(s => s.points.some(q => q[0] === p[0] && q[1] === p[1]))).toBe(true);
     }
   }
+});
+
+it('paints row 1 south of I-20 as Connector pavement, with every gore on the board', () => {
+  const { ctx, strokes } = recording();
+  paintConnector(ctx, { ...city, name: 'summerhill-north', bounds: { minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500 } } as typeof city, .5);
+  const painted = paintedGores.get('summerhill-north')!;
+  // Each painted gore has its chevron bars: solid 24 m strokes (clipped to the wedge) along it.
+  const bars = strokes.filter(s => !s.dash.length && s.points.length === 2 &&
+    Math.abs(Math.hypot(s.points[1][0] - s.points[0][0], s.points[1][1] - s.points[0][1]) - 24) < 1e-6)
+    .map(s => [(s.points[0][0] + s.points[1][0]) / 2, (s.points[0][1] + s.points[1][1]) / 2]);
+  expect(painted.size).toBeGreaterThanOrEqual(12);
+  for (const g of gores.filter(g => painted.has(g.joint))) {
+    const a = g.ring[0], b = g.ring[g.ring.length / 2 - 1];
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], reach = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 8;
+    expect(bars.some(p => Math.hypot(p[0] - mid[0], p[1] - mid[1]) <= reach), g.joint).toBe(true);
+  }
+  const unpainted = gores.filter(g => {
+    const [x, z] = g.joint.split(',').map(Number);
+    return x >= -1000 && x < 1800 && z >= 1100 && z < 1500 && !painted.has(g.joint);
+  }).map(g => g.joint);
+  // These two wedges open east of the row's edge (x 1893 to 1974): there is no pavement to paint yet.
+  expect(unpainted.sort()).toEqual(['1770.24,1154.96', '1772.9,1184.27']);
 });

@@ -4879,6 +4879,21 @@ track. The switch now covers all of them.
 
 ![Release 27 with the lost deck off, against the live site](log/undercroft/49-r27-off-plaza-gwcc.jpg)
 
+### 2026-12-01 · The gores were one name away
+
+Row 1's freeway had no gores, and the lint counted twelve missing. The geometry was all there:
+every one of the row's fourteen merges and diverges already had a computed wedge. The row was
+simply missing from the list of boards that get Connector paint, so I-20 south of z 1100 drew with
+the generic road painter: thin two-lane stripes, no shoulders, no median, and a different look from
+the board next door, which a seam blend had been smoothing over. Adding `summerhill-north` to the
+list painted twelve gores; the other two open east of the row's edge.
+
+Turning it on also ran ramp edge lines across the streets the ramps end on. Junction boxes, built
+for one junction on the Connector, cover the three row 1 ramps that cross a street. The first test
+passed with no chevrons drawn at all, which review caught.
+
+![Row 1's I-20 at one diverge, before and after](log/ui/road-kit/i20-row1/gores/sheet-gores-150-day-2.jpg)
+
 ### 2026-12-01 — The doors go back on the pavement
 
 The lidar surface the plaza is raised from had read the Congress Center's own entrance canopies as
@@ -4953,4 +4968,38 @@ views. A road check that release 26 had failed passes again.
 
 Two numbers moved the wrong way: startup streets and freight, 50 to 60 ms slower, and the ground audit's
 Low tier, which printed nothing and hung on both builds.
+
+### 2026-12-02 · The strip south of I-20 can go back to white
+
+Row 1 came in a week ago as something City loaded and never let go. Giving it a way back needed
+three things: white masses for its 442 buildings, white decks for its flyovers, and a rule that
+stops the driver unloading a row it would reload from the same view.
+
+The masses went in a file of their own, 12.5 KB, fetched only with `?stream=1`. The board's own
+file comes out byte for byte as before, which is the easiest way to know the default board is
+untouched. The decks were the surprise. Their heights come from the row's built decks, sampled
+every 10 m, and they have to meet the south band's decks at z 1100 within 10 cm or the file goes
+without them. They met within 6 cm. The review caught two ways the white could still be wrong
+where the real thing was right: a ramp crossing the seam at 26 degrees ends in a square cap that
+overlaps the neighbour's deck on one side and leaves a wedge on the other, so white deck ends are
+now cut flush with the edge; and the same bends opened gaps between segments, so segments mitre.
+
+The loop was the quiet one. The driver wanted a row only when the camera target stood on it, and
+the loader loaded it within 300 m. A target 200 m north of the seam, from 6 km out, would have
+loaded the row, unloaded it, and loaded it again for as long as someone looked.
+
+![Row 1 white, loaded, and white again, at one camera](log/streaming/4-row1-white-visit.jpg)
+
+## 2026-12-03: Release 28, a release that measured flat
+
+Release 28 went live overnight with the raised plaza still off. Against release 27, at a 6x-throttled
+CPU, ready moved by less than half a percent in every view and the north and south build work by 3 ms
+in 4,853, so the interesting part was checking that the changes were there at all. The first cameras at
+Hill Street showed no difference, because the junction box sits just out of their view; four cameras
+aimed at it showed the ramp's painted lines now stopping at the street. On the phone, every opener
+stayed within about 1.5 fps of release 27, and Centennial at night, re-run four times, read 30.2 fps
+against 28.4.
+
+One audit row looked new and was not: a downtown mesh read 9, then 652, then 217 points below ground
+in three runs, in three different places, which is what moving traffic looks like to a ground audit.
 
