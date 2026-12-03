@@ -5051,6 +5051,14 @@ A second set of dot rows was the released road bridge under the new street: its 
 
 ![The released city beside the slab, by day](log/undercroft/slab1-day.jpg)
 
+### 2026-12-03 · Streaming passes the phone, and a stall that was never its own
+
+Streaming is ready to be on by default. On the A16, with one tab open, five alternating runs of the row 1 visit gave a worst return-leg task of 210 to 576 ms with streaming and 230 to 673 ms without it. The runs over 450 ms each held one major garbage collection of 105 to 157 ms, in both arms; what fills the rest is still open.
+
+What surprised us: an earlier comparison had been taken with 554 tabs open in the phone's browser. The lesson: count the tabs before reading a phone number, and alternate the two arms.
+
+![Row 1 seam sites under the flip](log/streaming/3-flip-row1-sites.jpg)
+
 ### 2026-12-03 · Putting the city on its new floor
 
 The deck changed where the floor is, and everything that asks "how high is the ground here?" had to hear about it: figures, street lamps, buses, car heights and the camera's aim. One lookup answers for all of them, the deck's top over its footprint and the old ground elsewhere; tunnels and ways already higher keep their height. With the flag on, the ground audit's count of vehicle samples below the surface fell from 5,951 to 57. The one nobody had listed was the camera: it aimed at the old ground 20 m down, so a close orbit over the plaza ended up with its nose against the paving.

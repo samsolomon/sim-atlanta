@@ -269,6 +269,7 @@
     "_doc": "The growth check's pair: the same route as low-r16-visit without streaming, so R16 stays mounted. Records the memory R16 holds; it has no ceilings of its own.",
     "tier": "low",
     "viewport": "a16",
+    "query": "&stream=0",
     "motion": "route:r16visit",
     "areas": 13,
     "r16InSample": true,

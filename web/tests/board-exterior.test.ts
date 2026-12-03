@@ -15,10 +15,11 @@ const placeholderStaged = existsSync('public/data/scene/placeholder/board.bin.gz
 // Use an isolated localhost origin so Web Crypto can verify the real row assets.
 // The second case withholds the northmost row: canopy must stop at the mounted edge, not the finished one.
 it.skipIf(!chrome || !staged).each([
-  { name: 'all thirteen areas', withhold: undefined, north: -6500, ready: "label === 'Frame the full board'", white: [] as string[] },
+  { name: 'all thirteen areas', withhold: undefined, north: -6500, ready: "label === 'Frame the full board'", white: ['summerhill-north'] },
   // The placeholder keeps the rows that could not mount white (a failed row and the one beyond it).
+  // Streaming's south row stays white in both: the full board view does not load it.
   { name: 'brookwood-station withheld', withhold: '/square-board/brookwood-station/', north: -4900,
-    ready: "label?.includes('(11/13 areas loaded)')", white: ['brookwood-station', 'r16'] },
+    ready: "label?.includes('(11/13 areas loaded)')", white: ['brookwood-station', 'r16', 'summerhill-north'] },
 ])('keeps City scenery and shadows inside the plinth in the morning render with $name', async ({ withhold, north, ready, white }) => {
   const dir = mkdtempSync(join(tmpdir(), 'city-exterior-'));
   let report: (value: string) => void;
@@ -75,7 +76,7 @@ it.skipIf(!chrome || !staged).each([
     timer = setTimeout(() => report('Timed out waiting for the mounted City render'), 80000);
     const message = await result;
     expect(message, message).toMatch(/"outside":0\b/);
-    // With the placeholder staged (pnpm data:bake), the rows that could not mount must be white;
+    // With the placeholder staged (pnpm data:bake), the rows not mounted must be white;
     // without it (older data) City has none, and the probe reports null.
     const shown = (JSON.parse(message) as { white: string[] | null }).white;
     if (placeholderStaged) expect(shown?.sort()).toEqual(white);
