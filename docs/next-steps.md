@@ -74,6 +74,13 @@ The biggest phone problem left is about 10 s of frozen page before ready (iPhone
 - **The fix:** step the near build and run it a share of each frame, keeping the mid form until it is ready.
 - **Streaming's gate until then:** its own per-frame work stays under 100 ms on the phone, and never shares a long task with a house build.
 
+### 3c. The phone: a return-leg stall with a major GC in it (low priority)
+On the A16, `route:row1visit` has a task of about 500-670 ms on the way back, with streaming on or off.
+- **Measured (2026-12-03, flip build 9fbad0ef, one tab, five alternating pairs):** each task over 450 ms contains one major GC. Streaming on: 576 ms (GC 119), 485 (105). `stream=0`: 670 (157), 673 (133).
+- **Open:** what the other ~400 ms is. A 6x trace on the Studio showed no difference between the arms.
+- **Files:** on the Air, `~/Developer/sim-atlanta-releases/gc-trace/`.
+- **Not blocking** release 29 or streaming.
+
 ### 4. The Connector: road kit (`docs/road-kit.md`)
 Draft #710 is part 1 (overlaps, merge and diverge with one surface owner). Its next step is in `docs/handoffs/studio-connector-repairs.md`. Then:
 - part 2, parapets, at 0 net draw calls (High night is at 629/630);

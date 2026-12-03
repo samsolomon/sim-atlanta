@@ -110,9 +110,13 @@ narrow the 8 m ground fade if it smears the painted lanes.
   streaming on or off at 6x.
 - **Flip branch Codex round 1 (131974bd):** the perf gate could count a remounted row twice (fixed);
   open, plausible: watch the z 1100 seam during row 1's dissolve at night on `route:dollystream`.
-- **Owed:** the third A16 run (`dollystream`, `row1visit` default and `stream=0`, 3 passes), #814's
-  merge go, then the coordinator's go for the flip. A `dollystream` pass whose `mounts` lack
-  `summerhill-north` is invalid.
+- **#814 merged** (`fce15737`). **Third A16 run (9fbad0ef, 2026-12-03): the flip passes the gate.**
+  `dollystream` mounted `summerhill-north` 3 of 3. Five alternating `row1visit` pairs with one tab,
+  return-window worst task: streaming 576, 210, 485, 212, 247 ms; `stream=0` 670, 673, 230, 374,
+  363 ms. The stalls over 450 ms are in both arms (`docs/next-steps.md` 3c).
+- **Now:** rebased onto `fce15737` (tree identical to 9fbad0ef). Coordinator's conditions for the go:
+  full CI green, `?stream=0` kept, send the head; the coordinator checks the merged tree.
+- **After the merge, watch:** the z 1100 seam while row 1 dissolves at night on `route:dollystream`.
 
 ## Then increment 1a (estimates sent to the coordinator)
 
