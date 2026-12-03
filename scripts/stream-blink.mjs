@@ -11,8 +11,10 @@
  * two after streaming becomes the default), visits every view in each, and counts the
  * pixels that differ by more than THRESHOLD on any channel, leaving out row 1's footprint as the
  * camera sees it. Off against off is the noise floor (film grain, anything that moves); a view is
- * flagged when stream-on exceeds it by more than --flag percent of the frame. Writes report.json,
- * the frames, and a diff picture for each flagged view. Exits 1 if any view is flagged.
+ * flagged when stream-on exceeds it by more than --flag percent of the frame. A noise floor over
+ * NOISY is a bad capture (a half-built frame), not noise: stream-off is captured again, and a view
+ * still that noisy is flagged as unstable. Writes report.json, the frames, and a diff picture for each
+ * flagged view. Exits 1 if any view is flagged.
  *
  * --no-mask is the check's own check: row 1 is then compared too, so views that show it must be flagged.
  */
@@ -29,6 +31,8 @@ const times = opt('--times', '14:00,22:00').split(',');
 const flag = Number(opt('--flag', 0.05));
 const unmasked = args.includes('--no-mask');
 const THRESHOLD = 32;
+/** Percent: stream-off against itself above this is a bad capture. */
+const NOISY = 0.5;
 const SIZE = [1280, 800];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -169,16 +173,26 @@ for (const tier of tiers) for (const time of times) {
   const again = await capture(tier, time, false, 'off2');
   const on = await capture(tier, time, true, 'on');
   await session('about:blank', async ({ ev }) => {
+    const maskOf = id => unmasked ? [] : on[id].mask;
+    const noiseOf = async (id, other) => compare(ev, off[id].file, other[id].file, maskOf(id), false);
+    const noises = new Map();
+    for (const id of views) noises.set(id, await noiseOf(id, again));
+    // A bad off capture: take it again.
+    if (views.some(id => noises.get(id).percent > NOISY)) {
+      console.log(`  ${tier} ${time}: stream-off differs from itself; capturing it again`);
+      const third = await capture(tier, time, false, 'off3');
+      for (const id of views) if (noises.get(id).percent > NOISY) noises.set(id, await noiseOf(id, third));
+    }
     for (const id of views) {
       // The same mask for both comparisons: the row as the streaming frame sees it.
-      const mask = unmasked ? [] : on[id].mask;
-      const noise = await compare(ev, off[id].file, again[id].file, mask, false);
-      const stream = await compare(ev, off[id].file, on[id].file, mask, true);
-      const flagged = stream.percent - noise.percent > flag;
+      const noise = noises.get(id);
+      const stream = await compare(ev, off[id].file, on[id].file, maskOf(id), true);
+      const unstable = noise.percent > NOISY;
+      const flagged = unstable || stream.percent - noise.percent > flag;
       if (flagged) writeFileSync(join(out, `${id}-${tier}-${time.replace(':', '')}-diff.png`), Buffer.from(stream.png, 'base64'));
-      const row = { view: id, tier, time, noisePercent: +noise.percent.toFixed(3), streamPercent: +stream.percent.toFixed(3), maskedPercent: +stream.maskedPercent.toFixed(1), flagged };
+      const row = { view: id, tier, time, noisePercent: +noise.percent.toFixed(3), streamPercent: +stream.percent.toFixed(3), maskedPercent: +stream.maskedPercent.toFixed(1), unstable, flagged };
       report.push(row);
-      console.log(`  ${id.padEnd(11)} noise ${row.noisePercent}%  stream ${row.streamPercent}%  masked ${row.maskedPercent}%${flagged ? '  FLAGGED' : ''}`);
+      console.log(`  ${id.padEnd(11)} noise ${row.noisePercent}%  stream ${row.streamPercent}%  masked ${row.maskedPercent}%${unstable ? '  UNSTABLE' : flagged ? '  FLAGGED' : ''}`);
     }
   });
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1) + '\n');
