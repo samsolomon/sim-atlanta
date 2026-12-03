@@ -419,7 +419,7 @@ export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], numbe
  * ways there as bridges over the open cut; once the ground is the street's own level they are
  * ground, drawn on it. Only a stretch on raised nodes within GRADE_RADIUS_M of GRADE_AT goes down;
  * the part over the open cut stays a deck. */
-const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 45, GRADE_MIN_M = 3;
+const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 100, GRADE_MIN_M = 3;
 
 /**
  * Split the walkway, service and street (Centennial Olympic Park Dr) decks at the CTR junction where they run on raised ground: the

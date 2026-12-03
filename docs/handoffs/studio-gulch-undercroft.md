@@ -36,6 +36,13 @@
     precinct. South of it (MLK viaduct, rail yard, footbridges, courthouse, Gulch garage) the ground
     is bare and the streets stand on piers, as on the live site. The boundary replaces the three
     patch boxes. The walkway beside the COP junction has a height floor (`deckFloor`).
+  - **CTR junction (2026-12-02, branch `samsolomon/undercroft-precinct`):** COP Dr, footways and
+    service ways within 100 m of (-284,-345) are ground where they stand on raised nodes
+    (`walksToGrade`); `flushMouthYields` holds the street level behind the flush mouth; its
+    headwall tops out at the street. Caps near the junction were deleted and rebuilt (loop
+    `lost_deck.py fixture` and the caps test until it passes). Stills `docs/log/undercroft/70`-`73`
+    (SE cams need tilt 10-20 to clear the garage). Left: ground shards east of the headwall and a
+    dark triangle on its west bank; then items 3-5. Lint and the audit not yet re-run.
   - **To turn the plaza on (release 28):** all of these, in order. (1) #797 merged and Sam has seen
     the frontage. (2) The boundary branch finished: the CTR portal (the street and footways over it at
     grade, headwall flush, CSX cut walls to the track; Sam's request), the grass wedge at the
