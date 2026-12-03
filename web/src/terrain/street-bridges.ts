@@ -218,6 +218,11 @@ export function rampMouthCuts(city: TerrainCity): Map<TransportRun, MouthCut[]> 
 
 // The upper surface continues landward from the surveyed abutment. Use the
 // connected street direction even when the deck crosses the bank obliquely.
+/** How far back from the deck's first row a street approach samples its ground paint at that row.
+ * The painted fill stops exactly on the row, so sampling there blends in the grass behind it: a line
+ * across the road. Over one ground texel on both tiers. */
+export const PAINT_INSET_M = 1.5;
+
 export function streetPortals(city: TerrainCity) {
   return mountedDecks(city).flatMap(({ deck }) => deck.approaches.map((approach, i) => {
     const row = i === 0 ? deck.rows[0] : deck.rows.at(-1)!;
@@ -226,8 +231,9 @@ export function streetPortals(city: TerrainCity) {
     const slope = ((row[2]+row[5])-(inner[2]+inner[5]))/(2*run);
     const [a, b] = approach.centre;
     const len = distance(a, b);
+    // The ground painter's approach fill ends on this row: sample the paint from just inside it.
     return { slope, edge: [row.slice(0, 3), row.slice(3, 6)], curbs: [row[6], row[8]],
-      direction: [(b[0]-a[0])/len, (b[1]-a[1])/len] };
+      direction: [(b[0]-a[0])/len, (b[1]-a[1])/len], paintInsetM: PAINT_INSET_M };
   }));
 }
 
@@ -403,12 +409,6 @@ export function drawStreetBridges(
 // The visible bridge ends can be oblique by more than a sidewalk width. Bring
 // each curb back to its own mapped ground path and the asphalt back to the
 // width of the adjoining City street. The ground painter adds crosswalks last.
-/** Approach ends whose paint also runs this far under the deck. A paint edge exactly on the deck's
- * first row blends with the grass behind it, which showed as a line across the road (road kit,
- * row 1's Hill Street and Capitol Avenue starts). 2 m is over one texel on both tiers. */
-const UNDERLAP_ENDS = [['Hill Street Southeast', 0], ['Capitol Avenue Southeast', 1]] as const;
-export const UNDERLAP_M = 2;
-
 export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city: TerrainCity) {
   function path(points: number[][]) {
     ctx.beginPath();
@@ -425,27 +425,9 @@ export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city:
         path(walk);
         ctx.fill();
       }
-      const underlap = UNDERLAP_ENDS.some(([name, e]) => name === deck.name && e === end);
-      // From just inside the approach (no hairline between the two fills) to under the deck.
-      const [near, away] = approach.centre;
-      const len = distance(near, away), dx = (near[0] - away[0]) / len, dz = (near[1] - away[1]) / len;
-      const shift = ([x, z]: number[], m: number) => [x + dx * m, z + dz * m];
-      const under = (a: number[], b: number[]) => [shift(a, -0.5), shift(b, -0.5), shift(b, UNDERLAP_M), shift(a, UNDERLAP_M)];
-      if (underlap) {
-        ctx.fillStyle = PAL.asphalt;
-        path(under(approach.pavement[0], approach.pavement[1]));
-        ctx.fill();
-        ctx.fillStyle = PAL.sidewalk;
-        // At these ends the first two footway pieces are one per side, starting on the row. Not
-        // true of every deck: check before adding an end.
-        for (const walk of approach.walks.slice(0, 2)) {
-          path(under(walk[0], walk[1]));
-          ctx.fill();
-        }
-      }
       ctx.strokeStyle = PAL.lineYellow;
       ctx.lineWidth = 0.24;
-      path(underlap ? [shift(near, UNDERLAP_M), ...approach.centre] : approach.centre);
+      path(approach.centre);
       ctx.stroke();
       // The deck's lanes narrow onto the street: each line runs on into the approach as it tapers,
       // the outer ones ending first.
