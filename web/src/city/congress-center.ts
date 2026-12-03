@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import type { GroundGrid } from '../terrain/grid';
+import { slabMock } from './slab-mock';
 
 const CAMPUS_ID = '46ba7ea2-3735-47a8-b77d-997b486ea866';
 // The imported footprint includes the A/B rail crossing and two open service courts.
@@ -60,6 +61,9 @@ function volume(b: Builder, triangles: P2[][], [west, east, north, south]: Rect,
 
 // A and B share an elevated southern lobby across the railway. Both public entrances
 // have a sloped glazed face and a projecting white truss, sized from the venue's photos.
+// MOCK ONLY: with the slab, the doors and the low roofs beside them stand on its top (from #797).
+const SOUTH_ROOFS: readonly [Rect, number][] = [[[-751, -650, -562, -498], 2], [[-661, -650, -498, -482], -1.8], [[-590, -543, -562, -482], 3], [[-463, -440, -562, -494], 1]];
+
 function entrance(b: Builder, x: number, z: number, width: number, floor: number, top: number, bays: number, foundation: number) {
   const left = x - width / 2, right = x + width / 2;
   b.quad([left, floor, z], [right, floor, z], [right, top, z - 3], [left, top, z - 3], glass);
@@ -166,8 +170,13 @@ export function createCongressCenter(buildings: VBuilding[], grid: GroundGrid) {
   region([-445, -392, -549, -483], 21, 30, '#bdbcb1', sand);
   octagon(b, -418, -518, 45, 58, 9, 30, 38);
   region([-554, -458, -560, -537], 21, 33, '#aaa9a0', sand);
-  entrance(b, -503, -534, 80, 23, 33, 8, bottom);
-  entrance(b, -689, -501, 45, 18, 30, 6, bottom);
+  const zero = datum - grid.manifest.vertical.sceneZeroNavd88M;
+  const forecourt = slabMock.on ? -2.4 - zero : null;
+  for (const [x, z, width, floor, top, bays] of [[-503, -534, 80, 23, 33, 8], [-689, -501, 45, 18, 30, 6]] as const) {
+    entrance(b, x, z, width, forecourt ?? floor, forecourt === null ? top : top + forecourt - floor, bays, bottom);
+    if (forecourt !== null) region([x - width / 2, x + width / 2, z - 30, z - 3], 21, top + forecourt - floor, '#c8c7bd', sand);
+  }
+  if (forecourt !== null) for (const [rect, y] of SOUTH_ROOFS) region(rect, 21, y - zero, '#c8c7bd', sand);
 
   // Two observed rows across C and the long axes of A/B. Recessed grilles are drawn
   // on top of raised curbs so the mechanical plant remains legible from the tracks.

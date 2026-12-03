@@ -181,6 +181,7 @@ import { createOlympia } from './olympia-building';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
+import { offSlab, onSlab, slabMesh, slabMock } from './slab-mock';
 import { mapGestures } from './map-gestures';
 import { createWhiteModel } from './white-model';
 import type { Placeholder } from './placeholder';
@@ -786,6 +787,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M;
         });
         const exhibitionSite = capitol?.buildings ?? afterCentennial;
+        if (import.meta.env.DEV && query.get('slab') === 'mock') slabMock.on = true;
         const congressCenter = createCongressCenter(exhibitionSite, ground);
         const arenaSite = congressCenter?.buildings ?? exhibitionSite;
         arena = createStateFarmArena(arenaSite, groundAt);
@@ -828,7 +830,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // The Landmark deck draws its own lot, aisles included.
         drawn = landmarkDeck ? { ...vd, roads: vd.roads.filter(r => !landmarkDeck!.ownDrive(r)),
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
-        const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
+        const city = { ...drawn, buildings: (georgeMuse?.buildings ?? afterImperialHotel).filter(b => !slabMock.on || !onSlab(b)),
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
         // Covered spans (covered-span.ts): portal recess slots.
         const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
@@ -976,6 +978,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       await build('streets and freight', () => {
         // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
         const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
+        if (slabMock.on && surface.terrainTransport) {
+          surface.terrainTransport = { ...surface.terrainTransport, roads: offSlab(surface.terrainTransport.roads, r => r.kind === 'bridge') };
+          world.group.add(slabMesh(terrain!.groundAt, surface.terrainTransport.rail, vd.roads, vd.buildings));
+        }
         const plans = coveredPlans(mouthHeight(ground, terrain!.groundAt, cut), surface.terrainTransport?.rail);
         fitRecesses(plans, vd.buildings);
         const withCovered = withCoveredRail(surface, plans);
