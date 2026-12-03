@@ -181,7 +181,7 @@ import { createOlympia } from './olympia-building';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
-import { onSlab, roadOnSlab, slab } from '../terrain/slab';
+import { onSlab, roadOnSlab, slab, slabApplies, slabAt } from '../terrain/slab';
 import { mapGestures } from './map-gestures';
 import { createWhiteModel } from './white-model';
 import type { Placeholder } from './placeholder';
@@ -1820,7 +1820,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return null;
   }
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
-  const targetY = (x: number, z: number) => patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  // The orbit aims at the deck's top where there is one, not the ground under it.
+  const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
+  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
