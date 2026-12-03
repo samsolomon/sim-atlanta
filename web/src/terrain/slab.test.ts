@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Raycaster, Vector3, type Mesh } from 'three';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabPaint, slabTop } from './slab';
+import { onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 
 const shipped = slab.on;
@@ -114,6 +114,19 @@ describe('the Gulch deck as a built slab', () => {
     paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds());
     expect(filled.length).toBe(flat.length);
     expect(filled.flat().length).toBe(flat.flatMap(l => l.rings).flat().length);
+  });
+
+  // The face over the tracks by the Omni (z -306): no floor across the trains, a wall at each side.
+  it.skipIf(!staged)('opens the face where the tracks run in, between two side walls', () => {
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const city = json('vignette.json');
+    const edges = new Mesh(slabEdges((x, z) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M, city.terrainTransport.rail), new MeshBasicMaterial());
+    // A floor band's height, looked at across the face.
+    const hits = (x: number) => new Raycaster(new Vector3(x, -6.8, -300), new Vector3(0, 0, -1), 0, 9).intersectObject(edges).length;
+    expect(hits(-566)).toBe(0);
+    expect(hits(-583)).toBeGreaterThan(0);
+    // Looking along the face under the deck, behind it: a side wall each way.
+    for (const way of [-1, 1]) expect(new Raycaster(new Vector3(-566, -6.8, -311), new Vector3(way, 0, 0), 0, 18).intersectObject(edges).length).toBeGreaterThan(0);
   });
 
   it('winds its top up, with the ground map coordinates', () => {

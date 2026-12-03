@@ -184,13 +184,16 @@ export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable
  * ones, the steps between terraces, are solid. */
 const OPEN_OVER_M = 5;
 const FASCIA_M = 1.6, FLOOR_EVERY_M = 5, FLOOR_M = 0.35, PIER_EVERY_M = 14, PIER_M = 1.2, STEP_M = 3;
+/** A portal's side walls run this far back under the deck. */
+const PORTAL_M = 12;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 /** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
 const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
 const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#d9d3c7', post: '#bdb6a7' };
 
 /** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
- * tracks in `rails` and the streets in `roads`. A ramp's foot, where it meets r28's deck, has none. */
+ * tracks in `rails` and the streets in `roads`. Where a track runs in under a deck edge the face is
+ * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
   const nearTrack = (x: number, z: number) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4.5));
@@ -203,7 +206,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
   };
   for (const level of DATA.slabs) for (const ring of level.rings) {
     const edge = level.street ? STREET_EDGE : DECK_EDGE;
-    let along = 0;
+    let along = 0, open: boolean | null = null;
     for (let i = 0; i < ring.length; i++) {
       if (level.ys && i === 1) continue; // the ramp's foot
       const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
@@ -221,10 +224,14 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const from = along;
         along += len / n;
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
-        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) continue;
-        if (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
+        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
+        const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        // A side wall where the face turns into a track's mouth, or out of it.
+        if (edge.floors && open !== null && track !== open) wall(p, [p[0] - nx * PORTAL_M, p[1] - nz * PORTAL_M], (ground(...p) ?? below) - 0.3, yp - edge.fascia, edge.face);
+        open = track;
+        if (!track && (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M)) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
         wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
-        for (let y = level.y - FLOOR_EVERY_M; edge.floors && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
+        for (let y = level.y - FLOOR_EVERY_M; edge.floors && !track && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
         if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p) && !onStreet(...p)) {
           const tx = (c[0] - a[0]) / len * edge.pier / 2, tz = (c[1] - a[1]) / len * edge.pier / 2;
           const corner = (s: number, d: number): P2 => [p[0] + tx * s - nx * d, p[1] + tz * s - nz * d];
