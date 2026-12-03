@@ -345,6 +345,7 @@
     "cpu": 6,
     "query": "&stream=1",
     "motion": "route:dollystream",
+    "areas": 13,
     "mounts": ["summerhill-north"],
     "ceiling": {
       "longestTaskMs": 500,
@@ -360,6 +361,7 @@
     "viewport": "desktop",
     "query": "&stream=1",
     "motion": "route:dollystream",
+    "areas": 13,
     "mounts": ["summerhill-north"],
     "ceiling": {
       "heapAfterGcMB": 460
