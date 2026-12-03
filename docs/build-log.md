@@ -4977,3 +4977,18 @@ loaded the row, unloaded it, and loaded it again for as long as someone looked.
 
 ![Row 1 white, loaded, and white again, at one camera](log/streaming/4-row1-white-visit.jpg)
 
+### 2026-12-03 · Streaming learns to look ahead
+
+Until now, every area City asked for built as soon as its files arrived, and several at once shared
+the frame budget. Under `?stream=1` there is now an order: the fetches still run together, but one
+area builds at a time, needed first, then nearest, then anything fetched only because the camera is
+heading there. The camera's own pan says where that is: a second ahead of the target. In a 150 m/s
+pan toward row 1, the row mounted with the camera still 270 to 325 m short of the seam.
+
+The surprise was how little the unload side needed. Measured at a 6x CPU slowdown, freeing a row
+shows up as one 88 ms task (R16: 88 and 128 ms), so spreading it over frames was not worth the code.
+Against main, in the same hour, the default boards' draw calls, programs, geometry and heap are
+the same, and the dolly to row 1 costs about the same long task with or without the order.
+
+![The pan across the z 1100 seam, High and Low](log/streaming/2-scheduler-pan.jpg)
+
