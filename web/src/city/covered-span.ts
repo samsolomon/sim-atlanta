@@ -460,15 +460,20 @@ function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => nu
  * ground grid steps down within that band. The street's level is read STREET_BACK_M behind. */
 const RETAIN_OUT_M = 3, RETAIN_BACK_M = 3, STREET_BACK_M = 5, RETAIN_STEP_M = 2;
 
-function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: number) => number | null, foot: number) {
-  const stations: { x: number; z: number; nx: number; nz: number; top: number }[] = [];
+function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: number) => number | null, foot: number,
+  covers: (x: number, z: number) => boolean) {
+  const stations: { x: number; z: number; nx: number; nz: number; top: number; out: number }[] = [];
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az);
     // Out of the street: to the right of the walk.
     const nx = -(bz - az) / len, nz = (bx - ax) / len, n = Math.max(1, Math.ceil(len / RETAIN_STEP_M));
     for (let k = i === 1 ? 0 : 1; k <= n; k++) {
       const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
-      stations.push({ x, z, nx, nz, top: terrain(x - nx * STREET_BACK_M, z - nz * STREET_BACK_M) ?? NaN });
+      // Out as far as a building allows (it ran over the garage roof); where one stands on the line
+      // itself, the building is the wall.
+      let out = 0;
+      while (out <= RETAIN_OUT_M && !covers(x + nx * out, z + nz * out)) out += 0.25;
+      stations.push({ x, z, nx, nz, top: terrain(x - nx * STREET_BACK_M, z - nz * STREET_BACK_M) ?? NaN, out: Math.min(RETAIN_OUT_M, out - 0.25) });
     }
   }
   // One calm coping line: the street's level, averaged along the wall, and never under the ground
@@ -477,7 +482,7 @@ function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: 
   const under = (i: number) => {
     const q = stations[i];
     let high = -Infinity;
-    for (let along = -RETAIN_STEP_M; along <= RETAIN_STEP_M; along += 0.5) for (let out = -RETAIN_BACK_M; out <= RETAIN_OUT_M; out += 0.5) {
+    for (let along = -RETAIN_STEP_M; along <= RETAIN_STEP_M; along += 0.5) for (let out = -RETAIN_BACK_M; out <= Math.max(0, q.out); out += 0.5) {
       const y = terrain(q.x - q.nz * along + q.nx * out, q.z + q.nx * along + q.nz * out);
       if (y !== null) high = Math.max(high, y);
     }
@@ -489,15 +494,16 @@ function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: 
   });
   const at = (i: number, out: number, y: number) => [stations[i].x + stations[i].nx * out, y, stations[i].z + stations[i].nz * out];
   const wall = (p: number[], q: number[], r: number[], t: number[]) => { b.quad(p, q, r, t, WALL); b.quad(p, t, r, q, WALL); };
+  const drawn = (i: number) => i >= 0 && i < stations.length && Number.isFinite(level[i]) && stations[i].out >= 0;
   for (let i = 1; i < stations.length; i++) {
-    const a = level[i - 1], c = level[i];
-    if (!Number.isFinite(a) || !Number.isFinite(c)) continue;
-    wall(at(i - 1, RETAIN_OUT_M, foot), at(i, RETAIN_OUT_M, foot), at(i, RETAIN_OUT_M, c), at(i - 1, RETAIN_OUT_M, a));
-    facing(b, 1, at(i - 1, -RETAIN_BACK_M, a), at(i, -RETAIN_BACK_M, c), at(i, RETAIN_OUT_M, c), at(i - 1, RETAIN_OUT_M, a), FACE);
+    if (!drawn(i - 1) || !drawn(i)) continue;
+    const a = level[i - 1], c = level[i], p = stations[i - 1].out, q = stations[i].out;
+    wall(at(i - 1, p, foot), at(i, q, foot), at(i, q, c), at(i - 1, p, a));
+    facing(b, 1, at(i - 1, -RETAIN_BACK_M, a), at(i, -RETAIN_BACK_M, c), at(i, q, c), at(i - 1, p, a), FACE);
   }
-  // Closed ends.
-  for (const i of [0, stations.length - 1]) if (Number.isFinite(level[i]))
-    wall(at(i, -RETAIN_BACK_M, foot), at(i, RETAIN_OUT_M, foot), at(i, RETAIN_OUT_M, level[i]), at(i, -RETAIN_BACK_M, level[i]));
+  // Closed ends, at the line's ends and where a building takes over.
+  for (let i = 0; i < stations.length; i++) if (drawn(i) && (!drawn(i - 1) || !drawn(i + 1)))
+    wall(at(i, -RETAIN_BACK_M, foot), at(i, stations[i].out, foot), at(i, stations[i].out, level[i]), at(i, -RETAIN_BACK_M, level[i]));
 }
 
 /**
@@ -513,7 +519,7 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
   for (const plan of plans) {
     for (const p of plan.portals) { drawPortal(b, p, terrain, p.flush ? FLUSH_WING_M : plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
     const flushBeds = plan.portals.filter(p => p.flush).map(p => p.bed);
-    if (flushBeds.length) for (const line of plan.spec.retaining ?? []) drawRetaining(b, line, terrain, Math.min(...flushBeds) - 1);
+    if (flushBeds.length) for (const line of plan.spec.retaining ?? []) drawRetaining(b, line, terrain, Math.min(...flushBeds) - 1, covers);
     const axis = plan.axis, len = axis.length, half = plan.half + HEADWALL_M;
     const deck = (s: number) => soffitAt(plan, s) + DECK_M;
     // The lid is needed wherever nothing drawn already covers the track: no building over it and
