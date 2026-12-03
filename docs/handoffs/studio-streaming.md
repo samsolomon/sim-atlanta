@@ -116,6 +116,9 @@ narrow the 8 m ground fade if it smears the painted lanes.
   363 ms. The stalls over 450 ms are in both arms (`docs/next-steps.md` 3c).
 - **Now:** rebased onto `fce15737` (tree identical to 9fbad0ef). Coordinator's conditions for the go:
   full CI green, `?stream=0` kept, send the head; the coordinator checks the merged tree.
+- **Codex round 2 (675318ef):** the gate let R16 fill in for a missing area, and
+  `board-exterior.test.ts` did not expect row 1's white in the full board view. Both fixed; the
+  fixes are unreviewed.
 - **After the merge, watch:** the z 1100 seam while row 1 dissolves at night on `route:dollystream`.
 
 ## Then increment 1a (estimates sent to the coordinator)

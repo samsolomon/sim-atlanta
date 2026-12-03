@@ -69,8 +69,9 @@ try {
     // A partial board comes in under every ceiling, so it must fail rather than pass quietly.
     // An entry whose route mounts R16 needs all 13, with R16 built inside the sample.
     const areas = b.areas ?? 12;
-    // A route's own row that streaming mounted and took back counts too, once.
-    const have = new Set([...s.areaIds, ...(b.mounts ?? []).filter(id => s.unmounts?.includes(id))]).size;
+    // A route's own row counts once, even if streaming took it back before the end (that it did
+    // mount is checked below). R16 may not fill in for a missing area on such a route.
+    const have = b.mounts ? new Set([...s.areaIds.filter(id => id !== 'r16'), ...b.mounts]).size : s.areaIds.length;
     if (have < areas) { console.error(`${tier}: only ${have} of ${areas} areas mounted; check the staged data`); failed = true; continue; }
     if (b.r16InSample && s.r16BuiltInSample !== true) { console.error(`${tier}: R16 did not finish mounting inside the sample, so its long tasks were not measured`); failed = true; continue; }
     // Streaming's growth check: R16 must mount and then unmount inside the sample, or the memory
