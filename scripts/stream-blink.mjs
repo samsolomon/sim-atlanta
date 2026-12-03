@@ -7,7 +7,8 @@
  *     [--times 14:00,22:00] [--views bofa,board] [--flag 0.05] [--no-mask]
  *
  * Needs a dev server (it moves the camera with window.__setView) and staged data. Per tier and time
- * it loads City three times (off, off again, ?stream=1), visits every view in each, and counts the
+ * it loads City three times (?stream=0, again, ?stream=1: explicit, so the check still compares the
+ * two after streaming becomes the default), visits every view in each, and counts the
  * pixels that differ by more than THRESHOLD on any channel, leaving out row 1's footprint as the
  * camera sees it. Off against off is the noise floor (film grain, anything that moves); a view is
  * flagged when stream-on exceeds it by more than --flag percent of the frame. Writes report.json,
@@ -42,7 +43,11 @@ const VIEWS = {
   'dolly-6000': [400, -200, 180, 50, 6000],
   'dolly-2000': [400, 400, 180, 55, 2000],
   'dolly-700': [400, 700, 180, 55, 700],
+  // Within row 1's load reach (300 m), so with streaming it mounts: last, as it then stays.
+  'dolly-900': [400, 900, 180, 55, 700],
 };
+/** Openers City frames farther out on a tier (opening-shots.ts `minDist`). */
+const MIN_DIST = { ansley: { low: 2400 } };
 const views = (opt('--views', null)?.split(',') ?? Object.keys(VIEWS)).map(id => {
   if (!VIEWS[id]) { console.error(`unknown view ${id}; have ${Object.keys(VIEWS).join(', ')}`); process.exit(2); }
   return id;
@@ -105,7 +110,7 @@ const maskExpr = `(() => {
 
 async function capture(tier, time, stream, tag) {
   const frames = {};
-  const url = `${base}/?view=city&q=${tier}&dev&speed=0.001&t=2026-11-20T${time}:00-05:00&open=board${stream ? '&stream=1' : ''}`;
+  const url = `${base}/?view=city&q=${tier}&dev&speed=0.001&t=2026-11-20T${time}:00-05:00&open=board&stream=${stream ? 1 : 0}`;
   await session(url, async ({ ev, send }) => {
     const t0 = Date.now();
     while (!(await ev('(window.__cityDev?.areas?.()?.size ?? 0) >= 12 && !!window.__setView'))) {
@@ -116,7 +121,8 @@ async function capture(tier, time, stream, tag) {
     await ev(`(document.head.appendChild(Object.assign(document.createElement('style'), { textContent: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' })), true)`);
     await sleep(8000);
     for (const id of views) {
-      const [x, z, bearing, tilt, dist] = VIEWS[id];
+      const [x, z, bearing, tilt, framed] = VIEWS[id];
+      const dist = Math.max(framed, MIN_DIST[id]?.[tier] ?? 0);
       await ev(`(window.__setView(${bearing}, ${tilt}, ${dist}, ${x}, ${z}), true)`);
       await sleep(9000);
       const shot = await send('Page.captureScreenshot', { format: 'png' });
