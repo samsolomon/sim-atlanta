@@ -1451,6 +1451,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   function approachMosaic(x: number, z: number, needed = false) {
     if (holdAreas) return;
     if (areasHeld && mosaic && !needed) { heldAt = { x, z }; return; }
+    if (mosaic) mosaic.prefetchPaused = areasHeld;
     mosaic?.approach(x, z, quality, eastController.signal, (added, target) => {
       // A south row's ground map joins the row north of it: shared filter footprint, and an 8 m
       // colour blend where the two contexts paint the edge differently. Undone when the row unmounts.

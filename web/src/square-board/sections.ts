@@ -257,7 +257,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   record?: (id: Board) => BakeRecorder | undefined;
   /** City loads south rows (?stream=1). Only then does the south band build its z 1100 edge as a join:
    * a join keeps full ground detail there on Low, which today's board doesn't have. */
-  southRows?: boolean }) {
+  southRows?: boolean;
+  /** Awaited between the fetch and the build: the streaming scheduler starts one build at a time. */
+  turn?: () => Promise<unknown> }) {
   const square = direction === 'north' || direction === 'south';
   if (!square && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
   const ids: (Patch | MidtownRow | SouthRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
@@ -269,6 +271,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
     Promise.resolve().then(() => loadPlaces((options?.dataRoot ?? '/data') + '/ga/neighborhoods.json')).catch(() => undefined),
   ]);
   signal.throwIfAborted();
+  if (options?.turn) { await options.turn(); signal.throwIfAborted(); }
   // ?worker=1: every patch's ground surface is built in a Worker, in parallel, before the
   // synchronous area build, which then adopts it. Same triangles (terrain/surface.test.ts).
   const surfaces = surfaceWorker() ? await Promise.all(patches.map(({ id, grid, slots }) => prebuildSurface(grid, quality,

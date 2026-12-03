@@ -103,3 +103,24 @@ it('does not hold a south row for the full board, which never includes it', () =
   mosaic.seek({ x: 400, z: 1300 });
   expect(mosaic.holds('summerhill-north')).toBe(true);
 });
+
+it('heads for a south row from the pan before the target reaches it, only when streaming and not held back', () => {
+  vi.stubGlobal('fetch', () => new Promise(() => { }));
+  vi.stubGlobal('location', { search: '' });
+  let now = 1000;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  try {
+    for (const [south, paused] of [[true, false], [true, true], [false, false]] as const) {
+      const mosaic = new SquareMosaic('/data', true, undefined, undefined, south);
+      mosaic.prefetchPaused = paused;
+      const at = (z: number) => mosaic.approach(0, z, 'low', new AbortController().signal, () => { }, () => { });
+      at(200); now += 100; at(260);
+      // 600 m/s: a second on, the target stands within the row's reach; the target itself is 540 m short.
+      expect(mosaic.reaches('summerhill-north', 0, 260)).toBe(false);
+      expect(mosaic.holds('summerhill-north'), `south ${south}, paused ${paused}`).toBe(south && !paused);
+      now += 5000;
+      expect(mosaic.holds('summerhill-north')).toBe(false);
+      now += 100;
+    }
+  } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
+});
