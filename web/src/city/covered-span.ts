@@ -477,7 +477,7 @@ function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: 
   const under = (i: number) => {
     const q = stations[i];
     let high = -Infinity;
-    for (let along = -RETAIN_STEP_M; along <= RETAIN_STEP_M; along += 0.5) for (let out = -RETAIN_BACK_M; out <= q.out; out += 0.5) {
+    for (let along = -RETAIN_STEP_M; along <= RETAIN_STEP_M; along += 0.5) for (let out = -RETAIN_BACK_M; out <= RETAIN_OUT_M; out += 0.5) {
       const y = terrain(q.x - q.nz * along + q.nx * out, q.z + q.nx * along + q.nz * out);
       if (y !== null) high = Math.max(high, y);
     }
