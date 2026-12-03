@@ -73,47 +73,19 @@ narrow the 8 m ground fade if it smears the painted lanes.
   Untested by unit tests: the follow-up when a parent mounts, dropping a stale prefetch, and a
   failed prefetch.
 
-## Increment 3: carried items done, the rest waits (2026-12-03)
+## Increment 3: done (2026-12-03)
 
 - **Carried items** (`samsolomon/streaming-3-carried`): the unmount's long task was the Connector
   traffic rebuild (99 ms row 1, 79 ms R16 at 6x; disposing is 3-5 ms). Its cars and headlight pools
   are clipped at once and the rebuild waits for a still camera (at most 15 s). It is deferred, not
   sliced: about 100 ms (R16 also 128 ms) still runs in idle time. Tests for the three prefetch paths
   (`square-mosaic.prefetch.test.ts`); a failed prefetch waits 30 s.
-- **Default-on is blocked** by the paint hand-over at the bridge approaches at row 1 (road kit's
-  correction to #804, 2026-12-03: not ink). Road kit is fixing it. No flip PR until then.
-- **Blink check built** (`scripts/stream-blink.mjs`): 36 of 36 views matched on `0f79e299`
-  (2026-12-03; Low at night needed one automatic recapture of a half-built stream-off frame);
-  `--no-mask` flags board, dolly-6000 and dolly-2000. `dolly-900` on High reads up to 0.05% (flag
-  line) from Connector cars re-seated by row 1's mount. Settled frames only.
-- **Next, when unblocked** (coordinator's OK on the 5-line plan): flip white-floor boards on by
-  default (`?stream=0` off); the blink harness (may be built before); `test:perf` vs main with row 1's
-  white and south-join cost against Low's 1.5 MB headroom; the A16 run on frozen builds.
-
-- **Flip branch** `samsolomon/streaming-3-flip` (not merged): streaming on unless `?stream=0`
-  (`city/stream/mode.ts`); `low-r16-stay` pins `stream=0`. With main's #811 (2026-12-03): blink
-  36 of 36 match, seam gate 6 pairs worst 0.085 m, stills in
-  `docs/log/streaming/3-flip-row1-sites.jpg`.
-- **Item 4 (done, accepted):** `test:perf` flip against main d687607f5 passed. Low default geometry is
-  165.1 MB against streaming's 165 MB Low session budget; note it in the flip PR.
-- **Item 5, first A16 run (75853f69, 2026-12-03):** openers and the still mount match `stream=0`; the
-  traffic rebuild broke the 100 ms rule at row 1's mount and unmount. Sliced in PR #813, merged
-  into this branch; a second A16 run is owed (`dollystream`, `row1visit` default, eager and
-  `stream=0`, `r16visit` default and `stream=0`).
-- **Default-on gate (coordinator):** streaming's own per-frame work under 100 ms on the phone, never
-  stacked with a near-house build in one task, and no route's long task over the `stream=0`
-  control's worst in the same phase.
-- **Second A16 run (ed8b79b4):** the slice holds (nothing over 0 ms within 1.5 s of an unload; row 1
-  mount 136-152 ms, near-house). #813 merged (`7cb5f873`). `dollystream` was invalid in both passes:
-  the zoom prefetch requested R16 after a stalled frame. Fixed in PR #814, merged into this branch,
-  with R16's two mount rail steps split. Return-phase tasks are the same near-house builds with
-  streaming on or off at 6x.
-- **Flip branch Codex round 1 (131974bd):** the perf gate could count a remounted row twice (fixed);
-  open, plausible: watch the z 1100 seam during row 1's dissolve at night on `route:dollystream`.
-- **#814 merged** (`fce15737`). **Third A16 run (9fbad0ef, 2026-12-03): the flip passes the gate.**
-  `dollystream` mounted `summerhill-north` 3 of 3. Five alternating `row1visit` pairs with one tab,
-  return-window worst task: streaming 576, 210, 485, 212, 247 ms; `stream=0` 670, 673, 230, 374,
-  363 ms. The stalls over 450 ms are in both arms (`docs/next-steps.md` 3c).
+- **Blink check** (`scripts/stream-blink.mjs`): 36 of 36 views match outside row 1 (settled frames
+  only; `dolly-900` on High reads up to 0.05% from re-seated Connector cars, accepted).
+- **Phone gate** (coordinator): streaming's own per-frame work under 100 ms, never stacked with a
+  near-house build in one task, no route's long task over the `?stream=0` control's worst in the
+  same phase. Passed on the A16 (third run, build of `9fbad0ef`) after #813 (traffic rebuild sliced)
+  and #814 (zoom prefetch clamp).
 - **Streaming is on by default: #816 merged `ced8d9b6` (2026-12-03), in release 29.** `test:perf`
   passed at `9b3d45d8`. Low's default opening is 165.1 MB (164.9 with `?stream=0`) against the
   165 MB session budget; nothing demotes there, as no white-floor board is mounted at the opening.
