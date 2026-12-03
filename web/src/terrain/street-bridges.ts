@@ -436,6 +436,8 @@ export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city:
         path(under(approach.pavement[0], approach.pavement[1]));
         ctx.fill();
         ctx.fillStyle = PAL.sidewalk;
+        // At these ends the first two footway pieces are one per side, starting on the row. Not
+        // true of every deck: check before adding an end.
         for (const walk of approach.walks.slice(0, 2)) {
           path(under(walk[0], walk[1]));
           ctx.fill();

@@ -31,22 +31,27 @@ function inside([x, z]: number[], ring: number[][]) {
   return hit;
 }
 
-/** A point `m` metres past the deck row, in line with the approach's centre. */
+/** Points `m` metres past the deck row, in line with the approach: the road centre and the middle of
+ * each footway. */
 function past(deck: (typeof survey)[number], end: number, m: number) {
-  const [near, away] = deck.approaches[end].centre;
+  const { centre: [near, away], walks } = deck.approaches[end];
   const len = Math.hypot(near[0] - away[0], near[1] - away[1]);
-  return [near[0] + ((near[0] - away[0]) / len) * m, near[1] + ((near[1] - away[1]) / len) * m];
+  const shift = ([x, z]: number[]) => [x + ((near[0] - away[0]) / len) * m, z + ((near[1] - away[1]) / len) * m];
+  const mid = ([a, b]: number[][]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return [near, mid(walks[0]), mid(walks[1])].map(shift);
 }
 
 describe('approach paint under the deck', () => {
   for (const [name, end] of [['Hill Street Southeast', 0], ['Capitol Avenue Southeast', 1]] as const) {
-    it(`${name} paints past its row`, () => {
+    it(`${name} paints the road and both footways past its row`, () => {
       const { deck, out } = fills(name);
-      expect(out.some((ring) => inside(past(deck, end, UNDERLAP_M - 0.2), ring))).toBe(true);
+      for (const point of past(deck, end, UNDERLAP_M - 0.2)) expect(out.some((ring) => inside(point, ring))).toBe(true);
     });
     it(`${name} leaves its other end alone`, () => {
       const { deck, out } = fills(name);
-      expect(out.some((ring) => inside(past(deck, 1 - end, UNDERLAP_M - 0.2), ring))).toBe(false);
+      // Road centre only: at some other ends the first two footway pieces aren't one per side.
+      const [centre] = past(deck, 1 - end, UNDERLAP_M - 0.2);
+      expect(out.some((ring) => inside(centre, ring))).toBe(false);
     });
   }
 });
