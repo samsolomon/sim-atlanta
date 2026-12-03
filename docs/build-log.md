@@ -5005,3 +5005,9 @@ the same, and the dolly to row 1 costs about the same long task with or without 
 
 ![The pan across the z 1100 seam, High and Low](log/streaming/2-scheduler-pan.jpg)
 
+
+### 2026-12-03 · The ink that was never off
+
+A road seam was written up as the ink pass's fault because it "vanished with ink off". It never was off: `nopass=ink` is read only under `?perf`, so both stills were the same render, and the difference was framing. With ink really off the line is still there, and swapping the bridge approach's ground texture for a flat colour removes it. The lesson: before believing an on/off pair, check something the switch must change. Here that is the black outline along the deck's edges.
+
+![Ink on, ink off, planes underneath, approach texture swapped](log/ui/road-kit/ink-seam/hill-st-joint-4up.jpg)

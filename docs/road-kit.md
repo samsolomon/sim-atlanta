@@ -255,7 +255,8 @@ Raised in Grok's review of D, and written up for Sam. No code.
 
 Each step: a branch, matched stills, Grok review, and the lint ratchet lowered in the same PR.
 
-## Row 1 default-on is blocked by ink on clip seams (2026-12-02)
+## Row 1 default-on waits on the paint hand-over at the bridge approaches (corrected 2026-12-03)
 
-Row 1 (`summerhill-north`) stays behind `?stream=1` until the parked ink-on-clip-seams problem is fixed. At Hill Street North (1134.5, 1126.4) a straight line crosses the road and footways where the deck meets row 1 ground, with dotted ink along the curbs. Rays down the deck start show nothing to fix in the geometry: the "bridge approaches" mesh and the deck sit within 2 to 3 cm of each other (-19.90 m against -19.87 m, x 1131 to 1138, z 1122 to 1136). The line and the dots vanish with `&nopass=ink`, so they are ink drawn on that 2 cm joint between two meshes. The same holds at Capitol/Pollard (353.6, 1199): the two faint lines across the full road width, where the lanes widen and above the crosswalks, are gone with ink off. Stills with ink on beside ink off: `docs/log/ui/road-kit/row1-seams/`. Cut-site banks and ramp grade decks wait on the same fix.
+Row 1 (`summerhill-north`) stays behind `?stream=1` until the cross-lines at the approach ends are fixed. At Hill Street North (1134.5, 1126.4) a straight line crosses the road and footways where the deck meets the approach, and Capitol/Pollard (353.6, 1199) has faint lines across the road.
 
+The first diagnosis (#804) blamed ink and was wrong: `nopass=` is read only under `?perf`, so its "ink off" stills had ink on. With ink really off (`&perf&nopass=ink`) both cross-lines remain. At Hill, swapping the approach mesh's ground texture for a flat colour removes the line, so the likely cause is ground paint stopping at the approach end. Ink does draw the dotted line down both deck kerbs at 150 m (parked; a City-wide look change). The dots on the approach side are not ink and are not identified. Detail and stills: `docs/handoffs/studio-road-kit-ink-seam-plan.md`.
