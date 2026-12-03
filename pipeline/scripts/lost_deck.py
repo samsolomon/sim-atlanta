@@ -58,18 +58,21 @@ STRAIGHT_END = (-775, -760, -323, -306)
 # comes down to Martin Luther King Jr. Drive on piers from there: with raised ground under its
 # lower half, its deck climbed 6 m to clear it), and the south-east side of the street that runs over
 # the CSX portal by the Omni.
-PRECINCT = ((-1000, -700), (-190, -700), (-190, -415), (-230, -380), (-262, -352), (-266, -348), (-281, -342),
+PRECINCT = ((-745, -700), (-190, -700), (-190, -415), (-230, -380), (-262, -352), (-266, -348), (-281, -342),
             (-285, -334), (-309, -314), (-328, -303), (-341, -295), (-353, -284), (-374, -287), (-388, -275),
             (-409, -272), (-420, -266), (-440, -246), (-465, -242), (-480, -234), (-499, -234), (-516, -225),
             (-523, -207), (-523, -189), (-529, -168), (-532, -167), (-545, -187), (-560, -195), (-570, -138),
             (-598, -136), (-612, -158), (-615, -186), (-625, -206), (-645, -213), (-660, -217), (-678, -222), (-688, -206),
-            (-699, -185), (-702, -161), (-708, -140), (-714, -115), (-722, -102.5), (-726.14, -106), (-776, -108), (-1000, -108))
+            (-699, -185), (-702, -161), (-708, -140), (-715, -113), (-721, -106), (-776, -108), (-1000, -108), (-1000, -500), (-761.5, -512), (-757, -548), (-745, -575))
 # The stretches of that line with no traced wall: a wall wherever the deck stands over WALL_DROP_M
 # above the ground in front (each walked east to west, the deck on its right).
 PRECINCT_WALLS = (((-570, -138), (-598, -136), (-612, -158), (-615, -186), (-625, -206), (-645, -213), (-660, -217),
-                   (-678, -222), (-688, -206), (-699, -185), (-702, -161), (-708, -140), (-714, -115), (-722, -102.5), (-726.14, -106), (-776, -108)),
+                   (-678, -222), (-688, -206), (-699, -185), (-702, -161), (-708, -140), (-715, -113), (-721, -106), (-776, -108)),
                   ((-281, -342), (-285, -334), (-309, -314), (-328, -303), (-341, -295), (-353, -284)),
                   ((-190, -415), (-230, -380), (-262, -352), (-266, -348)))
+# Where a traced wall ends, carried on (nothing traced is cut): the stadium side's runs on to the
+# Congress Center, where the bank past its end was torn (2026-12-03).
+WALL_EXTENSIONS = (((-761, -511), (-757, -548), (-745, -575)),)
 # Traced walls this far outside the line are the line's own; further out they are cut away.
 PRECINCT_SLACK_M, WALL_DROP_M = 3, 3
 
@@ -495,7 +498,7 @@ def fixture():
         if any(open_distance(line,x,z)<=PRECINCT_SLACK_M+1 for line in lines): return False
         return outline.contains_point((x,z)) or edge_distance(ring,x,z)<=PRECINCT_SLACK_M
     walls=walls_within(walls,own)
-    for line in PRECINCT_WALLS: walls+=line_walls(line,val,dem,X,Z,b)
+    for line in PRECINCT_WALLS+WALL_EXTENSIONS: walls+=line_walls(line,val,dem,X,Z,b)
     behind=(X-CTR_MOUTH[0])*CTR_MOUTH_HEADING[0]+(Z-CTR_MOUTH[1])*CTR_MOUTH_HEADING[1]
     across=np.abs(-(X-CTR_MOUTH[0])*CTR_MOUTH_HEADING[1]+(Z-CTR_MOUTH[1])*CTR_MOUTH_HEADING[0])
     pocket=np.isfinite(val)&(behind<-1)&(behind>-40)&(across<=CTR_MOUTH_HALF_M)&(val<CTR_MOUTH_Y)
