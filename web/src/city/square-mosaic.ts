@@ -103,10 +103,10 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
 }
 
 export class SquareMosaic {
-  /** `south`: load the south band's rows when wanted (?stream=1 until streaming is on by default). */
+  /** `south`: load the south band's rows when wanted (streaming: on unless ?stream=0). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
     private readonly prepare?: PrepareRow, readonly south = false) {
-    // The scheduler is part of streaming (?stream=1, which is what loads south rows): without it
+    // The scheduler is part of streaming (which is what loads south rows): without it
     // every section builds as soon as its files are in, as before.
     this.turns = south ? new BuildTurns() : undefined;
   }

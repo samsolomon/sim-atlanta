@@ -647,6 +647,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     cpuMB: full.memory?.total.cpuMB ?? null, shadowUpdatesInSample: shadowUpdates - shadowBefore,
     dataMs: at('city:data'), rendererMs: at('city:renderer'), firstFrameMs: at('city:first-frame'), readyMs: at('ready'),
     lastAreaMs: [...phases].reverse().find(p => p.name.startsWith('area:'))?.ms ?? null, areas: full.areas.length,
+    // Which are mounted at the end (the perf gate counts a board streaming took back once).
+    areaIds: full.areas,
     motion: params.get('motion') ?? 'static',
     settled,
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.

@@ -200,6 +200,7 @@ import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, la
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
+import { streamMode } from './stream/mode';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
@@ -415,8 +416,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       northLines.set(area, yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; }));
     })();
   }
-  // ?stream=1 also loads the south band's rows (row 1, summerhill-north) when wanted, white-floor.
-  const streamSouth = query.get('stream') === '1' || query.get('stream') === 'eager';
+  // Streaming (on unless ?stream=0, city/stream/mode.ts) also loads the south band's rows (row 1,
+  // summerhill-north) when wanted, white-floor.
+  const streaming = streamMode(query);
+  const streamSouth = streaming !== 'off';
   const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
@@ -424,7 +427,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const data = await m.loadPlaceholder(DATA, options.signal);
     return data && { m, data };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
-  // Under ?stream=1 the south rows' white comes in a file of its own, fetched beside the board's and
+  // When streaming, the south rows' white comes in a file of its own, fetched beside the board's and
   // never waited for with it; without it a row just stays mounted.
   const southPlaceholder = mosaic && streamSouth
     ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
@@ -1576,11 +1579,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }, direction => areaResult(direction, `Could not load the ${direction} section.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
-  // Streaming (docs/streaming-plan.md), behind ?stream=1 (or =eager, every permitted demotion) until
-  // increment 3. 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
+  // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
   // over budget; today's 12 areas are pinned.
-  const streamMode = query.get('stream');
-  const stream = mosaic && square && (streamMode === '1' || streamMode === 'eager') ? new StreamCity({
+  const stream = mosaic && square && streaming !== 'off' ? new StreamCity({
     // The board manifest (city/stream/boards.ts). Far-floor boards stay pinned until 1a frees detail.
     boards: boardsFromSections().filter(b => b.pinned || mosaic.loads(b.id))
       .map(b => ({ id: b.id, bounds: b.bounds, floor: b.floor, pinned: b.pinned || b.floor === 'far' })),
@@ -1605,7 +1606,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
     unmount: (id, inView) => unmountArea(id, inView),
     low,
-  }, streamMode === 'eager') : undefined;
+  }, streaming === 'eager') : undefined;
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);

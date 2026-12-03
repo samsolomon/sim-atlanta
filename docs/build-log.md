@@ -5050,3 +5050,11 @@ Two things surprised us. A 1.4 m step between two deck levels draws as a long bl
 A second set of dot rows was the released road bridge under the new street: its railing posts drew through the deck above. The slab now leaves the bridge decks it covers, and their piers, undrawn, while their heights stay readable. Rows of dots stayed at the west ramp until the slab view also dropped the part of that offset that grows with the angle; both fixes are needed.
 
 ![The released city beside the slab, by day](log/undercroft/slab1-day.jpg)
+
+### 2026-12-03 · Streaming passes the phone, and a stall that was never its own
+
+Streaming is ready to be on by default. On the A16, with one tab open, five alternating runs of the row 1 visit gave a worst return-leg task of 210 to 576 ms with streaming and 230 to 673 ms without it. The runs over 450 ms each held one major garbage collection of 105 to 157 ms, in both arms; what fills the rest is still open.
+
+What surprised us: an earlier comparison had been taken with 554 tabs open in the phone's browser. The lesson: count the tabs before reading a phone number, and alternate the two arms.
+
+![Row 1 seam sites under the flip](log/streaming/3-flip-row1-sites.jpg)
