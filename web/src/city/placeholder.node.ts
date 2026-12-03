@@ -11,7 +11,8 @@ import { gzipSync } from 'node:zlib';
 import { ShapeUtils, Vector2, type Object3D } from 'three';
 import { brookwoodGrid } from './brookwood';
 import { boxesFromObject, orientedRect, tapLandmarks, type FarBox } from './far-board';
-import { addSection, bounds, joins, midtownRows, type Area, type Board } from '../square-board/sections';
+import { addSection, bounds, joins, midtownRows, neighbors, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
+import { seamGate, whiteDecks, type WhiteDeck } from './placeholder-deck-bake';
 import { midtownBaseNavd88M } from './square-mosaic';
 import { GroundGrid } from '../terrain/grid';
 import { capitolTunnelGround } from '../terrain/capitol-tunnel';
@@ -23,6 +24,8 @@ const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
 /** Coarse ground step (m). The placeholder ground is a plain paper surface: 40 m keeps it about
  * 1.75k triangles per km² while staying within a metre or two of the drawn ground. */
 export const GROUND_STEP = 40;
+/** A road deck's drawn depth, pavement to soffit (m; terrain/transport.ts draws road bridges so). */
+const DECK_DEPTH_M = 0.95;
 /** Ring simplification tolerance (m) and the most vertices a ring keeps. */
 const SIMPLIFY_M = 0.75, MAX_RING = 40;
 /** Footprints in context.json at least this big (m²) must have a mass (coverage check). */
@@ -166,7 +169,7 @@ function shuffle<T>(list: T[], seed: number) {
 /** `generic` masses (far boxes of generic buildings and houses) come first, then the landmark
  * parts, each shuffled on its own, so a draw range can stop before the landmarks: the white far
  * form of a loaded area (city/far-board.ts setWhiteFar) leaves landmarks in colour. */
-function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, generic = masses.length): PlaceholderAreaData {
+function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, generic = masses.length, decks: WhiteDeck[] = []): PlaceholderAreaData {
   const b = bounds[id];
   const ox = Math.round((b.minX + b.maxX) / 2), oz = Math.round((b.minZ + b.maxZ) / 2);
   const cols = Math.ceil((b.maxX - b.minX) / GROUND_STEP) + 1, rows = Math.ceil((b.maxZ - b.minZ) / GROUND_STEP) + 1;
@@ -201,9 +204,21 @@ function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, gene
     // Pad or trim to ringN − 2 triangles, so the reader can index without a count.
     for (let t = 0; t < ring.length - 2; t++) roof.push(...up(tris[t] ?? tris[0] ?? [0, 1, 2]));
   });
+  const deckN: number[] = [], deckWD: number[] = [], deckP: number[] = [];
+  for (const deck of decks) {
+    const pts = deck.pts.map(([x, z, top]) => [dm(x - ox), dm(z - oz), dm(top)])
+      // Points a decimetre apart in plan would make a segment with no direction.
+      .filter((p, i, all) => !i || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
+    if (pts.length < 2) continue;
+    deckN.push(pts.length);
+    deckWD.push(dm(deck.width), dm(DECK_DEPTH_M));
+    deckP.push(...pts.flat());
+  }
   return {
-    area: { id, ox, oz, bounds: b, bottomY, ground: { step: GROUND_STEP, cols, rows }, buildings: masses.length, ringVerts: xz.length / 2, roofTris: roof.length / 3, landmarks: masses.length - generic },
+    area: { id, ox, oz, bounds: b, bottomY, ground: { step: GROUND_STEP, cols, rows }, buildings: masses.length, ringVerts: xz.length / 2, roofTris: roof.length / 3, landmarks: masses.length - generic,
+      ...(deckN.length ? { decks: deckN.length, deckVerts: deckP.length / 3 } : {}) },
     ground, ringN, y, xz: Int16Array.from(xz), roof: Uint8Array.from(roof),
+    ...(deckN.length ? { deckN: Uint8Array.from(deckN), deckWD: Int16Array.from(deckWD), deckP: Int16Array.from(deckP) } : {}),
   };
 }
 
@@ -225,7 +240,6 @@ export async function bakePlaceholder() {
   // Downtown is built at boot, before the placeholder could show, so it carries none (yet).
   const downtown = createDowntownTerrain(grid, { bounds: bounds.downtown, roads: [], rail: [], buildings: [] }, [], { quality, join: joins('downtown'), bottomY });
   const mounted = new Map<Board, Area>([['downtown', downtown]]);
-  const lines: string[] = [];
   try {
     const { loadEast } = await import('./king-memorial-board');
     const { loadNorth } = await import('./sweet-auburn-board');
@@ -235,28 +249,45 @@ export async function bakePlaceholder() {
     mounted.set('auburn', auburn as unknown as Area);
     for (const id of ['north', 'south', ...midtownRows] as const)
       await addSection(id, mounted, quality, signal, { brookwood: async (m, b) => brookwoodGrid(m, b) });
-    const areas: PlaceholderAreaData[] = [];
+    const lines: string[] = [];
     let total = 0;
-    for (const [id, area] of mounted) {
-      if (id === 'downtown') continue;
+    const encode = (id: Board, area: Area, decks?: WhiteDeck[]) => {
       const landmarks = tapped.get(area.scenery) ?? [];
       const { masses, generic, floating, truncated } = massesOf(area, landmarks);
       // A landmark cut short would read as a low block where a tower stands, and pop on mount.
       if (truncated.length) throw Error(`${id}: landmark masses stop short of their tops: ${truncated.join('; ')}`);
       const cover = uncovered(id, masses);
-      const data = encodeArea(id, area, masses, bottomY, generic);
-      areas.push(data);
+      const data = encodeArea(id, area, masses, bottomY, generic, decks);
       const b = bounds[id], km2 = (b.maxX - b.minX) * (b.maxZ - b.minZ) / 1e6;
-      const raw = [data.ground, data.ringN, data.y, data.xz, data.roof].reduce((s, a) => s + a.byteLength, 0);
+      const raw = [data.ground, data.ringN, data.y, data.xz, data.roof, data.deckN, data.deckWD, data.deckP].reduce((s, a) => s + (a?.byteLength ?? 0), 0);
       const gz = gzipSync(encodePlaceholder([data]), { level: 9 }).length;
       total += km2;
       lines.push(`${id.padEnd(18)} ${km2.toFixed(2)} km²  ${String(masses.length).padStart(5)} masses (${landmarks.length} landmarks, ${landmarks.reduce((n, l) => n + l.boxes.length, 0)} parts, ${floating} floating dropped)  ` +
         `${data.area.ringVerts} ring verts  ${(raw / 1024).toFixed(0)} KiB raw  ${(gz / 1024).toFixed(0)} KiB gz (${(gz / 1024 / km2).toFixed(0)} KiB/km²)  ` +
         `cover ${cover.checked - cover.missing.length}/${cover.checked}${cover.missing.length ? ' missing: ' + cover.missing.slice(0, 8).join('; ') : ''}`);
-    }
+      return data;
+    };
+    const areas: PlaceholderAreaData[] = [];
+    for (const [id, area] of mounted) if (id !== 'downtown') areas.push(encode(id, area));
     const file = gzipSync(encodePlaceholder(areas), { level: 9 });
     lines.push(`board: ${areas.length} areas, ${total.toFixed(1)} km², ${(file.length / 1024).toFixed(0)} KiB gz (${(file.length / 1024 / total).toFixed(0)} KiB/km²)`);
-    return { file, areas, report: lines.join('\n') };
+    // The south rows, after the board's file is written, so mounting them can't change it.
+    const south: PlaceholderAreaData[] = [];
+    for (const id of southRows) {
+      await addSection(id, mounted, quality, signal, { southRows: true });
+      const row = mounted.get(id) as TrafficArea, parent = mounted.get(neighbors[id][0]) as TrafficArea;
+      const runs = (a: TrafficArea) => a.connectorBoard.city.terrainTransport!.roads;
+      // The row's decks go in only where they meet the decks already on the board north of it.
+      const gate = seamGate({ runs: runs(row), deckAt: row.deckAt! }, { runs: runs(parent), deckAt: parent.deckAt! }, bounds[id].minZ);
+      const decks = gate.failures.length ? [] : whiteDecks(runs(row), row.deckAt!, row.terrainAt);
+      const data = encode(id, row, decks);
+      south.push(data);
+      lines.push(`${id}: seam ${gate.pairs} deck pairs, worst ${gate.worst.toFixed(3)} m; ${data.area.decks ?? 0} decks, ${data.area.deckVerts ?? 0} points` +
+        (gate.failures.length ? `\n  NO DECKS, the seam gate failed: ${gate.failures.join('; ')}` : ''));
+    }
+    const southFile = gzipSync(encodePlaceholder(south), { level: 9 });
+    lines.push(`south: ${south.length} rows, ${(southFile.length / 1024).toFixed(0)} KiB gz`);
+    return { file, areas, southFile, south, report: lines.join('\n') };
   } finally {
     tapLandmarks(null);
     for (const a of mounted.values()) a.dispose();

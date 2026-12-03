@@ -12,55 +12,48 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
 | #773 | 1b: R16 unmounts to white behind `?stream=1` (`city/stream/residency.ts`, `stream-city.ts`; seam snapshot `keep()`; `closeJoin`/`disconnect`/`SquareMosaic.unmount`; North Line `retract`; `unmountNorthFreight`; growth check `low-r16-stay`/`low-r16-visit`, re-timed: −16.9 MB geometry, −44 MB heap) |
 | #782 | The white placeholder at night takes the ground's albedo `#b5bd97` with no emissive, instead of glowing blue |
 
-## Increment 4: two branches
+## Increment 4
 
-### A. `samsolomon/streaming-4-row1-mount`: the row 1 PR
+### Merged: #786, row 1 mounts under `?stream=1`
 
-Owner since 2026-11-30: the Sonnet streaming session (`d71479b6`). Main is merged in (no rebase,
-so road kit's stacked work stays valid).
+Registration (`sections.ts` south rows), loading (`SquareMosaic(…, south)`: within 300 m of the
+target, a destination or a followed vehicle), the seam ground blend, the seam buildings
+(`seamBuildings`), `disconnect` refusing to unmount a row another stands on, and the Node
+mount/unmount test. The south band builds its z 1100 join only under `?stream=1` (`addSection`
+option `southRows`), so Low's ground without it is today's.
 
-- **Registration, loading, seam colour.** South rows in `sections.ts`; `SquareMosaic(…, south)`
-  loads a row within 300 m of the target, a destination or a followed vehicle, only under
-  `?stream=1`. The south band builds its z 1100 join only then (`addSection` option `southRows`),
-  so Low's ground without it is today's. Row 1 has no baked white yet, so it stays mounted.
-- **Seam buildings** (`seamBuildings`): the row's half takes the south band half's floor, and a
-  house's half too small or narrow to roof is left out when the other half can be roofed.
-- **Tests.** `south-row-mount.test.ts` (mount, unmount, remount), `north-seam-texture.test.ts`,
-  and additions to `disconnect`, `square-mosaic` and `south-rows`.
-- **Review.** Codex `gpt-6.2-sol` medium, two rounds, all eight findings fixed. No third round.
-- **Checks.** On merge head `47c573c6a` (main with #744, #749, #788, #790): `data:grade`,
-  `data:bake`, `pnpm build` and `test:release` (395 web files, 1,933 passed, 1 skipped) pass. The
-  seam stills and the `?stream=eager` check (row 1 stays mounted, both tiers) ran on it. The
-  scripts are in the 2026-12-01 session's scratchpad, `seam779/run4.sh`.
+### This PR: `samsolomon/streaming-4-decks`, row 1 draws white and unloads
 
-**After #786 and road kit's row 1 gores are both in** (`samsolomon/i20-row1-gores`, stacked on
-#789): that branch gives row 1 the south band's Connector paint (`isConnectorCity` missed it).
-Re-shoot `cam=354,1080,0,55,150`; drop or narrow the 8 m ground fade if it smears the painted lanes.
+- **`south.bin.gz`** (12.5 KiB gz): row 1's 442 white masses (286 of 286 footprints over 150 m²
+  covered) and 16 white flyover decks, baked after the board's own file, so `board.bin.gz` is
+  byte-identical to main's bake (decompressed hash compared, 2026-12-01). City fetches it only
+  under `?stream=1`, beside the board's file and never waited for with it. Without `?stream`
+  nothing is fetched or drawn.
+- **Decks** (`placeholder-deck-bake.ts`, WPH2 sections): each road bridge's drawn tread sampled
+  from the row's built `deckAt` (exposed on the area), at most 10 m apart and simplified to 0.1 m,
+  one width per stretch probed sideways. **The seam gate** compares the row's deck ends at z 1100
+  with the south band's, across the whole width, within 0.1 m; at least one pair must be found,
+  and on failure the row gets no decks (the bake prints why, and `placeholder.test.ts` fails).
+  2026-12-01: 6 pairs, worst 0.061 m. Ends on an area edge are cut flush with it; bends are mitred.
+- **Unload.** `unmountArea` now finds row 1's white, so the stream driver can unload it (budget
+  pressure, or `?stream=eager`): in view past 5 km it dissolves first (D5). The driver's `wanted`
+  uses the load rule (`SquareMosaic.reaches`), so it never unloads a row it would reload from the
+  same view (held 40 s at 200 m north of the seam, 6 km out: no changes). Growth entries:
+  `low-row1-stay` and `low-row1-visit` (route `row1visit`).
+- **Manifest.** `city/stream/boards.ts` builds `BoardEntry` records from `sections.ts`; City's
+  driver reads its boards from it; row 1 is white-floor, parented on the south band.
+- **`scene/boards.json`** is its own PR (`samsolomon/streaming-4-boards-json`): the bake writes it, the contract test holds it. Nothing reads it yet (see plan §7).
+- **Review.** Codex `gpt-6.2-sol` medium, two rounds: 4 findings in round 1, 2 in round 2 (one
+  not a defect: with `board.bin.gz` missing there is no white, so row 1 stays mounted, the
+  designed fallback). The round 2 fix (flush deck ends) is unreviewed.
+- **Checks and stills** are in the PR. Scripts: the 2026-12-01/02 session's scratchpad `inc4/`
+  (`bake.sh`, `window1.sh`, `perf.sh`; poll for the lock every few seconds, check `pbpaste` first).
 
-**Seen, not fixed:** the Capitol Avenue deck ends at z 1100 until road kit's row 1 visual work; a
-faint paint step on I-20 at the seam; seam houses with two roofable halves show two roofs; a jog in
-an elevated ramp's deck joint at `cam=41.8,1100,0,60,100`, both tiers (road kit's item from #783).
+**After road kit's #793 (row 1 Connector paint) lands:** re-shoot `cam=354,1080,0,55,150`; drop or
+narrow the 8 m ground fade if it smears the painted lanes.
 
-### B. `samsolomon/streaming-4-manifest` (head ae3bb95f1). Stale base (the old pre-merge 1b branch)
-
-Rebase or cherry-pick onto A after A merges:
-- `city/stream/boards.ts` (`BoardEntry` from sections' tables) and its tests; City's driver reads
-  boards from it. It must learn south rows: floor white for R16 and south rows.
-- The placeholder file version 2 deck section (`placeholder-data.ts`: `deckN`/`deckWD`/`deckP`,
-  written as version 1 when no area has decks) and the deck ribbons in `buildArea` (after the
-  landmark masses, so the far form's range never draws them). Tests:
-  `placeholder-data.test.ts` and `placeholder-decks.test.ts`, which checks outward faces.
-
-**Then the rest of increment 4:**
-1. The deck bake in `web/scripts/placeholder.bake.ts`: sample the row's built `decks.deckAt` along
-   its motorway and link bridge runs every ~10 m, simplified to 0.1 m. The seam gate: deck runs
-   crossing z 1100 must match south-band's `deckAt` within 0.1 m, or row 1's decks stay out of
-   the file. Profiles past z 1100 come from road-kit B (i20-row1-decks).
-2. Row 1's white masses: bake them from row1-data's staged data, only once the row is wired
-   (about 0.2 MB on Low). Then the stream driver can unmount row 1 (D5: in view past 5 km with
-   the dissolve).
-3. Pipeline-written `scene/boards.json`, with a `types.ts` entry and a contract test. That needs
-   `pnpm data`, a rebuild and a redeploy.
+**Still open, not mine:** the Capitol Avenue deck ending at z 1100 and the ramp deck jog at
+`cam=41.8,1100,0,60,100` were road kit's (#789 took them up); check them with row 1 loaded.
 
 ## Then increments 2, 3 and 1a (estimates sent to the coordinator)
 

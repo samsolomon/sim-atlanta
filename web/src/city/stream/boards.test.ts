@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { boardsFromSections } from './boards';
+
+const boards = boardsFromSections();
+const byId = new Map(boards.map(b => [b.id, b]));
+const touch = (a: { minX: number; maxX: number; minZ: number; maxZ: number }, b: typeof a) =>
+  (a.minX === b.maxX || a.maxX === b.minX) && a.minZ < b.maxZ && b.minZ < a.maxZ ||
+  (a.minZ === b.maxZ || a.maxZ === b.minZ) && a.minX < b.maxX && b.minX < a.maxX;
+
+describe('board manifest (from sections)', () => {
+  it('lists the 14 boards, downtown pinned, R16 and the south rows white-floor', () => {
+    expect(boards).toHaveLength(14);
+    expect(byId.get('downtown')).toMatchObject({ pinned: true, placeholder: null, floor: 'far' });
+    expect(byId.get('r16')).toMatchObject({ floor: 'white', parent: 'brookwood-station', section: 'r16' });
+    expect(byId.get('north-corner')!.section).toBe('north');
+    // Row 1 loads alone, stands on the south band, and unloads to its baked white.
+    expect(byId.get('summerhill-north')).toMatchObject({ floor: 'white', parent: 'south-band', section: 'summerhill-north', placeholder: 'scene/placeholder/south.bin.gz' });
+  });
+  it('has symmetric neighbours that share an edge, and no overlaps', () => {
+    for (const b of boards) for (const n of b.neighbors) {
+      expect(byId.get(n)!.neighbors, `${n} lists ${b.id}`).toContain(b.id);
+      expect(touch(b.bounds, byId.get(n)!.bounds), `${b.id}–${n} share an edge`).toBe(true);
+    }
+    for (const a of boards) for (const b of boards) if (a !== b) {
+      const overlap = a.bounds.minX < b.bounds.maxX && b.bounds.minX < a.bounds.maxX && a.bounds.minZ < b.bounds.maxZ && b.bounds.minZ < a.bounds.maxZ;
+      expect(overlap, `${a.id} overlaps ${b.id}`).toBe(false);
+    }
+  });
+  it('gives every row a mounted-first parent it neighbours', () => {
+    for (const b of boards) if (b.parent) expect(b.neighbors[0]).toBe(b.parent);
+  });
+});

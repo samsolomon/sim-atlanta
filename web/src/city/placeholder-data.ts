@@ -11,7 +11,18 @@
  *   y       Int16[2 × buildings] base and top, scene y in decimetres
  *   xz      Int16[2 × Σ ringN]  ring vertices in decimetres from the area's origin (ox, oz)
  *   roof    Uint8[3 × Σ (ringN − 2)] roof triangles, indices into the building's own ring
+ * Version 2 adds, after roof, an area's deck runs (white flyover decks, docs/streaming-plan.md §8):
+ *   deckN   Uint8[decks]            points per run (2..255)
+ *   deckWD  Int16[2 × decks]        width and depth (top to soffit), decimetres
+ *   deckP   Int16[3 × Σ deckN]      x, z from the area's origin and the deck's top y, decimetres
+ * A file is written as version 1 unless some area has decks, so today's file is unchanged.
  */
+
+/** The white placeholder's files, relative to the data root. */
+export const placeholderFile = 'scene/placeholder/board.bin.gz';
+/** The south rows' white masses and decks, fetched only where City loads those rows (?stream=1), so
+ * the default board downloads and draws what it did. */
+export const southPlaceholderFile = 'scene/placeholder/south.bin.gz';
 
 export interface PlaceholderArea {
   id: string;
@@ -25,29 +36,39 @@ export interface PlaceholderArea {
   /** How many of the masses, at the end, are landmark parts (the rest are generic buildings and
    * houses). Absent in files baked before white became the far form (they can't serve as one). */
   landmarks?: number;
+  /** Version 2: deck runs and their total points (absent or 0: no decks). */
+  decks?: number; deckVerts?: number;
 }
 
-export interface PlaceholderHeader { version: 1; areas: PlaceholderArea[] }
+export interface PlaceholderHeader { version: 1 | 2; areas: PlaceholderArea[] }
 
 export interface PlaceholderAreaData {
   area: PlaceholderArea;
   ground: Int16Array; ringN: Uint8Array; y: Int16Array; xz: Int16Array; roof: Uint8Array;
+  /** Version 2 deck runs (empty when the area has none). */
+  deckN?: Uint8Array; deckWD?: Int16Array; deckP?: Int16Array;
 }
+
+const empty = { u8: new Uint8Array(0), i16: new Int16Array(0) };
+const arrays = (a: PlaceholderAreaData, v2: boolean) => v2
+  ? [a.ground, a.ringN, a.y, a.xz, a.roof, a.deckN ?? empty.u8, a.deckWD ?? empty.i16, a.deckP ?? empty.i16]
+  : [a.ground, a.ringN, a.y, a.xz, a.roof];
 
 const MAGIC = 0x31485057; // "WPH1"
 
 export function encodePlaceholder(areas: PlaceholderAreaData[]): Uint8Array {
-  const header = new TextEncoder().encode(JSON.stringify({ version: 1, areas: areas.map(a => a.area) } satisfies PlaceholderHeader));
+  const v2 = areas.some(a => (a.area.decks ?? 0) > 0);
+  const header = new TextEncoder().encode(JSON.stringify({ version: v2 ? 2 : 1, areas: areas.map(a => a.area) } satisfies PlaceholderHeader));
   const pad = (n: number, k: number) => (n + k - 1) & ~(k - 1);
   let size = pad(8 + header.length, 4);
-  for (const a of areas) for (const arr of [a.ground, a.ringN, a.y, a.xz, a.roof]) size = pad(size, 2) + arr.byteLength;
+  for (const a of areas) for (const arr of arrays(a, v2)) size = pad(size, 2) + arr.byteLength;
   const out = new Uint8Array(size);
   const view = new DataView(out.buffer);
   view.setUint32(0, MAGIC, true);
   view.setUint32(4, header.length, true);
   out.set(header, 8);
   let at = pad(8 + header.length, 4);
-  for (const a of areas) for (const arr of [a.ground, a.ringN, a.y, a.xz, a.roof]) {
+  for (const a of areas) for (const arr of arrays(a, v2)) {
     at = pad(at, 2);
     out.set(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength), at);
     at += arr.byteLength;
@@ -60,7 +81,7 @@ export function decodePlaceholder(buffer: ArrayBuffer): PlaceholderAreaData[] {
   if (view.getUint32(0, true) !== MAGIC) throw Error('Not a placeholder file');
   const length = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length))) as PlaceholderHeader;
-  if (header.version !== 1) throw Error('Placeholder version ' + header.version);
+  if (header.version !== 1 && header.version !== 2) throw Error('Placeholder version ' + header.version);
   let at = (8 + length + 3) & ~3;
   // Copies, so each array is aligned and the file's buffer can be dropped.
   const i16 = (n: number) => { at = (at + 1) & ~1; const a = new Int16Array(buffer.slice(at, at + n * 2)); at += n * 2; return a; };
@@ -72,5 +93,6 @@ export function decodePlaceholder(buffer: ArrayBuffer): PlaceholderAreaData[] {
     y: i16(area.buildings * 2),
     xz: i16(area.ringVerts * 2),
     roof: u8(area.roofTris * 3),
+    ...(header.version === 2 ? { deckN: u8(area.decks ?? 0), deckWD: i16((area.decks ?? 0) * 2), deckP: i16((area.deckVerts ?? 0) * 3) } : {}),
   }));
 }

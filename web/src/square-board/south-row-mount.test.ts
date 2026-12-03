@@ -33,6 +33,11 @@ it.skipIf(!ready)('mounts row 1 on the south band, and unmounts it again', async
     const bandWall = () => band.board.getObjectByName('joining edge 2')!.visible;
     expect(bandWall()).toBe(true);
 
+    // The south band's drawn ground, to compare once the row has come and gone.
+    const ground = () => [Array.from(band.board.geometry.getAttribute('position').array), Array.from(band.board.geometry.index!.array)];
+    const carveState = () => (band.groundSurface as unknown as { carveState?: unknown }).carveState;
+    const alone = ground(), aloneState = carveState(), probe: [number, number] = [354, 1099], height = band.terrainAt(...probe);
+
     await addSection('summerhill-north', mounted, 'low', signal, { southRows: true });
     const row = mounted.get('summerhill-north') as TrafficArea;
     const rowWall = () => row.board.getObjectByName('joining edge')!.visible;
@@ -55,6 +60,10 @@ it.skipIf(!ready)('mounts row 1 on the south band, and unmounts it again', async
     row.dispose();
     expect(mounted.has('summerhill-north')).toBe(false);
     expect(bandWall()).toBe(true);
+    // The band is as if the row had never mounted.
+    expect(ground()).toEqual(alone);
+    expect(carveState()).toBe(aloneState);
+    expect(band.terrainAt(...probe)).toBe(height);
 
     // And again: a second visit mounts the same way.
     await addSection('summerhill-north', mounted, 'low', signal, { southRows: true });

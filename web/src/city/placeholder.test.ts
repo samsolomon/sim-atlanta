@@ -182,7 +182,7 @@ describe('staged placeholder', async () => {
   it.skipIf(!existsSync(file))('covers every area City loads after boot, at its bounds', () => {
     const areas = decodePlaceholder(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
     const ids = areas.map(a => a.area.id).sort();
-    // South rows (?stream=1) have no white masses until they are baked: past z 1100 the board ends, as today.
+    // South rows (?stream=1) are in south.bin.gz, so the default board's file is what it was.
     expect(ids).toEqual(Object.keys(bounds).filter(id => id !== 'downtown' && !isSouthRow(id)).sort());
     for (const a of areas) {
       expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
@@ -212,6 +212,32 @@ describe('staged placeholder', async () => {
         at += n; rt += n - 2;
       }
       expect(down, a.area.id).toBe(0);
+    }
+  });
+});
+
+// The south rows' own file, fetched under ?stream=1.
+describe('staged south placeholder', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const { gunzipSync } = await import('node:zlib');
+  const { bounds, southRows } = await import('../square-board/sections');
+  const file = new URL('../../public/data/scene/placeholder/south.bin.gz', import.meta.url);
+  it.skipIf(!existsSync(file))('covers each south row with masses and the decks that passed the seam gate', () => {
+    const areas = decodePlaceholder(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
+    expect(areas.map(a => a.area.id)).toEqual([...southRows]);
+    for (const a of areas) {
+      expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
+      expect(a.area.buildings).toBeGreaterThan(300);
+      // No decks means the bake's z 1100 seam gate failed: its report says where.
+      expect(a.area.decks ?? 0, 'the seam gate kept the decks out; see pnpm data:bake').toBeGreaterThan(10);
+      expect(a.deckN!.reduce((s, n) => s + n, 0)).toBe(a.area.deckVerts);
+      for (let i = 0; i < a.deckP!.length; i += 3) {
+        const x = a.area.ox + a.deckP![i] / 10, z = a.area.oz + a.deckP![i + 1] / 10;
+        expect(x).toBeGreaterThan(a.area.bounds.minX - 30);
+        expect(x).toBeLessThan(a.area.bounds.maxX + 30);
+        expect(z).toBeGreaterThan(a.area.bounds.minZ - 30);
+        expect(z).toBeLessThan(a.area.bounds.maxZ + 30);
+      }
     }
   });
 });

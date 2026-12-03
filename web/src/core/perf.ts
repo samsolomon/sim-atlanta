@@ -68,7 +68,7 @@ const TRAIL_KEY = 'perf-trail';
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
 export const perfOverrides = (() => {
-  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null };
+  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false };
   const pr = Number(params.get('pr'));
   const sh = params.get('shadow');
   return {
@@ -90,6 +90,8 @@ export const perfOverrides = (() => {
     wheelPlaneOff: params.get('wheelplane') === '0',
     /** &sampleweight=1: northern US 19 courses keep the fleet share of their flow (no 2x weight). */
     sampleWeightOff: params.get('sampleweight') === '1',
+    /** &streamhold=1: streaming never unmounts a board (the growth checks' "stay" runs, with streaming otherwise as in the visit). */
+    streamHold: params.get('streamhold') === '1',
   };
 })();
 
@@ -544,6 +546,9 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // Streaming's growth check (?stream=1): out to R16 and back over 60 s, so R16 mounts, then a 40 s
   // hold back at Five Points, where R16 is past the fog and City is over budget, so it unmounts.
   r16visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -650], [400, -5600]], sampleMs: 100000, travelMs: 60000 },
+  // The same for a south row (?stream=eager): from Midtown down to row 1 and back, then a 40 s hold
+  // over 5 km north of it, where it unmounts.
+  row1visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -4500], [400, 1300]], sampleMs: 100000, travelMs: 60000 },
 };
 function routeAt(path: [number, number][], u: number): [number, number] {
   const seg = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
@@ -643,7 +648,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     settled,
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.
     r16BuiltInSample: r16Built !== undefined && r16Built >= sampleStart,
-    // Streaming unmounts (city/stream/stream-city.ts), in order: the growth check needs R16's.
+    // Streaming unmounts (city/stream/stream-city.ts), in order: each growth check needs its board's.
     unmounts: phases.filter(p => p.name.startsWith('unmount:')).map(p => p.name.slice(8)),
     // Longest main-thread task during the sample, and how many passed 100 ms.
     // The longest task a visitor meets after the page is ready, while the other areas load.
