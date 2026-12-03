@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { cityRoadHeight } from '../city/road-height';
+import { Line } from '../vignette/geom';
 import { mix, ribbons, stripePoint } from '../terrain/connector-corridor';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
@@ -98,5 +99,31 @@ it.each(['low','high'] as const)('carries both Spring/Techwood decks above the S
       expect(y-height(x,z)!).toBeGreaterThan(9);
       expect(roadHeight(x,z,roadway)).toBeCloseTo(y,4);
     }
+  } finally { decks.dispose(); ground.geometry.dispose(); }
+});
+
+// The link's deck stops at the Spring Techwood Connector's edge up to their split (TransportRun
+// .coveredBeyond): a car on that stretch rides the Connector's deck, or City skips it (Codex).
+it.each(['low','high'] as const)('keeps a height for every car position along the Spring Techwood link on %s', quality => {
+  const city = northConnectorTransport(context), ground = new GroundSurface(grid,quality);
+  const height = (x: number,z: number) => ground.sampleScene(x,z);
+  const decks = createSurfaceTransport(city,grid,height), roadHeight = cityRoadHeight(city,height,decks.deckAt);
+  try {
+    const part = city.terrainTransport!.roads.find(r => r.cls === 'motorway' && r.pts[0][0] === 246.03 && r.coveredBeyond)!;
+    const roadway = city.roads.find(r => r.pts === part.pts)!;
+    const missing: string[] = [], steps: number[] = [];
+    let last: number | null = null;
+    const line = new Line(part.pts);
+    // Axle samples every half metre along the lane, from the node to well past the split.
+    for (let s = .5; s < 90; s += .5) {
+      const p = line.at(s);
+      const y = roadHeight(p.x, p.z, roadway);
+      if (y === null) { missing.push(`${p.x.toFixed(1)},${p.z.toFixed(1)}`); continue; }
+      expect(y - height(p.x, p.z)!, `on a deck at ${p.z.toFixed(1)}`).toBeGreaterThan(5);
+      if (last !== null) steps.push(Math.abs(y - last));
+      last = y;
+    }
+    expect(missing).toEqual([]);
+    expect(Math.max(...steps), 'no step where the car changes deck').toBeLessThan(.08);
   } finally { decks.dispose(); ground.geometry.dispose(); }
 });

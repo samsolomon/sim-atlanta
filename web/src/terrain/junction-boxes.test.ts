@@ -13,3 +13,8 @@ it('makes a junction box the overlap of two crossing carriageways', () => {
   // Near-parallel ways are not a junction.
   expect(junctionBox([0, 0], { dir: [1, 0], half: 5 }, { dir: [1, 0.1], half: 4 })).toBeNull();
 });
+
+it("paints Hill Street's junction with the south band's ramp, north of the seam", async () => {
+  const { JUNCTIONS } = await import('./junction-boxes');
+  expect(JUNCTIONS.some(([x, z]) => Math.hypot(x - 1134.98, z - 1088.49) < .5)).toBe(true);
+});
