@@ -96,6 +96,7 @@ describe('the Gulch deck as a built slab', () => {
     expect(driven(-625, -380, { y: -12, tunnel: true })).toBe(-12);
     expect(driven(-625, -380, { y: 3 })).toBe(3);
     expect(driven(0, 0, { y: -12 })).toBe(-12);
+    expect(roadOnSlab(manifest, () => null)(-625, -380, {})).toBeNull();
   });
 
   it('winds its top up, with the ground map coordinates', () => {

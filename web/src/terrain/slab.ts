@@ -53,14 +53,15 @@ export function onSlab<A extends unknown[]>(manifest: { sha256: string }, base: 
 }
 
 /** A road or deck height for what drives on it: raised to the slab where it lies under it. A way
- * that already stands above keeps its height, and a tunnel stays where it is. */
+ * that already stands above keeps its height, a tunnel stays where it is, and no height (off its own
+ * tread: bus headlight pools stop there) stays none. */
 export function roadOnSlab<R extends object>(manifest: { sha256: string }, base: Height<[R]>): Height<[R]> {
   if (!slabApplies(manifest)) return base;
   return (x, z, road) => {
     const h = base(x, z, road);
     if ((road as { tunnel?: boolean }).tunnel) return h;
     const top = slabAt(x, z);
-    return top !== null && (h === null || h < top) ? top : h;
+    return h !== null && top !== null && h < top ? top : h;
   };
 }
 

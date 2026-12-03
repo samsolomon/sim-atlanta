@@ -2051,7 +2051,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ray.setFromCamera(ndc, camera);
     const hit = new THREE.Vector3();
     if (terrain) {
-      const surface = ray.intersectObjects(mosaic ? Array.from(mosaic.areas.values(), a => a.board) : east && north ? [terrain.board, east.board, north.board] : east ? [terrain.board, east.board] : [terrain.board], false)[0];
+      const boards = mosaic ? Array.from(mosaic.areas.values(), a => a.board) : east && north ? [terrain.board, east.board, north.board] : east ? [terrain.board, east.board] : [terrain.board];
+      // The Gulch deck's top (dev flag) is a surface of its own over the downtown board.
+      const deck = terrain.group.getObjectByName('Gulch deck top');
+      const surface = ray.intersectObjects(deck ? [...boards, deck] : boards, false)[0];
       if (surface) {
         glideTo = surface.point;
         glideTo.y = targetY(glideTo.x, glideTo.z);
