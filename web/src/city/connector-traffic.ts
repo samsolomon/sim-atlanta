@@ -1,6 +1,6 @@
 import { capitolTunnelFloorAt } from '../terrain/capitol-tunnel';
 import { onStudyTread, usesExit250 } from '../../../pipeline/prototypes/highway-four/contact';
-import { connectorTrafficRoutes, type TrafficLane } from './connector-traffic-routes';
+import { connectorTrafficRoutes, connectorTrafficRouteSteps, type TrafficLane } from './connector-traffic-routes';
 import { RoadTraffic, type RoadTrafficOptions } from './road-traffic';
 
 export const CONNECTOR_TRAFFIC_CAP = { low: 48, high: 120 } as const;
@@ -24,9 +24,14 @@ function fifthStreetPeak(lane: TrafficLane) {
 }
 
 export class ConnectorTraffic extends RoadTraffic {
-  constructor(opts: ConnectorTrafficOptions) {
+  /** The routes the constructor would build, as steps, for a rejoin spread over frames. */
+  static routeSteps(opts: ConnectorTrafficOptions) {
+    return connectorTrafficRouteSteps(opts.city, (opts.neighbors ?? []).map(board => board.city));
+  }
+
+  constructor(opts: ConnectorTrafficOptions, routes?: TrafficLane[]) {
     const neighbors = opts.neighbors ?? [];
-    const courses = connectorTrafficRoutes(opts.city, neighbors.map(board => board.city)).map(lane => ({ ...lane,
+    const courses = (routes ?? connectorTrafficRoutes(opts.city, neighbors.map(board => board.city))).map(lane => ({ ...lane,
       rush: fifthStreetPeak(lane), speedMps: 18, dailyFlow: CONNECTOR_AADT * .5 * lane.share, truckShare: .07, semiShare: .7 }));
     const boards = [opts, ...neighbors];
     const bounds = { ...opts.city.bounds };

@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import { junctionStop } from '../terrain/junction-markings';
 import type { VRoad } from '../vignette/world';
 import { hashStr, type Line, type P2 } from '../vignette/geom';
@@ -80,17 +81,25 @@ export function courseSignals(line: Line, clusters: readonly SignalCluster[], re
 }
 
 /** Give every open course its stop lines at the mapped signals. Closed loops stay unsignalled. */
-export function withSignals<C extends { line: Line; roads?: VRoad[]; closed?: boolean; turnSignal?: { key: string; s: number; dx: number; dz: number } }>(courses: C[], points: readonly P2[]) {
+export function withSignals<C extends Signalled>(courses: C[], points: readonly P2[]) {
+  return runSync(withSignalSteps(courses, points));
+}
+
+type Signalled = { line: Line; roads?: VRoad[]; closed?: boolean; turnSignal?: { key: string; s: number; dx: number; dz: number } };
+
+/** The same, yielding after each course. */
+export function* withSignalSteps<C extends Signalled>(courses: C[], points: readonly P2[]) {
   const clusters = clusterSignals(points);
-  const hits = courses.map(c => {
-    if (c.closed) return [];
-    const hits = courseSignals(c.line, clusters, 20, c.roads);
-    if (c.turnSignal) {
+  const hits: ReturnType<typeof courseSignals>[] = [];
+  for (const c of courses) {
+    let found = c.closed ? [] : courseSignals(c.line, clusters, 20, c.roads);
+    if (!c.closed && c.turnSignal) {
       const turn = c.turnSignal;
-      return [...hits.filter(h => h.key !== turn.key), { ...turn, axis: 0 as const }].sort((a,b) => a.s-b.s);
+      found = [...found.filter(h => h.key !== turn.key), { ...turn, axis: 0 as const }].sort((a,b) => a.s-b.s);
     }
-    return hits;
-  });
+    hits.push(found);
+    yield 'course signals';
+  }
   // Per intersection, the first approach sets the reference street. Approaches within 45° of
   // it (either way along it) share its phase; the crossing street takes the other, however
   // the two streets are oriented on the map.

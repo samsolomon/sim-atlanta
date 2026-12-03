@@ -5024,12 +5024,23 @@ The cross-line at the deck starts was on all 18 street-deck ends, not two. The f
 
 ![Eighteen deck ends, before and after](log/ui/road-kit/deck-ends/deck-ends-before-after.jpg)
 
+### 2026-12-03 · The freeze after the camera stopped
+
+The phone run of streaming showed a freeze about three seconds after the camera stopped. A CPU profile of the same routes at 6x slowdown put names to every long task, and two guesses were wrong. The three biggest-looking freezes on the way back were near houses being built, which happens with streaming off too; they are now their own item. Streaming's own share was rebuilding the road traffic when an area loads or unloads, in one task: half of it working out the lanes again, and 40% building the same seven car models again.
+
+Each car model is now built once and copied, and the lanes are worked out a share of each frame, in tasks separate from the frame's drawing. At 6x:
+
+- the task where row 1 loads went from 246–260 ms to 141–148 ms, about 100 ms of it that row's own houses;
+- no task over 100 ms follows row 1's or R16's unload (R16's was 109 ms, from the Midtown arterials).
+
+The lesson: a profile with the feature switched off is what separates its cost from the app's.
+
 ### 2026-12-03 · A deck built over the ground, not out of it
 
 Raising the Gulch's ground to the lidar's heights made slopes, draped footways and raised paths, and half a day of patching each exposed the next fault. The deck is now what it is in life: a structure over ground that does not change. Its top reuses the board's own ground map, so streets and paths come up with it, over 7.7 ha with a 4 KB fixture. Seven lawns come from a vegetation index on 2023 aerial imagery, kept only where the photo shows turf. Behind a dev flag; production draws as before.
 
 Two things surprised us. A 1.4 m step between two deck levels draws as a long black line across the paving, so the deck became one level. And a row of tiny black crosses by the arena was not poles or lamps: two polygons met edge to edge, coordinates rounded to 10 cm left pinholes, and the ink outlined each one.
 
-A second set of dot rows was different: the released road material pulls itself forward in depth by an amount that grows with the viewing angle, so railing posts 3 m under the deck drew through it. With the slab on, only the constant part of that offset stays.
+A second set of dot rows was the released road bridge under the new street: its railing posts drew through the deck above. The slab now leaves the bridge decks it covers, and their piers, undrawn, while their heights stay readable.
 
 ![The released city beside the slab, by day](log/undercroft/slab1-day.jpg)
