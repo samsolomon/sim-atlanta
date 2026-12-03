@@ -35,6 +35,8 @@ const landColors: Record<string, string> = {
   loading_apron: '#b2a89a', track: '#b98c77', pitch: '#78a467', playground: '#bba486', parking: '#76787c', fountain: '#91b4bc',
   ...golfPaint,
   water: '#739a9c', swimming_pool: '#73c7cb',
+  // The built deck's top (terrain/slab.ts), painted over whatever the ground there maps.
+  slab_paving: '#d6cdbd', slab_lawn: '#adbe90',
 };
 const landOrder = Object.keys(landColors);
 const paths = new Set(['footway', 'pedestrian', 'steps', 'cycleway', 'path']);

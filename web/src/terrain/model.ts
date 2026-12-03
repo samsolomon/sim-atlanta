@@ -117,6 +117,7 @@ import { bridgeApproaches } from './bridge-approaches';
 import { streetPortals } from './street-bridges';
 import { junctionPortals, onJunction } from './junction-decks';
 import { groundMap } from './ground-map';
+import { slabApplies, slabAt, slabEdges, slabPaint, slabTop } from './slab';
 import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
 import { replacedBy, treeSitesIn } from '../trees/sites';
@@ -392,7 +393,10 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (options.surface || options.bake) options = { ...options, surface: undefined, bake: undefined };
   yield 'ground surface';
   const bare = (x: number, z: number) => mesh.sampleScene(x, z);
-  const paintCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
+  // The built deck (terrain/slab.ts): its paving and lawns join the ground map, which its top shares.
+  const decked = slabApplies(grid.manifest);
+  const roadCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
+  const paintCity = decked ? slabPaint(roadCity) : roadCity;
   const board = makeBoard(mesh, paintCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
   yield 'board';
   const trench = options.underpass && underpassMesh(options.underpass, city.bounds, board.material.map, bare, zero, boardLines(options.underpass, paintCity.roads));
@@ -621,7 +625,10 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const sizeOf = (p: (typeof spots)[number]) => ({ h: p.heightM ?? 4.5, r: (p.spreadM ?? 4) / 2 });
   const genericSpots = new Map(spots.filter(p => drawTrees === 'generic' || p.heightM !== undefined).map(p => [crownKey(p.x, p.z), p]));
   if (genericSpots.size) streetTrees = [...streetTrees, ...[...genericSpots.values()].map(p => [p.x, p.z, sizeOf(p).h, sizeOf(p).r] as Tree)];
-  const sceneryGround = genericSpots.size ? (x: number, z: number) => genericSpots.get(crownKey(x, z))?.y ?? groundAt(x, z) : groundAt;
+  const plantedGround = genericSpots.size ? (x: number, z: number) => genericSpots.get(crownKey(x, z))?.y ?? groundAt(x, z) : groundAt;
+  // Trees and the small buildings on the deck stand on its top. A building's foundation takes the
+  // lowest sample round it, so one that only touches the footprint keeps the ground.
+  const sceneryGround = decked ? (x: number, z: number) => slabAt(x, z) ?? plantedGround(x, z) : plantedGround;
   const crownSize: World['crownSize'] = genericSpots.size
     ? (x, z) => { const p = genericSpots.get(crownKey(x, z)); return p ? { ...sizeOf(p), broadleaf: true } : rollout?.crownSize(x, z); }
     : rollout?.crownSize ?? null;
@@ -860,6 +867,15 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (!options.deferTrees) commitTrees();
   const group = new THREE.Group();
   group.add(board, scenery.group);
+  if (decked) {
+    // The top draws with the board's own material: its map, so its lawns and paths, and no new program.
+    const top = new THREE.Mesh(slabTop(grid.manifest.bounds), board.material);
+    const edges = new THREE.Mesh(slabEdges(bare, city.terrainTransport?.rail ?? [], city.terrainTransport?.roads ?? []), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    top.name = 'Gulch deck top';
+    edges.name = 'Gulch deck edges';
+    top.receiveShadow = edges.receiveShadow = edges.castShadow = true;
+    group.add(top, edges);
+  }
   return {
     /** Build a deferred far form (deferFarBoxes), spread over frames. Resolves once it can show,
      * or at once when there is nothing to build. */

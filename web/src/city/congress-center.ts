@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import type { GroundGrid } from '../terrain/grid';
+import { slabApplies, slabAt } from '../terrain/slab';
 
 const CAMPUS_ID = '46ba7ea2-3735-47a8-b77d-997b486ea866';
 // The imported footprint includes the A/B rail crossing and two open service courts.
@@ -60,6 +61,23 @@ function volume(b: Builder, triangles: P2[][], [west, east, north, south]: Rect,
 
 // A and B share an elevated southern lobby across the railway. Both public entrances
 // have a sloped glazed face and a projecting white truss, sized from the venue's photos.
+// `floor` and `top` are heights over the campus datum, read from the bare ground.
+const ENTRANCES = [{ x: -503, z: -534, width: 80, floor: 23, top: 33, bays: 8 }, { x: -689, z: -501, width: 45, floor: 18, top: 30, bays: 6 }] as const;
+
+/** Roofs south of the halls that stand under the deck, and the scene height each rises to. */
+const SOUTH_ROOFS: readonly [Rect, number][] = [
+  [[-751, -650, -562, -498], 2], // west strip, and behind the west entrance
+  [[-661, -650, -498, -482], -1.8], // the strip between the west forecourt and the B octagon (Codex)
+  [[-590, -543, -562, -482], 3], // the lobby across the railway
+  [[-463, -440, -562, -494], 1], // east of the east entrance
+];
+
+/** The two south entrances as drawn. On the deck (`forecourt`, a height over the datum) both
+ * stand on the forecourt, as photographs show them: paving level with the plaza under the canopies. */
+export function entrances(forecourt: number | null) {
+  return ENTRANCES.map(e => forecourt === null ? e : { ...e, floor: forecourt, top: e.top + forecourt - e.floor });
+}
+
 function entrance(b: Builder, x: number, z: number, width: number, floor: number, top: number, bays: number, foundation: number) {
   const left = x - width / 2, right = x + width / 2;
   b.quad([left, floor, z], [right, floor, z], [right, top, z - 3], [left, top, z - 3], glass);
@@ -166,8 +184,19 @@ export function createCongressCenter(buildings: VBuilding[], grid: GroundGrid) {
   region([-445, -392, -549, -483], 21, 30, '#bdbcb1', sand);
   octagon(b, -418, -518, 45, 58, 9, 30, 38);
   region([-554, -458, -560, -537], 21, 33, '#aaa9a0', sand);
-  entrance(b, -503, -534, 80, 23, 33, 8, bottom);
-  entrance(b, -689, -501, 45, 18, 30, 6, bottom);
+  // On the built deck both doors stand on the forecourt's top, as photographs show them.
+  const deck = slabApplies(grid.manifest) ? slabAt(-689, -495) : null;
+  const forecourt = deck === null ? null : deck - (datum - grid.manifest.vertical.sceneZeroNavd88M);
+  for (const e of entrances(forecourt)) {
+    entrance(b, e.x, e.z, e.width, e.floor, e.top, e.bays, bottom);
+    // Stood on the raised forecourt, the glass rises past the low roofs behind it, and the deck
+    // would show through them: the lobby it fronts rises with it (estimated 27 m deep).
+    if (forecourt !== null) region([e.x - e.width / 2, e.x + e.width / 2, e.z - 30, e.z - 3], 21, e.top, '#c8c7bd', sand);
+  }
+  // The deck also stands over the low roofs beside the doors, sized from the bare ground: the
+  // lobby across the railway and the strips either side rise just above it (heights estimated; no
+  // photograph used measures them).
+  if (forecourt !== null) for (const [rect, y] of SOUTH_ROOFS) region(rect, 21, y - (datum - grid.manifest.vertical.sceneZeroNavd88M), '#c8c7bd', sand);
 
   // Two observed rows across C and the long axes of A/B. Recessed grilles are drawn
   // on top of raised curbs so the mechanical plant remains legible from the tracks.
