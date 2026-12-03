@@ -49,11 +49,12 @@ DECK_Y = -1.6
 STREET = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5), (-493.6, -236.5))
 SOUTH = ((-502.8, -258.8), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-480, -150))
 # The street's two ramps down to r28's own deck, ring order: top, bottom, bottom, top. The top edge
-# lies 0.2 m inside STREET; the bottom stands 8 cm over the r28 deck it meets (about 6%) and
-# is that deck's width (about 10 m).
+# lies 0.2 m inside STREET; the bottom stands 3 cm over the r28 deck it meets (about 6%). A ramp is
+# that deck's width (10.4 m) all along: wider, the railings of the footway decks beside it came
+# up through its low end.
 RAMPS = (
-    (((-502.7, -259.1), (-544.2, -230.9), (-539.8, -221.9), (-493.4, -236.6)), -4.69),   # toward COP Dr
-    (((-236.5, -411.6), (-194.7, -436.5), (-188.0, -429.1), (-219.1, -388.3)), -4.72),   # to grade, east
+    (((-500.0, -252.7), (-544.3, -231.1), (-539.7, -221.7), (-496.1, -243.0)), -4.74),   # toward COP Dr
+    (((-230.9, -404.1), (-194.8, -436.7), (-187.8, -428.9), (-224.7, -395.8)), -4.74),   # to grade, east
 )
 
 def lonlat(x, z, m):
