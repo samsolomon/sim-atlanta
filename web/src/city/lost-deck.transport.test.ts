@@ -402,4 +402,37 @@ describe('lost-deck ground under the decks City draws', () => {
       }
     }
   });
+
+  // The raise stood over the Congress Center's low roofs, 3 to 7.5 m under the street it restores
+  // (2026-12-03). The model's top surface, seen from above over the whole footprint, is under the
+  // ground only where the plaza off buries it too, or in the two door forecourts (paving).
+  it.skipIf(!staged)('buries no Congress Center roof outside the door forecourts', () => {
+    const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    const city = json('vignette.json'), m = json('ground.json'), zero = m.vertical.sceneZeroNavd88M;
+    const bytes = () => Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer;
+    const bare = new GroundGrid(m, bytes()), grid = new GroundGrid(m, lostDeckGround(m, bytes()));
+    const campus = city.buildings.find((b: { name?: string }) => b.name === 'Georgia World Congress Center');
+    const model = createCongressCenter(city.buildings, grid)!;
+    model.group.updateMatrixWorld(true);
+    const ray = new Raycaster(), down = new Vector3(0, -1, 0), buried: string[] = [];
+    const xs = campus.rings[0].map((p: number[]) => p[0]), zs = campus.rings[0].map((p: number[]) => p[1]);
+    let sampled = 0;
+    // 4 m over the footprint, and 1 m along the south band, where a 1 m strip once slipped between.
+    const at: [number, number][] = [];
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 4) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 4) at.push([x, z]);
+    for (let x = -752; x <= -430; x += 1) for (let z = -565; z <= -482; z += 1) at.push([x + 0.5, z]);
+    for (const [x, z] of at) {
+      // The two door forecourts, and the paving along the foot of the B octagon (z south of -482).
+      const forecourt = (x >= -552 && x <= -455 && z > -537) || (x >= -718 && x <= -660 && z > -504) || z > -482;
+      if (forecourt) continue;
+      ray.set(new Vector3(x, 80, z), down);
+      const hit = ray.intersectObject(model.group)[0], h = grid.sample(x, z), was = bare.sample(x, z);
+      if (!hit || h === null || was === null) continue;
+      sampled++;
+      // Raised there, and the raise covers it by more than a kerb.
+      if (h - was > 0.1 && h - zero - hit.point.y > 1) buried.push(`${x.toFixed(0)},${z.toFixed(0)} ${(h - zero - hit.point.y).toFixed(1)}`);
+    }
+    expect(sampled).toBeGreaterThan(1000);
+    expect(buried).toEqual([]);
+  }, 120_000);
 });
