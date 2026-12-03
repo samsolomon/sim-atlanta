@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addSection, bounds, midtownRows, southRows, isSouthRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
+import { ahead, BuildTurns, type Rank } from './stream/scheduler';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
@@ -19,6 +20,10 @@ export interface NorthView { orbitM: number; inView: () => boolean }
 const seekMarginM = 600;
 /** The orbit target this close to a south row loads it. */
 const southReachM = 300;
+/** A speculative build the camera stopped heading for before its turn: dropped, not failed. */
+const dropped = new Error('prefetch no longer wanted');
+/** A prefetched board is held this long after the camera was last heading for it. */
+const prefetchHoldMs = 3000;
 /** A seek older than this no longer holds a board for streaming (the follow ended). */
 const seekFreshMs = 5000;
 
@@ -98,7 +103,20 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
 export class SquareMosaic {
   /** `south`: load the south band's rows when wanted (?stream=1 until streaming is on by default). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
-    private readonly prepare?: PrepareRow, readonly south = false) {}
+    private readonly prepare?: PrepareRow, readonly south = false) {
+    // The scheduler is part of streaming (?stream=1, which is what loads south rows): without it
+    // every section builds as soon as its files are in, as before.
+    this.turns = south ? new BuildTurns() : undefined;
+  }
+  private readonly turns?: BuildTurns;
+  /** City sets this while the opening holds other areas back: nothing is prefetched then. */
+  prefetchPaused = false;
+  /** Boards the camera is heading for, and when it last was. */
+  private readonly heading = new Map<Board, number>();
+  private moved?: { x: number; z: number; at: number; orbit: number };
+  private lastTarget: Point = { x: 0, z: 0 };
+  /** Sections the newest request asked for only because the camera is heading there. */
+  private speculative = new Set<Section>();
   /** The full board's areas. South rows are white-floor and stay white on the full board, so they don't count. */
   get areaCount() { return 7 + (this.midtown ? midtownRows.length : 0); }
   /** Mounted areas that count toward the full board (areaCount). */
@@ -157,7 +175,13 @@ export class SquareMosaic {
    * same, so a row it just loaded is never one it wants to unload from the same view. */
   reaches(id: Board, x: number, z: number) { return isSouthRow(id) && inside(bounds[id], x, z, southReachM); }
   /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
-  holds(id: Board) {
+  holds(id: Board) { return this.needs(id) || this.headingFor(id); }
+
+  /** Whether the camera was heading for a board a moment ago (streaming prefetch). */
+  private headingFor(id: Board) { return performance.now() - (this.heading.get(id) ?? -Infinity) < prefetchHoldMs; }
+
+  /** A request that must have the board, as opposed to the camera heading for it. */
+  private needs(id: Board) {
     const b = bounds[id];
     // South rows are not part of the full board (they stay white on it), so asking for it doesn't hold them.
     if (this.fullBoard && !isSouthRow(id) && (id !== 'r16' || this.fullNorth)) return true;
@@ -216,53 +240,109 @@ export class SquareMosaic {
     // A follow that ended leaves its last position behind; it no longer asks for rows.
     if (this.seeking && performance.now() - this.soughtAt >= seekFreshMs) this.seeking = undefined;
     const target = this.wanted ?? { x, z };
+    this.lastTarget = target;
+    // Where the camera will be in a second (streaming only): a white-floor board it is heading for
+    // loads early. A south row by pan; R16 by pan, or by zooming in while looking north.
+    let next: Point | null = null, nextOrbit: number | undefined;
+    if (this.turns) {
+      const now = performance.now(), orbit = northView?.().orbitM ?? 0, last = this.moved;
+      if (!last || last.x !== x || last.z !== z || last.orbit !== orbit) {
+        this.moved = { x, z, at: now, orbit };
+        if (last && !this.prefetchPaused && !this.wanted) {
+          next = ahead(last, last.at, { x, z }, now);
+          const dt = now - last.at;
+          if (dt > 0 && dt <= 500 && orbit < last.orbit) nextOrbit = Math.max(0, orbit - (last.orbit - orbit) * 1000 / dt);
+        }
+      }
+    }
+    const head = (id: Board) => { this.heading.set(id, performance.now()); return true; };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
     const showNorth = this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking());
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
     const lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
     const requested: Section[] = [];
+    const speculative = new Set<Section>();
     if (lastRow >= 0 || this.fullBoard || nearSection('north', x, z)) requested.push('north');
     if (this.fullBoard || nearSection('south', x, z)) requested.push('south');
     if (lastRow >= 0 && this.areas.has('north-band')) {
-      const next = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
-      if (next && (next !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(next);
+      const row = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
+      if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(row);
+    }
+    // R16 ahead of the camera, once the row it stands on is in.
+    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16')) {
+      const view = nextOrbit === undefined ? undefined : northView?.();
+      if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
+      // Still heading, so a follow-up request (its parent just arrived) keeps it.
+      if (this.headingFor('r16')) { requested.push('r16'); speculative.add('r16'); }
     }
     // A south row loads when the target (or a destination, or a followed vehicle) is on it or close,
     // once the row north of it is in: the south band for the first.
     if (this.south) for (const id of southRows) {
       if (this.patches.has(id)) continue;
       const parentIn = this.areas.has(southRows[southRows.indexOf(id) - 1] ?? 'south-band');
-      if (parentIn && (this.reaches(id, target.x, target.z) || sought(id))) requested.push(id);
+      if (next && this.reaches(id, next.x, next.z)) head(id);
+      const now = this.reaches(id, target.x, target.z) || sought(id);
+      if (parentIn && (now || this.headingFor(id))) { requested.push(id); if (!now) speculative.add(id); }
       break;
     }
     // A wanted south row asks for the south band too, from wherever the camera is.
-    if (this.south && southRows.some(id => !this.patches.has(id) && (this.reaches(id, target.x, target.z) || sought(id))) && !requested.includes('south')) requested.push('south');
+    if (this.south && !requested.includes('south')) {
+      const waiting = southRows.filter(id => !this.patches.has(id));
+      const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id));
+      if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
+    }
+    this.speculative = speculative;
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
-      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south }).then(added => {
+      let release: (() => void) | undefined;
+      const turns = this.turns;
+      const prefetched = speculative.has(direction);
+      let taken: Promise<void> | undefined;
+      const turn = turns && (() => taken ??= turns.take(() => this.rank(direction)).then(r => {
+        release = r;
+        // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
+        if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
+      }));
+      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, turn }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
         mounted(added, reached ? p : undefined);
-        if (this.fullBoard || this.wanted || this.seeking) this.latest?.();
+        // A prefetched row waiting on this one asks again, though the camera may have stopped.
+        if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere()) this.latest?.();
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
-        if (!signal.aborted && this.requested.includes(direction)) {
+        // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.
+        if (error !== dropped && !signal.aborted && prefetched && this.speculative.has(direction)) console.warn(direction + ' City terrain prefetch failed', error);
+        else if (!signal.aborted && error !== dropped && this.requested.includes(direction)) {
           this.failed.add(direction);
           failure(direction);
           console.warn(direction + ' City terrain unavailable', error);
         }
-      }).finally(() => { this.loading.delete(direction); this.inflight.delete(load); });
+      }).finally(() => { release?.(); this.loading.delete(direction); this.inflight.delete(load); });
       this.inflight.add(load);
     }
   }
+  private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
+
+  /** How soon a section's build should start, from the newest request. */
+  private rank(section: Section): Rank {
+    const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
+    const t = this.wanted ?? this.lastTarget;
+    const distance = Math.min(...ids.map(id => {
+      const b = bounds[id];
+      return Math.hypot(Math.max(b.minX - t.x, 0, t.x - b.maxX), Math.max(b.minZ - t.z, 0, t.z - b.maxZ));
+    }));
+    return { priority: ids.some(id => this.needs(id)) ? 0 : this.speculative.has(section) ? 2 : 1, distance };
+  }
+
   /** Resolves once no section load (or follow-up load it started) is still running. */
   async idle() {
     while (this.inflight.size) await Promise.allSettled([...this.inflight]);

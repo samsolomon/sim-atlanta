@@ -549,6 +549,9 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // The same for a south row (?stream=eager): from Midtown down to row 1 and back, then a 40 s hold
   // over 5 km north of it, where it unmounts.
   row1visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -4500], [400, 1300]], sampleMs: 100000, travelMs: 60000 },
+  // Streaming's moving check (?stream=1): from the board view north of downtown, dolly in and pan south to
+  // the street at row 1, and back, so row 1's mount lands in the sample while the camera moves.
+  dollystream: { dist: 12000, bearing: 0, tilt: 50, path: [[400, -2300], [400, 1300]], dists: [12000, 150], sampleMs: 40000 },
 };
 function routeAt(path: [number, number][], u: number): [number, number] {
   const seg = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
@@ -650,6 +653,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     r16BuiltInSample: r16Built !== undefined && r16Built >= sampleStart,
     // Streaming unmounts (city/stream/stream-city.ts), in order: each growth check needs its board's.
     unmounts: phases.filter(p => p.name.startsWith('unmount:')).map(p => p.name.slice(8)),
+    // Areas that mounted while the sample ran (the dolly check needs row 1's).
+    mounts: phases.filter(p => p.name.startsWith('area:') && p.ms >= sampleStart).flatMap(p => p.name.slice(5).split('+')),
     // Longest main-thread task during the sample, and how many passed 100 ms.
     // The longest task a visitor meets after the page is ready, while the other areas load.
     loadLongestTaskMs: at('ready') === null ? null : Math.max(0, ...longTasks.filter(l => l.start >= at('ready')! && l.start < sampleStart).map(l => l.ms)),

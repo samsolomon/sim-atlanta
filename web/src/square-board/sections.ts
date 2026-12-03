@@ -191,7 +191,8 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   return new GroundGrid(manifest, terrain);
 }
 
-async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid) {
+async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
+  turn?: () => Promise<unknown>) {
   const path = dataRoot + '/scene/square-board/' + id;
   const [grid, context]: [GroundGrid, TerrainCity & NeighborhoodCanopy & { name: string }] = await Promise.all([
     gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
@@ -201,6 +202,8 @@ async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQual
     throw Error('Wrong or incomplete square-board patch ' + id);
   const baked = await readBake(path, id, quality, grid, signal);
   const patchBytes = CUT_SITES[id] ? await readGroundPatch(path, quality, signal) : null;
+  // R16's ramp study builds geometry, so it waits for the section's turn like the rest of its build.
+  if (id === 'r16' && turn) { await turn(); signal.throwIfAborted(); }
   const study = id === 'r16' ? rampStudySteps(grid, quality, joins(id)) : undefined;
   const ramp = study && (budget ? await runBudgeted(study, { budgetMs: budget, stats: sliceStats }) : runSync(study));
   // The orbit and the lower road still use the original exposed surface.
@@ -257,18 +260,22 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   record?: (id: Board) => BakeRecorder | undefined;
   /** City loads south rows (?stream=1). Only then does the south band build its z 1100 edge as a join:
    * a join keeps full ground detail there on Low, which today's board doesn't have. */
-  southRows?: boolean }) {
+  southRows?: boolean;
+  /** Awaited between the fetch and the build: the streaming scheduler starts one build at a time.
+   * Calling it again returns the same turn. */
+  turn?: () => Promise<unknown> }) {
   const square = direction === 'north' || direction === 'south';
   if (!square && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
   const ids: (Patch | MidtownRow | SouthRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const budget = sliceBudget();
   const buildJoins = (id: Board) => id === 'south-band' && !options?.southRows ? joins(id).filter((_, i) => !isSouthRow(neighbors[id][i])) : joins(id);
   const [patches] = await Promise.all([
-    Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood))),
+    Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood, options?.turn))),
     // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off).
     Promise.resolve().then(() => loadPlaces((options?.dataRoot ?? '/data') + '/ga/neighborhoods.json')).catch(() => undefined),
   ]);
   signal.throwIfAborted();
+  if (options?.turn) { await options.turn(); signal.throwIfAborted(); }
   // ?worker=1: every patch's ground surface is built in a Worker, in parallel, before the
   // synchronous area build, which then adopts it. Same triangles (terrain/surface.test.ts).
   const surfaces = surfaceWorker() ? await Promise.all(patches.map(({ id, grid, slots }) => prebuildSurface(grid, quality,

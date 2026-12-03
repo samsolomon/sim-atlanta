@@ -55,7 +55,25 @@ narrow the 8 m ground fade if it smears the painted lanes.
 **Still open, not mine:** the Capitol Avenue deck ending at z 1100 and the ramp deck jog at
 `cam=41.8,1100,0,60,100` were road kit's (#789 took them up); check them with row 1 loaded.
 
-## Then increments 2, 3 and 1a (estimates sent to the coordinator)
+## Increment 2: the scheduler (PR from `samsolomon/streaming-2-scheduler`)
+
+- `city/stream/scheduler.ts`: `BuildTurns` (one build at a time, ranked when a turn is handed out:
+  needed, then nearest, then speculative) and `ahead()` (the pan 1 s on, capped at 600 m).
+- `SquareMosaic` only under `south` (`?stream=1`): `addSection` takes `turn`, awaited between fetch
+  and build (R16's ramp study too). A south row or R16 the camera is heading for loads early and is
+  held for 3 s; a speculative build nobody heads for by its turn is dropped; a failed one shows no
+  notice. Nothing is prefetched during the opening hold.
+- Demotions are not sliced: at 6x CPU (A16 viewport, dev server) an unmount shows one 88 ms task
+  (row 1) or 88 + 128 ms (R16).
+- Gates (2026-12-03, against main 32f9dac5 in one window): default entries identical; low-north
+  195/195, low-r16 348/341, low-zoomout 0/0, low-dolly-stream 222/230 ms; dolly heap Low 317/318,
+  High 412/412 MB. New entries `low-dolly-stream`, `high-dolly-stream` require row 1 to mount while
+  they sample (`mounts`). The job script is the session's scratchpad `sched/job.sh`.
+- Review: Codex `gpt-6.2-sol` medium, two rounds, seven findings fixed; round 2's fixes unreviewed.
+  Untested by unit tests: the follow-up when a parent mounts, dropping a stale prefetch, and a
+  failed prefetch.
+
+## Then increments 3 and 1a (estimates sent to the coordinator)
 
 - **2. Scheduler** (8–12 h plus about 1 h of lock): priorities, prefetch, sliced demotion, a
   `low-dolly-stream` entry, and a 6× A/B against r24.
