@@ -4977,6 +4977,19 @@ loaded the row, unloaded it, and loaded it again for as long as someone looked.
 
 ![Row 1 white, loaded, and white again, at one camera](log/streaming/4-row1-white-visit.jpg)
 
+## 2026-12-03: Release 28, a release that measured flat
+
+Release 28 went live overnight with the raised plaza still off. Against release 27, at a 6x-throttled
+CPU, ready moved by less than half a percent in every view and the north and south build work by 3 ms
+in 4,853, so the interesting part was checking that the changes were there at all. The first cameras at
+Hill Street showed no difference, because the junction box sits just out of their view; four cameras
+aimed at it showed the ramp's painted lines now stopping at the street. On the phone, every opener
+stayed within about 1.5 fps of release 27, and Centennial at night, re-run four times, read 30.2 fps
+against 28.4.
+
+One audit row looked new and was not: a downtown mesh read 9, then 652, then 217 points below ground
+in three runs, in three different places, which is what moving traffic looks like to a ground audit.
+
 ### 2026-12-03 · Streaming learns to look ahead
 
 Until now, every area City asked for built as soon as its files arrived, and several at once shared
