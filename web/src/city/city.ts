@@ -7,6 +7,8 @@ import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckAppl
 import { joinGroundMaps } from './north-seam-texture';
 /** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
 const SOUTH_SEAM_BLEND_PX = 16;
+/** The longest an unmount's traffic rebuild waits for the camera to be still. */
+const TRAFFIC_WAIT_MS = 15_000;
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
 import type { TrafficArea as SeamArea } from '../square-board/sections';
@@ -1229,18 +1231,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let trafficPlanes: THREE.Plane[] | undefined;
   /**
    * Streaming unmounts: rebuilding the traffic without the area is a long task (99 ms for row 1 at 6x
-   * CPU), so its cars are clipped away at once and the rebuild waits until the camera is still.
+   * CPU), so its cars are clipped away at once and the rebuild waits until the camera is still, but
+   * no longer than TRAFFIC_WAIT_MS: a followed vehicle keeps the camera moving for as long as it lasts,
+   * and the old traffic holds the unmounted area's roads and heights.
    */
   function rebuildTrafficWhenQuiet(id: string) {
     if (trafficPlanes) fitTrafficPlanes(trafficPlanes);
     trafficHeightsStale = true;
+    const asked = performance.now();
     const later = () => {
       if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 5000 });
       else setTimeout(run, 500);
     };
     const run = () => {
       if (eastController.signal.aborted) return;
-      if (sliceInput.dragging || performance.now() - sliceInput.inputAt < SHARE.idleAfterMs) { later(); return; }
+      const moving = sliceInput.dragging || performance.now() - sliceInput.inputAt < SHARE.idleAfterMs;
+      if (moving && performance.now() - asked < TRAFFIC_WAIT_MS) { later(); return; }
       extendConnectorTraffic();
       void extendMidtownArterials([id]);
     };

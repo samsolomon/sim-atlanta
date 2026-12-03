@@ -24,6 +24,8 @@ const southReachM = 300;
 const dropped = new Error('prefetch no longer wanted');
 /** A prefetched board is held this long after the camera was last heading for it. */
 const prefetchHoldMs = 3000;
+/** A section whose prefetch failed isn't prefetched again this soon (arriving still loads it). */
+const prefetchRetryMs = 30000;
 /** A seek older than this no longer holds a board for streaming (the follow ended). */
 const seekFreshMs = 5000;
 
@@ -117,6 +119,7 @@ export class SquareMosaic {
   private lastTarget: Point = { x: 0, z: 0 };
   /** Sections the newest request asked for only because the camera is heading there. */
   private speculative = new Set<Section>();
+  private readonly prefetchFailedAt = new Map<Section, number>();
   /** The full board's areas. South rows are white-floor and stay white on the full board, so they don't count. */
   get areaCount() { return 7 + (this.midtown ? midtownRows.length : 0); }
   /** Mounted areas that count toward the full board (areaCount). */
@@ -292,6 +295,11 @@ export class SquareMosaic {
       const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id));
       if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
     }
+    // A prefetch that just failed waits before it is tried again.
+    for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {
+      speculative.delete(s);
+      requested.splice(requested.indexOf(s), 1);
+    }
     this.speculative = speculative;
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
@@ -320,8 +328,10 @@ export class SquareMosaic {
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
         // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.
-        if (error !== dropped && !signal.aborted && prefetched && this.speculative.has(direction)) console.warn(direction + ' City terrain prefetch failed', error);
-        else if (!signal.aborted && error !== dropped && this.requested.includes(direction)) {
+        if (error !== dropped && !signal.aborted && prefetched && this.speculative.has(direction)) {
+          this.prefetchFailedAt.set(direction, performance.now());
+          console.warn(direction + ' City terrain prefetch failed', error);
+        } else if (!signal.aborted && error !== dropped && this.requested.includes(direction)) {
           this.failed.add(direction);
           failure(direction);
           console.warn(direction + ' City terrain unavailable', error);

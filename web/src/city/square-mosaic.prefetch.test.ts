@@ -90,7 +90,11 @@ it('leaves a failed prefetch without a notice, and loads it when the camera arri
   await settled();
   expect(failures).toEqual([]);
   expect(warn).toHaveBeenCalled();
+  // Heading there again soon doesn't fetch it again.
   const before = builds.length;
+  now += 100; panSouth();
+  expect(asked().slice(before)).toEqual([]);
+  // Arriving does.
   now += 5000;
   at(900);
   expect(asked().slice(before)).toContain('south');
