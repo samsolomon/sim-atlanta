@@ -52,6 +52,10 @@ export interface CoveredSpec {
   /** Mouths (scene metres, 1.5 m tolerance) with no recess: a street stands on the ground over the
    * tunnel right to the headwall, so there is no slot to cover (the CTR's south-east mouth). */
   flush?: P2[];
+  /** Retaining walls drawn as structure beside a mouth, along the edge of the ground under a street
+   * where decks stop the terrain's own wall cuts. Each line is walked with the street on its left
+   * seen from above (x east, z south). No ground or deck height changes. */
+  retaining?: P2[][];
 }
 
 export const COVERED: CoveredSpec[] = [
@@ -65,6 +69,11 @@ export const COVERED: CoveredSpec[] = [
     id: 'csx-ctr', name: 'CSX under Centennial Olympic Park Dr, the Omni and The CTR', spans: [[-367.71, -592.44]],
     // Its south-east mouth is under the street on the raised plaza (Sam, 2026-12-01).
     flush: [[-273.76, -344.77]],
+    // The street's south edge either side of that mouth, open where the steps go down (x -347..-340).
+    retaining: [
+      [[-353, -284], [-347.5, -289]], [[-339.5, -296], [-328, -303], [-309, -314], [-285, -334], [-281, -342]],
+      [[-266, -348], [-262, -352], [-232, -378]],
+    ],
     evidence: 'The main runs in a slot between garages into an opening under the Omni and The CTR (OSM 9254104 tunnel=yes).',
   },
   {
@@ -447,6 +456,39 @@ function drawPortal(b: Builder, p: Portal, terrain: (x: number, z: number) => nu
   facing(b, 1, at(t, -p.half, p.bed - 0.05), at(t, p.half, p.bed - 0.05), at(d, p.half, p.bed - 0.05), at(d, -p.half, p.bed - 0.05), DARK);
 }
 
+/** The wall stands this far out from the line and its coping reaches this far back over it: the 5 m
+ * ground grid steps down within that band. The street's level is read STREET_BACK_M behind. */
+const RETAIN_OUT_M = 3, RETAIN_BACK_M = 3, STREET_BACK_M = 5, RETAIN_STEP_M = 2;
+
+function drawRetaining(b: Builder, line: readonly P2[], terrain: (x: number, z: number) => number | null, foot: number) {
+  const stations: { x: number; z: number; nx: number; nz: number; top: number }[] = [];
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az);
+    // Out of the street: to the right of the walk.
+    const nx = -(bz - az) / len, nz = (bx - ax) / len, n = Math.max(1, Math.ceil(len / RETAIN_STEP_M));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
+      stations.push({ x, z, nx, nz, top: terrain(x - nx * STREET_BACK_M, z - nz * STREET_BACK_M) ?? NaN });
+    }
+  }
+  // One calm coping line: the street's level, averaged along the wall.
+  const level = stations.map((_, i) => {
+    const near = stations.slice(Math.max(0, i - 3), i + 4).map(q => q.top).filter(Number.isFinite);
+    return near.length ? near.reduce((t, v) => t + v, 0) / near.length + 0.15 : NaN;
+  });
+  const at = (i: number, out: number, y: number) => [stations[i].x + stations[i].nx * out, y, stations[i].z + stations[i].nz * out];
+  const wall = (p: number[], q: number[], r: number[], t: number[]) => { b.quad(p, q, r, t, WALL); b.quad(p, t, r, q, WALL); };
+  for (let i = 1; i < stations.length; i++) {
+    const a = level[i - 1], c = level[i];
+    if (!Number.isFinite(a) || !Number.isFinite(c)) continue;
+    wall(at(i - 1, RETAIN_OUT_M, foot), at(i, RETAIN_OUT_M, foot), at(i, RETAIN_OUT_M, c), at(i - 1, RETAIN_OUT_M, a));
+    facing(b, 1, at(i - 1, -RETAIN_BACK_M, a), at(i, -RETAIN_BACK_M, c), at(i, RETAIN_OUT_M, c), at(i - 1, RETAIN_OUT_M, a), FACE);
+  }
+  // Closed ends.
+  for (const i of [0, stations.length - 1]) if (Number.isFinite(level[i]))
+    wall(at(i, -RETAIN_BACK_M, foot), at(i, RETAIN_OUT_M, foot), at(i, RETAIN_OUT_M, level[i]), at(i, -RETAIN_BACK_M, level[i]));
+}
+
 /**
  * Lids and portals for every plan, into `b` (the transport's structural mesh: no new draw call).
  * `terrain` is the drawn ground; `covers` says whether a building already stands over a point.
@@ -459,6 +501,8 @@ export function drawCoveredSpans(b: Builder, plans: readonly CoveredPlan[], draw
   const STEP = low ? 8 : 4;
   for (const plan of plans) {
     for (const p of plan.portals) { drawPortal(b, p, terrain, p.flush ? FLUSH_WING_M : plan.spec.lid === false ? NS_WING_M : HEADWALL_M); stats.portals++; }
+    const flushBeds = plan.portals.filter(p => p.flush).map(p => p.bed);
+    if (flushBeds.length) for (const line of plan.spec.retaining ?? []) drawRetaining(b, line, terrain, Math.min(...flushBeds) - 1);
     const axis = plan.axis, len = axis.length, half = plan.half + HEADWALL_M;
     const deck = (s: number) => soffitAt(plan, s) + DECK_M;
     // The lid is needed wherever nothing drawn already covers the track: no building over it and
