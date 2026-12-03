@@ -422,7 +422,7 @@ export function seatDecks(ground: { raisedEnds?: WeakMap<[number, number], numbe
 const GRADE_AT: Pt = [-284, -345], GRADE_RADIUS_M = 45, GRADE_MIN_M = 3;
 
 /**
- * Split the walkway and service decks at the CTR junction where they run on raised ground: the
+ * Split the walkway, service and street (Centennial Olympic Park Dr) decks at the CTR junction where they run on raised ground: the
  * stretch on the raised nodes (`raised`) is returned as ground (`atGrade`), the rest keeps its
  * deck. Every run keeps its place in the list (traffic bakes name roads by index): its first piece
  * stands there, the others follow the last road. `isDeck` and `ground` read and write a run's kind
@@ -434,7 +434,7 @@ export function walksToGrade<R extends { cls: string; pts: [number, number][] }>
   const near = (x: number, z: number) => Math.hypot(x - GRADE_AT[0], z - GRADE_AT[1]) < GRADE_RADIUS_M && raised(x, z);
   const out: R[] = [], extra: R[] = [];
   for (const r of roads) {
-    if (!isDeck(r) || !(WALKS.includes(r.cls) || r.cls === 'service') || r.pts.length < 2 || !r.pts.some(p => near(p[0], p[1]))) { out.push(r); continue; }
+    if (!isDeck(r) || !(WALKS.includes(r.cls) || r.cls === 'service' || r.cls === 'tertiary') || r.pts.length < 2 || !r.pts.some(p => near(p[0], p[1]))) { out.push(r); continue; }
     // Walk the run every metre; a point is down when it is on raised ground near the junction.
     const pieces: { down: boolean; pts: [number, number][] }[] = [];
     const add = (down: boolean, p: [number, number]) => {
