@@ -42,10 +42,11 @@ X0, X1, Z0_, Z1 = -860, -200, -600, -90
 LAWNS = ((-667, -446), (-636, -445), (-592, -444), (-560, -443), (-660, -390), (-557, -318), (-645, -280), (-610, -260))
 # The raised street past the arena, by hand: straight sides, square ends. RAISED is the part the
 # lidar reads over the upper cut; LANDING runs on at the deck's height to where the street meets
-# the ground. SOUTH is the raster outline they replace (the street and everything south of it).
+# the ground. SOUTH is the raster outline they replace (the street and everything south of it); it
+# starts 0.2 m inside LANDING, so the two overlap there: edge to edge, rounding left pinholes.
 RAISED = ((-502.9, -259.0), (-362.9, -317.0), (-353.6, -294.5), (-493.6, -236.5))
 LANDING = ((-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5))
-SOUTH = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-150, -480), (-150, -200), (-480, -150))
+SOUTH = ((-502.9, -259.0), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-480, -150))
 
 
 def lonlat(x, z, m):
