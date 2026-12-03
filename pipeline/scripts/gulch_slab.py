@@ -1,0 +1,154 @@
+"""The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md). The ground stays as drawn; this
+writes the deck's footprint, flat terrace heights and lawns to web/src/city/fixtures/gulch-slab.json.
+
+Footprint and heights: the 2018 USGS lidar surface per ground node (lost_deck.py scan) where it
+stands over MIN_LIFT_M above the bare earth, below the roof bound, inside the hand boundary, minus
+large buildings. Lawn: USDA NAIP aerial imagery (public domain, 2023-10-08, 0.6 m, four bands;
+USGS service in NAIP_URL), vegetation index over NDVI_LAWN. The image is downloaded to
+data/raw/gulch-slab and never committed. Lawn is an inference from that index.
+
+usage: python3 pipeline/scripts/gulch_slab.py   (needs data/raw/lost-deck/surface.npz)"""
+import io, json, math, urllib.parse, urllib.request
+from pathlib import Path
+import numpy as np
+from scipy import ndimage
+import contourpy
+from matplotlib.path import Path as MP
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+B = ROOT / 'web/public/data/scene/downtown'
+RAW = ROOT / 'data/raw/gulch-slab'
+OUT = ROOT / 'web/src/city/fixtures/gulch-slab.json'
+NAIP_URL = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer'
+NAIP_ID, NAIP_DATE, NDVI_LAWN = 41283, '2023-10-08', 0.07
+# Metres over the bare earth that make a deck, and the roof bound on the scene datum.
+MIN_LIFT_M, DECK_TOP_M, BIG_BUILDING_M2 = 4.0, 8.0, 600
+# The Congress Center's two south entrances (x0, x1, z0, z1): paving at the forecourt's level right
+# up to the doors. The scan reads their steel canopies there, and the mapped footprint covers them.
+FRONTS = ((-552, -455, -545, -496), (-718, -660, -512, -486))
+# The hand boundary of the real precinct (scene x, z), from the earlier lost-deck work.
+BOUNDARY = ((-745, -600), (-190, -600), (-190, -415), (-230, -380), (-266, -348), (-309, -314), (-353, -284),
+            (-420, -266), (-465, -242), (-523, -207), (-532, -167), (-570, -138), (-612, -158), (-625, -206),
+            (-678, -222), (-699, -185), (-715, -113), (-776, -108), (-860, -108), (-860, -500), (-761, -512), (-745, -575))
+# Centennial Olympic Park Dr's junction stays as r28 draws it (Sam preferred it): the slab stops
+# short of its decks within this radius, 18 m from a street's centre and 6 m from a footway's.
+JUNCTION, JUNCTION_RADIUS_M = (-593.5, -175.4), 120
+X0, X1, Z0_, Z1 = -860, -200, -600, -90
+
+
+def lonlat(x, z, m):
+    h = m['horizontal']; k = math.cos(math.radians(h['originLat']))
+    return h['originLon'] + math.degrees(x / (h['radiusM'] * k)), h['originLat'] - math.degrees(z / h['radiusM'])
+
+
+def naip(m):
+    """(red, near infrared) on the 1 m raster, rows z, columns x."""
+    path = RAW / 'naip2023.tif'
+    (w, n), (e, s) = lonlat(X0, Z0_, m), lonlat(X1, Z1, m)
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        q = urllib.parse.urlencode({'bbox': f'{w:.7f},{s:.7f},{e:.7f},{n:.7f}', 'bboxSR': 4326, 'imageSR': 4326, 'size': '1100,850',
+                                    'format': 'tiff', 'pixelType': 'U8', 'bandIds': '0,1,2,3', 'f': 'image',
+                                    'mosaicRule': json.dumps({'mosaicMethod': 'esriMosaicLockRaster', 'lockRasterIds': [NAIP_ID]})})
+        req = urllib.request.Request(f'{NAIP_URL}/exportImage?{q}', headers={'User-Agent': 'sim-atlanta-data/1.0'})
+        path.write_bytes(urllib.request.urlopen(req, timeout=120).read())
+    a = np.asarray(Image.open(path), float)
+    xs, zs = np.arange(X0, X1) + .5, np.arange(Z0_, Z1) + .5
+    X, Z = np.meshgrid(xs, zs)
+    col = (X - X0) / (X1 - X0) * a.shape[1] - .5; row = (Z - Z0_) / (Z1 - Z0_) * a.shape[0] - .5
+    return tuple(ndimage.map_coordinates(a[:, :, i], [row, col], order=1, mode='nearest') for i in (0, 3))
+
+
+def simplify(pts, tol):
+    keep = np.zeros(len(pts), bool); keep[0] = keep[-1] = True; stack = [(0, len(pts) - 1)]
+    while stack:
+        a, c = stack.pop()
+        if c <= a + 1: continue
+        d = pts[c] - pts[a]; l = np.hypot(*d)
+        dist = np.hypot(*(pts[a + 1:c] - pts[a]).T) if l < 1e-6 else np.abs((pts[a + 1:c, 0] - pts[a, 0]) * d[1] - (pts[a + 1:c, 1] - pts[a, 1]) * d[0]) / l
+        k = int(np.argmax(dist))
+        if dist[k] > tol: keep[a + 1 + k] = True; stack += [(a, a + 1 + k), (a + 1 + k, c)]
+    return pts[keep]
+
+
+def polygons(mask, xs, zs, tol, min_m2):
+    """Polygons with holes ([outer, hole, ...]) of a 1 m mask, simplified."""
+    gen = contourpy.contour_generator(xs, zs, mask.astype(float), fill_type='OuterOffset')
+    points, offsets = gen.filled(0.5, 2)
+    area = lambda r: abs(np.dot(r[:, 0], np.roll(r[:, 1], 1)) - np.dot(r[:, 1], np.roll(r[:, 0], 1))) / 2
+    out = []
+    for pts, off in zip(points, offsets):
+        rings = [simplify(pts[a:c], tol)[:-1] for a, c in zip(off[:-1], off[1:])]
+        if not rings or len(rings[0]) < 3 or area(rings[0]) < min_m2: continue
+        rings = [rings[0]] + [r for r in rings[1:] if len(r) >= 3 and area(r) >= min_m2 / 2]
+        out.append([[[round(float(a), 1), round(float(c), 1)] for a, c in r] for r in rings])
+    return out
+
+
+def main():
+    m = json.load(open(B / 'ground.json')); b = m['bounds']; Z0 = m['vertical']['sceneZeroNavd88M']
+    dem = np.frombuffer(open(B / 'ground.i16', 'rb').read(), dtype='<i2').reshape(m['rows'], m['cols']) * m['scaleM'] - Z0
+    surf = np.load(ROOT / 'data/raw/lost-deck/surface.npz')['surf']
+    deck5 = np.isfinite(surf) & (surf - dem > MIN_LIFT_M) & (surf <= DECK_TOP_M)
+    xs, zs = np.arange(X0, X1) + .5, np.arange(Z0_, Z1) + .5
+    X, Z = np.meshgrid(xs, zs); P = np.stack([X.ravel(), Z.ravel()], 1)
+    at5 = [(Z - b['minZ']) / 5, (X - b['minX']) / 5]
+    field = ndimage.map_coordinates(ndimage.gaussian_filter(deck5.astype(float), 0.7), at5, order=1)
+    mask = (field > 0.45) & MP(np.array(BOUNDARY)).contains_points(P).reshape(X.shape)
+    v = json.load(open(B / 'vignette.json'))
+    # One closed deck: heal the scan's gaps, then take the piece with the plaza in it.
+    mask = ndimage.binary_closing(mask, iterations=4)
+    for bd in v['buildings']:
+        r = bd.get('rings')
+        if not r or len(r[0]) < 3: continue
+        ring = np.array(r[0]); lo, hi = ring.min(0), ring.max(0)
+        if hi[0] < X0 or lo[0] > X1 or hi[1] < Z0_ or lo[1] > Z1: continue
+        x, y = ring[:, 0], ring[:, 1]
+        if abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2 <= BIG_BUILDING_M2: continue
+        mask &= ~MP(ring).contains_points(P).reshape(X.shape)
+    for r in v['terrainTransport']['roads']:
+        if r['kind'] != 'bridge' or r['cls'] not in ('tertiary', 'footway'): continue
+        if not any(math.dist(p, JUNCTION) < 25 for p in r['pts']): continue
+        for (ax, az), (cx, cz) in zip(r['pts'], r['pts'][1:]):
+            dx, dz = cx - ax, cz - az; t = np.clip(((X - ax) * dx + (Z - az) * dz) / (dx * dx + dz * dz or 1), 0, 1)
+            near = np.hypot(ax + t * dx - X, az + t * dz - Z) < (18 if r['cls'] == 'tertiary' else 6)
+            mask &= ~(near & (np.hypot(X - JUNCTION[0], Z - JUNCTION[1]) < JUNCTION_RADIUS_M))
+    # The freight's open cuts stay open: 8 m either side of a ground track that the scan left low.
+    low = ndimage.map_coordinates((np.isfinite(surf) & (surf - dem <= MIN_LIFT_M)).astype(float), at5, order=1) > 0.5
+    for r in v['terrainTransport']['rail']:
+        if r['kind'] != 'ground': continue
+        for (ax, az), (cx, cz) in zip(r['pts'], r['pts'][1:]):
+            dx, dz = cx - ax, cz - az; t = np.clip(((X - ax) * dx + (Z - az) * dz) / (dx * dx + dz * dz or 1), 0, 1)
+            mask &= ~((np.hypot(ax + t * dx - X, az + t * dz - Z) < 8) & low)
+    front = np.zeros(X.shape, bool)
+    for x0, x1, z0, z1 in FRONTS: front |= (X >= x0) & (X <= x1) & (Z >= z0) & (Z <= z1)
+    mask = ndimage.binary_opening(mask | front, iterations=3)
+    lab, _ = ndimage.label(mask)
+    mask = lab == lab[int(-380 - Z0_), int(-620 - X0)]
+    # Three flat terraces from the lidar surface.
+    heights = ndimage.median_filter(np.where(deck5, surf, np.nan_to_num(np.where(deck5, surf, 0))), 3)
+    known = ndimage.distance_transform_edt(~deck5, return_distances=False, return_indices=True)
+    heights = ndimage.median_filter(np.where(deck5, surf, surf[tuple(known)]), 5)
+    h = ndimage.uniform_filter(ndimage.map_coordinates(heights, at5, order=1), 9)
+    CUTS = (-1.9, 0.6)
+    h = np.where(front, CUTS[0] - 0.8, h)
+    bands = [h <= CUTS[0], (h > CUTS[0]) & (h <= CUTS[1]), h > CUTS[1]]
+    levels = [round(float(np.median(h[mask & band])), 1) for band in bands]
+    slabs = []
+    for y, floor in zip(levels, (-1e9,) + CUTS):
+        part = ndimage.binary_opening(mask & (h > floor), iterations=5)
+        slabs += [{'y': y, 'rings': rings} for rings in polygons(part, xs, zs, 4.5, 400)]
+    red, nir = naip(m)
+    veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
+    veg = ndimage.binary_opening(ndimage.binary_closing(veg, iterations=3), iterations=1) & mask
+    lawn = polygons(veg, xs, zs, 0.8, 25)
+    json.dump({'version': 1, 'board': 'downtown', 'gridSha256': m['sha256'],
+               'sources': {'surface': 'USGS 3DEP GA_Statewide_B2_2018 lidar (pipeline/scripts/lost_deck.py scan)',
+                           'lawn': f'USDA NAIP {NAIP_DATE} via {NAIP_URL} (raster {NAIP_ID}), NDVI > {NDVI_LAWN}; inferred'},
+               'slabs': slabs, 'lawn': lawn}, open(OUT, 'w'), separators=(',', ':'))
+    print('levels', levels, 'slab polygons', len(slabs), 'footprint m2', int(mask.sum()), 'lawn m2', int(veg.sum()), 'lawns', len(lawn), 'bytes', OUT.stat().st_size)
+
+
+if __name__ == '__main__':
+    main()

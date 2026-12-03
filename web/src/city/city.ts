@@ -181,6 +181,7 @@ import { createOlympia } from './olympia-building';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
+import { slab } from '../terrain/slab';
 import { mapGestures } from './map-gestures';
 import { createWhiteModel } from './white-model';
 import type { Placeholder } from './placeholder';
@@ -342,12 +343,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
-      // The precinct's lost decks (terrain/lost-deck.ts) replace the DEM before anything reads it.
+      // The built Gulch deck (terrain/slab.ts), off in production. It and the raised ground are two
+      // answers to one thing: never both.
+      if (import.meta.env.DEV && new URLSearchParams(location.search).get('slab') === 'on') slab.on = true;
       // Switched off in production; a dev server can show it for review, on the grid it was made for.
       if (import.meta.env.DEV && new URLSearchParams(location.search).get('deck') === 'on') {
         lostDeck.on = true;
         lostDeck.on = lostDeckApplies(spec);
       }
+      if (slab.on) lostDeck.on = false;
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
