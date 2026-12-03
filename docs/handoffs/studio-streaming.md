@@ -73,7 +73,20 @@ narrow the 8 m ground fade if it smears the painted lanes.
   Untested by unit tests: the follow-up when a parent mounts, dropping a stale prefetch, and a
   failed prefetch.
 
-## Then increments 3 and 1a (estimates sent to the coordinator)
+## Increment 3: carried items done, the rest waits (2026-12-03)
+
+- **Carried items** (`samsolomon/streaming-3-carried`): the unmount's long task was the Connector
+  traffic rebuild (99 ms row 1, 79 ms R16 at 6x; disposing is 3-5 ms). Its cars and headlight pools
+  are clipped at once and the rebuild waits for a still camera (at most 15 s). It is deferred, not
+  sliced: about 100 ms (R16 also 128 ms) still runs in idle time. Tests for the three prefetch paths
+  (`square-mosaic.prefetch.test.ts`); a failed prefetch waits 30 s.
+- **Default-on is blocked** by the paint hand-over at the bridge approaches at row 1 (road kit's
+  correction to #804, 2026-12-03: not ink). Road kit is fixing it. No flip PR until then.
+- **Next, when unblocked** (coordinator's OK on the 5-line plan): flip white-floor boards on by
+  default (`?stream=0` off); the blink harness (may be built before); `test:perf` vs main with row 1's
+  white and south-join cost against Low's 1.5 MB headroom; the A16 run on frozen builds.
+
+## Then increment 1a (estimates sent to the coordinator)
 
 - **2. Scheduler** (8–12 h plus about 1 h of lock): priorities, prefetch, sliced demotion, a
   `low-dolly-stream` entry, and a 6× A/B against r24.
