@@ -90,6 +90,12 @@ narrow the 8 m ground fade if it smears the painted lanes.
   default (`?stream=0` off); the blink harness (may be built before); `test:perf` vs main with row 1's
   white and south-join cost against Low's 1.5 MB headroom; the A16 run on frozen builds.
 
+- **Flip branch** `samsolomon/streaming-3-flip` (not merged): streaming on unless `?stream=0`
+  (`city/stream/mode.ts`); `low-r16-stay` pins `stream=0`. With main's #811 (2026-12-03): blink
+  36 of 36 match, seam gate 6 pairs worst 0.085 m, stills in
+  `docs/log/streaming/3-flip-row1-sites.jpg`. Owed on it: `test:perf` vs main (item 4), the A16 run
+  (item 5), and the coordinator's go.
+
 ## Then increment 1a (estimates sent to the coordinator)
 
 - **2. Scheduler** (8–12 h plus about 1 h of lock): priorities, prefetch, sliced demotion, a
