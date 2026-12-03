@@ -100,3 +100,15 @@ it('leaves a failed prefetch without a notice, and loads it when the camera arri
   expect(asked().slice(before)).toContain('south');
   mosaic.dispose();
 });
+
+it('asks for R16 on a zoom-in toward it, not on a step a stalled frame made look like a jump', () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true);
+  mosaic.areas.set('brookwood-station', { bounds: { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 } } as Area);
+  const at = (orbitM: number) => mosaic.approach(0, -2100, 'low', new AbortController().signal, () => { }, () => { },
+    () => ({ orbitM, inView: () => true }));
+  at(10545); now += 22; at(9695);
+  expect(asked()).not.toContain('r16');
+  now += 5000; at(6600); now += 100; at(6000);
+  expect(asked()).toContain('r16');
+  mosaic.dispose();
+});
