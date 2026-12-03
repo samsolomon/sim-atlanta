@@ -1,6 +1,6 @@
 # Row 1 seam lines: plan (2026-12-03, no code changed)
 
-**#804 was partly wrong.** `nopass=` is read only under `?perf` (`core/perf.ts`), and my stills and scripts left it off, so "ink off" still had ink on. The "Row 1 default-on is blocked by ink on clip seams" section of `docs/road-kit.md` and `studio-road-kit-row1-seams.md` need correcting.
+**#804 was partly wrong.** `nopass=` is read only under `?perf` (`core/perf.ts`), and my stills and scripts left it off, so "ink off" still had ink on. `docs/road-kit.md` and `studio-road-kit-row1-seams.md` are corrected. Coordinator's call (2026-12-03): do A; C is parked for Sam; the cut-bank re-diagnosis waits.
 
 ## What ink keys on (`web/src/vignette/ink.ts`)
 
