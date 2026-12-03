@@ -5011,3 +5011,9 @@ the same, and the dolly to row 1 costs about the same long task with or without 
 A road seam was written up as the ink pass's fault because it "vanished with ink off". It never was off: `nopass=ink` is read only under `?perf`, so both stills were the same render, and the difference was framing. With ink really off the line is still there, and swapping the bridge approach's ground texture for a flat colour removes it. The lesson: before believing an on/off pair, check something the switch must change. Here that is the black outline along the deck's edges.
 
 ![Ink on, ink off, planes underneath, approach texture swapped](log/ui/road-kit/ink-seam/hill-st-joint-4up.jpg)
+
+### 2026-12-03 · The line was paint stopping on the dot
+
+The cross-line at two bridge starts was the road paint ending exactly where the deck begins: the canvas edge blended asphalt with the grass behind it, and at about 0.49 m a texel that is a visible olive hairline. Painting 2 m further, under the deck where nobody sees it, removes it on both tiers.
+
+![Hill Street at 150 m, before and after](log/ui/road-kit/approach-handover/hill-150-ink-on.jpg)

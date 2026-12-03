@@ -403,6 +403,12 @@ export function drawStreetBridges(
 // The visible bridge ends can be oblique by more than a sidewalk width. Bring
 // each curb back to its own mapped ground path and the asphalt back to the
 // width of the adjoining City street. The ground painter adds crosswalks last.
+/** Approach ends whose paint also runs this far under the deck. A paint edge exactly on the deck's
+ * first row blends with the grass behind it, which showed as a line across the road (road kit,
+ * row 1's Hill Street and Capitol Avenue starts). 2 m is over one texel on both tiers. */
+const UNDERLAP_ENDS = [['Hill Street Southeast', 0], ['Capitol Avenue Southeast', 1]] as const;
+export const UNDERLAP_M = 2;
+
 export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city: TerrainCity) {
   function path(points: number[][]) {
     ctx.beginPath();
@@ -419,9 +425,27 @@ export function paintStreetBridgeApproaches(ctx: CanvasRenderingContext2D, city:
         path(walk);
         ctx.fill();
       }
+      const underlap = UNDERLAP_ENDS.some(([name, e]) => name === deck.name && e === end);
+      // From just inside the approach (no hairline between the two fills) to under the deck.
+      const [near, away] = approach.centre;
+      const len = distance(near, away), dx = (near[0] - away[0]) / len, dz = (near[1] - away[1]) / len;
+      const shift = ([x, z]: number[], m: number) => [x + dx * m, z + dz * m];
+      const under = (a: number[], b: number[]) => [shift(a, -0.5), shift(b, -0.5), shift(b, UNDERLAP_M), shift(a, UNDERLAP_M)];
+      if (underlap) {
+        ctx.fillStyle = PAL.asphalt;
+        path(under(approach.pavement[0], approach.pavement[1]));
+        ctx.fill();
+        ctx.fillStyle = PAL.sidewalk;
+        // At these ends the first two footway pieces are one per side, starting on the row. Not
+        // true of every deck: check before adding an end.
+        for (const walk of approach.walks.slice(0, 2)) {
+          path(under(walk[0], walk[1]));
+          ctx.fill();
+        }
+      }
       ctx.strokeStyle = PAL.lineYellow;
       ctx.lineWidth = 0.24;
-      path(approach.centre);
+      path(underlap ? [shift(near, UNDERLAP_M), ...approach.centre] : approach.centre);
       ctx.stroke();
       // The deck's lanes narrow onto the street: each line runs on into the approach as it tapers,
       // the outer ones ending first.
