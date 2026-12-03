@@ -4900,6 +4900,48 @@ lanes left 6 m of bridge edge with nothing on it.
 
 ![Spring Techwood from Sam's angle: before, the sidewalk ends where the decks merge; after, it walks off to grade and the ramp opens from the street with painted lines](log/ui/road-kit/spring-techwood-landing/match-day-before-after.jpg)
 
+### 2026-12-02 · Why a ramp's guard wall stopped 5.6 m short of its own corner
+
+Three small faults on today's south-band board, all at row 1's seam. The ramp 38964506 crosses z 1100 at
+26 degrees, so its half ends in a 19 m diagonal cut. That cut was open: from outside you saw the inside of
+its side faces, the speckled strip. It now has an end face (4 quads, 24 vertices, only on the listed steep
+seam). The left parapet stopped 5.6 m before the corner and the slab's side faces ran on bare. The lane probe
+that opens a parapet beside another lane steps 0.7 to 1.8 m inward, and near the slid corner that step
+crossed z 1100 and landed on the same ramp's own continuation in the next board, so the wall opened itself.
+A probe outside the board no longer counts at a steep seam. The other fix is a junction box where the south
+band's ramp 949953909 ends on Hill Street at (1134.98, 1088.49); its lines had run across the street.
+
+Geometry hashes of every mesh before and after: the only mesh that changes is "Decks and embedded rails",
+by +24 vertices. Road lint passes both tiers; only south-band moves (open edge 156 to 151 m).
+
+![Hill Street](log/ui/road-kit/row1-followups/hill-150-day-before-after.jpg)
+![38964506's cut end](log/ui/road-kit/row1-followups/seam-cut-end-before-after.jpg)
+
+### 2026-12-02 · A slab that matched nothing
+
+The Capitol Gateway portals have a ground-coloured slab behind each headwall, closing the gap where the bank still slopes within one 5 m grid cell. Taking it out showed why it is there: through the gaps you look straight into the tube. What was wrong was its colour. The slab is vertex-coloured, the ground a graded texture, so a hex that looked right in the source rendered as a darker, greener shelf. Three tries by eye (pale grey, bright green, then a lit-ground match, `#afb995`) settled it; the edge where slab meets bank is still the bank's own sawtooth, which only grading the terrain would remove. The dark nubs at the apron cut are the board's clay strata faces poking through at the slot's edge. They belong to the terrain's cut-edge skirts, so they stay (see handoff).
+
+![Portal close-up](log/ui/road-kit/capitol-tunnel-nits/portal-close-day-before-after.jpg)
+![150 m](log/ui/road-kit/capitol-tunnel-nits/ne150a-day-before-after.jpg)
+
+## 2026-12-02: Release 27, three reboots and a deck that stayed off
+
+Release 27 was ready to gate when the Studio rebooted three times in six minutes and macOS cleared
+`/tmp`, taking the working copy and half the measurements with it. The package, built before, was
+untouched. The copies were rebuilt from the package's own staged data, and the check that mattered was
+that the hashed app files came out byte for byte the same (0 differences), so the gate could be run again
+on the same code. It took 45 minutes in one clean window and passed: ready +1.1% to +2.0% against
+release 26, north and south build work +1.0%.
+
+What changed on the site is small by design. The raised plaza, the covered spans and the freight ghosts
+were built and then switched off, because the raise had buried the Congress Center's entrance canopies;
+the pictures of those places match the live site to 0.03% of pixels. The visible gains are the Spring
+Techwood sidewalk, which now walks off its bridge to the ground, and a lift of the low-sun light on wide
+views. A road check that release 26 had failed passes again.
+
+Two numbers moved the wrong way: startup streets and freight, 50 to 60 ms slower, and the ground audit's
+Low tier, which printed nothing and hung on both builds.
+
 ### 2026-12-02 · The strip south of I-20 can go back to white
 
 Row 1 came in a week ago as something City loaded and never let go. Giving it a way back needed

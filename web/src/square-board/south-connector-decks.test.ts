@@ -128,3 +128,37 @@ it('meets row 1 along the whole seam where 38964506 crosses z 1100 at 26 degrees
     row.built.dispose();
   }
 });
+
+it("closes 38964506's cut end and runs its parapet to the slid corner at z 1100", () => {
+  const root = new URL('../../../pipeline/prototypes/square-board/south-band/', import.meta.url);
+  const json = (f: string) => JSON.parse(readFileSync(new URL(f, root), 'utf8'));
+  const city = southConnectorTransport(json('context.json'));
+  const grid = new GroundGrid(json('ground.json'), Uint8Array.from(readFileSync(new URL('ground.i16', root))).buffer);
+  const floor = new GroundSurface(grid, 'high');
+  const built = createSurfaceTransport(city, grid, floor.sampleScene.bind(floor));
+  try {
+    let capArea = 0, parapetTipTop = -Infinity, parapetTipBase = Infinity;
+    built.group.traverse(o => {
+      if (!(o instanceof Mesh)) return;
+      const p = o.geometry.getAttribute('position');
+      const at = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)];
+      for (let i = 0; i + 2 < p.count; i += 3) {
+        const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+        // A vertical face on the seam, between the ramp's corners: the end cap (area by x extent x height).
+        if ([a, b, c].every(v => Math.abs(v[2] - 1100) < .01 && v[0] > 32 && v[0] < 52)) {
+          capArea += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+        }
+      }
+      for (let i = 0; i < p.count; i++) {
+        const [x, y, z] = at(i);
+        // The left corner (32.23, 1100): a parapet vertex 0.2-0.4 m in from it, above the deck.
+        if (Math.abs(x - 32.5) < .4 && Math.abs(z - 1100) < .02) { parapetTipTop = Math.max(parapetTipTop, y); parapetTipBase = Math.min(parapetTipBase, y); }
+      }
+    });
+    expect(capArea).toBeGreaterThan(10);
+    // The parapet stands there: a vertex 0.85 m over the tread, above the 0.95 m of deck beneath it.
+    expect(parapetTipTop - parapetTipBase).toBeGreaterThan(1.5);
+  } finally {
+    built.dispose();
+  }
+});
