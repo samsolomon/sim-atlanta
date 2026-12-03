@@ -114,7 +114,8 @@ narrow the 8 m ground fade if it smears the painted lanes.
   `dollystream` mounted `summerhill-north` 3 of 3. Five alternating `row1visit` pairs with one tab,
   return-window worst task: streaming 576, 210, 485, 212, 247 ms; `stream=0` 670, 673, 230, 374,
   363 ms. The stalls over 450 ms are in both arms (`docs/next-steps.md` 3c).
-- **Now:** rebased onto `fce15737` (tree identical to 9fbad0ef). Coordinator's conditions for the go:
+- **Now:** PR #816, rebased onto `fce15737` (tree identical to 9fbad0ef) and again onto `9a26bb81`
+  (#815; only the build log conflicted). Coordinator's conditions for the go:
   full CI green, `?stream=0` kept, send the head; the coordinator checks the merged tree.
 - **Codex round 2 (675318ef):** the gate let R16 fill in for a missing area, and
   `board-exterior.test.ts` did not expect row 1's white in the full board view. Both fixed; the
