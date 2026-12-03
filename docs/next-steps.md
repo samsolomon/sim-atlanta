@@ -116,5 +116,5 @@ Draft #710 is part 1 (overlaps, merge and diverge with one surface owner). Its n
 - **Far-board night windows:** reshuffle slightly at the 14 km switch on stepped buildings.
 - **Capitol tunnel nits:** listed in `docs/road-kit.md`.
 - **A flaky test:** the road-semi test can time out under heavy load (4.8 s against 5 s).
-- **Capitol/Pollard kerb dots (parked 2026-12-03, row 1, `?stream=1`):** a row of dots each side of the approach. Best guess: the approach's kerb faces seen edge-on, under a pixel wide. Camera: `?view=city&cam=353.6,1199,0,45,150&stream=1`.
+- **Capitol/Pollard kerb dots (parked 2026-12-03, row 1; in the default view since #816):** a row of dots each side of the approach. Best guess: the approach's kerb faces seen edge-on, under a pixel wide. Camera: `?view=city&cam=353.6,1199,0,45,150`.
 - **Capitol/Pollard faint line (parked 2026-12-03, same camera):** across the road above the crosswalks, z 1185.8. Best guess, not confirmed: a hairline where two Capitol Avenue ways meet over a mapped crossing way, showing its concrete. Evidence for both: `docs/handoffs/studio-road-kit-approach-handover.md`.
