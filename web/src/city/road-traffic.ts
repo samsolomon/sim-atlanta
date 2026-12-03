@@ -240,6 +240,9 @@ export class RoadTraffic {
   private readonly lightPoint = { x: 0, z: 0 };
   /** Headlight pools at night on High (city/headlight-pools.ts); unset on Low. stepLegacy draws none. */
   lights: PoolSink | null = null;
+  /** Streaming, between an unmount and this layer's rebuild: no headlight pool past these planes, as
+   * the cars there are already clipped. Null otherwise. */
+  poolPlanes: readonly THREE.Plane[] | null = null;
   private readonly visible: { x: number; z: number; y: number; half: number; ux: number; uz: number; lane?: TrafficCourse }[] = [];
   /** One mast and head per stop line, coloured from the shared controller every frame. */
   private heads?: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[] };
@@ -600,7 +603,8 @@ export class RoadTraffic {
           if (course.closed) at = THREE.MathUtils.euclideanModulo(at, line.length);
           if (at <= line.length) {
             const p = pointAt(line, at, this.lightPoint);
-            const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ;
+            const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ &&
+              !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0);
             const ey = inside ? this.heightAt(lane, at, p.x, p.z) : null;
             if (ey !== null) {
               const fade = course.fadeStartM || course.fadeEndM
