@@ -310,6 +310,7 @@ export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, 
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
+    return mesh;
   };
   const pier = (b: Builder, x: number) => lattice(b, x, BRIDGE_Z, 1.1, { x: 1, z: 0 }, { x: 0, z: 1 }, foot(x, BRIDGE_Z), y0 + DECK - 0.2, 3.5, high ? 1.2 : 2.4);
   part('Cauldron tower', (b) => {
@@ -317,10 +318,11 @@ export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, 
     pier(b, PIERS_X[0]);
     cauldron(b, y0, high);
   });
+  // Its piers are other meshes, so say it is carried: the white placeholder would drop it.
   part('Rings bridge', (b) => {
     span(b, y0, high);
     ornament(b, y0, high);
-  });
+  }).userData.carried = true;
   part('Rings bridge east pier', (b) => pier(b, PIERS_X[1]));
   return {
     group,

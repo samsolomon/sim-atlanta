@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { Box3, type Mesh } from 'three';
 import { GroundGrid } from '../terrain/grid';
 import type { VBuilding } from '../vignette/world';
+import { boxesFromObject } from './far-board';
 import { cauldronBridgeId, createOlympicCauldron, olympicCauldronId } from './olympic-cauldron';
 
 const grid = new GroundGrid(
@@ -47,4 +48,13 @@ it('stands nothing in Capitol Avenue below the bridge', () => {
 
 it('does nothing on a board without the tower', () => {
   expect(createOlympicCauldron([building('osm:way:1')], grid)).toBeNull();
+});
+
+it('marks the raised bridge as carried, so the white placeholder keeps it', () => {
+  const model = createOlympicCauldron(site, grid, 'low')!;
+  const boxes = boxesFromObject(model.group, model.group, 3, true);
+  expect(boxes).toHaveLength(3);
+  const raised = boxes.filter((b) => b.y0 - 310.7 > 3);
+  expect(raised).toHaveLength(1);
+  expect(raised[0].carried).toBe(true);
 });

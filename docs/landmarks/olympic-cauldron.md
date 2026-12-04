@@ -65,5 +65,5 @@ The five uncoloured rings and "Atlanta 1996" are parts of the structure, drawn a
 Measured at `cam=345,1315,0,76,190`, with and without the model: +0.17 MB geometry on Low, +0.23 MB
 on High, no new shader programs.
 
-The white placeholder boxes each of the model's three meshes: a solid tower block and a short stub
-at the east pier. The bridge floats, so the white leaves it out.
+The white placeholder boxes each of the model's three meshes: a solid tower block, the raised bridge
+(marked `carried`, so the bake keeps it) and a short stub at the east pier.
