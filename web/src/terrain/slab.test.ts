@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, movedToRamp, onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
+import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 import { segDist } from '../vignette/geom';
 
@@ -14,7 +14,7 @@ const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'ground.json', 'ground.i16'].every(f => existsSync(resolve(dir, f)));
 const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
 const flat = fixture.slabs.filter(s => !('ys' in s));
-afterEach(() => { slab.on = false; vi.unstubAllGlobals(); });
+afterEach(() => { reject.on = true; slab.on = false; vi.unstubAllGlobals(); });
 
 describe('the Gulch deck as a built slab', () => {
   it('ships switched off', () => {
@@ -214,6 +214,76 @@ describe('the Gulch deck as a built slab', () => {
     expect(movedToRamp([a, b])).toBe(true);
     expect(movedToRamp([[m[0] - u[1] * 20, m[1] + u[0] * 20], [m[0] + u[1] * 20, m[1] - u[0] * 20]])).toBe(false);
   });
+
+  // The bounding-box rejects only save work: every lookup answers as it did without them.
+  it('answers every lookup the same with the box rejects as without', () => {
+    slab.on = true;
+    const { minX, maxX, minZ, maxZ } = slabBounds();
+    const points: [number, number][] = [];
+    for (let x = minX - 40; x <= maxX + 40; x += 3.1) for (let z = minZ - 40; z <= maxZ + 40; z += 3.1) points.push([x, z]);
+    // And either side of each reach (walls 1 m, sidewalks 4 m) around every corner.
+    const offsets = [-4.001, -3.999, -1.001, -0.999, 0, 0.999, 1.001, 3.999, 4.001];
+    for (const l of fixture.slabs) for (const [x, z] of l.rings[0]) for (const dx of offsets) for (const dz of offsets) points.push([x + dx, z + dz]);
+    const answers = () => points.map(([x, z]) => `${slabAt(x, z)} ${slabCovers(x, -6, z, () => -12)} ${slabCovers(x, -12, z, () => -12.4, true)}`);
+    const boxed = answers();
+    reject.on = false;
+    const brute = answers();
+    expect(boxed.findIndex((a, i) => a !== brute[i])).toBe(-1);
+    // The sample reaches every kind of answer.
+    for (const kind of [/^null false false/, /^-1\.6 true/, / true$/]) expect(brute.some(a => kind.test(a))).toBe(true);
+  });
+
+  it.skipIf(!staged)('takes the same streets as moved, and paints the same ones, with the box rejects as without', () => {
+    slab.on = true;
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const city = json('vignette.json'), ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+    const run = () => ({ moved: [...city.roads, ...city.terrainTransport.roads].map((r: { pts: [number, number][] }) => movedToRamp(r.pts)),
+      painted: JSON.stringify(slabPaint(city, ground)) });
+    const boxed = run();
+    reject.on = false;
+    const brute = run();
+    expect(boxed.moved).toEqual(brute.moved);
+    expect(boxed.moved.filter(Boolean).length).toBeGreaterThan(0);
+    expect(boxed.painted === brute.painted).toBe(true);
+  }, 60_000);
+
+  // Lone triangles as well as quads: the covered ones shrink to their first corner, the rest stay.
+  it('collapses exactly the covered triangles, paired or alone', () => {
+    slab.on = true;
+    const quad = (x: number, y: number) => [[x, y, -380], [x + 1, y, -380], [x + 1, y, -379], [x, y, -380], [x + 1, y, -379], [x, y, -379]];
+    const lone = (x: number, y: number) => [[x, y, -370], [x + 1, y, -370], [x + 1, y, -369]];
+    // A covered quad, a covered triangle alone, one far off the slab, one above it, a covered quad last.
+    const parts = [quad(-600, -6), lone(-600, -6), lone(900, -6), lone(-590, 3), quad(-610, -6)];
+    const flat = parts.flat(2), position = new Float32BufferAttribute(flat, 3), count = position.count / 3;
+    const out = hideCovered(position, Array.from({ length: count }, (_, t) => t), () => -12);
+    const collapsed = Array.from({ length: count }, (_, t) => [1, 2].every(k => [0, 1, 2].every(j => out.array[9 * t + 3 * k + j] === out.array[9 * t + j])));
+    expect(collapsed).toEqual([true, true, true, false, false, true, true]);
+    expect(Array.from(out.array.slice(27, 45))).toEqual(flat.slice(27, 45));
+    expect(Array.from(position.array)).toEqual(Array.from(new Float32Array(flat)));
+  });
+
+  // Nor do the edges' and the hidden decks' shortcuts change what is drawn.
+  it.skipIf(!staged)('draws the same edges and hides the same decks with the box rejects as without', () => {
+    slab.on = true;
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) });
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const city = json('vignette.json'), ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+    const run = () => {
+      const t = createSurfaceTransport(city, grid, ground);
+      const decks = (t.group.getObjectByName('Decks and embedded rails') as Mesh).geometry.getAttribute('position').array;
+      const edges = slabEdges(ground, city.terrainTransport.rail, city.terrainTransport.roads).getAttribute('position').array;
+      t.dispose();
+      return { decks, edges };
+    };
+    const boxed = run();
+    reject.on = false;
+    const brute = run();
+    expect(boxed.edges.length).toBeGreaterThan(0);
+    for (const k of ['decks', 'edges'] as const) {
+      expect(boxed[k].length).toBe(brute[k].length);
+      expect(boxed[k].findIndex((v, i) => v !== brute[k][i])).toBe(-1);
+    }
+  }, 120_000);
 
   it('winds its top up, with the ground map coordinates', () => {
     const g = slabTop({ minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 });

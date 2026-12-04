@@ -5122,3 +5122,9 @@ The 1996 Olympic cauldron tower and its rings bridge now stand on Capitol Avenue
 A move of the cauldron to Centennial Olympic Park was announced in June and is disputed; we found no report that anything has moved, so it stays. We found no night photograph, so at night it is dark: no flame.
 
 ![The cauldron tower and rings bridge, day and night](log/ui/olympic-cauldron/south-day-night.jpg)
+
+### 2026-12-04 · Asking the whole city whether it was on the deck
+
+With the Gulch slab on, the Centennial opener took 1.2 s longer to be ready on a CPU slowed six times. I guessed the slab's second ground map. The profile said otherwise: the lookup "what is the deck's height here?" tested every deck polygon for every point it was asked about, and most of those points are nowhere near the Gulch.
+
+Bounding-box rejects, a search of only the nearby segments for the deck's edges and fewer allocations in the pass that hides covered roads brought the cost to +36 ms at full speed on Low (+2.4%) and +168 ms at six times (+2.4%), medians of four undisturbed pairs. The drawn decks, edges and paint hash the same as before. The lesson: a cheap test asked a very large number of times is not cheap, and the profile is faster than the guess.
