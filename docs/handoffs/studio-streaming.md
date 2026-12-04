@@ -137,9 +137,9 @@ narrow the 8 m ground fade if it smears the painted lanes.
 - **z 1100 night dissolve seam:** closed by the coordinator. Evidence:
   `~/Developer/streaming-evidence/z1100-night/` on the Studio. This replaces the "next increment
   must check" line above.
-- **Return-leg stall (3c):** no separate stall found; it is 3b's near-house build
-  (`docs/next-steps.md` 3c). **Waiting on the coordinator:** whether streaming takes 3b
-  (`city/house-lod.ts`, not on its file list). No phone runs.
+- **Return-leg stall (3c) and 3b:** the coordinator assigned `city/house-lod.ts` for this change.
+  Near builds are sliced (`docs/next-steps.md` 3b). The coordinator does the A16 check when the
+  phone is free. No bake needed: `house-lod.ts` is outside the bake hash roots.
 - **Owed:** the stacked `low-row1-stay` figure once #822 and #825 merge.
 
 ## Gotchas

@@ -5088,3 +5088,9 @@ With row 1 held in memory, Low drew 191.5 MB of geometry against a 190 MB target
 The surprise was the pixel diff. Two identical builds already differ in tens of thousands of pixels by a shade. What looked like a real change from the new build turned out to be mostly the perf overlay printing its smaller memory figure.
 
 ![Planted beds before and after](log/streaming/row1-landscape-normals.jpg)
+
+### 2026-12-04 · Houses that wait their turn
+
+Flying back north froze for a moment every few seconds on the phone. Each freeze was one 800 m tile of detailed houses (eaves, porches, windows) being built inside a single frame: 170-220 ms on the Studio at a sixth of its speed, up to half a second on the A16. The build was already written as a series of small steps; it was simply run all at once. It now takes a few milliseconds a frame, and the plain far houses stay on screen until the detailed ones are complete.
+
+On the test route the longest task fell from 738 ms (everything built in one go) to under 65 ms. The price is that detail arrives late: up to 0.9 s on the Studio at 6x, on a camera crossing about 100 m a second.
