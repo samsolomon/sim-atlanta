@@ -331,20 +331,20 @@ export class GroundSurface {
   private shadeExitBank(mesh: THREE.BufferGeometry) {
     const bounds = this.grid.manifest.bounds;
     if (bounds.minX !== -1000 || bounds.minZ !== -4900 || bounds.maxZ !== -4100) return;
-    const position = mesh.getAttribute('position'), normal = mesh.getAttribute('normal');
+    const position = mesh.getAttribute('position').array, normal = mesh.getAttribute('normal').array;
     const target = new THREE.Vector3(), blended = new THREE.Vector3();
     // Centre differences on the actual near board give coincident render
     // vertices the same lighting, including across an original cell diagonal.
     const radius = 3;
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), z = position.getZ(i), weight = exitBankNormalWeight(x, z);
+    for (let i = 0; i < position.length; i += 3) {
+      const x = position[i], z = position[i + 2], weight = exitBankNormalWeight(x, z);
       if (!weight) continue;
       const west = this.sampleScene(x - radius, z), east = this.sampleScene(x + radius, z);
       const south = this.sampleScene(x, z + radius), north = this.sampleScene(x, z - radius);
       if (west === null || east === null || south === null || north === null) continue;
       target.set(west - east, 2 * radius, north - south).normalize();
-      blended.set(normal.getX(i), normal.getY(i), normal.getZ(i)).lerp(target, weight).normalize();
-      normal.setXYZ(i, blended.x, blended.y, blended.z);
+      blended.set(normal[i], normal[i + 1], normal[i + 2]).lerp(target, weight).normalize();
+      normal[i] = blended.x; normal[i + 1] = blended.y; normal[i + 2] = blended.z;
     }
   }
 
@@ -415,7 +415,9 @@ export class GroundSurface {
     if (!(x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ)) return null;
     const u = (x - bounds.minX) / stepM / 2, v = (z - bounds.minZ) / stepM / 2;
     const lastX = Math.ceil((cols - 1) / 2) - 1, lastZ = Math.ceil((rows - 1) / 2) - 1;
-    const pos = this.geometry.getAttribute('position'), idx = this.geometry.index!;
+    // The arrays, not getX/getY/getZ: the ground's are plain floats, and those accessors stay slow
+    // once anything on the page has read byte attributes through them (landscape normals, #826).
+    const pos = this.geometry.getAttribute('position').array, idx = this.geometry.index!.array;
     // A point on the shared edge of two clipped yield pieces can fall in a float32 crack between
     // them and miss both (the NS track's stations sit on its corridor rings' vertices: a 6 m gap in
     // the north-mouth track). With no exact hit, take the nearest triangle within 1e-4 of its edge.
@@ -425,10 +427,10 @@ export class GroundSurface {
       for (let bx = Math.min(Math.floor(u), lastX); bx >= Math.max(0, Math.ceil(u) - 1); bx--) {
         const k = bz * this.blockCols + bx;
         for (let i = this.starts[k]; i < this.starts[k + 1]; i += 3) {
-          const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
-          const ax = pos.getX(a), az = pos.getZ(a);
-          const dx = pos.getX(b) - ax, dz = pos.getZ(b) - az;
-          const ex = pos.getX(c) - ax, ez = pos.getZ(c) - az;
+          const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+          const ax = pos[a], az = pos[a + 2];
+          const dx = pos[b] - ax, dz = pos[b + 2] - az;
+          const ex = pos[c] - ax, ez = pos[c + 2] - az;
           const det = dx * ez - dz * ex;
           // Vertical faces (yield skirts) have no plan area.
           if (Math.abs(det) < 1e-9) continue;
@@ -436,8 +438,8 @@ export class GroundSurface {
           const wc = (dx * (z - az) - dz * (x - ax)) / det;
           const wa = 1 - wb - wc;
           const w = Math.min(wa, wb, wc);
-          if (w >= -1e-9) return wa * pos.getY(a) + wb * pos.getY(b) + wc * pos.getY(c);
-          if (w > near) { near = w; nearY = wa * pos.getY(a) + wb * pos.getY(b) + wc * pos.getY(c); }
+          if (w >= -1e-9) return wa * pos[a + 1] + wb * pos[b + 1] + wc * pos[c + 1];
+          if (w > near) { near = w; nearY = wa * pos[a + 1] + wb * pos[b + 1] + wc * pos[c + 1]; }
         }
       }
     }
