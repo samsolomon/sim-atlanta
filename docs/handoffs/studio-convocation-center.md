@@ -13,3 +13,17 @@ Owner: the convocation agent on the Studio (worktree `row1-convo`, branch
 - **Shared with the cauldron work:** both add to the same dispatch chain and rebake `south.bin.gz`.
   Keep both lines, then bake once.
 - **Next:** a still framed with the cauldron once its model has merged.
+
+## Measured (2026-12-03, Studio, branch against merge base b5e2a124f)
+
+| Row 1 held mounted | Base | Branch |
+|---|---:|---:|
+| Low geometry (`low-row1-stay`) | 191.5 MB | 191.6 MB |
+| High geometry (same route, `q=high`) | 303.2 MB | 303.3 MB |
+| Programs, Low / High | 81 / 96 | 81 / 96 |
+| Textures and heap after GC, Low | 108.2 / 337 MB | 108.2 / 337 MB |
+
+Unmounted (`low-row1-visit`): 186.6 MB on both. The model is 756 triangles, 0.088 MB before
+batching. `pnpm test:perf` passed with 0 retries; another agent's test run overlapped its first two
+minutes. `pnpm review` (Codex `gpt-6.2-sol`, one round): one P1, rejected: it said the west window
+band stood 0.48 m off the wall; measured, it is 0.08 m, and the footprint audit passes.
