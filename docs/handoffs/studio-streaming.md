@@ -132,6 +132,16 @@ narrow the 8 m ground fade if it smears the painted lanes.
   candidates if it's needed: `Decks and embedded rails` in row 1 (float normals and colours,
   about 1 MB), and unlit meshes that carry normals (about 0.5 MB).
 
+## After release 29's follow-ups (2026-12-04)
+
+- **z 1100 night dissolve seam:** closed by the coordinator. Evidence:
+  `~/Developer/streaming-evidence/z1100-night/` on the Studio. This replaces the "next increment
+  must check" line above.
+- **Return-leg stall (3c):** no separate stall found; it is 3b's near-house build
+  (`docs/next-steps.md` 3c). **Waiting on the coordinator:** whether streaming takes 3b
+  (`city/house-lod.ts`, not on its file list). No phone runs.
+- **Owed:** the stacked `low-row1-stay` figure once #822 and #825 merge.
+
 ## Gotchas
 
 - **Messaging.** `orca orchestration send --on air` fails (stale pairing). Use
