@@ -99,7 +99,7 @@ interface Landmark { name: string; boxes: FarBox[] }
  * the same landmark already kept: a tower's upper bands start where the band below ends.
  * `truncated` names landmarks whose kept masses stop short of their own top.
  */
-function massesOf(area: Area, landmarks: Landmark[]) {
+export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: Landmark[]) {
   const out: Mass[] = [];
   let floating = 0;
   const truncated: string[] = [];
@@ -117,6 +117,7 @@ function massesOf(area: Area, landmarks: Landmark[]) {
       if (y !== null) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
     }
     if (hi > -Infinity && b.y0 - hi > 3) {
+      if (b.carried) return { ring, y0: b.y0, y1: b.y1 };
       // Rests on a kept part: starts inside its height (or within 1.5 m of its top), over its footprint.
       if (restsOn?.some(k => k.y0 < b.y0 && k.y1 >= b.y0 - 1.5 && inRing(k.ring, cx, cz))) return { ring, y0: b.y0, y1: b.y1 };
       floating++;

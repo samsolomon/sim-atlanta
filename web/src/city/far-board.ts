@@ -22,6 +22,9 @@ export interface FarBox {
   style?: number; base?: number;
   /** A ground-floor band in its own style, up to `baseTop` (scene y), with its own wall base. */
   baseStyle?: number; baseTop?: number; baseBase?: number;
+  /** A raised span that stands on piers of its own (mesh `userData.carried`): the white
+   * placeholder keeps it, at its own height, instead of dropping it as floating. */
+  carried?: boolean;
 }
 
 /**
@@ -228,7 +231,8 @@ export function boxesFromObject(root: Object3D, container: Object3D, minHeight =
     if (y1 - y0 < minHeight) return;
     const mean = (a: number[], k: number) => a[3] ? a[k] / a[3] : 0.6;
     const w = wall[3] ? wall : roof, rf = roof[3] ? roof : wall;
-    const colour = { r: mean(w, 0), g: mean(w, 1), b: mean(w, 2), roof: { r: mean(rf, 0), g: mean(rf, 1), b: mean(rf, 2) } };
+    const colour = { r: mean(w, 0), g: mean(w, 1), b: mean(w, 2), roof: { r: mean(rf, 0), g: mean(rf, 1), b: mean(rf, 2) },
+      ...(m.userData.carried ? { carried: true } : {}) };
     const whole = orientedRect(xs, zs);
     // A wide low landmark (a stadium, an exhibition hall, the Aquarium) keeps its low profile: a
     // grid of sub-boxes over its footprint, each as tall as its own points, not one tall slab.

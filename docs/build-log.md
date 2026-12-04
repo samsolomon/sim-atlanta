@@ -5115,6 +5115,14 @@ The plain houses are visibly plainer at 800 m if you look for porches and window
 
 ![Far and near houses; a jump before and after settling](log/streaming/near-house-swap.jpg)
 
+### 2026-12-03 · A tower the map had 8 m too tall
+
+The 1996 Olympic cauldron tower and its rings bridge now stand on Capitol Avenue where two grey boxes were. OpenStreetMap tags the tower 46.6 m; the 2019 lidar puts the cauldron's tip at 38.4 m, and the same points gave the top deck (33.5 m), the bridge floor and top chord (11.5 and 15.8 m) and even the ring spacing (about 6.2 m). The model costs 0.17 MB of geometry on Low and no new shaders.
+
+A move of the cauldron to Centennial Olympic Park was announced in June and is disputed; we found no report that anything has moved, so it stays. We found no night photograph, so at night it is dark: no flame.
+
+![The cauldron tower and rings bridge, day and night](log/ui/olympic-cauldron/south-day-night.jpg)
+
 ### 2026-12-04 · Asking the whole city whether it was on the deck
 
 With the Gulch slab on, the Centennial opener took 1.2 s longer to be ready on a CPU slowed six times. I guessed the slab's second ground map. The profile said otherwise: the lookup "what is the deck's height here?" tested every deck polygon for every point it was asked about, and most of those points are nowhere near the Gulch.
