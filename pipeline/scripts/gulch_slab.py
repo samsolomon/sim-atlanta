@@ -73,6 +73,7 @@ ROAD_RAMPS = (
     (((-696.5, -285.8), (-690.0, -269.1), (-682.4, -257.5), (-669.4, -242.2), (-651.5, -225.4), (-643.3, -218.5),
       (-622.3, -199.8), (-605.2, -186.0), (-601.3, -182.5)), 10.4, -11.22),
 )
+GROUND_CLEAR_M = 0.05
 
 
 def ramp_chain(line, width, foot):
@@ -201,8 +202,13 @@ def main():
     deck = shape.union(Polygon(WELL).buffer(0.3, join_style='mitre')).difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS] + cuts))
     arena = Polygon(next(b for b in v['buildings'] if b.get('id') == ARENA_ID)['rings'][0]).buffer(-0.1)
     slabs = rings_of(deck.difference(arena), DECK_Y) + rings_of(Polygon(STREET).difference(arena), DECK_Y, True)
-    for ring, (top, foot) in [(r, (DECK_Y, f)) for r, f in RAMPS] + [piece for chain in chains for piece in chain]:
-        slabs.append({'y': top, 'ys': [top, foot, foot, top], 'street': True, 'rings': [[list(p) for p in ring]]})
+    pieces = [(ring, [DECK_Y, foot, foot, DECK_Y]) for ring, foot in RAMPS]
+    # A road ramp's corner is never under the ground it comes down to (the ground tilts across it).
+    def ground(x, z): return float(ndimage.map_coordinates(dem, [[(z - b['minZ']) / 5], [(x - b['minX']) / 5]], order=1)[0])
+    pieces += [(ring, [round(max(h, ground(*p) + GROUND_CLEAR_M), 2) for p, h in zip(ring, (top, foot, foot, top))])
+               for chain in chains for ring, (top, foot) in chain]
+    for ring, ys in pieces:
+        slabs.append({'y': ys[0], 'ys': ys, 'street': True, 'rings': [[list(p) for p in ring]]})
     red, nir = naip(m)
     veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
     # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.
