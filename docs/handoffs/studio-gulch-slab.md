@@ -12,13 +12,13 @@
   the arena is part of it, ramping down to r28's streets; piers stay.
 - **Increment 1:** merged 2026-12-03 as #815 (`9a26bb81a`); #797 closed. r29 needs `pnpm data:bake` and a rebuild.
 - **Increment 2:** merged 2026-12-03 as #819 (`ff97f6d75`). Ships in r30 with its `data:bake`, not r29.
-- **Increment 3** (`samsolomon/gulch-slab-3`, code head `e57d3488a`, in review): the track well east
+- **Increment 3** (`samsolomon/gulch-slab-3`, code head `bc0ca0638`, PR #824, waiting for the coordinator's go): the track well east
   of the plaza lawn is closed (Sam, 2026-12-03), with a portal on the deck's south face; two Andrew
   Young ramps; the deck's own ground map with plain concrete beneath; lamp light on the deck; the
   unused double-click handler is gone (map gestures is the only one). Sheets:
   `docs/log/undercroft/slab3-*.jpg`. Needs `pnpm data:bake` and a rebuild. The next release has it
   dark: slab off in production.
-- **Checks at `e57d3488a`:** `test:release` 2024 passed 1 skipped plus worker 10; build passes; two
+- **Checks at `bc0ca0638`:** `test:release` 2024 passed 1 skipped plus worker 10; build passes; two
   Codex rounds (gpt-6.2-sol), confirmed findings fixed; stills from
   `~/Developer/undercroft-tools/s3/window-s3d.sh`.
 - **Known with the flag on:** road lint fails on downtown only (tread 61031 of 66532 m2, elevated
