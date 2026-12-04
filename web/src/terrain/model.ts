@@ -397,7 +397,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const roadCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
   // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets. Painted before
   // the board's: the painter records what it painted by board name (road lint), and the board's stands.
-  const deckMap = decked ? groundMap({ ...slabPaint(roadCity), bounds: slabBounds() }, options.quality) : null;
+  const deckMap = decked ? groundMap({ ...slabPaint(roadCity, bare), bounds: slabBounds() }, options.quality) : null;
   const board = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
   // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
   let deckMaterial: THREE.MeshLambertMaterial | null = null;

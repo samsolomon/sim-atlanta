@@ -7,6 +7,7 @@ import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
 import { hideCovered, movedToRamp, onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
+import { segDist } from '../vignette/geom';
 
 const shipped = slab.on;
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
@@ -134,8 +135,22 @@ describe('the Gulch deck as a built slab', () => {
     const ground = (x: number, z: number) => { const t = along(x, z); return t < -0.2 || t > 1.2 ? 100 : ys![0] - 3 + 3 * t + (ys![1] - ys![0]) * t; };
     paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds(), ground);
     const reached = points.filter(p => Math.hypot(p[0] - a[0], p[1] - a[1]) < len * 1.2).map(p => along(...p)).filter(t => t > -0.1 && t < 1.1);
-    expect(Math.max(...reached)).toBeGreaterThan(0.6);
-    expect(Math.max(...reached)).toBeLessThan(0.95);
+    expect(Math.max(...reached)).toBeGreaterThan(0.8);
+    expect(Math.max(...reached)).toBeLessThan(0.999);
+  });
+
+  // Elliott Street passes under the south ramp: its paint belongs to the ground, not the ramp.
+  it.skipIf(!staged)('leaves a street passing under a road ramp off the ramp', () => {
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const city = json('vignette.json');
+    const painted = slabPaint(city, (x, z) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M);
+    const elliott = (roads: { name?: string; pts: [number, number][] }[]) => roads.filter(r => r.name === 'Elliott Street')
+      .flatMap(r => r.pts.slice(1).map((b, i) => segDist(-627, -197, r.pts[i], b))).reduce((n, d) => Math.min(n, d), Infinity);
+    expect(elliott(city.roads)).toBeLessThan(4);
+    expect(elliott(painted.roads)).toBeGreaterThan(4);
+    // Only what passes under a road ramp is cut: Elliott Street and one service road.
+    const cut = (city.roads as object[]).filter(r => !(painted.roads as object[]).includes(r)) as { name: string | null }[];
+    expect(cut.map(r => r.name)).toEqual(['Elliott Street', null]);
   });
 
   // The tracks by the Omni run under the deck and come out of its south face (Sam, 2026-12-03):

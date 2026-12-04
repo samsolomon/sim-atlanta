@@ -67,8 +67,8 @@ export function roadOnSlab<R extends object>(manifest: { sha256: string }, base:
 
 type Way = { cls: string; pts: P2[]; bridge?: boolean; tunnel?: boolean; kind?: string };
 
-/** The stretches of a way that lie on the slab. */
-function onTop(pts: readonly P2[]): P2[][] {
+/** The stretches of a way that keep `keep`'s points, cut at steps of 2 m. */
+function runsWhere(pts: readonly P2[], keep: (x: number, z: number) => boolean): P2[][] {
   const runs: P2[][] = [];
   let run: P2[] = [];
   const flush = () => { if (run.length > 1) runs.push(run); run = []; };
@@ -76,22 +76,36 @@ function onTop(pts: readonly P2[]): P2[][] {
     const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
     for (let k = i === 1 ? 0 : 1; k <= n; k++) {
       const p: P2 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
-      if (slabAt(...p) === null) flush(); else run.push(p);
+      if (!keep(...p)) flush(); else run.push(p);
     }
   }
   flush();
   return runs;
 }
 
+/** The stretches of a way that lie on the slab. */
+const onTop = (pts: readonly P2[]) => runsWhere(pts, (x, z) => slabAt(x, z) !== null);
+
+/** A street's paint, without any stretch passing far under a road ramp: it is not on the ramp. */
+function notUnderRamp<W extends Way>(road: W, ground: (x: number, z: number) => number | null): W[] {
+  if (road.bridge || road.tunnel || movedToRamp(road.pts)) return [road];
+  const under = (x: number, z: number) => DATA.slabs.some(l => l.road && inside(x, z, l.rings) && heightIn(l, x, z) - (ground(x, z) ?? Infinity) >= BELOW_CLEAR_M);
+  const whole = runsWhere(road.pts, () => true)[0];
+  if (!whole?.some(p => under(...p))) return [road];
+  return runsWhere(road.pts, (x, z) => !under(x, z)).map(pts => ({ ...road, pts }));
+}
+
 /**
  * The board data as its ground map should paint it with the slab: paving over the footprint, the
  * lawns over that, and the bridge ways that run on the deck painted like the streets they are.
+ * Given the `ground`, a street passing far under a road ramp is left off it.
  * For the paint only: geometry, trees and traffic keep the data as it was.
  */
-export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]; roads: Way[]; terrainTransport?: { roads: Way[] } }>(city: C): C {
+export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]; roads: Way[]; terrainTransport?: { roads: Way[] } }>(city: C, ground?: (x: number, z: number) => number | null): C {
   const cover = (kind: string, rings: P2[][]) => ({ kind, sub: null, name: null, rings });
   const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge').flatMap(r => onTop(r.pts).map(pts => ({ ...r, kind: 'ground', bridge: false, pts })));
   return { ...city,
+    roads: ground ? city.roads.flatMap(r => notUnderRamp(r, ground)) : city.roads,
     ground: [...(city.ground ?? []), ...DATA.slabs.map(l => cover('slab_paving', l.rings)), ...DATA.lawn.map(rings => cover('slab_lawn', rings))],
     terrainTransport: city.terrainTransport && { ...city.terrainTransport, roads: [...city.terrainTransport.roads, ...decks] } };
 }
@@ -110,7 +124,7 @@ const BELOW = '#8f897d';
 const BELOW_CLEAR_M = 3;
 /** A road ramp has moved its street off the ground, so the paint goes slice by slice, wherever the
  * ramp is this far over it. */
-const ROAD_CLEAR_M = 0.5, SLICE_M = 2, LAP_M = 0.2;
+const ROAD_CLEAR_M = 0.15, SLICE_M = 2, LAP_M = 0.2;
 
 /** The slices of a road ramp that stand clear of `ground`, each lapped onto the next. */
 function clearSlices(level: Level, ground: (x: number, z: number) => number | null): P2[][] {
