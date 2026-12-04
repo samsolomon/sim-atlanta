@@ -101,6 +101,7 @@ import { createMidtownMarta } from '../city/midtown-marta';
 import { buildSkylineLandmark, createSkylineLandmark, skylineIds } from '../city/midtown-skyline';
 import { artsCampusIds, buildArtsCampusLandmark, createArtsCampusLandmark } from '../city/arts-campus';
 import { boxedFromAfar, boxesFromObject, landmarkTapped, FAR_BUILDINGS_M, FAR_LANDMARKS, FAR_NIGHT_OFF, FAR_NIGHT_ON, farBoxMesh, isWhiteFar, styledBoxSteps, type FarBox } from '../city/far-board';
+import { createOlympicCauldron, olympicCauldronId } from '../city/olympic-cauldron';
 import { buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff } from '../materials/landmark-batch';
 import { piedmontGarden, piedmontGardenTrees } from '../city/piedmont-garden';
 import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hospital';
@@ -472,6 +473,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === centergyOneId ? createCentergyOne(sceneryCity.buildings, site, grid)
       : site.id === hamptonMidtownId ? createHamptonInnMidtown(sceneryCity.buildings, site, grid)
       : site.id === centergyWingId ? createCentergyWing(sceneryCity.buildings, site, grid)
+      : site.id === olympicCauldronId ? createOlympicCauldron(sceneryCity.buildings, grid, options.quality)
       : site.id === winshipId ? createWinship(sceneryCity.buildings, site, grid)
       : site.id === colony100Id ? createColony100(sceneryCity.buildings, grid)
       : site.id === colony400Id ? createColony400(sceneryCity.buildings, grid)
