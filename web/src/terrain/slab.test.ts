@@ -148,9 +148,9 @@ describe('the Gulch deck as a built slab', () => {
       .flatMap(r => r.pts.slice(1).map((b, i) => segDist(-627, -197, r.pts[i], b))).reduce((n, d) => Math.min(n, d), Infinity);
     expect(elliott(city.roads)).toBeLessThan(4);
     expect(elliott(painted.roads)).toBeGreaterThan(4);
-    // Only what passes under a road ramp is cut: Elliott Street and one service road.
+    // Only that street is cut: the sidewalk beside the east ramp stays on it.
     const cut = (city.roads as object[]).filter(r => !(painted.roads as object[]).includes(r)) as { name: string | null }[];
-    expect(cut.map(r => r.name)).toEqual(['Elliott Street', null]);
+    expect(cut.map(r => r.name)).toEqual(['Elliott Street']);
   });
 
   // The tracks by the Omni run under the deck and come out of its south face (Sam, 2026-12-03):

@@ -67,6 +67,8 @@ export function roadOnSlab<R extends object>(manifest: { sha256: string }, base:
 
 type Way = { cls: string; pts: P2[]; bridge?: boolean; tunnel?: boolean; kind?: string };
 
+const WALKS = ['footway', 'steps', 'path', 'cycleway', 'pedestrian'];
+
 /** The stretches of a way that keep `keep`'s points, cut at steps of 2 m. */
 function runsWhere(pts: readonly P2[], keep: (x: number, z: number) => boolean): P2[][] {
   const runs: P2[][] = [];
@@ -86,9 +88,10 @@ function runsWhere(pts: readonly P2[], keep: (x: number, z: number) => boolean):
 /** The stretches of a way that lie on the slab. */
 const onTop = (pts: readonly P2[]) => runsWhere(pts, (x, z) => slabAt(x, z) !== null);
 
-/** A street's paint, without any stretch passing far under a road ramp: it is not on the ramp. */
+/** A street's paint, without any stretch passing far under a road ramp: it is not on the ramp. Walks
+ * stay: the one beside the east ramp is the boulevard's own sidewalk, mapped on the low ground. */
 function notUnderRamp<W extends Way>(road: W, ground: (x: number, z: number) => number | null): W[] {
-  if (road.bridge || road.tunnel || movedToRamp(road.pts)) return [road];
+  if (road.bridge || road.tunnel || WALKS.includes(road.cls) || movedToRamp(road.pts)) return [road];
   const under = (x: number, z: number) => DATA.slabs.some(l => l.road && inside(x, z, l.rings) && heightIn(l, x, z) - (ground(x, z) ?? Infinity) >= BELOW_CLEAR_M);
   const whole = runsWhere(road.pts, () => true)[0];
   if (!whole?.some(p => under(...p))) return [road];
@@ -290,7 +293,7 @@ const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
   const nearTrack = (x: number, z: number, within = 4.5) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < within));
-  const streets = roads.filter(r => !['footway', 'steps', 'path', 'cycleway', 'pedestrian'].includes(r.cls));
+  const streets = roads.filter(r => !WALKS.includes(r.cls));
   const onStreet = (x: number, z: number) => streets.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4));
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
