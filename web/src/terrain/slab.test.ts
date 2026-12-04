@@ -285,6 +285,28 @@ describe('the Gulch deck as a built slab', () => {
     }
   }, 120_000);
 
+  it('stands a parapet where a street on the deck runs along an edge, open where one crosses', () => {
+    // The arena street's northern edge, from (-493.6, -236.5) to (-353.6, -294.5).
+    const a = [-493.6, -236.5], dx = 140, dz = -58, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+    const at = (s: number, inward: number): [number, number] => [a[0] + ux * s + uz * inward, a[1] + uz * s - ux * inward];
+    expect(slabAt(...at(70, 3))).not.toBeNull();
+    const along = { cls: 'residential', pts: [at(0, 3), at(len, 3)], bridge: true };
+    const across = { cls: 'residential', pts: [at(70, 20), at(70, -20)], bridge: true };
+    /** Where parapet tops stand on that edge, in metres along it. */
+    const tops = (roads: typeof along[]) => {
+      const v = slabEdges(() => -10, [], roads).getAttribute('position').array, found: number[] = [];
+      for (let i = 0; i < v.length; i += 3) {
+        const x = v[i] - a[0], z = v[i + 2] - a[1];
+        if (v[i + 1] > -1 && Math.abs(x * uz - z * ux) < 0.5) found.push(x * ux + z * uz);
+      }
+      return found;
+    };
+    expect(tops([])).toHaveLength(0);
+    expect(tops([along]).some(s => Math.abs(s - 70) < 2)).toBe(true);
+    expect(tops([along, across]).some(s => Math.abs(s - 70) < 2)).toBe(false);
+    expect(tops([along, across]).some(s => s > 100)).toBe(true);
+  });
+
   it('winds its top up, with the ground map coordinates', () => {
     const g = slabTop({ minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 });
     const p = g.getAttribute('position'), uv = g.getAttribute('uv');
