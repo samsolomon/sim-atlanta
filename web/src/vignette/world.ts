@@ -1048,12 +1048,12 @@ export class World {
     }
     // The finish is a few passes over every vertex; on a large house tile it was one 50 ms step at
     // 6x CPU, so a sliced build can pause between them.
-    yield 'building geometry';
+    yield 'buildings';
     const g = b.geometry();
-    yield 'building attributes';
+    yield 'building geometry';
     g.setAttribute('aStyle', new THREE.Float32BufferAttribute(style, 1));
     g.setAttribute('aBase', new THREE.Float32BufferAttribute(base, 1));
-    yield 'building packing';
+    yield 'building attributes';
     if (later.length) {
       // Fitted from the drawn geometry (its vertices keep the Builder's order), so the build
       // arrays above are not held until then.
