@@ -5114,3 +5114,9 @@ On the test route the longest task fell from 738 ms (everything built in one go)
 The plain houses are visibly plainer at 800 m if you look for porches and windows, and a jump straight to a close view now shows them for a moment before the detail lands. Once settled, the picture matches the old build to the same degree two old-build frames match each other.
 
 ![Far and near houses; a jump before and after settling](log/streaming/near-house-swap.jpg)
+
+### 2026-12-04 · Asking the whole city whether it was on the deck
+
+With the Gulch slab on, the Centennial opener took 1.2 s longer to be ready on a CPU slowed six times. I guessed the slab's second ground map. The profile said otherwise: the lookup "what is the deck's height here?" tested every deck polygon for every point it was asked about, and most of those points are nowhere near the Gulch.
+
+Bounding-box rejects, a search of only the nearby segments for the deck's edges and fewer allocations in the pass that hides covered roads brought the cost to +36 ms at full speed on Low (+2.4%) and +168 ms at six times (+2.4%), medians of four undisturbed pairs. The drawn decks, edges and paint hash the same as before. The lesson: a cheap test asked a very large number of times is not cheap, and the profile is faster than the guess.
