@@ -345,7 +345,12 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2));
       const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz);
       if (d >= PARAPET_REACH_M) continue;
-      if (d < PARAPET_GAP_M && Math.abs(dx * nx + dz * nz) / Math.sqrt(len2) > 0.5) return false;
+      // A gap only where the way really passes through this edge, not where it merely turns to it.
+      const sa = (a[0] - x) * nx + (a[1] - z) * nz, sc = (c[0] - x) * nx + (c[1] - z) * nz;
+      if (sa * sc < 0) {
+        const u = sa / (sa - sc);
+        if (Math.hypot(a[0] + dx * u - x, a[1] + dz * u - z) < PARAPET_GAP_M) return false;
+      }
       along ||= slabAt(px, pz) !== null;
     }
     return along;
