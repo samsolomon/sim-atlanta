@@ -66,19 +66,33 @@ Slab off (live) beside slab on, matched camera and clock, day and full night, ca
 8. The Centennial opening shot, wide and phone portrait.
 9. One rain view and one Low-tier view of the overview.
 
-## 5. Phone check
+## 5. Performance and the phone check
 
-The slab has **never been performance measured**.
+**Studio A/B, 2026-12-04**, slab off and on from the same code (main `75e2cec06`), each arm with its
+own ground bake, arms alternated, perf lock held:
 
-- First on the Studio: `pnpm test:perf` with the slab on and off from the same base, under the perf
-  lock.
-- Then the Galaxy A16 ([perf.md](../perf.md)): frozen preview builds, on and off, `?perf=run` with
+| | Slab off | Slab on | Limit |
+| --- | ---: | ---: | ---: |
+| Low geometry, Centennial opener (MB) | 163.4 | 164.6 | 190 |
+| Low geometry, row 1 stay route (MB) | 189.6 | 190.8 | 190 target, not enforced |
+| Low textures, Centennial (MB) | 108.7 | 109.2 | 125 |
+| High programs, Centennial | 100 | 100 | 100 |
+| High geometry / textures, Centennial (MB) | 253.0 / 772.0 | 254.2 / 776.7 | 300 / 890 |
+| Heap after GC, Low / High openers (MB) | 304 / 388 | 309 / 393 | 340 / 460 |
+| Ready, Low / High, full speed (ms, median of 3) | 1432 / 1525 | 1626 / 1723 | target only |
+| Ready, Low at 6x CPU (ms, median of 3) | 6799 | 7976 | target only |
+| Longest task, north route at 6x (ms, median of 3) | 214 | 217 | 650 |
+
+No programs compiled late in either arm. The added load time falls between data load and the first
+frame; section build work is unchanged. It has not been profiled. The slab's second ground map is
+the first suspect.
+
+**Still to do**
+
+- Find and cut the added load time before the switch.
+- Recover at least 0.8 MB if the row 1 stay route is to stay under 190 MB.
+- Galaxy A16 ([perf.md](../perf.md)): frozen preview builds, on and off, `?perf=run` with
   `&speed=0.001`, run by the coordinator.
-- Watch: Low geometry (ceiling 190 MB; the Centennial opener was already near the 185 MB reserve
-  line), Low textures (125 MB; the deck adds a second ground map), High programs (no headroom at
-  open when last recorded), heap, ready time and the longest task.
-- If Low goes over, the first candidates are a smaller deck map and dropping the hidden deck
-  triangles (today they are collapsed to points, not removed).
 - By hand on the A16: pan and pinch across the deck, tap things on it, follow a bus across its
   edge.
 
@@ -94,6 +108,6 @@ is cheap and could reshape the rest. Each code step is its own PR.
 | Visible gaps | 1 |
 | Under-deck behaviour and other readers | 0.5-1 |
 | Stills (section 4) | 0.5 |
-| A16 runs (coordinator, when Sam has the phone), any cuts, switch PR, review | 0.5-1 |
+| Load-time cut, A16 runs (coordinator, when Sam has the phone), switch PR, review | 1 |
 
 The Low audit hang (#817) is fixed on the way if it is quick, as its own PR.
