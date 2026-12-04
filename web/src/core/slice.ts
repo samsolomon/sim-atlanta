@@ -138,7 +138,8 @@ export const sliceStats = emptySliceStats();
  * section's name. It counts overlapping builds too, so it is only comparable between pages that build
  * their sections the same way; kept because releases up to 29 report this and nothing else. */
 export const sectionWorkMs: Record<string, number> = {};
-/** Each sliced section build's own steps (ms): the same whether or not builds overlap. */
+/** Each sliced section's own steps (ms): its study, area build and mount, once it has mounted. The same
+ * whether or not builds overlap. */
 export const sectionOwnWorkMs: Record<string, number> = {};
 if (typeof window !== 'undefined') (window as unknown as { __sliceStats?: SliceStats }).__sliceStats = sliceStats;
 
