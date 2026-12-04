@@ -5141,3 +5141,14 @@ triangles from the positions the City already keeps for deck heights. Nothing ne
 visitors. The floors now pass. Open edge rose from 679 m to 869 m (budget 640), which is the
 honest answer: the slab's edges drop straight down with no parapet.
 
+## 2026-12-04: a parapet for the Gulch slab, third rule
+
+Once the lint could see the slab, it said what the stills had not made me notice: its edges
+dropped straight to the ground. The first parapet rule put one wherever a street ran within 8 m.
+It drew short, broken stubs, because sidewalks come and go and the road's centre line is often
+10 m in from the edge. The rule that works is the plain one a real deck follows: a parapet along
+every drop of a metre or more, open only where a way goes through. Open edge downtown with the
+slab on fell from 869 m to 720 m (budget 640). Still behind the dev flag.
+
+![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
+

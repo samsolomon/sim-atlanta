@@ -35,9 +35,13 @@ under the slab is tread on its top.
 | `stepM` / `stepSites` | 278 / 13 | 278 / 13 | 273 / 12 |
 | `openM` / `openSites` | 679 / 31 | 869 / 40 | 640 / 29 |
 
-- **Steps and open edges (next):** these budgets do not go up. Of 11 new or changed open sites
-  (3 or more cells), 10 are at the arena street's and the two southern ramps' edges, which drop
-  with no parapet. The other, with the one new step, is at about (-588, -313), 50 m off the slab.
+- **Parapets:** every slab edge with a drop of 1 m or more now has a 0.9 m parapet (estimated
+  height), open where a deck-level way passes through. Downtown slab-on open edge went from 869 m
+  and 40 sites to 720 m and 35. They add 0.38 MB of edge geometry and about 2 ms of build.
+- **Still over (open 720 / 640, sites 35 / 29; step 278 / 273, 13 / 12):** budgets do not go up.
+  Sites of 3 or more cells that are new against slab-off: (-229, -416) off the east ramp's foot,
+  (-532, -237) on the west ramp, (-446, -257) at a service stub, (-259, -361) and (-349, -299) on
+  the arena street, and (-588, -313) with the one new step. Fix with the visible gaps.
 - Known undercount: a hidden deck quad that straddles the end of the slab is not counted at all.
 - **Ground audit:** High showed no vehicle samples under the surface at `f44d3de5a`; re-run it on
   the final head. The Low audit hangs on main too (#817), so fix that first or agree a substitute.
