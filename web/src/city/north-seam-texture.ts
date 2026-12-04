@@ -6,9 +6,11 @@ import type { CanvasTexture } from 'three';
  *
  * `blendPx` (default 0: off) also softens a colour step at the seam, for rows whose contexts paint
  * the edge differently (row 1's grass against the south band's base fill, 2026-11-30): over that
- * many rows each side, each map fades toward the mean of the two edge rows, half the way at the
- * seam and not at all at the band's end. Paint equal to that mean (roads crossing the seam) is
- * unchanged. */
+ * many rows each side, each map is shifted toward the other by the step between their edge rows,
+ * a quarter of the step at the seam and not at all at the band's end. The step is the median along
+ * the seam around each column, so paint on an edge row (a lane line, a dash) is not dragged across
+ * the band as a streak (release 29, over I-20). A column whose two edge pixels are the same paint
+ * (a road crossing the seam) is left as it is. */
 export function joinGroundMaps(north: CanvasTexture, south: CanvasTexture, blendPx = 0) {
   const a = north.image as HTMLCanvasElement, b = south.image as HTMLCanvasElement;
   if (!north.flipY || !south.flipY || a.width !== b.width || a.height !== b.height) {
@@ -46,6 +48,29 @@ export function joinGroundMaps(north: CanvasTexture, south: CanvasTexture, blend
   };
 }
 
+/** Columns each side (about 0.49 m each) the seam step is taken over: features narrower than this drop out. */
+const STEP_WINDOW = 16;
+/** Edge pixels this close (levels, largest channel) are the same paint; the shift fades in up to it. */
+const SAME_PAINT = 4;
+
+/** South's edge row less north's, per column and channel: the median around each column, so only a
+ * colour difference that holds along the seam counts; none where the column's own pixels match. */
+function seamStep(north: Uint8ClampedArray, south: Uint8ClampedArray) {
+  const w = north.length / 4, step = new Float32Array(w * 3), window: number[] = [];
+  for (let c = 0; c < 3; c++) for (let x = 0; x < w; x++) {
+    window.length = 0;
+    for (let i = Math.max(0, x - STEP_WINDOW); i <= Math.min(w - 1, x + STEP_WINDOW); i++) window.push(south[i * 4 + c] - north[i * 4 + c]);
+    window.sort((a, b) => a - b);
+    step[x * 3 + c] = window[window.length >> 1];
+  }
+  for (let x = 0; x < w; x++) {
+    let own = 0;
+    for (let c = 0; c < 3; c++) own = Math.max(own, Math.abs(south[x * 4 + c] - north[x * 4 + c]));
+    for (let c = 0; c < 3; c++) step[x * 3 + c] *= Math.min(1, own / SAME_PAINT);
+  }
+  return step;
+}
+
 /** The seam blend, on copies: north's last `band` rows and south's first. The originals stay. */
 function blendSeam(north: HTMLCanvasElement, south: HTMLCanvasElement, band: number) {
   const w = north.width, h = north.height;
@@ -59,16 +84,14 @@ function blendSeam(north: HTMLCanvasElement, south: HTMLCanvasElement, band: num
   };
   const nc = copy(north), sc = copy(south);
   const n = nc.ctx.getImageData(0, h - band, w, band), s = sc.ctx.getImageData(0, 0, w, band);
-  // The two edge rows, before any blending: north's bottom row and south's top row.
-  const nEdge = n.data.slice((band - 1) * w * 4, band * w * 4), sEdge = s.data.slice(0, w * 4);
+  const step = seamStep(n.data.subarray((band - 1) * w * 4, band * w * 4), s.data.subarray(0, w * 4));
   for (let k = 0; k < band; k++) {
-    // k = 0 at the seam, where each side moves halfway to the mean; none at the band's end.
-    const t = 0.5 * (1 - k / band);
+    // k = 0 at the seam, where each side moves a quarter of the step; none at the band's end.
+    const t = 0.25 * (1 - k / band);
     const nRow = (band - 1 - k) * w * 4, sRow = k * w * 4;
-    for (let i = 0; i < w * 4; i += 4) for (let c = 0; c < 3; c++) {
-      const mean = (nEdge[i + c] + sEdge[i + c]) / 2;
-      n.data[nRow + i + c] += (mean - n.data[nRow + i + c]) * t;
-      s.data[sRow + i + c] += (mean - s.data[sRow + i + c]) * t;
+    for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+      n.data[nRow + x * 4 + c] += step[x * 3 + c] * t;
+      s.data[sRow + x * 4 + c] -= step[x * 3 + c] * t;
     }
   }
   nc.ctx.putImageData(n, 0, h - band);
