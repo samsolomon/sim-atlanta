@@ -1,6 +1,6 @@
-import { Color, Mesh, Raycaster, Vector3 } from 'three';
+import { BufferGeometry, Color, Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { Builder, type P2 } from '../vignette/geom';
+import { Builder, compactNormals, rng, type P2 } from '../vignette/geom';
 import { bloom, flowerBed, hedge, landscapeMesh, ornamentals, retainingEdge, seatWall, stairRun, terraces } from './primitives';
 
 // A 2.4 m bank across z = -3…3 between two lawns.
@@ -141,4 +141,25 @@ it('fills a bed with planting, leaves flowers:0 mounds bare, and keeps the low t
   expect(area(high)).toBeGreaterThan(24 * .6);
   expect(area(low)).toBeGreaterThan(24 * .6);
   expect(area(bare)).toBe(0);
+});
+
+it('byte normals written in one pass match computeVertexNormals then compactNormals', () => {
+  const r = rng(7);
+  const filled = () => {
+    const b = new Builder();
+    const v = () => [r() * 4000 - 2000, r() * 60, r() * 4000 - 2000] as [number, number, number];
+    for (let i = 0; i < 4000; i++) { const a = v(); b.tri(a, [a[0] + r() * 3, a[1] + r(), a[2]], [a[0], a[1] + r(), a[2] + r() * 3], '#889966'); }
+    // Degenerate: no area, so a zero normal.
+    b.tri([1, 1, 1], [1, 1, 1], [1, 1, 1], '#889966');
+    return b;
+  };
+  const positions = filled().geometry({ byteNormals: true });
+  const two = new BufferGeometry();
+  two.setAttribute('position', positions.getAttribute('position').clone());
+  two.computeVertexNormals();
+  compactNormals(two);
+  const a = positions.getAttribute('normal'), b = two.getAttribute('normal');
+  expect(a.array).toBeInstanceOf(Int8Array);
+  expect(a.normalized).toBe(true);
+  expect(Array.from(a.array)).toEqual(Array.from(b.array));
 });

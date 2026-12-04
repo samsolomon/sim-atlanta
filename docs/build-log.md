@@ -5141,3 +5141,9 @@ triangles from the positions the City already keeps for deck heights. Nothing ne
 visitors. The floors now pass. Open edge rose from 679 m to 869 m (budget 640), which is the
 honest answer: the slab's edges drop straight down with no parapet.
 
+
+### 2026-12-04 · Nine bytes that made a faraway loop slow
+
+Storing the planting normals as bytes saved 2 MB and, without us noticing, doubled a build step. Three steps that had taken 4-5 ms took 9-11, over the 8 ms a frame can spare. Part of it was honest work: a second pass over every vertex to convert the normals, now done in the same pass that computes them (the yard step is 3.3 ms, less than before).
+
+The rest was odd. A lighting pass over one freeway bank, which never touches those bytes, got slower too. It read the ground through three.js's `getX`, and once that function had seen byte arrays anywhere on the page, the engine stopped specialising it for the ground's floats. Reading the arrays directly took those steps from about 9 ms to 4. We had been calling the failing test a known timing flake. It was a regression, and a bisect found it.
