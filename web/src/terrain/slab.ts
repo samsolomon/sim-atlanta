@@ -108,22 +108,44 @@ const BELOW = '#8f897d';
 
 /** A ramp piece this far over the ground hides it; nearer, the ground still shows beside it. */
 const BELOW_CLEAR_M = 3;
+/** A road ramp has moved its street off the ground, so the paint goes slice by slice, wherever the
+ * ramp is this far over it. */
+const ROAD_CLEAR_M = 0.5, SLICE_M = 2, LAP_M = 0.2;
+
+/** The slices of a road ramp that stand clear of `ground`, each lapped onto the next. */
+function clearSlices(level: Level, ground: (x: number, z: number) => number | null): P2[][] {
+  const r = level.rings[0], h = level.ys!, len = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), n = Math.max(1, Math.ceil(len / SLICE_M));
+  const at = (a: number, b: number, t: number): P2 => [r[a][0] + (r[b][0] - r[a][0]) * t, r[a][1] + (r[b][1] - r[a][1]) * t];
+  const clear = (a: number, b: number, t: number) => h[a] + (h[b] - h[a]) * t - (ground(...at(a, b, t)) ?? Infinity) >= ROAD_CLEAR_M;
+  return Array.from({ length: n }, (_, k) => [k / n, Math.min(1, (k + 1) / n + LAP_M / len)])
+    .filter(ts => ts.every(t => clear(0, 1, t) && clear(3, 2, t)))
+    .map(([s, t]) => [at(0, 1, s), at(0, 1, t), at(3, 2, t), at(3, 2, s)]);
+}
 
 /** What lies under the deck is not drawn: plain bare concrete over its footprint on the board's map
  * (whose streets and lawns the deck's own map carries), and under the ramps that stand clear of
- * `ground`. A ramp piece down at the ground keeps the ground's paint. */
+ * `ground`. A ramp piece down at the ground keeps the ground's paint; a road ramp, only where it
+ * comes down to it. */
 export function paintBelow(canvas: { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null }, bounds: Bounds,
   ground: (x: number, z: number) => number | null) {
   const ctx = canvas.getContext('2d')!, sx = canvas.width / (bounds.maxX - bounds.minX), sz = canvas.height / (bounds.maxZ - bounds.minZ);
   ctx.setTransform(sx, 0, 0, sz, -bounds.minX * sx, -bounds.minZ * sz);
   ctx.fillStyle = BELOW;
+  const path = (rings: readonly P2[][]) => {
+    for (const ring of rings) { ring.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); }
+  };
   for (const level of DATA.slabs) {
+    if (level.road) {
+      const slices = clearSlices(level, ground);
+      if (slices.length) { ctx.beginPath(); path(slices); ctx.fill('nonzero'); }
+      continue;
+    }
     if (level.ys) {
       const ring = level.rings[0], x = ring.reduce((n, q) => n + q[0], 0) / ring.length, z = ring.reduce((n, q) => n + q[1], 0) / ring.length;
       if (heightIn(level, x, z) - (ground(x, z) ?? Infinity) < BELOW_CLEAR_M) continue;
     }
     ctx.beginPath();
-    for (const ring of level.rings) { ring.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); }
+    path(level.rings);
     ctx.fill('evenodd');
   }
 }
@@ -240,8 +262,9 @@ export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable
  * ones, the steps between terraces, are solid. */
 const OPEN_OVER_M = 5;
 const FASCIA_M = 1.6, FLOOR_EVERY_M = 5, FLOOR_M = 0.35, PIER_EVERY_M = 14, PIER_M = 1.2, STEP_M = 3;
-/** A portal's side walls run this far back under the deck. */
-const PORTAL_M = 12;
+/** A portal's side walls run this far back under the deck, stopping this far short of any track
+ * that runs aslant across their way. */
+const PORTAL_M = 12, PORTAL_CLEAR_M = 2.5;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 /** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
 const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
@@ -252,7 +275,7 @@ const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#
  * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
-  const nearTrack = (x: number, z: number) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4.5));
+  const nearTrack = (x: number, z: number, within = 4.5) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < within));
   const streets = roads.filter(r => !['footway', 'steps', 'path', 'cycleway', 'pedestrian'].includes(r.cls));
   const onStreet = (x: number, z: number) => streets.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4));
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
@@ -283,7 +306,11 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         // A side wall where the face turns into a track's mouth, or out of it.
-        if (edge.floors && open !== null && track !== open) wall(p, [p[0] - nx * PORTAL_M, p[1] - nz * PORTAL_M], (ground(...p) ?? below) - 0.3, yp - edge.fascia, edge.face);
+        if (edge.floors && open !== null && track !== open) {
+          let deep = 0;
+          while (deep < PORTAL_M && !nearTrack(p[0] - nx * (deep + 0.5), p[1] - nz * (deep + 0.5), PORTAL_CLEAR_M)) deep += 0.5;
+          if (deep > 0) wall(p, [p[0] - nx * deep, p[1] - nz * deep], (ground(...p) ?? below) - 0.3, yp - edge.fascia, edge.face);
+        }
         open = track;
         if (!track && (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M)) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
         wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);

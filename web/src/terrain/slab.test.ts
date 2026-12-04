@@ -120,6 +120,24 @@ describe('the Gulch deck as a built slab', () => {
     expect(filled(-1.6)).toBe(flat.length);
   });
 
+  // The road ramps took their street with them: its paint goes wherever the ramp clears the ground by
+  // half a metre, though the rest of that piece is down on it.
+  it('blanks a road ramp over the part of a piece that clears the ground', () => {
+    const road = (fixture.slabs as unknown as { road?: boolean; ys?: number[]; rings: [number, number][][] }[]).filter(s => s.road);
+    const { rings: [r], ys } = road[2];
+    const points: [number, number][] = [];
+    const ctx = { setTransform() {}, closePath() {}, fillStyle: '', beginPath() {}, fill() {},
+      moveTo: (x: number, z: number) => points.push([x, z]), lineTo: (x: number, z: number) => points.push([x, z]) };
+    // Ground 3 m under the piece's near end, rising to meet it at the far end.
+    const a = r[0], len = Math.hypot(r[1][0] - a[0], r[1][1] - a[1]);
+    const along = (x: number, z: number) => ((x - a[0]) * (r[1][0] - a[0]) + (z - a[1]) * (r[1][1] - a[1])) / (len * len);
+    const ground = (x: number, z: number) => { const t = along(x, z); return t < -0.2 || t > 1.2 ? 100 : ys![0] - 3 + 3 * t + (ys![1] - ys![0]) * t; };
+    paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds(), ground);
+    const reached = points.filter(p => Math.hypot(p[0] - a[0], p[1] - a[1]) < len * 1.2).map(p => along(...p)).filter(t => t > -0.1 && t < 1.1);
+    expect(Math.max(...reached)).toBeGreaterThan(0.6);
+    expect(Math.max(...reached)).toBeLessThan(0.95);
+  });
+
   // The tracks by the Omni run under the deck and come out of its south face (Sam, 2026-12-03):
   // no well over them, no floor across the trains, a wall at each side of the mouth.
   it.skipIf(!staged)('closes over the tracks, with a portal where they leave its south face', () => {
@@ -132,8 +150,10 @@ describe('the Gulch deck as a built slab', () => {
     const across = (x: number) => hits(new Vector3(x, -6.8, -212), new Vector3(0, 0, -1), 28);
     expect(across(-564)).toBe(0);
     expect(across(-577)).toBeGreaterThan(0);
-    // Along the face, 6 m behind it under the deck: a side wall each way.
-    for (const way of [-1, 1]) expect(hits(new Vector3(-567.8, -6.8, -229), new Vector3(0.772 * way, 0, -0.635 * way), 16)).toBeGreaterThan(0);
+    // Along the face, 2 m behind it under the deck: a side wall each way.
+    for (const way of [-1, 1]) expect(hits(new Vector3(-565.3, -6.8, -225.9), new Vector3(0.772 * way, 0, -0.635 * way), 16)).toBeGreaterThan(0);
+    // The east wall stops short of the track that runs aslant across its way.
+    expect(hits(new Vector3(-562, -6.8, -239.5), new Vector3(1, 0, 0), 5)).toBe(0);
   });
 
   // A footway just outside the street's reach: its quads go or stay whole.
