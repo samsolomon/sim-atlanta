@@ -38,7 +38,7 @@ import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
-import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sliceStats, type Build } from '../core/slice';
+import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
 import { BAKED_AREAS, bakeBytes, bakeFile, bakeOn, BakeReplay, bakeStats, decodeBake, type BakedGround, type BakeRecorder } from '../terrain/ground-bake';
@@ -419,8 +419,12 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // disposed: nothing half-built is registered or left behind (the area is not in the scene).
   if (direction === 'r16') performance.mark('r16:build-start');
   const workBefore = sliceStats.totalMs;
-  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, stats: sliceStats }) : runSync(buildPatches());
-  if (budget) sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
+  const own = { ms: 0 };
+  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, stats: sliceStats, work: own }) : runSync(buildPatches());
+  if (budget) {
+    sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
+    sectionOwnWorkMs[direction] = Math.round(own.ms);
+  }
   // A replayed bake that the mount left stale (fewer carves than baked) builds its ground now.
   for (const area of built.values()) area.groundSurface.endBake();
   const north = built.get('r16'), station = mounted.get('brookwood-station') as TrafficArea | undefined;

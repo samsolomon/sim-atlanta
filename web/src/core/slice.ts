@@ -24,6 +24,9 @@ export interface BudgetOptions {
   now?: () => number;
   /** Filled in as the build runs: the gate metric is the longest slice of build work in one frame. */
   stats?: SliceStats;
+  /** This build's own steps are added here, ms. `stats.totalMs` is shared by every build on the
+   * page, so a change in it over one build's lifetime also counts whatever overlapped it. */
+  work?: { ms: number };
 }
 
 export interface SliceStats {
@@ -101,6 +104,7 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
     const t = now();
     const r = build.next();
     const after = now();
+    if (o.work) o.work.ms += after - t;
     if (st) {
       const label = (r.done ? 'end' : r.value) || '';
       if (after - t > st.maxStepMs) { st.maxStepMs = after - t; st.maxStepAt = label; }
@@ -130,8 +134,12 @@ export function sliceBudget() {
 }
 /** Sliced-build stats across every area this page loaded, for the perf harness. */
 export const sliceStats = emptySliceStats();
-/** Main-thread build work per sliced section (ms, its slices summed), keyed by the section's name. */
+/** All sliced build work on the page between a section build's start and end (ms), keyed by the
+ * section's name. It counts overlapping builds too, so it is only comparable between pages that build
+ * their sections the same way; kept because releases up to 29 report this and nothing else. */
 export const sectionWorkMs: Record<string, number> = {};
+/** Each sliced section build's own steps (ms): the same whether or not builds overlap. */
+export const sectionOwnWorkMs: Record<string, number> = {};
 if (typeof window !== 'undefined') (window as unknown as { __sliceStats?: SliceStats }).__sliceStats = sliceStats;
 
 /** Yield after every unit (tests: proves a build is independent of where it yields). */
