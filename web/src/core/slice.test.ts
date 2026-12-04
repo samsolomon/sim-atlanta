@@ -33,6 +33,22 @@ it('breaks frames at the budget, reads it every frame, and records the longest s
   expect(frames).toBe(10);
 });
 
+it('counts each of two overlapping builds\' own steps, not what ran beside it', async () => {
+  const c = { t: 0 };
+  const stats = emptySliceStats();
+  const build = async (units: number) => {
+    const own = { ms: 0 }, before = stats.totalMs;
+    await runBudgeted(work(units, 2, c), { budgetMs: () => 2, nextFrame: async () => {}, now: () => c.t, stats, work: own });
+    return { own: own.ms, shared: stats.totalMs - before };
+  };
+  const [a, b] = await Promise.all([build(10), build(6)]);
+  expect([a.own, b.own]).toEqual([20, 12]);
+  // The change in the shared total over each build's lifetime counts the other one too.
+  expect(a.shared).toBeGreaterThan(20);
+  expect(b.shared).toBeGreaterThan(12);
+  expect(stats.totalMs).toBe(32);
+});
+
 it('counts builds in progress for other background work to defer to', async () => {
   const c = { t: 0 };
   let seen = -1;

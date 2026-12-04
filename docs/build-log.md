@@ -5064,3 +5064,11 @@ What surprised us: an earlier comparison had been taken with 554 tabs open in th
 The deck changed where the floor is, and everything that asks "how high is the ground here?" had to hear about it: figures, street lamps, buses, car heights and the camera's aim. One lookup answers for all of them, the deck's top over its footprint and the old ground elsewhere; tunnels and ways already higher keep their height. With the flag on, the ground audit's count of vehicle samples below the surface fell from 5,951 to 57. The one nobody had listed was the camera: it aimed at the old ground 20 m down, so a close orbit over the plaza ended up with its nose against the paving.
 
 ![Increment 1 beside increment 2 at night](log/undercroft/slab2-night.jpg)
+
+### 2026-12-03 · A build-work gate that could not fail
+
+The release gate said release 29 built its two Downtown sections in 48% less time than release 28. It did not. Each section's figure was the change in one page-wide counter while that section built, so anything building at the same time was counted again. Release 28 built north and south together and counted them nearly twice (4,880 ms); streaming builds one at a time (2,518 ms).
+
+Each build now counts its own steps. At 6x on the A16 viewport, north plus south reads 1,632 ms with streaming and 1,618 ms with `?stream=0` (six runs each). A 150 ms delay added to the south build raised it by 164 ms, which the +3% rule rejects. The old figure was still 2,557 ms at default, because the Sweet Auburn corridor builds during north.
+
+The lesson: a shared counter measured over a time window measures the window, not the job.
