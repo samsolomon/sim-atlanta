@@ -16,10 +16,13 @@ The release 29 follow-up list is done and nothing of streaming's is in flight.
 - **Still owed:** `low-row1-stay` geometry with #822 and #825 on top (189.6 MB before them,
   target 190, no ceiling). Read it from the r30 gate's `test:perf`, or run
   `PERF_ONLY=low-row1-stay node scripts/perf-budget.mjs` under the lock when it is free.
+- **Ground-step regression from #826 (r30's listed exception):** fixed on
+  `samsolomon/streaming-yard-step` for r31. It was not a flake. `terrain/surface.ts` changed, so
+  that release needs `data:bake` and a rebuild. Evidence:
+  `~/Developer/streaming-evidence/ground-steps-r31/`.
 - **If A16 detail arrives too late:** tiles build in visiting order, not nearest first; that is
   the first thing to change (`city/house-lod.ts`).
-- **This worktree:** the staged ground bake is stale since #824, so two `ground-bake` tests fail
-  here until `pnpm data:bake`. `ground-steps` (high) fails on timing on the Studio.
+- **This worktree:** the ground was rebaked on 2026-12-04.
 
 Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it
 off (`south.bin.gz`, the z 1100 join and the south rows' loading all follow that).
