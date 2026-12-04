@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Box3, type Mesh } from 'three';
+import { Box3, type Mesh, type MeshLambertMaterial } from 'three';
 import { GroundGrid } from '../terrain/grid';
 import type { VBuilding } from '../vignette/world';
 import { boxesFromObject } from './far-board';
@@ -33,8 +33,7 @@ it('replaces both mapped boxes with the measured tower and bridge, within its bu
     expect(box.max.x).toBeGreaterThan(371);
     expect(box.max.x).toBeLessThan(374);
     expect(triangles(model.group.children as Mesh[])).toBeLessThan(cap);
-    // Dark at night: no lamp mesh, since no photograph shows it lit.
-    expect(model.group.children).toHaveLength(3);
+    expect(model.group.children).toHaveLength(4);
   }
 });
 
@@ -51,6 +50,21 @@ it('stands nothing in Capitol Avenue below the bridge', () => {
   }
 });
 
+it('lights only the cauldron bowl at night', () => {
+  const model = createOlympicCauldron(site, grid, 'high')!;
+  const glow = () => (model.group.children as Mesh[]).map((m) => {
+    const mat = m.material as MeshLambertMaterial;
+    return mat.emissive.getHex() ? mat.emissiveIntensity : 0;
+  });
+  model.setNight(0);
+  expect(glow()).toEqual([0, 0, 0, 0]);
+  model.setNight(1);
+  const lit = (model.group.children as Mesh[]).filter((_, i) => glow()[i] > 0);
+  expect(lit.map((m) => m.name)).toEqual(['Cauldron']);
+  // Nothing below the top deck is in it.
+  expect(new Box3().setFromObject(lit[0]).min.y).toBeGreaterThan(310.7 - 300 + 33);
+});
+
 it('does nothing on a board without the tower', () => {
   expect(createOlympicCauldron([building('osm:way:1')], grid)).toBeNull();
 });
@@ -63,6 +77,8 @@ it('keeps the raised bridge in the white placeholder, which stands on other mesh
   const { masses, floating, truncated } = massesOf(area, [{ name: 'cauldron', boxes }]);
   expect(floating).toBe(0);
   expect(truncated).toEqual([]);
-  expect(masses).toHaveLength(3);
-  expect(masses.filter((m) => m.y0 - 310.7 > 3)).toHaveLength(1);
+  expect(masses).toHaveLength(4);
+  // The bridge, and the cauldron on top of the tower.
+  expect(masses.filter((m) => m.y0 - 310.7 > 3)).toHaveLength(2);
+  expect(Math.max(...masses.map((m) => m.y1)) - 310.7).toBeCloseTo(38.4, 0);
 });
