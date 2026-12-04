@@ -5080,3 +5080,19 @@ The GSU Convocation Center opened in 2022; our elevation survey is from 2018, so
 What surprised us: with the camera solved, the same arithmetic gives the position of every window and slot, so the façade was traced, not eyeballed. The one solve with no spare observations fitted perfectly and was 5 m out.
 
 ![Generic massing beside the model](log/convocation-before-after.jpg)
+
+### 2026-12-03 · A softened seam that smeared the paint
+
+Release 29 blends 16 rows of ground paint either side of the z 1100 seam, to soften a colour step. It faded each column toward the mean of that column's two edge rows, so a lane line or dash that happened to sit on the edge was dragged about 8 m as a faint streak across I-20. The blend now shifts each side by the median edge step over 16 columns each way, at the same strength, and leaves alone a column whose two edge pixels are the same paint. Review found both halves of that rule: without it, a road painted alike on both sides picked up the ground's step; my first cap, by each column's own difference, left a stripe under a marking on one edge. A colour difference that runs along the seam is still softened.
+
+The surprise is that in the seam views we shot (High by day and night, and Low), the new blend is hard to tell from no blend at all. The streaks were the most visible thing it did.
+
+![I-20 at the seam, before and after](log/2026-12-03-row1-seam-streaks.jpg)
+
+### 2026-12-04 · Two megabytes of normals nothing lit with
+
+With row 1 held in memory, Low drew 191.5 MB of geometry against a 190 MB target. The planted beds, hedges and walls are flat-shaded: their lighting comes from the triangles on screen, and the stored normals only nudge the shadow lookup. Storing those normals as bytes instead of floats takes 9 bytes a vertex off. The row 1 stay route now reads 189.6 MB (visit: 186.6 → 184.9), and the program count didn't change.
+
+The surprise was the pixel diff. Two identical builds already differ in tens of thousands of pixels by a shade. What looked like a real change from the new build turned out to be mostly the perf overlay printing its smaller memory figure.
+
+![Planted beds before and after](log/streaming/row1-landscape-normals.jpg)
