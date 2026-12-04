@@ -5080,3 +5080,11 @@ Release 29 blends 16 rows of ground paint either side of the z 1100 seam, to sof
 The surprise is that in the seam views we shot (High by day and night, and Low), the new blend is hard to tell from no blend at all. The streaks were the most visible thing it did.
 
 ![I-20 at the seam, before and after](log/2026-12-03-row1-seam-streaks.jpg)
+
+### 2026-12-04 · Two megabytes of normals nothing lit with
+
+With row 1 held in memory, Low drew 191.5 MB of geometry against a 190 MB target. The planted beds, hedges and walls are flat-shaded: their lighting comes from the triangles on screen, and the stored normals only nudge the shadow lookup. Storing those normals as bytes instead of floats takes 9 bytes a vertex off. The row 1 stay route now reads 189.6 MB (visit: 186.6 → 184.9), and the program count didn't change.
+
+The surprise was the pixel diff. Two identical builds already differ in tens of thousands of pixels by a shade. What looked like a real change from the new build turned out to be mostly the perf overlay printing its smaller memory figure.
+
+![Planted beds before and after](log/streaming/row1-landscape-normals.jpg)
