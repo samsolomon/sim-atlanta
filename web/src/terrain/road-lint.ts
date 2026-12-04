@@ -346,6 +346,12 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   for (const t of undrawn) {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = t.p;
     a.set(ax, ay, az); b.set(bx, by, bz); c.set(cx, cy, cz);
+    // The street is painted on the surface only where its centre line is on it, so a deck whose
+    // centre is off it counts for nothing. A deck quad's centre is the middle of its two
+    // triangles' longest side, the diagonal.
+    const side = ([[a, b], [b, c], [c, a]] as const).reduce((m, s) =>
+      Math.hypot(s[1].x - s[0].x, s[1].z - s[0].z) > Math.hypot(m[1].x - m[0].x, m[1].z - m[0].z) ? s : m);
+    if (o.surfaceAt!((side[0].x + side[1].x) / 2, (side[0].z + side[1].z) / 2) === null) continue;
     raster(a, b, c, cell, (i, j, y) => {
       const k = key(i, j), top = o.surfaceAt!(i * cell, j * cell);
       // Only a surface above the old deck replaces it; beside the surface nothing does.
@@ -644,9 +650,10 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         if (own.has(kn)) continue;
         const other = treads.get(kn);
         if (other?.some(q => Math.abs(q.y - y) <= 0.03)) continue;
-        const beside = o.surfaceAt?.((i + di) * cell, (j + dj) * cell) ?? null;
-        if (beside !== null && Math.abs(beside - y) < 0.3) continue;
         if (other?.some(q => Math.abs(q.y - y) < 0.3)) { c.lipM += cell; continue; }
+        // The surface joins this deck as another tread would: flush, or with a lip.
+        const beside = o.surfaceAt?.((i + di) * cell, (j + dj) * cell) ?? null;
+        if (beside !== null && Math.abs(beside - y) < 0.3) { if (Math.abs(beside - y) > 0.03) c.lipM += cell; continue; }
         if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > y + 0.3) { c.walledM += cell; continue; }
         const gn = ground(kn);
         if (gn !== null && Math.abs(gn - y) < 0.5) continue;

@@ -81,6 +81,17 @@ describe('road lint', () => {
     const lower = roadLint(scene, [board], { surfaceAt: (x, z) => z <= 10 ? surface(x, z) : surface(x, z) === null ? null : 6 }).boards.test;
     expect(lower.stepM).toBeGreaterThanOrEqual(10);
     expect(lower.openM).toBe(0);
+    // A deck whose centre is off the surface counts for nothing, though its edge is over it.
+    expect(roadLint(scene, [board], { surfaceAt: (x, z) => z >= 6 ? 7 : null }).boards.test.treadM2).toBe(0);
+    // A bridge meeting the surface 20 cm up has a lip there, and none where it is flush.
+    const bridge = { id: 'b', board: 'test', levelAt: (x: number, z: number) => x >= 20 && x <= 30 && z >= 0 && z <= 10 ? 5 : null,
+      box: { minX: 20, maxX: 30, minZ: 0, maxZ: 10 }, crossings: [], depthM: 1 };
+    const span = new THREE.Group().add(mesh('Decks and embedded rails', [quad(20, 30, 0, 10, 5, ROAD)]));
+    const lipped = roadLint(span, [board], { bridges: [bridge], surfaceAt: x => x > 30 ? 5.2 : null }).bridges![0];
+    expect(lipped.lipM).toBeGreaterThanOrEqual(10);
+    const flush = roadLint(span, [board], { bridges: [bridge], surfaceAt: x => x > 30 ? 5 : null }).bridges![0];
+    expect(flush.lipM).toBe(0);
+    expect(flush.openM).toBeLessThan(lipped.openM + lipped.lipM);
     // A surface under the old deck replaces nothing.
     expect(roadLint(scene, [board], { surfaceAt: () => 3 }).boards.test.treadM2).toBe(0);
   });
