@@ -9,7 +9,8 @@ import type { CanvasTexture } from 'three';
  * many rows each side, each map is shifted toward the other by the step between their edge rows,
  * a quarter of the step at the seam and not at all at the band's end. The step is the median along
  * the seam around each column, so paint on an edge row (a lane line, a dash) is not dragged across
- * the band as a streak (release 29, over I-20). */
+ * the band as a streak (release 29, over I-20). A column never shifts further than its own edge
+ * pixels differ, so a road painted alike on both sides stays as it is. */
 export function joinGroundMaps(north: CanvasTexture, south: CanvasTexture, blendPx = 0) {
   const a = north.image as HTMLCanvasElement, b = south.image as HTMLCanvasElement;
   if (!north.flipY || !south.flipY || a.width !== b.width || a.height !== b.height) {
@@ -51,14 +52,15 @@ export function joinGroundMaps(north: CanvasTexture, south: CanvasTexture, blend
 const STEP_WINDOW = 16;
 
 /** South's edge row less north's, per column and channel: the median around each column, so only a
- * colour difference that holds along the seam counts. */
+ * colour difference that holds along the seam counts, held between zero and the column's own. */
 function seamStep(north: Uint8ClampedArray, south: Uint8ClampedArray) {
   const w = north.length / 4, step = new Float32Array(w * 3), window: number[] = [];
   for (let c = 0; c < 3; c++) for (let x = 0; x < w; x++) {
     window.length = 0;
     for (let i = Math.max(0, x - STEP_WINDOW); i <= Math.min(w - 1, x + STEP_WINDOW); i++) window.push(south[i * 4 + c] - north[i * 4 + c]);
     window.sort((a, b) => a - b);
-    step[x * 3 + c] = window[window.length >> 1];
+    const median = window[window.length >> 1], own = south[x * 4 + c] - north[x * 4 + c];
+    step[x * 3 + c] = Math.max(Math.min(median, 0), Math.min(Math.max(median, 0), own));
   }
   return step;
 }

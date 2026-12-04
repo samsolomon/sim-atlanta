@@ -78,3 +78,19 @@ it('does not drag paint on an edge row across the band', () => {
   expect(at(n, 41, 27)).toBe(at(n, 10, 27));
   expect(at(n, 41, 31)).toBe(230);
 });
+
+it('leaves a road painted alike on both sides of a ground colour step', () => {
+  vi.stubGlobal('document', { createElement: () => new Canvas() });
+  // Ground 200 north and 100 south; a nine-column road, 100 on both sides, crosses the seam.
+  const wide = (ground: number) => {
+    const canvas = new Canvas();
+    canvas.width = 80; canvas.height = 32;
+    canvas.data.fill(ground);
+    for (let y = 0; y < 32; y++) canvas.data.fill(100, (y * 80 + 36) * 4, (y * 80 + 45) * 4);
+    return canvas;
+  };
+  const north = map(wide(200)), south = map(wide(100));
+  joinGroundMaps(north, south, 8);
+  const at = (m: typeof north, y: number) => (m.image as unknown as Canvas).data[(y * 80 + 40) * 4];
+  expect([at(north, 31), at(south, 0)]).toEqual([100, 100]);
+});
