@@ -272,3 +272,80 @@ test('the wide view frees near houses even on a tile still showing them (a one-f
   expect(tile.isNear).toBe(false);
   lod.dispose();
 });
+
+/** A frame the test hands out by hand; a zero budget makes every step its own frame. */
+function frames() {
+  let wake: (() => void) | null = null;
+  const settle = () => new Promise<void>(r => setTimeout(r, 0));
+  return {
+    slicing: { budgetMs: () => 0, nextFrame: () => new Promise<void>(r => { wake = r; }) },
+    async run(max = Infinity) {
+      let n = 0;
+      await settle();
+      while (wake && n < max) { const w: () => void = wake; wake = null; w(); n++; await settle(); }
+      return n;
+    },
+  };
+}
+const sliced = (slicing: ReturnType<typeof frames>['slicing']) => {
+  const homes = residential(city, undefined, () => 0, () => 0, 'low');
+  return houseLod({ houses: homes.city.buildings.filter(b => homes.isHouse(b.id)), bounds: city.bounds, ground: () => 0,
+    foundation: () => 0, near: homes.finishFor, far: homes.farFinishFor, roofUnits: 3, slicing });
+};
+const shape = (o: THREE.Object3D) => {
+  const out: unknown[] = [];
+  o.traverse(m => { if (m instanceof THREE.Mesh) out.push(Object.entries(m.geometry.attributes).map(([n, a]) => [n, Array.from((a as THREE.BufferAttribute).array)])); });
+  return out;
+};
+
+test('spreads a near build over frames and keeps the far houses up until it is done', async () => {
+  const f = frames(), lod = sliced(f.slicing);
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(90, 150, 0); camera.updateMatrixWorld();
+  const [tile] = lod.tiles;
+  tile.update(camera);
+  takeHouseLodChange();
+  expect(tile.nearWorld).toBeNull();
+  expect(tile.farWorld.group.visible).toBe(true);
+  expect(await f.run(2)).toBe(2);
+  tile.update(camera);
+  expect(tile.nearWorld).toBeNull();
+  expect(tile.farWorld.group.visible).toBe(true);
+  await f.run();
+  // Built, but shown only by an update, which reports the swap.
+  expect(tile.nearWorld).not.toBeNull();
+  takeHouseLodChange();
+  tile.update(camera);
+  expect(tile.isNear).toBe(true);
+  expect(tile.farWorld.group.visible).toBe(false);
+  expect(takeHouseLodChange()).toBe(true);
+  // Same geometry as the one-task build.
+  const whole = make();
+  whole.tiles[0].ensureNear();
+  expect(shape(tile.nearWorld!.group)).toEqual(shape(whole.tiles[0].nearWorld!.group));
+  lod.dispose(); whole.dispose();
+});
+
+test('builds one tile at a time, and drops a build that is no longer wanted', async () => {
+  const f = frames(), lod = sliced(f.slicing);
+  const camera = new THREE.PerspectiveCamera();
+  const at = (x: number, y: number) => { camera.position.set(x, y, 0); camera.updateMatrixWorld(); };
+  const [a, b] = lod.tiles;
+  const update = () => { takeHouseLodChange(); a.update(camera); b.update(camera); };
+  // Both in range: only the first builds until it is done.
+  at(1200, 0); update();
+  await f.run(); update();
+  expect([!!a.nearWorld, !!b.nearWorld]).toEqual([true, false]);
+  await f.run(); update();
+  expect([!!a.nearWorld, !!b.nearWorld]).toEqual([true, true]);
+  a.freeNear(true); b.freeNear(true);
+  // Cancelled by leaving, by freeing (the very wide view) and by disposal.
+  for (const cancel of [() => { at(90, 3000); a.update(camera); }, () => a.freeNear(true), () => lod.dispose()]) {
+    at(90, 150); takeHouseLodChange(); a.update(camera);
+    await f.run(1);
+    cancel();
+    await f.run();
+    expect(a.nearWorld).toBeNull();
+    expect(a.near.children).toHaveLength(0);
+  }
+});

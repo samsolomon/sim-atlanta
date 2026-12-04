@@ -5105,3 +5105,12 @@ Moving a road up leaves its old self behind. The low copy of the south leg sat a
 
 ![The open cut, closed, by day and night](log/undercroft/slab3-closed-well.jpg)
 
+### 2026-12-04 · Houses that wait their turn
+
+Flying back north froze for a moment every few seconds on the phone. Each freeze was one 800 m tile of detailed houses (eaves, porches, windows) being built inside a single frame: 170-220 ms on the Studio at a sixth of its speed, up to half a second on the A16. The build was already written as a series of small steps; it was simply run all at once. It now takes a few milliseconds a frame, and the plain far houses stay on screen until the detailed ones are complete.
+
+On the test route the longest task fell from 738 ms (everything built in one go) to under 65 ms. The price is that detail arrives late: up to 0.9 s on the Studio at 6x, on a camera crossing about 100 m a second.
+
+The plain houses are visibly plainer at 800 m if you look for porches and windows, and a jump straight to a close view now shows them for a moment before the detail lands. Once settled, the picture matches the old build to the same degree two old-build frames match each other.
+
+![Far and near houses; a jump before and after settling](log/streaming/near-house-swap.jpg)

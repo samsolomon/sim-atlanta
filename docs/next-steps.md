@@ -71,13 +71,13 @@ The biggest phone problem left is about 10 s of frozen page before ready (iPhone
 ### 3b. The phone: near-house builds freeze a moving camera
 `HouseTile.ensureNear` (`web/src/city/house-lod.ts`) builds a tile's near houses in one go inside a render frame: one a frame, no slicing. It is on main with or without streaming.
 - **Measured (2026-12-03, A16, `route:row1visit`, flip build 75853f69):** the three tasks on the way back north (about 50, 55 and 58 s into the sample) were 116–518 ms. At 6x on the Studio each is 170–220 ms, almost all `buildingSteps` and `dressRoof`, and the same tasks appear with `stream=0`.
-- **The fix:** step the near build and run it a share of each frame, keeping the mid form until it is ready.
-- **Streaming's gate until then:** its own per-frame work stays under 100 ms on the phone, and never shares a long task with a house build.
+- **Fixed (2026-12-04), A16 check pending:** the near build runs through the slice budget (2 ms a frame while the camera moves), one tile at a time, with the far houses up until it is complete. On the Studio at 6x, `route:row1visit` has no task over 100 ms (longest 56-62 ms; 738 ms with `?slice=0`). Near houses arrive up to 0.9 s after they are wanted, no closer than about 790 m while approaching on that route. The last step of a build (geometry and packing, `vignette/world.ts`) is still one piece, about 50 ms at 6x.
+- **For stills:** `?slice=0` builds in one task as before; otherwise wait for `__perf.building === 0` and then two more frames (the near houses show on the next render).
 
 ### 3c. The phone: a return-leg stall with a major GC in it (low priority)
 On the A16, `route:row1visit` has a task of about 500-670 ms on the way back, with streaming on or off.
 - **Measured (2026-12-03, flip build 9fbad0ef, one tab, five alternating pairs):** each task over 450 ms contains one major GC. Streaming on: 576 ms (GC 119), 485 (105). `stream=0`: 670 (157), 673 (133).
-- **Open:** what the other ~400 ms is. A 6x trace on the Studio showed no difference between the arms.
+- **The other ~400 ms, most likely 3b (Studio profile, 2026-12-04):** at 6x, each long task on the way back is one near-house tile built inside a render frame (`ensureNear`): 156–181 of 185–241 ms at about 49, 54 and 58 s, two runs. One of those six held a major GC (21 ms). On the A16, 3b's builds at those times run to 518 ms, so a build plus a major GC fits the 500–670 ms. Inferred for the phone: no CPU profile was taken there. No separate stall was found, so fixing 3b is the fix here.
 - **Files:** on the Air, `~/Developer/sim-atlanta-releases/gc-trace/`.
 - **Not blocking** release 29 or streaming.
 
