@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, movedToRamp, onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
+import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 import { segDist } from '../vignette/geom';
 
@@ -14,7 +14,7 @@ const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'ground.json', 'ground.i16'].every(f => existsSync(resolve(dir, f)));
 const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
 const flat = fixture.slabs.filter(s => !('ys' in s));
-afterEach(() => { slab.on = false; vi.unstubAllGlobals(); });
+afterEach(() => { reject.on = true; slab.on = false; vi.unstubAllGlobals(); });
 
 describe('the Gulch deck as a built slab', () => {
   it('ships switched off', () => {
@@ -214,6 +214,38 @@ describe('the Gulch deck as a built slab', () => {
     expect(movedToRamp([a, b])).toBe(true);
     expect(movedToRamp([[m[0] - u[1] * 20, m[1] + u[0] * 20], [m[0] + u[1] * 20, m[1] - u[0] * 20]])).toBe(false);
   });
+
+  // The bounding-box rejects only save work: every lookup answers as it did without them.
+  it('answers every lookup the same with the box rejects as without', () => {
+    slab.on = true;
+    const { minX, maxX, minZ, maxZ } = slabBounds();
+    const points: [number, number][] = [];
+    for (let x = minX - 40; x <= maxX + 40; x += 3.1) for (let z = minZ - 40; z <= maxZ + 40; z += 3.1) points.push([x, z]);
+    // And either side of each reach (walls 1 m, sidewalks 4 m) around every corner.
+    const offsets = [-4.001, -3.999, -1.001, -0.999, 0, 0.999, 1.001, 3.999, 4.001];
+    for (const l of fixture.slabs) for (const [x, z] of l.rings[0]) for (const dx of offsets) for (const dz of offsets) points.push([x + dx, z + dz]);
+    const answers = () => points.map(([x, z]) => `${slabAt(x, z)} ${slabCovers(x, -6, z, () => -12)} ${slabCovers(x, -12, z, () => -12.4, true)}`);
+    const boxed = answers();
+    reject.on = false;
+    const brute = answers();
+    expect(boxed.findIndex((a, i) => a !== brute[i])).toBe(-1);
+    // The sample reaches every kind of answer.
+    for (const kind of [/^null false false/, /^-1\.6 true/, / true$/]) expect(brute.some(a => kind.test(a))).toBe(true);
+  });
+
+  it.skipIf(!staged)('takes the same streets as moved, and paints the same ones, with the box rejects as without', () => {
+    slab.on = true;
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const city = json('vignette.json'), ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+    const run = () => ({ moved: [...city.roads, ...city.terrainTransport.roads].map((r: { pts: [number, number][] }) => movedToRamp(r.pts)),
+      painted: JSON.stringify(slabPaint(city, ground)) });
+    const boxed = run();
+    reject.on = false;
+    const brute = run();
+    expect(boxed.moved).toEqual(brute.moved);
+    expect(boxed.moved.filter(Boolean).length).toBeGreaterThan(0);
+    expect(boxed.painted === brute.painted).toBe(true);
+  }, 60_000);
 
   it('winds its top up, with the ground map coordinates', () => {
     const g = slabTop({ minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 });

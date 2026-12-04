@@ -22,7 +22,24 @@ const DATA = fixture as unknown as { gridSha256: string; slabs: Level[]; lawn: P
 
 export const slabApplies = (manifest: { sha256: string }) => slab.on && manifest.sha256 === DATA.gridSha256;
 
-const inside = (x: number, z: number, rings: P2[][]) => pointInRing(x, z, rings[0]) && !rings.slice(1).some(r => pointInRing(x, z, r));
+/** Lookups are asked about points all over the city, so each first rejects on bounding boxes
+ * (`by` metres of reach). Off only in tests, which compare the answers. */
+export const reject = { on: true };
+type Box = [number, number, number, number];
+const boxOf = (pts: readonly P2[]): Box => {
+  const box: Box = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, z] of pts) { box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], z); box[3] = Math.max(box[3], z); }
+  return box;
+};
+const BOXES = new Map<Level, Box>(DATA.slabs.map(l => [l, boxOf(l.rings[0])]));
+const ALL = boxOf(DATA.slabs.flatMap(l => l.rings[0])), ROAD_BOX = boxOf(DATA.slabs.filter(l => l.road).flatMap(l => l.rings[0]));
+const within = (x: number, z: number, b: Box, by: number) => !reject.on || (x >= b[0] - by && x <= b[1] + by && z >= b[2] - by && z <= b[3] + by);
+/** Whether the segment's own box comes within `by` of `b`. */
+const reaches = (a: P2, c: P2, b: Box, by: number) => !reject.on ||
+  (Math.max(a[0], c[0]) >= b[0] - by && Math.min(a[0], c[0]) <= b[1] + by && Math.max(a[1], c[1]) >= b[2] - by && Math.min(a[1], c[1]) <= b[3] + by);
+
+const inside = (x: number, z: number, level: Level) => within(x, z, BOXES.get(level)!, 0) &&
+  pointInRing(x, z, level.rings[0]) && !level.rings.slice(1).some(r => pointInRing(x, z, r));
 
 /** A level's height at a point inside it: flat, or the ramp's two triangles. */
 function heightIn(level: Level, x: number, z: number): number {
@@ -40,7 +57,8 @@ function heightIn(level: Level, x: number, z: number): number {
 /** The slab's top at a point (the highest level or ramp over it), or null off the slab. */
 export function slabAt(x: number, z: number): number | null {
   let y: number | null = null;
-  for (const level of DATA.slabs) if (inside(x, z, level.rings)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
+  if (!within(x, z, ALL, 0)) return y;
+  for (const level of DATA.slabs) if (inside(x, z, level)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
   return y;
 }
 
@@ -91,8 +109,9 @@ const onTop = (pts: readonly P2[]) => runsWhere(pts, (x, z) => slabAt(x, z) !== 
 /** A street's paint, without any stretch passing far under a road ramp: it is not on the ramp. Walks
  * stay: the one beside the east ramp is the boulevard's own sidewalk, mapped on the low ground. */
 function notUnderRamp<W extends Way>(road: W, ground: (x: number, z: number) => number | null): W[] {
-  if (road.bridge || road.tunnel || WALKS.includes(road.cls) || movedToRamp(road.pts)) return [road];
-  const under = (x: number, z: number) => DATA.slabs.some(l => l.road && inside(x, z, l.rings) && heightIn(l, x, z) - (ground(x, z) ?? Infinity) >= BELOW_CLEAR_M);
+  if (road.bridge || road.tunnel || WALKS.includes(road.cls)) return [road];
+  if (!road.pts.some((p, i) => i > 0 && reaches(road.pts[i - 1], p, ROAD_BOX, 0)) || movedToRamp(road.pts)) return [road];
+  const under = (x: number, z: number) => DATA.slabs.some(l => l.road && inside(x, z, l) && heightIn(l, x, z) - (ground(x, z) ?? Infinity) >= BELOW_CLEAR_M);
   const whole = runsWhere(road.pts, () => true)[0];
   if (!whole?.some(p => under(...p))) return [road];
   return runsWhere(road.pts, (x, z) => !under(x, z)).map(pts => ({ ...road, pts }));
@@ -201,8 +220,8 @@ const SIDEWALK_REACH_M = 4;
 
 /** The street's height if this point is just outside it, else null. */
 function besideStreet(x: number, z: number): number | null {
-  const near = DATA.slabs.find(l => l.street && !l.ys && l.rings[0].some((p, i, r) => segDist(x, z, p, r[(i + 1) % r.length]) <= SIDEWALK_REACH_M));
-  return near?.y ?? null;
+  const found = DATA.slabs.find(l => l.street && !l.ys && within(x, z, BOXES.get(l)!, SIDEWALK_REACH_M) && l.rings[0].some((p, i, r) => segDist(x, z, p, r[(i + 1) % r.length]) <= SIDEWALK_REACH_M));
+  return found?.y ?? null;
 }
 
 /** A road ramp's copy below reaches this far past the ramp's sides: its walls. */
@@ -220,6 +239,7 @@ export function movedToRamp(pts: readonly P2[]): boolean {
   });
   let along = 0;
   for (let i = 1; i < pts.length; i++) {
+    if (!reaches(pts[i - 1], pts[i], ROAD_BOX, COPY_REACH_M)) continue;
     const [a, b] = [pts[i - 1], pts[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len));
     for (let k = 0; k < n; k++) {
       const x = a[0] + (b[0] - a[0]) * (k + 0.5) / n, z = a[1] + (b[1] - a[1]) * (k + 0.5) / n;
@@ -232,9 +252,9 @@ export function movedToRamp(pts: readonly P2[]): boolean {
 /** The road ramp's height if this point is on it or just beside it, else null. */
 function overRoadRamp(x: number, z: number): number | null {
   for (const level of DATA.slabs) {
-    if (!level.road) continue;
+    if (!level.road || !within(x, z, BOXES.get(level)!, COPY_REACH_M)) continue;
     const r = level.rings[0], h = level.ys!;
-    if (inside(x, z, level.rings)) return heightIn(level, x, z);
+    if (inside(x, z, level)) return heightIn(level, x, z);
     for (const [a, b] of [[0, 1], [3, 2]]) if (segDist(x, z, r[a], r[b]) <= COPY_REACH_M) {
       const dx = r[b][0] - r[a][0], dz = r[b][1] - r[a][1];
       const t = Math.max(0, Math.min(1, ((x - r[a][0]) * dx + (z - r[a][1]) * dz) / (dx * dx + dz * dz)));
@@ -310,7 +330,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       if (len < 0.1) continue;
       let nx = -(c[1] - a[1]) / len, nz = (c[0] - a[0]) / len;
       // Outward: away from this terrace.
-      if (inside((a[0] + c[0]) / 2 + nx * 0.4, (a[1] + c[1]) / 2 + nz * 0.4, level.rings)) { nx = -nx; nz = -nz; }
+      if (inside((a[0] + c[0]) / 2 + nx * 0.4, (a[1] + c[1]) / 2 + nz * 0.4, level)) { nx = -nx; nz = -nz; }
       const n = Math.max(1, Math.ceil(len / STEP_M));
       for (let k = 0; k < n; k++) {
         const p: P2 = [a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n], q: P2 = [a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n];
