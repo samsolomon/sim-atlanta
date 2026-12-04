@@ -4,6 +4,23 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
+## Now (2026-12-04): standing by
+
+The release 29 follow-up list is done and nothing of streaming's is in flight.
+
+- **Merged for release 30:** #821 (build-work gate measure), #823 (I-20 seam streaks), #826
+  (landscape normals as bytes), #828 (near-house builds sliced, `fbbc97f2`), #829 (their finishing
+  steps, `e0e85927`). All need only a `web/dist` rebuild.
+- **Next:** the coordinator's r30 gate, then their A16 checks of #828 and #829: how late house
+  detail arrives, and the longest task on the way back (`docs/next-steps.md` 3b and 3c).
+- **Still owed:** `low-row1-stay` geometry with #822 and #825 on top (189.6 MB before them,
+  target 190, no ceiling). Read it from the r30 gate's `test:perf`, or run
+  `PERF_ONLY=low-row1-stay node scripts/perf-budget.mjs` under the lock when it is free.
+- **If A16 detail arrives too late:** tiles build in visiting order, not nearest first; that is
+  the first thing to change (`city/house-lod.ts`).
+- **This worktree:** the staged ground bake is stale since #824, so two `ground-bake` tests fail
+  here until `pnpm data:bake`. `ground-steps` (high) fails on timing on the Studio.
+
 Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it
 off (`south.bin.gz`, the z 1100 join and the south rows' loading all follow that).
 
@@ -146,7 +163,8 @@ narrow the 8 m ground fade if it smears the painted lanes.
 
 - **Messaging.** `orca orchestration send --on air` fails (stale pairing). Use
   `orca orchestration reply --id <the coordinator's latest msg id> --from orca_session_id:$ORCA_AGENT_SESSION_ID`.
-  Double-check every hash you send; I once sent a wrong head and had to correct it.
+  Never type a hash from its short form: paste `git rev-parse` output. I have sent a wrong head once
+  and a made-up full merge sha once, and had to correct both.
 - **Perf lock.** Timed runs take `~/Developer/perf.lock` (a mkdir lock with an owner file). The
   lock-guarded script pattern is in this session's scratchpad (`b1/growth.sh`): bash with
   `trap … EXIT INT TERM`. `PERF_ONLY=a,b node scripts/perf-budget.mjs` runs only those entries.
