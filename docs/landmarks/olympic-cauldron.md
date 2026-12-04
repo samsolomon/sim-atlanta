@@ -29,7 +29,8 @@ Linked only; none is committed.
   [0463](https://commons.wikimedia.org/wiki/File:1996_Atlanta_Summer_Olympics_cauldron_0463.jpg),
   [Iy6994](https://commons.wikimedia.org/wiki/File:Atlanta_cauldron_Iy6994.jpg))
 - [2009, from the Turner Field side](https://commons.wikimedia.org/wiki/File:Turner_Field_parking_lot_(4054059929)_(cauldron).jpg)
-- Street View, March 2025 (above), and a second view from the north
+- Street View, March 2025 (above), and
+  [a second view from the north](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.74190,-84.38805&heading=185&pitch=28&fov=75)
 
 ## Night
 
@@ -47,7 +48,7 @@ Measured from the April 2019 USGS lidar (`GA_Statewide_B2_2018`), above 310.7 m 
 |---|---|
 | Cauldron tip | 38.4 m (press says 116–120 ft for the tower) |
 | Top deck | 33.5 m |
-| Landings resolved | 31.2, 27.8, 22.4 m |
+| Landings resolved | 31.2, 27.8, 26.1, 22.4 m |
 | Bridge floor / top chord | 11.5 / 15.8 m |
 | Bridge run and width | x 330.5…372, z 1367.1…1370.9 (3.8 m) |
 | Upper rings | tops 17.0 m, about 6.2 m apart |
@@ -58,7 +59,7 @@ enclosure at bridge level, the cauldron's shape and colours, and the lettering's
 is drawn on the south face only, the one the photographs show.
 
 The five uncoloured rings and "Atlanta 1996" are parts of the structure, drawn as photographed in
-`ornament(...)`, which can be dropped alone.
+`rings(...)` and `lettering(...)`; either can be dropped alone.
 
 ## Cost
 

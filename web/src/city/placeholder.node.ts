@@ -99,7 +99,7 @@ interface Landmark { name: string; boxes: FarBox[] }
  * the same landmark already kept: a tower's upper bands start where the band below ends.
  * `truncated` names landmarks whose kept masses stop short of their own top.
  */
-function massesOf(area: Area, landmarks: Landmark[]) {
+export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: Landmark[]) {
   const out: Mass[] = [];
   let floating = 0;
   const truncated: string[] = [];

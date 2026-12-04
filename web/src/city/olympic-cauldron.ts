@@ -20,12 +20,12 @@ const PIERS_X = [331.8, 370.8];
 /** Heights above the tower's ground (April 2019 lidar). */
 const DECK = 11.5, CHORD = 15.8, TOP_DECK = 33.5, TIP = 38.4;
 /** Stair landings; those the lidar did not resolve are estimated from the photos. */
-const LEVELS = [DECK, 15.2, 18.6, 22.4, 26.1, 28.8, 31.2, TOP_DECK];
+const LEVELS = [DECK, 15.2, 18.6, 22.4, 26.1, 27.8, 31.2, TOP_DECK];
 /** Ring centres (x, height): the upper tops sit at 17.0 m, about 6.2 m apart (lidar). */
 const RINGS: [number, number][] = [[344, 14.5], [350.2, 14.5], [356.4, 14.5], [347.1, 11.25], [353.3, 11.25]];
 
 const STEEL = '#e8ecee', STEEL_DARK = '#b4bdc3', RAIL = '#f4f6f6', BASE = '#c6ccd0';
-const GOLD = '#d8c47c', ROOM = '#3f6064', ROSE = '#b45466', BLUE = '#6fa6d4';
+const GOLD = '#d3cba6', ROOM = '#3f6064', ROSE = '#b45466', BLUE = '#6fa6d4';
 
 /** A square-section member, open-ended: eight triangles. */
 function bar(b: Builder, a: V, c: V, t: number, color: string) {
@@ -150,7 +150,6 @@ function tower(b: Builder, y0: number, foot: (x: number, z: number) => number, h
     }
     landing(k, LEVELS[k]);
   }
-  landing(LEVELS.length - 1, LEVELS[LEVELS.length - 2]);
   // The top deck.
   const t = 4, deck = [at(-t, -t, 0), at(t, -t, 0), at(t, t, 0), at(-t, t, 0)];
   slab(b, deck, y0 + TOP_DECK, 0.7, STEEL, STEEL_DARK);
@@ -258,16 +257,17 @@ const GLYPHS: Record<string, [number, number, number, number][]> = {
   '6': [[0.75, 1, 0.3, 0.8], [0.3, 0.8, 0.15, 0.3], [0.15, 0.3, 0.35, 0.02], [0.35, 0.02, 0.75, 0.05], [0.75, 0.05, 0.85, 0.35], [0.85, 0.35, 0.55, 0.52], [0.55, 0.52, 0.17, 0.4]],
 };
 
-/**
- * The structure's own ornament, as photographed: five uncoloured pale-gold rings on each face of
- * the bridge, and "Atlanta 1996" on the south face by the tower. Separate, so it is easy to drop.
- */
-function ornament(b: Builder, y0: number, high: boolean) {
+/** Five uncoloured pale-gold rings on each face of the bridge, part of the structure. */
+function rings(b: Builder, y0: number, high: boolean) {
   for (const side of [-1, 1]) {
     const z = BRIDGE_Z + side * (BRIDGE_HALF + 0.35);
     // Lower rings sit a few centimetres proud, so the interlocks never flicker.
     RINGS.forEach(([x, h], i) => hoop(b, x, y0 + h, z + side * (i > 2 ? 0.14 : 0), high));
   }
+}
+
+/** "Atlanta 1996" on the bridge's south face by the tower, the face the photographs show. */
+function lettering(b: Builder, y0: number) {
   const z = BRIDGE_Z + BRIDGE_HALF + 0.3, base = y0 + 12.7, size = 1.5, cell = 0.7;
   let x = 331.4;
   for (const letter of 'Atlanta 1996') {
@@ -321,7 +321,8 @@ export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, 
   // Its piers are other meshes, so say it is carried: the white placeholder would drop it.
   part('Rings bridge', (b) => {
     span(b, y0, high);
-    ornament(b, y0, high);
+    rings(b, y0, high);
+    lettering(b, y0);
   }).userData.carried = true;
   part('Rings bridge east pier', (b) => pier(b, PIERS_X[1]));
   return {

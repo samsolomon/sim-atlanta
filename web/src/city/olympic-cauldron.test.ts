@@ -3,6 +3,7 @@ import { Box3, type Mesh } from 'three';
 import { GroundGrid } from '../terrain/grid';
 import type { VBuilding } from '../vignette/world';
 import { boxesFromObject } from './far-board';
+import { massesOf } from './placeholder.node';
 import { cauldronBridgeId, createOlympicCauldron, olympicCauldronId } from './olympic-cauldron';
 
 const grid = new GroundGrid(
@@ -50,11 +51,14 @@ it('does nothing on a board without the tower', () => {
   expect(createOlympicCauldron([building('osm:way:1')], grid)).toBeNull();
 });
 
-it('marks the raised bridge as carried, so the white placeholder keeps it', () => {
+it('keeps the raised bridge in the white placeholder, which stands on other meshes', () => {
   const model = createOlympicCauldron(site, grid, 'low')!;
   const boxes = boxesFromObject(model.group, model.group, 3, true);
-  expect(boxes).toHaveLength(3);
-  const raised = boxes.filter((b) => b.y0 - 310.7 > 3);
-  expect(raised).toHaveLength(1);
-  expect(raised[0].carried).toBe(true);
+  // Flat ground under the bake's masses, in the group's own (NAVD88) heights.
+  const area = { farBoxes: [], terrainAt: () => 310.7 };
+  const { masses, floating, truncated } = massesOf(area, [{ name: 'cauldron', boxes }]);
+  expect(floating).toBe(0);
+  expect(truncated).toEqual([]);
+  expect(masses).toHaveLength(3);
+  expect(masses.filter((m) => m.y0 - 310.7 > 3)).toHaveLength(1);
 });
