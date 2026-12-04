@@ -285,15 +285,16 @@ describe('the Gulch deck as a built slab', () => {
     }
   }, 120_000);
 
-  it('stands a parapet where a street on the deck runs along an edge, open where one crosses', () => {
+  it('stands a parapet along a drop, open only where a way passes through it', () => {
     // The arena street's northern edge, from (-493.6, -236.5) to (-353.6, -294.5).
     const a = [-493.6, -236.5], dx = 140, dz = -58, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
     const at = (s: number, inward: number): [number, number] => [a[0] + ux * s + uz * inward, a[1] + uz * s - ux * inward];
     expect(slabAt(...at(70, 3))).not.toBeNull();
-    const along = { cls: 'residential', pts: [at(0, 3), at(len, 3)], bridge: true };
-    const across = { cls: 'residential', pts: [at(70, 20), at(70, -20)], bridge: true };
+    const across = { cls: 'residential', kind: 'bridge', pts: [at(70, 20), at(70, -20)] };
+    // A street at grade passes under the deck, not through its edge.
+    const under = { ...across, kind: 'ground' };
     /** Where parapet tops stand on that edge, in metres along it. */
-    const tops = (roads: typeof along[]) => {
+    const tops = (roads: typeof across[]) => {
       const v = slabEdges(() => -10, [], roads).getAttribute('position').array, found: number[] = [];
       for (let i = 0; i < v.length; i += 3) {
         const x = v[i] - a[0], z = v[i + 2] - a[1];
@@ -301,10 +302,14 @@ describe('the Gulch deck as a built slab', () => {
       }
       return found;
     };
-    expect(tops([])).toHaveLength(0);
-    expect(tops([along]).some(s => Math.abs(s - 70) < 2)).toBe(true);
-    expect(tops([along, across]).some(s => Math.abs(s - 70) < 2)).toBe(false);
-    expect(tops([along, across]).some(s => s > 100)).toBe(true);
+    const by = (found: number[]) => found.some(s => Math.abs(s - 70) < 2);
+    expect(by(tops([]))).toBe(true);
+    expect(by(tops([under]))).toBe(true);
+    expect(by(tops([across]))).toBe(false);
+    expect(tops([across]).some(s => s > 100)).toBe(true);
+    // No parapet where there is no drop.
+    const flat = slabEdges(() => -1.6, []).getAttribute('position').array;
+    expect(Math.max(...Array.from({ length: flat.length / 3 }, (_, i) => flat[3 * i + 1]))).toBeLessThanOrEqual(-1.6 + 1e-4);
   });
 
   it('winds its top up, with the ground map coordinates', () => {

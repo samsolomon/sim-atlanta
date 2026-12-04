@@ -314,16 +314,15 @@ const FASCIA_M = 1.6, FLOOR_EVERY_M = 5, FLOOR_M = 0.35, PIER_EVERY_M = 14, PIER
 const PORTAL_M = 12, PORTAL_CLEAR_M = 2.5;
 /** How far outside the slab's box a track or street segment can still matter to its edges. */
 const SEGMENT_REACH_M = 8;
-/** A street or walk on the deck within this of an edge gets a parapet there, where the drop is at
- * least this; none within this of one crossing the edge. */
-const PARAPET_REACH_M = 8, PARAPET_DROP_M = 1, PARAPET_M = 0.9, PARAPET_GAP_M = 5;
+/** An edge with at least this drop has a parapet, open within this of a way passing through it. */
+const PARAPET_DROP_M = 1, PARAPET_M = 0.9, PARAPET_GAP_M = 5;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 /** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
 const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
 const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#d9d3c7', post: '#bdb6a7' };
 
 /** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
- * tracks in `rails` and the streets in `roads`. An edge beside a street or walk on the deck has a parapet. Where a track runs in under a deck edge the face is
+ * tracks in `rails` and the streets in `roads`. An edge with a drop has a parapet, open where a way passes through. Where a track runs in under a deck edge the face is
  * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
@@ -334,27 +333,15 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
   const tracks = segments(rails.filter(r => r.kind === 'ground')), streets = segments(roads.filter(r => !WALKS.includes(r.cls)));
   const nearTrack = (x: number, z: number, by = 4.5) => tracks.some(([a, c]) => segDist(x, z, a, c) < by);
   const onStreet = (x: number, z: number) => streets.some(([a, c]) => segDist(x, z, a, c) < 4);
-  const walked = segments(roads);
-  /** Whether a street or walk on the deck runs along the edge at (x, z), outward normal (nx, nz),
-   * and none crosses it there. */
-  const parapetAt = (x: number, z: number, nx: number, nz: number) => {
-    let along = false;
-    for (const [a, c] of walked) {
-      const dx = c[0] - a[0], dz = c[1] - a[1], len2 = dx * dx + dz * dz;
-      if (!len2) continue;
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2));
-      const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz);
-      if (d >= PARAPET_REACH_M) continue;
-      // A gap only where the way really passes through this edge, not where it merely turns to it.
-      const sa = (a[0] - x) * nx + (a[1] - z) * nz, sc = (c[0] - x) * nx + (c[1] - z) * nz;
-      if (sa * sc < 0) {
-        const u = sa / (sa - sc);
-        if (Math.hypot(a[0] + dx * u - x, a[1] + dz * u - z) < PARAPET_GAP_M) return false;
-      }
-      along ||= slabAt(px, pz) !== null;
-    }
-    return along;
-  };
+  // Ways that leave the deck at its own level; one at grade or in a tunnel passes under it.
+  const leaving = segments(roads.filter(r => r.kind !== 'ground' && !r.tunnel));
+  /** Whether a way passes through the edge at (x, z), outward normal (nx, nz). */
+  const passed = (x: number, z: number, nx: number, nz: number) => leaving.some(([a, c]) => {
+    const sa = (a[0] - x) * nx + (a[1] - z) * nz, sc = (c[0] - x) * nx + (c[1] - z) * nz;
+    if (sa * sc >= 0) return false;
+    const u = sa / (sa - sc);
+    return Math.hypot(a[0] + (c[0] - a[0]) * u - x, a[1] + (c[1] - a[1]) * u - z) < PARAPET_GAP_M;
+  });
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
     b.quad(f[0], f[1], f[2], f[3], color);
@@ -381,7 +368,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         along += len / n;
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
-        if ((yp + yq) / 2 - below >= PARAPET_DROP_M && parapetAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, nz))
+        if ((yp + yq) / 2 - below >= PARAPET_DROP_M && !passed((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, nz))
           wall(p, q, yp, yp + PARAPET_M, PAL.concrete, yq + PARAPET_M, yq);
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         // A side wall where the face turns into a track's mouth, or out of it.
