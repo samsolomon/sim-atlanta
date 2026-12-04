@@ -48,6 +48,10 @@ DECK_Y = -1.6
 # overlap there: edge to edge, rounding left pinholes.
 STREET = ((-502.9, -259.0), (-362.9, -317.0), (-236.3, -411.7), (-218.9, -388.4), (-353.6, -294.5), (-493.6, -236.5))
 SOUTH = ((-514.0, -254.4), (-502.8, -258.8), (-362.7, -316.7), (-236.1, -411.4), (-150, -480), (-150, -200), (-500, -150))
+# The track well by the Omni, closed over: the tracks run under the deck and come out of its south
+# face, north of r28's street over them (Sam, 2026-12-03). The 2023 aerial shows the real cut open.
+WELL = ((-592.0, -228.5), (-587.0, -271.5), (-599.0, -289.5), (-587.5, -305.0), (-553.5, -307.0), (-548.0, -301.5),
+        (-550.0, -269.5), (-541.5, -248.0), (-545.5, -238.0), (-557.0, -230.5), (-571.0, -219.0), (-581.0, -217.5))
 # State Farm Arena's outline: its plinth ledge stands at DECK_Y, so the deck stops 10 cm inside the
 # wall instead of lying over it.
 ARENA_ID = '274e7277-5fe9-4a57-9e5c-01a6e6458c8a'
@@ -194,7 +198,7 @@ def main():
         a, c = np.array(line[0]), np.array(line[1]); u = (c - a) / math.dist(a, c); n = np.array((-u[1], u[0]))
         lip = Polygon([a + n * width, a - n * width, a - n * width + u * 0.2, a + n * width + u * 0.2])
         cuts += [Polygon(r).difference(lip) for r, _ in chain]
-    deck = shape.difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS] + cuts))
+    deck = shape.union(Polygon(WELL).buffer(0.3, join_style='mitre')).difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS] + cuts))
     arena = Polygon(next(b for b in v['buildings'] if b.get('id') == ARENA_ID)['rings'][0]).buffer(-0.1)
     slabs = rings_of(deck.difference(arena), DECK_Y) + rings_of(Polygon(STREET).difference(arena), DECK_Y, True)
     for ring, (top, foot) in [(r, (DECK_Y, f)) for r, f in RAMPS] + [piece for chain in chains for piece in chain]:

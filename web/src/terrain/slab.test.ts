@@ -116,17 +116,20 @@ describe('the Gulch deck as a built slab', () => {
     expect(filled.flat().length).toBe(flat.flatMap(l => l.rings).flat().length);
   });
 
-  // The face over the tracks by the Omni (z -306): no floor across the trains, a wall at each side.
-  it.skipIf(!staged)('opens the face where the tracks run in, between two side walls', () => {
+  // The tracks by the Omni run under the deck and come out of its south face (Sam, 2026-12-03):
+  // no well over them, no floor across the trains, a wall at each side of the mouth.
+  it.skipIf(!staged)('closes over the tracks, with a portal where they leave its south face', () => {
     const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
     const city = json('vignette.json');
+    for (const z of [-300, -280, -260, -240]) expect(slabAt(-565, z)).toBe(-1.6);
     const edges = new Mesh(slabEdges((x, z) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M, city.terrainTransport.rail), new MeshBasicMaterial());
-    // A floor band's height, looked at across the face.
-    const hits = (x: number) => new Raycaster(new Vector3(x, -6.8, -300), new Vector3(0, 0, -1), 0, 9).intersectObject(edges).length;
-    expect(hits(-566)).toBe(0);
-    expect(hits(-583)).toBeGreaterThan(0);
-    // Looking along the face under the deck, behind it: a side wall each way.
-    for (const way of [-1, 1]) expect(new Raycaster(new Vector3(-566, -6.8, -311), new Vector3(way, 0, 0), 0, 18).intersectObject(edges).length).toBeGreaterThan(0);
+    const hits = (from: Vector3, to: Vector3, far: number) => new Raycaster(from, to.normalize(), 0, far).intersectObject(edges).length;
+    // A floor band's height, looked at across the face: at the track, and beside it.
+    const across = (x: number) => hits(new Vector3(x, -6.8, -212), new Vector3(0, 0, -1), 28);
+    expect(across(-564)).toBe(0);
+    expect(across(-577)).toBeGreaterThan(0);
+    // Along the face, 6 m behind it under the deck: a side wall each way.
+    for (const way of [-1, 1]) expect(hits(new Vector3(-567.8, -6.8, -229), new Vector3(0.772 * way, 0, -0.635 * way), 16)).toBeGreaterThan(0);
   });
 
   // A footway just outside the street's reach: its quads go or stay whole.
