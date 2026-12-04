@@ -247,6 +247,28 @@ describe('the Gulch deck as a built slab', () => {
     expect(boxed.painted === brute.painted).toBe(true);
   }, 60_000);
 
+  // Nor do the edges' and the hidden decks' shortcuts change what is drawn.
+  it.skipIf(!staged)('draws the same edges and hides the same decks with the box rejects as without', () => {
+    slab.on = true;
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) });
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const city = json('vignette.json'), ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
+    const run = () => {
+      const t = createSurfaceTransport(city, grid, ground);
+      const decks = (t.group.getObjectByName('Decks and embedded rails') as Mesh).geometry.getAttribute('position').array;
+      const edges = slabEdges(ground, city.terrainTransport.rail, city.terrainTransport.roads).getAttribute('position').array;
+      return { decks, edges };
+    };
+    const boxed = run();
+    reject.on = false;
+    const brute = run();
+    expect(boxed.edges.length).toBeGreaterThan(0);
+    for (const k of ['decks', 'edges'] as const) {
+      expect(boxed[k].length).toBe(brute[k].length);
+      expect(boxed[k].findIndex((v, i) => v !== brute[k][i])).toBe(-1);
+    }
+  }, 120_000);
+
   it('winds its top up, with the ground map coordinates', () => {
     const g = slabTop({ minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 });
     const p = g.getAttribute('position'), uv = g.getAttribute('uv');
