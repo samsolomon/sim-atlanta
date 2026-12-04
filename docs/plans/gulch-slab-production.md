@@ -83,9 +83,14 @@ own ground bake, arms alternated, perf lock held:
 | Ready, Low at 6x CPU (ms, median of 3) | 6799 | 7976 | target only |
 | Longest task, north route at 6x (ms, median of 3) | 214 | 217 | 650 |
 
-No programs compiled late in either arm. The added load time falls between data load and the first
-frame; section build work is unchanged. It has not been profiled. The slab's second ground map is
-the first suspect.
+No programs compiled late in either arm. Section build work is unchanged.
+
+**The added load time blocks the switch** (the release gate allows +3%). A CPU profile of the
+Centennial opener (unminified builds) puts most of it in `slabAt`, the point-on-deck lookup: it
+tests every deck polygon for every query across the whole city, with no bounding-box reject. With
+a throwaway bounding-box reject, full-speed ready went from +209 ms to +85 ms (+5%, medians of 3).
+What is left is mostly `movedToRamp` sampling every street in the city, then the slab's edges and
+hidden decks. The second ground map is a small part.
 
 **Still to do**
 
