@@ -3074,7 +3074,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const { builtTransports } = await import('../terrain/transport');
       // Bridge rows carry the board data's name; the lint's areas use City's ids.
       const bridges = lintBridges([...builtTransports.values()]).map(b => ({ ...b, board: named[b.board] ?? b.board }));
-      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, ...o });
+      // The Gulch slab's top stands in for the decks it hides (terrain/slab.ts).
+      const surfaceAt = grid && slabApplies(grid.manifest) ? slabAt : undefined;
+      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, surfaceAt, ...o });
     };
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);

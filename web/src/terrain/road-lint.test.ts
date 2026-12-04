@@ -54,6 +54,37 @@ describe('road lint', () => {
     expect(roadLint(over, [board], { bridges: [bridge('at grade')] }).bridges![0].clearanceM).toBeCloseTo(4, 1);
   });
 
+  it('counts a deck that is not drawn on the surface over it', () => {
+    // A 10 m deck at 5 m with a parapet, shrunk to points under a 20 m surface at 7 m.
+    const parts = [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, 10, 10.2, 8, PARAPET_COLOR)];
+    const deck = mesh('Decks and embedded rails', parts);
+    const whole = deck.geometry.getAttribute('position') as THREE.BufferAttribute, drawn = whole.clone();
+    for (let t = 0; t < drawn.count; t += 3) for (const v of [t + 1, t + 2]) drawn.setXYZ(v, drawn.getX(t), drawn.getY(t), drawn.getZ(t));
+    deck.geometry.setAttribute('position', drawn);
+    deck.userData.drawnFrom = whole;
+    const scene = new THREE.Group().add(deck);
+    const surface = (x: number, z: number) => x >= -5 && x <= 15 && z >= -5 && z <= 15 ? 7 : null;
+    // Without a surface the shrunk triangles count for nothing, as before.
+    expect(roadLint(scene, [board]).boards.test).toMatchObject({ treadM2: 0, edgeM: 0 });
+    // Inside the surface: tread at its height, and no edge.
+    const on = roadLint(scene, [board], { surfaceAt: surface });
+    expect(on.boards.test.treadM2).toBeGreaterThanOrEqual(100);
+    expect(on.boards.test.elevatedM2).toBe(on.boards.test.treadM2);
+    expect(on.boards.test.edgeM).toBe(0);
+    expect(on.meshes['Decks and embedded rails (not drawn, on the surface)']).toBe(on.boards.test.treadM2);
+    // Where the surface ends at the street's edge the drop is open: the hidden parapet walls nothing.
+    const rim = roadLint(scene, [board], { surfaceAt: (x, z) => z <= 10 ? surface(x, z) : null }).boards.test;
+    expect(rim.walledM).toBe(0);
+    expect(rim.openM).toBeGreaterThanOrEqual(10);
+    expect(rim.openM).toBeLessThanOrEqual(11);
+    // A lower surface beside it is a step.
+    const lower = roadLint(scene, [board], { surfaceAt: (x, z) => z <= 10 ? surface(x, z) : surface(x, z) === null ? null : 6 }).boards.test;
+    expect(lower.stepM).toBeGreaterThanOrEqual(10);
+    expect(lower.openM).toBe(0);
+    // A surface under the old deck replaces nothing.
+    expect(roadLint(scene, [board], { surfaceAt: () => 3 }).boards.test.treadM2).toBe(0);
+  });
+
   it('ignores meshes that are not road structures, and allows surveyed overlays', () => {
     const scene = new THREE.Group();
     scene.add(mesh('Some landmark', [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, 0, 10, 5.1, ROAD)]));

@@ -47,6 +47,13 @@ export interface RoadLintOptions {
   gores?: ReadonlySet<string>;
   /** Bridges over the Connector and I-20 (bridge-inventory.ts), each scored at its own level. */
   bridges?: readonly LintBridge[];
+  /** The top of a built surface with no tread mesh of its own (the Gulch slab): scene y, or null
+   * off it. A deck triangle not drawn because it lies under it (a mesh's userData.drawnFrom holds
+   * the positions before) is counted as tread on that top, and an edge that meets the top is not
+   * a drop. */
+  surfaceAt?(x: number, z: number): number | null;
+  /** Keep every site, not only the largest, for comparing two runs site by site. */
+  allSites?: boolean;
 }
 
 /** One bridge for the lint: its own drawn level, its board, and where it crosses. */
@@ -237,6 +244,8 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   const walls = new Map<number, number>();
   const wallFaces = new Map<number, number>();
   const meshes: Record<string, number> = {};
+  // Treads of decks that are not drawn, for the surface that replaces them (surfaceAt).
+  const undrawn: { mesh: string; p: number[]; kind: Kind }[] = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   root.updateMatrixWorld(true);
   // Support footprints: the cells under every pier or column vertex (instances by their matrix).
@@ -272,14 +281,22 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     const buried = mesh.userData.groundAuditBuriedFaces as Set<number> | undefined;
     // Bridge approaches are uncoloured board-street ramps: every upward face is road.
     const approach = /bridge approaches/.test(path);
+    // The positions before covered triangles were shrunk to a point (slab.ts, hideCovered).
+    const drawnFrom = o.surfaceAt ? mesh.userData.drawnFrom as THREE.BufferAttribute | undefined : undefined;
+    const point = (p: THREE.BufferAttribute, i: number, j: number, k: number) =>
+      p.getX(i) === p.getX(j) && p.getY(i) === p.getY(j) && p.getZ(i) === p.getZ(j) &&
+      p.getX(i) === p.getX(k) && p.getY(i) === p.getY(k) && p.getZ(i) === p.getZ(k);
     for (let t = 0; t + 2 < count; t += 3) {
       if (buried?.has(t)) continue;
       const ia = index ? index.getX(t) : t, ib = index ? index.getX(t + 1) : t + 1, ic = index ? index.getX(t + 2) : t + 2;
-      a.fromBufferAttribute(pos, ia).applyMatrix4(m); b.fromBufferAttribute(pos, ib).applyMatrix4(m); c.fromBufferAttribute(pos, ic).applyMatrix4(m);
+      const hidden = !!drawnFrom && point(pos, ia, ib, ic) && !point(drawnFrom, ia, ib, ic);
+      const from = hidden ? drawnFrom! : pos;
+      a.fromBufferAttribute(from, ia).applyMatrix4(m); b.fromBufferAttribute(from, ib).applyMatrix4(m); c.fromBufferAttribute(from, ic).applyMatrix4(m);
       let kind: Kind | null = approach ? 0 : null;
       if (col) {
         tint.fromBufferAttribute(col, ia);
         if (wallC.some(near)) {
+          if (hidden) continue; // a parapet that is not drawn walls nothing
           const top = Math.max(a.y, b.y, c.y);
           const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x), minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z);
           for (let i = Math.floor(minX / cell); i * cell <= maxX + cell; i++)
@@ -310,6 +327,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       const nx = e1.y * e2.z - e1.z * e2.y, ny = e1.z * e2.x - e1.x * e2.z, nz = e1.x * e2.y - e1.y * e2.x;
       const len = Math.hypot(nx, ny, nz);
       if (!len || Math.abs(ny) / len < 0.7) continue;
+      if (hidden) { undrawn.push({ mesh: path, p: [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], kind }); continue; }
       let hits = 0;
       raster(a, b, c, cell, (i, j, y) => {
         const k = key(i, j);
@@ -322,6 +340,24 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     }
   };
   visit(root, []);
+
+  // Where a deck is not drawn, its street is painted on the surface over it: tread at that height.
+  // After the drawn treads, so a drawn one at the same height stands for the cell.
+  for (const t of undrawn) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = t.p;
+    a.set(ax, ay, az); b.set(bx, by, bz); c.set(cx, cy, cz);
+    raster(a, b, c, cell, (i, j, y) => {
+      const k = key(i, j), top = o.surfaceAt!(i * cell, j * cell);
+      // Only a surface above the old deck replaces it; beside the surface nothing does.
+      if (top === null || top < y) return;
+      let list = treads.get(k);
+      if (!list) treads.set(k, list = []);
+      if (list.some(q => Math.abs(q.y - top) < 0.002)) return;
+      list.push({ y: top, kind: t.kind });
+      const name = `${t.mesh} (not drawn, on the surface)`;
+      meshes[name] = (meshes[name] ?? 0) + area;
+    });
+  }
 
   const out: Record<string, BoardCounts> = Object.fromEntries(boards.map(bd => [bd.id, empty()]));
   const flagged: Record<string, Record<string, Map<number, number>>> = {};
@@ -362,11 +398,14 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       const kn = key(i + di, j + dj);
       const other = treads.get(kn);
       if (other?.some(q => Math.abs(q.y - top) < 0.3)) continue;
+      // The surface carries on beside it, with or without a street on it.
+      const beside = o.surfaceAt?.((i + di) * cell, (j + dj) * cell) ?? null;
+      if (beside !== null && Math.abs(beside - top) < 0.3) continue;
       s.edgeM += cell;
       if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > top + 0.3) { s.walledM += cell; continue; }
       const gn = ground(kn);
       if (gn !== null && Math.abs(gn - top) < 0.5) continue; // lands on the terrain
-      if (other?.some(q => q.y < top - 0.3 && q.y > top - 1.5)) { s.stepM += cell; flag('step', bd.id, k, top); continue; }
+      if (other?.some(q => q.y < top - 0.3 && q.y > top - 1.5) || (beside !== null && beside < top - 0.3 && beside > top - 1.5)) { s.stepM += cell; flag('step', bd.id, k, top); continue; }
       s.openM += cell;
       flag('open', bd.id, k, top);
     }
@@ -605,11 +644,13 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         if (own.has(kn)) continue;
         const other = treads.get(kn);
         if (other?.some(q => Math.abs(q.y - y) <= 0.03)) continue;
+        const beside = o.surfaceAt?.((i + di) * cell, (j + dj) * cell) ?? null;
+        if (beside !== null && Math.abs(beside - y) < 0.3) continue;
         if (other?.some(q => Math.abs(q.y - y) < 0.3)) { c.lipM += cell; continue; }
         if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > y + 0.3) { c.walledM += cell; continue; }
         const gn = ground(kn);
         if (gn !== null && Math.abs(gn - y) < 0.5) continue;
-        if (other?.some(q => q.y < y - 0.3 && q.y > y - 1.5)) { c.stepM += cell; continue; }
+        if (other?.some(q => q.y < y - 0.3 && q.y > y - 1.5) || (beside !== null && beside < y - 0.3 && beside > y - 1.5)) { c.stepM += cell; continue; }
         c.openM += cell;
       }
     }
@@ -633,7 +674,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     // board still shows where it is.
     const top = all.sort((p, q) => q.cells - p.cells), keep = new Set(top.slice(0, 40));
     for (const board of Object.keys(byBoard)) top.filter(t => t.board === board).slice(0, 8).forEach(t => keep.add(t));
-    sites[metric] = top.filter(t => keep.has(t));
+    sites[metric] = o.allSites ? top : top.filter(t => keep.has(t));
   }
   for (const s of Object.values(out)) for (const k of Object.keys(s) as (keyof BoardCounts)[]) s[k] = Math.round(s[k] as number);
   return { boards: out, sites, meshes, ...(bridges ? { bridges } : {}) };
