@@ -42,8 +42,12 @@ it('stands nothing in Capitol Avenue below the bridge', () => {
   const model = createOlympicCauldron(site, grid, 'high')!;
   for (const mesh of model.group.children as Mesh[]) {
     const p = mesh.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++)
-      if (p.getX(i) > 337 && p.getX(i) < 368) expect(p.getY(i) - 310.7).toBeGreaterThan(8);
+    // Whole triangles, so a wall with both ends outside the corridor still counts.
+    for (let i = 0; i < p.count; i += 3) {
+      const xs = [p.getX(i), p.getX(i + 1), p.getX(i + 2)];
+      if (Math.max(...xs) <= 337 || Math.min(...xs) >= 368) continue;
+      expect(Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) - 310.7).toBeGreaterThan(8);
+    }
   }
 });
 

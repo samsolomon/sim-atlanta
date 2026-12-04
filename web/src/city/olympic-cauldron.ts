@@ -173,6 +173,11 @@ function tower(b: Builder, y0: number, foot: (x: number, z: number) => number, h
     bar(b, at(-3.1, v, y0 + 7.8), at(-8.6, v, y0 + arm - 0.3), 0.2, STEEL);
   }
   b.quad(at(-8.8, -1.1, y0 + arm), at(-8.8, 1.1, y0 + arm), at(-3.1, 1.1, y0 + 18.6), at(-3.1, -1.1, y0 + 18.6), STEEL_DARK);
+  // The landing the long stair arrives on, between the legs, railed on its other three sides.
+  const top = y0 + 18.6, back = -1.7;
+  slab(b, [at(-3.2, -1.2, 0), at(back, -1.2, 0), at(back, 1.2, 0), at(-3.2, 1.2, 0)], top, 0.4, STEEL, STEEL_DARK);
+  for (const v of [-1.2, 1.2]) railing(b, at(-3.2, v, top), at(back, v, top), gap);
+  railing(b, at(back, -1.2, top), at(back, 1.2, top), gap);
 }
 
 /**
