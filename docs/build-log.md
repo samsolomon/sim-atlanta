@@ -5088,3 +5088,12 @@ With row 1 held in memory, Low drew 191.5 MB of geometry against a 190 MB target
 The surprise was the pixel diff. Two identical builds already differ in tens of thousands of pixels by a shade. What looked like a real change from the new build turned out to be mostly the perf overlay printing its smaller memory figure.
 
 ![Planted beds before and after](log/streaming/row1-landscape-normals.jpg)
+
+### 2026-12-03 · Closing the deck over the tracks, and taking the road with it
+
+The deck now runs over the railway east of the plaza lawn, with a portal where the tracks leave its south face, and Andrew Young Boulevard climbs onto it by two ramps. The 2023 aerial photo shows that cut open in real life; closing it is a design choice. No train in City runs on that track bed, so there is nothing to watch go under it yet.
+
+Moving a road up leaves its old self behind. The low copy of the south leg sat about 0.4 m over the Gulch floor, and the rule that hides covered decks only looked at ones more than 1.5 m up. Widening that rule cut holes in roads that merely passed underneath, so only the way that runs along a ramp now counts as having moved. Paint needed the same care: blanked slice by slice below each ramp, and a street passing under one is left off its top. A model review found two more faults our stills had missed, including a portal wall that crossed a track.
+
+![The open cut, closed, by day and night](log/undercroft/slab3-closed-well.jpg)
+

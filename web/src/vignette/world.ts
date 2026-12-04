@@ -1514,9 +1514,11 @@ export class World {
       uLmBounds: { value: new THREE.Vector4(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ) },
       uNight: this.night,
     };
+    // The board, and any surface drawn as part of it with a material of its own (terrain/slab.ts).
+    const boards = board ? [board, ...(board.userData.lightTwins ?? []) as THREE.Mesh[]] : [];
     const lightSurface = (o: THREE.Object3D) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.userData.lit && mesh !== board) return;
+      if (!mesh.userData.lit && !boards.includes(mesh)) return;
       const mat = mesh.material as THREE.MeshLambertMaterial;
       const compile = mat.onBeforeCompile.bind(mat);
       const key = mat.customProgramCacheKey();
@@ -1540,7 +1542,7 @@ export class World {
       mat.needsUpdate = true;
     };
     this.group.traverse(lightSurface);
-    if (board) lightSurface(board);
+    boards.forEach(lightSurface);
   }
   private lightMap?: THREE.Texture;
   private lampHeads?: THREE.InstancedMesh;
