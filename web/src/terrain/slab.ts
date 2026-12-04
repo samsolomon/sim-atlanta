@@ -169,6 +169,27 @@ function besideStreet(x: number, z: number): number | null {
 /** A road ramp's copy below reaches this far past the ramp's sides: its walls. */
 const COPY_REACH_M = 1;
 
+/** A way runs this far along a road ramp's middle before it counts as having moved onto it: a road
+ * only crossing underneath does not. */
+const ALONG_M = 10;
+
+/** Whether a way has moved up onto a road ramp. */
+export function movedToRamp(pts: readonly P2[]): boolean {
+  const middles = DATA.slabs.filter(l => l.road).map(l => {
+    const r = l.rings[0], mid = (a: number, b: number): P2 => [(r[a][0] + r[b][0]) / 2, (r[a][1] + r[b][1]) / 2];
+    return [mid(0, 3), mid(1, 2)];
+  });
+  let along = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len));
+    for (let k = 0; k < n; k++) {
+      const x = a[0] + (b[0] - a[0]) * (k + 0.5) / n, z = a[1] + (b[1] - a[1]) * (k + 0.5) / n;
+      if (middles.some(([p, q]) => segDist(x, z, p, q) <= COPY_REACH_M)) along += len / n;
+    }
+  }
+  return along >= ALONG_M;
+}
+
 /** The road ramp's height if this point is on it or just beside it, else null. */
 function overRoadRamp(x: number, z: number): number | null {
   for (const level of DATA.slabs) {
@@ -185,9 +206,10 @@ function overRoadRamp(x: number, z: number): number | null {
 }
 
 /** Whether the slab covers a deck at this point and height: under the slab and clear of the ground.
- * Under a road ramp the way is on the ramp, so its deck below goes however near the ground it is. */
-export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null): boolean {
-  const ramp = overRoadRamp(x, z);
+ * `moved`: a face of a way that has moved onto a road ramp; under the ramp it goes however near the
+ * ground it is. */
+export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null, moved = false): boolean {
+  const ramp = moved ? overRoadRamp(x, z) : null;
   if (ramp !== null && ramp - y > COVERED_M) return true;
   const top = slabAt(x, z) ?? besideStreet(x, z);
   return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
@@ -199,7 +221,8 @@ export function slabCovers(x: number, y: number, z: number, ground: (x: number, 
  * together, by their common middle, so no half quad is left as a sawtooth. The triangle order is
  * kept, and so is the original, which the deck heights are read from.
  */
-export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable<number>, ground: (x: number, z: number) => number | null): THREE.BufferAttribute {
+export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable<number>, ground: (x: number, z: number) => number | null,
+  moved: ReadonlySet<number> = new Set()): THREE.BufferAttribute {
   const out = position.clone(), v = out.array, from = position.array, list = [...triangles];
   const same = (a: number, b: number) => [0, 1, 2].every(k => from[a + k] === from[b + k]);
   const shared = (a: number, b: number) => [0, 3, 6].filter(i => [0, 3, 6].some(j => same(9 * a + i, 9 * b + j))).length;
@@ -207,7 +230,7 @@ export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable
     const group = n + 1 < list.length && shared(list[n], list[n + 1]) === 2 ? [list[n], list[n + 1]] : [list[n]];
     n += group.length;
     const mid = (k: number) => group.reduce((sum, t) => sum + from[9 * t + k] + from[9 * t + 3 + k] + from[9 * t + 6 + k], 0) / (3 * group.length);
-    if (!slabCovers(mid(0), mid(1), mid(2), ground)) continue;
+    if (!slabCovers(mid(0), mid(1), mid(2), ground, moved.has(group[0]))) continue;
     for (const t of group) for (let k = 3; k < 9; k++) v[9 * t + k] = v[9 * t + (k % 3)];
   }
   return out;

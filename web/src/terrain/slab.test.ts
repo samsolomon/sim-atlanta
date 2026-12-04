@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
+import { hideCovered, movedToRamp, onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 
 const shipped = slab.on;
@@ -167,6 +167,17 @@ describe('the Gulch deck as a built slab', () => {
       expect(under.filter(h => h.distance < low - ground(x, z) + 2).length, `copy under ${x}, ${z}`).toBe(0);
     }
     t.dispose?.();
+  });
+
+  // Only the way that moved up loses its low deck: a road passing under the ramp keeps its own.
+  it('takes only a way running along a road ramp as having moved onto it', () => {
+    const road = (fixture.slabs as { road?: boolean; rings: number[][][] }[]).filter(s => s.road);
+    const { rings: [r] } = road[road.length - 4];
+    const a: [number, number] = [(r[0][0] + r[3][0]) / 2, (r[0][1] + r[3][1]) / 2], b: [number, number] = [(r[1][0] + r[2][0]) / 2, (r[1][1] + r[2][1]) / 2];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    expect(len).toBeGreaterThan(10);
+    expect(movedToRamp([a, b])).toBe(true);
+    expect(movedToRamp([[m[0] - u[1] * 20, m[1] + u[0] * 20], [m[0] + u[1] * 20, m[1] - u[0] * 20]])).toBe(false);
   });
 
   it('winds its top up, with the ground map coordinates', () => {
