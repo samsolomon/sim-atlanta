@@ -247,6 +247,21 @@ describe('the Gulch deck as a built slab', () => {
     expect(boxed.painted === brute.painted).toBe(true);
   }, 60_000);
 
+  // Lone triangles as well as quads: the covered ones shrink to their first corner, the rest stay.
+  it('collapses exactly the covered triangles, paired or alone', () => {
+    slab.on = true;
+    const quad = (x: number, y: number) => [[x, y, -380], [x + 1, y, -380], [x + 1, y, -379], [x, y, -380], [x + 1, y, -379], [x, y, -379]];
+    const lone = (x: number, y: number) => [[x, y, -370], [x + 1, y, -370], [x + 1, y, -369]];
+    // A covered quad, a covered triangle alone, one far off the slab, one above it, a covered quad last.
+    const parts = [quad(-600, -6), lone(-600, -6), lone(900, -6), lone(-590, 3), quad(-610, -6)];
+    const flat = parts.flat(2), position = new Float32BufferAttribute(flat, 3), count = position.count / 3;
+    const out = hideCovered(position, Array.from({ length: count }, (_, t) => t), () => -12);
+    const collapsed = Array.from({ length: count }, (_, t) => [1, 2].every(k => [0, 1, 2].every(j => out.array[9 * t + 3 * k + j] === out.array[9 * t + j])));
+    expect(collapsed).toEqual([true, true, true, false, false, true, true]);
+    expect(Array.from(out.array.slice(27, 45))).toEqual(flat.slice(27, 45));
+    expect(Array.from(position.array)).toEqual(Array.from(new Float32Array(flat)));
+  });
+
   // Nor do the edges' and the hidden decks' shortcuts change what is drawn.
   it.skipIf(!staged)('draws the same edges and hides the same decks with the box rejects as without', () => {
     slab.on = true;
@@ -257,6 +272,7 @@ describe('the Gulch deck as a built slab', () => {
       const t = createSurfaceTransport(city, grid, ground);
       const decks = (t.group.getObjectByName('Decks and embedded rails') as Mesh).geometry.getAttribute('position').array;
       const edges = slabEdges(ground, city.terrainTransport.rail, city.terrainTransport.roads).getAttribute('position').array;
+      t.dispose();
       return { decks, edges };
     };
     const boxed = run();
