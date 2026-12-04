@@ -84,10 +84,16 @@ The slab has **never been performance measured**.
 
 ## Order and rough size
 
+Approved by the coordinator on 2026-12-04, with the Studio performance A/B moved first because it
+is cheap and could reshape the rest. Each code step is its own PR.
+
 | Step | Agent days |
 | --- | ---: |
-| Lint counts the slab; fix step and open sites | 1 |
+| Studio perf A/B, slab on and off from the same base | 0.25 |
+| Lint counts the slab; fix step and open sites (those budgets do not go up) | 1 |
 | Visible gaps | 1 |
 | Under-deck behaviour and other readers | 0.5-1 |
-| Perf on Studio and A16, any cuts | 0.5-1 |
-| Stills, switch PR, review | 0.5 |
+| Stills (section 4) | 0.5 |
+| A16 runs (coordinator, when Sam has the phone), any cuts, switch PR, review | 0.5-1 |
+
+The Low audit hang (#817) is fixed on the way if it is quick, as its own PR.
