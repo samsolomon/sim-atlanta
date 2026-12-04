@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
+import { hideCovered, onSlab, paintBelow, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
 import { createSurfaceTransport } from './transport';
 
 const shipped = slab.on;
@@ -127,6 +127,21 @@ describe('the Gulch deck as a built slab', () => {
     expect(hits(-583)).toBeGreaterThan(0);
     // Looking along the face under the deck, behind it: a side wall each way.
     for (const way of [-1, 1]) expect(new Raycaster(new Vector3(-566, -6.8, -311), new Vector3(way, 0, 0), 0, 18).intersectObject(edges).length).toBeGreaterThan(0);
+  });
+
+  // A footway just outside the street's reach: its quads go or stay whole.
+  it('hides a quad whole, never one of its two triangles', () => {
+    slab.on = true;
+    // A 2 m quad across the arena street's 4 m reach, one triangle's middle inside it and one's outside.
+    const at = (x: number, z: number) => slabAt(x, z) !== null || slabCovers(x, -4, z, () => -12);
+    let edge = -345;
+    while (at(-300, edge)) edge += 0.05;
+    // Narrow in x: the street's edge runs aslant. The triangles' middles lie 0.7 m in and out.
+    const q = [[-300.05, -4, edge - 2], [-299.95, -4, edge - 2], [-299.95, -4, edge + 2.2], [-300.05, -4, edge + 2.2]];
+    const out = hideCovered(new Float32BufferAttribute([q[0], q[1], q[2], q[0], q[2], q[3]].flat(), 3), [0, 1], () => -12);
+    const flatAt = (t: number) => out.getZ(3 * t) === out.getZ(3 * t + 1) && out.getZ(3 * t) === out.getZ(3 * t + 2) && out.getX(3 * t) === out.getX(3 * t + 1);
+    expect(edge).toBeLessThan(-320);
+    expect(flatAt(0)).toBe(flatAt(1));
   });
 
   it('winds its top up, with the ground map coordinates', () => {

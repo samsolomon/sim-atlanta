@@ -166,16 +166,20 @@ export function slabCovers(x: number, y: number, z: number, ground: (x: number, 
 
 /**
  * Bridge decks the slab covers are not drawn: a copy of `position` with each of these triangles that
- * the slab covers (at its middle) shrunk to a point. The triangle order is kept, and so is the
- * original, which the deck heights are read from.
+ * the slab covers shrunk to a point. Two neighbours sharing an edge (a quad of tread or wall) go
+ * together, by their common middle, so no half quad is left as a sawtooth. The triangle order is
+ * kept, and so is the original, which the deck heights are read from.
  */
 export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable<number>, ground: (x: number, z: number) => number | null): THREE.BufferAttribute {
-  const out = position.clone(), v = out.array;
-  for (const t of triangles) {
-    const o = 9 * t;
-    const mid = (k: number) => (v[o + k] + v[o + 3 + k] + v[o + 6 + k]) / 3;
+  const out = position.clone(), v = out.array, from = position.array, list = [...triangles];
+  const same = (a: number, b: number) => [0, 1, 2].every(k => from[a + k] === from[b + k]);
+  const shared = (a: number, b: number) => [0, 3, 6].filter(i => [0, 3, 6].some(j => same(9 * a + i, 9 * b + j))).length;
+  for (let n = 0; n < list.length;) {
+    const group = n + 1 < list.length && shared(list[n], list[n + 1]) === 2 ? [list[n], list[n + 1]] : [list[n]];
+    n += group.length;
+    const mid = (k: number) => group.reduce((sum, t) => sum + from[9 * t + k] + from[9 * t + 3 + k] + from[9 * t + 6 + k], 0) / (3 * group.length);
     if (!slabCovers(mid(0), mid(1), mid(2), ground)) continue;
-    for (let k = 3; k < 9; k++) v[o + k] = v[o + (k % 3)];
+    for (const t of group) for (let k = 3; k < 9; k++) v[9 * t + k] = v[9 * t + (k % 3)];
   }
   return out;
 }
