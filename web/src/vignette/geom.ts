@@ -28,7 +28,7 @@ const RELEASED = Object.freeze([]) as unknown as number[];
  */
 export function compactAttributes(g: THREE.BufferGeometry) {
   if (packOff) return g;
-  const col = g.getAttribute('color'), nor = g.getAttribute('normal'), sty = g.getAttribute('aStyle');
+  const col = g.getAttribute('color'), sty = g.getAttribute('aStyle');
   if (col?.array instanceof Float32Array) {
     const a = col.array;
     let inRange = true;
@@ -39,13 +39,21 @@ export function compactAttributes(g: THREE.BufferGeometry) {
       g.setAttribute('color', new THREE.BufferAttribute(out, col.itemSize, true));
     }
   }
-  if (nor?.array instanceof Float32Array) {
-    const a = nor.array, out = new Int8Array(a.length);
-    for (let i = 0; i < a.length; i++) out[i] = Math.round(Math.min(1, Math.max(-1, a[i])) * 127);
-    g.setAttribute('normal', new THREE.BufferAttribute(out, nor.itemSize, true));
-  }
+  compactNormals(g);
   if (sty?.array instanceof Float32Array && (sty.array as Float32Array).every(v => Number.isInteger(v) && v >= -128 && v <= 127))
     g.setAttribute('aStyle', new THREE.BufferAttribute(Int8Array.from(sty.array as Float32Array), 1));
+  return g;
+}
+
+/** The normals alone as normalized signed bytes, 9 bytes less per vertex; colours stay float. In
+ * place. Flat-shaded materials light from screen derivatives and read these only to offset their
+ * shadow lookups. */
+export function compactNormals(g: THREE.BufferGeometry) {
+  const nor = g.getAttribute('normal');
+  if (packOff || !(nor?.array instanceof Float32Array)) return g;
+  const a = nor.array, out = new Int8Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = Math.round(Math.min(1, Math.max(-1, a[i])) * 127);
+  g.setAttribute('normal', new THREE.BufferAttribute(out, nor.itemSize, true));
   return g;
 }
 

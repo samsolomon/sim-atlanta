@@ -127,6 +127,11 @@ narrow the 8 m ground fade if it smears the painted lanes.
   meets the ground. Same with the seam blend off. A downtown bridge end looks similar but milder.
   Road geometry, so road-kit's if wanted.
 
+- **Row 1 held in memory (2026-12-04):** Low `low-row1-stay` geometry 191.5 → 189.6 MB (target
+  190) by storing the flat-shaded landscape meshes' normals as bytes. The margin is 0.4 MB. Next
+  candidates if it's needed: `Decks and embedded rails` in row 1 (float normals and colours,
+  about 1 MB), and unlit meshes that carry normals (about 0.5 MB).
+
 ## Gotchas
 
 - **Messaging.** `orca orchestration send --on air` fails (stale pairing). Use
