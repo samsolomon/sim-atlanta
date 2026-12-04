@@ -5089,6 +5089,14 @@ The surprise was the pixel diff. Two identical builds already differ in tens of 
 
 ![Planted beds before and after](log/streaming/row1-landscape-normals.jpg)
 
+### 2026-12-03 · Closing the deck over the tracks, and taking the road with it
+
+The deck now runs over the railway east of the plaza lawn, with a portal where the tracks leave its south face, and Andrew Young Boulevard climbs onto it by two ramps. The 2023 aerial photo shows that cut open in real life; closing it is a design choice. No train in City runs on that track bed, so there is nothing to watch go under it yet.
+
+Moving a road up leaves its old self behind. The low copy of the south leg sat about 0.4 m over the Gulch floor, and the rule that hides covered decks only looked at ones more than 1.5 m up. Widening that rule cut holes in roads that merely passed underneath, so only the way that runs along a ramp now counts as having moved. Paint needed the same care: blanked slice by slice below each ramp, and a street passing under one is left off its top. A model review found two more faults our stills had missed, including a portal wall that crossed a track.
+
+![The open cut, closed, by day and night](log/undercroft/slab3-closed-well.jpg)
+
 ### 2026-12-04 · Houses that wait their turn
 
 Flying back north froze for a moment every few seconds on the phone. Each freeze was one 800 m tile of detailed houses (eaves, porches, windows) being built inside a single frame: 170-220 ms on the Studio at a sixth of its speed, up to half a second on the A16. The build was already written as a series of small steps; it was simply run all at once. It now takes a few milliseconds a frame, and the plain far houses stay on screen until the detailed ones are complete.

@@ -16,7 +16,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
-import { hideCovered, slabApplies, slabCovers } from './slab';
+import { hideCovered, movedToRamp, slabApplies, slabCovers } from './slab';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -1811,6 +1811,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }),
         mergedAt: [...sidewalks.attached].map(r => { const l = new Line(r.pts); const p = l.at(l.length / 2); return [Math.round(p.x), Math.round(p.z), Math.round(l.length)]; }) }];
   }
+  // Triangles of ways that have moved onto one of the Gulch slab's road ramps (slab.ts).
+  const rampCopies: [number, number][] = [];
   for (const road of deckOrder) {
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
     if (road.kind !== 'bridge' || road.pts.length < 2) continue;
@@ -1819,6 +1821,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       yield 'source-fitted road';
       continue;
     }
+    const first = structures.pos.length / 9;
     // Lidar spans may cross a junction internal to one OSM way. Give each
     // carriageway piece its own width and keep the original deck lookup key.
     let from = 0;
@@ -1833,6 +1836,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
     }
     draw(from ? {...road,pts:road.pts.slice(from),deckNavd88M:road.deckNavd88M?.slice(from),deckWeight:road.deckWeight?.slice(from)} : road,'road',road);
+    if (slabApplies(grid.manifest) && movedToRamp(road.pts)) rampCopies.push([first, structures.pos.length / 9]);
     yield 'transport bridge ' + road.cls;
   }
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
@@ -1908,11 +1912,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const geometry = builder.geometry();
     const isFreight = builder === freight;
     let covered: number[] = [];
+    const moved = new Set<number>();
     if (builder === structures) {
       const marking = colourDrop(geometry, [PAL.lineWhite, PAL.lineYellow]);
       const { keep, newOfOld } = orderForFar(geometry, t => farDrop.has(t) || marking(t));
       farKeep = keep;
       if (underSlab) covered = Array.from({ length: roadTriangles }, (_, t) => newOfOld[t]);
+      for (const [from, to] of rampCopies) for (let t = from; t < to; t++) moved.add(newOfOld[t]);
       // deckAt and the ground audit index triangles by their first vertex.
       const remap = (i: number) => 3 * newOfOld[i / 3];
       for (const [run, list] of roadTreads) if (!bridgeRuns.has(run)) roadTreads.set(run, list.map(remap));
@@ -1925,7 +1931,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (builder === seventeenth) bridgePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
     if (builder === structures) structurePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
     // Drawn without them; deck heights still read the whole deck (structurePositions).
-    if (covered.length) geometry.setAttribute('position', hideCovered(geometry.getAttribute('position') as THREE.BufferAttribute, covered, (x, z) => terrainGround(x, z)));
+    if (covered.length) geometry.setAttribute('position', hideCovered(geometry.getAttribute('position') as THREE.BufferAttribute, covered, (x, z) => terrainGround(x, z), moved));
     if (isFreight) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
       map: isFreight ? map : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });

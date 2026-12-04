@@ -16,8 +16,8 @@ import fixture from '../city/fixtures/gulch-slab.json';
 export const slab = { on: false };
 
 /** `street`: the street past the arena, with a lighter edge. `ys`: a ramp, its height at each of
- * its four corners (top, bottom, bottom, top). */
-type Level = { y: number; rings: P2[][]; street?: boolean; ys?: number[] };
+ * its four corners (top, bottom, bottom, top). `road`: a ramp that a way has moved up onto. */
+type Level = { y: number; rings: P2[][]; street?: boolean; ys?: number[]; road?: boolean };
 const DATA = fixture as unknown as { gridSha256: string; slabs: Level[]; lawn: P2[][][] };
 
 export const slabApplies = (manifest: { sha256: string }) => slab.on && manifest.sha256 === DATA.gridSha256;
@@ -67,8 +67,10 @@ export function roadOnSlab<R extends object>(manifest: { sha256: string }, base:
 
 type Way = { cls: string; pts: P2[]; bridge?: boolean; tunnel?: boolean; kind?: string };
 
-/** The stretches of a way that lie on the slab. */
-function onTop(pts: readonly P2[]): P2[][] {
+const WALKS = ['footway', 'steps', 'path', 'cycleway', 'pedestrian'];
+
+/** The stretches of a way that keep `keep`'s points, cut at steps of 2 m. */
+function runsWhere(pts: readonly P2[], keep: (x: number, z: number) => boolean): P2[][] {
   const runs: P2[][] = [];
   let run: P2[] = [];
   const flush = () => { if (run.length > 1) runs.push(run); run = []; };
@@ -76,29 +78,96 @@ function onTop(pts: readonly P2[]): P2[][] {
     const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
     for (let k = i === 1 ? 0 : 1; k <= n; k++) {
       const p: P2 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
-      if (slabAt(...p) === null) flush(); else run.push(p);
+      if (!keep(...p)) flush(); else run.push(p);
     }
   }
   flush();
   return runs;
 }
 
+/** The stretches of a way that lie on the slab. */
+const onTop = (pts: readonly P2[]) => runsWhere(pts, (x, z) => slabAt(x, z) !== null);
+
+/** A street's paint, without any stretch passing far under a road ramp: it is not on the ramp. Walks
+ * stay: the one beside the east ramp is the boulevard's own sidewalk, mapped on the low ground. */
+function notUnderRamp<W extends Way>(road: W, ground: (x: number, z: number) => number | null): W[] {
+  if (road.bridge || road.tunnel || WALKS.includes(road.cls) || movedToRamp(road.pts)) return [road];
+  const under = (x: number, z: number) => DATA.slabs.some(l => l.road && inside(x, z, l.rings) && heightIn(l, x, z) - (ground(x, z) ?? Infinity) >= BELOW_CLEAR_M);
+  const whole = runsWhere(road.pts, () => true)[0];
+  if (!whole?.some(p => under(...p))) return [road];
+  return runsWhere(road.pts, (x, z) => !under(x, z)).map(pts => ({ ...road, pts }));
+}
+
 /**
  * The board data as its ground map should paint it with the slab: paving over the footprint, the
  * lawns over that, and the bridge ways that run on the deck painted like the streets they are.
+ * Given the `ground`, a street passing far under a road ramp is left off it.
  * For the paint only: geometry, trees and traffic keep the data as it was.
  */
-export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]; roads: Way[]; terrainTransport?: { roads: Way[] } }>(city: C): C {
+export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]; roads: Way[]; terrainTransport?: { roads: Way[] } }>(city: C, ground?: (x: number, z: number) => number | null): C {
   const cover = (kind: string, rings: P2[][]) => ({ kind, sub: null, name: null, rings });
   const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge').flatMap(r => onTop(r.pts).map(pts => ({ ...r, kind: 'ground', bridge: false, pts })));
   return { ...city,
+    roads: ground ? city.roads.flatMap(r => notUnderRamp(r, ground)) : city.roads,
     ground: [...(city.ground ?? []), ...DATA.slabs.map(l => cover('slab_paving', l.rings)), ...DATA.lawn.map(rings => cover('slab_lawn', rings))],
     terrainTransport: city.terrainTransport && { ...city.terrainTransport, roads: [...city.terrainTransport.roads, ...decks] } };
 }
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
-/** The deck's and the ramps' tops: wound up, with the ground surface's own map coordinates. */
+/** The ground the deck's own map covers: the slab's extent. */
+export function slabBounds(): Bounds {
+  const pts = DATA.slabs.flatMap(l => l.rings[0]), xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  return { minX: Math.floor(Math.min(...xs)), maxX: Math.ceil(Math.max(...xs)), minZ: Math.floor(Math.min(...zs)), maxZ: Math.ceil(Math.max(...zs)) };
+}
+
+const BELOW = '#8f897d';
+
+/** A ramp piece this far over the ground hides it; nearer, the ground still shows beside it. */
+const BELOW_CLEAR_M = 3;
+/** A road ramp has moved its street off the ground, so the paint goes slice by slice, wherever the
+ * ramp is this far over it. */
+const ROAD_CLEAR_M = 0.15, SLICE_M = 2, LAP_M = 0.2;
+
+/** The slices of a road ramp that stand clear of `ground`, each lapped onto the next. */
+function clearSlices(level: Level, ground: (x: number, z: number) => number | null): P2[][] {
+  const r = level.rings[0], h = level.ys!, len = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), n = Math.max(1, Math.ceil(len / SLICE_M));
+  const at = (a: number, b: number, t: number): P2 => [r[a][0] + (r[b][0] - r[a][0]) * t, r[a][1] + (r[b][1] - r[a][1]) * t];
+  const clear = (a: number, b: number, t: number) => h[a] + (h[b] - h[a]) * t - (ground(...at(a, b, t)) ?? Infinity) >= ROAD_CLEAR_M;
+  return Array.from({ length: n }, (_, k) => [k / n, Math.min(1, (k + 1) / n + LAP_M / len)])
+    .filter(ts => ts.every(t => clear(0, 1, t) && clear(3, 2, t)))
+    .map(([s, t]) => [at(0, 1, s), at(0, 1, t), at(3, 2, t), at(3, 2, s)]);
+}
+
+/** What lies under the deck is not drawn: plain bare concrete over its footprint on the board's map
+ * (whose streets and lawns the deck's own map carries), and under the ramps that stand clear of
+ * `ground`. A ramp piece down at the ground keeps the ground's paint; a road ramp, only where it
+ * comes down to it. */
+export function paintBelow(canvas: { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null }, bounds: Bounds,
+  ground: (x: number, z: number) => number | null) {
+  const ctx = canvas.getContext('2d')!, sx = canvas.width / (bounds.maxX - bounds.minX), sz = canvas.height / (bounds.maxZ - bounds.minZ);
+  ctx.setTransform(sx, 0, 0, sz, -bounds.minX * sx, -bounds.minZ * sz);
+  ctx.fillStyle = BELOW;
+  const path = (rings: readonly P2[][]) => {
+    for (const ring of rings) { ring.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); }
+  };
+  for (const level of DATA.slabs) {
+    if (level.road) {
+      const slices = clearSlices(level, ground);
+      if (slices.length) { ctx.beginPath(); path(slices); ctx.fill('nonzero'); }
+      continue;
+    }
+    if (level.ys) {
+      const ring = level.rings[0], x = ring.reduce((n, q) => n + q[0], 0) / ring.length, z = ring.reduce((n, q) => n + q[1], 0) / ring.length;
+      if (heightIn(level, x, z) - (ground(x, z) ?? Infinity) < BELOW_CLEAR_M) continue;
+    }
+    ctx.beginPath();
+    path(level.rings);
+    ctx.fill('evenodd');
+  }
+}
+
+/** The deck's and the ramps' tops: wound up, with map coordinates over `bounds`. */
 export function slabTop(bounds: Bounds): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], normal: number[] = [];
   for (const level of DATA.slabs) {
@@ -136,24 +205,72 @@ function besideStreet(x: number, z: number): number | null {
   return near?.y ?? null;
 }
 
-/** Whether the slab covers a deck at this point and height: under the slab and clear of the ground. */
-export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null): boolean {
+/** A road ramp's copy below reaches this far past the ramp's sides: its walls. */
+const COPY_REACH_M = 1;
+
+/** A way runs this far along a road ramp's middle before it counts as having moved onto it: a road
+ * only crossing underneath does not. */
+const ALONG_M = 10;
+
+/** Whether a way has moved up onto a road ramp. */
+export function movedToRamp(pts: readonly P2[]): boolean {
+  const middles = DATA.slabs.filter(l => l.road).map(l => {
+    const r = l.rings[0], mid = (a: number, b: number): P2 => [(r[a][0] + r[b][0]) / 2, (r[a][1] + r[b][1]) / 2];
+    return [mid(0, 3), mid(1, 2)];
+  });
+  let along = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len));
+    for (let k = 0; k < n; k++) {
+      const x = a[0] + (b[0] - a[0]) * (k + 0.5) / n, z = a[1] + (b[1] - a[1]) * (k + 0.5) / n;
+      if (middles.some(([p, q]) => segDist(x, z, p, q) <= COPY_REACH_M)) along += len / n;
+    }
+  }
+  return along >= ALONG_M;
+}
+
+/** The road ramp's height if this point is on it or just beside it, else null. */
+function overRoadRamp(x: number, z: number): number | null {
+  for (const level of DATA.slabs) {
+    if (!level.road) continue;
+    const r = level.rings[0], h = level.ys!;
+    if (inside(x, z, level.rings)) return heightIn(level, x, z);
+    for (const [a, b] of [[0, 1], [3, 2]]) if (segDist(x, z, r[a], r[b]) <= COPY_REACH_M) {
+      const dx = r[b][0] - r[a][0], dz = r[b][1] - r[a][1];
+      const t = Math.max(0, Math.min(1, ((x - r[a][0]) * dx + (z - r[a][1]) * dz) / (dx * dx + dz * dz)));
+      return h[a] + (h[b] - h[a]) * t;
+    }
+  }
+  return null;
+}
+
+/** Whether the slab covers a deck at this point and height: under the slab and clear of the ground.
+ * `moved`: a face of a way that has moved onto a road ramp; under the ramp it goes however near the
+ * ground it is. */
+export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null, moved = false): boolean {
+  const ramp = moved ? overRoadRamp(x, z) : null;
+  if (ramp !== null && ramp - y > COVERED_M) return true;
   const top = slabAt(x, z) ?? besideStreet(x, z);
   return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
 }
 
 /**
  * Bridge decks the slab covers are not drawn: a copy of `position` with each of these triangles that
- * the slab covers (at its middle) shrunk to a point. The triangle order is kept, and so is the
- * original, which the deck heights are read from.
+ * the slab covers shrunk to a point. Two neighbours sharing an edge (a quad of tread or wall) go
+ * together, by their common middle, so no half quad is left as a sawtooth. The triangle order is
+ * kept, and so is the original, which the deck heights are read from.
  */
-export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable<number>, ground: (x: number, z: number) => number | null): THREE.BufferAttribute {
-  const out = position.clone(), v = out.array;
-  for (const t of triangles) {
-    const o = 9 * t;
-    const mid = (k: number) => (v[o + k] + v[o + 3 + k] + v[o + 6 + k]) / 3;
-    if (!slabCovers(mid(0), mid(1), mid(2), ground)) continue;
-    for (let k = 3; k < 9; k++) v[o + k] = v[o + (k % 3)];
+export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable<number>, ground: (x: number, z: number) => number | null,
+  moved: ReadonlySet<number> = new Set()): THREE.BufferAttribute {
+  const out = position.clone(), v = out.array, from = position.array, list = [...triangles];
+  const same = (a: number, b: number) => [0, 1, 2].every(k => from[a + k] === from[b + k]);
+  const shared = (a: number, b: number) => [0, 3, 6].filter(i => [0, 3, 6].some(j => same(9 * a + i, 9 * b + j))).length;
+  for (let n = 0; n < list.length;) {
+    const group = n + 1 < list.length && shared(list[n], list[n + 1]) === 2 ? [list[n], list[n + 1]] : [list[n]];
+    n += group.length;
+    const mid = (k: number) => group.reduce((sum, t) => sum + from[9 * t + k] + from[9 * t + 3 + k] + from[9 * t + 6 + k], 0) / (3 * group.length);
+    if (!slabCovers(mid(0), mid(1), mid(2), ground, moved.has(group[0]))) continue;
+    for (const t of group) for (let k = 3; k < 9; k++) v[9 * t + k] = v[9 * t + (k % 3)];
   }
   return out;
 }
@@ -162,17 +279,21 @@ export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable
  * ones, the steps between terraces, are solid. */
 const OPEN_OVER_M = 5;
 const FASCIA_M = 1.6, FLOOR_EVERY_M = 5, FLOOR_M = 0.35, PIER_EVERY_M = 14, PIER_M = 1.2, STEP_M = 3;
+/** A portal's side walls run this far back under the deck, stopping this far short of any track
+ * that runs aslant across their way. */
+const PORTAL_M = 12, PORTAL_CLEAR_M = 2.5;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 /** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
 const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
 const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#d9d3c7', post: '#bdb6a7' };
 
 /** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
- * tracks in `rails` and the streets in `roads`. A ramp's foot, where it meets r28's deck, has none. */
+ * tracks in `rails` and the streets in `roads`. Where a track runs in under a deck edge the face is
+ * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
-  const nearTrack = (x: number, z: number) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4.5));
-  const streets = roads.filter(r => !['footway', 'steps', 'path', 'cycleway', 'pedestrian'].includes(r.cls));
+  const nearTrack = (x: number, z: number, within = 4.5) => rails.some(r => r.kind === 'ground' && r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < within));
+  const streets = roads.filter(r => !WALKS.includes(r.cls));
   const onStreet = (x: number, z: number) => streets.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < 4));
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
@@ -181,7 +302,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
   };
   for (const level of DATA.slabs) for (const ring of level.rings) {
     const edge = level.street ? STREET_EDGE : DECK_EDGE;
-    let along = 0;
+    let along = 0, open: boolean | null = null;
     for (let i = 0; i < ring.length; i++) {
       if (level.ys && i === 1) continue; // the ramp's foot
       const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
@@ -199,10 +320,18 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const from = along;
         along += len / n;
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
-        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) continue;
-        if (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
+        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
+        const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        // A side wall where the face turns into a track's mouth, or out of it.
+        if (edge.floors && open !== null && track !== open) {
+          let deep = 0;
+          while (deep < PORTAL_M && !nearTrack(p[0] - nx * (deep + 0.5), p[1] - nz * (deep + 0.5), PORTAL_CLEAR_M)) deep += 0.5;
+          if (deep > 0) wall(p, [p[0] - nx * deep, p[1] - nz * deep], (ground(...p) ?? below) - 0.3, yp - edge.fascia, edge.face);
+        }
+        open = track;
+        if (!track && (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M)) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
         wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
-        for (let y = level.y - FLOOR_EVERY_M; edge.floors && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
+        for (let y = level.y - FLOOR_EVERY_M; edge.floors && !track && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
         if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p) && !onStreet(...p)) {
           const tx = (c[0] - a[0]) / len * edge.pier / 2, tz = (c[1] - a[1]) / len * edge.pier / 2;
           const corner = (s: number, d: number): P2 => [p[0] + tx * s - nx * d, p[1] + tz * s - nz * d];
