@@ -5075,7 +5075,7 @@ The lesson: a shared counter measured over a time window measures the window, no
 
 ### 2026-12-03 · A softened seam that smeared the paint
 
-Release 29 blends 16 rows of ground paint either side of the z 1100 seam, to soften a colour step. It faded each column toward the mean of that column's two edge rows, so a lane line or dash that happened to sit on the edge was dragged about 8 m as a faint streak across I-20. The blend now shifts each side by the median edge step over 16 columns each way, at the same strength, and never further than the column's own two edge pixels differ. Review caught why the cap is needed: without it, a road painted alike on both sides picked up the ground's step. A colour difference that runs along the seam is still softened.
+Release 29 blends 16 rows of ground paint either side of the z 1100 seam, to soften a colour step. It faded each column toward the mean of that column's two edge rows, so a lane line or dash that happened to sit on the edge was dragged about 8 m as a faint streak across I-20. The blend now shifts each side by the median edge step over 16 columns each way, at the same strength, and leaves alone a column whose two edge pixels are the same paint. Review found both halves of that rule: without it, a road painted alike on both sides picked up the ground's step; my first cap, by each column's own difference, left a stripe under a marking on one edge. A colour difference that runs along the seam is still softened.
 
 The surprise is that in the seam views we shot (High by day and night, and Low), the new blend is hard to tell from no blend at all. The streaks were the most visible thing it did.
 

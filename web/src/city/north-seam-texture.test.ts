@@ -94,3 +94,19 @@ it('leaves a road painted alike on both sides of a ground colour step', () => {
   const at = (m: typeof north, y: number) => (m.image as unknown as Canvas).data[(y * 80 + 40) * 4];
   expect([at(north, 31), at(south, 0)]).toEqual([100, 100]);
 });
+
+it('does not leave a stripe under paint on the south edge that differs the other way', () => {
+  vi.stubGlobal('document', { createElement: () => new Canvas() });
+  const wide = (value: number) => {
+    const canvas = new Canvas();
+    canvas.width = 80; canvas.height = 32;
+    canvas.data.fill(value);
+    return canvas;
+  };
+  const a = wide(200), b = wide(100);
+  for (let x = 40; x < 43; x++) b.data.fill(255, x * 4, x * 4 + 3);
+  const north = map(a), south = map(b);
+  joinGroundMaps(north, south, 8);
+  const at = (m: typeof north, x: number, y: number) => (m.image as unknown as Canvas).data[(y * 80 + x) * 4];
+  expect([at(north, 41, 28), at(south, 41, 20)]).toEqual([at(north, 10, 28), at(south, 10, 20)]);
+});
