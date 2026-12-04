@@ -48,7 +48,7 @@ Measured from the April 2019 USGS lidar (`GA_Statewide_B2_2018`), above 310.7 m 
 |---|---|
 | Cauldron tip | 38.4 m (press says 116–120 ft for the tower) |
 | Top deck | 33.5 m |
-| Landings resolved | 31.2, 27.8, 26.1, 22.4 m |
+| Landings resolved | 31.2, 27.8, 26.1, 22.4 m (26.1 is weak: 7 returns) |
 | Bridge floor / top chord | 11.5 / 15.8 m |
 | Bridge run and width | x 330.5…372, z 1367.1…1370.9 (3.8 m) |
 | Upper rings | tops 17.0 m, about 6.2 m apart |
@@ -57,6 +57,9 @@ Estimated from the photographs: ring diameter (5 m), member sizes (thickened to 
 orbit), the stair spiral and some landing heights, the north-west arm, the pier plan, the dark
 enclosure at bridge level, the cauldron's shape and colours, and the lettering's size. The lettering
 is drawn on the south face only, the one the photographs show.
+
+The 26.1 m landing rests on only 7 lidar returns (26.01–26.10 m, x 324.7–327.7). They are real
+returns, but weak evidence next to the other levels.
 
 The five uncoloured rings and "Atlanta 1996" are parts of the structure, drawn as photographed in
 `rings(...)` and `lettering(...)`; either can be dropped alone.
