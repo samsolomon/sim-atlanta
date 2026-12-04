@@ -5114,3 +5114,11 @@ On the test route the longest task fell from 738 ms (everything built in one go)
 The plain houses are visibly plainer at 800 m if you look for porches and windows, and a jump straight to a close view now shows them for a moment before the detail lands. Once settled, the picture matches the old build to the same degree two old-build frames match each other.
 
 ![Far and near houses; a jump before and after settling](log/streaming/near-house-swap.jpg)
+
+### 2026-12-03 · A tower the map had 8 m too tall
+
+The 1996 Olympic cauldron tower and its rings bridge now stand on Capitol Avenue where two grey boxes were. OpenStreetMap tags the tower 46.6 m; the 2019 lidar puts the cauldron's tip at 38.4 m, and the same points gave the top deck (33.5 m), the bridge floor and top chord (11.5 and 15.8 m) and even the ring spacing (about 6.2 m). The model costs 0.17 MB of geometry on Low and no new shaders.
+
+A move of the cauldron to Centennial Olympic Park was announced in June and is disputed; we found no report that anything has moved, so it stays. We found no night photograph, so at night it is dark: no flame.
+
+![The cauldron tower and rings bridge, day and night](log/ui/olympic-cauldron/south-day-night.jpg)
