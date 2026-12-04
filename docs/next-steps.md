@@ -72,7 +72,7 @@ The biggest phone problem left is about 10 s of frozen page before ready (iPhone
 `HouseTile.ensureNear` (`web/src/city/house-lod.ts`) builds a tile's near houses in one go inside a render frame: one a frame, no slicing. It is on main with or without streaming.
 - **Measured (2026-12-03, A16, `route:row1visit`, flip build 75853f69):** the three tasks on the way back north (about 50, 55 and 58 s into the sample) were 116–518 ms. At 6x on the Studio each is 170–220 ms, almost all `buildingSteps` and `dressRoof`, and the same tasks appear with `stream=0`.
 - **Fixed (2026-12-04), A16 check pending:** the near build runs through the slice budget (2 ms a frame while the camera moves), one tile at a time, with the far houses up until it is complete. On the Studio at 6x, `route:row1visit` has no task over 100 ms (longest 56-62 ms; 738 ms with `?slice=0`). Near houses arrive up to 0.9 s after they are wanted, no closer than about 790 m while approaching on that route. The last step of a build (geometry and packing, `vignette/world.ts`) is still one piece, about 50 ms at 6x.
-- **For stills:** `?slice=0` builds in one task as before; otherwise wait for `__perf.building === 0`.
+- **For stills:** `?slice=0` builds in one task as before; otherwise wait for `__perf.building === 0` and then two more frames (the near houses show on the next render).
 
 ### 3c. The phone: a return-leg stall with a major GC in it (low priority)
 On the A16, `route:row1visit` has a task of about 500-670 ms on the way back, with streaming on or off.

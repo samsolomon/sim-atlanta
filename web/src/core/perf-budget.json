@@ -317,7 +317,7 @@
     }
   },
   "low-row1-visit": {
-    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay. The longest-task ceiling guards the sliced near-house builds on the way back (house-lod.ts): built in one task they are 160-220 ms here, sliced the route reads under 65 ms.",
+    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay.",
     "tier": "low",
     "viewport": "a16",
     "query": "&stream=eager",
@@ -327,8 +327,7 @@
       "summerhill-north"
     ],
     "ceiling": {
-      "geometryMB": 190,
-      "longestTaskMs": 150
+      "geometryMB": 190
     },
     "target": {
       "geometryMB": 165,
@@ -338,6 +337,19 @@
       "vs": "low-row1-stay",
       "geometryMB": 4,
       "heapAfterGcMB": 5
+    }
+  },
+  "low-row1-return": {
+    "_doc": "Row 1's route at 6x CPU, for the long task: near house tiles build on the way (city/house-lod.ts). Built in one task they ran 185-241 ms here; sliced, the route reads about 60 ms.",
+    "tier": "low",
+    "viewport": "a16",
+    "cpu": 6,
+    "motion": "route:row1visit",
+    "ceiling": {
+      "longestTaskMs": 150
+    },
+    "target": {
+      "longestTaskMs": 100
     }
   },
   "low-dolly-stream": {
