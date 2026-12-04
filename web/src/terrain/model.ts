@@ -62,6 +62,7 @@ import { createNcrHq, ncrId } from '../city/ncr-hq';
 import { create1105WestPeachtree, westPeachtree1105Id } from '../city/1105-west-peachtree';
 import { createLoews, loewsId } from '../city/loews-atlanta';
 import { create1355Peachtree, peachtree1355Id } from '../city/peachtree-1355';
+import { convocationCenterId, createConvocationCenter } from '../city/convocation-center';
 import { createThePeach, thePeachId } from '../city/the-peach';
 import { createRegistry, registryId } from '../city/registry-on-the-park';
 import { createParkCentral, parkCentralId } from '../city/park-central';
@@ -512,6 +513,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === regionsPlazaId ? createRegionsPlaza(sceneryCity.buildings, site, grid)
       : site.id === norfolkSouthernId ? createNorfolkSouthern(sceneryCity.buildings, site, grid)
       : site.id === vireoId ? createVireo(sceneryCity.buildings, site, grid)
+      : site.id === convocationCenterId ? createConvocationCenter(sceneryCity.buildings, site, grid)
       // The heaviest landmark modules build in steps (core/slice.ts).
       : create === createSkylineLandmark ? yield* buildSkylineLandmark(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
       : create === createMidtownLandmark ? yield* buildMidtownLandmark(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)

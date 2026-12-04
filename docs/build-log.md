@@ -5072,3 +5072,11 @@ The release gate said release 29 built its two Downtown sections in 48% less tim
 Each build now counts its own steps. At 6x on the A16 viewport, north plus south reads 1,632 ms with streaming and 1,618 ms with `?stream=0` (six runs each). A 150 ms delay added to the south build raised it by 164 ms, which the +3% rule rejects. The old figure was still 2,557 ms at default, because the Sweet Auburn corridor builds during north.
 
 The lesson: a shared counter measured over a time window measures the window, not the job.
+
+### 2026-12-03 · A building the lidar never saw
+
+The GSU Convocation Center opened in 2022; our elevation survey is from 2018, so the map drew it as a 9 m brick box. No height is published that we could find. Two of the architect's photos have parallel verticals and a known footprint, so we solved for the camera and read the roof off the picture: about 332.5 m above sea level, 22 m over the east door and 27 m over the west. The Olympic cauldron tower next door, which is in one of the shots, pinned the scale.
+
+What surprised us: with the camera solved, the same arithmetic gives the position of every window and slot, so the façade was traced, not eyeballed. The one solve with no spare observations fitted perfectly and was 5 m out.
+
+![Generic massing beside the model](log/convocation-before-after.jpg)
