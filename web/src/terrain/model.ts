@@ -393,17 +393,19 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (options.surface || options.bake) options = { ...options, surface: undefined, bake: undefined };
   yield 'ground surface';
   const bare = (x: number, z: number) => mesh.sampleScene(x, z);
-  // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets.
+  // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets. Painted before
+  // the board's: the painter records what it painted by board name (road lint), and the board's stands.
+  const deckMap = decked ? groundMap({ ...slabPaint(roadCity), bounds: slabBounds() }, options.quality) : null;
   const decked = slabApplies(grid.manifest);
   const roadCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
   const board = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
   // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
   let deckMaterial: THREE.MeshLambertMaterial | null = null;
-  if (decked) {
-    paintBelow(board.material.map!.image, city.bounds);
+  if (deckMap) {
+    paintBelow(board.material.map!.image, city.bounds, bare);
     deckMaterial = board.material.clone();
     deckMaterial.onBeforeCompile = board.material.onBeforeCompile;
-    deckMaterial.map = groundMap({ ...slabPaint(roadCity), bounds: slabBounds() }, options.quality);
+    deckMaterial.map = deckMap;
   }
   yield 'board';
   const trench = options.underpass && underpassMesh(options.underpass, city.bounds, board.material.map, bare, zero, boardLines(options.underpass, roadCity.roads));
@@ -884,6 +886,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     top.receiveShadow = edges.receiveShadow = edges.castShadow = true;
     group.add(top, edges);
     deck.push(top, edges);
+    // Night light is patched on later (World.buildLights): the deck takes it with the board.
+    board.userData.lightTwins = [top];
   }
   return {
     /** Build a deferred far form (deferFarBoxes), spread over frames. Resolves once it can show,

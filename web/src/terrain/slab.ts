@@ -106,14 +106,22 @@ export function slabBounds(): Bounds {
 
 const BELOW = '#8f897d';
 
-/** What lies under the flat deck is not drawn: plain bare concrete over its footprint on the board's
- * map (whose streets and lawns the deck's own map carries). Ramps keep the ground's paint. */
-export function paintBelow(canvas: { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null }, bounds: Bounds) {
+/** A ramp piece this far over the ground hides it; nearer, the ground still shows beside it. */
+const BELOW_CLEAR_M = 3;
+
+/** What lies under the deck is not drawn: plain bare concrete over its footprint on the board's map
+ * (whose streets and lawns the deck's own map carries), and under the ramps that stand clear of
+ * `ground`. A ramp piece down at the ground keeps the ground's paint. */
+export function paintBelow(canvas: { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null }, bounds: Bounds,
+  ground: (x: number, z: number) => number | null) {
   const ctx = canvas.getContext('2d')!, sx = canvas.width / (bounds.maxX - bounds.minX), sz = canvas.height / (bounds.maxZ - bounds.minZ);
   ctx.setTransform(sx, 0, 0, sz, -bounds.minX * sx, -bounds.minZ * sz);
   ctx.fillStyle = BELOW;
   for (const level of DATA.slabs) {
-    if (level.ys) continue;
+    if (level.ys) {
+      const ring = level.rings[0], x = ring.reduce((n, q) => n + q[0], 0) / ring.length, z = ring.reduce((n, q) => n + q[1], 0) / ring.length;
+      if (heightIn(level, x, z) - (ground(x, z) ?? Infinity) < BELOW_CLEAR_M) continue;
+    }
     ctx.beginPath();
     for (const ring of level.rings) { ring.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); }
     ctx.fill('evenodd');

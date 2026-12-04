@@ -106,14 +106,18 @@ describe('the Gulch deck as a built slab', () => {
     expect(roadOnSlab(manifest, () => null)(-625, -380, {})).toBeNull();
   });
 
-  it('blanks the ground under the flat deck and leaves the ramps\' ground painted', () => {
-    const filled: [number, number][][] = [];
-    let path: [number, number][] = [];
-    const ctx = { setTransform() {}, closePath() {}, fillStyle: '', beginPath: () => { path = []; }, fill: () => filled.push(path),
-      moveTo: (x: number, z: number) => path.push([x, z]), lineTo: (x: number, z: number) => path.push([x, z]) };
-    paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds());
-    expect(filled.length).toBe(flat.length);
-    expect(filled.flat().length).toBe(flat.flatMap(l => l.rings).flat().length);
+  it('blanks the ground under the deck and under ramps standing clear of it', () => {
+    const filled = (ground: number) => {
+      const paths: [number, number][][] = [];
+      let path: [number, number][] = [];
+      const ctx = { setTransform() {}, closePath() {}, fillStyle: '', beginPath: () => { path = []; }, fill: () => paths.push(path),
+        moveTo: (x: number, z: number) => path.push([x, z]), lineTo: (x: number, z: number) => path.push([x, z]) };
+      paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds(), () => ground);
+      return paths.length;
+    };
+    expect(filled(-100)).toBe(fixture.slabs.length);
+    // Ground at the deck's height: nothing is under a ramp, so only the flat deck is blanked.
+    expect(filled(-1.6)).toBe(flat.length);
   });
 
   // The tracks by the Omni run under the deck and come out of its south face (Sam, 2026-12-03):
