@@ -77,7 +77,7 @@ The biggest phone problem left is about 10 s of frozen page before ready (iPhone
 ### 3c. The phone: a return-leg stall with a major GC in it (low priority)
 On the A16, `route:row1visit` has a task of about 500-670 ms on the way back, with streaming on or off.
 - **Measured (2026-12-03, flip build 9fbad0ef, one tab, five alternating pairs):** each task over 450 ms contains one major GC. Streaming on: 576 ms (GC 119), 485 (105). `stream=0`: 670 (157), 673 (133).
-- **Open:** what the other ~400 ms is. A 6x trace on the Studio showed no difference between the arms.
+- **The other ~400 ms, most likely 3b (Studio profile, 2026-12-04):** at 6x, each long task on the way back is one near-house tile built inside a render frame (`ensureNear`): 156–181 of 185–241 ms at about 49, 54 and 58 s, two runs. One of those six held a major GC (21 ms). On the A16, 3b's builds at those times run to 518 ms, so a build plus a major GC fits the 500–670 ms. Inferred for the phone: no CPU profile was taken there. No separate stall was found, so fixing 3b is the fix here.
 - **Files:** on the Air, `~/Developer/sim-atlanta-releases/gc-trace/`.
 - **Not blocking** release 29 or streaming.
 
