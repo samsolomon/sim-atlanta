@@ -17,7 +17,7 @@ const origin: P2 = [269.5, 1263.6];
 export const convocationRoofM = 332.5;
 const DECK = 332.0, SOFFIT = 317.5, GLASS_HEAD = 331.6;
 
-const metal = '#b9bec2', brick = '#7a716c', darkPanel = '#6a7075', slot = '#39434b', blueFin = '#2f4a7c',
+const metal = '#b9bec2', brick = '#6b6b6d', darkPanel = '#6a7075', slot = '#39434b', blueFin = '#2f4a7c',
   blueReturn = '#2d4e86', frame = '#454d52', membrane = '#dedcd5', unit = '#a8aba8', soffit = '#8f9396';
 const glass = ['#7b929c', '#869da6', '#728a95'];
 
@@ -77,7 +77,7 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
   // The base stands back under the box on the east (1.8 m) and south (1.2 m).
   const EAST_BACK = 1.8, SOUTH_BACK = 1.2;
   const base = ccw([local(NW), at(east, NE[1], -EAST_BACK), [at(east, SE[1], -EAST_BACK)[0], at(south, SE[0], -SOUTH_BACK)[1]], at(south, SW[0], -SOUTH_BACK)]);
-  prism(base, foot, SOFFIT, brick, soffit, { wall: surfaces.brick({ colour: 'brown' }) });
+  prism(base, foot, SOFFIT, brick, soffit, { wall: surfaces.brick({ colour: 'painted' }) });
   const NE_NOTCH = { c0: 296.5, c1: 306.3, depth: 2.2 }, SE_NOTCH = { c0: 299, c1: 306.2, depth: 1.8 };
   const notched = ccw([
     local(NW), at(north, NE_NOTCH.c0), at(north, NE_NOTCH.c0, -NE_NOTCH.depth), at(north, NE_NOTCH.c1, -NE_NOTCH.depth), at(north, NE_NOTCH.c1),
@@ -108,7 +108,7 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
     wall(north, NW[0], 288.6, 311.2, SOFFIT + 0.3, metal);
     wall(north, 288.6, NE[0], 315.4, SOFFIT + 0.3, metal);
   });
-  paint(surfaces.brick({ colour: 'brown' }), () => wall(north, NW[0], 247, 311.2, 320.8, brick, 0.07));
+  paint(surfaces.brick({ colour: 'painted' }), () => wall(north, NW[0], 247, 311.2, 320.8, brick, 0.07));
   glazing(north, 247, 288.6, 311.2, 321.5, 2, 2.1, 0.78, 0.05);
   glazing(north, 233, 247, 320.9, 322.4, 1, 2.1, 0.7, 0.05);
   glazing(north, 289, 306.6, 310.3, 315.3, 1, 2.2, 0.75);
