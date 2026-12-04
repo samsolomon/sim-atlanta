@@ -5064,3 +5064,12 @@ What surprised us: an earlier comparison had been taken with 554 tabs open in th
 The deck changed where the floor is, and everything that asks "how high is the ground here?" had to hear about it: figures, street lamps, buses, car heights and the camera's aim. One lookup answers for all of them, the deck's top over its footprint and the old ground elsewhere; tunnels and ways already higher keep their height. With the flag on, the ground audit's count of vehicle samples below the surface fell from 5,951 to 57. The one nobody had listed was the camera: it aimed at the old ground 20 m down, so a close orbit over the plaza ended up with its nose against the paving.
 
 ![Increment 1 beside increment 2 at night](log/undercroft/slab2-night.jpg)
+
+### 2026-12-03 · Closing the deck over the tracks, and taking the road with it
+
+The deck now runs over the railway east of the plaza lawn, with a portal where the tracks leave its south face, and Andrew Young Boulevard climbs onto it by two ramps. The 2023 aerial photo shows that cut open in real life; closing it is a design choice. No train in City runs on that track bed, so there is nothing to watch go under it yet.
+
+Moving a road up leaves its old self behind. The low copy of the south leg sat about 0.4 m over the Gulch floor, and the rule that hides covered decks only looked at ones more than 1.5 m up. Widening that rule cut holes in roads that merely passed underneath, so only the way that runs along a ramp now counts as having moved. Paint needed the same care: blanked slice by slice below each ramp, and a street passing under one is left off its top. A model review found two more faults our stills had missed, including a portal wall that crossed a track.
+
+![The open cut, closed, by day and night](log/undercroft/slab3-closed-well.jpg)
+

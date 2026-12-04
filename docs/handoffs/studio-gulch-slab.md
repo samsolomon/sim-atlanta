@@ -12,18 +12,23 @@
   the arena is part of it, ramping down to r28's streets; piers stay.
 - **Increment 1:** merged 2026-12-03 as #815 (`9a26bb81a`); #797 closed. r29 needs `pnpm data:bake` and a rebuild.
 - **Increment 2:** merged 2026-12-03 as #819 (`ff97f6d75`). Ships in r30 with its `data:bake`, not r29.
-- **Increment 3** (`samsolomon/gulch-slab-3`, committed, not pushed, no PR): two Andrew Young ramps
-  (east to the rising ground; south leg, OSM 9255398, to the Centennial Olympic Park Dr junction),
-  the deck's own ground map with plain concrete beneath, and the track portal by the Omni (no floor
-  across the trains, a wall each side). 11 slab tests and the typecheck pass. **Nothing seen in a
-  browser; no full suite, build, lint, audit, stills or review yet.**
-- **Still to do:** the coordinator's flag-on check of buses and the double-click glide, and the
-  slab-on road lint, on merged #819: `~/Developer/undercroft-tools/s3/window-s3.sh` (takes the perf
-  lock; not run, the lock was held by release 29 for the whole 2 h wait). Then footway ends, State
-  Farm Drive's south ramp (no traffic; it would cross the arena street's ramp), stills, review, PR.
-- **Found:** the app always runs City with map gestures, which removes the double-click handler #819
-  changed (`onDbl`); double-click there zooms toward the cursor.
-- **Known with the flag on:** low service stubs under the deck still step at its edge; footway decks
-  stop short beside the arena street's ends; slab-on road lint fails on downtown floors (measured at
-  `e989ed4c2`). The Low ground audit hangs on main too (issue #817).
+- **Increment 3** (`samsolomon/gulch-slab-3`, code head `e57d3488a`, in review): the track well east
+  of the plaza lawn is closed (Sam, 2026-12-03), with a portal on the deck's south face; two Andrew
+  Young ramps; the deck's own ground map with plain concrete beneath; lamp light on the deck; the
+  unused double-click handler is gone (map gestures is the only one). Sheets:
+  `docs/log/undercroft/slab3-*.jpg`. Needs `pnpm data:bake` and a rebuild. The next release has it
+  dark: slab off in production.
+- **Checks at `e57d3488a`:** `test:release` 2024 passed 1 skipped plus worker 10; build passes; two
+  Codex rounds (gpt-6.2-sol), confirmed findings fixed; stills from
+  `~/Developer/undercroft-tools/s3/window-s3d.sh`.
+- **Known with the flag on:** road lint fails on downtown only (tread 61031 of 66532 m2, elevated
+  39266 of 43676, stepM 278 of 273, stepSites 13 of 12, openM 679 of 640, openSites 31 of 29); a
+  short dotted ink line where the east ramp's north edge meets rising ground; low service stubs still
+  step at the deck's edge and are painted on its top (since increment 1); footway decks stop short
+  beside the arena street's ends; State Farm Drive's south ramp is not built; the High ground audit
+  was last run at `f44d3de5a` (vehicle samples under the surface 0); the Low audit hangs on main too
+  (#817).
+- **For Sam:** no train runs on the closed track bed in City (CSX freight goes through Five Points),
+  so there is no train-under still; adding illustrative freight there is Sam's call. The real cut is
+  open in the 2023 aerial.
 - **Kept, unmerged:** `samsolomon/undercroft-precinct` (the ground raise Sam rejected).
