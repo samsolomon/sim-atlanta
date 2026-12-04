@@ -1931,7 +1931,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (builder === seventeenth) bridgePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
     if (builder === structures) structurePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
     // Drawn without them; deck heights still read the whole deck (structurePositions).
-    if (covered.length) geometry.setAttribute('position', hideCovered(geometry.getAttribute('position') as THREE.BufferAttribute, covered, (x, z) => terrainGround(x, z), moved));
+    const whole = geometry.getAttribute('position') as THREE.BufferAttribute;
+    if (covered.length) geometry.setAttribute('position', hideCovered(whole, covered, (x, z) => terrainGround(x, z), moved));
     if (isFreight) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
       map: isFreight ? map : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -1955,6 +1956,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     const mesh = new THREE.Mesh(geometry, material);
     if (builder === structures && buriedFaces) mesh.userData.groundAuditBuriedFaces = buriedFaces;
+    // For the road lint (road-lint.ts): the positions of the triangles the slab shrank to a point.
+    if (import.meta.env.DEV && covered.length) mesh.userData.drawnFrom = whole;
     mesh.name = name;
     mesh.castShadow = !isFreight; // The structural batch also contains the freight deck undersides.
     mesh.receiveShadow = true;

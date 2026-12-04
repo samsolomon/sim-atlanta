@@ -26,19 +26,19 @@ Sam has decided: the cut stays closed, with no illustrative freight on it.
 
 ## 2. Road lint and ground audit with the slab on
 
-Slab-on road lint at `bc0ca0638` (before the later main merges), downtown, both tiers:
+Slab-on road lint, downtown, both tiers. The lint now counts the slab (`3511c9928`): a deck hidden
+under the slab is tread on its top.
 
-| Metric | Measured | Budget | Reading |
-| --- | ---: | ---: | --- |
-| `treadM2` (floor) | 61,031 | 66,532 | Covered and moved decks are no longer drawn |
-| `elevatedM2` (floor) | 39,266 (Low 39,256) | 43,676 (43,666) | Same |
-| `stepM` / `stepSites` | 278 / 13 | 273 / 12 | New step faults |
-| `openM` / `openSites` | 679 / 31 | 640 / 29 | New open edges |
+| Metric | Before the lint counted the slab | Now | Budget |
+| --- | ---: | ---: | ---: |
+| `treadM2` / `elevatedM2` (floors) | below | pass | within 2% |
+| `stepM` / `stepSites` | 278 / 13 | 278 / 13 | 273 / 12 |
+| `openM` / `openSites` | 679 / 31 | 869 / 40 | 640 / 29 |
 
-- **Coverage floors:** teach the lint that the slab's top is tread, then re-measure. Lower a floor
-  only for what is still missing and explained, with the coordinator's agreement.
-- **Steps and open edges:** list the new sites against slab-off and fix them. These budgets do not
-  go up.
+- **Steps and open edges (next):** these budgets do not go up. Of 11 new or changed open sites
+  (3 or more cells), 10 are at the arena street's and the two southern ramps' edges, which drop
+  with no parapet. The other, with the one new step, is at about (-588, -313), 50 m off the slab.
+- Known undercount: a hidden deck quad that straddles the end of the slab is not counted at all.
 - **Ground audit:** High showed no vehicle samples under the surface at `f44d3de5a`; re-run it on
   the final head. The Low audit hangs on main too (#817), so fix that first or agree a substitute.
 

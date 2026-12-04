@@ -5128,3 +5128,16 @@ A move of the cauldron to Centennial Olympic Park was announced in June and is d
 With the Gulch slab on, the Centennial opener took 1.2 s longer to be ready on a CPU slowed six times. I guessed the slab's second ground map. The profile said otherwise: the lookup "what is the deck's height here?" tested every deck polygon for every point it was asked about, and most of those points are nowhere near the Gulch.
 
 Bounding-box rejects, a search of only the nearby segments for the deck's edges and fewer allocations in the pass that hides covered roads brought the cost to +36 ms at full speed on Low (+2.4%) and +168 ms at six times (+2.4%), medians of four undisturbed pairs. The drawn decks, edges and paint hash the same as before. The lesson: a cheap test asked a very large number of times is not cheap, and the profile is faster than the guess.
+
+## 2026-12-04: the lint that could not see the new deck
+
+The road lint reads drawn triangles. With the Gulch slab on, every deck under it is shrunk to a
+point and its street is painted onto the slab's top, which is a textured mesh with no road
+colour. The lint saw about 5,500 m² of downtown tread vanish and failed its coverage floor
+(61,031 m² against 66,532).
+
+The fix gives the lint one new input, the height of the slab at a point, and has it read hidden
+triangles from the positions the City already keeps for deck heights. Nothing new is built for
+visitors. The floors now pass. Open edge rose from 679 m to 869 m (budget 640), which is the
+honest answer: the slab's edges drop straight down with no parapet.
+
