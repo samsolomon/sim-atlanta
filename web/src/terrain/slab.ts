@@ -16,8 +16,8 @@ import fixture from '../city/fixtures/gulch-slab.json';
 export const slab = { on: false };
 
 /** `street`: the street past the arena, with a lighter edge. `ys`: a ramp, its height at each of
- * its four corners (top, bottom, bottom, top). */
-type Level = { y: number; rings: P2[][]; street?: boolean; ys?: number[] };
+ * its four corners (top, bottom, bottom, top). `road`: a ramp that a way has moved up onto. */
+type Level = { y: number; rings: P2[][]; street?: boolean; ys?: number[]; road?: boolean };
 const DATA = fixture as unknown as { gridSha256: string; slabs: Level[]; lawn: P2[][][] };
 
 export const slabApplies = (manifest: { sha256: string }) => slab.on && manifest.sha256 === DATA.gridSha256;
@@ -166,8 +166,29 @@ function besideStreet(x: number, z: number): number | null {
   return near?.y ?? null;
 }
 
-/** Whether the slab covers a deck at this point and height: under the slab and clear of the ground. */
+/** A road ramp's copy below reaches this far past the ramp's sides: its walls. */
+const COPY_REACH_M = 1;
+
+/** The road ramp's height if this point is on it or just beside it, else null. */
+function overRoadRamp(x: number, z: number): number | null {
+  for (const level of DATA.slabs) {
+    if (!level.road) continue;
+    const r = level.rings[0], h = level.ys!;
+    if (inside(x, z, level.rings)) return heightIn(level, x, z);
+    for (const [a, b] of [[0, 1], [3, 2]]) if (segDist(x, z, r[a], r[b]) <= COPY_REACH_M) {
+      const dx = r[b][0] - r[a][0], dz = r[b][1] - r[a][1];
+      const t = Math.max(0, Math.min(1, ((x - r[a][0]) * dx + (z - r[a][1]) * dz) / (dx * dx + dz * dz)));
+      return h[a] + (h[b] - h[a]) * t;
+    }
+  }
+  return null;
+}
+
+/** Whether the slab covers a deck at this point and height: under the slab and clear of the ground.
+ * Under a road ramp the way is on the ramp, so its deck below goes however near the ground it is. */
 export function slabCovers(x: number, y: number, z: number, ground: (x: number, z: number) => number | null): boolean {
+  const ramp = overRoadRamp(x, z);
+  if (ramp !== null && ramp - y > COVERED_M) return true;
   const top = slabAt(x, z) ?? besideStreet(x, z);
   return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
 }

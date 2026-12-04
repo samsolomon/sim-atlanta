@@ -151,6 +151,24 @@ describe('the Gulch deck as a built slab', () => {
     expect(flatAt(0)).toBe(flatAt(1));
   });
 
+  // r28 draws this leg of Andrew Young Blvd just over the Gulch floor; it has moved up to the ramp.
+  it.skipIf(!staged)('draws no copy of a road below the ramp it moved onto', () => {
+    slab.on = true;
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) });
+    const manifest = json('ground.json'), grid = new GroundGrid(manifest, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const ground = (x: number, z: number) => grid.sample(x, z)! - manifest.vertical.sceneZeroNavd88M;
+    const t = createSurfaceTransport(json('vignette.json'), grid, ground);
+    const mesh = t.group.getObjectByName('Decks and embedded rails') as Mesh;
+    const road = (fixture.slabs as { road?: boolean; ys?: number[]; rings: number[][][] }[]).filter(s => s.road && s.rings[0][0][0] < -600);
+    for (const { ys, rings: [r] } of road.slice(0, 5)) {
+      const x = (r[0][0] + r[1][0] + r[2][0] + r[3][0]) / 4, z = (r[0][1] + r[1][1] + r[2][1] + r[3][1]) / 4;
+      const low = Math.min(...ys!) - 1;
+      const under = new Raycaster(new Vector3(x, low, z), new Vector3(0, -1, 0)).intersectObject(mesh);
+      expect(under.filter(h => h.distance < low - ground(x, z) + 2).length, `copy under ${x}, ${z}`).toBe(0);
+    }
+    t.dispose?.();
+  });
+
   it('winds its top up, with the ground map coordinates', () => {
     const g = slabTop({ minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 });
     const p = g.getAttribute('position'), uv = g.getAttribute('uv');
