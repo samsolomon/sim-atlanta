@@ -38,7 +38,7 @@ import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
-import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sliceStats, type Build } from '../core/slice';
+import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
 import { BAKED_AREAS, bakeBytes, bakeFile, bakeOn, BakeReplay, bakeStats, decodeBake, type BakedGround, type BakeRecorder } from '../terrain/ground-bake';
@@ -192,7 +192,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
 }
 
 async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
-  turn?: () => Promise<unknown>) {
+  turn?: () => Promise<unknown>, work?: { ms: number }) {
   const path = dataRoot + '/scene/square-board/' + id;
   const [grid, context]: [GroundGrid, TerrainCity & NeighborhoodCanopy & { name: string }] = await Promise.all([
     gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
@@ -205,7 +205,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQual
   // R16's ramp study builds geometry, so it waits for the section's turn like the rest of its build.
   if (id === 'r16' && turn) { await turn(); signal.throwIfAborted(); }
   const study = id === 'r16' ? rampStudySteps(grid, quality, joins(id)) : undefined;
-  const ramp = study && (budget ? await runBudgeted(study, { budgetMs: budget, stats: sliceStats }) : runSync(study));
+  const ramp = study && (budget ? await runBudgeted(study, { budgetMs: budget, stats: sliceStats, work }) : runSync(study));
   // The orbit and the lower road still use the original exposed surface.
   const drawnGrid=ramp ? eastPortalBank(grid) : grid;
   const trail = ramp && northeastTrailStudy(grid.manifest.bounds, ramp.originalHeight);
@@ -269,8 +269,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   const ids: (Patch | MidtownRow | SouthRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const budget = sliceBudget();
   const buildJoins = (id: Board) => id === 'south-band' && !options?.southRows ? joins(id).filter((_, i) => !isSouthRow(neighbors[id][i])) : joins(id);
+  // This section's own sliced steps: its study, its area build and its mount (core/slice.ts).
+  const own = { ms: 0 };
   const [patches] = await Promise.all([
-    Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood, options?.turn))),
+    Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood, options?.turn, own))),
     // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off).
     Promise.resolve().then(() => loadPlaces((options?.dataRoot ?? '/data') + '/ga/neighborhoods.json')).catch(() => undefined),
   ]);
@@ -419,7 +421,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // disposed: nothing half-built is registered or left behind (the area is not in the scene).
   if (direction === 'r16') performance.mark('r16:build-start');
   const workBefore = sliceStats.totalMs;
-  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, stats: sliceStats }) : runSync(buildPatches());
+  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, stats: sliceStats, work: own }) : runSync(buildPatches());
   if (budget) sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
   // A replayed bake that the mount left stale (fewer carves than baked) builds its ground now.
   for (const area of built.values()) area.groundSurface.endBake();
@@ -430,7 +432,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       // R16's mount work also cuts the Station, so the seam is proved first.
       verifyAddition(mounted, built);
       const mount = mountNorthRowSteps(north, station, quality);
-      north.northMount = budget ? await runBudgeted(mount, { budgetMs: budget, stats: sliceStats }) : runSync(mount);
+      north.northMount = budget ? await runBudgeted(mount, { budgetMs: budget, stats: sliceStats, work: own }) : runSync(mount);
       signal.throwIfAborted();
     }
     connect(mounted, built);
@@ -441,6 +443,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
     throw error;
   }
   north?.northMount?.commit();
+  if (budget) sectionOwnWorkMs[direction] = Math.round(own.ms);
   for (const area of built.values()) area.commitTrees();
   if (direction === 'r16') performance.mark('r16:built');
   return built;

@@ -13,7 +13,7 @@
  * mipmaps; attribute array lengths), not driver readings.
  */
 import type * as THREE from 'three';
-import { sectionWorkMs, sliceInput } from './slice';
+import { sectionOwnWorkMs, sectionWorkMs, sliceInput } from './slice';
 import { bakeStats } from '../terrain/ground-bake';
 import { patchStats } from '../terrain/surface-build';
 
@@ -663,12 +663,14 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     longestTaskMs: Math.max(0, ...longTasks.filter(l => l.start >= sampleStart).map(l => l.ms)),
     longTasksOver100: longTasks.filter(l => l.start >= sampleStart && l.ms > 100).length,
     longTasks: longTasks.filter(l => l.start >= sampleStart && l.ms > 100).map(l => [l.start, l.ms]),
-    // Baked ground (terrain/ground-bake.ts): bakes adopted and fallbacks (with why), and each
-    // sliced section's main-thread build work in ms (its slices summed), for ?perf&bake=1 A/B runs
-    // (baked ground is off by default since release 20).
+    // Baked ground (terrain/ground-bake.ts): bakes adopted and fallbacks (with why), for ?perf&bake=1
+    // A/B runs (off by default since release 20).
     groundBake: { adopted: bakeStats.adopted, fallbacks: bakeStats.fallbacks, reasons: bakeStats.reasons.slice(0, 8) },
     // Cut-site ground patches (terrain/ground-patch.ts): blocks taken as built and blocks clipped here.
     groundPatch: { adopted: patchStats.adopted, fallbacks: patchStats.fallbacks },
+    // Sliced section builds' main-thread work, ms (core/slice.ts): each build's own, for release
+    // comparisons, and the older figure that also counts whatever overlapped it.
+    sectionOwnWorkMs: { ...sectionOwnWorkMs },
     sectionWorkMs: { ...sectionWorkMs },
   };
   const r = { summary, ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample };

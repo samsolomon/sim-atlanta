@@ -116,6 +116,17 @@ narrow the 8 m ground fade if it smears the painted lanes.
 - **Open, for the east strip and beyond:** D2 and D3 (a closer far switch and a coloured far form).
   Not needed for row 1.
 
+## Row 1 looks after release 29 (2026-12-03)
+
+- **I-20 streaks:** fixed in `city/north-seam-texture.ts` (median edge step, not per-column mean).
+- **Cherokee Ave night glow:** the city-wide underpass pavement lights
+  (`terrain/underpass-lights.ts`). Row 1's mesh uses its own map and bounds, so it isn't a mount
+  bug. The pools are 22 m long along travel and show past a narrow deck. Unchanged; changing it
+  touches `terrain/` (bake) and every underpass.
+- **Hill St bridge ends:** stair-stepped ground paint (about 0.49 m a texel) where the crisp deck
+  meets the ground. Same with the seam blend off. A downtown bridge end looks similar but milder.
+  Road geometry, so road-kit's if wanted.
+
 ## Gotchas
 
 - **Messaging.** `orca orchestration send --on air` fails (stale pairing). Use

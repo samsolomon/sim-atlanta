@@ -5065,6 +5065,22 @@ The deck changed where the floor is, and everything that asks "how high is the g
 
 ![Increment 1 beside increment 2 at night](log/undercroft/slab2-night.jpg)
 
+### 2026-12-03 · A build-work gate that could not fail
+
+The release gate said release 29 built its two Downtown sections in 48% less time than release 28. It did not. Each section's figure was the change in one page-wide counter while that section built, so anything building at the same time was counted again. Release 28 built north and south together and counted them nearly twice (4,880 ms); streaming builds one at a time (2,518 ms).
+
+Each build now counts its own steps. At 6x on the A16 viewport, north plus south reads 1,632 ms with streaming and 1,618 ms with `?stream=0` (six runs each). A 150 ms delay added to the south build raised it by 164 ms, which the +3% rule rejects. The old figure was still 2,557 ms at default, because the Sweet Auburn corridor builds during north.
+
+The lesson: a shared counter measured over a time window measures the window, not the job.
+
+### 2026-12-03 · A softened seam that smeared the paint
+
+Release 29 blends 16 rows of ground paint either side of the z 1100 seam, to soften a colour step. It faded each column toward the mean of that column's two edge rows, so a lane line or dash that happened to sit on the edge was dragged about 8 m as a faint streak across I-20. The blend now shifts each side by the median edge step over 16 columns each way, at the same strength, and leaves alone a column whose two edge pixels are the same paint. Review found both halves of that rule: without it, a road painted alike on both sides picked up the ground's step; my first cap, by each column's own difference, left a stripe under a marking on one edge. A colour difference that runs along the seam is still softened.
+
+The surprise is that in the seam views we shot (High by day and night, and Low), the new blend is hard to tell from no blend at all. The streaks were the most visible thing it did.
+
+![I-20 at the seam, before and after](log/2026-12-03-row1-seam-streaks.jpg)
+
 ### 2026-12-03 · Closing the deck over the tracks, and taking the road with it
 
 The deck now runs over the railway east of the plaza lawn, with a portal where the tracks leave its south face, and Andrew Young Boulevard climbs onto it by two ramps. The 2023 aerial photo shows that cut open in real life; closing it is a design choice. No train in City runs on that track bed, so there is nothing to watch go under it yet.
