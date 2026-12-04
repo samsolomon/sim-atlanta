@@ -317,7 +317,7 @@
     }
   },
   "low-row1-visit": {
-    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay.",
+    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay. The longest-task ceiling guards the sliced near-house builds on the way back (house-lod.ts): built in one task they are 160-220 ms here, sliced the route reads under 65 ms.",
     "tier": "low",
     "viewport": "a16",
     "query": "&stream=eager",
@@ -327,7 +327,8 @@
       "summerhill-north"
     ],
     "ceiling": {
-      "geometryMB": 190
+      "geometryMB": 190,
+      "longestTaskMs": 150
     },
     "target": {
       "geometryMB": 165,
