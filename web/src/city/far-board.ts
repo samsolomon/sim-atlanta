@@ -207,7 +207,8 @@ export function boxesFromObject(root: Object3D, container: Object3D, minHeight =
   root.updateMatrixWorld(true);
   root.traverse(o => {
     const m = o as Mesh;
-    if (!m.isMesh || !m.visible) return;
+    // `noMass`: detail lying on another mesh of the landmark, already inside that mesh's box.
+    if (!m.isMesh || !m.visible || m.userData.noMass) return;
     const mat = Array.isArray(m.material) ? m.material[0] : m.material;
     if (mat.transparent && !seeThrough) return;
     const p = m.geometry.getAttribute('position'), c = m.geometry.getAttribute('color');

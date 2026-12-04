@@ -1,8 +1,9 @@
-import { Group, Mesh } from 'three';
+import { DoubleSide, Group, Mesh, MeshLambertMaterial } from 'three';
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
 import type { GroundGrid } from '../terrain/grid';
 import { Builder } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
+import { lampShadowsOff } from './landmark-shell';
 
 export const olympicCauldronId = 'osm:way:260646639';
 /** The rings bridge is mapped as a second building over Capitol Avenue; it must go too. */
@@ -290,8 +291,10 @@ function lettering(b: Builder, y0: number) {
  * The 1996 Olympic cauldron tower and its rings bridge (Siah Armajani), at Capitol Avenue and
  * Fulton Street, where they stand as of December 2026 (docs/landmarks/olympic-cauldron.md).
  * Heights and the bridge's run are from the April 2019 lidar; members, stairs, rings and the
- * cauldron's shape are estimated from photographs. No reliable night photograph exists, so it
- * carries no flame and no lamps. Geometry is in City x and z; the group sets the height datum.
+ * cauldron's shape are estimated from photographs. At night only the cauldron's bowl glows, lit from
+ * the top deck as the architect's 2022 dusk photograph of the Convocation Center shows it: no flame,
+ * and the tower, bridge and rings stay dark. Geometry is in City x and z; the group sets the height
+ * datum.
  */
 export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, quality: 'low' | 'high' | undefined = 'high') {
   if (!buildings.some((b) => b.id === olympicCauldronId)) return null;
@@ -308,7 +311,7 @@ export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, 
   group.position.y = -grid.manifest.vertical.sceneZeroNavd88M;
   // One mesh each for the tower, the span and the far pier: the white placeholder boxes each mesh,
   // so a single mesh would stand there as a solid wall across the avenue. Batching rejoins them.
-  const part = (name: string, draw: (b: Builder) => void) => {
+  const part = (name: string, draw: (b: Builder) => void): Mesh => {
     const b = new Builder();
     draw(b);
     const mesh = new Mesh(b.geometry(), new StaticLandmarkMaterial());
@@ -321,8 +324,11 @@ export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, 
   part('Cauldron tower', (b) => {
     tower(b, y0, foot, high);
     pier(b, PIERS_X[0]);
-    cauldron(b, y0, high);
   });
+  // Its own mesh so the night glow reaches the cauldron alone. It stands on the tower mesh's box.
+  const bowl = part('Cauldron', (b) => cauldron(b, y0, high));
+  bowl.material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#ff9c48', emissiveIntensity: 0 });
+  bowl.castShadow = bowl.receiveShadow = !lampShadowsOff;
   // Its piers are other meshes, so say it is carried: the white placeholder would drop it.
   part('Rings bridge', (b) => {
     span(b, y0, high);
@@ -333,6 +339,8 @@ export function createOlympicCauldron(buildings: VBuilding[], grid: GroundGrid, 
   return {
     group,
     buildings: buildings.filter((b) => b.id !== olympicCauldronId && b.id !== cauldronBridgeId),
-    setNight(_night: number) {},
+    setNight(night: number) {
+      (bowl.material as MeshLambertMaterial).emissiveIntensity = night * 0.85;
+    },
   };
 }

@@ -30,8 +30,8 @@ const north: Face = { from: NW, to: NE, axis: 0 }, east: Face = { from: NE, to: 
  * The Georgia State Convocation Center (Perkins&Will with SLAM, opened 2022): a ribbed silver
  * metal box with narrow vertical slots on a dark brick base that steps with the grade, glazed
  * concourses, a tall blue-lined glass notch at the north-east and south-east corners, and a white
- * roof with two rows of small vents. No logos or lettering. At night the glazing, the soffit lights
- * and the wall lamps light.
+ * roof with two rows of small vents. No logos or lettering. At night the concourse and corner
+ * glazing glow in whole runs, with the soffit lights and wall lamps; the metal stays dark.
  */
 export function createConvocationCenter(buildings: VBuilding[], site: VBuilding, grid: GroundGrid) {
   if (site.id !== convocationCenterId) return null;
@@ -61,11 +61,11 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
     body.quad([a[0], lo, a[1]], [a[0], hi, a[1]], [b[0], hi, b[1]], [b[0], lo, b[1]], color);
   };
   let panes = 0;
-  /** Framed glazing; `lit` is the share of panes lit at night. */
-  const glazing = (face: Face, c0: number, c1: number, lo: number, hi: number, rows: number, bay: number, lit: number, out = 0) => {
+  /** Framed glazing. At night a run is lit whole or dark whole: an arena's concourse, not offices. */
+  const glazing = (face: Face, c0: number, c1: number, lo: number, hi: number, rows: number, bay: number, lit: boolean, out = 0) => {
     wall(face, c0, c1, lo, hi, frame, out + 0.03);
     const [a, b] = span(face, c0, c1, out);
-    litFacade(shell, seed, panes++, a, b, lo + 0.1, hi - 0.1, rows, bay, 0.9, 0.94, glass, lit);
+    litFacade(shell, seed, panes++, a, b, lo + 0.1, hi - 0.1, rows, bay, 0.9, 0.94, glass, lit ? 1 : 0);
   };
   /** A flat piece in local plan at height y. */
   const flat = (a: P2, b: P2, c: P2, d: P2, y: number, color: string, batch = body) =>
@@ -95,8 +95,9 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
   flat(local(NE), local(SE), at(east, SE[1], -EAST_BACK), at(east, NE[1], -EAST_BACK), SOFFIT, soffit);
   flat(local(SE), local(SW), at(south, SW[0], -SOUTH_BACK), at(south, SE[0], -SOUTH_BACK), SOFFIT, soffit);
   for (const [face, n] of [[north, NE_NOTCH], [south, SE_NOTCH]] as const) {
-    flat(at(face, n.c0), at(face, n.c1), at(face, n.c1, -n.depth), at(face, n.c0, -n.depth), GLASS_HEAD - 0.01, soffit);
-    glazing(face, n.c0, n.c1, SOFFIT, GLASS_HEAD, 4, 1.7, 0.82, -n.depth);
+    // The notch's ceiling is lit in both night-side photographs.
+    flat(at(face, n.c0), at(face, n.c1), at(face, n.c1, -n.depth), at(face, n.c0, -n.depth), GLASS_HEAD - 0.01, soffit, lights);
+    glazing(face, n.c0, n.c1, SOFFIT, GLASS_HEAD, 4, 1.7, true, -n.depth);
   }
   // The blue return that faces out of the north-east notch.
   const ra = at(north, NE_NOTCH.c0 + 0.04, -NE_NOTCH.depth), rb = at(north, NE_NOTCH.c0 + 0.04);
@@ -109,9 +110,9 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
     wall(north, 288.6, NE[0], 315.4, SOFFIT + 0.3, metal);
   });
   paint(surfaces.brick({ colour: 'painted' }), () => wall(north, NW[0], 247, 311.2, 320.8, brick, 0.07));
-  glazing(north, 247, 288.6, 311.2, 321.5, 2, 2.1, 0.78, 0.05);
-  glazing(north, 233, 247, 320.9, 322.4, 1, 2.1, 0.7, 0.05);
-  glazing(north, 289, 306.6, 310.3, 315.3, 1, 2.2, 0.75);
+  glazing(north, 247, 288.6, 311.2, 321.5, 2, 2.1, true, 0.05);
+  glazing(north, 233, 247, 320.9, 322.4, 1, 2.1, true, 0.05);
+  glazing(north, 289, 306.6, 310.3, 315.3, 1, 2.2, true);
   for (const x of [248.3, 258.7, 269.5, 280.8]) wall(north, x - 0.5, x + 0.5, 322.8, 331.8, slot, 0.08);
   // Small lamps along the foot of the brick.
   for (const x of [235, 239.5, 244, 248.5]) {
@@ -120,22 +121,23 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
   }
 
   // ---- east: ground glazing under the overhang, a ribbed bay, two groups of slots ----------
-  glazing(east, 1233, 1304, 310.3, SOFFIT - 0.3, 1, 2.4, 0.6, -EAST_BACK);
+  glazing(east, 1233, 1304, 310.3, SOFFIT - 0.3, 1, 2.4, true, -EAST_BACK);
   wall(east, 1226, 1233, foot, SOFFIT, darkPanel, -EAST_BACK + 0.04);
-  glazing(east, NE[1] + 0.4, 1226, 310.3, SOFFIT - 0.3, 1, 1.8, 0.9, -EAST_BACK);
+  glazing(east, NE[1] + 0.4, 1226, 310.3, SOFFIT - 0.3, 1, 1.8, true, -EAST_BACK);
   [1229.7, 1236.9, 1241.4, 1249.1].forEach((z, i) => wall(east, z - 0.5, z + 0.5, 317.9, 331.8, i % 2 ? slot : glass[2], 0.08));
   for (const z of [1290.5, 1294.8, 1299, 1303]) wall(east, z - 0.4, z + 0.4, 318, 331, slot, 0.08);
 
   // ---- south: the glass band, the corner gate, a louvre -------------------------------------
-  glazing(south, 235.8, 306, 313.2, SOFFIT - 0.2, 1, 2.2, 0.55, -SOUTH_BACK);
-  glazing(south, SW[0] + 0.4, 235.8, 306.2, SOFFIT - 0.2, 3, 1.7, 0.8, -SOUTH_BACK);
+  glazing(south, 235.8, 306, 313.2, SOFFIT - 0.2, 1, 2.2, true, -SOUTH_BACK);
+  glazing(south, SW[0] + 0.4, 235.8, 306.2, SOFFIT - 0.2, 3, 1.7, true, -SOUTH_BACK);
   wall(south, 236.9, 238, 317.7, 331.6, darkPanel, 0.08);
 
   // ---- west: blue fins, a window band in the base ------------------------------------------
   for (const z of [1283.4, 1289.6, 1295.9, 1298.8]) wall(west, z - 0.35, z + 0.35, 317.8, 331.5, blueFin, 0.08);
   for (const z of [1224.8, 1228, 1231.5, 1235]) wall(west, z - 0.35, z + 0.35, 318, 331, blueFin, 0.08);
   wall(west, NW[1], SW[1] - SOUTH_BACK, 316.9, SOFFIT, darkPanel);
-  glazing(west, 1240, 1285, 313.4, 316.8, 1, 2.4, 0.45);
+  // No night photograph shows this side, so it stays dark.
+  glazing(west, 1240, 1285, 313.4, 316.8, 1, 2.4, false);
 
   // Soffit lights under the two overhangs.
   for (let z = 1230; z < 1302; z += 8) flat(at(east, z, -0.5), at(east, z + 1.2, -0.5), at(east, z + 1.2, -1.1), at(east, z, -1.1), SOFFIT - 0.03, '#e8e4d8', lights);
@@ -149,5 +151,8 @@ export function createConvocationCenter(buildings: VBuilding[], site: VBuilding,
   box(269.5, 1228.2, 66, 0.4, 0.35, metal);
 
   // The architect's dusk photo shows cool white light from the glazing.
-  return shell.finish('#c9dcef', 0.5);
+  const model = shell.finish('#c9dcef', 0.5);
+  // The lamps lie on the body's own walls: boxed again for the white placeholder, the two flicker.
+  for (const mesh of model.group.children.slice(1)) mesh.userData.noMass = true;
+  return model;
 }

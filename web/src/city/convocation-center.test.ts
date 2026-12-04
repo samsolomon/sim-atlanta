@@ -3,6 +3,7 @@ import { Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
+import { boxesFromObject } from './far-board';
 import { convocationCenterId, convocationRoofM, createConvocationCenter } from './convocation-center';
 
 const dir = new URL('../../../pipeline/prototypes/square-board/summerhill-north/', import.meta.url);
@@ -19,6 +20,13 @@ it('replaces only its own footprint, with the roof deck just under the parapet',
   const body = model.group.children.find(o => o instanceof Mesh && o.castShadow)!;
   const hit = new Raycaster(new Vector3(270, 100, 1260), new Vector3(0, -1, 0)).intersectObject(body, false)[0];
   expect(hit.point.y + grid.manifest.vertical.sceneZeroNavd88M).toBeCloseTo(convocationRoofM - 0.5, 1);
+});
+
+it('keeps the lamps out of the white placeholder, where their boxes would flicker on the walls', () => {
+  const model = createConvocationCenter([site], site, grid)!;
+  const [body, lamps] = model.group.children;
+  expect(boxesFromObject(lamps, model.group, 3, true)).toEqual([]);
+  expect(boxesFromObject(body, model.group, 3, true).length).toBeGreaterThan(0);
 });
 
 it('keeps the generic massing if the footprint moves', () => {

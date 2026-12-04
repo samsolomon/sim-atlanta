@@ -5147,3 +5147,15 @@ honest answer: the slab's edges drop straight down with no parapet.
 Storing the planting normals as bytes saved 2 MB and, without us noticing, doubled a build step. Three steps that had taken 4-5 ms took 9-11, over the 8 ms a frame can spare. Part of it was honest work: a second pass over every vertex to convert the normals, now done in the same pass that computes them (the yard step is 3.3 ms, less than before).
 
 The rest was odd. A lighting pass over one freeway bank, which never touches those bytes, got slower too. It read the ground through three.js's `getX`, and once that function had seen byte arrays anywhere on the page, the engine stopped specialising it for the ground's floats. Reading the arrays directly took those steps from about 9 ms to 4. We had been calling the failing test a known timing flake. It was a regression, and a bisect found it.
+
+### 2026-12-04 · An arena is not an office
+
+Lighting 55–90% of each glass run at random made the Convocation Center look like offices working
+late. Night photographs show an arena's concourse and corner glass glowing without gaps, so each run
+is now lit whole or not at all, with no new geometry. The surprise was on the cauldron: the dusk
+photograph we already cited for the arena shows the bowl lit orange at its left edge, and we had
+missed it. It is one photograph, so only the bowl glows. The white forms hid a second find: the
+arena's lamps were boxed again on top of its walls, flickering as thin white lines.
+
+![Night before and after](log/ui/row1-night/night-before-after.jpg)
+

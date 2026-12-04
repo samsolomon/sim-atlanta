@@ -6,7 +6,7 @@ import { Builder, pointInRing, rng, type P2 } from '../vignette/geom';
 import { applySurfaces, FLAT, surfaceDefaults, SurfacePainter, type Surface } from '../materials';
 
 /** `?perf&lampshadow=off` restores unshadowed lit panes, for A/B runs from one build. */
-const lampShadowsOff = (() => {
+export const lampShadowsOff = (() => {
   const p = new URLSearchParams(globalThis.location?.search ?? '');
   const perf = p.get('perf');
   return perf !== null && perf !== '0' && perf !== 'off' && p.get('lampshadow') === 'off';
