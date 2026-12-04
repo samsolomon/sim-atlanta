@@ -92,6 +92,9 @@ describe('road lint', () => {
     const flush = roadLint(span, [board], { bridges: [bridge], surfaceAt: x => x > 30 ? 5 : null }).bridges![0];
     expect(flush.lipM).toBe(0);
     expect(flush.openM).toBeLessThan(lipped.openM + lipped.lipM);
+    // A tread 20 cm under a flush join does not make it a lip.
+    span.add(mesh('Decks and embedded rails', [quad(31, 40, 0, 10, 4.8, ROAD)]));
+    expect(roadLint(span, [board], { bridges: [bridge], surfaceAt: x => x > 30 ? 5 : null }).bridges![0].lipM).toBe(0);
     // A surface under the old deck replaces nothing.
     expect(roadLint(scene, [board], { surfaceAt: () => 3 }).boards.test.treadM2).toBe(0);
   });

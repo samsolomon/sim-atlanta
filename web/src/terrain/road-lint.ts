@@ -650,10 +650,11 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         if (own.has(kn)) continue;
         const other = treads.get(kn);
         if (other?.some(q => Math.abs(q.y - y) <= 0.03)) continue;
-        if (other?.some(q => Math.abs(q.y - y) < 0.3)) { c.lipM += cell; continue; }
-        // The surface joins this deck as another tread would: flush, or with a lip.
+        // The surface joins this deck as another tread would: flush, or with a lip. A flush join
+        // wins over a lower tread under it.
         const beside = o.surfaceAt?.((i + di) * cell, (j + dj) * cell) ?? null;
-        if (beside !== null && Math.abs(beside - y) < 0.3) { if (Math.abs(beside - y) > 0.03) c.lipM += cell; continue; }
+        if (beside !== null && Math.abs(beside - y) <= 0.03) continue;
+        if (other?.some(q => Math.abs(q.y - y) < 0.3) || (beside !== null && Math.abs(beside - y) < 0.3)) { c.lipM += cell; continue; }
         if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > y + 0.3) { c.walledM += cell; continue; }
         const gn = ground(kn);
         if (gn !== null && Math.abs(gn - y) < 0.5) continue;
