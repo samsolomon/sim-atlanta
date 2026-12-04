@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { runSync } from '../core/slice';
+import { emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { landmarkBatchOff } from '../materials/landmark-batch';
 import { World, type BuildingFinish, type VBuilding, type VData } from '../vignette/world';
@@ -36,6 +36,9 @@ export type HouseLodOptions = {
   force?: 'near' | 'far';
   /** A house as one box, for the far-far form past the very-far orbit (residential boxOf). */
   box?: (b: VBuilding) => HouseBox | null;
+  /** How a near build is spread over frames; by default the page's slice budget (core/slice.ts).
+   * Null builds it in one task, as ?slice=0 and Node do. */
+  slicing?: BudgetOptions | null;
 };
 export type HouseBox = { centre: [number, number]; u: [number, number]; long: number; half: number; height: number; wall: string; roof: string };
 
@@ -70,8 +73,25 @@ export function* buildHouseBoxes(o: Pick<HouseLodOptions, 'box' | 'foundation' |
   return out;
 }
 
-// One near build per frame at most, so a camera jump into Midtown never stalls a frame on every tile.
+// A near build is a share of each frame (core/slice.ts), one tile at a time so each gets the whole
+// share; its far version stays up until the near one is complete. Unsliced (?slice=0, Node), it is
+// one tile per frame at most, so a camera jump into Midtown never stalls a frame on every tile.
 let lastBuildFrame = -1, frame = 0;
+type NearJob = { tile: HouseTile; cancelled: boolean };
+let nearJob: NearJob | null = null;
+/** Sliced near-house builds, apart from the area mounts' sliceStats (probes read __houseSliceStats). */
+export const houseSliceStats = emptySliceStats();
+if (typeof window !== 'undefined') (window as unknown as { __houseSliceStats?: typeof houseSliceStats }).__houseSliceStats = houseSliceStats;
+
+/** The build, stopped at its next yield once the job is cancelled (null then). */
+function* unlessCancelled<T>(build: Build<T>, job: NearJob): Build<T | null> {
+  for (;;) {
+    if (job.cancelled) return null;
+    const r = build.next();
+    if (r.done) return r.value;
+    yield r.value;
+  }
+}
 // Set when a tile swaps versions or gains its near houses; City redraws its (manual) shadow map.
 let changed = false;
 export function takeHouseLodChange() { const c = changed; changed = false; frame++; return c; }
@@ -150,8 +170,17 @@ export class HouseTile extends THREE.LOD {
   private readonly box = new THREE.Box3();
   /** Since when the near version has been hidden and past the free band (ms), or null. */
   private farSince: number | null = null;
+  /** A sliced build that threw is not retried every frame. */
+  private failed = false;
+  /** Drop this tile's near build if one is under way. */
+  cancelNear() {
+    if (nearJob?.tile !== this) return;
+    nearJob.cancelled = true;
+    nearJob = null;
+  }
   /** Free the near version (its geometry, materials and light map); ensureNear builds it again. */
   freeNear(evenIfShown = false) {
+    this.cancelNear();
     if (!this.nearWorld || (this.showingNear && !evenIfShown)) return;
     // Shown but about to be hidden with no update (the wide view hides the tile in the same frame):
     // fall back to the far version, which the next update rechecks.
@@ -170,24 +199,51 @@ export class HouseTile extends THREE.LOD {
     this.near.visible = false;
     this.autoUpdate = true;
   }
+  /** Builds the near version now, in one task. */
   ensureNear() {
     if (this.nearWorld) return;
-    this.nearWorld = build(this.houses, this.o, this.o.near);
-    this.nearWorld.setNight(this.state.night);
-    this.nearWorld.setWet(this.state.wet);
+    this.cancelNear();
+    this.attachNear(build(this.houses, this.o, this.o.near));
+    changed = true;
+  }
+  private attachNear(world: World) {
+    this.nearWorld = world;
+    world.setNight(this.state.night);
+    world.setWet(this.state.wet);
     // City clips the board's edges once, on load; give the new materials the far version's planes.
     const far = materials(this.farWorld.group).find(m => m.clippingPlanes?.length);
-    if (far) for (const m of materials(this.nearWorld.group)) { m.clippingPlanes = far.clippingPlanes; m.clipShadows = far.clipShadows; }
-    this.near.add(this.nearWorld.group);
+    if (far) for (const m of materials(world.group)) { m.clippingPlanes = far.clippingPlanes; m.clipShadows = far.clipShadows; }
+    this.near.add(world.group);
     this.near.updateMatrixWorld(true);
-    changed = true;
+  }
+  /** Builds the near version over the coming frames; a later update shows it. */
+  private startNear(o: BudgetOptions) {
+    const job = nearJob = { tile: this, cancelled: false };
+    void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, this.o.near), job), { stats: houseSliceStats, ...o })
+      .then(world => {
+        if (job.cancelled) world?.dispose();
+        else if (world) this.attachNear(world);
+      })
+      .catch(error => { this.failed = true; console.warn('Near houses failed to build', error); })
+      .finally(() => { if (nearJob === job) nearJob = null; });
+  }
+  private slicing(): BudgetOptions | null {
+    if (this.o.slicing !== undefined) return this.o.slicing;
+    const budgetMs = sliceBudget();
+    return budgetMs && { budgetMs };
   }
   override update(camera: THREE.Camera) {
     const d = this.box.distanceToPoint(camera.getWorldPosition(new THREE.Vector3()));
     const force = this.o.force;
     let want = force ? force === 'near' : this.showingNear ? d < SWITCH_M * 1.1 : d < SWITCH_M * .9;
+    // Gone back past the switch (or pinned far) before its build finished.
+    if (nearJob?.tile === this && (force ? force !== 'near' : d >= SWITCH_M * 1.1)) this.cancelNear();
     if (want && !this.nearWorld) {
-      if (lastBuildFrame === frame && force !== 'near') want = false;
+      const slicing = force === 'near' ? null : this.slicing();
+      if (slicing) {
+        want = false;
+        if (!nearJob && !this.failed) this.startNear(slicing);
+      } else if (lastBuildFrame === frame && force !== 'near') want = false;
       else { lastBuildFrame = frame; this.ensureNear(); }
     }
     if (want !== this.showingNear) changed = true;
@@ -346,7 +402,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
     },
     setNight(n: number) { state.night = n; for (const t of tiles) { t.farWorld.setNight(n); t.nearWorld?.setNight(n); } },
     setWet(w: number) { state.wet = w; for (const t of tiles) { t.farWorld.setWet(w); t.nearWorld?.setWet(w); } },
-    dispose() { for (const t of tiles) { t.farWorld.dispose(); t.nearWorld?.dispose(); } for (const m of merged) m.geometry.dispose(); farFar?.geometry.dispose(); group.removeFromParent(); },
+    dispose() { for (const t of tiles) { t.cancelNear(); t.farWorld.dispose(); t.nearWorld?.dispose(); } for (const m of merged) m.geometry.dispose(); farFar?.geometry.dispose(); group.removeFromParent(); },
   };
 }
 
