@@ -307,6 +307,12 @@ describe('the Gulch deck as a built slab', () => {
     expect(by(tops([under]))).toBe(true);
     expect(by(tops([across]))).toBe(false);
     expect(tops([across]).some(s => s > 100)).toBe(true);
+    // A wide road opens at least its own width.
+    const wide = tops([{ ...across, cls: 'primary' }]);
+    expect(wide.some(s => Math.abs(s - 70) < 5)).toBe(false);
+    // A way crossing the edge's line beyond its end leaves the last stretch standing.
+    const beyond = { ...across, pts: [at(len + 1, 20), at(len + 1, -20)] };
+    expect(tops([beyond]).some(s => s > len - 1)).toBe(true);
     // No parapet where there is no drop.
     const flat = slabEdges(() => -1.6, []).getAttribute('position').array;
     expect(Math.max(...Array.from({ length: flat.length / 3 }, (_, i) => flat[3 * i + 1]))).toBeLessThanOrEqual(-1.6 + 1e-4);
