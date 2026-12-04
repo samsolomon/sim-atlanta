@@ -85,16 +85,16 @@ own ground bake, arms alternated, perf lock held:
 
 No programs compiled late in either arm. Section build work is unchanged.
 
-**The added load time blocks the switch** (the release gate allows +3%). A CPU profile of the
-Centennial opener (unminified builds) puts most of it in `slabAt`, the point-on-deck lookup: it
-tests every deck polygon for every query across the whole city, with no bounding-box reject. With
-a throwaway bounding-box reject, full-speed ready went from +209 ms to +85 ms (+5%, medians of 3).
-What is left is mostly `movedToRamp` sampling every street in the city, then the slab's edges and
-hidden decks. The second ground map is a small part.
+**The added load time blocked the switch** (the release gate allows +3%). A CPU profile put most of
+it in `slabAt`, the point-on-deck lookup: it tested every deck polygon for every query across the
+whole city. #830 adds bounding-box rejects and narrows the other searches, with the same output.
+After it, slab off against on, medians of four undisturbed pairs: Low +36 ms (2.4%), High +40 ms
+(2.6%), Low at 6x +168 ms (2.4%). The margin is thin, so re-measure after any later step that adds
+build work. The ready rows in the table above are from before #830.
 
 **Still to do**
 
-- Find and cut the added load time before the switch.
+- Keep the load time under +3% as later steps land.
 - Recover at least 0.8 MB if the row 1 stay route is to stay under 190 MB.
 - Galaxy A16 ([perf.md](../perf.md)): frozen preview builds, on and off, `?perf=run` with
   `&speed=0.001`, run by the coordinator.
@@ -108,11 +108,12 @@ is cheap and could reshape the rest. Each code step is its own PR.
 
 | Step | Agent days |
 | --- | ---: |
-| Studio perf A/B, slab on and off from the same base | 0.25 |
+| Studio perf A/B, slab on and off from the same base (done) | 0.25 |
+| Load-time cut (#830) | 0.25 |
 | Lint counts the slab; fix step and open sites (those budgets do not go up) | 1 |
 | Visible gaps | 1 |
 | Under-deck behaviour and other readers | 0.5-1 |
 | Stills (section 4) | 0.5 |
-| Load-time cut, A16 runs (coordinator, when Sam has the phone), switch PR, review | 1 |
+| A16 runs (coordinator, when Sam has the phone), switch PR, review | 1 |
 
 The Low audit hang (#817) is fixed on the way if it is quick, as its own PR.
