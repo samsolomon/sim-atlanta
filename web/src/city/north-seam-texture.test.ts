@@ -56,3 +56,25 @@ it('blends two differently painted edges so both maps sample the same pixels acr
   expect(south.image).toBe(b);
   expect([a.row(31), b.row(0)]).toEqual([[200, 200, 200], [100, 100, 100]]);
 });
+
+it('does not drag paint on an edge row across the band', () => {
+  vi.stubGlobal('document', { createElement: () => new Canvas() });
+  const wide = (value: number) => {
+    const canvas = new Canvas();
+    canvas.width = 80; canvas.height = 32;
+    canvas.data.fill(value);
+    return canvas;
+  };
+  const a = wide(200), b = wide(100);
+  // A lane line, white, in three columns of north's edge row only.
+  for (let x = 40; x < 43; x++) a.data.fill(255, (31 * 80 + x) * 4, (31 * 80 + x) * 4 + 3);
+  const north = map(a), south = map(b);
+  joinGroundMaps(north, south, 8);
+  const s = south.image as unknown as Canvas, n = north.image as unknown as Canvas;
+  const at = (c: Canvas, x: number, y: number) => c.data[(y * c.width + x) * 4];
+  // South's first rows under the line read as every other column does.
+  expect([at(s, 41, 16), at(s, 41, 20)]).toEqual([at(s, 10, 16), at(s, 10, 20)]);
+  // North's rows above the line too; the line itself only takes the shared shift.
+  expect(at(n, 41, 27)).toBe(at(n, 10, 27));
+  expect(at(n, 41, 31)).toBe(230);
+});

@@ -5072,3 +5072,11 @@ The release gate said release 29 built its two Downtown sections in 48% less tim
 Each build now counts its own steps. At 6x on the A16 viewport, north plus south reads 1,632 ms with streaming and 1,618 ms with `?stream=0` (six runs each). A 150 ms delay added to the south build raised it by 164 ms, which the +3% rule rejects. The old figure was still 2,557 ms at default, because the Sweet Auburn corridor builds during north.
 
 The lesson: a shared counter measured over a time window measures the window, not the job.
+
+### 2026-12-03 · A softened seam that smeared the paint
+
+Release 29 blends 16 rows of ground paint either side of the z 1100 seam, to soften a colour step. It faded each column toward the mean of that column's two edge rows, so a lane line or dash that happened to sit on the edge was dragged about 8 m as a faint streak across I-20. The blend now shifts each side by the median edge step over 16 columns each way, at the same strength. A colour difference that runs along the seam is still softened; anything narrower drops out.
+
+The surprise is that in the seam views we shot (High by day and night, and Low), the new blend is hard to tell from no blend at all. The streaks were the most visible thing it did.
+
+![I-20 at the seam, before and after](log/2026-12-03-row1-seam-streaks.jpg)
