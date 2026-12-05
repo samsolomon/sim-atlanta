@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lonLatToScene } from '../core/places';
 import type { RoutesFile } from '../model/types';
 import { roadWidth } from '../terrain/transport-data';
-import { Builder, Line, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { Builder, Line, compactAttributes, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import { streetcarShapes } from './streetcar-shape';
@@ -209,16 +209,18 @@ export function buildStreetcarTrack(lines: Line[], bounds: Bounds, height: Heigh
   const group = new THREE.Group();
   group.name = 'Atlanta Streetcar track';
   const track = new THREE.Mesh(
-    body.geometry(),
+    body.geometry({ byteNormals: true }),
     new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
   );
   track.receiveShadow = true;
   track.castShadow = true;
-  const wires = new THREE.Mesh(wire.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const wires = new THREE.Mesh(compactAttributes(wire.geometry({ byteNormals: true })), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   wires.castShadow = false;
   // Far form (terrain/far-form.ts): the slab stays; rails, grooves, poles and wire are sub-pixel.
   registerFar(track, orderForFar(track.geometry, colourDrop(track.geometry, [RAIL, GROOVE, POLE])).keep, { shadow: 'low' });
   registerFar(wires, 0);
+  // Packed after the ordering, which then compares exact floats.
+  compactAttributes(track.geometry);
   track.name = 'Streetcar slab and rails';
   wires.name = 'Streetcar wire';
   group.add(track, wires);

@@ -820,6 +820,7 @@ export class World {
     // Far form (terrain/far-form.ts): ballast and viaduct stay; rails and ties are sub-pixel.
     registerFar(mesh, orderForFar(mesh.geometry, colourDrop(mesh.geometry, [PAL.rail])).keep, { shadow: 'low' });
     mesh.name = 'MARTA track and viaduct';
+    compactAttributes(mesh.geometry); // after the far-form ordering above
     const tieMesh = instanced(new THREE.BoxGeometry(2.6, 0.18, 0.3), PAL.tieConcrete, ties);
     tieMesh.name = 'MARTA ties';
     registerFar(tieMesh, 0, { shadow: 'low' });
@@ -858,6 +859,7 @@ export class World {
     mesh.castShadow = mesh.receiveShadow = true;
     registerFar(mesh, orderForFar(mesh.geometry, colourDrop(mesh.geometry, [PAL.railRust])).keep, { shadow: 'low' });
     mesh.name = 'Freight track and girders';
+    compactAttributes(mesh.geometry); // after the far-form ordering above
     const tieMesh = instanced(new THREE.BoxGeometry(2.6, 0.16, 0.24), PAL.tie, ties);
     tieMesh.name = 'Freight ties';
     registerFar(tieMesh, 0, { shadow: 'low' });

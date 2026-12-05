@@ -5,7 +5,8 @@ import { northConnectorGround, northConnectorTransport } from '../square-board/c
 import { southConnectorTransport } from '../square-board/south-connector-decks';
 import { cityRoadHeight } from '../city/road-height';
 import { bridgeApproaches } from './bridge-approaches';
-import { FAR_BAND, FAR_M, farForms, farState, orderForFar, registerFar, setFarOrdering, updateFarForms } from './far-form';
+import { FAR_BAND, FAR_M, colourDrop, farForms, farState, orderForFar, registerFar, setFarOrdering, updateFarForms } from './far-form';
+import { RailTops } from '../city/north-running-gear';
 import { GroundGrid } from './grid';
 import { junctionPortals } from './junction-decks';
 import { streetPortals } from './street-bridges';
@@ -13,7 +14,7 @@ import { GroundSurface } from './surface';
 import { createSurfaceTransport } from './transport';
 import type { TerrainCity } from './transport-data';
 import { triangleHeight } from './tread-height';
-import { Line } from '../vignette/geom';
+import { Builder, Line, compactAttributes } from '../vignette/geom';
 import { turn } from '../testing/turn';
 
 afterEach(() => setFarOrdering(true));
@@ -195,3 +196,18 @@ function triangleHeights(pos: THREE.BufferAttribute, index: Map<string, number[]
   }
   return out;
 }
+
+// Rail meshes ship byte colours; readers that pick triangles by palette colour must still find them.
+it('matches palette colours on geometry packed to bytes', () => {
+  const rail = '#a69b8c', other = '#565f63';
+  const b = new Builder();
+  b.tri([0, 1, 0], [1, 1, 0], [0, 1, 1], other);
+  b.tri([2, 1, 0], [3, 1, 0], [2, 1, 1], rail);
+  const mesh = new THREE.Mesh(compactAttributes(b.geometry()));
+  expect(mesh.geometry.getAttribute('color').array).toBeInstanceOf(Uint8Array);
+  const drop = colourDrop(mesh.geometry, [rail]);
+  expect([drop(0), drop(1)]).toEqual([false, true]);
+  const tops = new RailTops();
+  tops.add(mesh, rail);
+  expect([...(tops as unknown as { cells: Map<string, unknown[]> }).cells.values()].flat()).toHaveLength(1);
+});

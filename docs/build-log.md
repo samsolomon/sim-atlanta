@@ -5204,3 +5204,15 @@ Requires a web rebuild only.
 
 ![Lawns before and after](log/packing/cover-before-after.jpg)
 
+### 2026-12-05 · Two readers that asked for an exact brown
+
+Packing MARTA, North Line and streetcar track to bytes frees 6.5 MB of geometry and 6-7 MB of heap
+on both tiers. The surprise was who reads those colours back. The far view drops sleepers and rails
+by finding triangles of exactly their paint, to one part in ten thousand, and so does the code that
+finds the rail tops under a train and the walls under the North Line flyover. A byte holds colour
+only to about one part in 500, so all three would have found nothing and said nothing. The match now
+compares against the byte value, with a test that fails without it. Needs `pnpm data:bake` (the
+matcher is in a baked folder) and a web rebuild.
+
+![Track before and after](log/packing/rails-before-after.jpg)
+

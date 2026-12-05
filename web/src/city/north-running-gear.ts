@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cq400StudyGear } from '../vignette/cq400';
+import { builderColours } from '../terrain/far-form';
 import type { Line } from '../vignette/geom';
 
 interface Face { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3 }
@@ -8,11 +9,11 @@ export class RailTops {
   private cells = new Map<string,Face[]>();
   add(mesh: THREE.Mesh, railColour: string) {
     const g=mesh.geometry, pos=g.getAttribute('position'), col=g.getAttribute('color');
-    const paint=new THREE.Color(railColour);
+    const [[r,g2]]=builderColours([railColour],col);
     const vertices=g.index?.count ?? pos.count;
     for(let i=0;i<vertices;i+=3){
       const at=(offset:number)=>g.index?.getX(i+offset) ?? i+offset;
-      if(Math.abs(col.getX(at(0))-paint.r)>.0001 || Math.abs(col.getY(at(0))-paint.g)>.0001)continue;
+      if(Math.abs(col.getX(at(0))-r)>.0001 || Math.abs(col.getY(at(0))-g2)>.0001)continue;
       const point=(n:number)=>new THREE.Vector3().fromBufferAttribute(pos,at(n)).applyMatrix4(mesh.matrixWorld);
       const a=point(0),b=point(1),c=point(2),face={a,b,c};
       for(let x=Math.floor(Math.min(a.x,b.x,c.x)/8);x<=Math.floor(Math.max(a.x,b.x,c.x)/8);x++)
