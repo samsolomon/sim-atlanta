@@ -549,6 +549,10 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // The same for a south row (?stream=eager): from Midtown down to row 1 and back, then a 40 s hold
   // over 5 km north of it, where it unmounts.
   row1visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -4500], [400, 1300]], sampleMs: 100000, travelMs: 60000 },
+  // The east strip's growth pair (?east=1): from a 6.5 km view looking east over Midtown down to
+  // S6 and back, so it mounts, then a 40 s hold with the eye over 5 km from it, where it unmounts.
+  // Looking east keeps R16 out of the figure.
+  eastvisit: { dist: 900, bearing: 90, tilt: 50, path: [[400, -2100], [2500, -2100]], dists: [6500, 900], sampleMs: 100000, travelMs: 60000 },
   // Streaming's moving check (?stream=1): from the board view north of downtown, dolly in and pan south to
   // the street at row 1, and back, so row 1's mount lands in the sample while the camera moves.
   dollystream: { dist: 12000, bearing: 0, tilt: 50, path: [[400, -2300], [400, 1300]], dists: [12000, 150], sampleMs: 40000 },

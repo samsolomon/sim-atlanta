@@ -9,7 +9,10 @@
  *     a changed tread colour cannot pass by measuring nothing;
  *   - fewer mounted areas than the budget names fails.
  *
- *   pnpm lint:roads [--url http://localhost:5173] [--q high,low] [--json out.json] [--write] [--extra "&nobank"]
+ *   pnpm lint:roads [--url http://localhost:5173] [--q high,low] [--json out.json] [--write] [--extra "&nobank"] [--east]
+ *
+ * --east opens City with ?east=1, mounts each east row after the full board (which leaves them
+ * white) and prints their counts. They have no ceilings yet; a missing row fails.
  *
  * Without --url it starts its own Vite dev server (the lint hook is dev-only). --write stores the
  * measured counts as the new budget; lower ceilings only, and say why in the PR. Needs Chrome and
@@ -28,6 +31,8 @@ const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); r
 const tiers = arg('q', 'high,low').split(',');
 const jsonOut = arg('json', null);
 const write = process.argv.includes('--write');
+/** East rows (?east=1) and a camera target on each that loads it. */
+const EAST = process.argv.includes('--east') ? { 'east-s6': [2200, -2100] } : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Coverage floors: these fall only when the lint stops seeing something. */
@@ -76,7 +81,7 @@ try {
   const cdp = connect(browser.wsUrl);
   await cdp.send('Runtime.enable');
   for (const q of tiers) {
-    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board${arg('extra', '')}` });
+    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board${Object.keys(EAST).length ? '&east=1' : ''}${arg('extra', '')}` });
     const start = Date.now();
     for (;;) {
       await sleep(2000);
@@ -87,6 +92,14 @@ try {
       if (state.expected > 0 && state.loaded === state.expected - 1)
         await evaluate(cdp, `[...document.querySelectorAll('#city-info button')].find(b => b.textContent.startsWith('Show full board'))?.click()`).catch(() => undefined);
       if (Date.now() - start > 900_000) throw Error(`${q}: ${state.loaded}/${state.expected} areas loaded`);
+    }
+    for (const [id, [x, z]] of Object.entries(EAST)) {
+      await evaluate(cdp, `window.__setView(0, 40, 900, ${x}, ${z})`);
+      const asked = Date.now();
+      while (!await evaluate(cdp, `window.__cityDev.areas().has('${id}')`)) {
+        if (Date.now() - asked > 300_000) throw Error(`${q}: ${id} did not load`);
+        await sleep(2000);
+      }
     }
     // Settled means two passes agree: a board still building (sliced builds) changes the counts.
     let last = null;
@@ -125,6 +138,14 @@ if (write) {
 }
 
 let failed = false;
+for (const q of tiers) for (const id of Object.keys(EAST)) {
+  const got = measured[q].boards[id];
+  if (!got) { console.error(`${q} ${id}: not measured`); failed = true; continue; }
+  console.log(`${q} ${id}: ${Object.entries(got).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  // Left out of the totals below, which compare today's boards with their budget.
+  delete measured[q].boards[id];
+  measured[q].areas -= 1;
+}
 for (const q of tiers) {
   const b = budget[q], m = measured[q];
   if (!b) { console.error(`${q}: no budget; run with --write`); failed = true; continue; }

@@ -383,5 +383,75 @@
     "target": {
       "heapAfterGcMB": 460
     }
+  },
+  "low-east-stay": {
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: &streamhold=1 keeps it mounted after the visit, to record what it holds.",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&stream=eager&streamhold=1",
+    "motion": "route:eastvisit",
+    "areas": 13,
+    "mounts": [
+      "east-s6"
+    ],
+    "ceiling": {},
+    "target": {
+      "geometryMB": 190,
+      "heapAfterGcMB": 340
+    }
+  },
+  "low-east-visit": {
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: it mounts on the way and unmounts to its white in the final hold.",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&stream=eager",
+    "motion": "route:eastvisit",
+    "areas": 12,
+    "unmounts": [
+      "east-s6"
+    ],
+    "mounts": [
+      "east-s6"
+    ],
+    "ceiling": {},
+    "target": {
+      "geometryMB": 190,
+      "heapAfterGcMB": 340
+    }
+  },
+  "high-east-stay": {
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: &streamhold=1 keeps it mounted after the visit, to record what it holds.",
+    "tier": "high",
+    "viewport": "a16",
+    "query": "&east=1&stream=eager&streamhold=1",
+    "motion": "route:eastvisit",
+    "areas": 13,
+    "mounts": [
+      "east-s6"
+    ],
+    "ceiling": {},
+    "target": {
+      "geometryMB": 300,
+      "heapAfterGcMB": 460
+    }
+  },
+  "high-east-visit": {
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: it mounts on the way and unmounts to its white in the final hold.",
+    "tier": "high",
+    "viewport": "a16",
+    "query": "&east=1&stream=eager",
+    "motion": "route:eastvisit",
+    "areas": 12,
+    "unmounts": [
+      "east-s6"
+    ],
+    "mounts": [
+      "east-s6"
+    ],
+    "ceiling": {},
+    "target": {
+      "geometryMB": 300,
+      "heapAfterGcMB": 460
+    }
   }
 }
