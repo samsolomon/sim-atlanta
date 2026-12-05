@@ -244,7 +244,7 @@ it('adds terraced yards only for detached Ansley houses on the high tier', () =>
           const pos = mesh.geometry.getAttribute('position'), color = mesh.geometry.getAttribute('color');
           for (let i = 0; i < pos.count; i++) {
             if (Math.abs(pos.getX(i)-x)<.001 && Math.abs(pos.getZ(i)-z)<.001 &&
-                Math.abs(color.getX(i)-walk.r)<.001) heights.push(pos.getY(i));
+                Math.abs(color.getX(i)-walk.r)<1/255) heights.push(pos.getY(i));
           }
         });
         expect(heights.length).toBeGreaterThan(0);
