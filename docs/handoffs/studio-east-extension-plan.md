@@ -1,5 +1,8 @@
 # Studio east extension plan handoff (2026-11-27)
 
+**Replaced 2026-12-04** by the east strip plan. The draft this handoff describes, with its extent
+figure and tile shares, is at [the last commit that held it](https://github.com/samsolomon/sim-atlanta/blob/ba050db82f0ec4e228d460f56e651cae5a23c867/docs/east-extension-plan.md).
+
 Owner: the expansion planner on the Mac Studio (worktree `east-extension-plan`, branch
 `samsolomon/east-extension-plan`). Coordinator: the Air City-view Claude. Docs only. PR #733 (open, not for merge until the
 coordinator's go). The coordinator has put the plan in a commentable doc for Sam (2026-11-27).

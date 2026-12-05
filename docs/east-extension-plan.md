@@ -1,7 +1,7 @@
 # East strip plan
 
-For Sam, 2026-12-04. Plan only, no code. It replaces the 2026-11-27 draft (east to x 5400, in git
-history). The strip runs from today's east edge to the BeltLine, so the board can later grow
+For Sam, 2026-12-04. Plan only, no code. It replaces the
+[2026-11-27 draft](https://github.com/samsolomon/sim-atlanta/blob/ba050db82f0ec4e228d460f56e651cae5a23c867/docs/east-extension-plan.md) (east to x 5400). The strip runs from today's east edge to the BeltLine, so the board can later grow
 straight north to Buckhead.
 
 Numbers are tagged **M** (measured, with source) or **E** (estimate). "r30" is the `test:perf`
@@ -101,8 +101,8 @@ and S10 also need the viaduct, CSX and I-20 surveyed first. The per-row checklis
 Centennial shot, which looks south-east, it is likely in frame in the distance; the white PR's
 stills will show it. Pan east and the row you reach dissolves into colour over 1 s. On a phone,
 with one resident row, crossing into the next row sends the one behind back to white first, so for a
-few seconds both are white while the new one builds. The first PR times that on a throttled phone
-profile. With reduced motion the changes happen at once, without the dissolve.
+few seconds both are white while the new one builds. The first PR times one row filling in on a
+throttled phone profile; the white PR's walk times the swap once there are two rows. With reduced motion the changes happen at once, without the dissolve.
 
 **What the white needs to say and do:**
 
@@ -207,10 +207,10 @@ program of headroom, so the strip adds none.
 | Test | Holds |
 |---|---|
 | `low-east-stay` / `low-east-visit` (new) | The row mounts, unmounts, and `frees` its memory. Report-only until 1a, then ceilings **190 geometry and 340 heap** with the row mounted and after |
-| `low-east-walk` (new) | A walk down three rows ends with only the cap resident (`areas` is exact), under both ceilings |
+| `low-east-walk` (new) | A walk down three rows ends with only the allowed row resident, under both ceilings. Needs a new check of the resident row ids: `areas` is only a minimum |
 | `high-east-walk` (new) | The same at 300 and 460 |
 | `residency.test.ts` | The cap, evict-before-build, and the seam hysteresis |
-| A peak figure in the perf summary (new) | Geometry sampled at each mount, so a swap that overlaps shows. Entries report only the end of a route today |
+| A peak figure in the perf summary (new) | Geometry sampled all through each build, not only at mount, so an old row still held while the new one allocates shows. Entries report only the end of a route today |
 
 ## 4. First PR after this plan: row S6 behind `?east=1`
 
