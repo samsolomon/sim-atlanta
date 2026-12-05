@@ -309,7 +309,8 @@ after GC, MB; "off" is without the flag.
 | BofA opening | 149.1 / 298 | 149.4 / 298 | 235.0 / 370 | 235.3 / 371 |
 | 600 m on x 1750, z −2100 | 167.8 / 303 | 177.3 / 316 | 242.3 / 378 | 258.6 / 397 |
 | 600 m over Ponce City Market | not read | 174.7 / 317 | not read | 260.5 / 399 |
-| 900 m (off: x 1750; on: over the Market) | 162.6 / 302 | 169.7 / 312 | 240.5 / 376 | 253.1 / 392 |
+| 900 m on x 1750, z −2100 | 162.6 / 302 | 169.9 / 312 | 240.5 / 376 | 253.5 / 392 |
+| 900 m over Ponce City Market | not read | 169.7 / 312 | not read | 253.1 / 392 |
 
 - **One row costs** about +9.5 MB geometry and +13 MB heap on Low at the 600 m view, against 12
   and 25 estimated in §3. High: +16.3 geometry, +19 heap and +29 texture.

@@ -8,6 +8,7 @@ URL: `/?view=city&east=1&q=<high|low>&t=2026-11-20T<14|22>:00:00-05:00&speed=0.0
 | over | `2500,-2100,0,50,1500` |
 | pcm | `2420,-2070,30,55,500` |
 | seam | `1800,-2100,0,45,600` |
-| white3 (row still white, from the west) | `1300,-2100,90,68,1200` |
+| white-row (row still white, from the west) | `1300,-2100,90,68,1200` |
+| edge-overhang (north of S6, High, 2 PM) | `1790,-2670,90,55,350` |
 
-Openers: `/?view=city&east=1&q=high&open=<bofa|ansley|centennial>` with the same clock.
+Openers: `/?view=city&east=1&q=<high|low>&open=<bofa|ansley|centennial>` with the same clock.
