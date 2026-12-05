@@ -5183,3 +5183,14 @@ views, both tiers, day and night, at most 0.005% of pixels changed visibly (by m
 
 ![Brookwood station before and after](log/packing/brookwood-before-after.jpg)
 
+### 2026-12-05 · Eight megabytes of lawn
+
+Every yard, hedge and flower bed in Midtown and Ansley Park carried its colour as three floating
+point numbers per vertex. Changing two lines in the one function that builds them all frees 8.0 MB
+of geometry and about 8 MB of heap on the High tier, and 1.7 MB on phones, which draw far less
+planting. Dark soil was the worry, since bytes are coarse near black. On phones no pixel in 40
+matched frames moved by more than one step in 255, and High differs from main as much as main
+differs from itself.
+
+![Yards before and after](log/packing/yards-before-after.jpg)
+
