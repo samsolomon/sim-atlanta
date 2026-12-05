@@ -10,4 +10,4 @@ Run them from a folder holding:
 - `layer2.json`: the same service, layer 2 (NPU);
 - `cdp.json`: TIGERweb Places layer 5, envelope −84.36,33.76,−84.33,33.81.
 
-`../tiles.json` is the per-tile neighbourhood share (25 m raster) used in the plan.
+`../extent.svg` is the plan's map of the strip and its rows.

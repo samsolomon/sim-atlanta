@@ -1,284 +1,259 @@
-# East extension plan
+# East strip plan
 
-Draft for Sam, 2026-11-27. This is a plan only, with no City code. It follows your decisions of
-2026-11-27:
-- east first;
-- tiles underneath, neighbourhoods on top;
-- never an empty square;
-- road and rail as a gate.
+For Sam, 2026-12-04. Plan only, no code. It replaces the 2026-11-27 draft (east to x 5400, in git
+history). The strip runs from today's east edge to the BeltLine, so the board can later grow
+straight north to Buckhead.
 
-Numbers are tagged **M** (measured, with source) or **E** (estimate). The parent plan is
-[scaling plan v2](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/scaling-plan-v2/docs/scaling-plan.md),
-still on its branch. "Increment n" refers to its §5.
+Numbers are tagged **M** (measured, with source) or **E** (estimate). "r30" is the `test:perf`
+and high-water run of release 30 (`43d4a916`). The streaming rules are in
+[streaming-plan.md](streaming-plan.md).
 
-## Summary
+## What you're asked to decide
 
-1. **Extent.** Two rectangles east of today's board, plus a thin strip for I-20, add up to
-   **26.4 km²**. The board grows from 21.3 to 47.7 km². The east edge is x 5400
-   (lon −84.3332), which takes in Candler Park and the Edgewood/Candler Park station. Lake
-   Claire would need one more column (+3.2 km²).
-2. **Tiles.** The grid is 800 m tiles on the existing lattice: **47 tiles** (35 full, 12
-   clipped). Today's areas stay as they are and load as units of their own size.
-3. **Memory decides the order.** Low has 1.9 MB left before its reserve (M). Just showing the
-   east as white costs about +4.5 MB (E). So freed near houses and area unload come before any
-   east tile.
-4. **Road and rail first.** Two things must land before any east tile: road kit parts 1–3, and
-   road and crossing checks that run on main. After that, I-20, the MARTA east line and the
-   CSX/BeltLine corridor get a phase of their own behind a flag. You sign off a still sheet
-   before the east opens.
-5. **Six releases.** Each is no worse than live on phones. The total is about 310–490
-   agent-hours (§8).
+1. **A white band beside the board.** East rows draw white until you go to them. At an opening
+   view that is 14.4 km² of white, 1.2–1.5 km east of the opening targets. Recommendation: yes.
+2. **Unwanted white boards may dissolve to white closer than 5 km** to make room for an east row.
+   Without this a visited row never unloads, and a phone runs out of memory (§3). It covers R16 and
+   row 1 too. Recommendation: yes.
+3. **Inman Park/Reynoldstown station** sits on the edge (stop points x 3562–3591). Recommendation:
+   leave it out until the board goes further east, rather than cut it.
+4. **One row at a time on phones at first.** A second needs memory freed from today's board first
+   (§3). Recommendation: accept one, then free detail (increment 1a) to get two.
 
-![Extent map](log/east-extension/extent.png)
+## 1. Extent and rows
 
-*Today's board (blue), A. Eastside (orange), B. Northeast (purple), the I-20 strip, and an
-optional Lake Claire column (dashed). [SVG](log/east-extension/extent.svg).*
+**x 1800 … 3600, z −6500 … 1500: 14.4 km²** (lon −84.372 … −84.353). Today's board plus row 1
+is x −1000 … 1800.
 
-## 1. Extent
+![The strip and its rows](log/east-extension/extent.svg)
 
-Decided 2026-11-28 (Sam): keep it square. Block B runs to x 5400 like A, so the east is one rectangle, x 1800…5400, z −6500…1500, 29.6 km² with the I-20 strip. The Lake Claire column is still open. Order: road kit, bridges, the I-20/Connector junction and a south band below I-20 all come before the east.
+Rows keep today's z edges, so each row meets today's board along x 1800 at edges that already
+exist. This replaces the draft's 800 m tile grid: 14 km² doesn't need the tile manager (#435).
+If the first row measures too heavy, rows split at x 2700.
 
-Scene metres are measured from Five Points (lon −84.3916, lat 33.7539). x points east and z
-points south.
+| Row | z | km² | Meets (west) | Neighbourhoods (City layer, M) | Buildings /km² (Overture, M) | Wave |
+|---|---|---:|---|---|---:|:---:|
+| S1 | −6500 … −5700 | 1.44 | R16 | Morningside, Piedmont Heights | 394 | E |
+| S2 | −5700 … −4900 | 1.44 | Brookwood Station | Morningside, Piedmont Heights | 683 | E |
+| S3 | −4900 … −4100 | 1.44 | Brookwood South | Morningside | 799 | E |
+| S4 | −4100 … −3300 | 1.44 | Midtown upper | Virginia-Highland, Morningside | 1,072 | B |
+| S5 | −3300 … −2500 | 1.44 | Midtown central | Virginia-Highland, Midtown | 1,050 | B |
+| **S6** | −2500 … −1700 | 1.44 | Midtown south | Poncey-Highland, Old Fourth Ward; **Ponce City Market** | 753 | **A** |
+| S7 | −1700 … −1300 | 0.72 | North band | Old Fourth Ward, Poncey-Highland | 637 (S7+S8) | C |
+| S8 | −1300 … −520 | 1.40 | North corner | Old Fourth Ward, Inman Park; Freedom Parkway | " | C |
+| S9 | −520 … 280 | 1.44 | Sweet Auburn | Inman Park; **Krog Street tunnel**, MARTA, CSX | 799 | D |
+| S10 | 280 … 1100 | 1.44 | King, south corner, south band | Reynoldstown, Cabbagetown, Grant Park; I-20 | 1,000 | D |
+| S11 | 1100 … 1500 | 0.72 | Row 1 | Grant Park, Ormewood Park | 700 | F |
 
-| Block | Scene x | Scene z | Lon | Lat | km² | Tiles |
-|---|---|---|---|---|---:|---:|
-| A. Eastside | 1800 … 5400 | −2500 … 1500 | −84.3721 … −84.3332 | 33.7764 … 33.7404 | 14.4 | 25 |
-| B. Northeast | 1800 … 4600 | −6500 … −2500 | −84.3721 … −84.3418 | 33.8124 … 33.7764 | 11.2 | 20 |
-| I-20 strip | −200 … 1800 | 1100 … 1500 | −84.3938 … −84.3721 | 33.7440 … 33.7404 | 0.8 | 2 + part of 1 |
-| **Total** | | | | | **26.4** | **47** |
-| Option: Lake Claire | 5400 … 6200 | −2500 … 1500 | to −84.3245 | | +3.2 | +5 |
+The western boards beside these rows have 220–530 buildings per km² (M), so the strip has about
+twice as many buildings, mostly houses. Footprint cover is similar (14–25% against 13–33%, M).
 
-| Edge | Why there |
-|---|---|
-| East, x 5400 | It holds the Edgewood/Candler Park platforms (x 4694, z −878, from the MARTA GTFS stops) and Candler Park, whose polygon ends at x 5419 |
-| B stops at x 4600 | Above z −2500, the strip from x 4600 to 5400 is 79% unincorporated DeKalb (the Druid Hills and North Druid Hills CDPs), with no City neighbourhoods |
-| South, z 1500 | It holds I-20 and every ramp at Hill Street, Boulevard, Memorial/Glenwood and Moreland. All of them sit at z 760–1235 in OSM |
-| The I-20 strip | I-20 leaves today's board between x 400 and 800. The Connector register lists 8 ramps that run past the south band's z 1100 edge ([connector-interchanges.md](connector-interchanges.md) §E) |
-| North, z −6500 | It matches R16. The Northeast trail leaves today's board through its *north* edge near x 1380, so an east step can't complete it (§9, question 3) |
+**Order (proposed; it depends on road-kit's queue):**
 
-**Neighbourhoods.** These come from the City of Atlanta DCP GIS neighbourhood layer, with km²
-from a 50 m raster ([tools](log/east-extension/tools/)).
-
-| Coverage | Neighbourhoods (km² added; NPU) |
-|---|---|
-| All or nearly all | Morningside/Lenox Park 5.6 of 5.9 (F), Virginia-Highland 2.7 (F), Edgewood 2.1 of 2.2 (O), Candler Park 1.7 (N), Reynoldstown 1.6 (N), Inman Park 1.6 (N), Poncey-Highland 1.0 (N), Cabbagetown 0.5 (N), Atkins Park, Edmund Park |
-| Completed with today's board | Old Fourth Ward 2.0 (M), Midtown 0.6 (E) |
-| Part | Grant Park 1.2 of 4.5 (W), Druid Hills (City part) 0.9 of 1.4 (N), East Atlanta 0.8 of 4.1 (W), Piedmont Heights 0.8 (F; its north tip passes z −6500), Kirkwood 0.6 of 3.9 (O), Ormewood Park 0.4 of 2.0 (W), Summerhill 0.4 (V), Lindridge/Martin Manor 0.2 of 1.8 (F) |
-| Outside the city | Druid Hills CDP 0.8 and North Druid Hills CDP 0.5 (US Census TIGER, DeKalb) |
-| Not reached | Lake Claire starts at x 5413. The option column adds 0.87 of its 1.24 km² |
-| Already on the board | Ansley Park (east edge x 1916) and Sherwood Forest (x 1253) |
-
-## 2. Tile grid
-
-- **Lattice.** Tiles are 800 m on #435's lattice, with `i = (minX + 1000) / 800` and
-  `j = (minZ + 5700) / 800`. A tile is 0.64 km², about one Midtown row's height.
-- **Files.** Each tile has `ground.i16`, `lod.bin` and `context.json`, plus a shared
-  `index.json` (#435's layout). That makes 141 files, under 1% of the host's 20,000-file cap.
-- **Rows line up.** The Midtown rows and R16 are tile rows `j = −1 … 4`, so block B meets them
-  edge to edge.
-- **Columns don't.** Today's board is 3.5 tiles wide. The lattice column x 1400–2200 is cut at
-  x 1800, so its east half becomes 10 clipped tiles (400 × 800 m). Their manifests record the
-  cell and a clip rectangle.
-- **Downtown, King and Sweet Auburn coexist.** They keep their hand-built bounds and load as
-  units. One east tile can meet up to three of them along x 1800. Tile (3,7) meets Sweet
-  Auburn, King and south-corner.
-- **Seams need work.** Today's boards have no east join. `verifySeam` demands identical 5 m
-  samples and assumes one neighbour per edge. So every tile is cut from the same pinned DEM, and
-  the seam code learns to handle several boards along one edge (increment 6).
-- **Per-tile shares.** Each tile's clip rectangles and neighbourhood shares are in
-  [`tiles.json`](log/east-extension/tiles.json).
-
-## 3. Neighbourhood layer
-
-**Sources.**
-- **Names.** City DCP GIS neighbourhoods, already shipped as `data/ga/neighborhoods.json`
-  (323 KB) and read by `places.ts`.
-- **Grouping.** The same service's NPU layer.
-- **Outside the city.** TIGER places, shown as "Druid Hills (DeKalb)".
-- **Gaps.** About 0.2 km² inside the city has no neighbourhood polygon, mostly park edges. It
-  takes the OSM park name, or else the nearest neighbourhood.
-
-**How tiles map.** The pipeline writes each tile's shares into the tile index. A tile belongs to
-every neighbourhood with at least 5% of it, so the mapping is many-to-many. Inverting it gives
-each neighbourhood's tile list.
-
-| Use | Rule |
-|---|---|
-| Corner label | Unchanged: the neighbourhood under the camera target |
-| Search | Unchanged results. Picking an unloaded neighbourhood flies there and raises its priority |
-| Key | Lists the board's neighbourhoods and what white means. Tiles never appear in the interface |
-| Load priority | The neighbourhood under the target loads first, nearest tile first, then its neighbours by distance. A shared tile loads once, for whoever asks first |
-| Reveal | A neighbourhood's tiles dissolve from white together when all are ready, or one at a time after 2 s. People see neighbourhoods arrive, not squares |
-| Seams | A stippled band of about 60 m (world-space dither, no blending) wherever loaded meets white. It adds 0 programs |
-| Work passes | One pass per neighbourhood. Each feature belongs to the polygon holding its centroid, so two passes can share a tile without conflict. Each pass is accepted with [`expansion-checklist.md`](expansion-checklist.md) |
-
-## 4. Prerequisites, in order
-
-| # | Item | Increment | Status, 2026-11-27 |
-|---:|---|---|---|
-| 1 | **Road and crossing tooling on main** | — | `lint:roads` exists only on draft #710 (about 40 min a run). The crossing checker (`check.py`, the 439abf84 limits) lives only on `study/crossing-check-calibration` and `samsolomon/crossing-check-lid`, branches `next-steps.md` lists as deletable. On main there is just its evidence test, `test_gate_sites.py`, which reads JSON. I ran it: 2 tests pass in 0.06 s. I didn't run the lint or the checker |
-| 2 | **Road kit parts 1–3** | — | Part 1 is draft #710, with an open-edge regression (+299 m at Sweet Auburn) still open. Parts 2 and 3 aren't started |
-| 3 | Device A/B | 0 | Draft #709 |
-| 4 | Boot slicing | 1 | In part: #705 (`stage:terrain` 2.3 s median at 6×, M) |
-| 5 | Night windows | 2a | **Done:** #721, High night 629 → 486 calls, ceiling now 535 |
-| 6 | Budget reserves | — | **Done:** #708 |
-| 7 | White placeholder | — | **Done:** #726, with `show`, `appear`, `reveal` and `hide` hooks |
-| 8 | Programs phase A | 2b | Not started. High is at 94/100, 4 inside its reserve |
-| 9 | **Free near houses, pack buildings** | 2c | Not started. `house-lod.ts` hides near groups and never frees them. The east is mostly houses |
-| 10 | Per-view budgets, growth check, boot gate | 2d | Not started |
-| 11 | **Area unload** | 3 | Not started. Five undo paths are missing (scaling plan §3.2) |
-| 12 | **Tiles and ring manager** | 6 | Prototype #435, held, to be rebased |
-| 13 | Neighbourhood index and reveal, stippled seam, one white draw | new | Not started |
-| 14 | Coarse levels L1–L3 | 7 | Not needed for the east (all within 6 km). Needed before Buckhead |
-
-## 5. Budgets
-
-The baseline is `test:perf` on 16110fa6, 2026-11-27: default view, 12 areas, R16 white (M, from
-#726's A/B). About 30 building-skin merges have landed since, and none is re-measured.
-
-| Currency | Low | Low ceiling | High | High ceiling |
-|---|---:|---:|---:|---:|
-| Geometry MB | 163.1 | 190 (165 after reserve) | 274.5 | 300 |
-| Calls | 338 | 435 | 432 day / 480 night | 475 / 535 (night reserve 40) |
-| Programs | 80 | 86 | 94 | 100 (reserve 10) |
-| Triangles | 1.69M | 2.06M | 6.50M | 6.85M |
-| Texture MB | 108.7 | 125 | 772 | 890 |
-
-| Cost | Value |
-|---|---|
-| Full detail, seen from a distance | 7.6–7.9 MB/km² of Low geometry (M, R16). That is a campus and freeway row, not houses |
-| Close street view | Midtown street measured 209.5 MB on Low. Houses add about 60 MB per neighbourhood in view and are never freed (M) |
-| White model | 0.17 MB/km² resident, 8.3k triangles/km² drawn, 13 KiB/km² download (M, #726) |
-| High ground maps | 21.8 MB/km² of texture (M), so High has room for about 5 km² before it also needs unload |
-| Download per tile | Ground 52 KB, plus context 150–250 KB raw (about 60 KB gz), plus `lod.bin` at most 40 KB (E, #435). Bungalow tiles run higher. About 12 MB hosted for all 47 |
-
-**Projected Low geometry (E):**
-
-| View | Resident | Geometry |
+| Wave | Rows | Why here |
 |---|---|---|
-| Default (Five Points) | Today's board, plus 26.4 km² of white | 163.1 + 4.5 = **167.6 MB, inside the reserve**. With 2c (about −18 MB) it's about 150 |
-| BeltLine (target over Ponce City Market, ~1.5 km orbit), with unload | ~18 km² at full detail, the rest white | 13 fixed + 18 × 7.9 + 30 × 0.17 ≈ **160 MB** |
-| The same, if houses and canopy cost 10 MB/km² | | ≈ 198 MB, over the ceiling. The window shrinks to ~15 km² |
+| A | S6 | Ponce City Market and the trail. No freeway, no MARTA. Its western board is always loaded |
+| B | S5, S4 | Houses next to A. The densest rows, so they test the memory figure |
+| C | S7, S8 | Freedom Parkway: road work |
+| D | S9, S10 | MARTA over the CSX yard, the Krog tunnel, I-20 ramps: road and rail gate |
+| E | S3, S2, S1 | The north end, for Buckhead |
+| F | S11 | Small, and least to see |
 
-**What follows (E):**
-- **The window size isn't assumed.** The first east tile's measured MB/km² sets it, and that
-  measurement is a gate in E4.
-- **One white draw.** One draw plus a shadow per white tile would add up to 94 calls. High has
-  43 left by day and 15 above the night reserve. So white tiles batch into one draw, with the
-  index rebuilt on each load or unload.
-- **Triangles.** All-white east adds about 220k triangles on Low (1.91M of 2.06M). Past about
-  6 km, a coarser white is worth having.
-- **Programs.** East tiles, the trail and the seam stipple add 0.
-- **Fetching and building.** A visitor at the BeltLine view fetches about 2–4 MB of east tiles.
-  Every tile mount keeps its longest task at or under 300 ms at 6× (sliced rows today: 185–335 ms,
-  M).
+**Left out by the 3600 edge:** the Moreland I-20 ramps (x 3378–4300 are cut), Freedom Parkway past
+x 3600 (it runs to 3941), Little Five Points, and Edgewood/Candler Park station. Trains still run
+east over white, as the North Line does past R16 today.
 
-## 6. Content per neighbourhood
+**S1 and S11** meet boards that are themselves unloadable (R16, row 1), so loading one needs two
+white-floor boards at once. They open only after the cap in §3 is 2. S2–S10 stand on today's
+always-loaded boards, and a link straight into one asks for that parent first.
 
-Every tile uses the same data:
-- **Ground.** USGS 3DEP lidar at 5 m on the pinned DEM.
-- **Buildings and streets.** OSM ways and land cover, plus Overture footprints and heights, each
-  carrying its truth tier.
-- **Trees.** Atlanta's 2023 tree canopy (UTC) with Meta/WRI heights.
+**Gate for every row** (unchanged from the draft): `pnpm lint:roads` and the crossing check pass,
+and you approve a matched still sheet, day and night, Low and High. S9 and S10 also need the MARTA
+viaduct, CSX and I-20 surveyed first. The checklist is [expansion-checklist.md](expansion-checklist.md).
 
-UTC is a City layer. Whether it covers the 1.3 km² of DeKalb cells is unchecked. If it doesn't,
-those cells use the Meta/WRI heights as their canopy mask.
+## 2. Streaming decisions (D2, D3, the far form)
 
-| Group (NPU) | Landmarks worth doing | Roads and Connector touch points | Rail and MARTA |
-|---|---|---|---|
-| Old Fourth Ward (M) | **Ponce City Market** (x 2413, z −2079); Historic Fourth Ward Park | Freedom Parkway (already on the board to x 1800, continues to x 3941), Ponce de Leon (z ≈ −2160 to −2360), North Ave (z ≈ −1915), Boulevard, Ralph McGill, Highland Ave, Edgewood Ave | **The Eastside Trail** on the old rail corridor |
-| Inman Park, Poncey-Highland, Reynoldstown, Cabbagetown, Candler Park (N) | **Inman Park/Reynoldstown station**; **Krog Street tunnel** (x 2567–2608, z 49–165; generic colour fields, no copied art); Carter Center; Little Five Points | DeKalb Ave (z −960 to 134), North Highland, Moreland (x ≈ 3915), Memorial Dr (z 700–820), Decatur St, I-20 at Boulevard and Memorial/Glenwood | MARTA viaduct over the CSX tracks at Hulsey yard; CSX mains; the trail south to Memorial |
-| Edgewood, Kirkwood (O) | **Edgewood/Candler Park station** | Moreland's I-20 interchange, DeKalb Ave, Memorial Dr | Blue/Green east of Inman Park |
-| Grant Park, Summerhill, East Atlanta, Ormewood (W, V) | — (the Zoo and Oakland Cemetery lie just outside or on the edge) | **I-20** mainline and ramps (Hill, Boulevard, Moreland), the interchange's south legs, Boulevard SE | — |
-| Virginia-Highland, Morningside, Piedmont Heights (F) | The N. Highland and Virginia commercial node; Piedmont Park's east edge | Monroe Dr, Piedmont Ave, Briarcliff Rd, Cheshire Bridge Rd, Ponce | The Eastside Trail's north end; the Northeast trail toward the north edge |
+**What the strip does** with rules City already has:
 
-## 7. Road and rail: the gate
+- East rows are **white-floor** boards, like row 1: white until wanted, and unloaded to white.
+- A row is wanted when the camera target is on it or within 300 m, when a destination, camera
+  link or search result lands in it, or when a followed vehicle is within 600 m.
+- **Show full board leaves the east white**, as it leaves row 1 white today.
+- The white file is one fetch of about 190 KB gz (E: 13 KiB/km², M). It is a static file, so
+  there is no per-visitor server cost.
 
-**Known open defects on today's Connector.** The counts come from the road-kit audit on cf83c531
-(High, all 13 boards, M), in
-[road-kit.md](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/road-kit-1-overlaps/docs/road-kit.md),
-plus [connector-interchanges.md](connector-interchanges.md) and the
-[Connector handoff](handoffs/studio-connector-repairs.md).
-
-| Defect | Size | Fixed by |
+| Question | Recommendation | Why |
 |---|---|---|
-| Elevated edge with no wall (S2) | 47.9 km at 1,297 sites, 83% of elevated edge | Part 2 |
-| Stacked treads (A5) | 5,316 m² at 243 sites | Part 1 |
-| Paint drawn over paint (J3, Freedom Parkway) | 5,238 m² in 58 pairs; #710's WIP takes it to 103 m² | Part 1 |
-| Steps and open deck ends | 3.8 km at ~210 sites, including Ellis Street's 2.2 m step at z −520 | Part 3 |
-| I-20 profile joints | +0.22 m and −0.11 m steps | Part 3 |
-| Washington Street (E1) | Drawn 4.5–7.5 m below its lidar surface | After part 3 ([research](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/connector-e2-joints/docs/washington-street-bridge.md)) |
-| Abrupt lane changes; unbalanced merges | 43; 34 | Part 4 |
-| Decks with no supports (K1) | 214,669 m²; 27 pier meshes city-wide | Part 5 |
-| Ellis side walls; Capitol tunnel nits | Uneven pieces; bank slab shelf and nubs | Parts 1–3 |
-| "Road underneath stops at the carve" (Auburn and Edgewood) | Never reproduced | Needs your exact view |
+| **D2. A closer far switch on Low** | **Not for the strip.** Revisit for the 56 km² Buckhead board | The strip doesn't load by distance, so a switch changes nothing in it. It would only change how today's board looks |
+| **D3. Which areas get detail, which stay white** | The row under the target is full; every other east row is white. Two candidates: nearest the target first. No in-between tier for east rows | Loading by distance can't fit: from the phone's BofA view, 9 of 11 rows are within 5 km and 6 within 2.5 km (M, geometry). Room is for one or two (§3) |
+| **Coloured far form** | **Don't build one now** | A coloured far form exists (`whitefar=off`), and you chose white on 2026-11-28. Boxes for the strip would be resident memory the budget doesn't have. The far-LOD owner owns it |
 
-**East scope:**
+**What you would see.** The strip is white from every opening view until you go there. From the
+Centennial shot, which looks south-east, it is likely in frame in the distance; the first PR's
+stills will show it. Pan east and the row you reach dissolves into colour over 1 s. On a phone,
+while the cap is 1, crossing into the next row sends the one behind back to white first, so for a
+few seconds both are white while the new one builds. The first PR times that on a throttled phone
+profile. With reduced motion the changes happen at once, without the dissolve.
 
-| Piece | What gets built | Survey tasks |
-|---|---|---|
-| I-20 | Mainline from the interchange to Moreland; ramps at Hill (x 1218–1552), Boulevard (1770–2505), Memorial/Glenwood (2738–3124) and Moreland (3378–4300); street bridges and walls from NBI records and lidar | Cut, fill and wall heights |
-| MARTA Blue/Green | King Memorial (x 1472, z 439), Inman Park/Reynoldstown (3591, −395), Edgewood/Candler Park (4694, −878). Both stations are landmark models. Schedule and live data as now, and follow-a-train still works | Elevated over the CSX tracks at Hulsey yard with 9.6–12.6 m clearance (M, [king-memorial-corridor.md](king-memorial-corridor.md)). Grade, embankment or cut further east is unknown |
-| CSX and the BeltLine corridor | CSX mains from OSM and the rail network, with freight kept `illustrative`; the Eastside Trail past Ponce City Market and the Krog Street tunnel | The yard's current use; the trail's bridges and grade |
+**What the white needs to say and do:**
 
-**The bar before the east opens:**
-1. `lint:roads` reads zero on every east tile for parts 1–3, plus parts 4–5 for I-20. Today's 13
-   boards don't regress.
-2. The crossing check passes on every east structure.
-3. You approve a **matched still sheet**: day and night, Low and High, every camera saved. It
-   covers:
-   - I-20 at Boulevard and at Moreland;
-   - the interchange's south legs;
-   - the MARTA viaduct over Hulsey and both stations;
-   - the Krog Street tunnel;
-   - the trail at Ponce City Market;
-   - Freedom Parkway at x 1800;
-   - a follow-train run from King Memorial to Edgewood.
+- **Key** gains one line: "White areas aren't loaded yet. They fill in when you go there."
+  Nothing is labelled on the scene.
+- **A failed row** uses the existing notice and Retry, with a neighbourhood name ("Could not load
+  Virginia-Highland north."). Today the notice prints the internal id, so rows need display names.
+- **Search, a shared link or a followed train** into the east moves the camera at once, over white,
+  and the row fills in. Cards and the `Live` or `Timetable` word don't depend on what is loaded.
+- **Show full board** frames and counts today's board only, as it does with row 1. The east stays
+  white at the right-hand side.
 
-## 8. Phasing
+## 3. Memory budget (Low)
 
-Each release ships only when it is no worse than live on phones (`test:perf` plus a device run).
-East content stays behind `?east=1` until its release opens it.
+**The white strip is not free.** 14.4 km² at 0.17 MB/km² (M) is **+2.4 MB geometry and about
++3 MB heap on every view** (E), plus about 120k triangles (1.41M → 1.53M of 2.06M).
 
-| Release | What ships | Visible | Owner(s) | Agent-h (E) |
-|---|---|---|---|---:|
-| **E0. Gate** (in parallel) | Road tooling on main (6–10); road kit 1 finished (8–12), 2 (12–20), 3 (10–16); Washington Street (6–10). 2c (6–10) and 2d (6–10). 2b (8–12). Increment 0 (2–3, plus device time). Boot slicing (6–10) | Better Connector | Roads, streaming, materials, coordinator, integrator | 70–113 |
-| **E1. Unload** | Increment 3 on today's board: far rows drop to white. A never-empty test; growth check within ±10% | Far rows go white after travel | Streaming | 20–30 |
-| **E2. Tiles** | Ring manager (25–35); legacy units and multi-board seams (8–12); neighbourhood index, priority, reveal and Key (8–12); stippled seam and one white draw (6–10); tile pipeline (15–25) | None without the flag | Streaming, ground | 62–94 |
-| **E3. Road and rail** (behind the flag) | I-20 survey (6–10) and build with the strip (30–45); road kit 4–5 (20–30); I-20 traffic (4–8); MARTA east and two stations (20–30); CSX and trail corridor (12–20). **Your still sheet** | None without the flag | Roads, rail, skins | 92–143 |
-| **E4. Eastside opens** | Block A plus the strip, 15.2 km²: seven neighbourhood passes (25–35); the Eastside Trail as a feature (8–12); Ponce City Market (10–16); Krog Street tunnel (4–6). **Gate:** the first tile's MB/km² | Inman Park to Candler Park | Ground, skins, streaming | 47–69 |
-| **E5. Northeast opens** | Block B, 11.2 km²: five passes (15–25); one landmark pass (8–12) | Virginia-Highland, Morningside | Ground, skins | 23–37 |
-| | | | **Total** | **314–486** |
+| Entry (r30, M) | Geometry now | With the white strip (E) | Limit |
+|---|---:|---:|---|
+| `low` (opening view) | 163.4 | 165.8 | ceiling 190 |
+| `low-board` | 141.5 | 143.9 | ceiling 190, reserve 25 |
+| `low-row1-visit` | 184.9 | 187.3 | ceiling 190 |
+| `low-row1-stay` | **189.9** | **192.3** | target 190, no ceiling |
+| `low` heap after GC | 304 | 307 | ceiling 340 |
 
-- **Deploy.** E2–E5 change pipeline output, so each needs `pnpm data`, a `web/dist` rebuild and
-  a redeploy. E0 and E1 need a rebuild only.
-- **Landmark rules.** Every landmark follows the AGENTS.md photo, dimension and night rules, and
-  adds 0 programs.
+`low-row1-stay` goes over its target. It has no ceiling, but the PR that adds the white must either
+find 2.4 MB or have the coordinator re-base the target. I haven't found the 2.4 MB yet. The opening
+view also passes the streaming driver's 165 MB trigger. Nothing is unloadable there, so nothing
+churns, but visited white boards will then unload as soon as the rules allow.
 
-## 9. Risks and open questions
+**One east row** (1.44 km²): **12 MB geometry and 25 MB heap** (E; likely 9–15 and 12–32). The
+basis is row 1 (4.5 and 8 MB/km², M) and R16 (7.2 and 19, M). Both have fewer buildings per km² than
+most east rows, so treat the low end as unlikely. The first row's measurement replaces this.
 
-**Questions for you:**
-1. **The trail as a feature.** Is the surface and lamps enough for E4? People on the trail would
-   be ambient (`illustrative`, Key only) and cost triangles and calls. I'd hold them until E4's
-   measurements are in.
-2. **How far east.** I recommend x 5400. x 6200 adds 70% of Lake Claire (+3.2 km², 5 tiles).
-   x 7000 adds all of it, but East Lake station (x 7272) would still be outside.
-3. **North and south.** I recommend z −6500 … 1500. Completing the Northeast trail toward
-   Lindbergh is a north step, not an east one.
-4. **The I-20 strip.** It is 0.8 km² under today's south band. Without it, I-20 west of x 1800
-   stays undrawn. Is it in scope?
-5. **Buckhead next?** Lenox is about 3.7 km past the north edge and needs coarse levels
-   (increment 7). I'd do Lindbergh and the Northeast trail first.
-6. **White as the far form.** Making white the far form of loaded areas saves 9 MB on Low. It's
-   worth more once the east exists.
+| At the opening view | Geometry (190) | Heap (340) |
+|---|---:|---:|
+| Today + white (E) | 165.8 | 307 |
+| + 1 row (E) | **177.8** | **332** |
+| + 2 rows (E) | 189.8 | **357, over** |
 
-**Risks:**
-- **Memory.** The east's cost per km² is unmeasured, and it is heavy on houses and canopy.
-  Without 2c and unload, a phone tab can run out of memory and be killed.
-- **Stale baseline.** The baseline predates about 30 merges. Re-measure before E1.
-- **Seams.** A seam shared with several boards (at x 1800) has no precedent in the code.
-- **The road lint.** At 40 min a run it stays off CI. If it isn't brought down, road
-  regressions surface late.
-- **The crossing checker.** It lives only on branches marked deletable. Recover it before
-  cleanup.
+**Close views are tighter.** r30's high-water tour read **193.7 MB and 333 MB heap** at a street
+view near z −3300 with no extra board mounted (M). That is already over 190 geometry, and a row on
+top would read about 208 and 361. No budget entry holds a close view today.
+
+**What unmounts, in order:**
+
+1. R16 and row 1, when unwanted.
+2. Any east row not wanted, least recently targeted first.
+3. Today's 12 areas never unmount. Only increment 1a (free their detail where it isn't seen)
+   gets memory from them.
+
+R16 stays wanted for the rest of a session once Show full board has run. An east row after that
+reads about 376 MB of heap (r30's 351 with R16 held, plus 25, E).
+
+**Why today's rules aren't enough.** An unwanted board dissolves to white in view only past 5 km
+(D5). At the openers, 7–11 of the 11 rows are within 5 km of the eye (M, geometry), so a visited
+row would stay for the rest of the session. And the session trigger reads geometry only, so
+nothing watches heap.
+
+**Proposed rule:**
+
+- **A count cap: one unwanted-or-east white-floor board beyond what is wanted** on Low, so at most
+  1 east row (2 after 1a is measured), and 1 on High.
+- **Evict, then build.** The old board dissolves to white and is freed before the new one builds, so
+  the peak never holds one extra. The dissolve may happen nearer than 5 km (decision 2).
+- **Seam views show one side white** while the cap is 1. The row under the target wins, with
+  hysteresis so a wobble at an edge doesn't swap them.
+- **The camera must be able to stand on white.** Today the orbit target is clamped to mounted
+  areas. With a cap of 1 that would pin a visitor to the loaded row, since the next one can't load
+  while the target is still on this one. The target may move over east white, at the height in the
+  white file's ground.
+
+**The white strip's other costs,** which the white PR must meet:
+
+- **Draw calls.** The white is one mesh per board today. Eleven more meshes add up to 22 calls with
+  shadows. High night on the full board reads 490, against 495 before its reserve (M), so the white
+  rows must draw in one or two batches.
+- **Night ink.** The pass tests 16 white areas at most (`MARK_RECTS`). Today's 13, R16, row 1 and 11
+  rows pass that while the opening holds everything white, so neighbouring white rows share one box.
+
+**The expected peak** with that rule is the "+ 1 row" line at the opening views: about 178 MB and
+332 MB heap. At close views it is over both limits until 1a lands (E). That is the weakest part of
+this plan, and the first PR measures it before any second row is built.
+
+**1a, estimated:** at a 600 m orbit, boards beyond about 2.8 km are past the fog and could drop
+their building detail: about 4.5 MB/km² (E: full 7.7, far 3.2), or 20–40 MB at a close view.
+
+**High** (E): white +2.4 MB. A row costs about 31 MB of ground texture (21.8 MB/km², M) and
+25–45 MB of geometry (no clean per-board figure on High). Opening: 253 → 255 of 300 geometry,
+389 of 460 heap, 772 of 890 texture (M). One row fits at most, and only if it measures at the low
+end. Close views are already near the limit (287 MB at the same tour point, M). High has one
+program of headroom, so the strip adds none.
+
+**The tests that guard it:**
+
+| Test | Holds |
+|---|---|
+| `low-east-stay` / `low-east-visit` (new) | The row mounts, unmounts, and `frees` its memory; ceilings **190 geometry and 340 heap** on the visit |
+| `low-east-walk` (new) | A walk down three rows ends with only the cap resident (`areas` is exact), under both ceilings |
+| `high-east-walk` (new) | The same at 300 and 460 |
+| `residency.test.ts` | The cap, evict-before-build, and the seam hysteresis |
+| A peak figure in the perf summary (new) | Geometry sampled at each mount, so a swap that overlaps shows. Entries report only the end of a route today |
+
+## 4. First PR after this plan: row S6 behind `?east=1`
+
+Its job is to replace the estimates in §3 with measurements.
+
+- **Data:** a pinned pack for S6 as row 1 has (OSM extract, Overture heights), ground baked against
+  Midtown south's edge, and its white file.
+- **City:** S6 in the section tables as a white-floor board; the western board's edge at x 1800
+  built as a join only under `?east=1` (the way the south band does at z 1100); the 300 m load rule.
+- **Not in it:** the cap, the other rows' white, landmark work, new materials or programs. With one
+  row, today's camera clamp works as it does at row 1.
+- **Also:** `core/carry.ts` `CITY_AREA` stops at x 1800, so a 2D view east of it can't carry into
+  City until the row widens it.
+- **Done when:** with the flag off, today's board is unchanged (no new fetch, same ground); the row
+  mounts, unmounts and leaves no trace (the Node test row 1 has); `low-east-stay` and
+  `low-east-visit` report geometry and heap on Low and High, plus the close view over Ponce City
+  Market; road lint passes on the row; stills from the three openers and the row, day and night.
+- **Needs:** road-kit's say on S6's decks and carve, which it owns.
+- **Open to check in it:** where east trees come from (row 1's pack has none), and what the x 1800
+  seam costs (the snapshot kept for unloading is 1–2 MB, E).
+- **Deploy:** `pnpm data`, `data:bake`, rebuild `web/dist`, redeploy.
+
+Then, in order: the white strip with the cap; wave A opens; 1a; wave B.
+
+Landmarks (Ponce City Market first) follow the AGENTS.md photo, dimension and night rules, as
+their own PRs, and add no programs.
+
+## Risks
+
+- **A row is heavier than 25 MB of heap.** Rows split at x 2700, or phones keep the east white
+  at close views. The first PR tells us.
+- **The seam to today's board.** The south band gained a join on its south edge for row 1. A
+  join added on an east edge is untried. Several boards along one edge already work (downtown's
+  east side).
+- **Chains.** A seam between two east rows only matters while the cap is 2.
+- **Camera over white** is new behaviour: height, picking and follow over an unloaded row all need
+  checking in the white PR.
+- **1a is the riskiest increment** (rebuilding building layers in place;
+  [streaming-plan.md](streaming-plan.md) §10), and the second row waits on it.
+
+## How these numbers were made
+
+- Memory: r30's `test:perf` log and high-water tour
+  (`~/Developer/releases/sim-atlanta-release-43d4a916-evidence/` on the Studio).
+- Buildings: Overture `2026-11-18.0` building centroids and footprints per row.
+- Distances: eye to row box for the three opening shots (`city/opening-shots.ts`) at 1.6:1 and
+  A16 portrait, with the eye at the shot's tilt and distance and the ground at y 0.
+- Neighbourhoods: `data/ga/neighborhoods.json` on a 50 m raster
+  ([tool](log/east-extension/tools/nb.py)).
+
+## Reviews
+
+**Architect review, 2026-12-04.** Added: the camera clamp over white (a cap of 1 would otherwise
+trap the camera), S1 and S11 waiting for a cap of 2, the cap covering R16 and row 1, R16 held after
+Show full board, draw calls and the 16-box ink limit for the white, and `CITY_AREA`. Not folded in:
+splitting rows at x 2700 now, since the first row's measurement should decide it.
+
+**Product design review, 2026-12-04.** Added: what a phone shows while swapping rows (the earlier
+text said the old row stayed, which a cap of 1 makes untrue), the Key line, display names for
+failed rows, search and link behaviour, and what Show full board frames. Not folded in: a loading
+indicator on the white row. Row 1 has none, and the first PR's timing says whether one is needed.
