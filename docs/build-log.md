@@ -5194,3 +5194,13 @@ differs from itself. Requires a web rebuild only.
 
 ![Planted beds before and after](log/packing/planting-before-after.jpg)
 
+### 2026-12-05 · The lawn under the lawn
+
+Packing the yards' colours left their ground cover, the draped patches of turf, meadow and mulch,
+still holding a float normal and a float "which cover is this" number for every vertex. As bytes
+they free 7.0 MB of geometry and 7 MB of heap on High, and 0.8 MB on phones. The mown stripes on
+formal lawns are chosen by that number, so they were the thing to check; they are unchanged.
+Requires a web rebuild only.
+
+![Lawns before and after](log/packing/cover-before-after.jpg)
+

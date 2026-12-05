@@ -17,6 +17,10 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
   geometry and heap freed at the openers, the 900 m view and the street view. Find the 9 large
   unnamed meshes first. No merge without the go.
 - 1a and D1 only if heap is still over 340 after packing; D1 goes back to Sam.
+- **Packing PR 3 (`samsolomon/pack-nonroad`): ground-cover normals and cover indices.** High −7.0 MB
+  geometry, −7 MB heap; Low −0.8 MB. No road-kit files; web rebuild only.
+- #838 (yard colours) merged as `78ae43ed`.
+- **Later, if cheap** (coordinator, `msg_c165f65720a7`): record when near houses arrive in perf results.
 - **Packing PR 2 (`samsolomon/pack-landscape`): yard and planting-bed colours** (`landscapeMesh`).
   High −8.0 MB geometry, about −8 MB heap; Low −1.7 MB, −1 to −2 MB heap. No road-kit files, no
   rebake; the release needs a web rebuild. Evidence `~/Developer/streaming-evidence/pack-landscape/`.
