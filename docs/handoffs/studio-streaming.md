@@ -17,6 +17,10 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
   geometry and heap freed at the openers, the 900 m view and the street view. Find the 9 large
   unnamed meshes first. No merge without the go.
 - 1a and D1 only if heap is still over 340 after packing; D1 goes back to Sam.
+- **Packing PR 1 (`samsolomon/pack-brookwood`): Brookwood structures, lamps and lit platform.**
+  −2.7 MB geometry, −2 to −3 MB heap at all five views on both tiers; no road-kit files. Deploy
+  needs `data:bake` and a rebuild (`city/brookwood.ts` is a bake-hash root). Scripts: scratchpad
+  `pack/`; evidence `~/Developer/streaming-evidence/pack-brookwood/`.
 - **Scripts:** the session's scratchpad `free/` (`potential.mjs`, `layers.mjs`, `run*.sh`);
   results in `~/Developer/streaming-evidence/1a/`.
 - **White PR, when it comes:** try to find 2.3 MB; ask before relying on a re-base of

@@ -5170,3 +5170,16 @@ Drawing the strip only as white costs about 2.3 MB, and one coloured row about 1
 heap. At a street view that doesn't fit, so no row opens on phones until memory is freed from
 today's board. The strip also has about twice as many
 buildings per km² as the boards beside it: houses.
+
+### 2026-12-05 · The biggest unnamed mesh was a train station
+
+Phones have no room for the next strip of the board until something on today's board gets smaller,
+so we went looking for geometry still stored the wasteful way: colour and normals as twelve-byte
+floats where three bytes each will do. Nine large meshes had no names. Eight were the ground itself.
+The ninth was Brookwood, a small depot and its tracks at the far north end: 157,000 vertices, every
+tie a separate box. Storing its bytes properly frees 2.7 MB of geometry and about 3 MB of heap at
+every view we measured, which by itself covers the 2.3 MB the white strip needs. On the High tier,
+the comparison with main shows the same pixel differences as main against itself.
+
+![Brookwood station before and after](log/packing/brookwood-before-after.jpg)
+
