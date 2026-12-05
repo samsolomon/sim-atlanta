@@ -4,18 +4,19 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
-## Now (2026-12-04): east strip plan with Sam
+## Now (2026-12-05): waiting on how to free memory
 
-- **Branch:** `samsolomon/east-strip-plan`. The plan is `docs/east-extension-plan.md`: x 1800–3500,
-  11 rows, white-floor, one resident east row on phones, none open there until 1a. No code until Sam has read it.
-- **Edge views measured** (2026-12-04, main `a003e134`): in the plan §3; results in
-  `~/Developer/streaming-evidence/east-plan/`. They don't change a conclusion.
-- **Next after Sam's go:** row S6 behind `?east=1` (plan §4).
-- **Merged:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833 (`f3a880fc`),
-  whose release needs `data:bake` and a rebuild.
-- **Still owed elsewhere:** the coordinator's A16 checks of #828 and #829. If house detail arrives
-  too late there, tiles build in visiting order, not nearest first (`city/house-lod.ts`).
-- **This worktree:** the ground was rebaked on 2026-12-04.
+- **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:
+  1a, then row S6 behind `?east=1`. No merge without the coordinator's go.
+- **Blocked:** 1a measured at 1.6–7.5 MB at the failing views (plan §3). Asked the coordinator
+  (`msg_b801437dd040`) to choose: store today's float normals and colours as bytes first (up to
+  about 40 MB, E; decks and rails are road-kit's), or 1a as planned. Nothing is built yet.
+- **Scripts:** the session's scratchpad `free/` (`potential.mjs`, `layers.mjs`, `run*.sh`).
+- **White PR, when it comes:** try to find 2.3 MB; ask before relying on a re-base of
+  `low-row1-stay` to 193.
+- **Merged earlier:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833
+  (`f3a880fc`), whose release needs `data:bake` and a rebuild.
+- **Still owed elsewhere:** the coordinator's A16 checks of #828 and #829.
 
 Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it
 off (`south.bin.gz`, the z 1100 join and the south rows' loading all follow that).
