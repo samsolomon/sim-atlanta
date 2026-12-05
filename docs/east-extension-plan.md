@@ -225,11 +225,14 @@ Its job is to replace the estimates in §3 with measurements.
 - **Not in it:** the cap, the other rows' white, landmark work, new materials or programs. With one
   row, today's camera clamp works as it does at row 1.
 - **Also:** `core/carry.ts` `CITY_AREA` stops at x 1800, so a 2D view east of it can't carry into
-  City until the row widens it.
+  City until the row widens it, under the flag, to the built row's own footprint, not the whole
+  strip.
 - **Done when:** with the flag off, today's board is unchanged (no new fetch, same ground); the row
   mounts, unmounts and leaves no trace (the Node test row 1 has); `low-east-stay` and
   `low-east-visit` report geometry and heap on Low and High, plus the close view over Ponce City
-  Market; road lint passes on the row; stills from the three openers and the row, day and night.
+  Market; road lint opens S6 under the flag, lists it in its results and passes (today it opens the
+  full board, which leaves white-floor rows out, so a clean run could miss it); stills from the
+  three openers and the row, day and night.
 - **Needs:** road-kit's say on S6's decks and carve, which it owns.
 - **Open to check in it:** where east trees come from (row 1's pack has none), and what the x 1800
   seam costs (the snapshot kept for unloading is 1–2 MB, E).
