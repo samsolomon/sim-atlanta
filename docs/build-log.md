@@ -5178,8 +5178,8 @@ so we went looking for geometry still stored the wasteful way: colour and normal
 floats where three bytes each will do. Nine large meshes had no names. Eight were the ground itself.
 The ninth was Brookwood, a small depot and its tracks at the far north end: 157,000 vertices, every
 tie a separate box. Storing its bytes properly frees 2.7 MB of geometry and about 3 MB of heap at
-every view we measured, which by itself covers the 2.3 MB the white strip needs. On the High tier,
-the comparison with main shows the same pixel differences as main against itself.
+every view we measured, which by itself covers the 2.3 MB the white strip needs. Across 40 matched
+views, both tiers, day and night, at most 0.005% of pixels changed visibly (by more than 32 of 255).
 
 ![Brookwood station before and after](log/packing/brookwood-before-after.jpg)
 
