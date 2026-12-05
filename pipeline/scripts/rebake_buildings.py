@@ -1,7 +1,7 @@
 """Re-extract the building lists of every OSM board in the rectangle from its archived map.
 
 Only `buildings` is rewritten; terrain, roads, ground cover and sources are left as
-committed. A south row's height attribution and `inputs.json` are refreshed with them. Run after changing `king_memorial_context.extract_context`:
+committed. A south or east row's height attribution and `inputs.json` are refreshed with them. Run after changing `king_memorial_context.extract_context`:
 
     .venv/bin/python pipeline/scripts/rebake_buildings.py [--check]
 
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from king_memorial_context import extract_context
-from square_board import SOUTH_ROWS, heights_note, record, row_buildings
+from square_board import ROW_PARENTS, heights_note, record, row_buildings, source_path
 from vignette import MIDTOWN_ROWS, ROOT
 
 PROTO = Path(ROOT) / "pipeline/prototypes"
@@ -21,9 +21,9 @@ SQUARE = PROTO / "square-board"
 
 
 def boards():
-    for name in ["north-band", "north-corner", "south-band", "south-corner", *MIDTOWN_ROWS, *SOUTH_ROWS]:
+    for name in ["north-band", "north-corner", "south-band", "south-corner", *MIDTOWN_ROWS, *ROW_PARENTS]:
         station = dict(station_building="osm:way:265350477", named_deck=38978515) if name == "brookwood-station" else {}
-        yield name, SQUARE / name / "context.json", SQUARE / "source" / f"{name}.json.gz", station
+        yield name, SQUARE / name / "context.json", source_path(name), station
     yield "sweet-auburn", PROTO / "sweet-auburn/context.json", PROTO / "sweet-auburn/source/osm-map.json.gz", {}
     yield "king-memorial", PROTO / "king-memorial/context.json", PROTO / "expanded-canopy/source/king-map.json.gz", dict(king=True)
 
@@ -35,14 +35,14 @@ def rebake(check=False):
         context = json.loads(text)
         raw = gzip.decompress(source.read_bytes())
         context["buildings"], _, _ = extract_context(raw, context["bounds"], **kwargs)
-        if name in SOUTH_ROWS:
+        if name in ROW_PARENTS:
             context["buildings"], heights = row_buildings(name, context["buildings"])
             context["source"]["heights"] = heights_note(heights)
         out = json.dumps(context, separators=(",", ":")) + "\n"
         stale = out != text
         if stale and not check:
             path.write_text(out)
-        if name in SOUTH_ROWS:
+        if name in ROW_PARENTS:
             # The row's acceptance record holds the context's hash and height counts.
             inputs = path.with_name("inputs.json")
             if stale and check:

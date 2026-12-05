@@ -23,6 +23,8 @@ export const placeholderFile = 'scene/placeholder/board.bin.gz';
 /** The south rows' white masses and decks, fetched only where City loads those rows (streaming, so not
  * under ?stream=0). */
 export const southPlaceholderFile = 'scene/placeholder/south.bin.gz';
+/** The east rows' white, fetched only under ?east=1. */
+export const eastPlaceholderFile = 'scene/placeholder/east.bin.gz';
 
 export interface PlaceholderArea {
   id: string;

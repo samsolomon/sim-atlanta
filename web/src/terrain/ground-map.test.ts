@@ -4,7 +4,7 @@ import { PAL } from '../vignette/world';
 import { pathConcrete, pathWidth, westsideName } from './westside-path';
 import { groundMap, groundMapSize } from './ground-map';
 // Loaded at collection: importing the sections module takes about a second.
-import { bounds, isSouthRow } from '../square-board/sections';
+import { bounds, isWhiteRow } from '../square-board/sections';
 import type { TerrainCity } from './transport-data';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -42,8 +42,8 @@ it('paints lot markings inside their polygon and crossing ways only once over gr
 
 it('keeps the rectangle ground maps within each tier budget on the GPU', () => {
   // RGBA8 with a full mip chain, every board of the rectangle mounted (the phone default).
-  // South rows stay white on the full board (they mount only when wanted, ?stream=1), so they are not part of it.
-  const mb = (quality: 'low' | 'high') => Object.entries(bounds).filter(([id]) => !isSouthRow(id))
+  // South and east rows stay white on the full board (they mount only when wanted), so they are not part of it.
+  const mb = (quality: 'low' | 'high') => Object.entries(bounds).filter(([id]) => !isWhiteRow(id))
     .reduce((sum, [, b]) => { const { width, height } = groundMapSize(b, quality); return sum + width * height * 4 * 4 / 3; }, 0) / 2 ** 20;
   // Low: about 1.4 m texels (was 1 m and 101.7 MB; 50.8 MB before r16). High is pinned until its own budget:
   // 406.4 MB before r16, 454.2 MB with it (one more 2.8 km x 0.8 km board, same texel density, 2026-11-25).

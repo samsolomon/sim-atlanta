@@ -298,6 +298,31 @@ Its job is to replace the estimates in §3 with measurements.
   seam costs (the snapshot kept for unloading is 1–2 MB, E).
 - **Deploy:** `pnpm data`, `data:bake`, rebuild `web/dist`, redeploy.
 
+### What PR 1 measured (2026-12-05)
+
+S6 behind `?east=1`, Low and High, A16 viewport (384×692), fresh loads, 14:00. Geometry / heap
+after GC, MB; "off" is without the flag.
+
+| View | Low off | Low on | High off | High on |
+|---|---:|---:|---:|---:|
+| Centennial opening | 163.8 / 298 | 164.1 / 299 | 235.0 / 370 | 235.3 / 371 |
+| BofA opening | 149.1 / 298 | 149.4 / 298 | 235.0 / 370 | 235.3 / 371 |
+| 600 m on x 1750, z −2100 | 167.8 / 303 | 177.3 / 316 | 242.3 / 378 | 258.6 / 397 |
+| 600 m over Ponce City Market | not read | 174.7 / 317 | not read | 260.5 / 399 |
+| 900 m on x 1750, z −2100 | 162.6 / 302 | 169.9 / 312 | 240.5 / 376 | 253.5 / 392 |
+| 900 m over Ponce City Market | not read | 169.7 / 312 | not read | 253.1 / 392 |
+
+- **One row costs** about +9.5 MB geometry and +13 MB heap on Low at the 600 m view, against 12
+  and 25 estimated in §3. High: +16.3 geometry, +19 heap and +29 texture.
+- **S6's white** is 22 KB gzipped (891 masses) and +0.3 MB geometry. The other ten rows aren't
+  built, so the strip's +2.3 MB is still an estimate.
+- **Build work** for S6: 69–91 ms on Low, 111–146 ms on High, unthrottled; 592 ms at 6× CPU. The
+  6× `eastvisit` run had no long task in its sample (163 ms during load).
+- **Not read:** the travelled views in §3 (900 m after a visit at z −4500, and the street view
+  near z −3300). These are all fresh loads, so they don't settle the Low question for 1a.
+- **Trees:** the same canopy bake as row 1 (`expanded_canopy.py --east-row`) with the western
+  row's crowns along the seam: 1,775 crowns, 732 on Low. Crown centres and sizes are inferred.
+
 Then, in order: the white strip with the cap; 1a; wave A opens; wave B. Waves can be built behind
 the flag before 1a, but none opens on phones.
 
