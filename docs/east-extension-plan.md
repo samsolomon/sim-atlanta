@@ -154,7 +154,22 @@ E):
 The street figure is a floor: it leaves out the new row's own near houses. No budget entry holds a
 close view today.
 
-**So the budgets stay, and rows wait for 1a.** No east row opens on phones until increment 1a has
+**At the strip's edge, loaded fresh** (main `a003e134`, 2026-12-04; 600 m orbit on x 1750, north
+up, 50° tilt, 14:00; phone readings at the A16 viewport; geometry / heap after GC, MB). The
+"with one row" column adds the white and one row to the Low reading (E):
+
+| View | Low (M) | Low with one row (E) | High (M) |
+|---|---:|---:|---:|
+| Beside S6, Ponce City Market (z −2100) | 173.0 / 308 | 187 / 336 | 260.1 / 395 |
+| Beside S4, Virginia-Highland (z −3700) | 179.1 / 313 | **193 / 341** | 266.6 / 402 |
+| Beside S9, Inman Park (z −100) | 160.0 / 306 | 174 / 334 | 256.3 / 391 |
+| Centennial opening, same viewports | 169.1 / 303 | 183 / 331 | 253.0 / 388 |
+
+A visitor who arrives straight at S6 or S9 would fit, S6 by only 3 MB and 4 MB. S4 doesn't, and
+neither do the views after travel above. These readings have only today's houses, not the row's.
+
+**So the budgets stay, and rows wait for 1a.** The margins that do exist are smaller than the
+uncertainty in a row's size (9–15 MB, 12–32 MB). No east row opens on phones until increment 1a has
 landed and a measured close view with the row mounted reads under 190 MB geometry and 340 MB heap.
 Raising a ceiling instead would be your call, and I don't recommend it.
 
@@ -261,7 +276,9 @@ their own PRs, and add no programs.
 ## How these numbers were made
 
 - Memory: r30's `test:perf` log and high-water tour
-  (`~/Developer/releases/sim-atlanta-release-43d4a916-evidence/` on the Studio).
+  (`~/Developer/releases/sim-atlanta-release-43d4a916-evidence/` on the Studio). The edge views are
+  `scripts/perf-run.mjs` runs under the perf lock
+  (`~/Developer/streaming-evidence/east-plan/`).
 - Buildings: Overture `2026-11-18.0` building centroids and footprints per row.
 - Distances: eye to row box for the three opening shots (`city/opening-shots.ts`) at 1.6:1 and
   A16 portrait, with the eye at the shot's tilt and distance and the ground at y 0.

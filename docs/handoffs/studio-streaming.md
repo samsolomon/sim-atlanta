@@ -8,9 +8,8 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
 
 - **Branch:** `samsolomon/east-strip-plan`. The plan is `docs/east-extension-plan.md`: x 1800–3500,
   11 rows, white-floor, one resident east row on phones, none open there until 1a. No code until Sam has read it.
-- **Owed to the plan:** today's memory at close views along x 1800 (Low and High), to run under the
-  perf lock after the release 31 window. Script: the session's scratchpad `east/base.sh`; results to
-  `~/Developer/streaming-evidence/east-plan/`.
+- **Edge views measured** (2026-12-04, main `a003e134`): in the plan §3; results in
+  `~/Developer/streaming-evidence/east-plan/`. They don't change a conclusion.
 - **Next after Sam's go:** row S6 behind `?east=1` (plan §4).
 - **Merged:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833 (`f3a880fc`),
   whose release needs `data:bake` and a rebuild.
