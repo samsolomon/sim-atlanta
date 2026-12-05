@@ -5216,3 +5216,16 @@ matcher is in a baked folder) and a web rebuild.
 
 ![Track before and after](log/packing/rails-before-after.jpg)
 
+### 2026-12-05 · The first block east, and what it weighs
+
+Everything we know about growing City east of Midtown was estimates, so one row got built to find
+out: Old Fourth Ward and Poncey-Highland, with Ponce City Market and the BeltLine's Eastside Trail,
+behind `?east=1`. It is 890 buildings, 1,082 road and path runs and 1,775 tree crowns on 1.36 km².
+The plan guessed a row would cost phones 12 MB of geometry and 25 MB of heap; it measured about 9.5
+and 13 at a 600 m view. That still leaves little room (177 of 190 MB, 316 of 340), and those are
+fresh loads, not a view reached after travelling. As a white study model the row is 22 KB. The
+surprise was a tree bake that crashed: this row sits entirely east of one of the two height tiles
+the other rows straddle. Ponce City Market is still the generic building kit, and the ground paint and
+one road step visibly where the new row meets the old one. Both are next.
+
+![The first east row, day and night](log/east-s6/row-day-night.jpg)
