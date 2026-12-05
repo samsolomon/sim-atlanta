@@ -5160,12 +5160,13 @@ arena's lamps were boxed again on top of its walls, flickering as thin white lin
 ![Night before and after](log/ui/row1-night/night-before-after.jpg)
 
 
-## 2026-12-04: planning the east strip
+### 2026-12-04 · Little room to the east
 
-The next piece of the board is a strip east of today's edge, x 1800 to 3600 and 8 km long:
-14.4 km² from Morningside to Grant Park, with Ponce City Market and the Krog Street tunnel
+The next piece of the board is a strip east of today's edge, x 1800 to 3500 and 8 km long:
+13.6 km² from Morningside to Grant Park, with Ponce City Market and the Krog Street tunnel
 ([map](log/east-extension/extent.svg)). The surprise is how little room is left. A phone's
 opening view reads 163.4 MB of geometry against a 190 MB ceiling and 304 MB of heap against 340.
-Drawing the strip only as white costs about 2.4 MB, and one coloured row about 12 MB and 25 MB of
-heap, so the plan starts with one row resident at a time. The strip also has about twice as many
+Drawing the strip only as white costs about 2.3 MB, and one coloured row about 12 MB and 25 MB of
+heap. At a street view that doesn't fit, so no row opens on phones until memory is freed from
+today's board. The strip also has about twice as many
 buildings per km² as the boards beside it: houses.

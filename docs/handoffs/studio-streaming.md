@@ -6,8 +6,8 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
 
 ## Now (2026-12-04): east strip plan with Sam
 
-- **Branch:** `samsolomon/east-strip-plan`. The plan is `docs/east-extension-plan.md`: x 1800–3600,
-  11 rows, white-floor, a cap of one resident east row on phones. No code until Sam has read it.
+- **Branch:** `samsolomon/east-strip-plan`. The plan is `docs/east-extension-plan.md`: x 1800–3500,
+  11 rows, white-floor, one resident east row on phones, none open there until 1a. No code until Sam has read it.
 - **Owed to the plan:** today's memory at close views along x 1800 (Low and High), to run under the
   perf lock after the release 31 window. Script: the session's scratchpad `east/base.sh`; results to
   `~/Developer/streaming-evidence/east-plan/`.
