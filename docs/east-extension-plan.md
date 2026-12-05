@@ -15,7 +15,11 @@ behind `?east=1`. The white PR tries to find the 2.3 MB `low-row1-stay` needs; i
 landed, the coordinator may re-base that target to 193 for that PR only, when asked.
 
 **1a was then measured and does not clear the gate** (§3, "What memory could be freed"). How to
-free the memory is an open question.
+free the memory was then decided by the coordinator (2026-12-05): **store today's geometry
+smaller first** ("packing"), which fits the rule you accepted, no phone rows until memory is freed
+from today's board, with budgets unchanged. It covers every layer, decks and embedded rails
+included, with same values only and no visible change. 1a and D1 are built only if heap is still
+over 340 MB after packing, and D1 comes back to you first because people would see it.
 
 ## What was decided
 

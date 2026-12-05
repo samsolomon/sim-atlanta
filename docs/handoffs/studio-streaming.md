@@ -4,14 +4,21 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
-## Now (2026-12-05): waiting on how to free memory
+## Now (2026-12-05): packing today's geometry
 
 - **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:
   1a, then row S6 behind `?east=1`. No merge without the coordinator's go.
-- **Blocked:** 1a measured at 1.6–7.5 MB at the failing views (plan §3). Asked the coordinator
-  (`msg_b801437dd040`) to choose: store today's float normals and colours as bytes first (up to
-  about 40 MB, E; decks and rails are road-kit's), or 1a as planned. Nothing is built yet.
-- **Scripts:** the session's scratchpad `free/` (`potential.mjs`, `layers.mjs`, `run*.sh`).
+- **Now: packing** (coordinator, `msg_8b1d181b6a25`, 2026-12-05), instead of 1a first. One layer
+  family per PR: non-road, then rails and track, then decks (road-kit files named in each PR,
+  same values only; no road-kit agent is active). Each PR: pixel diffs against main on the release
+  openers plus the I-20 and Gulch views, day and night, under 0.1% changed or explained; every
+  reader of each packed array grepped (`getX`, `.array`, raycasts, ground sampling, lint and audit
+  scripts); full strict suite 5 of 5 under the lock including `ground-steps`, plus `test:perf`;
+  geometry and heap freed at the openers, the 900 m view and the street view. Find the 9 large
+  unnamed meshes first. No merge without the go.
+- 1a and D1 only if heap is still over 340 after packing; D1 goes back to Sam.
+- **Scripts:** the session's scratchpad `free/` (`potential.mjs`, `layers.mjs`, `run*.sh`);
+  results in `~/Developer/streaming-evidence/1a/`.
 - **White PR, when it comes:** try to find 2.3 MB; ask before relying on a re-base of
   `low-row1-stay` to 193.
 - **Merged earlier:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833
