@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { P2 } from '../vignette/geom';
+import { setByteFaceNormals, type P2 } from '../vignette/geom';
 import { drapeRingSteps, g0, type Ground, type Quality } from './primitives';
 import { runSync } from '../core/slice';
 import { cutOut, drapeTriangle, type DrapeGround } from '../terrain/drape';
@@ -52,8 +52,9 @@ export class GroundCover {
   mesh(o: { quality?: Quality } = {}) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    geometry.setAttribute('aCover', new THREE.Float32BufferAttribute(this.kind, 1));
-    geometry.computeVertexNormals();
+    // Cover indices are small whole numbers, so a byte each; the shader still reads floats.
+    geometry.setAttribute('aCover', new THREE.BufferAttribute(Int8Array.from(this.kind), 1));
+    setByteFaceNormals(geometry);
     // Pulled toward the camera in depth, so a 2 cm drape never z-fights the terrain at distance.
     const material = new THREE.MeshLambertMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     material.onBeforeCompile = shader => {

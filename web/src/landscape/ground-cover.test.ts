@@ -16,6 +16,10 @@ it('drapes every cover on the ground, exactly inside its ring, in one draw', () 
   expect(built.draws).toBe(1);
   expect(low.triangles).toBeLessThan(high.triangles / 2);
   const p = built.mesh.geometry.getAttribute('position'), kind = built.mesh.geometry.getAttribute('aCover');
+  // Cover indices and normals ship as bytes.
+  expect(kind.array).toBeInstanceOf(Int8Array);
+  const normal = built.mesh.geometry.getAttribute('normal');
+  expect([normal.array.constructor, normal.normalized, normal.count]).toEqual([Int8Array, true, p.count]);
   for (let i = 0; i < p.count; i++) {
     // Each vertex sits 2 cm above the slope: none floats over the lower lawn.
     expect(p.getY(i) - bank(p.getX(i), p.getZ(i))).toBeCloseTo(.02, 4);

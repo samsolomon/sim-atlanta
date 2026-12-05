@@ -45,6 +45,13 @@ export function compactAttributes(g: THREE.BufferGeometry) {
   return g;
 }
 
+/** Face normals for an unindexed geometry with float positions, as bytes in one pass (float under
+ * `?perf&pack=off`). */
+export function setByteFaceNormals(g: THREE.BufferGeometry) {
+  if (packOff) g.computeVertexNormals();
+  else g.setAttribute('normal', byteFaceNormals(g.getAttribute('position').array as Float32Array));
+}
+
 /** computeVertexNormals() then compactNormals() for unindexed triangles, in one pass. The froundings
  * repeat the float attribute's, so the bytes are the same. */
 function byteFaceNormals(p: Float32Array) {
@@ -253,7 +260,7 @@ export class Builder {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    if (byteNormals && !packOff) g.setAttribute('normal', byteFaceNormals(g.getAttribute('position').array as Float32Array));
+    if (byteNormals) setByteFaceNormals(g);
     else g.computeVertexNormals();
     if (!releaseOff) this.release();
     return g;
