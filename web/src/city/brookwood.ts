@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { POOL, type PoolSink } from './headlight-pools';
 import { makeProjector } from '../core/scene-data';
 import type { TrainState } from '../model/types';
-import { Builder, Line, segDist, type P2 } from '../vignette/geom';
+import { Builder, Line, compactAttributes, segDist, type P2 } from '../vignette/geom';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import {
   consistLength,
@@ -594,17 +594,19 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
   const group = new THREE.Group(),
     cars = new THREE.Group();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const structure = new THREE.Mesh(b.geometry(), material);
+  // Byte colours and normals: the builders' float arrays were the largest unpacked scenery mesh.
+  const packed = (builder: Builder) => compactAttributes(builder.geometry({ byteNormals: true }));
+  const structure = new THREE.Mesh(packed(b), material);
   structure.receiveShadow = structure.castShadow = true;
   const lightMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#fff1c8' });
-  const lights = new THREE.Mesh(lamps.geometry(), lightMaterial);
+  const lights = new THREE.Mesh(packed(lamps), lightMaterial);
   const facades = [
     facade(depot[1], depot[2], 3, 'P E A C H T R E E     S O U T H E R N   R Y     S T A T I O N', 273 - sceneZero),
     facade(depot[0], depot[1], 1, 'P E A C H T R E E', 273 - sceneZero),
     facade(depot[2], depot[3], 1, '', 273 - sceneZero),
   ];
   const litSlab = new THREE.Mesh(
-    litPlatform.geometry(),
+    packed(litPlatform),
     new THREE.MeshLambertMaterial({
       vertexColors: true,
       side: THREE.DoubleSide,

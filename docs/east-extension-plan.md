@@ -8,7 +8,20 @@ Numbers are tagged **M** (measured, with source) or **E** (estimate). "r30" is t
 and high-water run of release 30 (`43d4a916`). The streaming rules are in
 [streaming-plan.md](streaming-plan.md).
 
-## What you're asked to decide
+## Decisions (Sam, 2026-12-05)
+
+All five recommendations below were accepted as written. The agreed order is 1a first, then row S6
+behind `?east=1`. The white PR tries to find the 2.3 MB `low-row1-stay` needs; if 1a hasn't
+landed, the coordinator may re-base that target to 193 for that PR only, when asked.
+
+**1a was then measured and does not clear the gate** (§3, "What memory could be freed"). How to
+free the memory was then decided by the coordinator (2026-12-05): **store today's geometry
+smaller first** ("packing"), which fits the rule you accepted, no phone rows until memory is freed
+from today's board, with budgets unchanged. It covers every layer, decks and embedded rails
+included, with same values only and no visible change. 1a and D1 are built only if heap is still
+over 340 MB after packing, and D1 comes back to you first because people would see it.
+
+## What was decided
 
 1. **A white band beside the board.** East rows draw white until you go to them. At an opening
    view that is 13.6 km² of white, 1.2–1.5 km east of the opening targets. Recommendation: yes.
@@ -208,8 +221,40 @@ nothing watches heap.
 **The expected peak** with that rule at the opening views is the "+ 1 row" line: about 178 MB and
 332 MB heap.
 
-**1a, estimated:** at a 600 m orbit, boards beyond about 2.8 km are past the fog and could drop
-their building detail: about 4.5 MB/km² (E: full 7.7, far 3.2), or 20–40 MB at a close view.
+### What memory could be freed
+
+An earlier version of this section estimated that 1a would free 20–40 MB at a close view. That was
+wrong. Measured on 2026-12-05 (main `a8cc95ae`, Low, A16 viewport, fresh loads, 600 m orbit on
+x 1750 unless said), the building layers of today's areas by what a rule lets go:
+
+| View | 1a as designed: past 1.5 × the fog | Also everything out of frame (D1) | Short by, with one row (E): geometry / heap |
+|---|---:|---:|---:|
+| Beside S4 | 1.6 MB | 31 MB | 3 / 1 |
+| Beside S6 | 4.2 MB | 28 MB | fits |
+| Beside S9 | 21 MB (29 with landmark cells) | 30 MB | fits |
+| 900 m after a visit (z −4500) | 1.6 MB | not measured | 9 / 15 |
+| Street view (z −3300) | 7.5 MB | 20 MB | 18 / 21, at least |
+| Opening views | 0 | not measured | fit |
+
+The shortfalls are the earlier tables' readings (r30 for the last two travelled views). The out of
+frame figures test each area's box against the view's frustum offline (E). D1 would also turn
+buildings white behind the camera and rebuild them on every rotation, and Sam allowed it only under
+budget pressure after the blink check has measured it. The heap that demotion frees can't be read
+until it is built.
+
+**Storing today's geometry smaller** needs no rule or look change and no rebuilding:
+
+- **Heap moves with geometry bytes.** With `?perf&pack=off`, which stores building normals and
+  colours as floats, `low` reads +15.2 MB geometry and +15 MB heap (M), and `low-board` +15.3 and
+  +15.
+- **About 54 MB of normals and colours are still floats** at the Centennial opening (M). As bytes
+  they would take a quarter of that: **up to about 40 MB** of geometry and heap (E, upper bound:
+  some may have to stay float).
+- **Where they are** (normals + colours, M): decks and embedded rails 17.8 MB (road-kit's); 9 large
+  meshes not yet identified 10 MB; streetcar, North Line, freight and MARTA track about 9 MB; yards,
+  joins, landmarks and the rest.
+- **The care it needs** is #826's: byte arrays read through `getX` slow down, readers of those
+  arrays must be checked, and a pixel A/B must show no change.
 
 **High** (E): white +2.3 MB. A row costs about 31 MB of ground texture (21.8 MB/km², M) and
 25–45 MB of geometry (no clean per-board figure on High). Opening: 253 → 255 of 300 geometry,
@@ -270,8 +315,8 @@ their own PRs, and add no programs.
 - **Camera over white** is new behaviour: height, picking and follow over an unloaded row all need
   checking in the white PR.
 - **1a is the riskiest increment** (rebuilding building layers in place;
-  [streaming-plan.md](streaming-plan.md) §10), and every east row waits on it. Its saving is an
-  estimate.
+  [streaming-plan.md](streaming-plan.md) §10), and as designed it frees too little at the views
+  that fail (§3).
 
 ## How these numbers were made
 
@@ -279,6 +324,8 @@ their own PRs, and add no programs.
   (`~/Developer/releases/sim-atlanta-release-43d4a916-evidence/` on the Studio). The edge views are
   `scripts/perf-run.mjs` runs under the perf lock
   (`~/Developer/streaming-evidence/east-plan/`).
+- The 2026-12-05 figures: `~/Developer/streaming-evidence/1a/` (dev server for the per-area and
+  per-layer bytes, `perf-budget.mjs` for `pack=off`), under the perf lock.
 - Buildings: Overture `2026-11-18.0` building centroids and footprints per row.
 - Distances: eye to row box for the three opening shots (`city/opening-shots.ts`) at 1.6:1 and
   A16 portrait, with the eye at the shot's tilt and distance and the ground at y 0.

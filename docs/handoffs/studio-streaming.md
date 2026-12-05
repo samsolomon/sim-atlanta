@@ -4,18 +4,30 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
-## Now (2026-12-04): east strip plan with Sam
+## Now (2026-12-05): packing today's geometry
 
-- **Branch:** `samsolomon/east-strip-plan`. The plan is `docs/east-extension-plan.md`: x 1800–3500,
-  11 rows, white-floor, one resident east row on phones, none open there until 1a. No code until Sam has read it.
-- **Edge views measured** (2026-12-04, main `a003e134`): in the plan §3; results in
-  `~/Developer/streaming-evidence/east-plan/`. They don't change a conclusion.
-- **Next after Sam's go:** row S6 behind `?east=1` (plan §4).
-- **Merged:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833 (`f3a880fc`),
-  whose release needs `data:bake` and a rebuild.
-- **Still owed elsewhere:** the coordinator's A16 checks of #828 and #829. If house detail arrives
-  too late there, tiles build in visiting order, not nearest first (`city/house-lod.ts`).
-- **This worktree:** the ground was rebaked on 2026-12-04.
+- **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:
+  1a, then row S6 behind `?east=1`. No merge without the coordinator's go.
+- **Now: packing** (coordinator, `msg_8b1d181b6a25`, 2026-12-05), instead of 1a first. One layer
+  family per PR: non-road, then rails and track, then decks (road-kit files named in each PR,
+  same values only; no road-kit agent is active). Each PR: pixel diffs against main on the release
+  openers plus the I-20 and Gulch views, day and night, under 0.1% changed or explained; every
+  reader of each packed array grepped (`getX`, `.array`, raycasts, ground sampling, lint and audit
+  scripts); full strict suite 5 of 5 under the lock including `ground-steps`, plus `test:perf`;
+  geometry and heap freed at the openers, the 900 m view and the street view. Find the 9 large
+  unnamed meshes first. No merge without the go.
+- 1a and D1 only if heap is still over 340 after packing; D1 goes back to Sam.
+- **Packing PR 1 (`samsolomon/pack-brookwood`): Brookwood structures, lamps and lit platform.**
+  −2.7 MB geometry, −2 to −3 MB heap at all five views on both tiers; no road-kit files. Deploy
+  needs `data:bake` and a rebuild (`city/brookwood.ts` is a bake-hash root). Scripts: scratchpad
+  `pack/`; evidence `~/Developer/streaming-evidence/pack-brookwood/`.
+- **Scripts:** the session's scratchpad `free/` (`potential.mjs`, `layers.mjs`, `run*.sh`);
+  results in `~/Developer/streaming-evidence/1a/`.
+- **White PR, when it comes:** try to find 2.3 MB; ask before relying on a re-base of
+  `low-row1-stay` to 193.
+- **Merged earlier:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833
+  (`f3a880fc`), whose release needs `data:bake` and a rebuild.
+- **Still owed elsewhere:** the coordinator's A16 checks of #828 and #829.
 
 Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it
 off (`south.bin.gz`, the z 1100 join and the south rows' loading all follow that).
