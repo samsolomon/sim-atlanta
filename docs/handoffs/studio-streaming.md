@@ -4,24 +4,17 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
-## Now (2026-12-04): standing by
+## Now (2026-12-04): east strip plan with Sam
 
-The release 29 follow-up list is done and nothing of streaming's is in flight.
-
-- **Merged for release 30:** #821 (build-work gate measure), #823 (I-20 seam streaks), #826
-  (landscape normals as bytes), #828 (near-house builds sliced, `fbbc97f2`), #829 (their finishing
-  steps, `e0e85927`). All need only a `web/dist` rebuild.
-- **Next:** the coordinator's r30 gate, then their A16 checks of #828 and #829: how late house
-  detail arrives, and the longest task on the way back (`docs/next-steps.md` 3b and 3c).
-- **Still owed:** `low-row1-stay` geometry with #822 and #825 on top (189.6 MB before them,
-  target 190, no ceiling). Read it from the r30 gate's `test:perf`, or run
-  `PERF_ONLY=low-row1-stay node scripts/perf-budget.mjs` under the lock when it is free.
-- **Ground-step regression from #826 (r30's listed exception):** fixed on
-  `samsolomon/streaming-yard-step` for r31. It was not a flake. `terrain/surface.ts` changed, so
-  that release needs `data:bake` and a rebuild. Evidence:
-  `~/Developer/streaming-evidence/ground-steps-r31/`.
-- **If A16 detail arrives too late:** tiles build in visiting order, not nearest first; that is
-  the first thing to change (`city/house-lod.ts`).
+- **Branch:** `samsolomon/east-strip-plan`. The plan is `docs/east-extension-plan.md`: x 1800–3500,
+  11 rows, white-floor, one resident east row on phones, none open there until 1a. No code until Sam has read it.
+- **Edge views measured** (2026-12-04, main `a003e134`): in the plan §3; results in
+  `~/Developer/streaming-evidence/east-plan/`. They don't change a conclusion.
+- **Next after Sam's go:** row S6 behind `?east=1` (plan §4).
+- **Merged:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833 (`f3a880fc`),
+  whose release needs `data:bake` and a rebuild.
+- **Still owed elsewhere:** the coordinator's A16 checks of #828 and #829. If house detail arrives
+  too late there, tiles build in visiting order, not nearest first (`city/house-lod.ts`).
 - **This worktree:** the ground was rebaked on 2026-12-04.
 
 Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it

@@ -1,7 +1,7 @@
 # South band plan
 
 2026-11-29, updated the same day with Sam's decisions. **Preparation only: no City code, scene
-geometry or board wiring.** It follows the order of 2026-11-28 ([east plan](east-extension-plan.md)
+geometry or board wiring.** It follows the order of 2026-11-28 ([east plan](https://github.com/samsolomon/sim-atlanta/blob/ba050db82f0ec4e228d460f56e651cae5a23c867/docs/east-extension-plan.md)
 §1): road kit, bridges, the I-20/Connector junction and a south band below I-20 all come before the
 east.
 
@@ -604,7 +604,7 @@ lower.
 **These figures predate 2c (#752, #753) and #756**; the row 1 section has the newer ones. Latest
 figures at the survey came from [`perf.md`](perf.md)'s frozen opener table (`2695332f`), the
 [release 23 integrator handoff](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/integrator-handoff-r23/docs/handoffs/integrator-merge-batches.md)
-and the [east plan](east-extension-plan.md) §5. Commits differ, so re-measure on the build's base.
+and the [2026-11-27 east plan](https://github.com/samsolomon/sim-atlanta/blob/ba050db82f0ec4e228d460f56e651cae5a23c867/docs/east-extension-plan.md) §5. Commits differ, so re-measure on the build's base.
 Mesh counts are before frustum culling, so call figures are upper bounds for the visible pass.
 
 #### What must be streamed or LOD'd
