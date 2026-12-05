@@ -122,6 +122,17 @@ try {
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(measured, null, 1));
 
+// East rows are judged apart, before --write, so they never enter the budget.
+let missing = false;
+for (const q of tiers) for (const id of Object.keys(EAST)) {
+  const got = measured[q].boards[id];
+  if (!got) { console.error(`${q} ${id}: not measured`); missing = true; continue; }
+  console.log(`${q} ${id}: ${Object.entries(got).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  // Left out of the totals below, which compare today's boards with their budget.
+  delete measured[q].boards[id];
+  measured[q].areas -= 1;
+}
+
 const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
 if (write) {
   for (const q of tiers) {
@@ -137,15 +148,7 @@ if (write) {
   console.log(`wrote ${budgetPath}`);
 }
 
-let failed = false;
-for (const q of tiers) for (const id of Object.keys(EAST)) {
-  const got = measured[q].boards[id];
-  if (!got) { console.error(`${q} ${id}: not measured`); failed = true; continue; }
-  console.log(`${q} ${id}: ${Object.entries(got).map(([k, v]) => `${k} ${v}`).join(', ')}`);
-  // Left out of the totals below, which compare today's boards with their budget.
-  delete measured[q].boards[id];
-  measured[q].areas -= 1;
-}
+let failed = missing;
 for (const q of tiers) {
   const b = budget[q], m = measured[q];
   if (!b) { console.error(`${q}: no budget; run with --write`); failed = true; continue; }

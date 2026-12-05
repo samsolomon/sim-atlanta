@@ -38,6 +38,8 @@ async function visit(east: boolean, x: number, z: number) {
 it('is on only with ?east=1 and streaming', () => {
   const on = (q: string) => eastRowsOn(new URLSearchParams(q));
   expect([on(''), on('east=0'), on('east=1'), on('east=1&stream=0'), on('east=1&stream=eager')]).toEqual([false, false, true, false, true]);
+  // The rows stand on Midtown rows, so a board without them never offers the east (the Map asks this too).
+  expect([on('east=1&board=midtown'), on('east=1&board=square'), on('east=1&board=downtown')]).toEqual([true, false, false]);
 });
 
 it('asks for nothing east without the flag, from any view', async () => {

@@ -421,7 +421,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const streaming = streamMode(query);
   const streamSouth = streaming !== 'off';
   // The east strip (?east=1): its rows stand on Midtown rows, so only the Midtown board loads them.
-  const streamEast = midtown && eastRowsOn(query);
+  const streamEast = eastRowsOn(query);
   const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth, streamEast);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.

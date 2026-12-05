@@ -406,7 +406,7 @@
     "viewport": "a16",
     "query": "&east=1&stream=eager",
     "motion": "route:eastvisit",
-    "areas": 12,
+    "areas": 13,
     "unmounts": [
       "east-s6"
     ],
@@ -441,7 +441,7 @@
     "viewport": "a16",
     "query": "&east=1&stream=eager",
     "motion": "route:eastvisit",
-    "areas": 12,
+    "areas": 13,
     "unmounts": [
       "east-s6"
     ],

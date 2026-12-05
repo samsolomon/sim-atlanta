@@ -11,5 +11,7 @@ export function streamMode(query: URLSearchParams): StreamMode {
 }
 
 /** Whether City loads the east strip's rows (`?east=1`, docs/east-extension-plan.md). They are
- * white-floor rows, so they need streaming. */
-export const eastRowsOn = (query: URLSearchParams) => query.get('east') === '1' && streamMode(query) !== 'off';
+ * white-floor rows, so they need streaming, and they stand on Midtown rows, so they need a board
+ * that has them (the default, or ?board=midtown). */
+export const eastRowsOn = (query: URLSearchParams) => query.get('east') === '1' && streamMode(query) !== 'off' &&
+  (query.get('board') ?? 'midtown') === 'midtown';
