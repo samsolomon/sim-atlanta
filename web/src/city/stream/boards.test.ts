@@ -8,13 +8,16 @@ const touch = (a: { minX: number; maxX: number; minZ: number; maxZ: number }, b:
   (a.minZ === b.maxZ || a.maxZ === b.minZ) && a.minX < b.maxX && b.minX < a.maxX;
 
 describe('board manifest (from sections)', () => {
-  it('lists the 14 boards, downtown pinned, R16 and the south rows white-floor', () => {
-    expect(boards).toHaveLength(14);
+  it('lists the 15 boards, downtown pinned, R16 and the south and east rows white-floor', () => {
+    expect(boards).toHaveLength(15);
     expect(byId.get('downtown')).toMatchObject({ pinned: true, placeholder: null, floor: 'far' });
     expect(byId.get('r16')).toMatchObject({ floor: 'white', parent: 'brookwood-station', section: 'r16' });
     expect(byId.get('north-corner')!.section).toBe('north');
     // Row 1 loads alone, stands on the south band, and unloads to its baked white.
     expect(byId.get('summerhill-north')).toMatchObject({ floor: 'white', parent: 'south-band', section: 'summerhill-north', placeholder: 'scene/placeholder/south.bin.gz' });
+    // S6 does the same beside Midtown south, which lists it last (its other joins keep their indices).
+    expect(byId.get('east-s6')).toMatchObject({ floor: 'white', parent: 'midtown-south', section: 'east-s6', placeholder: 'scene/placeholder/east.bin.gz' });
+    expect(byId.get('midtown-south')!.neighbors.at(-1)).toBe('east-s6');
   });
   it('has symmetric neighbours that share an edge, and no overlaps', () => {
     for (const b of boards) for (const n of b.neighbors) {

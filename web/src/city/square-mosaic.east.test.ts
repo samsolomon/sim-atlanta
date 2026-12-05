@@ -1,0 +1,78 @@
+/**
+ * The east strip's loading rules in SquareMosaic (?east=1). addSection is a stand-in that mounts at
+ * once, so no data or geometry is involved.
+ */
+import { expect, it, vi } from 'vitest';
+import { CITY_EAST_AREAS, inCityArea } from '../core/carry';
+import { bounds, eastRows, neighbors, type Area, type Board, type Section } from '../square-board/sections';
+import { SquareMosaic } from './square-mosaic';
+import { eastRowsOn } from './stream/mode';
+
+const asked: Section[] = [];
+vi.mock('../square-board/sections', async importOriginal => {
+  const actual = await importOriginal<typeof import('../square-board/sections')>();
+  return {
+    ...actual,
+    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { turn?: () => Promise<unknown> }) => {
+      await options?.turn?.();
+      asked.push(section);
+      const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
+      return new Map(ids.map(id => {
+        const area = { bounds: actual.bounds[id], dispose() { } } as unknown as Area;
+        mounted.set(id, area);
+        return [id, area];
+      }));
+    },
+  };
+});
+
+async function visit(east: boolean, x: number, z: number) {
+  asked.length = 0;
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, east);
+  mosaic.remember(x, z);
+  mosaic.approach(x, z, 'low', new AbortController().signal, () => { }, () => { });
+  for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 0));
+  return mosaic;
+}
+
+it('is on only with ?east=1 and streaming', () => {
+  const on = (q: string) => eastRowsOn(new URLSearchParams(q));
+  expect([on(''), on('east=0'), on('east=1'), on('east=1&stream=0'), on('east=1&stream=eager')]).toEqual([false, false, true, false, true]);
+});
+
+it('asks for nothing east without the flag, from any view', async () => {
+  for (const [x, z] of [[1790, -2100], [2500, -2100]]) {
+    const mosaic = await visit(false, x, z);
+    expect(asked).not.toContain('east-s6');
+    expect(mosaic.loads('east-s6')).toBe(false);
+    expect(mosaic.reaches('east-s6', x, z)).toBe(false);
+    expect(mosaic.bounds.maxX).toBe(1800);
+  }
+});
+
+it('loads the row after its parent, from within 300 m or from a destination deep inside it', async () => {
+  for (const [x, z] of [[1550, -2100], [3200, -2100]]) {
+    const mosaic = await visit(true, x, z);
+    expect(asked).toContain('east-s6');
+    expect(asked.indexOf('midtown-south')).toBeGreaterThan(-1);
+    expect(asked.indexOf('midtown-south')).toBeLessThan(asked.indexOf('east-s6'));
+    // Only as far north as its parent.
+    expect(asked).not.toContain('midtown-central');
+    // The full-board count leaves the white-floor row out, as it leaves row 1 out.
+    expect(mosaic.countedAreas).toBe(mosaic.areas.size - 1);
+  }
+  await visit(true, 1450, -2100);
+  expect(asked).not.toContain('east-s6');
+});
+
+it('covers the row itself, not the corners of its bounding rectangle', async () => {
+  const mosaic = await visit(true, 2500, -2100);
+  expect(mosaic.bounds.maxX).toBe(3500);
+  expect([mosaic.covers(2500, -2100), mosaic.covers(2500, -900), mosaic.covers(1500, -900)]).toEqual([true, false, true]);
+});
+
+it('carries a 2D view into City only over the built row, and only under the flag', () => {
+  expect(CITY_EAST_AREAS).toEqual(eastRows.map(id => bounds[id]));
+  expect([inCityArea(2500, -2100, false), inCityArea(2500, -2100, true), inCityArea(2500, -900, true)]).toEqual([false, true, false]);
+  expect(neighbors['midtown-south'].at(-1)).toBe('east-s6');
+});

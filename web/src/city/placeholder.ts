@@ -16,12 +16,12 @@
  * At night the ink pass draws lines cream inside the areas still white (vignette/ink.ts uMark).
  */
 import * as THREE from 'three';
-import { decodePlaceholder, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
+import { decodePlaceholder, eastPlaceholderFile, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
 import type { FarBox } from './far-board';
 
-export { placeholderFile, southPlaceholderFile };
+export { eastPlaceholderFile, placeholderFile, southPlaceholderFile };
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
 export { MARK_RECTS } from '../vignette/ink';
 /** Night: City's night blue (bgNight, tableNight), a little lifted (Sam, 2026-11-27). */

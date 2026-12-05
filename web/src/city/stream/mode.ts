@@ -9,3 +9,7 @@ export function streamMode(query: URLSearchParams): StreamMode {
   const v = query.get('stream');
   return v === '0' ? 'off' : v === 'eager' ? 'eager' : 'on';
 }
+
+/** Whether City loads the east strip's rows (`?east=1`, docs/east-extension-plan.md). They are
+ * white-floor rows, so they need streaming. */
+export const eastRowsOn = (query: URLSearchParams) => query.get('east') === '1' && streamMode(query) !== 'off';

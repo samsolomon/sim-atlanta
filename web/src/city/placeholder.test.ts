@@ -177,13 +177,13 @@ describe('placeholder look', () => {
 describe('staged placeholder', async () => {
   const { existsSync, readFileSync } = await import('node:fs');
   const { gunzipSync } = await import('node:zlib');
-  const { bounds, isSouthRow } = await import('../square-board/sections');
+  const { bounds, isWhiteRow } = await import('../square-board/sections');
   const file = new URL('../../public/data/scene/placeholder/board.bin.gz', import.meta.url);
   it.skipIf(!existsSync(file))('covers every area City loads after boot, at its bounds', () => {
     const areas = decodePlaceholder(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
     const ids = areas.map(a => a.area.id).sort();
-    // South rows (?stream=1) are in south.bin.gz, so the default board's file is what it was.
-    expect(ids).toEqual(Object.keys(bounds).filter(id => id !== 'downtown' && !isSouthRow(id)).sort());
+    // South and east rows are in south.bin.gz and east.bin.gz, so the default board's file is what it was.
+    expect(ids).toEqual(Object.keys(bounds).filter(id => id !== 'downtown' && !isWhiteRow(id)).sort());
     for (const a of areas) {
       expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
       // Masses stand on the board: every ring vertex inside its area's bounds, give or take a metre.
@@ -345,5 +345,28 @@ describe('placeholder as the far form', () => {
     expect(p.canFar('downtown')).toBe(true);
     p.far('downtown', true);
     expect(mesh.visible).toBe(true);
+  });
+});
+
+// The east rows' own file, fetched under ?east=1.
+describe('staged east placeholder', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const { gunzipSync } = await import('node:zlib');
+  const { bounds, eastRows } = await import('../square-board/sections');
+  const file = new URL('../../public/data/scene/placeholder/east.bin.gz', import.meta.url);
+  it.skipIf(!existsSync(file))('covers each east row with masses inside its bounds', () => {
+    const areas = decodePlaceholder(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
+    expect(areas.map(a => a.area.id)).toEqual([...eastRows]);
+    for (const a of areas) {
+      expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
+      expect(a.area.buildings).toBeGreaterThan(500);
+      for (let i = 0; i < a.xz.length; i += 2) {
+        const x = a.area.ox + a.xz[i] / 10, z = a.area.oz + a.xz[i + 1] / 10;
+        expect(x).toBeGreaterThan(a.area.bounds.minX - 60);
+        expect(x).toBeLessThan(a.area.bounds.maxX + 60);
+        expect(z).toBeGreaterThan(a.area.bounds.minZ - 60);
+        expect(z).toBeLessThan(a.area.bounds.maxZ + 60);
+      }
+    }
   });
 });

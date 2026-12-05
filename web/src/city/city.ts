@@ -200,7 +200,7 @@ import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, la
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
-import { streamMode } from './stream/mode';
+import { eastRowsOn, streamMode } from './stream/mode';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
@@ -420,7 +420,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // summerhill-north) when wanted, white-floor.
   const streaming = streamMode(query);
   const streamSouth = streaming !== 'off';
-  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth);
+  // The east strip (?east=1): its rows stand on Midtown rows, so only the Midtown board loads them.
+  const streamEast = midtown && eastRowsOn(query);
+  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth, streamEast);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
@@ -431,6 +433,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // never waited for with it; without it a row just stays mounted.
   const southPlaceholder = mosaic && streamSouth
     ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
+    : Promise.resolve(null);
+  const eastPlaceholder = mosaic && streamEast
+    ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.eastPlaceholderFile)).catch(() => null)
     : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
@@ -1576,7 +1581,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         controls.update();
         if (atl && brookwoodStudy) setView(65, 66, 165, target.x, target.z);
       }
-    }, direction => areaResult(direction, `Could not load the ${direction} section.`),
+    }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : `the ${direction} section`}.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
   // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
@@ -3000,7 +3005,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
     placeholderSettled();
-    void southPlaceholder.then(rows => {
+    for (const file of [southPlaceholder, eastPlaceholder]) void file.then(rows => {
       if (!rows || options.signal?.aborted || cityDisposed) return;
       for (const d of rows) {
         const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
@@ -3138,10 +3143,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachMosaic(controls.target.x, controls.target.z);
     },
     onBoard(x, z, eventually = false) {
-      if (eventually && mosaic) {
-        const r = mosaic.bounds;
-        return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
-      }
+      if (eventually && mosaic) return mosaic.covers(x, z);
       const p = pointOnBoard(x, z);
       return Math.hypot(p.x - x, p.z - z) < 1;
     },

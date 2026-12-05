@@ -32,6 +32,8 @@ VIGNETTES = {
     # Row 1 of the south band (docs/south-band-plan.md). Staged data only: City doesn't load it yet.
     "summerhill-north": {"x": (-1000., 1800.), "z": (1100., 1500.)},
     "sweet-auburn": {"x": (1000.0, 1800.0), "z": (-520.0, 280.0)},
+    # East strip row S6 (docs/east-extension-plan.md), beside Midtown south. City loads it under ?east=1.
+    "east-s6": {"x": (1800., 3500.), "z": (-2500., -1700.)},
 }
 
 with open(os.path.join(ROOT, "pipeline/prototypes/square-board/midtown-rows.json")) as f:

@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { ShapeUtils, Vector2, type Object3D } from 'three';
 import { brookwoodGrid } from './brookwood';
 import { boxesFromObject, orientedRect, tapLandmarks, type FarBox } from './far-board';
-import { addSection, bounds, joins, midtownRows, neighbors, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, joins, midtownRows, neighbors, eastRows, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
 import { seamGate, whiteDecks, type WhiteDeck } from './placeholder-deck-bake';
 import { midtownBaseNavd88M } from './square-mosaic';
 import { GroundGrid } from '../terrain/grid';
@@ -288,7 +288,22 @@ export async function bakePlaceholder() {
     }
     const southFile = gzipSync(encodePlaceholder(south), { level: 9 });
     lines.push(`south: ${south.length} rows, ${(southFile.length / 1024).toFixed(0)} KiB gz`);
-    return { file, areas, southFile, south, report: lines.join('\n') };
+    // The east rows, after both files, for the same reason.
+    const east: PlaceholderAreaData[] = [];
+    for (const id of eastRows) {
+      await addSection(id, mounted, quality, signal, { eastRows: true });
+      const row = mounted.get(id) as TrafficArea, runs = row.connectorBoard.city.terrainTransport!.roads;
+      // There is no seam gate across x yet: a row with a bridge run ending on that seam gets no decks.
+      const x = bounds[id].minX;
+      const meeting = runs.filter(r => r.kind === 'bridge' && [r.pts[0], r.pts.at(-1)!].some(p => Math.abs(p[0] - x) < 0.5));
+      const decks = meeting.length ? [] : whiteDecks(runs, row.deckAt!, row.terrainAt);
+      const data = encode(id, row, decks);
+      east.push(data);
+      lines.push(`${id}: ${meeting.length} bridge runs end at x ${x}; ${data.area.decks ?? 0} decks, ${data.area.deckVerts ?? 0} points`);
+    }
+    const eastFile = gzipSync(encodePlaceholder(east), { level: 9 });
+    lines.push(`east: ${east.length} rows, ${eastFile.length} bytes gz`);
+    return { file, areas, southFile, south, eastFile, east, report: lines.join('\n') };
   } finally {
     tapLandmarks(null);
     for (const a of mounted.values()) a.dispose();
