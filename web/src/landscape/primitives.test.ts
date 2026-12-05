@@ -46,6 +46,8 @@ it('beds drape on the ground and change colour with the season', () => {
   // Season colours live in the planting mesh, which fills most of the bed.
   const plantingColours = (b: Builder) => {
     const built = landscapeMesh(b), child = built.mesh.getObjectByName('planting') as Mesh;
+    // Yards and beds ship byte colours: the bed itself and its planting.
+    for (const mesh of [built.mesh, child]) expect(mesh.geometry.getAttribute('color').array).toBeInstanceOf(Uint8Array);
     const colours = Array.from(child.geometry.getAttribute('color').array);
     built.dispose();
     return colours;
@@ -79,10 +81,10 @@ it('the low tier is cheaper, and a whole garden is one draw', () => {
   expect(garden.mesh.geometry.getAttribute('position').count).toBe(tris(high) * 3);
   const planting = garden.mesh.getObjectByName('planting') as Mesh;
   expect(garden.triangles).toBe(tris(high) + planting.geometry.getAttribute('position').count / 3);
-  // Flat-shaded, so the normals are stored as bytes (they only offset the shadow lookup).
+  // Normals and colours are bytes. Flat-shaded, so the normals only offset the shadow lookup.
   for (const g of [garden.mesh.geometry, planting.geometry]) {
     const normal = g.getAttribute('normal');
-    expect([normal.array.constructor, normal.normalized, g.getAttribute('color').array.constructor]).toEqual([Int8Array, true, Float32Array]);
+    expect([normal.array.constructor, normal.normalized, g.getAttribute('color').array.constructor]).toEqual([Int8Array, true, Uint8Array]);
     expect(Math.hypot(normal.getX(0), normal.getY(0), normal.getZ(0))).toBeCloseTo(1, 1);
   }
   garden.dispose();

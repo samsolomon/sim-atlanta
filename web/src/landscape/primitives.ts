@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { runSync } from '../core/slice';
-import { Builder, hashStr, pointInRing, rng, type P2 } from '../vignette/geom';
+import { Builder, compactAttributes, hashStr, pointInRing, rng, type P2 } from '../vignette/geom';
 import { inkFoliageMesh } from '../vignette/ink';
 import type { GroundYield } from '../terrain/surface';
 
@@ -451,7 +451,7 @@ export function ornamentals(b: Builder, centre: P2, radius: number, ground: Grou
 
 /** One vertex-coloured mesh for everything appended: one draw call. */
 export function landscapeMesh(b: Builder) {
-  const geometry = b.geometry({ byteNormals: true });
+  const geometry = compactAttributes(b.geometry({ byteNormals: true }));
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
   // Far away, only the darkest colours (rich-black soil) lift toward a dark grey-brown,
   // so a bed never reads as a hole in the board. Everything brighter is untouched.
@@ -471,7 +471,7 @@ export function landscapeMesh(b: Builder) {
   const planting = plantings.get(b);
   let plantMesh: THREE.Mesh | null = null, unregister = () => {};
   if (planting && planting.vertices) {
-    const pg = planting.geometry({ byteNormals: true });
+    const pg = compactAttributes(planting.geometry({ byteNormals: true }));
     plantMesh = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }));
     plantMesh.castShadow = plantMesh.receiveShadow = true;
     plantMesh.name = 'planting';
