@@ -5192,5 +5192,5 @@ planting. Dark soil was the worry, since bytes are coarse near black. On phones 
 matched frames moved by more than one step in 255, and High differs from main as much as main
 differs from itself.
 
-![Yards before and after](log/packing/yards-before-after.jpg)
+![Planted beds before and after](log/packing/planting-before-after.jpg)
 
