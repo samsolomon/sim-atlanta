@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import type { TransportRun } from '../terrain/transport-data';
-import { Builder, Line, type P2 } from '../vignette/geom';
+import { Builder, Line, compactAttributes, type P2 } from '../vignette/geom';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { nearestOnLine } from './line-distance';
 
@@ -267,12 +267,14 @@ export function northLineGuideway(tracks: Line[], profile: NorthLineProfile, gro
       start = -1;
     }
   }
-  const mesh = new THREE.Mesh(body.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(body.geometry({ byteNormals: true }), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   mesh.name = 'North Line guideway';
   mesh.castShadow = mesh.receiveShadow = true;
   // Far form (terrain/far-form.ts): ballast, deck, girders and walls stay; sleepers, rails,
   // the third rail, its brackets and cover board are sub-pixel past the ring.
   registerFar(mesh, orderForFar(mesh.geometry, colourDrop(mesh.geometry, [SLEEPER, RAIL, CONDUCTOR, BRACKET, COVER])).keep, { shadow: 'low' });
+  // Packed after the ordering, which then compares exact floats.
+  compactAttributes(mesh.geometry);
   return mesh;
 }
 
@@ -557,10 +559,10 @@ export function northLineStructure(profile: NorthLineProfile, piers: number[], g
       start = -1;
     }
   }
-  const mesh = new THREE.Mesh(body.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(compactAttributes(body.geometry({ byteNormals: true })), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   mesh.name = 'North Line spans';
   mesh.castShadow = mesh.receiveShadow = true;
-  const lamps = new THREE.Mesh(lights.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#fff1d4', emissiveIntensity: 0 }));
+  const lamps = new THREE.Mesh(compactAttributes(lights.geometry({ byteNormals: true })), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#fff1d4', emissiveIntensity: 0 }));
   lamps.name = 'North Line span lamps';
   return { mesh, lamps };
 }

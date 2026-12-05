@@ -59,11 +59,13 @@ export function farState(distance: number, wasFar: boolean, range: number) {
 }
 
 const scratch = new THREE.Color();
-/** Linear vertex colours as Builder writes them, for matching triangles by colour. */
-export function builderColours(colours: readonly THREE.ColorRepresentation[]) {
+/** Linear vertex colours as Builder writes them, for matching triangles by colour. Pass the colour
+ * attribute being matched: packed to bytes (compactAttributes), it holds the nearest 1/255. */
+export function builderColours(colours: readonly THREE.ColorRepresentation[], attribute?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
+  const held = attribute?.normalized ? (v: number) => Math.round(Math.fround(v) * 255) / 255 : (v: number) => v;
   return colours.map((c) => {
     scratch.set(c);
-    return [scratch.r, scratch.g, scratch.b] as const;
+    return [held(scratch.r), held(scratch.g), held(scratch.b)] as const;
   });
 }
 
@@ -98,7 +100,7 @@ export function orderForFar(geometry: THREE.BufferGeometry, drop: (triangle: num
 /** Triangles whose first vertex has one of these Builder colours. */
 export function colourDrop(geometry: THREE.BufferGeometry, colours: readonly THREE.ColorRepresentation[]) {
   const col = geometry.getAttribute('color');
-  const wanted = builderColours(colours);
+  const wanted = builderColours(colours, col);
   return (t: number) => {
     const i = t * 3;
     const r = col.getX(i), g = col.getY(i), b = col.getZ(i);
