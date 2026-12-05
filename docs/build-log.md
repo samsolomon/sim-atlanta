@@ -5190,7 +5190,7 @@ point numbers per vertex. Changing two lines in the one function that builds the
 of geometry and about 8 MB of heap on the High tier, and 1.7 MB on phones, which draw far less
 planting. Dark soil was the worry, since bytes are coarse near black. On phones no pixel in 40
 matched frames moved by more than one step in 255, and High differs from main as much as main
-differs from itself.
+differs from itself. Requires a web rebuild only.
 
 ![Planted beds before and after](log/packing/planting-before-after.jpg)
 
