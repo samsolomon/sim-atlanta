@@ -5367,6 +5367,28 @@ own size. Still behind the dev flag.
 ![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
 
 
+
+### 2026-12-06 · Fourth Ward Park, step 2: the small things that make it a park
+
+The second pass is all detail, and all of it merges into the structures mesh that already exists, so
+it adds no draw. Black steel railings (1.0 m, a post at every 2.5 m node and two rails) run along the
+high edge of every wall that drops 1.2 m or more. A curved concrete overlook, 3.2 m wide with a
+fascia and two piers, leaves the west bank and arcs 14 m out over the water. A static spray rises from
+a jet in the south bowl. Reeds and rocks (about 110 clumps and 60 stones round the 330 m shore, seeded
+per element) replace lawn to the water's edge. The one bug worth telling: the first draft seeded one
+random stream for the whole shore, so S6 and S7, each skipping the elements outside its bounds,
+drew different reeds than one big board would; a test that sums the two halves against the whole
+caught it, and every element now seeds from its own index. The cascade is left out: the photos fix its
+look but nothing in them fixes where it stands.
+
+Then Sam asked for "that terraced feel, because it's fairly iconic" over a true depth. The DEM
+puts the water about a metre under its surroundings, so the terracing is built up from the water
+instead of dug: three granite tiers (a 1.1 m face and a 2.8 m ledge each) rise 3.3 m beside the water
+and fade out beside the stage and the mapped walls. Triangles for the whole park detail and tiers: about
+two thousand more than step 1.
+
+![Step 2, High at 2 PM](log/old-fourth-ward-park/step2-close-high-day.jpg)
+
 ### 2026-12-06 · Trees that hovered over their own trunks
 
 At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.

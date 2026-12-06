@@ -156,6 +156,25 @@ dimensions: pond rim, wall height and cascade drop from the 1 m DEM and photo sc
 Cost (estimate): +0.4 to 0.7 MB geometry, 0 new draws (walls and water join the terrain and
 building meshes), no new texture (stone from the material library, `surfaces.limestone`/`concrete`).
 
+**Built (#858 and step 2).** Pond: ground paint with the DEM's own water line (-53.4 m scene). Walls: the ten
+mapped granite walls at heights measured from the 1 m DEM two metres either side of each node (drop 0.3 to
+5.6 m), thick light stone with a coping. Amphitheatre: a pale stage and six level grass terraces. Step 2:
+black steel railings (1.0 m, estimated) on wall tops and tier edges; a curved concrete overlook off the west
+bank and a static fountain jet, both placed from aerial imagery (about 5 m); reeds and rocks along the shore.
+Sources, linked only: the Commons category Historic_Fourth_Ward_Park ("Clear Creek Basin", July 2015; "View of
+Ponce City Market across the stormwater detention pond", December 2015; "Stone water cascade", March 2016), and
+Google aerial imagery. Not built: the cascade (the photos show its form, nothing fixes its position).
+
+**Artistic exaggeration (Sam, 2026-12-06): the terraced rim.** The DEM puts the water only about 1 m under the
+ground right round it, but the park's look is tiers of granite stepping down to the water. Three tiers (a wall
+face 1.1 m high and a level ledge 2.8 m wide each, the first a pale promenade, the others lawn) rise 3.3 m from
+the water line round the pond, with railings at the water's edge and along the top tier. The ground is not dug
+(the ground cut handles only convex shapes), so the water sits on the measured ground and the rim climbs beside
+it; the tiers fade to nothing within 12 to 16 m of the stage and within 4 to 7 m of the mapped walls, and the
+top tier's outer face goes down to the real ground, so streets, the trail and buildings are untouched. It is an
+exaggeration of the measured depth, ambient scenery with no on-screen label. The rail strip (4.5 to 14.5 m west of the
+trail centreline) is about 185 m away and stays clear.
+
 **Proposal, not built: rain-driven water level.** Water would sit higher after rain and lower in dry
 spells. The only free source I'd consider is the National Weather Service's observations, fetched by the
 worker with the same 10-minute cache MARTA gets (a bounded cost, no key). It must follow the weather
