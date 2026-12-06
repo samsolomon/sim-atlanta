@@ -5229,3 +5229,19 @@ the other rows straddle. Ponce City Market is still the generic building kit, an
 one road step visibly where the new row meets the old one. Both are next.
 
 ![The first east row, day and night](log/east-s6/row-day-night.jpg)
+
+### 2026-12-05 · The trail that was filed as a railway
+
+The new east row had Ponce City Market and almost none of the BeltLine beside it. The Eastside
+Trail runs on an old rail bed, and OpenStreetMap remembers: those paths are tagged both as
+cycleways and as abandoned railways, and our extractor reads any railway tag as "not a road". Five
+runs and about 850 m of trail came back, with its short bridges over Ponce de Leon and North
+Avenue. Two edge problems went with it. The "paint step" where the row meets Midtown wasn't a colour
+step at all: each board paints only its own streets, so a road on the line lost half its width.
+Painting a 24 m strip twice and copying what differs took the broken rows from 179 of 1,639 to 22.
+And one clipping box for the whole board meant that opening it for one row untrimmed the trees
+and roofs along every other row's edge. Each row now has its own box. Ponce City Market is still
+the generic building kit.
+
+![The Eastside Trail, before and after](log/east-s6/trail-before-after.jpg)
+

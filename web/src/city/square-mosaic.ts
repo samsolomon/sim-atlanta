@@ -6,7 +6,7 @@ import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds, isSouthRow, neighbors as boardNeighbors };
+export { bounds as boardBounds, isSouthRow, isEastRow, neighbors as boardNeighbors };
 import { isSouthRow } from '../square-board/sections';
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
@@ -77,6 +77,15 @@ export function mountedBounds(rects: Rect[]): Rect {
     minX: Math.min(...rects.map(r => r.minX)), maxX: Math.max(...rects.map(r => r.maxX)),
     minZ: Math.min(...rects.map(r => r.minZ)), maxZ: Math.max(...rects.map(r => r.maxZ)),
   };
+}
+
+/** One area's clip behind ?east=1, where the footprint is no rectangle: the mounted extent east and
+ * west within the area's own north-south span, and north and south within its own east-west span.
+ * So an east row opens its parent's edge without opening the edges of the rows above and below. */
+export function spanClip(own: Rect, rects: Rect[]): Rect {
+  const across = mountedBounds([own, ...rects.filter(r => r.minZ < own.maxZ && r.maxZ > own.minZ)]);
+  const along = mountedBounds([own, ...rects.filter(r => r.minX < own.maxX && r.maxX > own.minX)]);
+  return { minX: across.minX, maxX: across.maxX, minZ: along.minZ, maxZ: along.maxZ };
 }
 
 // Every horizontal slice of the mounted footprint touches the west side of downtown.

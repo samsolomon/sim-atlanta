@@ -3,7 +3,7 @@
 Owner: the east-s6 agent on the Mac Studio (worktree `east-s6`, branch `east-s6`). Coordinator:
 the Air City-view Claude, who approves the merge.
 
-## Done (PR 1)
+## Done (PR 1, #841, merged as cc76242b)
 
 - S6 (x 1800..3500, z −2500..−1700) mounts behind `?east=1` (needs streaming) as a white-floor
   row whose parent is `midtown-south`. Its pack, ground, crowns and white file
@@ -14,15 +14,28 @@ the Air City-view Claude, who approves the merge.
 - Road lint: `node scripts/road-lint.mjs --east`.
 - Stills: `docs/log/east-s6/`.
 
-## Next
+## PR 2 (branch `east-s6-look`): the row's look
 
-1. PR 2, the row's look: blend the ground paint and mend the road step at the x 1800 seam (`joinGroundMaps` only joins
-   north to south), the Eastside Trail, and a note that Ponce City Market is generic massing.
-2. Known, flag on only: with S6 mounted the shared east clip plane moves to x 3500, so a crown
-   near x 1798 north of S6 overhangs its board edge by a few metres
-   (`/?view=city&east=1&cam=1790,-2670,90,55,350`, seen in a matched pair).
-3. Not measured: 900 m after a visit at z −4500, and the street view near z −3300.
-4. The other ten rows' white and the resident cap are later PRs.
+- [x] Scenery is clipped per area behind `?east=1` (`spanClip`), so trees and roofs north of S6
+      are trimmed again.
+- [x] Road ink at the x 1800 seam (`city/east-seam.ts`). The deferred "paint step" was never a
+      colour step: each board painted only its own runs.
+- [x] The Eastside Trail: the bake dropped ways tagged `railway=abandoned` (east rows keep them now).
+- Ponce City Market is generic massing from the building kit. A model of it is its own PR, under
+  the landmark photo and night rules.
+- [x] The 900 m view after a visit and the street view near z −3300 with S6 mounted: in
+      `docs/east-extension-plan.md` §4. Low: 178.8 / 325 and 190.5 / 332 MB.
+
+- [ ] After the deck packing merges (coordinator): re-run the street view near z −3300 and the
+      900 m view with S6 and white mounted, and confirm under 190 MB geometry and 340 MB heap.
+      Build from a clean main commit in a temporary worktree (the tour script builds the tree it
+      is given). Report the measured figure and the white strip's estimated +2 MB separately: only
+      S6's white exists, so "under 190" needs about 187.5 measured. Scripts are in the evidence
+      folder below (`hw-east.mjs`, `hw-run.sh`).
+
+Also open: `stage-canopy.mjs`'s tree source string names NAIP, which the east crowns didn't use.
+The other ten rows' white and the resident cap are later PRs. PR 1's raw readings and pixel frames
+are in `~/Archive/sim-atlanta-east-s6-evidence-2026-12-05` on the Studio.
 
 ## Deploy
 
