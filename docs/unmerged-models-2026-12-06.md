@@ -7,8 +7,8 @@ Read-only audit against `main` `3e9ff2c6`. Sam's question: which finished landma
 - **14 building models never reached `main`, plus one add-on.** None of the 14 is on `main` under another module or id. The add-on is the 260/270 Peachtree roof bays: its garage skin landed, the parked cars did not. All 15 are small city skins, 1 to 4 commits each, last touched 2026-11-24 or 25, about 1,680 to 1,850 commits behind `main`.
 - **Three have PRs** (#610, #612, #665). The other twelve are branches with no PR. None has a Sam approval on record: three are "plan listed" and then "held as rework", and the rest are Codex drafts parked at the 2026-11-25 pause.
 - **Reviews on record are thin.** American Hotel has an independent review with no findings. 30 Allen Plaza and the 260 Peachtree roof bays record a cross-review with no issues. H5 Courtland's review found a portal overlap that later commits addressed. #610 and #612 have Grok "needs fixes". The other nine have no recorded review.
-- **Cost is unmeasured on current `main`.** The stated figures (S) come from PR bodies on 2026-11-24 to 26. Those bases predate #575 and #682. The rest are estimates (E). Budget headroom is 1 draw call: High night is 490 of 495 with 4 reserved for the BeltLine rail mod (figures from the coordinator's brief). Anything that adds a call needs an offset in the same PR.
-- **The sweep found no orphans.** Every non-test `web/src/city/*.ts` on `main` is imported by another module, except `freight-clearance.ts` and `placeholder.node.ts`. Neither is art.
+- **Cost is unmeasured on current `main`.** The stated figures (S) come from PR bodies on 2026-11-24 to 26. Those bases predate #575 and #682. The rest are estimates (E). High night on the full board is 490 calls today, and Sam's reserve (ceiling 535 less 40, `web/src/core/perf-budget.json`) starts at 495, so 5 calls are free. The coordinator's brief earmarks 4 of them for the BeltLine rail mod, which leaves 1. Past 495 a PR must remove at least as much as it adds (`docs/review-charter.md`).
+- **The sweep found no orphans.** Every non-test `web/src/city/*.ts` on `main` is imported by another module, except `freight-clearance.ts` and `placeholder.node.ts`, which only tests and a bake script import. Neither is art.
 - **Non-building art that never landed** is listed in the second table. The biggest is the landscaped Fifth Street deck.
 
 ## How this was checked
@@ -63,16 +63,16 @@ Value is how much a viewer notices at the default City framing, plus how finishe
 
 1. **260/270 Peachtree roof bays.** Near-zero cost (no new mesh); small value. Take it first because it adds no call.
 2. **American Hotel.** Downtown, reviewed with no findings, photographed day and night. Likely +0 to +1 call.
-3. **30 Allen Plaza.** A large downtown stepped-roof tower; audited clean; one cross-review left.
+3. **30 Allen Plaza.** A large downtown stepped-roof tower; audited clean; tests and perf left.
 4. **W. D. Grant Building.** A recognisable limestone landmark with photo and lidar evidence; needs matched views and tests.
 5. **Ellis Hotel.** A recognisable 15-storey Peachtree building; needs captures and tests.
-6. **201 17th Street and One Peachtree Pointe.** Visible in Midtown; each needs one known geometry fix and states +1 call.
+6. **201 17th Street and One Peachtree Pointe.** Visible in Midtown; each needs one known geometry fix; #610 states +1 High-night call, #612 +1 Low and High call.
 7. **Medical Arts garage, 150 Carnegie, AJC plant, Hurt Plaza Garage.** Parking and industrial masses; modest recognition; Hurt Plaza needs a perf re-run.
 8. **H5 Courtland.** Plain data-centre block.
 9. **Urban Life, Emory Faculty Office, Langdale Hall.** Weakest evidence; decide after captures.
 10. **Fifth Street deck.** Highest value of all, but it is a terrain change, not a skin. Put it to Sam as its own decision.
 
-**Budget.** Headroom is one call, so these do not fit as 15 separate +1 skins. Port them as one batch with the offset in the same PR, and measure each skin's real delta on current `main` first. The stated figures are +1 for three skins and the estimates are +0 to +1; some may batch into an existing draw and cost nothing.
+**Budget.** One call is free after the BeltLine earmark, so these do not fit as separate +1 skins. Port them as one batch with the offset in the same PR, and measure each skin's real delta on current `main` first. The stated figures are +1 for three skins (#610, #612, #665) and the estimates are +0 to +1; some may batch into an existing draw and cost nothing.
 
 ## Closed-unmerged PRs (all 18, none to revive)
 
