@@ -18,7 +18,7 @@ projected from the OSM positions in `east-s6` and `east-s7`.
 | North Avenue bridge (trail bridge run) | 2563, −1902 to 2571, −1929 | S6 |
 | Historic Fourth Ward Park (OSM park centroid) | 2458, −1580 | S7 |
 | Overline Residences (OSM) | 2521, −1583 | S7 |
-| Fourth Ward Offices towers (OSM) | 2646, −1649 and about 2640, −1670 | S7 |
+| Fourth Ward Offices towers One and Two (OSM) | 2646, −1649 and 2686, −1592 | S7 |
 | New Realm Brewing (OSM) | 2737, −1681 | S7 |
 | Two Urban Licks (OSM node) | 2801, −1623 | S7 |
 | Freedom Parkway bridge (trail bridge run) | 2836, −1521 to 2856, −1497 | S7 |
