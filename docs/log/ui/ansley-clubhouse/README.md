@@ -11,7 +11,7 @@ Checked again 2026-12-06 against the renders (daylight). Third-party photographs
 - **Montgomery Ferry approach, daylight, autumn (the foliage), capture date unknown.** White gabled drive-through canopy, two broad grey random-coursed granite piers with round white columns between them, stone vestibule, stone side-entry wing under its own low hip, west stone chimney on the street gable, flagpole on a low round stone base, clipped boxwood and blue spruces along the island. The model reproduces all of these. Roof dark charcoal, walls white clapboard. [Hodges & Hicks exterior](https://www.hodgesandhicks.com/wp-content/uploads/Ansley-Golf-Club-01-1024x683.jpg)
 - **Pool and fairway, daylight, 2017-07-05 by filename.** Multi-level white verandas, dark hip roofs, lap pool beside a clipped hedge. [Pool](https://www.hodgesandhicks.com/wp-content/uploads/20170705_AnsleyGolfClubEXT_022-RET-1024x682.jpg) · [Fairway](https://www.hodgesandhicks.com/wp-content/uploads/slider/cache/29fd819cdc14b49153e602548b383409/20170705_AnsleyGolfClubEXT_111_HDR-1.jpg) · [2020 addition](https://www.hodgesandhicks.com/portfolio-items/ansley-golf-club-city-view-addition/)
 - **Plan registration.** [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) (capture date not exported).
-- **Night: gap.** No dated night or dusk exterior photograph was found (club, contractor and Ansleygram searches, 2026-12-06). The warm panes (a lit vestibule, a few veranda and dining windows) are illustrative; the flag, bed and hedges are scenery. [Club dining](https://www.ansleygc.org/Amenities/Dining.aspx)
+- **Night: gap, so the lighting is illustrative.** No dated night or dusk exterior photograph was found (club, contractor and Ansleygram searches, 2026-12-06). City gives the clubhouse what other ambient buildings get: about half the course-side and street windows lit, a fully lit vestibule, warm lanterns on the portico piers and a lit porte-cochere soffit, all on the lamps mesh the windows already use (no extra draw; night emissive 0.6). The flag, bed and hedges are unlit scenery. [Club dining](https://www.ansleygc.org/Amenities/Dining.aspx)
 
 Lighting visible in the photos: bright afternoon sun, clear blue sky, hard shadows to the right of the piers (sun from the left of the camera). City's 13:30 render has sun from the south-west; the match is by shape and colour, not by shadow direction.
 
@@ -19,7 +19,7 @@ Lighting visible in the photos: bright afternoon sun, clear blue sky, hard shado
 
 Dev build, 1440 × 720, clock pinned (`t=2026-11-25T13:30` and `23:30` −05:00, `speed=0.001`, vehicles hidden). Normal camera `cam=1446,-5166,61,56,345`; entrance `cam=1482,-5157,-107,77,58` with `&dev&mindist=20`. Same cameras and clocks on both builds.
 
-[review.html](review.html) · files `{high,low}-{normal-day,normal-night,entrance-day}.jpg`.
+[review.html](review.html) · files `{high,low}-{normal-day,normal-night,entrance-day}.jpg` and `high-entrance-night.jpg`.
 
 Known and unchanged from the study: a little ink speckle along the drive's draped edges in the close view.
 

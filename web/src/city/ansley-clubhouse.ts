@@ -30,7 +30,7 @@ export function createAnsleyClubhouse(buildings: VBuilding[], site: VBuilding, f
   const shell = localLandmarkShell(buildings, site, 'Ansley Golf Club clubhouse', origin, axis,
     [[0, 0], [11, 20], [-12, -8]], foundation - grade - .2, grade);
   if (!shell) return null;
-  const { body, facade, paint, prism } = shell;
+  const { body, facade, paint, prism, lights } = shell;
   // The covered valet lane occupies the outer six metres of the mapped entrance wing.
   // The small stone side-entry wing (u -7.1 to -2.1) is drawn on its own below, lower than the
   // clapboard eave, so the clapboard ring closes straight across behind it.
@@ -46,10 +46,10 @@ export function createAnsleyClubhouse(buildings: VBuilding[], site: VBuilding, f
     // Ring winding faces out from the clapboard. The downhill foundation has a lower level.
     const from = b, to = a;
     if (Math.max(a[1], b[1]) < -10 || Math.max(a[0], b[0]) < -23) {
-      facade(from, to, -4.8, -.45, 1, 3.2, .56, .54, windows, .07);
-      facade(from, to, .3, 5.55, 2, 2.8, .82, .77, windows, .19);
+      facade(from, to, -4.8, -.45, 1, 3.2, .56, .54, windows, .5);
+      facade(from, to, .3, 5.55, 2, 2.8, .82, .77, windows, .65);
     } else {
-      facade(from, to, .55, 4.9, 1, 3.7, .45, .67, windows, .11);
+      facade(from, to, .55, 4.9, 1, 3.7, .45, .67, windows, .5);
     }
   }
 
@@ -96,7 +96,11 @@ export function createAnsleyClubhouse(buildings: VBuilding[], site: VBuilding, f
   const wing = footOf(-7.15, -2.05, 14.45, 21.45);
   paint(ashlar, () => body.box(5.1, 4.3 - wing, 7, -4.6, (4.3 + wing) / 2, 17.95, fieldstone));
   hip(-7.4, -1.8, 14.2, 21.7, 4.3, 6.1, 2.8);
-  facade([-2.6, 21.47], [-6.6, 21.47], .6, 3.6, 1, 2.2, .45, .6, windows, .4);
+  facade([-2.6, 21.47], [-6.6, 21.47], .6, 3.6, 1, 2.2, .45, .6, windows, .6);
+  // Illustrative night lighting (no night photograph exists): warm lanterns on the portico piers
+  // and a lit soffit under the porte-cochere. They share the lamps mesh the windows already use.
+  for (const u of [7.05, 17.4]) lights.box(.4, .7, .4, u + (u < 12 ? .85 : -.85), 3.3, 28.7, '#f2d5a5');
+  lights.box(9.6, .08, 3.4, 12.2, 5.2, 26.6, '#f2d5a5');
   // The tall stone chimney on the west street gable.
   paint(ashlar, () => body.box(1.25, 8.2, 1.5, -21.05, 5.2, 14.4, fieldstone));
 
@@ -108,7 +112,7 @@ export function createAnsleyClubhouse(buildings: VBuilding[], site: VBuilding, f
   for (let u = -25.8; u <= 2.6; u += 3.55) {
     body.box(.37, 6.55, .37, u, .15, -15.78, white);
   }
-  return shell.finish('#edc99b', .33);
+  return shell.finish('#edc99b', .6);
 }
 
 /** Offsets a centreline into a closed ribbon ring of the given width. */
