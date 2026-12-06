@@ -5245,3 +5245,13 @@ the generic building kit.
 
 ![The Eastside Trail, before and after](log/east-s6/trail-before-after.jpg)
 
+### 2026-12-05 · The decks were the big one
+
+Every bridge, deck, kerb, painted line and freight rail still carried float colour and normals.
+Packing them frees 15.4 MB of geometry and 16 MB of heap on phones, and 22 MB of each on High,
+more than the four earlier packing changes did for phones put together. That is the room the first
+row east of the board was short of. The 17th Street Bridge was the one to watch, since its night
+glow is computed from those normals; it matches. Needs `pnpm data:bake` and a web rebuild.
+
+![Decks before and after](log/packing/decks-before-after.jpg)
+
