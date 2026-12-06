@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GroundYield } from './surface';
 import type { TerrainCity } from './transport-data';
-import { Builder, type P2 } from '../vignette/geom';
+import { Builder, compactAttributes, type P2 } from '../vignette/geom';
 
 /** Daylight albedos for the ground-map bake. Rough inherits the local ground cover. */
 export const golfPaint = {
@@ -10,10 +10,14 @@ export const golfPaint = {
 };
 
 /** Shared geometry per row. Illustrative flag dimensions keep all nine holes legible at the ordinary orbit. */
-export function golfFlags(points: P2[] | undefined, ground: (x: number,z: number) => number | null) {
-  if (!points?.length) return;
+/**
+ * The course's flags, with whatever `extra` appends (the tee markers and the Ansley clubhouse's
+ * grounds): one vertex-coloured mesh and one draw per row, where the flags and the markers were
+ * two meshes on two materials.
+ */
+export function golfFlags(points: P2[] | undefined, ground: (x: number,z: number) => number | null, extra?: (b: Builder) => void) {
   const b = new Builder();
-  for (const [x,z] of points) {
+  for (const [x,z] of points ?? []) {
     const base = ground(x,z);
     if (base === null) continue;
     const y = base + 4.8;
@@ -21,8 +25,12 @@ export function golfFlags(points: P2[] | undefined, ground: (x: number,z: number
     b.tri([x,y,z],[x+.95,y-.05,z+.37],[x,y-1.38,z],'#ff3527');
     b.tri([x+.95,y-.05,z+.37],[x+2.08,y-.52,z+.22],[x,y-1.38,z],'#ef2620');
   }
-  const flags = new THREE.Mesh(b.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
-  flags.name = 'Ansley golf flags';
+  extra?.(b);
+  if (!b.vertices) return;
+  const flags = new THREE.Mesh(compactAttributes(b.geometry({ byteNormals: true })),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  flags.name = 'Ansley golf details';
+  // The clubhouse's shadow falls across its drive and pool.
+  flags.receiveShadow = true;
   return flags;
 }
 
@@ -42,10 +50,9 @@ export function golfBowlYields(city: TerrainCity): GroundYield[] {
   });
 }
 
-export function teeMarkers(points: P2[] | undefined, ground: (x:number,z:number)=>number|null) {
-  if (!points?.length) return;
-  const builder = new Builder();
-  for (const [x,z] of points) {
+/** Appends the tee markers (blue domes, 0.74 m across) to `builder`. */
+export function addTeeMarkers(builder: Builder, points: P2[] | undefined, ground: (x:number,z:number)=>number|null) {
+  for (const [x,z] of points ?? []) {
     const y = ground(x,z);
     if (y === null) continue;
     const peak = [x,y+.46,z];
@@ -62,9 +69,6 @@ export function teeMarkers(points: P2[] | undefined, ground: (x:number,z:number)
       builder.tri(top(a),peak,top(b),'#4497fa');
     }
   }
-  const mesh=new THREE.Mesh(builder.geometry(),new THREE.MeshLambertMaterial({vertexColors:true}));
-  mesh.name='Ansley tee markers';
-  return mesh;
 }
 
 /** Triangle weights run from zero on the mapped outer edge to one on the level cap. */

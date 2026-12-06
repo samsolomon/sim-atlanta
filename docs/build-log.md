@@ -5323,6 +5323,12 @@ the other ten wait on their data.
 
 ![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
 
+### 2026-12-06 · A clubhouse that costs nothing but its shell
+
+Two finished clubhouses had sat in an archive bundle since November 26 on a base that had since moved 1,200 commits. Porting the Ansley Golf Club meant keeping the model and re-fitting everything around it. On the current board the grounds were the surprise: a pool, valet drive, bed and flagpole in their own mesh added a draw and a whole shader program, and High already sits at 94 programs of a 100 ceiling. Appending the same triangles to the existing golf-flag mesh added neither. The painted shell and its lamps still cost two draws, so the tee markers (a separate mesh on a second material per golf row) joined the flag mesh: the full-board frames read 439 draws by day and 490 at night, exactly as before.  The Brookwood close view reads 93 against 93. The study's tree-trunk fix touches every tree, so it stayed behind for a separate decision.
+
+![Ansley entrance, before and after](log/ui/ansley-clubhouse/high-entrance-day.jpg)
+
 ## 2026-12-04: a parapet for the Gulch slab, third rule
 
 Once the lint could see the slab, it said what the stills had not made me notice: its edges

@@ -1,7 +1,7 @@
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
-import { golfFlags, teeMarkers } from '../terrain/golf';
+import { addTeeMarkers, golfFlags } from '../terrain/golf';
 import { northeastTrailStudy } from '../city/northeast-trail-study';
 import { eastPortalBank } from '../../../pipeline/prototypes/i85-openings/rear-bank';
 import { matchRibbon } from '../terrain/connector-corridor';
@@ -51,6 +51,7 @@ import { prebuildSurface } from '../terrain/surface-prebuild';
  */
 function surfaceWorker() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('worker') === '1'; }
 import type { JoiningEdge, TerrainQuality } from '../terrain/surface';
+import { ansleyClubhouseId, ansleyClubGround } from '../city/ansley-clubhouse';
 import { piedmontCampusMassing, piedmontNorthLink } from '../city/piedmont-campus';
 import { shepherdCampusMassing } from '../city/shepherd-center';
 import { buildSurfaceTransport, type createSurfaceTransport } from '../terrain/transport';
@@ -358,10 +359,13 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // Sliced: dress the trees for today now, not in one pass when the section mounts.
         dayOfYear: budget ? sliceInput.dayOfYear : undefined,
       });
-      const flags = golfFlags(city.points?.golfFlags,area.terrainAt);
+      // One mesh and draw for the flags, the tee markers and the Ansley clubhouse's pool, drive, bed and flagpole.
+      const clubhouseGrounds = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId);
+      const flags = golfFlags(city.points?.golfFlags, area.terrainAt, b => {
+        addTeeMarkers(b, city.points?.golfMarkers, area.terrainAt);
+        if (clubhouseGrounds) ansleyClubGround(area.groundAt, b);
+      });
       if (flags) area.board.add(flags);
-      const markers = teeMarkers(city.points?.golfMarkers,area.terrainAt);
-      if (markers) area.board.add(markers);
       const transports: ReturnType<typeof createSurfaceTransport>[] = [];
       const data = city.terrainTransport!;
       const hospitalLink = id === 'r16' ? piedmontNorthLink(rowBuildings, data.roads, area.groundAt) : null;
@@ -424,7 +428,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             return roadHeight(x, z, road);
           } },
           dispose() {
-            for (const detail of [flags, markers]) {
+            for (const detail of [flags]) {
               detail?.geometry.dispose();
               detail?.material.dispose();
             }

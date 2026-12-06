@@ -15,7 +15,7 @@
 /** Kinds, in the order the shader tests them. Stored in the vertex data, so new kinds go last. */
 export const SURFACE_KINDS = [
   'none', 'brick', 'stucco', 'ashlar', 'precast', 'granite', 'curtain-glass', 'aged-copper',
-  'slate', 'terracotta-tile', 'clapboard', 'shingle', 'concrete', 'asphalt-roof',
+  'slate', 'terracotta-tile', 'clapboard', 'shingle', 'concrete', 'asphalt-roof', 'granite-ashlar',
 ] as const;
 export type SurfaceKind = typeof SURFACE_KINDS[number];
 
@@ -162,13 +162,37 @@ vec3 surfaceColour(vec4 s, vec3 p, vec3 n, vec3 base) {
 #ifndef SURFACE_LOW
     if (px < .04) m += .025 * sfSee(.08, px) * (sfH(floor(uv * 12.)) - .5);
 #endif
-  } else {
+  } else if (kind < 13.5) {
     // Asphalt roofing: 140 mm courses with tab gaps, blotchy granule blends.
     m += .05 * sfSee(2., px) * sfTone(uv * .7);
 #ifndef SURFACE_LOW
     vec2 c = vec2(uv.x / .33, uv.y / .14);
     c.x += .5 * mod(floor(c.y), 2.);
     if (px < .07) m -= .07 * sfSee(.14, px) * (sfJoint(c.y, .06, fw.y / .14) + sfJoint(c.x, .015, fw.x / .33));
+#endif
+  } else {
+    // Granite ashlar, random coursed: bands p1 m high, about half of them split into two courses
+    // at a varied height, blocks 1.3-2.6 courses long (half split again), each stone its own
+    // light or dark grey with a faint warm or cool cast, thin pale mortar, and light and dark
+    // flecks up close. Joints and stones are mean-free, so the wall keeps its vertex colour.
+    float band = max(s.y, .25), by = uv.y / band, bi = floor(by), bf = by - bi;
+    float two = step(.45, sfH(vec2(bi, 3.7))), cut = .38 + .24 * sfH(vec2(bi, 8.1));
+    float up = two * step(cut, bf), row = bi * 2. + up;
+    float ch = band * mix(1., mix(cut, 1. - cut, up), two);
+    float len = ch * (1.3 + 1.3 * sfH(vec2(row, 1.3)));
+    float cx = uv.x / len + sfH(vec2(row, 5.9)), ci = floor(cx);
+    float sp = .3 + .4 * sfH(vec2(ci, row + 17.)), halves = step(.5, sfH(vec2(ci + 31., row)));
+    float stone = ci * 2. + halves * step(sp, cx - ci);
+    float fy = fw.y / band, fx = fw.x / len;
+    float mortar = sfJoint(by, .007 / band, fy) + two * sfJoint(by - cut, .007 / band, fy)
+      + sfJoint(cx, .007 / len, fx) + halves * sfJoint(cx - sp, .007 / len, fx);
+    float see = sfSee(ch, px), tone = sfH(vec2(stone, row * 1.7 + .3)) - .5;
+    m += .22 * see * tone + .16 * mortar + .04 * sfSee(3., px) * sfTone(uv * .3);
+    float warmth = see * (sfH(vec2(stone + 9., row)) - .5);
+    hue = mix(vec3(1), warmth > 0. ? vec3(1.03, 1., .96) : vec3(.97, 1., 1.04), min(abs(warmth) * 4., 1.) * a);
+#ifndef SURFACE_LOW
+    if (px < .02) { float g = sfH(floor(uv * 45.) + stone);
+      m += .16 * sfSee(.022, px) * (step(.9, g) - step(g, .1)) + .03 * sfSee(.022, px) * (g - .5); }
 #endif
   }
   return base * hue * (1. + a * m);

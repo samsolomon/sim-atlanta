@@ -59,6 +59,7 @@ of every material. The defaults are tuned for that.
 | Limestone ashlar | `limestone` | `course` (m) | courses ≥ 0.5 m | ~140 / ~90 |
 | Precast concrete panels | `precast` | `width`, `height` (m) | panels, reveals | ~130 / ~80 |
 | Granite: pink, grey | `granite` | `course` (m) | courses, tone | ~145 / ~90 |
+| Granite ashlar, random coursed: grey, dark | `graniteAshlar` | `band` (m; about half the bands split in two) | stones, pale mortar, tone | ~170 / ~120 |
 | Glass curtain wall: blue-green, silver, bronze, blue | `curtainGlass` | `mullion`, `floor` (m) | mullions, spandrels | ~45 / ~45 |
 | Aged copper (muted, uneven, streaked verdigris) | `agedCopper` | `seam` (m; 0 = model draws its own) | seams, streaks | ~160 / ~110 |
 | Slate | `slate` | | tone only | ~100 far, ~140 near / ~50 |
