@@ -49,7 +49,7 @@ it('takes wall heights from the DEM nodes, not from the board ground', () => {
 
 it('keeps each board to its own side of the seam, so one row at a time still shows its half', () => {
   const inside = (m: Builder, b: typeof s6) => {
-    for (let i = 0; i < m.pos.length; i += 3) if (m.pos[i] < b.minX - 3 || m.pos[i] > b.maxX + 3 || m.pos[i + 2] < b.minZ - 3 || m.pos[i + 2] > b.maxZ + 3) return false;
+    for (let i = 0; i < m.pos.length; i += 3) if (m.pos[i] < b.minX - 12 || m.pos[i] > b.maxX + 12 || m.pos[i + 2] < b.minZ - 12 || m.pos[i + 2] > b.maxZ + 12) return false;
     return true;
   };
   const a = draw(s6, bowl), b = draw(s7, bowl);

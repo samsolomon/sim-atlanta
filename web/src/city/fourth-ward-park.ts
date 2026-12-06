@@ -1,6 +1,8 @@
 import features from '../../../pipeline/prototypes/fourth-ward-park/features.json';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { Builder, P2 } from '../vignette/geom';
+import { drawFourthWardParkDetail } from './fourth-ward-park-detail';
+import { drawTiers } from './fourth-ward-park-tiers';
 
 /**
  * Historic Fourth Ward Park's stone: the granite walls round the bowl, the pond's curb and the
@@ -66,17 +68,10 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     }
   }
 
-  // ---- the pond's curb at the water line (the DEM's own), a little outside the mapped edge ----
-  const W = features.basin.waterY;
-  const ring = features.basin.ring as P2[], inner = offsetRing(ring, .6), outer = offsetRing(ring, 1.3);
-  for (let i = 0; i < ring.length; i++) {
-    const j = (i + 1) % ring.length, A = inner[i], B = inner[j], C = outer[j], D = outer[i];
-    if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
-    const ga = h(A[0], A[1]), gb = h(B[0], B[1]); if (ga === null || gb === null) continue;
-    const ta = Math.max(ga, W + .35) + .06, tb = Math.max(gb, W + .35) + .06;
-    mesh.quad([A[0], W - .3, A[1]], [B[0], W - .3, B[1]], [B[0], tb, B[1]], [A[0], ta, A[1]], WALL);
-    mesh.quad([A[0], ta, A[1]], [B[0], tb, B[1]], [C[0], tb, C[1]], [D[0], ta, D[1]], COPING);
-  }
+  drawFourthWardParkDetail(b, h, mesh);
+
+  // ---- the terraced rim: granite tiers rising from the water line (fourth-ward-park-tiers.ts) ----
+  drawTiers(b, h, mesh);
 
   // ---- the amphitheatre: a pale paved stage at the water's south edge, grass terraces rising south ----
   const [sx, sz] = stage;
