@@ -94,6 +94,7 @@ it('lets the orbit target stand on an east row whose white is in, and not before
   off.areas.set(parent, { bounds: bounds[parent] } as unknown as Area);
   off.whiteStands.add(eastRows[0]);
   expect(off.point(inside.x, inside.z)).not.toEqual(inside);
+});
 
 it('keeps R16 out while an east row is resident, even on Show full board', async () => {
   const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
