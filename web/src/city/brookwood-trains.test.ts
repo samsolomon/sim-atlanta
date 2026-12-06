@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Mesh } from 'three';
 import { Schedule } from '../sched/engine';
 import { consistLength } from '../vignette/crescent-stock';
 import fixture from './fixtures/brookwood-timetable.json';
@@ -55,6 +56,22 @@ describe('Brookwood corridor trains', () => {
       expect(shown.find(c => c.userData.consistIndex === 0)).toBeDefined();
     }
     freight.dispose();
+  });
+
+  it('keeps the station and track geometry packed to byte colours and normals', () => {
+    const context = new Proxy({}, { get: (_, key) => key === 'measureText' ? () => ({ width: 1 }) : () => {} });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context, width: 1, height: 1 }) });
+    const brookwood = createBrookwood(0);
+    // Structures, lamps and the lit platform are the group's first three meshes.
+    for (const mesh of brookwood.group.children.slice(0, 3) as Mesh[]) {
+      const { position, color, normal } = mesh.geometry.attributes;
+      expect(color.array).toBeInstanceOf(Uint8Array);
+      expect(normal.array).toBeInstanceOf(Int8Array);
+      expect([color.normalized, normal.normalized, color.count, normal.count]).toEqual([true, true, position.count, position.count]);
+    }
+    expect(brookwood.group.children[0]).toBe(brookwood.structure);
+    brookwood.dispose();
+    vi.unstubAllGlobals();
   });
 
   it('puts the Crescent locomotive first for follow in both directions', () => {

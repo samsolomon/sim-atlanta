@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs';
+import { expect, it, vi } from 'vitest';
+import { GroundGrid } from '../terrain/grid';
+import { createDowntownTerrain } from '../terrain/model';
+import { staged } from '../terrain/step-budget';
+import { addSection, bounds, disconnect, joins, neighbors, type Area, type Board, type TrafficArea } from './sections';
+
+const data = new URL('../../public/data/', import.meta.url);
+const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
+const ready = staged(['north-band', 'north-corner', 'midtown-south', 'east-s6']);
+
+it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no trace', async () => {
+  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  vi.stubGlobal('fetch', async (url: string) => {
+    try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
+  });
+  vi.stubGlobal('location', { search: '?slice=0' });
+  const manifest = JSON.parse(readFileSync(new URL('scene/downtown/ground.json', data), 'utf8'));
+  const grid = new GroundGrid(manifest, bytes(new URL('scene/downtown/ground.i16', data)));
+  const downtown = createDowntownTerrain(grid, { bounds: bounds.downtown, roads: [], rail: [], buildings: [] }, [], { quality: 'low', join: joins('downtown') });
+  const mounted = new Map<Board, Area>([['downtown', downtown]]);
+  const signal = new AbortController().signal;
+  try {
+    await addSection('north', mounted, 'low', signal, { eastRows: true });
+    await addSection('midtown-south', mounted, 'low', signal, { eastRows: true });
+    const parent = mounted.get('midtown-south') as TrafficArea;
+    const join = neighbors['midtown-south'].indexOf('east-s6');
+    const wall = () => parent.board.getObjectByName(`joining edge ${join}`)!.visible;
+    expect(wall()).toBe(true);
+    const ground = () => [Array.from(parent.board.geometry.getAttribute('position').array), Array.from(parent.board.geometry.index!.array)];
+    const alone = ground(), probe: [number, number] = [1799, -2100], height = parent.terrainAt(...probe);
+
+    await addSection('east-s6', mounted, 'low', signal, { eastRows: true });
+    const row = mounted.get('east-s6') as TrafficArea;
+    expect(wall()).toBe(false);
+    expect(row.board.getObjectByName('joining edge')!.visible).toBe(false);
+    // The two sides meet at the seam.
+    for (let z = -2490; z < -1700; z += 40) expect(Math.abs(row.terrainAt(1800.01, z)! - parent.terrainAt(1799.99, z)!), `z ${z}`).toBeLessThan(0.15);
+    // The parent can't go while the row stands on it.
+    expect(() => disconnect(mounted, 'midtown-south')).toThrow(/east-s6/);
+
+    disconnect(mounted, 'east-s6');
+    row.dispose();
+    expect(mounted.has('east-s6')).toBe(false);
+    expect(wall()).toBe(true);
+    expect(ground()).toEqual(alone);
+    expect(parent.terrainAt(...probe)).toBe(height);
+
+    await addSection('east-s6', mounted, 'low', signal, { eastRows: true });
+    expect(wall()).toBe(false);
+  } finally {
+    for (const area of mounted.values()) area.dispose();
+    vi.unstubAllGlobals();
+  }
+}, 120_000);

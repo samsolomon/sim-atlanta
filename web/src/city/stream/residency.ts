@@ -61,6 +61,8 @@ export interface AreaView {
   needed: boolean;
   /** White-floor areas: the camera looks at it within 5 km, a target or follow is inside, or the full board asks. */
   wanted: boolean;
+  /** White-floor areas: an east row is about to build and this one must go first, however near (east plan §2). */
+  evict?: boolean;
 }
 
 export interface AreaSpec {
@@ -88,6 +90,7 @@ export function decide(spec: AreaSpec, view: AreaView, tier: Tier, edge: number,
     const want: Tier = view.eye < c.farInM || !c.farForm ? 'full' : farOk ? (tier === 'full' ? 'full' : tier) : 'full';
     return { want, min: farOk ? 'far' : 'full' };
   }
+  if (view.evict) return { want: tier, min: 'white' };
   if (view.wanted) return { want: 'full', min: 'full' };
   if (!visible) return { want: tier, min: 'white' };
   if (c.inViewUnmountM !== null && view.eye > c.inViewUnmountM) return { want: tier, min: 'white' };
@@ -119,6 +122,7 @@ export class Residency {
   update(now: number, views: ReadonlyMap<string, AreaView>, edge: number, budget: Budget,
     cost: (id: string, tier: Tier) => Cost, eager = false): { promote: { id: string; to: Tier }[]; demote: Demotion[]; over: boolean } {
     const promote: { id: string; to: Tier }[] = [];
+    const forced = new Set<string>();
     const candidates: { id: string; to: Tier; lastVisible: number }[] = [];
     let geometry = 0, heap = 0;
     for (const spec of this.specs) {
@@ -131,7 +135,9 @@ export class Residency {
       if (RANK[d.want] > RANK[t.tier]) { promote.push({ id: spec.id, to: d.want }); t.demotableSince = null; continue; }
       if (RANK[d.min] < RANK[t.tier]) {
         t.demotableSince ??= now;
-        if (now - t.demotableSince >= this.config.dwellMs) {
+        // An eviction for an east build doesn't wait out the dwell, and isn't weighed against a budget.
+        if (view.evict || now - t.demotableSince >= this.config.dwellMs) {
+          if (view.evict) forced.add(spec.id);
           // Far-floor areas step full → far; white-floor areas go straight to white when permitted.
           const to: Tier = d.min === 'white' ? 'white' : 'far';
           candidates.push({ id: spec.id, to, lastVisible: t.lastVisible });
@@ -143,7 +149,7 @@ export class Residency {
     const demote: Demotion[] = [];
     candidates.sort((a, b) => a.lastVisible - b.lastVisible || (a.id < b.id ? -1 : 1));
     for (const c of candidates) {
-      if (!eager && !over()) break;
+      if (!eager && !forced.has(c.id) && !over()) continue;
       const from = this.tracks.get(c.id)!.tier;
       const a = cost(c.id, from), b = cost(c.id, c.to);
       geometry += b.geometryMB - a.geometryMB; heap += b.heapMB - a.heapMB;
@@ -151,4 +157,22 @@ export class Residency {
     }
     return { promote, demote, over: wasOver && over() };
   }
+}
+
+/** Edge margin for the east seam: the row already resident stays the one under the target within this distance of it, metres. */
+export const eastSeamMarginM = 150;
+
+/**
+ * The one east row the target belongs to (east plan §2: one resident row, with hysteresis so a wobble
+ * at a seam doesn't swap two rows). The nearest row wins; the current row keeps the choice while the
+ * target stays within `marginM` of it. Null with no rows.
+ */
+export function eastRowUnder(rows: readonly { id: string; bounds: { minX: number; maxX: number; minZ: number; maxZ: number } }[],
+  x: number, z: number, current: string | null, marginM = eastSeamMarginM): string | null {
+  const dist = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
+  const keep = rows.find(r => r.id === current);
+  if (keep && dist(keep.bounds) <= marginM) return keep.id;
+  let best: string | null = null, bestD = Infinity;
+  for (const r of rows) { const d = dist(r.bounds); if (d < bestD) { best = r.id; bestD = d; } }
+  return best;
 }

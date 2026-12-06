@@ -70,8 +70,31 @@ const southRowBounds = { 'summerhill-north': { minZ: 1100, maxZ: 1500 } };
 export type SouthRow = keyof typeof southRowBounds;
 export const southRows = (Object.keys(southRowBounds) as SouthRow[]).sort((a, b) => southRowBounds[a].minZ - southRowBounds[b].minZ);
 export const isSouthRow = (id: string): id is SouthRow => Object.hasOwn(southRowBounds, id);
-export type Section = Direction | MidtownRow | SouthRow;
-export type Board = Patch | MidtownRow | SouthRow | 'downtown' | 'king' | 'auburn';
+/**
+ * The east strip's rows (docs/east-extension-plan.md), white-floor like the south rows. Each stands
+ * east of one of today's boards, its parent, along x 1800. City requests them only under ?east=1.
+ */
+const eastRowTable = {
+  'east-s1': { parent: 'r16', bounds: { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 } },
+  'east-s2': { parent: 'brookwood-station', bounds: { minX: 1800, maxX: 3500, minZ: -5700, maxZ: -4900 } },
+  'east-s3': { parent: 'brookwood-south', bounds: { minX: 1800, maxX: 3500, minZ: -4900, maxZ: -4100 } },
+  'east-s4': { parent: 'midtown-upper', bounds: { minX: 1800, maxX: 3500, minZ: -4100, maxZ: -3300 } },
+  'east-s5': { parent: 'midtown-central', bounds: { minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 } },
+  'east-s6': { parent: 'midtown-south', bounds: { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 } },
+  'east-s7': { parent: 'north-band', bounds: { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 } },
+  'east-s8': { parent: 'north-corner', bounds: { minX: 1800, maxX: 3500, minZ: -1300, maxZ: -520 } },
+  'east-s9': { parent: 'auburn', bounds: { minX: 1800, maxX: 3500, minZ: -520, maxZ: 280 } },
+  // S10 meets King (z 280-640), the south corner (640-700) and the south band (700-1100) along x 1800; it stands on King.
+  'east-s10': { parent: 'king', bounds: { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 } },
+  'east-s11': { parent: 'summerhill-north', bounds: { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 } },
+} as const;
+export type EastRow = keyof typeof eastRowTable;
+export const eastRows = Object.keys(eastRowTable) as EastRow[];
+export const isEastRow = (id: string): id is EastRow => Object.hasOwn(eastRowTable, id);
+/** A row off today's board: it loads only when wanted, unloads to its white and stands on one parent. */
+export const isWhiteRow = (id: string): id is SouthRow | EastRow => isSouthRow(id) || isEastRow(id);
+export type Section = Direction | MidtownRow | SouthRow | EastRow;
+export type Board = Patch | MidtownRow | SouthRow | EastRow | 'downtown' | 'king' | 'auburn';
 export type Area = ReturnType<typeof createDowntownTerrain>;
 export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?: (x:number,z:number)=>number|null; northTread?: (x:number,z:number)=>number|null; northMount?: NorthRowMount;
   /** The height of one of this area's transport runs' drawn tread at (x, z), or null off it. */
@@ -81,6 +104,7 @@ export const bounds: Record<Board, GroundManifest['bounds']> = {
   king: eastBounds, auburn: northBounds,
   ...Object.fromEntries(midtownRows.map(id => [id, { minX: -1000, maxX: 1800, ...rowBounds[id] }])) as Record<MidtownRow, GroundManifest['bounds']>,
   ...Object.fromEntries(southRows.map(id => [id, { minX: -1000, maxX: 1800, ...southRowBounds[id] }])) as Record<SouthRow, GroundManifest['bounds']>,
+  ...Object.fromEntries(eastRows.map(id => [id, eastRowTable[id].bounds])) as Record<EastRow, GroundManifest['bounds']>,
   'north-band': { minX: -1000, maxX: 1800, minZ: -1700, maxZ: -1300 },
   'north-corner': { minX: 1000, maxX: 1800, minZ: -1300, maxZ: -520 },
   'south-corner': { minX: 1000, maxX: 1800, minZ: 640, maxZ: 700 },
@@ -99,7 +123,10 @@ export const neighbors: Record<Board, Board[]> = {
   'south-band': ['downtown', 'south-corner', southRows[0]],
   ...Object.fromEntries(southRows.map((id, i) => [id, [southRows[i-1] ?? 'south-band', ...southRows.slice(i+1, i+2)]])) as Record<SouthRow, Board[]>,
   'south-corner': ['south-band', 'downtown', 'king'],
+  ...Object.fromEntries(eastRows.map(id => [id, [eastRowTable[id].parent]])) as Record<EastRow, Board[]>,
 };
+// An east row joins its parent last, for the same reason as a south row.
+for (const id of eastRows) neighbors[eastRowTable[id].parent].push(id);
 
 export function seam(a: Board, b: Board): JoiningEdge {
   const p = bounds[a], q = bounds[b];
@@ -156,7 +183,7 @@ export function disconnect(mounted: Map<Board, Area>, id: Board) {
   const area = mounted.get(id);
   if (!area) return;
   // A row mounts on its first neighbour (addSection), so a dependant unmounts first.
-  const dependant = [...mounted.keys()].find(d => [...midtownRows, ...southRows].some(row => row === d) && neighbors[d][0] === id);
+  const dependant = [...mounted.keys()].find(d => [...midtownRows, ...southRows, ...eastRows].some(row => row === d) && neighbors[d][0] === id);
   if (dependant) throw Error(`${id} has ${dependant} mounted on it; unmount ${dependant} first`);
   mounted.delete(id);
   neighbors[id].forEach((other, i) => {
@@ -191,7 +218,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   return new GroundGrid(manifest, terrain);
 }
 
-async function readPatch(id: Patch | MidtownRow | SouthRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
+async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
   turn?: () => Promise<unknown>, work?: { ms: number }) {
   const path = dataRoot + '/scene/square-board/' + id;
   const [grid, context]: [GroundGrid, TerrainCity & NeighborhoodCanopy & { name: string }] = await Promise.all([
@@ -261,14 +288,18 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   /** City loads south rows (?stream=1). Only then does the south band build its z 1100 edge as a join:
    * a join keeps full ground detail there on Low, which today's board doesn't have. */
   southRows?: boolean;
+  /** City loads east rows (?east=1). Only then does a parent build its x 1800 edge as a join. */
+  eastRows?: boolean;
   /** Awaited between the fetch and the build: the streaming scheduler starts one build at a time.
    * Calling it again returns the same turn. */
   turn?: () => Promise<unknown> }) {
   const square = direction === 'north' || direction === 'south';
   if (!square && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
-  const ids: (Patch | MidtownRow | SouthRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
+  const ids: (Patch | MidtownRow | SouthRow | EastRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const budget = sliceBudget();
-  const buildJoins = (id: Board) => id === 'south-band' && !options?.southRows ? joins(id).filter((_, i) => !isSouthRow(neighbors[id][i])) : joins(id);
+  // A row off the board is a join only where City loads such rows; a row's own join to its parent always is.
+  const joinsTo = (id: Board, other: Board) => !(id === 'south-band' && !options?.southRows && isSouthRow(other)) && !(!isEastRow(id) && !options?.eastRows && isEastRow(other));
+  const buildJoins = (id: Board) => joins(id).filter((_, i) => joinsTo(id, neighbors[id][i]));
   // This section's own sliced steps: its study, its area build and its mount (core/slice.ts).
   const own = { ms: 0 };
   const [patches] = await Promise.all([
@@ -301,7 +332,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
       const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
-      const city = isSouthRow(id) ? seamBuildings(mapped, mounted.get(neighbors[id][0]) as TrafficArea) : mapped;
+      const city = isWhiteRow(id) ? seamBuildings(mapped, mounted.get(neighbors[id][0]) as TrafficArea) : mapped;
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;

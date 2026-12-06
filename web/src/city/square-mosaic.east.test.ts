@@ -1,0 +1,117 @@
+/**
+ * The east strip's loading rules in SquareMosaic (?east=1). addSection is a stand-in that mounts at
+ * once, so no data or geometry is involved.
+ */
+import { expect, it, vi } from 'vitest';
+import { CITY_EAST_AREAS, inCityArea } from '../core/carry';
+import { bounds, eastRows, neighbors, type Area, type Board, type Section } from '../square-board/sections';
+import { SquareMosaic } from './square-mosaic';
+import { eastRowsOn } from './stream/mode';
+
+const asked: Section[] = [];
+vi.mock('../square-board/sections', async importOriginal => {
+  const actual = await importOriginal<typeof import('../square-board/sections')>();
+  return {
+    ...actual,
+    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { turn?: () => Promise<unknown> }) => {
+      await options?.turn?.();
+      asked.push(section);
+      const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
+      return new Map(ids.map(id => {
+        const area = { bounds: actual.bounds[id], dispose() { } } as unknown as Area;
+        mounted.set(id, area);
+        return [id, area];
+      }));
+    },
+  };
+});
+
+async function visit(east: boolean, x: number, z: number) {
+  asked.length = 0;
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, east);
+  mosaic.remember(x, z);
+  mosaic.approach(x, z, 'low', new AbortController().signal, () => { }, () => { });
+  for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 0));
+  return mosaic;
+}
+
+it('is on only with ?east=1 and streaming', () => {
+  const on = (q: string) => eastRowsOn(new URLSearchParams(q));
+  expect([on(''), on('east=0'), on('east=1'), on('east=1&stream=0'), on('east=1&stream=eager')]).toEqual([false, false, true, false, true]);
+  // The rows stand on Midtown rows, so a board without them never offers the east (the Map asks this too).
+  expect([on('east=1&board=midtown'), on('east=1&board=square'), on('east=1&board=downtown')]).toEqual([true, false, false]);
+});
+
+it('asks for nothing east without the flag, from any view', async () => {
+  for (const [x, z] of [[1790, -2100], [2500, -2100]]) {
+    const mosaic = await visit(false, x, z);
+    expect(asked).not.toContain('east-s6');
+    expect(mosaic.loads('east-s6')).toBe(false);
+    expect(mosaic.reaches('east-s6', x, z)).toBe(false);
+    expect(mosaic.bounds.maxX).toBe(1800);
+  }
+});
+
+it('loads the row after its parent, from within 300 m or from a destination deep inside it', async () => {
+  for (const [x, z] of [[1550, -2100], [3200, -2100]]) {
+    const mosaic = await visit(true, x, z);
+    expect(asked).toContain('east-s6');
+    expect(asked.indexOf('midtown-south')).toBeGreaterThan(-1);
+    expect(asked.indexOf('midtown-south')).toBeLessThan(asked.indexOf('east-s6'));
+    // Only as far north as its parent.
+    expect(asked).not.toContain('midtown-central');
+    // The full-board count leaves the white-floor row out, as it leaves row 1 out.
+    expect(mosaic.countedAreas).toBe(mosaic.areas.size - 1);
+  }
+  await visit(true, 1450, -2100);
+  expect(asked).not.toContain('east-s6');
+});
+
+it('covers the row itself, not the corners of its bounding rectangle', async () => {
+  const mosaic = await visit(true, 2500, -2100);
+  expect(mosaic.bounds.maxX).toBe(3500);
+  // 1500 is the parents' own ground; the rows themselves run the full column, z -6500..1500.
+  expect([mosaic.covers(2500, -2100), mosaic.covers(2500, -900), mosaic.covers(2500, -7000), mosaic.covers(1500, -900)]).toEqual([true, true, false, true]);
+});
+
+it('carries a 2D view into City only over the built row, and only under the flag', () => {
+  expect(CITY_EAST_AREAS).toEqual(eastRows.map(id => bounds[id]));
+  expect([inCityArea(2500, -2100, false), inCityArea(2500, -2100, true), inCityArea(2500, -900, true), inCityArea(2500, 1600, true)]).toEqual([false, true, true, false]);
+  expect(neighbors['midtown-south'].at(-1)).toBe('east-s6');
+});
+
+it('lets the orbit target stand on an east row whose white is in, and not before', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  const parent = neighbors[eastRows[0]][0];
+  mosaic.areas.set(parent, { bounds: bounds[parent] } as unknown as Area);
+  const row = bounds[eastRows[0]];
+  const inside = { x: (row.minX + row.maxX) / 2, z: (row.minZ + row.maxZ) / 2 };
+  // The row isn't loaded and has no white yet: the target is held at the loaded edge.
+  expect(mosaic.point(inside.x, inside.z)).not.toEqual(inside);
+  mosaic.whiteStands.add(eastRows[0]);
+  expect(mosaic.point(inside.x, inside.z)).toEqual(inside);
+  // Without ?east=1 the white never extends the board.
+  const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
+  off.areas.set(parent, { bounds: bounds[parent] } as unknown as Area);
+  off.whiteStands.add(eastRows[0]);
+  expect(off.point(inside.x, inside.z)).not.toEqual(inside);
+});
+
+it('keeps R16 out while an east row is resident, even on Show full board', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  const row = eastRows[0];
+  mosaic.requestFullBoard(true);
+  expect(mosaic.holds('r16')).toBe(true); // Show full board holds R16 before any east row
+  mosaic.patches.set(row, { bounds: bounds[row], dispose() { } } as never);
+  expect(mosaic.holds('r16')).toBe(false); // an east row resident: the hold no longer counts
+  mosaic.patches.delete(row);
+  expect(mosaic.holds('r16')).toBe(true);
+  mosaic.releaseFullNorth();
+  expect(mosaic.holds('r16')).toBe(false); // an east row wanted: the hold ends for good
+  mosaic.requestFullBoard(true);
+  expect(mosaic.holds('r16')).toBe(false); // released and an east row still wanted: Show full board again doesn't bring it back
+  const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
+  off.requestFullBoard(true);
+  off.patches.set(row, { bounds: bounds[row], dispose() { } } as never);
+  expect(off.holds('r16')).toBe(true); // without ?east=1 nothing changes
+});

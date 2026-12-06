@@ -4,22 +4,88 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
-## Now (2026-12-04): standing by
+## Now (2026-12-06): streaming for the east strip
 
-The release 29 follow-up list is done and nothing of streaming's is in flight.
+- **C (`samsolomon/east-white-strip`), split with east-s6:** east-s6 owns `square_board.py`,
+  `EAST_ROWS`/`eastRowTable` and the staged inputs for the other ten rows (a data PR); I own the bake
+  loop (`placeholder.node.ts` already loops `eastRows`), white-file sizing (report line flags over
+  150 KB gz), `MARK_RECTS` and draw calls. This PR is the render side, tested on S6 and synthetic
+  rows: `placeholder.addBatch` merges the east rows into one mesh per ~4 km of z (int16 range), each
+  row keeping its own state and dissolve (the mesh's index is recomposed from the rows' drawn
+  ranges); `rects()` shares one ink box across abutting batched rows. Web rebuild only, behind
+  `?east=1`. Still to measure once the rows land: white file size (gz), extra `pnpm data` and
+  `data:bake` time, draw calls and the +2.3 MB. A master copy of each batch's index is kept (counted
+  in `bytes`).
 
-- **Merged for release 30:** #821 (build-work gate measure), #823 (I-20 seam streaks), #826
-  (landscape normals as bytes), #828 (near-house builds sliced, `fbbc97f2`), #829 (their finishing
-  steps, `e0e85927`). All need only a `web/dist` rebuild.
-- **Next:** the coordinator's r30 gate, then their A16 checks of #828 and #829: how late house
-  detail arrives, and the longest task on the way back (`docs/next-steps.md` 3b and 3c).
-- **Still owed:** `low-row1-stay` geometry with #822 and #825 on top (189.6 MB before them,
-  target 190, no ceiling). Read it from the r30 gate's `test:perf`, or run
-  `PERF_ONLY=low-row1-stay node scripts/perf-budget.mjs` under the lock when it is free.
-- **If A16 detail arrives too late:** tiles build in visiting order, not nearest first; that is
-  the first thing to change (`city/house-lod.ts`).
-- **This worktree:** the staged ground bake is stale since #824, so two `ground-bake` tests fail
-  here until `pnpm data:bake`. `ground-steps` (high) fails on timing on the Studio.
+Coordinator order (`msg_b50b4c0982b2`, approved): A residency rule, B camera on east white, C the
+full white strip (11 rows, one or two batches), D `low-east-walk`/`high-east-walk` plus a peak
+figure. All behind `?east=1`; east-s6 owns the row data. Packing is done: #842 merged `950a7c50`.
+- **A (`samsolomon/east-residency`):** one east row resident on every tier. The mosaic asks
+  `StreamCity.mayBuildEast` before requesting an east row; it waits until R16, row 1 and the other
+  east rows (unless needed or wanted, or City can't unmount them) are white, which `tick` does with
+  no dwell and no budget. The row under the target keeps the build within 150 m of it (`eastRowUnder`).
+  Web rebuild only. For D: the walk must gate the peak at 340 heap with R16 in the route (east-s6,
+  the high-water tour's R16 leg reads 342).
+
+- **B (`samsolomon/east-white-camera`):** the orbit target may stand on an east row's white
+  (`SquareMosaic.whiteStands`, filled when the east white file arrives) at the white file's ground
+  (`placeholder.groundAt`, over the rendered triangles). Behind `?east=1`; web rebuild only. A
+  mounted row resamples the target height; a glide onto white follows the ground. Next, per the
+  coordinator: a small PR releasing the full-board hold on R16 when an east row is wanted (and
+  keeping R16 from reloading while the row is resident), then C and D, with a Show-full-board-then-
+  walk-east case in D. A (#847) merged as `472f11c5`.
+
+- **Full-board release (`samsolomon/east-full-board`):** an east row wanted ends Show full board's
+  hold on R16 (`SquareMosaic.releaseFullNorth`, called from `mayBuildEast`), R16 evicts even while a
+  look north wants it, and while an east row is resident R16 isn't requested by Show full board or a
+  look north (`northBarred`); walking into R16 or following a vehicle there still loads it. Web
+  rebuild only, behind `?east=1`. D's walk gets a Show full board then walk east case.
+
+## 2026-12-05: packing today's geometry
+
+- **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:
+  1a, then row S6 behind `?east=1`. No merge without the coordinator's go.
+- **Now: packing** (coordinator, `msg_8b1d181b6a25`, 2026-12-05), instead of 1a first. One layer
+  family per PR: non-road, then rails and track, then decks (road-kit files named in each PR,
+  same values only; no road-kit agent is active). Each PR: pixel diffs against main on the release
+  openers plus the I-20 and Gulch views, day and night, under 0.1% changed or explained; every
+  reader of each packed array grepped (`getX`, `.array`, raycasts, ground sampling, lint and audit
+  scripts); full strict suite 5 of 5 under the lock including `ground-steps`, plus `test:perf`;
+  geometry and heap freed at the openers, the 900 m view and the street view. Find the 9 large
+  unnamed meshes first. No merge without the go.
+- 1a and D1 only if heap is still over 340 after packing; D1 goes back to Sam.
+- **Packing PR 5 (`samsolomon/pack-decks`): decks, 17th Street Bridge and freight track**
+  (`terrain/transport.ts`). Low −15.4 MB geometry, −16 MB heap; High −22 MB. Positions stay float.
+  The release needs `data:bake` and a web rebuild.
+- #840 (rails) merged as `6997b11c`.
+- **Phone gate** (coordinator, `msg_b2017cf87199`): east-s6 read 190.5 MB / 332 at the Low street view
+  with S6 mounted; this PR frees well over the shortfall, so 1a and D1 are off unless that changes.
+- **Packing PR 4 (`samsolomon/pack-rails`): MARTA, North Line and streetcar track.** −6.5 MB
+  geometry, −6 to −7 MB heap, both tiers. `colourDrop`/`RailTops` now match byte colours. No
+  road-kit files except `terrain/far-form.ts`; the release needs `data:bake` and a web rebuild.
+  Still to pack: freight track and decks (`terrain/transport.ts`, road-kit).
+- #839 (ground cover) merged as `add5b4ce`.
+- **After rails and decks** (coordinator): re-measure street, 900 m and S4 with white plus one row,
+  report the shortfall, then decide 1a or D1.
+- **Packing PR 3 (`samsolomon/pack-nonroad`): ground-cover normals and cover indices.** High −7.0 MB
+  geometry, −7 MB heap; Low −0.8 MB. No road-kit files; web rebuild only.
+- #838 (yard colours) merged as `78ae43ed`.
+- **Later, if cheap** (coordinator, `msg_c165f65720a7`): record when near houses arrive in perf results.
+- **Packing PR 2 (`samsolomon/pack-landscape`): yard and planting-bed colours** (`landscapeMesh`).
+  High −8.0 MB geometry, about −8 MB heap; Low −1.7 MB, −1 to −2 MB heap. No road-kit files, no
+  rebake; the release needs a web rebuild. Evidence `~/Developer/streaming-evidence/pack-landscape/`.
+- #837 (Brookwood) merged as `70a8b1a9`; its release needs `data:bake` and a rebuild.
+- **Packing PR 1 (`samsolomon/pack-brookwood`): Brookwood structures, lamps and lit platform.**
+  −2.7 MB geometry, −2 to −3 MB heap at all five views on both tiers; no road-kit files. Deploy
+  needs `data:bake` and a rebuild (`city/brookwood.ts` is a bake-hash root). Scripts: scratchpad
+  `pack/`; evidence `~/Developer/streaming-evidence/pack-brookwood/`.
+- **Scripts:** the session's scratchpad `free/` (`potential.mjs`, `layers.mjs`, `run*.sh`);
+  results in `~/Developer/streaming-evidence/1a/`.
+- **White PR, when it comes:** try to find 2.3 MB; ask before relying on a re-base of
+  `low-row1-stay` to 193.
+- **Merged earlier:** #821, #823, #826, #828, #829 (release 30), and the ground-step fix #833
+  (`f3a880fc`), whose release needs `data:bake` and a rebuild.
+- **Still owed elsewhere:** the coordinator's A16 checks of #828 and #829.
 
 Notes written before #816 say `?stream=1`: streaming is now on by default, and `?stream=0` turns it
 off (`south.bin.gz`, the z 1100 join and the south rows' loading all follow that).

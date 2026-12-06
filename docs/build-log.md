@@ -5141,6 +5141,188 @@ triangles from the positions the City already keeps for deck heights. Nothing ne
 visitors. The floors now pass. Open edge rose from 679 m to 869 m (budget 640), which is the
 honest answer: the slab's edges drop straight down with no parapet.
 
+
+### 2026-12-04 · Nine bytes that made a faraway loop slow
+
+Storing the planting normals as bytes saved 2 MB and, without us noticing, doubled a build step. Three steps that had taken 4-5 ms took 9-11, over the 8 ms a frame can spare. Part of it was honest work: a second pass over every vertex to convert the normals, now done in the same pass that computes them (the yard step is 3.3 ms, less than before).
+
+The rest was odd. A lighting pass over one freeway bank, which never touches those bytes, got slower too. It read the ground through three.js's `getX`, and once that function had seen byte arrays anywhere on the page, the engine stopped specialising it for the ground's floats. Reading the arrays directly took those steps from about 9 ms to 4. We had been calling the failing test a known timing flake. It was a regression, and a bisect found it.
+
+### 2026-12-04 · An arena is not an office
+
+Lighting 55–90% of each glass run at random made the Convocation Center look like offices working
+late. Night photographs show an arena's concourse and corner glass glowing without gaps, so each run
+is now lit whole or not at all, with no new geometry. The surprise was on the cauldron: the dusk
+photograph we already cited for the arena shows the bowl lit orange at its left edge, and we had
+missed it. It is one photograph, so only the bowl glows. The white forms hid a second find: the
+arena's lamps were boxed again on top of its walls, flickering as thin white lines.
+
+![Night before and after](log/ui/row1-night/night-before-after.jpg)
+
+
+### 2026-12-04 · Little room to the east
+
+The next piece of the board is a strip east of today's edge, x 1800 to 3500 and 8 km long:
+13.6 km² from Morningside to Grant Park, with Ponce City Market and the Krog Street tunnel
+([map](log/east-extension/extent.svg)). The surprise is how little room is left. A phone's
+opening view reads 163.4 MB of geometry against a 190 MB ceiling and 304 MB of heap against 340.
+Drawing the strip only as white costs about 2.3 MB, and one coloured row about 12 MB and 25 MB of
+heap. At a street view that doesn't fit, so no row opens on phones until memory is freed from
+today's board. The strip also has about twice as many
+buildings per km² as the boards beside it: houses.
+
+### 2026-12-05 · The biggest unnamed mesh was a train station
+
+Phones have no room for the next strip of the board until something on today's board gets smaller,
+so we went looking for geometry still stored the wasteful way: colour and normals as twelve-byte
+floats where three bytes each will do. Nine large meshes had no names. Eight were the ground itself.
+The ninth was Brookwood, a small depot and its tracks at the far north end: 157,000 vertices, every
+tie a separate box. Storing its bytes properly frees 2.7 MB of geometry and about 3 MB of heap at
+every view we measured, which by itself covers the 2.3 MB the white strip needs. Across 40 matched
+views, both tiers, day and night, at most 0.005% of pixels changed visibly (by more than 32 of 255).
+
+![Brookwood station before and after](log/packing/brookwood-before-after.jpg)
+
+### 2026-12-05 · Eight megabytes of lawn
+
+Every yard, hedge and flower bed in Midtown and Ansley Park carried its colour as three floating
+point numbers per vertex. Changing two lines in the one function that builds them all frees 8.0 MB
+of geometry and about 8 MB of heap on the High tier, and 1.7 MB on phones, which draw far less
+planting. Dark soil was the worry, since bytes are coarse near black. On phones no pixel in 40
+matched frames moved by more than one step in 255, and High differs from main as much as main
+differs from itself. Requires a web rebuild only.
+
+![Planted beds before and after](log/packing/planting-before-after.jpg)
+
+### 2026-12-05 · The lawn under the lawn
+
+Packing the yards' colours left their ground cover, the draped patches of turf, meadow and mulch,
+still holding a float normal and a float "which cover is this" number for every vertex. As bytes
+they free 7.0 MB of geometry and 7 MB of heap on High, and 0.8 MB on phones. The mown stripes on
+formal lawns are chosen by that number, so they were the thing to check; they are unchanged.
+Requires a web rebuild only.
+
+![Lawns before and after](log/packing/cover-before-after.jpg)
+
+### 2026-12-05 · Two readers that asked for an exact brown
+
+Packing MARTA, North Line and streetcar track to bytes frees 6.5 MB of geometry and 6-7 MB of heap
+on both tiers. The surprise was who reads those colours back. The far view drops sleepers and rails
+by finding triangles of exactly their paint, to one part in ten thousand, and so does the code that
+finds the rail tops under a train and the walls under the North Line flyover. A byte holds colour
+only to about one part in 500, so all three would have found nothing and said nothing. The match now
+compares against the byte value, with a test that fails without it. Needs `pnpm data:bake` (the
+matcher is in a baked folder) and a web rebuild.
+
+![Track before and after](log/packing/rails-before-after.jpg)
+
+### 2026-12-05 · The first block east, and what it weighs
+
+Everything we know about growing City east of Midtown was estimates, so one row got built to find
+out: Old Fourth Ward and Poncey-Highland, with Ponce City Market and the BeltLine's Eastside Trail,
+behind `?east=1`. It is 890 buildings, 1,082 road and path runs and 1,775 tree crowns on 1.36 km².
+The plan guessed a row would cost phones 12 MB of geometry and 25 MB of heap; it measured about 9.5
+and 13 at a 600 m view. That still leaves little room (177 of 190 MB, 316 of 340), and those are
+fresh loads, not a view reached after travelling. As a white study model the row is 22 KB. The
+surprise was a tree bake that crashed: this row sits entirely east of one of the two height tiles
+the other rows straddle. Ponce City Market is still the generic building kit, and the ground paint and
+one road step visibly where the new row meets the old one. Both are next.
+
+![The first east row, day and night](log/east-s6/row-day-night.jpg)
+
+### 2026-12-05 · The trail that was filed as a railway
+
+The new east row had Ponce City Market and almost none of the BeltLine beside it. The Eastside
+Trail runs on an old rail bed, and OpenStreetMap remembers: those paths are tagged both as
+cycleways and as abandoned railways, and our extractor reads any railway tag as "not a road". Five
+runs and about 850 m of trail came back, with its short bridges over Ponce de Leon and North
+Avenue. Two edge problems went with it. The "paint step" where the row meets Midtown wasn't a colour
+step at all: each board paints only its own streets, so a road on the line lost half its width.
+Painting a 24 m strip twice and copying what differs took the broken rows from 179 of 1,639 to 22.
+And one clipping box for the whole board meant that opening it for one row untrimmed the trees
+and roofs along every other row's edge. Each row now has its own box. Ponce City Market is still
+the generic building kit.
+
+![The Eastside Trail, before and after](log/east-s6/trail-before-after.jpg)
+
+### 2026-12-05 · The decks were the big one
+
+Every bridge, deck, kerb, painted line and freight rail still carried float colour and normals.
+Packing them frees 15.4 MB of geometry and 16 MB of heap on phones, and 22 MB of each on High,
+more than the four earlier packing changes did for phones put together. That is the room the first
+row east of the board was short of. The 17th Street Bridge was the one to watch, since its night
+glow is computed from those normals; it matches. Needs `pnpm data:bake` and a web rebuild.
+
+![Decks before and after](log/packing/decks-before-after.jpg)
+
+
+### 2026-12-06 · Ponce City Market gets its tower
+
+The biggest brick building in the new east row was a cream box. Its footprint turned out to be the
+easy part: rotated 4.1° to the Ponce facade, all 26 vertices of the mapped ring sit on plan lines, so
+one prism with one window grid per edge, the same roof level (nine floors at 4.6 m, 42 m), and a
+17 m tower with its limestone bands and copper pyramid is the whole model. The tower's height came out
+of a floor count in the National Register's own photograph: its cap sits about 5.5 window rows above the
+parapet, which lands at 66 m, and the pyramid takes it to 69 m, the cited 227 ft. It costs 0.3 MB of
+geometry and no new shader programs: street view at z −3300 reads 175.3 MB / 316 MB heap on Low
+with the row mounted (175.0 / 316 before) and 263.0 / 409 on High (262.7 / 409). The night view is
+still a guess: of 26 Commons files, one is a dusk view, from far above, and none shows the facade lit.
+
+![Ponce City Market, before and after](log/east-s6-pcm/pcm-day-oblique.jpg)
+
+### 2026-12-06 · One east row at a time
+
+An east row now waits for the others to leave. Before it builds, R16, row 1 and any other east
+row go back to white, however near, unless the camera wants them. The rule is "evict, then build",
+so memory never holds a row too many while a new one allocates; the plan's phone peak assumed
+exactly that. At a seam between two rows the one already loaded keeps the choice until the target is
+150 m past the edge, so a wobble doesn't swap them. Behind `?east=1`; a web rebuild only.
+
+### 2026-12-06 · Standing on white
+
+With one east row resident, the next row can't load while the camera is still pinned to the one
+that is. The orbit target used to be clamped to the loaded boards, so a visitor at S6's edge could
+never walk onto the white beyond. It can now: the target may move over an east row's white, at the
+height of the white file's own ground, and the row loads under it. Same camera, white then loaded,
+below. The white's last grid column sits on the edge, closer than the file's step, which a first
+version of the height read got wrong by 25 cm until the test caught it.
+
+![The camera standing on S6 white, then loaded](log/east-white-camera/stand-white-loaded.jpg)
+
+### 2026-12-06 · Show full board and the east row
+
+Show full board keeps R16 mounted for the session, and a phone with R16 and an east row both
+resident reads about 342 MB of heap against a 340 ceiling. So an east row now ends that hold: the
+moment one is wanted, R16 is no longer needed, goes back to white with the other boards, and stays
+out while the row is resident, whether Show full board is pressed again or the camera looks north.
+Walking into R16 itself, or following a vehicle there, still loads it. Behind `?east=1`.
+
+### 2026-12-06 · The east strip's other ten rows
+
+Ten more rows now have data behind `?east=1`: S1–S5 and S7–S11, 13.6 km² in all, built through the
+same `square_board.py` path as S6. The OSM downloads took about 30 s a row and Overture 18 s;
+nothing in the strip had a missing DEM tile. A row is 70–160 KB gzipped for a visitor, and the
+white file for all eleven is 207 KB. One bug surfaced from S7, which sits wholly inside one USGS
+tile: the north-tile fill read an empty selection and crashed, so it now runs only when the first
+tile left holes. The surprise was in the web code, not the data: king and auburn were built with
+every join the section table listed, so adding S9 and S10 would have grown a wall on both with the
+flag off. They now ask the mosaic, which drops a parent's east join unless the flag is on.
+
+![S9 near Inman Park, High](log/east-rows/s9-high-14.jpg)
+
+
+### 2026-12-06 · Eleven rows, two draws
+
+The white strip is eleven more areas, and a white area is one mesh and so one draw, two with shadows.
+High at night on the full board reads 490 draws against a reserve edge of 495, so eleven meshes
+would not fit. The east rows now share a mesh per 4 km of z (an int16 decimetre coordinate can't
+reach farther from one origin), each row keeping its own state and dissolve: the shared mesh's index
+is rebuilt from whichever rows are drawing and how much of each. The ink pass tests at most sixteen
+white rectangles, so rows that abut share one. Built and tested on one real row and synthetic ones;
+the other ten wait on their data.
+
+![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
+
 ## 2026-12-04: a parapet for the Gulch slab, third rule
 
 Once the lint could see the slab, it said what the stills had not made me notice: its edges

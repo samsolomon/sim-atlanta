@@ -45,6 +45,30 @@ export function compactAttributes(g: THREE.BufferGeometry) {
   return g;
 }
 
+/** Face normals for an unindexed geometry with float positions, as bytes in one pass (float under
+ * `?perf&pack=off`). */
+export function setByteFaceNormals(g: THREE.BufferGeometry) {
+  if (packOff) g.computeVertexNormals();
+  else g.setAttribute('normal', byteFaceNormals(g.getAttribute('position').array as Float32Array));
+}
+
+/** computeVertexNormals() then compactNormals() for unindexed triangles, in one pass. The froundings
+ * repeat the float attribute's, so the bytes are the same. */
+function byteFaceNormals(p: Float32Array) {
+  const out = new Int8Array(p.length), f = Math.fround;
+  for (let i = 0; i < p.length; i += 9) {
+    const cbx = p[i + 6] - p[i + 3], cby = p[i + 7] - p[i + 4], cbz = p[i + 8] - p[i + 5];
+    const abx = p[i] - p[i + 3], aby = p[i + 1] - p[i + 4], abz = p[i + 2] - p[i + 5];
+    const x = f(cby * abz - cbz * aby), y = f(cbz * abx - cbx * abz), z = f(cbx * aby - cby * abx);
+    const s = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    const nx = Math.round(Math.min(1, Math.max(-1, f(x * s))) * 127);
+    const ny = Math.round(Math.min(1, Math.max(-1, f(y * s))) * 127);
+    const nz = Math.round(Math.min(1, Math.max(-1, f(z * s))) * 127);
+    for (let v = i; v < i + 9; v += 3) { out[v] = nx; out[v + 1] = ny; out[v + 2] = nz; }
+  }
+  return new THREE.BufferAttribute(out, 3, true);
+}
+
 /** The normals alone as normalized signed bytes, 9 bytes less per vertex; colours stay float. In
  * place. Flat-shaded materials light from screen derivatives and read these only to offset their
  * shadow lookups. */
@@ -229,12 +253,15 @@ export class Builder {
     this.pos = this.col = RELEASED;
   }
   /** The drawn triangles as a geometry, once: the builder is released (see above). */
-  geometry() {
+  /** `byteNormals` writes the face normals straight to bytes, as compactNormals would leave them,
+   * without making (and dropping) the float array first. */
+  geometry({ byteNormals = false } = {}) {
     if (this.pos === RELEASED) throw new Error('Builder.geometry(): the vertices are already released');
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.computeVertexNormals();
+    if (byteNormals) setByteFaceNormals(g);
+    else g.computeVertexNormals();
     if (!releaseOff) this.release();
     return g;
   }

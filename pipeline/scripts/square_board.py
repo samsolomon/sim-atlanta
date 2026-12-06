@@ -18,12 +18,40 @@ AUBURN = PACK.parent / "sweet-auburn/ground"
 # South of today's board (docs/south-band-plan.md): each row's northern neighbour, which its terrain
 # must match node for node, and the buildings its context leaves out.
 SOUTH_ROWS = {"summerhill-north": "south-band"}
+# East of today's board (docs/east-extension-plan.md): each row's western neighbour, held to the same rules.
+# Parents are City board ids (web/src/square-board/sections.ts). S10 meets King, the south corner and the
+# south band along x 1800; it stands on King, the first the plan names.
+EAST_ROWS = {
+    "east-s1": "r16", "east-s2": "brookwood-station", "east-s3": "brookwood-south", "east-s4": "midtown-upper",
+    "east-s5": "midtown-central", "east-s6": "midtown-south", "east-s7": "north-band", "east-s8": "north-corner",
+    "east-s9": "auburn", "east-s10": "king", "east-s11": "summerhill-north"}
+ROW_PARENTS = {**SOUTH_ROWS, **EAST_ROWS}
+# Where a parent's published files live. Sweet Auburn and King Memorial predate the square-board packs.
+PARENT_DIRS = {"auburn": (PACK.parent / "sweet-auburn", AUBURN), "king": (PACK.parent / "king-memorial", KING)}
+
+
+def parent_context(name):
+    """The row's parent's published context.json."""
+    parent = ROW_PARENTS[name]
+    return (PARENT_DIRS[parent][0] if parent in PARENT_DIRS else PACK / parent) / "context.json"
+
+
+def parent_ground(name):
+    """The directory holding the row's parent's ground.json and ground.i16."""
+    parent = ROW_PARENTS[name]
+    return PARENT_DIRS[parent][1] if parent in PARENT_DIRS else PACK / parent
 EXCLUDED = {"summerhill-north": {
     "osm:way:271021207": "Lemuel P. Grant Mansion crosses z 1500 by 3.4 m; it comes with row 2 (Sam, 2026-11-29)"}}
 # An Overture height is an estimate. On a small footprint, one above City's tallest house
 # (web/src/city/residential.ts) is tree canopy more often than roof; one under a storey is no
 # building. Both are dropped, and the building keeps City's default height.
 SMALL_M2, SMALL_MAX_M, MIN_HEIGHT_M = 300, 14, 2.5
+
+
+def source_path(name):
+    """A row's archived OSM map. East rows keep theirs apart: scripts that glob source/ (crowns,
+    land use) read today's boards only."""
+    return PACK / ("source-east" if name in EAST_ROWS else "source") / f"{name}.json.gz"
 
 
 def bbox(name):
@@ -71,21 +99,22 @@ def join_heights(buildings, pack, drawn_north=()):
 
 
 def row_buildings(name, buildings):
-    """A south row's buildings from its map's: exclusions removed, height estimates joined. A
-    building across the northern seam keeps the height its published half has, so the two agree."""
-    kept = [b for b in buildings if b["id"].split("/")[0] not in EXCLUDED[name]]
-    north = {b["id"].split("/")[0]: b for b in
-             json.loads((PACK / SOUTH_ROWS[name] / "context.json").read_bytes())["buildings"]}
-    across = sorted({b["id"].split("/")[0] for b in kept} & set(north))
+    """A south or east row's buildings from its map's: exclusions removed, height estimates joined.
+    A building across the parent's seam keeps the height its published half has, so the two agree."""
+    kept = [b for b in buildings if b["id"].split("/")[0] not in EXCLUDED.get(name, {})]
+    parent = {b["id"].split("/")[0]: b for b in
+              json.loads(parent_context(name).read_bytes())["buildings"]}
+    across = sorted({b["id"].split("/")[0] for b in kept} & set(parent))
     for building in kept:
         ref = building["id"].split("/")[0]
-        if ref in north:
-            building.update(h=north[ref]["h"], floors=north[ref]["floors"])
+        if ref in parent:
+            building.update(h=parent[ref]["h"], floors=parent[ref]["floors"])
     frozen = (PACK / "overture" / f"{name}.json.gz").read_bytes()
     pack = json.loads(gzip.decompress(frozen))
     joined, dropped = join_heights(kept, pack, set(across))
     return kept, dict(release=pack["release"], sha256=hashlib.sha256(frozen).hexdigest(),
-                      joined=dict(sorted(joined.items())), dropped=dropped, acrossNorthSeam=across,
+                      joined=dict(sorted(joined.items())), dropped=dropped,
+                      **{"acrossNorthSeam" if name in SOUTH_ROWS else "acrossWestSeam": across},
                       footprintsNotUsed=sum(bounds_hold(name, x, z) for x, z, _ in pack["notFromOsm"]))
 
 
@@ -106,11 +135,11 @@ def record(name, out, raw, context, heights):
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     buildings, roads = context["buildings"], context["roads"]
     return json.dumps(dict(
-        row=name, bounds=context["bounds"], north=SOUTH_ROWS[name],
-        osm=dict(file=f"source/{name}.json.gz", sha256=sha(PACK / "source" / f"{name}.json.gz"),
+        row=name, bounds=context["bounds"], **{"north" if name in SOUTH_ROWS else "west": ROW_PARENTS[name]},
+        osm=dict(file=source_path(name).relative_to(PACK).as_posix(), sha256=sha(source_path(name)),
                  jsonSha256=hashlib.sha256(raw).hexdigest(), bbox=bbox(name)),
         overture=dict(file=f"overture/{name}.json.gz", **heights),
-        excluded=EXCLUDED[name],
+        excluded=EXCLUDED.get(name, {}),
         counts=dict(
             buildings=len(buildings),
             heights=dict(osmHeight=sum(b["h"] is not None and "hTier" not in b for b in buildings),
@@ -122,14 +151,27 @@ def record(name, out, raw, context, heights):
         outputs={file: sha(out / file) for file in ("ground.json", "ground.i16", "context.json")}), indent=1) + "\n"
 
 
+def paths_on_old_rail(raw):
+    """The Eastside Trail runs on a former rail bed, and OSM keeps `railway=abandoned` on those
+    cycleways. extract_context reads any `railway` tag as not a road, so drop it from a highway
+    whose railway is gone. East rows only: today's boards' contexts stay as they are."""
+    data = json.loads(raw)
+    for element in data["elements"]:
+        tags = element.get("tags", {})
+        if element["type"] == "way" and "highway" in tags and tags.get("railway") in ("abandoned", "disused", "razed"):
+            del tags["railway"]
+    return json.dumps(data).encode()
+
+
 def bake_patch(tile, name, north_tile=None):
     out = PACK / name
     reference = DOWNTOWN
     if name in MIDTOWN_ROWS:
         previous = next((key for key, row in MIDTOWN_ROWS.items() if row["minZ"] == MIDTOWN_ROWS[name]["maxZ"]), "north-band")
         reference = PACK / previous
-    if name in SOUTH_ROWS:
-        reference = PACK / SOUTH_ROWS[name]
+    if name in ROW_PARENTS:
+        reference = parent_ground(name)
+    out.mkdir(parents=True, exist_ok=True)
     terrain.bake(tile, out, name, reference, north_tile)
     manifest = json.loads((out / "ground.json").read_text())
     if manifest["noDataCount"]:
@@ -139,14 +181,14 @@ def bake_patch(tile, name, north_tile=None):
         heights = np.fromfile(out / "ground.i16", dtype="<i2").reshape(manifest["rows"], manifest["cols"])
         terrain.verify_shared_edge(heights, AUBURN if name == "north-corner" else KING)
         terrain.verify_shared_edge(heights, PACK / name.replace("-corner", "-band"))
-    raw = gzip.decompress((PACK / "source" / f"{name}.json.gz").read_bytes())
+    raw = gzip.decompress(source_path(name).read_bytes())
     station = dict(station_building="osm:way:265350477", named_deck=38978515) if name == "brookwood-station" else {}
-    buildings, roads, ground = extract_context(raw, manifest["bounds"], **station)
+    buildings, roads, ground = extract_context(paths_on_old_rail(raw) if name in EAST_ROWS else raw, manifest["bounds"], **station)
     for road in roads:
         if road["cls"].endswith("_link"):
             road["cls"], road["sub"] = road["cls"][:-5], "link"
     heights = None
-    if name in SOUTH_ROWS:
+    if name in ROW_PARENTS:
         buildings, heights = row_buildings(name, buildings)
     context = dict(name=name, bounds=manifest["bounds"], buildings=buildings, roads=roads,
                    ground=ground, trees=[], rail=[], source=dict(
@@ -165,18 +207,20 @@ def bake_patch(tile, name, north_tile=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tile", type=Path)
-    parser.add_argument("--section", choices=["north", "south", "midtown", "south-rows"])
+    parser.add_argument("--section", choices=["north", "south", "midtown", "south-rows", "east-rows"])
     parser.add_argument("--north-tile", type=Path, help="Adjacent pinned x74y375 GeoTIFF for Midtown")
     parser.add_argument("--row", choices=list(MIDTOWN_ROWS), help="Bake a single Midtown row against its predecessor")
     args = parser.parse_args()
     if args.row and args.section != "midtown":
         parser.error("--row requires --section midtown")
-    if (args.section == "midtown") != (args.north_tile is not None):
-        parser.error("--section midtown requires --north-tile and uses it exclusively")
+    if (args.section in ("midtown", "east-rows")) != (args.north_tile is not None):
+        parser.error("--section midtown and east-rows require --north-tile and use it exclusively")
     for section in [args.section] if args.section else ["north", "south"]:
         if section == "midtown":
             names = [args.row] if args.row else list(MIDTOWN_ROWS)
+        elif section in ("south-rows", "east-rows"):
+            names = list(SOUTH_ROWS if section == "south-rows" else EAST_ROWS)
         else:
-            names = list(SOUTH_ROWS) if section == "south-rows" else [f"{section}-band", f"{section}-corner"]
+            names = [f"{section}-band", f"{section}-corner"]
         for name in names:
             bake_patch(args.tile, name, args.north_tile)

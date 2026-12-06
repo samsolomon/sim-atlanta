@@ -8,7 +8,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { midtownBaseNavd88M, northLookM, SquareMosaic, type NorthView } from '../city/square-mosaic';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
-import { addSection, bounds, midtownRows, connect, joins, seam, verifySeam, type Area, type Board } from './sections';
+import { addSection, bounds, midtownRows, connect, joins as allJoins, isEastRow, neighbors, seam, verifySeam, type Area, type Board } from './sections';
+
+/** The joins a board has without ?east=1: its east-row joins come last, so the others keep their indices. */
+const joins = (id: Board) => allJoins(id).filter((_, i) => !isEastRow(neighbors[id][i]));
 
 import { buildEastRail, extendRail } from '../city/east-rail';
 import { connectorTrafficRoutes } from '../city/connector-traffic-routes';

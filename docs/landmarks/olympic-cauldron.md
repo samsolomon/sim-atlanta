@@ -34,11 +34,20 @@ Linked only; none is committed.
 
 ## Night
 
-**Gap.** No reliable night photograph of the tower was found (Commons, a Flickr search, web search).
-The only relighting since 1996 found in coverage was at noon in February 2020
+Looked at again 2026-12-04. The [Perkins&Will hero of the Convocation Center](https://perkinswill.com/wp-content/uploads/2024/12/GSU-Convocation_Hero-Horizontal-rd.jpg)
+(blue hour, linked only) has the tower at its left edge. The cauldron's bowl glows orange, lit by
+white light on the top deck under it. It is not a flame: the bowl's own surface and seams show.
+The tower, bridge and rings have no floodlight in it. The first study cited this photograph for the
+other building and missed the tower.
+
+So at night the bowl glows and everything else stays dark.
+
+**Limits.** This is one photograph, from about the building's 2022 opening. No other night view was
+found (Commons, web search, news coverage of the 2026 move), and nothing says whether the bowl is
+still lit every night. The white light on the deck itself is not modelled. The only relighting of
+the flame found in coverage was at noon in February 2020
 ([WSB-TV](https://www.wsbtv.com/news/local/1st-time-since-1996-olympic-cauldron-be-lit-atlanta/ZGF2QJ36Q5BABNEHUDESWQGHBA/)).
-So the model has no flame, no glow and no lamps: at night it is dark. This is ambient scenery, so
-nothing is labelled on screen.
+This is ambient scenery, so nothing is labelled on screen.
 
 ## Dimensions
 
@@ -69,5 +78,5 @@ The five uncoloured rings and "Atlanta 1996" are parts of the structure, drawn a
 Measured at `cam=345,1315,0,76,190`, with and without the model: +0.17 MB geometry on Low, +0.23 MB
 on High, no new shader programs.
 
-The white placeholder boxes each of the model's three meshes: a solid tower block, the raised bridge
-(marked `carried`, so the bake keeps it) and a short stub at the east pier.
+The white placeholder boxes each of the model's four meshes: a solid tower block, the cauldron on top
+of it, the raised bridge (marked `carried`, so the bake keeps it) and a short stub at the east pier.

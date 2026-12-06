@@ -37,3 +37,25 @@ Use one close trail view to study the surfaces beside the people. Try sparse fle
 ## Fill the blocks around King Memorial
 
 King Memorial is the first train destination beyond the downtown board. Fill adjoining blocks on the same 5 m grid as the map grows toward a broadly square footprint. Before choosing a housing model, match recent dated street and aerial photographs to the particular addresses and mapped footprints. At 240 Grant Street the current reference is a mid-rise apartment and retail development on former station parking. Sample the next block independently before reusing its roofs, balconies, porches or lot spacing. [King Memorial block evidence](log/ui/king-memorial-board/README.md)
+
+## BeltLine rail mod
+
+A mod that adds BeltLine rail beside the Eastside Trail. Off by default, shown as proposed, not running (the
+public plan, MARTA's Streetcar East Extension, is about 30% designed and paused). Before it, the
+Old Fourth Ward work keeps a 10 m strip west of the trail clear from the Ponce de Leon bridge to
+Freedom Parkway and reserves about 3 MB of Low geometry and 4 draw calls
+([old-fourth-ward.md](landmarks/old-fourth-ward.md)). The side of the trail the track takes is an
+inference there, not a published fact, and the track, stops and vehicles would carry the
+`illustrative` tier.
+
+
+## Mods
+
+Decisions from Sam, 2026-12-06. The BeltLine rail entry above is the first candidate.
+
+- **First-party mods only.** The repo is open source, so others can fork it.
+- **No new truth tier.** A mod like BeltLine rail is `illustrative`, because there is no track data. Turning the mod on is the disclosure.
+- **The UI is a "Mods" row in the menu**, beside Key, About & credits and Source code. It opens a right-side panel the way Key and About do. The row is added only once a first mod exists.
+- **Mods add to the scene.** The base map leaves room for them, as the rail strip beside the Eastside Trail does.
+- **A mod that is off downloads nothing.** Each mod declares its memory and draw-call cost. A mod adds no per-visitor server cost.
+- **Mods go in the URL**, so shared links reproduce them. Whether the choice persists between visits is open.

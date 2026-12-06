@@ -15,11 +15,31 @@ with SLAM, built by Brasfield & Gorrie. Model: `web/src/city/convocation-center.
 | [Brasfield & Gorrie project page](https://www.brasfieldgorrie.com/projects/georgia-state-university-convocation-center) | the same dusk shot | dusk |
 | USGS NAIP, 2023-10-08; Esri World Imagery, 2026-02-02 | roof and grounds, from above | day |
 
-**Night gap.** No reliable full-night exterior photo was found (two web searches and the pages
-above). The night look follows the blue-hour shot: cool white light from the concourse and corner
-glazing, small wall lamps low on the north brick, and lamps along the base. That shot also shows a
-soft wash on the metal (partly evening sky) and a lit logo. The model has neither: the wash would
-need its own material, and no logos are drawn.
+## Night
+
+Looked at again 2026-12-04. Linked only; none is committed.
+
+| Source | View | Light |
+|---|---|---|
+| [University, "on a moody, cloudy night"](https://convocationcenter.gsu.edu/files/2023/10/8854-331_DSC5314-2000pixels2.jpg) ([page](https://convocationcenter.gsu.edu/plan-your-visit/)) | south-east | late dusk |
+| [University, "at night"](https://convocationcenter.gsu.edu/files/2023/10/20230224MLB_GSU_Womens_Basketball_1371.jpg) ([page](https://convocationcenter.gsu.edu/about/)), file name dated 2023-02-24 | along the east glazing, looking north | night, game day |
+| [Perkins&Will hero](https://perkinswill.com/wp-content/uploads/2024/12/GSU-Convocation_Hero-Horizontal-rd.jpg) | north-east | blue hour |
+
+What they show, and what the model does:
+
+- The concourse glazing glows in unbroken runs, and so does the tall corner glass with its ceiling.
+  Modelled: every photographed run is lit whole. Until 2026-12-04 panes were lit at random, which
+  read as an office block.
+- Small lamps wash the foot of the brick. Modelled.
+- The metal walls are dark apart from a soft wash: pale violet in the cloudy shot, strong purple and
+  blue on game day, probably event colour. Not modelled: the walls stay dark.
+- Interior light looks cool white at blue hour and warm white in the cloudy shot. The model keeps
+  the cool white.
+- A lit logo and lettering. Not drawn.
+
+**Gap.** No night photograph shows the west side, so its window band stays dark. The two university
+shots and the blue-hour shot are dusk or night close-ups; none is a full-night view of the whole
+building.
 
 ## Dimensions
 
@@ -46,4 +66,4 @@ are not modelled.
 
 ## Left out
 
-Logos, lettering, the monument sign, gate numbers, entry stairs, site lamps and the interior.
+Logos, lettering, the monument sign, the coloured wash on the metal, gate numbers, entry stairs, site lamps and the interior.

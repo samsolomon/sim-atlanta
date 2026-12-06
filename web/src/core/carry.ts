@@ -5,6 +5,7 @@
  * City → Map keeps its card and centres the map on it. A card with nothing to follow on the other
  * side closes. Pure, so the rules are tested without a renderer.
  */
+import { eastRowsOn } from '../city/stream/mode';
 
 /** What is selected: a vehicle by id, or a card with nothing to follow (a crossing, a freight line). */
 export type Selection = { kind: 'train' | 'bus' | 'freight'; id: string } | { kind: 'other' } | null;
@@ -28,8 +29,25 @@ export function carries(sel: Selection, to: Side, realTime: boolean): boolean {
 /** City's area in scene metres from Five Points (the 3D button's "3D covers downtown and Midtown"). */
 export const CITY_AREA = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 };
 
-export function inCityArea(x: number, z: number): boolean {
-  return x >= CITY_AREA.minX && x <= CITY_AREA.maxX && z >= CITY_AREA.minZ && z <= CITY_AREA.maxZ;
+/** The built east rows' footprints (square-board/sections.ts), City's only under ?east=1. */
+export const CITY_EAST_AREAS = [
+  { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 },
+  { minX: 1800, maxX: 3500, minZ: -5700, maxZ: -4900 },
+  { minX: 1800, maxX: 3500, minZ: -4900, maxZ: -4100 },
+  { minX: 1800, maxX: 3500, minZ: -4100, maxZ: -3300 },
+  { minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 },
+  { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 },
+  { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 },
+  { minX: 1800, maxX: 3500, minZ: -1300, maxZ: -520 },
+  { minX: 1800, maxX: 3500, minZ: -520, maxZ: 280 },
+  { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 },
+  { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 },
+];
+
+const within = (r: typeof CITY_AREA, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+
+export function inCityArea(x: number, z: number, east = typeof location !== 'undefined' && eastRowsOn(new URLSearchParams(location.search))): boolean {
+  return within(CITY_AREA, x, z) || (east && CITY_EAST_AREAS.some(r => within(r, x, z)));
 }
 
 /**

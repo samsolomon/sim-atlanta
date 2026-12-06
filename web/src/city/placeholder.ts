@@ -16,12 +16,12 @@
  * At night the ink pass draws lines cream inside the areas still white (vignette/ink.ts uMark).
  */
 import * as THREE from 'three';
-import { decodePlaceholder, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
+import { decodePlaceholder, eastPlaceholderFile, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
 import type { FarBox } from './far-board';
 
-export { placeholderFile, southPlaceholderFile };
+export { eastPlaceholderFile, placeholderFile, southPlaceholderFile };
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
 export { MARK_RECTS } from '../vignette/ink';
 /** Night: City's night blue (bgNight, tableNight), a little lifted (Sam, 2026-11-27). */
@@ -280,7 +280,18 @@ type State = 'full' | 'far' | 'hidden';
 /** A dissolve from the range drawn when it started to the state's. `classic` is the loading
  * profile (masses, then ground, then skirt), between `full` and `hidden`. */
 type Fade = { start: number | null; to: State; from: [number, number]; classic: 'in' | 'out' | null; done?: () => void };
-type Entry = { mesh: THREE.Mesh; built: Built; state: State; range: [number, number] };
+/**
+ * Rows that share one mesh (the east strip: eleven rows would be eleven more draws, twenty-two with
+ * shadows). Each row keeps its own `Entry`, state and dissolve; what the mesh draws is rebuilt from
+ * the rows' drawn index ranges whenever one changes.
+ */
+interface Batch { mesh: THREE.Mesh; master: Uint16Array | Uint32Array; live: Uint16Array | Uint32Array; members: Entry[] }
+type Entry = {
+  mesh: THREE.Mesh; built: Built; state: State; range: [number, number];
+  /** Whether this area draws now (the mesh's own flag, or for a batched row its own: the batch mesh draws while any row does). */
+  visible: boolean;
+  batch?: Batch; /** Where this row's index starts in the batch's master index. */ base?: number;
+};
 
 /** A box (or its footprint ring, when it has one of up to 40 vertices) as a counter-clockwise ring
  * seen from above, in scene metres. */
@@ -340,6 +351,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   const day = material.color.clone();
   const meshes = new Map<string, Entry>();
   const bounds = new Map<string, PlaceholderAreaData['area']['bounds']>();
+  const grounds = new Map<string, PlaceholderAreaData>();
   const fades = new Map<string, Fade>();
   const add = (d: PlaceholderAreaData) => {
     const built = buildArea(d, !o.flat, o.bottomY);
@@ -355,21 +367,51 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     // Never picked: three raycasts hidden meshes too, and the placeholder is not the board.
     mesh.raycast = () => {};
     group.add(mesh);
-    const e: Entry = { mesh, built, state: 'full', range: [0, built.massEnd] };
+    const e: Entry = { mesh, built, state: 'full', range: [0, built.massEnd], visible: true };
     meshes.set(d.area.id, e);
     bounds.set(d.area.id, d.area.bounds);
+    grounds.set(d.area.id, d);
     return e;
   };
   for (const d of areas) add(d);
   /** The index range a state draws. */
   const rangeOf = (b: Built, s: State): [number, number] => s === 'full' ? [0, b.massEnd] : s === 'far' ? [b.groundEnd, b.genericEnd ?? b.groundEnd] : [b.groundEnd, b.groundEnd];
+  /** Take an area out for a replacement: its own mesh goes; a batched row only leaves its batch (the others keep drawing). */
+  const dropEntry = (id: string) => {
+    const old = meshes.get(id);
+    if (!old) return;
+    fades.delete(id);
+    if (old.batch) {
+      old.batch.members = old.batch.members.filter(m => m !== old);
+      old.visible = false;
+      // The last row out takes the shared mesh with it.
+      if (old.batch.members.length) recompose(old.batch);
+      else { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); }
+    }
+    else { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); }
+    meshes.delete(id);
+  };
+  /** Rebuild a batch's drawn index from its rows' drawn ranges (each a slice of the row's own index, in order). */
+  const recompose = (b: Batch) => {
+    let n = 0;
+    for (const m of b.members) {
+      if (!m.visible || m.range[1] <= m.range[0]) continue;
+      b.live.set(b.master.subarray(m.base! + m.range[0], m.base! + m.range[1]), n);
+      n += m.range[1] - m.range[0];
+    }
+    b.mesh.geometry.index!.needsUpdate = true;
+    b.mesh.geometry.setDrawRange(0, n);
+    b.mesh.visible = n > 0;
+  };
   /** Draw [start, end) of the index, in whole triangles; hidden when empty. */
   const draw = (e: Entry, start: number, end: number, keepVisible = false) => {
     const s0 = Math.floor(start / 3 + 1e-6) * 3, e0 = Math.max(s0, Math.ceil(end / 3 - 1e-6) * 3);
     e.range = [s0, e0];
-    e.mesh.geometry.setDrawRange(s0, e0 - s0);
     const visible = keepVisible || e0 > s0;
-    if (visible !== e.mesh.visible) o.changed?.();
+    if (visible !== e.visible) o.changed?.();
+    e.visible = visible;
+    if (e.batch) { recompose(e.batch); return; }
+    e.mesh.geometry.setDrawRange(s0, e0 - s0);
     e.mesh.visible = visible;
   };
   /** Settle an area in a state at once. */
@@ -378,12 +420,12 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     e.state = s;
     const [a, b] = rangeOf(e.built, s);
     draw(e, a, b);
-    e.mesh.userData.fading = false;
+    e.mesh.userData.fading = [...fades.keys()].some(k => meshes.get(k)?.mesh === e.mesh);
   };
   /** Dissolve an area to a state, from whatever it draws now. */
   const fadeTo = (id: string, e: Entry, to: State, done?: () => void) => {
     if (o.reducedMotion) { settle(id, e, to); done?.(); return; }
-    const from: [number, number] = e.mesh.visible ? [...e.range] : rangeOf(e.built, 'hidden');
+    const from: [number, number] = e.visible ? [...e.range] : rangeOf(e.built, 'hidden');
     const was = fades.has(id) ? null : e.state;
     // The loading dissolve (its own profile) only between a settled full and hidden.
     const classic = was === 'full' && to === 'hidden' ? 'out' : was === 'hidden' && to === 'full' ? 'in' : null;
@@ -396,6 +438,26 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   return {
     group,
     material,
+    /**
+     * The white's ground height (scene y, metres) at (x, z), over its ground triangles, or null
+     * outside every area it covers. The camera stands on this over a row that isn't loaded yet.
+     */
+    groundAt(x: number, z: number) {
+      for (const d of grounds.values()) {
+        const b = d.area.bounds, { cols, rows, step } = d.area.ground;
+        if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+        // The last column and row sit on the edge, so their spacing can be shorter than `step`.
+        const c0 = Math.min(cols - 2, Math.floor((x - b.minX) / step)), r0 = Math.min(rows - 2, Math.floor((z - b.minZ) / step));
+        const xa = Math.min(b.minX + c0 * step, b.maxX), xb = Math.min(b.minX + (c0 + 1) * step, b.maxX);
+        const za = Math.min(b.minZ + r0 * step, b.maxZ), zb = Math.min(b.minZ + (r0 + 1) * step, b.maxZ);
+        const fc = xb > xa ? (x - xa) / (xb - xa) : 0, fr = zb > za ? (z - za) / (zb - za) : 0;
+        const h = (cc: number, rr: number) => d.ground[rr * cols + cc];
+        // The rendered cell is two triangles split p00 to p11 (buildArea), so read the plane under the point, not a bilinear blend.
+        const h00 = h(c0, r0), h10 = h(c0 + 1, r0), h01 = h(c0, r0 + 1), h11 = h(c0 + 1, r0 + 1);
+        return (fr >= fc ? h00 + fc * (h11 - h01) + fr * (h01 - h00) : h00 + fc * (h10 - h00) + fr * (h11 - h10)) / 10;
+      }
+      return null;
+    },
     /** The areas the file covers. */
     get ids() { return [...meshes.keys()]; },
     /** Show an area's placeholder whole (at boot, or when an area unloads). */
@@ -405,7 +467,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     /** The area has mounted under it: dissolve, starting on the next frame drawn. */
     reveal(id: string) {
       const e = meshes.get(id);
-      if (!e || !e.mesh.visible || e.state === 'hidden') return;
+      if (!e || !e.visible || e.state === 'hidden') return;
       fadeTo(id, e, 'hidden');
     },
     /**
@@ -432,11 +494,83 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     },
     /** Add white masses for an area the file doesn't cover (areaFromBoxes), hidden. Replaces any. */
     addArea(d: PlaceholderAreaData) {
-      const old = meshes.get(d.area.id);
-      if (old) { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); fades.delete(d.area.id); }
+      dropEntry(d.area.id);
       const e = add(d);
       settle(d.area.id, e, 'hidden');
       return e.mesh;
+    },
+    /**
+     * Add several areas that share meshes (the east strip: one draw, not one per row). Rows are
+     * grouped by z so each group's int16 decimetre coordinates stay in range from the group's origin
+     * (at most `spanM` between the first and last row's origin), then merged. Each row keeps its
+     * own state and dissolve. Hidden, like addArea. Returns the meshes.
+     */
+    addBatch(ds: PlaceholderAreaData[], spanM = 4000) {
+      const sorted = [...ds].sort((a, b) => a.area.oz - b.area.oz);
+      const groups: PlaceholderAreaData[][] = [];
+      for (const d of sorted) {
+        const g = groups.at(-1);
+        if (g && d.area.oz - g[0].area.oz <= spanM) g.push(d); else groups.push([d]);
+      }
+      const made: THREE.Mesh[] = [];
+      for (const g of groups) {
+        const ox = Math.round(g.reduce((t, d) => t + d.area.ox, 0) / g.length), oz = Math.round((g[0].area.oz + g.at(-1)!.area.oz) / 2);
+        const builts = g.map(d => buildArea(d, !o.flat, o.bottomY));
+        const vertices = builts.reduce((t, b) => t + b.geometry.getAttribute('position').count, 0);
+        const indexCount = builts.reduce((t, b) => t + b.geometry.index!.count, 0);
+        const normals = !o.flat;
+        const pos = new Int16Array(vertices * 3), nrm = normals ? new Int8Array(vertices * 3) : null;
+        const master = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
+        const bases: number[] = [];
+        let v = 0, k = 0;
+        g.forEach((d, i) => {
+          const src = builts[i].geometry, sp = src.getAttribute('position').array as Int16Array, si = src.index!.array;
+          const dx = Math.round((d.area.ox - ox) * 10), dz = Math.round((d.area.oz - oz) * 10);
+          for (let j = 0; j < sp.length; j += 3) {
+            const x = sp[j] + dx, z = sp[j + 2] + dz;
+            if (x < -32768 || x > 32767 || z < -32768 || z > 32767) throw new Error(`white batch: ${d.area.id} is out of int16 range from its group's origin`);
+            pos[(v * 3) + j] = x; pos[(v * 3) + j + 1] = sp[j + 1]; pos[(v * 3) + j + 2] = z;
+          }
+          if (nrm) nrm.set(src.getAttribute('normal').array as Int8Array, v * 3);
+          bases.push(k);
+          for (let j = 0; j < si.length; j++) master[k + j] = si[j] + v;
+          v += sp.length / 3; k += si.length;
+          src.dispose();
+        });
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        if (nrm) geometry.setAttribute('normal', new THREE.BufferAttribute(nrm, 3, true));
+        const live = master instanceof Uint32Array ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
+        const index = new THREE.BufferAttribute(live, 1);
+        index.setUsage(THREE.DynamicDrawUsage);
+        geometry.setIndex(index);
+        geometry.computeBoundingBox();
+        geometry.computeBoundingSphere();
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = 'placeholder batch ' + g.map(d => d.area.id).join('+');
+        mesh.position.set(ox, 0, oz);
+        mesh.scale.setScalar(0.1);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.userData.placeholder = true;
+        mesh.matrixAutoUpdate = false;
+        mesh.updateMatrix();
+        mesh.raycast = () => {};
+        group.add(mesh);
+        const batch: Batch = { mesh, master, live, members: [] };
+        g.forEach((d, i) => {
+          dropEntry(d.area.id);
+          // The row's own geometry is gone (its arrays copied into the batch): keep the ranges, point at the shared one.
+          const e: Entry = { mesh, built: { ...builts[i], geometry }, state: 'hidden', range: [builts[i].groundEnd, builts[i].groundEnd], visible: false, batch, base: bases[i] };
+          meshes.set(d.area.id, e);
+          bounds.set(d.area.id, d.area.bounds);
+          grounds.set(d.area.id, d);
+          batch.members.push(e);
+        });
+        recompose(batch);
+        mesh.visible = false;
+        made.push(mesh);
+      }
+      return made;
     },
     /** Per frame: advance the dissolves. */
     update(now: number) {
@@ -482,10 +616,22 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
      * returns the count.
      */
     rects(out: Float32Array) {
-      let n = 0;
+      const list: { minX: number; minZ: number; maxX: number; maxZ: number; batch: boolean }[] = [];
       for (const [id, e] of meshes) {
-        if (!e.mesh.visible || e.state === 'hidden' || n * 4 >= out.length) continue;
-        const b = bounds.get(id)!;
+        if (!e.visible || e.state === 'hidden') continue;
+        list.push({ ...bounds.get(id)!, batch: !!e.batch });
+      }
+      // Rows of a batch that abut share one box (the ink pass tests MARK_RECTS of them at most).
+      const rows = list.filter(r => r.batch).sort((a, b) => a.minZ - b.minZ || a.minX - b.minX);
+      const merged: typeof list = [];
+      for (const r of rows) {
+        const last = merged.at(-1);
+        if (last && last.minX === r.minX && last.maxX === r.maxX && Math.abs(last.maxZ - r.minZ) < 0.5) last.maxZ = Math.max(last.maxZ, r.maxZ);
+        else merged.push({ ...r });
+      }
+      let n = 0;
+      for (const b of [...list.filter(r => !r.batch), ...merged]) {
+        if (n * 4 >= out.length) break;
         out.set([b.minX, b.minZ, b.maxX, b.maxZ], n++ * 4);
       }
       return n;
@@ -493,11 +639,13 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     /** Low geometry this layer holds (bytes), shown or hidden. */
     get bytes() {
       let n = 0;
-      for (const { mesh } of meshes.values()) for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) n += a?.array.byteLength ?? 0;
+      // A batch's mesh is shared by its rows: count it once, with the master index it is rebuilt from.
+      for (const mesh of new Set([...meshes.values()].map(e => e.mesh))) for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) n += a?.array.byteLength ?? 0;
+      for (const b of new Set([...meshes.values()].map(e => e.batch))) n += b?.master.byteLength ?? 0;
       return n;
     },
     dispose() {
-      for (const { mesh } of meshes.values()) mesh.geometry.dispose();
+      for (const mesh of new Set([...meshes.values()].map(e => e.mesh))) mesh.geometry.dispose();
       material.dispose();
       group.removeFromParent();
     },

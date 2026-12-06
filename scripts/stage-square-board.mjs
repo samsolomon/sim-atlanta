@@ -14,7 +14,7 @@ const approved = midtown ? await readManifest('rows.sha256.json') : {};
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const patches = midtown
   ? Object.keys(JSON.parse(await readFile(new URL('../pipeline/prototypes/square-board/midtown-rows.json', import.meta.url), 'utf8')))
-  : ['north-band', 'north-corner', 'south-band', 'south-corner', 'summerhill-north'];
+  : ['north-band', 'north-corner', 'south-band', 'south-corner', 'summerhill-north', ...Array.from({ length: 11 }, (_, i) => `east-s${i + 1}`)];
 if (midtown) patches.push('r16');
 for (const patch of patches) {
   const src = new URL(`../pipeline/prototypes/square-board/${patch}/`, import.meta.url);

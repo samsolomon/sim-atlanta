@@ -5,6 +5,7 @@ import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
+import { healEastSeam } from './east-seam';
 /** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
 const SOUTH_SEAM_BLEND_PX = 16;
 /** The longest an unmount's traffic rebuild waits for the camera to be still. */
@@ -200,7 +201,7 @@ import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, la
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
-import { streamMode } from './stream/mode';
+import { eastRowsOn, streamMode } from './stream/mode';
 import { cameraWatch, releaseCamera, runBudgeted, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
@@ -420,7 +421,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // summerhill-north) when wanted, white-floor.
   const streaming = streamMode(query);
   const streamSouth = streaming !== 'off';
-  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth);
+  // The east strip (?east=1): its rows stand on Midtown rows, so only the Midtown board loads them.
+  const streamEast = eastRowsOn(query);
+  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth, streamEast);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
@@ -431,6 +434,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // never waited for with it; without it a row just stays mounted.
   const southPlaceholder = mosaic && streamSouth
     ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
+    : Promise.resolve(null);
+  const eastPlaceholder = mosaic && streamEast
+    ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.eastPlaceholderFile)).catch(() => null)
     : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
@@ -1408,8 +1414,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     eastPlinth = next;
     scene.add(next);
   }
+  /** Behind ?east=1 each area clips to its own span of the mounted ground (square-mosaic spanClip). */
+  const ownClips = new WeakMap<object, THREE.Plane[]>();
   function mosaicBase() {
     const rects = Array.from(mosaic!.areas.values(), a => a.bounds);
+    if (streamEast) for (const area of mosaic!.areas.values()) {
+      const planes = ownClips.get(area);
+      if (planes) edgePlanes(square!.spanClip(area.bounds, rects)).forEach((plane, i) => planes[i].copy(plane));
+    }
     // Follow the mounted footprint, so a row that is missing or failed leaves no crowns over the table.
     if (perimeter) edgePlanes(square!.mountedBounds(rects)).forEach((plane, i) => perimeter[i].copy(plane));
     return square!.mosaicPlinth(rects, terrain!.bottomY);
@@ -1435,7 +1447,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     requestPrewarm();
     nightDirty = true;
     // A crown rooted inside the mosaic can overhang its outer edge. Interior joins stay open.
-    if (perimeter) clipScenery(area.scenery, perimeter);
+    if (perimeter) {
+      // The same four planes' worth of shader either way; only the values differ.
+      const planes = streamEast ? edgePlanes(square!.spanClip(area.bounds, Array.from(mosaic!.areas.values(), a => a.bounds))) : perimeter;
+      if (streamEast) ownClips.set(area, planes);
+      clipScenery(area.scenery, planes);
+    }
     scene.add(area.group);
     if (!keepEmpty) hideEmptyMeshes(area.group);
     scenery.push(area.group);
@@ -1521,6 +1538,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const disposeRow = row.dispose.bind(row);
         row.dispose = () => { restore(); disposeRow(); };
       }
+      // An east row's ground map gets its neighbour's road ink at the shared edge (east-seam.ts).
+      for (const [id, row] of added) {
+        if (!square!.isEastRow(id)) continue;
+        const parentId = square!.boardNeighbors[id][0], parent = mosaic!.areas.get(parentId);
+        if (!parent) continue;
+        let undo: (() => void) | undefined, gone = false;
+        const disposeRow = row.dispose.bind(row);
+        row.dispose = () => { gone = true; undo?.(); disposeRow(); };
+        void healEastSeam(DATA, { id: parentId, area: parent }, { id, area: row }, quality, () => !gone && !eastController.signal.aborted)
+          .then(restore => { undo = restore; })
+          .catch(error => console.warn('City: east seam roads failed', error));
+      }
       const northernRow = added.get('r16');
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
@@ -1576,7 +1605,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         controls.update();
         if (atl && brookwoodStudy) setView(65, 66, 165, target.x, target.z);
       }
-    }, direction => areaResult(direction, `Could not load the ${direction} section.`),
+      // An east row mounted under the white the target stood on: settle on its ground.
+      else if (mosaic?.whiteStands.size && [...added.keys()].some(id => square!.isEastRow(id))) resampleTargetHeight();
+    }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : square!.isEastRow(direction) ? 'an eastern section' : `the ${direction} section`}.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
   // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
@@ -1605,8 +1636,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
     unmount: (id, inView) => unmountArea(id, inView),
+    // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
+    eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
+    eastRows: square.eastRows,
+    eastParent: id => square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
+    releaseFullNorth: () => mosaic.releaseFullNorth(),
+    canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
   }, streaming === 'eager') : undefined;
+  if (stream && mosaic?.east) mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -1635,6 +1673,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       nightDirty = true;
       renderer.shadowMap.needsUpdate = true;
       perf.phase(`unmount:${id}`);
+      // An east build held for this eviction goes ahead once the last one is gone.
+      mosaic.rerun();
     };
     // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
     if (inView && placeholder) placeholder.appear(id, go);
@@ -1823,10 +1863,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
-  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  // Over an east row that isn't loaded, the camera stands at the white file's ground.
+  const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
+  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
+  /** Settle the target on the ground it stands on now (an east row just mounted under the white it stood on). */
+  const resampleTargetHeight = () => {
+    if (drive) return;
+    const t = controls.target, dy = targetY(t.x, t.z) - t.y;
+    if (Math.abs(dy) < 0.01) return;
+    t.y += dy;
+    camera.position.y += dy;
+  };
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
@@ -2614,6 +2664,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Watching a vehicle counts as using the camera, even while it stands still.
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
     if (glideTo) {
+      // A glide onto east white follows the ground it lands on: the row may mount under it.
+      if (mosaic?.whiteStands.size) glideTo.y = targetY(glideTo.x, glideTo.z);
       const step = glideTo.clone().sub(controls.target).multiplyScalar(reduceMotion ? 1 : frameFraction(GLIDE_PER_60HZ_FRAME, frameMs));
       controls.target.add(step);
       camera.position.add(step);
@@ -3000,11 +3052,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
     placeholderSettled();
-    void southPlaceholder.then(rows => {
+    for (const file of [southPlaceholder, eastPlaceholder]) void file.then(rows => {
       if (!rows || options.signal?.aborted || cityDisposed) return;
+      // The east strip's rows share one or two meshes (one draw, not one per row).
+      const batched = file === eastPlaceholder ? p.addBatch(rows) : null;
+      if (freezeOn) for (const m of batched ?? []) freezeStatic(m);
       for (const d of rows) {
-        const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
-        if (freezeOn) freezeStatic(mesh);
+        const id = d.area.id, mesh = batched ? null : p.addArea(d), area = mosaic!.areas.get(id as never);
+        if (freezeOn && mesh) freezeStatic(mesh);
+        // The orbit target may stand on an east row's white before the row loads.
+        if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
         // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
         if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }
@@ -3138,10 +3195,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachMosaic(controls.target.x, controls.target.z);
     },
     onBoard(x, z, eventually = false) {
-      if (eventually && mosaic) {
-        const r = mosaic.bounds;
-        return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
-      }
+      if (eventually && mosaic) return mosaic.covers(x, z);
       const p = pointOnBoard(x, z);
       return Math.hypot(p.x - x, p.z - z) < 1;
     },

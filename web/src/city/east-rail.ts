@@ -20,7 +20,7 @@ import { makeProjector, railBedY } from '../core/scene-data';
 import type { RoutesFile } from '../model/types';
 import type { GroundGrid } from '../terrain/grid';
 import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
-import { Builder } from '../vignette/geom';
+import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
 import type { Berth } from './trains';
 
@@ -481,13 +481,13 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     const L = ENCLOSURES.lobby, v = L.v[0] - 0.08;
     glow.quad(P(L.s[0] + 1, v, lb.base + 0.6), P(L.s[1] - 1, v, lb.base + 0.6), P(L.s[1] - 1, v, lb.top - 0.8), P(L.s[0] + 1, v, lb.top - 0.8), '#4a3a22');
   }
-  const glowGeometry = glow.geometry();
+  const glowGeometry = compactAttributes(glow.geometry({ byteNormals: true }));
   const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     transparent: true, depthWrite: false, forceSinglePass: true });
   const lights = new THREE.Mesh(glowGeometry, glowMaterial);
   lights.name = 'King Memorial platform lights';
   lights.visible = false;
-  const geometry = b.geometry();
+  const geometry = compactAttributes(b.geometry({ byteNormals: true }));
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.add(lights);

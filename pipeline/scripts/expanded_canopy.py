@@ -39,6 +39,17 @@ def sample(array, transform, crs, output, x0, z0):
         output[i:i + len(z)][ok] = array[rows[ok], cols[ok]]
 
 
+def reaches_tile(quadkey, x0, x1):
+    """Whether the scene columns x0..x1 reach a Web Mercator height tile (by longitude alone:
+    both tiles cover City's latitudes). A row east of -84.375 lies wholly in the eastern one."""
+    column = 0
+    for digit in quadkey:
+        column = column * 2 + (int(digit) & 1)
+    west, east = (360 * (column + k) / 2 ** len(quadkey) - 180 for k in (0, 1))
+    left, right = (scene_to_lonlat(x, 0)[0] for x in (x0, x1))
+    return left < east and right > west
+
+
 def sources(tile, x0, x1, z0, z1, crop):
     if hashlib.sha256(tile.read_bytes()).hexdigest() != UTC_SHA256:
         raise ValueError("Expected the published UTCMosaic2023.tif")
@@ -51,6 +62,8 @@ def sources(tile, x0, x1, z0, z1, crop):
         win = from_bounds(min(xs)-2, min(ys)-2, max(xs)+2, max(ys)+2, src.transform).round_offsets().round_lengths()
         sample(src.read(1, window=win), src.window_transform(win), src.crs, canopy, x0, z0)
     for key in ("032002311", "032003200"):
+        if not reaches_tile(key, x0, x1):
+            continue
         chm, valid, transform = fetch_crop(crop, (x0, x1), (z0, z1), key)
         sample(np.where(valid, chm, 0), transform, 3857, heights, x0, z0)
     return canopy == 1, heights
@@ -197,12 +210,44 @@ def bake_south_row(tile, name, north, out=PACK / "expanded-canopy"):
     target.write_text(json.dumps(pack, separators=(",", ":")) + "\n")
 
 
+def published_crowns(board):
+    """The crowns City already draws on a board, wherever its pack keeps them."""
+    key = {"king": "king-memorial", "auburn": "sweet-auburn"}.get(board, board)
+    for file in ("midtown-landscape/crowns.json", "expanded-canopy/crowns.json", "expanded-canopy/summerhill-north.json"):
+        pack = json.loads((PACK / file).read_text())
+        if key in pack:
+            return pack[key]["trees"]
+    if board == "r16":
+        return json.loads(gzip.decompress((PACK / "combined-canopy/r16.json.gz").read_bytes()))["trees"]
+    raise KeyError(f"No published crowns for {board}")
+
+
+def bake_east_row(tile, name, west, out=PACK / "expanded-canopy"):
+    """As bake_south_row, for a row east of today's board. Its western neighbour is any published
+    board; its crowns come from whichever pack publishes them (published_crowns)."""
+    from square_board import parent_context
+    row = json.loads((PACK / "square-board" / name / "context.json").read_bytes())
+    neighbor = json.loads(parent_context(name).read_bytes())
+    published = published_crowns(west)
+    seam = row["bounds"]["minX"]
+    halo = dict(neighbor, name="halo", trees=[], bounds=dict(row["bounds"], minX=seam - HALO_M, maxX=seam))
+    target = out / f"{name}.json"
+    bake(tile, out=target, crop=name, neighboring_crowns=published, contexts={name: row, "halo": halo})
+    pack = json.loads(target.read_text())
+    del pack["halo"]
+    target.write_text(json.dumps(pack, separators=(",", ":")) + "\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tile", type=Path)
     parser.add_argument("--south-row", help="Bake one row south of today's board into <row>.json")
+    parser.add_argument("--east-row", help="Bake one row east of today's board into <row>.json")
     args = parser.parse_args()
-    if args.south_row:
+    if args.east_row:
+        from square_board import EAST_ROWS
+        bake_east_row(args.tile, args.east_row, EAST_ROWS[args.east_row])
+    elif args.south_row:
         from square_board import SOUTH_ROWS
         bake_south_row(args.tile, args.south_row, SOUTH_ROWS[args.south_row])
     else:

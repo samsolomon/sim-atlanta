@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, southRows, isSouthRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds, isSouthRow, neighbors as boardNeighbors };
+export { bounds as boardBounds, isSouthRow, isEastRow, eastRows, neighbors as boardNeighbors };
+import { isSouthRow } from '../square-board/sections';
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
  * stand farther back, so an ordinary visit leaves R16 unloaded until the camera comes in
@@ -18,8 +19,8 @@ export const looksNorth = (orbitM: number, inView: () => boolean) => orbitM <= n
 export interface NorthView { orbitM: number; inView: () => boolean }
 /** A vehicle this close to an unmounted row loads it, so a follow has ground to run onto. */
 const seekMarginM = 600;
-/** The orbit target this close to a south row loads it. */
-const southReachM = 300;
+/** The orbit target this close to a south or east row loads it. */
+const rowReachM = 300;
 /** A speculative build the camera stopped heading for before its turn: dropped, not failed. */
 const dropped = new Error('prefetch no longer wanted');
 /** A prefetched board is held this long after the camera was last heading for it. */
@@ -78,6 +79,15 @@ export function mountedBounds(rects: Rect[]): Rect {
   };
 }
 
+/** One area's clip behind ?east=1, where the footprint is no rectangle: the mounted extent east and
+ * west within the area's own north-south span, and north and south within its own east-west span.
+ * So an east row opens its parent's edge without opening the edges of the rows above and below. */
+export function spanClip(own: Rect, rects: Rect[]): Rect {
+  const across = mountedBounds([own, ...rects.filter(r => r.minZ < own.maxZ && r.maxZ > own.minZ)]);
+  const along = mountedBounds([own, ...rects.filter(r => r.minX < own.maxX && r.maxX > own.minX)]);
+  return { minX: across.minX, maxX: across.maxX, minZ: along.minZ, maxZ: along.maxZ };
+}
+
 // Every horizontal slice of the mounted footprint touches the west side of downtown.
 // Trace the right edge where its width changes; the lip follows the actual mounted tiles.
 export function mosaicPlinth(rects: Rect[], bottom: number) {
@@ -103,14 +113,21 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
 }
 
 export class SquareMosaic {
-  /** `south`: load the south band's rows when wanted (streaming: on unless ?stream=0). */
+  /** `south`: load the south band's rows when wanted (streaming: on unless ?stream=0).
+   * `east`: load the east strip's rows too (?east=1, with streaming). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
-    private readonly prepare?: PrepareRow, readonly south = false) {
+    private readonly prepare?: PrepareRow, readonly south = false, readonly east = false) {
     // The scheduler is part of streaming (which is what loads south rows): without it
     // every section builds as soon as its files are in, as before.
     this.turns = south ? new BuildTurns() : undefined;
   }
   private readonly turns?: BuildTurns;
+  /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
+  eastGate?: (id: Board | null, target: Point, record?: boolean) => boolean;
+  /** East rows the gate is holding back: a follow into one is still arriving (pending()). */
+  private readonly deferredEast = new Set<Board>();
+  /** Ask again from the newest request, e.g. once an eviction that held an east build is done. */
+  rerun() { this.latest?.(); }
   /** City sets this while the opening holds other areas back: nothing is prefetched then. */
   prefetchPaused = false;
   /** Boards the camera is heading for, and when it last was. */
@@ -123,15 +140,24 @@ export class SquareMosaic {
   /** The full board's areas. South rows are white-floor and stay white on the full board, so they don't count. */
   get areaCount() { return 7 + (this.midtown ? midtownRows.length : 0); }
   /** Mounted areas that count toward the full board (areaCount). */
-  get countedAreas() { return [...this.areas.keys()].filter(id => !isSouthRow(id)).length; }
+  get countedAreas() { return [...this.areas.keys()].filter(id => !isWhiteRow(id)).length; }
   /** Whether this mosaic ever loads an area (the square alone never loads the Midtown rows). */
   loads(id: string) {
-    return id in bounds && id !== 'downtown' && (this.midtown || !(midtownRows as string[]).includes(id)) && (this.south || !isSouthRow(id));
+    return id in bounds && id !== 'downtown' && (this.midtown || !(midtownRows as string[]).includes(id)) && (this.south || !isSouthRow(id)) && (this.east || !isEastRow(id));
   }
   get northEdge() { return this.midtown ? bounds[midtownRows.at(-1)!].minZ : bounds['north-band'].minZ; }
   get southEdge() { return bounds[this.south ? southRows.at(-1)! : 'south-band'].maxZ; }
-  /** Everywhere this mosaic can mount ground, south rows included when it loads them. */
-  get bounds(): Rect { return { ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge }; }
+  /** A rectangle around everywhere this mosaic can mount ground, south and east rows included when
+   * it loads them. */
+  get bounds(): Rect {
+    const maxX = this.east ? Math.max(...eastRows.map(id => bounds[id].maxX)) : bounds['south-band'].maxX;
+    return { ...bounds['south-band'], maxX, minZ: this.northEdge, maxZ: this.southEdge };
+  }
+  /** Whether (x, z) is ground this mosaic can mount: `bounds` has corners nothing ever fills. */
+  covers(x: number, z: number) {
+    return inside({ ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge }, x, z) ||
+      (this.east && eastRows.some(id => inside(bounds[id], x, z)));
+  }
   /** The north edge a full-board view frames: R16 counts only when asked for or already mounted. */
   framedNorthEdge(includeNorth = false) {
     return !this.midtown || includeNorth || this.areas.has('r16') ? this.northEdge : bounds['brookwood-station'].minZ;
@@ -140,7 +166,8 @@ export class SquareMosaic {
   private fullNorth = false;
   readonly areas = new Map<Board, Area>();
   readonly patches = new Map<Board, TrafficArea>();
-  readonly joins = joins;
+  /** An east row's join to its parent exists only where City loads east rows; the parents' other joins keep their indices. */
+  readonly joins = (id: Board) => this.east ? joins(id) : joins(id).filter((_, i) => !isEastRow(neighbors[id][i]));
   private loading = new Set<Section>();
   /** Section loads still running, including follow-ups they start. */
   private inflight = new Set<Promise<void>>();
@@ -174,9 +201,9 @@ export class SquareMosaic {
     return true;
   }
 
-  /** Whether the orbit target stands near enough a south row to load it. The streaming driver asks the
-   * same, so a row it just loaded is never one it wants to unload from the same view. */
-  reaches(id: Board, x: number, z: number) { return isSouthRow(id) && inside(bounds[id], x, z, southReachM); }
+  /** Whether the orbit target stands near enough a south or east row to load it. The streaming driver
+   * asks the same, so a row it just loaded is never one it wants to unload from the same view. */
+  reaches(id: Board, x: number, z: number) { return isWhiteRow(id) && this.loads(id) && inside(bounds[id], x, z, rowReachM); }
   /** Whether a request under way holds a board loaded: Show full board, a destination, or a followed vehicle near it. */
   holds(id: Board) { return this.needs(id) || this.headingFor(id); }
 
@@ -186,16 +213,21 @@ export class SquareMosaic {
   /** A request that must have the board, as opposed to the camera heading for it. */
   private needs(id: Board) {
     const b = bounds[id];
-    // South rows are not part of the full board (they stay white on it), so asking for it doesn't hold them.
-    if (this.fullBoard && !isSouthRow(id) && (id !== 'r16' || this.fullNorth)) return true;
+    // South and east rows are not part of the full board (they stay white on it), so asking for it
+    // doesn't hold them.
+    if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || (this.fullNorth && !this.northBarred()))) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     const s = this.seeking;
     return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
 
+  /** East rows whose white is in: the orbit target may stand there before the row loads (east plan §2). */
+  readonly whiteStands = new Set<Board>();
   point(x: number, z: number) {
-    return nearestPoint(Array.from(this.areas.values(), a => a.bounds), x, z);
+    const rects = Array.from(this.areas.values(), a => a.bounds);
+    if (this.east) for (const id of this.whiteStands) if (!this.areas.has(id)) rects.push(bounds[id]);
+    return nearestPoint(rects, x, z);
   }
 
   remember(x: number, z: number) {
@@ -204,13 +236,24 @@ export class SquareMosaic {
       this.wanted = { x, z };
       return;
     }
-    if (this.south && southRows.some(id => !this.patches.has(id) && inside(bounds[id], x, z))) { this.wanted = { x, z }; return; }
+    const rows = [...(this.south ? southRows : []), ...(this.east ? eastRows : [])];
+    if (rows.some(id => !this.patches.has(id) && inside(bounds[id], x, z))) { this.wanted = { x, z }; return; }
     for (const d of ['north', 'south'] as const) {
       if (!this.patches.has(`${d}-band`) && (inside(bounds[`${d}-band`], x, z) || inside(bounds[`${d}-corner`], x, z))) {
         this.wanted = { x, z }; break;
       }
     }
   }
+  /**
+   * With an east row resident, R16 stays out: Show full board's hold on it and a look north no longer
+   * request it (east plan §2: the two together are over the heap ceiling). Walking into R16 itself
+   * or following a vehicle there still loads it.
+   */
+  private northBarred() { return this.east && (this.eastWanted || eastRows.some(id => this.patches.has(id))); }
+  /** An east row is being asked for (gate open or held): R16 stays out meanwhile, so it can't rebuild before the row. */
+  private eastWanted = false;
+  /** An east row is wanted: Show full board's hold on R16 ends. */
+  releaseFullNorth() { this.fullNorth = false; this.eastWanted = true; }
   requestFullBoard(includeNorth = true) { this.fullBoard = true; this.fullNorth ||= includeNorth; this.failed.clear(); }
   /** Load the failed sections again from the latest request, if any failed. */
   retryFailed() {
@@ -231,10 +274,12 @@ export class SquareMosaic {
     if (!s) return false;
     const coming = (id: Board) => !this.areas.has(id) && inside(bounds[id], p.x, p.z) && inside(bounds[id], s.x, s.z, seekMarginM);
     const row = this.midtown ? midtownRows.findIndex(coming) : -1, southRow = this.south ? southRows.findIndex(coming) : -1;
-    // A row arrives only by way of its band and every row before it.
+    const eastRow = this.east ? eastRows.find(coming) : undefined;
+    // A row arrives only by way of its band and every row before it; an east row, by way of its parent.
     const path: Section[] | undefined = row >= 0 ? ['north', ...midtownRows.slice(0, row + 1)] :
-      southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] : undefined;
-    return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d));
+      southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] :
+      eastRow ? ['north', ...midtownRows.slice(0, this.parentRow(eastRow) + 1), eastRow] : undefined;
+    return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d) || this.deferredEast.has(d as Board));
   }
 
   approach(x: number, z: number, quality: TerrainQuality, signal: AbortSignal,
@@ -259,10 +304,14 @@ export class SquareMosaic {
     }
     const head = (id: Board) => { this.heading.set(id, performance.now()); return true; };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
-    const showNorth = this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking());
+    const showNorth = !this.northBarred() && (this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking()));
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
-    const lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
+    let lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
+    // A wanted east row asks for its parent and every row before it, from wherever the camera is.
+    if (this.midtown && this.east) for (const id of eastRows) {
+      if (!this.patches.has(id) && (this.reaches(id, target.x, target.z) || sought(id))) lastRow = Math.max(lastRow, this.parentRow(id));
+    }
     const requested: Section[] = [];
     const speculative = new Set<Section>();
     if (lastRow >= 0 || this.fullBoard || nearSection('north', x, z)) requested.push('north');
@@ -272,7 +321,7 @@ export class SquareMosaic {
       if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(row);
     }
     // R16 ahead of the camera, once the row it stands on is in.
-    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16')) {
+    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
       const view = nextOrbit === undefined ? undefined : northView?.();
       if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
@@ -294,6 +343,21 @@ export class SquareMosaic {
       const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id));
       if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
     }
+    // An east row loads under the south rows' rule, once its parent is in.
+    let askedEast = false;
+    if (this.midtown && this.east) for (const id of eastRows) {
+      if (this.patches.has(id)) continue;
+      if (next && this.reaches(id, next.x, next.z)) head(id);
+      const now = this.reaches(id, target.x, target.z) || sought(id);
+      if (this.areas.has(neighbors[id][0]) && (now || this.headingFor(id))) {
+        // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
+        askedEast = true;
+        if (this.eastGate && !this.eastGate(id, target)) { this.deferredEast.add(id); continue; }
+        this.deferredEast.delete(id);
+        requested.push(id); if (!now) speculative.add(id);
+      }
+    }
+    if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); this.eastWanted = false; }
     // A prefetch that just failed waits before it is tried again.
     for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {
       speculative.delete(s);
@@ -314,16 +378,24 @@ export class SquareMosaic {
         release = r;
         // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
         if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
+        // R16 queued before an east row mounted: barred now, unless the camera or a followed vehicle is in it.
+        if (direction === 'r16' && this.northBarred()) {
+          const t = this.wanted ?? this.lastTarget, k = this.seeking;
+          if (!inside(bounds.r16, t.x, t.z, 100) && !(k && inside(bounds.r16, k.x, k.z, seekMarginM))) throw dropped;
+        }
+        // An east row that queued behind another build asks again: the evictions it needs may not be done.
+        if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget, false)) throw dropped;
       }));
-      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, turn }).then(added => {
+      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, eastRows: this.east, turn }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
         mounted(added, reached ? p : undefined);
-        // A prefetched row waiting on this one asks again, though the camera may have stopped.
-        if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere()) this.latest?.();
+        // A prefetched row waiting on this one asks again, though the camera may have stopped; so does
+        // an east row the camera stands within reach of, whose parent this may be.
+        if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() || this.awaitingEast()) this.latest?.();
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
         // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.
@@ -339,6 +411,12 @@ export class SquareMosaic {
       this.inflight.add(load);
     }
   }
+  private awaitingEast() {
+    const t = this.lastTarget;
+    return this.east && eastRows.some(id => !this.patches.has(id) && this.reaches(id, t.x, t.z));
+  }
+  /** Where an east row's parent stands among the Midtown rows. */
+  private parentRow(id: Board) { return (midtownRows as Board[]).indexOf(neighbors[id][0]); }
   private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
 
   /** How soon a section's build should start, from the newest request. */
