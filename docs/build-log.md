@@ -5288,3 +5288,11 @@ below. The white's last grid column sits on the edge, closer than the file's ste
 version of the height read got wrong by 25 cm until the test caught it.
 
 ![The camera standing on S6 white, then loaded](log/east-white-camera/stand-white-loaded.jpg)
+
+### 2026-12-06 · Show full board and the east row
+
+Show full board keeps R16 mounted for the session, and a phone with R16 and an east row both
+resident reads about 342 MB of heap against a 340 ceiling. So an east row now ends that hold: the
+moment one is wanted, R16 is no longer needed, goes back to white with the other boards, and stays
+out while the row is resident, whether Show full board is pressed again or the camera looks north.
+Walking into R16 itself, or following a vehicle there, still loads it. Behind `?east=1`.

@@ -1639,6 +1639,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
     eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
     eastRows: square.eastRows,
+    releaseFullNorth: () => mosaic.releaseFullNorth(),
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
   }, streaming === 'eager') : undefined;

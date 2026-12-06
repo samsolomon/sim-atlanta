@@ -60,6 +60,8 @@ export interface StreamHost {
   eastRows?: readonly string[];
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
+  /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
+  releaseFullNorth?(): void;
   low: boolean;
 }
 
@@ -111,10 +113,10 @@ export class StreamCity {
   private evictions(incoming: string) {
     const mounted = this.host.mounted();
     // Another east row is held by nothing but the target's seam choice (mayBuildEast): City's 300 m
-    // reach would keep both neighbours "wanted" and defeat the margin. R16 and row 1 stay protected.
+    // reach would keep both neighbours "wanted" and defeat the margin. Row 1 stays protected while wanted; R16's wanted is a look north, which an east build outranks (the mosaic then keeps it out).
     const east = this.host.eastRows ?? [];
     return (this.host.eastEvicts ?? []).filter(id => id !== incoming && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
-      && !this.host.needed(id) && (east.includes(id) || !this.host.wanted(id)));
+      && !this.host.needed(id) && (east.includes(id) || id === 'r16' || !this.host.wanted(id)));
   }
 
   /**
@@ -133,6 +135,7 @@ export class StreamCity {
     const chosen = eastRowUnder(rows, target.x, target.z, resident ?? null);
     if (chosen !== id) return false;
     this.eastCurrent = id;
+    if (record) this.host.releaseFullNorth?.();
     // A recheck from a queued build (record false) never revives a request the camera has dropped.
     if (record) { this.incoming = { id, at: now }; this.incomingUnseen = true; }
     // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.

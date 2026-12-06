@@ -214,7 +214,7 @@ export class SquareMosaic {
     const b = bounds[id];
     // South and east rows are not part of the full board (they stay white on it), so asking for it
     // doesn't hold them.
-    if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || this.fullNorth)) return true;
+    if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || (this.fullNorth && !this.northBarred()))) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     const s = this.seeking;
@@ -243,6 +243,14 @@ export class SquareMosaic {
       }
     }
   }
+  /**
+   * With an east row resident, R16 stays out: Show full board's hold on it and a look north no longer
+   * request it (east plan §2: the two together are over the heap ceiling). Walking into R16 itself
+   * or following a vehicle there still loads it.
+   */
+  private northBarred() { return this.east && eastRows.some(id => this.patches.has(id)); }
+  /** An east row is wanted: Show full board's hold on R16 ends. */
+  releaseFullNorth() { this.fullNorth = false; }
   requestFullBoard(includeNorth = true) { this.fullBoard = true; this.fullNorth ||= includeNorth; this.failed.clear(); }
   /** Load the failed sections again from the latest request, if any failed. */
   retryFailed() {
@@ -293,7 +301,7 @@ export class SquareMosaic {
     }
     const head = (id: Board) => { this.heading.set(id, performance.now()); return true; };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
-    const showNorth = this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking());
+    const showNorth = !this.northBarred() && (this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking()));
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
     let lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
@@ -310,7 +318,7 @@ export class SquareMosaic {
       if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(row);
     }
     // R16 ahead of the camera, once the row it stands on is in.
-    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16')) {
+    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
       const view = nextOrbit === undefined ? undefined : northView?.();
       if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
