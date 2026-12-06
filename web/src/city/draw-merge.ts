@@ -38,8 +38,15 @@ export function mergeSameMaterial(parent: THREE.Object3D, meshes: Surface[], off
   parent.updateWorldMatrix(true, false);
   const inverse = new THREE.Matrix4().copy(parent.matrixWorld).invert();
   const byMaterial = new Map<THREE.Material | THREE.Material[], Surface[]>();
-  for (const m of meshes) byMaterial.set(m.material, [...(byMaterial.get(m.material) ?? []), m]);
   const added: Surface[] = [];
+  // A hidden mesh, or one under a hidden group, stays as it is: merging would draw it.
+  const kept = new Set<THREE.BufferGeometry>();
+  for (const m of meshes) {
+    if (shown(m, parent)) { byMaterial.set(m.material, [...(byMaterial.get(m.material) ?? []), m]); continue; }
+    if (!m.parent) parent.add(m);
+    kept.add(m.geometry);
+    added.push(m);
+  }
   for (const group of byMaterial.values()) {
     const [first] = group;
     if (group.length === 1 || Array.isArray(first.material)) {
@@ -65,12 +72,17 @@ export function mergeSameMaterial(parent: THREE.Object3D, meshes: Surface[], off
     merged.renderOrder = first.renderOrder;
     merged.layers.mask = first.layers.mask;
     merged.frustumCulled = first.frustumCulled;
-    for (const g of new Set(group.map(m => m.geometry))) g.dispose();
+    for (const g of new Set(group.map(m => m.geometry))) if (!kept.has(g)) g.dispose();
     for (const m of group) m.removeFromParent();
     parent.add(merged);
     added.push(merged);
   }
   return added;
+}
+
+function shown(mesh: THREE.Object3D, parent: THREE.Object3D) {
+  for (let o: THREE.Object3D | null = mesh; o && o !== parent; o = o.parent) if (!o.visible) return false;
+  return true;
 }
 
 /** Reverse every triangle's winding in place (indexed or not). */
