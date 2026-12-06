@@ -21,11 +21,20 @@ The coordinator deferred these to PR 2. Show each with before and after stills.
 - [ ] Trees and two roof edges on the old x 1800 boundary north of S6 are no longer trimmed once
       S6 mounts: the shared east clip plane moves to x 3500
       (`/?view=city&east=1&cam=1790,-2670,90,55,350`, `docs/log/east-s6/edge-overhang.jpg`).
-- [ ] Ground paint and one road step at the x 1800 seam (`joinGroundMaps` only joins north to
-      south; `cam=1800,-2100,0,45,600`).
+- [ ] Road ink at the x 1800 seam (`cam=1800,-2100,0,45,600`). The deferred "paint step" is not a
+      colour step (edge columns match): each board paints only its own runs, so a road at the seam
+      loses the part of its stroke on the other side. Fix `midtown-south` at run time under the flag
+      only, restored on unmount; its pack and `web/src/terrain` don't change.
 - [ ] The Eastside Trail, and a note that Ponce City Market is generic massing.
 - [x] The 900 m view after a visit and the street view near z −3300 with S6 mounted: in
       `docs/east-extension-plan.md` §4. Low: 178.8 / 325 and 190.5 / 332 MB.
+
+- [ ] After the deck packing merges (coordinator): re-run the street view near z −3300 and the
+      900 m view with S6 and white mounted, and confirm under 190 MB geometry and 340 MB heap.
+      Build from a clean main commit in a temporary worktree (the tour script builds the tree it
+      is given). Report the measured figure and the white strip's estimated +2 MB separately: only
+      S6's white exists, so "under 190" needs about 187.5 measured. Scripts are in the evidence
+      folder below (`hw-east.mjs`, `hw-run.sh`).
 
 Also open: `stage-canopy.mjs`'s tree source string names NAIP, which the east crowns didn't use.
 The other ten rows' white and the resident cap are later PRs. PR 1's raw readings and pixel frames

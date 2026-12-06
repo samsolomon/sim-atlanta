@@ -322,7 +322,7 @@ after GC, MB; "off" is without the flag.
 - **Trees:** the same canopy bake as row 1 (`expanded_canopy.py --east-row`) with the western
   row's crowns along the seam: 1,775 crowns, 732 on Low. Crown centres and sizes are inferred.
 
-**The travelled views** (2026-12-05, main `cc76242b`, which has the track and deck packing; A16 viewport on
+**The travelled views** (2026-12-05, main `cc76242b`, which has the track packing but not the deck packing; A16 viewport on
 Low, 1440×900 at 2× on High; one session each; geometry / heap after GC, MB). Only S6's white
 exists, so the other rows' white (about +2 MB geometry, estimated) is not in these.
 
