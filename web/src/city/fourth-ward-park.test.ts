@@ -63,3 +63,10 @@ it('puts the amphitheatre stage on the basin\'s south end and its fan south of i
 it('draws nothing where the ground is missing', () => {
   expect(draw(s7, () => null).pos.length).toBe(0);
 });
+
+it('leaves no gap where the pond coping crosses the seam: each segment belongs to one board', () => {
+  const quads = (m: Builder) => m.pos.length;
+  // The two boards together draw at least what a single board over both would, less nothing at z -1700.
+  const both = draw({ minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1300 }, bowl);
+  expect(quads(draw(s6, bowl)) + quads(draw(s7, bowl))).toBe(quads(both));
+});

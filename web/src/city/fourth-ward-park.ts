@@ -45,7 +45,7 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     const line = resample(wall.pts as P2[]);
     for (let i = 0; i + 1 < line.length; i++) {
       const [ax, az] = line[i], [bx, bz] = line[i + 1];
-      if (!inside(b, ax, az) || !inside(b, bx, bz)) continue;
+      if (!inside(b, (ax + bx) / 2, (az + bz) / 2)) continue;
       const len = Math.hypot(bx - ax, bz - az); if (len < .5) continue;
       const nx = -(bz - az) / len, nz = (bx - ax) / len, mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const p = h(mx + nx, mz + nz), q = h(mx - nx, mz - nz);
@@ -70,7 +70,7 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     const [ax, az] = edge[i], [bx, bz] = edge[i + 1];
     const push = (x: number, z: number): P2 => { const d = Math.hypot(x - cx, z - cz) || 1; return [x + (x - cx) / d * RIM_OUT, z + (z - cz) / d * RIM_OUT]; };
     const A = push(ax, az), B = push(bx, bz);
-    if (!inside(b, A[0], A[1]) || !inside(b, B[0], B[1])) continue;
+    if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue; // the segment belongs to the board holding its middle
     const ya = h(A[0], A[1]), yb = h(B[0], B[1]); if (ya === null || yb === null) continue;
     const water = Math.min(h(ax, az) ?? ya, h(bx, bz) ?? yb);
     mesh.quad([A[0], water - .1, A[1]], [B[0], water - .1, B[1]], [B[0], water + RIM_UP, B[1]], [A[0], water + RIM_UP, A[1]], GRANITE);
@@ -87,6 +87,13 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     if (Number.isFinite(g)) for (let k = 0; k < 16; k++) {
       const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2;
       mesh.tri([sx, g + .12, sz], [sx + Math.cos(a0) * 7, g + .12, sz + Math.sin(a0) * 7], [sx + Math.cos(a1) * 7, g + .12, sz + Math.sin(a1) * 7], STAGE);
+    }
+    // A skirt round the disc, down to the lowest ground under its rim (at most 3 m), so no edge floats over the pond.
+    const floor = Math.max(g - 3, Math.min(...rim.map(y => y ?? g)) - .1);
+    if (floor < g - .05) for (let k = 0; k < 16; k++) {
+      const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2;
+      const p0: P2 = [sx + Math.cos(a0) * 7, sz + Math.sin(a0) * 7], p1: P2 = [sx + Math.cos(a1) * 7, sz + Math.sin(a1) * 7];
+      mesh.quad([p0[0], floor, p0[1]], [p1[0], floor, p1[1]], [p1[0], g + .12, p1[1]], [p0[0], g + .12, p0[1]], RISER);
     }
     const segments = 14;
     for (let ring = 0; ring < FAN.rings; ring++) {
