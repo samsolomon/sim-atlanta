@@ -29,6 +29,8 @@ export function golfFlags(points: P2[] | undefined, ground: (x: number,z: number
   if (!b.vertices) return;
   const flags = new THREE.Mesh(compactAttributes(b.geometry({ byteNormals: true })),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   flags.name = 'Ansley golf details';
+  // The clubhouse's shadow falls across its drive and pool.
+  flags.receiveShadow = true;
   return flags;
 }
 

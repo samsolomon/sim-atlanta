@@ -191,12 +191,13 @@ export function ansleyClubGround(ground: DrapeGround, b: Builder) {
   b.addGeometry(new THREE.CylinderGeometry(1.15, 1.25, .55, 14).translate(fx, fg + .2, fz), '#aeaca6');
   b.addGeometry(new THREE.CylinderGeometry(.05, .08, 10, 6).translate(fx, fg + .45 + 5, fz), '#ecebe6');
   // A generic striped flag, 1.8 × 1.2 m, flying downwind (east) from the truck.
-  const fly = (y0: number, y1: number, x0: number, x1: number, color: string) => {
+  const fly = (y0: number, y1: number, x0: number, x1: number, color: string, dz = 0) => {
     const top = fg + 10.45;
-    b.quad([fx + x0, top - y0, fz], [fx + x1, top - y0, fz], [fx + x1, top - y1, fz], [fx + x0, top - y1, fz], color);
+    const z = fz + dz;
+    b.quad([fx + x0, top - y0, z], [fx + x1, top - y0, z], [fx + x1, top - y1, z], [fx + x0, top - y1, z], color);
   };
   for (let i = 0; i < 5; i++) fly(.1 + i * .24, .34 + i * .24, .06, 1.86, i % 2 ? '#efece4' : '#b8333a');
-  fly(.1, .7, .06, .8, '#2d3b6c');
+  fly(.1, .7, .06, .8, '#2d3b6c', .01);
   const top = Math.max(...pool.map(([x, z]) => ground(x, z) ?? y)) + .13;
   const [a, c, d, e] = pool;
   const vertex = ([x, z]: P2) => [x, top, z];

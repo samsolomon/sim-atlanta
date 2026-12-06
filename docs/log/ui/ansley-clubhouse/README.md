@@ -35,6 +35,6 @@ Headless Chrome on the Studio, clock 2026-11-20 14:00 (22:00 for night). Heap is
 | High, full board | 439 → 439 | 94 → 94 | 206.4 → 207.1 | 342 → 343 |
 | High night, full board | 490 → 490 | 94 → 94 | 206.4 → 207.1 | 342 → 343 |
 | Low, Brookwood cam (A16) | 67 → 67 | 81 → 81 | 148.8 → 149.1 | 290 → 291 |
-| High, Brookwood cam | 93 → 94 | 99 → 99 | 227.4 → 228.1 | 363 → 365 |
+| High, Brookwood cam | 93 → 93 | 99 → 99 | 227.4 → 228.1 | 363 → 365 |
 
-The clubhouse's own shell (painted, so it draws alone) and its lamps cost two draws, and a first version of the grounds a third and a new program. The grounds now ride on the golf-flag mesh, and the tee markers moved onto that same mesh (one draw per golf row instead of two), which pays for the shell and lamps on the full-board frames. The Brookwood close view still shows one more draw (94 against 93).
+The clubhouse's own shell (painted, so it draws alone) and its lamps cost two draws, and a first version of the grounds a third and a new program. The grounds now ride on the golf-flag mesh, and the tee markers moved onto that same mesh (one draw per golf row instead of two), which pays for the shell and lamps on the full-board frames. The merged mesh receives shadows, so the clubhouse's shadow falls across the drive; that adds no program (keys compared on the board frames and Brookwood views).
