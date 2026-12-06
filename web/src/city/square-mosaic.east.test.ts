@@ -106,6 +106,8 @@ it('keeps R16 out while an east row is resident, even on Show full board', async
   expect(mosaic.holds('r16')).toBe(true);
   mosaic.releaseFullNorth();
   expect(mosaic.holds('r16')).toBe(false); // an east row wanted: the hold ends for good
+  mosaic.requestFullBoard(true);
+  expect(mosaic.holds('r16')).toBe(false); // released and an east row still wanted: Show full board again doesn't bring it back
   const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
   off.requestFullBoard(true);
   off.patches.set(row, { bounds: bounds[row], dispose() { } } as never);

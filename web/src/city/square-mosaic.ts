@@ -248,9 +248,11 @@ export class SquareMosaic {
    * request it (east plan §2: the two together are over the heap ceiling). Walking into R16 itself
    * or following a vehicle there still loads it.
    */
-  private northBarred() { return this.east && eastRows.some(id => this.patches.has(id)); }
+  private northBarred() { return this.east && (this.eastWanted || eastRows.some(id => this.patches.has(id))); }
+  /** An east row is being asked for (gate open or held): R16 stays out meanwhile, so it can't rebuild before the row. */
+  private eastWanted = false;
   /** An east row is wanted: Show full board's hold on R16 ends. */
-  releaseFullNorth() { this.fullNorth = false; }
+  releaseFullNorth() { this.fullNorth = false; this.eastWanted = true; }
   requestFullBoard(includeNorth = true) { this.fullBoard = true; this.fullNorth ||= includeNorth; this.failed.clear(); }
   /** Load the failed sections again from the latest request, if any failed. */
   retryFailed() {
@@ -354,7 +356,7 @@ export class SquareMosaic {
         requested.push(id); if (!now) speculative.add(id);
       }
     }
-    if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); }
+    if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); this.eastWanted = false; }
     // A prefetch that just failed waits before it is tried again.
     for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {
       speculative.delete(s);
