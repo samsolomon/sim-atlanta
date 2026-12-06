@@ -176,6 +176,17 @@ describe('StreamCity east gate', () => {
     expect(held.unmounts).toEqual([]);
   });
 
+  it('keeps the incoming row\'s own parent: it must be mounted for the row to build', () => {
+    // East row s1 stands on R16 (s11 on row 1): evicting the parent would starve the build.
+    const { h, unmounts } = eastHost({ mountedIds: ['r16', 'summerhill-north'] });
+    h.eastParent = id => (id === 'east-a' ? 'r16' : undefined);
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes first
+    s.tick(0);
+    expect(unmounts.map(u => u[0])).toEqual(['summerhill-north']);
+    expect(s.mayBuildEast('east-a', here, 10)).toBe(true); // R16 stays: the build may go
+  });
+
   it('honours a request the frame loop was paused through, but not a recheck after the request was dropped', () => {
     const paused = eastHost();
     const a = new StreamCity(paused.h);
@@ -189,6 +200,23 @@ describe('StreamCity east gate', () => {
     expect(b.mayBuildEast('east-a', here, 100, false)).toBe(false); // a queued build asking again
     b.tick(200);
     expect(dropped.unmounts).toEqual([]);
+  });
+
+  it('still permits the unmount when the dissolve outlasts the request window (slow frames)', () => {
+    // road-lint --east on swiftshader: R16 dissolves for seconds, and permits() ran after incomingMs, called the unmount off, and nothing asked again.
+    const { h } = eastHost();
+    const unmounted: string[] = [];
+    h.unmount = id => { unmounted.push(id); }; // the dissolve: still mounted until it ends
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
+    s.tick(0);
+    // Frames are slow: City's dissolve callback runs long after the request was made, before the next tick.
+    expect(s.permits('r16')).toBe(true);
+    s.tick(4000);
+    s.tick(8000);
+    expect(unmounted.sort()).toEqual(['r16', 'summerhill-north']); // once each: the dissolve is not restarted every leaveMs
+    s.mayBuildEast(null, here, 4100);
+    expect(s.permits('r16')).toBe(false); // the request is gone: the unmount is called off
   });
 
   it('leaves everything alone when no east row asks', () => {

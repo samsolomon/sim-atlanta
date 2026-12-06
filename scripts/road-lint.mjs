@@ -101,6 +101,22 @@ try {
         await evaluate(cdp, `[...document.querySelectorAll('#city-info button')].find(b => b.textContent.startsWith('Show full board'))?.click()`).catch(() => undefined);
       if (Date.now() - start > 900_000) throw Error(`${q}: ${state.loaded}/${state.expected} areas loaded`);
     }
+    // Settled means two passes agree: a board still building (sliced builds) changes the counts.
+    const settle = async () => {
+      let last = null;
+      for (let pass = 0; ; pass++) {
+        const t0 = Date.now();
+        const r = await evaluate(cdp, 'window.__roadLint()');
+        r.ms = Date.now() - t0;
+        r.areas = Object.keys(r.boards).length;
+        if (last && JSON.stringify(last.boards) === JSON.stringify(r.boards)) return r;
+        if (pass >= 6) throw Error(`${q}: counts still changing after ${pass + 1} passes`);
+        last = r;
+        await sleep(5000);
+      }
+    };
+    // The whole board is measured before any east row mounts: a resident east row sends R16 (and row 1) back to white.
+    measured[q] = await settle();
     for (const [id, [x, z]] of Object.entries(EAST)) {
       await evaluate(cdp, `window.__setView(0, 40, 900, ${x}, ${z})`);
       const asked = Date.now();
@@ -118,17 +134,10 @@ try {
       }
       eastMeasured[q] = { ...eastMeasured[q], [id]: before };
     }
-    // Settled means two passes agree: a board still building (sliced builds) changes the counts.
-    let last = null;
-    for (let pass = 0; ; pass++) {
-      const t0 = Date.now();
-      const r = await evaluate(cdp, 'window.__roadLint()');
-      r.ms = Date.now() - t0;
-      r.areas = Object.keys(r.boards).length;
-      if (last && JSON.stringify(last.boards) === JSON.stringify(r.boards)) { measured[q] = r; break; }
-      if (pass >= 6) throw Error(`${q}: counts still changing after ${pass + 1} passes`);
-      last = r;
-      await sleep(5000);
+    if (Object.keys(EAST).length) {
+      const east = await settle();
+      measured[q].east = east; // the east pass whole, so --json keeps its sites and meshes
+      for (const id of Object.keys(EAST)) if (east.boards[id]) { measured[q].boards[id] = east.boards[id]; measured[q].areas += 1; }
     }
     console.log(`${q}: ${measured[q].areas} areas, ${measured[q].ms} ms per pass`);
   }
