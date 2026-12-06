@@ -12,8 +12,8 @@ keeps the meshes apart for A/B runs. `__perf.captureDraws` now also reports the 
 **Not merged on purpose.** Peachtree Center panes (far-board boxes are fitted per mesh), terrain joining
 edges (toggled by name), 1180 Peachtree veils (kept apart so they sort). See `docs/perf.md`.
 
-**Open.** The `high-night-board` ceiling is still 535 (reserve 40). Lowering it to match 481 is a
-coordinator decision.
+**Ceiling.** `high-night-board` calls are now capped at 495 (was 535 with a 40 reserve), target 480
+(coordinator, 2026-12-06). 4 draws below it are held for the BeltLine rail.
 
 **Next.** The top-five model port is stacked on this branch (`top-five-port`). Retarget it to `main`
 before this one merges.
