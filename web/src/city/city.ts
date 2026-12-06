@@ -5,6 +5,7 @@ import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
+import { healEastSeam } from './east-seam';
 /** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
 const SOUTH_SEAM_BLEND_PX = 16;
 /** The longest an unmount's traffic rebuild waits for the camera to be still. */
@@ -1413,8 +1414,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     eastPlinth = next;
     scene.add(next);
   }
+  /** Behind ?east=1 each area clips to its own span of the mounted ground (square-mosaic spanClip). */
+  const ownClips = new WeakMap<object, THREE.Plane[]>();
   function mosaicBase() {
     const rects = Array.from(mosaic!.areas.values(), a => a.bounds);
+    if (streamEast) for (const area of mosaic!.areas.values()) {
+      const planes = ownClips.get(area);
+      if (planes) edgePlanes(square!.spanClip(area.bounds, rects)).forEach((plane, i) => planes[i].copy(plane));
+    }
     // Follow the mounted footprint, so a row that is missing or failed leaves no crowns over the table.
     if (perimeter) edgePlanes(square!.mountedBounds(rects)).forEach((plane, i) => perimeter[i].copy(plane));
     return square!.mosaicPlinth(rects, terrain!.bottomY);
@@ -1440,7 +1447,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     requestPrewarm();
     nightDirty = true;
     // A crown rooted inside the mosaic can overhang its outer edge. Interior joins stay open.
-    if (perimeter) clipScenery(area.scenery, perimeter);
+    if (perimeter) {
+      // The same four planes' worth of shader either way; only the values differ.
+      const planes = streamEast ? edgePlanes(square!.spanClip(area.bounds, Array.from(mosaic!.areas.values(), a => a.bounds))) : perimeter;
+      if (streamEast) ownClips.set(area, planes);
+      clipScenery(area.scenery, planes);
+    }
     scene.add(area.group);
     if (!keepEmpty) hideEmptyMeshes(area.group);
     scenery.push(area.group);
@@ -1525,6 +1537,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const restore = joinGroundMaps(parent.board.material.map as THREE.CanvasTexture, row.board.material.map as THREE.CanvasTexture, SOUTH_SEAM_BLEND_PX);
         const disposeRow = row.dispose.bind(row);
         row.dispose = () => { restore(); disposeRow(); };
+      }
+      // An east row's ground map gets its neighbour's road ink at the shared edge (east-seam.ts).
+      for (const [id, row] of added) {
+        if (!square!.isEastRow(id)) continue;
+        const parentId = square!.boardNeighbors[id][0], parent = mosaic!.areas.get(parentId);
+        if (!parent) continue;
+        let undo: (() => void) | undefined, gone = false;
+        const disposeRow = row.dispose.bind(row);
+        row.dispose = () => { gone = true; undo?.(); disposeRow(); };
+        void healEastSeam(DATA, { id: parentId, area: parent }, { id, area: row }, quality, () => !gone && !eastController.signal.aborted)
+          .then(restore => { undo = restore; })
+          .catch(error => console.warn('City: east seam roads failed', error));
       }
       const northernRow = added.get('r16');
       if (northernRow) {

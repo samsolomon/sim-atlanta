@@ -3,11 +3,22 @@ import json
 import unittest
 
 from overture_heights import summarise
-from square_board import join_heights
+from square_board import join_heights, paths_on_old_rail
 
 
 def building(ident, h=None, floors=None, **extra):
     return dict(id=ident, h=h, floors=floors, **extra)
+
+
+class PathsOnOldRail(unittest.TestCase):
+    """The Eastside Trail's cycleways keep OSM's `railway=abandoned` (east rows)."""
+
+    def test_keeps_the_path_and_leaves_live_track_alone(self):
+        ways = [{"type": "way", "tags": {"highway": "cycleway", "railway": "abandoned"}},
+                {"type": "way", "tags": {"highway": "service", "railway": "tram"}},
+                {"type": "way", "tags": {"railway": "abandoned"}}]
+        out = json.loads(paths_on_old_rail(json.dumps({"elements": ways}).encode()))["elements"]
+        self.assertEqual([w["tags"].get("railway") for w in out], [None, "tram", "abandoned"])
 
 
 class HeightJoin(unittest.TestCase):

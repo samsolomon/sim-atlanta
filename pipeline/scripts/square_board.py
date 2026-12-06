@@ -132,6 +132,18 @@ def record(name, out, raw, context, heights):
         outputs={file: sha(out / file) for file in ("ground.json", "ground.i16", "context.json")}), indent=1) + "\n"
 
 
+def paths_on_old_rail(raw):
+    """The Eastside Trail runs on a former rail bed, and OSM keeps `railway=abandoned` on those
+    cycleways. extract_context reads any `railway` tag as not a road, so drop it from a highway
+    whose railway is gone. East rows only: today's boards' contexts stay as they are."""
+    data = json.loads(raw)
+    for element in data["elements"]:
+        tags = element.get("tags", {})
+        if element["type"] == "way" and "highway" in tags and tags.get("railway") in ("abandoned", "disused", "razed"):
+            del tags["railway"]
+    return json.dumps(data).encode()
+
+
 def bake_patch(tile, name, north_tile=None):
     out = PACK / name
     reference = DOWNTOWN
@@ -152,7 +164,7 @@ def bake_patch(tile, name, north_tile=None):
         terrain.verify_shared_edge(heights, PACK / name.replace("-corner", "-band"))
     raw = gzip.decompress(source_path(name).read_bytes())
     station = dict(station_building="osm:way:265350477", named_deck=38978515) if name == "brookwood-station" else {}
-    buildings, roads, ground = extract_context(raw, manifest["bounds"], **station)
+    buildings, roads, ground = extract_context(paths_on_old_rail(raw) if name in EAST_ROWS else raw, manifest["bounds"], **station)
     for road in roads:
         if road["cls"].endswith("_link"):
             road["cls"], road["sub"] = road["cls"][:-5], "link"
