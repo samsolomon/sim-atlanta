@@ -375,6 +375,11 @@ export class SquareMosaic {
         release = r;
         // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
         if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
+        // R16 queued before an east row mounted: barred now, unless the camera or a followed vehicle is in it.
+        if (direction === 'r16' && this.northBarred()) {
+          const t = this.wanted ?? this.lastTarget, k = this.seeking;
+          if (!inside(bounds.r16, t.x, t.z, 100) && !(k && inside(bounds.r16, k.x, k.z, seekMarginM))) throw dropped;
+        }
         // An east row that queued behind another build asks again: the evictions it needs may not be done.
         if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget, false)) throw dropped;
       }));
