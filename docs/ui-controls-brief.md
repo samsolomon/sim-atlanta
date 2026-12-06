@@ -110,8 +110,7 @@ Not yet: Street view, layers and tours (see Follow-ups).
 - Contents:
   - Key ›
   - About & credits ›
-  - Graphics: Auto, High, Low. Caption: "Low draws at standard resolution with simpler
-    shadows, fewer leaves and less rain. Good for older phones." This maps to the
+  - Graphics: Auto, High, Low, with no caption (Sam removed it on 2026-12-06). This maps to the
     existing `low` quality path in `web/src/city/city.ts`.
   - Built by Sam Solomon ↗, X, Instagram
   - map data credit in small print
@@ -597,7 +596,6 @@ System UI sans throughout.
 
 | Where | Text |
 |---|---|
-| Graphics caption | "Low draws at standard resolution with simpler shadows, fewer leaves and less rain. Good for older phones." |
 | Weather caption | "Auto shows the observed weather at the present time and an illustrative sky otherwise." |
 | Key, section headings | "Colour means the kind of service", "Confidence" |
 | Menu items | "Key: What the colours and labels mean", "About & credits: How it works and where the data comes from" |
