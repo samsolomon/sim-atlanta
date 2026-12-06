@@ -276,6 +276,29 @@ export function slabCovers(x: number, y: number, z: number, ground: (x: number, 
 }
 
 /**
+ * The stations a deck's wall is drawn between, simplified apart over each stretch the slab covers and
+ * each it does not. `hideCovered` takes a face whole by its middle, so one long quad across the slab's
+ * edge would lose the wall out in the open with the part under the deck.
+ */
+export function wallStations(pts: readonly number[][], ground: (x: number, z: number) => number | null,
+  simplify: (part: number[][]) => number[]): number[] {
+  const covered = (i: number) => {
+    const [a, b] = [pts[i], pts[i + 1]];
+    return slabCovers((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, ground);
+  };
+  const keep = [0];
+  let from = 0, under = covered(0);
+  for (let i = 1; i < pts.length; i++) {
+    const last = i === pts.length - 1;
+    if (!last && covered(i) === under) continue;
+    for (const k of simplify(pts.slice(from, i + 1)).slice(1)) keep.push(from + k);
+    from = i;
+    under = !under;
+  }
+  return keep;
+}
+
+/**
  * Bridge decks the slab covers are not drawn: a copy of `position` with each of these triangles that
  * the slab covers shrunk to a point. Two neighbours sharing an edge (a quad of tread or wall) go
  * together, by their common middle, so no half quad is left as a sawtooth. The triangle order is

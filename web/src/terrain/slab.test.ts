@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
+import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop, wallStations } from './slab';
 import { createSurfaceTransport } from './transport';
 import { segDist } from '../vignette/geom';
 
@@ -184,6 +184,20 @@ describe('the Gulch deck as a built slab', () => {
     const flatAt = (t: number) => out.getZ(3 * t) === out.getZ(3 * t + 1) && out.getZ(3 * t) === out.getZ(3 * t + 2) && out.getX(3 * t) === out.getX(3 * t + 1);
     expect(edge).toBeLessThan(-320);
     expect(flatAt(0)).toBe(flatAt(1));
+  });
+
+  // A footway's straight 70 m parapet ran in under the street: one quad, hidden with its middle.
+  it('breaks a wall run where the slab starts to cover it', () => {
+    slab.on = true;
+    // South to north up x = -300 into the arena street, 3 m under it.
+    const pts = Array.from({ length: 31 }, (_, i) => [-300, -4.66, -290 - 2 * i]);
+    const ends = (part: number[][]) => [0, part.length - 1];
+    const covered = pts.slice(1).map((p, i) => slabCovers(-300, -4.66, (p[2] + pts[i][2]) / 2, () => -12));
+    const changes = covered.flatMap((c, i) => i && c !== covered[i - 1] ? [i] : []);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(wallStations(pts, () => -12, ends)).toEqual([0, ...changes, 30]);
+    // Wholly clear of it, the run stays one piece.
+    expect(wallStations(pts.slice(0, 4), () => -12, ends)).toEqual([0, 3]);
   });
 
   // r28 draws this leg of Andrew Young Blvd just over the Gulch floor; it has moved up to the ramp.

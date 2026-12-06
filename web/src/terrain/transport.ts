@@ -17,7 +17,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
-import { hideCovered, movedToRamp, slabApplies, slabCovers } from './slab';
+import { hideCovered, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -1205,7 +1205,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (run.pts.length >= 2) {
         // Dev: every wall run with its deck, for tracing a lint site to the deck that stands it.
         if (import.meta.env.DEV) ((globalThis as { __wallRuns?: unknown[] }).__wallRuns ??= []).push({ board: String((city as { name?: string }).name), cls: owner.cls, ribbon: ribbon?.key ?? null, side, pts: run.pts.map(q => [+q[0].toFixed(1), +q[2].toFixed(1)]) });
-        const keep = simplify3(run.pts, .02);
+        const merged = (pts: number[][]) => simplify3(pts, .02);
+        const keep = slabApplies(grid.manifest) ? wallStations(run.pts, (x, z) => terrainGround(x, z), merged) : merged(run.pts);
         const up = ([x,y,z]: number[]) => [x,y+.85,z];
         for (let k = 1; k < keep.length; k++) {
           const i = keep[k - 1], j = keep[k];
