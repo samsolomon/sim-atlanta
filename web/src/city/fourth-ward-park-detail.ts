@@ -1,15 +1,15 @@
 import features from '../../../pipeline/prototypes/fourth-ward-park/features.json';
 import { hashStr, rng, type Builder, type P2 } from '../vignette/geom';
 import { rimFade, rimFadeNodes, rimRing, rimOffset, TIERS } from './fourth-ward-park-tiers';
+import { inCascade } from './fourth-ward-park-cascade';
 import type { TerrainCity } from '../terrain/transport-data';
 
 /**
  * Historic Fourth Ward Park, step 2: black steel railings on the wall tops, the curved concrete overlook
- * on the west bank, the fountain jet, and reeds and rocks along the water. Positions of the overlook and
- * the jet are read off aerial imagery (about 5 m); the railing height (1.0 m), the reed and rock
+ * on the west bank, the fountain jet, and reeds and rocks along the water. The jet is the mapped fountain (OSM); the overlook's position is
+ * read off aerial imagery (about 5 m); the railing height (1.0 m), the reed and rock
  * placement and the overlook's shape are estimates (docs/landmarks/old-fourth-ward.md). Static, drawn
- * into the board's shared structures mesh: no draw call, no texture. The cascade is not drawn: no
- * source fixes where it stands.
+ * into the board's shared structures mesh: no draw call, no texture.
  */
 type Ground = (x: number, z: number) => number | null;
 type Bounds = TerrainCity['bounds'];
@@ -18,8 +18,8 @@ type Wall = { low: number; pts: number[][] };
 const STEEL = '#1d2024', CONCRETE = '#d7d3c8', FASCIA = '#bdb9ae', SPRAY = '#e6eef0';
 const REED = ['#a7a368', '#85934f', '#b3a878'], ROCK = ['#8d8b84', '#7c7a74', '#9a978e'];
 const RAIL_H = 1.0, MIN_DROP = 1.2;
-/** The jet, from the aerial: just north-east of the stage, in the south bowl. */
-export const jet: P2 = [2454, -1584];
+/** The jet stands at the mapped fountain node (OSM), in the south bowl. */
+export const jet = features.fountain as P2;
 const STAGE_KEEP_OUT: [P2, number] = [[2445, -1567], 11];
 
 const inside = (b: Bounds, x: number, z: number) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
@@ -55,7 +55,7 @@ export function drawFourthWardParkDetail(b: Bounds, h: Ground, mesh: Builder) {
     const line = wall.pts;
     for (let i = 0; i + 1 < line.length; i++) {
       const A = line[i], B = line[i + 1];
-      if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || A[3] - A[2] < MIN_DROP || B[3] - B[2] < MIN_DROP) continue;
+      if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || inCascade((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || A[3] - A[2] < MIN_DROP || B[3] - B[2] < MIN_DROP) continue;
       const set = (k: number) => {
         const a = line[Math.max(0, k - 1)], c = line[Math.min(line.length - 1, k + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
         return [line[k][0] + (c[1] - a[1]) / l * wall.low * .55, line[k][1] - (c[0] - a[0]) / l * wall.low * .55, line[k][3] + .08];

@@ -163,7 +163,16 @@ black steel railings (1.0 m, estimated) on wall tops and tier edges; a curved co
 bank and a static fountain jet, both placed from aerial imagery (about 5 m); reeds and rocks along the shore.
 Sources, linked only: the Commons category Historic_Fourth_Ward_Park ("Clear Creek Basin", July 2015; "View of
 Ponce City Market across the stormwater detention pond", December 2015; "Stone water cascade", March 2016), and
-Google aerial imagery. Not built: the cascade (the photos show its form, nothing fixes its position).
+Google aerial imagery.
+
+**The cascade (follow-up).** Placed from two sources: the OSM intermittent drain (way 496236655) runs from the
+south plaza and coils to an end at about (2468, -1548), which the aerial shows as a paved spiral, and the 1 m
+DEM falls from -44.5 to -52.4 m over the next 12 m toward the water. Drawn: the spiral and three falls between
+standing granite slabs (the "three falls between high walls" of the written accounts, and the Commons photo
+"Stone water cascade", March 2016). The drain itself is not drawn: the aerial shows no open channel on it.
+Estimated: the falls' width, slab sizes, the white water, and that the falls run straight from the spiral to the
+foot. The mapped wall and its railing break where the falls pass through. The amphitheatre's east end now stops
+44 degrees off south to clear it. The jet is now the mapped fountain node (OSM).
 
 **Artistic exaggeration (Sam, 2026-12-06): the terraced rim.** The DEM puts the water only about 1 m under the
 ground right round it, but the park's look is tiers of granite stepping down to the water. Three tiers (a wall
