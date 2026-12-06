@@ -570,6 +570,8 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
         recompose(batch);
         mesh.visible = false;
         made.push(mesh);
+        // The closures above share this scope (mesh.raycast keeps it alive): drop the per-row geometries it still names.
+        builts.length = 0;
       }
       return made;
     },
