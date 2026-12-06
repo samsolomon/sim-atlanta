@@ -1,0 +1,130 @@
+{
+ "row": "east-s7",
+ "bounds": {
+  "minX": 1800.0,
+  "maxX": 3500.0,
+  "minZ": -1700.0,
+  "maxZ": -1300.0
+ },
+ "west": "north-band",
+ "osm": {
+  "file": "source-east/east-s7.json.gz",
+  "sha256": "4c50660fe5baff4893035e81d0d8a99e88a028f57cda10bd21ad09b266f3ceb0",
+  "jsonSha256": "af26e599cf14717f4450658111b29354230cba1020835bd532840eea15e0b78a",
+  "bbox": "-84.372509,33.765276,-84.353364,33.769503"
+ },
+ "overture": {
+  "file": "overture/east-s7.json.gz",
+  "release": "2026-11-18.0",
+  "sha256": "8bc3571eb899f48b5ad1cbadb4f0a537030b6b94658e32ff85730d7e31010711",
+  "joined": {
+   "microsoft-ml": 115,
+   "usgs-lidar": 126
+  },
+  "dropped": [
+   [
+    "osm:way:269867925",
+    16.3,
+    "usgs-lidar",
+    163
+   ],
+   [
+    "osm:way:269871517",
+    18.2,
+    "usgs-lidar",
+    126
+   ],
+   [
+    "osm:way:269871522",
+    24.9,
+    "usgs-lidar",
+    156
+   ],
+   [
+    "osm:way:269991771",
+    21.1,
+    "usgs-lidar",
+    125
+   ],
+   [
+    "osm:way:269991775",
+    18.9,
+    "usgs-lidar",
+    111
+   ],
+   [
+    "osm:way:269991928",
+    15.0,
+    "usgs-lidar",
+    214
+   ],
+   [
+    "osm:way:270354817",
+    15.6,
+    "usgs-lidar",
+    221
+   ],
+   [
+    "osm:way:270356628",
+    17.8,
+    "usgs-lidar",
+    169
+   ],
+   [
+    "osm:way:270356709",
+    15.8,
+    "usgs-lidar",
+    170
+   ],
+   [
+    "osm:way:270357038",
+    2.3,
+    "usgs-lidar",
+    57
+   ],
+   [
+    "osm:way:270468734",
+    14.2,
+    "usgs-lidar",
+    150
+   ],
+   [
+    "osm:way:270469253",
+    22.9,
+    "usgs-lidar",
+    181
+   ]
+  ],
+  "acrossWestSeam": [
+   "osm:way:1098668710",
+   "osm:way:1528669831",
+   "osm:way:1528669836",
+   "osm:way:269872107",
+   "osm:way:269872146",
+   "osm:way:269872209",
+   "osm:way:269872210",
+   "osm:way:269872211",
+   "osm:way:937807450"
+  ],
+  "footprintsNotUsed": 25
+ },
+ "excluded": {},
+ "counts": {
+  "buildings": 269,
+  "heights": {
+   "osmHeight": 1,
+   "osmLevelsOnly": 2,
+   "inferred": 241,
+   "cityDefault": 25
+  },
+  "roads": 452,
+  "bridgeRuns": 5,
+  "tunnelRuns": 0,
+  "ground": 37
+ },
+ "outputs": {
+  "ground.json": "57afb74e790ab20218bf3dc17ce1d733ab77ee90df2602f1f572dd137c24c01e",
+  "ground.i16": "86998f938a0038619e898796c6e41c28da37783c1dda96578ae4068a00d4d8e5",
+  "context.json": "42bb3c9277068e15d3d4be0184ec044b84f0e519bcc7cc0fa23cc3e7992b09a1"
+ }
+}

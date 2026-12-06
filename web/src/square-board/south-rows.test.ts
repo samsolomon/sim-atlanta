@@ -47,7 +47,8 @@ describe('summerhill-north data', () => {
   it('is registered as the first south row, south of the south band', () => {
     expect(bounds['summerhill-north']).toEqual(box);
     expect(southRows[0]).toBe('summerhill-north');
-    expect(joins('summerhill-north')).toEqual([{ z: 1100, minX: -1000, maxX: 1800 }]);
+    // Its east neighbour, S11, joins last (docs/east-extension-plan.md) and is built only under ?east=1.
+    expect(joins('summerhill-north')).toEqual([{ z: 1100, minX: -1000, maxX: 1800 }, { x: 1800, minZ: 1100, maxZ: 1500 }]);
     // Joined last, so the band's existing joins (and their wall names) keep their indices.
     expect(joins('south-band').at(-1)).toEqual({ z: 1100, minX: -1000, maxX: 1800 });
   });

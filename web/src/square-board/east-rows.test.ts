@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
 import type { TerrainCity } from '../terrain/transport-data';
-import { bounds, joins, verifySeam } from './sections';
+import { bounds, joins, neighbors, verifySeam } from './sections';
 
 const prototypes = new URL('../../../pipeline/prototypes/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, prototypes));
@@ -71,5 +71,40 @@ describe('east-s6 data', () => {
     expect(lowCount).toBeGreaterThan(600);
     expect(lowCount).toBeLessThan(trees.length);
     for (const [x, z] of trees) expect(x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ).toBe(true);
+  });
+});
+
+// The other ten rows (S1-S5, S7-S11), staged the same way. Each stands on its parent along x 1800.
+const parentDir: Record<string, { ground: string }> = { auburn: { ground: 'sweet-auburn/ground' }, king: { ground: 'king-memorial/ground' } };
+const others = ['east-s1', 'east-s2', 'east-s3', 'east-s4', 'east-s5', 'east-s7', 'east-s8', 'east-s9', 'east-s10', 'east-s11'] as const;
+
+describe.each(others)('%s data', id => {
+  const dir = 'square-board/' + id;
+  const ctx: TerrainCity & { name: string; source: { sha256: string } } = json(dir + '/context.json');
+  const rec = json(dir + '/inputs.json');
+  const edge = joins(id)[0] as { x: number; minZ: number; maxZ: number };
+
+  it('matches its acceptance record', () => {
+    for (const [file, hash] of Object.entries(rec.outputs)) expect(sha256(read(`${dir}/${file}`)), file).toBe(hash);
+    expect(sha256(read('square-board/' + rec.osm.file))).toBe(rec.osm.sha256);
+    expect(sha256(read('square-board/' + rec.overture.file))).toBe(rec.overture.sha256);
+    expect(ctx.source.sha256).toBe(sha256(gunzipSync(read('square-board/' + rec.osm.file))));
+    expect([ctx.name, ctx.bounds]).toEqual([id, bounds[id]]);
+    expect(bounds[id]).toMatchObject({ minX: 1800, maxX: 3500 });
+    expect(ctx.buildings).toHaveLength(rec.counts.buildings);
+    expect(ctx.roads).toHaveLength(rec.counts.roads);
+    for (const b of ctx.buildings.filter(b => b.hTier)) expect(b.hTier).toBe('inferred');
+  });
+
+  it("continues its parent's ground node for node along x 1800", () => {
+    expect(edge.x).toBe(1800);
+    const here = grid(dir);
+    const g = json(dir + '/ground.json');
+    expect(g.noDataCount).toBe(0);
+    expect(g.bounds).toEqual(bounds[id]);
+    expect(sha256(read(dir + '/ground.i16'))).toBe(here.manifest.sha256);
+    const parent = neighbors[id][0];
+    const there = grid(parentDir[parent]?.ground ?? 'square-board/' + parent);
+    expect(() => verifySeam(here, there, edge)).not.toThrow();
   });
 });

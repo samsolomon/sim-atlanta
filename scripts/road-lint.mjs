@@ -31,8 +31,16 @@ const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); r
 const tiers = arg('q', 'high,low').split(',');
 const jsonOut = arg('json', null);
 const write = process.argv.includes('--write');
-/** East rows (?east=1) and a camera target on each that loads it. */
-const EAST = process.argv.includes('--east') ? { 'east-s6': [2200, -2100] } : {};
+/**
+ * East rows (?east=1) and a camera target on each that loads it. S6 by default; `--rows east-s2,east-s5`
+ * visits others. S1 and S11 stand on R16 and Summerhill north, which City doesn't offer under the
+ * flag alone yet. After Show full board, S2 did not mount within 10 minutes on swiftshader
+ * (2026-12-06, R16 resident), so the other rows are not in the default run.
+ */
+const EAST_TARGETS = { 'east-s2': [2200, -5300], 'east-s3': [2200, -4500], 'east-s4': [2200, -3700], 'east-s5': [2200, -2900], 'east-s6': [2200, -2100],
+  'east-s7': [2200, -1500], 'east-s8': [2200, -900], 'east-s9': [2200, -120], 'east-s10': [2200, 690] };
+const EAST = process.argv.includes('--east') ? Object.fromEntries(arg('rows', 'east-s6').split(',').map(id => [id, EAST_TARGETS[id]])) : {};
+const eastMeasured = {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Coverage floors: these fall only when the lint stops seeing something. */
@@ -97,9 +105,18 @@ try {
       await evaluate(cdp, `window.__setView(0, 40, 900, ${x}, ${z})`);
       const asked = Date.now();
       while (!await evaluate(cdp, `window.__cityDev.areas().has('${id}')`)) {
-        if (Date.now() - asked > 300_000) throw Error(`${q}: ${id} did not load`);
+        if (Date.now() - asked > 600_000) throw Error(`${q}: ${id} did not load; areas: ${await evaluate(cdp, "[...window.__cityDev.areas().keys()].join(',')")}`);
         await sleep(2000);
       }
+      // A row mounts only after the previous one has gone back to white, so measure each as it stands.
+      let before = null;
+      for (let pass = 0; pass < 7; pass++) {
+        const got = (await evaluate(cdp, 'window.__roadLint()')).boards[id];
+        if (before && JSON.stringify(got) === JSON.stringify(before)) break;
+        before = got;
+        await sleep(5000);
+      }
+      eastMeasured[q] = { ...eastMeasured[q], [id]: before };
     }
     // Settled means two passes agree: a board still building (sliced builds) changes the counts.
     let last = null;
@@ -125,12 +142,11 @@ if (jsonOut) writeFileSync(jsonOut, JSON.stringify(measured, null, 1));
 // East rows are judged apart, before --write, so they never enter the budget.
 let missing = false;
 for (const q of tiers) for (const id of Object.keys(EAST)) {
-  const got = measured[q].boards[id];
+  const got = eastMeasured[q]?.[id];
   if (!got) { console.error(`${q} ${id}: not measured`); missing = true; continue; }
   console.log(`${q} ${id}: ${Object.entries(got).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   // Left out of the totals below, which compare today's boards with their budget.
-  delete measured[q].boards[id];
-  measured[q].areas -= 1;
+  if (measured[q].boards[id]) { delete measured[q].boards[id]; measured[q].areas -= 1; }
 }
 
 const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));

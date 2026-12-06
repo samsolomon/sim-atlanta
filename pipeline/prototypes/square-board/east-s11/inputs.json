@@ -1,0 +1,130 @@
+{
+ "row": "east-s11",
+ "bounds": {
+  "minX": 1800.0,
+  "maxX": 3500.0,
+  "minZ": 1100.0,
+  "maxZ": 1500.0
+ },
+ "west": "summerhill-north",
+ "osm": {
+  "file": "source-east/east-s11.json.gz",
+  "sha256": "49329a18bd11bc0145dfeaca4f8e34092329f0ef1271efe73b1334d07a2522ac",
+  "jsonSha256": "e247858211cf05da9ec2bac54f5219c47960c8e22b72b6f7ce5baf46590aac9e",
+  "bbox": "-84.372509,33.740095,-84.353364,33.744322"
+ },
+ "overture": {
+  "file": "overture/east-s11.json.gz",
+  "release": "2026-11-18.0",
+  "sha256": "4fb7f0890df10f62f9fe78d8725cd2021cea7d83edc5c6ce4c0b2aeabe1f8121",
+  "joined": {
+   "microsoft-ml": 158,
+   "usgs-lidar": 202
+  },
+  "dropped": [
+   [
+    "osm:way:271015200",
+    22.9,
+    "usgs-lidar",
+    145
+   ],
+   [
+    "osm:way:271015207",
+    14.5,
+    "usgs-lidar",
+    90
+   ],
+   [
+    "osm:way:271015539",
+    18.6,
+    "usgs-lidar",
+    87
+   ],
+   [
+    "osm:way:271015626",
+    20.6,
+    "usgs-lidar",
+    102
+   ],
+   [
+    "osm:way:271020653",
+    26.5,
+    "usgs-lidar",
+    118
+   ],
+   [
+    "osm:way:271020659",
+    22.9,
+    "usgs-lidar",
+    246
+   ],
+   [
+    "osm:way:271020896",
+    22.1,
+    "usgs-lidar",
+    259
+   ],
+   [
+    "osm:way:271020924",
+    20.9,
+    "usgs-lidar",
+    220
+   ],
+   [
+    "osm:way:271132942",
+    21.7,
+    "usgs-lidar",
+    187
+   ],
+   [
+    "osm:way:271133378",
+    18.4,
+    "usgs-lidar",
+    226
+   ],
+   [
+    "osm:way:271133528",
+    18.9,
+    "usgs-lidar",
+    156
+   ],
+   [
+    "osm:way:271133972",
+    19.9,
+    "usgs-lidar",
+    50
+   ],
+   [
+    "osm:way:271134119",
+    16.7,
+    "usgs-lidar",
+    206
+   ]
+  ],
+  "acrossWestSeam": [
+   "osm:way:271020752",
+   "osm:way:271020757",
+   "osm:way:271021625"
+  ],
+  "footprintsNotUsed": 33
+ },
+ "excluded": {},
+ "counts": {
+  "buildings": 382,
+  "heights": {
+   "osmHeight": 2,
+   "osmLevelsOnly": 3,
+   "inferred": 360,
+   "cityDefault": 17
+  },
+  "roads": 372,
+  "bridgeRuns": 9,
+  "tunnelRuns": 0,
+  "ground": 20
+ },
+ "outputs": {
+  "ground.json": "4c256506e0e37cb2cc481d9c70c430b9b2e8144dfee68fb2ac09244e3d926c83",
+  "ground.i16": "0a1979ea3b9d29d3b56ca483f14fb4dc7e423fc40b0039be7d30e5930cb01f25",
+  "context.json": "59e83ba2f305452e271d594a72af794b1838b55c70c99f533a7971c15cd1c66c"
+ }
+}

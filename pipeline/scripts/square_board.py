@@ -19,8 +19,27 @@ AUBURN = PACK.parent / "sweet-auburn/ground"
 # must match node for node, and the buildings its context leaves out.
 SOUTH_ROWS = {"summerhill-north": "south-band"}
 # East of today's board (docs/east-extension-plan.md): each row's western neighbour, held to the same rules.
-EAST_ROWS = {"east-s6": "midtown-south"}
+# Parents are City board ids (web/src/square-board/sections.ts). S10 meets King, the south corner and the
+# south band along x 1800; it stands on King, the first the plan names.
+EAST_ROWS = {
+    "east-s1": "r16", "east-s2": "brookwood-station", "east-s3": "brookwood-south", "east-s4": "midtown-upper",
+    "east-s5": "midtown-central", "east-s6": "midtown-south", "east-s7": "north-band", "east-s8": "north-corner",
+    "east-s9": "auburn", "east-s10": "king", "east-s11": "summerhill-north"}
 ROW_PARENTS = {**SOUTH_ROWS, **EAST_ROWS}
+# Where a parent's published files live. Sweet Auburn and King Memorial predate the square-board packs.
+PARENT_DIRS = {"auburn": (PACK.parent / "sweet-auburn", AUBURN), "king": (PACK.parent / "king-memorial", KING)}
+
+
+def parent_context(name):
+    """The row's parent's published context.json."""
+    parent = ROW_PARENTS[name]
+    return (PARENT_DIRS[parent][0] if parent in PARENT_DIRS else PACK / parent) / "context.json"
+
+
+def parent_ground(name):
+    """The directory holding the row's parent's ground.json and ground.i16."""
+    parent = ROW_PARENTS[name]
+    return PARENT_DIRS[parent][1] if parent in PARENT_DIRS else PACK / parent
 EXCLUDED = {"summerhill-north": {
     "osm:way:271021207": "Lemuel P. Grant Mansion crosses z 1500 by 3.4 m; it comes with row 2 (Sam, 2026-11-29)"}}
 # An Overture height is an estimate. On a small footprint, one above City's tallest house
@@ -84,7 +103,7 @@ def row_buildings(name, buildings):
     A building across the parent's seam keeps the height its published half has, so the two agree."""
     kept = [b for b in buildings if b["id"].split("/")[0] not in EXCLUDED.get(name, {})]
     parent = {b["id"].split("/")[0]: b for b in
-              json.loads((PACK / ROW_PARENTS[name] / "context.json").read_bytes())["buildings"]}
+              json.loads(parent_context(name).read_bytes())["buildings"]}
     across = sorted({b["id"].split("/")[0] for b in kept} & set(parent))
     for building in kept:
         ref = building["id"].split("/")[0]
@@ -151,7 +170,7 @@ def bake_patch(tile, name, north_tile=None):
         previous = next((key for key, row in MIDTOWN_ROWS.items() if row["minZ"] == MIDTOWN_ROWS[name]["maxZ"]), "north-band")
         reference = PACK / previous
     if name in ROW_PARENTS:
-        reference = PACK / ROW_PARENTS[name]
+        reference = parent_ground(name)
     out.mkdir(parents=True, exist_ok=True)
     terrain.bake(tile, out, name, reference, north_tile)
     manifest = json.loads((out / "ground.json").read_text())

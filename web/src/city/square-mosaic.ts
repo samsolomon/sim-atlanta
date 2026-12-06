@@ -166,7 +166,8 @@ export class SquareMosaic {
   private fullNorth = false;
   readonly areas = new Map<Board, Area>();
   readonly patches = new Map<Board, TrafficArea>();
-  readonly joins = joins;
+  /** An east row's join to its parent exists only where City loads east rows; the parents' other joins keep their indices. */
+  readonly joins = (id: Board) => this.east ? joins(id) : joins(id).filter((_, i) => !isEastRow(neighbors[id][i]));
   private loading = new Set<Section>();
   /** Section loads still running, including follow-ups they start. */
   private inflight = new Set<Promise<void>>();

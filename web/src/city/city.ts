@@ -1607,7 +1607,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       // An east row mounted under the white the target stood on: settle on its ground.
       else if (mosaic?.whiteStands.size && [...added.keys()].some(id => square!.isEastRow(id))) resampleTargetHeight();
-    }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : `the ${direction} section`}.`),
+    }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : square!.isEastRow(direction) ? 'an eastern section' : `the ${direction} section`}.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
   // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and

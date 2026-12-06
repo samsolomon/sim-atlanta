@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 
 // Rows south and east of today's board are baked on their own (expanded_canopy.py --south-row, --east-row).
-const packs = await Promise.all(['crowns.json', 'summerhill-north.json', 'east-s6.json'].map(async file =>
+const packs = await Promise.all(['crowns.json', 'summerhill-north.json', ...Array.from({ length: 11 }, (_, i) => `east-s${i + 1}.json`)].map(async file =>
   JSON.parse(await readFile(new URL(`../pipeline/prototypes/expanded-canopy/${file}`, import.meta.url)))));
 const crowns = Object.assign({}, ...packs);
 export function withCanopy(bytes) {

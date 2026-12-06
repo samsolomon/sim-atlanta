@@ -169,8 +169,9 @@ def bake(source, out, box="downtown", reference=None, north_tile=None):
                 if hashlib.file_digest(f, "sha256").hexdigest() != north_sha:
                     raise ValueError("Northern USGS tile checksum mismatch")
             missing = grid == NODATA
-            with rasterio.open(north_tile) as north:
-                grid[missing] = pack(read_ground(north, x[missing], z[missing]))
+            if missing.any():  # a row inside the main tile has nothing to fill
+                with rasterio.open(north_tile) as north:
+                    grid[missing] = pack(read_ground(north, x[missing], z[missing]))
         shared = verify_shared_edge(grid, reference) if reference is not None else 0
         if box == "downtown":
             origin_height = interpolate(grid, 0, 0)

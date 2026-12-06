@@ -1,0 +1,267 @@
+{
+ "row": "east-s9",
+ "bounds": {
+  "minX": 1800.0,
+  "maxX": 3500.0,
+  "minZ": -520.0,
+  "maxZ": 280.0
+ },
+ "west": "auburn",
+ "osm": {
+  "file": "source-east/east-s9.json.gz",
+  "sha256": "eb5d93663f006bd0fc5e5c45a9a732fda120168debe3d4fcde9bead4f009460d",
+  "jsonSha256": "d527614bbe4c059cc704d378d1918ee1d345482c86796d404defb1476524ea56",
+  "bbox": "-84.372509,33.751067,-84.353364,33.758891"
+ },
+ "overture": {
+  "file": "overture/east-s9.json.gz",
+  "release": "2026-11-18.0",
+  "sha256": "5822d87afb6ddb9bd59243a55aadd135595f82d1ecf7e131d36fe09f0c159fd0",
+  "joined": {
+   "microsoft-ml": 396,
+   "usgs-lidar": 412
+  },
+  "dropped": [
+   [
+    "osm:way:217822351",
+    2.4,
+    "microsoft-ml",
+    131
+   ],
+   [
+    "osm:way:270354965",
+    19.5,
+    "usgs-lidar",
+    183
+   ],
+   [
+    "osm:way:270356530",
+    17.9,
+    "usgs-lidar",
+    109
+   ],
+   [
+    "osm:way:270468441",
+    16.5,
+    "usgs-lidar",
+    156
+   ],
+   [
+    "osm:way:270468900",
+    27.5,
+    "usgs-lidar",
+    136
+   ],
+   [
+    "osm:way:270468902",
+    29.1,
+    "usgs-lidar",
+    149
+   ],
+   [
+    "osm:way:270468962",
+    23.6,
+    "usgs-lidar",
+    192
+   ],
+   [
+    "osm:way:270469267",
+    20.3,
+    "usgs-lidar",
+    226
+   ],
+   [
+    "osm:way:270490856",
+    19.2,
+    "usgs-lidar",
+    196
+   ],
+   [
+    "osm:way:270491085",
+    20.5,
+    "usgs-lidar",
+    205
+   ],
+   [
+    "osm:way:270491110",
+    2.2,
+    "microsoft-ml",
+    237
+   ],
+   [
+    "osm:way:270491157",
+    22.3,
+    "usgs-lidar",
+    115
+   ],
+   [
+    "osm:way:270491163",
+    24.4,
+    "usgs-lidar",
+    291
+   ],
+   [
+    "osm:way:270491172",
+    19.7,
+    "usgs-lidar",
+    153
+   ],
+   [
+    "osm:way:270491179",
+    22.6,
+    "usgs-lidar",
+    267
+   ],
+   [
+    "osm:way:270491186",
+    18.0,
+    "usgs-lidar",
+    88
+   ],
+   [
+    "osm:way:270491205",
+    19.0,
+    "usgs-lidar",
+    147
+   ],
+   [
+    "osm:way:270491506",
+    23.7,
+    "usgs-lidar",
+    116
+   ],
+   [
+    "osm:way:270491792",
+    21.4,
+    "usgs-lidar",
+    139
+   ],
+   [
+    "osm:way:270493945",
+    2.3,
+    "microsoft-ml",
+    159
+   ],
+   [
+    "osm:way:270494081",
+    2.2,
+    "microsoft-ml",
+    286
+   ],
+   [
+    "osm:way:270494167",
+    19.6,
+    "usgs-lidar",
+    95
+   ],
+   [
+    "osm:way:270494226",
+    2.4,
+    "usgs-lidar",
+    120
+   ],
+   [
+    "osm:way:270875957",
+    14.1,
+    "usgs-lidar",
+    267
+   ],
+   [
+    "osm:way:270875969",
+    15.8,
+    "usgs-lidar",
+    229
+   ],
+   [
+    "osm:way:270876437",
+    20.9,
+    "usgs-lidar",
+    198
+   ],
+   [
+    "osm:way:270876498",
+    19.9,
+    "usgs-lidar",
+    266
+   ],
+   [
+    "osm:way:270876505",
+    17.0,
+    "usgs-lidar",
+    150
+   ],
+   [
+    "osm:way:270876633",
+    17.4,
+    "usgs-lidar",
+    209
+   ],
+   [
+    "osm:way:270876697",
+    20.1,
+    "usgs-lidar",
+    200
+   ],
+   [
+    "osm:way:270876704",
+    21.8,
+    "usgs-lidar",
+    45
+   ],
+   [
+    "osm:way:270876756",
+    19.0,
+    "usgs-lidar",
+    105
+   ],
+   [
+    "osm:way:270876830",
+    25.9,
+    "usgs-lidar",
+    168
+   ],
+   [
+    "osm:way:270876838",
+    16.7,
+    "usgs-lidar",
+    55
+   ],
+   [
+    "osm:way:270876859",
+    20.5,
+    "usgs-lidar",
+    95
+   ],
+   [
+    "osm:way:270876860",
+    25.4,
+    "usgs-lidar",
+    48
+   ]
+  ],
+  "acrossWestSeam": [
+   "osm:relation:11742134",
+   "osm:way:270493897"
+  ],
+  "footprintsNotUsed": 58
+ },
+ "excluded": {},
+ "counts": {
+  "buildings": 981,
+  "heights": {
+   "osmHeight": 1,
+   "osmLevelsOnly": 74,
+   "inferred": 808,
+   "cityDefault": 98
+  },
+  "roads": 885,
+  "bridgeRuns": 8,
+  "tunnelRuns": 11,
+  "ground": 49
+ },
+ "outputs": {
+  "ground.json": "1ad97c8c15f1dc3a4583eca52551d422cba6dc343ba07f495d5c1a786e0c7982",
+  "ground.i16": "6188ae0e2462a6013cb759aa4302a1eb07d478b9ccd92f1cd58624b2fe696e89",
+  "context.json": "2a8dffd6b8e3e75d9601f5fd3d29791a861572105f3d0453bde0c5f978d64ab2"
+ }
+}
