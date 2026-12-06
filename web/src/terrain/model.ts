@@ -105,6 +105,7 @@ import { boxedFromAfar, boxesFromObject, landmarkTapped, FAR_BUILDINGS_M, FAR_LA
 import { createOlympicCauldron, olympicCauldronId } from '../city/olympic-cauldron';
 import { buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff } from '../materials/landmark-batch';
 import { piedmontGarden, piedmontGardenTrees } from '../city/piedmont-garden';
+import { ansleyClubhouseId, createAnsleyClubhouse } from '../city/ansley-clubhouse';
 import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hospital';
 import { buildMidtownLandmark, createMidtownLandmark, midtownLandmarkIds } from '../city/midtown-landmarks';
 import { midtownVents } from '../city/midtown-marta-vents';
@@ -456,6 +457,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === docksideId ? createDockside : null;
     const landmark = site.id === piedmontHospitalId
       ? createPiedmontHospital(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
+      : site.id === ansleyClubhouseId ? createAnsleyClubhouse(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
       : shepherdCenterIds.has(site.id) ? createShepherdCenter(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt, hasShepherdMain)
       : site.id === seventeenthTowerId ? createSeventeenthTower(sceneryCity.buildings, site, grid)
       : site.id === peachtree903Id ? create903Peachtree(sceneryCity.buildings, site, grid)
