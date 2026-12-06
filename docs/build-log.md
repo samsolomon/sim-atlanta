@@ -5404,8 +5404,9 @@ an empty instanced draw), and about 50 meshes drew under 60 triangles. The tiny 
 here, four there, each its own mesh sharing one material.
 
 Those now merge (`city/draw-merge.ts`): Grady's four lettering faces, Altitude's two, Georgia Power's two,
-two Sweet Auburn sign pairs, and the underpass lamp housings, which ride in the soffit mesh. 490 → 480 at High night full
-board (Low 384 → 374), 197 → 189 at Centennial, programs and triangles unchanged. A tenth-draw cut I took back: merging the five Peachtree Center pane meshes saved four more, but the far-board
+two Sweet Auburn sign pairs, and the underpass lamp housings, which ride in the soffit mesh. Measured against main after
+the Driving Club landed: 491 → 481 at High night full board (Low 385 → 375), 197 → 192 at Centennial by day,
+programs unchanged. One cut I took back: merging the five Peachtree Center pane meshes saved four more, but the far-board
 landmark boxes are fitted per mesh, and one mesh spanning five towers drew boxes across the gaps (Codex's
 review caught it). The surprise: matching
 material signatures found 26 candidates, and about half were unsafe. The terrain joining edges are toggled
