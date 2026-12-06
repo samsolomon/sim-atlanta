@@ -285,13 +285,12 @@ describe('the Gulch deck as a built slab', () => {
     }
   }, 120_000);
 
-  it('stands a parapet along a drop, open only where a way passes through it', () => {
+  it('stands a parapet all along a drop, whatever crosses it', () => {
     // The arena street's northern edge, from (-493.6, -236.5) to (-353.6, -294.5).
     const a = [-493.6, -236.5], dx = 140, dz = -58, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
     const at = (s: number, inward: number): [number, number] => [a[0] + ux * s + uz * inward, a[1] + uz * s - ux * inward];
     expect(slabAt(...at(70, 3))).not.toBeNull();
     const across = { cls: 'residential', kind: 'bridge', pts: [at(70, 20), at(70, -20)] };
-    // A street at grade passes under the deck, not through its edge.
     const under = { ...across, kind: 'ground' };
     /** Where parapet tops stand on that edge, in metres along it. */
     const tops = (roads: typeof across[]) => {
@@ -302,17 +301,12 @@ describe('the Gulch deck as a built slab', () => {
       }
       return found;
     };
-    const by = (found: number[]) => found.some(s => Math.abs(s - 70) < 2);
-    expect(by(tops([]))).toBe(true);
-    expect(by(tops([under]))).toBe(true);
-    expect(by(tops([across]))).toBe(false);
-    expect(tops([across]).some(s => s > 100)).toBe(true);
-    // A wide road opens at least its own width.
-    const wide = tops([{ ...across, cls: 'primary' }]);
-    expect(wide.some(s => Math.abs(s - 70) < 5)).toBe(false);
-    // A way crossing the edge's line beyond its end leaves the last stretch standing.
-    const beyond = { ...across, pts: [at(len + 1, 20), at(len + 1, -20)] };
-    expect(tops([beyond]).some(s => s > len - 1)).toBe(true);
+    // Along the whole edge, with a street or a wide road crossing it, or none.
+    const by = (found: number[], s0: number) => found.some(s => Math.abs(s - s0) < 2);
+    for (const roads of [[], [across], [{ ...across, cls: 'primary' }], [under]]) {
+      const found = tops(roads);
+      for (const s0 of [10, 40, 70, 100, len - 10]) expect(by(found, s0)).toBe(true);
+    }
     // The parapet has a top, 0.28 m deep, facing up, and its faces face out, in and up.
     const g = slabEdges(() => -10, []), pos = g.getAttribute('position').array;
     let caps = 0;

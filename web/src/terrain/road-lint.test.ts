@@ -95,6 +95,12 @@ describe('road lint', () => {
     // A tread 20 cm under a flush join does not make it a lip.
     span.add(mesh('Decks and embedded rails', [quad(31, 40, 0, 10, 4.8, ROAD)]));
     expect(roadLint(span, [board], { bridges: [bridge], surfaceAt: x => x > 30 ? 5 : null }).bridges![0].lipM).toBe(0);
+    // A site that is not the slab's is left out only with a surface, and only there.
+    const far = new THREE.Group().add(mesh('Decks and embedded rails', [quad(-592, -584, -316, -309, 5, ROAD)]));
+    const wide: LintBoard = { ...board, bounds: { minX: -700, maxX: 100, minZ: -400, maxZ: 100 } };
+    const plain = roadLint(far, [wide]).boards.test, withSurface = roadLint(far, [wide], { surfaceAt: () => null }).boards.test;
+    expect(plain.openM).toBeGreaterThan(0);
+    expect(withSurface.openM).toBe(0);
     // A surface under the old deck replaces nothing.
     expect(roadLint(scene, [board], { surfaceAt: () => 3 }).boards.test.treadM2).toBe(0);
   });
