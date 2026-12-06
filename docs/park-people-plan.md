@@ -28,12 +28,14 @@ That is the case today at both Piedmont views: all the figure batches have zero 
 
 ## Which parks
 
-**Rule:** a named `leisure=park` area on a current board, at least 1 ha (pieces merged by name across
-boards), with at least 100 m of walkable path inside. 24 parks pass.
+**Rule:** a named park area on a current board, at least 1 ha (pieces merged by name across boards), with at
+least 100 m of walkable path inside. 24 parks pass. A "park area" is a board's `park` ground: OSM
+`leisure=park` on the square boards, and Overture's `park` land use downtown.
 
 | Park | ha | Path in park | Boards | Phase |
 | --- | ---: | ---: | --- | --- |
-| Piedmont Park | 67.2 | 18.1 km (1.7 km cycleway) | midtown-central, midtown-upper, brookwood-south, east-s3 to s5 | 1 |
+| Piedmont Park, default City | 40.6 | 11.9 km (no cycleway) | midtown-central, midtown-upper, brookwood-south | 1 |
+| Piedmont Park, east of x = 1800 | 26.6 | 6.2 km (1.7 km cycleway) | east-s3 to s5 | 3 |
 | Centennial Olympic Park | 8.0 | 4.2 km | downtown | 2 |
 | Pemberton Place | 7.9 | 1.2 km | downtown | 2 |
 | Central Park | 6.5 | 1.4 km | midtown-south, north-band | 2 |
@@ -52,8 +54,10 @@ official park figures.
 
 - **East rows exist only behind `?east=1`**, with one row resident at a time. So Fourth Ward Park and the
   Eastside Trail do not appear in the default City, and park people do not change that.
-- **Left out:** unnamed park polygons (several look like the trail corridor), and parks with almost no
-  mapped path (Winn Park has 26 m).
+- **Left out:** parks with almost no mapped path (Winn Park has 26 m), and unnamed park polygons, since
+  there is no name to check them against. 14 unnamed polygons are over 1 ha and have some path (the
+  largest is 11.2 ha in east-s6); several run along cycleways. Step 3 can add the ones that prove to be
+  parks.
 - **A data limit:** the square-board extract reads multipolygon relations only for buildings
   (`king_memorial_context.py`), so a park mapped only as a relation is missing. Downtown comes from
   Overture and is not affected.
@@ -61,8 +65,12 @@ official park figures.
 ### Which paths
 
 - **Walkers:** `footway`, `path`, `pedestrian` and `cycleway` runs, clipped to the park ring. Sidewalks,
-  crosswalks and steps are excluded, so nothing doubles up with `StreetFigures`.
-- **Cyclists:** `cycleway` only, the same rule downtown follows.
+  crossings (`sub` is `crosswalk` downtown and `crossing` on the square boards) and steps are excluded, so
+  nothing doubles up with `StreetFigures`.
+- **Cyclists:** `cycleway` runs, **and Piedmont's `pedestrian` ways** (3.5 km). The default City's part of
+  Piedmont has no cycleway, so a cycleway-only rule would show no bikes in step 1. Which of those ways
+  take bikes is our guess, to check against photos. Downtown's own rule is different and unchanged: its
+  riders use only the Westside Beltline Connector.
 - **Eastside Trail:** match the name case-insensitively on "beltline eastside trail" (the data has
   "BeltLine", "Beltline" and "Interim" spellings).
 - **Filters:** reuse `cityTravellers`' checks (not inside a building or a carriageway, no step steeper than
@@ -89,12 +97,17 @@ The vertex shader collapses the pieces an instance does not use to a point, and 
 the phase. The CPU writes one matrix and two numbers per figure, where `StreetFigures` writes six matrices
 per close walker.
 
-**Programs are the second hard limit.** High's Centennial opener shows 100 of 100, and a new material would
-break it. So the kit logic goes into the existing `figureMaterial(true)` patch. Today's figure batches have
+**Programs are the second hard limit.** High's ceiling is 100. `docs/perf.md` records 100 at the Centennial
+opener and the baseline below read 99, so there is at most one to spare and this feature should not take it. So the kit logic goes into the existing `figureMaterial(true)` patch. Today's figure batches have
 no `part` or `gait` attribute, so they read 0, which means "always draw, don't swing". The old batches and
 the new mesh then share one program. The first build must prove it by diffing `__perf.programs()` cache
-keys with people on and off. The mesh is added to the scene at boot, so prewarm covers it and nothing
-compiles late.
+keys with people on and off, and run the official `?open=centennial` check. The mesh is added to the scene
+at boot, so prewarm covers it and nothing compiles late. Two details the build must get right:
+
+- A new `InstancedMesh` starts with `count` equal to its capacity. Set it to **0** at construction, or the
+  first frames draw every instance piled at the origin.
+- Add its group to the lists in `city.ts` that hide moving things (beside `figures?.group`, including the
+  white opening model's), or people would walk on the white model.
 
 ### What it costs per view
 
@@ -109,30 +122,41 @@ The cut is the distance at which a 1.7 m figure drops under 1.5 CSS px: about 2.
 desktop window and 2.0 km on the A16's 692 px canvas (City's lens is 22°). A count of 0 means no draw.
 Figures cast and receive no shadows, like today's, so there is no shadow-pass draw.
 
+**Checked on today's figures:** one live figure batch is one draw, with no second pass. Hiding them drops
+the Centennial close view by 4 calls with 4 batches live (117 → 113 at 14:00, 133 → 129 at 22:00), and the
+full board by 2 with 2 live (440 → 438, and 491 → 489).
+
 **Optional offset (a decision for the coordinator):** move `StreetFigures`' two far-silhouette batches
-into the kit mesh too. That saves 1 draw wherever both show today, including the full board, for about 15k
-more triangles. It changes how distant downtown walkers look, so it is not in phase 1 unless asked for.
+into the kit mesh too. That saves 1 draw wherever both show today, including the full board. The costs:
+the full board shows 323 + 7 far figures on High and 211 + 7 on Low, so at up to 180 triangles each in
+place of about 40 it adds about 45k triangles on High and 30k on Low; the pool must grow by that many
+instances; and distant downtown walkers look different. It is not in phase 1 unless asked for.
 
 ## Streaming, mounting and culling
 
 - **The pool never grows.** Boards add and remove *paths*, not meshes. `addArea` registers a board's park
-  sections, `unmountArea` drops them after the unmount succeeds, and only `mesh.count` changes. Downtown
+  runs, `unmountArea` drops them after the unmount succeeds, and only `mesh.count` changes. Downtown
   registers at boot. A mount or unmount can't add a draw.
 - **Path table:** built per board when it mounts, from the `roads` and `ground` the board already holds, in
-  idle slices of a few ms. Each section is at most 120 m, resampled every 4 m, with ground height sampled
+  idle slices of a few ms. Each run is at most 300 m, resampled every 4 m, with ground height sampled
   **once**. Per-frame code never samples terrain. (`StreetFigures` samples every traveller every tick,
   before culling; don't copy that.)
-- **Culling order:** test each section's bounding sphere for distance and frustum, then evaluate only the
-  figures on surviving sections.
-- **Over capacity:** fill from the sections nearest the camera outward.
+- **Culling order:** test each run's bounding sphere for distance and frustum, then evaluate only the
+  figures on surviving runs.
+- **Runs and turnarounds:** a figure walks one run of path and turns back at its end: the park edge, a
+  bridge, a board seam (one crosses Piedmont at z = −3300), or 300 m. Culling uses the run's bounds.
+- **Over capacity:** thin everywhere in view, don't pick the nearest. Lower the rank threshold until the
+  visible figures fit (each run keeps a small histogram of its ranks, so this is a few additions). The
+  threshold is then `min(density, what fits)`: when density falls, nobody new can appear, and the result
+  doesn't depend on mount order.
 
 ## CPU per frame
 
-Per visible figure: find the point on its section, add the cached height, write a matrix and two floats.
+Per visible figure: find the point on its run, add the cached height, write a matrix and two floats.
 No allocation and no terrain sample. It updates every 80 ms on Low and 40 ms on High, as `StreetFigures`
 does, and also whenever the camera moves, so **the worst case is a full update every frame while panning**.
 
-A benchmark of exactly that work (node on the Studio, warmed up, 160 sections) gives:
+A benchmark of exactly that work (node on the Studio, warmed up, 160 runs) gives:
 
 | Figures, all in view | Studio, per update | A16 estimate (×6) |
 | ---: | ---: | ---: |
@@ -165,13 +189,15 @@ City already has, and no new data files or downloads.
 
 All of it is invented, from a seeded table. Nothing measures how busy a park is.
 
-- **Seeded:** each section's figures (kind, look, speed, phase, rank) come from `rng(hashStr(...))` on the
-  section's geometry. The same data gives the same people.
-- **Positions** are a pure function of the absolute scene time, so pause, scrub and shared links reproduce.
+- **Seeded:** each run's figures (kind, look, speed, phase, rank) come from `rng(hashStr(...))` on the
+  run's geometry. The same data gives the same people.
+- **Positions** are a pure function of the absolute scene time, so pause and scrub reproduce them.
+- **Who shows** also depends on the scene's weather and, when the cap binds, on the camera and viewport.
 - **Density** is a number from 0 to 1. A figure shows when its seeded rank is below it, so a change of hour
   adds or removes individuals without moving anyone else.
 
-`density = hour × season × weather`, in Atlanta local time:
+`density = hour × season × weather`, in Atlanta local time. The hour values are interpolated by the minute
+between the middles of these bands, so people arrive one at a time and not in a block on the hour:
 
 | Hour | 0–5 | 6 | 7–8 | 9–11 | 12–13 | 14–16 | 17–19 | 20 | 21–22 | 23 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -183,11 +209,15 @@ All of it is invented, from a seeded table. Nothing measures how busy a park is.
   30% off, so early winter dusk thins the paths.
 - **Cold:** temperature does not reach City, and observed temperature exists only at the real present. The
   winter season factor stands in for it. This is a deliberate simplification.
-- **Weather source:** only the scene's own conditions, the same ones that draw the rain. If the fetch fails
-  there is no condition, and the density ignores weather. A link pinned away from the present has no
-  observed weather, so it reproduces exactly; a link at the present follows what the sky shows.
+- **Weather source:** the `Atmosphere` that City is given (`rain`, `snow`, `fog`, `dark`), not the eased
+  values or the drawn streaks (reduced motion hides the streaks). At the real present that is the observed
+  condition; if the fetch fails there is none, and density ignores weather.
+- **Shared links:** a link carries the clock and camera, **not the weather chosen in the weather menu**
+  (`ui/share.ts`). A recipient at a pinned clock sees the default sky, and so the dry-day crowd, even if
+  the sender had picked rain. Positions still match.
 - **How many at peak:** one figure per 40 m of path on High and per 80 m on Low, then the in-view cap.
-  Piedmont alone reaches about 450 and 225, so the cap binds there on a weekend afternoon.
+  The default City's part of Piedmont (11.9 km) reaches about 300 and 150, just the caps, so a view of
+  the whole park on a weekend afternoon is at the limit.
 - **Reduced motion:** figures hold still at their clock positions.
 
 ## Truth tier
@@ -197,7 +227,8 @@ All of it is invented, from a seeded table. Nothing measures how busy a park is.
 - Ambient scenery: **no on-screen label, and not selectable.** If someone later makes a person selectable,
   the card says `illustrative`.
 - The Key already lists walkers (`ui/next/panel.ts`); the About page's sentence (`web/about.html`) grows to
-  name park walkers, joggers and cyclists and says counts follow an invented daily pattern.
+  name park walkers, joggers and cyclists and says counts follow an invented pattern by hour, day, season
+  and the scene's weather. Rain being observed does not make the thinner crowd an observation.
 - Nothing reads a live feed, and nothing suggests real attendance, events or opening hours.
 
 ## Look
@@ -206,9 +237,10 @@ All of it is invented, from a seeded table. Nothing measures how busy a park is.
 - **Silhouette first** ([future-features](future-features.md#people-and-seasons-at-street-level)): at these
   sizes a figure is read from its legs' swing, its torso colour and a bicycle's two wheels.
 - **Mix:** about 65% walkers, 15% joggers (faster, longer stride), 12% dog walkers (a four-legged shape and
-  a lead beside the walker), and cyclists on cycleways.
-- The kit is a little simpler up close than downtown's figures (no backpack straps or spoked wheels). That
-  is the price of one draw.
+  a lead beside the walker), and cyclists where the path rule above allows them.
+- **Up close the kit is plainly simpler than downtown's walkers**: at most 180 triangles, with no
+  backpack, no shoes and solid wheels. That is the price of one draw, and Centennial is where the two
+  meet. Step 1 includes a side-by-side still for Sam to judge.
 - Check the thin ink pass at 2 to 4 px: if figures turn into black dots, lighten the palette or raise the
   cut.
 - **Later, same mesh:** people sitting on blankets on Piedmont's lawns would do a lot for "alive". It is
@@ -218,17 +250,19 @@ All of it is invented, from a seeded table. Nothing measures how busy a park is.
 
 | Step | What | Done when |
 | --- | --- | --- |
-| 1. Piedmont Park | Kit mesh, shared program, path table, density, Key/About wording | Stills by day, evening, rain and winter; the gates below |
+| 1. Piedmont Park (default City) | Kit mesh, shared program, path table, density, Key/About wording | Stills by day, evening, rain and winter; the gates below |
 | 2. Downtown and Midtown parks | Register Centennial and the other pinned-board parks; Centennial walkers only | Same gates; matched openers |
 | 3. East side and Eastside Trail | East rows, deck heights on the trail bridges, trail bikes | Same gates with `?east=1`; S6 memory before and after |
 
 **Gates for every step:** at matched views, people on against people off: at most +1 draw and 0 on the full
 board; the same program keys; geometry within +0.1 MB; no new long task on mount; the A16 CPU gate; the
-same clock gives the same positions (a unit test).
+same clock gives the same positions, and a falling density never adds a figure (unit tests); nothing
+shows on the white opening model.
 
 **Overlap to settle:** [the Old Fourth Ward plan](landmarks/old-fourth-ward.md) says to propose trail people
 before building them, comparing 20, 40 and 80 figures. This plan is that proposal: density follows path
-length under the citywide cap, which puts about 50 (Low) to 100 (High) on the 3.9 km trail at peak. The
+length under the citywide cap. With one east row resident at a time, that is about 12 to 24 on High and
+half that on Low per row's stretch of trail at peak. The
 east-side owner should agree before step 3, and the future BeltLine rail work keeps its 4 reserved draws.
 
 ## Today's baseline
