@@ -5324,16 +5324,20 @@ the other ten wait on their data.
 ![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
 
 
-### 2026-12-06 · Historic Fourth Ward Park: a pond that costs nothing
+### 2026-12-06 · Historic Fourth Ward Park: the walls were in the 1 m DEM all along
 
-The park is the first piece of the Old Fourth Ward showcase, behind `?east=1`. Its pond is paint, not
-geometry: OSM already maps the basin (way 182470309), and the ground map colours polygons by kind, so
-adding `water` as a kind for the east rows made the pond cost 0 vertices and 0 draws. The surprise was
-the trees: the canopy pack had put crowns on the water, so six rows' contexts and four rows' crown packs
-were rebaked (S7 went from 983 to 972 crowns). The stone is geometry in the shared structures mesh:
-ten mapped retaining walls (heights read off the 5 m ground a metre either side, capped at 4 m), a
-0.5 m coping wall round the pond, and an amphitheatre of one paved stage and six grass terraces
-fanned south. Measured on Low at the park, 14:00: geometry 156.0 to 156.1 MB (+0.1), 81 programs both
-ways, 30 draws both ways at 220 m and 49 to 50 at 150 m (a chunk that frustum-culled before now draws);
-High adds 2,200 triangles of 3.07 M and no programs. The cascade is not modelled: no photo fixes
-where it stands, and the amphitheatre's position is from aerial imagery to about 5 m.
+The first version of the park drew its walls from the 5 m board ground, a metre either side of the
+line, and they came out as thin ribbons on a lawn. The USGS 1 m DEM already holds them: sampled two
+metres either side of each of the ten mapped walls, the drop runs from 0.3 m to 5.6 m (the longest wall
+at its median 3.8 m, three of them over 2 m), and the pond's water line is -53.4 m scene, about a
+metre under the ground round it. The pipeline now bakes each wall's low and high side into
+`features.json`, and the web side draws a thick light-granite course from the low ground up to the high.
+I also tried digging the basin deeper with ground cuts, to the 2.6 m an eyeball of the photos suggested.
+It did not work and it was not true: the ground cut handles only convex shapes, so a kidney-shaped
+pond needs convex pieces, and abutting pieces left free-standing slabs at their seams (the memory note
+on abutting polygons again). The DEM said the pond sits about a metre low, not 2.6, so the cut came out.
+The pond is still ground paint, now with a curb at the DEM water line; the amphitheatre is a pale stage
+and six level grass terraces that follow the ground. The cascade is not modelled. Six east rows'
+contexts and four crown packs changed so no tree stands in the water.
+
+![The park, before | after](log/old-fourth-ward-park/close-high-day.jpg)

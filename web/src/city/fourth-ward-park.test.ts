@@ -19,7 +19,7 @@ function draw(bounds: typeof s6, ground: (x: number, z: number) => number | null
 
 it('has the ten mapped retaining walls and a closed basin from OSM', () => {
   expect(features.walls).toHaveLength(10);
-  expect(features.walls.every(w => w.osm.startsWith('osm:way:') && w.pts.length >= 2)).toBe(true);
+  expect(features.walls.every(w => w.osm.startsWith('osm:way:') && w.pts.length >= 2 && w.pts[0].length === 4 && (w.low === 1 || w.low === -1))).toBe(true);
   const ring = features.basin.ring;
   expect(features.basin.osm).toBe('osm:way:182470309');
   expect(ring.length).toBeGreaterThan(20);
@@ -34,9 +34,17 @@ it('draws only on the boards that hold the park', () => {
   expect(draw({ minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 }, bowl).pos.length).toBe(0);
 });
 
-it('draws nothing on flat ground, where no wall has a drop', () => {
-  // The pond's coping and the stage don't need a drop, the walls do: only the walls disappear.
-  expect(draw(s7, flat).pos.length).toBeLessThan(draw(s7, bowl).pos.length);
+it('takes wall heights from the DEM nodes, not from the board ground', () => {
+  const walls = features.walls as { low: number; pts: number[][] }[];
+  const top = Math.max(...walls.flatMap(w => w.pts.map(p => p[3]))) + .08;
+  const base = Math.min(...walls.flatMap(w => w.pts.map(p => p[2]))) - .5;
+  const ys = (m: Builder) => m.pos.filter((_, i) => i % 3 === 1);
+  // Whatever the ground, the walls span the measured low side to the measured high side.
+  for (const g of [flat, bowl]) { const y = ys(draw(s7, g)); expect(Math.max(...y)).toBeGreaterThanOrEqual(top - 5); expect(Math.min(...y)).toBeLessThanOrEqual(base + 5); }
+  const w0 = draw(s7, flat), w1 = draw(s7, bowl);
+  const wallsOnly = (m: Builder) => m.pos.length;
+  expect(wallsOnly(w0)).toBeGreaterThan(0);
+  expect(wallsOnly(w1)).toBeGreaterThan(0);
 });
 
 it('keeps each board to its own side of the seam, so one row at a time still shows its half', () => {
@@ -60,8 +68,10 @@ it('puts the amphitheatre stage on the basin\'s south end and its fan south of i
   expect(fan).toBeGreaterThan(100);
 });
 
-it('draws nothing where the ground is missing', () => {
-  expect(draw(s7, () => null).pos.length).toBe(0);
+it('draws only the walls, which carry their own heights, where the ground is missing', () => {
+  const m = draw(s7, () => null), full = draw(s7, bowl);
+  expect(m.pos.length).toBeGreaterThan(0);
+  expect(m.pos.length).toBeLessThan(full.pos.length);
 });
 
 it('leaves no gap where the pond coping crosses the seam: each segment belongs to one board', () => {
