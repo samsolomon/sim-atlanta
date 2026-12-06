@@ -390,3 +390,86 @@ describe('placeholder ground height', () => {
     expect(p.groundAt(50, 10)).toBeNull();
   });
 });
+
+describe('batched rows (the east strip)', () => {
+  /** The sample row moved to z: rows at -60k abut (bounds -60..0 each). */
+  const row = (id: string, k: number): PlaceholderAreaData => {
+    const d = sample(), dz = -60 * k;
+    return { ...d, area: { ...d.area, id, oz: d.area.oz + dz, bounds: { ...d.area.bounds, minZ: d.area.bounds.minZ + dz, maxZ: d.area.bounds.maxZ + dz } } };
+  };
+  const make = (n = 3) => {
+    const rows = Array.from({ length: n }, (_, k) => row('r' + k, k));
+    const p = createPlaceholder([], { reducedMotion: false });
+    const meshes = p.addBatch(rows);
+    return { p, rows, meshes };
+  };
+  const drawn = (m: { geometry: { drawRange: { count: number } } }) => m.geometry.drawRange.count;
+
+  it('draws all rows from one mesh, and only the rows that are shown', () => {
+    const { p, rows, meshes } = make();
+    expect(meshes.length).toBe(1);
+    expect(meshes[0].visible).toBe(false); // added hidden
+    const each = rows.map(d => buildArea(d, true).massEnd);
+    p.show('r0'); p.show('r1'); p.show('r2');
+    // Each row's full range is its masses (skirt and ground are drawn once their masses are).
+    expect(drawn(meshes[0])).toBe(each[0] + each[1] + each[2]);
+    p.hide('r1');
+    expect(drawn(meshes[0])).toBe(each[0] + each[2]);
+    p.hide('r0'); p.hide('r2');
+    expect(meshes[0].visible).toBe(false);
+  });
+
+  it('puts every row where it would stand on its own mesh', () => {
+    const { rows, meshes } = make();
+    const pos = meshes[0].geometry.getAttribute('position').array as Int16Array, o = meshes[0].position;
+    let v = 0;
+    // The batch lists its rows in z order.
+    for (const d of [...rows].sort((x, y) => x.area.oz - y.area.oz)) {
+      const own = buildArea(d, true).geometry.getAttribute('position').array as Int16Array;
+      for (let j = 0; j < own.length; j += 3, v++) {
+        expect(o.x + pos[v * 3] * 0.1).toBeCloseTo(d.area.ox + own[j] * 0.1, 6);
+        expect(pos[v * 3 + 1]).toBe(own[j + 1]);
+        expect(o.z + pos[v * 3 + 2] * 0.1).toBeCloseTo(d.area.oz + own[j + 2] * 0.1, 6);
+      }
+    }
+  });
+
+  it('dissolves one row without moving the others', () => {
+    const { p, rows, meshes } = make();
+    for (const d of rows) p.show(d.area.id);
+    const full = drawn(meshes[0]), mid = buildArea(rows[1], true).massEnd;
+    p.reveal('r1');
+    p.update(0); p.update(500);
+    expect(p.fading).toBe(true);
+    expect(drawn(meshes[0])).toBeLessThan(full);
+    expect(drawn(meshes[0])).toBeGreaterThan(full - mid);
+    p.update(5000);
+    expect(p.fading).toBe(false);
+    expect(drawn(meshes[0])).toBe(full - mid);
+  });
+
+  it('shares one ink box across rows that abut, and splits it around a hidden one', () => {
+    const { p } = make();
+    const out = new Float32Array(16 * 4);
+    for (const id of ['r0', 'r1', 'r2']) p.show(id);
+    expect(p.rects(out)).toBe(1);
+    expect([out[1], out[3]]).toEqual([-180, 0]); // minZ, maxZ: the three rows' union
+    p.hide('r1');
+    expect(p.rects(out)).toBe(2);
+  });
+
+  it('groups rows whose origins are more than the span apart into separate meshes', () => {
+    const rows = [row('a', 0), row('b', 1), { ...row('c', 0), area: { ...row('c', 0).area, id: 'c', oz: 5000 } }];
+    const p = createPlaceholder([], { reducedMotion: false });
+    expect(p.addBatch(rows).length).toBe(2);
+    expect(p.ids.sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('counts a shared mesh once', () => {
+    const { p } = make();
+    const one = createPlaceholder([], { reducedMotion: false });
+    one.addBatch([row('r0', 0)]);
+    expect(p.bytes).toBeGreaterThan(one.bytes);
+    expect(p.bytes).toBeLessThan(one.bytes * 4);
+  });
+});
