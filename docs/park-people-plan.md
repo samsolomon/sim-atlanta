@@ -210,11 +210,12 @@ between the middles of these bands, so people arrive one at a time and not in a 
 - **Cold:** temperature does not reach City, and observed temperature exists only at the real present. The
   winter season factor stands in for it. This is a deliberate simplification.
 - **Weather source:** the `Atmosphere` that City is given (`rain`, `snow`, `fog`, `dark`), not the eased
-  values or the drawn streaks (reduced motion hides the streaks). At the real present that is the observed
-  condition; if the fetch fails there is none, and density ignores weather.
+  values or the drawn streaks (reduced motion hides the streaks). A condition picked in the weather menu
+  wins, at any clock. Without one, the real present uses the observed condition (none if the fetch fails),
+  and any other clock has no rain, snow or fog.
 - **Shared links:** a link carries the clock and camera, **not the weather chosen in the weather menu**
-  (`ui/share.ts`). A recipient at a pinned clock sees the default sky, and so the dry-day crowd, even if
-  the sender had picked rain. Positions still match.
+  (`ui/share.ts`). A recipient at a pinned clock gets no rain, snow or fog, so more people
+  than a sender who had picked rain. Hour, season and darkness still apply, and positions still match.
 - **How many at peak:** one figure per 40 m of path on High and per 80 m on Low, then the in-view cap.
   The default City's part of Piedmont (11.9 km) reaches about 300 and 150, just the caps, so a view of
   the whole park on a weekend afternoon is at the limit.
