@@ -216,6 +216,35 @@ Cost (estimate): paving and width +0.1 MB (they re-skin the existing trail ink),
 +0.3 to 0.5 MB, lighting 0 to 1 draw (emissive texels in the building night map), people 1 draw
 (instanced) and about +0.3 MB at 40 figures. Keeps the rail strip clear.
 
+**Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7 only.** It replaces
+the estimates above where they differ.
+
+- **Paving:** 5.5 m of pale concrete with control joints and 0.7 m soft shoulders, painted into the
+  ground map. Only the ways named Eastside Trail; access lines and other cycleways keep their width.
+- **Bridges:** drawn by the road kit at 5.5 m, with a profile at the old rail grade (USGS 1 m DEM on
+  the trail beyond each end, seated to the drawn ground). The mapped bridge ways stop 7 to 14 m short
+  of that grade, so each deck runs on over a solid abutment. Clearance over the street comes out at
+  about 6 m (Ponce, North Avenue) and 7 m (Ralph McGill). North Avenue really has two trail decks.
+- **Structure, estimated from photographs:** Ponce and Ralph McGill are deep dark steel girders with a
+  painted face; North Avenue has a pale concrete fascia and a median pier, with painted abutments
+  behind. The painted panels are plain colour shapes, not copies of any artwork.
+- **Lamps:** reported on the west side
+  ([Rough Draft](https://roughdraftatlanta.com/2019/10/04/lighting-security-cameras-to-be-installed-along-two-mile-stretch-of-atlanta-beltlines-eastside-trail/))
+  about every 90 ft (a search summary of AJC coverage; I did not read the article). Drawn every 25 m of
+  northing, 3.7 m west of the centreline, inside the rail strip's 4.5 m line. Pole style (dark, single
+  arm) from October 2026 photos
+  ([04](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_04.jpg),
+  [02](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_02.jpg),
+  both in the Krog area, south of this span). Height 4.6 m is estimated.
+- **Night:** a warm pool under each lamp in a night light map for the two rows, which also brings the
+  usual shopfront spill. The lamp heads don't glow: the structures material has no night path.
+  **Gap:** I found no night photograph of the trail's lighting, so its colour and brightness are the
+  City's usual lamp pool.
+- **Other sources:** bridge faces from Google Street View on Ponce, North Avenue and Ralph McGill, and
+  deck widths and the parallel North Avenue decks from Google aerial imagery (viewed, not copied).
+- **Not drawn:** the disused rail decks beside the North Avenue and Ralph McGill bridges (they sit in the
+  rail strip), the Ponce ramp and stair, and people and bikes.
+
 **Correction (2026-12-06).** Earlier versions of this plan called the third bridge Freedom Parkway.
 The S7 pack shows that trail bridge (2836, −1521 to 2856, −1497) crosses Ralph McGill Boulevard.
 **Next trail item south, not in this span:** the John Lewis Freedom Parkway overpass in S8, which the

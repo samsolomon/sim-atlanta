@@ -5408,3 +5408,18 @@ tree's look from one seeded stream in list order, so deleting a crown re-rolls e
 crown went back.
 
 ![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
+
+### 2026-12-06 · The Eastside Trail's bridges had been sagging
+
+The trail's bridges in Old Fourth Ward drew as 4 m ribbons that dipped and humped over their streets.
+OpenStreetMap's bridge ways stop 7 to 14 m short of where the old railway embankment reaches its grade,
+so the deck's ends were being set 3 to 4 m down the slope. The USGS 1 m DEM gives the grade itself, about
+6 m over Ponce de Leon and North Avenue and 7 m over Ralph McGill. Running each deck on to meet it,
+at 5.5 m wide with abutments and girders under it, made them read as the railway bridges they are. A
+second surprise: the plan called the third one Freedom Parkway, and the data says it crosses Ralph
+McGill. Lamps cost no draw call. The posts join the road mesh, and their light is a pool painted into
+the rows' night maps.
+
+![North Avenue bridges, before and after](log/old-fourth-ward-trail/north-day.jpg)
+
+![Trail lamps at night, before and after](log/old-fourth-ward-trail/mid-night.jpg)
