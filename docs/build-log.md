@@ -5423,3 +5423,16 @@ the rows' night maps.
 ![North Avenue bridges, before and after](log/old-fourth-ward-trail/north-day.jpg)
 
 ![Trail lamps at night, before and after](log/old-fourth-ward-trail/mid-night.jpg)
+
+### 2026-12-06 · Follow stays on the lead car through tunnels
+
+Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
+Follow framed the front *drawn* car, so each car lost at a portal handed the aim to the one behind,
+and when none was left it fell back to the middle of the train. Clipping was only half of it: cars
+well inside a tunnel have no mesh at all, so the rail sources now report where the followed train's
+cars are, cover or not, and only a board edge cuts them. Drawing, x-ray and the status words are
+unchanged. Stepping one second at a time on main: the aim froze at the Midtown portal and then jumped
+62 m, jumped 58–59 m as trains came back out, and the downtown freight jumped up to 99 m at its
+covers. None of those steps remain.
+
+![Entering the North Line portal, before and after](log/2026-12-06-follow-lead-portal.jpg)

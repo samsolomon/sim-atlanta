@@ -315,6 +315,37 @@ describe('following a long train', () => {
     expect(f.phase).toBe('drawn');
   });
 
+  it('stays on the lead as the front cars go under cover one by one, and after the last has gone', () => {
+    // 20 m cars running +x into a mouth at x = 300, which clips what is drawn.
+    const mouth = new Plane(new Vector3(-1, 0, 0), 300);
+    const material = new MeshBasicMaterial({ clippingPlanes: [mouth] });
+    const cars = [0, 1, 2, 3].map(i => {
+      const mesh = new Mesh(new BoxGeometry(3, 4, 20), material);
+      mesh.rotation.y = Math.PI / 2;
+      Object.assign(mesh.userData, { lengthM: 20, consistIndex: i });
+      return mesh;
+    });
+    const f = new VehicleFollow(); f.start(long);
+    const phases: string[] = [];
+    let at: {x:number;z:number}|undefined;
+    for (let nose = 240; nose <= 420; nose++) {
+      cars.forEach((mesh, i) => mesh.position.set(nose - 10 - 20 * i, 0, 36));
+      const aim = cars.map((_, i) => car(nose - 10 - 20 * i));
+      f.recenter(); // the goal itself, without the camera's easing
+      at = f.frame({...consist(aim),x:nose - 40,cars:leadFirst(cars),aim,hidden:'underground'},bounds,nose * 16,false,at) ?? at;
+      expect(at!.x, `nose at ${nose}`).toBeCloseTo(nose - 10);
+      if (phases.at(-1) !== f.phase) phases.push(f.phase);
+    }
+    expect(phases).toEqual(['drawn','underground']);
+  });
+
+  it('keeps a hidden train while its lead is on the board, and ends it once train and lead are off', () => {
+    const f = new VehicleFollow(); f.start(long);
+    expect(f.frame({...consist([car(499)]),x:540,cars:[],aim:[car(499)],hidden:'underground'},bounds,0,false)).toEqual({x:499,z:36});
+    f.frame({...consist([car(560)]),cars:[],aim:[car(560)],hidden:'underground'},bounds,16,false);
+    expect(f.phase).toBe('outside');
+  });
+
   it('barely moves when a car first appears or last shows ahead of other cut cars', () => {
     // Unit 3 is itself half under cover when the lead reappears far ahead of it.
     const behind = [{...car(200),shown:.1},car(180),car(160)];

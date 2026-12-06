@@ -10,6 +10,7 @@ import { GHOST, GHOST_SCALE, platformLevel, pushCarEnds, trackLevel, tunnelLevel
 import { ghostProfile, type GhostProfile, type PlacedStation, type StationLevel } from './ghost-stations';
 import { nearestOnLine } from './line-distance';
 import { POOL, type PoolSink } from './headlight-pools';
+import { keptCar, type CarPoint } from './vehicle-follow';
 
 type Segment = { al: Alignment; i: number };
 
@@ -176,6 +177,22 @@ export class CityTrains {
   /** Each consist's drawn centre this frame (world x, z), berth included: follow frames it. */
   private centres = new Map<string, { x: number; z: number }>();
   drawnCentre(id: string) { return this.centres.get(id); }
+  /** The followed train, whose every car's place is kept for `followCars`, hidden or not. */
+  followId: string | null = null;
+  private followPoses: { i: number; rear: THREE.Vector3; front: THREE.Vector3 }[] = [];
+  /** The followed train's cars where they run this frame, in tunnel or out, cut only by `board`. */
+  followCars(id: string, board: readonly THREE.Plane[]) {
+    const cars = new Map<number, CarPoint | null>();
+    if (id === this.followId) for (const p of this.followPoses) cars.set(p.i, keptCar(p.rear, p.front, board));
+    return cars;
+  }
+  /** (x, z) and heading (dx, dz) are in this group's space. */
+  private keepPose(i: number, x: number, z: number, dx: number, dz: number) {
+    const n = Math.hypot(dx, dz) || 1, hx = dx / n * CAR_LENGTH / 2, hz = dz / n * CAR_LENGTH / 2;
+    this.followPoses.push({ i,
+      rear: new THREE.Vector3(x - hx, 0, z - hz).applyMatrix4(this.group.matrixWorld),
+      front: new THREE.Vector3(x + hx, 0, z + hz).applyMatrix4(this.group.matrixWorld) });
+  }
   /** Bumped when the group moves: chunk keys carry it, so moved chunks upload again. */
   private chunkEpoch = 0;
   /** Platform segments drawn this frame, for tests and readouts. */
@@ -579,6 +596,8 @@ export class CityTrains {
     }
     this.xrayPoints.length = 0;
     this.centres.clear();
+    this.followPoses.length = 0;
+    if (this.followId) this.group.updateWorldMatrix(true, false);
     for (const p of this.pools.values()) p.count = 0;
     // Trains are placed out to the ghost-only tunnel's reach; only drawn track carries cars.
     const b = this.reach;
@@ -618,6 +637,7 @@ export class CityTrains {
         const role = i === 0 ? 1 : i === units - 1 ? -1 : 0;
         const placement = mapped?.routeId === t.routeId ? mapped.car(t.s.value, offset) : undefined;
         if (placement) {
+          if (t.id === this.followId) this.keepPose(i, placement.x, placement.z, placement.dx, placement.dz);
           const car = this.car(t.id, color, role, placement);
           car.userData.consistIndex = i;
           car.userData.daylight = 1; // its mouth's clipping plane says how much shows
@@ -652,7 +672,15 @@ export class CityTrains {
           }
           continue;
         }
-        if (!track) continue;
+        if (!track) {
+          // No track to place it on (past the drawn lines' ends): follow keeps the consist along
+          // the source heading, so its aim doesn't step back to the train's middle.
+          if (t.id === this.followId) {
+            const a = t.heading * Math.PI / 180, hx = Math.sin(a), hz = -Math.cos(a);
+            this.keepPose(i, x + hx * (offset + berth), z + hz * (offset + berth), hx, hz);
+          }
+          continue;
+        }
         const { al: al0, s, dir: dir0 } = track;
         let al = al0, dir = dir0, sc = s + dir0 * (offset + berth);
         // A car past its own alignment's end, where two tunnels meet (downtown's and the North Line's
@@ -660,6 +688,11 @@ export class CityTrains {
         if (this.ghostAlignments.length && (sc < 0 || sc > al0.line.length)) {
           const alt = this.continuation(al0, sc, t.heading);
           if (alt) { al = alt.al; dir = alt.dir; sc = alt.s; }
+        }
+        if (t.id === this.followId) {
+          // Past an alignment's end, carry on along its tangent rather than stick there.
+          const p = al.line.at(sc), over = sc - Math.min(al.line.length, Math.max(0, sc)), off = dir * MARTA_TRACK_OFFSET;
+          this.keepPose(i, p.x - p.nx * off + p.dx * over, p.z - p.nz * off + p.dz * over, p.dx * dir, p.dz * dir);
         }
         // Every car counts toward the window, so a train nearing a portal brings its faint far end
         // into the tunnel first: the dashes fade in ahead of it rather than appear at the mouth.
