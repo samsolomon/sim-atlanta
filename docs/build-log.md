@@ -5330,7 +5330,8 @@ dropped straight to the ground. The first parapet rule put one wherever a street
 It drew short, broken stubs, because sidewalks come and go and the road's centre line is often
 10 m in from the edge. The rule that works is the plain one a real deck follows: a parapet along
 every drop of a metre or more, open only where a way goes through. Open edge downtown with the
-slab on fell from 869 m to 720 m (budget 640). Still behind the dev flag.
+slab on fell from 869 m to 712 m (budget 640). The parapet is 0.28 m thick with a cap, the road kit's
+own size. Still behind the dev flag.
 
 ![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
 

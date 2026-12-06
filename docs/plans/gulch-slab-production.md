@@ -35,13 +35,17 @@ under the slab is tread on its top.
 | `stepM` / `stepSites` | 278 / 13 | 278 / 13 | 273 / 12 |
 | `openM` / `openSites` | 679 / 31 | 869 / 40 | 640 / 29 |
 
-- **Parapets:** every slab edge with a drop of 1 m or more now has a 0.9 m parapet (estimated
-  height), open where a deck-level way passes through. Downtown slab-on open edge went from 869 m
-  and 40 sites to 720 m and 35. They add 0.38 MB of edge geometry and about 2 ms of build.
-- **Still over (open 720 / 640, sites 35 / 29; step 278 / 273, 13 / 12):** budgets do not go up.
+- **Parapets:** every slab edge with a drop of 1 m or more has a 0.9 m parapet, 0.28 m thick with a
+  top (road kit primitive 1; the height is an estimate), open where a way passes through the edge,
+  across that way's width. Downtown slab-on open edge went from 869 m and 40 sites to 712 m and 35.
+  They add 0.59 MB of edge geometry (1.18 to 1.77 MB) and about 2 ms of build at full speed, so
+  the row 1 stay route's Low geometry is about 191.4 MB against its 190 target.
+- **Still over (open 712 / 640, sites 35 / 29; step 278 / 273, 13 / 12):** budgets do not go up.
   Sites of 3 or more cells that are new against slab-off: (-229, -416) off the east ramp's foot,
-  (-532, -237) on the west ramp, (-446, -257) at a service stub, (-259, -361) and (-349, -299) on
-  the arena street, and (-588, -313) with the one new step. Fix with the visible gaps.
+  (-258, -362) and (-349, -299) on the arena street, (-531, -237) on the west ramp, (-447, -256) at
+  a service stub, and (-588, -313) with the one new step. Fix with the visible gaps.
+- The data gives no way heights, so a bridge crossing far above the deck would open a gap too;
+  none does here.
 - Known undercount: a hidden deck quad that straddles the end of the slab is not counted at all.
 - **Ground audit:** High showed no vehicle samples under the surface at `f44d3de5a`; re-run it on
   the final head. The Low audit hangs on main too (#817), so fix that first or agree a substitute.
