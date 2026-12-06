@@ -58,6 +58,8 @@ export interface StreamHost {
    */
   eastEvicts?: readonly string[];
   eastRows?: readonly string[];
+  /** An east row's parent board (its west neighbour): it must be mounted for the row to build, so it is never evicted for it. */
+  eastParent?(id: string): string | undefined;
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
@@ -115,7 +117,8 @@ export class StreamCity {
     // Another east row is held by nothing but the target's seam choice (mayBuildEast): City's 300 m
     // reach would keep both neighbours "wanted" and defeat the margin. Row 1 stays protected while wanted; R16's wanted is a look north, which an east build outranks (the mosaic then keeps it out).
     const east = this.host.eastRows ?? [];
-    return (this.host.eastEvicts ?? []).filter(id => id !== incoming && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
+    const parent = this.host.eastParent?.(incoming);
+    return (this.host.eastEvicts ?? []).filter(id => id !== incoming && id !== parent && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
       && !this.host.needed(id) && (east.includes(id) || id === 'r16' || !this.host.wanted(id)));
   }
 

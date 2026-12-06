@@ -176,6 +176,17 @@ describe('StreamCity east gate', () => {
     expect(held.unmounts).toEqual([]);
   });
 
+  it('keeps the incoming row\'s own parent: it must be mounted for the row to build', () => {
+    // East row s1 stands on R16 (s11 on row 1): evicting the parent would starve the build.
+    const { h, unmounts } = eastHost({ mountedIds: ['r16', 'summerhill-north'] });
+    h.eastParent = id => (id === 'east-a' ? 'r16' : undefined);
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes first
+    s.tick(0);
+    expect(unmounts.map(u => u[0])).toEqual(['summerhill-north']);
+    expect(s.mayBuildEast('east-a', here, 10)).toBe(true); // R16 stays: the build may go
+  });
+
   it('honours a request the frame loop was paused through, but not a recheck after the request was dropped', () => {
     const paused = eastHost();
     const a = new StreamCity(paused.h);
