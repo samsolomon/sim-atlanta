@@ -5394,3 +5394,17 @@ two thousand more than step 1.
 At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.
 
 ![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
+
+
+### 2026-12-06 · The cascade was in the map after all
+
+The park's stone cascade stayed out of two PRs because no photo said where it stands. OpenStreetMap
+did, sideways: an intermittent `waterway=drain` from the south plaza that ends in a little coil, which
+the aerial shows is a paved spiral, and from there the 1 m DEM falls 7.9 m in 12 m to the water. That
+was enough for three falls between granite slabs, about the size of the written accounts. The same
+archive had the fountain node, 2 m from where I had put the jet by eye. A trap on the way: I removed
+one canopy crown beside the falls, and half the park's trees changed kind and colour. City draws each
+tree's look from one seeded stream in list order, so deleting a crown re-rolls every tree after it. The
+crown went back.
+
+![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
