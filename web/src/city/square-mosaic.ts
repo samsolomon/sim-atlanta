@@ -123,7 +123,9 @@ export class SquareMosaic {
   }
   private readonly turns?: BuildTurns;
   /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
-  eastGate?: (id: Board | null, target: Point) => boolean;
+  eastGate?: (id: Board | null, target: Point, record?: boolean) => boolean;
+  /** East rows the gate is holding back: a follow into one is still arriving (pending()). */
+  private readonly deferredEast = new Set<Board>();
   /** Ask again from the newest request, e.g. once an eviction that held an east build is done. */
   rerun() { this.latest?.(); }
   /** City sets this while the opening holds other areas back: nothing is prefetched then. */
@@ -262,7 +264,7 @@ export class SquareMosaic {
     const path: Section[] | undefined = row >= 0 ? ['north', ...midtownRows.slice(0, row + 1)] :
       southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] :
       eastRow ? ['north', ...midtownRows.slice(0, this.parentRow(eastRow) + 1), eastRow] : undefined;
-    return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d));
+    return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d) || this.deferredEast.has(d as Board));
   }
 
   approach(x: number, z: number, quality: TerrainQuality, signal: AbortSignal,
@@ -335,11 +337,12 @@ export class SquareMosaic {
       if (this.areas.has(neighbors[id][0]) && (now || this.headingFor(id))) {
         // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
         askedEast = true;
-        if (this.eastGate && !this.eastGate(id, target)) continue;
+        if (this.eastGate && !this.eastGate(id, target)) { this.deferredEast.add(id); continue; }
+        this.deferredEast.delete(id);
         requested.push(id); if (!now) speculative.add(id);
       }
     }
-    if (this.east && !askedEast) this.eastGate?.(null, target);
+    if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); }
     // A prefetch that just failed waits before it is tried again.
     for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {
       speculative.delete(s);
@@ -361,7 +364,7 @@ export class SquareMosaic {
         // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
         if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
         // An east row that queued behind another build asks again: the evictions it needs may not be done.
-        if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget)) throw dropped;
+        if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget, false)) throw dropped;
       }));
       const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, eastRows: this.east, turn }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }

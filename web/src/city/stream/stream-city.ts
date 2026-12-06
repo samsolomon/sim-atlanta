@@ -74,6 +74,8 @@ export class StreamCity {
   /** The east row the mosaic last asked to build, and when (the gate below), and the row the target belongs to. */
   private incoming: { id: string; at: number } | null = null;
   private eastCurrent: string | null = null;
+  /** The newest request has not met a tick yet: it counts however long the frame loop paused. */
+  private incomingUnseen = false;
   /** A gate request stays live this long, ms: the mosaic asks again on every approach. */
   static incomingMs = 1500;
   /** Over budget with nothing permitted to free: logged once per episode. */
@@ -121,9 +123,9 @@ export class StreamCity {
    * back to white; until then the build waits and `tick` sends them back. Evict, then build: the peak
    * never holds one row too many.
    */
-  mayBuildEast(id: string | null, target: { x: number; z: number }, now = performance.now()) {
+  mayBuildEast(id: string | null, target: { x: number; z: number }, now = performance.now(), record = true) {
     // No east row is requested any more (the camera went elsewhere): drop the request that justified evictions.
-    if (id === null) { this.incoming = null; return true; }
+    if (id === null) { this.incoming = null; this.incomingUnseen = false; return true; }
     const rows = this.host.boards.filter(b => this.host.eastRows?.includes(b.id));
     const mounted = this.host.mounted();
     // A mounted row is the current one until the target leaves its margin.
@@ -131,7 +133,8 @@ export class StreamCity {
     const chosen = eastRowUnder(rows, target.x, target.z, resident ?? null);
     if (chosen !== id) return false;
     this.eastCurrent = id;
-    this.incoming = { id, at: now };
+    // A recheck from a queued build (record false) never revives a request the camera has dropped.
+    if (record) { this.incoming = { id, at: now }; this.incomingUnseen = true; }
     // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.
     return this.evictions(id).length === 0;
   }
@@ -181,7 +184,8 @@ export class StreamCity {
     const c = this.host.camera;
     const edge = fogEdge(this.host.fogFar(), c.fov, c.aspect);
     const views = new Map<string, AreaView>();
-    const fresh = this.incoming && now - this.incoming.at < StreamCity.incomingMs ? this.incoming.id : null;
+    const fresh = this.incoming && (this.incomingUnseen || now - this.incoming.at < StreamCity.incomingMs) ? this.incoming.id : null;
+    this.incomingUnseen = false;
     const evict = new Set(fresh ? this.evictions(fresh) : []);
     let candidate = false;
     for (const b of this.host.boards) {

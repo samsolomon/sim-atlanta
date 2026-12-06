@@ -165,6 +165,21 @@ describe('StreamCity east gate', () => {
     expect(held.unmounts).toEqual([]);
   });
 
+  it('honours a request the frame loop was paused through, but not a recheck after the request was dropped', () => {
+    const paused = eastHost();
+    const a = new StreamCity(paused.h);
+    expect(a.mayBuildEast('east-a', here, 0)).toBe(false);
+    a.tick(60000); // first tick after a long pause
+    expect(paused.unmounts.map(u => u[0]).sort()).toEqual(['r16', 'summerhill-north']);
+    const dropped = eastHost();
+    const b = new StreamCity(dropped.h);
+    b.mayBuildEast('east-a', here, 0);
+    b.mayBuildEast(null, here, 50);
+    expect(b.mayBuildEast('east-a', here, 100, false)).toBe(false); // a queued build asking again
+    b.tick(200);
+    expect(dropped.unmounts).toEqual([]);
+  });
+
   it('leaves everything alone when no east row asks', () => {
     const { h, unmounts } = eastHost();
     const s = new StreamCity(h);

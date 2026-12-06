@@ -1640,7 +1640,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
   }, streaming === 'eager') : undefined;
-  if (stream && mosaic?.east) mosaic.eastGate = (id, target) => stream.mayBuildEast(id, target);
+  if (stream && mosaic?.east) mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
