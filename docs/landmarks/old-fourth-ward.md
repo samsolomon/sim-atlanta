@@ -167,12 +167,12 @@ Google aerial imagery.
 
 **The cascade (follow-up).** Placed from two sources: the OSM intermittent drain (way 496236655) runs from the
 south plaza and coils to an end at about (2468, -1548), which the aerial shows as a paved spiral, and the 1 m
-DEM falls from -44.5 to -52.4 m over the next 12 m toward the water. Drawn: the rill along the drain, the
-spiral, and three falls between standing granite slabs (the "three falls between high walls" of the written
-accounts, and the Commons photo "Stone water cascade", March 2016). Estimated: the falls' width, slab sizes,
-the white water, and that the falls run straight from the spiral to the foot. The mapped wall and its railing
-break where the falls pass through. The amphitheatre's east end now stops 44 degrees off south to clear it, and
-one canopy crown in S7 is gone from the built ground. The jet is now the mapped fountain node (OSM).
+DEM falls from -44.5 to -52.4 m over the next 12 m toward the water. Drawn: the spiral and three falls between
+standing granite slabs (the "three falls between high walls" of the written accounts, and the Commons photo
+"Stone water cascade", March 2016). The drain itself is not drawn: the aerial shows no open channel on it.
+Estimated: the falls' width, slab sizes, the white water, and that the falls run straight from the spiral to the
+foot. The mapped wall and its railing break where the falls pass through. The amphitheatre's east end now stops
+44 degrees off south to clear it. The jet is now the mapped fountain node (OSM).
 
 **Artistic exaggeration (Sam, 2026-12-06): the terraced rim.** The DEM puts the water only about 1 m under the
 ground right round it, but the park's look is tiers of granite stepping down to the water. Three tiers (a wall

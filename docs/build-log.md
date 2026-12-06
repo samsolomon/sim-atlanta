@@ -5402,6 +5402,9 @@ The park's stone cascade stayed out of two PRs because no photo said where it st
 did, sideways: an intermittent `waterway=drain` from the south plaza that ends in a little coil, which
 the aerial shows is a paved spiral, and from there the 1 m DEM falls 7.9 m in 12 m to the water. That
 was enough for three falls between granite slabs, about the size of the written accounts. The same
-archive had the fountain node, 2 m from where I had put the jet by eye.
+archive had the fountain node, 2 m from where I had put the jet by eye. A trap on the way: I removed
+one canopy crown beside the falls, and half the park's trees changed kind and colour. City draws each
+tree's look from one seeded stream in list order, so deleting a crown re-rolls every tree after it. The
+crown went back.
 
 ![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)

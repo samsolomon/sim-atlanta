@@ -3,9 +3,9 @@ import type { Builder, P2 } from '../vignette/geom';
 import type { TerrainCity } from '../terrain/transport-data';
 
 /**
- * Historic Fourth Ward Park's stone cascade: the rill from the south plaza, the spiral at its head, and
- * three falls between standing granite slabs down into the bowl. The rill is the OSM intermittent drain
- * (reported); the spiral is its coiled end, matched on aerial imagery; head and foot heights are the
+ * Historic Fourth Ward Park's stone cascade: the spiral at its head and three falls between standing
+ * granite slabs down into the bowl. It is placed by the OSM intermittent drain, whose coiled end is the
+ * spiral the aerial shows (the drain itself is not drawn: no aerial shows an open channel); head and foot heights are the
  * 1 m DEM's. The three falls follow the written accounts and a Commons photo (March 2016); slab sizes,
  * widths and the white water are estimates (docs/landmarks/old-fourth-ward.md). Static, in the shared
  * structures mesh.
@@ -71,17 +71,5 @@ export function drawCascade(b: Bounds, h: Ground, mesh: Builder) {
   for (let k = 0; k < 22; k++) {
     const t = k / 22, a = t * Math.PI * 4, r = 3.1 - 2.4 * t;
     mesh.box(.55, .3, .55, hx + Math.cos(a) * r, level + .15, hz + Math.sin(a) * r, SLAB);
-  }
-
-  // The rill that feeds it, along the mapped drain, up to the spiral.
-  // It runs in from the south and ends at the first point on the paving, so no gap shows between them.
-  const all = features.cascade.drain as P2[], onPaving = all.findIndex(p => Math.hypot(p[0] - hx, p[1] - hz) < R - .2);
-  const drain = onPaving < 0 ? all : all.slice(0, onPaving + 1);
-  for (let i = 0; i + 1 < drain.length; i++) {
-    const a = drain[i], c = drain[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
-    const nx = -(c[1] - a[1]) / l * .35, nz = (c[0] - a[0]) / l * .35;
-    const ga = h(a[0], a[1]), gc = h(c[0], c[1]);
-    if (ga === null || gc === null || !inside(b, a[0], a[1]) || !inside(b, c[0], c[1])) continue;
-    quad([[a[0] + nx, a[1] + nz], [c[0] + nx, c[1] + nz], [c[0] - nx, c[1] - nz], [a[0] - nx, a[1] - nz]], [ga + .07, gc + .07, gc + .07, ga + .07], WATER);
   }
 }

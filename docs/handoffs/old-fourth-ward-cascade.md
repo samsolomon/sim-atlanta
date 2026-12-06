@@ -5,13 +5,12 @@ City-view agent. PR to main, not merged until the coordinator's go. Builds on #8
 
 ## Done
 
-- `web/src/city/fourth-ward-park-cascade.ts`: rill, spiral, three falls between slabs; walls and railings break there.
+- `web/src/city/fourth-ward-park-cascade.ts`: spiral and three falls between slabs (the drain is not drawn); walls and railings break there.
 - `pipeline/scripts/fourth_ward_park.py` writes the drain, head, foot and fountain into `features.json`.
-- `pipeline/scripts/expanded_canopy.py` keeps trees off the amphitheatre and cascade; S7's crowns rebaked (972 to 971).
 
 ## Deploy
 
-S7's crown pack changed: restage (`node scripts/stage-square-board.mjs`, which embeds the crowns), `pnpm data:bake`, rebuild `web/dist`.
+A rebuild of `web/dist`; no data change (the web imports `features.json`).
 
 ## Next
 

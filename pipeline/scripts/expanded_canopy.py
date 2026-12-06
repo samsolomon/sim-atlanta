@@ -13,7 +13,7 @@ from pyproj import Transformer
 from rasterio.features import rasterize
 from rasterio.windows import from_bounds
 from scipy import ndimage
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Polygon
 
 from vignette import ROOT, project
 from vignette_trees import fetch_crop, scene_to_lonlat
@@ -204,8 +204,7 @@ def bake_south_row(tile, name, north, out=PACK / "expanded-canopy"):
     # Placed after the row, so it only widens the grid the row's clearances are measured on.
     halo = dict(neighbor, name="halo", trees=[], bounds=dict(row["bounds"], minZ=seam - HALO_M, maxZ=seam))
     target = out / f"{name}.json"
-    bake(tile, out=target, crop=name, neighboring_crowns=published, contexts={name: row, "halo": halo},
-         extra_obstacles=built_ground(name))
+    bake(tile, out=target, crop=name, neighboring_crowns=published, contexts={name: row, "halo": halo})
     pack = json.loads(target.read_text())
     del pack["halo"]
     target.write_text(json.dumps(pack, separators=(",", ":")) + "\n")
@@ -223,17 +222,6 @@ def published_crowns(board):
     raise KeyError(f"No published crowns for {board}")
 
 
-def built_ground(name):
-    """Ground a row builds on that its context doesn't describe: Historic Fourth Ward Park's
-    amphitheatre and stone cascade (web/src/city/fourth-ward-park*.ts)."""
-    if name != "east-s7":
-        return ()
-    park = json.loads((PACK / "fourth-ward-park/features.json").read_text())
-    head, foot = park["cascade"]["head"][:2], park["cascade"]["foot"][:2]
-    fan = Polygon([(2445, -1567), *[(2445 + math.sin(math.radians(a)) * 27, -1567 + math.cos(math.radians(a)) * 27) for a in range(-58, 45, 6)]])
-    return ((fan, 2), (Point(2445, -1567).buffer(8), 2), (LineString([head, foot]).buffer(3), 2), (Point(head).buffer(4.5), 2))
-
-
 def bake_east_row(tile, name, west, out=PACK / "expanded-canopy"):
     """As bake_south_row, for a row east of today's board. Its western neighbour is any published
     board; its crowns come from whichever pack publishes them (published_crowns)."""
@@ -244,8 +232,7 @@ def bake_east_row(tile, name, west, out=PACK / "expanded-canopy"):
     seam = row["bounds"]["minX"]
     halo = dict(neighbor, name="halo", trees=[], bounds=dict(row["bounds"], minX=seam - HALO_M, maxX=seam))
     target = out / f"{name}.json"
-    bake(tile, out=target, crop=name, neighboring_crowns=published, contexts={name: row, "halo": halo},
-         extra_obstacles=built_ground(name))
+    bake(tile, out=target, crop=name, neighboring_crowns=published, contexts={name: row, "halo": halo})
     pack = json.loads(target.read_text())
     del pack["halo"]
     target.write_text(json.dumps(pack, separators=(",", ":")) + "\n")
