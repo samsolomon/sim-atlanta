@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeOff } from '../city/draw-merge';
 import { Builder } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { ribbons, sectionAt, stripePoint } from './connector-corridor';
@@ -90,8 +92,15 @@ export function underpassLights(city: TerrainCity, floor: GroundSurface, pavemen
       }
     }
   }
-  const mount = new THREE.Mesh(housing.geometry(), concrete.clone());
-  group.add(mount);
+  // The lamp housings share the soffit's material look (vertex-coloured concrete, same flags), so
+  // they ride in the soffit's own draw (draw-call pass, docs/perf.md). `?perf&merge=off` keeps them apart.
+  const housings = housing.geometry();
+  if (mergeOff || !housings.getAttribute('position')?.count) group.add(new THREE.Mesh(housings, concrete.clone()));
+  else {
+    const joined = mergeGeometries([roof.geometry, housings], false);
+    if (joined) { roof.geometry.dispose(); housings.dispose(); roof.geometry = joined; }
+    else group.add(new THREE.Mesh(housings, concrete.clone()));
+  }
   const lens = new THREE.Mesh(
     lenses.geometry(),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
