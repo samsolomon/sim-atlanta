@@ -5322,3 +5322,18 @@ white rectangles, so rows that abut share one. Built and tested on one real row 
 the other ten wait on their data.
 
 ![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
+
+
+### 2026-12-06 · Historic Fourth Ward Park: a pond that costs nothing
+
+The park is the first piece of the Old Fourth Ward showcase, behind `?east=1`. Its pond is paint, not
+geometry: OSM already maps the basin (way 182470309), and the ground map colours polygons by kind, so
+adding `water` as a kind for the east rows made the pond cost 0 vertices and 0 draws. The surprise was
+the trees: the canopy pack had put crowns on the water, so six rows' contexts and four rows' crown packs
+were rebaked (S7 went from 983 to 972 crowns). The stone is geometry in the shared structures mesh:
+ten mapped retaining walls (heights read off the 5 m ground a metre either side, capped at 4 m), a
+0.5 m coping wall round the pond, and an amphitheatre of one paved stage and six grass terraces
+fanned south. Measured on Low at the park, 14:00: geometry 156.0 to 156.1 MB (+0.1), 81 programs both
+ways, 30 draws both ways at 220 m and 49 to 50 at 150 m (a chunk that frustum-culled before now draws);
+High adds 2,200 triangles of 3.07 M and no programs. The cascade is not modelled: no photo fixes
+where it stands, and the amphitheatre's position is from aerial imagery to about 5 m.

@@ -230,7 +230,7 @@ def attach_parts(buildings, pieces_by_id, outlines, parts, clip, king=False):
                                   rings=rings, name=tags.get("name"), parts=[part]))
 
 
-def extract_context(raw, bounds, *, king=False, station_building=None, named_deck=None):
+def extract_context(raw, bounds, *, king=False, station_building=None, named_deck=None, water=False):
     from shapely.geometry import LineString, Polygon, box
     from shapely.ops import polygonize
 
@@ -255,7 +255,11 @@ def extract_context(raw, bounds, *, king=False, station_building=None, named_dec
         if building in ("roof", "no") or (building == "train_station" and ref != station_building) or tags.get("railway"):
             return
         kind = "parking" if tags.get("amenity") == "parking" else tags.get("landuse") or tags.get("leisure")
-        if not building and kind not in ("parking", "grass", "park", "pitch", "garden", "cemetery"):
+        # East rows keep mapped water (a way tagged natural=water, such as Historic Fourth Ward Park's basin);
+        # today's boards don't, so their contexts stay as they are.
+        if water and not building and tags.get("natural") == "water":
+            kind = "water"
+        if not building and kind not in ("parking", "grass", "park", "pitch", "garden", "cemetery", "water"):
             return
         polygon = Polygon(outer, holes)
         if not polygon.is_valid or (building and polygon.area < 45):
