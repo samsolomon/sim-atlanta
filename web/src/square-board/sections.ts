@@ -75,7 +75,18 @@ export const isSouthRow = (id: string): id is SouthRow => Object.hasOwn(southRow
  * east of one of today's boards, its parent, along x 1800. City requests them only under ?east=1.
  */
 const eastRowTable = {
+  'east-s1': { parent: 'r16', bounds: { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 } },
+  'east-s2': { parent: 'brookwood-station', bounds: { minX: 1800, maxX: 3500, minZ: -5700, maxZ: -4900 } },
+  'east-s3': { parent: 'brookwood-south', bounds: { minX: 1800, maxX: 3500, minZ: -4900, maxZ: -4100 } },
+  'east-s4': { parent: 'midtown-upper', bounds: { minX: 1800, maxX: 3500, minZ: -4100, maxZ: -3300 } },
+  'east-s5': { parent: 'midtown-central', bounds: { minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 } },
   'east-s6': { parent: 'midtown-south', bounds: { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 } },
+  'east-s7': { parent: 'north-band', bounds: { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 } },
+  'east-s8': { parent: 'north-corner', bounds: { minX: 1800, maxX: 3500, minZ: -1300, maxZ: -520 } },
+  'east-s9': { parent: 'auburn', bounds: { minX: 1800, maxX: 3500, minZ: -520, maxZ: 280 } },
+  // S10 meets King (z 280-640), the south corner (640-700) and the south band (700-1100) along x 1800; it stands on King.
+  'east-s10': { parent: 'king', bounds: { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 } },
+  'east-s11': { parent: 'summerhill-north', bounds: { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 } },
 } as const;
 export type EastRow = keyof typeof eastRowTable;
 export const eastRows = Object.keys(eastRowTable) as EastRow[];

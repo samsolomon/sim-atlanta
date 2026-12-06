@@ -1,0 +1,269 @@
+{
+ "row": "east-s2",
+ "bounds": {
+  "minX": 1800.0,
+  "maxX": 3500.0,
+  "minZ": -5700.0,
+  "maxZ": -4900.0
+ },
+ "west": "brookwood-station",
+ "osm": {
+  "file": "source-east/east-s2.json.gz",
+  "sha256": "e35bcf1568937b36e1c1939e694ab12da5d1bc77ab6caf4ef594992f82dd319a",
+  "jsonSha256": "dbe1d6a2f6a7d472be13b4850351071c68de69314eb2e2f91bd43fae35eac593",
+  "bbox": "-84.372509,33.797652,-84.353364,33.805476"
+ },
+ "overture": {
+  "file": "overture/east-s2.json.gz",
+  "release": "2026-11-18.0",
+  "sha256": "8805894b082049af88562737a56dab6f351e6b1bd2ddc7e92fcbad4073ee15b7",
+  "joined": {
+   "microsoft-ml": 396,
+   "usgs-lidar": 268
+  },
+  "dropped": [
+   [
+    "osm:way:269213760",
+    31.0,
+    "usgs-lidar",
+    242
+   ],
+   [
+    "osm:way:269213764",
+    29.5,
+    "usgs-lidar",
+    281
+   ],
+   [
+    "osm:way:269213783",
+    15.7,
+    "usgs-lidar",
+    263
+   ],
+   [
+    "osm:way:269213960",
+    25.8,
+    "usgs-lidar",
+    218
+   ],
+   [
+    "osm:way:269214040",
+    22.9,
+    "usgs-lidar",
+    49
+   ],
+   [
+    "osm:way:269214058",
+    21.3,
+    "usgs-lidar",
+    63
+   ],
+   [
+    "osm:way:269214132",
+    25.7,
+    "usgs-lidar",
+    48
+   ],
+   [
+    "osm:way:269214236",
+    27.6,
+    "usgs-lidar",
+    65
+   ],
+   [
+    "osm:way:269214268",
+    21.0,
+    "usgs-lidar",
+    62
+   ],
+   [
+    "osm:way:269214273",
+    24.1,
+    "usgs-lidar",
+    96
+   ],
+   [
+    "osm:way:269221724",
+    20.1,
+    "usgs-lidar",
+    147
+   ],
+   [
+    "osm:way:269221896",
+    34.5,
+    "usgs-lidar",
+    218
+   ],
+   [
+    "osm:way:269222031",
+    24.7,
+    "usgs-lidar",
+    54
+   ],
+   [
+    "osm:way:269389816",
+    20.2,
+    "usgs-lidar",
+    223
+   ],
+   [
+    "osm:way:269390047",
+    17.7,
+    "usgs-lidar",
+    150
+   ],
+   [
+    "osm:way:269390141",
+    27.2,
+    "usgs-lidar",
+    113
+   ],
+   [
+    "osm:way:269390180",
+    27.6,
+    "usgs-lidar",
+    139
+   ],
+   [
+    "osm:way:269390204",
+    31.2,
+    "usgs-lidar",
+    216
+   ],
+   [
+    "osm:way:269390377",
+    15.6,
+    "usgs-lidar",
+    57
+   ],
+   [
+    "osm:way:269390391",
+    26.9,
+    "usgs-lidar",
+    83
+   ],
+   [
+    "osm:way:269390428",
+    15.7,
+    "usgs-lidar",
+    144
+   ],
+   [
+    "osm:way:269390432",
+    33.5,
+    "usgs-lidar",
+    71
+   ],
+   [
+    "osm:way:269390474",
+    22.8,
+    "usgs-lidar",
+    56
+   ],
+   [
+    "osm:way:269390508",
+    25.8,
+    "usgs-lidar",
+    71
+   ],
+   [
+    "osm:way:269390510",
+    16.1,
+    "usgs-lidar",
+    64
+   ],
+   [
+    "osm:way:269390519",
+    32.4,
+    "usgs-lidar",
+    87
+   ],
+   [
+    "osm:way:269390520",
+    24.4,
+    "usgs-lidar",
+    69
+   ],
+   [
+    "osm:way:269390528",
+    19.1,
+    "usgs-lidar",
+    75
+   ],
+   [
+    "osm:way:269390542",
+    34.2,
+    "usgs-lidar",
+    76
+   ],
+   [
+    "osm:way:269390550",
+    23.4,
+    "usgs-lidar",
+    53
+   ],
+   [
+    "osm:way:269390568",
+    24.8,
+    "usgs-lidar",
+    50
+   ],
+   [
+    "osm:way:269390570",
+    17.7,
+    "usgs-lidar",
+    77
+   ],
+   [
+    "osm:way:269390572",
+    28.0,
+    "usgs-lidar",
+    68
+   ],
+   [
+    "osm:way:269390614",
+    23.8,
+    "usgs-lidar",
+    83
+   ],
+   [
+    "osm:way:269390698",
+    23.6,
+    "usgs-lidar",
+    244
+   ],
+   [
+    "osm:way:269390706",
+    24.1,
+    "usgs-lidar",
+    102
+   ]
+  ],
+  "acrossWestSeam": [
+   "osm:way:226271463",
+   "osm:way:269221714",
+   "osm:way:269221869",
+   "osm:way:269221877"
+  ],
+  "footprintsNotUsed": 36
+ },
+ "excluded": {},
+ "counts": {
+  "buildings": 813,
+  "heights": {
+   "osmHeight": 0,
+   "osmLevelsOnly": 1,
+   "inferred": 664,
+   "cityDefault": 148
+  },
+  "roads": 306,
+  "bridgeRuns": 1,
+  "tunnelRuns": 0,
+  "ground": 5
+ },
+ "outputs": {
+  "ground.json": "15a502f527d3f8085607cbe33ddf4680da95b7ccf01b783c9dc4dc0f1df20499",
+  "ground.i16": "9945985d57445ad79d10167e4876a28086a8f05d93b3180ef22e625e1e88488f",
+  "context.json": "168461eb5f471b8ae2efb057c709c234f208f71e0537ecb704638ac153288ba1"
+ }
+}

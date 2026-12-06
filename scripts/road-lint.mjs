@@ -32,7 +32,7 @@ const tiers = arg('q', 'high,low').split(',');
 const jsonOut = arg('json', null);
 const write = process.argv.includes('--write');
 /** East rows (?east=1) and a camera target on each that loads it. */
-const EAST = process.argv.includes('--east') ? { 'east-s6': [2200, -2100] } : {};
+const EAST = process.argv.includes('--east') ? Object.fromEntries([-6100, -5300, -4500, -3700, -2900, -2100, -1500, -900, -120, 690, 1300].map((z, i) => [`east-s${i + 1}`, [2200, z]])) : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Coverage floors: these fall only when the lint stops seeing something. */

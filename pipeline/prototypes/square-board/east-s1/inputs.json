@@ -1,0 +1,187 @@
+{
+ "row": "east-s1",
+ "bounds": {
+  "minX": 1800.0,
+  "maxX": 3500.0,
+  "minZ": -6500.0,
+  "maxZ": -5700.0
+ },
+ "west": "r16",
+ "osm": {
+  "file": "source-east/east-s1.json.gz",
+  "sha256": "640ae08b029ef47d9c2011342625148599809a428d10e17d667152c0aaf543e1",
+  "jsonSha256": "1325e58eb37ed95a758c4bd3d0ce9a2380e4e313db525a1c8470612d2edb5d8d",
+  "bbox": "-84.372509,33.804846,-84.353364,33.812671"
+ },
+ "overture": {
+  "file": "overture/east-s1.json.gz",
+  "release": "2026-11-18.0",
+  "sha256": "ea4ccedb960a5c2e6b7f5dc9203258ed77a9ebeab6d61ce9d3272dd9cce89081",
+  "joined": {
+   "microsoft-ml": 240,
+   "usgs-lidar": 116
+  },
+  "dropped": [
+   [
+    "osm:way:226573511",
+    2.4,
+    "microsoft-ml",
+    88
+   ],
+   [
+    "osm:way:268894117",
+    18.3,
+    "usgs-lidar",
+    99
+   ],
+   [
+    "osm:way:268894158",
+    17.2,
+    "usgs-lidar",
+    252
+   ],
+   [
+    "osm:way:268894397",
+    26.0,
+    "usgs-lidar",
+    108
+   ],
+   [
+    "osm:way:269192276",
+    26.8,
+    "usgs-lidar",
+    233
+   ],
+   [
+    "osm:way:269192289",
+    25.4,
+    "usgs-lidar",
+    268
+   ],
+   [
+    "osm:way:269192305",
+    29.1,
+    "usgs-lidar",
+    183
+   ],
+   [
+    "osm:way:269192371",
+    30.3,
+    "usgs-lidar",
+    149
+   ],
+   [
+    "osm:way:269192404",
+    25.8,
+    "usgs-lidar",
+    218
+   ],
+   [
+    "osm:way:269221437",
+    30.2,
+    "usgs-lidar",
+    257
+   ],
+   [
+    "osm:way:269221446",
+    28.9,
+    "usgs-lidar",
+    209
+   ],
+   [
+    "osm:way:269221498",
+    34.8,
+    "usgs-lidar",
+    261
+   ],
+   [
+    "osm:way:269221656",
+    17.3,
+    "usgs-lidar",
+    139
+   ],
+   [
+    "osm:way:269221704",
+    14.4,
+    "usgs-lidar",
+    279
+   ],
+   [
+    "osm:way:269221731",
+    21.3,
+    "usgs-lidar",
+    248
+   ],
+   [
+    "osm:way:269222101",
+    32.7,
+    "usgs-lidar",
+    51
+   ],
+   [
+    "osm:way:269389960",
+    2.3,
+    "microsoft-ml",
+    282
+   ],
+   [
+    "osm:way:269389978",
+    14.5,
+    "usgs-lidar",
+    163
+   ],
+   [
+    "osm:way:269389980",
+    2.3,
+    "microsoft-ml",
+    229
+   ],
+   [
+    "osm:way:269390011",
+    14.9,
+    "usgs-lidar",
+    230
+   ],
+   [
+    "osm:way:269390020",
+    29.2,
+    "usgs-lidar",
+    113
+   ]
+  ],
+  "acrossWestSeam": [
+   "osm:way:269192247",
+   "osm:way:269192280",
+   "osm:way:269192328",
+   "osm:way:269192365",
+   "osm:way:269192388",
+   "osm:way:269221441",
+   "osm:way:269221481",
+   "osm:way:269221488",
+   "osm:way:269221512",
+   "osm:way:269221640",
+   "osm:way:269221646",
+   "osm:way:269222072"
+  ],
+  "footprintsNotUsed": 47
+ },
+ "excluded": {},
+ "counts": {
+  "buildings": 474,
+  "heights": {
+   "osmHeight": 0,
+   "osmLevelsOnly": 4,
+   "inferred": 356,
+   "cityDefault": 114
+  },
+  "roads": 607,
+  "bridgeRuns": 8,
+  "tunnelRuns": 2,
+  "ground": 7
+ },
+ "outputs": {
+  "ground.json": "ca377227895f1f1f61cb661d8121c2e3c7bd007e9d5eaa6be919b61a9d302271",
+  "ground.i16": "b0f24521dd36a5a2ee256162da8208fdf4dae1fe1d3f990243b47e64358c2ee6",
+  "context.json": "a089640c57a772f35891204458d2059855e0a46abd76b5a4bb5bfb9766a1d412"
+ }
+}

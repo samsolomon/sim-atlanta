@@ -210,12 +210,25 @@ def bake_south_row(tile, name, north, out=PACK / "expanded-canopy"):
     target.write_text(json.dumps(pack, separators=(",", ":")) + "\n")
 
 
+def published_crowns(board):
+    """The crowns City already draws on a board, wherever its pack keeps them."""
+    key = {"king": "king-memorial", "auburn": "sweet-auburn"}.get(board, board)
+    for file in ("midtown-landscape/crowns.json", "expanded-canopy/crowns.json", "expanded-canopy/summerhill-north.json"):
+        pack = json.loads((PACK / file).read_text())
+        if key in pack:
+            return pack[key]["trees"]
+    if board == "r16":
+        return json.loads(gzip.decompress((PACK / "combined-canopy/r16.json.gz").read_bytes()))["trees"]
+    raise KeyError(f"No published crowns for {board}")
+
+
 def bake_east_row(tile, name, west, out=PACK / "expanded-canopy"):
-    """As bake_south_row, for a row east of today's board. Its western neighbour is a Midtown row,
-    whose published crowns are the Midtown landscape pack's."""
+    """As bake_south_row, for a row east of today's board. Its western neighbour is any published
+    board; its crowns come from whichever pack publishes them (published_crowns)."""
+    from square_board import parent_context
     row = json.loads((PACK / "square-board" / name / "context.json").read_bytes())
-    neighbor = json.loads((PACK / "square-board" / west / "context.json").read_bytes())
-    published = json.loads((PACK / "midtown-landscape/crowns.json").read_text())[west]["trees"]
+    neighbor = json.loads(parent_context(name).read_bytes())
+    published = published_crowns(west)
     seam = row["bounds"]["minX"]
     halo = dict(neighbor, name="halo", trees=[], bounds=dict(row["bounds"], minX=seam - HALO_M, maxX=seam))
     target = out / f"{name}.json"

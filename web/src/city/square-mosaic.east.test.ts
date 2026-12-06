@@ -70,12 +70,13 @@ it('loads the row after its parent, from within 300 m or from a destination deep
 it('covers the row itself, not the corners of its bounding rectangle', async () => {
   const mosaic = await visit(true, 2500, -2100);
   expect(mosaic.bounds.maxX).toBe(3500);
-  expect([mosaic.covers(2500, -2100), mosaic.covers(2500, -900), mosaic.covers(1500, -900)]).toEqual([true, false, true]);
+  // 1500 is the parents' own ground; the rows themselves run the full column, z -6500..1500.
+  expect([mosaic.covers(2500, -2100), mosaic.covers(2500, -900), mosaic.covers(2500, -7000), mosaic.covers(1500, -900)]).toEqual([true, true, false, true]);
 });
 
 it('carries a 2D view into City only over the built row, and only under the flag', () => {
   expect(CITY_EAST_AREAS).toEqual(eastRows.map(id => bounds[id]));
-  expect([inCityArea(2500, -2100, false), inCityArea(2500, -2100, true), inCityArea(2500, -900, true)]).toEqual([false, true, false]);
+  expect([inCityArea(2500, -2100, false), inCityArea(2500, -2100, true), inCityArea(2500, -900, true), inCityArea(2500, 1600, true)]).toEqual([false, true, true, false]);
   expect(neighbors['midtown-south'].at(-1)).toBe('east-s6');
 });
 

@@ -30,7 +30,19 @@ export function carries(sel: Selection, to: Side, realTime: boolean): boolean {
 export const CITY_AREA = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: 1100 };
 
 /** The built east rows' footprints (square-board/sections.ts), City's only under ?east=1. */
-export const CITY_EAST_AREAS = [{ minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 }];
+export const CITY_EAST_AREAS = [
+  { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 },
+  { minX: 1800, maxX: 3500, minZ: -5700, maxZ: -4900 },
+  { minX: 1800, maxX: 3500, minZ: -4900, maxZ: -4100 },
+  { minX: 1800, maxX: 3500, minZ: -4100, maxZ: -3300 },
+  { minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 },
+  { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 },
+  { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 },
+  { minX: 1800, maxX: 3500, minZ: -1300, maxZ: -520 },
+  { minX: 1800, maxX: 3500, minZ: -520, maxZ: 280 },
+  { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 },
+  { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 },
+];
 
 const within = (r: typeof CITY_AREA, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 
