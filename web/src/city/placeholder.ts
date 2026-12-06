@@ -351,7 +351,8 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   const day = material.color.clone();
   const meshes = new Map<string, Entry>();
   const bounds = new Map<string, PlaceholderAreaData['area']['bounds']>();
-  const grounds = new Map<string, PlaceholderAreaData>();
+  /** Only what groundAt reads: the rest of a row's decoded arrays (rings, roofs, decks) is dropped once built. */
+  const grounds = new Map<string, Pick<PlaceholderAreaData, 'area' | 'ground'>>();
   const fades = new Map<string, Fade>();
   const add = (d: PlaceholderAreaData) => {
     const built = buildArea(d, !o.flat, o.bottomY);
@@ -370,7 +371,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     const e: Entry = { mesh, built, state: 'full', range: [0, built.massEnd], visible: true };
     meshes.set(d.area.id, e);
     bounds.set(d.area.id, d.area.bounds);
-    grounds.set(d.area.id, d);
+    grounds.set(d.area.id, { area: d.area, ground: d.ground });
     return e;
   };
   for (const d of areas) add(d);
@@ -563,7 +564,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
           const e: Entry = { mesh, built: { ...builts[i], geometry }, state: 'hidden', range: [builts[i].groundEnd, builts[i].groundEnd], visible: false, batch, base: bases[i] };
           meshes.set(d.area.id, e);
           bounds.set(d.area.id, d.area.bounds);
-          grounds.set(d.area.id, d);
+          grounds.set(d.area.id, { area: d.area, ground: d.ground });
           batch.members.push(e);
         });
         recompose(batch);
