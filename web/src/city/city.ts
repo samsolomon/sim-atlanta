@@ -1859,7 +1859,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
-  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  // Over an east row that isn't loaded, the camera stands at the white file's ground.
+  const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
+  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
@@ -3041,6 +3043,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       for (const d of rows) {
         const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
         if (freezeOn) freezeStatic(mesh);
+        // The orbit target may stand on an east row's white before the row loads.
+        if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
         // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
         if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }

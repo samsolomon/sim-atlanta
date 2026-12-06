@@ -370,3 +370,18 @@ describe('staged east placeholder', async () => {
     }
   });
 });
+
+describe('placeholder ground height', () => {
+  // Cells are 40 m, 100 to 111 dm: h(col, row) = 100 + row * 4 + col (decimetres).
+  it('reads the white ground bilinear in metres, and nothing outside the area', () => {
+    const p = createPlaceholder([sample()], { reducedMotion: false });
+    expect(p.groundAt(0, -60)).toBeCloseTo(10.0, 6);
+    expect(p.groundAt(40, -60)).toBeCloseTo(10.1, 6);
+    expect(p.groundAt(20, -60)).toBeCloseTo(10.05, 6);
+    expect(p.groundAt(0, -20)).toBeCloseTo(10.4, 6);
+    expect(p.groundAt(20, -40)).toBeCloseTo((10.0 + 10.1 + 10.4 + 10.5) / 4, 6);
+    expect(p.groundAt(100, 0)).toBeCloseTo(11.1, 6);
+    expect(p.groundAt(101, 0)).toBeNull();
+    expect(p.groundAt(50, 10)).toBeNull();
+  });
+});

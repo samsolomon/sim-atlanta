@@ -221,8 +221,12 @@ export class SquareMosaic {
     return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
 
+  /** East rows whose white is in: the orbit target may stand there before the row loads (east plan §2). */
+  readonly whiteStands = new Set<Board>();
   point(x: number, z: number) {
-    return nearestPoint(Array.from(this.areas.values(), a => a.bounds), x, z);
+    const rects = Array.from(this.areas.values(), a => a.bounds);
+    if (this.east) for (const id of this.whiteStands) if (!this.areas.has(id)) rects.push(bounds[id]);
+    return nearestPoint(rects, x, z);
   }
 
   remember(x: number, z: number) {

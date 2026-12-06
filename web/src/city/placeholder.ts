@@ -340,6 +340,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   const day = material.color.clone();
   const meshes = new Map<string, Entry>();
   const bounds = new Map<string, PlaceholderAreaData['area']['bounds']>();
+  const grounds = new Map<string, PlaceholderAreaData>();
   const fades = new Map<string, Fade>();
   const add = (d: PlaceholderAreaData) => {
     const built = buildArea(d, !o.flat, o.bottomY);
@@ -358,6 +359,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     const e: Entry = { mesh, built, state: 'full', range: [0, built.massEnd] };
     meshes.set(d.area.id, e);
     bounds.set(d.area.id, d.area.bounds);
+    grounds.set(d.area.id, d);
     return e;
   };
   for (const d of areas) add(d);
@@ -396,6 +398,24 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   return {
     group,
     material,
+    /**
+     * The white's ground height (scene y, metres) at (x, z), bilinear over its ground grid, or null
+     * outside every area it covers. The camera stands on this over a row that isn't loaded yet.
+     */
+    groundAt(x: number, z: number) {
+      for (const d of grounds.values()) {
+        const b = d.area.bounds, { cols, rows, step } = d.area.ground;
+        if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+        // The last column and row sit on the edge, so their spacing can be shorter than `step`.
+        const c0 = Math.min(cols - 2, Math.floor((x - b.minX) / step)), r0 = Math.min(rows - 2, Math.floor((z - b.minZ) / step));
+        const xa = Math.min(b.minX + c0 * step, b.maxX), xb = Math.min(b.minX + (c0 + 1) * step, b.maxX);
+        const za = Math.min(b.minZ + r0 * step, b.maxZ), zb = Math.min(b.minZ + (r0 + 1) * step, b.maxZ);
+        const fc = xb > xa ? (x - xa) / (xb - xa) : 0, fr = zb > za ? (z - za) / (zb - za) : 0;
+        const h = (cc: number, rr: number) => d.ground[rr * cols + cc];
+        return ((h(c0, r0) * (1 - fc) + h(c0 + 1, r0) * fc) * (1 - fr) + (h(c0, r0 + 1) * (1 - fc) + h(c0 + 1, r0 + 1) * fc) * fr) / 10;
+      }
+      return null;
+    },
     /** The areas the file covers. */
     get ids() { return [...meshes.keys()]; },
     /** Show an area's placeholder whole (at boot, or when an area unloads). */
