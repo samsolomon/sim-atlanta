@@ -74,7 +74,9 @@ export function drawCascade(b: Bounds, h: Ground, mesh: Builder) {
   }
 
   // The rill that feeds it, along the mapped drain, up to the spiral.
-  const drain = (features.cascade.drain as P2[]).filter(p => Math.hypot(p[0] - hx, p[1] - hz) > R - .5);
+  // It runs in from the south and ends at the first point on the paving, so no gap shows between them.
+  const all = features.cascade.drain as P2[], onPaving = all.findIndex(p => Math.hypot(p[0] - hx, p[1] - hz) < R - .2);
+  const drain = onPaving < 0 ? all : all.slice(0, onPaving + 1);
   for (let i = 0; i + 1 < drain.length; i++) {
     const a = drain[i], c = drain[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
     const nx = -(c[1] - a[1]) / l * .35, nz = (c[0] - a[0]) / l * .35;

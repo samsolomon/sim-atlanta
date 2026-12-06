@@ -11,7 +11,7 @@ City-view agent. PR to main, not merged until the coordinator's go. Builds on #8
 
 ## Deploy
 
-S7's crown pack changed: restage (`node scripts/stage-canopy.mjs`), `pnpm data:bake`, rebuild `web/dist`.
+S7's crown pack changed: restage (`node scripts/stage-square-board.mjs`, which embeds the crowns), `pnpm data:bake`, rebuild `web/dist`.
 
 ## Next
 
