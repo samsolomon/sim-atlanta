@@ -5323,6 +5323,25 @@ the other ten wait on their data.
 
 ![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
 
+
+### 2026-12-06 · Historic Fourth Ward Park: the walls were in the 1 m DEM all along
+
+The first version of the park drew its walls from the 5 m board ground, a metre either side of the
+line, and they came out as thin ribbons on a lawn. The USGS 1 m DEM already holds them: sampled two
+metres either side of each of the ten mapped walls, the drop runs from 0.3 m to 5.6 m (the longest wall
+at its median 3.8 m, three of them over 2 m), and the pond's water line is -53.4 m scene, about a
+metre under the ground round it. The pipeline now bakes each wall's low and high side into
+`features.json`, and the web side draws a thick light-granite course from the low ground up to the high.
+I also tried digging the basin deeper with ground cuts, to the 2.6 m an eyeball of the photos suggested.
+It did not work and it was not true: the ground cut handles only convex shapes, so a kidney-shaped
+pond needs convex pieces, and abutting pieces left free-standing slabs at their seams (an old lesson:
+abutting polygons need overlap). The DEM said the pond sits about a metre low, not 2.6, so the cut came out.
+The pond is still ground paint, now with a curb at the DEM water line; the amphitheatre is a pale stage
+and six level grass terraces that follow the ground. The cascade is not modelled. Six east rows'
+contexts and four crown packs changed so no tree stands in the water.
+
+![The park, before | after](log/old-fourth-ward-park/close-high-day.jpg)
+
 ### 2026-12-06 · A clubhouse that costs nothing but its shell
 
 Two finished clubhouses had sat in an archive bundle since November 26 on a base that had since moved 1,200 commits. Porting the Ansley Golf Club meant keeping the model and re-fitting everything around it. On the current board the grounds were the surprise: a pool, valet drive, bed and flagpole in their own mesh added a draw and a whole shader program, and High already sits at 94 programs of a 100 ceiling. Appending the same triangles to the existing golf-flag mesh added neither. The painted shell and its lamps still cost two draws, so the tee markers (a separate mesh on a second material per golf row) joined the flag mesh: the full-board frames read 439 draws by day and 490 at night, exactly as before.  The Brookwood close view reads 93 against 93. The study's tree-trunk fix touches every tree, so it stayed behind for a separate decision.

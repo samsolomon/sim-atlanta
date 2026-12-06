@@ -91,8 +91,8 @@ BeltLine access steps at z −1655 … −1591; and the ground rises 1.5 to 3 m 
 
 **The park.** Historic Fourth Ward Park's mapped polygon covers the west strip from about z −1905 to −1300,
 but the ground inside the strip stays within 1.5 m of the trail from z −1859 to −1522. The pond and its
-walls start further west: at x 2635 (z −1777) the ground is 3 m below the trail at 60 m out, 9 m at 80 m and
-11 m at 100 m. So the strip is clear of the basin on the DEM, **but item 1 must keep its walls,
+walls start further west: the nearest wall (about x 2504) is roughly 185 m from the trail (x 2686 and east),
+and the pond is further still. (An earlier reading, "3 m down at 60 m", was taken at z −1777, north of the pond.) So the strip is clear of the basin on the DEM, **but item 1 must keep its walls,
 steps and plantings at least 14.5 m west of the centreline** and re-check against photos before building,
 since low walls don't show on a 5 m grid.
 
@@ -100,6 +100,10 @@ since low walls don't show on a 5 m grid.
 side) and on the PCM embankment north of about z −1991 on the west, where the east is built up. Those spots
 are the ones to take to Sam; everything between the North Avenue and Freedom Parkway bridges is clear on
 the west. The decision stands: west.
+
+**Decided (Sam, 2026-12-06):** at the Ponce de Leon, North Avenue and Freedom Parkway bridges and over the
+PCM embankment drop, the future rail mod adds its own structures. The base only keeps that air space clear:
+no lamp posts, signs, trees or railings in the west strip (4.5 to 14.5 m west of the centreline) at those spots.
 
 ## Budgets
 
