@@ -29,6 +29,15 @@ it('replaces only its own footprint, with a level roof about nine floors up', ()
   expect(g + grid.manifest.vertical.sceneZeroNavd88M).toBeGreaterThan(250);
 });
 
+it('builds the same model when the ring starts at another vertex', () => {
+  const ring = site.rings[0] as [number, number][];
+  const rotated = { ...site, rings: [[...ring.slice(15), ...ring.slice(0, 15)]] };
+  const a = createPonceCityMarket([site], site, grid)!, b = createPonceCityMarket([rotated], rotated, grid)!;
+  // Lit panes move between the body and the lamps with the face numbering; the total does not.
+  const count = (m: typeof a) => m.group.children.reduce((n, c) => n + (c as Mesh).geometry.getAttribute('position').count, 0);
+  expect(count(b)).toBe(count(a));
+});
+
 it('keeps the generic massing if the footprint moves', () => {
   const moved = { ...site, rings: [site.rings[0].map(([x, z]: [number, number]) => [x + 100, z])] };
   expect(createPonceCityMarket([moved], moved, grid)).toBeNull();

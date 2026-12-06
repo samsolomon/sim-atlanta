@@ -45,15 +45,14 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
 
   // ---- the body: the mapped ring without the east ramp, one roof level ---------------------
   const ring = shell.ring;
-  const strip = new Set([20, 21, 22, 23]);
-  // The ring's east ramp strip (u 62.7-72.4, v 64.4-156.4) is concrete and lower; the wing's east edge closes behind it.
+  // The ramp strip's corners are found by position, not index, so a ring that starts elsewhere still splices.
+  const near = (p: P2, u: number, v: number) => Math.abs(p[0] - u) < 0.15 && Math.abs(p[1] - v) < 0.15;
   const core: P2[] = [];
-  ring.forEach((p, i) => {
-    if (i === 24) core.push([62.7, 64.4]);
-    else if (i === 19) core.push(p, [62.7, 156.4]);
-    else if (!strip.has(i)) core.push(p);
-  });
-  // Order along the ring: ... 18 (1.9,168), 19 (63,168), [20-23 dropped], 24 (62.4,64.4), 25 ...
+  for (const p of ring) {
+    if (p[0] > 68 && p[0] < 72.6 && p[1] > 64 && p[1] < 157) continue;
+    core.push(near(p, 63, 156.4) ? [62.7, 156.4] : near(p, 62.4, 64.4) ? [62.7, 64.4] : p);
+  }
+  if (core.length !== ring.length - 3) return null;
   const plan = wound(core, 1);
   prism(plan, foot, roof, brick, roofTone, { wall: brickSurface });
 
@@ -92,7 +91,7 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
   const rampTop = ground + 6 * floor;
   prism(ramp, foot, rampTop, concrete, '#a9a59c', { wall: surfaces.concrete({ colour: 'board' }) });
   // Open parking levels 2-6: dark slots along the east face, in whole runs.
-  litFacade(shell, seed, 200, [72.4, 156.4], [72.4, 64.4], ground + floor + 0.6, rampTop - 0.8, 5, 9, 0.9, 0.42, ['#3d3f41', '#46484a'], 0);
+  litFacade(shell, seed, 200, [72.4, 64.4], [72.4, 156.4], ground + floor + 0.6, rampTop - 0.8, 5, 9, 0.9, 0.42, ['#3d3f41', '#46484a'], 0);
 
   // ---- the tower: limestone doors, brick shaft, two cream bands, a copper cap ---------------
   const TU0 = -8, TU1 = 9, TV0 = -1.1, TV1 = 15.9;
