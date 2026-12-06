@@ -95,3 +95,22 @@ it('lets the orbit target stand on an east row whose white is in, and not before
   off.whiteStands.add(eastRows[0]);
   expect(off.point(inside.x, inside.z)).not.toEqual(inside);
 });
+
+it('keeps R16 out while an east row is resident, even on Show full board', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  const row = eastRows[0];
+  mosaic.requestFullBoard(true);
+  expect(mosaic.holds('r16')).toBe(true); // Show full board holds R16 before any east row
+  mosaic.patches.set(row, { bounds: bounds[row], dispose() { } } as never);
+  expect(mosaic.holds('r16')).toBe(false); // an east row resident: the hold no longer counts
+  mosaic.patches.delete(row);
+  expect(mosaic.holds('r16')).toBe(true);
+  mosaic.releaseFullNorth();
+  expect(mosaic.holds('r16')).toBe(false); // an east row wanted: the hold ends for good
+  mosaic.requestFullBoard(true);
+  expect(mosaic.holds('r16')).toBe(false); // released and an east row still wanted: Show full board again doesn't bring it back
+  const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
+  off.requestFullBoard(true);
+  off.patches.set(row, { bounds: bounds[row], dispose() { } } as never);
+  expect(off.holds('r16')).toBe(true); // without ?east=1 nothing changes
+});

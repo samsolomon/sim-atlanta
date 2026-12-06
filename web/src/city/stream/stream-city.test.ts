@@ -152,8 +152,19 @@ describe('StreamCity east gate', () => {
     expect(unmounts).toEqual([]);
   });
 
-  it('never evicts a board something wants, and never waits on one City cannot unmount', () => {
-    const wanted = eastHost({ wantedIds: ['r16'], mountedIds: ['r16'] });
+  it('evicts R16 though a look north still wants it, and asks to end Show full board hold on it', () => {
+    let released = 0;
+    const { h, unmounts } = eastHost({ wantedIds: ['r16'], mountedIds: ['r16'] });
+    h.releaseFullNorth = () => { released++; };
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
+    expect(released).toBe(1);
+    s.tick(0);
+    expect(unmounts.map(u => u[0])).toEqual(['r16']);
+  });
+
+  it('never evicts row 1 while something wants it, and never waits on a board City cannot unmount', () => {
+    const wanted = eastHost({ wantedIds: ['summerhill-north'], mountedIds: ['summerhill-north'] });
     const a = new StreamCity(wanted.h);
     expect(a.mayBuildEast('east-a', here, 0)).toBe(true);
     a.tick(0);

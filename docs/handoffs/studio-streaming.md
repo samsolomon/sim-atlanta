@@ -24,6 +24,12 @@ figure. All behind `?east=1`; east-s6 owns the row data. Packing is done: #842 m
   keeping R16 from reloading while the row is resident), then C and D, with a Show-full-board-then-
   walk-east case in D. A (#847) merged as `472f11c5`.
 
+- **Full-board release (`samsolomon/east-full-board`):** an east row wanted ends Show full board's
+  hold on R16 (`SquareMosaic.releaseFullNorth`, called from `mayBuildEast`), R16 evicts even while a
+  look north wants it, and while an east row is resident R16 isn't requested by Show full board or a
+  look north (`northBarred`); walking into R16 or following a vehicle there still loads it. Web
+  rebuild only, behind `?east=1`. D's walk gets a Show full board then walk east case.
+
 ## 2026-12-05: packing today's geometry
 
 - **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:

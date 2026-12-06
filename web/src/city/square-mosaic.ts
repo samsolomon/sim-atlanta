@@ -214,7 +214,7 @@ export class SquareMosaic {
     const b = bounds[id];
     // South and east rows are not part of the full board (they stay white on it), so asking for it
     // doesn't hold them.
-    if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || this.fullNorth)) return true;
+    if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || (this.fullNorth && !this.northBarred()))) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     const s = this.seeking;
@@ -243,6 +243,16 @@ export class SquareMosaic {
       }
     }
   }
+  /**
+   * With an east row resident, R16 stays out: Show full board's hold on it and a look north no longer
+   * request it (east plan §2: the two together are over the heap ceiling). Walking into R16 itself
+   * or following a vehicle there still loads it.
+   */
+  private northBarred() { return this.east && (this.eastWanted || eastRows.some(id => this.patches.has(id))); }
+  /** An east row is being asked for (gate open or held): R16 stays out meanwhile, so it can't rebuild before the row. */
+  private eastWanted = false;
+  /** An east row is wanted: Show full board's hold on R16 ends. */
+  releaseFullNorth() { this.fullNorth = false; this.eastWanted = true; }
   requestFullBoard(includeNorth = true) { this.fullBoard = true; this.fullNorth ||= includeNorth; this.failed.clear(); }
   /** Load the failed sections again from the latest request, if any failed. */
   retryFailed() {
@@ -293,7 +303,7 @@ export class SquareMosaic {
     }
     const head = (id: Board) => { this.heading.set(id, performance.now()); return true; };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
-    const showNorth = this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking());
+    const showNorth = !this.northBarred() && (this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking()));
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
     let lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
@@ -310,7 +320,7 @@ export class SquareMosaic {
       if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(row);
     }
     // R16 ahead of the camera, once the row it stands on is in.
-    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16')) {
+    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
       const view = nextOrbit === undefined ? undefined : northView?.();
       if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
@@ -346,7 +356,7 @@ export class SquareMosaic {
         requested.push(id); if (!now) speculative.add(id);
       }
     }
-    if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); }
+    if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); this.eastWanted = false; }
     // A prefetch that just failed waits before it is tried again.
     for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {
       speculative.delete(s);
@@ -367,6 +377,11 @@ export class SquareMosaic {
         release = r;
         // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
         if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
+        // R16 queued before an east row mounted: barred now, unless the camera or a followed vehicle is in it.
+        if (direction === 'r16' && this.northBarred()) {
+          const t = this.wanted ?? this.lastTarget, k = this.seeking;
+          if (!inside(bounds.r16, t.x, t.z, 100) && !(k && inside(bounds.r16, k.x, k.z, seekMarginM))) throw dropped;
+        }
         // An east row that queued behind another build asks again: the evictions it needs may not be done.
         if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget, false)) throw dropped;
       }));
