@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { Builder, segDist, type P2 } from '../vignette/geom';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
+import type { TerrainCity, TransportRun } from './transport-data';
+
+const name = 'Atlanta Beltline Eastside Trail';
+const bridge: P2[] = [[2493.02, -2180.19], [2499.75, -2148.04]];
+const north: P2[] = [[2434, -2500], bridge[0]];
+const south: P2[] = [bridge[1], [2553, -1930]];
+const centreline = [north, bridge, south];
+
+function city(row: string, bounds = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 }) {
+  const roads = [
+    { cls: 'cycleway', name, bridge: false, tunnel: false, pts: north },
+    { cls: 'cycleway', name: 'Atlanta BeltLine Eastside Trail', bridge: true, tunnel: false, pts: bridge },
+    { cls: 'cycleway', name, bridge: false, tunnel: false, pts: south },
+  ];
+  const run: TransportRun = { cls: 'cycleway', name, pts: bridge, kind: 'bridge' };
+  return { name: row, bounds, roads, buildings: [], terrainTransport: { version: 1, roads: [run], rail: [] } } as unknown as TerrainCity;
+}
+const ground = () => -48;
+/** Metres west of the nearest trail segment; negative to the east. */
+function west(x: number, z: number) {
+  let best = Infinity, sign = 1;
+  for (const line of centreline) for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], d = segDist(x, z, a, b);
+    if (d >= best) continue;
+    best = d;
+    const at = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]);
+    sign = x < at ? 1 : -1;
+  }
+  return best * sign;
+}
+
+describe('the Eastside Trail', () => {
+  it('leaves every other city alone', () => {
+    const other = city('midtown-south');
+    expect(eastTrailDecks(other, 323.8)).toBe(other);
+    expect(eastTrailLights(other)).toBeUndefined();
+    expect(eastTrailLamps(other)).toEqual([]);
+    const mesh = new Builder();
+    drawEastTrail(other, ground, mesh);
+    expect(mesh.pos).toEqual([]);
+    expect(eastTrail(other, { cls: 'cycleway', name })).toBe(false);
+    expect(eastTrail(city('east-s6'), { cls: 'cycleway', name: 'Beltline Access Line' })).toBe(false);
+  });
+
+  it('runs the bridge deck on past both mapped ends, with a height at every node', () => {
+    const run = eastTrailDecks(city('east-s6'), 323.8).terrainTransport!.roads[0];
+    expect(run.pts).toHaveLength(4);
+    expect(run.pts.slice(1, 3)).toEqual(bridge);
+    expect(run.pts[0][1]).toBeLessThan(bridge[0][1]);
+    expect(run.pts[3][1]).toBeGreaterThan(bridge[1][1]);
+    expect(run.deckNavd88M).toHaveLength(4);
+    expect(run.deckNavd88M![0]).toBeCloseTo(323.8 + TRAIL_BRIDGES[0].y[0], 6);
+    expect(run.deckNavd88M![3]).toBeCloseTo(323.8 + TRAIL_BRIDGES[0].y[1], 6);
+    const deck = trailDeck(city('east-s6'), { pts: bridge }, TRAIL_BRIDGES[0]);
+    expect(deck.span[1] - deck.span[0]).toBeCloseTo(Math.hypot(6.73, 32.15), 1);
+  });
+
+  it('keeps every vertex out of the rail strip, 4.5 m and more west of the centreline', () => {
+    const mesh = new Builder();
+    drawEastTrail(city('east-s6'), (x, z) => (Math.abs(z + 2164) < 20 ? -48 : -42), mesh);
+    expect(mesh.pos.length).toBeGreaterThan(0);
+    for (let i = 0; i < mesh.pos.length; i += 3) expect(west(mesh.pos[i], mesh.pos[i + 2])).toBeLessThan(4.5);
+  });
+
+  it('stands lamps on the west shoulder, off the bridge, about 25 m of northing apart', () => {
+    const lamps = eastTrailLamps(city('east-s6'));
+    expect(lamps.length).toBeGreaterThan(15);
+    for (const { at: [x, z] } of lamps) {
+      expect(west(x, z)).toBeGreaterThan(TRAIL_WIDTH / 2);
+      expect(west(x, z)).toBeLessThan(4.5);
+      expect(z > -2192 && z < -2136).toBe(false);
+    }
+  });
+
+  it('gives two rows that share a way the same lamps, each only its own side of the seam', () => {
+    const whole = eastTrailLamps(city('east-s6'));
+    const a = eastTrailLamps(city('east-s6', { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -2300 }));
+    const b = eastTrailLamps(city('east-s7', { minX: 1800, maxX: 3500, minZ: -2300, maxZ: -1700 }));
+    expect([...a, ...b].map(l => l.at)).toEqual(whole.map(l => l.at));
+  });
+});

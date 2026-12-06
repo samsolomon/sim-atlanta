@@ -850,7 +850,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     };
     yield* scenery.lightSteps(board, groundAt, (x, z) => inConnectorLanes(x, z) || onSite(x, z) || reclaimedBed(x,z),
       { ...options.lights, lowDetail: options.quality === 'low', dimPaths: piedmontLampPaths(city), dimWithin: piedmontRing(city),
-        pools: landmarks.flatMap(l => (l as { pools?: { at: [number, number]; r: number }[] }).pools ?? []) });
+        pools: [...(options.lights.pools ?? []), ...landmarks.flatMap(l => (l as { pools?: { at: [number, number]; r: number }[] }).pools ?? [])] });
     yield 'lights';
   }
   let fragment: World | undefined;
