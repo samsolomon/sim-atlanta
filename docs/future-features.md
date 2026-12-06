@@ -48,3 +48,14 @@ Freedom Parkway and reserves about 3 MB of Low geometry and 4 draw calls
 inference there, not a published fact, and the track, stops and vehicles would carry the
 `illustrative` tier.
 
+
+## Mods
+
+Decisions from Sam, 2026-12-06. The BeltLine rail entry above is the first candidate.
+
+- **First-party mods only.** The repo is open source, so others can fork it.
+- **No new truth tier.** A mod like BeltLine rail is `illustrative`, because there is no track data. Turning the mod on is the disclosure.
+- **The UI is a "Mods" row in the menu**, beside Key, About & credits and Source code. It opens a right-side panel the way Key and About do. The row is added only once a first mod exists.
+- **Mods add to the scene.** The base map leaves room for them, as the rail strip beside the Eastside Trail does.
+- **A mod that is off downloads nothing.** Each mod declares its memory and draw-call cost. A mod adds no per-visitor server cost.
+- **Mods go in the URL**, so shared links reproduce them. Whether the choice persists between visits is open.

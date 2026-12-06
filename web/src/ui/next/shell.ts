@@ -388,7 +388,6 @@ export function createShellNext(o: ShellOptions): ShellApi {
     <div class="a2-menu-gfx">
       <p class="a2-h" id="a2-gfx-label">Graphics</p>
       <div class="a2-seg2" role="group" aria-labelledby="a2-gfx-label">${['Auto', 'High', 'Low'].map((q) => `<button type="button" data-gfx="${q.toLowerCase()}">${q}</button>`).join('')}</div>
-      <p class="a2-caption">Low draws at standard resolution with simpler shadows, fewer leaves and less rain. Good for older phones.</p>
     </div>
     <div class="a2-sep"></div>
     <div class="a2-menu-foot">
