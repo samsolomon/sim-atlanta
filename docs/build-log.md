@@ -5306,3 +5306,5 @@ reach farther from one origin), each row keeping its own state and dissolve: the
 is rebuilt from whichever rows are drawing and how much of each. The ink pass tests at most sixteen
 white rectangles, so rows that abut share one. Built and tested on one real row and synthetic ones;
 the other ten wait on their data.
+
+![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
