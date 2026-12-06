@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeSameMaterial } from './draw-merge';
 import type { GroundGrid } from '../terrain/grid';
 import { Builder, loft, rng, segDist, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
@@ -387,7 +386,6 @@ export function createPeachtreeCenter(buildings: VBuilding[], grid: GroundGrid) 
   let glazing: ReturnType<typeof windowMaterial> | undefined;
   let finish: THREE.MeshLambertMaterial | undefined;
   let lobbyLights: THREE.MeshLambertMaterial | undefined;
-  const panes: THREE.Mesh[] = [];
   for (const tower of towers) {
     const source = buildings.find((b) => b.id === tower.id);
     if (!source || !fits(tower, source)) continue;
@@ -402,14 +400,10 @@ export function createPeachtreeCenter(buildings: VBuilding[], grid: GroundGrid) 
     if (hotel)
       lobbyLights = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffe2ad', emissiveIntensity: 0, side: THREE.DoubleSide });
     const zero = grid.manifest.vertical.sceneZeroNavd88M;
-    const built = model(tower, Math.min(...grades) - 0.35, zero, finish, glazing, lobbyLights, plaza ?? undefined, sill ?? undefined);
-    group.add(built);
-    panes.push(built.children[1] as THREE.Mesh);
+    group.add(model(tower, Math.min(...grades) - 0.35, zero, finish, glazing, lobbyLights, plaza ?? undefined, sill ?? undefined));
     replaced.add(source);
   }
   if (!glazing) return null;
-  // Every tower's window panes share one material: one draw for all five (draw-call pass, docs/perf.md).
-  mergeSameMaterial(group, panes);
   const occupied = glazing;
   return {
     group,

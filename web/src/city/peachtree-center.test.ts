@@ -137,11 +137,8 @@ it('places each mirrored roof step on the side measured in the point cloud', () 
   for (const z of [-731, -702]) expect(height(419, z)).toBeCloseTo(416.6, 1);
   for (const z of [-772, -752, -680, -658]) expect(height(478, z)).toBeCloseTo(419.2, 1);
   for (const z of [-762, -669]) expect(height(477, z)).toBeCloseTo(430.2, 1);
-  // The towers' window panes share one material and, since the draw-call pass, one mesh.
-  const panes: Mesh[] = [];
-  site.group.traverse((o) => { if ((o as Mesh).isMesh && ((o as Mesh).material as MeshLambertMaterial).emissiveMap) panes.push(o as Mesh); });
-  expect(panes).toHaveLength(1);
-  const faces = [panes[0].material as MeshLambertMaterial];
+  const faces = site.group.children.map((g) => (g.children[1] as Mesh).material as MeshLambertMaterial);
+  expect(new Set(faces).size).toBe(1);
   expect(faces[0].emissiveIntensity).toBe(0);
   site.setNight(1);
   expect(faces[0].emissiveIntensity).toBeGreaterThan(0);
