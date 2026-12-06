@@ -6,6 +6,17 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
 
 ## Now (2026-12-06): streaming for the east strip
 
+- **C (`samsolomon/east-white-strip`), split with east-s6:** east-s6 owns `square_board.py`,
+  `EAST_ROWS`/`eastRowTable` and the staged inputs for the other ten rows (a data PR); I own the bake
+  loop (`placeholder.node.ts` already loops `eastRows`), white-file sizing (report line flags over
+  150 KB gz), `MARK_RECTS` and draw calls. This PR is the render side, tested on S6 and synthetic
+  rows: `placeholder.addBatch` merges the east rows into one mesh per ~4 km of z (int16 range), each
+  row keeping its own state and dissolve (the mesh's index is recomposed from the rows' drawn
+  ranges); `rects()` shares one ink box across abutting batched rows. Web rebuild only, behind
+  `?east=1`. Still to measure once the rows land: white file size (gz), extra `pnpm data` and
+  `data:bake` time, draw calls and the +2.3 MB. A master copy of each batch's index is kept (counted
+  in `bytes`).
+
 Coordinator order (`msg_b50b4c0982b2`, approved): A residency rule, B camera on east white, C the
 full white strip (11 rows, one or two batches), D `low-east-walk`/`high-east-walk` plus a peak
 figure. All behind `?east=1`; east-s6 owns the row data. Packing is done: #842 merged `950a7c50`.

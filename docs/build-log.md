@@ -5310,3 +5310,15 @@ flag off. They now ask the mosaic, which drops a parent's east join unless the f
 
 ![S9 near Inman Park, High](log/east-rows/s9-high-14.jpg)
 
+
+### 2026-12-06 · Eleven rows, two draws
+
+The white strip is eleven more areas, and a white area is one mesh and so one draw, two with shadows.
+High at night on the full board reads 490 draws against a reserve edge of 495, so eleven meshes
+would not fit. The east rows now share a mesh per 4 km of z (an int16 decimetre coordinate can't
+reach farther from one origin), each row keeping its own state and dissolve: the shared mesh's index
+is rebuilt from whichever rows are drawing and how much of each. The ink pass tests at most sixteen
+white rectangles, so rows that abut share one. Built and tested on one real row and synthetic ones;
+the other ten wait on their data.
+
+![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)

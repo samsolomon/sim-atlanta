@@ -302,7 +302,8 @@ export async function bakePlaceholder() {
       lines.push(`${id}: ${meeting.length} bridge runs end at x ${x}; ${data.area.decks ?? 0} decks, ${data.area.deckVerts ?? 0} points`);
     }
     const eastFile = gzipSync(encodePlaceholder(east), { level: 9 });
-    lines.push(`east: ${east.length} rows, ${eastFile.length} bytes gz`);
+    // Past about 150 KB gz the coordinator decides before the file splits (east plan §2; msg 2026-12-06).
+    lines.push(`east: ${east.length} rows, ${eastFile.length} bytes gz${eastFile.length > 150 * 1024 ? ' (OVER 150 KB: tell the coordinator before splitting)' : ''}`);
     return { file, areas, southFile, south, eastFile, east, report: lines.join('\n') };
   } finally {
     tapLandmarks(null);

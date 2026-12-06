@@ -3053,9 +3053,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     placeholderSettled();
     for (const file of [southPlaceholder, eastPlaceholder]) void file.then(rows => {
       if (!rows || options.signal?.aborted || cityDisposed) return;
+      // The east strip's rows share one or two meshes (one draw, not one per row).
+      const batched = file === eastPlaceholder ? p.addBatch(rows) : null;
+      if (freezeOn) for (const m of batched ?? []) freezeStatic(m);
       for (const d of rows) {
-        const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
-        if (freezeOn) freezeStatic(mesh);
+        const id = d.area.id, mesh = batched ? null : p.addArea(d), area = mosaic!.areas.get(id as never);
+        if (freezeOn && mesh) freezeStatic(mesh);
         // The orbit target may stand on an east row's white before the row loads.
         if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
         // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
