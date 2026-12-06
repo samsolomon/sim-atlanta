@@ -108,8 +108,11 @@ export class StreamCity {
   /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
   private evictions(incoming: string) {
     const mounted = this.host.mounted();
+    // Another east row is held by nothing but the target's seam choice (mayBuildEast): City's 300 m
+    // reach would keep both neighbours "wanted" and defeat the margin. R16 and row 1 stay protected.
+    const east = this.host.eastRows ?? [];
     return (this.host.eastEvicts ?? []).filter(id => id !== incoming && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
-      && !this.host.needed(id) && !this.host.wanted(id));
+      && !this.host.needed(id) && (east.includes(id) || !this.host.wanted(id)));
   }
 
   /**
@@ -118,7 +121,9 @@ export class StreamCity {
    * back to white; until then the build waits and `tick` sends them back. Evict, then build: the peak
    * never holds one row too many.
    */
-  mayBuildEast(id: string, target: { x: number; z: number }, now = performance.now()) {
+  mayBuildEast(id: string | null, target: { x: number; z: number }, now = performance.now()) {
+    // No east row is requested any more (the camera went elsewhere): drop the request that justified evictions.
+    if (id === null) { this.incoming = null; return true; }
     const rows = this.host.boards.filter(b => this.host.eastRows?.includes(b.id));
     const mounted = this.host.mounted();
     // A mounted row is the current one until the target leaves its margin.
@@ -127,9 +132,9 @@ export class StreamCity {
     if (chosen !== id) return false;
     this.eastCurrent = id;
     this.incoming = { id, at: now };
-    return this.evictions(id).length === 0 && !this.leavingAny();
+    // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.
+    return this.evictions(id).length === 0;
   }
-  private leavingAny() { return this.leaving.size > 0; }
 
   /** City calls this when an unmount it was asked for is called off (the board became needed). */
   cancel(id: string) { this.leaving.delete(id); }

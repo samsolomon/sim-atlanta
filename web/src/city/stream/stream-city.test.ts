@@ -110,8 +110,25 @@ describe('StreamCity east gate', () => {
     expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
     s.tick(0); // no dwell, no budget: both go on the first tick, in view of nothing
     expect(unmounts.map(u => u[0]).sort()).toEqual(['r16', 'summerhill-north']);
-    s.tick(1000);
-    expect(s.mayBuildEast('east-a', here, 1000)).toBe(true);
+    // Right after the last unmount, before the next tick clears its record, the build may go.
+    expect(s.mayBuildEast('east-a', here, 10)).toBe(true);
+  });
+
+  it('evicts a neighbouring east row though City still marks it wanted (its 300 m reach)', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'], wantedIds: ['east-a'] });
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-b', { x: 2500, z: -1500 }, 0)).toBe(false); // 200 m into b
+    s.tick(0);
+    expect(unmounts.map(u => u[0])).toEqual(['east-a']);
+  });
+
+  it('drops the evictions once the east request is gone', () => {
+    const { h, unmounts } = eastHost();
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
+    s.mayBuildEast(null, here, 100); // the camera went elsewhere before the next tick
+    s.tick(200);
+    expect(unmounts).toEqual([]);
   });
 
   it('evicts a resident east row when the target crosses to the next one, and builds only the one under the target', () => {
