@@ -51,11 +51,10 @@ before anything is published. The MARTA design drawings and the 2012 Tier I FEIS
 ([MARTA](https://www.itsmarta.com/uploadedfiles/More/Future_and_Current_Projects/Current_Projects/Atlanta_Beltline/Atlanta_BeltLine_DEIS_FTA.pdf))
 are the primary sources that would settle it; I haven't read them.)
 
-**Decision I'd record: rail runs beside the trail, on its west side; the trail stays where it is.**
-Reasons: PCM is west of the trail and the draft takes a portion of PCM, and the plan fences trains off
-a trail that stays in use. It's an inference, so the strip is one constant (`RAIL_SIDE`, `RAIL_OFFSET_M`) in
-the code that builds the reserve, and the other choice (the trail shifts east and rail takes the
-old bed) changes that constant, not the scenery. The strip:
+**Decision: rail beside the trail, on its west side, the trail stays.** The public record doesn't
+say; the clearance measurement below does (the PCM property take is consistent with it). It's still
+one constant (`RAIL_SIDE`, `RAIL_OFFSET_M`) in the code that builds the reserve, and the other choice (the
+trail shifts east and rail takes the old bed) changes that constant, not the scenery. The strip:
 
 - Width 10 m, from 4.5 m to 14.5 m west of the trail's centreline (the trail is 18 ft, about 5.5 m,
   with soft shoulders; two S70 cars are 2.65 m wide each on about 4 m centres, per
@@ -65,19 +64,66 @@ old bed) changes that constant, not the scenery. The strip:
 - Where H4W Park's paths cross it, the paths are drawn flush with the ground (they are in any case).
 - Reserve for the mod itself: 3 MB Low geometry and 4 draw calls, off by default, shown as proposed.
 
+### Clearance, measured (2026-12-06)
+
+`pipeline/scripts/rail_strip_clearance.py` walks the trail's OSM centreline from the Ponce de Leon
+bridge to the Freedom Parkway bridge (z −2259 … −1452, 930 m, 187 stations at 5 m) and tests the strip 4.5 to
+14.5 m each side against the S6/S7 packs: building footprints, ground more than 1.5 m off the trail's
+level (the 5 m DEM, bilinear), trail bridges, other roads and steps. Limits: the centreline is OSM's, not the
+paved edge; the DEM can't see a wall under about 1.5 m; the strip counts as blocked where any test fires.
+
+| Side | Clear stations | Longest clear run |
+|---|---:|---|
+| **West** | 126 of 187 (67%) | 420 m, z −1859 … −1522 (x 2580 … 2832) |
+| East | 45 of 187 (24%) | 40 m, z −1568 … −1537 |
+
+**West is blocked in four places, none by a building:**
+- z −2259 … −2097 (x 2480 … 2510): the Ponce de Leon bridge, and the strip's outer edge falls 1.8 to 2.4 m
+  (the old bed is an embankment on the PCM side; the ground 20 to 30 m west is 8 to 13 m lower).
+  Rail needs fill or a retaining wall here, or a bridge.
+- z −2029 (one station): a 1.7 m fall. Same embankment.
+- z −1946 … −1864 (x 2558 … 2585): the North Avenue bridge, and a 1.9 to 2.4 m fall.
+- z −1518 … −1495 (x 2839 … 2858): the Freedom Parkway / Ralph McGill bridge.
+
+**East is blocked almost everywhere:** buildings at z −2259 … −2039 (Ford Factory Lofts and the building
+beside it) and z −1963 … −1902 (725 Ponce) and z −1480 … −1452; North Avenue and Ralph McGill Boulevard; the
+BeltLine access steps at z −1655 … −1591; and the ground rises 1.5 to 3 m on the east side from z −1873 to −1571.
+
+**The park.** Historic Fourth Ward Park's mapped polygon covers the west strip from about z −1905 to −1300,
+but the ground inside the strip stays within 1.5 m of the trail from z −1859 to −1522. The pond and its
+walls start further west: at x 2635 (z −1777) the ground is 3 m below the trail at 60 m out, 9 m at 80 m and
+11 m at 100 m. So the strip is clear of the basin on the DEM, **but item 1 must keep its walls,
+steps and plantings at least 14.5 m west of the centreline** and re-check against photos before building,
+since low walls don't show on a 5 m grid.
+
+**Neither side is clear** only where the three bridges cross (rail needs its own deck there on either
+side) and on the PCM embankment north of about z −1991 on the west, where the east is built up. Those spots
+are the ones to take to Sam; everything between the North Avenue and Freedom Parkway bridges is clear on
+the west. The decision stands: west.
+
 ## Budgets
 
 The brief: Low geometry under 190 MB at the S6 street view and at each item's close view, minus the
 3 MB rail reserve; High night full-board draw count at or under 495 (490 today); everything behind
 `?east=1`, so new work merges into existing meshes and materials.
 
-Two numbers to settle first. On 2026-12-05 the S6 street view at z −3300 read 190.5 / 332 MB on Low
-([east-extension-plan.md](../east-extension-plan.md) §4): already 0.5 MB over, and 3.5 MB over once
-the rail reserve is counted. The white strip adds about 2 MB. Item 1's first step is to re-measure
-that view on current main, and to say what the deck packing and streaming changes freed. If the
-baseline has no 3 MB of room, the items fund themselves by trimming something, and I'll name what
-before building. Draw calls give +5 in all, one more than the rail's 4 would leave for the items,
-so every item below plans for **0 new draws**.
+**Baseline, re-measured 2026-12-06** on main `8604bcf48`, Low, A16 viewport, `?east=1` against
+without, the 14:00 clock, Chrome on Metal, under the perf lock (geometry / heap after GC, MB):
+
+| View | without `?east=1` | with it |
+|---|---:|---:|
+| Default | 127.2 / 278 | 130.6 / 285 |
+| 600 m over S6 | not read | 155.8 / 304 |
+| Street view, z −3300 (tour) | 166.6 / 305 | **177.6 / 323** |
+| z −900 (tour) | 152.3 / 298 | 163.0 / 317 |
+
+The 190.5 MB in §4 of the east plan was read on `cc76242b`, before the deck packing, and its
+"without" column read 182.0 on the same view; the same view without the flag now reads 166.6. So the
+15 MB drop is main's, not the camera or the white strip: the flag still costs 11.0 MB here (it was 8.5), and the
+eleven-row white is about 2.5 of that. The #845 reading, 175.3, was on `950a7c508`, whose "without" was
+175.0; main has since dropped another 8 MB without the flag. Headroom at the street view is therefore
+**190 − 177.6 − 3 (rail) = 9.4 MB** for items 1 to 4, against the estimates below (about 2 to 3 MB in all).
+Draw calls: still +5 available, so every item plans for 0 new draws.
 
 ## Items
 
