@@ -5255,3 +5255,17 @@ glow is computed from those normals; it matches. Needs `pnpm data:bake` and a we
 
 ![Decks before and after](log/packing/decks-before-after.jpg)
 
+
+### 2026-12-06 · Ponce City Market gets its tower
+
+The biggest brick building in the new east row was a cream box. Its footprint turned out to be the
+easy part: rotated 4.1° to the Ponce facade, all 26 vertices of the mapped ring sit on plan lines, so
+one prism with one window grid per edge, the same roof level (nine floors at 4.6 m, 42 m), and a
+17 m tower with its limestone bands and copper pyramid is the whole model. The tower's height came out
+of a floor count in the National Register's own photograph: its cap sits about 5.5 window rows above the
+parapet, which lands at 66 m, and the pyramid takes it to 69 m, the cited 227 ft. It costs 0.3 MB of
+geometry and no new shader programs: street view at z −3300 reads 175.3 MB / 316 MB heap on Low
+with the row mounted (175.0 / 316 before) and 263.0 / 409 on High (262.7 / 409). The night view is
+still a guess: of 26 Commons files, one is a dusk view, from far above, and none shows the facade lit.
+
+![Ponce City Market, before and after](log/east-s6-pcm/pcm-day-oblique.jpg)
