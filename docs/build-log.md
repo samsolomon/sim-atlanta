@@ -5347,3 +5347,16 @@ contexts and four crown packs changed so no tree stands in the water.
 Two finished clubhouses had sat in an archive bundle since November 26 on a base that had since moved 1,200 commits. Porting the Ansley Golf Club meant keeping the model and re-fitting everything around it. On the current board the grounds were the surprise: a pool, valet drive, bed and flagpole in their own mesh added a draw and a whole shader program, and High already sits at 94 programs of a 100 ceiling. Appending the same triangles to the existing golf-flag mesh added neither. The painted shell and its lamps still cost two draws, so the tee markers (a separate mesh on a second material per golf row) joined the flag mesh: the full-board frames read 439 draws by day and 490 at night, exactly as before.  The Brookwood close view reads 93 against 93. The study's tree-trunk fix touches every tree, so it stayed behind for a separate decision.
 
 ![Ansley entrance, before and after](log/ui/ansley-clubhouse/high-entrance-day.jpg)
+
+## 2026-12-04: a parapet for the Gulch slab, third rule
+
+Once the lint could see the slab, it said what the stills had not made me notice: its edges
+dropped straight to the ground. The first parapet rule put one wherever a street ran within 8 m.
+It drew short, broken stubs, because sidewalks come and go and the road's centre line is often
+10 m in from the edge. The rule that works is the plain one a real deck follows: a parapet along
+every drop of a metre or more, open only where a way goes through. Open edge downtown with the
+slab on fell from 869 m to 712 m (budget 640). The parapet is 0.28 m thick with a cap, the road kit's
+own size. Still behind the dev flag.
+
+![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
+
