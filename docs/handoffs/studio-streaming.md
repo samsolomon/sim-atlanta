@@ -4,7 +4,19 @@ Owner: the streaming agent on the Mac Studio (worktree `streaming`). It moves to
 point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of record:
 `docs/streaming-plan.md`. Order: 1b → 4 → 2 → 3 → 1a.
 
-## Now (2026-12-05): packing today's geometry
+## Now (2026-12-06): streaming for the east strip
+
+Coordinator order (`msg_b50b4c0982b2`, approved): A residency rule, B camera on east white, C the
+full white strip (11 rows, one or two batches), D `low-east-walk`/`high-east-walk` plus a peak
+figure. All behind `?east=1`; east-s6 owns the row data. Packing is done: #842 merged `950a7c50`.
+- **A (`samsolomon/east-residency`):** one east row resident on every tier. The mosaic asks
+  `StreamCity.mayBuildEast` before requesting an east row; it waits until R16, row 1 and the other
+  east rows (unless needed or wanted, or City can't unmount them) are white, which `tick` does with
+  no dwell and no budget. The row under the target keeps the build within 150 m of it (`eastRowUnder`).
+  Web rebuild only. For D: the walk must gate the peak at 340 heap with R16 in the route (east-s6,
+  the high-water tour's R16 leg reads 342).
+
+## 2026-12-05: packing today's geometry
 
 - **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:
   1a, then row S6 behind `?east=1`. No merge without the coordinator's go.

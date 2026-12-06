@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerCos, decide, defaultConfig, fogEdge, Residency, type AreaSpec, type AreaView, type Tier } from './residency';
+import { cornerCos, decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Tier } from './residency';
 
 const view = (o: Partial<AreaView>): AreaView => ({ eye: 1000, shadow: false, needed: false, wanted: false, ...o });
 const far: AreaSpec = { id: 'midtown-upper', floor: 'far' };
@@ -112,5 +112,43 @@ describe('Residency', () => {
     r.update(4000, views({ 'midtown-upper': { eye: 1000 } }), 3000, { geometryMB: 0, heapMB: 0 }, cost);
     expect(r.update(6000, gone, 3000, { geometryMB: 0, heapMB: 0 }, cost).demote.some(d => d.id === 'midtown-upper')).toBe(false);
     expect(r.update(11000, gone, 3000, { geometryMB: 0, heapMB: 0 }, cost).demote.some(d => d.id === 'midtown-upper')).toBe(true);
+  });
+});
+
+describe('east build eviction', () => {
+  it('sends a white-floor area back to white however near, unless something needs it', () => {
+    expect(decide(white, view({ eye: 100, evict: true }), 'full', 3000, low)).toEqual({ want: 'full', min: 'white' });
+    expect(decide(white, view({ eye: 100, evict: true, needed: true }), 'full', 3000, low)).toEqual({ want: 'full', min: 'full' });
+  });
+  it('demotes an evicted area at once: no dwell, and no budget to be over', () => {
+    const r = new Residency([white], low, () => 'full');
+    const cost = () => ({ geometryMB: 10, heapMB: 0 });
+    const budget = { geometryMB: Infinity, heapMB: Infinity };
+    // Inside the fog and not past 5 km, so without the flag nothing would go.
+    const plain = r.update(0, new Map([['r16', view({ eye: 800 })]]), 3000, budget, cost);
+    expect(plain.demote).toEqual([]);
+    const forced = r.update(1, new Map([['r16', view({ eye: 800, evict: true })]]), 3000, budget, cost);
+    expect(forced.demote).toEqual([{ id: 'r16', from: 'full', to: 'white' }]);
+  });
+});
+
+describe('eastRowUnder', () => {
+  const rows = [
+    { id: 'a', bounds: { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 } },
+    { id: 'b', bounds: { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -900 } },
+  ];
+  it('picks the row the target stands on, or the nearest', () => {
+    expect(eastRowUnder(rows, 2500, -2000, null)).toBe('a');
+    expect(eastRowUnder(rows, 2500, -1200, null)).toBe('b');
+    expect(eastRowUnder(rows, 1500, -2600, null)).toBe('a');
+    expect(eastRowUnder([], 0, 0, null)).toBeNull();
+  });
+  it('keeps the resident row across the seam until the target is past the margin', () => {
+    // 100 m into b, but a is resident and within 150 m: a stays; at 200 m b wins.
+    expect(eastRowUnder(rows, 2500, -1600, 'a')).toBe('a');
+    expect(eastRowUnder(rows, 2500, -1500, 'a')).toBe('b');
+    // And back: b stays until the target is 150 m into a.
+    expect(eastRowUnder(rows, 2500, -1800, 'b')).toBe('b');
+    expect(eastRowUnder(rows, 2500, -2000, 'b')).toBe('a');
   });
 });

@@ -5269,3 +5269,11 @@ with the row mounted (175.0 / 316 before) and 263.0 / 409 on High (262.7 / 409).
 still a guess: of 26 Commons files, one is a dusk view, from far above, and none shows the facade lit.
 
 ![Ponce City Market, before and after](log/east-s6-pcm/pcm-day-oblique.jpg)
+
+### 2026-12-06 · One east row at a time
+
+An east row now waits for the others to leave. Before it builds, R16, row 1 and any other east
+row go back to white, however near, unless the camera wants them. The rule is "evict, then build",
+so memory never holds a row too many while a new one allocates; the plan's phone peak assumed
+exactly that. At a seam between two rows the one already loaded keeps the choice until the target is
+150 m past the edge, so a wobble doesn't swap them. Behind `?east=1`; a web rebuild only.
