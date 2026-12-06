@@ -376,6 +376,15 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   for (const d of areas) add(d);
   /** The index range a state draws. */
   const rangeOf = (b: Built, s: State): [number, number] => s === 'full' ? [0, b.massEnd] : s === 'far' ? [b.groundEnd, b.genericEnd ?? b.groundEnd] : [b.groundEnd, b.groundEnd];
+  /** Take an area out for a replacement: its own mesh goes; a batched row only leaves its batch (the others keep drawing). */
+  const dropEntry = (id: string) => {
+    const old = meshes.get(id);
+    if (!old) return;
+    fades.delete(id);
+    if (old.batch) { old.batch.members = old.batch.members.filter(m => m !== old); recompose(old.batch); old.visible = false; }
+    else { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); }
+    meshes.delete(id);
+  };
   /** Rebuild a batch's drawn index from its rows' drawn ranges (each a slice of the row's own index, in order). */
   const recompose = (b: Batch) => {
     let n = 0;
@@ -479,8 +488,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     },
     /** Add white masses for an area the file doesn't cover (areaFromBoxes), hidden. Replaces any. */
     addArea(d: PlaceholderAreaData) {
-      const old = meshes.get(d.area.id);
-      if (old) { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); fades.delete(d.area.id); }
+      dropEntry(d.area.id);
       const e = add(d);
       settle(d.area.id, e, 'hidden');
       return e.mesh;
@@ -544,9 +552,9 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
         group.add(mesh);
         const batch: Batch = { mesh, master, live, members: [] };
         g.forEach((d, i) => {
-          const old = meshes.get(d.area.id);
-          if (old) { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); fades.delete(d.area.id); }
-          const e: Entry = { mesh, built: builts[i], state: 'hidden', range: [builts[i].groundEnd, builts[i].groundEnd], visible: false, batch, base: bases[i] };
+          dropEntry(d.area.id);
+          // The row's own geometry is gone (its arrays copied into the batch): keep the ranges, point at the shared one.
+          const e: Entry = { mesh, built: { ...builts[i], geometry }, state: 'hidden', range: [builts[i].groundEnd, builts[i].groundEnd], visible: false, batch, base: bases[i] };
           meshes.set(d.area.id, e);
           bounds.set(d.area.id, d.area.bounds);
           grounds.set(d.area.id, d);

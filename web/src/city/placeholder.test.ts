@@ -465,6 +465,18 @@ describe('batched rows (the east strip)', () => {
     expect(p.ids.sort()).toEqual(['a', 'b', 'c']);
   });
 
+  it('replacing one row leaves the others drawing', () => {
+    const { p, rows, meshes } = make();
+    for (const d of rows) p.show(d.area.id);
+    const each = rows.map(d => buildArea(d, true).massEnd);
+    p.addArea(row('r0', 0)); // the row comes back on its own mesh, hidden
+    expect(meshes[0].parent).not.toBeNull();
+    expect(drawn(meshes[0])).toBe(each[1] + each[2]);
+    p.hide('r1');
+    expect(drawn(meshes[0])).toBe(each[2]);
+    p.show('r2'); expect(meshes[0].visible).toBe(true);
+  });
+
   it('counts a shared mesh once', () => {
     const { p } = make();
     const one = createPlaceholder([], { reducedMotion: false });
