@@ -19,4 +19,6 @@ Dev build, 1440 × 720, clock pinned, vehicles hidden.
 | Low, full board | 344 → 344 | 1,672,843 → 1,672,843 | 79 → 79 | 114.8 → 114.8 | 277 → 278 |
 | Low, Ansley opener | 117 → 117 | 1,454,726 → 1,454,726 | 79 → 79 | 125.5 → 125.5 | 276 → 277 |
 
-Only the instance matrix of each trunk changes (a taller cylinder), so counts are identical. Not rechecked here: the study's bare-crown January view.
+Only the instance matrix of each trunk changes (a taller cylinder), so counts are identical. January (bare crowns, [matched still](high-ansley-jan.jpg)): the trunk is a little taller and the branching reads as before.
+
+Known, not fixed here: the Models lab's single generic tree (`trees/generic.ts`) builds its trunk before pinning the tree to a broadleaf, so it keeps the pine-height trunk and its crown still floats; City trees are unaffected.
