@@ -5366,3 +5366,9 @@ own size. Still behind the dev flag.
 
 ![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
 
+
+### 2026-12-06 · Trees that hovered over their own trunks
+
+At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.
+
+![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
