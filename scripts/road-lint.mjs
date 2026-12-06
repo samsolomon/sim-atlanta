@@ -119,6 +119,7 @@ try {
     }
     if (Object.keys(EAST).length) {
       const east = await settle();
+      measured[q].east = east; // the east pass whole, so --json keeps its sites and meshes
       for (const id of Object.keys(EAST)) if (east.boards[id]) { measured[q].boards[id] = east.boards[id]; measured[q].areas += 1; }
     }
     console.log(`${q}: ${measured[q].areas} areas, ${measured[q].ms} ms per pass`);

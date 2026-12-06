@@ -210,10 +210,11 @@ describe('StreamCity east gate', () => {
     const s = new StreamCity(h);
     expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
     s.tick(0);
-    s.tick(4000); // frames are slow: the next tick is long after the request was made
+    // Frames are slow: City's dissolve callback runs long after the request was made, before the next tick.
+    expect(s.permits('r16')).toBe(true);
+    s.tick(4000);
     s.tick(8000);
     expect(unmounted.sort()).toEqual(['r16', 'summerhill-north']); // once each: the dissolve is not restarted every leaveMs
-    expect(s.permits('r16')).toBe(true);
     s.mayBuildEast(null, here, 4100);
     expect(s.permits('r16')).toBe(false); // the request is gone: the unmount is called off
   });

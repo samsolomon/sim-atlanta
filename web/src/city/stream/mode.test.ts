@@ -10,9 +10,10 @@ it('road-lint --east runs with streaming and the east rows on, and no hold', asy
   const { eastRowsOn } = await import('./mode');
   const { readFileSync } = await import('node:fs');
   const script = readFileSync(new URL('../../../../scripts/road-lint.mjs', import.meta.url), 'utf8');
-  // The navigation the script makes, with its east option on.
-  const template = /url: `\$\{base\}\/\?([^`]*)`/.exec(script)?.[1] ?? '';
-  const query = template.replace(/\$\{[^}]*Object\.keys\(EAST\)[^}]*\}/, '&east=1').replace(/\$\{arg\('extra', ''\)\}/, '').replace(/\$\{q\}/, 'low');
-  const q = new URLSearchParams(query);
-  expect([streamMode(q), eastRowsOn(q), q.get('streamhold')]).toEqual(['on', true, null]);
+  // The navigation the script makes, evaluated with its east option on and off.
+  const template = /url: (`\$\{base\}\/\?[^`]*`)/.exec(script)?.[1] ?? '';
+  const url = (east: boolean) => new Function('base', 'q', 'EAST', 'arg', `return ${template}`)('http://x', 'low', east ? { 'east-s6': [0, 0] } : {}, (_: string, d: string) => d) as string;
+  const on = new URL(url(true)).searchParams, off = new URL(url(false)).searchParams;
+  expect([streamMode(on), eastRowsOn(on), on.get('streamhold')]).toEqual(['on', true, null]);
+  expect(eastRowsOn(off)).toBe(false);
 });
