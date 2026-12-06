@@ -16,6 +16,14 @@ figure. All behind `?east=1`; east-s6 owns the row data. Packing is done: #842 m
   Web rebuild only. For D: the walk must gate the peak at 340 heap with R16 in the route (east-s6,
   the high-water tour's R16 leg reads 342).
 
+- **B (`samsolomon/east-white-camera`):** the orbit target may stand on an east row's white
+  (`SquareMosaic.whiteStands`, filled when the east white file arrives) at the white file's ground
+  (`placeholder.groundAt`, over the rendered triangles). Behind `?east=1`; web rebuild only. A
+  mounted row resamples the target height; a glide onto white follows the ground. Next, per the
+  coordinator: a small PR releasing the full-board hold on R16 when an east row is wanted (and
+  keeping R16 from reloading while the row is resident), then C and D, with a Show-full-board-then-
+  walk-east case in D. A (#847) merged as `472f11c5`.
+
 ## 2026-12-05: packing today's geometry
 
 - **East strip plan merged:** #835 (`a8cc95ae`). Sam accepted all five recommendations. Order given:
