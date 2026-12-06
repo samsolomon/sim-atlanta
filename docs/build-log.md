@@ -5296,3 +5296,17 @@ resident reads about 342 MB of heap against a 340 ceiling. So an east row now en
 moment one is wanted, R16 is no longer needed, goes back to white with the other boards, and stays
 out while the row is resident, whether Show full board is pressed again or the camera looks north.
 Walking into R16 itself, or following a vehicle there, still loads it. Behind `?east=1`.
+
+### 2026-12-06 · The east strip's other ten rows
+
+Ten more rows now have data behind `?east=1`: S1–S5 and S7–S11, 13.6 km² in all, built through the
+same `square_board.py` path as S6. The OSM downloads took about 30 s a row and Overture 18 s;
+nothing in the strip had a missing DEM tile. A row is 70–160 KB gzipped for a visitor, and the
+white file for all eleven is 207 KB. One bug surfaced from S7, which sits wholly inside one USGS
+tile: the north-tile fill read an empty selection and crashed, so it now runs only when the first
+tile left holes. The surprise was in the web code, not the data: king and auburn were built with
+every join the section table listed, so adding S9 and S10 would have grown a wall on both with the
+flag off. They now ask the mosaic, which drops a parent's east join unless the flag is on.
+
+![S9 near Inman Park, High](log/east-rows/s9-high-14.jpg)
+

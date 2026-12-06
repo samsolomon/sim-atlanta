@@ -351,6 +351,44 @@ the flag before 1a, but none opens on phones.
 Landmarks (Ponce City Market first) follow the AGENTS.md photo, dimension and night rules, as
 their own PRs, and add no programs.
 
+## 5. The other ten rows' data (2026-12-06)
+
+S1–S5 and S7–S11 are staged like S6 (`square_board.py --section east-rows`): ground baked from the
+USGS 1 m tiles, OSM archived in `source-east/`, Overture heights frozen in `overture/`, crowns in
+`expanded-canopy/`. Ids are `east-s<N>`; parents are the "Meets" column above, and S10 stands on
+`king` (it also meets the south corner and south band). Nothing a visitor sees changes without
+`?east=1`: the new files are fetched only by rows that load under the flag, and `SquareMosaic.joins`
+drops a parent's join to an east row unless the mosaic has east on.
+
+| Row | Buildings | Roads | Crowns | context gz | ground gz | crowns gz | OSM archive | Overture |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| S1 | 474 | 607 | 2,194 | 55 KB | 52 KB | 13 KB | 214 KB | 4 KB |
+| S2 | 813 | 306 | 2,988 | 70 KB | 58 KB | 18 KB | 209 KB | 6 KB |
+| S3 | 897 | 428 | 2,654 | 69 KB | 59 KB | 16 KB | 240 KB | 8 KB |
+| S4 | 1,167 | 407 | 2,768 | 82 KB | 59 KB | 17 KB | 276 KB | 10 KB |
+| S5 | 1,172 | 836 | 2,176 | 96 KB | 52 KB | 13 KB | 322 KB | 10 KB |
+| S6 | 890 | 1,087 | 1,775 | 88 KB | 53 KB | 11 KB | 337 KB | 8 KB |
+| S7 | 269 | 452 | 983 | 37 KB | 28 KB | 6 KB | 161 KB | 3 KB |
+| S8 | 794 | 687 | 1,930 | 71 KB | 48 KB | 12 KB | 269 KB | 7 KB |
+| S9 | 981 | 885 | 1,176 | 77 KB | 43 KB | 7 KB | 298 KB | 8 KB |
+| S10 | 1,210 | 1,061 | 1,530 | 91 KB | 48 KB | 10 KB | 318 KB | 8 KB |
+| S11 | 382 | 372 | 869 | 33 KB | 24 KB | 6 KB | 157 KB | 4 KB |
+
+The archive is the pipeline's input and never ships. A row costs a visitor its context, ground and
+crowns (70–160 KB gz a row). The white file for all eleven rows is 207,164 bytes gz
+(S6 alone was 22,449). Every row's DEM has 0 NoData nodes, and every seam passes `verifySeam`
+against its parent. S1 and S11 load only with R16 or Summerhill north resident, which City does
+not offer under `?east=1` alone yet.
+
+Landmarks seen in the OSM names, for later: S1 Morningside Nature Preserve; S2 Wildwood Park, Rock
+Spring Presbyterian; S3 Piedmont Park, the Atlanta Botanical Garden, Haygood Memorial Methodist;
+S4 Piedmont Park, Orme Park,; S5 Piedmont Park, Midtown High
+School, Park Tavern, Midtown Promenade; S7 Carter Presidential Library, Freedom Park, Historic
+Fourth Ward Park; S8 Springvale Park, Inman Park–Moreland; S9 MLK Birth Home, Freedom Hall, the
+fire station, the MARTA East Line; S10 Trees Atlanta Kendeda Center, Cabbagetown, the Abernathy
+Freeway; S11 Grant Park. Odd: S9 and S10 show the CSX/MARTA corridor as bare grass with road ink
+across it, and S8 has one bridge run ending at x 1800 (Freedom Parkway).
+
 ## Risks
 
 - **A row is heavier than 25 MB of heap.** Rows split at x 2650, or phones keep the east white

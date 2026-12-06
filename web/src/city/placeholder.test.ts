@@ -359,7 +359,8 @@ describe('staged east placeholder', async () => {
     expect(areas.map(a => a.area.id)).toEqual([...eastRows]);
     for (const a of areas) {
       expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
-      expect(a.area.buildings).toBeGreaterThan(500);
+      // S7 (400 m deep) has 269 buildings in its pack, the smallest row.
+      expect(a.area.buildings).toBeGreaterThan(200);
       for (let i = 0; i < a.xz.length; i += 2) {
         const x = a.area.ox + a.xz[i] / 10, z = a.area.oz + a.xz[i + 1] / 10;
         expect(x).toBeGreaterThan(a.area.bounds.minX - 60);
