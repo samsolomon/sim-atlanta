@@ -313,6 +313,15 @@ describe('the Gulch deck as a built slab', () => {
     // A way crossing the edge's line beyond its end leaves the last stretch standing.
     const beyond = { ...across, pts: [at(len + 1, 20), at(len + 1, -20)] };
     expect(tops([beyond]).some(s => s > len - 1)).toBe(true);
+    // The parapet has a top, 0.28 m deep, facing up, and its faces face out, in and up.
+    const g = slabEdges(() => -10, []), pos = g.getAttribute('position').array;
+    let caps = 0;
+    for (let i = 0; i < pos.length; i += 9) {
+      const e = [0, 1, 2].map(k => [pos[i + 3 * k], pos[i + 3 * k + 1], pos[i + 3 * k + 2]]);
+      const up = (e[1][2] - e[0][2]) * (e[2][0] - e[0][0]) - (e[1][0] - e[0][0]) * (e[2][2] - e[0][2]);
+      if (up > 0 && e.every(q => Math.abs(q[1] - (-1.6 + 0.9)) < 0.05)) caps++;
+    }
+    expect(caps).toBeGreaterThan(10);
     // No parapet where there is no drop.
     const flat = slabEdges(() => -1.6, []).getAttribute('position').array;
     expect(Math.max(...Array.from({ length: flat.length / 3 }, (_, i) => flat[3 * i + 1]))).toBeLessThanOrEqual(-1.6 + 1e-4);

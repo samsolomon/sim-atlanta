@@ -316,7 +316,7 @@ const PORTAL_M = 12, PORTAL_CLEAR_M = 2.5;
 /** How far outside the slab's box a track or street segment can still matter to its edges. */
 const SEGMENT_REACH_M = 8;
 /** An edge with at least this drop has a parapet, open where a way passes through it. */
-const PARAPET_DROP_M = 1, PARAPET_M = 0.9;
+const PARAPET_DROP_M = 1, PARAPET_M = 0.9, PARAPET_THICK_M = 0.28;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 /** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
 const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: PIER_M, face: FACE, post: PIER };
@@ -344,13 +344,26 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
     const ox = way.a[0] - a[0], oz = way.a[1] - a[1], t = (ox * wz - oz * wx) / d, u = (ox * ez - oz * ex) / d;
     if (t < 0 || t > 1 || u < 0 || u > 1) return [];
     // Across the way's width, measured along the edge: longer the more obliquely it crosses.
-    const len = Math.hypot(ex, ez), square = Math.abs(d) / (len * Math.hypot(wx, wz)), half = way.width / 2 / Math.max(0.5, square);
+    const len = Math.hypot(ex, ez), square = Math.abs(d) / (len * Math.hypot(wx, wz)), half = way.width / 2 / Math.max(0.15, square);
     return [[t * len - half, t * len + half]];
   });
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
     b.quad(f[0], f[1], f[2], f[3], color);
     b.quad(f[0], f[3], f[2], f[1], color);
+  };
+  /** A parapet piece along p→q standing on the edge, `PARAPET_THICK_M` thick inwards, with its top. */
+  const parapet = (p: P2, q: P2, yp: number, yq: number, nx: number, nz: number) => {
+    const t = PARAPET_THICK_M, pi: P2 = [p[0] - nx * t, p[1] - nz * t], qi: P2 = [q[0] - nx * t, q[1] - nz * t];
+    const face = (a: number[], c: number[], d: number[], e: number[], toward: number[]) => {
+      const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (n[0] * toward[0] + n[1] * toward[1] + n[2] * toward[2] >= 0) b.quad(a, c, d, e, PAL.concrete); else b.quad(a, e, d, c, PAL.concrete);
+    };
+    const at = (x: P2, y: number) => [x[0], y, x[1]];
+    face(at(p, yp), at(q, yq), at(q, yq + PARAPET_M), at(p, yp + PARAPET_M), [nx, 0, nz]);
+    face(at(pi, yp), at(qi, yq), at(qi, yq + PARAPET_M), at(pi, yp + PARAPET_M), [-nx, 0, -nz]);
+    face(at(p, yp + PARAPET_M), at(q, yq + PARAPET_M), at(qi, yq + PARAPET_M), at(pi, yp + PARAPET_M), [0, 1, 0]);
   };
   for (const level of DATA.slabs) for (const ring of level.rings) {
     const edge = level.street ? STREET_EDGE : DECK_EDGE;
@@ -374,7 +387,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
         if ((yp + yq) / 2 - below >= PARAPET_DROP_M && !gaps.some(([s, t]) => s < len * (k + 1) / n && t > len * k / n))
-          wall(p, q, yp, yp + PARAPET_M, PAL.concrete, yq + PARAPET_M, yq);
+          parapet(p, q, yp, yq, nx, nz);
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         // A side wall where the face turns into a track's mouth, or out of it.
         if (edge.floors && open !== null && track !== open) {
