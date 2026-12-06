@@ -130,9 +130,9 @@ export function createPiedmontDrivingClub(buildings: VBuilding[], site: VBuildin
     const metres = Math.hypot(a[0]-b[0],a[1]-b[1]);
     if (metres < 3) continue;
     if (ring === court && metres > 28)
-      facade(a,b,.65,5.95,1,3.3,.74,.9,glass,.26);
+      facade(a,b,.65,5.95,1,3.3,.74,.9,glass,.55);
     else
-      facade(a,b,.7,eave-.45,2,3.1,.43,.69,glass,.11);
+      facade(a,b,.7,eave-.45,2,3.1,.43,.69,glass,.45);
   }
   // A low flat cover under the pitched roofs closes the few slivers no wing piece reaches.
   const points = [...outer,...court];
@@ -230,5 +230,5 @@ export function createPiedmontDrivingClub(buildings: VBuilding[], site: VBuildin
     const foot = (groundAt(...world(u,8.75)) ?? entry)-entry;
     body.box(.38,4.92-foot,.38,u,(4.92+foot)/2,8.75,white);
   }
-  return shell.finish('#efd09f',.39);
+  return shell.finish('#efd09f', .6);
 }
