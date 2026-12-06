@@ -1605,6 +1605,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         controls.update();
         if (atl && brookwoodStudy) setView(65, 66, 165, target.x, target.z);
       }
+      // An east row mounted under the white the target stood on: settle on its ground.
+      else if (mosaic?.whiteStands.size && [...added.keys()].some(id => square!.isEastRow(id))) resampleTargetHeight();
     }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : `the ${direction} section`}.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
@@ -1865,6 +1867,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
+  /** Settle the target on the ground it stands on now (an east row just mounted under the white it stood on). */
+  const resampleTargetHeight = () => {
+    if (drive) return;
+    const t = controls.target, dy = targetY(t.x, t.z) - t.y;
+    if (Math.abs(dy) < 0.01) return;
+    t.y += dy;
+    camera.position.y += dy;
+  };
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
@@ -2652,6 +2662,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Watching a vehicle counts as using the camera, even while it stands still.
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
     if (glideTo) {
+      // A glide onto east white follows the ground it lands on: the row may mount under it.
+      if (mosaic?.whiteStands.size) glideTo.y = targetY(glideTo.x, glideTo.z);
       const step = glideTo.clone().sub(controls.target).multiplyScalar(reduceMotion ? 1 : frameFraction(GLIDE_PER_60HZ_FRAME, frameMs));
       controls.target.add(step);
       camera.position.add(step);

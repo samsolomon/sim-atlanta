@@ -399,7 +399,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     group,
     material,
     /**
-     * The white's ground height (scene y, metres) at (x, z), bilinear over its ground grid, or null
+     * The white's ground height (scene y, metres) at (x, z), over its ground triangles, or null
      * outside every area it covers. The camera stands on this over a row that isn't loaded yet.
      */
     groundAt(x: number, z: number) {
@@ -412,7 +412,9 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
         const za = Math.min(b.minZ + r0 * step, b.maxZ), zb = Math.min(b.minZ + (r0 + 1) * step, b.maxZ);
         const fc = xb > xa ? (x - xa) / (xb - xa) : 0, fr = zb > za ? (z - za) / (zb - za) : 0;
         const h = (cc: number, rr: number) => d.ground[rr * cols + cc];
-        return ((h(c0, r0) * (1 - fc) + h(c0 + 1, r0) * fc) * (1 - fr) + (h(c0, r0 + 1) * (1 - fc) + h(c0 + 1, r0 + 1) * fc) * fr) / 10;
+        // The rendered cell is two triangles split p00 to p11 (buildArea), so read the plane under the point, not a bilinear blend.
+        const h00 = h(c0, r0), h10 = h(c0 + 1, r0), h01 = h(c0, r0 + 1), h11 = h(c0 + 1, r0 + 1);
+        return (fr >= fc ? h00 + fc * (h11 - h01) + fr * (h01 - h00) : h00 + fc * (h10 - h00) + fr * (h11 - h10)) / 10;
       }
       return null;
     },
