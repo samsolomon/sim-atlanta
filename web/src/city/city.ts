@@ -147,6 +147,10 @@ import { createHubPeachtreeCenter } from './hub-peachtree-center';
 import { createPeachtree191 } from './peachtree-191';
 import { createHyattRegency } from './hyatt-regency';
 import { createAltitudeApartments } from './altitude-apartments';
+import { createAmericanHotel } from './american-hotel';
+import { createThirtyAllen } from './thirty-allen';
+import { createWdGrantBuilding } from './wd-grant-building';
+import { createEllisHotel } from './ellis-hotel';
 import { createHiltonAtlanta } from './hilton-atlanta';
 import { createMarriottMarquis } from './marriott-marquis';
 import { createMarquisOne, createMarquisTwo } from './marquis-offices';
@@ -621,6 +625,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let hyatt: ReturnType<typeof createHyattRegency> = null;
   let parking260: ReturnType<typeof create260PeachtreeParking> = null;
   let altitude: ReturnType<typeof createAltitudeApartments> = null;
+  let americanHotel: ReturnType<typeof createAmericanHotel> = null;
+  let thirtyAllen: ReturnType<typeof createThirtyAllen> = null;
+  let wdGrant: ReturnType<typeof createWdGrantBuilding> = null;
+  let ellisHotel: ReturnType<typeof createEllisHotel> = null;
   let hilton: ReturnType<typeof createHiltonAtlanta> = null;
   let marquis: ReturnType<typeof createMarriottMarquis> = null;
   let marquisOne: ReturnType<typeof createMarquisOne> = null;
@@ -727,9 +735,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterFiftyFiveParkPlace = fiftyFiveParkPlace?.buildings ?? afterParkPlaceTower;
         fultonBank = createFultonBank(afterFiftyFiveParkPlace, ground);
         const afterFultonBank = fultonBank?.buildings ?? afterFiftyFiveParkPlace;
-        davisons = createDavisons(afterFultonBank, ground);
-        ritzCarlton = createRitzCarlton(davisons?.buildings ?? afterFultonBank, ground);
-        const afterRitzCarlton = ritzCarlton?.buildings ?? davisons?.buildings ?? afterFultonBank;
+        americanHotel = createAmericanHotel(afterFultonBank, ground);
+        const afterAmericanHotel = americanHotel?.buildings ?? afterFultonBank;
+        thirtyAllen = createThirtyAllen(afterAmericanHotel, ground);
+        const afterThirtyAllen = thirtyAllen?.buildings ?? afterAmericanHotel;
+        wdGrant = createWdGrantBuilding(afterThirtyAllen, ground, quality);
+        const afterWdGrant = wdGrant?.buildings ?? afterThirtyAllen;
+        ellisHotel = createEllisHotel(afterWdGrant, ground, quality);
+        const afterEllis = ellisHotel?.buildings ?? afterWdGrant;
+        davisons = createDavisons(afterEllis, ground);
+        ritzCarlton = createRitzCarlton(davisons?.buildings ?? afterEllis, ground);
+        const afterRitzCarlton = ritzCarlton?.buildings ?? davisons?.buildings ?? afterEllis;
         southernBell = createSouthernBell(afterRitzCarlton, ground);
         const afterSouthernBell = southernBell?.buildings ?? afterRitzCarlton;
         rhodesHaverty = createRhodesHaverty(afterSouthernBell, ground);
@@ -879,6 +895,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (jwMarriott) world.group.add(jwMarriott.group);
         if (hilton) world.group.add(hilton.group);
         if (altitude) world.group.add(altitude.group);
+        if (americanHotel) world.group.add(americanHotel.group);
+        if (thirtyAllen) world.group.add(thirtyAllen.group);
+        if (wdGrant) world.group.add(wdGrant.group);
+        if (ellisHotel) world.group.add(ellisHotel.group);
         if (twelve) world.group.add(twelve.group);
         if (truist) world.group.add(truist.group);
         if (westin) world.group.add(westin.group);
@@ -964,7 +984,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           // Each landmark with its night switch, which the batcher probes. A new landmark goes here
           // too, next to its setNight call; one missing from this list is drawn unbatched.
           const listed = ([
-            floyd, hyatt, parking260, marquis, marquisOne, marquisTwo, capitalCityClub, medicalArts, jwMarriott, hilton, altitude, twelve, truist, westin, peachtreeCenter, hub,
+            floyd, hyatt, parking260, marquis, marquisOne, marquisTwo, capitalCityClub, medicalArts, jwMarriott, hilton, altitude, americanHotel, thirtyAllen, wdGrant, ellisHotel, twelve, truist, westin, peachtreeCenter, hub,
             peachtree, library, flatiron, healey, footballHall, museumTower, courtlandGrand, oneParkTower, parkPlaceTower, tDeck, hardRock, theLandmark, landmarkDeck,
             fiftyFiveParkPlace,
             fultonBank, davisons, ritzCarlton, southernBell, rhodesHaverty, empireBuilding, commerceBuilding,
@@ -2390,6 +2410,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       jwMarriott?.setNight(night);
       hilton?.setNight(night);
       altitude?.setNight(night);
+      americanHotel?.setNight(night);
+      thirtyAllen?.setNight(night);
+      wdGrant?.setNight(night);
+      ellisHotel?.setNight(night);
       twelve?.setNight(night);
       truist?.setNight(night);
       westin?.setNight(night);
