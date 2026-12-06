@@ -24,8 +24,8 @@ The coordinator deferred these to PR 2. Show each with before and after stills.
 - [ ] Ground paint and one road step at the x 1800 seam (`joinGroundMaps` only joins north to
       south; `cam=1800,-2100,0,45,600`).
 - [ ] The Eastside Trail, and a note that Ponce City Market is generic massing.
-- [ ] Measure, with S6 mounted and its white on, Low and High, after #840: the 900 m view after a
-      visit at z −4500, and the street view near z −3300. These decide whether phones need 1a or D1.
+- [x] The 900 m view after a visit and the street view near z −3300 with S6 mounted: in
+      `docs/east-extension-plan.md` §4. Low: 178.8 / 325 and 190.5 / 332 MB.
 
 Also open: `stage-canopy.mjs`'s tree source string names NAIP, which the east crowns didn't use.
 The other ten rows' white and the resident cap are later PRs. PR 1's raw readings and pixel frames

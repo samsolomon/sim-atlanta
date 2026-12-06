@@ -318,10 +318,28 @@ after GC, MB; "off" is without the flag.
   built, so the strip's +2.3 MB is still an estimate.
 - **Build work** for S6: 69–91 ms on Low, 111–146 ms on High, unthrottled; 592 ms at 6× CPU. The
   6× `eastvisit` run had no long task in its sample (163 ms during load).
-- **Not read:** the travelled views in §3 (900 m after a visit at z −4500, and the street view
-  near z −3300). These are all fresh loads, so they don't settle the Low question for 1a.
+- **The travelled views** weren't read for PR 1. They were read afterwards, below.
 - **Trees:** the same canopy bake as row 1 (`expanded_canopy.py --east-row`) with the western
   row's crowns along the seam: 1,775 crowns, 732 on Low. Crown centres and sizes are inferred.
+
+**The travelled views** (2026-12-05, main `cc76242b`, which has the track and deck packing; A16 viewport on
+Low, 1440×900 at 2× on High; one session each; geometry / heap after GC, MB). Only S6's white
+exists, so the other rows' white (about +2 MB geometry, estimated) is not in these.
+
+| View | Low without | Low with S6 | High without | High with S6 |
+|---|---:|---:|---:|---:|
+| 900 m at z −4500 after a row 1 visit | 173.1 / 315 | 178.8 / 325 | 259.8 / 397 | 271.1 / 412 |
+| Street view at z −3300 (high-water tour) | 182.0 / 320 | 190.5 / 332 | 263.0 / 402 | 276.6 / 419 |
+
+- **How:** the `row1visit` route with `stream=eager`, and release 30's tour script up to its
+  z −3300 stop. With S6, the session visits it first, and it is still mounted at the reading.
+- **Low unloads S6 by itself** during the tour. The street figure with S6 comes from visiting it
+  again and returning to the same camera (two runs, both 190.5 / 332). High kept it mounted.
+- **Against §3's estimates** (199 / 355 and 208 / 361): on Low the 900 m view fits, and the
+  street view is 0.5 MB over the 190 geometry target with 8 MB of heap to spare. With the full
+  white strip it would be about 2.5 MB over (estimated). 1a alone was read as freeing 7.5 MB at a
+  street view, before the packing, so these don't call for D1.
+- The R16 leg of the same tour reads 195.4 / 359 on Low with or without the flag.
 
 Then, in order: the white strip with the cap; 1a; wave A opens; wave B. Waves can be built behind
 the flag before 1a, but none opens on phones.
