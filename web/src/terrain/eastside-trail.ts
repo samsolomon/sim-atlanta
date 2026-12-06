@@ -1,5 +1,5 @@
-import { Line, pointInRing, type Builder, type P2 } from '../vignette/geom';
-import type { TerrainCity, TransportRun } from './transport-data';
+import { Line, pointInRing, segDist, type Builder, type P2 } from '../vignette/geom';
+import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 
 /**
  * The Eastside Trail through Old Fourth Ward, on the S6 and S7 rows only (they load under ?east=1).
@@ -16,7 +16,8 @@ export const TRAIL_SHOULDER = .7;
 export const SHOULDER = '#c9bd9f';
 /** Lamps stand this far west of the centreline, between the shoulder and the rail strip. */
 export const LAMP_OFFSET = 3.7;
-/** Reported spacing is about 90 ft; stationed on z so the two rows agree at their seam. */
+/** Reported spacing is about 90 ft. Stationed on z, half a step off the rows' round-numbered seams: each
+ *  row bakes only its own light map, so a pool must not cross one. */
 const LAMP_STEP_Z = 25;
 const LAMP_HEIGHT = 4.6;
 
@@ -49,6 +50,10 @@ export const TRAIL_BRIDGES: TrailBridge[] = [
   { id: 'ralph-mcgill', from: [2836.47, -1520.79], run: [10, 10], y: [-33.8, -32.7], style: 'steel' },
 ];
 
+/** The mapped ramp off the Ponce bridge's north-west corner, held at the trail's grade at both ends so it
+ *  still meets the deck. It was built after the DEM was flown (2018), so its real slope isn't in the data. */
+export const PONCE_RAMP = { from: [2489.35, -2182.1] as P2, y: [-41.75, -41.7] as const };
+
 const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05;
 export const bridgeOf = (road: { pts: P2[] }) => TRAIL_BRIDGES.find(b => same(road.pts[0], b.from));
 
@@ -80,6 +85,10 @@ export function eastTrailDecks(city: TerrainCity, sceneZero: number): TerrainCit
   const data = city.terrainTransport;
   if (!data || !eastTrailCity(city)) return city;
   const roads = data.roads.map((r): TransportRun => {
+    if (r.kind === 'bridge' && r.cls === 'cycleway' && same(r.pts[0], PONCE_RAMP.from)) {
+      const line = new Line(r.pts), [y0, y1] = PONCE_RAMP.y;
+      return { ...r, deckNavd88M: line.cum.map(s => sceneZero + y0 + (y1 - y0) * s / line.length) };
+    }
     const bridge = r.kind === 'bridge' && eastTrail(city, r) ? bridgeOf(r) : undefined;
     if (!bridge) return r;
     const deck = trailDeck(city, r, bridge);
@@ -201,13 +210,15 @@ export function eastTrailLamps(city: TerrainCity): { at: P2; toward: P2 }[] {
     const z = trailDeck(city, r, bridge).pts.map(p => p[1]);
     return [[Math.min(...z) - 3, Math.max(...z) + 3]];
   });
+  const others = roads.filter(r => !r.bridge && !r.tunnel && !eastTrail(city, r));
+  const onPaving = ([x, z]: P2) => others.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < roadWidth(r) / 2 + .2));
   const found: { at: P2; toward: P2 }[] = [];
   for (const r of roads) {
     if (r.bridge || r.tunnel || !eastTrail(city, r)) continue;
     for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], c = r.pts[i];
       const lo = Math.min(a[1], c[1]), hi = Math.max(a[1], c[1]);
-      for (let z = Math.ceil(lo / LAMP_STEP_Z) * LAMP_STEP_Z; z < hi; z += LAMP_STEP_Z) {
+      for (let z = Math.ceil(lo / LAMP_STEP_Z - .5) * LAMP_STEP_Z + LAMP_STEP_Z / 2; z < hi; z += LAMP_STEP_Z) {
         if (z < b.minZ || z >= b.maxZ || bridgeZ.some(([z0, z1]) => z > z0 && z < z1)) continue;
         const f = (z - a[1]) / (c[1] - a[1]), x = a[0] + (c[0] - a[0]) * f;
         const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -217,6 +228,8 @@ export function eastTrailLamps(city: TerrainCity): { at: P2; toward: P2 }[] {
         const at: P2 = [x + nx * LAMP_OFFSET, z + nz * LAMP_OFFSET];
         if (found.some(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) < 14)) continue;
         if (city.buildings.some(bd => pointInRing(at[0], at[1], bd.rings[0] as P2[]))) continue;
+        // Nor on another way's paving: a street, or a path joining the trail.
+        if (onPaving(at)) continue;
         found.push({ at, toward: [-nx, -nz] });
       }
     }

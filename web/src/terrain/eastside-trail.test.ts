@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Builder, segDist, type P2 } from '../vignette/geom';
-import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const name = 'Atlanta Beltline Eastside Trail';
@@ -58,6 +58,14 @@ describe('the Eastside Trail', () => {
     expect(deck.span[1] - deck.span[0]).toBeCloseTo(Math.hypot(6.73, 32.15), 1);
   });
 
+  it('holds the Ponce ramp at the deck it leaves', () => {
+    const c = city('east-s6');
+    c.terrainTransport!.roads.push({ cls: 'cycleway', kind: 'bridge', pts: [PONCE_RAMP.from, [2486.2, -2181.55]] });
+    const ramp = eastTrailDecks(c, 323.8).terrainTransport!.roads[1];
+    expect(ramp.pts).toEqual([PONCE_RAMP.from, [2486.2, -2181.55]]);
+    expect(Math.abs(ramp.deckNavd88M![0] - 323.8 - TRAIL_BRIDGES[0].y[0])).toBeLessThan(.2);
+  });
+
   it('keeps every vertex out of the rail strip, 4.5 m and more west of the centreline', () => {
     const mesh = new Builder();
     drawEastTrail(city('east-s6'), (x, z) => (Math.abs(z + 2164) < 20 ? -48 : -42), mesh);
@@ -72,6 +80,19 @@ describe('the Eastside Trail', () => {
       expect(west(x, z)).toBeGreaterThan(TRAIL_WIDTH / 2);
       expect(west(x, z)).toBeLessThan(4.5);
       expect(z > -2192 && z < -2136).toBe(false);
+    }
+  });
+
+  it('leaves no lamp on a path or street that joins the trail', () => {
+    const plain = eastTrailLamps(city('east-s6'));
+    const crossed = city('east-s6'), [x, z] = plain[3].at;
+    (crossed.roads as { cls: string; pts: P2[] }[]).push({ cls: 'footway', pts: [[x - 10, z], [x + 10, z]] });
+    expect(eastTrailLamps(crossed).map(l => l.at)).toEqual(plain.map(l => l.at).filter((_, i) => i !== 3));
+  });
+
+  it('keeps every light pool clear of the row seams', () => {
+    for (const { at } of eastTrailLights(city('east-s6'))!.pools) {
+      for (const seam of [-2500, -1700]) expect(Math.abs(at[1] - seam)).toBeGreaterThan(9);
     }
   });
 

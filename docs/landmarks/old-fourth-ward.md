@@ -222,8 +222,8 @@ the estimates above where they differ.
 - **Paving:** 5.5 m of pale concrete with control joints and 0.7 m soft shoulders, painted into the
   ground map. Only the ways named Eastside Trail; access lines and other cycleways keep their width.
 - **Bridges:** drawn by the road kit at 5.5 m, with a profile at the old rail grade (USGS 1 m DEM on
-  the trail beyond each end, seated to the drawn ground). The mapped bridge ways stop 7 to 14 m short
-  of that grade, so each deck runs on over a solid abutment. Clearance over the street comes out at
+  the trail beyond each end, seated to the drawn ground). The bare-earth ground reaches that grade only
+  7 to 14 m past each mapped bridge end, so each deck runs on to meet it over a solid abutment. Clearance over the street comes out at
   about 6 m (Ponce, North Avenue) and 7 m (Ralph McGill). North Avenue really has two trail decks.
 - **Structure, estimated from photographs:** Ponce and Ralph McGill are deep dark steel girders with a
   painted face; North Avenue has a pale concrete fascia and a median pier, with painted abutments
@@ -237,13 +237,18 @@ the estimates above where they differ.
   [02](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_02.jpg),
   both in the Krog area, south of this span). Height 4.6 m is estimated.
 - **Night:** a warm pool under each lamp in a night light map for the two rows, which also brings the
-  usual shopfront spill. The lamp heads don't glow: the structures material has no night path.
+  usual shopfront spill. The lamp heads don't glow: the structures mesh's material (a plain
+  Lambert) has no night term, and the building batch's glow runs are capped and being changed.
   **Gap:** I found no night photograph of the trail's lighting, so its colour and brightness are the
   City's usual lamp pool.
 - **Other sources:** bridge faces from Google Street View on Ponce, North Avenue and Ralph McGill, and
   deck widths and the parallel North Avenue decks from Google aerial imagery (viewed, not copied).
+- **Ponce ramp:** the mapped ramp off the north-west corner (opened 2025) is held level at the trail's
+  grade so it still meets the deck. The DEM was flown in 2018, so the ramp's real slope isn't in the data.
+  It lies west of the trail, inside the rail strip, as it did before this change: it is a real structure the
+  rail mod would have to deal with.
 - **Not drawn:** the disused rail decks beside the North Avenue and Ralph McGill bridges (they sit in the
-  rail strip), the Ponce ramp and stair, and people and bikes.
+  rail strip), the stair at Ponce, and people and bikes.
 
 **Correction (2026-12-06).** Earlier versions of this plan called the third bridge Freedom Parkway.
 The S7 pack shows that trail bridge (2836, −1521 to 2856, −1497) crosses Ralph McGill Boulevard.

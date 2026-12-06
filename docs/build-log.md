@@ -5412,8 +5412,8 @@ crown went back.
 ### 2026-12-06 · The Eastside Trail's bridges had been sagging
 
 The trail's bridges in Old Fourth Ward drew as 4 m ribbons that dipped and humped over their streets.
-OpenStreetMap's bridge ways stop 7 to 14 m short of where the old railway embankment reaches its grade,
-so the deck's ends were being set 3 to 4 m down the slope. The USGS 1 m DEM gives the grade itself, about
+The deck ends took their height from the ground at OpenStreetMap's bridge ends, which in the bare-earth
+model is 3 to 4 m down the embankment; it reaches the old rail grade 7 to 14 m further on. The USGS 1 m DEM gives the grade itself, about
 6 m over Ponce de Leon and North Avenue and 7 m over Ralph McGill. Running each deck on to meet it,
 at 5.5 m wide with abutments and girders under it, made them read as the railway bridges they are. A
 second surprise: the plan called the third one Freedom Parkway, and the data says it crosses Ralph
