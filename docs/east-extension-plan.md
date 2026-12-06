@@ -382,7 +382,7 @@ not offer under `?east=1` alone yet.
 
 Landmarks seen in the OSM names, for later: S1 Morningside Nature Preserve; S2 Wildwood Park, Rock
 Spring Presbyterian; S3 Piedmont Park, the Atlanta Botanical Garden, Haygood Memorial Methodist;
-S4 Piedmont Park, Orme Park,; S5 Piedmont Park, Midtown High
+S4 Piedmont Park, Orme Park; S5 Piedmont Park, Midtown High
 School, Park Tavern, Midtown Promenade; S7 Carter Presidential Library, Freedom Park, Historic
 Fourth Ward Park; S8 Springvale Park, Inman Park–Moreland; S9 MLK Birth Home, Freedom Hall, the
 fire station, the MARTA East Line; S10 Trees Atlanta Kendeda Center, Cabbagetown, the Abernathy
