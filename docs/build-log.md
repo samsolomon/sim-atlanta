@@ -5395,6 +5395,20 @@ At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The
 
 ![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
 
+
+### 2026-12-06 · The cascade was in the map after all
+
+The park's stone cascade stayed out of two PRs because no photo said where it stands. OpenStreetMap
+did, sideways: an intermittent `waterway=drain` from the south plaza that ends in a little coil, which
+the aerial shows is a paved spiral, and from there the 1 m DEM falls 7.9 m in 12 m to the water. That
+was enough for three falls between granite slabs, about the size of the written accounts. The same
+archive had the fountain node, 2 m from where I had put the jet by eye. A trap on the way: I removed
+one canopy crown beside the falls, and half the park's trees changed kind and colour. City draws each
+tree's look from one seeded stream in list order, so deleting a crown re-rolls every tree after it. The
+crown went back.
+
+![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
+
 ### 2026-12-06 · Follow stays on the lead car through tunnels
 
 Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
