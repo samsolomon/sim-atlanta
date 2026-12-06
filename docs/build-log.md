@@ -5348,6 +5348,12 @@ Two finished clubhouses had sat in an archive bundle since November 26 on a base
 
 ![Ansley entrance, before and after](log/ui/ansley-clubhouse/high-entrance-day.jpg)
 
+### 2026-12-06 · A roof made of twelve overlapping hips
+
+The Piedmont Driving Club's mapped footprint is a ring around a courtyard, so a single hip roof can't cover it. The study covered it with twelve convex wing pieces, each with an exact hip on one shared 4.9 m ridge rise, overlapping through the junctions so the highest surface forms the valleys. At 0.5 m resolution about 20 m² stays uncovered outside the rotunda and 44 m² overhangs, at two notches. Porting it to the current board was one dispatch line; the cost showed up in the counters instead. The club is a painted shell, so it draws alone: 439 → 440 draws on the full board by day and 490 → 491 at night, 92 → 94 at its own camera, and no new program. The first port also read dark at 23:30, the same failure as Ansley's. The only night photograph shows lanterns and recessed downlights on the park terrace, so the terrace lamps are drawn from it and the rest of the lit windows are illustrative.
+
+![Piedmont Driving Club courtyard, before and after](log/ui/piedmont-driving-club/high-court-day.jpg)
+
 ## 2026-12-04: a parapet for the Gulch slab, third rule
 
 Once the lint could see the slab, it said what the stills had not made me notice: its edges
@@ -5382,3 +5388,9 @@ and fade out beside the stage and the mapped walls. Triangles for the whole park
 two thousand more than step 1.
 
 ![Step 2, High at 2 PM](log/old-fourth-ward-park/step2-close-high-day.jpg)
+
+### 2026-12-06 · Trees that hovered over their own trunks
+
+At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.
+
+![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
