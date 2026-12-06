@@ -52,3 +52,12 @@ are in `~/Archive/sim-atlanta-east-s6-evidence-2026-12-05` on the Studio.
 - A `web/src/terrain` edit: deploy needs `pnpm data:bake` and a rebuild.
 - Left for later steps: night is illustrative (no facade night photo exists); shaped end parapets,
   sashes, BeltLine bridge gap, courtyard; the parking ramp height is an estimate.
+
+### State after step 1 (2026-12-06)
+
+- #844 (plan) and #845 (day model, merged as `336ef1574`, head `05a2a0e28`) are on main. Checks: `pnpm data:bake`, `pnpm test:release`, `pnpm build`, CI green. Deploy needs `pnpm data:bake` and a rebuild (`web/src/terrain` edit).
+- Stopped here at the coordinator's word. Not done: night beyond the illustrative pass, shaped end parapets,
+  sashes, BeltLine bridge gap, courtyard, rooftop (Skyline Park), the ramp height check.
+- For a later pass: at eye level the copper pyramid barely shows above the cornice; if street photographs
+  show more of the cap, raise the pyramid pitch (`apex` in `ponce-city-market.ts`).
+- Still owed from the east row: the white-strip measurement for the other ten rows (estimate only).
