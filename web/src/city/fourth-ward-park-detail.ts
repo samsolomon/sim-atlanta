@@ -1,6 +1,6 @@
 import features from '../../../pipeline/prototypes/fourth-ward-park/features.json';
 import { hashStr, rng, type Builder, type P2 } from '../vignette/geom';
-import { rimFade, rimRing, rimOffset, TIERS } from './fourth-ward-park-tiers';
+import { rimFade, rimFadeNodes, rimRing, rimOffset, TIERS } from './fourth-ward-park-tiers';
 import type { TerrainCity } from '../terrain/transport-data';
 
 /**
@@ -91,13 +91,16 @@ export function drawFourthWardParkDetail(b: Bounds, h: Ground, mesh: Builder) {
     }
   }
 
+  const overlook = overlookLine();
   // ---- railings on the tiers: at the water's edge (the first wall's top) and along the top tier's outer edge ----
   const nodes = rimRing.length;
   for (const [d, k] of [[TIERS.first + .2, 1], [TIERS.first + TIERS.width * TIERS.count - .3, TIERS.count]] as const) {
     const off = rimOffset(d);
     for (let i = 0; i < nodes; i++) {
-      const j = (i + 1) % nodes, fi = rimFade(rimRing[i][0], rimRing[i][1]), fj = rimFade(rimRing[j][0], rimRing[j][1]);
-      if (fi < .5 || fj < .5 || !inside(b, (off[i][0] + off[j][0]) / 2, (off[i][1] + off[j][1]) / 2)) continue;
+      const j = (i + 1) % nodes, fi = rimFadeNodes[i], fj = rimFadeNodes[j];
+      const mx = (off[i][0] + off[j][0]) / 2, mz = (off[i][1] + off[j][1]) / 2;
+      // The overlook's entrance stays open: no rail within 2.6 m of the deck's first metres.
+      if (fi < .5 || fj < .5 || !inside(b, mx, mz) || overlook.slice(0, 3).some(o => Math.hypot(mx - o[0], mz - o[1]) < 2.6)) continue;
       const yi = W + TIERS.rise * k * fi + .02, yj = W + TIERS.rise * k * fj + .02;
       rails(mesh, [off[i], off[j]], q => (q === 0 ? yi : yj));
     }

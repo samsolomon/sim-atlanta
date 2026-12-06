@@ -57,12 +57,29 @@ export function rimFade(x: number, z: number): number {
 
 /** The nodes the tiers and their railings stand on, resampled every 2.5 m. */
 export const rimRing = resampleRing(features.basin.ring as P2[]);
+const nodeCount = rimRing.length;
+/**
+ * The fade at each node. Where the outermost offset folds back on itself (a concave corner of the shore,
+ * where two non-adjacent edges cross), the tiers are dropped for that node and its neighbours.
+ */
+export const rimFadeNodes: number[] = (() => {
+  const fade = rimRing.map(p => rimFade(p[0], p[1]));
+  for (let k = 1; k <= TIERS.count; k++) {
+  const outer = offsetRing(rimRing, TIERS.first + TIERS.width * k);
+  for (let i = 0; i < nodeCount; i++) {
+    const j = (i + 1) % nodeCount;
+    const dot = (outer[j][0] - outer[i][0]) * (rimRing[j][0] - rimRing[i][0]) + (outer[j][1] - outer[i][1]) * (rimRing[j][1] - rimRing[i][1]);
+    if (dot <= 0) for (const m of [(i + nodeCount - 1) % nodeCount, i, j, (j + 1) % nodeCount]) fade[m] = Math.min(fade[m], 0);
+  }
+  }
+  return fade;
+})();
 /** The rim ring pushed `d` m outward, node for node with `rimRing`. */
 export const rimOffset = (d: number) => offsetRing(rimRing, d);
 
 export function drawTiers(b: Bounds, h: Ground, mesh: Builder) {
   const W = features.basin.waterY, { count, rise, width, first } = TIERS;
-  const fade = rimRing.map(p => rimFade(p[0], p[1]));
+  const fade = rimFadeNodes;
   const starts = Array.from({ length: count }, (_, k) => offsetRing(rimRing, first + width * k));
   const ends = starts.map((_, k) => offsetRing(rimRing, first + width * (k + 1)));
   const n = rimRing.length;
@@ -82,7 +99,8 @@ export function drawTiers(b: Bounds, h: Ground, mesh: Builder) {
       mesh.quad([cA[0], topA + .01, cA[1]], [cB[0], topB + .01, cB[1]], [Bo[0], topB + .01, Bo[1]], [Ao[0], topA + .01, Ao[1]], k === 1 ? PROMENADE : LAWN);
       if (k === count) {
         // The outer face goes down to the real ground, seated below it, so the tier ends on the earth.
-        const ga = h(Ao[0], Ao[1]), gb = h(Bo[0], Bo[1]);
+        // Off the board's ground (across the S6/S7 seam), the shore's own ground stands in.
+        const ga = h(Ao[0], Ao[1]) ?? h(rimRing[i][0], rimRing[i][1]), gb = h(Bo[0], Bo[1]) ?? h(rimRing[j][0], rimRing[j][1]);
         if (ga !== null && gb !== null && (ga < topA - .05 || gb < topB - .05))
           mesh.quad([Ao[0], Math.min(ga, topA) - .4, Ao[1]], [Bo[0], Math.min(gb, topB) - .4, Bo[1]], [Bo[0], topB, Bo[1]], [Ao[0], topA, Ao[1]], FACE);
       }

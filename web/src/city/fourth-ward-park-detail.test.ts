@@ -40,3 +40,21 @@ it('is deterministic and cheap: under 12k triangles for the whole park', () => {
   expect(m.pos.length).toBe(draw({ minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1300 }).pos.length);
   expect(m.pos.length / 9).toBeLessThan(12000);
 });
+
+it('keeps the terrace outline from crossing itself where it is drawn, and the overlook entrance open', async () => {
+  const { rimFadeNodes, rimOffset, TIERS } = await import('./fourth-ward-park-tiers');
+  let crossings = 0;
+  for (let k = 1; k <= TIERS.count; k++) {
+  const outer = rimOffset(TIERS.first + TIERS.width * k), n = outer.length;
+  const cross = (a: P2, b: P2, c: P2, d: P2) => {
+    const o = (p: P2, q: P2, r: P2) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+  };
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    if (rimFadeNodes[i] > .05 && rimFadeNodes[(i + 1) % n] > .05 && rimFadeNodes[j] > .05 && rimFadeNodes[(j + 1) % n] > .05
+      && cross(outer[i], outer[(i + 1) % n], outer[j], outer[(j + 1) % n])) crossings++;
+  }
+  }
+  expect(crossings).toBe(0);
+});
