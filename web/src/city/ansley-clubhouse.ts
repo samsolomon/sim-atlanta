@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE, surfaces } from '../materials';
-import { drapeRing, landscapeMesh } from '../landscape/primitives';
+import { drapeRing } from '../landscape/primitives';
 import { drapeTriangle, type DrapeGround } from '../terrain/drape';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
@@ -130,14 +130,18 @@ function ribbonRing(line: P2[], width: number): P2[] {
 const DRIVE: P2[] = [[-2.3, 43.9], [-2.1, 35], [-1.6, 29.5], [.2, 26.4], [3.2, 25.4], [7, 25.5], [17.5, 25.5],
   [22, 24.6], [28, 24.2], [34.1, 24.6], [40, 25.1], [46, 25.8]];
 
-/** The pool, the concrete valet drive, its planted bed and the flagpole follow the board beside the clubhouse. */
-export function ansleyClubGround(ground: DrapeGround) {
+/**
+ * The pool, the concrete valet drive, its planted bed and the flagpole follow the board beside the
+ * clubhouse. They are appended to `b`, the Ansley golf-flag mesh (terrain/golf.ts): vertex
+ * colours on that mesh's existing material, so the grounds add no draw call and no program.
+ * Returns false when the clubhouse's ground is off the board.
+ */
+export function ansleyClubGround(ground: DrapeGround, b: Builder) {
   const y = ground(...world(2, -40));
-  if (y === null) return null;
+  if (y === null) return false;
   const map = (ring: P2[]) => ring.map(([u, v]) => world(u, v));
   const pool = map([[-8.3, -49.8], [-8.3, -28.3], [14.8, -30], [15.5, -52.2]]);
   const apron = map([[-13.3, -54.5], [-12.8, -24.1], [19.5, -25.1], [20.2, -57.4]]);
-  const b = new Builder();
   const drawn = ground.triangles;
   const pave = (ring: P2[], color: string, holes: P2[][] = [], lift = .12) => {
     const emit = (a: number[], c: number[], d: number[]) => b.tri(a, c, d, color);
@@ -202,8 +206,5 @@ export function ansleyClubGround(ground: DrapeGround) {
     const bed = ([x, z]: P2) => [x, ground(x, z) ?? y, z];
     b.quad(vertex(a), vertex(next), bed(next), bed(a), '#b9b39e');
   }
-  const mesh = landscapeMesh(b);
-  mesh.mesh.name = 'Ansley clubhouse grounds';
-  mesh.mesh.userData.perf = 'landscape';
-  return mesh;
+  return true;
 }

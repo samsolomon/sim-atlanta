@@ -1,7 +1,7 @@
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
-import { golfFlags, teeMarkers } from '../terrain/golf';
+import { addTeeMarkers, golfFlags } from '../terrain/golf';
 import { northeastTrailStudy } from '../city/northeast-trail-study';
 import { eastPortalBank } from '../../../pipeline/prototypes/i85-openings/rear-bank';
 import { matchRibbon } from '../terrain/connector-corridor';
@@ -359,12 +359,13 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // Sliced: dress the trees for today now, not in one pass when the section mounts.
         dayOfYear: budget ? sliceInput.dayOfYear : undefined,
       });
-      const flags = golfFlags(city.points?.golfFlags,area.terrainAt);
+      // One mesh and draw for the flags, the tee markers and the Ansley clubhouse's pool, drive, bed and flagpole.
+      const clubhouseGrounds = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId);
+      const flags = golfFlags(city.points?.golfFlags, area.terrainAt, b => {
+        addTeeMarkers(b, city.points?.golfMarkers, area.terrainAt);
+        if (clubhouseGrounds) ansleyClubGround(area.groundAt, b);
+      });
       if (flags) area.board.add(flags);
-      const markers = teeMarkers(city.points?.golfMarkers,area.terrainAt);
-      if (markers) area.board.add(markers);
-      const clubhouseGround = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId) ? ansleyClubGround(area.groundAt) : null;
-      if (clubhouseGround) area.group.add(clubhouseGround.mesh);
       const transports: ReturnType<typeof createSurfaceTransport>[] = [];
       const data = city.terrainTransport!;
       const hospitalLink = id === 'r16' ? piedmontNorthLink(rowBuildings, data.roads, area.groundAt) : null;
@@ -427,12 +428,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             return roadHeight(x, z, road);
           } },
           dispose() {
-            for (const detail of [flags, markers]) {
+            for (const detail of [flags]) {
               detail?.geometry.dispose();
               detail?.material.dispose();
             }
             hospitalLink?.dispose();
-            clubhouseGround?.dispose();
             for (const t of transports) t.dispose();
             tunnel?.dispose();
             piers?.mesh.geometry.dispose();
@@ -442,7 +442,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             area.dispose();
           },
         });
-      } catch (error) { clubhouseGround?.dispose(); hospitalLink?.dispose(); for (const t of transports) t.dispose(); area.dispose(); throw error; }
+      } catch (error) { hospitalLink?.dispose(); for (const t of transports) t.dispose(); area.dispose(); throw error; }
       const own = options?.prepare?.(id, added.get(id)!);
       if (own) yield* own;
     }
