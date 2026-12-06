@@ -159,7 +159,7 @@ ramp: modelled as a lower concrete block with dark open-level slots. Its height 
 window rows left of the tower are about 50 px apart and the tower's cap cornice stands about 5.5 rows
 above the main parapet; the pyramid adds about half a row. At 4.6 m a floor that puts the cornice at
 about 66 m and the apex at about 69 m, which agrees with the cited 227 ft (69.2 m). The model uses a
-42 m parapet (nine floors, 4.6 m, a pale cornice), 62 m shaft top, 65 m cornice top, apex 69 m. All
+42 m parapet (nine floors, 4.6 m, a pale cornice), 53.5 m belt course, 63 m shaft top, 66 m cornice top, apex 69.5 m. All
 above the Ponce entrance grade (mean of the facade). The floor height, parapet and the 52.5 m belt
 course are photographic estimates.
 
@@ -168,10 +168,19 @@ a close daylight shot of the tower under blue sky) the pyramid is a pale green-g
 cornice with brackets. The model uses `agedCopper` muted. The cornice and the belt course are
 `limestone` warm.
 
-**Brick.** Commons shots in sun (*Ponce city market from afar*, *Ponce City Market, ATL 2*) show a
-medium red-brown with orange in the sun. The model uses `surfaces.brick({ colour: 'deepRed' })` with a
-mid-brown vertex colour, so shaded faces read dark. In the matched 14:00 stills the north face is in
-shade and reads as maroon, darker than the photographs. Windows are plain dark panes with a pale
+**Brick, tuned against photographs (2026-12-06).** The first pass read as flat saturated red. Brick-coloured
+pixels (r > g ≥ b) in three Commons views of sunlit and overcast brick ([*Ponce City Market, Atlanta*](https://commons.wikimedia.org/wiki/File:Ponce_City_Market,_Atlanta.jpg),
+[*Ponce City Market, ATL 4*](https://commons.wikimedia.org/wiki/File:Ponce_City_Market,_ATL_4.jpg),
+[*Ponce city market from afar*](https://commons.wikimedia.org/wiki/File:Ponce_city_market_from_afar.jpg))
+average hue 21–24°, saturation 0.33–0.47, value 0.37–0.42, about RGB (105, 76, 58). The first render
+of a sunlit face read hue 14–15°, saturation 0.86–0.89, value 0.55–0.62: the City grade pushes a
+saturated vertex colour hard. Matching needed a much greyer vertex colour, `#867568`, which now renders
+sunlit faces at hue 26–27°, saturation 0.48–0.49, value 0.46–0.52 (RGB about (118, 86, 62) to
+(132, 96, 67)), and `surfaces.brick({ colour: 'deepRed' })` for the joints. That is still a little
+more saturated and a little brighter than the photographs, deliberately: the City's lighting is flatter
+than a sunlit photograph. Faces away from the sun now read dark neutral brown instead of maroon. The
+comparison pictures put the photograph next to a render, so they are not committed; the numbers above are
+the record. The measured crops are sunlit courtyard faces in the oblique camera and the shaded north facade in the north camera. Windows are plain dark panes with a pale
 cream line only at the cornice; the real sashes are pale metal and are not drawn.
 
 **Night, as searched 2026-12-06.** A fresh Orca-tab pass over the Commons category (26 files) found one
@@ -182,5 +191,5 @@ is an interior. No street-level night image of the facade was found, so the gap 
 illustrative. The model lights about one window in five, in whole panes, plus a retail band on the ground
 floor, and no sign, which matches the ambient-scenery rule.
 
-**Left out:** the shaped end parapets, pilaster relief, the slight projection of the end blocks and tower bay
+**Left out:** the rooftop (Skyline Park and its terraces, a later item), the shaped end parapets, pilaster relief, the slight projection of the end blocks and tower bay
 details, window sashes, the sign, the BeltLine bridge gap and the courtyard.

@@ -19,9 +19,9 @@ export const ponceCityMarketFloorM = 4.6;
 /** Parapet top above the Ponce grade: nine floors plus the cornice. */
 export const ponceCityMarketRoofAboveM = 42;
 /** Tower apex above the same grade: the NRHP's 227 ft is 69.2 m, and the photographed floor count agrees. */
-export const ponceCityMarketTowerAboveM = 69;
+export const ponceCityMarketTowerAboveM = 69.5;
 
-const brick = '#93594a', trim = '#d6cdb9', roofTone = '#8f8d88', concrete = '#d2cdc2', copper = '#86a596';
+const brick = '#867568', trim = '#d6cdb9', roofTone = '#8f8d88', concrete = '#d2cdc2', copper = '#86a596';
 const panes = ['#6b7b83', '#74848c', '#5f7079'];
 const storefront = ['#3a4248', '#444d53'];
 
@@ -97,7 +97,7 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
   const TU0 = -8, TU1 = 9, TV0 = -1.1, TV1 = 15.9;
   const box = (u0: number, u1: number, v0: number, v1: number): P2[] => wound([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], 1);
   const doors = ground + 2 * floor;
-  const beltLo = ground + 52.5, shaftTop = ground + 62, capTop = ground + 65, apex = ground + ponceCityMarketTowerAboveM;
+  const beltLo = ground + 53.5, shaftTop = ground + 63, capTop = ground + 66, apex = ground + ponceCityMarketTowerAboveM;
   prism(box(TU0, TU1, TV0, TV1), foot, doors, trim, trim, { wall: surfaces.limestone({ colour: 'warm', course: 1.2 }) });
   prism(box(TU0, TU1, TV0, TV1), doors - 0.05, shaftTop, brick, brick, { wall: brickSurface });
   const limestone = surfaces.limestone({ colour: 'warm', course: 0.9 });
