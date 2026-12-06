@@ -37,3 +37,14 @@ Use one close trail view to study the surfaces beside the people. Try sparse fle
 ## Fill the blocks around King Memorial
 
 King Memorial is the first train destination beyond the downtown board. Fill adjoining blocks on the same 5 m grid as the map grows toward a broadly square footprint. Before choosing a housing model, match recent dated street and aerial photographs to the particular addresses and mapped footprints. At 240 Grant Street the current reference is a mid-rise apartment and retail development on former station parking. Sample the next block independently before reusing its roofs, balconies, porches or lot spacing. [King Memorial block evidence](log/ui/king-memorial-board/README.md)
+
+## BeltLine rail mod
+
+A mod that adds BeltLine rail beside the Eastside Trail. Off by default, shown as proposed, not running (the
+public plan, MARTA's Streetcar East Extension, is about 30% designed and paused). Before it, the
+Old Fourth Ward work keeps a 10 m strip west of the trail clear from the Ponce de Leon bridge to
+Freedom Parkway and reserves about 3 MB of Low geometry and 4 draw calls
+([old-fourth-ward.md](landmarks/old-fourth-ward.md)). The side of the trail the track takes is an
+inference there, not a published fact, and the track, stops and vehicles would carry the
+`illustrative` tier.
+
