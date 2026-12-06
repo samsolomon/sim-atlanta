@@ -477,6 +477,15 @@ describe('batched rows (the east strip)', () => {
     p.show('r2'); expect(meshes[0].visible).toBe(true);
   });
 
+  it('removes a batch whose last row is replaced', () => {
+    const p = createPlaceholder([], { reducedMotion: false });
+    const [mesh] = p.addBatch([row('only', 0)]);
+    p.group.children.length === 1 || expect.fail('batch mesh missing');
+    p.addArea(row('only', 0));
+    expect(mesh.parent).toBeNull();
+    expect(p.group.children.length).toBe(1);
+  });
+
   it('counts a shared mesh once', () => {
     const { p } = make();
     const one = createPlaceholder([], { reducedMotion: false });

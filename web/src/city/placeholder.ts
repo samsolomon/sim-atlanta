@@ -381,7 +381,13 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     const old = meshes.get(id);
     if (!old) return;
     fades.delete(id);
-    if (old.batch) { old.batch.members = old.batch.members.filter(m => m !== old); recompose(old.batch); old.visible = false; }
+    if (old.batch) {
+      old.batch.members = old.batch.members.filter(m => m !== old);
+      old.visible = false;
+      // The last row out takes the shared mesh with it.
+      if (old.batch.members.length) recompose(old.batch);
+      else { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); }
+    }
     else { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); }
     meshes.delete(id);
   };
