@@ -14,6 +14,9 @@ import type { TerrainQuality } from '../terrain/surface';
 /** Metres each side of the edge: past the widest road's half width. */
 export const SEAM_REACH_M = 12;
 
+/** The two boards whose packs sit outside square-board/ (S9 and S10 stand on them). */
+const PACK_DIR: Record<string, string> = { king: 'king-memorial', auburn: 'sweet-auburn' };
+
 type Roads = TerrainCity['roads'];
 type Side = { id: string; area: { bounds: TerrainCity['bounds']; board: { material: unknown } } };
 
@@ -33,7 +36,7 @@ export async function healEastSeam(root: string, west: Side, east: Side, quality
   const [westRoads, eastRoads] = await Promise.all([west, east].map(async ({ id }) => {
     // Both contexts were fetched to mount the boards, so take the cached copy: a lost connection
     // after that mustn't leave the seam unrepaired.
-    const response = await fetch(`${root}/scene/square-board/${id}/context.json`, { cache: 'force-cache' });
+    const response = await fetch(`${root}/scene/${PACK_DIR[id] ?? 'square-board/' + id}/context.json`, { cache: 'force-cache' });
     if (!response.ok) throw Error(`${id} context ${response.status}`);
     return seamRoads((await response.json() as TerrainCity).roads, x);
   }));
