@@ -1187,7 +1187,11 @@ export class World {
     for (const [i, t] of this.trees.entries()) {
       if (i % 128 === 127) yield 'tree trunks';
       const trunkH = t.th ?? 2 + t.s * 0.6;
-      m.compose(new THREE.Vector3(t.x, t.y, t.z), q.identity(), new THREE.Vector3(t.s * 0.8, trunkH, t.s * 0.8));
+      // A broadleaf crown's lowest clumps start 0.3–1.8 m above trunkH (rotated octahedra around a
+      // centre at trunkH + 0.85R), so a trunk ending at trunkH left the crown hovering. Run it up
+      // into the centre clump (R = 2.3 s), which is the last to drop in autumn. Pines start at trunkH.
+      const into = t.c < 0.18 ? 0 : 0.65 * 2.3 * t.s;
+      m.compose(new THREE.Vector3(t.x, t.y, t.z), q.identity(), new THREE.Vector3(t.s * 0.8, trunkH + into, t.s * 0.8));
       this.trunks!.setMatrixAt(i, m);
       q.setFromEuler(new THREE.Euler(0, t.c * 40, 0));
       m.compose(new THREE.Vector3(t.x, t.y + trunkH * 0.85, t.z), q, new THREE.Vector3(t.s * 1.3, t.s * 1.3, t.s * 1.3));
