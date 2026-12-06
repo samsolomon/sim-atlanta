@@ -210,6 +210,9 @@ export function createPiedmontDrivingClub(buildings: VBuilding[], site: VBuildin
     body.quad(at(1.95,eaveY+.36,-.1),at(0,peak,-.1),at(0,peak,2.2),at(1.95,eaveY+.36,2.2),slate);
   });
   paint(plaster, () => body.tri(at(-1.75,eaveY+.36,2.0),at(1.75,eaveY+.36,2.0),at(0,peak-.12,2.0),white));
+  // The entrance door the portico shelters: a pair of dark glazed leaves, over the wall's windows.
+  body.quad(at(-.8,.42+.05,.12),at(.8,.42+.05,.12),at(.8,2.9,.12),at(-.8,2.9,.12),'#46504d');
+  body.quad(at(-.05,.47,.13),at(.05,.47,.13),at(.05,2.9,.13),at(-.05,2.9,.13),white);
   facade([-41.9,62.8],[-51.5,64.1],1.1,3.8,1,4.1,.43,.65,glass,.5);
 
   // White courtyard colonnade and the park-facing terrace. Keep the center of
@@ -220,7 +223,7 @@ export function createPiedmontDrivingClub(buildings: VBuilding[], site: VBuildin
   prism(veranda,5.05,5.42,white,slate,{ wall:plaster });
   for (const v of [-10.45,-6.35,-2.25,1.85,5.95,7.85]) {
     body.box(.46,3.74,.46,37.1,3.21,v,white);
-    lights.box(.38,.42,.42,36.2,5.21,v,'#bcb59c'); // recessed: reaches the slab top
+    lights.box(.38,.3,.42,36.2,5.12,v,'#bcb59c'); // recessed: stays under the slab top (5.42)
   }
   body.box(.12,.11,18.75,37.27,2.22,-1.3,'#4f5147');
 
