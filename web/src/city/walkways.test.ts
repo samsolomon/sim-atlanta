@@ -68,7 +68,8 @@ it('keeps distant figures cheap and reveals articulated figures when a paused ca
   };
   const active = () => figures.group.children.filter(m => m instanceof InstancedMesh && m.count > 0);
   aim(3000);
-  expect(active()).toHaveLength(2);
+  // Distant walkers and riders share one mesh (figure-kit.ts).
+  expect(active()).toHaveLength(1);
   aim(170);
   expect(active()).toHaveLength(6);
   const body = active()[0] as InstanceType<typeof InstancedMesh>;

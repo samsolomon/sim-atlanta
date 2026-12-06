@@ -1,8 +1,12 @@
 // Local figure coordinates are metres, +Z forward, with the soles or tires at y=0.
-// Parts are shared across the whole board. Only the instance transforms move.
+// Parts are shared across the whole board. Only the instance transforms move. At overview scale a
+// person covers a few pixels, so distant walkers and riders, and everyone in the parks, share one
+// kit mesh (figure-kit.ts) and one draw; limbed batches are for close street views.
 import * as THREE from 'three';
+import { figureKit, KIND } from './figure-kit';
 import { FigureBuilder, figureLooks, figureMaterial } from './figure-looks';
 import { highSeated, highSeats, highWalkers, highWalkerPose, museumCrowd } from './high-visitors';
+import type { ParkPeople, ParkPerson, ParkPose } from './park-people';
 import { strideAngle, travelSpeed, travellerAt, type Traveller } from './walkways';
 
 type XYZ = [number, number, number];
@@ -146,24 +150,6 @@ export function createFigurePreview(kind: 'walker' | 'cyclist', look = 0) {
   };
 }
 
-// At overview scale a person covers only a few pixels. Keep the coat, head
-// and base silhouette in one inexpensive draw, reserving limbs for close views.
-function distantFigure(rider: boolean) {
-  const b = new FigureBuilder();
-  b.addGeometry(new THREE.CylinderGeometry(.19, .13, .57, 4).translate(0, 1.04, 0), 'top');
-  b.addGeometry(new THREE.OctahedronGeometry(.19).translate(0, 1.51, .02), 'skin');
-  if (rider) {
-    for (const z of [-.54, .54]) {
-      b.addGeometry(new THREE.CircleGeometry(.33, 6).rotateY(Math.PI / 2).translate(0, .33, z), rubber);
-      b.addGeometry(new THREE.CircleGeometry(.33, 6).rotateY(-Math.PI / 2).translate(0, .33, z), rubber);
-    }
-    b.box(.20, .22, 1.05, 0, .57, 0, 'frame');
-  } else {
-    b.addGeometry(new THREE.CylinderGeometry(.14, .105, .76, 4).translate(0, .38, 0), 'trousers');
-  }
-  return b.geometry();
-}
-
 // Local origin is the chair seat, facing the table.
 function seatedFigure() {
   const b = new FigureBuilder();
@@ -192,8 +178,10 @@ export class StreetFigures {
   private readonly legs: THREE.InstancedMesh;
   private readonly cycles: THREE.InstancedMesh;
   private readonly pedals: THREE.InstancedMesh;
-  private readonly distantWalkers: THREE.InstancedMesh;
-  private readonly distantRiders: THREE.InstancedMesh;
+  private readonly kit: THREE.InstancedMesh;
+  /** Distant riders wait here so they follow the distant walkers, as when each had its own draw. */
+  private readonly farRiders: { matrix: THREE.Matrix4; look: number }[];
+  private parksVersion = -1;
   private readonly projection = new THREE.Matrix4();
   private readonly previousProjection = new THREE.Matrix4();
   private readonly frustum = new THREE.Frustum();
@@ -206,13 +194,18 @@ export class StreetFigures {
   private viewportHeight = 0;
 
   constructor(private readonly people: Traveller[], private readonly ground: (x: number, z: number) => number | null,
-    private readonly low: boolean, private readonly museumGround?: (x:number,z:number)=>number|null) {
+    private readonly low: boolean, private readonly museumGround?: (x:number,z:number)=>number|null,
+    private readonly parks?: ParkPeople) {
     const riders = people.filter(p => p.rider).length, walkers = people.length - riders + (museumGround ? highWalkers.length : 0);
     const batch = (geometry: THREE.BufferGeometry, capacity: number) => {
       const mesh = new THREE.InstancedMesh(geometry, this.material, capacity);
       geometry.setAttribute('lookOffset', new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage));
+      // Only the kit moves vertices in the shader; everything else carries a mask of 0.
+      if (!geometry.getAttribute('part'))
+        geometry.setAttribute('part', new THREE.BufferAttribute(new Uint8Array(geometry.getAttribute('position').count * 2), 2));
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
+      mesh.count = 0;
       this.group.add(mesh);
       return mesh;
     };
@@ -223,8 +216,11 @@ export class StreetFigures {
     this.legs = batch(leg(false), walkers * 2);
     this.cycles = batch(bicycleAndRider(), riders);
     this.pedals = batch(leg(true), riders * 2);
-    this.distantWalkers = batch(distantFigure(false), walkers);
-    this.distantRiders = batch(distantFigure(true), riders);
+    const kitSize = walkers + riders + (parks?.cap ?? 0);
+    this.kit = batch(figureKit(), kitSize);
+    this.kit.name = 'Distant figures and park people';
+    this.kit.geometry.setAttribute('gait', new THREE.InstancedBufferAttribute(new Float32Array(kitSize * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    this.farRiders = Array.from({ length: riders }, () => ({ matrix: new THREE.Matrix4(), look: 0 }));
   }
 
   private joint(batch: THREE.InstancedMesh, index: number, joint: Joint, side: number, stride: number, look: number) {
@@ -237,6 +233,11 @@ export class StreetFigures {
     mesh.geometry.getAttribute('lookOffset').setX(index, look / figureLooks.length);
   }
 
+  private placeKit(index: number, pose: THREE.Matrix4, look: number, kind: number, stride: number) {
+    this.place(this.kit, index, pose, look);
+    this.kit.geometry.getAttribute('gait').setXY(index, kind, stride);
+  }
+
   update(ms: number, camera: THREE.PerspectiveCamera, viewportHeight: number) {
     const step = this.low ? 80 : 40;
     const tick = Math.floor(ms / step);
@@ -244,7 +245,10 @@ export class StreetFigures {
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const museumLoaded = !!this.museumGround && Math.hypot(camera.position.x - 550, camera.position.z + 3990) < 1800
       && this.museumGround(515, -3967) !== null;
-    if (this.museumLoaded === museumLoaded && this.tick === tick && viewportHeight === this.viewportHeight && this.projection.equals(this.previousProjection)) return;
+    this.parks?.refresh(ms);
+    const parksVersion = this.parks?.version ?? 0;
+    if (this.parksVersion === parksVersion && this.museumLoaded === museumLoaded && this.tick === tick && viewportHeight === this.viewportHeight && this.projection.equals(this.previousProjection)) return;
+    this.parksVersion = parksVersion;
     this.museumLoaded = museumLoaded;
     this.viewportHeight = viewportHeight;
     this.previousProjection.copy(this.projection);
@@ -252,7 +256,7 @@ export class StreetFigures {
     const focalPixels = viewportHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const detailRangeSq = (1.7 * focalPixels / (this.low ? 6 : 4)) ** 2;
     this.tick = tick;
-    let walker = 0, rider = 0, farWalker = 0, farRider = 0;
+    let walker = 0, rider = 0, far = 0, farRider = 0;
     const draw = (person: Traveller, p: ReturnType<typeof travellerAt>, y: number) => {
       this.bounds.center.set(p.x, y + .85, p.z);
       if (!this.frustum.intersectsSphere(this.bounds)) return;
@@ -261,9 +265,11 @@ export class StreetFigures {
       this.root.scale.setScalar(person.size);
       this.root.updateMatrix();
       if (this.bounds.center.distanceToSquared(camera.position) > detailRangeSq) {
-        const mesh = person.rider ? this.distantRiders : this.distantWalkers;
-        const index = person.rider ? farRider++ : farWalker++;
-        this.place(mesh, index, this.root.matrix, person.look);
+        if (person.rider) {
+          const waiting = this.farRiders[farRider++];
+          waiting.matrix.copy(this.root.matrix);
+          waiting.look = person.look;
+        } else this.placeKit(far++, this.root.matrix, person.look, KIND.farWalker, 0);
       } else if (person.rider) {
         this.place(this.cycles, rider, this.root.matrix, person.look);
         for (let i = 0; i < 2; i++) {
@@ -308,17 +314,28 @@ export class StreetFigures {
         this.place(this.seated,this.seated.count++,this.root.matrix,seat.look);
       }
     }
+    for (let i = 0; i < farRider; i++) {
+      const { matrix, look } = this.farRiders[i];
+      this.placeKit(far++, matrix, look, KIND.farRider, 0);
+    }
+    this.parks?.emit(tick * step / 1000, camera.position, this.frustum, focalPixels, (person: ParkPerson, p: ParkPose) => {
+      this.root.position.set(p.x, p.y, p.z);
+      this.root.rotation.y = p.angle;
+      this.root.scale.setScalar(person.size);
+      this.root.updateMatrix();
+      this.placeKit(far++, this.root.matrix, person.look, person.kind, p.stride);
+    });
     this.legs.count = this.arms.count = walker * 2;
     this.coat.count = this.face.count = walker;
     this.cycles.count = rider;
     this.pedals.count = rider * 2;
-    this.distantWalkers.count = farWalker;
-    this.distantRiders.count = farRider;
+    this.kit.count = far;
     for (const child of this.group.children) {
       const mesh = child as THREE.InstancedMesh;
       if (!mesh.count) continue;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.geometry.getAttribute('lookOffset').needsUpdate = true;
+      if (mesh === this.kit) mesh.geometry.getAttribute('gait').needsUpdate = true;
     }
   }
 

@@ -63,12 +63,13 @@ const TRAIL_KEY = 'perf-trail';
  *   &traffic=legacy  road traffic's pre-2026-11-24 update path (every car posed and height-sampled
  *                 every frame), for A/B update-ms runs on a device; &traffic=nocull keeps the new
  *                 path but poses off-screen cars too (to compare drawn cars with legacy)
+ *   &people=off   no park people, for their A/B
  *   &motion=orbit ?perf=run turns the camera 12°/s through the sample
  *   &motion=pan   ?perf=run pans back and forth (±150 CSS px, 4 s period), which moves the orbit
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
 export const perfOverrides = (() => {
-  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false };
+  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false };
   const pr = Number(params.get('pr'));
   const sh = params.get('shadow');
   return {
@@ -92,6 +93,8 @@ export const perfOverrides = (() => {
     sampleWeightOff: params.get('sampleweight') === '1',
     /** &streamhold=1: streaming never unmounts a board (the growth checks' "stay" runs, with streaming otherwise as in the visit). */
     streamHold: params.get('streamhold') === '1',
+    /** &people=off: no park people (the A/B for their cost; downtown's walkers stay). */
+    parksOff: params.get('people') === 'off',
   };
 })();
 

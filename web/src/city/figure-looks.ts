@@ -42,6 +42,50 @@ export class FigureBuilder extends Builder {
   }
 }
 
+// The figure kit (figure-kit.ts). `part` is (motion, mask of kinds that show the vertex) and `gait`
+// is (kind, stride from -1 to 1). Geometry that is not a kit has a mask of 0 and is left alone.
+// Motions and kinds are MOTION and KIND there.
+const kitHeader = `attribute vec2 part;
+attribute vec2 gait;
+vec2 turnYZ(vec2 v, float a) { return vec2(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a)); }
+`;
+const kitPose = `bool kitHidden = false;
+float kitTurn = 0.0;
+float kitSquash = 1.0;
+vec3 kitPivot = vec3(0.0);
+vec3 kitShift = vec3(0.0);
+if (part.y > 0.5) {
+  int kind = int(gait.x + 0.5);
+  int motion = int(part.x + 0.5);
+  kitHidden = ((int(part.y + 0.5) >> kind) & 1) == 0;
+  bool riding = kind == 5;
+  float side = (motion == 2 || motion == 4) ? -1.0 : 1.0;
+  if (motion == 2 || motion == 3) {
+    kitPivot = vec3(0.0, 0.78, 0.0);
+    kitTurn = side * gait.y * (kind == 3 ? 0.65 : 0.43);
+    if (riding) { kitTurn = -0.75 + side * gait.y * 0.45; kitSquash = 0.74; kitShift = vec3(0.0, 0.14, -0.14); }
+  } else if (motion == 4 || motion == 5) {
+    kitPivot = vec3(0.0, 1.29, 0.0);
+    kitTurn = -side * gait.y * (kind == 3 ? 0.65 : 0.4);
+    if (riding) { kitTurn = -0.95; kitShift = vec3(0.0, -0.07, 0.2); }
+  } else if (motion == 1 && riding) {
+    kitPivot = vec3(0.0, 0.85, -0.1);
+    kitTurn = 0.45;
+  } else if (motion == 6 || motion == 7) {
+    kitPivot = vec3(0.0, 0.3, motion == 6 ? 0.5 : 0.12);
+    kitTurn = (motion == 6 ? 1.0 : -1.0) * gait.y * 0.45;
+  }
+  if (kitTurn != 0.0) objectNormal.yz = turnYZ(objectNormal.yz, kitTurn);
+}
+`;
+const kitPlace = `if (kitHidden) transformed = vec3(0.0);
+else {
+  if (kitSquash != 1.0) transformed.y = kitPivot.y + (transformed.y - kitPivot.y) * kitSquash;
+  if (kitTurn != 0.0) transformed.yz = kitPivot.yz + turnYZ(transformed.yz - kitPivot.yz, kitTurn);
+  transformed += kitShift;
+}
+`;
+
 export function figureMaterial(instanced: boolean) {
   const pixels = new Uint8Array(columns.length * figureLooks.length * 4);
   figureLooks.forEach((look, row) => {
@@ -59,8 +103,10 @@ export function figureMaterial(instanced: boolean) {
     // The Lab changes the map offset for one model. City selects the same row
     // per instance so different outfits still share a single draw per batch.
     material.onBeforeCompile = shader => {
-      shader.vertexShader = 'attribute float lookOffset;\n' + shader.vertexShader.replace(
-        '#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.y += lookOffset;');
+      shader.vertexShader = 'attribute float lookOffset;\n' + kitHeader + shader.vertexShader
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.y += lookOffset;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + kitPose)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + kitPlace);
     };
   }
   material.addEventListener('dispose', () => map.dispose());
