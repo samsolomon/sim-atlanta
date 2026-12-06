@@ -254,6 +254,14 @@ OSM corners with the caution in memory (exact-fit solves mislead).
 Cost (estimate): four buildings at +0.15 to 0.3 MB each, 0 new draws (landmark shells merge into the
 building mesh, as PCM's does).
 
+## Removing a tree re-rolls the row
+
+City draws each tree's kind and colour from one seeded stream per board, in list order
+(`World.buildTrees` in `web/src/vignette/world.ts`, seed 20261120). Taking one crown out of a row's
+list changes the look of every tree after it, so a landmark that clears a few trees repaints the
+whole neighbourhood. Prefer building around the crowns. If one has to go, compare the row before and
+after. (Found on the park cascade, 2026-12-06.)
+
 ## Order and gates
 
 1. This plan.
