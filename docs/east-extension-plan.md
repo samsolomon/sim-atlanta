@@ -318,7 +318,11 @@ after GC, MB; "off" is without the flag.
   built, so the strip's +2.3 MB is still an estimate.
 - **Build work** for S6: 69–91 ms on Low, 111–146 ms on High, unthrottled; 592 ms at 6× CPU. The
   6× `eastvisit` run had no long task in its sample (163 ms during load).
-- **The travelled views** weren't read for PR 1. They were read afterwards, below.
+- **PR 2, the row's look** (2026-12-05): the Eastside Trail is in (OSM tags it `railway=abandoned`,
+which the bake dropped), the x 1800 seam carries both boards' road ink, and each area clips its own
+scenery. Ponce City Market is generic massing. The readings above predate the trail.
+
+**The travelled views** weren't read for PR 1. They were read afterwards, below.
 - **Trees:** the same canopy bake as row 1 (`expanded_canopy.py --east-row`) with the western
   row's crowns along the seam: 1,775 crowns, 732 on Low. Crown centres and sizes are inferred.
 

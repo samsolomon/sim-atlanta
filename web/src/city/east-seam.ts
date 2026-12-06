@@ -31,7 +31,9 @@ const groundCanvas = (side: Side) => {
 export async function healEastSeam(root: string, west: Side, east: Side, quality: TerrainQuality, still: () => boolean) {
   const x = east.area.bounds.minX, { minZ, maxZ } = east.area.bounds;
   const [westRoads, eastRoads] = await Promise.all([west, east].map(async ({ id }) => {
-    const response = await fetch(`${root}/scene/square-board/${id}/context.json`);
+    // Both contexts were fetched to mount the boards, so take the cached copy: a lost connection
+    // after that mustn't leave the seam unrepaired.
+    const response = await fetch(`${root}/scene/square-board/${id}/context.json`, { cache: 'force-cache' });
     if (!response.ok) throw Error(`${id} context ${response.status}`);
     return seamRoads((await response.json() as TerrainCity).roads, x);
   }));

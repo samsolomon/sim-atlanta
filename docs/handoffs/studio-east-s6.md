@@ -14,18 +14,15 @@ the Air City-view Claude, who approves the merge.
 - Road lint: `node scripts/road-lint.mjs --east`.
 - Stills: `docs/log/east-s6/`.
 
-## Next: PR 2 (branch `east-s6-look`)
+## PR 2 (branch `east-s6-look`): the row's look
 
-The coordinator deferred these to PR 2. Show each with before and after stills.
-
-- [ ] Trees and two roof edges on the old x 1800 boundary north of S6 are no longer trimmed once
-      S6 mounts: the shared east clip plane moves to x 3500
-      (`/?view=city&east=1&cam=1790,-2670,90,55,350`, `docs/log/east-s6/edge-overhang.jpg`).
-- [ ] Road ink at the x 1800 seam (`cam=1800,-2100,0,45,600`). The deferred "paint step" is not a
-      colour step (edge columns match): each board paints only its own runs, so a road at the seam
-      loses the part of its stroke on the other side. Fix `midtown-south` at run time under the flag
-      only, restored on unmount; its pack and `web/src/terrain` don't change.
-- [ ] The Eastside Trail, and a note that Ponce City Market is generic massing.
+- [x] Scenery is clipped per area behind `?east=1` (`spanClip`), so trees and roofs north of S6
+      are trimmed again.
+- [x] Road ink at the x 1800 seam (`city/east-seam.ts`). The deferred "paint step" was never a
+      colour step: each board painted only its own runs.
+- [x] The Eastside Trail: the bake dropped ways tagged `railway=abandoned` (east rows keep them now).
+- Ponce City Market is generic massing from the building kit. A model of it is its own PR, under
+  the landmark photo and night rules.
 - [x] The 900 m view after a visit and the street view near z −3300 with S6 mounted: in
       `docs/east-extension-plan.md` §4. Low: 178.8 / 325 and 190.5 / 332 MB.
 
