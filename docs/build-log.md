@@ -5322,3 +5322,21 @@ white rectangles, so rows that abut share one. Built and tested on one real row 
 the other ten wait on their data.
 
 ![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
+
+
+### 2026-12-06 · Fourteen draws from six-triangle signs
+
+High at night on the full board read 490 draws against a reserve edge of 495, and four of the five spare
+belong to the BeltLine rail. A per-draw capture (`__perf.captureDraws`, now with the calls three.js
+itself counts) showed where they went: 22 are post passes, 17 zero-triangle rows cost nothing (three skips
+an empty instanced draw), and about 50 meshes drew under 60 triangles. The tiny ones were signs, a pair
+here, four there, each its own mesh sharing one material.
+
+Those now merge (`city/draw-merge.ts`): Grady's four lettering faces, Altitude's two, Georgia Power's two,
+two Sweet Auburn sign pairs, the five Peachtree Center pane meshes (mirrored towers included, winding
+reversed), and the underpass lamp housings, which ride in the soffit mesh. 490 → 476 at High night full
+board (Low 384 → 370), 197 → 189 at Centennial, programs and triangles unchanged. The surprise: matching
+material signatures found 26 candidates, and about half were unsafe. The terrain joining edges are toggled
+by name, and the 1180 Peachtree veils are separate on purpose so three.js sorts them. `?perf&merge=off`
+restores the separate meshes; flag-off pixel diffs match an on-vs-on run's noise, whose 255-valued
+outliers turned out to be the animated avatar button in the page UI.
