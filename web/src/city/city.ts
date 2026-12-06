@@ -1639,7 +1639,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
     eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
     eastRows: square.eastRows,
-    eastParent: id => square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
+    // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
+    eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,

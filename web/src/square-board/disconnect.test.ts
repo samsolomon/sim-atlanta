@@ -40,4 +40,13 @@ describe('disconnect', () => {
     disconnect(mounted, 'south-band');
     expect(mounted.size).toBe(0);
   });
+
+  it('lets R16 and row 1 go under the east row that stands free of them, but not a parent a row needs', () => {
+    const mounted = new Map<Board, Area>([['r16', fake('r16').area], ['east-s1', fake('east-s1').area], ['summerhill-north', fake('summerhill-north').area], ['east-s11', fake('east-s11').area]]);
+    disconnect(mounted, 'r16');
+    disconnect(mounted, 'summerhill-north');
+    expect([...mounted.keys()]).toEqual(['east-s1', 'east-s11']);
+    const needs = new Map<Board, Area>([['midtown-south', fake('midtown-south').area], ['east-s6', fake('east-s6').area]]);
+    expect(() => disconnect(needs, 'midtown-south')).toThrow(/unmount east-s6 first/);
+  });
 });
