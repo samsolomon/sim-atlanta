@@ -202,6 +202,19 @@ describe('StreamCity east gate', () => {
     expect(dropped.unmounts).toEqual([]);
   });
 
+  it('still permits the unmount when the dissolve outlasts the request window (slow frames)', () => {
+    // road-lint --east on swiftshader: R16 dissolves for seconds, and permits() ran after incomingMs, called the unmount off, and nothing asked again.
+    const { h } = eastHost();
+    h.unmount = () => { }; // the dissolve: still mounted until it ends
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
+    s.tick(0);
+    s.tick(4000); // frames are slow: the next tick is long after the request was made
+    expect(s.permits('r16')).toBe(true);
+    s.mayBuildEast(null, here, 4100);
+    expect(s.permits('r16')).toBe(false); // the request is gone: the unmount is called off
+  });
+
   it('leaves everything alone when no east row asks', () => {
     const { h, unmounts } = eastHost();
     const s = new StreamCity(h);

@@ -105,7 +105,7 @@ export class StreamCity {
     const b = this.host.boards.find(x => x.id === id), spec = this.specs.find(s => s.id === id);
     if (!b || !spec) return false;
     const c = this.host.camera;
-    const fresh = this.incoming && this.last - this.incoming.at < StreamCity.incomingMs ? this.incoming.id : null;
+    const fresh = this.incoming && (this.last - this.incoming.at < StreamCity.incomingMs || this.evictions(this.incoming.id).length > 0) ? this.incoming.id : null;
     const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id),
       evict: !!fresh && this.evictions(fresh).includes(id) };
     return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
@@ -190,7 +190,10 @@ export class StreamCity {
     const c = this.host.camera;
     const edge = fogEdge(this.host.fogFar(), c.fov, c.aspect);
     const views = new Map<string, AreaView>();
-    const fresh = this.incoming && (this.incomingUnseen || now - this.incoming.at < StreamCity.incomingMs) ? this.incoming.id : null;
+    // An eviction still unfinished keeps its request alive: a dissolve that outlasts the window (slow frames) must not be called off, or the held build waits forever.
+    const pending = !!this.incoming && this.evictions(this.incoming.id).length > 0;
+    if (pending && this.incoming) this.incoming.at = now;
+    const fresh = this.incoming && (this.incomingUnseen || pending || now - this.incoming.at < StreamCity.incomingMs) ? this.incoming.id : null;
     this.incomingUnseen = false;
     const evict = new Set(fresh ? this.evictions(fresh) : []);
     let candidate = false;
