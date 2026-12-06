@@ -7,7 +7,7 @@
  * Runs a few times a second, not every frame; it reads the camera and the mounted set only.
  */
 import type * as THREE from 'three';
-import { decide, defaultConfig, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
+import { decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
 
 export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
 
@@ -52,6 +52,14 @@ export interface StreamHost {
   sceneGeometryMB(): number;
   /** Run the undo paths and unmount; `inView` dissolves the white in first (D5). */
   unmount(id: string, inView: boolean): void;
+  /**
+   * East rows (?east=1): the boards that go to white before an east row builds, however near
+   * (R16, row 1 and the other east rows; east plan §2), and which of those are east rows.
+   */
+  eastEvicts?: readonly string[];
+  eastRows?: readonly string[];
+  /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
+  canUnmount?(id: string): boolean;
   low: boolean;
 }
 
@@ -63,6 +71,11 @@ export class StreamCity {
   private measured: { at: number; base: number; boards: Map<string, number> } | null = null;
   /** Ids unmounting now (a dissolve under way) and since when; dropped once gone, or retried after `leaveMs`. */
   private readonly leaving = new Map<string, number>();
+  /** The east row the mosaic last asked to build, and when (the gate below), and the row the target belongs to. */
+  private incoming: { id: string; at: number } | null = null;
+  private eastCurrent: string | null = null;
+  /** A gate request stays live this long, ms: the mosaic asks again on every approach. */
+  static incomingMs = 1500;
   /** Over budget with nothing permitted to free: logged once per episode. */
   private overLogged = false;
   readonly config: ReturnType<typeof defaultConfig>;
@@ -86,9 +99,37 @@ export class StreamCity {
     const b = this.host.boards.find(x => x.id === id), spec = this.specs.find(s => s.id === id);
     if (!b || !spec) return false;
     const c = this.host.camera;
-    const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id) };
+    const fresh = this.incoming && this.last - this.incoming.at < StreamCity.incomingMs ? this.incoming.id : null;
+    const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id),
+      evict: !!fresh && this.evictions(fresh).includes(id) };
     return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
   }
+
+  /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
+  private evictions(incoming: string) {
+    const mounted = this.host.mounted();
+    return (this.host.eastEvicts ?? []).filter(id => id !== incoming && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
+      && !this.host.needed(id) && !this.host.wanted(id));
+  }
+
+  /**
+   * The mosaic asks before building an east row (one east row resident, east plan §2). True once
+   * this is the row the target belongs to (with seam hysteresis) and every other evictable board is
+   * back to white; until then the build waits and `tick` sends them back. Evict, then build: the peak
+   * never holds one row too many.
+   */
+  mayBuildEast(id: string, target: { x: number; z: number }, now = performance.now()) {
+    const rows = this.host.boards.filter(b => this.host.eastRows?.includes(b.id));
+    const mounted = this.host.mounted();
+    // A mounted row is the current one until the target leaves its margin.
+    const resident = rows.find(r => mounted.has(r.id))?.id ?? this.eastCurrent;
+    const chosen = eastRowUnder(rows, target.x, target.z, resident ?? null);
+    if (chosen !== id) return false;
+    this.eastCurrent = id;
+    this.incoming = { id, at: now };
+    return this.evictions(id).length === 0 && !this.leavingAny();
+  }
+  private leavingAny() { return this.leaving.size > 0; }
 
   /** City calls this when an unmount it was asked for is called off (the board became needed). */
   cancel(id: string) { this.leaving.delete(id); }
@@ -135,10 +176,12 @@ export class StreamCity {
     const c = this.host.camera;
     const edge = fogEdge(this.host.fogFar(), c.fov, c.aspect);
     const views = new Map<string, AreaView>();
+    const fresh = this.incoming && now - this.incoming.at < StreamCity.incomingMs ? this.incoming.id : null;
+    const evict = new Set(fresh ? this.evictions(fresh) : []);
     let candidate = false;
     for (const b of this.host.boards) {
       if (this.leaving.has(b.id)) continue;
-      const v = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id) };
+      const v: AreaView = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id), evict: evict.has(b.id) };
       views.set(b.id, v);
       if (b.floor === 'white' && mounted.has(b.id) && !v.needed && !v.wanted) candidate = true;
     }

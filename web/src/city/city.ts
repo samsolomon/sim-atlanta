@@ -1634,8 +1634,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
     unmount: (id, inView) => unmountArea(id, inView),
+    // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
+    eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
+    eastRows: square.eastRows,
+    canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
   }, streaming === 'eager') : undefined;
+  if (stream && mosaic?.east) mosaic.eastGate = (id, target) => stream.mayBuildEast(id, target);
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -1664,6 +1669,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       nightDirty = true;
       renderer.shadowMap.needsUpdate = true;
       perf.phase(`unmount:${id}`);
+      // An east build held for this eviction goes ahead once the last one is gone.
+      mosaic.rerun();
     };
     // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
     if (inView && placeholder) placeholder.appear(id, go);

@@ -6,7 +6,7 @@ import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds, isSouthRow, isEastRow, neighbors as boardNeighbors };
+export { bounds as boardBounds, isSouthRow, isEastRow, eastRows, neighbors as boardNeighbors };
 import { isSouthRow } from '../square-board/sections';
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
@@ -122,6 +122,10 @@ export class SquareMosaic {
     this.turns = south ? new BuildTurns() : undefined;
   }
   private readonly turns?: BuildTurns;
+  /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
+  eastGate?: (id: Board, target: Point) => boolean;
+  /** Ask again from the newest request, e.g. once an eviction that held an east build is done. */
+  rerun() { this.latest?.(); }
   /** City sets this while the opening holds other areas back: nothing is prefetched then. */
   prefetchPaused = false;
   /** Boards the camera is heading for, and when it last was. */
@@ -327,7 +331,11 @@ export class SquareMosaic {
       if (this.patches.has(id)) continue;
       if (next && this.reaches(id, next.x, next.z)) head(id);
       const now = this.reaches(id, target.x, target.z) || sought(id);
-      if (this.areas.has(neighbors[id][0]) && (now || this.headingFor(id))) { requested.push(id); if (!now) speculative.add(id); }
+      if (this.areas.has(neighbors[id][0]) && (now || this.headingFor(id))) {
+        // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
+        if (this.eastGate && !this.eastGate(id, target)) continue;
+        requested.push(id); if (!now) speculative.add(id);
+      }
     }
     // A prefetch that just failed waits before it is tried again.
     for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {

@@ -77,3 +77,81 @@ describe('StreamCity leaving', () => {
     expect(mounted.get('r16')).toBe(area);
   });
 });
+
+describe('StreamCity east gate', () => {
+  const rowA = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 };
+  const rowB = { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -900 };
+  const row1 = { minX: -1000, maxX: 1800, minZ: -9000, maxZ: -6500 };
+  function eastHost(o: { wantedIds?: string[]; canUnmount?: (id: string) => boolean; mountedIds?: string[] } = {}) {
+    const mounted = new Map((o.mountedIds ?? ['r16', 'summerhill-north']).map(id => [id, { group: new Group() }]));
+    const camera = new PerspectiveCamera(22, 1.6);
+    camera.position.set(2500, 300, -2000);
+    const unmounts: [string, boolean][] = [];
+    const h: StreamHost = {
+      boards: [
+        { id: 'r16', bounds: r16, floor: 'white' }, { id: 'summerhill-north', bounds: row1, floor: 'white' },
+        { id: 'east-a', bounds: rowA, floor: 'white' }, { id: 'east-b', bounds: rowB, floor: 'white' },
+      ],
+      mounted: () => mounted, camera, fogFar: () => 20000, inShadow: () => false,
+      needed: () => false, wanted: id => (o.wantedIds ?? []).includes(id),
+      sceneGeometryMB: () => 0,
+      unmount: (id, inView) => { unmounts.push([id, inView]); mounted.delete(id); },
+      eastEvicts: ['r16', 'summerhill-north', 'east-a', 'east-b'], eastRows: ['east-a', 'east-b'],
+      canUnmount: o.canUnmount,
+      low: true,
+    };
+    return { h, unmounts, mounted };
+  }
+  const here = { x: 2500, z: -2000 };
+
+  it('holds an east build until R16 and row 1 are back to white, then lets it through', () => {
+    const { h, unmounts } = eastHost();
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false);
+    s.tick(0); // no dwell, no budget: both go on the first tick, in view of nothing
+    expect(unmounts.map(u => u[0]).sort()).toEqual(['r16', 'summerhill-north']);
+    s.tick(1000);
+    expect(s.mayBuildEast('east-a', here, 1000)).toBe(true);
+  });
+
+  it('evicts a resident east row when the target crosses to the next one, and builds only the one under the target', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    const s = new StreamCity(h);
+    const inB = { x: 2500, z: -1300 };
+    // Row a is resident; both rows are within reach at the seam, but only b is under the target.
+    expect(s.mayBuildEast('east-a', inB, 0)).toBe(false);
+    expect(s.mayBuildEast('east-b', inB, 0)).toBe(false); // a still resident
+    s.tick(0);
+    expect(unmounts.map(u => u[0])).toEqual(['east-a']);
+    s.tick(1000);
+    expect(s.mayBuildEast('east-b', inB, 1000)).toBe(true);
+  });
+
+  it('keeps the resident row across a wobble at the seam', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-b', { x: 2500, z: -1650 }, 0)).toBe(false); // 50 m into b
+    s.tick(0);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('never evicts a board something wants, and never waits on one City cannot unmount', () => {
+    const wanted = eastHost({ wantedIds: ['r16'], mountedIds: ['r16'] });
+    const a = new StreamCity(wanted.h);
+    expect(a.mayBuildEast('east-a', here, 0)).toBe(true);
+    a.tick(0);
+    expect(wanted.unmounts).toEqual([]);
+    const held = eastHost({ canUnmount: () => false });
+    const b = new StreamCity(held.h);
+    expect(b.mayBuildEast('east-a', here, 0)).toBe(true);
+    b.tick(0);
+    expect(held.unmounts).toEqual([]);
+  });
+
+  it('leaves everything alone when no east row asks', () => {
+    const { h, unmounts } = eastHost();
+    const s = new StreamCity(h);
+    for (const t of [0, 6000, 12000]) s.tick(t);
+    expect(unmounts).toEqual([]); // nothing over budget, no build waiting
+  });
+});
