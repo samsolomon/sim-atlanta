@@ -40,3 +40,15 @@ are in `~/Archive/sim-atlanta-east-s6-evidence-2026-12-05` on the Studio.
 ## Deploy
 
 `pnpm data`, `pnpm data:bake`, rebuild `web/dist`, redeploy.
+
+## Ponce City Market, step 1 (branch `east-s6-pcm-day`, 2026-12-06)
+
+- Day model `web/src/city/ponce-city-market.ts` for OSM `way/184803195`, dispatched in
+  `terrain/model.ts`; exists only where row S6 mounts (`?east=1`). Plan and as-built notes:
+  `docs/landmarks/ponce-city-market.md`. Stills with cameras: `docs/log/east-s6-pcm/`.
+- Measured (clean main 950a7c508 -> this branch, row mounted): Low at S6 154.9/302 -> 155.2/302; street
+  z -3300 after S6 175.0/316 -> 175.3/316; High 235.0/376 -> 235.3/377, 262.7/409 -> 263.0/409.
+  Programs unchanged (81 Low, 96 High).
+- A `web/src/terrain` edit: deploy needs `pnpm data:bake` and a rebuild.
+- Left for later steps: night is illustrative (no facade night photo exists); shaped end parapets,
+  sashes, BeltLine bridge gap, courtyard; the parking ramp height is an estimate.

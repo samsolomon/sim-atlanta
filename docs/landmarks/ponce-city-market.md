@@ -1,6 +1,8 @@
 # Ponce City Market: landmark plan
 
-**A plan, not a model.** Nothing here is built. OSM footprint and the National Register nomination
+**Step 1, the day model, is built** (`web/src/city/ponce-city-market.ts`; see "As built" at the end). The plan below is unchanged except where marked.
+
+**Plan.** OSM footprint and the National Register nomination
 supply the facts; the photographs below supply look and lighting. Row S6 (`east-s6`), behind
 `?east=1`. Planned 2026-12-05. No third-party photo is committed; every source is linked.
 
@@ -138,3 +140,47 @@ colour between them.
    photographed pass on the tower's roof tone. Each is its own small PR.
 
 Ask before step 3, and before anything that grows the row past the budget.
+
+## As built (step 1, 2026-12-06)
+
+Model: `web/src/city/ponce-city-market.ts`, dispatched from `terrain/model.ts` by OSM `way/184803195`.
+It exists only where row S6 mounts, so it is behind `?east=1`. Stills: `docs/log/east-s6-pcm/`.
+
+**The footprint is a rotated rectangle set.** In a frame turned 4.107° off east (the Ponce facade) with
+its origin at the tower base (2409, −2142), every one of the ring's 26 vertices lies on a plan line, so
+the model is the ring itself: one prism, one roof level, one window grid per edge. The parts in the
+table above map onto it as: main block + 1932 addition u −108…62, v 2.5…45 (171 × 43 m); 1948 wing
+u −108…−73, v 45…100; east wing u 2…63, v 45…168. The courtyard between the wings is not in the ring,
+and neither is the 1926 shipping room, which is a separate mapped building in the courtyard, so both
+stay as they were. The ring's 10 × 92 m east strip (u 62.7…72.4, v 64…156) is the concrete parking
+ramp: modelled as a lower concrete block with dark open-level slots. Its height is an estimate.
+
+**Tower height against a floor count.** In the NRHP's close photograph of the tower (photo 2), the
+window rows left of the tower are about 50 px apart and the tower's cap cornice stands about 5.5 rows
+above the main parapet; the pyramid adds about half a row. At 4.6 m a floor that puts the cornice at
+about 66 m and the apex at about 69 m, which agrees with the cited 227 ft (69.2 m). The model uses a
+42 m parapet (nine floors, 4.6 m, a pale cornice), 62 m shaft top, 65 m cornice top, apex 69 m. All
+above the Ponce entrance grade (mean of the facade). The floor height, parapet and the 52.5 m belt
+course are photographic estimates.
+
+**Tower roof colour.** From the two closest views (NRHP photo 2 and Commons *Ponce City Market 2.JPG*,
+a close daylight shot of the tower under blue sky) the pyramid is a pale green-grey copper over a cream
+cornice with brackets. The model uses `agedCopper` muted. The cornice and the belt course are
+`limestone` warm.
+
+**Brick.** Commons shots in sun (*Ponce city market from afar*, *Ponce City Market, ATL 2*) show a
+medium red-brown with orange in the sun. The model uses `surfaces.brick({ colour: 'deepRed' })` with a
+mid-brown vertex colour, so shaded faces read dark. In the matched 14:00 stills the north face is in
+shade and reads as maroon, darker than the photographs. Windows are plain dark panes with a pale
+cream line only at the cornice; the real sashes are pale metal and are not drawn.
+
+**Night, as searched 2026-12-06.** A fresh Orca-tab pass over the Commons category (26 files) found one
+dusk view, [from Historic Fourth Ward Park](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_from_Historic_Fourth_Ward_Park.jpg),
+from above and a long way off: the building reads dark brown with scattered lit windows and a brighter
+ground floor. The file *large neon sign* is a daytime picture despite its name, and *Central Food Hall … at night*
+is an interior. No street-level night image of the facade was found, so the gap stands: night is
+illustrative. The model lights about one window in five, in whole panes, plus a retail band on the ground
+floor, and no sign, which matches the ambient-scenery rule.
+
+**Left out:** the shaped end parapets, pilaster relief, the slight projection of the end blocks and tower bay
+details, window sashes, the sign, the BeltLine bridge gap and the courtyard.
