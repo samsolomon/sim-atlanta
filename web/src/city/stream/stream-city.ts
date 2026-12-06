@@ -180,7 +180,9 @@ export class StreamCity {
     if (now - this.last < everyMs) return;
     this.last = now;
     const mounted = this.host.mounted();
-    for (const [id, since] of this.leaving) if (!mounted.has(id) || now - since > StreamCity.leaveMs) this.leaving.delete(id);
+    // An eviction a held east build waits on keeps its dissolve (slow frames must not restart it every leaveMs); a stuck one still lapses after ten times as long.
+    const evicting = this.incoming ? new Set(this.evictions(this.incoming.id)) : new Set<string>();
+    for (const [id, since] of this.leaving) if (!mounted.has(id) || now - since > StreamCity.leaveMs * (evicting.has(id) ? 10 : 1)) this.leaving.delete(id);
     // Mounts happen outside this driver (approach): sync the tiers.
     for (const s of this.specs) {
       const tier = this.residency.tier(s.id);

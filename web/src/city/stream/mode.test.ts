@@ -8,6 +8,11 @@ it('streams unless asked not to', () => {
 
 it('road-lint --east runs with streaming and the east rows on, and no hold', async () => {
   const { eastRowsOn } = await import('./mode');
-  const q = new URLSearchParams('view=city&q=low&t=2026-11-20T14:00:00-05:00&open=board&east=1');
+  const { readFileSync } = await import('node:fs');
+  const script = readFileSync(new URL('../../../../scripts/road-lint.mjs', import.meta.url), 'utf8');
+  // The navigation the script makes, with its east option on.
+  const template = /url: `\$\{base\}\/\?([^`]*)`/.exec(script)?.[1] ?? '';
+  const query = template.replace(/\$\{[^}]*Object\.keys\(EAST\)[^}]*\}/, '&east=1').replace(/\$\{arg\('extra', ''\)\}/, '').replace(/\$\{q\}/, 'low');
+  const q = new URLSearchParams(query);
   expect([streamMode(q), eastRowsOn(q), q.get('streamhold')]).toEqual(['on', true, null]);
 });
