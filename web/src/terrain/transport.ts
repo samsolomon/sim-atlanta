@@ -1,4 +1,5 @@
 import { drawClaraMeerBridge } from '../city/clara-meer';
+import { drawFourthWardPark } from '../city/fourth-ward-park';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
@@ -1748,6 +1749,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
+  drawFourthWardPark(city, terrainGround, structures);
   const junctionWidths = new Map<TransportRun, number>();
   const landWalks = new Map<TransportRun,P2[][]>();
   const junctionRuns = drawJunctionDecks(city, grid.manifest.vertical.sceneZeroNavd88M, structures, roadTreads, junctionWidths, landWalks);

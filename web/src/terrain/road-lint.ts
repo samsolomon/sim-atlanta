@@ -32,7 +32,7 @@ export const PARAPET_COLOR = '#c9c4b9';
 export const WALL_COLORS = [PARAPET_COLOR, '#ad9f89', '#c7bda9', '#9e978b'] as const;
 
 /** Meshes that carry raised road or walk treads. Anything else (landmarks, buildings) is skipped. */
-export const STRUCTURE = /Decks and embedded rails|bridge approaches|17th Street Bridge|ramp tread|concrete tread/i;
+export const STRUCTURE = /Decks and embedded rails|Gulch deck edges|bridge approaches|17th Street Bridge|ramp tread|concrete tread/i;
 
 export interface RoadLintOptions {
   /** Grid cell in metres. */
