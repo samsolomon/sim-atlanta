@@ -5277,3 +5277,14 @@ row go back to white, however near, unless the camera wants them. The rule is "e
 so memory never holds a row too many while a new one allocates; the plan's phone peak assumed
 exactly that. At a seam between two rows the one already loaded keeps the choice until the target is
 150 m past the edge, so a wobble doesn't swap them. Behind `?east=1`; a web rebuild only.
+
+### 2026-12-06 · Standing on white
+
+With one east row resident, the next row can't load while the camera is still pinned to the one
+that is. The orbit target used to be clamped to the loaded boards, so a visitor at S6's edge could
+never walk onto the white beyond. It can now: the target may move over an east row's white, at the
+height of the white file's own ground, and the row loads under it. Same camera, white then loaded,
+below. The white's last grid column sits on the edge, closer than the file's step, which a first
+version of the height read got wrong by 25 cm until the test caught it.
+
+![The camera standing on S6 white, then loaded](log/east-white-camera/stand-white-loaded.jpg)

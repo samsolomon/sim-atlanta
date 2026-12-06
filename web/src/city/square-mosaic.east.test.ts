@@ -78,3 +78,20 @@ it('carries a 2D view into City only over the built row, and only under the flag
   expect([inCityArea(2500, -2100, false), inCityArea(2500, -2100, true), inCityArea(2500, -900, true)]).toEqual([false, true, false]);
   expect(neighbors['midtown-south'].at(-1)).toBe('east-s6');
 });
+
+it('lets the orbit target stand on an east row whose white is in, and not before', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  const parent = neighbors[eastRows[0]][0];
+  mosaic.areas.set(parent, { bounds: bounds[parent] } as unknown as Area);
+  const row = bounds[eastRows[0]];
+  const inside = { x: (row.minX + row.maxX) / 2, z: (row.minZ + row.maxZ) / 2 };
+  // The row isn't loaded and has no white yet: the target is held at the loaded edge.
+  expect(mosaic.point(inside.x, inside.z)).not.toEqual(inside);
+  mosaic.whiteStands.add(eastRows[0]);
+  expect(mosaic.point(inside.x, inside.z)).toEqual(inside);
+  // Without ?east=1 the white never extends the board.
+  const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
+  off.areas.set(parent, { bounds: bounds[parent] } as unknown as Area);
+  off.whiteStands.add(eastRows[0]);
+  expect(off.point(inside.x, inside.z)).not.toEqual(inside);
+});

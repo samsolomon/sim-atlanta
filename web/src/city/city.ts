@@ -1605,6 +1605,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         controls.update();
         if (atl && brookwoodStudy) setView(65, 66, 165, target.x, target.z);
       }
+      // An east row mounted under the white the target stood on: settle on its ground.
+      else if (mosaic?.whiteStands.size && [...added.keys()].some(id => square!.isEastRow(id))) resampleTargetHeight();
     }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : `the ${direction} section`}.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
@@ -1859,10 +1861,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
-  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? world.ground(x, z);
+  // Over an east row that isn't loaded, the camera stands at the white file's ground.
+  const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
+  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
+  /** Settle the target on the ground it stands on now (an east row just mounted under the white it stood on). */
+  const resampleTargetHeight = () => {
+    if (drive) return;
+    const t = controls.target, dy = targetY(t.x, t.z) - t.y;
+    if (Math.abs(dy) < 0.01) return;
+    t.y += dy;
+    camera.position.y += dy;
+  };
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
@@ -2650,6 +2662,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Watching a vehicle counts as using the camera, even while it stands still.
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
     if (glideTo) {
+      // A glide onto east white follows the ground it lands on: the row may mount under it.
+      if (mosaic?.whiteStands.size) glideTo.y = targetY(glideTo.x, glideTo.z);
       const step = glideTo.clone().sub(controls.target).multiplyScalar(reduceMotion ? 1 : frameFraction(GLIDE_PER_60HZ_FRAME, frameMs));
       controls.target.add(step);
       camera.position.add(step);
@@ -3041,6 +3055,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       for (const d of rows) {
         const id = d.area.id, mesh = p.addArea(d), area = mosaic!.areas.get(id as never);
         if (freezeOn) freezeStatic(mesh);
+        // The orbit target may stand on an east row's white before the row loads.
+        if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
         // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
         if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }

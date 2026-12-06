@@ -370,3 +370,23 @@ describe('staged east placeholder', async () => {
     }
   });
 });
+
+describe('placeholder ground height', () => {
+  // Cells are 40 m, 100 to 111 dm: h(col, row) = 100 + row * 4 + col (decimetres).
+  it('reads the white ground bilinear in metres, and nothing outside the area', () => {
+    const p = createPlaceholder([sample()], { reducedMotion: false });
+    expect(p.groundAt(0, -60)).toBeCloseTo(10.0, 6);
+    expect(p.groundAt(40, -60)).toBeCloseTo(10.1, 6);
+    expect(p.groundAt(20, -60)).toBeCloseTo(10.05, 6);
+    expect(p.groundAt(0, -20)).toBeCloseTo(10.4, 6);
+    expect(p.groundAt(20, -40)).toBeCloseTo((10.0 + 10.1 + 10.4 + 10.5) / 4, 6);
+    expect(p.groundAt(100, 0)).toBeCloseTo(11.1, 6);
+    expect(p.groundAt(101, 0)).toBeNull();
+    // A cell that isn't one plane takes the rendered triangles' split (p00 to p11): corners 100, 200, 300, 400 dm.
+    const bent = sample(); bent.ground = Int16Array.from([100, 200, 0, 0, 300, 400, 0, 0, 0, 0, 0, 0]);
+    const q = createPlaceholder([bent], { reducedMotion: false });
+    expect(q.groundAt(10, -50)).toBeCloseTo((100 + 0.25 * (400 - 300) + 0.25 * (300 - 100)) / 10, 6); // v >= u: triangle p00, p01, p11
+    expect(q.groundAt(30, -50)).toBeCloseTo((100 + 0.75 * (200 - 100) + 0.25 * (400 - 200)) / 10, 6); // v < u: triangle p00, p11, p10
+    expect(p.groundAt(50, 10)).toBeNull();
+  });
+});
