@@ -17,6 +17,12 @@ point (coordinator, usage). Coordinator: the Air City-view Claude. Plan of recor
   geometry and heap freed at the openers, the 900 m view and the street view. Find the 9 large
   unnamed meshes first. No merge without the go.
 - 1a and D1 only if heap is still over 340 after packing; D1 goes back to Sam.
+- **Packing PR 5 (`samsolomon/pack-decks`): decks, 17th Street Bridge and freight track**
+  (`terrain/transport.ts`). Low −15.4 MB geometry, −16 MB heap; High −22 MB. Positions stay float.
+  The release needs `data:bake` and a web rebuild.
+- #840 (rails) merged as `6997b11c`.
+- **Phone gate** (coordinator, `msg_b2017cf87199`): east-s6 read 190.5 MB / 332 at the Low street view
+  with S6 mounted; this PR frees well over the shortfall, so 1a and D1 are off unless that changes.
 - **Packing PR 4 (`samsolomon/pack-rails`): MARTA, North Line and streetcar track.** −6.5 MB
   geometry, −6 to −7 MB heap, both tiers. `colourDrop`/`RailTops` now match byte colours. No
   road-kit files except `terrain/far-form.ts`; the release needs `data:bake` and a web rebuild.

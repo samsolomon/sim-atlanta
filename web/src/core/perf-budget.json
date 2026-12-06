@@ -266,10 +266,10 @@
     }
   },
   "low-r16-stay": {
-    "_doc": "The growth check's pair: the same route as low-r16-visit without streaming, so R16 stays mounted. Records the memory R16 holds; it has no ceilings of its own.",
+    "_doc": "The growth check's pair: the same route and streaming as low-r16-visit, but &streamhold=1 keeps every board mounted. Eager mode, because packing put the board under the 165 MB streaming trigger. Records the memory R16 holds; it has no ceilings of its own.",
     "tier": "low",
     "viewport": "a16",
-    "query": "&stream=0",
+    "query": "&stream=eager&streamhold=1",
     "motion": "route:r16visit",
     "areas": 13,
     "r16InSample": true,
@@ -280,10 +280,10 @@
     }
   },
   "low-r16-visit": {
-    "_doc": "Streaming's growth check (docs/streaming-plan.md increment 1b), behind ?stream=1: flies out to R16 and back, so R16 mounts, then holds at Five Points until it unmounts. Fails unless R16 mounts and unmounts inside the sample, and unless it ends at least `frees` below low-r16-stay (the same route without streaming), which catches an unmount that detached R16 but kept its memory.",
+    "_doc": "Streaming's growth check (docs/streaming-plan.md increment 1b), behind ?stream=eager (the budget trigger no longer fires on this route since packing): flies out to R16 and back, so R16 mounts, then holds at Five Points until it unmounts. Fails unless R16 mounts and unmounts inside the sample, and unless it ends at least `frees` below low-r16-stay (the same route held mounted), which catches an unmount that detached R16 but kept its memory.",
     "tier": "low",
     "viewport": "a16",
-    "query": "&stream=1",
+    "query": "&stream=eager",
     "motion": "route:r16visit",
     "areas": 12,
     "r16InSample": true,
@@ -317,7 +317,7 @@
     }
   },
   "low-row1-visit": {
-    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay.",
+    "_doc": "Row 1's growth check (docs/streaming-plan.md increment 4), behind ?stream=eager: flies to row 1 and back, so it mounts, then holds over 5 km north until it unmounts to its white. Fails unless it unmounts inside the sample and ends at least `frees` below low-row1-stay. The geometry floor is 3 (was 4): deck packing shrank row 1, which now frees 3.8 MB.",
     "tier": "low",
     "viewport": "a16",
     "query": "&stream=eager",
@@ -335,7 +335,7 @@
     },
     "frees": {
       "vs": "low-row1-stay",
-      "geometryMB": 4,
+      "geometryMB": 3,
       "heapAfterGcMB": 5
     }
   },

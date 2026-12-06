@@ -9,7 +9,7 @@ import { keepColumns } from './bridge-approaches';
 import { colourDrop, orderForFar, registerFar } from './far-form';
 import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
-import { Builder, Line, segDist, type P2 } from '../vignette/geom';
+import { Builder, Line, compactAttributes, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
 import { PAL } from '../vignette/world';
@@ -1909,7 +1909,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   let farKeep = 0;
   for (const [builder, name] of [[structures, 'Decks and embedded rails'], [seventeenth, '17th Street Bridge'], [freight, 'Freight track']] as const) {
     if (!builder.pos.length) continue;
-    const geometry = builder.geometry();
+    const geometry = builder.geometry({ byteNormals: true });
     const isFreight = builder === freight;
     let covered: number[] = [];
     const moved = new Set<number>();
@@ -1933,6 +1933,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // Drawn without them; deck heights still read the whole deck (structurePositions).
     const whole = geometry.getAttribute('position') as THREE.BufferAttribute;
     if (covered.length) geometry.setAttribute('position', hideCovered(whole, covered, (x, z) => terrainGround(x, z), moved));
+    // Colours to bytes after the far ordering, which compares exact floats. Positions stay float:
+    // the deck heights and the slab compare them exactly.
+    compactAttributes(geometry);
     if (isFreight) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
       map: isFreight ? map : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
