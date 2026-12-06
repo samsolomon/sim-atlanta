@@ -5394,3 +5394,16 @@ two thousand more than step 1.
 At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.
 
 ![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
+
+### 2026-12-06 · Follow stays on the lead car through tunnels
+
+Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
+Follow framed the front *drawn* car, so each car lost at a portal handed the aim to the one behind,
+and when none was left it fell back to the middle of the train. Clipping was only half of it: cars
+well inside a tunnel have no mesh at all, so the rail sources now report where the followed train's
+cars are, cover or not, and only a board edge cuts them. Drawing, x-ray and the status words are
+unchanged. Stepping one second at a time on main: the aim froze at the Midtown portal and then jumped
+62 m, jumped 58–59 m as trains came back out, and the downtown freight jumped up to 99 m at its
+covers. None of those steps remain.
+
+![Entering the North Line portal, before and after](log/2026-12-06-follow-lead-portal.jpg)

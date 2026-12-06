@@ -331,22 +331,18 @@ it('describes the passage and finds its lead under a cover, from its own clock',
   const trainM = freight.passage(0).units.reduce((a, u) => a + FREIGHT_LENGTH[u.kind] + 1, 0);
   expect(freight.describe(at(400 + trainM - 20))).not.toBeNull();
   expect(freight.describe(at(400 + trainM + 5))).toBeNull();
-  // A cover longer than any passage (100-2000 m). While wholly inside, the aim starts on the tail just
-  // gone in, ends on the lead about to come out, and slides between them: it never snaps from one to the
-  // other (follow moves a gap over 8 m in one frame).
+  // A cover longer than any passage (100-2000 m): follow's aim stays on the lead, going in, wholly
+  // inside and coming out, a metre for each metre the train moves.
   const long = new CityFreight([[point(0, 0), point(100, 0)], [point(2000, 0), point(2100, 0)]], []);
   const len = long.passage(0).units.reduce((a, u) => a + FREIGHT_LENGTH[u.kind] + 1, 0);
   expect(len).toBeLessThan(1800);
-  const p = new THREE.Vector3(), aims: number[] = [];
-  for (let head = 100 + len + 1; head < 2000; head += 1) {
-    expect(long.leadAt(at(head), p)).toBe(true);
-    aims.push(p.x);
+  for (let head = 60; head <= 2060; head += 1) {
+    const [lead] = long.followCars(at(head));
+    expect(lead.x, `head at ${head}`).toBeCloseTo(long.at(at(head)).units[0].center, 3);
+    expect(lead.shown).toBeUndefined();
   }
-  expect(aims[0]).toBeLessThan(140);
-  expect(aims[aims.length - 1]).toBeGreaterThan(long.at(at(1999)).units[0].center - 20);
-  // Per metre the train moves, the aim moves its own metre plus its share of the train's length.
-  const bound = 1.5 * (1 + len / (1900 - len));
-  expect(Math.max(...aims.slice(1).map((x, i) => Math.abs(x - aims[i])))).toBeLessThan(bound);
+  // Off the mapped track there is nothing to aim at.
+  expect(long.followCars(at(2100 + len + 5))).toEqual([]);
   long.dispose();
   freight.dispose();
 });

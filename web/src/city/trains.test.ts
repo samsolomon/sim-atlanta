@@ -1,3 +1,4 @@
+import { CAR_GAP, CAR_LENGTH } from '../vignette/cq400';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
@@ -75,6 +76,52 @@ describe('City train placement', () => {
       at = next ?? at;
     }
     expect(follow.phase).toBe('drawn');
+  });
+
+  it('keeps follow on the lead car into a tunnel, through it and out again', () => {
+    const bounds = { minX: -300, maxX: 300, minZ: -100, maxZ: 100 };
+    const line = new Line([[-300, 0], [300, 0]]);
+    // Covered from x = -40 to x = 110, longer than the train.
+    const trains = new CityTrains([{ line, elev: () => 7, openToSky: (s: number) => s < 260 || s > 410 }], {
+      name: 'tunnel', origin: { lon: 0, lat: 0 }, bounds, notes: '', sources: [],
+      profiles: { track: { s0: 0, step: 1, z: [7] } },
+    }, bounds, new Map([['blue', '#0075b2']]), []);
+    const follow = new VehicleFollow();
+    follow.start({ kind: 'train', id: 't', pathId: 'track', tier: 'scheduled' });
+    trains.followId = 't';
+    const phases: string[] = [];
+    let at: { x: number; z: number } | undefined, frames = 0;
+    for (let x = -120; x <= 200; x++) {
+      const lon = x / (6371000 * Math.PI / 180);
+      trains.update([{ id: 't', routeId: 'blue', pathId: 'track', heading: 90, lon, lat: 0,
+        s: { value: 300 + x, tier: 'scheduled', source: 'test', asOf: '' }, headsign: '', vehicleType: 'rail',
+        lengthM: { value: 92, tier: 'illustrative', source: 'test', asOf: '' } }], 0);
+      const cars = leadFirst(trains.group.children.filter(c => c.userData.trainId === 't'));
+      const aim = [...trains.followCars('t', [])].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
+      follow.recenter(); // the goal itself, without the camera's easing
+      at = follow.frame({ id: 't', pathId: 'track', tier: 'scheduled', x, z: 0, cars, aim, hidden: cars.length ? null : 'underground' },
+        bounds, frames++ * 16, false, at) ?? at;
+      // The lead of a four-car train, 1.5 car pitches ahead of the source position.
+      expect(at!.x - x, `centre at ${x}`).toBeCloseTo(1.5 * (CAR_LENGTH + CAR_GAP), 0);
+      if (phases.at(-1) !== follow.phase) phases.push(follow.phase);
+    }
+    expect(phases).toEqual(['drawn', 'underground', 'drawn']);
+  });
+
+  it('keeps the followed lead ahead of the source position where no track is drawn', () => {
+    const bounds = { minX: -300, maxX: 300, minZ: -100, maxZ: 100 };
+    const trains = new CityTrains([], {
+      name: 'bare', origin: { lon: 0, lat: 0 }, bounds, notes: '', sources: [],
+      profiles: { track: { s0: 0, step: 1, z: [7] } },
+    }, bounds, new Map([['blue', '#0075b2']]), []);
+    trains.followId = 't';
+    trains.update([{ id: 't', routeId: 'blue', pathId: 'track', heading: 90, lon: 0, lat: 0,
+      s: { value: 300, tier: 'scheduled', source: 'test', asOf: '' }, headsign: '', vehicleType: 'rail',
+      lengthM: { value: 92, tier: 'illustrative', source: 'test', asOf: '' } }], 0);
+    const lead = trains.followCars('t', []).get(0)!;
+    expect(lead.x).toBeCloseTo(1.5 * (CAR_LENGTH + CAR_GAP));
+    expect(lead.z).toBeCloseTo(0);
+    expect(trains.followCars('other', []).size).toBe(0);
   });
 
   it('uses known cover independently of elevation and retains the relative profile for unknown spans', () => {
