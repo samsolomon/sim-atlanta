@@ -29,6 +29,10 @@ export type Fix = {
   /** Cars that are drawn and inside their own clipping planes this frame, front first in the
    * direction of travel. */
   cars: readonly CarPoint[];
+  /** Where each car of the consist is on its track, front first, whether or not cover hides it
+   * (only a board edge cuts these). The camera frames these, so it stays on the lead car through
+   * a tunnel mouth; `cars` still says what is on show. Absent for a source that has no cover. */
+  aim?: readonly CarPoint[];
   hidden: Hidden;
 };
 
@@ -116,16 +120,20 @@ export class VehicleFollow {
       : (p: Point) => p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ;
     // Retain a consist crossing a board edge while at least one car remains on the board.
     const cars = fix.cars.filter(inside);
-    if (!cars.length && !inside(fix)) {
+    const aimed = !!fix.aim?.some(inside);
+    if (!cars.length && !aimed && !inside(fix)) {
       this.stop('outside');
       return;
     }
     this.last = fix;
     this.phase = cars.length ? 'drawn' : fix.hidden ?? 'unseen';
-    // Frame the front car on the board. While cover or an edge cuts it, it gives way to the cars
-    // behind by the share it has lost, so a car appearing or vanishing never moves the aim in one
-    // step. A cut car therefore counts until it is gone, even with its centre past the edge.
-    const framed = cars.length ? fix.cars.filter(c => c.shown !== undefined || inside(c)) : cars;
+    // Frame the front car on the board. A source with cover places it in `aim` wherever it is, so
+    // a tunnel never moves the aim back along the train. While an edge cuts it (or cover, for a
+    // source without `aim`), it gives way to the cars behind by the share it has lost, so a car
+    // appearing or vanishing never moves the aim in one step. A cut car therefore counts until it
+    // is gone, even with its centre past the edge.
+    const list = aimed ? fix.aim! : cars.length ? fix.cars : cars;
+    const framed = list.filter(c => c.shown !== undefined || inside(c));
     const goal = framed.reduceRight<Point>((behind, c) => {
       const w = c.shown ?? 1;
       return { x: c.x * w + behind.x * (1 - w), z: c.z * w + behind.z * (1 - w) };
@@ -191,6 +199,12 @@ export function drawnCar(car: THREE.Object3D): CarPoint | null {
   car.updateWorldMatrix(true, false);
   front.set(0, 2, half).applyMatrix4(car.matrixWorld);
   rear.set(0, 2, -half).applyMatrix4(car.matrixWorld);
+  return keptCar(rear, front, planes, car.userData.daylight ?? 1);
+}
+
+/** The car between `rear` and `front`, or null when `planes` leave none of it. `share` scales
+ * what is left for anything the planes don't cover. */
+export function keptCar(rear: THREE.Vector3, front: THREE.Vector3, planes: readonly THREE.Plane[], share = 1): CarPoint | null {
   // Clip the car's length against every plane together: two planes can each keep one end
   // while nothing between them survives.
   let t0 = 0, t1 = 1;
@@ -202,8 +216,9 @@ export function drawnCar(car: THREE.Object3D): CarPoint | null {
   }
   if (t0 >= t1) return null;
   const centre = { x: (front.x + rear.x) / 2, z: (front.z + rear.z) / 2 };
-  const shown = (t1 - t0) * (car.userData.daylight ?? 1);
-  return shown < 1 ? { ...centre, shown } : centre;
+  const shown = (t1 - t0) * share;
+  // A share worked out from chainages can miss 1 by rounding alone.
+  return shown < 1 - 1e-9 ? { ...centre, shown } : centre;
 }
 
 /** One train's drawn cars, front first in the direction of travel. Every rail source stamps

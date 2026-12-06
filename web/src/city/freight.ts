@@ -7,6 +7,7 @@ import { COUPLER_GAP, MAX_UNITS, maxTrainLength, passageSummary, planPassage, ty
 import { freightGeometry } from '../vignette/freight-stock';
 import { Line, type P2 } from '../vignette/geom';
 import { GHOST, type CityGhosts } from './ghosts';
+import { keptCar, type CarPoint } from './vehicle-follow';
 
 /** A ghost freight car's stand-in: one box, its length scaled per unit (the proxy option). */
 const PROXY = new THREE.BoxGeometry(3.1, 4.2, 1).translate(0, 2.1, 0);
@@ -212,23 +213,19 @@ export class CityFreight {
     return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
   }
   /**
-   * Where follow should aim while the passage is wholly under a cover: from the tail, as it goes in, to
-   * the lead, as it comes out, in step with the room left behind and ahead. The drawn follow ends on the
-   * last car in and starts on the first car out (vehicle-follow.ts), so the aim never jumps (a jump over
-   * 8 m moves the camera in one frame). False off the mapped track.
+   * The passage's units where follow aims, lead first: on the drawn tread or through a cover, cut
+   * only by the mapped track's ends and the board's edges. Empty off the mapped track.
    */
-  leadAt(clockMs: number, target: THREE.Vector3) {
-    const { units, dir } = this.at(clockMs);
-    if (!units.length) return false;
-    const lead = units[0], tail = units[units.length - 1];
-    const g = this.gaps.find(g => [lead, tail].every(u => u.center >= g.s0 && u.center <= g.s1));
-    if (!g) return this.treadAt(lead.center, target) || this.treadAt(tail.center, target);
-    const rear = tail.center - dir * tail.length / 2, front = lead.center + dir * lead.length / 2;
-    const behind = Math.max(0, (rear - (dir === 1 ? g.s0 : g.s1)) * dir);
-    const ahead = Math.max(0, ((dir === 1 ? g.s1 : g.s0) - front) * dir);
-    const u = behind + ahead > 0 ? behind / (behind + ahead) : 0.5;
-    return this.treadAt(tail.center + (lead.center - tail.center) * u, target);
+  followCars(clockMs: number): CarPoint[] {
+    const first = this.firstS, end = first + this.spanM;
+    return this.at(clockMs).units.flatMap(({ length, center }) => {
+      const lo = Math.max(first, center - length / 2), hi = Math.min(end, center + length / 2);
+      if (hi <= lo || !this.treadAt(lo, this.followFrom) || !this.treadAt(hi, this.followTo)) return [];
+      return keptCar(this.followFrom, this.followTo, this.edges, (hi - lo) / length) ?? [];
+    });
   }
+  private followFrom = new THREE.Vector3();
+  private followTo = new THREE.Vector3();
 
   /** The hidden stretches between drawn sections (tunnel, lid), chainage and end positions. */
   get gaps() {

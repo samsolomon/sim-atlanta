@@ -19,6 +19,10 @@ from vignette import LAT0, LON0, R, ROOT, project
 
 PACK = Path(ROOT) / "pipeline/prototypes"
 BASIN = 182470309
+DRAIN = 496236655  # the intermittent waterway ending in the spiral at the head of the stone cascade
+FOUNTAIN = 4879462952  # the amenity=fountain node in the south bowl
+SPIRAL_AT = (2468.0, -1548.4)  # the spiral's centre: the drain's coiled end, matched on the aerial
+FOOT = (2461.5, -1559.0)  # where the fall meets the bowl: the foot of the DEM drop, 12 m downhill
 SCENE_ZERO = 323.8  # NAVD88 m at scene y 0 (ground.json vertical.sceneZeroNavd88M)
 STEP = 2.5
 SIDE = 2.0
@@ -96,7 +100,9 @@ def bake():
     for i in WALLS:
         side, line = measured(pts(i), at)
         walls.append(dict(osm=f"osm:way:{i}", low=side, pts=line))
-    out = dict(basin=dict(osm=f"osm:way:{BASIN}", ring=ring, waterY=round(float(np.median(inside)), 1)), walls=walls)
+    cascade = dict(osm=f"osm:way:{DRAIN}", drain=pts(DRAIN),
+                   head=[*SPIRAL_AT, round(at(*SPIRAL_AT), 1)], foot=[*FOOT, round(at(*FOOT), 1)])
+    out = dict(cascade=cascade, fountain=nodes[FOUNTAIN], basin=dict(osm=f"osm:way:{BASIN}", ring=ring, waterY=round(float(np.median(inside)), 1)), walls=walls)
     (PACK / "fourth-ward-park").mkdir(exist_ok=True)
     (PACK / "fourth-ward-park/features.json").write_text(json.dumps(out, separators=(",", ":")) + "\n")
     return out

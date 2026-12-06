@@ -5395,6 +5395,33 @@ At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The
 
 ![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
 
+
+### 2026-12-06 · The cascade was in the map after all
+
+The park's stone cascade stayed out of two PRs because no photo said where it stands. OpenStreetMap
+did, sideways: an intermittent `waterway=drain` from the south plaza that ends in a little coil, which
+the aerial shows is a paved spiral, and from there the 1 m DEM falls 7.9 m in 12 m to the water. That
+was enough for three falls between granite slabs, about the size of the written accounts. The same
+archive had the fountain node, 2 m from where I had put the jet by eye. A trap on the way: I removed
+one canopy crown beside the falls, and half the park's trees changed kind and colour. City draws each
+tree's look from one seeded stream in list order, so deleting a crown re-rolls every tree after it. The
+crown went back.
+
+![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
+
+### 2026-12-06 · Follow stays on the lead car through tunnels
+
+Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
+Follow framed the front *drawn* car, so each car lost at a portal handed the aim to the one behind,
+and when none was left it fell back to the middle of the train. Clipping was only half of it: cars
+well inside a tunnel have no mesh at all, so the rail sources now report where the followed train's
+cars are, cover or not, and only a board edge cuts them. Drawing, x-ray and the status words are
+unchanged. Stepping one second at a time on main: the aim froze at the Midtown portal and then jumped
+62 m, jumped 58–59 m as trains came back out, and the downtown freight jumped up to 99 m at its
+covers. None of those steps remain.
+
+![Entering the North Line portal, before and after](log/2026-12-06-follow-lead-portal.jpg)
+
 ### 2026-12-06 · Ten draws from six-triangle signs
 
 High at night on the full board read 490 draws against a reserve edge of 495, and four of the five spare
