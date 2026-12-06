@@ -5348,6 +5348,12 @@ Two finished clubhouses had sat in an archive bundle since November 26 on a base
 
 ![Ansley entrance, before and after](log/ui/ansley-clubhouse/high-entrance-day.jpg)
 
+### 2026-12-06 · A roof made of twelve overlapping hips
+
+The Piedmont Driving Club's mapped footprint is a ring around a courtyard, so a single hip roof can't cover it. The study covered it with twelve convex wing pieces, each with an exact hip on one shared 4.9 m ridge rise, overlapping through the junctions so the highest surface forms the valleys. At 0.5 m resolution about 20 m² stays uncovered outside the rotunda and 44 m² overhangs, at two notches. Porting it to the current board was one dispatch line; the cost showed up in the counters instead. The club is a painted shell, so it draws alone: 439 → 440 draws on the full board by day and 490 → 491 at night, 92 → 94 at its own camera, and no new program. The first port also read dark at 23:30, the same failure as Ansley's. The only night photograph shows lanterns and recessed downlights on the park terrace, so the terrace lamps are drawn from it and the rest of the lit windows are illustrative.
+
+![Piedmont Driving Club courtyard, before and after](log/ui/piedmont-driving-club/high-court-day.jpg)
+
 ## 2026-12-04: a parapet for the Gulch slab, third rule
 
 Once the lint could see the slab, it said what the stills had not made me notice: its edges
