@@ -150,6 +150,9 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
   const sign = new Mesh(letters.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#ff9c33', emissiveIntensity: 0 }));
   sign.castShadow = sign.receiveShadow = !lampShadowsOff;
   model.group.add(sign);
+  // The courtyard's pergola terrace stands between the two mapped buildings, up to 10.5 m from
+  // either: the aerial imagery shows it there.
+  model.group.userData.footprint = { maxProjection: 11 };
   return {
     group: model.group,
     buildings: model.buildings.filter(b => b !== shipping),

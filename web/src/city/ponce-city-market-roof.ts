@@ -49,10 +49,10 @@ export function letterQuads(text: string, width: number, height: number): Quad[]
   return out.map(quad => quad.map(([px, py]) => [px / x * width, py * height]) as Quad);
 }
 
-/** A south-facing run of letters on the plane `v`. */
-function write(into: Builder, text: string, u0: number, width: number, y: number, height: number, v: number, colour: string) {
+/** A south-facing run of letters on a wall whose depth at `u` is `v(u)`. */
+function write(into: Builder, text: string, u0: number, width: number, y: number, height: number, v: (u: number) => number, colour: string) {
   for (const quad of letterQuads(text, width, height)) {
-    const [a, b, c, d] = quad.map(([along, up]) => [u0 + along, y + up, v]);
+    const [a, b, c, d] = quad.map(([along, up]) => [u0 + along, y + up, v(u0 + along)]);
     into.quad(a, b, c, d, colour);
   }
 }
@@ -65,8 +65,8 @@ export function pcmSign(shell: Shell, roof: number, sign: Builder) {
   const { body } = shell;
   const { u0, width, v, height, aboveRoof, colour } = PCM_SIGN;
   const foot = roof + aboveRoof;
-  write(sign, 'PONCE CITY MARKET', u0, width, foot, height, v, colour);
-  write(body, 'PONCE CITY MARKET', u0, width, foot, height, v - .3, '#37302d');
+  write(sign, 'PONCE CITY MARKET', u0, width, foot, height, () => v, colour);
+  write(body, 'PONCE CITY MARKET', u0, width, foot, height, () => v - .3, '#37302d');
   const bays = 10, step = width / bays;
   for (let i = 0; i <= bays; i++) for (const back of [.55, 3]) body.box(.22, aboveRoof, .22, u0 + i * step, roof + aboveRoof / 2, v - back, steel);
   for (const y of [roof + aboveRoof / 2, foot - .15]) for (const back of [.55, 3]) body.box(width, .2, .18, u0 + width / 2, y, v - back, steel);
@@ -146,12 +146,17 @@ export function pcmCourtyard(shell: Shell, ring: P2[], ground: number, brick: st
     const [a, b] = [bends[i - 1], bends[i]];
     body.quad([a[0], y, a[1]], [a[0], y, a[1] + 1.4], [b[0], y, b[1] + 1.4], [b[0], y, b[1]], path);
   }
-  // The painted band and the name on it, on the south front.
-  const front = v1 + .2;
-  body.quad([u0 + 1, top - 4.3, front], [u0 + 1, top - 1.1, front], [u1 - 1, top - 1.1, front], [u1 - 1, top - 4.3, front], '#96503f');
-  write(body, 'PONCE CITY MARKET', u0 + 3, u1 - u0 - 6, top - 3.9, 2.4, front + .06, '#efeade');
+  // The painted band and the name on it, on the south front: the mapped edge, which is a little
+  // skewed in this frame.
+  const [west, east] = ring.map((a, i): [P2, P2] => [a, ring[(i + 1) % ring.length]])
+    .reduce((best, edge) => edge[0][1] + edge[1][1] > best[0][1] + best[1][1] ? edge : best)
+    .sort((a, b) => a[0] - b[0]);
+  const wall = (u: number) => west[1] + (east[1] - west[1]) * (u - west[0]) / (east[0] - west[0]);
+  const a = west[0] + 1, b = east[0] - 1, face = (u: number) => wall(u) + .08;
+  body.quad([a, top - 4.3, face(a)], [a, top - 1.1, face(a)], [b, top - 1.1, face(b)], [b, top - 4.3, face(b)], '#96503f');
+  write(body, 'PONCE CITY MARKET', a + 2, b - a - 4, top - 3.9, 2.4, u => wall(u) + .13, '#efeade');
   // Lit shopfronts under the band.
-  litFacade(shell, 1926, 300, [u1, v1], [u0, v1], ground + .5, top - 5, 1, 4, .8, .9, ['#3a4248', '#444d53'], .8);
+  litFacade(shell, 1926, 300, east, west, ground + .5, top - 5, 1, 4, .8, .9, ['#3a4248', '#444d53'], .8);
   // The terrace north of it: a deck one floor up, with its pergola.
   prism(box(u0, u1, 46, v0), ground - 1, ground + 4.6, '#a9a299', '#b9b1a4');
   for (let u = u0 + 1; u <= u1 - 1; u += 5.5) {
