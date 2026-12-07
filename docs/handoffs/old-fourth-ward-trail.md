@@ -14,6 +14,11 @@ City-view agent. PR to main, not merged until the coordinator's go.
   North Avenue `2566,-1916,18,52,110`, Ponce `2497,-2164,12,52,110`, McGill `2846,-1509,-40,66,120`,
   trail `2640,-1745,-40,55,260`; McGill side view `2846,-1509,-130,74,70`.
 
+## Cost
+
+No new draws or programs; Low geometry unchanged at every view measured (156.4 MB over S6). The two
+night light maps add about 3.9 MB of texture on Low and 10.9 MB on High, with mipmaps.
+
 ## Deploy
 
 `pnpm data:bake` (terrain code changed) and a rebuild of `web/dist`.
