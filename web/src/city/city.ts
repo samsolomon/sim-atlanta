@@ -1649,7 +1649,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
   // over budget; today's 12 areas are pinned.
-  const stream = mosaic && square && streaming !== 'off' ? new StreamCity({
+  const stream: StreamCity | undefined = mosaic && square && streaming !== 'off' ? new StreamCity({
     // The board manifest (city/stream/boards.ts). Far-floor boards stay pinned until 1a frees detail.
     boards: boardsFromSections().filter(b => b.pinned || mosaic.loads(b.id))
       .map(b => ({ id: b.id, bounds: b.bounds, floor: b.floor, pinned: b.pinned || b.floor === 'far' })),
@@ -1665,10 +1665,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     needed: id => mosaic.holds(id as never),
     // Wanted: R16's loading rule (looking north within 5 km), a south row's (the target within its
     // reach), or the orbit target stands on it.
-    wanted: id => {
+    wanted: (id): boolean => {
       const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
       if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
       if (mosaic.reaches(id as never, t.x, t.z)) return true;
+      // An east row the view calls for, within the same 5 km orbit as a look north.
+      if (square.isEastRow(id)) return camera.position.distanceTo(controls.target) <= square.eastView.lookM && stream?.seenEastRow(controls.target) === id;
       return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
@@ -2077,6 +2079,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.far = Math.max(20000, controls.maxDistance + 4000);
     }
     camera.updateProjectionMatrix();
+    // A new shape can bring an east row on screen with the camera still (a no-op before the first approach).
+    if (mosaic?.east) mosaic.rerun();
     composer.setSize(w, h);
     // Render soft contact shading at CSS resolution. Ink and façades keep the display resolution.
     gtao?.setSize(w, h);

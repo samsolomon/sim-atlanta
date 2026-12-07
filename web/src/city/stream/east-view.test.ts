@@ -32,6 +32,8 @@ describe('eastRowSeen', () => {
     expect(pick(seen({ b: .3 }, 6000), 'a')).toBeNull();
   });
   it('loads no row from a view that holds more of a board it would push out', () => {
+    expect(pick(seen({ a: .12, r16: .2 }), null, 'a')).toBeNull();
+    expect(pick(seen({ a: .12, r16: .2 }), null, null, 'a')).toBeNull();
     expect(pick(seen({ a: .2, r16: .5 }))).toBeNull();
     expect(pick(seen({ a: .5, r16: .2 }))).toBe('a');
   });

@@ -256,6 +256,20 @@ describe('StreamCity east gate', () => {
     expect(unmounts).toEqual([]);
   });
 
+  it('calls off a swap the view gave up, though the next row is still asked for', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    let shares = new Map([['east-a', .2], ['east-b', .5]]);
+    h.eastSeen = () => ({ orbitM: 2000, shares });
+    const s = new StreamCity(h), inB = { x: 2500, z: -1500 };
+    expect(s.mayBuildEast('east-b', inB, 0)).toBe(false);
+    expect(s.permits('east-a')).toBe(true);
+    shares = new Map([['east-a', .4], ['east-b', .5]]);
+    expect(s.mayBuildEast('east-b', inB, 10)).toBe(false);
+    s.tick(20);
+    expect(s.permits('east-a')).toBe(false);
+    expect(unmounts).toEqual([]);
+  });
+
   it('swaps to the row the view has moved to, and leaves R16 under the target alone', () => {
     const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
     h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-b', .4]]) });

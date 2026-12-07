@@ -146,6 +146,8 @@ export class StreamCity {
     // A mounted row is the current one until the target leaves its margin.
     const resident = rows.find(r => mounted.has(r.id))?.id ?? this.eastCurrent;
     const chosen = this.seenEastRow(target) ?? eastRowUnder(rows, target.x, target.z, resident ?? null);
+    // A swap the camera has since given up stops evicting for it, though its row is still in reach.
+    if (record && this.incoming && this.incoming.id !== chosen) { this.incoming = null; this.incomingUnseen = false; }
     if (chosen !== id) return false;
     this.eastCurrent = id;
     if (record) this.host.releaseFullNorth?.();
