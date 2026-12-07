@@ -5565,6 +5565,15 @@ footprint of 725 Ponce. At the parks' density the trail looks quiet, about one p
 
 ![Historic Fourth Ward Park with and without people](log/ui/park-people/step3-before-after.jpg)
 
+## 2026-12-07 — A pyramid of terraces and a tower in diamonds
+
+Overline Residences and the Forth hotel were a flat apartment block and a low box. Now Overline steps
+down seven times toward the north and Forth is a faceted glass tower in a pale diamond frame, for
+0.6 MB more geometry on Low and no new draw (still 484 on the High night board with the east on). The
+surprise was a window bug no still would have explained: one helper walked the walls the wrong way
+round, so every window and floor band sat 7 cm inside the brick. [Before and after, from over the
+pond](log/old-fourth-ward-neighbours/pond-day.jpg).
+
 ## 2026-12-07 — Flush at both ends
 
 Fifth Street's park deck over the Connector got its park back: lawns, planting tiers, a trellis over the
