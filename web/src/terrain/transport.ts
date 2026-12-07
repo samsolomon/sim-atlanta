@@ -19,7 +19,7 @@ import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructu
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
 import { hideCovered, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
-import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
+import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
 import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
@@ -31,7 +31,7 @@ import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
-const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
+const LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
 /** Seam ends crossed so obliquely that their corners need more than the usual SEAM_SLIDE_M, listed
  * with the one grade both halves carry along the seam there. 38964506 crosses z 1100 at 26 degrees
  * and needs 8.5 m; the south band's survey falls 6.3% to this node and row 1's 6.9% after it. */

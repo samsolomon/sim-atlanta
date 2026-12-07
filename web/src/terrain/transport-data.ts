@@ -98,3 +98,6 @@ export function roadWidth(road: RoadDimensions) {
   if (road.cls === 'motorway' && road.sub === 'link') return 6.5;
   return widths[road.cls] ?? 4;
 }
+
+/** A deck's tread above its surveyed height, metres. */
+export const DECK_LIFT = .12;

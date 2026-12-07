@@ -110,6 +110,7 @@ import { piedmontDrivingClubId, createPiedmontDrivingClub } from '../city/piedmo
 import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hospital';
 import { buildMidtownLandmark, createMidtownLandmark, midtownLandmarkIds } from '../city/midtown-landmarks';
 import { midtownVents } from '../city/midtown-marta-vents';
+import { fifthStreetPark } from './fifth-street-park';
 import { activeOval } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
 import { piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
@@ -633,6 +634,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   yield 'far ground';
   const vents = midtownVents(city.bounds, groundAt);
   if (vents) landmarks.push(vents);
+  const fifthPark = fifthStreetPark(city.bounds, grid.manifest.vertical.sceneZeroNavd88M);
+  if (fifthPark) landmarks.push(fifthPark);
   // Houses: eave-height walls and pitched-roof finishes, fitted to the rendered ground.
   // Runs after the landmarks have claimed their sites.
   const originalFinish = options.finishFor;
