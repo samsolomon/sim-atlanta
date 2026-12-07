@@ -5555,3 +5555,12 @@ find the slow part made most of the slowness disappear.
 Sam on the east strip: "I have to get close for it to appear and the second I step away it disappears." Straight zoom-out kept Old Fourth Ward mounted at every distance I tried, so the first five reproductions failed. The faults were off-axis. A row loaded only once the orbit target came within 300 m, however much of the screen it filled. It was swapped out as soon as the target stood 150 m into a neighbour. And zoom-to-cursor, which feels right everywhere else, walked the target 600 m west between 500 m and 2500 m of zoom.
 
 Now 160 rays dropped from the camera measure how much of the screen each row covers. A row loads at 8%, keeps its place down to 3%, and gives it up only to one covering 1.5 times as much. Zooming out over the strip pulls straight back. The catch is that only one east row fits in memory, so a wide view still shows white on both sides of it. [What is on screen](log/east-view/seen-and-step.jpg) · [zooming out](log/east-view/zoom-out.jpg)
+
+### 2026-12-07 · People on the Eastside Trail
+
+With `?east=1`, the east parks and the BeltLine Eastside Trail now have walkers and cyclists, who cross the
+Ponce de Leon, North Avenue and Ralph McGill bridges on their decks. The surprises were both about edges:
+the trail was first cut at every street it crosses, and a bridge's run-on at North Avenue passes into the
+footprint of 725 Ponce. At the parks' density the trail looks quiet, about one person per 27 m at the peak.
+
+![Historic Fourth Ward Park with and without people](log/ui/park-people/step3-before-after.jpg)
