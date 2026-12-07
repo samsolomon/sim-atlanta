@@ -1,0 +1,85 @@
+import { Mesh } from 'three';
+import { describe, expect, it } from 'vitest';
+import { inConnectorLanes } from './connector-paint';
+import { deckAt, FIFTH_LENGTH, FIFTH_PARK, fifthPoint, fifthStation, fifthStreetGround, parkEastEnd } from './fifth-street-ends';
+import { fifthStreetPark } from './fifth-street-park';
+import type { GroundManifest } from './grid';
+import { DECK_LIFT } from './transport-data';
+
+const bounds = { minX: -200, maxX: 300, minZ: -2700, maxZ: -2400 };
+const sceneZero = 323.8;
+/** A flat floor well below the deck, on the board's 5 m grid and 0.1 m height units. */
+const manifest = { rows: 61, cols: 101, stepM: 5, scaleM: 0.1, offsetM: 0, noData: -32768, bounds } as GroundManifest;
+const flat = (level = 2850) => new Int16Array(manifest.rows * manifest.cols).fill(level).buffer;
+const nodes = (bytes: ArrayBuffer) => Array.from(new Int16Array(bytes), (v, i) => ({
+  x: bounds.minX + (i % manifest.cols) * 5, z: bounds.minZ + Math.floor(i / manifest.cols) * 5, y: v / 10,
+}));
+
+describe('Fifth Street ends', () => {
+  const filled = nodes(fifthStreetGround(manifest, flat()));
+
+  it('only raises, and leaves the source bytes alone', () => {
+    const source = flat();
+    fifthStreetGround(manifest, source);
+    expect(new Int16Array(source).every(v => v === 2850)).toBe(true);
+    expect(filled.every(n => n.y >= 285)).toBe(true);
+  });
+
+  it('keeps a grid cell clear of every Connector lane', () => {
+    const raised = filled.filter(n => n.y > 285);
+    expect(raised.length).toBeGreaterThan(50);
+    expect(raised.filter(n => inConnectorLanes(n.x, n.z, 5))).toEqual([]);
+  });
+
+  it('meets the tread beside both abutments', () => {
+    // The nodes on the land just past each end, across the street and its walks, over a floor
+    // shallow enough that the ease back to it has barely begun there.
+    const shallow = nodes(fifthStreetGround(manifest, flat(2905)));
+    for (const [end, out] of [[0, -1], [FIFTH_LENGTH, 1]]) {
+      const near = shallow.filter(n => {
+        const s = fifthStation(n.x, n.z), d = out * (s - end), t = n.z - fifthPoint(s, 0)[1];
+        return d >= 0 && d < 5 && Math.abs(t) <= FIFTH_PARK.walkOuter;
+      });
+      expect(near.length).toBeGreaterThan(3);
+      for (const n of near) expect(Math.abs(n.y - deckAt(end) - DECK_LIFT)).toBeLessThan(0.35);
+    }
+  });
+
+  it('touches nothing more than 60 m from the deck', () => {
+    for (const n of filled) if (Math.abs(n.z - fifthPoint(0, 0)[1]) > 60) expect(n.y).toBe(285);
+  });
+});
+
+describe('Fifth Street park deck', () => {
+  it('is built only on a board that holds it', () => {
+    expect(fifthStreetPark({ ...bounds, maxX: 50 }, sceneZero)).toBeNull();
+  });
+
+  it('dies down to the tread at both ends, leaving no face against the land', () => {
+    const park = fifthStreetPark(bounds, sceneZero)!;
+    const high: string[] = [];
+    for (const mesh of park.group.children as Mesh[]) {
+      const p = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const s = fifthStation(p.getX(i), p.getZ(i)), t = fifthPoint(s, 0)[1] - p.getZ(i);
+        const from = parkEastEnd(t);
+        if (s > from + 0.5 && s < FIFTH_LENGTH - 0.5) continue;
+        const over = p.getY(i) - (deckAt(s) - sceneZero);
+        // The north fence stands on the outer wall, which is at the tread here.
+        if (over > DECK_LIFT + 0.25) high.push(`${s.toFixed(1)},${t.toFixed(1)},${over.toFixed(2)}`);
+      }
+    }
+    expect(high).toEqual([]);
+  });
+
+  it('plants every tree on the deck, clear of the street and walks', () => {
+    const { plantings } = fifthStreetPark(bounds, sceneZero)!;
+    expect(plantings.length).toBeGreaterThan(15);
+    for (const tree of plantings) {
+      const s = fifthStation(tree.x, tree.z), t = fifthPoint(s, 0)[1] - tree.z;
+      expect(Math.abs(t)).toBeGreaterThan(FIFTH_PARK.walkOuter);
+      expect(s).toBeGreaterThan(parkEastEnd(t));
+      expect(s).toBeLessThan(FIFTH_LENGTH);
+    }
+  });
+});

@@ -142,8 +142,9 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
         const [x, y, z] = P(s, t(o - 0.3), height(s, top9));
         body.box(0.05, 1.1, 0.05, x, y + 0.55, z, IRON);
       }
-      for (const lift of [0.65, 1.05]) for (let i = 1; i < ss.length; i++) {
-        const a = P(ss[i - 1], t(o - 0.3), height(ss[i - 1], top9) + lift), b = P(ss[i], t(o - 0.3), height(ss[i], top9) + lift);
+      const rails = along(from + 1, LENGTH - 1);
+      for (const lift of [0.65, 1.05]) for (let i = 1; i < rails.length; i++) {
+        const a = P(rails[i - 1], t(o - 0.3), height(rails[i - 1], top9) + lift), b = P(rails[i], t(o - 0.3), height(rails[i], top9) + lift);
         body.quad(a, b, [b[0], b[1] + 0.05, b[2]], [a[0], a[1] + 0.05, a[2]], IRON);
       }
     }
