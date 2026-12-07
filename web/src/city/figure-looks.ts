@@ -52,6 +52,7 @@ vec2 turnYZ(vec2 v, float a) { return vec2(v.x * cos(a) - v.y * sin(a), v.x * si
 const kitPose = `bool kitHidden = false;
 float kitTurn = 0.0;
 float kitSquash = 1.0;
+float kitNarrow = 1.0;
 vec3 kitPivot = vec3(0.0);
 vec3 kitShift = vec3(0.0);
 if (part.y > 0.5) {
@@ -71,6 +72,10 @@ if (part.y > 0.5) {
   } else if (motion == 1 && riding) {
     kitPivot = vec3(0.0, 0.85, -0.1);
     kitTurn = 0.45;
+  } else if (motion == 8 && riding) {
+    kitNarrow = 0.3;
+    kitPivot.y = 0.62;
+    kitSquash = 0.35;
   } else if (motion == 6 || motion == 7) {
     kitPivot = vec3(0.0, 0.3, motion == 6 ? 0.5 : 0.12);
     kitTurn = (motion == 6 ? 1.0 : -1.0) * gait.y * 0.45;
@@ -80,6 +85,7 @@ if (part.y > 0.5) {
 `;
 const kitPlace = `if (kitHidden) transformed = vec3(0.0);
 else {
+  transformed.x *= kitNarrow;
   if (kitSquash != 1.0) transformed.y = kitPivot.y + (transformed.y - kitPivot.y) * kitSquash;
   if (kitTurn != 0.0) transformed.yz = kitPivot.yz + turnYZ(transformed.yz - kitPivot.yz, kitTurn);
   transformed += kitShift;

@@ -13,7 +13,7 @@ export const KIND = { farWalker: 0, farRider: 1, walker: 2, jogger: 3, dogWalker
 export type Kind = typeof KIND[keyof typeof KIND];
 
 /** How a vertex moves; the numbers are read by the shader. */
-export const MOTION = { none: 0, upper: 1, legLeft: 2, legRight: 3, armLeft: 4, armRight: 5, dogFront: 6, dogBack: 7 } as const;
+export const MOTION = { none: 0, upper: 1, legLeft: 2, legRight: 3, armLeft: 4, armRight: 5, dogFront: 6, dogBack: 7, frame: 8 } as const;
 
 const bit = (...kinds: Kind[]) => kinds.reduce<number>((mask, k) => mask | 1 << k, 0);
 const near = bit(KIND.walker, KIND.jogger, KIND.dogWalker, KIND.cyclist);
@@ -46,8 +46,9 @@ export function figureKit(): THREE.BufferGeometry {
       b.addGeometry(new THREE.CircleGeometry(.33, 6).rotateY(Math.PI / 2).translate(0, .33, z), rubber);
       b.addGeometry(new THREE.CircleGeometry(.33, 6).rotateY(-Math.PI / 2).translate(0, .33, z), rubber);
     }
-    box(b, [.20, .22, 1.05], [0, .57, 0], 'frame');
   });
+  // A near cyclist's frame is slimmed in the shader.
+  piece(MOTION.frame, onWheels, () => box(b, [.20, .22, 1.05], [0, .57, 0], 'frame'));
 
   // The near figure shares the torso and head, and adds hair and limbs.
   piece(MOTION.upper, near, () =>
