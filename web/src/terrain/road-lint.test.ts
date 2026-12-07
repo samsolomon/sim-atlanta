@@ -114,6 +114,20 @@ describe('road lint', () => {
     expect(roadLint(scene, [board], { surfaceAt: () => 3 }).boards.test.treadM2).toBe(0);
   });
 
+  // The two rules that excuse an edge belong to the built surface (the coordinator, 2026-12-07):
+  // with the slab off the lint is given none, and every one of these edges counts.
+  it('excuses an edge for the built surface only when there is one', () => {
+    const road = (parts: THREE.BufferGeometry[]) => new THREE.Group().add(mesh('Decks and embedded rails', parts));
+    const stepped = road([quad(0, 10, 0, 10, 5, ROAD), quad(10, 20, 0, 10, 4.2, ROAD)]);
+    // Roofed: the surface 3 m or more over both sides.
+    expect(roadLint(stepped, [board]).boards.test.stepM).toBeGreaterThanOrEqual(10);
+    expect(roadLint(stepped, [board], { surfaceAt: () => 8 }).boards.test).toMatchObject({ stepM: 0, openM: 0 });
+    // At the foot of an upstand lower than the fascia, on the east side only.
+    const alone = road([quad(0, 10, 0, 10, 5, ROAD)]);
+    const off = roadLint(alone, [board]).boards.test.openM;
+    expect(off - roadLint(alone, [board], { surfaceAt: x => x > 10 ? 5.8 : null }).boards.test.openM).toBeGreaterThanOrEqual(10);
+  });
+
   it('ignores meshes that are not road structures, and allows surveyed overlays', () => {
     const scene = new THREE.Group();
     scene.add(mesh('Some landmark', [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, 0, 10, 5.1, ROAD)]));
