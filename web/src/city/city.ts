@@ -1681,10 +1681,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
     eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
+    eastSeen: mosaic.east ? t => {
+      const own = controls.target;
+      if (Math.hypot(t.x - own.x, t.z - own.z) > 1) return null;
+      const orbitM = camera.position.distanceTo(own);
+      const boards = [...square.eastRows, 'r16' as const, 'summerhill-north' as const].map(id => ({ id, bounds: square.boardBounds[id] }));
+      return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000) };
+    } : undefined,
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
   }, streaming === 'eager') : undefined;
-  if (stream && mosaic?.east) mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
+  if (stream && mosaic?.east) {
+    mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
+    mosaic.eastSeen = target => stream.seenEastRow(target);
+  }
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -2214,7 +2224,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     options.selectVehicle?.(pickVehicle(clientX - r.left, clientY - r.top, r.width, r.height,
       camera, trains.group, buses.positions, edges, scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group));
   });
-  const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference }) : undefined;
+  const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference,
+    // Over the east strip (?east=1) a zoom out doesn't drag the target back west toward the board.
+    holdOnZoomOut: mosaic?.east ? () => square!.eastRows.some(id => { const r = square!.boardBounds[id], t = controls.target; return t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; }) : undefined,
+  }) : undefined;
   if (squareButton && mosaic) {
     squareButton.type = 'button';
     squareButton.textContent = 'Show full board';

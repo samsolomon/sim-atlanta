@@ -7,6 +7,7 @@ import { PAL } from '../vignette/world';
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
 export { bounds as boardBounds, isSouthRow, isEastRow, standsFree, eastRows, neighbors as boardNeighbors };
+export { screenShares } from './stream/east-view';
 import { isSouthRow } from '../square-board/sections';
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
@@ -124,6 +125,9 @@ export class SquareMosaic {
   private readonly turns?: BuildTurns;
   /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
   eastGate?: (id: Board | null, target: Point, record?: boolean) => boolean;
+  /** The east row the camera's view calls for (StreamCity.seenEastRow): it loads like one the target reaches. */
+  eastSeen?: (target: Point) => string | null;
+  private seenRow: string | null = null;
   /** East rows the gate is holding back: a follow into one is still arriving (pending()). */
   private readonly deferredEast = new Set<Board>();
   /** Ask again from the newest request, e.g. once an eviction that held an east build is done. */
@@ -308,9 +312,12 @@ export class SquareMosaic {
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
     let lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
+    // A destination outranks the view: the camera isn't there yet.
+    this.seenRow = this.midtown && this.east && !this.wanted ? this.eastSeen?.(target) ?? null : null;
+    const calls = (id: Board) => this.reaches(id, target.x, target.z) || sought(id) || id === this.seenRow;
     // A wanted east row asks for its parent and every row before it, from wherever the camera is.
     if (this.midtown && this.east) for (const id of eastRows) {
-      if (!this.patches.has(id) && (this.reaches(id, target.x, target.z) || sought(id))) lastRow = Math.max(lastRow, this.parentRow(id));
+      if (!this.patches.has(id) && calls(id)) lastRow = Math.max(lastRow, this.parentRow(id));
     }
     const requested: Section[] = [];
     const speculative = new Set<Section>();
@@ -343,7 +350,7 @@ export class SquareMosaic {
       const waiting = southRows.filter(id => !this.patches.has(id));
       // S11 stands on the south band too, past row 1.
       const eastOfSouth = this.east ? eastRows.filter(id => !this.patches.has(id) && this.stem(id) === 'south-band') : [];
-      const now = [...waiting, ...eastOfSouth].some(id => this.reaches(id, target.x, target.z) || sought(id));
+      const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id)) || eastOfSouth.some(calls);
       if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
     }
     // An east row loads under the south rows' rule, once its parent is in.
@@ -351,7 +358,7 @@ export class SquareMosaic {
     if (this.midtown && this.east) for (const id of eastRows) {
       if (this.patches.has(id)) continue;
       if (next && this.reaches(id, next.x, next.z)) head(id);
-      const now = this.reaches(id, target.x, target.z) || sought(id);
+      const now = calls(id);
       if (this.areas.has(this.stem(id)) && (now || this.headingFor(id))) {
         // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
         askedEast = true;
@@ -416,7 +423,7 @@ export class SquareMosaic {
   }
   private awaitingEast() {
     const t = this.lastTarget;
-    return this.east && eastRows.some(id => !this.patches.has(id) && this.reaches(id, t.x, t.z));
+    return this.east && eastRows.some(id => !this.patches.has(id) && (this.reaches(id, t.x, t.z) || id === this.seenRow));
   }
   /** Where an east row's parent stands among the Midtown rows. */
   private parentRow(id: Board) { return (midtownRows as Board[]).indexOf(this.stem(id)); }

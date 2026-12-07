@@ -247,6 +247,27 @@ describe('StreamCity east gate', () => {
     expect(new StreamCity(h).mayBuildEast('east-a', here, 0)).toBe(true);
   });
 
+  it('keeps the resident row the view still holds, though the target stands well into the next', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-a', .3], ['east-b', .4]]) });
+    const s = new StreamCity(h), inB = { x: 2500, z: -1300 };
+    expect(s.mayBuildEast('east-b', inB, 0)).toBe(false);
+    s.tick(100);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('swaps to the row the view has moved to, and leaves R16 under the target alone', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-b', .4]]) });
+    const s = new StreamCity(h);
+    expect(s.seenEastRow(here)).toBe('east-b');
+    expect(s.mayBuildEast('east-b', here, 0)).toBe(false);
+    s.tick(100);
+    expect(unmounts.map(u => u[0])).toEqual(['east-a']);
+    h.standsOn = id => id === 'r16';
+    expect(s.seenEastRow(here)).toBeNull();
+  });
+
   it('does not hold a row whose white is missing: the target could never leave the board for it', () => {
     const { h } = eastHost();
     h.standsOn = id => id === 'r16';
