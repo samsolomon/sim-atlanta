@@ -177,6 +177,10 @@ export interface RoadLintResult {
   bridges?: BridgeCounts[];
 }
 
+/** The built surface's thinnest fascia (the slab's street edge): a surface standing higher by less
+ * than this has its drawn face reaching down past the tread beside it. */
+const FASCIA_M = 0.9;
+
 /** Meshes that hold bridge supports: their footprints mark support cells. */
 export const SUPPORTS = /pier|bent|support|column/i;
 
@@ -411,7 +415,12 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > top + 0.3) { s.walledM += cell; continue; }
       const gn = ground(kn);
       if (gn !== null && Math.abs(gn - top) < 0.5) continue; // lands on the terrain
+      // Under the built surface on both sides of the edge: not seen, so no step or drop of the City's.
+      const over = o.surfaceAt?.(x, z) ?? null;
+      if (over !== null && over > top + 1.5 && beside !== null && beside > top + 1.5) continue;
       if (other?.some(q => q.y < top - 0.3 && q.y > top - 1.5) || (beside !== null && beside < top - 0.3 && beside > top - 1.5)) { s.stepM += cell; flag('step', bd.id, k, top); continue; }
+      // At the foot of the built surface's face: no drop to wall.
+      if (beside !== null && beside > top + 0.3 && beside < top + FASCIA_M) continue;
       s.openM += cell;
       flag('open', bd.id, k, top);
     }

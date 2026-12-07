@@ -12,7 +12,6 @@ import * as THREE from 'three';
 import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import fixture from '../city/fixtures/gulch-slab.json';
-import { roadWidth } from './transport-data';
 
 /** The switch. Only a dev server turns it on (`&slab=on`); tests set it. */
 export const slab = { on: false };
@@ -276,6 +275,35 @@ export function slabCovers(x: number, y: number, z: number, ground: (x: number, 
   return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
 }
 
+/** A deck wall's face middles, as [share of the way to its inner line, height above its base]: the
+ * outer and inner 0.85 m sides, and the cap. */
+const WALL_FACES = [[0, 0.425], [1, 0.425], [0.5, 0.85]] as const;
+
+/**
+ * The stations a deck's wall is drawn between, simplified apart over each stretch the slab covers and
+ * each it does not. `hideCovered` takes a face whole by its middle, so one long quad across the slab's
+ * edge would lose the wall out in the open with the part under the deck.
+ */
+export function wallStations(pts: readonly number[][], inner: readonly number[][], ground: (x: number, z: number) => number | null,
+  simplify: (part: number[][]) => number[]): number[] {
+  // Judged where the culler judges: the middle of each side face, and of the cap on top.
+  const covered = (i: number) => {
+    const [a, b, c, d] = [pts[i], pts[i + 1], inner[i], inner[i + 1]];
+    const at = (k: number, in_: number) => (a[k] + b[k]) / 2 * (1 - in_) + (c[k] + d[k]) / 2 * in_;
+    return WALL_FACES.map(([in_, up]) => slabCovers(at(0, in_), at(1, in_) + up, at(2, in_), ground)).join();
+  };
+  const keep = [0];
+  let from = 0, was = covered(0);
+  for (let i = 1; i < pts.length; i++) {
+    const now = i === pts.length - 1 ? null : covered(i);
+    if (now === was) continue;
+    for (const k of simplify(pts.slice(from, i + 1)).slice(1)) keep.push(from + k);
+    from = i;
+    was = now ?? was;
+  }
+  return keep;
+}
+
 /**
  * Bridge decks the slab covers are not drawn: a copy of `position` with each of these triangles that
  * the slab covers shrunk to a point. Two neighbours sharing an edge (a quad of tread or wall) go
@@ -315,7 +343,8 @@ const FASCIA_M = 1.6, FLOOR_EVERY_M = 5, FLOOR_M = 0.35, PIER_EVERY_M = 14, PIER
 const PORTAL_M = 12, PORTAL_CLEAR_M = 2.5;
 /** How far outside the slab's box a track or street segment can still matter to its edges. */
 const SEGMENT_REACH_M = 8;
-/** An edge with at least this drop has a parapet, open where a way passes through it. */
+/** An edge with at least this drop has a parapet, all along it. No way leaves the deck at its own
+ * level across an edge (they all lie 3 m or more below it, or meet a ramp), so none opens it. */
 const PARAPET_DROP_M = 1, PARAPET_M = 0.9, PARAPET_THICK_M = 0.28;
 const FACE = '#b9b2a2', FLOOR = '#a49d8e', PIER = '#9a9384';
 /** The deck's edges, and the street's: a thinner pale fascia on slim piers, no floors between. */
@@ -323,7 +352,7 @@ const DECK_EDGE = { fascia: FASCIA_M, floors: true, every: PIER_EVERY_M, pier: P
 const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#d9d3c7', post: '#bdb6a7' };
 
 /** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
- * tracks in `rails` and the streets in `roads`. An edge with a drop has a parapet, open where a way passes through. Where a track runs in under a deck edge the face is
+ * tracks in `rails` and the streets in `roads`. An edge with a drop has a parapet. Where a track runs in under a deck edge the face is
  * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
 export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
   const b = new Builder();
@@ -334,19 +363,6 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
   const tracks = segments(rails.filter(r => r.kind === 'ground')), streets = segments(roads.filter(r => !WALKS.includes(r.cls)));
   const nearTrack = (x: number, z: number, by = 4.5) => tracks.some(([a, c]) => segDist(x, z, a, c) < by);
   const onStreet = (x: number, z: number) => streets.some(([a, c]) => segDist(x, z, a, c) < 4);
-  // Ways that leave the deck at its own level; one at grade or in a tunnel passes under it. The data
-  // gives no heights, so a way crossing far above the deck would count too (none does here).
-  const leaving = roads.filter(r => r.kind !== 'ground' && !r.tunnel).flatMap(r => segments([r]).map(([a, c]) => ({ a, c, width: roadWidth(r) })));
-  /** The stretches of the edge a→c, in metres along it, where a way passes through. */
-  const openings = (a: P2, c: P2) => leaving.flatMap(way => {
-    const ex = c[0] - a[0], ez = c[1] - a[1], wx = way.c[0] - way.a[0], wz = way.c[1] - way.a[1], d = ex * wz - ez * wx;
-    if (!d) return [];
-    const ox = way.a[0] - a[0], oz = way.a[1] - a[1], t = (ox * wz - oz * wx) / d, u = (ox * ez - oz * ex) / d;
-    if (t < 0 || t > 1 || u < 0 || u > 1) return [];
-    // Across the way's width, measured along the edge: longer the more obliquely it crosses.
-    const len = Math.hypot(ex, ez), square = Math.abs(d) / (len * Math.hypot(wx, wz)), half = way.width / 2 / Math.max(0.15, square);
-    return [[t * len - half, t * len + half]];
-  });
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
     b.quad(f[0], f[1], f[2], f[3], color);
@@ -376,7 +392,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       let nx = -(c[1] - a[1]) / len, nz = (c[0] - a[0]) / len;
       // Outward: away from this terrace.
       if (inside((a[0] + c[0]) / 2 + nx * 0.4, (a[1] + c[1]) / 2 + nz * 0.4, level)) { nx = -nx; nz = -nz; }
-      const n = Math.max(1, Math.ceil(len / STEP_M)), gaps = openings(a, c);
+      const n = Math.max(1, Math.ceil(len / STEP_M));
       for (let k = 0; k < n; k++) {
         const p: P2 = [a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n], q: P2 = [a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n];
         const mx = (p[0] + q[0]) / 2 + nx * 0.6, mz = (p[1] + q[1]) / 2 + nz * 0.6;
@@ -386,7 +402,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         along += len / n;
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
-        if ((yp + yq) / 2 - below >= PARAPET_DROP_M && !gaps.some(([s, t]) => s < len * (k + 1) / n && t > len * k / n))
+        if ((yp + yq) / 2 - below >= PARAPET_DROP_M)
           parapet(p, q, yp, yq, nx, nz);
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         // A side wall where the face turns into a track's mouth, or out of it.
