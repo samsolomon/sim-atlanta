@@ -102,6 +102,12 @@ describe('the Eastside Trail', () => {
     expect(routes[0].people.some(p => p.kind === KIND.cyclist)).toBe(true);
   });
 
+  it('crosses a street at grade', () => {
+    const city = row('east-s6');
+    city.roads = [...city.roads, road('residential', [[2400, -2300], [2550, -2300]])];
+    expect(runSync(parkRouteSteps(city, () => -48, false))).toHaveLength(1);
+  });
+
   it('leaves a bridge with no drawn deck empty', () => {
     const routes = build('east-s5');
     expect(routes).toHaveLength(2);
