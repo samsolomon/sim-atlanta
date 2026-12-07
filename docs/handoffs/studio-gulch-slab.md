@@ -18,8 +18,8 @@
   edge), the stills sheet (plan section 4), then the switch PR with its +3% load-time line against
   r30. The A16 on/off check is the coordinator's; include the row 1 stay route (Low geometry 163.5 MB
   on, 161.8 off, target 190). The High ground audit needs a re-run; the Low audit hangs on main (#817).
-- **Queued:** the Fifth Street park deck port, after drawcalls-port's batch merges and the
-  coordinator pings (requirements in the Orca worktree comment).
+- **Queued:** the Fifth Street park deck port, next after the gaps PR (unblocked, #872 merged; the
+  requirements and draw budget are in the Orca worktree comment).
 - **Tools:** `~/Developer/undercroft-tools/s3/` (`lint/on.sh`, `lint/cells.sh`, `row1/`, `gaps/`).
 - **For Sam:** no train runs on the closed track bed in City (CSX freight goes through Five Points),
   so there is no train-under still; adding illustrative freight there is Sam's call. The real cut is
