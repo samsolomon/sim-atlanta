@@ -148,6 +148,10 @@ import { createHubPeachtreeCenter } from './hub-peachtree-center';
 import { createPeachtree191 } from './peachtree-191';
 import { createHyattRegency } from './hyatt-regency';
 import { createAltitudeApartments } from './altitude-apartments';
+import { createAmericanHotel } from './american-hotel';
+import { createThirtyAllen } from './thirty-allen';
+import { createWdGrantBuilding } from './wd-grant-building';
+import { createEllisHotel } from './ellis-hotel';
 import { createHiltonAtlanta } from './hilton-atlanta';
 import { createMarriottMarquis } from './marriott-marquis';
 import { createMarquisOne, createMarquisTwo } from './marquis-offices';
@@ -622,6 +626,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let hyatt: ReturnType<typeof createHyattRegency> = null;
   let parking260: ReturnType<typeof create260PeachtreeParking> = null;
   let altitude: ReturnType<typeof createAltitudeApartments> = null;
+  let americanHotel: ReturnType<typeof createAmericanHotel> = null;
+  let thirtyAllen: ReturnType<typeof createThirtyAllen> = null;
+  let wdGrant: ReturnType<typeof createWdGrantBuilding> = null;
+  let ellisHotel: ReturnType<typeof createEllisHotel> = null;
   let hilton: ReturnType<typeof createHiltonAtlanta> = null;
   let marquis: ReturnType<typeof createMarriottMarquis> = null;
   let marquisOne: ReturnType<typeof createMarquisOne> = null;
@@ -728,9 +736,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterFiftyFiveParkPlace = fiftyFiveParkPlace?.buildings ?? afterParkPlaceTower;
         fultonBank = createFultonBank(afterFiftyFiveParkPlace, ground);
         const afterFultonBank = fultonBank?.buildings ?? afterFiftyFiveParkPlace;
-        davisons = createDavisons(afterFultonBank, ground);
-        ritzCarlton = createRitzCarlton(davisons?.buildings ?? afterFultonBank, ground);
-        const afterRitzCarlton = ritzCarlton?.buildings ?? davisons?.buildings ?? afterFultonBank;
+        americanHotel = createAmericanHotel(afterFultonBank, ground);
+        const afterAmericanHotel = americanHotel?.buildings ?? afterFultonBank;
+        thirtyAllen = createThirtyAllen(afterAmericanHotel, ground);
+        const afterThirtyAllen = thirtyAllen?.buildings ?? afterAmericanHotel;
+        wdGrant = createWdGrantBuilding(afterThirtyAllen, ground, quality);
+        const afterWdGrant = wdGrant?.buildings ?? afterThirtyAllen;
+        ellisHotel = createEllisHotel(afterWdGrant, ground, quality);
+        const afterEllis = ellisHotel?.buildings ?? afterWdGrant;
+        davisons = createDavisons(afterEllis, ground);
+        ritzCarlton = createRitzCarlton(davisons?.buildings ?? afterEllis, ground);
+        const afterRitzCarlton = ritzCarlton?.buildings ?? davisons?.buildings ?? afterEllis;
         southernBell = createSouthernBell(afterRitzCarlton, ground);
         const afterSouthernBell = southernBell?.buildings ?? afterRitzCarlton;
         rhodesHaverty = createRhodesHaverty(afterSouthernBell, ground);
@@ -880,6 +896,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (jwMarriott) world.group.add(jwMarriott.group);
         if (hilton) world.group.add(hilton.group);
         if (altitude) world.group.add(altitude.group);
+        if (americanHotel) world.group.add(americanHotel.group);
+        if (thirtyAllen) world.group.add(thirtyAllen.group);
+        if (wdGrant) world.group.add(wdGrant.group);
+        if (ellisHotel) world.group.add(ellisHotel.group);
         if (twelve) world.group.add(twelve.group);
         if (truist) world.group.add(truist.group);
         if (westin) world.group.add(westin.group);
@@ -965,7 +985,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           // Each landmark with its night switch, which the batcher probes. A new landmark goes here
           // too, next to its setNight call; one missing from this list is drawn unbatched.
           const listed = ([
-            floyd, hyatt, parking260, marquis, marquisOne, marquisTwo, capitalCityClub, medicalArts, jwMarriott, hilton, altitude, twelve, truist, westin, peachtreeCenter, hub,
+            floyd, hyatt, parking260, marquis, marquisOne, marquisTwo, capitalCityClub, medicalArts, jwMarriott, hilton, altitude, americanHotel, thirtyAllen, wdGrant, ellisHotel, twelve, truist, westin, peachtreeCenter, hub,
             peachtree, library, flatiron, healey, footballHall, museumTower, courtlandGrand, oneParkTower, parkPlaceTower, tDeck, hardRock, theLandmark, landmarkDeck,
             fiftyFiveParkPlace,
             fultonBank, davisons, ritzCarlton, southernBell, rhodesHaverty, empireBuilding, commerceBuilding,
@@ -1555,10 +1575,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         row.dispose = () => { restore(); disposeRow(); };
       }
       // An east row's ground map gets its neighbour's road ink at the shared edge (east-seam.ts).
-      for (const [id, row] of added) {
+      // Whichever of the pair mounts second: S1 and S11 can be in before their parent.
+      for (const [id, row] of mosaic!.areas) {
         if (!square!.isEastRow(id)) continue;
         const parentId = square!.boardNeighbors[id][0], parent = mosaic!.areas.get(parentId);
-        if (!parent) continue;
+        if (!parent || !(added.has(id) || added.has(parentId))) continue;
         let undo: (() => void) | undefined, gone = false;
         const disposeRow = row.dispose.bind(row);
         row.dispose = () => { gone = true; undo?.(); disposeRow(); };
@@ -1655,7 +1676,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
     eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
     eastRows: square.eastRows,
-    eastParent: id => square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
+    standsOn: id => { const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target; return !!r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; },
+    // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
+    eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
@@ -2408,6 +2431,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       jwMarriott?.setNight(night);
       hilton?.setNight(night);
       altitude?.setNight(night);
+      americanHotel?.setNight(night);
+      thirtyAllen?.setNight(night);
+      wdGrant?.setNight(night);
+      ellisHotel?.setNight(night);
       twelve?.setNight(night);
       truist?.setNight(night);
       westin?.setNight(night);
@@ -3098,6 +3125,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
         if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }
+      // The file's promise outlives this closure (it is compared above): empty its array, so the decoded rings, roofs and decks aren't held for the page's life.
+      rows.length = 0;
     });
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.

@@ -174,6 +174,20 @@ describe('batchLandmarks', () => {
     expect(shown(b.group).some(m => (m.material as MeshLambertMaterial & { alphaHash: boolean }).alphaHash)).toBe(true);
   });
 
+  it('keeps one lit-wall draw for 18 runs, the count in downtown cell 0,-1', () => {
+    const container = new Group();
+    // A fixed count on purpose: derived from FACADE_GLOW_RUNS it could not catch the cap shrinking.
+    const sites = Array.from({ length: 18 }, (_, i) => landmark(10 + i * 20, `#${(0x101010 + i * 0x0a0805).toString(16)}`, 0.6, 20));
+    for (const s of sites) {
+      s.lamps.castShadow = s.lamps.receiveShadow = true;
+      s.lamps.material.side = DoubleSide;
+      container.add(s.group);
+    }
+    const b = batchLandmarks(sites, container);
+    expect(b.stats.litWallOverflow).toBe(0);
+    expect(b.stats.litWalls).toBeGreaterThan(0);
+  });
+
   it('falls back to night runs when a group has more runs than one draw can carry', () => {
     const container = new Group();
     const sites = Array.from({ length: FACADE_GLOW_RUNS + 1 }, (_, i) => landmark(10 + i * 20, `#${(0x101010 + i * 0x0a0805).toString(16)}`, 0.6, 20));
