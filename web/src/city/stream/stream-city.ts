@@ -128,8 +128,10 @@ export class StreamCity {
     if (!seen) return null;
     const east = this.host.eastRows ?? [], rivals = (this.host.eastEvicts ?? []).filter(b => !east.includes(b));
     if (rivals.some(b => this.host.standsOn?.(b, target))) return null;
-    const under = east.find(id => this.host.standsOn?.(id, target)) ?? null;
-    return eastRowSeen(seen, east, rivals, this.resident(), under, this.eastCurrent);
+    const under = east.find(id => this.host.standsOn?.(id, target)) ?? null, resident = this.resident();
+    // A needed row can't be evicted, so the view must not add a second beside it: the target decides.
+    if (resident && this.host.needed(resident)) return null;
+    return eastRowSeen(seen, east, rivals, resident, under, this.eastCurrent);
   }
 
   /**
