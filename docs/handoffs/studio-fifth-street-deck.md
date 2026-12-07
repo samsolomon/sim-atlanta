@@ -10,8 +10,10 @@ current road and bridge code. Plan: [`docs/plans/fifth-street-deck.md`](../plans
 - `terrain/fifth-street-ends.ts`: the ground. Under the deck the freeway drops to the pavement inferred
   from both portals (`pipeline/prototypes/midtown-connector/landbridge-floor.py`). Past each end a grid
   fill raises the land, and exact graded strips finish it (the 5 m grid's 10 cm steps can't hold 2%).
-- `midtown-connector-decks.ts`: three decks (roadway with walks, one each side), marked `held` so they
-  keep their surveyed height where the ground meets them. `blendM` is gone; it only served Fifth Street.
+- `midtown-connector-decks.ts`: the deck's tread as strips (road, brick bands, walks, lawns), marked
+  `held`: they keep their surveyed height where the ground meets them and draw no parapets (the park
+  walls them). `blendM` is gone; it only served Fifth Street.
+- `fifth-street-profile.test.ts` holds Sam's limits on the drawn ground and decks, both tiers.
 - The deck's west tip is eased 3 cm in code so its last grade break stays under 2%.
 
 Truth: the fill, the freeway floor, the tiers, tree and lamp positions and all night lighting are
