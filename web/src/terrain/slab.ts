@@ -275,6 +275,9 @@ export function slabCovers(x: number, y: number, z: number, ground: (x: number, 
   return top !== null && top - y > COVERED_M && y - (ground(x, z) ?? -Infinity) > ELEVATED_M;
 }
 
+/** A deck wall's face middles above its base: its 0.85 m sides, and its cap. */
+const WALL_FACES_M = [0.425, 0.85];
+
 /**
  * The stations a deck's wall is drawn between, simplified apart over each stretch the slab covers and
  * each it does not. `hideCovered` takes a face whole by its middle, so one long quad across the slab's
@@ -282,18 +285,20 @@ export function slabCovers(x: number, y: number, z: number, ground: (x: number, 
  */
 export function wallStations(pts: readonly number[][], ground: (x: number, z: number) => number | null,
   simplify: (part: number[][]) => number[]): number[] {
+  // Judged where the culler judges: at the middle of a side face, and at the cap on top.
   const covered = (i: number) => {
     const [a, b] = [pts[i], pts[i + 1]];
-    return slabCovers((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, ground);
+    const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, z = (a[2] + b[2]) / 2;
+    return WALL_FACES_M.map(up => slabCovers(x, y + up, z, ground)).join();
   };
   const keep = [0];
-  let from = 0, under = covered(0);
+  let from = 0, was = covered(0);
   for (let i = 1; i < pts.length; i++) {
-    const last = i === pts.length - 1;
-    if (!last && covered(i) === under) continue;
+    const now = i === pts.length - 1 ? null : covered(i);
+    if (now === was) continue;
     for (const k of simplify(pts.slice(from, i + 1)).slice(1)) keep.push(from + k);
     from = i;
-    under = !under;
+    was = now ?? was;
   }
   return keep;
 }

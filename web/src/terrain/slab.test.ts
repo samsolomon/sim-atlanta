@@ -196,6 +196,9 @@ describe('the Gulch deck as a built slab', () => {
     const changes = covered.flatMap((c, i) => i && c !== covered[i - 1] ? [i] : []);
     expect(changes.length).toBeGreaterThan(0);
     expect(wallStations(pts, () => -12, ends)).toEqual([0, ...changes, 30]);
+    // A base too near the ground to count as covered, under faces that do: still broken there.
+    expect(slabCovers(-300, -4.66, -335, () => -6)).toBe(false);
+    expect(wallStations(pts, () => -6, ends).length).toBeGreaterThan(2);
     // Wholly clear of it, the run stays one piece.
     expect(wallStations(pts.slice(0, 4), () => -12, ends)).toEqual([0, 3]);
   });
