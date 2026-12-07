@@ -45,4 +45,11 @@ it('replaces the hotel alone and keeps the courtyard and drive below the measure
   expect(roofAt(170.55, -599.95)).toBeCloseTo(356.3, 1);
   const drive = new Raycaster(new Vector3(184, 319.8 - datum, -600), new Vector3(-1, 0, 0));
   expect(drive.intersectObject(model.group)[0]!.point.x).toBeLessThan(175);
+
+  // The same footprint listed from another vertex still leaves the drive open.
+  const ring = hotel.rings[0];
+  const turned = createAmericanHotel([{ ...hotel, rings: [[...ring.slice(3), ...ring.slice(0, 3)]] }], grid)!;
+  turned.group.updateMatrixWorld(true);
+  const down = new Raycaster(new Vector3(180, 60, -601), new Vector3(0, -1, 0));
+  expect(down.intersectObject(turned.group)[0]!.point.y + datum).toBeCloseTo(322, 1);
 });

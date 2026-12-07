@@ -19,7 +19,8 @@ const roofs = new Map([
 
 export function createThirtyAllen(buildings: VBuilding[], grid: GroundGrid) {
   const site = buildings.find(b => b.id === thirtyAllenId);
-  if (!site?.parts || ![...roofs.keys()].every(id => site.parts?.some(p => p.id === id))) return null;
+  // Exactly the five known parts: an extra one would be dropped with the replaced building.
+  if (site?.parts?.length !== roofs.size || ![...roofs.keys()].every(id => site.parts?.some(p => p.id === id))) return null;
   const shell = landmarkShell(buildings, grid, thirtyAllenId, '30 Allen Plaza', [308, -1155], [1, 0], [[0, 0]]);
   if (!shell) return null;
   const frame = '#444953', glass = '#899da9', seed = seedOf(thirtyAllenId);

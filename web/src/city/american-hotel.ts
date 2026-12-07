@@ -19,6 +19,11 @@ const guestWings: P2[] = [
   [150.1, -599], [140.7, -614.8], [136, -620.9], [118, -620.9],
 ];
 
+// The entrance drive is mapped as part of the footprint, but is open under the canopy.
+const driveCorners: P2[] = [
+  [176.49, -594.73], [181.88, -594.29], [182.69, -605.13], [176.17, -605.64], [173.76, -605.82],
+];
+
 function roundPlan(x: number, z: number, radius: number, steps: number): P2[] {
   return Array.from({ length: steps }, (_, i) => {
     const angle = (i / steps) * 2 * Math.PI;
@@ -35,7 +40,10 @@ export function createAmericanHotel(buildings: VBuilding[], grid: GroundGrid) {
   const seed = seedOf(id);
   const roof = surfaces.asphaltRoof();
   const limestone = surfaces.limestone({ course: 0.32 });
-  const base = wound([...shell.ring.slice(0, 12), ...shell.ring.slice(17)], 1);
+  // Match the drive by position, not index: a refreshed footprint may start elsewhere.
+  const drive = shell.ring.filter(([x, z]) => driveCorners.some(([a, b]) => Math.hypot(x - a, z - b) < 0.8));
+  if (drive.length !== driveCorners.length) return null;
+  const base = wound(shell.ring.filter(point => !drive.includes(point)), 1);
   shell.prism(base, shell.base, 325.9, stone, '#a18f77', { wall: limestone, roof });
 
   faces(base, (a, b, length, face) => {

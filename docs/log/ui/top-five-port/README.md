@@ -32,5 +32,5 @@ Before is main at `37610fde3`, after is this port, from matched cameras (11:30 a
 | Roof bays | `270,-860,0,45,220` |
 
 At night the new skins are darker than the generic blocks they replace, as they were on their branches. They are also
-quieter than the photos: the American Hotel's canopy downlights are not modelled, and 30 Allen's west lantern is one
-short column of lit panes.
+quieter than the photos: the American Hotel's canopy downlights are not modelled, and 30 Allen's lantern is only the top two
+rows of its narrow west tower, lit on every wall of that tower.
