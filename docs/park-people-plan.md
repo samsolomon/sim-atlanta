@@ -3,6 +3,15 @@
 Sam asked for this on 2026-12-06: illustrative people walking and cycling in Atlanta's parks and on the
 BeltLine Eastside Trail, so the parks feel alive. This is phase 1, the plan only. It adds no feature code.
 
+## Decisions (coordinator, 2026-12-06)
+
+- 150 Low and 300 High in view are the caps; density is judged from stills.
+- Distant downtown walkers join the kit mesh if the downtown openers stay pixel-identical.
+- Order: Piedmont, then the downtown and Midtown parks, then the east side and the trail.
+- Bikes on Piedmont's pedestrian ways are fine. It is an estimate, not mapped cycling.
+
+Step 1 is built: see [the step 1 results](log/ui/park-people/step1.md).
+
 ## Summary
 
 - **One new instanced mesh** for every park person on every board. It costs **+1 draw** when a park is
@@ -50,7 +59,8 @@ least 100 m of walkable path inside. 24 parks pass. A "park area" is a board's `
 | **BeltLine Eastside Trail** (not a park) | — | about 3.9 km | east-s5 to s9 | 3 |
 
 Areas and lengths come from the staged board data at `0ba31b2e1`. They are what falls on our boards, not
-official park figures.
+official park figures. Building step 2 dropped **Pardis Park**: once sidewalks, steps and bridges are left
+out it has 44 m of path, under the 100 m rule.
 
 - **East rows exist only behind `?east=1`**, with one row resident at a time. So Fourth Ward Park and the
   Eastside Trail do not appear in the default City, and park people do not change that.
@@ -68,8 +78,8 @@ official park figures.
   crossings (`sub` is `crosswalk` downtown and `crossing` on the square boards) and steps are excluded, so
   nothing doubles up with `StreetFigures`.
 - **Cyclists:** `cycleway` runs, **and Piedmont's `pedestrian` ways** (3.5 km). The default City's part of
-  Piedmont has no cycleway, so a cycleway-only rule would show no bikes in step 1. Which of those ways
-  take bikes is our guess, to check against photos. Downtown's own rule is different and unchanged: its
+  Piedmont has no cycleway, so a cycleway-only rule would show no bikes in step 1. That bikes use those
+  ways is an **estimate**, not mapped data. Downtown's own rule is different and unchanged: its
   riders use only the Westside Beltline Connector.
 - **Eastside Trail:** match the name case-insensitively on "beltline eastside trail" (the data has
   "BeltLine", "Beltline" and "Interim" spellings).
@@ -216,9 +226,10 @@ between the middles of these bands, so people arrive one at a time and not in a 
 - **Shared links:** a link carries the clock and camera, **not the weather chosen in the weather menu**
   (`ui/share.ts`). A recipient at a pinned clock gets no rain, snow or fog, so more people
   than a sender who had picked rain. Hour, season and darkness still apply, and positions still match.
-- **How many at peak:** one figure per 40 m of path on High and per 80 m on Low, then the in-view cap.
-  The default City's part of Piedmont (11.9 km) reaches about 300 and 150, just the caps, so a view of
-  the whole park on a weekend afternoon is at the limit.
+- **How many at peak:** one figure per 20 m of path on High and per 40 m on Low, then the in-view cap (doubled from
+  40 m and 80 m on 2026-12-07, after the step 1 stills).
+  The default City's part of Piedmont (11.2 km of routes) holds about 550 and 270 at peak, above the
+  caps, so a view of the whole park on a weekend afternoon is at the limit.
 - **Reduced motion:** figures hold still at their clock positions.
 
 ## Truth tier

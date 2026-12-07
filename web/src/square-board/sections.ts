@@ -55,6 +55,7 @@ import { ansleyClubhouseId, ansleyClubGround } from '../city/ansley-clubhouse';
 import { piedmontCampusMassing, piedmontNorthLink } from '../city/piedmont-campus';
 import { shepherdCampusMassing } from '../city/shepherd-center';
 import { buildSurfaceTransport, type createSurfaceTransport } from '../terrain/transport';
+import { eastTrailLights } from '../terrain/eastside-trail';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 
 export type Direction = 'north' | 'south';
@@ -351,7 +352,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
         separateBuilding: id === 'brookwood-station' ? 'osm:way:265350477' : id === 'north-band' ? options?.northBuilding : undefined,
-        lights: id in rowBounds ? midtownLights : undefined,
+        lights: id in rowBounds ? midtownLights : eastTrailLights(city),
         underpass: id === 'midtown-south' ? northAvenue : undefined,
         openings: id === 'brookwood-station' ? northLinePortalSlots(grid) : id === 'south-band' ? capitolTunnelSlots() : undefined,
         extraSlots: slots,
