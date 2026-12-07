@@ -5527,3 +5527,13 @@ about 10 m east and 6 m north of where it stands, enough to put the sign on the 
 building. Correcting by height made the courtyard lawn land on its mapped building, and the sign
 measured 37.1 m against the published 123 ft. [Before and after, at
 night](log/old-fourth-ward-pcm/south-night.jpg).
+
+## 2026-12-07 — The slide that wasn't a spiral
+
+The plan was a helter-skelter and a water tower on Ponce City Market's roof. The operator's own
+photographs show a straight three-lane steel slide, and the water tank is inside the clock tower, so
+the roof got the first and not the second. The drop tower turned out to be white with an eight-sided
+striped cap, not the red and white drums it had. At night the south front now lights about half its
+upper panes instead of one in five. Still 484 draws on the High night board with the east on.
+[Before and after, the roof](log/pcm-night-roof/roof-day.jpg) · [the south front at
+night](log/pcm-night-roof/south-night.jpg).

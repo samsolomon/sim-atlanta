@@ -69,6 +69,23 @@ it('stands the sign on the roof west of the tower and lights it at night in its 
   expect(sign.material.emissive.r).toBeGreaterThan(sign.material.emissive.b * 4);
 });
 
+it('lights more of the south front than the Ponce front at night', () => {
+  const model = createPonceCityMarket([site], site, grid)!;
+  const [body, lamps, sign] = model.group.children as Mesh[];
+  sign.geometry.computeBoundingBox();
+  const roof = sign.geometry.boundingBox!.min.y - PCM_SIGN.aboveRoof;
+  // Upper window vertices on one wall line, over the courtyard's width (model frame: x is u, z is v).
+  const on = (mesh: Mesh, v: number) => {
+    const at = mesh.geometry.getAttribute('position');
+    let n = 0;
+    for (let i = 0; i < at.count; i++)
+      if (Math.abs(at.getZ(i) - v) < 0.4 && at.getX(i) > -70 && at.getX(i) < -10 && at.getY(i) < roof - 2) n++;
+    return n;
+  };
+  const share = (v: number) => on(lamps, v) / (on(lamps, v) + on(body, v));
+  expect(share(45.5)).toBeGreaterThan(share(2.45) + 0.12);
+});
+
 it('takes the courtyard shipping room over', () => {
   const shipping = context.buildings.find((b: { id: string }) => b.id === ponceShippingRoomId);
   const other = { ...shipping, id: 'neighbour' };
