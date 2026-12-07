@@ -1,4 +1,5 @@
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
+import { mergeSameMaterial } from './draw-merge';
 import {
   CanvasTexture,
   DoubleSide,
@@ -45,6 +46,7 @@ function roofLetters(group: Group, ne: P2, nw: P2, se: P2) {
   });
   material.addEventListener('dispose', () => map.dispose());
   const shape = new PlaneGeometry(12.5, 1.65);
+  const signs: Mesh<PlaneGeometry, MeshLambertMaterial>[] = [];
   for (const [a, b, offset] of [
     [ne, nw, 13],
     [se, ne, 54],
@@ -55,8 +57,9 @@ function roofLetters(group: Group, ne: P2, nw: P2, se: P2) {
     const sign = new Mesh(shape, material);
     sign.position.set(a[0] + dx * offset - dz * 0.16, roof - 0.9, a[1] + dz * offset + dx * 0.16);
     sign.rotation.y = Math.atan2(-dz, dx);
-    group.add(sign);
+    signs.push(sign);
   }
+  mergeSameMaterial(group, signs);
   return material;
 }
 

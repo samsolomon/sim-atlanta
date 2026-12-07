@@ -1,4 +1,5 @@
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
+import { mergeSameMaterial } from './draw-merge';
 import * as THREE from 'three';
 import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
@@ -160,16 +161,18 @@ export function createGrady(buildings: VBuilding[], grid: GroundGrid) {
   ink.colorSpace = THREE.SRGBColorSpace;
   const lettering = new THREE.MeshLambertMaterial({map: ink, transparent: true, alphaTest: .18});
   lettering.addEventListener('dispose', () => ink.dispose());
+  const faces: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   function sign(width: number, u: number, y: number, v: number, rotation: number) {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), lettering);
     face.rotation.y = rotation;
     face.position.set(u, y, v);
-    group.add(face);
+    faces.push(face);
   }
   sign(16, 1, 389.2, -26.43, Math.PI);
   sign(15, 1, 389.2, -18.27, 0);
   sign(8, 13.64, 389.2, -22.4, Math.PI / 2);
   sign(8, -62.7, 313.3, 26, -Math.PI / 2);
+  mergeSameMaterial(group, faces); // four faces, one material: one draw (docs/perf.md, draw-call pass)
   for (const v of [-38, -4]) for (const u of [-33, 30])
     b.box(3, 1.3, 4.5, u, 381.65, v, '#93958f');
   for (const u of [-18, -4, 14]) b.box(3.8, 1.1, 3.2, u, 348.05, 71, '#adaea6');
