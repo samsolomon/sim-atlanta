@@ -5507,3 +5507,9 @@ measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 
 ## 2026-12-07 — A board that came back a second after it left
 
 The first walk down the east strip peaked at 408 MB of live heap on Low, against a 340 gate, though it ended at 324. A peak sampled each second showed why: streaming sent R16 back to white as the camera crossed x 1800, and the loader, which asks for a board from 100 m outside it, built it again at once. The first east row was also being built while R16 was still under the camera. With both fixed the peak is 351 on Low and 434 on High. The surprise was that the last 11 MB over on Low isn't the east at all: the same walk without it peaks at 347.
+
+## 2026-12-07 — Looking is wanting
+
+Sam on the east strip: "I have to get close for it to appear and the second I step away it disappears." Straight zoom-out kept Old Fourth Ward mounted at every distance I tried, so the first five reproductions failed. The faults were off-axis. A row loaded only once the orbit target came within 300 m, however much of the screen it filled. It was swapped out as soon as the target stood 150 m into a neighbour. And zoom-to-cursor, which feels right everywhere else, walked the target 600 m west between 500 m and 2500 m of zoom.
+
+Now 160 rays dropped from the camera measure how much of the screen each row covers. A row loads at 8%, keeps its place down to 3%, and gives it up only to one covering 1.5 times as much. Zooming out over the strip pulls straight back. The catch is that only one east row fits in memory, so a wide view still shows white on both sides of it. [What is on screen](log/east-view/seen-and-step.jpg) · [zooming out](log/east-view/zoom-out.jpg)

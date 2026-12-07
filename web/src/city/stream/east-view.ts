@@ -43,19 +43,20 @@ export function screenShares(camera: THREE.Camera, groundY: number,
 }
 
 /**
- * The east row the view calls for, or null to leave it to the orbit target. `resident` is the mounted
- * row and `loading` the one last chosen; `rivals` are the boards an east row would push out (R16,
- * row 1): a row doesn't load from a view that holds more of one of them.
+ * The east row the view calls for, or null to leave it to the orbit target. The mounted row
+ * (`resident`) has first claim, then the one under the target (`under`), then the one last chosen
+ * (`loading`); another takes over only by covering clearly more. `rivals` are the boards an east row
+ * would push out (R16, row 1): none takes over from a view that holds more of one of them.
  */
 export function eastRowSeen(seen: Seen, rows: readonly string[], rivals: readonly string[],
-  resident: string | null, loading: string | null, c = eastView): string | null {
+  resident: string | null, under: string | null, loading: string | null, c = eastView): string | null {
   const share = (id: string) => seen.shares.get(id) ?? 0;
   // Zoomed right out, the view starts nothing: a mounted row on screen just stays.
   if (seen.orbitM > c.lookM) return resident && share(resident) > 0 ? resident : null;
   let best: string | null = null;
   for (const id of rows) if (share(id) > (best ? share(best) : 0)) best = id;
   const called = best && share(best) >= c.loadShare && rivals.every(r => share(r) <= share(best!)) ? best : null;
-  const current = resident ?? loading;
+  const current = resident ?? (under && share(under) >= c.loadShare ? under : loading);
   const holds = !!current && share(current) >= (current === resident ? c.keepShare : c.loadShare);
   if (holds && !(called && share(called) >= c.takeover * share(current!))) return current;
   return called;

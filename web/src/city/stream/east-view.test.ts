@@ -4,7 +4,7 @@ import { eastRowSeen, screenShares, type Seen } from './east-view';
 
 const rows = ['a', 'b'], rivals = ['r16'];
 const seen = (shares: Record<string, number>, orbitM = 1000): Seen => ({ shares: new Map(Object.entries(shares)), orbitM });
-const pick = (s: Seen, resident: string | null = null, loading: string | null = null) => eastRowSeen(s, rows, rivals, resident, loading);
+const pick = (s: Seen, resident: string | null = null, loading: string | null = null, under: string | null = null) => eastRowSeen(s, rows, rivals, resident, under, loading);
 
 describe('eastRowSeen', () => {
   it('loads the row the view holds most of, once it covers enough', () => {
@@ -17,6 +17,10 @@ describe('eastRowSeen', () => {
     expect(pick(seen({ a: .3, b: .5 }), 'a')).toBe('b');
     expect(pick(seen({ a: .05 }), 'a')).toBe('a');
     expect(pick(seen({ a: .02, b: .2 }), 'a')).toBe('b');
+  });
+  it('prefers the row under the target to one that covers only a little more', () => {
+    expect(pick(seen({ a: .4, b: .5 }), null, null, 'a')).toBe('a');
+    expect(pick(seen({ a: .2, b: .5 }), null, null, 'a')).toBe('b');
   });
   it('holds a row still loading only while it would still load', () => {
     expect(pick(seen({ a: .2, b: .25 }), null, 'a')).toBe('a');

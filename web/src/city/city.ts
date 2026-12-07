@@ -1683,7 +1683,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     releaseFullNorth: () => mosaic.releaseFullNorth(),
     eastSeen: mosaic.east ? t => {
       const own = controls.target;
-      if (Math.hypot(t.x - own.x, t.z - own.z) > 1) return null;
+      // A destination outranks the view until it is reached: its row is the one to build.
+      if (mosaic.pendingTarget || Math.hypot(t.x - own.x, t.z - own.z) > 1) return null;
       const orbitM = camera.position.distanceTo(own);
       const boards = [...square.eastRows, 'r16' as const, 'summerhill-north' as const].map(id => ({ id, bounds: square.boardBounds[id] }));
       return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000) };

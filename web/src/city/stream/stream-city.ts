@@ -53,7 +53,7 @@ export interface StreamHost {
   whiteIn?(id: string): boolean;
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
-  /** What the camera sees, when `target` is its own orbit target (not a destination it hasn't reached). */
+  /** What the camera sees, when `target` is its own orbit target and no destination is still loading. */
   eastSeen?(target: { x: number; z: number }): Seen | null;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
   releaseFullNorth?(): void;
@@ -128,7 +128,8 @@ export class StreamCity {
     if (!seen) return null;
     const east = this.host.eastRows ?? [], rivals = (this.host.eastEvicts ?? []).filter(b => !east.includes(b));
     if (rivals.some(b => this.host.standsOn?.(b, target))) return null;
-    return eastRowSeen(seen, east, rivals, this.resident(), this.eastCurrent);
+    const under = east.find(id => this.host.standsOn?.(id, target)) ?? null;
+    return eastRowSeen(seen, east, rivals, this.resident(), under, this.eastCurrent);
   }
 
   /**
