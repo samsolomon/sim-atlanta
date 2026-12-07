@@ -1678,7 +1678,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
     eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
     eastRows: square.eastRows,
-    standsOn: id => { const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target; return !!r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; },
+    standsOn: (id, t = controls.target) => { const r = square.boardBounds[id as keyof typeof square.boardBounds]; return !!r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; },
+    whiteIn: id => mosaic.whiteStands.has(id as never),
     // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
     eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),

@@ -5421,6 +5421,21 @@ crown went back.
 
 ![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
 
+### 2026-12-06 · The Eastside Trail's bridges had been sagging
+
+The trail's bridges in Old Fourth Ward drew as 4 m ribbons that dipped and humped over their streets.
+The deck ends took their height from the ground at OpenStreetMap's bridge ends, which in the bare-earth
+model is 3 to 4 m down the embankment; it reaches the old rail grade 7 to 14 m further on. The USGS 1 m DEM gives the grade itself, about
+6 m over Ponce de Leon and North Avenue and 7 m over Ralph McGill. Running each deck on to meet it,
+at 5.5 m wide with abutments and girders under it, made them read as the railway bridges they are. A
+second surprise: the plan called the third one Freedom Parkway, and the data says it crosses Ralph
+McGill. Lamps cost no draw call. The posts join the road mesh, and their light is a pool painted into
+the rows' night maps.
+
+![North Avenue bridges, before and after](log/old-fourth-ward-trail/north-day.jpg)
+
+![Trail lamps at night, before and after](log/old-fourth-ward-trail/mid-night.jpg)
+
 ### 2026-12-06 · Follow stays on the lead car through tunnels
 
 Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
@@ -5488,3 +5503,7 @@ The surprise is how small a person is. The first crowd read nearly empty, so it 
 measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 s frame figure.
 
 ![Piedmont Park before and after](log/ui/park-people/step1-before-after.jpg)
+
+## 2026-12-07 — A board that came back a second after it left
+
+The first walk down the east strip peaked at 408 MB of live heap on Low, against a 340 gate, though it ended at 324. A peak sampled each second showed why: streaming sent R16 back to white as the camera crossed x 1800, and the loader, which asks for a board from 100 m outside it, built it again at once. The first east row was also being built while R16 was still under the camera. With both fixed the peak is 351 on Low and 434 on High. The surprise was that the last 11 MB over on Low isn't the east at all: the same walk without it peaks at 347.

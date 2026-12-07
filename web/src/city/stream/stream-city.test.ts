@@ -219,13 +219,41 @@ describe('StreamCity east gate', () => {
     expect(s.permits('r16')).toBe(false); // the request is gone: the unmount is called off
   });
 
-  it('never evicts R16 or row 1 from under the orbit target', () => {
+  it('never evicts R16 or row 1 from under the orbit target, and holds the row until it moves off', () => {
     const { h, unmounts } = eastHost();
-    h.standsOn = id => id === 'r16';
+    let standing = true;
+    h.standsOn = id => standing && id === 'r16';
     const s = new StreamCity(h);
-    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes first
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes
     s.tick(0);
     expect(unmounts.map(u => u[0])).toEqual(['summerhill-north']);
+    expect(s.mayBuildEast('east-a', here, 10)).toBe(false); // never both at once
+    standing = false;
+    expect(s.mayBuildEast('east-a', here, 1000)).toBe(false);
+    s.tick(1000);
+    expect(s.mayBuildEast('east-a', here, 1010)).toBe(true);
+  });
+
+  it('holds the row while the target stands on a board that is not in yet', () => {
+    const { h } = eastHost({ mountedIds: [] });
+    // A link: the live target isn't there yet, only the point the camera is headed for.
+    h.standsOn = (id, at) => id === 'r16' && at === here;
+    expect(new StreamCity(h).mayBuildEast('east-a', here, 0)).toBe(false);
+  });
+
+  it('does not hold a link into the row while the live target is still clamped to the board', () => {
+    const { h } = eastHost({ mountedIds: [] });
+    h.standsOn = (id, at) => id === 'r16' && !at;
+    expect(new StreamCity(h).mayBuildEast('east-a', here, 0)).toBe(true);
+  });
+
+  it('does not hold a row whose white is missing: the target could never leave the board for it', () => {
+    const { h } = eastHost();
+    h.standsOn = id => id === 'r16';
+    h.whiteIn = () => false;
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes
+    s.tick(0);
     expect(s.mayBuildEast('east-a', here, 10)).toBe(true);
   });
 
