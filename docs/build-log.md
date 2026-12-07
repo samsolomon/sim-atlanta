@@ -5440,3 +5440,17 @@ material signatures found 26 candidates, and about half were unsafe. The terrain
 by name, and the 1180 Peachtree veils are separate on purpose so three.js sorts them. `?perf&merge=off`
 restores the separate meshes; flag-off pixel diffs match an on-vs-on run's noise, whose 255-valued
 outliers turned out to be the animated avatar button in the page UI.
+
+### 2026-12-06 · Five finished models, one draw
+
+Five models had been built and left on old branches: the American Hotel, 30 Allen Plaza, the W.D. Grant
+building, the Ellis Hotel and a row of parked cars on 260 Peachtree's roof. I ported the model code onto
+current main rather than merging the branches. The first night full-board read was 18 draws higher, which
+was far too much for five buildings. The cause was one 500 m cell downtown: the landmark batcher draws a
+cell's lit walls in one call only while it has 16 or fewer lit ranges, and the new skins pushed that cell
+past the cap, so every range fell back to its own draw. Raising the cap to 24 (two more small uniform
+arrays' worth of slots, same program count) brought the batch's whole cost to one draw: 481 → 482 at High
+night full board, about 0.4 MB of geometry, no new shader program. The other catch was a cornice on the
+Ellis that floated 0.34 m off the wall and had been floating on its branch too.
+
+![High, day: before and after](log/ui/top-five-port/high-day.jpg)
