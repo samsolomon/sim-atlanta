@@ -1539,10 +1539,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         row.dispose = () => { restore(); disposeRow(); };
       }
       // An east row's ground map gets its neighbour's road ink at the shared edge (east-seam.ts).
-      for (const [id, row] of added) {
+      // Whichever of the pair mounts second: S1 and S11 can be in before their parent.
+      for (const [id, row] of mosaic!.areas) {
         if (!square!.isEastRow(id)) continue;
         const parentId = square!.boardNeighbors[id][0], parent = mosaic!.areas.get(parentId);
-        if (!parent) continue;
+        if (!parent || !(added.has(id) || added.has(parentId))) continue;
         let undo: (() => void) | undefined, gone = false;
         const disposeRow = row.dispose.bind(row);
         row.dispose = () => { gone = true; undo?.(); disposeRow(); };

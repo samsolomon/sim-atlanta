@@ -229,6 +229,18 @@ describe('StreamCity east gate', () => {
     expect(s.mayBuildEast('east-a', here, 10)).toBe(true);
   });
 
+  it('sends R16 back once the target leaves it, with the east row already in', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['r16', 'east-a'], wantedIds: ['r16'] });
+    let standing = true;
+    h.standsOn = id => standing && id === 'r16';
+    const s = new StreamCity(h);
+    s.tick(0);
+    expect(unmounts).toEqual([]);
+    standing = false;
+    s.tick(1000);
+    expect(unmounts.map(u => u[0])).toEqual(['r16']);
+  });
+
   it('leaves everything alone when no east row asks', () => {
     const { h, unmounts } = eastHost();
     const s = new StreamCity(h);

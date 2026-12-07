@@ -107,11 +107,14 @@ export class StreamCity {
     const b = this.host.boards.find(x => x.id === id), spec = this.specs.find(s => s.id === id);
     if (!b || !spec) return false;
     const c = this.host.camera;
-    const fresh = this.incoming && (this.last - this.incoming.at < StreamCity.incomingMs || this.evictions(this.incoming.id).length > 0) ? this.incoming.id : null;
+    const fresh = this.incoming && (this.last - this.incoming.at < StreamCity.incomingMs || this.evictions(this.incoming.id).length > 0) ? this.incoming.id : this.resident();
     const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id),
       evict: !!fresh && this.evictions(fresh).includes(id) };
     return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
   }
+
+  /** The east row that is mounted, if one is. */
+  private resident() { const mounted = this.host.mounted(); return this.host.eastRows?.find(id => mounted.has(id)) ?? null; }
 
   /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
   private evictions(incoming: string) {
@@ -198,7 +201,8 @@ export class StreamCity {
     // An eviction still unfinished keeps its request alive: a dissolve that outlasts the window (slow frames) must not be called off, or the held build waits forever.
     const pending = !!this.incoming && this.evictions(this.incoming.id).length > 0;
     if (pending && this.incoming) this.incoming.at = now;
-    const fresh = this.incoming && (this.incomingUnseen || pending || now - this.incoming.at < StreamCity.incomingMs) ? this.incoming.id : null;
+    // A resident east row keeps the one-row rule with no build asking: R16 or row 1, spared while the target stood on it, goes once it leaves.
+    const fresh = this.incoming && (this.incomingUnseen || pending || now - this.incoming.at < StreamCity.incomingMs) ? this.incoming.id : this.resident();
     this.incomingUnseen = false;
     const evict = new Set(fresh ? this.evictions(fresh) : []);
     let candidate = false;
