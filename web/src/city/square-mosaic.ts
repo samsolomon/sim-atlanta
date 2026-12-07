@@ -128,6 +128,8 @@ export class SquareMosaic {
   /** The east row the camera's view calls for (StreamCity.seenEastRow): it loads like one the target reaches. */
   eastSeen?: (target: Point) => string | null;
   private seenRow: string | null = null;
+  /** Boards whose white file never arrived: nothing stands in for them, so a row can't stand free of one. */
+  readonly bare = new Set<Board>();
   /** East rows the gate is holding back: a follow into one is still arriving (pending()). */
   private readonly deferredEast = new Set<Board>();
   /** Ask again from the newest request, e.g. once an eviction that held an east build is done. */
@@ -282,7 +284,7 @@ export class SquareMosaic {
     // A row arrives only by way of its band and every row before it; an east row, by way of its parent.
     const path: Section[] | undefined = row >= 0 ? ['north', ...midtownRows.slice(0, row + 1)] :
       southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] :
-      eastRow ? [this.stem(eastRow) === 'south-band' ? 'south' : 'north', ...midtownRows.slice(0, this.parentRow(eastRow) + 1), eastRow] : undefined;
+      eastRow ? this.eastPath(eastRow) : undefined;
     return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d) || this.deferredEast.has(d as Board));
   }
 
@@ -335,13 +337,15 @@ export class SquareMosaic {
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
       if (this.headingFor('r16')) { requested.push('r16'); speculative.add('r16'); }
     }
+    // A south row with no white also loads for an east row that stands on it.
+    const underCalled = (id: Board) => this.east && this.midtown && eastRows.some(e => !this.patches.has(e) && this.stem(e) === id && calls(e));
     // A south row loads when the target (or a destination, or a followed vehicle) is on it or close,
     // once the row north of it is in: the south band for the first.
     if (this.south) for (const id of southRows) {
       if (this.patches.has(id)) continue;
       const parentIn = this.areas.has(southRows[southRows.indexOf(id) - 1] ?? 'south-band');
       if (next && this.reaches(id, next.x, next.z)) head(id);
-      const now = this.reaches(id, target.x, target.z) || sought(id);
+      const now = this.reaches(id, target.x, target.z) || sought(id) || underCalled(id);
       if (parentIn && (now || this.headingFor(id))) { requested.push(id); if (!now) speculative.add(id); }
       break;
     }
@@ -350,7 +354,7 @@ export class SquareMosaic {
       const waiting = southRows.filter(id => !this.patches.has(id));
       // S11 stands on the south band too, past row 1.
       const eastOfSouth = this.east ? eastRows.filter(id => !this.patches.has(id) && this.stem(id) === 'south-band') : [];
-      const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id)) || eastOfSouth.some(calls);
+      const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id) || underCalled(id)) || eastOfSouth.some(calls);
       if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
     }
     // An east row loads under the south rows' rule, once its parent is in.
@@ -425,11 +429,18 @@ export class SquareMosaic {
     const t = this.lastTarget;
     return this.east && eastRows.some(id => !this.patches.has(id) && (this.reaches(id, t.x, t.z) || id === this.seenRow));
   }
+  /** The sections an east row arrives by. */
+  private eastPath(id: (typeof eastRows)[number]): Section[] {
+    const stem = this.stem(id);
+    if (isSouthRow(stem)) return ['south', stem, id];
+    return stem === 'south-band' ? ['south', id] : ['north', ...midtownRows.slice(0, this.parentRow(id) + 1), id];
+  }
   /** Where an east row's parent stands among the Midtown rows. */
   private parentRow(id: Board) { return (midtownRows as Board[]).indexOf(this.stem(id)); }
   /** The board an east row waits for: its parent, or for a row standing free of it, the board that parent stands on,
-   * so the mounted board stays in one piece (the plinth has no gap) and the parent itself stays white. */
-  private stem(id: Board) { const parent = neighbors[id][0]; return standsFree(id) ? neighbors[parent][0] : parent; }
+   * so the mounted board stays in one piece (the plinth has no gap) and the parent itself stays white.
+   * A parent with no white would leave an empty tile, so then the row waits for the parent. */
+  private stem(id: Board) { const parent = neighbors[id][0]; return standsFree(id) && !this.bare.has(parent) ? neighbors[parent][0] : parent; }
   private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
 
   /** How soon a section's build should start, from the newest request. */

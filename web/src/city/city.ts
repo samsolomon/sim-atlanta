@@ -1699,6 +1699,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (stream && mosaic?.east) {
     mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
     mosaic.eastSeen = target => stream.seenEastRow(target);
+    // With the south white missing (404), S11 loads row 1 under it rather than stand beside a hole.
+    void southPlaceholder.then(rows => { if (!rows && !options.signal?.aborted && !cityDisposed) mosaic.bare.add('summerhill-north'); });
   }
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {

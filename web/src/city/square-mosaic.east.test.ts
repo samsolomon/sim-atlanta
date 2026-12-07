@@ -94,6 +94,17 @@ it('loads a row the camera sees from past its reach, but not on the way to a des
   expect(asked).not.toContain('east-s6');
 });
 
+it('loads row 1 under S11 first when row 1 has no white to stand in for it', async () => {
+  asked.length = 0;
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  mosaic.bare.add('summerhill-north');
+  mosaic.remember(2500, 1300);
+  mosaic.approach(2500, 1300, 'low', new AbortController().signal, () => { }, () => { });
+  for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 0));
+  expect(asked.indexOf('summerhill-north')).toBeGreaterThan(asked.indexOf('south'));
+  expect(asked.indexOf('east-s11')).toBeGreaterThan(asked.indexOf('summerhill-north'));
+});
+
 it('covers the row itself, not the corners of its bounding rectangle', async () => {
   const mosaic = await visit(true, 2500, -2100);
   expect(mosaic.bounds.maxX).toBe(3500);
