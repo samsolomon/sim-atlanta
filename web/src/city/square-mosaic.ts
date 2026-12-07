@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { bounds as boardBounds, isSouthRow, isEastRow, eastRows, neighbors as boardNeighbors };
+export { bounds as boardBounds, isSouthRow, isEastRow, standsFree, eastRows, neighbors as boardNeighbors };
 import { isSouthRow } from '../square-board/sections';
 /**
  * The longest orbit at which having R16 in view counts as looking north. Both full-board frames
@@ -278,7 +278,7 @@ export class SquareMosaic {
     // A row arrives only by way of its band and every row before it; an east row, by way of its parent.
     const path: Section[] | undefined = row >= 0 ? ['north', ...midtownRows.slice(0, row + 1)] :
       southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] :
-      eastRow ? ['north', ...midtownRows.slice(0, this.parentRow(eastRow) + 1), eastRow] : undefined;
+      eastRow ? [this.stem(eastRow) === 'south-band' ? 'south' : 'north', ...midtownRows.slice(0, this.parentRow(eastRow) + 1), eastRow] : undefined;
     return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d) || this.deferredEast.has(d as Board));
   }
 
@@ -340,7 +340,9 @@ export class SquareMosaic {
     // A wanted south row asks for the south band too, from wherever the camera is.
     if (this.south && !requested.includes('south')) {
       const waiting = southRows.filter(id => !this.patches.has(id));
-      const now = waiting.some(id => this.reaches(id, target.x, target.z) || sought(id));
+      // S11 stands on the south band too, past row 1.
+      const eastOfSouth = this.east ? eastRows.filter(id => !this.patches.has(id) && this.stem(id) === 'south-band') : [];
+      const now = [...waiting, ...eastOfSouth].some(id => this.reaches(id, target.x, target.z) || sought(id));
       if (now || waiting.some(id => this.headingFor(id))) { requested.push('south'); if (!now) speculative.add('south'); }
     }
     // An east row loads under the south rows' rule, once its parent is in.
@@ -349,7 +351,7 @@ export class SquareMosaic {
       if (this.patches.has(id)) continue;
       if (next && this.reaches(id, next.x, next.z)) head(id);
       const now = this.reaches(id, target.x, target.z) || sought(id);
-      if (this.areas.has(neighbors[id][0]) && (now || this.headingFor(id))) {
+      if (this.areas.has(this.stem(id)) && (now || this.headingFor(id))) {
         // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
         askedEast = true;
         if (this.eastGate && !this.eastGate(id, target)) { this.deferredEast.add(id); continue; }
@@ -416,7 +418,10 @@ export class SquareMosaic {
     return this.east && eastRows.some(id => !this.patches.has(id) && this.reaches(id, t.x, t.z));
   }
   /** Where an east row's parent stands among the Midtown rows. */
-  private parentRow(id: Board) { return (midtownRows as Board[]).indexOf(neighbors[id][0]); }
+  private parentRow(id: Board) { return (midtownRows as Board[]).indexOf(this.stem(id)); }
+  /** The board an east row waits for: its parent, or for a row standing free of it, the board that parent stands on,
+   * so the mounted board stays in one piece (the plinth has no gap) and the parent itself stays white. */
+  private stem(id: Board) { const parent = neighbors[id][0]; return standsFree(id) ? neighbors[parent][0] : parent; }
   private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
 
   /** How soon a section's build should start, from the newest request. */
