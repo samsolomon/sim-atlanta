@@ -452,7 +452,7 @@
     }
   },
   "low-east-walk": {
-    "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. S3 alone may be resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. Low's are 190 geometry and 340 heap.",
+    "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. S3 alone may be resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. Low's are 190 geometry, 340 heap at the end and 355 at the peak: R16 with the full board already peaks at 347 on this walk without ?east=1, and the east white adds 4-5 (coordinator, 2026-12-07).",
     "tier": "low",
     "viewport": "a16",
     "query": "&east=1&peak=1",
@@ -473,7 +473,7 @@
       "geometryMB": 190,
       "geometryPeakMB": 190,
       "heapAfterGcMB": 340,
-      "heapPeakMB": 340
+      "heapPeakMB": 355
     },
     "target": {}
   },

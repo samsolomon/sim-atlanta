@@ -48,6 +48,8 @@ export interface StreamHost {
   eastParent?(id: string): string | undefined;
   /** Whether the orbit target stands on a board. R16 and row 1 are never evicted from under it. */
   standsOn?(id: string): boolean;
+  /** Whether an east row's white is in, so the orbit target can leave R16 or row 1 for it. Without it the row doesn't wait. */
+  whiteIn?(id: string): boolean;
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
@@ -137,7 +139,9 @@ export class StreamCity {
     // While the target stands on R16 or row 1, the row waits: it can't go from under the camera, and the
     // two together are what the one-row rule is for. The camera moving off it asks again.
     const east = this.host.eastRows ?? [], parent = this.host.eastParent?.(id);
-    const under = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && mounted.has(b) && !!this.host.standsOn?.(b));
+    // Without the row's white the target is held at the board's edge, still on it, so waiting would never end.
+    const under = (this.host.whiteIn?.(id) ?? true)
+      && (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && mounted.has(b) && !!this.host.standsOn?.(b));
     return !under && this.evictions(id).length === 0;
   }
 

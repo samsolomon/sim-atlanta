@@ -234,6 +234,16 @@ describe('StreamCity east gate', () => {
     expect(s.mayBuildEast('east-a', here, 1010)).toBe(true);
   });
 
+  it('does not hold a row whose white is missing: the target could never leave the board for it', () => {
+    const { h } = eastHost();
+    h.standsOn = id => id === 'r16';
+    h.whiteIn = () => false;
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes
+    s.tick(0);
+    expect(s.mayBuildEast('east-a', here, 10)).toBe(true);
+  });
+
   it('sends R16 back once the target leaves it, with the east row already in', () => {
     const { h, unmounts } = eastHost({ mountedIds: ['r16', 'east-a'], wantedIds: ['r16'] });
     let standing = true;

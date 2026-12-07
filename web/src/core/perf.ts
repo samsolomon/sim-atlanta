@@ -633,7 +633,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   // one allocates shows here, not at the end), and a flag perf-run reads to sample the live heap.
   let geometryPeak = 0;
   const peaking = params.get('peak') === '1';
-  const peak = () => { const scene = ctx?.scene; if (scene) geometryPeak = Math.max(geometryPeak, sceneBytes(scene)); };
+  const peak = () => { const scene = ctx?.scene; if (scene) geometryPeak = Math.max(geometryPeak, sceneBytes(scene, true)); };
   const peakTimer = peaking ? setInterval(peak, 250) : undefined;
   if (peaking) (window as unknown as { __perfSampling?: boolean }).__perfSampling = true;
   await sleep(sampleMs);
