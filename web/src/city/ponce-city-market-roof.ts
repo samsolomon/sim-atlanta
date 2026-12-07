@@ -112,7 +112,8 @@ function pcmSlide({ body }: Shell, roof: number) {
   strip(top, hi, top + 3, hi, far, near, deck);
   for (const u of [top, top + 3]) for (const at of [far, near]) body.box(.2, height, .2, u, roof + height / 2, at, steel);
   body.box(.2, height / 2, .2, (foot + top) / 2, roof + height / 4, v, steel);
-  strip(top + 3, hi, top + 11, roof + .1, far, far + 1.4, steel);
+  const rise = height / 10;
+  for (let i = 0; i < 10; i++) body.box(.8, rise + .1, 1.6, top + 3.4 + i * .8, hi - (i + .5) * rise - .05, far + .8, '#8d9296');
 }
 
 /** Skyline Park and the roof's tents and terraces, as plain massing; string lights go into `lights`. */
