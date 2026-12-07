@@ -82,7 +82,11 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < 6) return;
     const [p, q] = outward(plan, a, b);
-    litFacade(shell, seed, face++, p, q, ground + 5.1, roof - 0.9, 8, 6.9, 0.72, 0.56, panes, 0.22);
+    // The night photographs show far more lit on the south front: the walls facing North Avenue and
+    // the two sides of the courtyard.
+    const mu = (p[0] + q[0]) / 2, mv = (p[1] + q[1]) / 2;
+    const south = q[0] < p[0] - 1 || (mu > -75 && mu < 3 && mv > 45);
+    litFacade(shell, seed, face++, p, q, ground + 5.1, roof - 0.9, 8, 6.9, 0.72, 0.56, panes, south ? 0.5 : 0.22);
     litFacade(shell, seed, face++, p, q, ground + 0.8, ground + 4.2, 1, 3.45, 0.86, 0.9, storefront, 0.8);
     // The molded cornice is the one pale line round the roof edge.
     const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), nx = dz / len * 0.14, nz = -dx / len * 0.14;

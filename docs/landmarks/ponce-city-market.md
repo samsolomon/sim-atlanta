@@ -240,5 +240,26 @@ corrected courtyard lawn lands on the mapped shipping room within 3 m, which che
   more glow range of the same draw. From the north you see their dark backs.
 - Not drawn: the letters' white edging, the neon strokes, the curbside blade sign, tenant signs and
   murals, the flagpole, the rides' detail, courtyard planting and its string lights.
-- Window lighting is unchanged from step 1 (about one pane in five). The night photographs show many
-  more lit on the south front; raising it is a separate choice.
+- Window lighting on the south front was raised in the follow-up below.
+
+### Footprint allowance
+
+The model declares `maxProjection: 11` for the pergola terrace, which stands between the two mapped
+buildings (accepted by the coordinator, 2026-12-07). It loosens the footprint test for the whole
+building, not only the terrace.
+
+## Follow-up: south-front lighting and two rides (2026-12-07)
+
+- **Night.** The walls facing North Avenue and the two sides of the courtyard light about half their
+  upper panes (0.5, from 0.22); the other faces are unchanged. The share is an **estimate** from the
+  [dusk](https://www.pinterest.com/pin/photos-atlantas-debut-of-the-year-ponce-city-market--186829084520204177/)
+  and [night](https://www.myglobalviewpoint.com/best-things-to-do-in-atlanta-at-night/) photographs.
+- **Slide.** A straight three-lane steel slide with a stair, not a spiral
+  ([photograph](https://poncecityroof.com/explore), day;
+  [AJC](https://www.ajc.com/business/ponce-city-market-unveils-rooftop-amusement-park/IauNU8OHsl4mGgaTyA1lLN)).
+  Its place behind the sign is read from the aerial; **length and 7 m height are estimates**.
+- **Drop tower.** A white eight-sided column with a striped foot and a red and white cap
+  ([operator's photographs](https://poncecityroof.com/explore), day). Height unchanged (**estimate**).
+- **No water tower.** The tank is inside the clock tower (the nomination, and the photographs from the
+  south show nothing of one on the roof), so none is drawn.
+- No night photograph of either ride was found; they are unlit.

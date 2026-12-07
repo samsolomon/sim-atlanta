@@ -5528,6 +5528,16 @@ building. Correcting by height made the courtyard lawn land on its mapped buildi
 measured 37.1 m against the published 123 ft. [Before and after, at
 night](log/old-fourth-ward-pcm/south-night.jpg).
 
+## 2026-12-07 — The slide that wasn't a spiral
+
+The plan was a helter-skelter and a water tower on Ponce City Market's roof. The operator's own
+photographs show a straight three-lane steel slide, and the water tank is inside the clock tower, so
+the roof got the first and not the second. The drop tower turned out to be white with an eight-sided
+striped cap, not the red and white drums it had. At night the south front now lights about half its
+upper panes instead of one in five. Still 484 draws on the High night board with the east on.
+[Before and after, the roof](log/pcm-night-roof/roof-day.jpg) · [the south front at
+night](log/pcm-night-roof/south-night.jpg).
+
 ## 2026-12-07 — Looking is wanting
 
 Sam on the east strip: "I have to get close for it to appear and the second I step away it disappears." Straight zoom-out kept Old Fourth Ward mounted at every distance I tried, so the first five reproductions failed. The faults were off-axis. A row loaded only once the orbit target came within 300 m, however much of the screen it filled. It was swapped out as soon as the target stood 150 m into a neighbour. And zoom-to-cursor, which feels right everywhere else, walked the target 600 m west between 500 m and 2500 m of zoom.
