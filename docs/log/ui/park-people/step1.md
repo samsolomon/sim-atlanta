@@ -45,7 +45,8 @@ Main (`37610fde3`) → this branch, 2026-11-20:
 | Piedmont, 900 m | 55 → 56 | 109 → 110 |
 | Piedmont, 300 m | 50 → 51 | 82 → 83 |
 
-Shader programs are unchanged in every view. Geometry grows by at most 0.1 MB and the heap is unchanged.
+The table is on the older base. Main has since gained a draw at the full board, so the budget run below
+reads one higher. Shader programs are unchanged in every view. Geometry grows by at most 0.1 MB and the heap is unchanged.
 Triangles at the full board rise by 29.5k on Low and 44.7k on High. The Low 22:00 board reads 2,055,237,
 close under 2.06M.
 
