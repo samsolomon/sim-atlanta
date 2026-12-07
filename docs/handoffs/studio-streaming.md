@@ -261,6 +261,6 @@ Behaviour behind `?east=1` that Sam must accept before the flag comes off:
 
 Measured at a79c6069 (one run each): High geometry 263/300, heap peak 434/460. Low geometry 172/190, heap after GC 324/340, heap peak 351 against 340. The same Low walk without `?east=1` peaks at 347 while R16 is up, so the excess is R16 with the full board, not the east rows. The Low peak ceiling is waiting on the coordinator.
 
-**Fix before east becomes the default:** an east row stays white while the orbit target is on R16 or row 1 (accepted behind the flag by the coordinator, 2026-12-07). With the row's white file missing it doesn't wait, and builds beside R16.
+**Fix before east becomes the default:** an east row stays white while the orbit target is on R16 or row 1 (accepted behind the flag by the coordinator, 2026-12-07). With the row's white file missing it doesn't wait, and builds beside R16. [The crossing](../log/east-walk/seam-crossing.jpg).
 
 Low walk, 3 runs each at the same build: heap peak 351/351/351 with `?east=1` and 347/347/347 without; heap after GC 323/324/323 and 345/345/345; geometry peak 172.3 and 181.8 (every run). The peak gate is 355 (coordinator, 2026-12-07), replacing "waiting on the coordinator" above.

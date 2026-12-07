@@ -234,6 +234,13 @@ describe('StreamCity east gate', () => {
     expect(s.mayBuildEast('east-a', here, 1010)).toBe(true);
   });
 
+  it('holds the row while the target stands on a board that is not in yet', () => {
+    const { h } = eastHost({ mountedIds: [] });
+    // A link: the live target isn't there yet, only the point the camera is headed for.
+    h.standsOn = (id, at) => id === 'r16' && at === here;
+    expect(new StreamCity(h).mayBuildEast('east-a', here, 0)).toBe(false);
+  });
+
   it('does not hold a row whose white is missing: the target could never leave the board for it', () => {
     const { h } = eastHost();
     h.standsOn = id => id === 'r16';
