@@ -128,6 +128,8 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
 const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15, LAP_M = 0.12;
 /** Off the street, the grade holds this far out, then eases back over the same again. */
 const LAWN_M = 15, VERGE_M = 4;
+/** The ledge under each end of the deck, just inside the distance the floor holds it up. */
+const LIP_M = 0.55;
 /** How far north of the park Williams Street takes to return to the surveyed ground. */
 const NORTH_EASE_M = 20;
 /** The street and walks' graded half-width, a ground cell wider than the walks so the Low tier's
@@ -165,17 +167,29 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
       // for LAWN_M and then gives way.
       const clamp = (v: number) => Math.max(0, Math.min(1, v));
       const hold = clamp(2 - d / LAWN_M);
-      const side = Math.max(clamp(1 - street / VERGE_M), Math.min(hold * hold * (3 - 2 * hold), clamp(1 - beside / VERGE_M)));
+      const held = hold * hold * (3 - 2 * hold);
+      // North of the park's east end Williams Street gives way at the same rate as its land west of
+      // the abutment line (below), so the two meet without a step.
+      const williams = way < 0 && t > FIFTH_PARK.north ? held * clamp(1 - (t - FIFTH_PARK.north) / NORTH_EASE_M) : 0;
+      const side = Math.max(clamp(1 - street / VERGE_M), Math.min(held, clamp(1 - beside / VERGE_M)), williams);
       const share = side * Math.min(1, (GRADE_M - d) / RELEASE_M);
       return original === undefined ? height(d) : original + share * (height(d) - original);
     };
     // The part under the deck is a ring of its own, so the ground has a vertex on the abutment line.
-    out.push({ grade: true, crisp: true, floor, ring: quad(at - way * under, at, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter - 2) });
+    // It starts with a LIP_M ledge just below the tread: without a vertex line there the ground fell
+    // straight from the seam, which inked as a dash in every grid cell.
+    for (const [near, far] of [[0, LIP_M], [LIP_M, under]])
+      out.push({ grade: true, crisp: true, floor, ring: quad(at - way * far, at - way * near, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter - 2) });
     for (let from = 0; from < GRADE_M; from += SLICE_M) {
       const wide = from < 2 * LAWN_M;
       // Slices lap each other: rings that only touch leave pinholes, which ink as dots.
-      out.push({ grade: true, crisp: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M + LAP_M),
-        wide ? FIFTH_PARK.south - VERGE_M : -STREET_HALF_M - VERGE_M, wide ? FIFTH_PARK.north + VERGE_M : STREET_HALF_M + VERGE_M) });
+      const slice = (t0: number, t1: number) => out.push({ grade: true, crisp: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M + LAP_M), t0, t1) });
+      if (!wide) { slice(-STREET_HALF_M - VERGE_M, STREET_HALF_M + VERGE_M); continue; }
+      // Each verge is a strip of its own, so the ground has vertices on the deck's own edges and
+      // gives way from there, not from the last grid node inside them.
+      slice(FIFTH_PARK.south, FIFTH_PARK.north);
+      slice(FIFTH_PARK.south - VERGE_M, FIFTH_PARK.south + LAP_M);
+      slice(FIFTH_PARK.north - LAP_M, FIFTH_PARK.north + (way < 0 ? NORTH_EASE_M : VERGE_M));
     }
   }
   // Williams Street's land north-east of the north deck, up to the deck's own start. Past the park
@@ -192,6 +206,8 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
   out.push({ grade: true, crisp: true, ring: [[0, FIFTH_PARK.walkOuter - 2], [8.5, FIFTH_PARK.walkOuter - 2], [edge, FIFTH_PARK.walkOuter + 2], [edge, FIFTH_PARK.north], [0, FIFTH_PARK.north]]
     .map(([s, t]) => fifthPoint(s, t)), floor: eased });
   for (let t = FIFTH_PARK.north; t < FIFTH_PARK.north + NORTH_EASE_M; t += SLICE_M)
-    out.push({ grade: true, crisp: true, ring: quad(0, edge + 1.7, t - LAP_M, t + SLICE_M), floor: eased });
+    // The same west line as the ring above: a second line a little further out split one ground
+    // triangle and not its neighbour, a crack that inked as dots.
+    out.push({ grade: true, crisp: true, ring: quad(0, edge, t - LAP_M, t + SLICE_M), floor: eased });
   return out;
 }

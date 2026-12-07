@@ -3,7 +3,7 @@ import crossings from '../city/fixtures/midtown-connector/crossings.json';
 import approaches from '../city/fixtures/midtown-connector/approaches.json';
 import profiles from '../city/fixtures/midtown-connector/decks.json';
 import landbridges from '../city/fixtures/midtown-connector/landbridges.json';
-import { deckAt, FIFTH_PARK, FIFTH_STRIPS, fifthOffset, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
+import { FIFTH_LENGTH, deckAt, FIFTH_PARK, FIFTH_STRIPS, fifthOffset, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
 import type { TerrainCity, TransportRun } from './transport-data';
 import type { P2 } from '../vignette/geom';
 
@@ -18,7 +18,8 @@ const landbridgeByRoad = new Map(landbridges.map(p => [endKey(p.start, p.end), p
 function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<TransportRun, 'cls' | 'name' | 'pts'> & { sub?: string | null }): TransportRun[] {
   return FIFTH_STRIPS.map(({ from, to, tread }) => {
     const mid = (from + to) / 2, first = parkEastEnd(to);
-    const stations = [first, ...land.pts.map(([x, z]) => fifthStation(x, z)).filter(s => s > first + .5)];
+    // Both ends lap onto the land: a tread that only meets the ground leaves a seam that inks as dashes.
+    const stations = [first - .3, ...land.pts.map(([x, z]) => fifthStation(x, z)).filter(s => s > first + .5 && s < FIFTH_LENGTH - .5), FIFTH_LENGTH + .3];
     const pts = stations.map(s => fifthPoint(s, mid));
     const street = mid === 0;
     return { cls: street ? road.cls : 'footway', name: street ? road.name : null, sub: street ? road.sub ?? undefined : undefined,

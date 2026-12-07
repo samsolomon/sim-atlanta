@@ -31,8 +31,9 @@ describe.skipIf(!staged)('the street through both ends of the Fifth Street deck'
         return Math.max(ground, ray.intersectObjects(decks, false)[0]?.point.y ?? -Infinity);
       };
       const faults: string[] = [];
-      // The street and walks for 60 m; the lawns for the 15 m they carry onto the land.
-      for (const [t, out] of [[0, 60], [7, 60], [-7, 60], [11, 60], [-11, 60], [18.5, 15], [-18.5, 15], [24, 15], [-24, 15]])
+      // The street and walks for 60 m; the lawns for the 15 m they carry onto the land, and the last
+      // metre inside the south edge by the abutment, where the ground once fell away early.
+      for (const [t, out] of [[0, 60], [7, 60], [-7, 60], [11, 60], [-11, 60], [18.5, 15], [-18.5, 15], [24, 15], [-24, 15], [36, 15], [-31, 3]])
       for (const [end, way] of [[0, -1], [FIFTH_LENGTH, 1]]) {
         const h = Array.from({ length: out + 11 }, (_, i) => top(...fifthPoint(end + way * (i - 10), t)));
         for (let i = 1; i < h.length - 1; i++) {
