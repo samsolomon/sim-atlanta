@@ -26,7 +26,8 @@ function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<Transport
       // The weights mark a deck cars ride; `held` keeps it at its measured height to both ends,
       // never riding up on the ground filled to meet it (fifth-street-ends.ts).
       deckWeight: stations.map(() => 1), held: true,
-      crossSection: { width: to - from, lanes: street ? 3 : 1, opposing: street ? 1 : 0 } };
+      // A few centimetres over its neighbours: abutting treads leave pinholes that ink as dots.
+      crossSection: { width: to - from + .06, lanes: street ? 3 : 1, opposing: street ? 1 : 0 } };
   });
 }
 

@@ -34,7 +34,7 @@ export const FIFTH_STRIPS: { from: number; to: number; tread?: string }[] = [
 ];
 /** The station the deck starts at, at offset t. North of the walk Williams Street runs beside the
  * east abutment, on land: the north deck starts west of its sidewalk. */
-export const parkEastEnd = (t: number) => t > FIFTH_PARK.walkOuter ? 11 : 0;
+export const parkEastEnd = (t: number) => t > FIFTH_PARK.walkOuter ? 10 : 0;
 /** The side fall-off of the fill beyond the deck's outer edges. */
 const SIDE_M = 12;
 /** The whole deck's plan outline (closed ring). */
@@ -124,6 +124,8 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
 const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15;
 /** Off the street, the grade holds this far out, then eases back over the same again. */
 const LAWN_M = 10, VERGE_M = 4;
+/** How far north of the park Williams Street takes to return to the surveyed ground. */
+const NORTH_EASE_M = 20;
 /** The street and walks' graded half-width, a ground cell wider than the walks so the Low tier's
  * triangles take no slope from beside them. */
 const STREET_HALF_M = FIFTH_PARK.walkOuter + 8;
@@ -160,15 +162,25 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
       return original === undefined ? height(d) : original + share * (height(d) - original);
     };
     // The part under the deck is a ring of its own, so the ground has a vertex on the abutment line.
-    out.push({ grade: true, floor, ring: quad(at - way * under, at, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter) });
+    out.push({ grade: true, floor, ring: quad(at - way * under, at, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter - 2) });
     for (let from = 0; from < GRADE_M; from += SLICE_M) {
       const wide = from < 2 * LAWN_M;
       out.push({ grade: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M),
         wide ? FIFTH_PARK.south - VERGE_M : -STREET_HALF_M - VERGE_M, wide ? FIFTH_PARK.north + VERGE_M : STREET_HALF_M + VERGE_M) });
     }
   }
-  // Williams Street's land north-east of the north deck, up to the deck's own start.
+  // Williams Street's land north-east of the north deck, up to the deck's own start. Past the park
+  // it eases back to the surveyed ground, in slices so the ease has vertices to follow.
   const north = deckAt(0) + DECK_LIFT - sceneZero - 0.01;
-  out.push({ grade: true, ring: quad(0.6, parkEastEnd(FIFTH_PARK.north) + 0.3, FIFTH_PARK.walkOuter, FIFTH_PARK.north), floor: () => north });
+  const edge = parkEastEnd(FIFTH_PARK.north) + 0.3;
+  const eased = (x: number, z: number, original?: number) => {
+    const t = -(x - east[0]) * along[1] + (z - east[1]) * along[0];
+    const share = Math.max(0, Math.min(1, 1 - (t - FIFTH_PARK.north) / NORTH_EASE_M));
+    if (t < FIFTH_PARK.walkOuter - 0.01) return north - 0.04;
+    return original === undefined ? north : original + share * (north - original);
+  };
+  out.push({ grade: true, ring: quad(0, edge, FIFTH_PARK.walkOuter - 2, FIFTH_PARK.north), floor: eased });
+  for (let t = FIFTH_PARK.north; t < FIFTH_PARK.north + NORTH_EASE_M; t += SLICE_M)
+    out.push({ grade: true, ring: quad(0, edge + 1.7, t, t + SLICE_M), floor: eased });
   return out;
 }
