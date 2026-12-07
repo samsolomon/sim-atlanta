@@ -318,7 +318,8 @@ export class SquareMosaic {
     if (this.fullBoard || nearSection('south', x, z)) requested.push('south');
     if (lastRow >= 0 && this.areas.has('north-band')) {
       const row = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
-      if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, 100) || sought('r16'))) requested.push(row);
+      // With the east in play R16 is asked for only from on it: a 100 m margin would reload it just after streaming sent it back.
+      if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, this.northBarred() ? 0 : 100) || sought('r16'))) requested.push(row);
     }
     // R16 ahead of the camera, once the row it stands on is in.
     if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
@@ -383,7 +384,7 @@ export class SquareMosaic {
         // R16 queued before an east row mounted: barred now, unless the camera or a followed vehicle is in it.
         if (direction === 'r16' && this.northBarred()) {
           const t = this.wanted ?? this.lastTarget, k = this.seeking;
-          if (!inside(bounds.r16, t.x, t.z, 100) && !(k && inside(bounds.r16, k.x, k.z, seekMarginM))) throw dropped;
+          if (!inside(bounds.r16, t.x, t.z) && !(k && inside(bounds.r16, k.x, k.z, seekMarginM))) throw dropped;
         }
         // An east row that queued behind another build asks again: the evictions it needs may not be done.
         if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget, false)) throw dropped;

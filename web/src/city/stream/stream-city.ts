@@ -6,6 +6,7 @@
  *
  * Runs a few times a second, not every frame; it reads the camera and the mounted set only.
  */
+import { geometryBytes } from '../../core/geometry-bytes';
 import type * as THREE from 'three';
 import { decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
 
@@ -20,22 +21,7 @@ export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
  */
 export const streamBudget = (low: boolean): Budget => ({ geometryMB: low ? 190 - 25 : 300 - 25, heapMB: Infinity });
 
-/** Bytes of geometry under a root, each array once (as core/perf.ts's inventory counts them). */
-export function geometryBytes(root: THREE.Object3D) {
-  const seen = new Set<ArrayBufferLike | ArrayLike<number>>();
-  let bytes = 0;
-  root.traverse(o => {
-    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-    if (!g?.attributes) return;
-    for (const a of [...Object.values(g.attributes), g.index, (o as THREE.InstancedMesh).instanceMatrix]) {
-      const arr = (a as THREE.BufferAttribute | null | undefined)?.array as (ArrayLike<number> & { byteLength?: number }) | undefined;
-      if (!arr || seen.has(arr)) continue;
-      seen.add(arr);
-      bytes += arr.byteLength ?? 0;
-    }
-  });
-  return bytes;
-}
+export { geometryBytes };
 
 export interface StreamHost {
   /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */
@@ -60,8 +46,10 @@ export interface StreamHost {
   eastRows?: readonly string[];
   /** An east row's parent board (its west neighbour): it must be mounted for the row to build, so it is never evicted for it. */
   eastParent?(id: string): string | undefined;
-  /** Whether the orbit target stands on a board. R16 and row 1 are never evicted from under it. */
-  standsOn?(id: string): boolean;
+  /** Whether the orbit target (or `at`, where the camera is headed) stands on a board. R16 and row 1 are never evicted from under it. */
+  standsOn?(id: string, at?: { x: number; z: number }): boolean;
+  /** Whether an east row's white is in, so the orbit target can leave R16 or row 1 for it. Without it the row doesn't wait. */
+  whiteIn?(id: string): boolean;
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
@@ -148,7 +136,15 @@ export class StreamCity {
     // A recheck from a queued build (record false) never revives a request the camera has dropped.
     if (record) { this.incoming = { id, at: now }; this.incomingUnseen = true; }
     // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.
-    return this.evictions(id).length === 0;
+    // While the camera is headed for a point on R16 or row 1, the row waits, whether or not that board is
+    // in yet (a link near the seam can ask for the row first): the two together are what the one-row rule
+    // is for. The camera moving off it asks again. Judged on `target`, not the live orbit target: a link
+    // into the row is held at the board's edge, still on it, until the row's white or the row arrives.
+    const east = this.host.eastRows ?? [], parent = this.host.eastParent?.(id);
+    // Without the row's white the target is held at the board's edge, still on it, so waiting would never end.
+    const under = (this.host.whiteIn?.(id) ?? true)
+      && (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && !!this.host.standsOn?.(b, target));
+    return !under && this.evictions(id).length === 0;
   }
 
   /** City calls this when an unmount it was asked for is called off (the board became needed). */

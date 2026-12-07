@@ -250,3 +250,17 @@ narrow the 8 m ground fade if it smears the painted lanes.
 ## 2026-12-06 — S1/S11 stand free
 
 `standsFree` (sections.ts) marks east rows whose parent is evictable. The mosaic waits for `stem(id)`; `StreamCity` never evicts R16 or row 1 from under the orbit target (`standsOn`) and keeps the one-row rule while an east row is resident. Open: with the south white file missing (404), S11 can mount beside an empty row 1 tile. Next: white-retention PR, High-night draw count, PR D.
+
+## 2026-12-07 — East walk perf entries (PR D)
+
+`low-east-walk` and `high-east-walk` click Show full board, walk R16 → S1 → S2 → S3 and gate geometry and live-heap peaks (`&peak=1`, `perf-run.mjs --peak`), the resident row and the unmounts.
+
+Behaviour behind `?east=1` that Sam must accept before the flag comes off:
+- on an east row, Show full board leaves R16 white;
+- an east row stays white until the orbit target leaves R16 or row 1, even when the view is already on it.
+
+Measured at a79c6069 (one run each): High geometry 263/300, heap peak 434/460. Low geometry 172/190, heap after GC 324/340, heap peak 351 against 340. The same Low walk without `?east=1` peaks at 347 while R16 is up, so the excess is R16 with the full board, not the east rows. The Low peak ceiling is waiting on the coordinator.
+
+**Fix before east becomes the default:** an east row stays white while the orbit target is on R16 or row 1 (accepted behind the flag by the coordinator, 2026-12-07). With the row's white file missing it doesn't wait, and builds beside R16. [The crossing](../log/east-walk/seam-crossing.jpg).
+
+Low walk, 3 runs each at the same build: heap peak 351/351/351 with `?east=1` and 347/347/347 without; heap after GC 323/324/323 and 345/345/345; geometry peak 172.3 and 181.8 (every run). The peak gate is 355 (coordinator, 2026-12-07), replacing "waiting on the coordinator" above.
