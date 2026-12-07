@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop } from './slab';
+import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop, wallStations } from './slab';
 import { createSurfaceTransport } from './transport';
 import { segDist } from '../vignette/geom';
 
@@ -186,6 +186,27 @@ describe('the Gulch deck as a built slab', () => {
     expect(flatAt(0)).toBe(flatAt(1));
   });
 
+  // A footway's straight 70 m parapet ran in under the street: one quad, hidden with its middle.
+  it('breaks a wall run where the slab starts to cover it', () => {
+    slab.on = true;
+    // South to north up x = -300 into the arena street, 3 m under it.
+    const pts = Array.from({ length: 31 }, (_, i) => [-300, -4.66, -290 - 2 * i]);
+    const ends = (part: number[][]) => [0, part.length - 1];
+    const covered = pts.slice(1).map((p, i) => slabCovers(-300, -4.66, (p[2] + pts[i][2]) / 2, () => -12));
+    const changes = covered.flatMap((c, i) => i && c !== covered[i - 1] ? [i] : []);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(wallStations(pts, pts, () => -12, ends)).toEqual([0, ...changes, 30]);
+    // A base too near the ground to count as covered, under faces that do: still broken there.
+    expect(slabCovers(-300, -4.66, -335, () => -6)).toBe(false);
+    expect(wallStations(pts, pts, () => -6, ends).length).toBeGreaterThan(2);
+    // Wholly clear of it, the run stays one piece.
+    expect(wallStations(pts.slice(0, 4), pts.slice(0, 4), () => -12, ends)).toEqual([0, 3]);
+    // An outer line clear of the slab all the way, with the inner face running under it.
+    const outer = pts.map(([, y, z]) => [-300, y, z + 200]);
+    expect(wallStations(outer, outer, () => -12, ends)).toEqual([0, 30]);
+    expect(wallStations(outer, pts, () => -12, ends).length).toBeGreaterThan(2);
+  });
+
   // r28 draws this leg of Andrew Young Blvd just over the Gulch floor; it has moved up to the ramp.
   it.skipIf(!staged)('draws no copy of a road below the ramp it moved onto', () => {
     slab.on = true;
@@ -285,13 +306,12 @@ describe('the Gulch deck as a built slab', () => {
     }
   }, 120_000);
 
-  it('stands a parapet along a drop, open only where a way passes through it', () => {
+  it('stands a parapet all along a drop, whatever crosses it', () => {
     // The arena street's northern edge, from (-493.6, -236.5) to (-353.6, -294.5).
     const a = [-493.6, -236.5], dx = 140, dz = -58, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
     const at = (s: number, inward: number): [number, number] => [a[0] + ux * s + uz * inward, a[1] + uz * s - ux * inward];
     expect(slabAt(...at(70, 3))).not.toBeNull();
     const across = { cls: 'residential', kind: 'bridge', pts: [at(70, 20), at(70, -20)] };
-    // A street at grade passes under the deck, not through its edge.
     const under = { ...across, kind: 'ground' };
     /** Where parapet tops stand on that edge, in metres along it. */
     const tops = (roads: typeof across[]) => {
@@ -302,17 +322,12 @@ describe('the Gulch deck as a built slab', () => {
       }
       return found;
     };
-    const by = (found: number[]) => found.some(s => Math.abs(s - 70) < 2);
-    expect(by(tops([]))).toBe(true);
-    expect(by(tops([under]))).toBe(true);
-    expect(by(tops([across]))).toBe(false);
-    expect(tops([across]).some(s => s > 100)).toBe(true);
-    // A wide road opens at least its own width.
-    const wide = tops([{ ...across, cls: 'primary' }]);
-    expect(wide.some(s => Math.abs(s - 70) < 5)).toBe(false);
-    // A way crossing the edge's line beyond its end leaves the last stretch standing.
-    const beyond = { ...across, pts: [at(len + 1, 20), at(len + 1, -20)] };
-    expect(tops([beyond]).some(s => s > len - 1)).toBe(true);
+    // Along the whole edge, with a street or a wide road crossing it, or none.
+    const by = (found: number[], s0: number) => found.some(s => Math.abs(s - s0) < 2);
+    for (const roads of [[], [across], [{ ...across, cls: 'primary' }], [under]]) {
+      const found = tops(roads);
+      for (const s0 of [10, 40, 70, 100, len - 10]) expect(by(found, s0)).toBe(true);
+    }
     // The parapet has a top, 0.28 m deep, facing up, and its faces face out, in and up.
     const g = slabEdges(() => -10, []), pos = g.getAttribute('position').array;
     let caps = 0;
