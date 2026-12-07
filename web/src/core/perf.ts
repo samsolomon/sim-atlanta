@@ -785,7 +785,7 @@ export const perf = {
     const { renderer, scene } = ctx;
     const roots = ctx.roots();
     const original = renderer.renderBufferDirect;
-    type Rec = { path: string; cat: string; pass: string; material: string; tri: number; calls: number };
+    type Rec = { path: string; cat: string; pass: string; material: string; tri: number; calls: number; counted: number; mats: Set<string>; ids: number[] };
     const recs = new Map<string, Rec>();
     const owner = (o: THREE.Object3D) => {
       let cat = '';
@@ -813,10 +813,16 @@ export const perf = {
       const pass = !o.inScene ? 'post' : depth ? 'shadow' : 'main';
       // Category is part of the key: unnamed meshes in different categories share the path '(unnamed Mesh)'.
       const key = `${pass}|${o.cat}|${o.path}|${(material as THREE.Material).type}`;
-      const r = recs.get(key) ?? { path: o.path, cat: o.cat, pass, material: (material as THREE.Material).type, tri: 0, calls: 0 };
+      const r = recs.get(key) ?? { path: o.path, cat: o.cat, pass, material: (material as THREE.Material).type, tri: 0, calls: 0, counted: 0, mats: new Set<string>(), ids: [] };
       r.tri += tri; r.calls++;
+      r.mats.add((material as THREE.Material).uuid.slice(0, 8));
+      if (r.ids.length < 6) r.ids.push(object.id);
       recs.set(key, r);
-      return original.call(this, camera, sc, geometry, material, object, group);
+      // `counted`: calls three.js itself adds to renderer.info (an empty instanced draw returns early).
+      const before = renderer.info?.render.calls ?? 0;
+      const out = original.call(this, camera, sc, geometry, material, object, group);
+      r.counted += (renderer.info?.render.calls ?? 0) - before;
+      return out;
     };
     return new Promise(resolve => {
       // Wait for a frame to start, record the whole next one, then put the renderer back. A hidden
@@ -829,12 +835,12 @@ export const perf = {
         clearTimeout(fallback);
         renderer.renderBufferDirect = original;
         const all = [...recs.values()];
-        const sum = (rs: Rec[]) => ({ tri: rs.reduce((a, r) => a + r.tri, 0), calls: rs.reduce((a, r) => a + r.calls, 0) });
+        const sum = (rs: Rec[]) => ({ tri: rs.reduce((a, r) => a + r.tri, 0), calls: rs.reduce((a, r) => a + r.calls, 0), counted: rs.reduce((a, r) => a + r.counted, 0) });
         const by = (k: 'pass' | 'cat') => Object.fromEntries([...new Set(all.map(r => r[k]))].map(v => [v, sum(all.filter(r => r[k] === v))]));
         // Meshes City hid because they have no vertices (city/empty-draws.ts): their owners should check why.
         const hiddenEmpty: string[] = [];
         scene.traverse(o => { if (o.userData.emptyHidden) hiddenEmpty.push(owner(o).path); });
-        resolve({ total: sum(all), byPass: by('pass'), byCategory: by('cat'), top: all.sort((a, b) => b.tri - a.tri).slice(0, o.limit ?? 80), hiddenEmpty });
+        resolve({ total: sum(all), byPass: by('pass'), byCategory: by('cat'), top: all.sort((a, b) => b.tri - a.tri).slice(0, o.limit ?? 80).map(r => ({ ...r, mats: [...r.mats] })), hiddenEmpty });
       }); });
     });
   },

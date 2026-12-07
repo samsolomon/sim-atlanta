@@ -1,4 +1,5 @@
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
+import { mergeSameMaterial } from './draw-merge';
 import * as THREE from 'three';
 import type { GroundGrid } from '../terrain/grid';
 import { Builder, pointInRing, rng, type P2 } from '../vignette/geom';
@@ -108,12 +109,14 @@ function rooftopLetters(group: THREE.Group) {
   const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
   material.addEventListener('dispose', () => texture.dispose());
   const plane = new THREE.PlaneGeometry(28, 3.5);
+  const signs: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   for (const front of [true, false]) {
     const sign = new THREE.Mesh(plane, material);
     sign.position.set(front ? 968.0 : 941.0, 393.25, front ? south + 0.08 : north - 0.08);
     sign.rotation.y = front ? 0 : Math.PI;
-    group.add(sign);
+    signs.push(sign);
   }
+  mergeSameMaterial(group, signs);
 }
 
 function towerFacade(shell: Builder, group: THREE.Group, buildings: VBuilding[], grid: GroundGrid, base: number) {

@@ -5421,3 +5421,22 @@ unchanged. Stepping one second at a time on main: the aim froze at the Midtown p
 covers. None of those steps remain.
 
 ![Entering the North Line portal, before and after](log/2026-12-06-follow-lead-portal.jpg)
+
+### 2026-12-06 · Ten draws from six-triangle signs
+
+High at night on the full board read 490 draws against a reserve edge of 495, and four of the five spare
+belong to the BeltLine rail. A per-draw capture (`__perf.captureDraws`, now with the calls three.js
+itself counts) showed where they went: 22 are post passes, 17 zero-triangle rows cost nothing (three skips
+an empty instanced draw), and about 50 meshes drew under 60 triangles. The tiny ones were signs, a pair
+here, four there, each its own mesh sharing one material.
+
+Those now merge (`city/draw-merge.ts`): Grady's four lettering faces, Altitude's two, Georgia Power's two,
+two Sweet Auburn sign pairs, and the underpass lamp housings, which ride in the soffit mesh. Measured against main after
+the Driving Club landed: 491 → 481 at High night full board (Low 385 → 375), 197 → 192 at Centennial by day,
+programs unchanged. One cut I took back: merging the five Peachtree Center pane meshes saved four more, but the far-board
+landmark boxes are fitted per mesh, and one mesh spanning five towers drew boxes across the gaps (Codex's
+review caught it). The surprise: matching
+material signatures found 26 candidates, and about half were unsafe. The terrain joining edges are toggled
+by name, and the 1180 Peachtree veils are separate on purpose so three.js sorts them. `?perf&merge=off`
+restores the separate meshes; flag-off pixel diffs match an on-vs-on run's noise, whose 255-valued
+outliers turned out to be the animated avatar button in the page UI.

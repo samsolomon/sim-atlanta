@@ -184,18 +184,15 @@
     "viewport": "desktop",
     "ceiling": {
       "triangles": 7500000,
-      "calls": 535,
+      "calls": 495,
       "programs": 100,
       "heapAfterGcMB": 460
-    },
-    "reserve": {
-      "calls": 40
     },
     "target": {
       "calls": 480
     },
     "query": "&open=board",
-    "_doc": "The full-board frame on High at 22:00 (?open=board), with the original 40-call night reserve."
+    "_doc": "The full-board frame on High at 22:00 (?open=board). Ceiling 495 is the old reserve edge (535 less 40), lowered 2026-12-06 after the draw-call pass, so what is left below it is real room; 4 draws of it are held for the BeltLine rail."
   },
   "low-north": {
     "_doc": "Also gates the load before the route starts: loadLongestTaskMs is the longest task between ready and the sample, while every other area mounts, and lastAreaMs records when the last one did (the fill time, in page ms).",
