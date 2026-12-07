@@ -58,8 +58,9 @@ export const PONCE_RAMP = { from: [2489.35, -2182.1] as P2, mouth: [2489.8, -218
 
 /** The footbridge from Ponce City Market's second floor to the bank under the trail, where the mapped
  *  steps climb on. Without a height it slid down to the ground below. It stops 21 m short of the trail's
- *  centreline, clear of the rail strip. Its level is the bare-earth ground at the bank (an estimate). */
-export const PCM_LINK = { from: [2467.31, -2082.86] as P2, bank: [2492.38, -2081.47] as P2, y: -44.8 };
+ *  centreline, clear of the rail strip. Its level (an estimate) is the second floor's; the bank point is
+ *  where the drawn 5 m ground climbs to meet it. */
+export const PCM_LINK = { from: [2467.31, -2082.86] as P2, bank: [2492.95, -2081.44] as P2, y: -44.8 };
 
 /** True for a parapet segment (corners as [x, y, z]) to leave out at the ramp's mouth: the trail deck's
  *  wall across it, and the ramp's own half-metre stubs from the mouth to its first mapped node. */
