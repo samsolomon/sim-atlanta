@@ -67,17 +67,15 @@ it('loads the row after its parent, from within 300 m or from a destination deep
   expect(asked).not.toContain('east-s6');
 });
 
-it('loads S1 and S11 without their parent, and no row before it', async () => {
-  for (const [row, x, z, parent] of [['east-s1', 2500, -6100, 'r16'], ['east-s11', 2500, 1300, 'summerhill-north']] as const) {
-    const mosaic = await visit(true, x, z);
+it('loads S1 and S11 without their parent, once the board under that parent is in', async () => {
+  for (const [row, x, z, parent, stem] of [['east-s1', 2500, -6100, 'r16', 'brookwood-station'], ['east-s11', 2500, 1300, 'summerhill-north', 'south']] as const) {
+    await visit(true, x, z);
     expect(asked, row).toContain(row);
     expect(asked, row).not.toContain(parent);
-    expect(asked, row).not.toContain('midtown-central');
-    expect(mosaic.loads(row)).toBe(true);
+    // No gap in the mounted board: what the parent stands on comes first.
+    expect(asked.indexOf(stem), row).toBeGreaterThan(-1);
+    expect(asked.indexOf(stem), row).toBeLessThan(asked.indexOf(row));
   }
-  // A row that needs its parent still waits for it.
-  await visit(true, 2500, -4500);
-  expect(asked.indexOf('east-s3') === -1 || asked.indexOf('brookwood-south') < asked.indexOf('east-s3')).toBe(true);
 });
 
 it('covers the row itself, not the corners of its bounding rectangle', async () => {

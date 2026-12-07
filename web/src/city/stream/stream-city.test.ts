@@ -219,6 +219,16 @@ describe('StreamCity east gate', () => {
     expect(s.permits('r16')).toBe(false); // the request is gone: the unmount is called off
   });
 
+  it('never evicts R16 or row 1 from under the orbit target', () => {
+    const { h, unmounts } = eastHost();
+    h.standsOn = id => id === 'r16';
+    const s = new StreamCity(h);
+    expect(s.mayBuildEast('east-a', here, 0)).toBe(false); // row 1 still goes first
+    s.tick(0);
+    expect(unmounts.map(u => u[0])).toEqual(['summerhill-north']);
+    expect(s.mayBuildEast('east-a', here, 10)).toBe(true);
+  });
+
   it('leaves everything alone when no east row asks', () => {
     const { h, unmounts } = eastHost();
     const s = new StreamCity(h);

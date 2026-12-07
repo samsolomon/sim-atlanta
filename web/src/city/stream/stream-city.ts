@@ -60,6 +60,8 @@ export interface StreamHost {
   eastRows?: readonly string[];
   /** An east row's parent board (its west neighbour): it must be mounted for the row to build, so it is never evicted for it. */
   eastParent?(id: string): string | undefined;
+  /** Whether the orbit target stands on a board. R16 and row 1 are never evicted from under it. */
+  standsOn?(id: string): boolean;
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
@@ -119,7 +121,8 @@ export class StreamCity {
     const east = this.host.eastRows ?? [];
     const parent = this.host.eastParent?.(incoming);
     return (this.host.eastEvicts ?? []).filter(id => id !== incoming && id !== parent && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
-      && !this.host.needed(id) && (east.includes(id) || id === 'r16' || !this.host.wanted(id)));
+      && !this.host.needed(id) && (east.includes(id) || !this.host.standsOn?.(id))
+      && (east.includes(id) || id === 'r16' || !this.host.wanted(id)));
   }
 
   /**
