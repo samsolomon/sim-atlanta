@@ -59,7 +59,8 @@ least 100 m of walkable path inside. 24 parks pass. A "park area" is a board's `
 | **BeltLine Eastside Trail** (not a park) | — | about 3.9 km | east-s5 to s9 | 3 |
 
 Areas and lengths come from the staged board data at `0ba31b2e1`. They are what falls on our boards, not
-official park figures.
+official park figures. Building step 2 dropped **Pardis Park**: once sidewalks, steps and bridges are left
+out it has 44 m of path, under the 100 m rule.
 
 - **East rows exist only behind `?east=1`**, with one row resident at a time. So Fourth Ward Park and the
   Eastside Trail do not appear in the default City, and park people do not change that.
@@ -227,8 +228,8 @@ between the middles of these bands, so people arrive one at a time and not in a 
   than a sender who had picked rain. Hour, season and darkness still apply, and positions still match.
 - **How many at peak:** one figure per 20 m of path on High and per 40 m on Low, then the in-view cap (doubled from
   40 m and 80 m on 2026-12-07, after the step 1 stills).
-  The default City's part of Piedmont (11.9 km) reaches about 300 and 150, just the caps, so a view of
-  the whole park on a weekend afternoon is at the limit.
+  The default City's part of Piedmont (11.2 km of routes) holds about 550 and 270 at peak, above the
+  caps, so a view of the whole park on a weekend afternoon is at the limit.
 - **Reduced motion:** figures hold still at their clock positions.
 
 ## Truth tier

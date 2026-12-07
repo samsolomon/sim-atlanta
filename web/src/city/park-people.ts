@@ -18,9 +18,15 @@ import { strideAngle } from './walkways';
 
 export const parkPeopleTier = 'illustrative' as const;
 
-/** Step 1: Piedmont Park on the boards the default City mounts. */
-export const PARK_BOARDS = ['midtown-central', 'midtown-upper', 'brookwood-south'];
-const PARKS = new Set(['Piedmont Park']);
+/** The boards of the default City that hold a listed park. Figures are read in this order. */
+export const PARK_BOARDS = ['downtown', 'auburn', 'north-band', 'midtown-south', 'midtown-central', 'midtown-upper',
+  'brookwood-south', 'r16', 'south-band', 'summerhill-north'];
+/** Named parks of at least 1 ha with at least 100 m of mapped path on those boards
+ * (docs/park-people-plan.md). The east side's follow in step 3. */
+export const PARKS = new Set(['Piedmont Park', 'Centennial Olympic Park', 'Pemberton Place', 'Central Park',
+  'Rosa L. Burney Park', 'Butler Park Recreation Center', 'Georgia International Plaza', 'Capitol Hill',
+  'The Home Depot Backyard', 'Renaissance Park', 'Rawson-Washington Park', 'Tanyard Creek Park', 'Grant Park',
+  'Woodruff Park', 'Midtown Green', 'Dale Way Park']);
 /** Parks whose wide `pedestrian` ways also take bikes. An estimate: the boards' part of Piedmont
  * has no mapped cycleway, and people do ride its paths. */
 const BIKES_ON_PEDESTRIAN = new Set(['Piedmont Park']);
@@ -172,19 +178,29 @@ export function* parkRouteSteps(city: TerrainCity, ground: GroundAt, low: boolea
     return parks.find((p, i) => boxes[i].containsPoint(probe) && pointInRing(x, z, p.rings[0])
       && !p.rings.some((hole, j) => j > 0 && pointInRing(x, z, hole)));
   }
+  // Only what reaches a park is indexed: downtown has thousands of buildings and one slice to spare.
+  const near = (pts: P2[], pad: number) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    return boxes.some(b => x1 + pad >= b.min.x && x0 - pad <= b.max.x && z1 + pad >= b.min.y && z0 - pad <= b.max.y);
+  };
   const buildings = new PlacementIndex<P2[]>();
-  for (const { rings } of city.buildings) if (rings.length) buildings.add(rings[0], rings[0]);
+  for (const { rings } of city.buildings) if (rings.length && near(rings[0], 0)) buildings.add(rings[0], rings[0]);
+  yield 'park buildings';
   const lanes = new PlacementIndex<{ a: P2; b: P2; half: number }>();
-  for (const r of city.roads) {
-    if (r.bridge || r.tunnel || !carriageways.has(r.cls)) continue;
+  // Streets draw from both lists (cityTravellers keeps off both too).
+  for (const r of [...city.roads, ...city.terrainTransport?.roads.filter(r => r.kind === 'ground') ?? []]) {
+    if (('bridge' in r && r.bridge) || ('tunnel' in r && r.tunnel) || !carriageways.has(r.cls)) continue;
     const half = roadWidth(r) / 2;
+    if (!near(r.pts, half)) continue;
     for (let i = 1; i < r.pts.length; i++) lanes.add({ a: r.pts[i - 1], b: r.pts[i], half }, [r.pts[i - 1], r.pts[i]], half);
   }
-  yield 'park obstacles';
+  yield 'park lanes';
 
   const pieces: Piece[] = [];
   for (const r of city.roads) {
-    if (!walkable.has(r.cls) || streetside.has(r.sub ?? '') || r.bridge || r.tunnel || r.pts.length < 2) continue;
+    if (!walkable.has(r.cls) || streetside.has(r.sub ?? '') || r.bridge || r.tunnel || r.pts.length < 2
+      || !near(r.pts, 0)) continue;
     const park = r.pts.map(([x, z]) => parkAt(x, z)).find(Boolean);
     const bikes = r.cls === 'cycleway' || (r.cls === 'pedestrian' && !!park && BIKES_ON_PEDESTRIAN.has(park.name!));
     pieces.push({ pts: r.pts, bikes });
