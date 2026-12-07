@@ -5440,3 +5440,16 @@ material signatures found 26 candidates, and about half were unsafe. The terrain
 by name, and the 1180 Peachtree veils are separate on purpose so three.js sorts them. `?perf&merge=off`
 restores the separate meshes; flag-off pixel diffs match an on-vs-on run's noise, whose 255-valued
 outliers turned out to be the animated avatar button in the page UI.
+
+### 2026-12-07 · People in Piedmont Park, for no extra draw downtown
+
+Piedmont now has walkers, joggers, dog walkers and cyclists on its mapped paths: 81 routes, 11.16 km, and
+at the busiest hour 276 people on High or 131 on Low. They are `illustrative` and the pattern is invented.
+They share one instanced mesh with downtown's distant walkers. A single 176-triangle figure holds every
+part, and the vertex shader hides what a kind doesn't wear, so there is no new shader program and downtown
+draws one call fewer. Piedmont's own views cost one more.
+
+The surprise is how small a person is. From 900 m they are specks, and doubling the crowd helps less than
+expected. Drawing them 1.4 times life size is the other option, still undecided.
+
+![Piedmont Park before and after](log/ui/park-people/step1-before-after.jpg)

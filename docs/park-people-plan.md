@@ -3,6 +3,15 @@
 Sam asked for this on 2026-12-06: illustrative people walking and cycling in Atlanta's parks and on the
 BeltLine Eastside Trail, so the parks feel alive. This is phase 1, the plan only. It adds no feature code.
 
+## Decisions (coordinator, 2026-12-06)
+
+- 150 Low and 300 High in view are the caps; density is judged from stills.
+- Distant downtown walkers join the kit mesh if the downtown openers stay pixel-identical.
+- Order: Piedmont, then the downtown and Midtown parks, then the east side and the trail.
+- Bikes on Piedmont's pedestrian ways are fine. It is an estimate, not mapped cycling.
+
+Step 1 is built: see [the step 1 results](log/ui/park-people/step1.md).
+
 ## Summary
 
 - **One new instanced mesh** for every park person on every board. It costs **+1 draw** when a park is
@@ -68,8 +77,8 @@ official park figures.
   crossings (`sub` is `crosswalk` downtown and `crossing` on the square boards) and steps are excluded, so
   nothing doubles up with `StreetFigures`.
 - **Cyclists:** `cycleway` runs, **and Piedmont's `pedestrian` ways** (3.5 km). The default City's part of
-  Piedmont has no cycleway, so a cycleway-only rule would show no bikes in step 1. Which of those ways
-  take bikes is our guess, to check against photos. Downtown's own rule is different and unchanged: its
+  Piedmont has no cycleway, so a cycleway-only rule would show no bikes in step 1. That bikes use those
+  ways is an **estimate**, not mapped data. Downtown's own rule is different and unchanged: its
   riders use only the Westside Beltline Connector.
 - **Eastside Trail:** match the name case-insensitively on "beltline eastside trail" (the data has
   "BeltLine", "Beltline" and "Interim" spellings).
