@@ -28,8 +28,8 @@ export const FIFTH_STRIPS: { from: number; to: number; tread?: string }[] = [
   { from: FIFTH_PARK.south, to: -FIFTH_PARK.walkOuter, tread: '#adbe90' },
   { from: FIFTH_PARK.roadHalf + 1.6, to: FIFTH_PARK.walkOuter },
   { from: -FIFTH_PARK.walkOuter, to: -FIFTH_PARK.roadHalf - 1.6 },
-  { from: FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf + 1.6, tread: '#a24c35' },
-  { from: -FIFTH_PARK.roadHalf - 1.6, to: -FIFTH_PARK.roadHalf, tread: '#a24c35' },
+  { from: FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf + 1.6, tread: '#9a6b5a' },
+  { from: -FIFTH_PARK.roadHalf - 1.6, to: -FIFTH_PARK.roadHalf, tread: '#9a6b5a' },
   { from: -FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf },
 ];
 /** The station the deck starts at, at offset t. North of the walk Williams Street runs beside the
@@ -121,7 +121,7 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
 
 /** The finished surface runs this far out from each end, in slices of SLICE_M, and gives way to the
  * surveyed ground over its last RELEASE_M. */
-const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15;
+const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15, LAP_M = 0.12;
 /** Off the street, the grade holds this far out, then eases back over the same again. */
 const LAWN_M = 15, VERGE_M = 4;
 /** How far north of the park Williams Street takes to return to the surveyed ground. */
@@ -166,10 +166,11 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
       return original === undefined ? height(d) : original + share * (height(d) - original);
     };
     // The part under the deck is a ring of its own, so the ground has a vertex on the abutment line.
-    out.push({ grade: true, floor, ring: quad(at - way * under, at, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter - 2) });
+    out.push({ grade: true, crisp: true, floor, ring: quad(at - way * under, at, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter - 2) });
     for (let from = 0; from < GRADE_M; from += SLICE_M) {
       const wide = from < 2 * LAWN_M;
-      out.push({ grade: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M),
+      // Slices lap each other: rings that only touch leave pinholes, which ink as dots.
+      out.push({ grade: true, crisp: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M + LAP_M),
         wide ? FIFTH_PARK.south - VERGE_M : -STREET_HALF_M - VERGE_M, wide ? FIFTH_PARK.north + VERGE_M : STREET_HALF_M + VERGE_M) });
     }
   }
@@ -184,9 +185,9 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
     return original === undefined ? north : original + share * (north - original);
   };
   // Its south-west corner is cut back under the walk, where the lanes come nearest.
-  out.push({ grade: true, ring: [[0, FIFTH_PARK.walkOuter - 2], [8.5, FIFTH_PARK.walkOuter - 2], [edge, FIFTH_PARK.walkOuter + 2], [edge, FIFTH_PARK.north], [0, FIFTH_PARK.north]]
+  out.push({ grade: true, crisp: true, ring: [[0, FIFTH_PARK.walkOuter - 2], [8.5, FIFTH_PARK.walkOuter - 2], [edge, FIFTH_PARK.walkOuter + 2], [edge, FIFTH_PARK.north], [0, FIFTH_PARK.north]]
     .map(([s, t]) => fifthPoint(s, t)), floor: eased });
   for (let t = FIFTH_PARK.north; t < FIFTH_PARK.north + NORTH_EASE_M; t += SLICE_M)
-    out.push({ grade: true, ring: quad(0, edge + 1.7, t, t + SLICE_M), floor: eased });
+    out.push({ grade: true, crisp: true, ring: quad(0, edge + 1.7, t - LAP_M, t + SLICE_M), floor: eased });
   return out;
 }

@@ -36,7 +36,7 @@ export const fifthStreetParkFits = (b: { minX: number; maxX: number; minZ: numbe
 
 // Colours: the photographs' light grey ribbed precast and the board's garden greens (ground-map.ts).
 const PRECAST = '#cdc8bd', PRECAST_RIB = '#b6b1a6', CAP = '#d9d5cb', BED = '#94ad78', UPLIT = '#adbe90',
-  IRON = '#26272a', TRELLIS = '#d1d7d9', VINE = '#4f7438', BENCH = '#7a6a58', ACORN = '#f1e4c2';
+  IRON = '#26272a', TRELLIS = '#d1d7d9', VINE = '#7e9a62', BENCH = '#7a6a58', ACORN = '#f1e4c2';
 const UNDERSIDE_M = 1.6; // deck top to the girders' underside (estimated)
 
 /**
@@ -169,6 +169,8 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     // Vines: an uneven leafy mat over the beams.
     const ss = along(trellis[0], trellis[1]);
     for (let i = 1; i < ss.length; i++) {
+      // Clumps with open beams between, as photographed.
+      if (i % 3 === 0) continue;
       const a = ss[i - 1], b = ss[i], bump = (s: number) => 3.95 + 0.25 * Math.sin(s * 1.7) ** 2;
       body.quad(P(a, postT - 0.4, bump(a)), P(b, postT - 0.4, bump(b)), P(b, -FIFTH_PARK.roadHalf - 2.6, bump(b) - 0.1), P(a, -FIFTH_PARK.roadHalf - 2.6, bump(a) - 0.1), VINE);
     }
