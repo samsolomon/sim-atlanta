@@ -133,6 +133,8 @@ function pcmBlade({ body, lights }: Shell, ground: number, red: Builder) {
   const { u, out, lo, hi } = PCM_BLADE;
   const near = PCM_TOWER.v0 - 0.25, far = PCM_TOWER.v0 - out - 0.25, mid = (near + far) / 2;
   body.box(0.34, hi - lo, near - far, u, ground + (lo + hi) / 2, mid, '#5a1d1d');
+  // The clock's dark case, joined to the blade's foot.
+  body.box(0.34, 2.8, near - far + 0.3, u, ground + lo - 1.4, mid, '#2e2a28');
   for (const y of [lo + 1, hi - 1]) body.box(0.25, 0.25, 0.5, u, ground + y, PCM_TOWER.v0 - 0.15, '#4a4642');
   for (const side of [1, -1]) {
     const face = u + side * 0.2;
@@ -145,7 +147,7 @@ function pcmBlade({ body, lights }: Shell, ground: number, red: Builder) {
         lights.quad(c[0], c[1], c[2], c[3], '#f3ead3');
       }
     });
-    // The clock under it.
+    // The clock hung straight under it.
     const r = 1.25, cy = ground + lo - 1.4;
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4, b = ((k + 1) * Math.PI) / 4;

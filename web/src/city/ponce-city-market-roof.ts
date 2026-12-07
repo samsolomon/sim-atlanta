@@ -140,7 +140,7 @@ export function pcmRooftop(shell: Shell, roof: number, { bulbs, blue }: { bulbs:
   prism(box(-71.8, -59.2, 19.5, 25.7), roof, roof + 3.6, '#a8a49b', '#c3c0b8');
   prism(box(-4.3, 13.5, 17, 37.6), roof, roof + 4.5, '#bcb8ae', '#d5d2ca');
   prism(box(18, 44.4, 13.4, 22), roof, roof + 4.4, '#dedad2', white);
-  prism(box(18, 44.4, 22, 32.2), roof, roof + 3.6, '#e4e1d9', white);
+  prism(box(18, 44.4, 22, 32.2), roof, roof + 4.4, '#e4e1d9', white);
   // Plant by the sign's west end and on the wings.
   for (const [u, v] of [[-90, 39], [-82, 39], [40, 100], [20, 140]] as const) body.box(4, 1.6, 3, u, roof + .8, v, '#a3a29d');
   // The big tent's pitched canvas.
