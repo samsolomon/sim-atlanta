@@ -1,3 +1,4 @@
+import floors from '../../../pipeline/prototypes/midtown-connector/landbridge-floors.json';
 import landbridges from '../city/fixtures/midtown-connector/landbridges.json';
 import { inConnectorLanes } from './connector-paint';
 import type { GroundManifest } from './grid';
@@ -5,9 +6,9 @@ import type { GroundYield } from './surface-build';
 import { DECK_LIFT } from './transport-data';
 
 /**
- * Fifth Street's park deck meets the land flush at both ends (Sam, 2026-12-06): the ground is raised
- * to the deck, easing back into the surveyed grade, with no hollow, step or abutment face. Raise
- * only: a lowered node is how a hollow forms. The fill is illustrative.
+ * Fifth Street's park deck meets the land flush at both ends (Sam, 2026-12-06): past each end the
+ * ground is raised to the deck, easing back into the surveyed grade, with no hollow, step or abutment
+ * face. The grid fill only raises: a lowered node is how a hollow forms. The fill is illustrative.
  */
 const deck = landbridges[0];
 const [east, west] = [deck.pts[0], deck.pts.at(-1)!];
@@ -33,9 +34,12 @@ export const fifthOutline = (): [number, number][] => {
 };
 /** Under the deck the ground stays this far below the tread, so the two never flicker. */
 const UNDER_M = 0.05;
-/** Each end: how far out the fill eases back to the surveyed grade. */
-const ENDS = [{ at: 0, out: -1, reach: 25 }, { at: FIFTH_LENGTH, out: 1, reach: 35 }];
+/** Each end: how far out the fill eases back to the surveyed grade, and how far under the deck its
+ * finish reaches (the Connector's lanes pass close by the east end; the west bank stands higher). */
+const ENDS = [{ at: 0, out: -1, reach: 25, under: 3 }, { at: FIFTH_LENGTH, out: 1, reach: 35, under: 8 }];
 
+/** The surveyed heights, with the west tip eased 3 cm so the deck's last grade break stays under 2%. */
+const heights = deck.heights.map((h, i) => i === deck.heights.length - 1 ? h - 0.03 : h);
 /** The station of a plan point along the deck. */
 export const fifthStation = (x: number, z: number) => (x - east[0]) * along[0] + (z - east[1]) * along[1];
 const stations = deck.pts.map(([x, z]) => fifthStation(x, z));
@@ -44,7 +48,13 @@ export function deckAt(s: number) {
   let i = 1;
   while (i < stations.length - 1 && stations[i] < s) i++;
   const u = Math.max(0, Math.min(1, (s - stations[i - 1]) / (stations[i] - stations[i - 1])));
-  return deck.heights[i - 1] + u * (deck.heights[i] - deck.heights[i - 1]);
+  return heights[i - 1] + u * (heights[i] - heights[i - 1]);
+}
+
+/** A cubic from height `a` at grade `da` to height `b` at grade `db`, `d` of `length` along. */
+function hermite(d: number, length: number, a: number, da: number, b: number, db: number) {
+  const u = d / length, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * length * da + (3 * u2 - 2 * u3) * b + (u3 - u2) * length * db;
 }
 
 export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayBuffer {
@@ -63,18 +73,21 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
   };
   const filled = bytes.slice(0), cells = new DataView(filled);
+  // The bare-earth survey bridges the deck's hole, humping the outer lanes up to its girders: under
+  // the deck the ground drops to the pavement inferred from both portals (landbridge-floor.py).
+  for (const [index, navd] of (floors as Record<string, number[][]>)[m.sha256] ?? []) {
+    const x = m.bounds.minX + (index % m.cols) * m.stepM, z = m.bounds.minZ + Math.floor(index / m.cols) * m.stepM;
+    const s = fifthStation(x, z), t = -(x - east[0]) * along[1] + (z - east[1]) * along[0];
+    // Never past either end: that is land, which meets the deck.
+    if (s > parkEastEnd(t) && s < FIFTH_LENGTH) cells.setInt16(2 * index, Math.round((navd - m.offsetM) / m.scaleM), true);
+  }
   for (const { at, out, reach } of ENDS) {
     const end = deckAt(at) + DECK_LIFT, grade = (deckAt(at) - deckAt(at - out * 10)) / 10;
     const far = sample(fifthPoint(at + out * reach, 0));
     const before = sample(fifthPoint(at + out * (reach - 5), 0)), after = sample(fifthPoint(at + out * (reach + 5), 0));
     if (far === null || before === null || after === null) continue;
     const farGrade = (after - before) / 10;
-    /** The street's height `d` metres out: a cubic from the deck's end and grade to the ground's. */
-    const eased = (d: number) => {
-      const u = d / reach, u2 = u * u, u3 = u2 * u;
-      return (2 * u3 - 3 * u2 + 1) * end + (u3 - 2 * u2 + u) * reach * grade +
-        (3 * u2 - 2 * u3) * far + (u3 - u2) * reach * farGrade;
-    };
+    const eased = (d: number) => hermite(d, reach, end, grade, far, farGrade);
     for (let row = 0; row < m.rows; row++) for (let col = 0; col < m.cols; col++) {
       const x = m.bounds.minX + col * m.stepM, z = m.bounds.minZ + row * m.stepM;
       const s = (x - east[0]) * along[0] + (z - east[1]) * along[1];
@@ -83,8 +96,9 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
       const d = out * (s - abutment), side = Math.max(FIFTH_PARK.south - t, t - FIFTH_PARK.north);
       // One cell in under the deck, so the end has no slope down to the unfilled node.
       if (d < -m.stepM || d > reach || side >= SIDE_M || inConnectorLanes(x, z, m.stepM)) continue;
-      const here = node(row, col);
-      if (here === null) continue;
+      const v = cells.getInt16(2 * (row * m.cols + col), true);
+      if (v === m.noData) continue;
+      const here = m.offsetM + v * m.scaleM;
       const target = d < 0 ? deckAt(s) + DECK_LIFT - UNDER_M : eased(d);
       if (target <= here) continue;
       const share = Math.min(1, 1 - side / SIDE_M);
@@ -94,12 +108,53 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
   return filled;
 }
 
+/** The finished surface runs this far out from each end, in slices of SLICE_M, and gives way to the
+ * surveyed ground over its last RELEASE_M. */
+const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15;
+/** Off the street, the grade holds this far out, then eases back over the same again. */
+const LAWN_M = 10, VERGE_M = 4;
+
 /**
- * Williams Street passes the south-east corner closer to the Connector's cut than the 5 m grid can
- * fill without humping the lanes below, so its ground is graded to the exact outline instead.
+ * The ground's finish at both ends, cut to exact outlines: the 5 m grid and its 0.1 m height steps
+ * cannot hold a grade to 2%, or reach the south-east corner without humping the lanes below.
+ * `ground` is the filled grid's height, in scene metres.
  */
-export function fifthCornerGrade(sceneZero: number): GroundYield[] {
-  const level = deckAt(0) + DECK_LIFT - sceneZero - 0.03;
-  return [{ grade: true, ring: [[0, -10], [-6, -10], [-6, FIFTH_PARK.south], [0, FIFTH_PARK.south]].map(([s, t]) => fifthPoint(s, t)),
-    floor: (_x, _z, original) => Math.max(original ?? level, level) }];
+export function fifthGrades(sceneZero: number, ground: (x: number, z: number) => number | null): GroundYield[] {
+  const quad = (s0: number, s1: number, t0: number, t1: number) =>
+    [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map(([s, t]) => fifthPoint(s, t));
+  const out: GroundYield[] = [];
+  for (const { at, out: way, under } of ENDS) {
+    const tread = deckAt(at) + DECK_LIFT - sceneZero - 0.01;
+    // The street's height `d` metres out: a cubic from the tread, at the deck's own grade, to the
+    // surveyed ground and its grade at the far end.
+    const sample = (d: number) => ground(...fifthPoint(at + way * d, 0)) ?? tread;
+    const far = sample(GRADE_M - RELEASE_M), farGrade = (sample(GRADE_M - RELEASE_M + 5) - sample(GRADE_M - RELEASE_M - 5)) / 10;
+    const near = (deckAt(at) - deckAt(at - way * 2)) / 2, reach = GRADE_M - RELEASE_M;
+    const height = (d: number) => d < reach ? hermite(d, reach, tread, near, far, farGrade) : far + farGrade * (d - reach);
+    const floor = (x: number, z: number, original?: number) => {
+      const s = fifthStation(x, z), t = -(x - east[0]) * along[1] + (z - east[1]) * along[0];
+      if (way * (s - at) < -0.01) {
+        // Under the deck: close the seam at the abutment, and cut whatever stands through the tread.
+        const below = deckAt(s) + DECK_LIFT - sceneZero - UNDER_M;
+        return way * (s - at) > -0.6 ? below : Math.min(original ?? below, below);
+      }
+      const d = Math.max(0, Math.min(GRADE_M, way * (s - at)));
+      const street = Math.abs(t) - FIFTH_PARK.walkOuter;
+      const beside = Math.max(FIFTH_PARK.south - t, t - FIFTH_PARK.north);
+      const side = street <= 0 ? 1 : Math.max(0, Math.min(1, 2 - d / LAWN_M, 1 - beside / VERGE_M));
+      const share = side * Math.min(1, (GRADE_M - d) / RELEASE_M);
+      return original === undefined ? height(d) : original + share * (height(d) - original);
+    };
+    // The part under the deck is a ring of its own, so the ground has a vertex on the abutment line.
+    out.push({ grade: true, floor, ring: quad(at - way * under, at, FIFTH_PARK.south, at ? FIFTH_PARK.north : FIFTH_PARK.walkOuter) });
+    for (let from = 0; from < GRADE_M; from += SLICE_M) {
+      const wide = from < 2 * LAWN_M;
+      out.push({ grade: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M),
+        wide ? FIFTH_PARK.south - VERGE_M : -FIFTH_PARK.walkOuter - VERGE_M, wide ? FIFTH_PARK.north + VERGE_M : FIFTH_PARK.walkOuter + VERGE_M) });
+    }
+  }
+  // Williams Street's land north-east of the north deck, up to the deck's own start.
+  const north = deckAt(0) + DECK_LIFT - sceneZero - 0.01;
+  out.push({ grade: true, ring: quad(0.6, parkEastEnd(FIFTH_PARK.north) + 0.3, FIFTH_PARK.walkOuter, FIFTH_PARK.north), floor: () => north });
+  return out;
 }

@@ -24,9 +24,9 @@ function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<Transport
     const street = mid === 0;
     return { cls: street ? road.cls : 'footway', name: street ? road.name : null, sub: street ? road.sub ?? undefined : undefined,
       kind: 'bridge', sourceAxis: street ? road.pts : pts, pts, deckNavd88M: stations.map(deckAt),
-      // The deck holds its measured height to both ends; the ground is filled up to meet it
-      // (fifth-street-ends.ts).
-      deckWeight: stations.map(() => 1), crossSection: { width: to - from, lanes: 1, opposing: 0 } };
+      // The weights mark a deck cars ride; `held` keeps it at its measured height to both ends,
+      // never riding up on the ground filled to meet it (fifth-street-ends.ts).
+      deckWeight: stations.map(() => 1), held: true, crossSection: { width: to - from, lanes: 1, opposing: 0 } };
   });
 }
 

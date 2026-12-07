@@ -8,6 +8,7 @@ import { DECK_LIFT } from './transport-data';
 
 const bounds = { minX: -200, maxX: 300, minZ: -2700, maxZ: -2400 };
 const sceneZero = 323.8;
+const ground = () => -32;
 /** A flat floor well below the deck, on the board's 5 m grid and 0.1 m height units. */
 const manifest = { rows: 61, cols: 101, stepM: 5, scaleM: 0.1, offsetM: 0, noData: -32768, bounds } as GroundManifest;
 const flat = (level = 2850) => new Int16Array(manifest.rows * manifest.cols).fill(level).buffer;
@@ -52,11 +53,11 @@ describe('Fifth Street ends', () => {
 
 describe('Fifth Street park deck', () => {
   it('is built only on a board that holds it', () => {
-    expect(fifthStreetPark({ ...bounds, maxX: 50 }, sceneZero)).toBeNull();
+    expect(fifthStreetPark({ ...bounds, maxX: 50 }, sceneZero, ground)).toBeNull();
   });
 
   it('dies down to the tread at both ends, leaving no face against the land', () => {
-    const park = fifthStreetPark(bounds, sceneZero)!;
+    const park = fifthStreetPark(bounds, sceneZero, ground)!;
     const high: string[] = [];
     for (const mesh of park.group.children as Mesh[]) {
       const p = mesh.geometry.getAttribute('position');
@@ -73,7 +74,7 @@ describe('Fifth Street park deck', () => {
   });
 
   it('plants every tree on the deck, clear of the street and walks', () => {
-    const { plantings } = fifthStreetPark(bounds, sceneZero)!;
+    const { plantings } = fifthStreetPark(bounds, sceneZero, ground)!;
     expect(plantings.length).toBeGreaterThan(15);
     for (const tree of plantings) {
       const s = fifthStation(tree.x, tree.z), t = fifthPoint(s, 0)[1] - tree.z;

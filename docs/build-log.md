@@ -5537,3 +5537,13 @@ striped cap, not the red and white drums it had. At night the south front now li
 upper panes instead of one in five. Still 484 draws on the High night board with the east on.
 [Before and after, the roof](log/pcm-night-roof/roof-day.jpg) · [the south front at
 night](log/pcm-night-roof/south-night.jpg).
+
+## 2026-12-07 — Flush at both ends
+
+Fifth Street's park deck over the Connector got its park back: lawns, planting tiers, a trellis over the
+south walk, lamps and trees on a 68 m wide deck. The hard part was the last metre. Sam's rule was no dip
+over 10 cm and no grade break over 2% from 60 m before the deck to 60 m past it, and the board's ground is
+a 5 m grid storing heights in 10 cm steps, so one rounding step is already a 2% break. The grid does the
+bulk of the fill; the finish is cut as exact graded strips, 2.5 m apart. Two surprises: the deck rode up
+12 cm onto the ground raised to meet it, and the bare-earth survey had been humping the freeway's outer
+lanes up to 7 m toward the deck's girders all along.

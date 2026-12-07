@@ -1371,7 +1371,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             if (run.deckWeight) {
               const weights = run.deckWeight;
               const weight = weights[index] + (weights[index+1]-weights[index])*(vertex-index);
-              const bare = groundAt(x,z);
+              const bare = run.held ? null : groundAt(x,z);
               if (bare !== null) y = Math.max(bare, bare + weight * (y - bare));
             }
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks

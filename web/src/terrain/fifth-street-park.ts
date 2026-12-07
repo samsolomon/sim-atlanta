@@ -4,7 +4,7 @@ import { applySurfaces, surfaceDefaults, SurfacePainter, surfaces } from '../mat
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 type Planting = { x: number; z: number; y: number; heightM: number; spreadM: number };
-import { deckAt, FIFTH_LENGTH as LENGTH, FIFTH_PARK, fifthCornerGrade, fifthOutline, fifthPoint as parkPoint, parkEastEnd } from './fifth-street-ends';
+import { deckAt, FIFTH_LENGTH as LENGTH, FIFTH_PARK, fifthGrades, fifthOutline, fifthPoint as parkPoint, parkEastEnd } from './fifth-street-ends';
 import { DECK_LIFT } from './transport-data';
 
 /**
@@ -45,7 +45,8 @@ const UNDERSIDE_M = 1.6; // deck top to the girders' underside (estimated)
  * The park deck's surfaces, walls, trellis and lamps, plus its trees (drawn by the shared rollout
  * batch at deck height). The decks themselves are transport runs (midtown-connector-decks.ts).
  */
-export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, sceneZero: number) {
+export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, sceneZero: number,
+  ground: (x: number, z: number) => number | null) {
   if (!fifthStreetParkFits(bounds)) return null;
   const body = new Builder(), lights = new Builder(), painter = new SurfacePainter(body);
   const top = (s: number) => deckAt(s) - sceneZero;
@@ -254,7 +255,7 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     group,
     buildings: [] as VBuilding[],
     plantings,
-    yields: fifthCornerGrade(sceneZero),
+    yields: fifthGrades(sceneZero, ground),
     setNight(night: number) { lamps.material.emissiveIntensity = night * 0.9; },
   };
 }

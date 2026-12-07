@@ -35,6 +35,8 @@ export interface TransportRun {
   linesFrom?: P2;
   /** Share of the deck profile at each approach vertex. Zero meets local terrain. */
   deckWeight?: number[];
+  /** A weighted deck that keeps its own height where the ground rises to meet it. */
+  held?: boolean;
   /** Original directed centerline before resampling a measured deck or its approach. */
   sourceAxis?: P2[];
   crossSection?: { width: number; lanes: number; opposing: number };

@@ -588,6 +588,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       yield 'landmark ' + site.id;
     }
   }
+  // The Fifth Street park deck, before the carve: it grades the ground beside its corner.
+  const fifthPark = fifthStreetPark(city.bounds, grid.manifest.vertical.sceneZeroNavd88M, groundAt);
+  if (fifthPark) landmarks.push(fifthPark);
   // Hard surfaces the drawn terrain yields to (stair runs cut into a slope).
   // Carve before anything else samples the ground inside their footprints.
   const winn = winnPark(city, groundAt, options.quality);
@@ -634,8 +637,6 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   yield 'far ground';
   const vents = midtownVents(city.bounds, groundAt);
   if (vents) landmarks.push(vents);
-  const fifthPark = fifthStreetPark(city.bounds, grid.manifest.vertical.sceneZeroNavd88M);
-  if (fifthPark) landmarks.push(fifthPark);
   // Houses: eave-height walls and pitched-roof finishes, fitted to the rendered ground.
   // Runs after the landmarks have claimed their sites.
   const originalFinish = options.finishFor;
