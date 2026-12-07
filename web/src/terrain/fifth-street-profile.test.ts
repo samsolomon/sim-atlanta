@@ -33,8 +33,7 @@ describe.skipIf(!staged)('the street through both ends of the Fifth Street deck'
         for (let i = 1; i < h.length - 1; i++) {
           const dip = Math.min(Math.max(...h.slice(0, i + 1)), Math.max(...h.slice(i))) - h[i];
           const turn = Math.abs(h[i + 1] - 2 * h[i] + h[i - 1]);
-          // Lane paint on the tread stands 3 cm proud: allow it in the grade break only.
-          if (dip > 0.1 || turn > 0.02 + (t === 0 || Math.abs(t) === 7 ? 0.03 : 0))
+          if (dip > 0.1 || turn > 0.02)
             faults.push(`${way < 0 ? 'east' : 'west'} t${t} d${i - 10}: dip ${dip.toFixed(2)} break ${(100 * turn).toFixed(1)}%`);
         }
       }
