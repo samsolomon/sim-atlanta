@@ -31,7 +31,13 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
     expect(parent.board.getObjectByName(`joining edge ${join}`)).toBeUndefined();
     expect(tail.index).toBe(join);
     expect(tail.mesh.geometry.getAttribute('position').count).toBeGreaterThan(tail.own);
-    const wall = () => tail.mesh.geometry.drawRange.count === Infinity;
+    // Closed draws the whole skirt; open draws exactly the board's own faces, never fewer.
+    const wall = () => {
+      const { start, count } = tail.mesh.geometry.drawRange as unknown as { start: number; count: number };
+      expect(start).toBe(0);
+      expect([Infinity, tail.own]).toContain(count);
+      return count === Infinity;
+    };
     expect(wall()).toBe(true);
     const ground = () => [Array.from(parent.board.geometry.getAttribute('position').array), Array.from(parent.board.geometry.index!.array)];
     const alone = ground(), probe: [number, number] = [1799, -2100], height = parent.terrainAt(...probe);
