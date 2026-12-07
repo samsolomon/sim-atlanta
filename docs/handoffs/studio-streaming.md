@@ -246,3 +246,7 @@ narrow the 8 m ground fade if it smears the painted lanes.
 - **Data.** `web/public/data` in this worktree was rsynced from road-kit-bridges, and
   `node scripts/stage-square-board.mjs` staged summerhill-north.
 - **Console.** The `THREE.Color: Unknown color #000NaN` warning is on main too, not ours.
+
+## 2026-12-06 — S1/S11 stand free
+
+`standsFree` (sections.ts) marks east rows whose parent is evictable. The mosaic waits for `stem(id)`; `StreamCity` never evicts R16 or row 1 from under the orbit target (`standsOn`) and keeps the one-row rule while an east row is resident. Open: with the south white file missing (404), S11 can mount beside an empty row 1 tile. Next: white-retention PR, High-night draw count, PR D.
