@@ -136,13 +136,14 @@ export class StreamCity {
     // A recheck from a queued build (record false) never revives a request the camera has dropped.
     if (record) { this.incoming = { id, at: now }; this.incomingUnseen = true; }
     // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.
-    // While the target stands on R16 or row 1, the row waits, whether or not that board is in yet (a link
-    // near the seam can ask for the row first): the two together are what the one-row rule is for. The
-    // camera moving off it asks again.
+    // While the camera is headed for a point on R16 or row 1, the row waits, whether or not that board is
+    // in yet (a link near the seam can ask for the row first): the two together are what the one-row rule
+    // is for. The camera moving off it asks again. Judged on `target`, not the live orbit target: a link
+    // into the row is held at the board's edge, still on it, until the row's white or the row arrives.
     const east = this.host.eastRows ?? [], parent = this.host.eastParent?.(id);
     // Without the row's white the target is held at the board's edge, still on it, so waiting would never end.
     const under = (this.host.whiteIn?.(id) ?? true)
-      && (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && !!(this.host.standsOn?.(b) || this.host.standsOn?.(b, target)));
+      && (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && !!this.host.standsOn?.(b, target));
     return !under && this.evictions(id).length === 0;
   }
 

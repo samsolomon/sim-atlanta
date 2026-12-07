@@ -79,6 +79,7 @@ try {
     if (b.unmounts && !b.unmounts.every(id => s.unmounts?.includes(id))) { console.error(`${tier}: expected unmounts ${b.unmounts.join(', ')}; got ${JSON.stringify(s.unmounts ?? null)}`); failed = true; continue; }
     // A moving check that must build a board while it moves.
     if (b.mounts && !b.mounts.every(id => s.mounts?.includes(id))) { console.error(`${tier}: expected mounts ${b.mounts.join(', ')} inside the sample; got ${JSON.stringify(s.mounts ?? null)}`); failed = true; continue; }
+    if (b.fullBoardStart && !s.fullBoardStart) { console.error(`${tier}: the walk did not start on the full board (button missing, or R16 not in before the sample)`); failed = true; continue; }
     // East strip walks: exactly these east rows are resident at the end, and none of `gone`.
     if (b.eastResident) {
       const east = s.areaIds.filter(id => id.startsWith('east-')).sort();

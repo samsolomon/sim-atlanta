@@ -583,7 +583,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   while (!phases.some(p => p.name === 'ready') && performance.now() - t0 < 180000) await sleep(250);
   const motion = params.get('motion');
   const route = motion?.startsWith('route:') ? ROUTES[motion.slice(6)] : undefined;
-  if (route?.fullBoard) [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => b.textContent?.startsWith('Show full board'))?.click();
+  const fullButton = route?.fullBoard ? [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => b.textContent?.startsWith('Show full board')) : undefined;
+  fullButton?.click();
   // Areas mount as the camera approaches, the shader prewarm runs after colour, and house and ground
   // LOD swaps log a phase: wait for the prewarm to finish, then until no phase has landed for quietMs.
   const settleStart = performance.now();
@@ -597,6 +598,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     if (prewarmed && sliceInput.building === 0 && performance.now() - last > quietMs) { settled = true; break; }
     await sleep(250);
   }
+  // A full-board route is only valid if the button was there and R16 was in before the walk began.
+  const fullBoardStart = route?.fullBoard ? !!fullButton && phases.some(p => p.name === 'area:r16') : null;
   const shadowBefore = shadowUpdates;
   const sampleStart = performance.now();
   if (route) sampleMs = route.sampleMs ?? 20000;
@@ -667,6 +670,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     geometryPeakMB: peaking ? Math.round(geometryPeak / 1048576 * 10) / 10 : null,
     dataMs: at('city:data'), rendererMs: at('city:renderer'), firstFrameMs: at('city:first-frame'), readyMs: at('ready'),
     lastAreaMs: [...phases].reverse().find(p => p.name.startsWith('area:'))?.ms ?? null, areas: full.areas.length,
+    fullBoardStart,
     // Which are mounted at the end (the perf gate counts a board streaming took back once).
     areaIds: full.areas,
     motion: params.get('motion') ?? 'static',

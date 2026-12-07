@@ -458,6 +458,7 @@
     "query": "&east=1&peak=1",
     "motion": "route:eastwalk",
     "peak": true,
+    "fullBoardStart": true,
     "eastResident": [
       "east-s3"
     ],
@@ -484,6 +485,7 @@
     "query": "&east=1&peak=1",
     "motion": "route:eastwalk",
     "peak": true,
+    "fullBoardStart": true,
     "eastResident": [
       "east-s3"
     ],
