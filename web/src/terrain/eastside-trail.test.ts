@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Builder, segDist, type P2 } from '../vignette/geom';
-import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, eastTrailOpening, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const name = 'Atlanta Beltline Eastside Trail';
@@ -58,12 +58,20 @@ describe('the Eastside Trail', () => {
     expect(deck.span[1] - deck.span[0]).toBeCloseTo(Math.hypot(6.73, 32.15), 1);
   });
 
-  it('holds the Ponce ramp at the deck it leaves', () => {
+  it('holds the Ponce ramp at the deck it leaves and opens the parapet at its mouth', () => {
     const c = city('east-s6');
-    c.terrainTransport!.roads.push({ cls: 'cycleway', kind: 'bridge', pts: [PONCE_RAMP.from, [2486.2, -2181.55]] });
+    const pts: P2[] = [PONCE_RAMP.from, [2486.2, -2181.55], [2475.6, -2240.64]];
+    c.terrainTransport!.roads.push({ cls: 'cycleway', kind: 'bridge', pts });
     const ramp = eastTrailDecks(c, 323.8).terrainTransport!.roads[1];
-    expect(ramp.pts).toEqual([PONCE_RAMP.from, [2486.2, -2181.55]]);
-    expect(Math.abs(ramp.deckNavd88M![0] - 323.8 - TRAIL_BRIDGES[0].y[0])).toBeLessThan(.2);
+    expect(ramp.pts).toEqual([PONCE_RAMP.mouth, ...pts]);
+    expect(ramp.deckNavd88M).toHaveLength(4);
+    expect(Math.abs(ramp.deckNavd88M![0] - 323.8 - TRAIL_BRIDGES[0].y[0])).toBeLessThan(.05);
+    // The deck's edge runs through the mouth; its other edge is a deck width away.
+    const [x, z] = PONCE_RAMP.mouth;
+    expect(eastTrailOpening(c, [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(true);
+    expect(eastTrailOpening(c, [x + 5.9, 0, z - 2], [x + 5.1, 0, z + 2])).toBe(false);
+    expect(eastTrailOpening(c, [x - 1.6, 0, z], [x - 12, 0, z - 59])).toBe(false);
+    expect(eastTrailOpening(city('midtown-south'), [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(false);
   });
 
   it('keeps every vertex out of the rail strip, 4.5 m and more west of the centreline', () => {

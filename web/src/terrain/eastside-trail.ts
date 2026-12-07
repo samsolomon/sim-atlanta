@@ -50,9 +50,16 @@ export const TRAIL_BRIDGES: TrailBridge[] = [
   { id: 'ralph-mcgill', from: [2836.47, -1520.79], run: [10, 10], y: [-33.8, -32.7], style: 'steel' },
 ];
 
-/** The mapped ramp off the Ponce bridge's north-west corner, held at the trail's grade at both ends so it
- *  still meets the deck. It was built after the DEM was flown (2018), so its real slope isn't in the data. */
-export const PONCE_RAMP = { from: [2489.35, -2182.1] as P2, y: [-41.75, -41.7] as const };
+/** The mapped ramp off the Ponce bridge's north-west corner, held at the trail's grade so it still meets
+ *  the deck: it was built after the DEM was flown (2018), so its real slope isn't in the data. `mouth` is
+ *  on the deck's edge, where the ramp starts and the deck's parapet opens. Heights: at the mouth, at the
+ *  second mapped node, and from there on (clear of the drawn ground). */
+export const PONCE_RAMP = { from: [2489.35, -2182.1] as P2, mouth: [2489.8, -2182.18] as P2, y: [-41.9, -41.85, -41.7] as const };
+
+/** True for a short parapet segment (corners as [x, y, z]) standing across the ramp's mouth. The ramp's
+ *  own long walls start close to it too, and stay. */
+export const eastTrailOpening = (city: TerrainCity, a: number[], b: number[]) =>
+  eastTrailCity(city) && Math.hypot(b[0] - a[0], b[2] - a[2]) < 12 && segDist(PONCE_RAMP.mouth[0], PONCE_RAMP.mouth[1], [a[0], a[2]], [b[0], b[2]]) < 2.1;
 
 const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05;
 export const bridgeOf = (road: { pts: P2[] }) => TRAIL_BRIDGES.find(b => same(road.pts[0], b.from));
@@ -86,8 +93,9 @@ export function eastTrailDecks(city: TerrainCity, sceneZero: number): TerrainCit
   if (!data || !eastTrailCity(city)) return city;
   const roads = data.roads.map((r): TransportRun => {
     if (r.kind === 'bridge' && r.cls === 'cycleway' && same(r.pts[0], PONCE_RAMP.from)) {
-      const line = new Line(r.pts), [y0, y1] = PONCE_RAMP.y;
-      return { ...r, deckNavd88M: line.cum.map(s => sceneZero + y0 + (y1 - y0) * s / line.length) };
+      const [mouth, second, on] = PONCE_RAMP.y;
+      return { ...r, pts: [PONCE_RAMP.mouth, ...r.pts],
+        deckNavd88M: [mouth, mouth, second, ...r.pts.slice(2).map(() => on)].map(y => sceneZero + y) };
     }
     const bridge = r.kind === 'bridge' && eastTrail(city, r) ? bridgeOf(r) : undefined;
     if (!bridge) return r;

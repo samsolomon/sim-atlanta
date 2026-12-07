@@ -1,6 +1,6 @@
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
-import { drawEastTrail, eastTrail, eastTrailDecks, TRAIL_WIDTH } from './eastside-trail';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_WIDTH } from './eastside-trail';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
@@ -1469,8 +1469,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
             if (bridge && use === 'road') {
               // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
-              if (leftSide && !sidewalkOpen(1, lastS, s)) parapet(a, d, b, c, 0);
-              if (rightSide && !sidewalkOpen(-1, lastS, s)) parapet(b, c, a, d, 1);
+              if (leftSide && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, a, d)) parapet(a, d, b, c, 0);
+              if (rightSide && !sidewalkOpen(-1, lastS, s) && !eastTrailOpening(city, b, c)) parapet(b, c, a, d, 1);
             }
             // a, b sit at the previous station; c, d at this one.
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
