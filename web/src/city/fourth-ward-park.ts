@@ -1,6 +1,9 @@
 import features from '../../../pipeline/prototypes/fourth-ward-park/features.json';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { Builder, P2 } from '../vignette/geom';
+import { drawFourthWardParkDetail } from './fourth-ward-park-detail';
+import { drawTiers } from './fourth-ward-park-tiers';
+import { drawCascade, inCascade } from './fourth-ward-park-cascade';
 
 /**
  * Historic Fourth Ward Park's stone: the granite walls round the bowl, the pond's curb and the
@@ -16,7 +19,8 @@ type Ground = (x: number, z: number) => number | null;
 type Wall = { low: number; pts: number[][] };
 
 const WALL = '#b9b6ab', COPING = '#dad6ca', STAGE = '#cfcabf', TREAD = '#9bb27a', RISER = '#b3afa3';
-const FAN = { rings: 6, r0: 7.5, dr: 3.2, half: 58 * Math.PI / 180 };
+/** The fan opens 58° west of south and 44° east: the cascade comes down beside its east end. */
+const FAN = { rings: 6, r0: 7.5, dr: 3.2, west: 58 * Math.PI / 180, east: 44 * Math.PI / 180 };
 export const stage: P2 = [2445, -1567];
 
 const inside = (b: TerrainCity['bounds'], x: number, z: number) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
@@ -48,7 +52,7 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     const line = wall.pts;
     for (let i = 0; i + 1 < line.length; i++) {
       const A = line[i], B = line[i + 1];
-      if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
+      if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || inCascade((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
       const nrm = (k: number): P2 => {
         const a = line[Math.max(0, k - 1)], c = line[Math.min(line.length - 1, k + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
         return [-(c[1] - a[1]) / l * wall.low, (c[0] - a[0]) / l * wall.low];
@@ -66,17 +70,11 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     }
   }
 
-  // ---- the pond's curb at the water line (the DEM's own), a little outside the mapped edge ----
-  const W = features.basin.waterY;
-  const ring = features.basin.ring as P2[], inner = offsetRing(ring, .6), outer = offsetRing(ring, 1.3);
-  for (let i = 0; i < ring.length; i++) {
-    const j = (i + 1) % ring.length, A = inner[i], B = inner[j], C = outer[j], D = outer[i];
-    if (!inside(b, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
-    const ga = h(A[0], A[1]), gb = h(B[0], B[1]); if (ga === null || gb === null) continue;
-    const ta = Math.max(ga, W + .35) + .06, tb = Math.max(gb, W + .35) + .06;
-    mesh.quad([A[0], W - .3, A[1]], [B[0], W - .3, B[1]], [B[0], tb, B[1]], [A[0], ta, A[1]], WALL);
-    mesh.quad([A[0], ta, A[1]], [B[0], tb, B[1]], [C[0], tb, C[1]], [D[0], ta, D[1]], COPING);
-  }
+  drawFourthWardParkDetail(b, h, mesh);
+
+  // ---- the terraced rim: granite tiers rising from the water line (fourth-ward-park-tiers.ts) ----
+  drawTiers(b, h, mesh);
+  drawCascade(b, h, mesh);
 
   // ---- the amphitheatre: a pale paved stage at the water's south edge, grass terraces rising south ----
   const [sx, sz] = stage;
@@ -101,13 +99,13 @@ export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Buil
     // A terrace is level: as high as the ground at its back edge, and at least a step over the one below.
     let back = -Infinity;
     for (let s = 0; s <= segments; s++) {
-      const p = polar(r + FAN.dr, -FAN.half + 2 * FAN.half * s / segments), y = h(p[0], p[1]);
+      const p = polar(r + FAN.dr, -FAN.west + (FAN.west + FAN.east) * s / segments), y = h(p[0], p[1]);
       if (y !== null) back = Math.max(back, y);
     }
     if (!Number.isFinite(back)) continue;
     const y = Math.max(back + .03, below + .15);
     for (let s = 0; s < segments; s++) {
-      const u0 = -FAN.half + 2 * FAN.half * s / segments, u1 = -FAN.half + 2 * FAN.half * (s + 1) / segments;
+      const u0 = -FAN.west + (FAN.west + FAN.east) * s / segments, u1 = -FAN.west + (FAN.west + FAN.east) * (s + 1) / segments;
       const a = polar(r, u0), c = polar(r, u1), d = polar(r + FAN.dr, u1), e = polar(r + FAN.dr, u0);
       if ([a, c, d, e].some(([x, z]) => !inside(b, x, z))) continue;
       mesh.quad([a[0], y, a[1]], [c[0], y, c[1]], [d[0], y, d[1]], [e[0], y, e[1]], TREAD);

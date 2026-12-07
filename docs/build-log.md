@@ -5348,6 +5348,12 @@ Two finished clubhouses had sat in an archive bundle since November 26 on a base
 
 ![Ansley entrance, before and after](log/ui/ansley-clubhouse/high-entrance-day.jpg)
 
+### 2026-12-06 · A roof made of twelve overlapping hips
+
+The Piedmont Driving Club's mapped footprint is a ring around a courtyard, so a single hip roof can't cover it. The study covered it with twelve convex wing pieces, each with an exact hip on one shared 4.9 m ridge rise, overlapping through the junctions so the highest surface forms the valleys. At 0.5 m resolution about 20 m² stays uncovered outside the rotunda and 44 m² overhangs, at two notches. Porting it to the current board was one dispatch line; the cost showed up in the counters instead. The club is a painted shell, so it draws alone: 439 → 440 draws on the full board by day and 490 → 491 at night, 92 → 94 at its own camera, and no new program. The first port also read dark at 23:30, the same failure as Ansley's. The only night photograph shows lanterns and recessed downlights on the park terrace, so the terrace lamps are drawn from it and the rest of the lit windows are illustrative.
+
+![Piedmont Driving Club courtyard, before and after](log/ui/piedmont-driving-club/high-court-day.jpg)
+
 ## 2026-12-04: a parapet for the Gulch slab, third rule
 
 Once the lint could see the slab, it said what the stills had not made me notice: its edges
@@ -5372,3 +5378,77 @@ because each of those ways passes 3 m or more under the deck. With the slab on, 
 count and open sites now match slab-off. Still behind the dev flag.
 
 ![Four slab edges, before and after](log/undercroft/slab-gaps.jpg)
+
+
+### 2026-12-06 · Fourth Ward Park, step 2: the small things that make it a park
+
+The second pass is all detail, and all of it merges into the structures mesh that already exists, so
+it adds no draw. Black steel railings (1.0 m, a post at every 2.5 m node and two rails) run along the
+high edge of every wall that drops 1.2 m or more. A curved concrete overlook, 3.2 m wide with a
+fascia and two piers, leaves the west bank and arcs 14 m out over the water. A static spray rises from
+a jet in the south bowl. Reeds and rocks (about 110 clumps and 60 stones round the 330 m shore, seeded
+per element) replace lawn to the water's edge. The one bug worth telling: the first draft seeded one
+random stream for the whole shore, so S6 and S7, each skipping the elements outside its bounds,
+drew different reeds than one big board would; a test that sums the two halves against the whole
+caught it, and every element now seeds from its own index. The cascade is left out: the photos fix its
+look but nothing in them fixes where it stands.
+
+Then Sam asked for "that terraced feel, because it's fairly iconic" over a true depth. The DEM
+puts the water about a metre under its surroundings, so the terracing is built up from the water
+instead of dug: three granite tiers (a 1.1 m face and a 2.8 m ledge each) rise 3.3 m beside the water
+and fade out beside the stage and the mapped walls. Triangles for the whole park detail and tiers: about
+two thousand more than step 1.
+
+![Step 2, High at 2 PM](log/old-fourth-ward-park/step2-close-high-day.jpg)
+
+### 2026-12-06 · Trees that hovered over their own trunks
+
+At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.
+
+![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
+
+
+### 2026-12-06 · The cascade was in the map after all
+
+The park's stone cascade stayed out of two PRs because no photo said where it stands. OpenStreetMap
+did, sideways: an intermittent `waterway=drain` from the south plaza that ends in a little coil, which
+the aerial shows is a paved spiral, and from there the 1 m DEM falls 7.9 m in 12 m to the water. That
+was enough for three falls between granite slabs, about the size of the written accounts. The same
+archive had the fountain node, 2 m from where I had put the jet by eye. A trap on the way: I removed
+one canopy crown beside the falls, and half the park's trees changed kind and colour. City draws each
+tree's look from one seeded stream in list order, so deleting a crown re-rolls every tree after it. The
+crown went back.
+
+![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
+
+### 2026-12-06 · Follow stays on the lead car through tunnels
+
+Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
+Follow framed the front *drawn* car, so each car lost at a portal handed the aim to the one behind,
+and when none was left it fell back to the middle of the train. Clipping was only half of it: cars
+well inside a tunnel have no mesh at all, so the rail sources now report where the followed train's
+cars are, cover or not, and only a board edge cuts them. Drawing, x-ray and the status words are
+unchanged. Stepping one second at a time on main: the aim froze at the Midtown portal and then jumped
+62 m, jumped 58–59 m as trains came back out, and the downtown freight jumped up to 99 m at its
+covers. None of those steps remain.
+
+![Entering the North Line portal, before and after](log/2026-12-06-follow-lead-portal.jpg)
+
+### 2026-12-06 · Ten draws from six-triangle signs
+
+High at night on the full board read 490 draws against a reserve edge of 495, and four of the five spare
+belong to the BeltLine rail. A per-draw capture (`__perf.captureDraws`, now with the calls three.js
+itself counts) showed where they went: 22 are post passes, 17 zero-triangle rows cost nothing (three skips
+an empty instanced draw), and about 50 meshes drew under 60 triangles. The tiny ones were signs, a pair
+here, four there, each its own mesh sharing one material.
+
+Those now merge (`city/draw-merge.ts`): Grady's four lettering faces, Altitude's two, Georgia Power's two,
+two Sweet Auburn sign pairs, and the underpass lamp housings, which ride in the soffit mesh. Measured against main after
+the Driving Club landed: 491 → 481 at High night full board (Low 385 → 375), 197 → 192 at Centennial by day,
+programs unchanged. One cut I took back: merging the five Peachtree Center pane meshes saved four more, but the far-board
+landmark boxes are fitted per mesh, and one mesh spanning five towers drew boxes across the gaps (Codex's
+review caught it). The surprise: matching
+material signatures found 26 candidates, and about half were unsafe. The terrain joining edges are toggled
+by name, and the 1180 Peachtree veils are separate on purpose so three.js sorts them. `?perf&merge=off`
+restores the separate meshes; flag-off pixel diffs match an on-vs-on run's noise, whose 255-valued
+outliers turned out to be the animated avatar button in the page UI.

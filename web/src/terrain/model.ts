@@ -106,6 +106,7 @@ import { createOlympicCauldron, olympicCauldronId } from '../city/olympic-cauldr
 import { buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff } from '../materials/landmark-batch';
 import { piedmontGarden, piedmontGardenTrees } from '../city/piedmont-garden';
 import { ansleyClubhouseId, createAnsleyClubhouse } from '../city/ansley-clubhouse';
+import { piedmontDrivingClubId, createPiedmontDrivingClub } from '../city/piedmont-driving-club';
 import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hospital';
 import { buildMidtownLandmark, createMidtownLandmark, midtownLandmarkIds } from '../city/midtown-landmarks';
 import { midtownVents } from '../city/midtown-marta-vents';
@@ -457,6 +458,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === docksideId ? createDockside : null;
     const landmark = site.id === piedmontHospitalId
       ? createPiedmontHospital(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
+      : site.id === piedmontDrivingClubId ? createPiedmontDrivingClub(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
       : site.id === ansleyClubhouseId ? createAnsleyClubhouse(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
       : shepherdCenterIds.has(site.id) ? createShepherdCenter(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt, hasShepherdMain)
       : site.id === seventeenthTowerId ? createSeventeenthTower(sceneryCity.buildings, site, grid)

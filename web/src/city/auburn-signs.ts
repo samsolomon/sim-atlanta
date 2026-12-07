@@ -1,4 +1,5 @@
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { mergeSameMaterial } from './draw-merge';
 import { bethelSign, bigBethelId, heritageId } from './auburn-sanctuaries';
 
 // A mask keeps the bright tubes separate from the dark sign face at night.
@@ -37,7 +38,7 @@ export function auburnSigns(ids: Set<string>, zero: number) {
   function face(x: number, y: number, z: number, yaw: number, w: number, h: number, mat: MeshLambertMaterial) {
     const mesh = new Mesh(new PlaneGeometry(w, h), mat);
     mesh.position.set(x, y - zero, z); mesh.rotation.y = yaw;
-    signs.push(mesh); group.add(mesh);
+    signs.push(mesh);
   }
   if (ids.has(heritageId)) {
     const mat = signFace(true);
@@ -51,6 +52,9 @@ export function auburnSigns(ids: Set<string>, zero: number) {
       face(x + side * (offset + .035), y, z, side * Math.PI / 2, width, height, mat);
     }
   }
+  // Each sign pair shares a material: one draw per pair (docs/perf.md, draw-call pass).
+  const faces = mergeSameMaterial(group, signs.splice(0));
+  signs.push(...faces as Mesh<PlaneGeometry, MeshLambertMaterial>[]);
   const materials = new Set(signs.map(s => s.material));
   return {
     group,
