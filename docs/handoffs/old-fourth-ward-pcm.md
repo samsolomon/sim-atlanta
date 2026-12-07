@@ -10,8 +10,9 @@ City-view agent. PR to main, not merged until the coordinator's go.
 - `web/src/terrain/eastside-trail.ts`: the footbridge to the BeltLine holds its level to the bank.
 - Sources, estimates and what is left out: `docs/landmarks/ponce-city-market.md`, "Step 2".
 - Stills: `docs/log/old-fourth-ward-pcm/`. Cameras (`?view=city&east=1&dev&mindist=20&cam=`):
-  south `2372,-2118,0,73,240`, above `2384,-2074,0,35,420`, courtyard `2367,-2065,0,45,210`,
-  footbridge `2480,-2084,-160,70,105`, Ponce front `2388,-2133,180,66,300`.
+  south `2372,-2104,0,62,360`, above `2384,-2074,0,35,420`, courtyard `2367,-2065,0,45,210`,
+  footbridge `2483,-2083,-70,55,150`, landing `2490,-2082,160,45,45`, Ponce front
+  `2388,-2133,180,66,300`.
 
 ## Cost
 

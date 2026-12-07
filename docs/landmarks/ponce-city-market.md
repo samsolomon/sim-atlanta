@@ -227,6 +227,9 @@ run through the courtyard trees.
 | Position | u −52.9 to −15.4, v 41 (near the south edge, west of the tower), facing south | Aerial, corrected for lean. |
 | Rooftop masses, drop tower (7.6 m) | see the module | Plan positions from the aerial; **heights estimated**. |
 | Shipping room height | 10 m | OSM `height`. |
+| Parapet | 1 m of brick with a coping | **Estimate.** |
+| Courtyard terrace and pergola | deck 4.6 m above the courtyard ground, up to about 10.5 m outside the mapped outlines | Plan from the aerial; **height estimated**. |
+| BeltLine footbridge | level deck, held to the bank where the drawn ground meets it | Mapped footway; **level estimated**. |
 
 The aerial leans: a roof at height h appears about 0.25 h east and 0.14 h north of its true place. The
 corrected courtyard lawn lands on the mapped shipping room within 3 m, which checks the correction.
