@@ -76,6 +76,45 @@ export function pcmSign(shell: Shell, roof: number, sign: Builder) {
   }
 }
 
+/** The drop tower: a white eight-sided column, striped at the foot, under a red and white cap. The south
+ *  photographs show nothing above the sign's lettering, so it is kept under that. */
+function pcmDropTower({ body, prism }: Shell, roof: number) {
+  const du = -35.8, dv = 21.1;
+  const ring = (r: number): P2[] => Array.from({ length: 8 }, (_, i) =>
+    [du + r * Math.cos(i * Math.PI / 4), dv + r * Math.sin(i * Math.PI / 4)]);
+  const foot = ring(.85);
+  for (let i = 0; i < 4; i++) prism(wound(foot, 1), roof + i * .5, roof + (i + 1) * .5, i % 2 ? '#e8b53a' : '#d8643a', white);
+  prism(wound(foot, 1), roof + 2, roof + 6.2, white, white);
+  const cap = ring(1.8);
+  cap.forEach((a, i) => {
+    const b = cap[(i + 1) % 8], colour = i % 2 ? white : '#c0432f';
+    body.quad([a[0], roof + 6.2, a[1]], [a[0], roof + 7.2, a[1]], [b[0], roof + 7.2, b[1]], [b[0], roof + 6.2, b[1]], colour);
+    body.tri([a[0], roof + 7.2, a[1]], [du, roof + 7.6, dv], [b[0], roof + 7.2, b[1]], colour);
+    body.tri([a[0], roof + 6.2, a[1]], [b[0], roof + 6.2, b[1]], [du, roof + 6.2, dv], '#e8b53a');
+  });
+}
+
+/** The three-storey steel slide behind the sign, with its stair. It is straight, in three lanes; its
+ *  place along the sign is read from the aerial and its height is an estimate. */
+export const PCM_SLIDE = { top: -39, foot: -53, v: 35.5, width: 3.4, height: 7 };
+function pcmSlide({ body }: Shell, roof: number) {
+  const { top, foot, v, width, height } = PCM_SLIDE;
+  const near = v + width / 2, far = v - width / 2, hi = roof + height, lo = roof + .5;
+  // A sloped strip between two points along u, level across v.
+  const strip = (u0: number, y0: number, u1: number, y1: number, v0: number, v1: number, colour: string) =>
+    body.quad([u0, y0, v0], [u0, y0, v1], [u1, y1, v1], [u1, y1, v0], colour);
+  strip(foot, lo, top, hi, far, near, '#b8bdc0');
+  strip(foot - 2, lo, foot, lo, far, near, '#b8bdc0');
+  // Its sides and the two lane dividers.
+  for (const [at, colour] of [[far, steel], [v - width / 6, '#868c90'], [v + width / 6, '#868c90'], [near, steel]] as const)
+    body.quad([foot, lo, at], [foot, lo + .45, at], [top, hi + .45, at], [top, hi, at], colour);
+  // The platform at the head, on posts, and the stair up to it from the east.
+  strip(top, hi, top + 3, hi, far, near, deck);
+  for (const u of [top, top + 3]) for (const at of [far, near]) body.box(.2, height, .2, u, roof + height / 2, at, steel);
+  body.box(.2, height / 2, .2, (foot + top) / 2, roof + height / 4, v, steel);
+  strip(top + 3, hi, top + 11, roof + .1, far, far + 1.4, steel);
+}
+
 /** Skyline Park and the roof's tents and terraces, as plain massing; string lights go into `lights`. */
 export function pcmRooftop(shell: Shell, roof: number) {
   const { body, lights, prism } = shell;
@@ -89,15 +128,8 @@ export function pcmRooftop(shell: Shell, roof: number) {
     body.quad([a[0], roof + .16, a[1]], [a[0], roof + .16, a[1] + 1.3], [b[0], roof + .16, b[1] + 1.3], [b[0], roof + .16, b[1]], path);
   }
   flat(-62.6, -7.4, 26.5, 33, roof + .14, deck);
-  // The drop tower: red and white drums under a point. The south photographs show nothing above the
-  // sign's lettering, so it is kept under that.
-  const du = -35.8, dv = 21.1;
-  for (let i = 0; i < 4; i++) body.box(1.5, 1.5, 1.5, du, roof + .75 + i * 1.5, dv, i % 2 ? white : '#c0432f');
-  const cap: P2[] = [[du - 1.7, dv - 1.7], [du + 1.7, dv - 1.7], [du + 1.7, dv + 1.7], [du - 1.7, dv + 1.7]];
-  cap.forEach((a, i) => {
-    const b = cap[(i + 1) % 4];
-    body.tri([a[0], roof + 6, a[1]], [du, roof + 7.6, dv], [b[0], roof + 6, b[1]], '#c0432f');
-  });
+  pcmDropTower(shell, roof);
+  pcmSlide(shell, roof);
   // The beer garden's tents and sheds at the west end, the pavilion, the penthouse and the east tent.
   prism(box(-95.9, -76.9, 20.2, 32), roof, roof + 3.6, '#d8d4cb', white);
   for (let u = -95.2; u < -79; u += 3.5) prism(box(u, u + 3, 13, 18.7), roof, roof + 2.6, '#d8d4cb', white);
