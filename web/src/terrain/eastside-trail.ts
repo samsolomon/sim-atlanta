@@ -56,24 +56,35 @@ export const TRAIL_BRIDGES: TrailBridge[] = [
  *  second mapped node, and from there on (clear of the drawn ground). */
 export const PONCE_RAMP = { from: [2489.35, -2182.1] as P2, mouth: [2489.8, -2182.18] as P2, y: [-41.9, -41.85, -41.7] as const };
 
-/** True for a short parapet segment (corners as [x, y, z]) standing across the ramp's mouth. The ramp's
- *  own long walls start close to it too, and stay. */
-export const eastTrailOpening = (city: TerrainCity, a: number[], b: number[]) =>
-  eastTrailCity(city) && Math.hypot(b[0] - a[0], b[2] - a[2]) < 12 && segDist(PONCE_RAMP.mouth[0], PONCE_RAMP.mouth[1], [a[0], a[2]], [b[0], b[2]]) < 2.1;
+/** True for a parapet segment (corners as [x, y, z]) to leave out at the ramp's mouth: the trail deck's
+ *  wall across it, and the ramp's own half-metre stubs from the mouth to its first mapped node. */
+export function eastTrailOpening(city: TerrainCity, run: { cls: string; name?: string | null }, a: number[], b: number[]) {
+  if (!eastTrailCity(city)) return false;
+  const deck = eastTrail(city, run), length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  return length < (deck ? 12 : 1) && segDist(PONCE_RAMP.mouth[0], PONCE_RAMP.mouth[1], [a[0], a[2]], [b[0], b[2]]) < (deck ? 1.5 : 2.1);
+}
 
 const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05;
 export const bridgeOf = (road: { pts: P2[] }) => TRAIL_BRIDGES.find(b => same(road.pts[0], b.from));
 
-/** The point `metres` along the ground way leaving `end`, or straight on if none does. One chord, so a
- *  bend close to the bridge can't fold the deck's parapet. */
+/** The point `metres` along the trail's ground ways leaving `end`, straight on from where they stop.
+ *  One chord from the bridge, so a bend close to it can't fold the deck's parapet. */
 function leaving(city: TerrainCity, end: P2, inward: P2, metres: number): P2 {
-  const next = (city.roads as Road[]).find(r => !r.bridge && eastTrail(city, r) && (same(r.pts[0], end) || same(r.pts.at(-1)!, end)));
-  if (next) {
-    const line = new Line(same(next.pts[0], end) ? next.pts : [...next.pts].reverse());
-    if (line.length >= metres) { const p = line.at(metres); return [p.x, p.z]; }
+  const used = new Set<Road>();
+  let from = inward, at = end, left = metres;
+  for (;;) {
+    const next = (city.roads as Road[]).find(r => !used.has(r) && !r.bridge && eastTrail(city, r) && (same(r.pts[0], at) || same(r.pts.at(-1)!, at)));
+    if (!next) break;
+    used.add(next);
+    const pts = same(next.pts[0], at) ? next.pts : [...next.pts].reverse();
+    const line = new Line(pts);
+    if (line.length >= left) { const p = line.at(left); return [p.x, p.z]; }
+    left -= line.length;
+    from = pts.at(-2)!;
+    at = pts.at(-1)!;
   }
-  const L = Math.hypot(end[0] - inward[0], end[1] - inward[1]) || 1;
-  return [end[0] + (end[0] - inward[0]) / L * metres, end[1] + (end[1] - inward[1]) / L * metres];
+  const L = Math.hypot(at[0] - from[0], at[1] - from[1]) || 1;
+  return [at[0] + (at[0] - from[0]) / L * left, at[1] + (at[1] - from[1]) / L * left];
 }
 
 /** A bridge's whole deck: the mapped way run on at both ends, with its height at every node. */

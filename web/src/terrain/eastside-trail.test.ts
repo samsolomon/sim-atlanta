@@ -67,11 +67,23 @@ describe('the Eastside Trail', () => {
     expect(ramp.deckNavd88M).toHaveLength(4);
     expect(Math.abs(ramp.deckNavd88M![0] - 323.8 - TRAIL_BRIDGES[0].y[0])).toBeLessThan(.05);
     // The deck's edge runs through the mouth; its other edge is a deck width away.
-    const [x, z] = PONCE_RAMP.mouth;
-    expect(eastTrailOpening(c, [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(true);
-    expect(eastTrailOpening(c, [x + 5.9, 0, z - 2], [x + 5.1, 0, z + 2])).toBe(false);
-    expect(eastTrailOpening(c, [x - 1.6, 0, z], [x - 12, 0, z - 59])).toBe(false);
-    expect(eastTrailOpening(city('midtown-south'), [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(false);
+    const [x, z] = PONCE_RAMP.mouth, deck = { cls: 'cycleway', name }, unnamed = { cls: 'cycleway' };
+    expect(eastTrailOpening(c, deck, [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(true);
+    expect(eastTrailOpening(c, deck, [x + 5.9, 0, z - 2], [x + 5.1, 0, z + 2])).toBe(false);
+    // The ramp loses only its stubs: its walls past the first mapped node stay.
+    expect(eastTrailOpening(c, unnamed, [x - .1, 0, z + 2], [x - .5, 0, z + 2])).toBe(true);
+    expect(eastTrailOpening(c, unnamed, [x - .5, 0, z + 2], [x - 3.6, 0, z + 2])).toBe(false);
+    expect(eastTrailOpening(city('midtown-south'), deck, [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(false);
+  });
+
+  it('follows the trail across a way boundary when a run-on is longer than the first way', () => {
+    const c = city('east-s6'), roads = c.roads as { cls: string; name: string; bridge: boolean; pts: P2[] }[];
+    const [x, z] = bridge[0];
+    roads[0] = { ...roads[0], pts: [[x, z - 5], bridge[0]] };
+    roads.push({ cls: 'cycleway', name, bridge: false, pts: [[x - 20, z - 5], [x, z - 5]] });
+    const deck = trailDeck(c, { pts: bridge }, TRAIL_BRIDGES[0]);
+    expect(deck.pts[0][0]).toBeCloseTo(x - 4, 6);
+    expect(deck.pts[0][1]).toBeCloseTo(z - 5, 6);
   });
 
   it('keeps every vertex out of the rail strip, 4.5 m and more west of the centreline', () => {
