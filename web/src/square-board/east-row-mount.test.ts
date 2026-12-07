@@ -36,6 +36,9 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
       const { start, count } = tail.mesh.geometry.drawRange as unknown as { start: number; count: number };
       expect(start).toBe(0);
       expect([Infinity, tail.own]).toContain(count);
+      // Open, it is culled by the board's own faces alone: the east edge no longer counts.
+      const sphere = (tail.mesh.geometry as unknown as { boundingSphere: { center: { x: number }; radius: number } }).boundingSphere;
+      expect(sphere.center.x + sphere.radius > 1700).toBe(count === Infinity);
       return count === Infinity;
     };
     expect(wall()).toBe(true);

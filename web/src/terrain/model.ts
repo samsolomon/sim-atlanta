@@ -237,7 +237,15 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
   const wallsInSkirt = inSkirt >= 0 && shared[inSkirt].pos.length > 0;
   const skirt = new THREE.Mesh(sides.geometry(), sideMaterial);
   surface.add(skirt);
-  if (wallsInSkirt) surface.userData.skirtJoin = { index: inSkirt, mesh: skirt, own };
+  if (wallsInSkirt) {
+    // Two spheres, so the merged mesh is culled as the parts were: without the tail while it is open
+    // (a board's far edge must not be drawn because its east wall's side is in view).
+    skirt.geometry.computeBoundingSphere();
+    const box = new THREE.Box3(), at = new THREE.Vector3(), p = skirt.geometry.getAttribute('position');
+    for (let i = 0; i < own; i++) box.expandByPoint(at.fromBufferAttribute(p, i));
+    surface.userData.skirtJoin = { index: inSkirt, mesh: skirt, own,
+      all: skirt.geometry.boundingSphere!, open: box.getBoundingSphere(new THREE.Sphere()) } satisfies SkirtJoin;
+  }
   shared.forEach((part, index) => {
     if (!part.pos.length || (wallsInSkirt && index === inSkirt)) return;
     const wall = new THREE.Mesh(part.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
@@ -250,10 +258,16 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
 /** Where the east strip's rows join today's boards (square-board/sections.ts). */
 const EAST_LINE_X = 1800;
 
+interface SkirtJoin { index: number; mesh: THREE.Mesh; own: number; all: THREE.Sphere; open: THREE.Sphere }
+
 /** Show or hide one joining edge's wall: its own mesh, or the tail of the skirt (makeBoard). */
 export function showJoin(board: THREE.Object3D, index: number, on: boolean) {
-  const tail = board.userData.skirtJoin as { index: number; mesh: THREE.Mesh; own: number } | undefined;
-  if (tail?.index === index) { tail.mesh.geometry.setDrawRange(0, on ? Infinity : tail.own); return; }
+  const tail = board.userData.skirtJoin as SkirtJoin | undefined;
+  if (tail?.index === index) {
+    tail.mesh.geometry.setDrawRange(0, on ? Infinity : tail.own);
+    tail.mesh.geometry.boundingSphere = on ? tail.all : tail.open;
+    return;
+  }
   const wall = board.getObjectByName(index === 0 ? 'joining edge' : 'joining edge ' + index);
   if (wall) wall.visible = on;
 }
