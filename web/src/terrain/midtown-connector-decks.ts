@@ -14,7 +14,7 @@ const surveyed = new Map(profiles.map(p => [endKey(p.start, p.end), p]));
 const landbridgeByRoad = new Map(landbridges.map(p => [endKey(p.start, p.end), p]));
 /** Fifth Street's park deck (Georgia Tech, 2007): about 24 m of roadway (two lanes, a turn lane,
  * bike lanes and a 24 ft sidewalk) between lawn and plaza decks; 51 m wide in all (lidar). */
-const LAND_BRIDGE = { road: { width: 24, lanes: 3, opposing: 1 }, plazaOffset: 18.5, plazaWidth: 13, blendM: 6 };
+const LAND_BRIDGE = { road: { width: 24, lanes: 3, opposing: 1 }, plazaOffset: 18.5, plazaWidth: 13 };
 
 /** A polyline offset sideways (+ is left of travel). */
 function offset(pts: P2[], by: number): P2[] {
@@ -53,11 +53,10 @@ export function midtownConnectorDecks(city: TerrainCity): TerrainCity {
     if (road.tunnel || road.pts.length < 2) continue;
     const land = landbridgeByRoad.get(endKey(road.pts[0], road.pts.at(-1)!));
     if (land) {
-      // The deck meets the street at grade: blend the profile into bare earth over its last metres.
+      // The deck holds its measured height to both ends; the ground is filled up to meet it
+      // (fifth-street-ends.ts). A weight of 1 only keeps the deck from dipping under the ground.
       const pts = land.pts as P2[];
-      let total = 0;
-      const cum = pts.map((p, i) => (total += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
-      const weights = cum.map(s => Math.min(1, s / LAND_BRIDGE.blendM, (total - s) / LAND_BRIDGE.blendM));
+      const weights = pts.map(() => 1);
       roads.unshift({ cls: road.cls, name: road.name, sub: road.sub ?? undefined, kind: 'bridge', sourceAxis: road.pts,
         pts, deckNavd88M: land.heights, deckWeight: weights, crossSection: { ...LAND_BRIDGE.road } });
       for (const side of [1, -1]) {
