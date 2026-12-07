@@ -83,6 +83,32 @@ describe('park routes', () => {
   });
 });
 
+describe('the Eastside Trail', () => {
+  const name = 'Atlanta Beltline Eastside Trail';
+  const span: P2[] = [[2493.02, -2180.19], [2499.75, -2148.04]];
+  const ways = [road('cycleway', [[2434, -2480], span[0]], { name }), road('cycleway', span, { name: 'Atlanta BeltLine Eastside Trail', bridge: true }),
+    road('cycleway', [span[1], [2520, -2050]], { name })];
+  const row = (id: string) => ({ name: id, bounds: { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 }, buildings: [], ground: [], roads: ways } as unknown as TerrainCity);
+  const build = (id: string) => runSync(parkRouteSteps(row(id), () => -48, false));
+  const heightAt = (routes: ParkRoute[], z: number) => routes.flatMap(r => Array.from({ length: r.points.length / 3 }, (_, i) => [r.points[i * 3 + 1], r.points[i * 3 + 2]]))
+    .reduce((best, p) => Math.abs(p[1] - z) < Math.abs(best[1] - z) ? p : best, [0, Infinity])[0];
+
+  it('is walked and ridden outside any park, uncut, and over Ponce de Leon on its deck', () => {
+    const routes = build('east-s6');
+    expect(routes).toHaveLength(1);
+    expect(routes[0].along.at(-1)).toBeGreaterThan(400);
+    expect(heightAt(routes, -2164)).toBeCloseTo(-41.9, 0);
+    expect(heightAt(routes, -2300)).toBe(-48);
+    expect(routes[0].people.some(p => p.kind === KIND.cyclist)).toBe(true);
+  });
+
+  it('leaves a bridge with no drawn deck empty', () => {
+    const routes = build('east-s5');
+    expect(routes).toHaveLength(2);
+    expect(heightAt(routes, -2164)).toBe(-48);
+  });
+});
+
 describe('who shows', () => {
   it('follows the hour, day, season and sky', () => {
     const at = (iso: string, sky = clear) => parkDensity(Date.parse(iso), sky);
