@@ -3082,6 +3082,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
         if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }
+      // The file's promise outlives this closure (it is compared above): empty its array, so the decoded rings, roofs and decks aren't held for the page's life.
+      rows.length = 0;
     });
   };
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
