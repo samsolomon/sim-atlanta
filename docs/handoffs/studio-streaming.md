@@ -277,3 +277,10 @@ Sam: "I have to get close for it to appear and the second I step away it disappe
 
 - **Measured at `ba38bc54`** (one run): `pnpm test` passes; the full `test:perf` passed at `be7a8be4`, before the R16 guard. Low east walk geometry peak 173.1/190, heap after GC 324/340, heap peak 352/355. High east walk 266.1/300, 409/460, 434/460. High night full board with `?east=1` 484 draws/495. Low with S6 mounted: 124.8 MB geometry and 293 MB heap at 9 km; 146.5 and 293 seen from the board at 2.5 km (read at `be7a8be4`).
 - **Owed:** an A16 run of the east walk, and a phone pinch over the strip (the zoom hold is tested on the wheel and in a unit test, not on a touch screen).
+
+## 2026-12-07: the three east items (`samsolomon/east-three-items`)
+
+#885 merged as `3e13177f`. The coordinator asked for the three open items next.
+
+- **S11 beside an empty row 1 tile: fixed** on this branch. When the south white file fails, `SquareMosaic.bare` makes S11 wait for row 1 and load it first. [Before and after](../log/east-view/s11-south-white-404.jpg).
+- **Row white with the target on R16 or row 1, and Show full board leaving R16 white:** both are the one-row memory rule. Next: measure the cost of keeping R16 or row 1 beside an east row on both tiers (after park-people's perf window), then take the options to the coordinator.
