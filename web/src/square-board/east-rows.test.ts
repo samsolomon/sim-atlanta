@@ -16,7 +16,7 @@ const json = (file: string) => JSON.parse(read(file).toString());
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 const row = 'square-board/east-s6';
-const box = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 };
+const box = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1930 };
 const grid = (path: string) => new GroundGrid(json(path + '/ground.json'), Uint8Array.from(read(path + '/ground.i16')).buffer);
 const context: TerrainCity & { name: string; source: { sha256: string } } = json(row + '/context.json');
 const west: TerrainCity = json('square-board/midtown-south/context.json');
@@ -35,16 +35,16 @@ describe('east-s6 data', () => {
 
   it("continues Midtown south's ground node for node along x 1800", () => {
     expect(bounds['east-s6']).toEqual(box);
-    expect(joins('east-s6')).toEqual([{ x: 1800, minZ: -2500, maxZ: -1700 }]);
+    expect(joins('east-s6')).toEqual([{ x: 1800, minZ: -2500, maxZ: -1930 }]);
     const here = grid(row), there = grid('square-board/midtown-south');
-    expect([here.manifest.rows, here.manifest.cols, json(row + '/ground.json').noDataCount]).toEqual([161, 341, 0]);
+    expect([here.manifest.rows, here.manifest.cols, json(row + '/ground.json').noDataCount]).toEqual([115, 341, 0]);
     expect(sha256(read(row + '/ground.i16'))).toBe(here.manifest.sha256);
-    expect(() => verifySeam(here, there, { x: 1800, minZ: -2500, maxZ: -1700 })).not.toThrow();
+    expect(() => verifySeam(here, there, { x: 1800, minZ: -2500, maxZ: -1930 })).not.toThrow();
   });
 
   it('meets every road and walk Midtown south ends at x 1800, with the same class and bridge flag', () => {
     const seamEnds = (city: TerrainCity) => city.roads.flatMap(road => [road.pts[0], road.pts.at(-1)!]
-      .filter(p => p[0] === 1800).map(p => `${p[1]} ${road.cls} ${road.bridge}`)).sort();
+      .filter(p => p[0] === 1800 && p[1] >= box.minZ && p[1] <= box.maxZ).map(p => `${p[1]} ${road.cls} ${road.bridge}`)).sort();
     expect(seamEnds(context).length).toBeGreaterThan(0);
     expect(seamEnds(context)).toEqual(seamEnds(west));
   });
@@ -67,10 +67,33 @@ describe('east-s6 data', () => {
 
   it('has crowns inside the row', () => {
     const { trees, lowCount } = json('expanded-canopy/east-s6.json')['east-s6'] as { trees: [number, number, number, number][]; lowCount: number };
-    expect(trees.length).toBeGreaterThan(1500);
-    expect(lowCount).toBeGreaterThan(600);
+    expect(trees.length).toBeGreaterThan(1100);
+    expect(lowCount).toBeGreaterThan(450);
     expect(lowCount).toBeLessThan(trees.length);
     for (const [x, z] of trees) expect(x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ).toBe(true);
+  });
+});
+
+describe('the S6/S7 seam at z -1930', () => {
+  const s7: TerrainCity = json('square-board/east-s7/context.json');
+  const parkOf = (city: TerrainCity) => (city as unknown as { ground: { name: string | null; rings: [number, number][][] }[] }).ground
+    .filter(g => g.name === 'Historic Fourth Ward Park').flatMap(g => g.rings.flat());
+
+  it('holds Historic Fourth Ward Park in S7 and Ponce City Market in S6, both whole', () => {
+    expect(parkOf(context)).toEqual([]);
+    expect(Math.min(...parkOf(s7).map(p => p[1]))).toBeGreaterThan(-1930);
+    const market = (city: TerrainCity) => city.buildings.filter(b => b.id.split('/')[0] === 'osm:way:184803195');
+    expect(market(s7)).toEqual([]);
+    expect(Math.max(...market(context).flatMap(b => b.rings.flat()).map(p => p[1]))).toBeLessThan(-1930);
+  });
+
+  it('continues Midtown south along the stretch S7 now shares with it: ground, roads and walks', () => {
+    expect(joins('east-s7')).toEqual([{ x: 1800, minZ: -1700, maxZ: -1300 }, { x: 1800, minZ: -1930, maxZ: -1700 }]);
+    expect(() => verifySeam(grid('square-board/east-s7'), grid('square-board/midtown-south'), { x: 1800, minZ: -1930, maxZ: -1700 })).not.toThrow();
+    const ends = (city: TerrainCity) => city.roads.flatMap(road => [road.pts[0], road.pts.at(-1)!]
+      .filter(p => p[0] === 1800 && p[1] > -1930 && p[1] < -1700).map(p => `${p[1]} ${road.cls} ${road.bridge}`)).sort();
+    expect(ends(s7).length).toBeGreaterThan(0);
+    expect(ends(s7)).toEqual(ends(west));
   });
 });
 

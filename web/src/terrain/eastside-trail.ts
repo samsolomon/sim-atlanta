@@ -71,7 +71,8 @@ export function eastTrailOpening(city: TerrainCity, run: { cls: string; name?: s
 }
 
 const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05;
-export const bridgeOf = (road: { pts: P2[] }) => TRAIL_BRIDGES.find(b => same(road.pts[0], b.from));
+/** Within 0.25 m: the S6/S7 seam at z -1930 cuts 0.18 m off the start of North Avenue's west bridge. */
+export const bridgeOf = (road: { pts: P2[] }) => TRAIL_BRIDGES.find(b => Math.hypot(road.pts[0][0] - b.from[0], road.pts[0][1] - b.from[1]) < .25);
 
 /** The point `metres` along the trail's ground ways leaving `end`, straight on from where they stop.
  *  One chord from the bridge, so a bend close to it can't fold the deck's parapet. */

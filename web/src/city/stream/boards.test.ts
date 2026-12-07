@@ -15,9 +15,9 @@ describe('board manifest (from sections)', () => {
     expect(byId.get('north-corner')!.section).toBe('north');
     // Row 1 loads alone, stands on the south band, and unloads to its baked white.
     expect(byId.get('summerhill-north')).toMatchObject({ floor: 'white', parent: 'south-band', section: 'summerhill-north', placeholder: 'scene/placeholder/south.bin.gz' });
-    // S6 does the same beside Midtown south, which lists it last (its other joins keep their indices).
+    // S6 does the same beside Midtown south, which lists it and S7 last (its other joins keep their indices).
     expect(byId.get('east-s6')).toMatchObject({ floor: 'white', parent: 'midtown-south', section: 'east-s6', placeholder: 'scene/placeholder/east.bin.gz' });
-    expect(byId.get('midtown-south')!.neighbors.at(-1)).toBe('east-s6');
+    expect(byId.get('midtown-south')!.neighbors.slice(-2)).toEqual(['east-s6', 'east-s7']);
     // The other ten east rows stand on their own parents the same way.
     for (const [id, parent] of [['east-s1', 'r16'], ['east-s2', 'brookwood-station'], ['east-s3', 'brookwood-south'], ['east-s4', 'midtown-upper'], ['east-s5', 'midtown-central'], ['east-s7', 'north-band'], ['east-s8', 'north-corner'], ['east-s9', 'auburn'], ['east-s10', 'king'], ['east-s11', 'summerhill-north']])
       expect(byId.get(id)).toMatchObject({ floor: 'white', parent, section: id, placeholder: 'scene/placeholder/east.bin.gz' });

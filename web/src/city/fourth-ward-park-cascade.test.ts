@@ -3,8 +3,8 @@ import features from '../../../pipeline/prototypes/fourth-ward-park/features.jso
 import { Builder } from '../vignette/geom';
 import { cascadeLevels, drawCascade } from './fourth-ward-park-cascade';
 
-const s7 = { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 };
-const s6 = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 };
+const s7 = { minX: 1800, maxX: 3500, minZ: -1930, maxZ: -1300 };
+const s6 = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1930 };
 const { head, foot, drain } = features.cascade;
 
 it('stands at the mapped drain\'s coiled end and falls toward the bowl by the DEM drop', () => {

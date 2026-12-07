@@ -61,7 +61,7 @@ it('loads the row after its parent, from within 300 m or from a destination deep
     // Only as far north as its parent.
     expect(asked).not.toContain('midtown-central');
     // The full-board count leaves the white-floor row out, as it leaves row 1 out.
-    expect(mosaic.countedAreas).toBe(mosaic.areas.size - 1);
+    expect(mosaic.countedAreas).toBe(mosaic.areas.size - [...mosaic.areas.keys()].filter(id => id.startsWith('east-')).length);
   }
   await visit(true, 1450, -2100);
   expect(asked).not.toContain('east-s6');
@@ -104,7 +104,7 @@ it('covers the row itself, not the corners of its bounding rectangle', async () 
 it('carries a 2D view into City only over the built row, and only under the flag', () => {
   expect(CITY_EAST_AREAS).toEqual(eastRows.map(id => bounds[id]));
   expect([inCityArea(2500, -2100, false), inCityArea(2500, -2100, true), inCityArea(2500, -900, true), inCityArea(2500, 1600, true)]).toEqual([false, true, true, false]);
-  expect(neighbors['midtown-south'].at(-1)).toBe('east-s6');
+  expect(neighbors['midtown-south'].slice(-2)).toEqual(['east-s6', 'east-s7']);
 });
 
 it('lets the orbit target stand on an east row whose white is in, and not before', async () => {
