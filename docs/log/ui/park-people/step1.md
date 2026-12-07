@@ -75,4 +75,9 @@ cropped, and High also had post off.
 
 ## Budgets
 
-`pnpm test:perf`: TEST_PERF_RESULT
+`pnpm test:perf` passed all 24 entries on `972fe9308`, with no retries (2026-12-07). `pnpm test` and
+`pnpm build` passed there too (2166 web tests, 1 skipped).
+
+- High night full board: 481 calls (ceiling 495). Low full board: 337 calls, 1,702,730 triangles.
+- High full board: 6,594,421 triangles (ceiling 6.85M) and 94 programs. 94 is inside the program reserve;
+  this branch adds no program.
