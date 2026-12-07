@@ -23,13 +23,15 @@ export const fifthPoint = (s: number, t: number): [number, number] =>
 export const FIFTH_PARK = { roadHalf: 7.3, walkOuter: 14.6, north: 36.6, south: -31.4 } as const;
 /** The deck's tread across, as strips: offsets as FIFTH_PARK's, and the colour where the street or
  * walk colour is not it (red brick curb bands; the board's park green). */
+/** The park deck's own tread colours, beside the board's street and walk (road-lint.ts reads both). */
+export const FIFTH_LAWN = '#adbe90', FIFTH_BRICK = '#9a6b5a';
 export const FIFTH_STRIPS: { from: number; to: number; tread?: string }[] = [
-  { from: FIFTH_PARK.walkOuter, to: FIFTH_PARK.north, tread: '#adbe90' },
-  { from: FIFTH_PARK.south, to: -FIFTH_PARK.walkOuter, tread: '#adbe90' },
+  { from: FIFTH_PARK.walkOuter, to: FIFTH_PARK.north, tread: FIFTH_LAWN },
+  { from: FIFTH_PARK.south, to: -FIFTH_PARK.walkOuter, tread: FIFTH_LAWN },
   { from: FIFTH_PARK.roadHalf + 1.6, to: FIFTH_PARK.walkOuter },
   { from: -FIFTH_PARK.walkOuter, to: -FIFTH_PARK.roadHalf - 1.6 },
-  { from: FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf + 1.6, tread: '#9a6b5a' },
-  { from: -FIFTH_PARK.roadHalf - 1.6, to: -FIFTH_PARK.roadHalf, tread: '#9a6b5a' },
+  { from: FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf + 1.6, tread: FIFTH_BRICK },
+  { from: -FIFTH_PARK.roadHalf - 1.6, to: -FIFTH_PARK.roadHalf, tread: FIFTH_BRICK },
   { from: -FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf },
 ];
 /** The station the deck starts at, at offset t. North of the walk Williams Street runs beside the
@@ -49,6 +51,8 @@ const UNDER_M = 0.05;
  * finish reaches (the Connector's lanes pass close by the east end; the west bank stands higher). */
 const ENDS = [{ at: 0, out: -1, reach: 25, under: 3 }, { at: FIFTH_LENGTH, out: 1, reach: 35, under: 8 }];
 
+/** The offset of a plan point from the deck's centreline, north positive. */
+export const fifthOffset = (x: number, z: number) => -(x - east[0]) * along[1] + (z - east[1]) * along[0];
 /** The surveyed heights, with the west tip eased 3 cm so the deck's last grade break stays under 2%. */
 const heights = deck.heights.map((h, i) => i === deck.heights.length - 1 ? h - 0.03 : h);
 /** The station of a plan point along the deck. */

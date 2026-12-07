@@ -3,7 +3,7 @@ import crossings from '../city/fixtures/midtown-connector/crossings.json';
 import approaches from '../city/fixtures/midtown-connector/approaches.json';
 import profiles from '../city/fixtures/midtown-connector/decks.json';
 import landbridges from '../city/fixtures/midtown-connector/landbridges.json';
-import { deckAt, FIFTH_STRIPS, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
+import { deckAt, FIFTH_PARK, FIFTH_STRIPS, fifthOffset, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
 import type { TerrainCity, TransportRun } from './transport-data';
 import type { P2 } from '../vignette/geom';
 
@@ -26,6 +26,8 @@ function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<Transport
       // The weights mark a deck cars ride; `held` keeps it at its measured height to both ends,
       // never riding up on the ground filled to meet it (fifth-street-ends.ts).
       deckWeight: stations.map(() => 1), held: true,
+      // Parapets on the whole deck's outer edges only, none between its strips.
+      parapetAt: (x, z) => { const t = fifthOffset(x, z); return t > FIFTH_PARK.north - .5 || t < FIFTH_PARK.south + .5; },
       // A few centimetres over its neighbours: abutting treads leave pinholes that ink as dots.
       crossSection: { width: to - from + .06, lanes: street ? 3 : 1, opposing: street ? 1 : 0 } };
   });
