@@ -26,7 +26,21 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
     await addSection('midtown-south', mounted, 'low', signal, { eastRows: true });
     const parent = mounted.get('midtown-south') as TrafficArea;
     const join = neighbors['midtown-south'].indexOf('east-s6');
-    const wall = () => parent.board.getObjectByName(`joining edge ${join}`)!.visible;
+    // The wall on the east line is the tail of the parent's skirt, not a mesh of its own (no extra draw).
+    const tail = parent.board.userData.skirtJoin as { index: number; mesh: { geometry: { drawRange: { count: number }; getAttribute(n: string): { count: number } } }; own: number };
+    expect(parent.board.getObjectByName(`joining edge ${join}`)).toBeUndefined();
+    expect(tail.index).toBe(join);
+    expect(tail.mesh.geometry.getAttribute('position').count).toBeGreaterThan(tail.own);
+    // Closed draws the whole skirt; open draws exactly the board's own faces, never fewer.
+    const wall = () => {
+      const { start, count } = tail.mesh.geometry.drawRange as unknown as { start: number; count: number };
+      expect(start).toBe(0);
+      expect([Infinity, tail.own]).toContain(count);
+      // Open, it is culled by the board's own faces alone: the east edge no longer counts.
+      const sphere = (tail.mesh.geometry as unknown as { boundingSphere: { center: { x: number }; radius: number } }).boundingSphere;
+      expect(sphere.center.x + sphere.radius > 1700).toBe(count === Infinity);
+      return count === Infinity;
+    };
     expect(wall()).toBe(true);
     const ground = () => [Array.from(parent.board.geometry.getAttribute('position').array), Array.from(parent.board.geometry.index!.array)];
     const alone = ground(), probe: [number, number] = [1799, -2100], height = parent.terrainAt(...probe);
@@ -49,6 +63,37 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
 
     await addSection('east-s6', mounted, 'low', signal, { eastRows: true });
     expect(wall()).toBe(false);
+  } finally {
+    for (const area of mounted.values()) area.dispose();
+    vi.unstubAllGlobals();
+  }
+}, 120_000);
+
+const freeReady = staged(['east-s1', 'east-s11']);
+
+it.skipIf(!freeReady)('mounts S1 and S11 with no parent: the joining edge stays a wall, and it unmounts clean', async () => {
+  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  vi.stubGlobal('fetch', async (url: string) => {
+    try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
+  });
+  vi.stubGlobal('location', { search: '?slice=0' });
+  const manifest = JSON.parse(readFileSync(new URL('scene/downtown/ground.json', data), 'utf8'));
+  const grid = new GroundGrid(manifest, bytes(new URL('scene/downtown/ground.i16', data)));
+  const downtown = createDowntownTerrain(grid, { bounds: bounds.downtown, roads: [], rail: [], buildings: [] }, [], { quality: 'low', join: joins('downtown') });
+  const mounted = new Map<Board, Area>([['downtown', downtown]]);
+  const signal = new AbortController().signal;
+  try {
+    for (const id of ['east-s1', 'east-s11'] as const) {
+      await addSection(id, mounted, 'low', signal, { eastRows: true });
+      const row = mounted.get(id) as TrafficArea;
+      expect(mounted.has(neighbors[id][0])).toBe(false);
+      // Nothing is mounted beside it, so the edge it shares with its parent stays walled.
+      expect(row.board.getObjectByName('joining edge')!.visible).toBe(true);
+      disconnect(mounted, id);
+      row.dispose();
+      expect(mounted.has(id)).toBe(false);
+    }
   } finally {
     for (const area of mounted.values()) area.dispose();
     vi.unstubAllGlobals();

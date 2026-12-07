@@ -93,6 +93,12 @@ const eastRowTable = {
 export type EastRow = keyof typeof eastRowTable;
 export const eastRows = Object.keys(eastRowTable) as EastRow[];
 export const isEastRow = (id: string): id is EastRow => Object.hasOwn(eastRowTable, id);
+/**
+ * An east row whose parent streaming sends back to white whenever an east row is wanted (R16, row 1):
+ * it builds without the parent mounted, its joining edge staying a closed wall against the parent's
+ * white. Every other east row needs its parent mounted.
+ */
+export const standsFree = (id: string): id is EastRow => isEastRow(id) && ['r16', 'summerhill-north'].includes(eastRowTable[id].parent);
 /** A row off today's board: it loads only when wanted, unloads to its white and stands on one parent. */
 export const isWhiteRow = (id: string): id is SouthRow | EastRow => isSouthRow(id) || isEastRow(id);
 export type Section = Direction | MidtownRow | SouthRow | EastRow;
@@ -185,7 +191,7 @@ export function disconnect(mounted: Map<Board, Area>, id: Board) {
   const area = mounted.get(id);
   if (!area) return;
   // A row mounts on its first neighbour (addSection), so a dependant unmounts first.
-  const dependant = [...mounted.keys()].find(d => [...midtownRows, ...southRows, ...eastRows].some(row => row === d) && neighbors[d][0] === id);
+  const dependant = [...mounted.keys()].find(d => [...midtownRows, ...southRows, ...eastRows].some(row => row === d) && neighbors[d][0] === id && !standsFree(d));
   if (dependant) throw Error(`${id} has ${dependant} mounted on it; unmount ${dependant} first`);
   mounted.delete(id);
   neighbors[id].forEach((other, i) => {
@@ -296,7 +302,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
    * Calling it again returns the same turn. */
   turn?: () => Promise<unknown> }) {
   const square = direction === 'north' || direction === 'south';
-  if (!square && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
+  if (!square && !standsFree(direction) && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
   const ids: (Patch | MidtownRow | SouthRow | EastRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const budget = sliceBudget();
   // A row off the board is a join only where City loads such rows; a row's own join to its parent always is.
@@ -334,7 +340,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
       const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
-      const city = isWhiteRow(id) ? seamBuildings(mapped, mounted.get(neighbors[id][0]) as TrafficArea) : mapped;
+      // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
+      const host = isWhiteRow(id) ? mounted.get(neighbors[id][0]) as TrafficArea | undefined : undefined;
+      const city = host ? seamBuildings(mapped, host) : mapped;
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;

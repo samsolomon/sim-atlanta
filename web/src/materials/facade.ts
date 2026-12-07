@@ -19,8 +19,8 @@ import { GENERIC_V2_GLSL } from '../vignette/generic-v2-glsl';
  * (side, flat shading, a map) and it becomes a new program.
  */
 
-/** Glow ranges one facade draw can carry. Each costs two vertex uniform vectors. */
-export const FACADE_GLOW_RUNS = 16;
+/** Glow ranges one facade draw can carry. Each costs two vertex uniform vectors (16 until the top-five skins filled downtown cell 0,-1). */
+export const FACADE_GLOW_RUNS = 24;
 
 /** The per-material table of glowing vertex ranges: [start, end) and the light each emits now. */
 export interface FacadeGlow {
