@@ -5441,6 +5441,10 @@ by name, and the 1180 Peachtree veils are separate on purpose so three.js sorts 
 restores the separate meshes; flag-off pixel diffs match an on-vs-on run's noise, whose 255-valued
 outliers turned out to be the animated avatar button in the page UI.
 
+## 2026-12-06 — East S1 and S11 stand free of their parents
+
+S1 stands on R16 and S11 on Summerhill north, and both of those go back to white whenever an east row is wanted, so the two rows could never build. They now wait for the board *under* that parent (Brookwood station, the south band), which keeps the mounted board in one piece, and keep a closed wall on the parent side until it mounts. The surprise was how much else assumed the parent came first: building footings at the seam, the road-ink repair, and the unmount order. Behind `?east=1`. [S1](log/east-free-rows/s1.jpg), [S11](log/east-free-rows/s11.jpg).
+
 ### 2026-12-06 · Five finished models, one draw
 
 Five models had been built and left on old branches: the American Hotel, 30 Allen Plaza, the W.D. Grant

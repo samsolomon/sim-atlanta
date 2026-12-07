@@ -54,3 +54,34 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
     vi.unstubAllGlobals();
   }
 }, 120_000);
+
+const freeReady = staged(['east-s1', 'east-s11']);
+
+it.skipIf(!freeReady)('mounts S1 and S11 with no parent: the joining edge stays a wall, and it unmounts clean', async () => {
+  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  vi.stubGlobal('fetch', async (url: string) => {
+    try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
+  });
+  vi.stubGlobal('location', { search: '?slice=0' });
+  const manifest = JSON.parse(readFileSync(new URL('scene/downtown/ground.json', data), 'utf8'));
+  const grid = new GroundGrid(manifest, bytes(new URL('scene/downtown/ground.i16', data)));
+  const downtown = createDowntownTerrain(grid, { bounds: bounds.downtown, roads: [], rail: [], buildings: [] }, [], { quality: 'low', join: joins('downtown') });
+  const mounted = new Map<Board, Area>([['downtown', downtown]]);
+  const signal = new AbortController().signal;
+  try {
+    for (const id of ['east-s1', 'east-s11'] as const) {
+      await addSection(id, mounted, 'low', signal, { eastRows: true });
+      const row = mounted.get(id) as TrafficArea;
+      expect(mounted.has(neighbors[id][0])).toBe(false);
+      // Nothing is mounted beside it, so the edge it shares with its parent stays walled.
+      expect(row.board.getObjectByName('joining edge')!.visible).toBe(true);
+      disconnect(mounted, id);
+      row.dispose();
+      expect(mounted.has(id)).toBe(false);
+    }
+  } finally {
+    for (const area of mounted.values()) area.dispose();
+    vi.unstubAllGlobals();
+  }
+}, 120_000);
