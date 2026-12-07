@@ -56,6 +56,11 @@ export const TRAIL_BRIDGES: TrailBridge[] = [
  *  second mapped node, and from there on (clear of the drawn ground). */
 export const PONCE_RAMP = { from: [2489.35, -2182.1] as P2, mouth: [2489.8, -2182.18] as P2, y: [-41.9, -41.85, -41.7] as const };
 
+/** The footbridge from Ponce City Market's second floor to the bank under the trail, where the mapped
+ *  steps climb on. Without a height it slid down to the ground below. It stops 21 m short of the trail's
+ *  centreline, clear of the rail strip. Its level is the bare-earth ground at the bank (an estimate). */
+export const PCM_LINK = { from: [2467.31, -2082.86] as P2, bank: [2492.38, -2081.47] as P2, y: -44.8 };
+
 /** True for a parapet segment (corners as [x, y, z]) to leave out at the ramp's mouth: the trail deck's
  *  wall across it, and the ramp's own half-metre stubs from the mouth to its first mapped node. */
 export function eastTrailOpening(city: TerrainCity, run: { cls: string; name?: string | null }, a: number[], b: number[]) {
@@ -108,6 +113,8 @@ export function eastTrailDecks(city: TerrainCity, sceneZero: number): TerrainCit
       return { ...r, pts: [PONCE_RAMP.mouth, ...r.pts],
         deckNavd88M: [mouth, mouth, second, ...r.pts.slice(2).map(() => on)].map(y => sceneZero + y) };
     }
+    if (r.kind === 'bridge' && r.cls === 'footway' && same(r.pts[0], PCM_LINK.from))
+      return { ...r, pts: [...r.pts, PCM_LINK.bank], deckNavd88M: Array(r.pts.length + 1).fill(sceneZero + PCM_LINK.y) };
     const bridge = r.kind === 'bridge' && eastTrail(city, r) ? bridgeOf(r) : undefined;
     if (!bridge) return r;
     const deck = trailDeck(city, r, bridge);

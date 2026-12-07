@@ -5503,3 +5503,15 @@ The surprise is how small a person is. The first crowd read nearly empty, so it 
 measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 s frame figure.
 
 ![Piedmont Park before and after](log/ui/park-people/step1-before-after.jpg)
+
+## 2026-12-07 — The sign that cost nothing
+
+Ponce City Market got its rooftop sign: PONCE CITY MARKET, 37.5 m of letters on a steel lattice,
+red-orange by day and amber at night. A building's lit panes share one glow colour, so the sign is a
+second lit mesh; the landmark batch folds it into the same draw as one more glow range, and the High
+night full board stayed at 484 draws. The surprise was the aerial imagery. It leans: a roof appears
+about 10 m east and 6 m north of where it stands, enough to put the sign on the wrong part of the
+building. Correcting by height made the courtyard lawn land on its mapped building, and the sign
+measured 37.1 m against the published 123 ft. [Before and after, at
+night](log/old-fourth-ward-pcm/south-night.jpg).
+

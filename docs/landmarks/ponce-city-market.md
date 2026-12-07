@@ -56,6 +56,8 @@ What the daylight photographs agree on (read from the NRHP photographs, 2026-12-
 
 ## Night: the gap
 
+**Closed for the south side, 2026-12-07:** see "Step 2" at the end. The text below records the earlier search.
+
 No exterior night photograph of the building was found that I could link with confidence:
 
 - The Commons category has [a night view of the neon sign](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_large_neon_sign_Midtown,_Atlanta,_GA.jpg) only, and
@@ -193,3 +195,47 @@ floor, and no sign, which matches the ambient-scenery rule.
 
 **Left out:** the rooftop (Skyline Park and its terraces, a later item), the shaped end parapets, pilaster relief, the slight projection of the end blocks and tower bay
 details, window sashes, the sign, the BeltLine bridge gap and the courtyard.
+
+## Step 2: the roof, the sign and the courtyard (2026-12-07)
+
+Model: `web/src/city/ponce-city-market-roof.ts`, drawn by the same landmark. Sam asked for the sign;
+its lettering is the building's own name, so the no-operator-logo rule allows it.
+
+### Photographs and data
+
+| Source | Shows | Light |
+|---|---|---|
+| [Commons: large neon sign](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_large_neon_sign_Midtown,_Atlanta,_GA.jpg) | sign, lattice, courtyard front, from the south | day |
+| [Pinterest pin: Atlanta's Debut of the Year](https://www.pinterest.com/pin/photos-atlantas-debut-of-the-year-ponce-city-market--186829084520204177/) | the whole south front with the sign lit | dusk |
+| [My Global Viewpoint: Atlanta at night](https://www.myglobalviewpoint.com/best-things-to-do-in-atlanta-at-night/) | sign, windows, tower cap | night |
+| [Signs of the Times, 2016](https://signsofthetimes.com/henry-inc-airspace-collaborate-deliver-powerful-signs-atlantas-ponce-city-market/amp/) | the roof sign is 123 ft wide, neon | text |
+| [Henry Inc.](https://henryinc.com/portfolio/ponce-city-market/) | fabricator; channel neon letters, 16 ft mentioned | text, day |
+| [AJC, 2019: the roof](https://www.ajc.com/news/local/come-see-what-the-roof-ponce-city-market/o29Hd5gEG3Kvj9uvLeL1QJ) | Skyline Park, the beer garden at the west end | text |
+| Esri World Imagery | the roof and courtyard from above | day |
+
+At night the sign reads warm amber-orange (red-orange paint by day), far brighter than anything else;
+the windows are warm and scattered to dense; the tower's cap is lit from below; strings of warm lights
+run through the courtyard trees.
+
+### Dimensions
+
+| Dimension | Value | Basis |
+|---|---|---|
+| Sign width | 37.5 m (123 ft) | Signs of the Times. **Documented.** The aerial gives 37.1 m. |
+| Letter height | 4.7 m | **Estimate** from the dusk photograph at the sign's own scale; 16 ft is 4.9 m. |
+| Letter base above the parapet | 4.3 m | **Estimate** from the same photograph. |
+| Position | u −52.9 to −15.4, v 41 (near the south edge, west of the tower), facing south | Aerial, corrected for lean. |
+| Rooftop masses, drop tower (7.6 m) | see the module | Plan positions from the aerial; **heights estimated**. |
+| Shipping room height | 10 m | OSM `height`. |
+
+The aerial leans: a roof at height h appears about 0.25 h east and 0.14 h north of its true place. The
+corrected courtyard lawn lands on the mapped shipping room within 3 m, which checks the correction.
+
+### As built, and what is not
+
+- The sign's letters are a second lit mesh with their own amber, drawn by the landmark batch as one
+  more glow range of the same draw. From the north you see their dark backs.
+- Not drawn: the letters' white edging, the neon strokes, the curbside blade sign, tenant signs and
+  murals, the flagpole, the rides' detail, courtyard planting and its string lights.
+- Window lighting is unchanged from step 1 (about one pane in five). The night photographs show many
+  more lit on the south front; raising it is a separate choice.
