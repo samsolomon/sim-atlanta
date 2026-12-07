@@ -204,6 +204,10 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
   details?.(sides, (x,z) => mesh.sampleScene(x,z), sideMaterial);
   const joins = joinList(join);
   const shared = joins.map(() => new Builder());
+  // The edge east rows join (x 1800, ?east=1) stands as a wall whenever its row is white, which is most
+  // of the time: it goes at the end of the skirt instead of in its own mesh, so a closed one costs no
+  // draw. Not where a board dresses its skirt material (King's Grant Street night light).
+  const inSkirt = details ? -1 : joins.findIndex(e => 'x' in e && e.x === EAST_LINE_X && b.maxX === EAST_LINE_X);
   const pos = geometry.getAttribute('position'), idx = geometry.index!;
   // Only skirt actual perimeter edges, including partial cells adjacent to an opening.
   const flags = new Uint8Array(pos.count);
@@ -225,14 +229,33 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
     const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
     if (flags[a] || flags[b] || flags[c]) { edge(a, b); edge(b, c); edge(c, a); }
   }
-  surface.add(new THREE.Mesh(sides.geometry(), sideMaterial));
+  const own = sides.pos.length / 3;
+  if (inSkirt >= 0) for (let i = 0; i < shared[inSkirt].pos.length; i += 3) {
+    sides.pos.push(...shared[inSkirt].pos.slice(i, i + 3));
+    sides.col.push(...shared[inSkirt].col.slice(i, i + 3));
+  }
+  const wallsInSkirt = inSkirt >= 0 && shared[inSkirt].pos.length > 0;
+  const skirt = new THREE.Mesh(sides.geometry(), sideMaterial);
+  surface.add(skirt);
+  if (wallsInSkirt) surface.userData.skirtJoin = { index: inSkirt, mesh: skirt, own };
   shared.forEach((part, index) => {
-    if (!part.pos.length) return;
+    if (!part.pos.length || (wallsInSkirt && index === inSkirt)) return;
     const wall = new THREE.Mesh(part.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     wall.name = index === 0 ? 'joining edge' : 'joining edge ' + index;
     surface.add(wall);
   });
   return surface;
+}
+
+/** Where the east strip's rows join today's boards (square-board/sections.ts). */
+const EAST_LINE_X = 1800;
+
+/** Show or hide one joining edge's wall: its own mesh, or the tail of the skirt (makeBoard). */
+export function showJoin(board: THREE.Object3D, index: number, on: boolean) {
+  const tail = board.userData.skirtJoin as { index: number; mesh: THREE.Mesh; own: number } | undefined;
+  if (tail?.index === index) { tail.mesh.geometry.setDrawRange(0, on ? Infinity : tail.own); return; }
+  const wall = board.getObjectByName(index === 0 ? 'joining edge' : 'joining edge ' + index);
+  if (wall) wall.visible = on;
 }
 
 // Sample long footprint edges too: their endpoints can both be on the banks of a cut.
@@ -1022,9 +1045,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
      * group) to its far-board form: their far boxes join the mesh, and the roots hide with it.
      */
     addFar(boxes: readonly FarBox[], roots: readonly THREE.Object3D[]) { addFarBuildings(boxes, roots); },
-    openJoin(index = 0) { const wall = board.getObjectByName(index === 0 ? 'joining edge' : 'joining edge ' + index); if (wall) wall.visible = false; },
+    openJoin(index = 0) { showJoin(board, index, false); },
     /** Undo openJoin: the neighbour on that edge unmounted (streaming), so the edge wall shows again. */
-    closeJoin(index = 0) { const wall = board.getObjectByName(index === 0 ? 'joining edge' : 'joining edge ' + index); if (wall) wall.visible = true; },
+    closeJoin(index = 0) { showJoin(board, index, true); },
     /** Generic-tree level of detail (see World.setDetail). */
     setDetail(d: { farTrees?: boolean; branchShadows?: boolean; houseShadows?: boolean }) { houses.setDetail(d); scenery.setDetail(d); species?.setDetail(d); rolled?.setDetail(d); },
     setSeason(dayOfYear: number) { scenery.setSeason(dayOfYear); species?.setSeason(dayOfYear); rolled?.setSeason(dayOfYear); },

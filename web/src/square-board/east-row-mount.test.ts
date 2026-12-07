@@ -26,7 +26,12 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
     await addSection('midtown-south', mounted, 'low', signal, { eastRows: true });
     const parent = mounted.get('midtown-south') as TrafficArea;
     const join = neighbors['midtown-south'].indexOf('east-s6');
-    const wall = () => parent.board.getObjectByName(`joining edge ${join}`)!.visible;
+    // The wall on the east line is the tail of the parent's skirt, not a mesh of its own (no extra draw).
+    const tail = parent.board.userData.skirtJoin as { index: number; mesh: { geometry: { drawRange: { count: number }; getAttribute(n: string): { count: number } } }; own: number };
+    expect(parent.board.getObjectByName(`joining edge ${join}`)).toBeUndefined();
+    expect(tail.index).toBe(join);
+    expect(tail.mesh.geometry.getAttribute('position').count).toBeGreaterThan(tail.own);
+    const wall = () => tail.mesh.geometry.drawRange.count === Infinity;
     expect(wall()).toBe(true);
     const ground = () => [Array.from(parent.board.geometry.getAttribute('position').array), Array.from(parent.board.geometry.index!.array)];
     const alone = ground(), probe: [number, number] = [1799, -2100], height = parent.terrainAt(...probe);
