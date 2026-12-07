@@ -111,7 +111,8 @@ function pcmSlide({ body }: Shell, roof: number) {
   // The platform at the head, on posts, and the stair up to it from the east.
   strip(top, hi, top + 3, hi, far, near, deck);
   for (const u of [top, top + 3]) for (const at of [far, near]) body.box(.2, height, .2, u, roof + height / 2, at, steel);
-  body.box(.2, height / 2, .2, (foot + top) / 2, roof + height / 4, v, steel);
+  const mid = (lo + hi) / 2 - roof;
+  body.box(.2, mid, .2, (foot + top) / 2, roof + mid / 2, v, steel);
   const rise = height / 10;
   for (let i = 0; i < 10; i++) body.box(.8, rise + .1, 1.6, top + 3.4 + i * .8, hi - (i + .5) * rise - .05, far + .8, '#8d9296');
 }
