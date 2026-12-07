@@ -123,7 +123,7 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
  * surveyed ground over its last RELEASE_M. */
 const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15;
 /** Off the street, the grade holds this far out, then eases back over the same again. */
-const LAWN_M = 10, VERGE_M = 4;
+const LAWN_M = 15, VERGE_M = 4;
 /** How far north of the park Williams Street takes to return to the surveyed ground. */
 const NORTH_EASE_M = 20;
 /** The street and walks' graded half-width, a ground cell wider than the walks so the Low tier's
@@ -157,7 +157,11 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
       const d = Math.max(0, Math.min(GRADE_M, way * (s - at)));
       const street = Math.abs(t) - STREET_HALF_M;
       const beside = Math.max(FIFTH_PARK.south - t, t - FIFTH_PARK.north);
-      const side = street <= 0 ? 1 : Math.max(0, Math.min(1, 2 - d / LAWN_M, 1 - beside / VERGE_M));
+      // Beside the street the grade eases out over the verge; beside the deck's lawns it also holds
+      // for LAWN_M and then gives way.
+      const clamp = (v: number) => Math.max(0, Math.min(1, v));
+      const hold = clamp(2 - d / LAWN_M);
+      const side = Math.max(clamp(1 - street / VERGE_M), Math.min(hold * hold * (3 - 2 * hold), clamp(1 - beside / VERGE_M)));
       const share = side * Math.min(1, (GRADE_M - d) / RELEASE_M);
       return original === undefined ? height(d) : original + share * (height(d) - original);
     };
@@ -179,7 +183,9 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
     if (t < FIFTH_PARK.walkOuter - 0.01) return north - 0.04;
     return original === undefined ? north : original + share * (north - original);
   };
-  out.push({ grade: true, ring: quad(0, edge, FIFTH_PARK.walkOuter - 2, FIFTH_PARK.north), floor: eased });
+  // Its south-west corner is cut back under the walk, where the lanes come nearest.
+  out.push({ grade: true, ring: [[0, FIFTH_PARK.walkOuter - 2], [8.5, FIFTH_PARK.walkOuter - 2], [edge, FIFTH_PARK.walkOuter + 2], [edge, FIFTH_PARK.north], [0, FIFTH_PARK.north]]
+    .map(([s, t]) => fifthPoint(s, t)), floor: eased });
   for (let t = FIFTH_PARK.north; t < FIFTH_PARK.north + NORTH_EASE_M; t += SLICE_M)
     out.push({ grade: true, ring: quad(0, edge + 1.7, t, t + SLICE_M), floor: eased });
   return out;

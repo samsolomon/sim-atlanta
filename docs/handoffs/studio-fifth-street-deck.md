@@ -5,8 +5,9 @@ current road and bridge code. Plan: [`docs/plans/fifth-street-deck.md`](../plans
 
 ## What changed
 
-- `terrain/fifth-street-park.ts`: walks, lawns, planting tiers, outer walls, brick curbs, lane paint,
-  trellis, benches, lamps and trees on the 68 m deck. Walls and tiers die down to the tread at both ends.
+- `terrain/fifth-street-park.ts`: planting tiers, seat and outer walls, fences, trellis, benches, lamps
+  and trees on the 68 m deck. Walls and tiers die down to the tread at both ends. Plain materials, not
+  the library's: a patched material would leave the landmark batch and cost a draw.
 - `terrain/fifth-street-ends.ts`: the ground. Under the deck the freeway drops to the pavement inferred
   from both portals (`pipeline/prototypes/midtown-connector/landbridge-floor.py`). Past each end a grid
   fill raises the land, and exact graded strips finish it (the 5 m grid's 10 cm steps can't hold 2%).

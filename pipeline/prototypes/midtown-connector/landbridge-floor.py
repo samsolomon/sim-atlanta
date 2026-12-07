@@ -8,8 +8,8 @@ valley. Each grid node under the deck takes the pavement height interpolated acr
 between the two portals, at the same distance along it (or the lower portal's, where the other
 is a wall); only nodes the DEM raised are lowered.
 
-Writes landbridge-floors.json: {ground sha256: [[node index, NAVD88 m], ...]}, applied with the
-Connector underpass floors in web/src/terrain/surface-build.ts.
+Writes landbridge-floors.json: {ground sha256: [[node index, NAVD88 m], ...]}, applied under the deck
+by web/src/terrain/fifth-street-ends.ts.
 """
 import json
 import math
@@ -83,7 +83,9 @@ f = np.clip((gt - ts) / (tn - ts), 0, 1)
 fn, fs = np.interp(gs, bins, north), np.interp(gs, bins, south)
 # Where one portal shows a retaining wall at street grade (north of the deck the valley ends near
 # x 97; south of it the lanes run on to the Williams Street ramp), the lanes under the deck keep
-# the open portal's pavement: the wall stands at the deck's edge, not in the lanes.
+# the open portal's pavement: the wall stands at the deck's edge, not in the lanes. A wall is over
+# 3 m above the other portal; 1.5 m also caught ordinary cross-slope and left a 1.6 m ledge in the
+# south portal's lanes.
 covered = (gt > SOUTH) & (gt < NORTH)
 floor = np.where(covered & (abs(fn - fs) > 3.0), np.minimum(fn, fs), fs * (1 - f) + fn * f)
 lowered = inside & (floor < old - 0.05)

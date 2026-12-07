@@ -2,9 +2,12 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FIFTH_LENGTH, fifthPoint } from './fifth-street-ends';
+import { inConnectorLanes } from './connector-paint';
+import { deckAt, FIFTH_LENGTH, FIFTH_PARK, fifthPoint } from './fifth-street-ends';
 import { mountRows, stubPage } from './ground-bake.node';
 
+/** midtown-central's scene zero, NAVD88 metres. */
+const sceneZero = 323.8;
 const staged = existsSync(resolve(__dirname, '../../public/data/scene/square-board/midtown-central/context.json'));
 
 /**
@@ -28,8 +31,10 @@ describe.skipIf(!staged)('the street through both ends of the Fifth Street deck'
         return Math.max(ground, ray.intersectObjects(decks, false)[0]?.point.y ?? -Infinity);
       };
       const faults: string[] = [];
-      for (const t of [0, 7, -7, 11, -11]) for (const [end, way] of [[0, -1], [FIFTH_LENGTH, 1]]) {
-        const h = Array.from({ length: 71 }, (_, i) => top(...fifthPoint(end + way * (i - 10), t)));
+      // The street and walks for 60 m; the lawns for the 15 m they carry onto the land.
+      for (const [t, out] of [[0, 60], [7, 60], [-7, 60], [11, 60], [-11, 60], [18.5, 15], [-18.5, 15], [24, 15], [-24, 15]])
+      for (const [end, way] of [[0, -1], [FIFTH_LENGTH, 1]]) {
+        const h = Array.from({ length: out + 11 }, (_, i) => top(...fifthPoint(end + way * (i - 10), t)));
         for (let i = 1; i < h.length - 1; i++) {
           const dip = Math.min(Math.max(...h.slice(0, i + 1)), Math.max(...h.slice(i))) - h[i];
           const turn = Math.abs(h[i + 1] - 2 * h[i] + h[i - 1]);
@@ -38,6 +43,15 @@ describe.skipIf(!staged)('the street through both ends of the Fifth Street deck'
         }
       }
       expect(faults).toEqual([]);
+      // No lane is humped: under the deck every one keeps its clearance below the tread.
+      const humped: string[] = [];
+      for (let s = 0; s <= FIFTH_LENGTH; s += 1) for (let t = FIFTH_PARK.south; t <= FIFTH_PARK.north; t += 1) {
+        const [x, z] = fifthPoint(s, t);
+        if (!inConnectorLanes(x, z)) continue;
+        const clear = deckAt(s) - sceneZero - area.groundAt(x, z)!;
+        if (clear < 5.2) humped.push(`s${s} t${t.toFixed(0)} ${clear.toFixed(1)}`);
+      }
+      expect(humped).toEqual([]);
     } finally {
       for (const area of mounted.values()) area.dispose();
       restore();
