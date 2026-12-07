@@ -15,7 +15,7 @@ const surveyed = new Map(profiles.map(p => [endKey(p.start, p.end), p]));
 const landbridgeByRoad = new Map(landbridges.map(p => [endKey(p.start, p.end), p]));
 /** Fifth Street's park deck (Georgia Tech, 2007) as three decks on one tread: the roadway with its
  * walks, and a landscaped deck each side. fifth-street-park.ts paints and plants them. */
-function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<TransportRun, 'cls' | 'name' | 'sub' | 'pts'>): TransportRun[] {
+function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<TransportRun, 'cls' | 'name' | 'pts'> & { sub?: string | null }): TransportRun[] {
   const { walkOuter, north, south } = FIFTH_PARK;
   return [[walkOuter, north], [south, -walkOuter], [-walkOuter, walkOuter]].map(([from, to]) => {
     const mid = (from + to) / 2, first = parkEastEnd(to);
