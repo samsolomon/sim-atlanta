@@ -78,6 +78,22 @@ it('loads S1 and S11 without their parent, once the board under that parent is i
   }
 });
 
+it('loads a row the camera sees from past its reach, but not on the way to a destination', async () => {
+  const look = async (destination: boolean) => {
+    asked.length = 0;
+    const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+    mosaic.eastSeen = () => 'east-s6';
+    if (destination) mosaic.remember(0, -5300);
+    mosaic.approach(1000, -2100, 'low', new AbortController().signal, () => { }, () => { });
+    for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 0));
+  };
+  await look(false);
+  expect(asked.indexOf('midtown-south')).toBeGreaterThan(-1);
+  expect(asked.indexOf('midtown-south')).toBeLessThan(asked.indexOf('east-s6'));
+  await look(true);
+  expect(asked).not.toContain('east-s6');
+});
+
 it('covers the row itself, not the corners of its bounding rectangle', async () => {
   const mosaic = await visit(true, 2500, -2100);
   expect(mosaic.bounds.maxX).toBe(3500);

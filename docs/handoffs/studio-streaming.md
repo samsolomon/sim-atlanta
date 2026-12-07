@@ -264,3 +264,16 @@ Measured at a79c6069 (one run each): High geometry 263/300, heap peak 434/460. L
 **Fix before east becomes the default:** an east row stays white while the orbit target is on R16 or row 1 (accepted behind the flag by the coordinator, 2026-12-07). With the row's white file missing it doesn't wait, and builds beside R16. [The crossing](../log/east-walk/seam-crossing.jpg).
 
 Low walk, 3 runs each at the same build: heap peak 351/351/351 with `?east=1` and 347/347/347 without; heap after GC 323/324/323 and 345/345/345; geometry peak 172.3 and 181.8 (every run). The peak gate is 355 (coordinator, 2026-12-07), replacing "waiting on the coordinator" above.
+
+## 2026-12-07: the east strip follows the view (`samsolomon/east-view-residency`)
+
+Sam: "I have to get close for it to appear and the second I step away it disappears." Behind `?east=1`; web rebuild only, no data or bake.
+
+- **Cause.** A row loaded only with the orbit target within 300 m, was dropped once the target was 150 m into a neighbour, and zooming out from the cursor walked the target back west.
+- **`city/stream/east-view.ts`.** 160 rays measure each row's share of the screen. A row loads at 8% (orbit up to 5 km, and no smaller share than R16 or row 1). The mounted row keeps its place down to 3% unless another covers 1.5 times as much; the row under the target has the next claim. Past 5 km the view starts nothing and keeps a mounted row. A pending destination uses the old target rule. With no row up, the view starts none while R16 or row 1 is on screen or held by Show full board, so after Show full board a row loads only by the target going to it, as before.
+- **Zoom out** with the target on the strip pulls straight back (`holdOnZoomOut` in `map-gestures.ts`).
+- **Still one east row at a time**, so the neighbours of the mounted row are white even when on screen. D5 is unchanged: past 5 km and over budget an unwanted row still dissolves.
+- **Not the same cause, so still open:** the row stays white while the target is on R16 or row 1, and Show full board leaves R16 white on an east row (both are the heap rule, unchanged); S11 can mount beside an empty row 1 tile when the south white file 404s.
+
+- **Measured at `ba38bc54`** (one run): `pnpm test` passes; the full `test:perf` passed at `be7a8be4`, before the R16 guard. Low east walk geometry peak 173.1/190, heap after GC 324/340, heap peak 352/355. High east walk 266.1/300, 409/460, 434/460. High night full board with `?east=1` 484 draws/495. Low with S6 mounted: 124.8 MB geometry and 293 MB heap at 9 km; 146.5 and 293 seen from the board at 2.5 km (read at `be7a8be4`).
+- **Owed:** an A16 run of the east walk, and a phone pinch over the strip (the zoom hold is tested on the wheel and in a unit test, not on a touch screen).

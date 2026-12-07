@@ -247,6 +247,61 @@ describe('StreamCity east gate', () => {
     expect(new StreamCity(h).mayBuildEast('east-a', here, 0)).toBe(true);
   });
 
+  it('keeps the resident row the view still holds, though the target stands well into the next', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-a', .3], ['east-b', .4]]) });
+    const s = new StreamCity(h), inB = { x: 2500, z: -1300 };
+    expect(s.mayBuildEast('east-b', inB, 0)).toBe(false);
+    s.tick(100);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('calls off a swap the view gave up, though the next row is still asked for', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    let shares = new Map([['east-a', .2], ['east-b', .5]]);
+    h.eastSeen = () => ({ orbitM: 2000, shares });
+    const s = new StreamCity(h), inB = { x: 2500, z: -1500 };
+    expect(s.mayBuildEast('east-b', inB, 0)).toBe(false);
+    expect(s.permits('east-a')).toBe(true);
+    shares = new Map([['east-a', .4], ['east-b', .5]]);
+    expect(s.mayBuildEast('east-b', inB, 10)).toBe(false);
+    s.tick(20);
+    expect(s.permits('east-a')).toBe(false);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('builds no second row from the view while something needs the mounted one', () => {
+    const { h } = eastHost({ mountedIds: ['east-a'] });
+    h.needed = id => id === 'east-a';
+    h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-a', .15], ['east-b', .25]]) });
+    expect(new StreamCity(h).mayBuildEast('east-b', here, 0)).toBe(false);
+  });
+
+  it('starts no row from the view while R16 is on screen or held', () => {
+    const { h } = eastHost({ mountedIds: ['r16'] });
+    let shares = new Map([['east-a', .4]]);
+    h.eastSeen = () => ({ orbitM: 2000, shares });
+    const s = new StreamCity(h);
+    expect(s.seenEastRow(here)).toBe('east-a');
+    shares = new Map([['east-a', .4], ['r16', .05]]);
+    expect(s.seenEastRow(here)).toBeNull();
+    shares = new Map([['east-a', .4]]);
+    h.needed = id => id === 'r16';
+    expect(s.seenEastRow(here)).toBeNull();
+  });
+
+  it('swaps to the row the view has moved to, and leaves R16 under the target alone', () => {
+    const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
+    h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-b', .4]]) });
+    const s = new StreamCity(h);
+    expect(s.seenEastRow(here)).toBe('east-b');
+    expect(s.mayBuildEast('east-b', here, 0)).toBe(false);
+    s.tick(100);
+    expect(unmounts.map(u => u[0])).toEqual(['east-a']);
+    h.standsOn = id => id === 'r16';
+    expect(s.seenEastRow(here)).toBeNull();
+  });
+
   it('does not hold a row whose white is missing: the target could never leave the board for it', () => {
     const { h } = eastHost();
     h.standsOn = id => id === 'r16';

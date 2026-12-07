@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { OrbitControls as Controls, type OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { angleDelta, mapGestures } from './map-gestures';
 
 describe('twist angle', () => {
@@ -77,5 +78,29 @@ describe('direct wheel zoom', () => {
       stop();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('zooming out without walking the target', () => {
+  it.each([
+    { case: 'held, zooming out', hold: true, scale: 2, moves: false },
+    { case: 'held, zooming in', hold: true, scale: 0.5, moves: true },
+    { case: 'not held, zooming out', hold: false, scale: 2, moves: true },
+  ])('$case', ({ hold, scale, moves }) => {
+    const camera = new PerspectiveCamera(40, 1.6, 1, 20000);
+    camera.position.set(0, 500, 500);
+    const controls = new Controls(camera);
+    controls.screenSpacePanning = false;
+    controls.update();
+    const stop = mapGestures(controls, new EventTarget() as HTMLElement, () => {}, () => {}, { holdOnZoomOut: () => hold });
+    // What a wheel or pinch step at an off-centre cursor leaves for update() to apply.
+    Object.assign(controls, { _scale: scale, _performCursorZoom: true });
+    (controls as unknown as { _dollyDirection: Vector3 })._dollyDirection.set(0.3, -0.6, -0.7).normalize();
+    const before = camera.position.distanceTo(controls.target);
+    controls.update();
+    expect(controls.target.length() > 1).toBe(moves);
+    // A held step is a plain pull back; the cursor's own step lands at a slightly different range.
+    if (!moves) expect(camera.position.distanceTo(controls.target) / before).toBeCloseTo(scale, 5);
+    stop();
   });
 });
