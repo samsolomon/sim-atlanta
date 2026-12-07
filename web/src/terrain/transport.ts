@@ -1374,7 +1374,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               const bare = groundAt(x,z);
               // A held deck lets ground come up flush with its tread, and rides only on what would
               // otherwise stand through it.
-              if (bare !== null) y = run.held ? Math.max(y, bare - DECK_LIFT) : Math.max(bare, bare + weight * (y - bare));
+              if (bare !== null) y = run.held ? Math.max(y, bare - DECK_LIFT + 1e-4) : Math.max(bare, bare + weight * (y - bare));
             }
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
