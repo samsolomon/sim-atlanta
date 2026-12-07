@@ -42,6 +42,9 @@ const BIKES_ON_PEDESTRIAN = new Set(['Piedmont Park']);
 export const PARK_CAP = { low: 150, high: 300 };
 /** Metres of path per figure when the park is at its busiest. */
 const SPACING = { low: 40, high: 20 };
+/** The Eastside Trail is the city's busiest walk, busier than any park: on a November Saturday
+ * afternoon High shows one figure about every 10 m. */
+const TRAIL_SPACING = { low: 16, high: 8 };
 
 const STEP = 4;
 const MAX_ROUTE = 300;
@@ -236,7 +239,7 @@ export function* parkRouteSteps(city: TerrainCity, ground: GroundAt, low: boolea
     const bikes = r.cls === 'cycleway' || (r.cls === 'pedestrian' && !!park && BIKES_ON_PEDESTRIAN.has(park.name!));
     pieces.push({ pts: r.pts, bikes, trail });
   }
-  const spacing = low ? SPACING.low : SPACING.high;
+  const tier = low ? 'low' : 'high';
   const routes: ParkRoute[] = [];
   for (const { pts, bikes, trail } of chain(pieces)) {
     const along = [0];
@@ -248,7 +251,7 @@ export function* parkRouteSteps(city: TerrainCity, ground: GroundAt, low: boolea
     let run: number[] = [], whole = true, vertex = 1, previous: number | null = null;
     const flush = (loop: boolean) => {
       const n = run.length / 3;
-      if (n > 1 && (n - 1) * length / steps >= MIN_ROUTE) routes.push(route(run, loop, bikes, spacing));
+      if (n > 1 && (n - 1) * length / steps >= MIN_ROUTE) routes.push(route(run, loop, bikes, (trail ? TRAIL_SPACING : SPACING)[tier]));
       run = [];
     };
     for (let i = 0; i <= steps; i++) {

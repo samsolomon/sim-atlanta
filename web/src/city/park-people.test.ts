@@ -102,6 +102,15 @@ describe('the Eastside Trail', () => {
     expect(routes[0].people.some(p => p.kind === KIND.cyclist)).toBe(true);
   });
 
+  it('is far busier than a park path, on both tiers', () => {
+    const metresEach = (routes: ParkRoute[]) => routes.reduce((m, r) => m + r.along.at(-1)!, 0)
+      / routes.reduce((n, r) => n + r.people.length, 0);
+    for (const [low, trail, park] of [[false, 8, 20], [true, 16, 40]] as const) {
+      expect(metresEach(runSync(parkRouteSteps(row('east-s6'), () => -48, low)))).toBeCloseTo(trail, 0);
+      expect(metresEach(routesOf(crowded, low))).toBeCloseTo(park, -.5);
+    }
+  });
+
   it('crosses a street at grade', () => {
     const city = row('east-s6');
     city.roads = [...city.roads, road('residential', [[2400, -2300], [2550, -2300]])];

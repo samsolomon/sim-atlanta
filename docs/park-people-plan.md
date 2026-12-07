@@ -228,6 +228,9 @@ between the middles of these bands, so people arrive one at a time and not in a 
   than a sender who had picked rain. Hour, season and darkness still apply, and positions still match.
 - **How many at peak:** one figure per 20 m of path on High and per 40 m on Low, then the in-view cap (doubled from
   40 m and 80 m on 2026-12-07, after the step 1 stills).
+  The BeltLine Eastside Trail is denser: one per 8 m on High and 16 m on Low, about 10 m and 20 m shown on a
+  November Saturday afternoon (coordinator, 2026-12-07: it is the city's busiest walk). The cap is unchanged, so
+  wide views holding both thin the parks a little.
   The default City's part of Piedmont (11.2 km of routes) holds about 550 and 270 at peak, above the
   caps, so a view of the whole park on a weekend afternoon is at the limit.
 - **Reduced motion:** figures hold still at their clock positions.
