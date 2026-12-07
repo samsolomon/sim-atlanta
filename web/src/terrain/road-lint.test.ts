@@ -81,6 +81,12 @@ describe('road lint', () => {
     const lower = roadLint(scene, [board], { surfaceAt: (x, z) => z <= 10 ? surface(x, z) : surface(x, z) === null ? null : 6 }).boards.test;
     expect(lower.stepM).toBeGreaterThanOrEqual(10);
     expect(lower.openM).toBe(0);
+    // A drawn road at the foot of the surface's face (a ramp in a slot) has no fall on that side.
+    const road = new THREE.Group().add(mesh('Decks and embedded rails', [quad(0, 10, 0, 10, 5, ROAD)]));
+    const alone = roadLint(road, [board]).boards.test.openM;
+    const beside = roadLint(road, [board], { surfaceAt: x => x > 10 ? 5.8 : null }).boards.test.openM;
+    expect(alone - beside).toBeGreaterThanOrEqual(10);
+    expect(beside).toBeGreaterThanOrEqual(30);
     // A deck whose centre is off the surface counts for nothing, though its edge is over it.
     expect(roadLint(scene, [board], { surfaceAt: (x, z) => z >= 6 ? 7 : null }).boards.test.treadM2).toBe(0);
     // A bridge meeting the surface 20 cm up has a lip there, and none where it is flush.
