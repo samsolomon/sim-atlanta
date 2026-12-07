@@ -27,7 +27,9 @@ export function mapGestures(
   /** Turn the view by degrees, as City's rotate() does (positive turns the bearing down). */
   rotate: (degrees: number) => void,
   onZoom: () => void,
-  o: { legacy?: boolean; easeWheel?: boolean; motionPreference?: MediaQueryList } = {},
+  o: { legacy?: boolean; easeWheel?: boolean; motionPreference?: MediaQueryList;
+    /** Asked on each zoom out: true keeps the orbit target where it is instead of zooming from the cursor. */
+    holdOnZoomOut?: () => boolean } = {},
 ) {
   // Ctrl/⌘/Shift + left rotates (OrbitControls' own PAN modifier path). Middle rotates too: three
   // r180's middle-drag dolly reads the cursor's y from its x, which zoomToCursor would expose.
@@ -45,6 +47,16 @@ export function mapGestures(
   const inner = controls as unknown as { state: number; _rotateLeft?: (angle: number) => void };
   const rotateLeft = inner._rotateLeft?.bind(controls);
   if (rotateLeft) inner._rotateLeft = (angle: number) => { if (touches.size < 2) rotateLeft(angle); };
+
+  // Zooming out from a cursor walks the target away from it. Where that must not happen, drop the
+  // cursor part of this step, so it only pulls back. `_scale` > 1 is a zoom out waiting to be applied
+  // by update(), from the wheel or a pinch (OrbitControls' private API, three 0.180).
+  const dolly = controls as unknown as { _scale: number; _performCursorZoom: boolean };
+  const update = controls.update;
+  if (o.holdOnZoomOut) controls.update = function (this: OrbitControls, deltaTime?: number | null) {
+    if (dolly._scale > 1 && o.holdOnZoomOut!()) dolly._performCursorZoom = false;
+    return update.call(this, deltaTime);
+  };
 
   const events = new AbortController();
   const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
@@ -168,6 +180,7 @@ export function mapGestures(
   const stop = () => {
     events.abort();
     if (rotateLeft) inner._rotateLeft = rotateLeft;
+    controls.update = update;
   };
   /** Each frame (City's loop): feed the eased share of pending wheel zoom to OrbitControls. */
   const tick = (frameMs: number) => {
