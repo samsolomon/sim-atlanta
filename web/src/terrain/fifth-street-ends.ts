@@ -21,6 +21,17 @@ export const fifthPoint = (s: number, t: number): [number, number] =>
 /** Offsets from the Fifth Street centreline, north positive (metres): the 48 ft roadway, the 24 ft
  * walks and the landscaped decks' outer edges (2018 lidar; ASPIRE Winter 2008: 223 ft 3 in wide). */
 export const FIFTH_PARK = { roadHalf: 7.3, walkOuter: 14.6, north: 36.6, south: -31.4 } as const;
+/** The deck's tread across, as strips: offsets as FIFTH_PARK's, and the colour where the street or
+ * walk colour is not it (red brick curb bands; the board's park green). */
+export const FIFTH_STRIPS: { from: number; to: number; tread?: string }[] = [
+  { from: FIFTH_PARK.walkOuter, to: FIFTH_PARK.north, tread: '#adbe90' },
+  { from: FIFTH_PARK.south, to: -FIFTH_PARK.walkOuter, tread: '#adbe90' },
+  { from: FIFTH_PARK.roadHalf + 1.6, to: FIFTH_PARK.walkOuter },
+  { from: -FIFTH_PARK.walkOuter, to: -FIFTH_PARK.roadHalf - 1.6 },
+  { from: FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf + 1.6, tread: '#a24c35' },
+  { from: -FIFTH_PARK.roadHalf - 1.6, to: -FIFTH_PARK.roadHalf, tread: '#a24c35' },
+  { from: -FIFTH_PARK.roadHalf, to: FIFTH_PARK.roadHalf },
+];
 /** The station the deck starts at, at offset t. North of the walk Williams Street runs beside the
  * east abutment, on land: the north deck starts west of its sidewalk. */
 export const parkEastEnd = (t: number) => t > FIFTH_PARK.walkOuter ? 11 : 0;
@@ -78,8 +89,8 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
   for (const [index, navd] of (floors as Record<string, number[][]>)[m.sha256] ?? []) {
     const x = m.bounds.minX + (index % m.cols) * m.stepM, z = m.bounds.minZ + Math.floor(index / m.cols) * m.stepM;
     const s = fifthStation(x, z), t = -(x - east[0]) * along[1] + (z - east[1]) * along[0];
-    // Never past either end: that is land, which meets the deck.
-    if (s > parkEastEnd(t) && s < FIFTH_LENGTH) cells.setInt16(2 * index, Math.round((navd - m.offsetM) / m.scaleM), true);
+    // Never past either end: that is land, which meets the deck. A drawn lane is never land.
+    if (s > 0 && s < FIFTH_LENGTH && (s > parkEastEnd(t) || inConnectorLanes(x, z))) cells.setInt16(2 * index, Math.round((navd - m.offsetM) / m.scaleM), true);
   }
   for (const { at, out, reach } of ENDS) {
     const end = deckAt(at) + DECK_LIFT, grade = (deckAt(at) - deckAt(at - out * 10)) / 10;
@@ -113,6 +124,9 @@ export function fifthStreetGround(m: GroundManifest, bytes: ArrayBuffer): ArrayB
 const GRADE_M = 75, SLICE_M = 2.5, RELEASE_M = 15;
 /** Off the street, the grade holds this far out, then eases back over the same again. */
 const LAWN_M = 10, VERGE_M = 4;
+/** The street and walks' graded half-width, a ground cell wider than the walks so the Low tier's
+ * triangles take no slope from beside them. */
+const STREET_HALF_M = FIFTH_PARK.walkOuter + 8;
 
 /**
  * The ground's finish at both ends, cut to exact outlines: the 5 m grid and its 0.1 m height steps
@@ -139,7 +153,7 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
         return way * (s - at) > -0.6 ? below : Math.min(original ?? below, below);
       }
       const d = Math.max(0, Math.min(GRADE_M, way * (s - at)));
-      const street = Math.abs(t) - FIFTH_PARK.walkOuter;
+      const street = Math.abs(t) - STREET_HALF_M;
       const beside = Math.max(FIFTH_PARK.south - t, t - FIFTH_PARK.north);
       const side = street <= 0 ? 1 : Math.max(0, Math.min(1, 2 - d / LAWN_M, 1 - beside / VERGE_M));
       const share = side * Math.min(1, (GRADE_M - d) / RELEASE_M);
@@ -150,7 +164,7 @@ export function fifthGrades(sceneZero: number, ground: (x: number, z: number) =>
     for (let from = 0; from < GRADE_M; from += SLICE_M) {
       const wide = from < 2 * LAWN_M;
       out.push({ grade: true, floor, ring: quad(at + way * from, at + way * (from + SLICE_M),
-        wide ? FIFTH_PARK.south - VERGE_M : -FIFTH_PARK.walkOuter - VERGE_M, wide ? FIFTH_PARK.north + VERGE_M : FIFTH_PARK.walkOuter + VERGE_M) });
+        wide ? FIFTH_PARK.south - VERGE_M : -STREET_HALF_M - VERGE_M, wide ? FIFTH_PARK.north + VERGE_M : STREET_HALF_M + VERGE_M) });
     }
   }
   // Williams Street's land north-east of the north deck, up to the deck's own start.

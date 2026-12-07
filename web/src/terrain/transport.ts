@@ -1469,7 +1469,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           if (depth) {
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
-            if (bridge && use === 'road') {
+            if (bridge && use === 'road' && !run.held) {
               // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
               if (leftSide && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, run, a, d)) parapet(a, d, b, c, 0);
               if (rightSide && !sidewalkOpen(-1, lastS, s) && !eastTrailOpening(city, run, b, c)) parapet(b, c, a, d, 1);
@@ -1567,7 +1567,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
     } else {
       const walkway = ['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls);
-      const color = ribbon ? PAL.asphaltHwy : sidepath || eastTrail(city, run) ? pathConcrete : walkway ? PAL.sidewalk : PAL.asphalt;
+      const color = run.tread ?? (ribbon ? PAL.asphaltHwy : sidepath || eastTrail(city, run) ? pathConcrete : walkway ? PAL.sidewalk : PAL.asphalt);
       // At a deck toe the two shoulders and the center follow different
       // triangles of bare earth. Carry that crossfall into the pavement mesh.
       // A landing deck bands only its last seam, and only where the board under it bends

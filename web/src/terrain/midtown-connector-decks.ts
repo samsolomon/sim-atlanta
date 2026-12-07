@@ -3,7 +3,7 @@ import crossings from '../city/fixtures/midtown-connector/crossings.json';
 import approaches from '../city/fixtures/midtown-connector/approaches.json';
 import profiles from '../city/fixtures/midtown-connector/decks.json';
 import landbridges from '../city/fixtures/midtown-connector/landbridges.json';
-import { deckAt, FIFTH_PARK, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
+import { deckAt, FIFTH_STRIPS, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
 import type { TerrainCity, TransportRun } from './transport-data';
 import type { P2 } from '../vignette/geom';
 
@@ -13,20 +13,20 @@ const landingByEnds = new Map(landings.map(p => [endKey(p.start,p.end),p]));
 const surveyed = new Map(profiles.map(p => [endKey(p.start, p.end), p]));
 
 const landbridgeByRoad = new Map(landbridges.map(p => [endKey(p.start, p.end), p]));
-/** Fifth Street's park deck (Georgia Tech, 2007) as three decks on one tread: the roadway with its
- * walks, and a landscaped deck each side. fifth-street-park.ts paints and plants them. */
+/** Fifth Street's park deck (Georgia Tech, 2007) as strips of one tread: the roadway, a brick curb
+ * band and a walk each side, and a lawn deck each side. fifth-street-park.ts walls and plants it. */
 function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<TransportRun, 'cls' | 'name' | 'pts'> & { sub?: string | null }): TransportRun[] {
-  const { walkOuter, north, south } = FIFTH_PARK;
-  return [[walkOuter, north], [south, -walkOuter], [-walkOuter, walkOuter]].map(([from, to]) => {
+  return FIFTH_STRIPS.map(({ from, to, tread }) => {
     const mid = (from + to) / 2, first = parkEastEnd(to);
     const stations = [first, ...land.pts.map(([x, z]) => fifthStation(x, z)).filter(s => s > first + .5)];
     const pts = stations.map(s => fifthPoint(s, mid));
     const street = mid === 0;
     return { cls: street ? road.cls : 'footway', name: street ? road.name : null, sub: street ? road.sub ?? undefined : undefined,
-      kind: 'bridge', sourceAxis: street ? road.pts : pts, pts, deckNavd88M: stations.map(deckAt),
+      kind: 'bridge', sourceAxis: street ? road.pts : pts, pts, deckNavd88M: stations.map(deckAt), tread,
       // The weights mark a deck cars ride; `held` keeps it at its measured height to both ends,
       // never riding up on the ground filled to meet it (fifth-street-ends.ts).
-      deckWeight: stations.map(() => 1), held: true, crossSection: { width: to - from, lanes: 1, opposing: 0 } };
+      deckWeight: stations.map(() => 1), held: true,
+      crossSection: { width: to - from, lanes: street ? 3 : 1, opposing: street ? 1 : 0 } };
   });
 }
 

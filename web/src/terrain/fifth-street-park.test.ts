@@ -66,7 +66,7 @@ describe('Fifth Street park deck', () => {
         const from = parkEastEnd(t);
         if (s > from + 0.5 && s < FIFTH_LENGTH - 0.5) continue;
         const over = p.getY(i) - (deckAt(s) - sceneZero);
-        // The north fence stands on the outer wall, which is at the tread here.
+        // The fences stop short of the ends, so only the tread's own height is left here.
         if (over > DECK_LIFT + 0.25) high.push(`${s.toFixed(1)},${t.toFixed(1)},${over.toFixed(2)}`);
       }
     }

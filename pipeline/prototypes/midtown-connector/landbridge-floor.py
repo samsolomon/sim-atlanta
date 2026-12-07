@@ -85,7 +85,7 @@ fn, fs = np.interp(gs, bins, north), np.interp(gs, bins, south)
 # x 97; south of it the lanes run on to the Williams Street ramp), the lanes under the deck keep
 # the open portal's pavement: the wall stands at the deck's edge, not in the lanes.
 covered = (gt > SOUTH) & (gt < NORTH)
-floor = np.where(covered & (abs(fn - fs) > 1.5), np.minimum(fn, fs), fs * (1 - f) + fn * f)
+floor = np.where(covered & (abs(fn - fs) > 3.0), np.minimum(fn, fs), fs * (1 - f) + fn * f)
 lowered = inside & (floor < old - 0.05)
 q = np.round(np.where(lowered, floor, old), 2)
 indices = np.flatnonzero(lowered)

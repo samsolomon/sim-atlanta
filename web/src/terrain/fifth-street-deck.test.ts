@@ -52,7 +52,7 @@ describe.skipIf(!staged)('the Fifth Street park deck over the Connector', () => 
     const filled = new Int16Array(fifthStreetGround(manifest, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer));
     const after = (x: number, z: number) => filled[Math.round((z - manifest.bounds.minZ) / 5) * manifest.cols + Math.round((x - manifest.bounds.minX) / 5)] / 10;
     expect(ground(95, -2550)).toBeGreaterThan(288);
-    for (const [x, z] of [[95, -2550], [95, -2565], [35, -2555]]) expect(after(x, z), `${x},${z}`).toBeLessThan(286);
+    for (const [x, z] of [[95, -2550], [95, -2565], [45, -2555]]) expect(after(x, z), `${x},${z}`).toBeLessThan(286);
   });
 
   it('flags no other short tunnel-tagged Connector way except the covered Capitol Gateway cut', () => {

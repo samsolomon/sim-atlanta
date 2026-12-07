@@ -1,6 +1,5 @@
 import { DoubleSide, Group, Matrix4, Mesh, MeshLambertMaterial } from 'three';
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
-import { applySurfaces, surfaceDefaults, SurfacePainter, surfaces } from '../materials';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 type Planting = { x: number; z: number; y: number; heightM: number; spreadM: number };
@@ -35,10 +34,9 @@ const TAPER_M = 12;
 export const fifthStreetParkFits = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
   fifthOutline().every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
 
-// Colours: the photographs' light grey ribbed precast, red-brick curb bands and the board's park and garden greens (ground-map.ts).
-const PRECAST = '#cdc8bd', PRECAST_RIB = '#b6b1a6', CAP = '#d9d5cb', LAWN = '#adbe90', BED = '#94ad78',
-  BRICK = '#a24c35', IRON = '#26272a', TRELLIS = '#d1d7d9', VINE = '#4f7438', BENCH = '#7a6a58',
-  LINE_WHITE = '#e9e7df', LINE_YELLOW = '#d9b23a', ACORN = '#f1e4c2', LIT_LAWN = LAWN;
+// Colours: the photographs' light grey ribbed precast and the board's garden greens (ground-map.ts).
+const PRECAST = '#cdc8bd', PRECAST_RIB = '#b6b1a6', CAP = '#d9d5cb', BED = '#94ad78', UPLIT = '#adbe90',
+  IRON = '#26272a', TRELLIS = '#d1d7d9', VINE = '#4f7438', BENCH = '#7a6a58', ACORN = '#f1e4c2';
 const UNDERSIDE_M = 1.6; // deck top to the girders' underside (estimated)
 
 /**
@@ -48,7 +46,7 @@ const UNDERSIDE_M = 1.6; // deck top to the girders' underside (estimated)
 export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, sceneZero: number,
   ground: (x: number, z: number) => number | null) {
   if (!fifthStreetParkFits(bounds)) return null;
-  const body = new Builder(), lights = new Builder(), painter = new SurfacePainter(body);
+  const body = new Builder(), lights = new Builder();
   const top = (s: number) => deckAt(s) - sceneZero;
   const P = (s: number, t: number, lift: number) => { const [x, z] = parkPoint(s, t); return [x, top(s) + lift, z]; };
   const step = 3;
@@ -58,8 +56,8 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     out.push(to);
     return out;
   };
-  /** Lawn, walk and paint lie this far over the deck's own tread. */
-  const flat = DECK_LIFT + 0.015;
+  /** The deck's own tread (midtown-connector-decks.ts), which walls and furniture stand on. */
+  const flat = DECK_LIFT;
   // A horizontal band between offsets t0 < t1 (from each offset's east end to the west end).
   function band(t0: number, t1: number, lift: number, color: string, west = LENGTH) {
     const from = Math.max(parkEastEnd(t0), parkEastEnd(t1));
@@ -73,9 +71,7 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
   }
   // A ribbed precast face: horizontal ribs every 0.45 m (two greys).
   function ribbed(t: number, y0: number, y1: number, from?: number, to?: number) {
-    painter.paint(surfaces.concrete({ colour: 'light' }), () => {
-      for (let y = y0, i = 0; y < y1 - 1e-6; y += 0.45, i++) face(t, y, Math.min(y1, y + 0.45), i % 2 ? PRECAST_RIB : PRECAST, from, to);
-    });
+    for (let y = y0, i = 0; y < y1 - 1e-6; y += 0.45, i++) face(t, y, Math.min(y1, y + 0.45), i % 2 ? PRECAST_RIB : PRECAST, from, to);
   }
 
   // Each landscaped deck: outer offset, and the tiers stepping up toward it (heights above the
@@ -94,18 +90,9 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     // The boundary between lawn and tiers at station s (the curved wall on the north deck).
     const tierStart = (s: number) => w + (o - w) * side.lawnTo + side.curve * Math.sin(Math.PI * s / LENGTH);
     const ss = along(from, LENGTH);
-    // Walk, then lawn from the seat wall to the tiers.
-    painter.paint(surfaces.concrete({ colour: 'light' }), () => {
-      const walk = along(0, LENGTH);
-      for (let i = 1; i < walk.length; i++) body.quad(P(walk[i - 1], t(FIFTH_PARK.roadHalf), flat), P(walk[i], t(FIFTH_PARK.roadHalf), flat), P(walk[i], t(w), flat), P(walk[i - 1], t(w), flat), PRECAST);
-    });
-    for (let i = 1; i < ss.length; i++) {
-      const a = ss[i - 1], b = ss[i];
-      body.quad(P(a, t(w), flat), P(b, t(w), flat), P(b, t(tierStart(b)), flat), P(a, t(tierStart(a)), flat), LAWN);
-    }
     // Low seat wall between sidewalk and lawn, with two openings.
     const openings = [0.3, 0.68].map(f => f * LENGTH);
-    painter.paint(surfaces.concrete({ colour: 'light' }), () => {
+    {
       for (let i = 1; i < ss.length; i++) {
         const a = ss[i - 1], b = ss[i];
         if (openings.some(c => Math.abs((a + b) / 2 - c) < 2)) continue;
@@ -113,7 +100,7 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
         body.quad(P(a, t(w), flat), P(b, t(w), flat), P(b, t(w), yb), P(a, t(w), ya), PRECAST);
         body.quad(P(a, t(w), ya), P(b, t(w), yb), P(b, t(w + 0.35), yb), P(a, t(w + 0.35), ya), CAP);
       }
-    });
+    }
     // Tiers: a planting bed on top and a riser facing the lawn.
     const height = (s: number, h: number) => flat + 0.02 + h * rise(s);
     side.tiers.forEach(([f, h], k) => {
@@ -124,30 +111,27 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
         const a = ss[i - 1], b = ss[i];
         body.quad(P(a, t(lo(a)), height(a, h)), P(b, t(lo(b)), height(b, h)), P(b, t(hi(b)), height(b, h)), P(a, t(hi(a)), height(a, h)),
           k + 1 === side.tiers.length ? CAP : BED);
-        painter.paint(surfaces.concrete({ colour: 'light' }), () =>
-          body.quad(P(a, t(lo(a)), height(a, below)), P(b, t(lo(b)), height(b, below)), P(b, t(lo(b)), height(b, h)), P(a, t(lo(a)), height(a, h)), k % 2 ? PRECAST_RIB : PRECAST));
+        body.quad(P(a, t(lo(a)), height(a, below)), P(b, t(lo(b)), height(b, below)), P(b, t(lo(b)), height(b, h)), P(a, t(lo(a)), height(a, h)), k % 2 ? PRECAST_RIB : PRECAST);
       }
     });
     // The outer wall: ribbed precast from the girders to the cap, hiding the freeway.
     ribbed(t(o), -UNDERSIDE_M, flat);
     const top9 = side.tiers.at(-1)![1];
-    painter.paint(surfaces.concrete({ colour: 'light' }), () => {
-      for (let i = 1; i < ss.length; i++) {
-        const a = ss[i - 1], b = ss[i];
-        body.quad(P(a, t(o), flat), P(b, t(o), flat), P(b, t(o), height(b, top9)), P(a, t(o), height(a, top9)), PRECAST);
-      }
-    });
-    // A black iron fence on the north cap (photographed); the south cap has none visible.
-    if (side.sign > 0) {
-      for (let s = from + 1; s < LENGTH - 0.5; s += 2.4) {
-        const [x, y, z] = P(s, t(o - 0.3), height(s, top9));
-        body.box(0.05, 1.1, 0.05, x, y + 0.55, z, IRON);
-      }
-      const rails = along(from + 1, LENGTH - 1);
-      for (const lift of [0.65, 1.05]) for (let i = 1; i < rails.length; i++) {
-        const a = P(rails[i - 1], t(o - 0.3), height(rails[i - 1], top9) + lift), b = P(rails[i], t(o - 0.3), height(rails[i], top9) + lift);
-        body.quad(a, b, [b[0], b[1] + 0.05, b[2]], [a[0], a[1] + 0.05, a[2]], IRON);
-      }
+    for (let i = 1; i < ss.length; i++) {
+      const a = ss[i - 1], b = ss[i];
+      body.quad(P(a, t(o), flat), P(b, t(o), flat), P(b, t(o), height(b, top9)), P(a, t(o), height(a, top9)), PRECAST);
+    }
+    // A black iron fence on each cap: photographed on the north; estimated on the south, where it
+    // guards the edge as the wall dies down.
+    for (let k = 0; k <= Math.floor((LENGTH - from - 2) / 2.4); k++) {
+      const at = from + 1 + 2.4 * k;
+      const [x, y, z] = P(at, t(o - 0.3), height(at, top9));
+      body.box(0.05, 1.1, 0.05, x, y + 0.55, z, IRON);
+    }
+    const rails = along(from + 1, LENGTH - 1);
+    for (const lift of [0.65, 1.05]) for (let i = 1; i < rails.length; i++) {
+      const a = P(rails[i - 1], t(o - 0.3), height(rails[i - 1], top9) + lift), b = P(rails[i], t(o - 0.3), height(rails[i], top9) + lift);
+      body.quad(a, b, [b[0], b[1] + 0.05, b[2]], [a[0], a[1] + 0.05, a[2]], IRON);
     }
     // Underside, from the sidewalk's own slab out to the outer wall.
     band(Math.min(t(w), t(o)), Math.max(t(w), t(o)), -UNDERSIDE_M, '#77746d');
@@ -163,19 +147,6 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
       plantings.push({ x, z, y: top(s) + height(s, bed), heightM: row.h, spreadM: row.r });
     }
   }
-
-  // Brick paver bands at both curbs, then the roadway's paint (the inventory lanes are not
-  // published: an 11 ft turn lane and two bike lanes inside the curbs, estimated).
-  const strip = (t0: number, t1: number, lift: number, color: string) => {
-    const ss = along(0, LENGTH);
-    for (let i = 1; i < ss.length; i++) body.quad(P(ss[i - 1], t0, lift), P(ss[i], t0, lift), P(ss[i], t1, lift), P(ss[i - 1], t1, lift), color);
-  };
-  painter.paint(surfaces.brick({ colour: 'commonRed' }), () => {
-    strip(FIFTH_PARK.roadHalf, FIFTH_PARK.roadHalf + 1.6, DECK_LIFT + 0.03, BRICK);
-    strip(-FIFTH_PARK.roadHalf - 1.6, -FIFTH_PARK.roadHalf, DECK_LIFT + 0.03, BRICK);
-  });
-  for (const t of [1.68, -1.68]) strip(t - 0.08, t + 0.08, flat, LINE_YELLOW);
-  for (const t of [5.6, -5.6]) strip(t - 0.08, t + 0.08, flat, LINE_WHITE);
 
   // The trellis along the south sidewalk: one row of square pale-grey posts, wide flat beams
   // reaching over the walk and its benches, and the vines grown over them.
@@ -232,21 +203,12 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
   for (const p of plantings) {
     const r = 0.36;
     const ring = Array.from({ length: 6 }, (_, i) => [p.x + r * Math.cos(i * Math.PI / 3), p.y + 0.03, p.z + r * Math.sin(i * Math.PI / 3)]);
-    for (let i = 1; i < 5; i++) lights.tri(ring[0], ring[i + 1], ring[i], LIT_LAWN);
+    for (let i = 1; i < 5; i++) lights.tri(ring[0], ring[i + 1], ring[i], UPLIT);
   }
 
   const group = new Group();
   group.name = 'Fifth Street park deck';
   const shell = new Mesh(body.geometry(), new StaticLandmarkMaterial());
-  // The profiled roadway and walkways bias their depth toward the camera. Match
-  // that bias so their asphalt cannot obscure the surveyed-height curb bands.
-  shell.material.polygonOffset = true;
-  shell.material.polygonOffsetFactor = -1;
-  shell.material.polygonOffsetUnits = -2;
-  if (painter.painted && surfaceDefaults.enabled) {
-    shell.geometry.setAttribute('aSurface', painter.attribute());
-    applySurfaces(shell.material);
-  }
   shell.castShadow = shell.receiveShadow = true;
   const lamps = new Mesh(lights.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#ffcf8a', emissiveIntensity: 0 }));
   lamps.receiveShadow = true;
