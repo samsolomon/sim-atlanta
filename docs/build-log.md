@@ -5538,6 +5538,18 @@ upper panes instead of one in five. Still 484 draws on the High night board with
 [Before and after, the roof](log/pcm-night-roof/roof-day.jpg) · [the south front at
 night](log/pcm-night-roof/south-night.jpg).
 
+## 2026-12-07 — Three milliseconds of work, a hundred of cost
+
+A pass that saved 10 draw calls by joining a few signs had made City about 100 ms slower to load on a
+throttled CPU. Timing each join found almost nothing: about 3 ms in all, the underpass one 0.1 ms.
+The time turned up elsewhere, in three.js geometry functions that the rest of the load calls
+thousands of times, which ran slower once the merge helpers had been through them. Our guess is V8
+giving up on specialised code; we did not prove it. Rewriting the join as plain loops over the float
+arrays gave back 103 ms in 20 of 20 rounds, with the same draws. One more surprise: adding timers to
+find the slow part made most of the slowness disappear.
+
+![The merged lettering before and after, day and night](log/draw-merge-raw/signs-main-vs-fix.jpg)
+
 ## 2026-12-07 — Looking is wanting
 
 Sam on the east strip: "I have to get close for it to appear and the second I step away it disappears." Straight zoom-out kept Old Fourth Ward mounted at every distance I tried, so the first five reproductions failed. The faults were off-axis. A row loaded only once the orbit target came within 300 m, however much of the screen it filled. It was swapped out as soon as the target stood 150 m into a neighbour. And zoom-to-cursor, which feels right everywhere else, walked the target 600 m west between 500 m and 2500 m of zoom.
