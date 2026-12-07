@@ -62,6 +62,21 @@ describe('park routes', () => {
     expect(kinds('cycleway').has(KIND.cyclist)).toBe(true);
   });
 
+  it('puts no bikes on the pedestrian ways of a park without that estimate', () => {
+    const city = board(crowded.map(r => ({ ...r, cls: 'pedestrian' })));
+    city.ground![0].name = 'Centennial Olympic Park';
+    const people = runSync(parkRouteSteps(city, () => 3, false)).flatMap(r => r.people);
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.some(p => p.kind === KIND.cyclist)).toBe(false);
+  });
+
+  it('stops at a street drawn from the terrain transport', () => {
+    const city = board([road('footway', [[100, 100], [300, 100]])]);
+    city.terrainTransport = { version: 1, rail: [], roads: [{ kind: 'ground', cls: 'residential', pts: [[200, 50], [200, 150]] }] } as unknown as TerrainCity['terrainTransport'];
+    const routes = runSync(parkRouteSteps(city, () => 3, false));
+    expect(routes).toHaveLength(2);
+  });
+
   it('walks round a loop without turning back', () => {
     const [loop] = routesOf([road('footway', [[100, 100], [140, 100], [140, 140], [100, 140], [100, 100]])]);
     expect(loop.loop).toBe(true);

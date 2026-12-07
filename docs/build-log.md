@@ -5508,6 +5508,26 @@ measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 
 
 The first walk down the east strip peaked at 408 MB of live heap on Low, against a 340 gate, though it ended at 324. A peak sampled each second showed why: streaming sent R16 back to white as the camera crossed x 1800, and the loader, which asks for a board from 100 m outside it, built it again at once. The first east row was also being built while R16 was still under the camera. With both fixed the peak is 351 on Low and 434 on High. The surprise was that the last 11 MB over on Low isn't the east at all: the same walk without it peaks at 347.
 
+### 2026-12-07 · Fifteen more parks with people
+
+Centennial Olympic Park and 14 other parks downtown and in Midtown now have the walkers Piedmont got, at the
+same density, from the same single mesh: no new draw at the downtown opener or the full board. The surprise
+is the phone: from the Centennial opener a person is under 1.5 px on a phone canvas, so nobody is drawn until
+you move closer.
+
+![Centennial Olympic Park with and without people](log/ui/park-people/step2-before-after.jpg)
+
+## 2026-12-07 — The sign that cost nothing
+
+Ponce City Market got its rooftop sign: PONCE CITY MARKET, 37.5 m of letters on a steel lattice,
+red-orange by day and amber at night. A building's lit panes share one glow colour, so the sign is a
+second lit mesh; the landmark batch folds it into the same draw as one more glow range, and the High
+night full board stayed at 484 draws. The surprise was the aerial imagery. It leans: a roof appears
+about 10 m east and 6 m north of where it stands, enough to put the sign on the wrong part of the
+building. Correcting by height made the courtyard lawn land on its mapped building, and the sign
+measured 37.1 m against the published 123 ft. [Before and after, at
+night](log/old-fourth-ward-pcm/south-night.jpg).
+
 ## 2026-12-07 — Looking is wanting
 
 Sam on the east strip: "I have to get close for it to appear and the second I step away it disappears." Straight zoom-out kept Old Fourth Ward mounted at every distance I tried, so the first five reproductions failed. The faults were off-axis. A row loaded only once the orbit target came within 300 m, however much of the screen it filled. It was swapped out as soon as the target stood 150 m into a neighbour. And zoom-to-cursor, which feels right everywhere else, walked the target 600 m west between 500 m and 2500 m of zoom.

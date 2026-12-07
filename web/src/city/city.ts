@@ -1463,17 +1463,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let nightFrames = 0;
   /** A board's park paths, built a share of each frame after it mounts (park-people.ts). */
   const parkAreas = new Map<string, unknown>();
-  function addParkRoutes(area: NonNullable<typeof east>, id: string) {
+  function addParkRoutes(id: string, owner: unknown, city: TerrainCity, groundAt: (x: number, z: number) => number | null) {
     if (!parkPeople || !PARK_BOARDS.includes(id)) return;
-    parkAreas.set(id, area);
-    const steps = parkRouteSteps(area.connectorBoard.city, area.groundAt, low);
+    parkAreas.set(id, owner);
+    const steps = parkRouteSteps(city, groundAt, low);
     const budget = sliceBudget();
     // A board unmounted while its paths were building adds none.
-    const done = (routes: ParkRoute[]) => { if (parkAreas.get(id) === area) parkPeople.setBoard(id, routes); };
+    const done = (routes: ParkRoute[]) => { if (parkAreas.get(id) === owner) parkPeople.setBoard(id, routes); };
     if (!budget) done(runSync(steps));
     else void runBudgeted(steps, { budgetMs: budget, stats: sliceStats }).then(done)
       .catch(error => console.warn('City: park paths failed', error));
   }
+  // Downtown is not mounted through addArea: its parks follow the same ground as its walkers.
+  if (terrain && grid) addParkRoutes('downtown', terrain, vd, onSlab(grid.manifest, terrain.groundAt));
   function addArea(area: NonNullable<typeof east>, id: string) {
     // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
     // switch, settles as its far form: the area's first update decides).
@@ -1489,7 +1491,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       clipScenery(area.scenery, planes);
     }
     scene.add(area.group);
-    addParkRoutes(area, id);
+    addParkRoutes(id, area, area.connectorBoard.city, area.groundAt);
     if (!keepEmpty) hideEmptyMeshes(area.group);
     scenery.push(area.group);
     // The area is in place: its board and scenery never move again (city/freeze.ts). Its transport
