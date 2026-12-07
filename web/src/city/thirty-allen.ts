@@ -47,13 +47,23 @@ export function createThirtyAllen(buildings: VBuilding[], grid: GroundGrid) {
         const left = i * width, right = left + width;
         panel(left, left + 0.65, bottom, top - 1.8, 0.16, frame);
         panel(left + width/2, left + width/2 + 0.14, bottom, top - 1.8, 0.06, frame);
-        for (let y = 309.5, floor = 0; y < top - 3; y += 3.65, floor++) {
-          // The dusk reference shows more occupied upper offices and a bright west lantern.
-          const lantern = top === 369.6 && y > 360;
-          const occupancy = y >= 333 ? 0.39 : 0.13;
-          if (lantern || litHash(seed, index*32 + edge, floor, i) < occupancy)
-            panel(left + 0.8, left + width/2 - 0.15, y + 0.4, Math.min(y + 2.6, top - 1.8), 0.06, glass, true);
-        }
+        // Both halves of a bay light on their own, at about the share of the generic downtown
+        // walls (0.34), with a few more upstairs as in the dusk reference. The lobby follows
+        // the grade and is mostly lit. All illustrative.
+        [left + 0.8, left + width/2 + 0.29].forEach((from, half) => {
+          const to = half ? right - 0.36 : left + width/2 - 0.15;
+          const [x, , z] = point((from + to) / 2, 0, 0);
+          const street = grid.sample(x + 308, z - 1155) ?? shell.base;
+          if (litHash(seed, index*32 + edge, 40 + half, i) < 0.8)
+            panel(from, to, street + 0.4, street + 3.8, 0.07, glass, true);
+          for (let y = 309.5, floor = 0; y < top - 3; y += 3.65, floor++) {
+            if (y + 0.4 < street + 3.8) continue;
+            const lantern = top === 369.6 && y > 360;
+            const occupancy = y >= 333 ? 0.39 : 0.3;
+            if (lantern || litHash(seed, index*32 + edge, floor, i + half*512) < occupancy)
+              panel(from, to, y + 0.4, Math.min(y + 2.6, top - 1.8), 0.06, glass, true);
+          }
+        });
         // Three straight segments approximate the shallow arch of the upper spandrel.
         if (top === 357.3) {
           const y = top - 10;

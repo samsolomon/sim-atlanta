@@ -2,7 +2,7 @@ import type { GroundGrid } from '../terrain/grid';
 import type { P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { landmarkShell } from './landmark-shell';
-import { litFacade, litHash, seedOf } from './skin-kit';
+import { litFacade, seedOf } from './skin-kit';
 
 export const wdGrantBuildingId = 'a9313126-a6d9-4c97-b401-93833c887542';
 export const wdGrantRoof = 361.4; // NAVD88, from the 3DEP roof returns
@@ -14,7 +14,10 @@ const seed = seedOf(wdGrantBuildingId);
 const stone = '#d5c8ad';
 const trim = '#e2d6bf';
 const glass = ['#737b80', '#777d80', '#7e858a'];
-const occupancy = 0.08; // Illustrative, with no verified night observation.
+// Illustrative, with no verified night observation: about the share of the generic downtown walls,
+// so the block does not go darker for being modelled (coordinator, 2026-12-06).
+const occupancy = 0.34;
+const groundOccupancy = 0.75;
 
 /** 44 Broad Street. Photo and lidar evidence is in docs/log/ui/wd-grant-building/. */
 export function createWdGrantBuilding(buildings: VBuilding[], grid: GroundGrid, quality: 'low' | 'high' = 'high') {
@@ -63,10 +66,12 @@ export function createWdGrantBuilding(buildings: VBuilding[], grid: GroundGrid, 
     const spring = 326.7;
     const archHeight = 1.55;
     const entry = '#747b7e';
-    const drawEntry = litHash(seed, face, 20, 0) < occupancy ? shell.lights : shell.body;
+    const drawEntry = shell.lights; // The lobby stays lit.
     for (const [lo, hi] of [[0, middle - 2.25], [middle + 2.25, length]]) {
-      litFacade(shell, seed, face + (lo === 0 ? 20 : 40), along(lo), along(hi),
-        entryFoot - 0.2, baseTop - 0.45, 2, 3.85, 0.68, 0.86, glass, occupancy);
+      const bay = face + (lo === 0 ? 20 : 40), foot = entryFoot - 0.2, head = baseTop - 0.45;
+      const floor = (foot + head) / 2;
+      litFacade(shell, seed, bay, along(lo), along(hi), foot, floor, 1, 3.85, 0.68, 0.86, glass, groundOccupancy);
+      litFacade(shell, seed, bay + 7, along(lo), along(hi), floor, head, 1, 3.85, 0.68, 0.86, glass, occupancy);
     }
     drawEntry.quad(at(middle - entryHalf, entryFoot, 0.08), at(middle - entryHalf, spring, 0.08),
       at(middle + entryHalf, spring, 0.08), at(middle + entryHalf, entryFoot, 0.08), entry);

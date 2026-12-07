@@ -11,6 +11,7 @@ before/after stills: `docs/log/ui/top-five-port/`.
 unchanged, about +0.4 MB geometry. `FACADE_GLOW_RUNS` is 24 (was 16) so downtown cell 0,-1 keeps its one
 lit-wall draw; a fixed 18-range test guards it.
 
-**Gaps, left as on the branches.** Night is quieter than the photos (no American Hotel canopy downlights; a
-small 30 Allen lantern). 30 Allen's daylight source page errored on re-check. No reliable Grant night photo.
+**Night.** W.D. Grant and 30 Allen light about the generic downtown share, with lit lobbies (coordinator).
+
+**Gaps.** No American Hotel canopy downlights; a small 30 Allen lantern. 30 Allen's daylight source page errored on re-check. No reliable Grant night photo.
 Not checked on a real A16.

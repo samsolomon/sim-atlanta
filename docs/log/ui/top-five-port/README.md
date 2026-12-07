@@ -8,7 +8,7 @@ folder are City renders. Camera links use the Nov 20 2026 pinned clock.
 | --- | --- | --- | --- |
 | American Hotel | `american-hotel` | [day](https://americanhotelatlanta.com/wp-content/uploads/2024/07/ATLSS_exterior_05.jpg): pale masonry base, tan upper wings, clock turret; [night](https://americanhotelatlanta.com/wp-content/uploads/2024/07/ATLSS_exterior_06.jpg): warm amber guest rooms, white canopy downlights, dark facade. Lidar roof levels in `docs/log/ui/american-hotel` | pier widths, canopy curve, clock face, canopy supports |
 | 30 Allen Plaza | `30-allen-plaza-skin` | day: the developer's page (getgreenstone.com/portfolio/30-allen-plaza) returned a WordPress error today, so the daylight photo could not be re-checked; [dusk](https://www.investatlanta.com/assets/2017_tad_completion_assessment_bzwY9Y6.pdf#page=101): stepped glass block, bright west lantern, many lit upper floors | bay widths (7.3 m), arch rise, fascia depth, individual lit windows |
-| W. D. Grant | `wd-grant-building` | [day](https://commons.wikimedia.org/wiki/File:The_Grant_Building,_Atlanta,_GA_(33597842048).jpg): pale limestone, wide sash, belt course, cornice. No reliable night exterior photo exists (building is gutted; see the branch README), so the 8% lit-pane share is illustrative | cornice projection (0.51 m), bay spacing, entry widths, plant outlines |
+| W. D. Grant | `wd-grant-building` | [day](https://commons.wikimedia.org/wiki/File:The_Grant_Building,_Atlanta,_GA_(33597842048).jpg): pale limestone, wide sash, belt course, cornice. No reliable night exterior photo exists, and a [January 2026 sale notice](https://hilcoglobal.com/news/historic-grant-building-in-downtown-atlanta-available-via-bankruptcy-sale-with-hilco-global/) describes a partly gutted interior; the branch lit 8% of panes, this port matches the generic downtown share (34% upstairs, 75% at ground, lobby lit), which is illustrative | cornice projection (0.51 m), bay spacing, entry widths, plant outlines |
 | Ellis Hotel | `ellis-six-bay-wip` | [dusk](https://www.ssoe.com/wp-content/uploads/ssoe-sw_ellis-hotel_1300x615.png): brick shaft, six paired-sash bays, cast-stone base, amber uplights on the piers, balcony; day: [Commons panorama](https://commons.wikimedia.org/wiki/File:Vertical_panorama_of_the_Ellis_Hotel_in_Downtown_Atlanta_taken_from_across_Peachtree_Street.jpg) (cited, page not re-rendered) | balcony projection, cornice profile, sash sizes. The lower cornice ledge now projects about 0.3 m (scale 1.03 instead of 1.065) so it touches the wall: the branch's value failed today's detached-part check |
 | 260/270 Peachtree roof bays | `260-peachtree-roof-bays` | [Esri aerial](https://www.arcgis.com/home/webmap/viewer.html?center=-84.38869,33.76177&level=20&basemap=satellite) (cited) | twelve bays, stall width 2.75 m, depth 5.2 m; occupancy is illustrative |
 
@@ -31,6 +31,7 @@ Before is main at `37610fde3`, after is this port, from matched cameras (11:30 a
 | 30 Allen Plaza | `308,-1155,45,48,330` and `308,-1155,90,55,230` |
 | Roof bays | `270,-860,0,45,220` |
 
-At night the new skins are darker than the generic blocks they replace, as they were on their branches. They are also
-quieter than the photos: the American Hotel's canopy downlights are not modelled, and 30 Allen's lantern is only the top two
-rows of its narrow west tower, lit on every wall of that tower.
+At night, W. D. Grant and 30 Allen were brought up to about the lit share of the generic walls they replace, with lit
+lobbies (coordinator, 2026-12-06). All lit windows are illustrative. The other three are as on their branches: the
+American Hotel's canopy downlights are not modelled. 30 Allen's lantern is only the top two rows of its narrow west
+tower, lit on every wall of that tower.
