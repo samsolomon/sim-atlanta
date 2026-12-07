@@ -5421,6 +5421,21 @@ crown went back.
 
 ![The cascade from the water, High at 2 PM](log/old-fourth-ward-park/cascade-high-day.jpg)
 
+### 2026-12-06 · The Eastside Trail's bridges had been sagging
+
+The trail's bridges in Old Fourth Ward drew as 4 m ribbons that dipped and humped over their streets.
+The deck ends took their height from the ground at OpenStreetMap's bridge ends, which in the bare-earth
+model is 3 to 4 m down the embankment; it reaches the old rail grade 7 to 14 m further on. The USGS 1 m DEM gives the grade itself, about
+6 m over Ponce de Leon and North Avenue and 7 m over Ralph McGill. Running each deck on to meet it,
+at 5.5 m wide with abutments and girders under it, made them read as the railway bridges they are. A
+second surprise: the plan called the third one Freedom Parkway, and the data says it crosses Ralph
+McGill. Lamps cost no draw call. The posts join the road mesh, and their light is a pool painted into
+the rows' night maps.
+
+![North Avenue bridges, before and after](log/old-fourth-ward-trail/north-day.jpg)
+
+![Trail lamps at night, before and after](log/old-fourth-ward-trail/mid-night.jpg)
+
 ### 2026-12-06 · Follow stays on the lead car through tunnels
 
 Sam: following a train into a tunnel, the camera slid back to the last car above ground, then jumped.
@@ -5474,6 +5489,20 @@ Ellis that floated 0.34 m off the wall and had been floating on its branch too.
 ## 2026-12-06 — Seven draws that were walls
 
 With `?east=1` the High night full board drew 490 against a 495 ceiling. Only 2 of the 9 extra were the east white. The other 7 were the walls each board stands along x 1800 while its east row is still white, each its own mesh so it could be hidden. They now sit at the end of the board's skirt and are hidden by draw range: 484. The surprise was the trade: close views draw 1-3 more, because one mesh holding both ends of a 2.8 km board can't be culled one end at a time. [Before and after](log/east-wall-draws/before-after.jpg).
+
+### 2026-12-07 · People in Piedmont Park, for no extra draw downtown
+
+Piedmont now has walkers, joggers, dog walkers and cyclists on its mapped paths: 81 routes, 11.16 km, and
+at the busiest hour some 560 people on High or 280 on Low. They are `illustrative` and the pattern is invented.
+They share one instanced mesh with downtown's distant walkers. A single 176-triangle figure holds every
+part, and the vertex shader hides what a kind doesn't wear, so there is no new shader program and downtown
+draws one call fewer. Piedmont's own views cost one more.
+
+The surprise is how small a person is. The first crowd read nearly empty, so it was doubled; drawing them
+1.4 times life size looked like a scale error up close. On a Galaxy A16 the doubled crowd cost nothing
+measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 s frame figure.
+
+![Piedmont Park before and after](log/ui/park-people/step1-before-after.jpg)
 
 ## 2026-12-07 — A board that came back a second after it left
 

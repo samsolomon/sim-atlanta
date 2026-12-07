@@ -43,7 +43,7 @@ King Memorial is the first train destination beyond the downtown board. Fill adj
 A mod that adds BeltLine rail beside the Eastside Trail. Off by default, shown as proposed, not running (the
 public plan, MARTA's Streetcar East Extension, is about 30% designed and paused). Before it, the
 Old Fourth Ward work keeps a 10 m strip west of the trail clear from the Ponce de Leon bridge to
-Freedom Parkway and reserves about 3 MB of Low geometry and 4 draw calls
+Ralph McGill Boulevard and reserves about 3 MB of Low geometry and 4 draw calls
 ([old-fourth-ward.md](landmarks/old-fourth-ward.md)). The side of the trail the track takes is an
 inference there, not a published fact, and the track, stops and vehicles would carry the
 `illustrative` tier.
