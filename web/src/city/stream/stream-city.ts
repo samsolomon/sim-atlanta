@@ -134,7 +134,11 @@ export class StreamCity {
     // A recheck from a queued build (record false) never revives a request the camera has dropped.
     if (record) { this.incoming = { id, at: now }; this.incomingUnseen = true; }
     // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.
-    return this.evictions(id).length === 0;
+    // While the target stands on R16 or row 1, the row waits: it can't go from under the camera, and the
+    // two together are what the one-row rule is for. The camera moving off it asks again.
+    const east = this.host.eastRows ?? [], parent = this.host.eastParent?.(id);
+    const under = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && mounted.has(b) && !!this.host.standsOn?.(b));
+    return !under && this.evictions(id).length === 0;
   }
 
   /** City calls this when an unmount it was asked for is called off (the board became needed). */

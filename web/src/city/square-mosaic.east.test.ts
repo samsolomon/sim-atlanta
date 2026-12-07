@@ -126,3 +126,21 @@ it('keeps R16 out while an east row is resident, even on Show full board', async
   off.patches.set(row, { bounds: bounds[row], dispose() { } } as never);
   expect(off.holds('r16')).toBe(true); // without ?east=1 nothing changes
 });
+
+it('asks for R16 only from on it while an east row is resident, so a row just sent back stays out', async () => {
+  const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 0)); };
+  const z = (bounds.r16.minZ + bounds.r16.maxZ) / 2;
+  const ask = async (east: boolean, x: number) => {
+    // Everything under R16 is in, and with the flag an east row too; the target then stands at x.
+    const mosaic = await visit(east, 0, z);
+    mosaic.areas.delete('r16');
+    mosaic.patches.delete('r16');
+    if (east) mosaic.patches.set('east-s1', { bounds: bounds['east-s1'], dispose() { } } as never);
+    mosaic.approach(x, z, 'low', new AbortController().signal, () => { }, () => { });
+    await settle();
+    return (mosaic as unknown as { requested: string[] }).requested.includes('r16');
+  };
+  expect(await ask(true, bounds.r16.maxX + 50)).toBe(false);
+  expect(await ask(true, bounds.r16.maxX - 50)).toBe(true);
+  expect(await ask(false, bounds.r16.maxX + 50)).toBe(true); // without ?east=1 the 100 m margin stays
+});
