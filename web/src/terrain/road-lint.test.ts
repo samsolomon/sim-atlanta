@@ -117,7 +117,7 @@ describe('road lint', () => {
   // The two rules that excuse an edge belong to the built surface (the coordinator, 2026-12-07):
   // with the slab off the lint is given none, and every one of these edges counts.
   it('excuses an edge for the built surface only when there is one', () => {
-    const road = (parts: THREE.BufferGeometry[]) => new THREE.Group().add(mesh('Decks and embedded rails', parts));
+    const road = (parts: ReturnType<typeof quad>[]) => new THREE.Group().add(mesh('Decks and embedded rails', parts));
     const stepped = road([quad(0, 10, 0, 10, 5, ROAD), quad(10, 20, 0, 10, 4.2, ROAD)]);
     // Roofed: the surface 3 m or more over both sides.
     expect(roadLint(stepped, [board]).boards.test.stepM).toBeGreaterThanOrEqual(10);
