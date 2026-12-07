@@ -28,7 +28,7 @@ const BIKES_ON_PEDESTRIAN = new Set(['Piedmont Park']);
 /** Most figures drawn at once. */
 export const PARK_CAP = { low: 150, high: 300 };
 /** Metres of path per figure when the park is at its busiest. */
-const SPACING = { low: 80, high: 40 };
+const SPACING = { low: 40, high: 20 };
 
 const STEP = 4;
 const MAX_ROUTE = 300;
