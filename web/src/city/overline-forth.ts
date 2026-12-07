@@ -3,7 +3,7 @@
 // the architect's photographs. Heights are estimates. Sources: docs/landmarks/overline-forth.md.
 import { surfaces } from '../materials';
 import type { GroundGrid } from '../terrain/grid';
-import type { P2 } from '../vignette/geom';
+import { pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { landmarkShell } from './landmark-shell';
 import { litFacade, seedOf, wound } from './skin-kit';
@@ -27,7 +27,11 @@ function grade(grid: GroundGrid, site: VBuilding, base: number) {
 }
 
 /** The wall's edges, each directed so a facade drawn along it faces out of the plan. */
-const walls = (plan: P2[]): [P2, P2][] => wound(plan, 1).map((a, i, all) => [all[(i + 1) % all.length], a]);
+const walls = (plan: P2[]): [P2, P2][] => plan.map((a, i) => {
+  const b = plan[(i + 1) % plan.length], length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const x = (a[0] + b[0]) / 2 + (b[1] - a[1]) / length * .4, z = (a[1] + b[1]) / 2 - (b[0] - a[0]) / length * .4;
+  return pointInRing(x, z, plan) ? [b, a] : [a, b];
+});
 
 /** A brick block: windows a floor apart and a pale band every second floor. */
 function block(shell: Shell, seed: number, face: number, plan: P2[], lo: number, hi: number, floorM: number, wall: string) {
@@ -68,7 +72,7 @@ export function createOverline(buildings: VBuilding[], site: VBuilding, grid: Gr
   const rows: P2[] = [at(12, 2), at(100, 2), at(100, 13), at(12, 13)];
   block(shell, seed, 80, rows, lo, ground + rowM, floorM, redDark);
   // Their roof pergolas, and the garden between them and the tower.
-  for (let t = 18; t < 96; t += 16) {
+  for (let t = 34; t < 96; t += 16) {
     for (const [dt, inset] of [[0, 3], [10, 3], [0, 11], [10, 11]]) {
       const [u, v] = at(t + dt, inset);
       body.box(.25, 3, .25, u, ground + rowM + 1.5, v, frame);
@@ -106,6 +110,8 @@ export function createForth(buildings: VBuilding[], site: VBuilding, grid: Groun
   });
   const mix = (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t);
   const diamond = 13; // metres of height for a diagonal to cross one bay
+  // Diamonds a face, taken at the tower's widest so the diagonals run on across every fold.
+  const perFace = rings[1].map((a, i) => Math.max(1, Math.round(Math.hypot(rings[1][(i + 1) % 6][0] - a[0], rings[1][(i + 1) % 6][2] - a[2]) / 7)));
   for (let level = 0; level + 1 < rings.length; level++) {
     const lower = rings[level], upper = rings[level + 1];
     const y0 = lower[0][1], y1 = upper[0][1];
@@ -129,7 +135,7 @@ export function createForth(buildings: VBuilding[], site: VBuilding, grid: Groun
           (lit ? lights : body).quad(point(s0, t0, .08), point(s0, t1, .08), point(s1, t1, .08), point(s1, t0, .08), panes[(i + j + k) % 3]);
         }
       // The diagonals, both ways, continuous in height across the sections.
-      const cells = Math.max(1, Math.round(width / 7)), half = .3 / width;
+      const cells = perFace[i], half = .3 / width;
       for (const way of [1, -1]) for (let k = -6; k <= cells + 6; k++) {
         const s = (y: number) => (k + way * (y - ground) / diamond) / cells;
         const sa = s(y0), sb = s(y1);

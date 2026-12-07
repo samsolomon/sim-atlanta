@@ -3,7 +3,7 @@ import { Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
-import { segDist, type P2 } from '../vignette/geom';
+import { pointInRing, segDist, type P2 } from '../vignette/geom';
 import { createForth, createOverline, FORTH, forthId, OVERLINE, overlineId } from './overline-forth';
 
 const dir = new URL('../../../pipeline/prototypes/square-board/east-s7/', import.meta.url);
@@ -35,6 +35,24 @@ it('steps Overline down northwards from the full-height slab', () => {
   const steps = Array.from({ length: OVERLINE.steps }, (_, k) => top(model, ...overline(50, -(k + .5) * OVERLINE.stepDepthM))!);
   steps.forEach((y, k) => expect(slab - y).toBeCloseTo((k + 1) * OVERLINE.stepM, 1));
   expect(overline(50, -45)[1]).toBeLessThan(overline(50, -3)[1]);
+});
+
+it('draws the windows outside the brick, not behind it', () => {
+  // Overline's slab end faces +v (model frame: z is v).
+  const slab = createOverline([site(overlineId)], site(overlineId), grid)!;
+  const at = (slab.group.children[1] as Mesh).geometry.getAttribute('position');
+  const near = (z: number) => Array.from({ length: at.count }, (_, i) => at.getZ(i)).filter(q => Math.abs(q - z) < .02).length;
+  expect(near(22.07)).toBeGreaterThan(0);
+  expect(near(21.93)).toBe(0);
+  // Forth's base follows the mapped outline, so its lit panes all lie outside it.
+  const forth = createForth([site(forthId)], site(forthId), grid)!;
+  forth.group.updateMatrixWorld(true);
+  const lamps = forth.group.children[1] as Mesh, p = new Vector3(), points = lamps.geometry.getAttribute('position');
+  const all = Array.from({ length: points.count }, (_, i) => p.fromBufferAttribute(points, i).applyMatrix4(lamps.matrixWorld).clone());
+  const floor = Math.min(...all.map(q => q.y));
+  const base = all.filter(q => q.y < floor + FORTH.baseM - 3);
+  expect(base.length).toBeGreaterThan(0);
+  expect(base.filter(q => pointInRing(q.x, q.z, site(forthId).rings[0]))).toHaveLength(0);
 });
 
 it('stands the Forth tower on its brick base', () => {
