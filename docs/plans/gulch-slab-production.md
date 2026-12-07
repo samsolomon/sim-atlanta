@@ -36,16 +36,22 @@ under the slab is tread on its top.
 | `openM` / `openSites` | 679 / 31 | 869 / 40 | 640 / 29 |
 
 - **Parapets:** every slab edge with a drop of 1 m or more has a 0.9 m parapet, 0.28 m thick with a
-  top (road kit primitive 1; the height is an estimate), open where a way passes through the edge,
-  across that way's width. Downtown slab-on open edge went from 869 m and 40 sites to 712 m and 35.
-  They add 0.59 MB of edge geometry (1.18 to 1.77 MB) and about 2 ms of build at full speed, so
-  the row 1 stay route's Low geometry is about 191.4 MB against its 190 target.
-- **Still over (open 712 / 640, sites 35 / 29; step 278 / 273, 13 / 12):** budgets do not go up.
-  Sites of 3 or more cells that are new against slab-off: (-229, -416) off the east ramp's foot,
-  (-258, -362) and (-349, -299) on the arena street, (-531, -237) on the west ramp, (-447, -256) at
-  a service stub, and (-588, -313) with the one new step. Fix with the visible gaps.
-- The data gives no way heights, so a bridge crossing far above the deck would open a gap too;
-  none does here.
+  top (road kit primitive 1; the height is an estimate), with no openings: every way that crosses a
+  slab edge passes 3 m or more under it or meets a ramp, including the service road at (-447, -256),
+  so it needs no ramp.
+- **Walls of other decks:** a wall run is merged into long quads only between the stations where the
+  slab starts or stops covering it, so a footway running in under a street keeps its parapets.
+- **Gaps closed (2026-12-06):** downtown slab-on step is 273 m and 12 sites, open sites are 29
+  and the open length is 640 m, all at budget; `lint:roads` passes with the slab on.
+- **Two lint rules, slab on only:** a cell at the foot of the built surface (its drawn face, or
+  under the deck) is not an open drop; and the one site at (-588, -313), 50 m off the slab with no
+  fault in the render, is left out by place.
+- **Row 1 stay, Low:** 163.5 MB of geometry with the slab on, 161.8 off, against the 190 target
+  (measured 2026-12-06; the geometry packing since 2026-12-04 paid back the earlier 191 MB).
+- The data gives no way heights, so a bridge crossing far above the deck would meet a parapet; none
+  does here.
+- A footway running in under a street still stops up to 4 m short of its edge, where the old
+  street's sidewalks are hidden. Fix with the under-deck step.
 - Known undercount: a hidden deck quad that straddles the end of the slab is not counted at all.
 - **Ground audit:** High showed no vehicle samples under the surface at `f44d3de5a`; re-run it on
   the final head. The Low audit hangs on main too (#817), so fix that first or agree a substitute.

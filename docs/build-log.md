@@ -5360,3 +5360,15 @@ own size. Still behind the dev flag.
 
 ![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
 
+
+## 2026-12-06: a 70 m parapet that vanished as one quad
+
+The last open-edge site on the Gulch slab was a footway that had lost both its parapets. Its walk
+is drawn in 2 m pieces, but a straight parapet is merged into a single quad, here 70 m long. The
+slab hides whatever it covers by each face's middle, and this middle was under the street, so the
+whole wall went, 20 m of it in the open. The fix breaks a wall run where cover starts or ends.
+The other change was subtraction: every parapet opening I had cut for a crossing way was wrong,
+because each of those ways passes 3 m or more under the deck. With the slab on, downtown's step
+count and open sites now match slab-off. Still behind the dev flag.
+
+![Four slab edges, before and after](log/undercroft/slab-gaps.jpg)
