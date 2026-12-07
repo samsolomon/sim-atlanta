@@ -5478,12 +5478,13 @@ With `?east=1` the High night full board drew 490 against a 495 ceiling. Only 2 
 ### 2026-12-07 · People in Piedmont Park, for no extra draw downtown
 
 Piedmont now has walkers, joggers, dog walkers and cyclists on its mapped paths: 81 routes, 11.16 km, and
-at the busiest hour 276 people on High or 131 on Low. They are `illustrative` and the pattern is invented.
+at the busiest hour some 560 people on High or 280 on Low. They are `illustrative` and the pattern is invented.
 They share one instanced mesh with downtown's distant walkers. A single 176-triangle figure holds every
 part, and the vertex shader hides what a kind doesn't wear, so there is no new shader program and downtown
 draws one call fewer. Piedmont's own views cost one more.
 
-The surprise is how small a person is. From 900 m they are specks, and doubling the crowd helps less than
-expected. Drawing them 1.4 times life size is the other option, still undecided.
+The surprise is how small a person is. The first crowd read nearly empty, so it was doubled; drawing them
+1.4 times life size looked like a scale error up close. On a Galaxy A16 the doubled crowd cost nothing
+measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 s frame figure.
 
 ![Piedmont Park before and after](log/ui/park-people/step1-before-after.jpg)

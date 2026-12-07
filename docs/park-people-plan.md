@@ -225,7 +225,8 @@ between the middles of these bands, so people arrive one at a time and not in a 
 - **Shared links:** a link carries the clock and camera, **not the weather chosen in the weather menu**
   (`ui/share.ts`). A recipient at a pinned clock gets no rain, snow or fog, so more people
   than a sender who had picked rain. Hour, season and darkness still apply, and positions still match.
-- **How many at peak:** one figure per 40 m of path on High and per 80 m on Low, then the in-view cap.
+- **How many at peak:** one figure per 20 m of path on High and per 40 m on Low, then the in-view cap (doubled from
+  40 m and 80 m on 2026-12-07, after the step 1 stills).
   The default City's part of Piedmont (11.9 km) reaches about 300 and 150, just the caps, so a view of
   the whole park on a weekend afternoon is at the limit.
 - **Reduced motion:** figures hold still at their clock positions.

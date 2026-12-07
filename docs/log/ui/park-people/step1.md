@@ -6,12 +6,13 @@ and Key say what they are. That bikes use the park's pedestrian ways is an estim
 
 ## Pictures
 
-Same camera and time, main and this branch:
+Same camera and time, with and without the park people:
 
-![Before and after](step1-before-after.jpg)
+![With and without](step1-before-after.jpg)
 
-**They read small.** From 900 m the figures are specks, and at night they are close to invisible. Two other
-settings were rendered to compare. Neither is in the code.
+**They read small.** From 900 m the figures are specks, and at night they are close to invisible. The first
+build read nearly empty, so the coordinator chose option B, twice as many people at life size (2026-12-07,
+after Sam asked for a lot more). It is what is built. The sheets that decided it:
 
 ![Density and size options, close](step1-options-close.jpg)
 ![Density and size options, wide](step1-options-wide.jpg)
@@ -28,7 +29,9 @@ The four kinds, from a dev-only camera:
 ## What was built
 
 - 81 routes, 11.16 km, built once per board from the mapped paths (about 21 ms on the Studio, sliced).
-- At the busiest hour: 276 people on High and 131 on Low, of which 23 and 11 cycle. Caps are 300 and 150.
+- At the busiest hour: about one person per 20 m of path on High and per 40 m on Low, some 560 and 280 in
+  the park. At most 300 and 150 are drawn in view. At the 900 m camera on Saturday at 15:00, 214 are
+  drawn on High and 60 on Low.
 - The count follows the hour, weekday or weekend, season, rain, snow, fog and dark.
 - Reduced motion holds each figure for a minute with no stride.
 - Park people and the distant downtown walkers and riders are one instanced mesh.
@@ -52,18 +55,20 @@ close under 2.06M.
 
 ## Frame time
 
-Studio, Saturday 15:00, two passes, `?people=off` against on. Low ran at 384×692 with the CPU throttled 6×;
-High ran at desktop size. Every run held 60 fps (p50 16.7 ms, p95 16.7–16.8 ms). Render time showed no
-difference (Low 1.6–2.1 ms, High 1.3–2.1 ms).
+**Galaxy A16** (coordinator, Low, Saturday 15:00, 900 m camera, two passes each, `fps10s` as reported):
 
-| Update time, ms | off | on |
-|---|---|---|
-| Low, 900 m, still | 0.3–0.4 | 0.3–0.4 |
-| Low, 900 m, panning | 0.9 | 1.0–1.1 |
-| Low, 300 m, panning | 0.8–0.9 | 0.9 |
-| High, all views | 0.8–1.1 | 0.8–1.1 |
+| Build | still, off | still, on | pan, off | pan, on |
+|---|---|---|---|---|
+| First density | 85.9 / 84.7 | 84.5 / 85.5 | 79.4 / 80.7 | 79.7 / 79.9 |
+| Twice as many (shipped) | 84.1 / 85.2 | 84.1 / 83.6 | 80.1 / 78.9 | 79.2 / 78.7 |
 
-The A16 run is the coordinator's.
+Calls go 55 → 56 still and 54 → 55 panning. Geometry is flat at 155.9 MB. The worst stalls after ready are
+300–456 ms with or without. The coordinator's reading: twice as many costs nothing measurable.
+
+**Studio**, shipped density, two passes, `?people=off` against on. Low ran at 384×692 with the CPU throttled
+6×; High ran at desktop size. Every run held 60 fps (p95 16.7–16.8 ms). Update time varies run to run by
+more than the people add: Low panning at 900 m read 0.9 and 2.5 ms off, 1.2 and 2.3 ms on; High read
+0.6–1.1 ms off and 0.8–1.1 ms on.
 
 ## Folding the distant walkers into the kit
 
@@ -76,9 +81,10 @@ cropped, and High also had post off.
 
 ## Budgets
 
-`pnpm test:perf` passed all 24 entries on `972fe9308`, with no retries (2026-12-07). `pnpm test` and
-`pnpm build` passed there too (2166 web tests, 1 skipped).
+`pnpm test:perf` passed all 24 entries on `d9fca7b37` (the shipped density), with no retries (2026-12-07).
+`pnpm test` and `pnpm build` passed there too (2167 web tests, 1 skipped).
 
 - High night full board: 481 calls (ceiling 495). Low full board: 337 calls, 1,702,730 triangles.
 - High full board: 6,594,421 triangles (ceiling 6.85M) and 94 programs. 94 is inside the program reserve;
   this branch adds no program.
+- The full-board figures are the same at both densities: nobody in the park is drawn from that far.
