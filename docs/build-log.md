@@ -5470,3 +5470,7 @@ night full board, about 0.4 MB of geometry, no new shader program. The other cat
 Ellis that floated 0.34 m off the wall and had been floating on its branch too.
 
 ![High, day: before and after](log/ui/top-five-port/high-day.jpg)
+
+## 2026-12-06 — Seven draws that were walls
+
+With `?east=1` the High night full board drew 490 against a 495 ceiling. Only 2 of the 9 extra were the east white. The other 7 were the walls each board stands along x 1800 while its east row is still white, each its own mesh so it could be hidden. They now sit at the end of the board's skirt and are hidden by draw range: 484. The surprise was the trade: close views draw 1-3 more, because one mesh holding both ends of a 2.8 km board can't be culled one end at a time. [Before and after](log/east-wall-draws/before-after.jpg).
