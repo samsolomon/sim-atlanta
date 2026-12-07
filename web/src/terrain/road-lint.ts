@@ -424,10 +424,10 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       if (gn !== null && Math.abs(gn - top) < 0.5) continue; // lands on the terrain
       if (o.surfaceAt && NOT_THE_SLAB.some(q => Math.hypot(x - q.x, z - q.z) < q.r && top > q.minY && top < q.maxY)) continue;
       if (other?.some(q => q.y < top - 0.3 && q.y > top - 1.5) || (beside !== null && beside < top - 0.3 && beside > top - 1.5)) { s.stepM += cell; flag('step', bd.id, k, top); continue; }
-      // At the foot of the built surface's face, or on a deck wholly under it and unseen: no drop to wall.
+      // At the foot of the built surface's face, or under it on both sides of the edge: no drop to wall.
       if (beside !== null && beside > top + 0.3 && beside < top + FASCIA_M) continue;
       const over = o.surfaceAt?.(x, z) ?? null;
-      if (over !== null && over > top + 1.5) continue;
+      if (over !== null && over > top + 1.5 && beside !== null && beside > top + 1.5) continue;
       s.openM += cell;
       flag('open', bd.id, k, top);
     }

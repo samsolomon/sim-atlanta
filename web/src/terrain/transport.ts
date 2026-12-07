@@ -1206,12 +1206,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         // Dev: every wall run with its deck, for tracing a lint site to the deck that stands it.
         if (import.meta.env.DEV) ((globalThis as { __wallRuns?: unknown[] }).__wallRuns ??= []).push({ board: String((city as { name?: string }).name), cls: owner.cls, ribbon: ribbon?.key ?? null, side, pts: run.pts.map(q => [+q[0].toFixed(1), +q[2].toFixed(1)]) });
         const merged = (pts: number[][]) => simplify3(pts, .02);
-        const keep = slabApplies(grid.manifest) ? wallStations(run.pts, (x, z) => terrainGround(x, z), merged) : merged(run.pts);
+        const inner = (k: number) => offsetFrom(run.pts[k], run.others[k], -.28);
+        const keep = slabApplies(grid.manifest) ? wallStations(run.pts, run.pts.map((_, k) => inner(k)), (x, z) => terrainGround(x, z), merged) : merged(run.pts);
         const up = ([x,y,z]: number[]) => [x,y+.85,z];
         for (let k = 1; k < keep.length; k++) {
           const i = keep[k - 1], j = keep[k];
           const [a, b] = [run.pts[i], run.pts[j]];
-          const p = offsetFrom(a, run.others[i], -.28), q = offsetFrom(b, run.others[j], -.28);
+          const p = inner(i), q = inner(j);
           structures.quad(a,b,up(b),up(a),PAL.concrete);
           dropNext(2);
           structures.quad(q,p,up(p),up(q),PAL.concrete);

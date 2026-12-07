@@ -195,12 +195,16 @@ describe('the Gulch deck as a built slab', () => {
     const covered = pts.slice(1).map((p, i) => slabCovers(-300, -4.66, (p[2] + pts[i][2]) / 2, () => -12));
     const changes = covered.flatMap((c, i) => i && c !== covered[i - 1] ? [i] : []);
     expect(changes.length).toBeGreaterThan(0);
-    expect(wallStations(pts, () => -12, ends)).toEqual([0, ...changes, 30]);
+    expect(wallStations(pts, pts, () => -12, ends)).toEqual([0, ...changes, 30]);
     // A base too near the ground to count as covered, under faces that do: still broken there.
     expect(slabCovers(-300, -4.66, -335, () => -6)).toBe(false);
-    expect(wallStations(pts, () => -6, ends).length).toBeGreaterThan(2);
+    expect(wallStations(pts, pts, () => -6, ends).length).toBeGreaterThan(2);
     // Wholly clear of it, the run stays one piece.
-    expect(wallStations(pts.slice(0, 4), () => -12, ends)).toEqual([0, 3]);
+    expect(wallStations(pts.slice(0, 4), pts.slice(0, 4), () => -12, ends)).toEqual([0, 3]);
+    // An outer line clear of the slab all the way, with the inner face running under it.
+    const outer = pts.map(([, y, z]) => [-300, y, z + 200]);
+    expect(wallStations(outer, outer, () => -12, ends)).toEqual([0, 30]);
+    expect(wallStations(outer, pts, () => -12, ends).length).toBeGreaterThan(2);
   });
 
   // r28 draws this leg of Andrew Young Blvd just over the Gulch floor; it has moved up to the ramp.

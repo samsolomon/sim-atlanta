@@ -89,8 +89,9 @@ describe('road lint', () => {
     expect(beside).toBeGreaterThanOrEqual(30);
     // Higher than the fascia reaches, it may overhang a drop: still open.
     expect(roadLint(road, [board], { surfaceAt: x => x > 10 ? 6.2 : null }).boards.test.openM).toBe(alone);
-    // Wholly under the surface the deck is not seen.
+    // Wholly under the surface the deck is not seen; where the surface ends beside it, it is.
     expect(roadLint(road, [board], { surfaceAt: () => 8 }).boards.test.openM).toBe(0);
+    expect(roadLint(road, [board], { surfaceAt: x => x >= 0 ? 8 : null }).boards.test.openM).toBeGreaterThanOrEqual(10);
     // A deck whose centre is off the surface counts for nothing, though its edge is over it.
     expect(roadLint(scene, [board], { surfaceAt: (x, z) => z >= 6 ? 7 : null }).boards.test.treadM2).toBe(0);
     // A bridge meeting the surface 20 cm up has a lip there, and none where it is flush.
