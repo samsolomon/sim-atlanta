@@ -52,7 +52,7 @@ export function createThirtyAllen(buildings: VBuilding[], grid: GroundGrid) {
           const lantern = top === 369.6 && y > 360;
           const occupancy = y >= 333 ? 0.39 : 0.13;
           if (lantern || litHash(seed, index*32 + edge, floor, i) < occupancy)
-            panel(left + 0.8, left + width/2 - 0.15, y + 0.4, y + 2.6, 0.06, glass, true);
+            panel(left + 0.8, left + width/2 - 0.15, y + 0.4, Math.min(y + 2.6, top - 1.8), 0.06, glass, true);
         }
         // Three straight segments approximate the shallow arch of the upper spandrel.
         if (top === 357.3) {
