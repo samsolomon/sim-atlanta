@@ -1,5 +1,6 @@
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_WIDTH } from './eastside-trail';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
@@ -298,6 +299,8 @@ export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[] 
 
 export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
   cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): Build<SurfaceTransport> {
+  // The Eastside Trail's bridges run on to the old rail grade (S6 and S7 only; eastside-trail.ts).
+  city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
   const data = city.terrainTransport;
   if (data?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
   // Junctions seated at one level on the lost deck's ground (lost-deck.ts DECK_SEATS).
@@ -783,7 +786,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbon = use === 'road' && run.cls === 'motorway'
       ? matchRibbon(run.pts[0],run.pts[1],run.sub==='link') : undefined;
     const travelWidth = ribbon ? ribbon.lanes*3.55 : 0;
-    const mapped = ribbon ? travelWidth + (ribbon.link ? 1.4 : 3.6) : sidepath ? pathWidth : use === 'road' ? roadWidth(run) : 4.2;
+    const mapped = ribbon ? travelWidth + (ribbon.link ? 1.4 : 3.6) : sidepath ? pathWidth : eastTrail(city, run) ? TRAIL_WIDTH : use === 'road' ? roadWidth(run) : 4.2;
     // A ramp deck ending where OSM adds a lane (ramp-decks.ts laneGain) widens
     // across its length to the next ribbon's section at the joint, so the wider
     // deck's slab end does not stand over open air. Shoulders keep their width.
@@ -1468,8 +1471,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
             if (bridge && use === 'road') {
               // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
-              if (leftSide && !sidewalkOpen(1, lastS, s)) parapet(a, d, b, c, 0);
-              if (rightSide && !sidewalkOpen(-1, lastS, s)) parapet(b, c, a, d, 1);
+              if (leftSide && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, run, a, d)) parapet(a, d, b, c, 0);
+              if (rightSide && !sidewalkOpen(-1, lastS, s) && !eastTrailOpening(city, run, b, c)) parapet(b, c, a, d, 1);
             }
             // a, b sit at the previous station; c, d at this one.
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
@@ -1564,7 +1567,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
     } else {
       const walkway = ['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls);
-      const color = ribbon ? PAL.asphaltHwy : sidepath ? pathConcrete : walkway ? PAL.sidewalk : PAL.asphalt;
+      const color = ribbon ? PAL.asphaltHwy : sidepath || eastTrail(city, run) ? pathConcrete : walkway ? PAL.sidewalk : PAL.asphalt;
       // At a deck toe the two shoulders and the center follow different
       // triangles of bare earth. Carry that crossfall into the pavement mesh.
       // A landing deck bands only its last seam, and only where the board under it bends
@@ -1752,6 +1755,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawFourthWardPark(city, terrainGround, structures);
+  drawEastTrail(city, terrainGround, structures);
   const junctionWidths = new Map<TransportRun, number>();
   const landWalks = new Map<TransportRun,P2[][]>();
   const junctionRuns = drawJunctionDecks(city, grid.manifest.vertical.sceneZeroNavd88M, structures, roadTreads, junctionWidths, landWalks);

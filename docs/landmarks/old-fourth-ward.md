@@ -21,7 +21,7 @@ projected from the OSM positions in `east-s6` and `east-s7`.
 | Fourth Ward Offices towers One and Two (OSM) | 2646, −1649 and 2686, −1592 | S7 |
 | New Realm Brewing (OSM) | 2737, −1681 | S7 |
 | Two Urban Licks (OSM node) | 2801, −1623 | S7 |
-| Freedom Parkway bridge (trail bridge run) | 2836, −1521 to 2856, −1497 | S7 |
+| Ralph McGill Boulevard bridge (trail bridge run) | 2836, −1521 to 2856, −1497 | S7 |
 
 **The section runs z −2260 … −1450, so it spans S6 (z −2500 … −1700) and S7 (−1700 … −1300).** S8
 isn't needed. The trail crosses the S6/S7 seam at about x 2686, z −1700, and the x 1800 seam is 700 m
@@ -58,7 +58,7 @@ trail shifts east and rail takes the old bed) changes that constant, not the sce
 
 - Width 10 m, from 4.5 m to 14.5 m west of the trail's centreline (the trail is 18 ft, about 5.5 m,
   with soft shoulders; two S70 cars are 2.65 m wide each on about 4 m centres, per
-  [atlanta-streetcar.md](../atlanta-streetcar.md)), running from the Ponce de Leon bridge to the Freedom Parkway bridge.
+  [atlanta-streetcar.md](../atlanta-streetcar.md)), running from the Ponce de Leon bridge to the Ralph McGill Boulevard bridge.
 - Kept clear in every item: no trees, benches, plazas, lights, signs, murals or landmark geometry.
   The strip is cut from the crown list, and items 1 to 4 test against it.
 - Where H4W Park's paths cross it, the paths are drawn flush with the ground (they are in any case).
@@ -67,7 +67,7 @@ trail shifts east and rail takes the old bed) changes that constant, not the sce
 ### Clearance, measured (2026-12-06)
 
 `pipeline/scripts/rail_strip_clearance.py` walks the trail's OSM centreline from the Ponce de Leon
-bridge to the Freedom Parkway bridge (z −2259 … −1452, 930 m, 187 stations at 5 m) and tests the strip 4.5 to
+bridge to the Ralph McGill Boulevard bridge (z −2259 … −1452, 930 m, 187 stations at 5 m) and tests the strip 4.5 to
 14.5 m each side against the S6/S7 packs: building footprints, ground more than 1.5 m off the trail's
 level (the 5 m DEM, bilinear), trail bridges, other roads and steps. Limits: the centreline is OSM's, not the
 paved edge; the DEM can't see a wall under about 1.5 m; the strip counts as blocked where any test fires.
@@ -83,7 +83,7 @@ paved edge; the DEM can't see a wall under about 1.5 m; the strip counts as bloc
   Rail needs fill or a retaining wall here, or a bridge.
 - z −2029 (one station): a 1.7 m fall. Same embankment.
 - z −1946 … −1864 (x 2558 … 2585): the North Avenue bridge, and a 1.9 to 2.4 m fall.
-- z −1518 … −1495 (x 2839 … 2858): the Freedom Parkway / Ralph McGill bridge.
+- z −1518 … −1495 (x 2839 … 2858): the Ralph McGill Boulevard bridge.
 
 **East is blocked almost everywhere:** buildings at z −2259 … −2039 (Ford Factory Lofts and the building
 beside it) and z −1963 … −1902 (725 Ponce) and z −1480 … −1452; North Avenue and Ralph McGill Boulevard; the
@@ -98,10 +98,10 @@ since low walls don't show on a 5 m grid.
 
 **Neither side is clear** only where the three bridges cross (rail needs its own deck there on either
 side) and on the PCM embankment north of about z −1991 on the west, where the east is built up. Those spots
-are the ones to take to Sam; everything between the North Avenue and Freedom Parkway bridges is clear on
+are the ones to take to Sam; everything between the North Avenue and Ralph McGill bridges is clear on
 the west. The decision stands: west.
 
-**Decided (Sam, 2026-12-06):** at the Ponce de Leon, North Avenue and Freedom Parkway bridges and over the
+**Decided (Sam, 2026-12-06):** at the Ponce de Leon, North Avenue and Ralph McGill bridges and over the
 PCM embankment drop, the future rail mod adds its own structures. The base only keeps that air space clear:
 no lamp posts, signs, trees or railings in the west strip (4.5 to 14.5 m west of the centreline) at those spots.
 
@@ -197,7 +197,7 @@ Correct width and paving: concrete with a sandblasted finish, 14 ft originally, 
 shoulders (the shoulder is 2 or 3 ft by source), per
 [Urbanize](https://atlanta.urbanize.city/post/wildly-popular-atlanta-beltline-segment-about-get-wider)
 and [BeltLine](https://beltline.org/blog/atlanta-beltline-design-and-construction-updates-may-2021/).
-Bridges: Ponce de Leon, North Avenue and Freedom Parkway. I found no published bridge width or deck
+Bridges: Ponce de Leon, North Avenue and Ralph McGill Boulevard. I found no published bridge width or deck
 spec, so they are measured from photos and the OSM/DEM geometry and labelled estimates. The bridge
 runs already exist as `bridge` cycleway runs in the packs, so the work is deck, parapets and abutments in
 the road kit, which is road-kit's territory: I will ask the coordinator before touching those files.
@@ -215,6 +215,46 @@ triangle/heap cost on Low at 6× CPU, and asks which count to ship. Illustrative
 Cost (estimate): paving and width +0.1 MB (they re-skin the existing trail ink), three bridges
 +0.3 to 0.5 MB, lighting 0 to 1 draw (emissive texels in the building night map), people 1 draw
 (instanced) and about +0.3 MB at 40 figures. Keeps the rail strip clear.
+
+**Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7 only.** It replaces
+the estimates above where they differ.
+
+- **Paving:** 5.5 m of pale concrete with control joints and 0.7 m soft shoulders, painted into the
+  ground map. Only the ways named Eastside Trail; access lines and other cycleways keep their width.
+- **Bridges:** drawn by the road kit at 5.5 m, with a profile at the old rail grade (USGS 1 m DEM on
+  the trail beyond each end, seated to the drawn ground). The bare-earth ground reaches that grade only
+  7 to 14 m past each mapped bridge end, so each deck runs on to meet it over a solid abutment. Clearance over the street comes out at
+  about 6 m (Ponce, North Avenue) and 7 m (Ralph McGill). North Avenue really has two trail decks.
+- **Structure, estimated from photographs:** Ponce and Ralph McGill are deep dark steel girders with a
+  painted face; North Avenue has a pale concrete fascia and a median pier, with painted abutments
+  behind. The painted panels are plain colour shapes, not copies of any artwork.
+- **Lamps:** reported on the west side
+  ([Rough Draft](https://roughdraftatlanta.com/2019/10/04/lighting-security-cameras-to-be-installed-along-two-mile-stretch-of-atlanta-beltlines-eastside-trail/))
+  about every 90 ft (a search summary of AJC coverage; I did not read the article). Drawn every 25 m of
+  northing, 3.7 m west of the centreline, inside the rail strip's 4.5 m line. Pole style (dark, single
+  arm) from October 2026 photos
+  ([04](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_04.jpg),
+  [02](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_02.jpg),
+  both in the Krog area, south of this span). Height 4.6 m is estimated.
+- **Night:** a warm pool under each lamp in a night light map for the two rows, which also brings the
+  usual shopfront spill. The lamp heads don't glow: the structures mesh's material (a plain
+  Lambert) has no night term, and the building batch's glow runs are capped and being changed.
+  **Gap:** I found no night photograph of the trail's lighting, so its colour and brightness are the
+  City's usual lamp pool.
+- **Other sources:** bridge faces from Google Street View on Ponce, North Avenue and Ralph McGill, and
+  deck widths and the parallel North Avenue decks from Google aerial imagery (viewed, not copied).
+- **Ponce ramp:** the mapped ramp off the north-west corner (opened 2025) is held level at the trail's
+  grade so it still meets the deck. The DEM was flown in 2018, so the ramp's real slope isn't in the data.
+  It lies west of the trail, inside the rail strip, as it did before this change: it is a real structure the
+  rail mod would have to deal with.
+- **Not drawn:** the disused rail decks beside the North Avenue and Ralph McGill bridges (they sit in the
+  rail strip), the stair at Ponce, and people and bikes.
+
+**Correction (2026-12-06).** Earlier versions of this plan called the third bridge Freedom Parkway.
+The S7 pack shows that trail bridge (2836, −1521 to 2856, −1497) crosses Ralph McGill Boulevard.
+**Next trail item south, not in this span:** the John Lewis Freedom Parkway overpass in S8, which the
+trail passes beneath, with its gathering space
+([Commons photo](https://commons.wikimedia.org/wiki/File:Gathering_space_beneath_Freedom_Parkway_along_the_Atlanta_BeltLine_Eastside_Trail.jpg)).
 
 ### 3. Ponce City Market, step 2
 
@@ -253,6 +293,14 @@ OSM corners with the caution in memory (exact-fit solves mislead).
 
 Cost (estimate): four buildings at +0.15 to 0.3 MB each, 0 new draws (landmark shells merge into the
 building mesh, as PCM's does).
+
+## Removing a tree re-rolls the row
+
+City draws each tree's kind and colour from one seeded stream per board, in list order
+(`World.buildTrees` in `web/src/vignette/world.ts`, seed 20261120). Taking one crown out of a row's
+list changes the look of every tree after it, so a landmark that clears a few trees repaints the
+whole neighbourhood. Prefer building around the crowns. If one has to go, compare the row before and
+after. (Found on the park cascade, 2026-12-06.)
 
 ## Order and gates
 

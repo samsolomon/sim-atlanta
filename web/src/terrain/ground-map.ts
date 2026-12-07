@@ -15,6 +15,7 @@ import { junctionMarkings, markedCrossing } from './junction-markings';
 import { paintJunctionBoxes } from './junction-boxes';
 import { paintJunctionApproaches } from './junction-decks';
 import { paintStreetBridgeApproaches } from './street-bridges';
+import { eastTrail, paintTrailJoints, paintTrailShoulders, TRAIL_WIDTH } from './eastside-trail';
 import { eastGroundRoad, isConnectorCity, paintConnector, surveyedRoad } from './connector-paint';
 import { paintActiveOval } from '../city/active-oval';
 import { paintWinnPark } from '../city/winn-park';
@@ -286,11 +287,17 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     else for (const pts of paths) stroke(r, width, color, pts);
   };
   const crossings = roads.filter(ansleyCrossing);
+  paintTrailShoulders(ctx, roads, data);
   for (const r of roads) {
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
     if (sidepaths.has(r)) {
       stroke(r, pathWidth, pathConcrete);
       paintPathPanels(ctx, r.pts, texelM);
+      continue;
+    }
+    if (eastTrail(data, r)) {
+      stroke(r, TRAIL_WIDTH, pathConcrete);
+      paintTrailJoints(ctx, r.pts, texelM);
       continue;
     }
     const w = roadWidth(r);
