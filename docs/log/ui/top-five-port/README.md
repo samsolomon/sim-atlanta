@@ -17,3 +17,20 @@ roof-bay cars append into the garage's existing body mesh, so they add no draw. 
 
 Budget: see the PR body. The skins overflowed the 16 glow ranges of downtown cell 0,-1 (its lit walls fell back to 18
 draws at night), so `FACADE_GLOW_RUNS` is now 24.
+
+## Stills
+
+Before is main at `37610fde3`, after is this port, from matched cameras (11:30 and 23:30, clear, 20 November):
+[High day](high-day.jpg), [High night](high-night.jpg), [Low day](low-day.jpg), [Low night](low-night.jpg).
+
+| Row | `cam=` |
+| --- | --- |
+| American Hotel | `157,-605,315,60,175` |
+| W. D. Grant | `123,-184,225,52,170` |
+| Ellis | `346,-487,270,50,340` and `346,-487,295,55,200` |
+| 30 Allen Plaza | `308,-1155,45,48,330` and `308,-1155,90,55,230` |
+| Roof bays | `270,-860,0,45,220` |
+
+At night the new skins are darker than the generic blocks they replace, as they were on their branches. They are also
+quieter than the photos: the American Hotel's canopy downlights are not modelled, and 30 Allen's west lantern is one
+short column of lit panes.
