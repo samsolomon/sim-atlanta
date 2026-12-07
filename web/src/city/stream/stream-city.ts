@@ -6,6 +6,7 @@
  *
  * Runs a few times a second, not every frame; it reads the camera and the mounted set only.
  */
+import { geometryBytes } from '../../core/geometry-bytes';
 import type * as THREE from 'three';
 import { decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
 
@@ -20,22 +21,7 @@ export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
  */
 export const streamBudget = (low: boolean): Budget => ({ geometryMB: low ? 190 - 25 : 300 - 25, heapMB: Infinity });
 
-/** Bytes of geometry under a root, each array once (as core/perf.ts's inventory counts them). */
-export function geometryBytes(root: THREE.Object3D) {
-  const seen = new Set<ArrayBufferLike | ArrayLike<number>>();
-  let bytes = 0;
-  root.traverse(o => {
-    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-    if (!g?.attributes) return;
-    for (const a of [...Object.values(g.attributes), g.index, (o as THREE.InstancedMesh).instanceMatrix]) {
-      const arr = (a as THREE.BufferAttribute | null | undefined)?.array as (ArrayLike<number> & { byteLength?: number }) | undefined;
-      if (!arr || seen.has(arr)) continue;
-      seen.add(arr);
-      bytes += arr.byteLength ?? 0;
-    }
-  });
-  return bytes;
-}
+export { geometryBytes };
 
 export interface StreamHost {
   /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */

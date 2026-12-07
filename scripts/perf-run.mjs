@@ -13,6 +13,7 @@ const args = process.argv.slice(2);
 let out = null;
 let desktop = false;
 let extra = null;
+let peak = false;
 let netMbps = 0;
 let cpu = 1;
 let viewport = null;
@@ -24,6 +25,8 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--out') out = args[++i];
   else if (args[i] === '--desktop') desktop = true;
   else if (args[i] === '--eval') extra = args[++i];
+  // --peak: while the page samples (&peak=1), collect garbage every second and keep the most live heap seen.
+  else if (args[i] === '--peak') peak = true;
   else if (args[i] === '--net') netMbps = Number(args[++i]) || 0;
   else if (args[i] === '--cpu') cpu = Number(args[++i]) || 1;
   // --viewport 384x692@1: the A16's portrait canvas as measured on the device (CSS px at DPR 1).
@@ -93,8 +96,16 @@ for (const [n, requested] of urls.entries()) {
     await send('Page.navigate', { url });
     const t0 = Date.now();
     let done = false;
+    let heapPeak = 0;
+    if (peak) await send('HeapProfiler.enable');
     while (Date.now() - t0 < 240000) {
       await sleep(1000);
+      if (peak) try {
+        if (await evaluate('window.__perfSampling === true')) {
+          await send('HeapProfiler.collectGarbage');
+          heapPeak = Math.max(heapPeak, await evaluate('Math.round(performance.memory.usedJSHeapSize / 1048576)'));
+        }
+      } catch { /* navigating */ }
       try { if (await evaluate('document.title') === 'PERF_DONE') { done = true; break; } } catch { /* navigating */ }
     }
     let result = done ? await evaluate('JSON.parse(localStorage.getItem("perf-result"))') : { url, error: 'timeout', logs: [...logs] };
@@ -108,6 +119,7 @@ for (const [n, requested] of urls.entries()) {
       await send('HeapProfiler.enable');
       await send('HeapProfiler.collectGarbage');
       result.summary.heapAfterGcMB = await evaluate('Math.round(performance.memory.usedJSHeapSize / 1048576)');
+      if (peak) result.summary.heapPeakMB = heapPeak || null;
     }
     if (done && extra && !result.error) result.eval = await evaluate(extra);
     results.push(result);
