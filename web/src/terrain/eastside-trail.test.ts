@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Builder, segDist, type P2 } from '../vignette/geom';
-import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, eastTrailOpening, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, eastTrailOpening, PCM_LINK, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const name = 'Atlanta Beltline Eastside Trail';
@@ -74,6 +74,19 @@ describe('the Eastside Trail', () => {
     expect(eastTrailOpening(c, unnamed, [x - .1, 0, z + 2], [x - .5, 0, z + 2])).toBe(true);
     expect(eastTrailOpening(c, unnamed, [x - .5, 0, z + 2], [x - 3.6, 0, z + 2])).toBe(false);
     expect(eastTrailOpening(city('midtown-south'), deck, [x + .4, 0, z - 2], [x - .4, 0, z + 2])).toBe(false);
+  });
+
+  it('holds the Ponce City Market footbridge level out to the bank, clear of the rail strip', () => {
+    const c = city('east-s6'), pts: P2[] = [PCM_LINK.from, [2486.49, -2081.91]];
+    c.terrainTransport!.roads.push({ cls: 'footway', kind: 'bridge', pts });
+    const link = eastTrailDecks(c, 323.8).terrainTransport!.roads[1];
+    expect(link.pts).toEqual([...pts, PCM_LINK.bank]);
+    expect(link.deckNavd88M).toEqual([PCM_LINK.y, PCM_LINK.y, PCM_LINK.y].map(y => y + 323.8));
+    // The trail passes x 2513.5 here; the strip reaches 14.5 m west of it.
+    expect(2513.53 - PCM_LINK.bank[0]).toBeGreaterThan(14.5 + 2);
+    const other = city('midtown-south');
+    other.terrainTransport!.roads.push({ cls: 'footway', kind: 'bridge', pts });
+    expect(eastTrailDecks(other, 323.8)).toBe(other);
   });
 
   it('follows the trail across a way boundary when a run-on is longer than the first way', () => {

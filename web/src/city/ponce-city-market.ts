@@ -1,11 +1,15 @@
+import { DoubleSide, Mesh, MeshLambertMaterial } from 'three';
 import { surfaces } from '../materials';
 import type { GroundGrid } from '../terrain/grid';
-import type { P2 } from '../vignette/geom';
+import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
-import { landmarkShell } from './landmark-shell';
+import { lampShadowsOff, landmarkShell } from './landmark-shell';
+import { pcmCourtyard, pcmParapet, pcmRooftop, pcmSign } from './ponce-city-market-roof';
 import { litFacade, seedOf, wound } from './skin-kit';
 
 export const ponceCityMarketId = 'osm:way:184803195';
+/** The 1926 shipping room in the courtyard, mapped as its own building: this model draws it too. */
+export const ponceShippingRoomId = 'osm:way:619595557';
 
 // The OSM ring is a rotated rectangle set: its north (Ponce de Leon) facade runs 4.11 degrees off
 // east, and every other edge is square to it. The frame below is that rotation, with the origin at
@@ -120,9 +124,41 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
     litFacade(shell, seed, 110 + i, p, q, beltLo + 3.2, shaftTop - 1.2, 1, 8.5, 0.3, 0.9, panes, 0.1);
   });
 
-  // ---- roof plant: a few units on the main roof --------------------------------------------
-  for (const [u, v] of [[-90, 20], [-70, 30], [-45, 18], [-25, 32], [30, 15], [40, 100], [20, 140]] as const)
-    body.box(4, 1.6, 3, u, roof + 0.8, v, '#a3a29d');
+  // The tower's cap is lit from below at night.
+  for (const [a, b] of towerFaces) {
+    const [p, q] = outward(box(TU0, TU1, TV0, TV1), a, b);
+    const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), nx = dz / len * 0.2, nz = -dx / len * 0.2;
+    lights.quad([p[0] + nx, shaftTop - 0.7, p[1] + nz], [p[0] + nx, shaftTop - 0.1, p[1] + nz], [q[0] + nx, shaftTop - 0.1, q[1] + nz], [q[0] + nx, shaftTop - 0.7, q[1] + nz], trim);
+  }
 
-  return shell.finish('#f2d5a5', 0.6);
+  // ---- the roof, the sign and the courtyard (ponce-city-market-roof.ts) ----------------------
+  pcmParapet(shell, plan, roof, brick, trim);
+  pcmRooftop(shell, roof);
+  const letters = new Builder();
+  pcmSign(shell, roof, letters);
+  const shipping = buildings.find(b => b.id === ponceShippingRoomId && b.rings.length === 1);
+  if (shipping) {
+    const local: P2[] = shipping.rings[0].map(([x, z]) => [(x - ORIGIN[0]) * c + (z - ORIGIN[1]) * s, -(x - ORIGIN[0]) * s + (z - ORIGIN[1]) * c]);
+    let sum = 0;
+    for (const [x, z] of shipping.rings[0]) sum += grid.sample(x, z) ?? shell.base;
+    pcmCourtyard(shell, local, sum / shipping.rings[0].length, brick);
+  }
+
+  // The sign glows its own colour: a second lit mesh, which the landmark batch draws as one more
+  // glow range of the same draw (materials/landmark-batch.ts).
+  const model = shell.finish('#f2d5a5', 0.6);
+  const sign = new Mesh(letters.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#ff9c33', emissiveIntensity: 0 }));
+  sign.castShadow = sign.receiveShadow = !lampShadowsOff;
+  model.group.add(sign);
+  // The courtyard's pergola terrace stands between the two mapped buildings, up to 10.5 m from
+  // either: the aerial imagery shows it there.
+  model.group.userData.footprint = { maxProjection: 11 };
+  return {
+    group: model.group,
+    buildings: model.buildings.filter(b => b !== shipping),
+    setNight(night: number) {
+      model.setNight(night);
+      sign.material.emissiveIntensity = night * 0.95;
+    },
+  };
 }
