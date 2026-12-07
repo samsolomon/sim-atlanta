@@ -321,3 +321,13 @@ I tried flat roof paint in the ground map first. In 4× crops of the default vie
 | Pan at 13 km, 3 targets | 367 / 279 / 333 → 359 / 270 / 325 calls, about −101k triangles each |
 
 Old path: `&perf=1&housefar=0`. Sheets: [default view at 4×, morning / midday / low sun](log/ui/house-far/far-far-default-4x.jpg), [10 / 12 / 14 km boundary and pan strip](log/ui/house-far/far-far-boundary.jpg).
+
+## Draw-call pass (2026-12-06)
+
+High night full board 491 → 481 calls against main at `0ba31b2e1` (Low 385 → 375; Centennial by day 197 → 192 High,
+168 → 164 Low; BofA Low −1; Ansley 0), programs, geometry and heap unchanged. Same-material static meshes become one mesh
+(`city/draw-merge.ts`, `?perf&merge=off` for A/B). `__perf.captureDraws()` rows now carry `counted`
+(calls three.js adds to `renderer.info`; empty instanced draws are not counted) and material ids.
+Not merged, on purpose: terrain joining edges (toggled by name), 1180 Peachtree veils (transparent sort),
+the five Peachtree Center pane meshes (far-board boxes are fitted per mesh, so one mesh over five towers draws boxes across the gaps), traffic kinds (separate instanced geometry), vehicles and train cars (dynamic).
+Of the 490 first captured, 22 were post passes.
