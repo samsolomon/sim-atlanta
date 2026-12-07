@@ -5474,3 +5474,7 @@ Ellis that floated 0.34 m off the wall and had been floating on its branch too.
 ## 2026-12-06 — Seven draws that were walls
 
 With `?east=1` the High night full board drew 490 against a 495 ceiling. Only 2 of the 9 extra were the east white. The other 7 were the walls each board stands along x 1800 while its east row is still white, each its own mesh so it could be hidden. They now sit at the end of the board's skirt and are hidden by draw range: 484. The surprise was the trade: close views draw 1-3 more, because one mesh holding both ends of a 2.8 km board can't be culled one end at a time. [Before and after](log/east-wall-draws/before-after.jpg).
+
+## 2026-12-07 — A board that came back a second after it left
+
+The first walk down the east strip peaked at 408 MB of live heap on Low, against a 340 gate, though it ended at 324. A peak sampled each second showed why: streaming sent R16 back to white as the camera crossed x 1800, and the loader, which asks for a board from 100 m outside it, built it again at once. The first east row was also being built while R16 was still under the camera. With both fixed the peak is 351 on Low and 434 on High. The surprise was that the last 11 MB over on Low isn't the east at all: the same walk without it peaks at 347.
