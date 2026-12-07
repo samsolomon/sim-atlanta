@@ -277,6 +277,19 @@ describe('StreamCity east gate', () => {
     expect(new StreamCity(h).mayBuildEast('east-b', here, 0)).toBe(false);
   });
 
+  it('starts no row from the view while R16 is on screen or held', () => {
+    const { h } = eastHost({ mountedIds: ['r16'] });
+    let shares = new Map([['east-a', .4]]);
+    h.eastSeen = () => ({ orbitM: 2000, shares });
+    const s = new StreamCity(h);
+    expect(s.seenEastRow(here)).toBe('east-a');
+    shares = new Map([['east-a', .4], ['r16', .05]]);
+    expect(s.seenEastRow(here)).toBeNull();
+    shares = new Map([['east-a', .4]]);
+    h.needed = id => id === 'r16';
+    expect(s.seenEastRow(here)).toBeNull();
+  });
+
   it('swaps to the row the view has moved to, and leaves R16 under the target alone', () => {
     const { h, unmounts } = eastHost({ mountedIds: ['east-a'] });
     h.eastSeen = () => ({ orbitM: 2000, shares: new Map([['east-b', .4]]) });

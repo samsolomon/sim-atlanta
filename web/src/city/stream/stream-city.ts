@@ -8,7 +8,7 @@
  */
 import { geometryBytes } from '../../core/geometry-bytes';
 import type * as THREE from 'three';
-import { eastRowSeen, type Seen } from './east-view';
+import { eastRowSeen, eastView, type Seen } from './east-view';
 import { decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
 
 export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -131,6 +131,9 @@ export class StreamCity {
     const under = east.find(id => this.host.standsOn?.(id, target)) ?? null, resident = this.resident();
     // A needed row can't be evicted, so the view must not add a second beside it: the target decides.
     if (resident && this.host.needed(resident)) return null;
+    // With no row up, a look alone never takes R16 or row 1 off the screen or from Show full board:
+    // only the target going to the row does.
+    if (!resident && rivals.some(b => (seen.shares.get(b) ?? 0) >= eastView.keepShare || this.host.needed(b))) return null;
     return eastRowSeen(seen, east, rivals, resident, under, this.eastCurrent);
   }
 
