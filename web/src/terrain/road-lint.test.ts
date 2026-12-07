@@ -91,6 +91,10 @@ describe('road lint', () => {
     expect(roadLint(road, [board], { surfaceAt: x => x > 10 ? 6.2 : null }).boards.test.openM).toBe(alone);
     // Wholly under the surface the deck is not seen; where the surface ends beside it, it is.
     expect(roadLint(road, [board], { surfaceAt: () => 8 }).boards.test.openM).toBe(0);
+    // Nor is a step down there.
+    const stepped = new THREE.Group().add(mesh('Decks and embedded rails', [quad(0, 10, 0, 10, 5, ROAD), quad(10, 20, 0, 10, 4.2, ROAD)]));
+    expect(roadLint(stepped, [board]).boards.test.stepM).toBeGreaterThanOrEqual(10);
+    expect(roadLint(stepped, [board], { surfaceAt: () => 8 }).boards.test.stepM).toBe(0);
     expect(roadLint(road, [board], { surfaceAt: x => x >= 0 ? 8 : null }).boards.test.openM).toBeGreaterThanOrEqual(10);
     // A deck whose centre is off the surface counts for nothing, though its edge is over it.
     expect(roadLint(scene, [board], { surfaceAt: (x, z) => z >= 6 ? 7 : null }).boards.test.treadM2).toBe(0);
@@ -106,15 +110,6 @@ describe('road lint', () => {
     // A tread 20 cm under a flush join does not make it a lip.
     span.add(mesh('Decks and embedded rails', [quad(31, 40, 0, 10, 4.8, ROAD)]));
     expect(roadLint(span, [board], { bridges: [bridge], surfaceAt: x => x > 30 ? 5 : null }).bridges![0].lipM).toBe(0);
-    // A site that is not the slab's is left out only with a surface, and only there.
-    const wide: LintBoard = { ...board, bounds: { minX: -700, maxX: 100, minZ: -400, maxZ: 100 }, terrainAt: () => -20 };
-    const there = (y: number, surfaceAt?: () => null) =>
-      roadLint(new THREE.Group().add(mesh('Decks and embedded rails', [quad(-592, -584, -316, -309, y, ROAD)])), [wide], { surfaceAt }).boards.test.openM;
-    expect(there(-15.3)).toBeGreaterThan(0);
-    expect(there(-15.3, () => null)).toBe(0);
-    expect(there(-16.5, () => null)).toBe(0);
-    // Another deck over the same spot is still counted.
-    expect(there(-8, () => null)).toBeGreaterThan(0);
     // A surface under the old deck replaces nothing.
     expect(roadLint(scene, [board], { surfaceAt: () => 3 }).boards.test.treadM2).toBe(0);
   });

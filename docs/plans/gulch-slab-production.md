@@ -43,9 +43,13 @@ under the slab is tread on its top.
   slab starts or stops covering it, so a footway running in under a street keeps its parapets.
 - **Gaps closed (2026-12-06):** downtown slab-on step is 273 m and 12 sites, open sites are 29
   and the open length is 640 m, all at budget; `lint:roads` passes with the slab on.
-- **Two lint rules, slab on only:** a cell at the foot of the built surface (its drawn face, or
-  under the deck) is not an open drop; and the one site at (-588, -313), 50 m off the slab with no
-  fault in the render, is left out by place.
+- **Two lint rules, slab on only** (they close what is not a fault, and need the coordinator's
+  agreement): an edge with the built surface over 1.5 m above it on both sides is not seen, so it is
+  no step or drop; and a road cell at the foot of an upstand lower than the 0.9 m fascia (a ramp in
+  a slot) has no drop on that side. Known limit: on the lint's 1 m grid the second can pass a gap
+  of under 1 m between a deck and the slab's face.
+- The low deck at (-588, -313), first taken to be 50 m off the slab, is under the main deck (50 m
+  from its nearest edge), so the first rule covers it and nothing is left out by place.
 - **Row 1 stay, Low:** 163.5 MB of geometry with the slab on, 161.8 off, against the 190 target
   (measured 2026-12-06; the geometry packing since 2026-12-04 paid back the earlier 191 MB).
 - The data gives no way heights, so a bridge crossing far above the deck would meet a parapet; none
