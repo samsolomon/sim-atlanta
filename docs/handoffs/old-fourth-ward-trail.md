@@ -16,8 +16,17 @@ City-view agent. PR to main, not merged until the coordinator's go.
 
 ## Cost
 
-No new draws or programs; Low geometry unchanged at every view measured (156.4 MB over S6). The two
-night light maps add about 3.9 MB of texture on Low and 10.9 MB on High, with mipmaps.
+No new draws or programs. Low geometry with `?east=1`, measured on `46a325a9e` with the baseline's
+tour: **178.6 MB** at the z −3300 street view with S6 mounted (177.6 on `8604bcf48`), 8.4 MB under the
+187 MB limit; 160.5 MB at 600 m over S6. The tour's highest reading is 183.3 MB on its R16 leg,
+before S6 mounts (182.5 on `8604bcf48`). The two night light maps add about 3.9 MB of texture on Low
+and 10.9 MB on High, with mipmaps, which the geometry figures do not include.
+
+## Open, for a follow-up
+
+- The folded piece of wall at the inside corner of the Ponce ramp.
+- A faint row of dots across the McGill deck near its south end, seen from overhead.
+- A thin ink line beside Ralph McGill is on main too (`mcgill-line.jpg`).
 
 ## Deploy
 
