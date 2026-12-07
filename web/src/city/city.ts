@@ -74,6 +74,7 @@ import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
 import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
+import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
 import { cityTravellers, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
 import midtownRowBounds from '../../../pipeline/prototypes/square-board/midtown-rows.json';
@@ -1347,8 +1348,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     : undefined;
   if (traffic) scene.add(traffic.group);
   if (arterials) scene.add(arterials.group);
+  const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
-    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined) : undefined;
+    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople) : undefined;
   if (figures) scene.add(figures.group);
   const cx = (b.minX + b.maxX) / 2;
   const cz = (b.minZ + b.maxZ) / 2;
@@ -1459,6 +1461,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let nightApplied = NaN;
   let nightGeometries = -1;
   let nightFrames = 0;
+  /** A board's park paths, built a share of each frame after it mounts (park-people.ts). */
+  const parkAreas = new Map<string, unknown>();
+  function addParkRoutes(area: NonNullable<typeof east>, id: string) {
+    if (!parkPeople || !PARK_BOARDS.includes(id)) return;
+    parkAreas.set(id, area);
+    const steps = parkRouteSteps(area.connectorBoard.city, area.groundAt, low);
+    const budget = sliceBudget();
+    // A board unmounted while its paths were building adds none.
+    const done = (routes: ParkRoute[]) => { if (parkAreas.get(id) === area) parkPeople.setBoard(id, routes); };
+    if (!budget) done(runSync(steps));
+    else void runBudgeted(steps, { budgetMs: budget, stats: sliceStats }).then(done)
+      .catch(error => console.warn('City: park paths failed', error));
+  }
   function addArea(area: NonNullable<typeof east>, id: string) {
     // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
     // switch, settles as its far form: the area's first update decides).
@@ -1474,6 +1489,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       clipScenery(area.scenery, planes);
     }
     scene.add(area.group);
+    addParkRoutes(area, id);
     if (!keepEmpty) hideEmptyMeshes(area.group);
     scenery.push(area.group);
     // The area is in place: its board and scenery never move again (city/freeze.ts). Its transport
@@ -1688,6 +1704,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (i >= 0) scenery.splice(i, 1);
       try { mosaic.unmount(id as never); }
       catch (error) { console.warn('City streaming: unmount refused', error); return; }
+      parkAreas.delete(id);
+      parkPeople?.removeBoard(id);
       updatePlinth(mosaicBase());
       rebuildTrafficWhenQuiet(id);
       if (squareButton) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
@@ -2828,6 +2846,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
+    parkPeople?.setSky(atm);
     figures?.update(sceneTime, camera, container.clientHeight);
     // Cars off screen (with a shadow-length margin) are not posed or height-sampled.
     if (trafficHeightsStale) {
