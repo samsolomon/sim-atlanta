@@ -5538,17 +5538,6 @@ upper panes instead of one in five. Still 484 draws on the High night board with
 [Before and after, the roof](log/pcm-night-roof/roof-day.jpg) · [the south front at
 night](log/pcm-night-roof/south-night.jpg).
 
-<<<<<<< HEAD
-## 2026-12-07 — Flush at both ends
-
-Fifth Street's park deck over the Connector got its park back: lawns, planting tiers, a trellis over the
-south walk, lamps and trees on a 68 m wide deck. The hard part was the last metre. Sam's rule was no dip
-over 10 cm and no grade break over 2% from 60 m before the deck to 60 m past it, and the board's ground is
-a 5 m grid storing heights in 10 cm steps, so one rounding step is already a 2% break. The grid does the
-bulk of the fill; the finish is cut as exact graded strips, 2.5 m apart. Two surprises: the deck rode up
-12 cm onto the ground raised to meet it, and the bare-earth survey had been humping the freeway's outer
-lanes up to 7 m toward the deck's girders all along.
-=======
 ## 2026-12-07 — Three milliseconds of work, a hundred of cost
 
 A pass that saved 10 draw calls by joining a few signs had made City about 100 ms slower to load on a
@@ -5566,4 +5555,13 @@ find the slow part made most of the slowness disappear.
 Sam on the east strip: "I have to get close for it to appear and the second I step away it disappears." Straight zoom-out kept Old Fourth Ward mounted at every distance I tried, so the first five reproductions failed. The faults were off-axis. A row loaded only once the orbit target came within 300 m, however much of the screen it filled. It was swapped out as soon as the target stood 150 m into a neighbour. And zoom-to-cursor, which feels right everywhere else, walked the target 600 m west between 500 m and 2500 m of zoom.
 
 Now 160 rays dropped from the camera measure how much of the screen each row covers. A row loads at 8%, keeps its place down to 3%, and gives it up only to one covering 1.5 times as much. Zooming out over the strip pulls straight back. The catch is that only one east row fits in memory, so a wide view still shows white on both sides of it. [What is on screen](log/east-view/seen-and-step.jpg) · [zooming out](log/east-view/zoom-out.jpg)
->>>>>>> origin/main
+
+## 2026-12-07 — Flush at both ends
+
+Fifth Street's park deck over the Connector got its park back: lawns, planting tiers, a trellis over the
+south walk, lamps and trees on a 68 m wide deck. The hard part was the last metre. Sam's rule was no dip
+over 10 cm and no grade break over 2% from 60 m before the deck to 60 m past it, and the board's ground is
+a 5 m grid storing heights in 10 cm steps, so one rounding step is already a 2% break. The grid does the
+bulk of the fill; the finish is cut as exact graded strips, 2.5 m apart. Two surprises: the deck rode up
+12 cm onto the ground raised to meet it, and the bare-earth survey had been humping the freeway's outer
+lanes up to 7 m toward the deck's girders all along.
