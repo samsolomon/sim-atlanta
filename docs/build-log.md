@@ -5504,6 +5504,10 @@ measurable: 84.1 and 83.6 against 84.1 and 85.2 without it, on the harness's 10 
 
 ![Piedmont Park before and after](log/ui/park-people/step1-before-after.jpg)
 
+## 2026-12-07 — A board that came back a second after it left
+
+The first walk down the east strip peaked at 408 MB of live heap on Low, against a 340 gate, though it ended at 324. A peak sampled each second showed why: streaming sent R16 back to white as the camera crossed x 1800, and the loader, which asks for a board from 100 m outside it, built it again at once. The first east row was also being built while R16 was still under the camera. With both fixed the peak is 351 on Low and 434 on High. The surprise was that the last 11 MB over on Low isn't the east at all: the same walk without it peaks at 347.
+
 ## 2026-12-07 — The sign that cost nothing
 
 Ponce City Market got its rooftop sign: PONCE CITY MARKET, 37.5 m of letters on a steel lattice,
@@ -5514,4 +5518,3 @@ about 10 m east and 6 m north of where it stands, enough to put the sign on the 
 building. Correcting by height made the courtyard lawn land on its mapped building, and the sign
 measured 37.1 m against the published 123 ft. [Before and after, at
 night](log/old-fourth-ward-pcm/south-night.jpg).
-

@@ -15,6 +15,7 @@
 import type * as THREE from 'three';
 import { sectionOwnWorkMs, sectionWorkMs, sliceInput } from './slice';
 import { bakeStats } from '../terrain/ground-bake';
+import { geometryBytes as sceneBytes } from './geometry-bytes';
 import { patchStats } from '../terrain/surface-build';
 
 /** `scenery` is a terrain area's mixed scenery group until its builders tag buildings, trees and yards. */
@@ -540,7 +541,8 @@ if (perfEnabled && typeof PerformanceObserver !== 'undefined') {
 /** Camera routes for ?perf=run&motion=route:<name>, flown out and back over a 20 s sample. `north`
  * runs Five Points to Brookwood at 700 m (areas and rings change under it); `zoomout` eases from a
  * 3 km to a 25 km orbit over Midtown, crossing the 10 km build distance early (far-level builds and swaps). */
-const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number; travelMs?: number }> = {
+const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number; travelMs?: number;
+  /** Travel the path once and hold at its end. */ oneWay?: boolean; /** Press Show full board before settling. */ fullBoard?: boolean }> = {
   north: { dist: 700, bearing: 0, tilt: 50, path: [[400, -650], [400, -5300]] },
   zoomout: { dist: 3000, bearing: 0, tilt: 35, path: [[400, -2300], [400, -2300]], dists: [3000, 25000] },
   // Looks north into R16, which the default view leaves unloaded, so its whole mount lands in the
@@ -556,6 +558,9 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // S6 and back, so it mounts, then a 40 s hold with the eye over 5 km from it, where it unmounts.
   // Looking east keeps R16 out of the figure.
   eastvisit: { dist: 900, bearing: 90, tilt: 50, path: [[400, -2100], [2500, -2100]], dists: [6500, 900], sampleMs: 100000, travelMs: 60000 },
+  // The east strip's walk (?east=1), after Show full board: from R16 east into S1, then south through
+  // S2 into S3, and a hold there. Only S3 may be resident at the end, and R16 not at all.
+  eastwalk: { dist: 700, bearing: 90, tilt: 50, path: [[400, -6100], [2300, -6100], [2300, -4500]], sampleMs: 100000, travelMs: 75000, oneWay: true, fullBoard: true },
   // Streaming's moving check (?stream=1): from the board view north of downtown, dolly in and pan south to
   // the street at row 1, and back, so row 1's mount lands in the sample while the camera moves.
   dollystream: { dist: 12000, bearing: 0, tilt: 50, path: [[400, -2300], [400, 1300]], dists: [12000, 150], sampleMs: 40000 },
@@ -579,6 +584,10 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}) {
   const t0 = performance.now();
   while (!phases.some(p => p.name === 'ready') && performance.now() - t0 < 180000) await sleep(250);
+  const motion = params.get('motion');
+  const route = motion?.startsWith('route:') ? ROUTES[motion.slice(6)] : undefined;
+  const fullButton = route?.fullBoard ? [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => b.textContent?.startsWith('Show full board')) : undefined;
+  fullButton?.click();
   // Areas mount as the camera approaches, the shader prewarm runs after colour, and house and ground
   // LOD swaps log a phase: wait for the prewarm to finish, then until no phase has landed for quietMs.
   const settleStart = performance.now();
@@ -592,10 +601,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     if (prewarmed && sliceInput.building === 0 && performance.now() - last > quietMs) { settled = true; break; }
     await sleep(250);
   }
+  // A full-board route is only valid if the button was there and R16 was in before the walk began.
+  const fullBoardStart = route?.fullBoard ? !!fullButton && phases.some(p => p.name === 'area:r16') : null;
   const shadowBefore = shadowUpdates;
   const sampleStart = performance.now();
-  const motion = params.get('motion');
-  const route = motion?.startsWith('route:') ? ROUTES[motion.slice(6)] : undefined;
   if (route) sampleMs = route.sampleMs ?? 20000;
   let turning = motion === 'orbit' || motion === 'pan' || !!route;
   if (turning) {
@@ -609,7 +618,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
         // Out and back: u runs 0 -> 1 -> 0 over the sample (or its travel time, then holds at the
         // start); a dolly eases its distance geometrically.
         const k = Math.min(1, (now - t0) / (route.travelMs ?? sampleMs));
-        const u = k < 0.5 ? k * 2 : 2 - k * 2;
+        const u = route.oneWay ? k : k < 0.5 ? k * 2 : 2 - k * 2;
         const [x, z] = routeAt(route.path, u);
         const dist = route.dists ? route.dists[0] * Math.pow(route.dists[1] / route.dists[0], u) : route.dist;
         ctx?.view?.(x, z, dist, route.bearing, route.tilt);
@@ -626,7 +635,16 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   trafficLayers.clear();
   sampledFrames = 0;
   sampling = true;
+  // &peak=1: the most geometry held at any moment of the sample (an old row still held while the new
+  // one allocates shows here, not at the end), and a flag perf-run reads to sample the live heap.
+  let geometryPeak = 0;
+  const peaking = params.get('peak') === '1';
+  const peak = () => { const scene = ctx?.scene; if (scene) geometryPeak = Math.max(geometryPeak, sceneBytes(scene, true)); };
+  const peakTimer = peaking ? setInterval(peak, 250) : undefined;
+  if (peaking) (window as unknown as { __perfSampling?: boolean }).__perfSampling = true;
   await sleep(sampleMs);
+  if (peakTimer !== undefined) clearInterval(peakTimer);
+  (window as unknown as { __perfSampling?: boolean }).__perfSampling = false;
   sampling = false;
   turning = false;
   const r16Built = performance.getEntriesByName('r16:built')[0]?.startTime;
@@ -652,8 +670,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     pixelRatio: full.renderer?.pixelRatio ?? null, drawingBuffer: full.renderer?.drawingBuffer ?? null,
     heapMB: full.heap?.usedMB ?? null, textureMB: full.memory?.total.textureMB ?? null, geometryMB: full.memory?.total.geometryMB ?? null,
     cpuMB: full.memory?.total.cpuMB ?? null, shadowUpdatesInSample: shadowUpdates - shadowBefore,
+    geometryPeakMB: peaking ? Math.round(geometryPeak / 1048576 * 10) / 10 : null,
     dataMs: at('city:data'), rendererMs: at('city:renderer'), firstFrameMs: at('city:first-frame'), readyMs: at('ready'),
     lastAreaMs: [...phases].reverse().find(p => p.name.startsWith('area:'))?.ms ?? null, areas: full.areas.length,
+    fullBoardStart,
     // Which are mounted at the end (the perf gate counts a board streaming took back once).
     areaIds: full.areas,
     motion: params.get('motion') ?? 'static',

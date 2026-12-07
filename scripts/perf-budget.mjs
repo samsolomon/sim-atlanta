@@ -55,7 +55,7 @@ try {
     // with the reason printed either way; a second failure fails the check.
     let s = null;
     for (let attempt = 1; attempt <= 2 && !s; attempt++) {
-      const r = spawnSync('node', [join(root, 'scripts/perf-run.mjs'), ...(b.viewport === 'desktop' ? ['--desktop'] : b.viewport === 'a16' ? ['--viewport', '384x692@1'] : []), ...(b.cpu ? ['--cpu', String(b.cpu)] : []), url],
+      const r = spawnSync('node', [join(root, 'scripts/perf-run.mjs'), ...(b.viewport === 'desktop' ? ['--desktop'] : b.viewport === 'a16' ? ['--viewport', '384x692@1'] : []), ...(b.cpu ? ['--cpu', String(b.cpu)] : []), ...(b.peak ? ['--peak'] : []), url],
         { env: { ...process.env, PERF_JSON: json }, stdio: 'inherit' });
       let res = null;
       try { res = JSON.parse(readFileSync(json, 'utf8'))[0]; } catch { /* no result file */ }
@@ -79,6 +79,13 @@ try {
     if (b.unmounts && !b.unmounts.every(id => s.unmounts?.includes(id))) { console.error(`${tier}: expected unmounts ${b.unmounts.join(', ')}; got ${JSON.stringify(s.unmounts ?? null)}`); failed = true; continue; }
     // A moving check that must build a board while it moves.
     if (b.mounts && !b.mounts.every(id => s.mounts?.includes(id))) { console.error(`${tier}: expected mounts ${b.mounts.join(', ')} inside the sample; got ${JSON.stringify(s.mounts ?? null)}`); failed = true; continue; }
+    if (b.fullBoardStart && !s.fullBoardStart) { console.error(`${tier}: the walk did not start on the full board (button missing, or R16 not in before the sample)`); failed = true; continue; }
+    // East strip walks: exactly these east rows are resident at the end, and none of `gone`.
+    if (b.eastResident) {
+      const east = s.areaIds.filter(id => id.startsWith('east-')).sort();
+      const stray = (b.gone ?? []).filter(id => s.areaIds.includes(id));
+      if (east.join() !== [...b.eastResident].sort().join() || stray.length) { console.error(`${tier}: expected resident east rows ${b.eastResident.join(', ') || 'none'} and no ${(b.gone ?? []).join(', ') || 'others'}; got ${east.join(', ') || 'none'}${stray.length ? ` with ${stray.join(', ')}` : ''}`); failed = true; continue; }
+    }
     results[tier] = s;
     // Unloading must give memory back: end at least `frees` below the paired run that keeps it.
     if (b.frees) {
