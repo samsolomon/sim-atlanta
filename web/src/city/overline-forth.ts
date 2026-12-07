@@ -13,7 +13,8 @@ export const forthId = 'osm:way:1229184074';
 
 type Shell = NonNullable<ReturnType<typeof landmarkShell>>;
 
-const red = '#8a5a48', redDark = '#7c5244', brown = '#7d6556', band = '#d8d2c6';
+// Greyer than the photographs' brick: the City grade pushes a saturated vertex colour hard.
+const red = '#866d62', redDark = '#7b655c', brown = '#7e7068', band = '#d8d2c6';
 const deck = '#9b978e', roofTone = '#b9b6ae', lawn = '#7c8766', frame = '#3f3d3b';
 const panes = ['#5f6f78', '#6c7c84', '#55656d'];
 
@@ -72,14 +73,17 @@ export function createOverline(buildings: VBuilding[], site: VBuilding, grid: Gr
   const rows: P2[] = [at(12, 2), at(100, 2), at(100, 13), at(12, 13)];
   block(shell, seed, 80, rows, lo, ground + rowM, floorM, redDark);
   // Their roof pergolas, and the garden between them and the tower.
-  for (let t = 34; t < 96; t += 16) {
+  // Only clear of the stepped wing and the slab, which the rowhouse strip runs into at both ends.
+  for (const t of [32, 47]) {
     for (const [dt, inset] of [[0, 3], [10, 3], [0, 11], [10, 11]]) {
       const [u, v] = at(t + dt, inset);
       body.box(.25, 3, .25, u, ground + rowM + 1.5, v, frame);
     }
-    const corner = [at(t, 3), at(t + 10, 3), at(t + 10, 11), at(t, 11)];
-    const [a, b, c, d] = corner.map(([u, v]) => [u, ground + rowM + 3, v]);
-    body.quad(a, d, c, b, frame);
+    // Open slats, so it reads as a pergola and not a black lid.
+    for (let x = 0; x <= 10; x += 2.5) {
+      const [a, b, c, d] = [at(t + x - .2, 3), at(t + x + .2, 3), at(t + x + .2, 11), at(t + x - .2, 11)].map(([u, v]) => [u, ground + rowM + 3, v]);
+      body.quad(a, d, c, b, frame);
+    }
   }
   for (const [u, v] of [[22, -8], [32, -16], [14, -4], [34, -28]] as const) body.box(7, .8, 4, u, lo + .4, v, lawn);
   return shell.finish('#f0cf9a', .6);
