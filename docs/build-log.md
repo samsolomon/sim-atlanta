@@ -5537,3 +5537,15 @@ striped cap, not the red and white drums it had. At night the south front now li
 upper panes instead of one in five. Still 484 draws on the High night board with the east on.
 [Before and after, the roof](log/pcm-night-roof/roof-day.jpg) · [the south front at
 night](log/pcm-night-roof/south-night.jpg).
+
+## 2026-12-07 — Three milliseconds of work, a hundred of cost
+
+A pass that saved 10 draw calls by joining a few signs had made City about 100 ms slower to load on a
+throttled CPU. Timing each join found almost nothing: about 3 ms in all, the underpass one 0.1 ms.
+The time turned up elsewhere, in three.js geometry functions that the rest of the load calls
+thousands of times, which ran slower once the merge helpers had been through them. Our guess is V8
+giving up on specialised code; we did not prove it. Rewriting the join as plain loops over the float
+arrays gave back 103 ms in 20 of 20 rounds, with the same draws. One more surprise: adding timers to
+find the slow part made most of the slowness disappear.
+
+![The merged lettering before and after, day and night](log/draw-merge-raw/signs-main-vs-fix.jpg)

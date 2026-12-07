@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mergeOff } from '../city/draw-merge';
+import { concatBaked, mergeOff } from '../city/draw-merge';
 import { Builder } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { ribbons, sectionAt, stripePoint } from './connector-corridor';
@@ -97,7 +96,7 @@ export function underpassLights(city: TerrainCity, floor: GroundSurface, pavemen
   const housings = housing.geometry();
   if (mergeOff || !housings.getAttribute('position')?.count) group.add(new THREE.Mesh(housings, concrete.clone()));
   else {
-    const joined = mergeGeometries([roof.geometry, housings], false);
+    const joined = concatBaked([roof.geometry, housings]);
     if (joined) { roof.geometry.dispose(); housings.dispose(); roof.geometry = joined; }
     else group.add(new THREE.Mesh(housings, concrete.clone()));
   }
