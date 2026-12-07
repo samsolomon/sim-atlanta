@@ -259,10 +259,10 @@ export function* parkRouteSteps(city: TerrainCity, ground: GroundAt, low: boolea
       const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
       const deck = trail ? deckAt(x, z) : null;
       const y = deck ?? (trail || parkAt(x, z) ? ground(x, z) : null);
-      // A deck is over the street and its buildings, not in them. The trail also crosses streets at
-      // grade, where a park path stops.
-      const clear = y !== null && (deck !== null || !buildings.at(x, z).some(ring => pointInRing(x, z, ring))
-        && (trail || !lanes.at(x, z).some(l => segDist(x, z, l.a, l.b) < l.half)));
+      // The trail crosses streets, over them on a deck or at grade, where a park path stops. Nobody
+      // walks through a building: a deck's run-on passes into 725 Ponce's footprint.
+      const clear = y !== null && !buildings.at(x, z).some(ring => pointInRing(x, z, ring))
+        && (trail || !lanes.at(x, z).some(l => segDist(x, z, l.a, l.b) < l.half));
       // A rise steeper than one in four ends the walk on this side of it. Not on the trail: its deck
       // ends meet the drawn ground with up to a metre's step, and the walk goes on.
       const steep = !trail && clear && previous !== null && Math.abs(y - previous) > length / steps * .25;

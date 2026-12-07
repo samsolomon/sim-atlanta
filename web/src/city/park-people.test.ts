@@ -108,6 +108,12 @@ describe('the Eastside Trail', () => {
     expect(runSync(parkRouteSteps(city, () => -48, false))).toHaveLength(1);
   });
 
+  it('stops at a building, on a deck too', () => {
+    const city = row('east-s6');
+    city.buildings = [{ rings: [[[2485, -2170], [2510, -2170], [2510, -2158], [2485, -2158]]] }] as unknown as TerrainCity['buildings'];
+    expect(runSync(parkRouteSteps(city, () => -48, false))).toHaveLength(2);
+  });
+
   it('leaves a bridge with no drawn deck empty', () => {
     const routes = build('east-s5');
     expect(routes).toHaveLength(2);
