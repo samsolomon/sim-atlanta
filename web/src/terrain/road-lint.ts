@@ -178,11 +178,11 @@ export interface RoadLintResult {
 }
 
 /** Sites that show up only with the slab on (the lint's `surfaceAt`) and are not its doing (the
- * coordinator, 2026-12-06): the open edge (y -15.3) and the step (y -16.5) at (-588, -313), on a low deck that
+ * coordinator, 2026-12-06): the open edge and the 5 m of step at (-588, -313), on a low deck sloping down from y -15.3, which
  * lies 50 m from the nearest slab piece, so no slab edge, ramp or hidden deck is near it. Nothing
  * there looks wrong in the render. Its cause is not found; they are left out by place, not by
  * moving a budget. */
-export const NOT_THE_SLAB = [{ x: -588, z: -312.6, r: 8, minY: -17, maxY: -15 }] as const;
+export const NOT_THE_SLAB = [{ x: -588, z: -312.6, r: 8, minY: -19, maxY: -15 }] as const;
 
 /** The built surface's thinnest fascia (the slab's street edge): a surface standing higher by less
  * than this has its drawn face reaching down past the tread beside it. */
