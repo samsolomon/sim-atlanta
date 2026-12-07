@@ -38,7 +38,7 @@ import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
 import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
 import { drawnAt } from './drawn-at';
-import { FOLLOW_CAMERA, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
+import { FOLLOW_CAMERA, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
 import { alignment } from '../vignette/alignment';
 import { Line } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
@@ -2572,19 +2572,33 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const [x, z] = drawn ? [drawn.x, drawn.z] : [gx, gz];
       const cars = leadFirst([...trains.group.children, ...(brookwood?.cars.children ?? []), ...streetcar.cars()]
         .filter(c => c.userData.trainId === t.id));
+      // Where MARTA's cars run, tunnels included: CityTrains' places, and the North Line's own cars
+      // (in the same group) where it draws them. Only the board's edges cut these.
+      const board = perimeter || trainEdges;
+      const places = trains.followCars(t.id, board);
+      for (const c of trains.group.children) {
+        if (!c.visible || c.userData.trainId !== t.id || c.userData.cityTrains) continue;
+        c.updateWorldMatrix(true, false);
+        places.set(c.userData.consistIndex, keptCar(
+          new THREE.Vector3(0, 0, -CAR_LENGTH / 2).applyMatrix4(c.matrixWorld),
+          new THREE.Vector3(0, 0, CAR_LENGTH / 2).applyMatrix4(c.matrixWorld), board));
+      }
+      const aim = [...places].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, x, z, cars,
+        ...(aim.length && { aim }),
         hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .filter(c => c.userData.trainId === v.id));
+      // The downtown passage's units wherever they run, under cover too, so follow stays on the lead.
+      const aim = freight && String(v.id).startsWith(FREIGHT_ID) ? freight.followCars(options.clockMs()) : [];
       if (!cars.length) {
-        // Wholly under a cover: follow keeps the selected downtown passage by its lead's place there.
-        if (freight && String(v.id).startsWith(FREIGHT_ID) && freight.leadAt(options.clockMs(), freightLead))
-          return { id: v.id, tier: 'illustrative', x: freightLead.x, z: freightLead.z, cars: [], hidden: 'covered' };
-        return null;
+        // Wholly under a cover.
+        if (!aim.length) return null;
+        return { id: v.id, tier: 'illustrative', x: aim[0].x, z: aim[0].z, cars: [], aim, hidden: 'covered' };
       }
-      return { id: v.id, tier: 'illustrative', x: cars[0].x, z: cars[0].z, cars, hidden: null };
+      return { id: v.id, tier: 'illustrative', x: cars[0].x, z: cars[0].z, cars, ...(aim.length && { aim }), hidden: null };
     }
     if (v.kind === 'bus') {
       const bus = options.buses?.()?.find(b => b.id === v.id);
@@ -2595,7 +2609,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
-  const freightLead = new THREE.Vector3();
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
   const xraySelf: THREE.Vector3[] = [];
   const ghostView = new THREE.Frustum(), ghostViewMatrix = new THREE.Matrix4();
@@ -2753,6 +2766,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       trains.eye.copy(camera.position);
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
+    trains.followId = options.follow?.vehicle?.kind === 'train' ? options.follow.vehicle.id : null;
     trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
     trains.surfaceCars += streetcar.update(states, atm.dark);

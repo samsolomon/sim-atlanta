@@ -30,6 +30,21 @@ describe('mergeSameMaterial', () => {
     expect(box.max.y).toBeCloseTo(3.5, 5);
   });
 
+  it('leaves a hidden mesh, or one under a hidden group, out of the merge', () => {
+    const parent = new THREE.Group(), off = new THREE.Group();
+    off.visible = false;
+    parent.add(off);
+    const hidden = quad(1), under = quad(2);
+    hidden.visible = false;
+    off.add(under);
+    mergeSameMaterial(parent, [quad(3), hidden, under, quad(4)]);
+    expect(under.parent).toBe(off);
+    expect(hidden.parent).toBe(parent);
+    const merged = parent.children.filter(c => c !== off && c !== hidden) as THREE.Mesh[];
+    expect(merged).toHaveLength(1);
+    expect(triangles(merged[0])).toBe(4);
+  });
+
   it('keeps meshes apart when asked (the ?perf&merge=off path)', () => {
     const parent = new THREE.Group();
     const out = mergeSameMaterial(parent, [quad(1), quad(2)], true);

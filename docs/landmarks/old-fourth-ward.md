@@ -91,8 +91,8 @@ BeltLine access steps at z −1655 … −1591; and the ground rises 1.5 to 3 m 
 
 **The park.** Historic Fourth Ward Park's mapped polygon covers the west strip from about z −1905 to −1300,
 but the ground inside the strip stays within 1.5 m of the trail from z −1859 to −1522. The pond and its
-walls start further west: at x 2635 (z −1777) the ground is 3 m below the trail at 60 m out, 9 m at 80 m and
-11 m at 100 m. So the strip is clear of the basin on the DEM, **but item 1 must keep its walls,
+walls start further west: the nearest wall (about x 2504) is roughly 185 m from the trail (x 2686 and east),
+and the pond is further still. (An earlier reading, "3 m down at 60 m", was taken at z −1777, north of the pond.) So the strip is clear of the basin on the DEM, **but item 1 must keep its walls,
 steps and plantings at least 14.5 m west of the centreline** and re-check against photos before building,
 since low walls don't show on a 5 m grid.
 
@@ -100,6 +100,10 @@ since low walls don't show on a 5 m grid.
 side) and on the PCM embankment north of about z −1991 on the west, where the east is built up. Those spots
 are the ones to take to Sam; everything between the North Avenue and Freedom Parkway bridges is clear on
 the west. The decision stands: west.
+
+**Decided (Sam, 2026-12-06):** at the Ponce de Leon, North Avenue and Freedom Parkway bridges and over the
+PCM embankment drop, the future rail mod adds its own structures. The base only keeps that air space clear:
+no lamp posts, signs, trees or railings in the west strip (4.5 to 14.5 m west of the centreline) at those spots.
 
 ## Budgets
 
@@ -151,6 +155,34 @@ dimensions: pond rim, wall height and cascade drop from the 1 m DEM and photo sc
 
 Cost (estimate): +0.4 to 0.7 MB geometry, 0 new draws (walls and water join the terrain and
 building meshes), no new texture (stone from the material library, `surfaces.limestone`/`concrete`).
+
+**Built (#858 and step 2).** Pond: ground paint with the DEM's own water line (-53.4 m scene). Walls: the ten
+mapped granite walls at heights measured from the 1 m DEM two metres either side of each node (drop 0.3 to
+5.6 m), thick light stone with a coping. Amphitheatre: a pale stage and six level grass terraces. Step 2:
+black steel railings (1.0 m, estimated) on wall tops and tier edges; a curved concrete overlook off the west
+bank and a static fountain jet, both placed from aerial imagery (about 5 m); reeds and rocks along the shore.
+Sources, linked only: the Commons category Historic_Fourth_Ward_Park ("Clear Creek Basin", July 2015; "View of
+Ponce City Market across the stormwater detention pond", December 2015; "Stone water cascade", March 2016), and
+Google aerial imagery.
+
+**The cascade (follow-up).** Placed from two sources: the OSM intermittent drain (way 496236655) runs from the
+south plaza and coils to an end at about (2468, -1548), which the aerial shows as a paved spiral, and the 1 m
+DEM falls from -44.5 to -52.4 m over the next 12 m toward the water. Drawn: the spiral and three falls between
+standing granite slabs (the "three falls between high walls" of the written accounts, and the Commons photo
+"Stone water cascade", March 2016). The drain itself is not drawn: the aerial shows no open channel on it.
+Estimated: the falls' width, slab sizes, the white water, and that the falls run straight from the spiral to the
+foot. The mapped wall and its railing break where the falls pass through. The amphitheatre's east end now stops
+44 degrees off south to clear it. The jet is now the mapped fountain node (OSM).
+
+**Artistic exaggeration (Sam, 2026-12-06): the terraced rim.** The DEM puts the water only about 1 m under the
+ground right round it, but the park's look is tiers of granite stepping down to the water. Three tiers (a wall
+face 1.1 m high and a level ledge 2.8 m wide each, the first a pale promenade, the others lawn) rise 3.3 m from
+the water line round the pond, with railings at the water's edge and along the top tier. The ground is not dug
+(the ground cut handles only convex shapes), so the water sits on the measured ground and the rim climbs beside
+it; the tiers fade to nothing within 12 to 16 m of the stage and within 4 to 7 m of the mapped walls, and the
+top tier's outer face goes down to the real ground, so streets, the trail and buildings are untouched. It is an
+exaggeration of the measured depth, ambient scenery with no on-screen label. The rail strip (4.5 to 14.5 m west of the
+trail centreline) is about 185 m away and stays clear.
 
 **Proposal, not built: rain-driven water level.** Water would sit higher after rain and lower in dry
 spells. The only free source I'd consider is the National Weather Service's observations, fetched by the

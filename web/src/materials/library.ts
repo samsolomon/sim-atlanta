@@ -26,6 +26,7 @@ export const PALETTE = {
   limestone: { indiana: '#d6ccb9', warm: '#dcd2c0' },
   precast: { light: '#d4cfc4', warm: '#cbbfa9' },
   granite: { pink: '#ccaea0', grey: '#9c9a96' },
+  graniteAshlar: { grey: '#b2b0aa', dark: '#8f8d88' },
   glass: { blueGreen: '#5f8288', silver: '#8f9fa9', bronze: '#6d6558', blue: '#56708a' },
   copper: { verdigris: '#7fae9c', muted: '#86a596', brown: '#7c6a52' },
   slate: { grey: '#5d6168', purple: '#5e5866' },
@@ -68,6 +69,14 @@ export const surfaces = {
   granite(o: { colour?: Of<'granite'>; course?: number; strength?: number } = {}) {
     return surface(`granite:${o.colour ?? 'grey'}`, 'granite', PALETTE.granite[o.colour ?? 'grey'], o.course ?? .75, o.strength ?? 1);
   },
+  /**
+   * Random-coursed granite ashlar, as on stone piers, chimneys and Southern clubhouse wings:
+   * irregular courses averaging `band` m (about half split in two), blocks of varied length,
+   * light and dark stones with flecks, thin pale mortar. Reads as stone, not cinder block.
+   */
+  graniteAshlar(o: { colour?: Of<'graniteAshlar'>; band?: number; strength?: number } = {}) {
+    return surface(`granite-ashlar:${o.colour ?? 'grey'}`, 'granite-ashlar', PALETTE.graniteAshlar[o.colour ?? 'grey'], o.band ?? .55, o.strength ?? 1);
+  },
   /** A glass curtain wall: mullions every `mullion` m, a spandrel band every `floor` m. */
   curtainGlass(o: { tint?: Of<'glass'>; mullion?: number; floor?: number; strength?: number } = {}) {
     return surface(`glass:${o.tint ?? 'blueGreen'}`, 'curtain-glass', PALETTE.glass[o.tint ?? 'blueGreen'], o.mullion ?? 1.5, o.strength ?? 1, o.floor ?? 4);
@@ -107,6 +116,6 @@ export function catalogue(): Surface[] {
     surfaces.brick({ colour: 'painted' }), surfaces.stucco(), surfaces.limestone(), surfaces.precast(),
     surfaces.granite({ colour: 'pink' }), surfaces.granite(), surfaces.curtainGlass(), surfaces.curtainGlass({ tint: 'silver' }),
     surfaces.agedCopper(), surfaces.slate(), surfaces.terracottaTile(), surfaces.clapboard(), surfaces.shingle(),
-    surfaces.concrete(), surfaces.asphaltRoof(),
+    surfaces.concrete(), surfaces.asphaltRoof(), surfaces.graniteAshlar(),
   ];
 }
