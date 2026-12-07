@@ -8,6 +8,7 @@
  */
 import { geometryBytes } from '../../core/geometry-bytes';
 import type * as THREE from 'three';
+import { eastRowSeen, eastView, type Seen } from './east-view';
 import { decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
 
 export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -52,6 +53,8 @@ export interface StreamHost {
   whiteIn?(id: string): boolean;
   /** Whether City can unmount a board now (its white is in, and streamhold is off). A board it can't unmount never blocks a build. */
   canUnmount?(id: string): boolean;
+  /** What the camera sees, when `target` is its own orbit target and no destination is still loading. */
+  eastSeen?(target: { x: number; z: number }): Seen | null;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
   releaseFullNorth?(): void;
   low: boolean;
@@ -117,8 +120,26 @@ export class StreamCity {
   }
 
   /**
+   * The east row the view calls for (east-view.ts), or null to leave it to the orbit target: that is
+   * also the answer while the target stands on R16 or row 1, which an east row waits behind.
+   */
+  seenEastRow(target: { x: number; z: number }): string | null {
+    const seen = this.host.eastSeen?.(target);
+    if (!seen) return null;
+    const east = this.host.eastRows ?? [], rivals = (this.host.eastEvicts ?? []).filter(b => !east.includes(b));
+    if (rivals.some(b => this.host.standsOn?.(b, target))) return null;
+    const under = east.find(id => this.host.standsOn?.(id, target)) ?? null, resident = this.resident();
+    // A needed row can't be evicted, so the view must not add a second beside it: the target decides.
+    if (resident && this.host.needed(resident)) return null;
+    // With no row up, a look alone never takes R16 or row 1 off the screen or from Show full board:
+    // only the target going to the row does.
+    if (!resident && rivals.some(b => (seen.shares.get(b) ?? 0) >= eastView.keepShare || this.host.needed(b))) return null;
+    return eastRowSeen(seen, east, rivals, resident, under, this.eastCurrent);
+  }
+
+  /**
    * The mosaic asks before building an east row (one east row resident, east plan §2). True once
-   * this is the row the target belongs to (with seam hysteresis) and every other evictable board is
+   * this is the row the view calls for (or, failing that, the one the target belongs to) and every other evictable board is
    * back to white; until then the build waits and `tick` sends them back. Evict, then build: the peak
    * never holds one row too many.
    */
@@ -129,7 +150,9 @@ export class StreamCity {
     const mounted = this.host.mounted();
     // A mounted row is the current one until the target leaves its margin.
     const resident = rows.find(r => mounted.has(r.id))?.id ?? this.eastCurrent;
-    const chosen = eastRowUnder(rows, target.x, target.z, resident ?? null);
+    const chosen = this.seenEastRow(target) ?? eastRowUnder(rows, target.x, target.z, resident ?? null);
+    // A swap the camera has since given up stops evicting for it, though its row is still in reach.
+    if (record && this.incoming && this.incoming.id !== chosen) { this.incoming = null; this.incomingUnseen = false; }
     if (chosen !== id) return false;
     this.eastCurrent = id;
     if (record) this.host.releaseFullNorth?.();

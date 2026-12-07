@@ -1651,7 +1651,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
   // over budget; today's 12 areas are pinned.
-  const stream = mosaic && square && streaming !== 'off' ? new StreamCity({
+  const stream: StreamCity | undefined = mosaic && square && streaming !== 'off' ? new StreamCity({
     // The board manifest (city/stream/boards.ts). Far-floor boards stay pinned until 1a frees detail.
     boards: boardsFromSections().filter(b => b.pinned || mosaic.loads(b.id))
       .map(b => ({ id: b.id, bounds: b.bounds, floor: b.floor, pinned: b.pinned || b.floor === 'far' })),
@@ -1667,10 +1667,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     needed: id => mosaic.holds(id as never),
     // Wanted: R16's loading rule (looking north within 5 km), a south row's (the target within its
     // reach), or the orbit target stands on it.
-    wanted: id => {
+    wanted: (id): boolean => {
       const r = square.boardBounds[id as keyof typeof square.boardBounds], t = controls.target;
       if (r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ) return true;
       if (mosaic.reaches(id as never, t.x, t.z)) return true;
+      // An east row the view calls for, within the same 5 km orbit as a look north.
+      if (square.isEastRow(id)) return camera.position.distanceTo(controls.target) <= square.eastView.lookM && stream?.seenEastRow(controls.target) === id;
       return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
@@ -1683,10 +1685,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
     eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
+    eastSeen: mosaic.east ? t => {
+      const own = controls.target;
+      // A destination outranks the view until it is reached: its row is the one to build.
+      if (mosaic.pendingTarget || Math.hypot(t.x - own.x, t.z - own.z) > 1) return null;
+      const orbitM = camera.position.distanceTo(own);
+      const boards = [...square.eastRows, 'r16' as const, 'summerhill-north' as const].map(id => ({ id, bounds: square.boardBounds[id] }));
+      return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000) };
+    } : undefined,
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     low,
   }, streaming === 'eager') : undefined;
-  if (stream && mosaic?.east) mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
+  if (stream && mosaic?.east) {
+    mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
+    mosaic.eastSeen = target => stream.seenEastRow(target);
+  }
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -2068,6 +2081,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.far = Math.max(20000, controls.maxDistance + 4000);
     }
     camera.updateProjectionMatrix();
+    // A new shape can bring an east row on screen with the camera still (a no-op before the first approach).
+    if (mosaic?.east) mosaic.rerun();
     composer.setSize(w, h);
     // Render soft contact shading at CSS resolution. Ink and façades keep the display resolution.
     gtao?.setSize(w, h);
@@ -2216,7 +2231,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     options.selectVehicle?.(pickVehicle(clientX - r.left, clientY - r.top, r.width, r.height,
       camera, trains.group, buses.positions, edges, scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group));
   });
-  const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference }) : undefined;
+  const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference,
+    // Over the east strip (?east=1) a zoom out doesn't drag the target back west toward the board.
+    holdOnZoomOut: mosaic?.east ? () => square!.eastRows.some(id => { const r = square!.boardBounds[id], t = controls.target; return t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; }) : undefined,
+  }) : undefined;
   if (squareButton && mosaic) {
     squareButton.type = 'button';
     squareButton.textContent = 'Show full board';

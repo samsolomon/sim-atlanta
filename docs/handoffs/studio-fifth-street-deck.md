@@ -22,10 +22,20 @@ estimated. No night photograph of the deck was found.
 
 Deploy: ground changed, so `pnpm data:bake` and rebuild `web/dist`.
 
-## Profile (1 m steps, 10 m inside each end to 60 m out)
+## Profile (1 m steps, 10 m inside each end)
 
-Centreline, kerbs (±7.3 m) and walks (±11 m), both ends: no dip, no grade break over 2%. Before: a 3.2 m
-hole at the south-east corner and a drop at each abutment. Tenth Street: 0.0 m change over 191 samples.
+Centreline, kerbs (±7 m) and walks (±11 m) to 60 m out, and the lawn lines (±18.5, ±24 m) for the 15 m
+they carry onto the land, both ends, both tiers: no dip over 10 cm, no grade break over 2%. Tenth
+Street: 0.0 m change over 191 samples. Under the deck every Connector lane keeps 5.2 m below the tread.
 
-Outside the street (±18.5 and ±24 m, campus land past the lawns' ends) the surveyed ground keeps its own
-breaks. The largest, 27.8% at 53 m past the west end on the north side, is identical on `main`.
+Past those 15 m the lawn lines are campus land and keep their own breaks (the largest is on the north
+side, west of the deck, where `main` already had 27.8% at 53 m).
+
+Main had three collapses the stills now show closed: a 3.2 m hole at the south-east corner, up to 6 m
+along Williams Street north of the junction, and the freeway's outer lanes humped up under the deck.
+
+## Sources
+
+- ASPIRE Winter 2008: https://www.aspirebridge.com/magazine/2008Winter/5th_street_win08.pdf
+- Roads & Bridges, "Tying a Tech": https://www.roadsbridges.com/home/article/10707090/tying-a-tech
+- Smallwood project page (reference only): https://smallwood-us.com/projects/fifth-street-pedestrian-bridge/

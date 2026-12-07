@@ -331,3 +331,11 @@ High night full board 491 → 481 calls against main at `0ba31b2e1` (Low 385 →
 Not merged, on purpose: terrain joining edges (toggled by name), 1180 Peachtree veils (transparent sort),
 the five Peachtree Center pane meshes (far-board boxes are fitted per mesh, so one mesh over five towers draws boxes across the gaps), traffic kinds (separate instanced geometry), vehicles and train cars (dynamic).
 Of the 490 first captured, 22 were post passes.
+
+**Load cost, fixed 2026-12-07.** The merge itself takes about 3 ms at 6× CPU, but it added about
+100 ms to City's terrain stage: with it on, three.js geometry code used later in the stage
+(`fromBufferAttribute`, `setXYZ`, `computeVertexNormals`) ran slower. `concatBaked` joins the same
+meshes on their raw arrays. Against main at `200f8e4d`, 20 interleaved rounds (Low, A16 canvas,
+6× CPU): terrain stage −103 ms (20/20), ready −97 ms, level with `merge=off`. The likely cause,
+not proven, is that `clone`, `applyMatrix4` and `mergeGeometries` this early left V8 with less
+specialised code for those shared functions. Don't call them from City's load path without timing it.
