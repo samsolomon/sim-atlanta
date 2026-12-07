@@ -178,11 +178,11 @@ export interface RoadLintResult {
 }
 
 /** Sites that show up only with the slab on (the lint's `surfaceAt`) and are not its doing (the
- * coordinator, 2026-12-06): the open edge and the step at (-588, -313), a low deck at y -15.3 that
+ * coordinator, 2026-12-06): the open edge (y -15.3) and the step (y -16.5) at (-588, -313), on a low deck that
  * lies 50 m from the nearest slab piece, so no slab edge, ramp or hidden deck is near it. Nothing
  * there looks wrong in the render. Its cause is not found; they are left out by place, not by
  * moving a budget. */
-export const NOT_THE_SLAB = [{ x: -588, y: -15.3, z: -312.6, r: 8 }] as const;
+export const NOT_THE_SLAB = [{ x: -588, z: -312.6, r: 8, minY: -17, maxY: -15 }] as const;
 
 /** The built surface's thinnest fascia (the slab's street edge): a surface standing higher by less
  * than this has its drawn face reaching down past the tread beside it. */
@@ -422,7 +422,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > top + 0.3) { s.walledM += cell; continue; }
       const gn = ground(kn);
       if (gn !== null && Math.abs(gn - top) < 0.5) continue; // lands on the terrain
-      if (o.surfaceAt && NOT_THE_SLAB.some(q => Math.hypot(x - q.x, z - q.z) < q.r && Math.abs(top - q.y) < 1)) continue;
+      if (o.surfaceAt && NOT_THE_SLAB.some(q => Math.hypot(x - q.x, z - q.z) < q.r && top > q.minY && top < q.maxY)) continue;
       if (other?.some(q => q.y < top - 0.3 && q.y > top - 1.5) || (beside !== null && beside < top - 0.3 && beside > top - 1.5)) { s.stepM += cell; flag('step', bd.id, k, top); continue; }
       // At the foot of the built surface's face, or on a deck wholly under it and unseen: no drop to wall.
       if (beside !== null && beside > top + 0.3 && beside < top + FASCIA_M) continue;

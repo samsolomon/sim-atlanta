@@ -111,6 +111,7 @@ describe('road lint', () => {
       roadLint(new THREE.Group().add(mesh('Decks and embedded rails', [quad(-592, -584, -316, -309, y, ROAD)])), [wide], { surfaceAt }).boards.test.openM;
     expect(there(-15.3)).toBeGreaterThan(0);
     expect(there(-15.3, () => null)).toBe(0);
+    expect(there(-16.5, () => null)).toBe(0);
     // Another deck over the same spot is still counted.
     expect(there(-8, () => null)).toBeGreaterThan(0);
     // A surface under the old deck replaces nothing.
