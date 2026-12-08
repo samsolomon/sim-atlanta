@@ -2,6 +2,8 @@ import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
 
+import { breweryOutdoors } from './new-realm-terrace';
+
 export const breweryId = 'osm:way:961282227';
 export const breweryPorch = {
   // Four corners of the 2.25 m entrance recess. Cut only earth above the slab.
@@ -68,12 +70,30 @@ export const breweryFinish: BuildingFinish = {
       for (const x of [u + .12, u + 2.04]) box(x, 2.04, 1.78, .06, threshold + .13, roof - 2, glass, lamps);
       box(u + 1.77, 1.98, .10, .08, threshold + .9, threshold + 1.42, slab);
       box(u + 2.09, 1.98, .10, .08, threshold + .9, threshold + 1.42, slab);
-      box(u, 2.02, 3.95, .1, roof - 1.5, roof - .55, glass);
+      // Tall upper sash faces the trail close to the leading edge of the porch.
+      box(u, -.2, 3.95, .18, roof - 2.75, roof - 1.02, iron);
+      for (let col = 0; col < 4; col++) for (let row = 0; row < 2; row++) {
+        const x = u + .11 + col * .95, y = roof - 2.63 + row * .77;
+        box(x, -.23, .83, .04, y, y + .64, '#d6b27b', lamps);
+      }
     }
-    box(0, 0, len, 2.38, roof - .42, roof + .04, slab);
-    box(.2, .1, len - .4, 1.1, roof + .04, roof + 1.16, timber);
-    for (let u = .42; u < len - .3; u += .55) {
-      box(u, .09, .035, .03, roof + .04, roof + 1.16, "#5e493b");
+    const nose = -2.9;
+    box(-.12, nose, len + .24, 5.28, roof - 1.04, roof + .21, timber);
+    body.quad(p(-.12, roof - 1.04, nose), p(-.12, roof - 1.04, 2.38),
+      p(len + .12, roof - 1.04, 2.38), p(len + .12, roof - 1.04, nose), timber);
+    const boards = ['#98704c', '#a57a52', '#ad8059', '#936846'];
+    for (let i = 0; i < 42; i++) {
+      const u = -.1 + i * .36;
+      box(u, nose - .035, .345, .055, roof - 1.02, roof + .19, boards[i % boards.length]);
+    }
+    for (let i = 0; i < 6; i++) {
+      const u = i * 2.51;
+      box(u, nose, 2.39, .83, roof + .21, roof + 1.39, '#4e514c');
+      box(u + .08, nose + .11, 2.22, .61, roof + 1.38, roof + 1.62, '#697458');
+    }
+    for (const u of [.22, 5.02, 9.82, 14.37]) {
+      lamps.quad(p(u + .1, threshold + 1.18, -.015), p(u + .28, threshold + 1.18, -.015),
+        p(u + .37, roof - 2.83, -.015), p(u + .02, roof - 2.83, -.015), '#bf8f55');
     }
     let x = 1.1;
     for (const ch of 'NEW REALM') {
@@ -81,32 +101,12 @@ export const breweryFinish: BuildingFinish = {
       const rows = glyphs[ch];
       rows.forEach((row, j) => [...row].forEach((pixel, i) => {
         if (pixel === '1') {
-          const u = x + i * .29, y = roof + .21 + (4 - j) * .16;
-          lamps.quad(p(u, y, .085), p(u + .295, y, .085), p(u + .295, y + .165, .085), p(u, y + .165, .085), '#ead8ad');
+          const u = x + i * .29, y = roof - .91 + (4 - j) * .16;
+          lamps.quad(p(u, y, nose - .047), p(u + .295, y, nose - .047), p(u + .295, y + .165, nose - .047), p(u, y + .165, nose - .047), '#ead8ad');
         }
       }));
       x += (rows[0].length + 1) * .29;
     }
-    // Roof terrace, long service counter, open bar and its pale standing-seam canopy.
-    // Pale membrane meets the surrounding factory at 8 m. Only the occupied
-    // terrace takes decking, including the exposed strip beneath its tables.
-    box(.18, 1.15, len - .36, 25.55, roof + .015, roof + .18, timber);
-    for (let v = 1.52; v < 5.7; v += .42) {
-      body.quad(p(.19, roof + .185, v), p(len - .19, roof + .185, v),
-        p(len - .19, roof + .185, v + .035), p(.19, roof + .185, v + .035), "#675747");
-    }
-    box(.7, 19.7, 13.5, 6.6, roof + .18, roof + 3.55, '#705449');
-    box(1.1, 17.7, 12.4, 1, roof + .18, roof + 1.24, iron);
-    for (const u of [.65, 7.25, 13.85]) box(u, 6, .19, .23, roof + .18, roof + 3.65, iron);
-    box(.25, 5.7, 14.4, 20.9, roof + 3.58, roof + 3.84, '#d6d4c9');
-    for (let u = 1; u < 14; u += 1.25) box(u, 5.72, .055, 20.85, roof + 3.84, roof + 3.9, '#b0aea5');
-    for (const u of [.25, 14.4]) box(u, 1.15, .16, 6, roof + .06, roof + 1.1, iron);
-    for (const u of [2.3, 6.6, 10.9]) {
-      box(u, 2.6, 2.45, .92, roof + .75, roof + .91, timber);
-      box(u + .95, 2.8, .5, .5, roof + .04, roof + .76, iron);
-      for (const v of [2.05, 3.65]) box(u, v, 2.45, .34, roof + .38, roof + .52, timber);
-    }
-    for (const u of [1.2, 4, 6.8, 9.6, 12.4]) box(u, 5.69, .24, .12, roof + 3.35, roof + 3.57, '#ffdea7', lamps);
-    box(2, 23.4, 2.6, 1.3, roof + 3.84, roof + 4.32, '#92938c');
+    breweryOutdoors(body, lamps, p, box, roof, timber);
   },
 };
