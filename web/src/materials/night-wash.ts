@@ -29,7 +29,7 @@ export function crownWash(material: MeshLambertMaterial, wash: CrownWash, night:
  vCrown = (modelMatrix * crownAt).xyz;`);
     shader.fragmentShader = 'uniform vec4 uCrownBox; uniform float uCrownBase; uniform float uCrownNight; varying vec3 vCrown;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
  float crownIn = step(uCrownBox.x, vCrown.x) * step(vCrown.x, uCrownBox.z) * step(uCrownBox.y, vCrown.z) * step(vCrown.z, uCrownBox.w);
- totalEmissiveRadiance += diffuseColor.rgb * vec3(.76,.32,.08) * crownIn * uCrownNight * .75 * clamp(1.15 - (vCrown.y - uCrownBase - 2.) / 8., .3, 1.);`);
+ totalEmissiveRadiance += diffuseColor.rgb * vec3(.76,.32,.08) * crownIn * uCrownNight * .7 * clamp(1.1 - (vCrown.y - uCrownBase - 2.5) / 4.5, .2, 1.);`);
   };
   return material;
 }
