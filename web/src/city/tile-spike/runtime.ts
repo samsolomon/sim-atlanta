@@ -155,55 +155,68 @@ export class TileSpike {
   }
 
   /** The kit: every material City built, by signature. */
-  private harvest() {
-    for (const root of this.host.content()) root.traverse(o => {
+  private harvest(roots: THREE.Object3D[] = this.host.content()) {
+    for (const root of roots) root.traverse(o => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-        if (!mat) continue;
-        const k = sig(mat);
-        if (!this.kit.has(k)) this.kit.set(k, mat);
-        const k2 = sig(mat, { noMap: true });
-        if (!this.kit.has(k2)) this.kit.set(k2, mat);
-        // By compiled GLSL (the bake rewrites packs to these), and loosely by that without colours.
-        for (const noMap of [false, true]) {
-          const g = glSig(mat, this.host.renderer, { noMap });
-          if (!g) continue;
-          if (!this.kit.has(g)) this.kit.set(g, mat);
-          const l = loose(g); if (!this.kitLoose.has(l)) this.kitLoose.set(l, mat);
-        }
-        if (!this.fallback && mat.type === 'MeshLambertMaterial' && mat.vertexColors && !(mat as THREE.MeshLambertMaterial).map) this.fallback = mat;
-      }
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (mat) this.harvestMaterial(mat);
     });
     this.s.kitSize = this.kit.size;
-    // Today's materials clip to today's board (clipScenery's edge planes). Tiles reach past it, so
-    // the kit's planes become keep-all planes, as many as before (the same program).
-    const keep = (n: number) => Array.from({ length: n }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e7));
-    for (const mat of new Set(this.kit.values())) if (mat.clippingPlanes?.length) { mat.clippingPlanes = keep(mat.clippingPlanes.length); this.s.unclipped++; }
   }
+
+  /** One material into the kit, once it has compiled (its GLSL key is cached by the seen set). */
+  private harvested = new WeakSet<THREE.Material>();
+  private harvestMaterial(mat: THREE.Material) {
+    if (this.harvested.has(mat)) return;
+    const g0 = glSig(mat, this.host.renderer);
+    if (!g0) return; // not compiled yet: the next pass tries again
+    this.harvested.add(mat);
+    for (const k of [sig(mat), sig(mat, { noMap: true })]) if (!this.kit.has(k)) this.kit.set(k, mat);
+    // By compiled GLSL (the bake rewrites packs to these), and loosely by that without colours.
+    for (const g of [g0, glSig(mat, this.host.renderer, { noMap: true })!]) {
+      if (!this.kit.has(g)) this.kit.set(g, mat);
+      const l = loose(g); if (!this.kitLoose.has(l)) this.kitLoose.set(l, mat);
+    }
+    if (!this.fallback && mat.type === 'MeshLambertMaterial' && mat.vertexColors && !(mat as THREE.MeshLambertMaterial).map) this.fallback = mat;
+    // Today's materials clip to today's board (clipScenery's edge planes). Tiles reach past it, so
+    // the planes become keep-all planes, as many as before (the same program).
+    if (mat.clippingPlanes?.length) { mat.clippingPlanes = Array.from({ length: mat.clippingPlanes.length }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e7)); this.s.unclipped++; }
+  }
+
 
   /** Mode tiles: today's board leaves the GPU and the heap; its objects stay, empty and hidden. */
   private lastStrip = 0;
   private strip(first = true) {
     const t0 = performance.now();
-    let n = 0;
     const roots = this.host.roots();
+    const doomed: THREE.Mesh[] = [];
+    const fresh = new Set<THREE.Object3D>();
     for (const root of this.host.content()) {
       root.traverse(o => {
         const m = o as THREE.Mesh;
         if (!m.isMesh || !m.geometry || m.geometry === EMPTY) return;
         // Vehicles nested in an area's group (Brookwood's freight) keep their meshes.
         if (!KEEP.has(catOf(roots, m))) return;
-        m.geometry.dispose();
-        m.geometry = EMPTY;
-        n++;
-        m.visible = false;
-        if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).count = 0; }
+        doomed.push(m);
+        if (!first && (Array.isArray(m.material) ? m.material : [m.material]).some(x => x && !this.harvested.has(x))) fresh.add(root);
       });
     }
+    // Areas that mounted after the start: compile their materials (once per root) and take them
+    // into the kit before their geometry goes, else they never compile and tiles wait on them.
+    for (const root of fresh) {
+      try { this.host.renderer.compile(root, this.host.camera, this.host.scene); } catch { /* stand-ins stay */ }
+      this.harvest([root]);
+    }
+    for (const m of doomed) {
+      m.geometry.dispose();
+      m.geometry = EMPTY;
+      m.visible = false;
+      if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).count = 0; }
+    }
     if (first) { this.stripped = true; this.s.stripMs = Math.round(performance.now() - t0); }
-    return n;
+    return doomed.length;
   }
+
 
   async start() {
     this.started = performance.now();
@@ -574,7 +587,6 @@ export class TileSpike {
       if (n) { this.s.restripped += n; this.s.restripMsMax = Math.max(this.s.restripMsMax, Math.round(performance.now() - t0)); }
       // Areas that mounted since: their materials join the kit, and stand-ins take them.
       if (n || this.unresolved.length) {
-        this.harvest();
         this.unresolved = this.unresolved.filter(u => {
           if (!u.t.group || !this.kitHas(u.d.spec.mat)) return !!u.t.group;
           const m = this.material(u.d, u.t, (u.t as Tile & { map?: THREE.Texture }).map, (u.t as Tile & { lm?: THREE.Texture }).lm);

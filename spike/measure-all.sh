@@ -9,7 +9,7 @@ O=${O:-/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-til
 mkdir -p $O
 DAY='t=2026-12-01T13:00:00-05:00'; NIGHT='t=2026-12-01T22:00:00-05:00'
 U="$B/?view=city&stream=0&perf=on&speed=0.001&cam=400,-2300,0,60,1000"
-R="$B/?view=city&stream=0&perf=run&peak=1"
+R="$B/?view=city&stream=0&perf=run&peak=1&spikeearly=1"
 case "$1" in
   rungs-low)  for c in day night; do T=$DAY; [ $c = night ] && T=$NIGHT; timeout 1500 node rungs.mjs --out $O/rungs.jsonl --low --cpu 6 --hold 12 --label low-$c --shots $O/shots "$U&tiles=1&$T"; done ;;
   rungs-high) for c in day night; do T=$DAY; [ $c = night ] && T=$NIGHT; timeout 900 node rungs.mjs --out $O/rungs.jsonl --hold 12 --label high-$c --shots $O/shots "$U&tiles=1&$T"; done ;;
