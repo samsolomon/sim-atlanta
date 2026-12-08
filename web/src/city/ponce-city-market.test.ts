@@ -129,26 +129,38 @@ const points = (mesh: Mesh) => {
 
 it('lights every glow mesh at night, each in its own colour, and none by day', () => {
   const { model } = both();
-  const names = ['pcm-sign', 'pcm-bulbs', 'pcm-red', 'pcm-blue', 'pcm-tent', 'pcm-flood'];
+  const names = ['pcm-sign', 'pcm-bulbs', 'pcm-red', 'pcm-blue', 'pcm-tent', 'pcm-flood', 'pcm-wash'];
   const meshes = names.map(n => model.group.getObjectByName(n) as Mesh<import('three').BufferGeometry, import('three').MeshLambertMaterial>);
   for (const m of meshes) {
     expect(m.geometry.getAttribute('position').count).toBeGreaterThan(0);
     expect(m.material.emissiveIntensity).toBe(0);
   }
   model.setNight(1);
-  for (const m of meshes) expect(m.material.emissiveIntensity).toBeGreaterThan(0.5);
+  for (const m of meshes.slice(0, 5)) expect(m.material.emissiveIntensity).toBeGreaterThan(0.5);
+  // The tower's uplight is a wash: its brick and stone stay under half the lit windows.
+  const glow = (m: (typeof meshes)[number]) => (m.material.emissive.r + m.material.emissive.g + m.material.emissive.b) * m.material.emissiveIntensity;
+  const windows = model.group.children[1] as (typeof meshes)[number];
+  for (const m of meshes.slice(5)) {
+    expect(glow(m)).toBeGreaterThan(0);
+    expect(glow(m)).toBeLessThan(0.5 * glow(windows));
+  }
+  // The brick stays under release 36's 0.16, and the hip roof is washed, not lit like a window.
+  expect(glow(meshes[5])).toBeLessThan(0.12);
+  const hit = new Raycaster(new Vector3(2405, 200, -2135), new Vector3(0, -1, 0)).intersectObjects(model.group.children, false)[0];
+  expect(hit.object.name).toBe('pcm-wash');
   // Thin shapes in open air need to outshine the ink pass.
   for (const i of [0, 4]) {
     expect(meshes[i].material.emissiveIntensity).toBeGreaterThan(2);
     expect(meshes[i].material.emissiveIntensity).toBeLessThan(2.6);
   }
-  expect(new Set(meshes.map(m => m.material.emissive.getHexString())).size).toBe(names.length);
+  // The wash is the windows' warm white, turned far down.
+  expect(new Set(meshes.slice(0, 6).map(m => m.material.emissive.getHexString())).size).toBe(6);
 });
 
 it('tops the tower with a flagpole well above the hipped roof, inside a tent of strings', () => {
   const { model } = both();
   const body = model.group.children[0] as Mesh;
-  const roof = new Raycaster(new Vector3(2405, 200, -2135), new Vector3(0, -1, 0)).intersectObjects(model.group.children.slice(0, 2), false)[0].point.y;
+  const roof = new Raycaster(new Vector3(2405, 200, -2135), new Vector3(0, -1, 0)).intersectObjects([body, model.group.getObjectByName('pcm-wash')!], false)[0].point.y;
   const top = Math.max(...points(body).map(p => p.y));
   expect(top - roof).toBeGreaterThan(PCM_TOWER_M.pole - PCM_TOWER_M.apex - 2);
   const strings = Math.max(...points(model.group.getObjectByName('pcm-tent') as Mesh).map(p => p.y));

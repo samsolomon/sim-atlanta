@@ -10,3 +10,10 @@
 - Deploy: rebuild `web/dist`; no data or bake change.
 - Waits on the coordinator's go to merge. Next for this worktree: New Realm Brewing
   (`osm:way:961282227`) and Two Urban Licks (`osm:way:211747265`).
+
+## Follow-up: calmer tower at night (2026-12-08, branch `pcm-tower-wash`)
+
+- Sam approved the rework on release 36, with the tower top a little too bright. Brick uplight
+  (`pcm-flood`) and a new `pcm-wash` (hip roof, cap, belfry stonework) are the two dials in
+  `ponce-city-market.ts`. Strings, flag and daytime unchanged. Stills: `docs/log/pcm-tower-wash/`.
+- Deploy: rebuild `web/dist`.

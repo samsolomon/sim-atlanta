@@ -42,9 +42,9 @@ export function strand(into: Builder, a: P3, b: P3, normal: P3, width = 0.34, co
   }
 }
 
-export interface TowerLights { bulbs: Builder; red: Builder; blue: Builder; tent: Builder; flood: Builder }
+export interface TowerLights { bulbs: Builder; red: Builder; blue: Builder; tent: Builder; flood: Builder; wash: Builder }
 
-export function pcmTower(shell: Shell, ground: number, foot: number, seed: number, { bulbs, red, blue, tent, flood }: TowerLights,
+export function pcmTower(shell: Shell, ground: number, foot: number, seed: number, { bulbs, red, blue, tent, flood, wash }: TowerLights,
   colours: { brick: string; trim: string; panes: readonly string[] }) {
   const { body, lights, prism } = shell;
   const { brick, trim, panes } = colours;
@@ -76,16 +76,17 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
   prism(box(1), y(M.cornice + 0.6), y(M.cornice + 1.5), trim, trim, { wall: limestone });
   prism(box(1.7), y(M.cornice + 1.5), y(M.eave), trim, trim, { wall: limestone });
 
-  // The low hipped roof up to its small flat cap. It is floodlit at night, so it is a lit surface.
+  // The low hipped roof up to its small flat cap. At night it and the belfry's stonework take a
+  // soft warm wash, well under the lit windows.
   const top = M.apex - 0.8, half = 2.3;
   const eaves: P2[] = [[PCM_TOWER.u0 - 1.7, PCM_TOWER.v0 - 1.7], [PCM_TOWER.u1 + 1.7, PCM_TOWER.v0 - 1.7],
     [PCM_TOWER.u1 + 1.7, PCM_TOWER.v1 + 1.7], [PCM_TOWER.u0 - 1.7, PCM_TOWER.v1 + 1.7]];
   const cap: P2[] = [[cu - half, cv - half], [cu + half, cv - half], [cu + half, cv + half], [cu - half, cv + half]];
   eaves.forEach((a, i) => {
     const j = (i + 1) % 4, b = eaves[j];
-    lights.quad([a[0], y(M.eave), a[1]], [cap[i][0], y(top), cap[i][1]], [cap[j][0], y(top), cap[j][1]], [b[0], y(M.eave), b[1]], i % 2 ? '#6c706c' : '#757975');
+    wash.quad([a[0], y(M.eave), a[1]], [cap[i][0], y(top), cap[i][1]], [cap[j][0], y(top), cap[j][1]], [b[0], y(M.eave), b[1]], i % 2 ? '#6c706c' : '#757975');
   });
-  lights.box(half * 2 + 0.5, 0.8, half * 2 + 0.5, cu, y(M.apex - 0.4), cv, trim);
+  wash.box(half * 2 + 0.5, 0.8, half * 2 + 0.5, cu, y(M.apex - 0.4), cv, trim);
 
   FACES.forEach((at, i) => {
     const normal: P3 = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]][i] as P3;
@@ -93,21 +94,21 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
       into.quad(at(t0, y0, out), at(t0, y1, out), at(t1, y1, out), at(t1, y0, out), colour);
     // Two arched windows with cream surrounds and a rail under each.
     for (const t of [SIDE / 2 - 2.9, SIDE / 2 + 2.9]) {
-      const arch = (r: number, out: number, colour: string) => {
-        quad(lights, t - r, t + r, y(M.sill), y(M.spring), out, colour);
+      const arch = (into: Builder, r: number, out: number, colour: string) => {
+        quad(into, t - r, t + r, y(M.sill), y(M.spring), out, colour);
         for (let k = 0; k < 6; k++) {
           const a = Math.PI - (k * Math.PI) / 6, b = Math.PI - ((k + 1) * Math.PI) / 6;
-          lights.tri(at(t, y(M.spring), out), at(t + r * Math.cos(a), y(M.spring) + r * Math.sin(a), out),
+          into.tri(at(t, y(M.spring), out), at(t + r * Math.cos(a), y(M.spring) + r * Math.sin(a), out),
             at(t + r * Math.cos(b), y(M.spring) + r * Math.sin(b), out), colour);
         }
       };
-      arch(1.9, 0.1, trim);
-      arch(1.35, 0.16, '#59656d');
-      quad(lights, t - 0.09, t + 0.09, y(M.sill), y(M.spring + 1.3), 0.2, trim);
-      quad(lights, t - 1.9, t + 1.9, y(M.belfry), y(M.sill), 0.3, trim);
+      arch(wash, 1.9, 0.1, trim);
+      arch(lights, 1.35, 0.16, '#59656d');
+      quad(wash, t - 0.09, t + 0.09, y(M.sill), y(M.spring + 1.3), 0.2, trim);
+      quad(wash, t - 1.9, t + 1.9, y(M.belfry), y(M.sill), 0.3, trim);
     }
     // Warm uplight under the cornice, and a string along the eave.
-    quad(lights, 0, SIDE, y(M.cornice - 0.6), y(M.cornice - 0.1), 0.2, trim);
+    quad(wash, 0, SIDE, y(M.cornice - 0.6), y(M.cornice - 0.1), 0.2, trim);
     strand(bulbs, at(-1.7, y(M.eave - 0.15), 1.8), at(SIDE + 1.7, y(M.eave - 0.15), 1.8), normal, 0.4, '#d8c9a8');
     // The floodlit brick of the belfry and upper shaft: brick by day, warm at night.
     quad(flood, 0, SIDE, y(M.belfry), y(M.cornice), 0.04, brick);

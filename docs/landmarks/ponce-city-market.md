@@ -279,7 +279,7 @@ looks like a seasonal display, and the model shows it all year.
 |---|---|---|
 | Tower top | belt 52 m, belfry with two cream-trimmed arched windows a face, stepped cornice 62 to 64.5 m, low hipped roof to a small flat cap at 69.5 m | apex documented; the rest **estimated** from the photographs |
 | Flagpole and flag | to 87 m, a plain striped flag, lit at night | **estimate**; the flag is illustrative |
-| Night, tower | crossed strings on belfry and upper shaft, floodlit brick, lit arches, cornice and hip, a tent of strings to the pole | photograph |
+| Night, tower | crossed strings on belfry and upper shaft, a soft warm wash on the brick, stone and hip (turned down after Sam's release 36 review, 2026-12-08), lit arches, a tent of strings to the pole | photograph |
 | PONCE blade | red, on the middle of the tower's Ponce face (placed from the Commons views), read from east and west, clock under it, 22 to 40 m | photograph; size and place **estimated** |
 | Roof at night | strings over Skyline Park, blue strips on deck edges, lit domes by a pitched tent | photograph; positions **estimated** |
 | Windows at night | about 0.68 lit on the south, 0.55 elsewhere | photograph; shares **estimated** |
