@@ -11,7 +11,7 @@ import type { Tier } from '../model/types';
 import { runSync, type Build } from '../core/slice';
 import { appendWoodruffWall, woodruffLot } from './woodruff-shopfronts';
 import { appendParkingDeck } from './parking-deck';
-import { Builder, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
+import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
 import { PlacementIndex } from './spatial';
@@ -1090,7 +1090,8 @@ export class World {
     runSync(this.treeSteps(leafGeometry));
   }
 
-  /** buildTrees as a build that yields every 128 trees (core/slice.ts); one seeded stream, in order. */
+  /** buildTrees as a build that yields every 128 trees (core/slice.ts). A mapped tree's seed comes
+   * from where it stands, so an edit elsewhere never changes it; the scatter uses one stream, in order. */
   *treeSteps(leafGeometry: THREE.BufferGeometry = new THREE.DodecahedronGeometry(1, 0)) {
     const r = rng(20261120);
     const drivable = this.data.roads.filter((x) => DRIVABLE.has(x.cls) || x.cls === 'pedestrian' || x.cls === 'footway');
@@ -1117,10 +1118,10 @@ export class World {
         if (++placed % 128 === 0) yield 'tree placement';
         if (!this.inBounds(x, z, 1)) continue;
         if (this.blocks.at(x, z).some((ring) => pointInRing(x, z, ring))) continue;
-        const c = r();
         if (this.replacedTree?.(x, z, cr)) continue;
+        const c = cellRandom(x, z);
         // A named size (the tree rollout's large Ansley crowns) applies to broadleaves only, after
-        // the seed is drawn, with room above the usual 4.5 scale cap.
+        // the seed is taken, with room above the usual 4.5 scale cap.
         const big = this.crownSize?.(x, z);
         // Deciduous only: a named crown that drew a pine or magnolia seed keeps its canopy-map size,
         // unless it is a planted broadleaf (the rollout's pairs and island trees), which is made
