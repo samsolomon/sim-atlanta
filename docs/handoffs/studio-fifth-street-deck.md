@@ -86,5 +86,8 @@ Screenshots: [`docs/log/ui/fifth-street-deck/`](../log/ui/fifth-street-deck/).
   too.
 - Against the merged deck: night full board 482 draws (485 with `?east=1`) and 94 programs, unchanged.
   Low's opening view read 154 draws against 153 in one run; the full board stayed 338.
+- The washed mesh casts no shadow, because that would cost a draw. A hidden twin under the seat
+  wall's cap casts its shadow from the shell.
 - Still [`night-wash.jpg`](../log/ui/fifth-street-deck/night-wash.jpg). The perf pass ran before the
-  last commit, which only changes two constants in the crown shader.
+  crown falloff and review commits, which change two shader constants, the uplights' height and add the
+  hidden twin (a few hundred triangles); none adds a mesh or a material.
