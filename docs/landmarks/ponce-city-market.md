@@ -263,3 +263,50 @@ building, not only the terrace.
 - **No water tower.** The tank is inside the clock tower (the nomination, and the photographs from the
   south show nothing of one on the roof), so none is drawn.
 - No night photograph of either ride was found; they are unlit.
+
+## Rework after the release 34 review (2026-12-07)
+
+Sam reviewed release 34: no lights at night, a sign that barely showed, a tower top that read flat,
+and not enough of the building itself. Sam shared two photographs (a day view of the south front and a
+night view of the tower). They are third-party pictures, so they are neither committed nor linked.
+Public views that agree on the tower's form: Commons
+[*Ponce City Market 2*](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_2.JPG) (day) and the
+[Commons category](https://commons.wikimedia.org/wiki/Category:Ponce_City_Market). **Gap:** I found no
+public night photograph of the strings on the tower; their pattern rests on Sam's picture alone. It
+looks like a seasonal display, and the model shows it all year.
+
+| What | As built | Basis |
+|---|---|---|
+| Tower top | belt 52 m, belfry with two cream-trimmed arched windows a face, stepped cornice 62 to 64.5 m, low hipped roof to a small flat cap at 69.5 m | apex documented; the rest **estimated** from the photographs |
+| Flagpole and flag | to 87 m, a plain striped flag, lit at night | **estimate**; the flag is illustrative |
+| Night, tower | crossed strings on belfry and upper shaft, floodlit brick, lit arches, cornice and hip, a tent of strings to the pole | photograph |
+| PONCE blade | red, on the middle of the tower's Ponce face (placed from the Commons views), read from east and west, clock under it, 22 to 40 m | photograph; size and place **estimated** |
+| Roof at night | strings over Skyline Park, blue strips on deck edges, lit domes by a pitched tent | photograph; positions **estimated** |
+| Windows at night | about 0.68 lit on the south, 0.55 elsewhere | photograph; shares **estimated** |
+| South front | two raised brick bays, a fire escape, painted teal, orange and cream panels over the terrace | day photograph; sizes **estimated** |
+| Entrance | red banner with notched ends and white name, MARKET ENTRANCE on a fascia either side | day photograph; the building's own name |
+| Lawn | 18 by 44 m between the mapped footways, strings crossing it just above the grass | day photograph and footways; **estimate** |
+| Brick | `#8c6b5c`, warmer than before | day photograph (a sunset, so held back) |
+| Wall relief | brick piers on every bay line, a pale sill, two mullions and a transom per window, string courses over the retail floor and under the top storey | Commons [*Ponce City Market 2*](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_2.JPG) and category views; depths **estimated** |
+| Tower base | windows on every floor of the Ponce face, twin arched doors | Commons category views |
+| Rooftop plant | brick stair heads, two tall dark screens, air units, ducts, cafe umbrellas | day photograph and aerial; sizes and places **estimated** |
+
+- Six light meshes besides the shell's warm white, each its own glow range of the same draw.
+- **The ink pass shapes what can be drawn.** It darkens thin shapes that stand free, so the rooftop
+  letters are struck three times a hand apart and they and the tent of strings glow past white.
+  The lawn's and the roof deck's strings lie just clear of the surface: at head height they drew as a
+  black cage. By day the tent reads as thin dark guy wires.
+- **Footprint:** `maxProjection: 49` and one declared detached cluster (the lawn), agreed with the
+  coordinator; a test holds everything past 11 m from a mapped wall under 0.8 m.
+- Not drawn: tenant signs and murals, courtyard trees and furniture, the entrance stair canopy.
+- No water tower: none shows in either of Sam's photographs, and the tank is inside the clock tower.
+
+### Review cameras
+
+Both with `?view=city&east=1`, at 14:00 and 21:00 (stills in `docs/log/pcm-review-r34/`):
+
+- South front, matching the day photograph: `cam=2372,-2095,0,74,500`
+- Tower from the north-east, matching the night photograph: `cam=2368,-2106,-125,66,440`
+
+The night photograph is taken from the east to north-east: Ponce de Leon is on its right and the
+Midtown skyline behind it.
