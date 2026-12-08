@@ -61,6 +61,8 @@ export interface BuildingFinish {
   /** `litGlass` takes window glass that glows at night (it shares the building draw). */
   /** The finish builds its entire roof, including open bays below the eaves. */
   replacesRoof?: boolean;
+  /** Dress each drawn mass (the S7 warehouse has one notched podium). */
+  dressParts?: boolean;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder) => void;
   drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
 }
@@ -926,6 +928,7 @@ export class World {
       if (footing === null) continue;
       const originY = bd.floorY ?? footing;
       const finish = finishFor?.(bd);
+      const dressMass = !bd.parts?.length || finish?.dressParts;
       const whole = bd.h ?? (bd.floors ? bd.floors * 3.6 : finish?.fallbackHeight ?? 8);
       // Mapped building:parts replace the whole footprint, each with its own roof and base.
       const masses = bd.parts?.length
@@ -985,7 +988,7 @@ export class World {
       if (look && !shop) appendGenericWalls(b, mass.rings, mass.minH > 0 ? { ...look, baseH: 0 } : look, wallBase, grade, mass.minH > 0 ? wallBase : originY, roofY + parapet, style, wallOrigin);
       else for (const [ringIndex, ring] of mass.rings.entries()) {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
-        if (finish?.drawRing && !bd.parts?.length) {
+        if (finish?.drawRing && dressMass) {
           const first = b.pos.length / 3;
           finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights, warmWash);
           for (let j = first; j < b.pos.length / 3; j++) style.push(-1);
@@ -1014,14 +1017,14 @@ export class World {
       const roofCol = look?.roof ?? legacyRoof;
       if (!finish?.replacesRoof || bd.parts?.length) for (const t of tris) b.tri([all[t[0]].x, roofY, all[t[0]].y], [all[t[1]].x, roofY, all[t[1]].y], [all[t[2]].x, roofY, all[t[2]].y], roofCol);
       if (mass.minH > 0) for (const t of tris) b.tri([all[t[0]].x, wallBase, all[t[0]].y], [all[t[2]].x, wallBase, all[t[2]].y], [all[t[1]].x, wallBase, all[t[1]].y], roofCol);
-      if (!bd.parts?.length) finish?.dressRoof?.(b, outer, roofY, shopLights);
+      if (dressMass) finish?.dressRoof?.(b, outer, roofY, shopLights);
       const roofVerts = b.pos.length / 3 - before - wallVerts;
       for (let i = 0; i < wallVerts; i++) base.push(wallOrigin.length ? wallOrigin[i] : grade);
       for (let i = 0; i < roofVerts; i++) {
         style.push(-1);
         base.push(0);
       }
-      if ((finish?.dressRoof && !bd.parts?.length) || mass.minH > 0) continue;
+      if ((finish?.dressRoof && dressMass) || mass.minH > 0) continue;
       // Rooftop clutter: HVAC units, vents and a stair/elevator penthouse on bigger roofs.
       const area = ringArea(outer);
       const xs = outer.map((p) => p[0]);
