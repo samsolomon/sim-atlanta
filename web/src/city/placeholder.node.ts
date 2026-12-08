@@ -18,6 +18,7 @@ import { GroundGrid } from '../terrain/grid';
 import { capitolTunnelGround } from '../terrain/capitol-tunnel';
 import { createDowntownTerrain } from '../terrain/model';
 import { dataRoot } from '../terrain/ground-bake.node';
+import { encodeEastFar } from './east-far-data';
 import { encodePlaceholder, type PlaceholderAreaData } from './placeholder-data';
 
 const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
@@ -89,7 +90,8 @@ function inRing(r: Ring, x: number, z: number) {
   return inside;
 }
 
-interface Mass { ring: Ring; y0: number; y1: number }
+/** `paint`: wall then roof colour, linear bytes (the east rows' far form, east-far-data.ts). */
+interface Mass { ring: Ring; y0: number; y1: number; paint: number[] }
 
 interface Landmark { name: string; boxes: FarBox[] }
 
@@ -104,6 +106,7 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
   let floating = 0;
   const truncated: string[] = [];
   const place = (b: FarBox, restsOn: Mass[] | null) => {
+    const roof = b.roof ?? b, paint = [b.r, b.g, b.b, roof.r, roof.g, roof.b].map(v => Math.round(Math.min(1, Math.max(0, v)) * 255));
     let ring = boxRing(b);
     if (ring.length > 4) ring = simplify(ring, SIMPLIFY_M);
     ring = capRing(ring);
@@ -117,14 +120,14 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
       if (y !== null) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
     }
     if (hi > -Infinity && b.y0 - hi > 3) {
-      if (b.carried) return { ring, y0: b.y0, y1: b.y1 };
+      if (b.carried) return { ring, y0: b.y0, y1: b.y1, paint };
       // Rests on a kept part: starts inside its height (or within 1.5 m of its top), over its footprint.
-      if (restsOn?.some(k => k.y0 < b.y0 && k.y1 >= b.y0 - 1.5 && inRing(k.ring, cx, cz))) return { ring, y0: b.y0, y1: b.y1 };
+      if (restsOn?.some(k => k.y0 < b.y0 && k.y1 >= b.y0 - 1.5 && inRing(k.ring, cx, cz))) return { ring, y0: b.y0, y1: b.y1, paint };
       floating++;
       return null;
     }
     const y0 = Math.min(b.y0, lo);
-    return b.y1 - y0 < 1 ? null : { ring, y0, y1: b.y1 };
+    return b.y1 - y0 < 1 ? null : { ring, y0, y1: b.y1, paint };
   };
   for (const b of area.farBoxes) { const m = place(b, null); if (m) out.push(m); }
   const generic = out.length;
@@ -218,7 +221,7 @@ function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, gene
   return {
     area: { id, ox, oz, bounds: b, bottomY, ground: { step: GROUND_STEP, cols, rows }, buildings: masses.length, ringVerts: xz.length / 2, roofTris: roof.length / 3, landmarks: masses.length - generic,
       ...(deckN.length ? { decks: deckN.length, deckVerts: deckP.length / 3 } : {}) },
-    ground, ringN, y, xz: Int16Array.from(xz), roof: Uint8Array.from(roof),
+    ground, ringN, y, xz: Int16Array.from(xz), roof: Uint8Array.from(roof), paint: Uint8Array.from(masses.flatMap(m => m.paint)),
     ...(deckN.length ? { deckN: Uint8Array.from(deckN), deckWD: Int16Array.from(deckWD), deckP: Int16Array.from(deckP) } : {}),
   };
 }
@@ -302,9 +305,11 @@ export async function bakePlaceholder() {
       lines.push(`${id}: ${meeting.length} bridge runs end at x ${x}; ${data.area.decks ?? 0} decks, ${data.area.deckVerts ?? 0} points`);
     }
     const eastFile = gzipSync(encodePlaceholder(east), { level: 9 });
+    const eastFar = east.map(data => ({ row: data.area.id, file: gzipSync(encodeEastFar(data, data.paint!), { level: 9 }) }));
+    lines.push(`east far: ${eastFar.length} rows, ${(eastFar.reduce((s, r) => s + r.file.length, 0) / 1024).toFixed(0)} KiB gz`);
     // Past about 150 KB gz the coordinator decides before the file splits (east plan §2; msg 2026-12-06).
     lines.push(`east: ${east.length} rows, ${eastFile.length} bytes gz${eastFile.length > 150 * 1024 ? ' (OVER 150 KB: tell the coordinator before splitting)' : ''}`);
-    return { file, areas, southFile, south, eastFile, east, report: lines.join('\n') };
+    return { file, areas, southFile, south, eastFile, east, eastFar, report: lines.join('\n') };
   } finally {
     tapLandmarks(null);
     for (const a of mounted.values()) a.dispose();

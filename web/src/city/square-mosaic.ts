@@ -6,6 +6,7 @@ import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
+export { createEastFar, type EastFar } from './east-far';
 export { bounds as boardBounds, isSouthRow, isEastRow, standsFree, eastRows, neighbors as boardNeighbors };
 export { eastView, screenShares } from './stream/east-view';
 import { isSouthRow } from '../square-board/sections';

@@ -47,6 +47,8 @@ export interface PlaceholderHeader { version: 1 | 2; areas: PlaceholderArea[] }
 export interface PlaceholderAreaData {
   area: PlaceholderArea;
   ground: Int16Array; ringN: Uint8Array; y: Int16Array; xz: Int16Array; roof: Uint8Array;
+  /** The bake's colours per mass, for the far form's files (east-far-data.ts); never in this file. */
+  paint?: Uint8Array;
   /** Version 2 deck runs (empty when the area has none). */
   deckN?: Uint8Array; deckWD?: Int16Array; deckP?: Int16Array;
 }

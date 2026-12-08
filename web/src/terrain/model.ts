@@ -181,16 +181,15 @@ function checkBounds(grid: GroundGrid, city: VData) {
   }
 }
 
-function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuality, contours: Contours,
-  join?: TerrainJoins, bottom = mesh.minY - mesh.grid.manifest.stepM, details?: DowntownTerrainOptions['boardDetails'], underpass?: Underpass) {
-  const { vertical, bounds: b } = mesh.grid.manifest;
-  const geometry = mesh.geometry;
-  const material = new THREE.MeshLambertMaterial({ map: groundMap(city, quality, underpass) });
+/** The ground's material. One source for every ground, so they share one shader program
+ * (the east rows' far form borrows it: city/east-far.ts). */
+export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZeroM: number) {
+  const material = new THREE.MeshLambertMaterial({ map });
   // Draw true 2 m contours on the interpolated triangle surface, antialiased in screen space.
   material.onBeforeCompile = shader => {
     shader.uniforms.uContours = contours;
     shader.vertexShader = 'varying float vGroundM;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', `#include <begin_vertex>\n vGroundM = position.y + ${vertical.sceneZeroNavd88M.toFixed(4)};`);
+      '#include <begin_vertex>', `#include <begin_vertex>\n vGroundM = position.y + ${sceneZeroM.toFixed(4)};`);
     shader.fragmentShader = 'uniform float uContours; varying float vGroundM;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>', `#include <map_fragment>
        float widthM = max(fwidth(vGroundM), 0.0001);
@@ -199,6 +198,14 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
          * smoothstep(0.0001, 0.01, widthM) * (1.0 - smoothstep(0.3, 1.0, widthM));
        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.48, 0.55, 0.50), contour * uContours);`);
   };
+  return material;
+}
+
+function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuality, contours: Contours,
+  join?: TerrainJoins, bottom = mesh.minY - mesh.grid.manifest.stepM, details?: DowntownTerrainOptions['boardDetails'], underpass?: Underpass) {
+  const { vertical, bounds: b } = mesh.grid.manifest;
+  const geometry = mesh.geometry;
+  const material = groundMaterial(groundMap(city, quality, underpass), contours, vertical.sceneZeroNavd88M);
   const surface = new THREE.Mesh(geometry, material);
   surface.receiveShadow = true;
   const sides = new Builder();
