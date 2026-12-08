@@ -220,6 +220,28 @@ level 0 form.
 | Ground map | 512 px square (1.4 MB) | 1,024 px (5.6 MB); 2,048 px (22 MB) only with the street pack |
 | New shader programs | 0 | 0 |
 
+**Early readings from the spike** (M, interim, the tile-spike agent on 2026-12-08, from 43
+real level 0 tiles cut from today's board on High; its report replaces this note and redoes
+the tables in §3.3):
+
+- **The geometry cap holds, because of quantizing.** Every one of the 43 tiles is under 16 MB
+  with Int16 positions and Int8 normals. The largest is downtown at 13.9 MB, and the
+  Brookwood tile with the Connector is 12.5 MB. As raw three.js arrays the same tiles reach
+  17 MB. No R16 tile was cut, so the interchange question above is answered for the
+  Connector, not for R16.
+- **The triangle cap is wrong.** The busiest tile holds 1.03 million triangles, five times
+  the 200,000 in the table. Today's board averages more than the caps on both tiers. The
+  triangle columns in §3.3 are therefore not bounds for downtown, and the spike sets the real
+  cap from what the A16 and the Studio can draw.
+- **Draws are what break, not bytes.** Level 2 tiles reach about 100 draws against the 4 in
+  the table, because instanced trees and the night glow on facades can't merge across a
+  tile's four children. Without glow at levels 2–5 the 10 km night view fell from 595 draws
+  to 310, against a ceiling of 495. Merging instances that share geometry, in the bake, is
+  the remaining fix.
+- **Level 0 packs are too big to bake as planned:** 0.4–4 MB gz on Low, against the 0.4 MB
+  threshold in §6. So ordinary level 0 tiles are built in a Worker, which is §4's fallback,
+  and §4's hosting figures for baked level 0 tiles are an upper case.
+
 The bake fails a tile that is over its caps, so the bound can't drift (§4). For scale, today's
 rows hold 2.6 MB of ground map per km² on Low and 21 MB on High (M, stream-measure): 1.7 and
 14 MB per tile, which sits between the two High sizes above.
@@ -1115,3 +1137,6 @@ against release 35 at matched cameras. Not reviewed by Codex.
 
 Later the same day the coordinator sent the A16's phase trail for release 35's start (§3.6).
 It settled the last start-up question and added increment 1b. Not reviewed by Codex.
+
+The spike agent's first readings are noted in §3.1. They confirm the geometry caps and show
+the per-tile triangle and draw caps are wrong; the spike's report is where those are redone.

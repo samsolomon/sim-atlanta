@@ -21,6 +21,11 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
   increment 1b (start-up: those two stages leave the main thread), which can run beside 1–3.
   Passed to the spike agent (`tile-spike-da`) on 2026-12-08.
 
+- The spike agent's early readings (2026-12-08) are noted in §3.1 of the plan: the geometry
+  caps hold once quantized, the per-tile triangle and draw caps do not, and level 0 packs are
+  too big to bake as planned. The spike's report (`docs/handoffs/tile-spike.md`) is where
+  §3.1's caps and §3.3's tables get redone; this plan only flags them.
+
 ## Next action
 
 1. Sam's answers to §8 of the plan. The first one decides everything else: run the spike, and
