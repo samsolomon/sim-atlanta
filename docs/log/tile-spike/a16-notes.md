@@ -11,3 +11,11 @@
 3. Pan early x6: fps 56.8-66.1 (late x2: 65.8/67.1). Worst after colour 289-433 (late 111-122); before colour 689-1289.
 4. Park cam early tiles 74.4/75.1/73.6 vs 51.9/51.2/51.8 without (+44%). 1 km 57.8/55.9/56.5. After colour gaps park 300-400, 1 km 167-267.
 5. Zoom early x2: fps 68.8/58.3, worst after colour 600/422, max calls 293.
+
+## A16 ec0b28fa7 pan early x3 (gate/spikeec0.*)
+fps 64.6/56.6/66.0; first colour 18.8/19.5/21.3 s (start 10.0-11.5, +8.7-9.9); strip 683-891 ms; upload p95 22-29, forced p95 17-20; build p95 ~1.6 s; worst after colour 455/378/344; NEW single 3.1-3.5 s gap before colour + a 1.4-1.6 s one (forced upload compiles at first upload).
+
+## A16 df13c6460 east walk late x2 (gate/spikedf1b.*): no frame window (tiles never reached colour; timed motion waits for it).
+
+## A16 f0176c987 route:spikeeast, 3 pairs (gate/spikef01.*)
+early tiles 58.7/66.1/61.0 (mean 61.9) vs same build no tiles 84.9/85.2/85.5 (mean 85.2) = 73%. p50 frame 11.1 ms both; render p50 4.1-4.7 vs 4.7-4.8; update 2.3-2.5 vs 2.8-2.9; p95 33.2-33.4 vs 22.1-22.2. Tris p50 35-43k vs 998k. First colour 19.2-25.9 s; gaps before colour 3.0-3.4 s and 1.6 s; worst after colour 356/378/422.

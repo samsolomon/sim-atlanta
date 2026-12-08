@@ -4,24 +4,44 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges). Owner: the tile-spik
 `docs/scaling-plan-v3.md` on `samsolomon/stream-plan`, §6 increment 0. Evidence is in
 `docs/log/tile-spike/` (stills, contact sheets, raw JSONL and the A16 notes).
 
-## Verdict: two stop rows tripped on the A16
+## Verdict: four stop rows tripped
 
-1. **Frame rate on release 35's east walk (stop).** Early-start tiles run at 26.7, 22.2 and
-   24.1 fps. The same build without tiles runs at 85.3, 86.4 and 85.8 (A16, coordinator,
-   df13c6460). That is about 70% under, and below 30 fps, so it trips both halves of the stop.
-   Geometry was 68–71 MB with 13–31 draws, so the cost isn't draws or memory. **The cause is
-   not yet attributed** (see "Open" below).
+1. **Frame rate on the east walk (stop, by 2 points, not like-for-like).** The first reading,
+   22–27 fps against 85–86 (df13c6460), came from the harness: the `eastwalk` route presses Show
+   full board, which made today's board build areas the tiles then stripped, and the walk never
+   ran (see Open). On `route:spikeeast`, the same path without that press (f0176c987, 3 pairs),
+   early tiles run at 58.7, 66.1 and 61.0 fps (mean 61.9). The same build and route without
+   tiles run at 84.9, 85.2 and 85.5 (mean 85.2). Tiles reach 73% of today's board, 27% under, so
+   the more-than-25% stop trips; the rate stays above 30 fps. Steady frames are equal: p50 11.1 ms
+   in both, with render and update no slower. The loss is periodic spikes, p95 33 ms against
+   22. But the views differ: the walk's east end is sample copies (the east rows weren't in the
+   export), and tiles draw 35–43k triangles against today's 998k. **The row trips, but it doesn't
+   test the tile draw path; it tests this harness's spikes over a thinner scene.**
 2. **First coloured frame on the A16 (stop at 8 s).** From tile start to the first tile frame
    takes 7.3–9.5 s on the routes and 12.4–14.8 s at the park and 1 km cameras. From
    navigation it is 17.9–25.5 s, because the harness builds today's board first to take its
-   materials. Even the tile part alone passes 8 s at the cameras.
+   materials. Even the tile part alone passes 8 s at the cameras. **Coarse to fine trips with it**
+   (stop at 8 s): p95 11.9–13.9 s at the cameras and 9.6–10.2 s on the zoom. Both come from one
+   cause: the Worker builds level 0 tiles one after another at 1.4–3.3 s p95 each on the A16,
+   with 8–18 queued, and the first visible tile waits behind the queue.
+
+3. **The opener test (stop).** On Low by day every opening shot differs at a glance:
+   33–48% of pixels change. At BofA, Low's budget draws one level 0 tile, and a dark level 3
+   slab stands where today's board shows Midtown's blocks (`opener/low-1300-bofa.jpg`). High's
+   three close shots are near (2–6% by day). At night 14–16% differs, mostly the lit-window
+   pattern. Show full board differs on both tiers by design (the square is filled around the
+   board), but it also shows the black holes and brown slabs listed under Stills. The plan's own
+   remedy applies: Low's K rises, or levels 1 and 2 keep more, and the §3.3 tables are redone
+   at the K that passes. Part of Low's coarseness comes from draws per tile (revised §3.3,
+   item 7): until instances merge across leaves, the budget bites from 3 km.
 
 The worst gaps after first colour are also at or over the 400 ms stop in early-start mode: pan
 289–433 ms and zoom 422–600 ms. With a late start the pan reads 111–122 ms, so most of that is
 the harness's board still mounting under the route.
 
-Everything on the Studio passes, including Low at 6×. The phone's failure modes (CPU or GPU
-per frame, start-up) are the ones the throttle can't show.
+Every memory, draw, triangle, program and long-task row passes on the Studio, including Low
+at 6×. The phone's failure modes (frame spikes, start-up) are the ones the throttle can't show.
+The opener test fails on the Studio itself.
 
 ## Builds
 
@@ -40,11 +60,11 @@ megabyte; it changes only the look.
 
 | Row | Go if | Stop if | Result | Verdict |
 |---|---|---|---|---|
-| Opener test | No blink difference at the 3 opening shots + Show full board | A difference at K 1.25 Low / 2.5 High | **Not run** (see Open) | — |
+| Opener test | No blink difference at the 3 opening shots + Show full board | A difference at K 1.25 Low / 2.5 High | Pixels differing by more than 24/255 (grade off, h). Low day: BofA 48%, Ansley 37%, Centennial 33%, board 46%. Low night: 8–13%, board 2%. High day: Ansley 2%, Centennial 4%, BofA 6%, board 89%. High night: 14–16%, board 3%. Composites in `opener/` | **Stop on Low** (and High's full board) |
 | Low live heap peak | ≤ 300 MB | > 330 | Rungs 199–206 MB; routes 216–289 MB (pan night peak 289, g) | Go |
 | Low geometry without cache | ≤ 150 MB | > 165 | 74–112 MB *with* the cache at every rung; routes 122–132 | Go |
 | Low triangles | ≤ 1.5M | — | ≤ 0.98M (10 km rung) | Go |
-| A16 fps at release 35's cameras | within 10% | > 25% under or < 30 fps | Park cam 73.6–75.1 vs 51.2–51.9 (+44%); **east walk 22–27 vs 85–86** (f) | **Stop** |
+| A16 fps at release 35's cameras | within 10% | > 25% under or < 30 fps | Park cam 73.6–75.1 vs 51.2–51.9 (+44%, f). East walk without the full-board press, matched baseline: 61.9 vs 85.2 (73%, h); with it, 22–27 vs 85–86 (f, harness). Studio Low 6×: 53–54 vs 57.4 (93–94%) | **Stop (27% under), not like-for-like** |
 | High draws at night | ≤ 470 | > 495 | ≤ 349 (3 km rung); routes ≤ 176 | Go |
 | High geometry | ≤ 250 MB | > 275 | Rungs 180–237; routes 231–258 (g). Build f read 298 on the night zoom (coarse parents pinned + 40 MB cache headroom), fixed in g | Go (target hit on routes only after the fix) |
 | High textures | ≤ 750 MB | > 890 | perf's 772 MB counts today's board ground maps (406) and post (330), not tile maps. Tile maps: ≤ 62 MB selected, 175–266 MB held with cache | Go on tiles' own share; perf's total doesn't measure the tile world |
@@ -52,7 +72,7 @@ megabyte; it changes only the look.
 | Longest task at 6× | ≤ 100 ms | > 250 | Routes 0–79 ms (f, g); settled rungs 0. The one-time strip of today's board is 361–662 ms at 6× (harness) | Go for tiles; strip is harness cost |
 | A16 worst gap, pan and east walk | ≤ 150 ms | > 400 | Pan early 289–433 (two runs at 400/433), late 111–122 (c: 122–200). Zoom early 422/600 | **At/over the stop in early mode**; go-ish in late mode |
 | A16 first coloured frame | ≤ 5 s | > 8 s | Nav→colour 17.9–25.5 s; tile start→colour 7.3–14.8 s | **Stop** |
-| A16 coarse to fine | ≤ 3 s | > 8 s | Studio p95 0.7–1.9 s Low, 2.8–3.1 s High. A16: read from the coordinator's JSONL (pending) | Go on the Studio |
+| A16 coarse to fine | ≤ 3 s | > 8 s | A16 p95 (f): pan 1.8–3.1 s; park and 1 km cameras 11.9–13.9 s; zoom 9.6–10.2 s. Studio p95 0.7–1.9 s Low, 2.8–3.1 s High | **Stop** at the cameras and on the zoom (serial Worker builds, 1.4–3.3 s p95 each) |
 | Release after upload; lost context | works on Safari and Chrome | can't | Chrome: 100% of arrays released (Studio and A16). Lost context recovers: 2.8 s Studio, 10.4 s A16. **Safari not tested** | Go on Chrome |
 | L0 sample packs ≤ 0.4 MB gz on Low | bake all | larger | Tower 1.15, house 1.86, mixed 0.41, landmark 3.99, park 1.04 MB | Larger: L0 tiles build in a Worker |
 | Downtown builds headless in Node | yes | needs a browser | Needs a browser (landmarks and the ground map use `document.createElement('canvas')`). Headless Chrome: board build about 110 s, then about 3 s per form for 40 leaves; bake 9 s | Needs a browser |
@@ -156,13 +176,17 @@ It holds only when the run time keeps it literally. These changes come from the 
 
 ## Open
 
-- **East walk:** the 22–27 fps came from the harness. The `eastwalk` route presses Show full
-  board, which in tiles mode makes today's board build every area only for the tile tree to
-  strip it. The camera sat at the full-board frame for most of the 150 s settle, and with a late
-  start tiles never began. `route:spikeeast` is the same path without that press. On the
-  Studio at Low 6×: early tiles 54.1 fps, late 53.2, today's board on `eastwalk` 57.4 (93–94%).
-  The A16 rerun on f0176c987 is requested; until it lands, the row reads "stop measured, cause
-  harness, rerun pending".
+- **East walk:** the first 22–27 fps came from the harness. The `eastwalk` route presses Show
+  full board, which in tiles mode makes today's board build every area only for the tile tree to
+  strip it. The camera sat at the full-board frame (18 km up, 11 level 3 tiles) for most of the
+  150 s settle. With a late start, tiles never began, and the A16 runs had no frame window.
+  `route:spikeeast` is the same path without that press. Studio, Low 6×: early tiles 54.1 fps,
+  late 53.2, today's board on `eastwalk` 57.4. A16: 61.9 against 85.2. The A16's spikes are the
+  candidates for the loss: the 2 s restrip still finds about 420 meshes per run, forced uploads
+  draw through the scene, and upload p95 is 22–27 ms. A restrip-off rerun was declined because the
+  scene isn't like-for-like anyway. The real test is east-row tiles cut from a full export,
+  measured with a production loader (increments 1–2). Raw data: the coordinator's
+  `gate/spikedf1`, `spikedf1b`, `spikeec0` and `spikef01` on the Air.
 - **Gap before colour on ec0b28fa7:** a single 3.1–3.5 s gap in every A16 pan run. It fits the
   forced upload compiling tile programs on the main thread at first upload. A production run
   time would prewarm (`core/prewarm.ts`).
@@ -170,6 +194,7 @@ It holds only when the run time keeps it literally. These changes come from the 
   queued at start, so the first visible tile waits behind a serial queue. Coarse to fine at
   the cameras is 12–14 s on the A16 (Studio: under 3 s). Increment 1b's start work has to put
   the in-view coarse levels first and build L0 in parallel or bake it.
+- **Opener base:** "today's board" is this branch's own build without tiles, release 35's tree plus the merges since. It isn't the live release 35 bundle.
 - **Safari:** release after upload and the Worker ground map are untested.
 
 ## Next action
