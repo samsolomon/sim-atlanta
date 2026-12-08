@@ -5594,6 +5594,17 @@ would have been stretched down the wrong board, and a footbridge lost 18 cm and 
 
 ![The park from the north, before and after](log/east-park-row/park-from-north.jpg)
 
+## 2026-12-07 — A park you can find at night
+
+The finished Fifth Street deck was almost black after dark: two rows of lamp dots on navy. It now has a
+warm seat wall, lit tier walls, a pool under every tree and crowns lit from below, with no scene lights
+and no new draws. The surprise was the shader budget. Patching the tree leaf material for the crowns
+added a program, because one other leaf material had been sharing the plain one; giving it the same
+patch with nothing lit brought the count back to 94. The first light pools were also invisible from
+170 m until they were lifted 10 cm clear of the deck's depth offset.
+
+![Fifth Street at night, before and after](log/ui/fifth-street-deck/night-wash.jpg)
+
 ## 2026-12-07: Ponce City Market, rebuilt after the first live look
 
 Sam looked at release 34 and saw a flat-topped, unlit block with a sign you could barely find. The
