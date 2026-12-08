@@ -7,5 +7,6 @@
   strings, wires or open lettering.
 - No water tower is drawn: none shows in any photograph and the tank is inside the clock tower.
 - The tower strings look seasonal; they are shown all year.
+- Deploy: rebuild `web/dist`; no data or bake change.
 - Waits on the coordinator's go to merge. Next for this worktree: New Realm Brewing
   (`osm:way:961282227`) and Two Urban Licks (`osm:way:211747265`).
