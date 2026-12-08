@@ -127,7 +127,7 @@ export class TileSpike {
     startMs: 0, firstColourMs: 0, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
     coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
-    contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, forceUploadMs: [] as number[],
+    contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, unclipped: 0, forceUploadMs: [] as number[],
   };
   private wantSince = new Map<string, number>();
   agents?: SpikeAgents;
@@ -172,6 +172,10 @@ export class TileSpike {
       }
     });
     this.s.kitSize = this.kit.size;
+    // Today's materials clip to today's board (clipScenery's edge planes). Tiles reach past it, so
+    // the kit's planes become keep-all planes, as many as before (the same program).
+    const keep = (n: number) => Array.from({ length: n }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e7));
+    for (const mat of new Set(this.kit.values())) if (mat.clippingPlanes?.length) { mat.clippingPlanes = keep(mat.clippingPlanes.length); this.s.unclipped++; }
   }
 
   /** Mode tiles: today's board leaves the GPU and the heap; its objects stay, empty and hidden. */
@@ -433,7 +437,11 @@ export class TileSpike {
       mesh.receiveShadow = !!d.spec.receive;
       mesh.renderOrder = d.spec.order ?? 0;
       mesh.raycast = () => {};
+      // The selection culls whole tiles; a mesh's own bounds would need its matrix (quantisation
+      // scale, an area's transform for instances) and the arrays are gone after upload.
+      mesh.frustumCulled = false;
       mesh.userData.perf = d.spec.cat;
+      mesh.userData.want = d.spec.mat;
       const full = d.index ? d.index.length : (d.attrs.position.length / d.spec.attrs.position.size);
       // Quarters: draw groups. With no quarter table the whole draw is one group.
       const q = d.quarters?.length ? d.quarters : [0, full];
@@ -707,7 +715,7 @@ export class TileSpike {
       wireMB: Math.round(this.s.wireBytes / 104857.6) / 10, peakReservedMB: Math.round(this.s.peakReserved / 104857.6) / 10,
       fetchMsP50: pct(this.s.fetchMs, .5), fetchMsP95: pct(this.s.fetchMs, .95), buildMsP50: pct(this.s.buildMs, .5), buildMsP95: pct(this.s.buildMs, .95), buildMsMax: pct(this.s.buildMs, 1),
       coarseToFineMsP50: pct(this.s.coarseToFineMs, .5), coarseToFineMsP95: pct(this.s.coarseToFineMs, .95), coarseToFineMsMax: pct(this.s.coarseToFineMs, 1), coarseToFineN: this.s.coarseToFineMs.length,
-      restripped: this.s.restripped, restripMsMax: this.s.restripMsMax,
+      unclipped: this.s.unclipped, restripped: this.s.restripped, restripMsMax: this.s.restripMsMax,
       forceUploadMsP95: pct(this.s.forceUploadMs, .95), forceUploadMsMax: pct(this.s.forceUploadMs, 1),
       uploadMsMax: Math.round(this.s.uploadMsMax * 10) / 10, uploadMsP95: pct(this.s.uploadMs, .95),
       maxQueue: this.s.maxQueue, contextLost: this.s.contextLost, contextRestored: this.s.contextRestored,

@@ -2915,7 +2915,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (import.meta.env.DEV && lightPools?.overflowed) console.warn('Headlight pools over capacity this frame');
     const speciesDt = Math.min(0.1, Math.max(0, (ts - speciesTs) / 1000));
     speciesTs = ts;
-    if (!spike?.stripped) {
+    {
+      // Tile spike: area updates and the rollout keep running when stripped; they drive uniforms the
+      // tiles share through the material kit (the restrip catches any geometry they rebuild).
       for (const a of [terrain, east, north, ...(mosaic ? mosaic.patches.values() : [])]) (a as { update?: (dt: number, c: THREE.Camera) => void } | undefined)?.update?.(speciesDt, camera);
       const northEdge = mosaic?.areas.get('r16'), southEdge = mosaic?.areas.get('brookwood-station');
       if (northEdge && southEdge) seamNormals.sync(northEdge.board.geometry, southEdge.board.geometry);
