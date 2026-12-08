@@ -1,0 +1,693 @@
+# City scaling plan, v3: one tile tree, sized by the screen
+
+Draft for Sam, 2026-12-07. This is a plan and changes no code. It answers Sam's request of
+2026-12-07 for a design that keeps City usable and good-looking at the full square around I-285
+and the airport (about 1,239 km²), with people visible when zoomed in.
+
+It replaces the direction of [streaming-plan.md](streaming-plan.md) and
+[east-extension-plan.md](east-extension-plan.md) §2–3, and takes over from scaling plan v2
+(branch `samsolomon/scaling-plan-v2`) and the performance architecture plan (branch
+`samsolomon/perf-architecture`). Their measurements still stand and are quoted here.
+
+Every number is tagged. **M** is measured, with its source. **E** is an estimate. **C** is
+computed from the camera's geometry by the script described in §3.3. Every E in a budget has a
+pass or stop threshold in the spike (§6, increment 0), because the point of the spike is to
+replace the estimates before anything real is built.
+
+**Measurement slots.** A separate agent is measuring each board's heap, geometry, draws, bytes
+and white-to-colour time (`docs/handoffs/stream-measure.md`, branch `samsolomon/stream-measure`).
+Its report had not landed when this draft was written. The places that wait for it are marked
+**[measure]**, and §9 lists them.
+
+Words used below:
+
+- **Tile**: one square of ground in the tree, with everything on it.
+- **Level**: how big a tile is. Level 0 is 800 m; each level up doubles the side.
+- **Form**: how simply a level draws its contents (full detail at level 0, down to a painted
+  relief at the top).
+- **Pack**: a tile's file: buffers ready to hand to the graphics card.
+- **Rung**: a camera distance used for budgets: 300 m, 1 km, 3 km, 10 km and the whole square.
+
+## 0. Summary
+
+1. **All six things Sam saw have one cause.** Today's 12 areas are always loaded at full detail,
+   and on a phone they use about 324 of the 340 MB heap budget and 173 of 190 MB of geometry
+   before anything new is added (M, `low-east-walk`, bd33aa9b8). Every new row has to fit in what
+   is left, which is room for one. The rules written since (one east row at a time, evict before
+   build, R16 goes white for an east row, rows that follow the view) are ways of sharing that
+   last slot. They can't be tuned into something that feels right, because the cost of the board
+   grows with its area and the phone's memory doesn't.
+2. **The fix is to make cost follow the screen.** The whole square becomes one tree of square
+   tiles. Each level up covers four times the ground with about the same number of triangles and
+   bytes. The camera picks, for each part of the screen, the level whose detail is about a pixel
+   or two, and stops refining when the tier's budget is reached. A phone then has at most about
+   11 tiles in view at any zoom, and a desktop about 32 (C, §3.3), whether the board is 21 km²
+   or 1,239.
+3. **Nothing is ever empty, and "not loaded yet" stops being white.** The top two levels of the
+   tree (the whole square as a painted relief with a skyline) are always in memory, a few MB. A
+   tile that hasn't arrived is drawn by its parent, in colour, at coarser detail. Whether the
+   far levels are drawn as the white study model or in colour is Sam's choice (§3.7); the plan
+   works either way, and the spike makes stills of both.
+4. **No building work on the main thread.** Tiles arrive as packs. A pack is either baked by
+   `pnpm data` or built in a Web Worker by the same builder code. The page only uploads them, a
+   few per frame. This is what turns "most of a minute from white to colour" into a target of
+   about a second per tile on a desktop and three on the A16 (§3.6).
+5. **No hand-placed seams.** The tile grid is uniform. Buildings, trees and bridge spans belong
+   to one tile each and may overhang it. Ground and paint are cut on the grid from one source,
+   so both sides of an edge agree. Landmarks are not tile content at close range: they are their
+   own layer, chosen by their size on screen. A park that spans two tiles is whole whenever both
+   tiles are on screen, which the budget allows by construction (§3.4).
+6. **People, cars and trains are placed around the camera with fixed caps.** People appear
+   where a person is at least 3 px tall, which is within about 1 km on the A16 (C). Cars appear
+   within about 2.7 km. Trains and buses are never spawned: their positions always come from the
+   live feed or the timetable for the whole network, and the camera only decides which get a
+   full model (§3.5).
+7. **The hand-built board is kept, but it moves into the bake.** Today's builders, landmarks,
+   road kit and materials run in Node at `pnpm data` time and their output is cut into tiles.
+   The per-board code stays there. What is retired is the run-time machinery that mounts,
+   joins, unmounts and rations boards (§5).
+8. **First, a spike.** Before any real build: fill the whole square with copies of tiles cut
+   from today's board, drive the camera through the five rungs on Low and High, and measure.
+   The spike has stop thresholds. If heap, draws or hitches miss them, this plan changes before
+   it costs anything (§6).
+9. **Until the spike reports, stop extending the row system.** The far-form PR in flight can
+   finish. No new residency rules, row heuristics or seam moves: each one is work the tile tree
+   deletes.
+
+## 1. What Sam saw, and why
+
+| What Sam saw | Cause in today's design | What removes it |
+|---|---|---|
+| East rows appear only when close and vanish on zoom-out (#885) | A row loaded by the orbit target's distance (300 m), later by its share of the screen, because only one may be loaded | Detail is chosen per tile by size on screen. A tile leaving full detail drops one level, in colour, not to white |
+| A park split across two rows, half white (#889) | Hand-placed rows, and a cap of one row, so the two halves can't both be loaded. The fix moved the seam by hand | A uniform grid with a budget that always holds every tile on screen at some level (§3.4) |
+| One east row at a time | The row budget is what today's pinned board leaves: Low heap peak 354 of 355, after GC 326 of 340 (M) | Nothing is pinned at full. Today's board becomes tiles like the rest |
+| R16 goes white beside an east row | "Evict, then build": R16 and row 1 are the only things allowed to give memory back | Same as above |
+| Most of a minute from white to colour | One area builds at a time on the main thread, in slices, after any eviction's 1 s dissolve. **[measure]** will say how the minute splits between waiting, fetching and building | Packs arrive ready to upload from a Worker. Several load at once (§3.6) |
+| Low east walk at 354 of 355 MB | The fixed cost of the pinned board is the whole budget | The fixed cost becomes the top two levels plus the city-wide layers (§3.3) |
+
+Two measured facts show that the pinned board, not the east strip, is the problem. The Low walk
+without `?east=1` peaks at 347 MB while R16 is up, against 351 with it (M, studio-streaming
+handoff). And freeing detail from today's areas "where it isn't seen" under today's rules frees
+1.6–21 MB at close views, when a row needs about 12 MB of geometry and 25 MB of heap (M and E,
+east plan §3).
+
+## 2. What the earlier plans got right and wrong
+
+**Right, and kept:**
+
+- Memory per km² is the wall: 7.6–7.9 MB of Low geometry and about 25 MB of heap per km² at
+  full detail (M, v2 §3.1). About 20 km² fits. The square is 60 times that.
+- Far forms that sit beside near forms add memory (+9 MB for #613, +18 MB for the merged
+  landmark far meshes; M, v2). A tile here holds one form at a time.
+- Triangles move phone frame rate; draw calls barely do (−143 calls gave +1.5 fps; M, v2).
+- Colours must come from the near form's own functions, or the far form looks different
+  (`ce1aed44` failed on this; M, #435).
+- Int16 positions over a 3 km area step by 5 cm and z-fight (M, v2). Cubes of about 500 m or
+  less are safe.
+- The host sends `.bin` and `.i16` uncompressed, so files ship as `.gz` (M).
+- A request for a file that doesn't exist reaches the Worker and counts against the free daily
+  limit, so the page may only fetch files listed in an index (#435 §2).
+
+**Wrong, or not enough:**
+
+- **Rows as the unit** (east plan decision 5). Sam had chosen "tiles underneath" on 2026-11-27.
+  Rows were cheaper for 13.6 km², and they are what produced the seam and one-row problems.
+- **Three tiers per board: full, far, white** (streaming plan). The step from full to white is
+  too big, and "far" on today's board still keeps about 3.2 MB/km² (E). Nothing sits between a
+  loaded row and a white one, so every budget decision is visible.
+- **Today's 12 areas never unmount** (streaming plan §4). That put the fixed cost at about 90%
+  of the phone budget and left streaming to manage the last 10%.
+- **Demotion by distance and fog rules** (v1, v2, streaming plan). Rules say what may be
+  dropped; they don't guarantee the total fits. Here the budget is the rule (§3.2).
+- **"Baking isn't the lever"** (v2 §0.4). True for ground alone on today's map, where it saved
+  0.6 s of 7.2 s. It isn't true of the whole build. If every mesh arrives built, the page never
+  runs a builder, and the long tasks v2 set out to slice go away. v1's objection to baking
+  everything was download size, and that is real: §4 handles it by letting ordinary tiles be
+  built in a Worker from compact source data instead.
+- **Simulation that grows with the board.** Traffic rebuilds across all mounted boards on every
+  mount, and each frame steps every lane (`city/road-traffic.ts`). People exist only on 21
+  hard-coded boards (`PARK_BOARDS`).
+
+## 3. The architecture
+
+### 3.1 The tile tree
+
+The square is 35.2 km on a side, which is 44 tiles of 800 m. The tree's root is 51.2 km
+(64 tiles), placed on #435's lattice, which today's board edges already sit on (anchor
+x −1,000, z −5,700). Tiles outside the square don't exist.
+
+| Level | Tile side | Tiles in the square | Form | Phone shows it at eye distance | Desktop |
+|---:|---:|---:|---|---|---|
+| 0 | 800 m | 1,936 | **Street.** Today's full build: buildings with facades, houses, trees with limbs, decks, street furniture, paths for people and lanes for cars. Its closest detail is a separate *street pack* (near houses, limbs, furniture, paths) loaded inside about 1 km | under 2 km | under 4 km |
+| 1 | 1.6 km | 484 | **Neighbourhood.** The far versions City already switches to at 0.7–3.5 km: merged house blocks, crowns without limbs, far ground, simplified decks | 2–4 km | 4–8 km |
+| 2 | 3.2 km | 121 | **District.** Roofed boxes for houses, simplified footprints, canopy clumps, roads as paint | 4–8 km | 8–16 km |
+| 3 | 6.4 km | 36 | **City.** Today's far-board boxes and canopy masses on the very-far ground | 8–16 km | 16–32 km |
+| 4 | 12.8 km | 9 | **Blocks.** Merged block masses on a 40 m ground (the white placeholder's format) | 16–32 km | 32–64 km |
+| 5 | 25.6 km | 4 | **Region.** A painted relief with the tall buildings only. Always in memory | 32–64 km | 64–128 km |
+| 6 | 51.2 km | 1 | **Square.** The same, coarser. Always in memory | past 64 km | past 128 km |
+
+That is 2,591 tiles in all. The forms at levels 1, 3 and 4 already exist in City as far
+versions (`city/house-lod.ts`, `city/far-board.ts`, `terrain/model.ts` far and very-far ground,
+`city/placeholder.ts`). Level 2 and levels 5–6 are new forms.
+
+**Every tile costs about the same, whatever its level.** This is the rule that bounds memory.
+Each level covers four times the ground, so each form must be about four times cheaper per km².
+The measured costs of today's forms already fall that way: 7.6–7.9 MB/km² at full detail,
+0.43 MB/km² for the far-board boxes, 0.17 MB/km² for the white placeholder (M, v2 and
+white-placeholder.md).
+
+| Per tile, at most (E; the spike sets the real values) | Low | High |
+|---|---:|---:|
+| Triangles | 100,000 | 200,000 |
+| Geometry | 5 MB | 8 MB |
+| Draws | 12 at level 0, 4 above | the same |
+| Ground map | 512 px square (1.4 MB) | 1,024 px (5.6 MB); 2,048 px (22 MB) only with the street pack |
+| New shader programs | 0 | 0 |
+
+The bake fails a tile that is over its caps, so the bound can't drift (§4).
+
+Positions are Int16 inside each tile. At level 0 the bake stores them per 400 m quarter, which
+keeps the step at 0.6 cm, inside the 500 m rule from §2. The quarters are also the unit a
+parent hands over to a child (§3.2). Levels 1 and up tolerate coarser steps, because their
+forms are simpler than a few centimetres anyway.
+
+### 3.2 Choosing what to draw
+
+Each frame, starting from the root:
+
+1. **Skip** a tile that is outside the view, or wholly past the fog's full strength (view depth
+   3 × the orbit distance today).
+2. **Refine** a tile into its four children while the eye is nearer to it than K × its side.
+   K is 1.25 on Low and 2.5 on High (E). That is the "pixel or two" rule: on the A16 canvas a
+   level 1 tile takes over at 2 km, where a pixel is 1.1 m, about the size of what level 1
+   leaves out (C).
+3. **Stop refining when the budget is full.** Candidates are refined in order of how large
+   their error is on screen. When the next refinement would pass the tier's geometry,
+   triangle, texture or draw budget, the rest stay one level coarser. The picture gets a
+   little softer far from the centre; memory and draws never go over. This replaces every
+   residency rule in `city/stream/`.
+4. **Draw the deepest tile that is ready.** A tile that is wanted but not loaded is drawn by
+   its nearest loaded ancestor. Levels 5 and 6 are always loaded, so every point of the square
+   always has something to draw. That is Sam's "never empty squares" as an invariant of the
+   data structure, not a rule to keep.
+
+**Handing over.** A parent's index buffer is baked in four quarter groups. When a child is
+ready, it fades in with the stipple dissolve City already uses (no blending, so it is the same
+on every tier), and the parent stops drawing that quarter. A quarter at a time means at most
+one extra tile is held during a change, not four.
+
+**Keeping and dropping.** Tiles that leave the view stay in a cache while there is budget, and
+are dropped oldest-first when there isn't. Ancestors of drawn tiles are cache too, apart from
+levels 5 and 6. Switch distances have a 10% band and a short dwell so a wobbling camera doesn't
+reload a tile, as today's far switches do.
+
+**Turning the camera.** Detail behind the camera is cache, so on a full budget a quick turn
+shows the coarser parent first and refines within the load targets of §3.6. Sam's earlier
+answer (D1, 2026-11-29) was that areas behind the camera are not dropped by default. That
+answer was about dropping to the white model. Here the drop is to a coloured coarser form, and
+only under budget pressure. It is still a change to that decision, so it is listed for Sam
+(§8).
+
+**Per-frame cost.** The walk visits at most a few hundred tiles and does a box test on each.
+It doesn't grow with the square.
+
+### 3.3 Budgets
+
+**The identity every rung must satisfy:**
+
+> fixed floor + tiles in view + landmarks in view + agents + one tile in flight + cache ≤ gate − reserve
+
+The cache is whatever is left, so the left side is always within the gate. The other terms
+must fit without it.
+
+**The fixed floor** is what is in memory with no tile at level 0–4: the engine, the shell, the
+city-wide layers (rail and road centre lines, the timetable, vehicle models, the material kit)
+and levels 5–6. Target: at most 40 MB of geometry on Low (E). Today's city-wide transport
+layers are 41 MB on Low for the built board (M, v1 §2.2), and most of that is deck and track
+geometry that moves into tiles. **[measure]**: today's floor with every unloadable board white,
+and what the 12 pinned areas hold.
+
+**Heap is the tight gate and can't be worked out from geometry.** Whole-scene heap runs
+0.9–1.25 × geometry, but R16's unmount freed 29 MB of geometry and only 16 MB of heap (M,
+`stream-city.ts`). Two things in this design lower heap per MB of geometry. Packs carry no
+parsed JSON and no builder closures onto the main thread. And a tile's arrays can be released
+after upload, because nothing on the page reads them: ground height comes from a small height
+grid per tile, and a lost graphics context reloads from the browser cache. Today three.js
+keeps every array (214 MB on Low at the opening view; M, v1 §2.2). So the heap cells below are
+targets for the spike to confirm, not arithmetic.
+
+**Tiles in view** come from a script that builds the tree, places City's camera (22° lens,
+tilt 35–70° from vertical, fog at 3 × orbit) at 160 random positions and headings per rung,
+and counts the tiles step 2 selects. The worst case is
+nearly always the 70° tilt. The script and its output are in
+`docs/log/scaling-plan-v3/rungs.py`.
+
+**Low** (A16 canvas, 384 × 692, K = 1.25). Gates: geometry 190 MB (reserve 25), live heap peak
+355 MB, triangles 2.06M.
+
+| Rung | Ground in view (C) | Tiles in view, worst (mean) (C) | Tile geometry at the caps (E) | Triangles at the caps (E) | Geometry total with floor and landmarks (E) | Heap peak target (E) |
+|---|---|---|---:|---:|---:|---:|
+| 300 m | 0.01–0.04 km² | 4 (1.6), level 0 | 20 MB | 0.4M | 80 MB | ≤ 280 MB |
+| 1 km | 0.1–0.5 km² | 7 (3.2), level 0 | 35 MB | 0.7M | 95 MB | ≤ 300 MB |
+| 3 km | 1–4 km² | 11 (4.7): 4 at level 0, 5 at level 1, 2 at level 2 | 55 MB | 1.1M | 115 MB | ≤ 300 MB |
+| 10 km | 11–48 km² | 11 (5.2), levels 2–4 | 55 MB | 1.1M | 115 MB | ≤ 300 MB |
+| Whole square (orbit about 260 km) | all 1,239 km² | 1 at level 6, with level 5 loaded | 10 MB | 0.2M | 60 MB | ≤ 250 MB |
+
+"Total" adds the 40 MB floor and 20 MB of landmarks in view (today's landmark batches for the
+whole board are about 37 MB on Low; M, v1 §2.2). The worst rung leaves 50 MB under the
+165 MB that Low may use, which is the cache.
+
+**High** (1,440 × 900 at DPR 2, K = 2.5). Gates: geometry 300 MB (reserve 25), heap 460 MB,
+triangles 6.85M, 475 draws by day and 495 at night on the full board, 100 programs, 890 MB of
+texture.
+
+| Rung | Ground in view (C) | Tiles in view, worst (mean) (C) | Tile geometry at the caps (E) | Triangles at the caps (E) | Draws, day / night (E) | Ground maps (E) |
+|---|---|---|---:|---:|---|---:|
+| 300 m | 0.03–0.12 km² | 4 (1.9), level 0 | 32 MB | 0.8M | 205 / 245 | 88 MB |
+| 1 km | 0.3–1.4 km² | 10 (4.6), level 0 | 80 MB | 2.0M | 275 / 315 | 220 MB |
+| 3 km | 3–12 km² | 25 (14.9): 19 at level 0, 6 at level 1 | 200 MB | 5.0M | 405 / 445 | 140 MB |
+| 10 km | 31–138 km² | 32 (17.0), levels 1–3 | 256 MB | 6.4M | 235 / 275 | 180 MB |
+| Whole square (orbit about 90 km) | all 1,239 km² | 7 (4.7), levels 4–5 | 56 MB | 1.4M | 135 / 175 | 40 MB |
+
+- With the floor (40 MB) and landmarks in view (25 MB) added, the 10 km rung at its caps would
+  be 321 MB, over the 275 MB the tier may use, and the 3 km rung comes within 10 MB of it.
+  Step 3 of §3.2 is what holds the line: the tiles furthest from the centre stay a level
+  coarser. The mean tile counts are also about half the worst.
+- Draws are the tile caps, plus 60 for landmarks, 30 for agents, 17 for post passes, and a
+  shadow draw for each draw of the level 0 tiles that meet the shadow box (at most four tiles).
+  Night adds 40 for lamps and lit panes; lit windows ride the wall draw, as they have since
+  #721.
+- Ground maps today are 406 MB on High for 21 km² (M, v1 §2.2). Here they are sized per tile:
+  2,048 px where the street pack is loaded (the 300 m and 1 km rungs) and 1,024 px elsewhere,
+  so the worst rung is 220 MB whatever the board's size.
+- Programs: tiles use the existing material kit and add none. A tile form that needs a new
+  program fails the bake's check.
+
+**Spike thresholds** for these tables are in §6.
+
+### 3.4 Things that cross tiles
+
+One rule per kind of thing, applied by the bake. Nothing is joined or cut at run time.
+
+| Thing | Rule |
+|---|---|
+| **Ground** | Heights come from one elevation grid with shared nodes on tile edges, so both sides agree exactly (today's `verifySeam` holds this). A coarser level's edge uses a subset of the finer level's nodes, and every tile has a short skirt, so two levels can meet without a crack |
+| **Ground paint** (roads at grade, parks, lawns, water, land use) | Painted per tile from the same source shapes, so a park or a road continues across an edge with nothing to line up |
+| **Buildings and houses** | Owned whole by the tile that holds their centre. They may overhang the edge. Never clipped |
+| **Trees and planting** | Owned by the tile that holds the trunk |
+| **Bridges, decks, viaducts, tunnel portals** | Each span is one object owned by the tile that holds its midpoint, overhang allowed. Ribbons split only at span joints. The bake carves the ground under a span in every tile it crosses, from the same span |
+| **Rail and road centre lines** | A city-wide layer, always loaded, for the whole square. Trains and cars take their position and height from it, so a train never depends on which tiles are loaded. Track and road *geometry* (ballast, rails, lanes) is tile content |
+| **Landmarks** | Their own layer with an index for the whole square: position, height, and files for a near, a far and a mass version. Each is chosen by its own size on screen, so a tower stays a real tower from far further than its tile stays at level 0. At levels 0–2 the tile leaves the landmark out; at levels 3 and up its mass is baked into the tile's skyline. The ground a landmark shapes is baked into the tiles under it. Landmarks keep today's 500 m batch cells and near and far versions (`materials/landmark-batch.ts`) |
+| **Parks** | Ground paint, plus trees, plus paths for people, each by its own rule above. The park is whole whenever its tiles are on screen, and the budget always holds on-screen tiles at some level. No seam is moved by hand again |
+| **Two levels side by side** | The switch distance is where the difference between the forms is a pixel or two, and the hand-over is the dissolve. Roads are paint on the coarser side and geometry on the finer at the same place. The spike's stills at each rung are the check that this reads as one surface |
+
+### 3.5 People, cars and trains
+
+**Truth first.** Trains, buses and the streetcar are never spawned. Their positions come from
+the live feed or the timetable for the whole network, as today, and the card and the
+scene-wide word (`Live`, `Timetable`, `Inferred`) don't depend on what is drawn. The camera
+decides only which vehicles get a full model. Cars and people stay `illustrative`, as today.
+
+Size on the A16 canvas decides the reach (C; the lens gives 1,780 px per unit of size over
+distance):
+
+| Thing | Size on the A16 at 300 m / 1 km / 3 km / 10 km | Drawn within (≥ 3 px) | Cap, Low / High | Where they come from |
+|---|---|---|---|---|
+| People (1.7 m) | 10 / 3 / 1 / 0.3 px | about 1 km of the eye | 150 / 300 (today's `PARK_CAP`) | Paths in the street pack of loaded level 0 tiles: sidewalks, park paths, platforms, trails |
+| Cars (4.5 m) | 27 / 8 / 2.7 / 0.8 px | about 2.7 km | 72 / 180 (today's Connector plus arterial caps) | Lanes in loaded level 0 and 1 tiles |
+| Buses | larger than cars | about 6 km | 64 (today's `MAX`), nearest the target first | Live fixes, city-wide |
+| Train cars (23 m) | 137 / 41 / 14 / 4 px | about 14 km as models; past that a small marker of constant screen size riding the centre line | every train in service (the network bounds it) | Live or timetable, city-wide |
+
+- **People and cars are placed by a rule, not kept in a list.** A person's place on a path is a
+  function of the path, a slot number and the clock. Leaving and coming back shows the same
+  crowd, and nothing needs remembering for tiles that aren't loaded. `park-people.ts` already
+  works this way: one fixed mesh, a reach test, and even thinning over the cap (gate: 1 ms on
+  the A16 at 150).
+- **Per-frame work is bounded by the caps and the loaded tiles.** Traffic steps only the lanes
+  of loaded tiles within reach, and never rebuilds because a tile arrived.
+- **Past the reach they are simply not drawn.** At the 10 km rung a car is under a pixel.
+- **Caps rise only by a measured A/B** on the A16, like any budget.
+
+### 3.6 Loading
+
+| Target (E; the spike measures each) | Desktop (High) | A16 (Low) |
+|---|---|---|
+| First coloured frame, cold cache | ≤ 2.5 s | ≤ 5 s |
+| Opening view settled at its final detail | ≤ 8 s | ≤ 15 s |
+| A tile from coarse to fine, once the camera rests | ≤ 1 s | ≤ 3 s |
+| A whole new view settled after a jump | ≤ 5 s | ≤ 10 s |
+| Longest main-thread task after the first frame | ≤ 50 ms | ≤ 100 ms at 6× CPU throttle |
+| Longest frame while panning at the 1 km rung | ≤ 33 ms | ≤ 50 ms (the bar #435 proposed) |
+| Bytes before the first coloured frame | ≤ 1.5 MB | ≤ 1.5 MB |
+
+Today's figures for comparison: Low `ready` is 1.5 s on the Studio and 6.4 s at 6× (M, v2);
+the long-task gates after ready are 150–650 ms (M, `perf-budget.json`); and Sam reports most of
+a minute for a row to go from white to colour.
+
+How:
+
+- **The first frame needs only levels 5 and 6** and the opening view's coarse tiles. Detail
+  never holds up the first picture.
+- **A Worker does the work.** It fetches the pack, inflates it and hands back typed arrays as
+  transferables. For tiles built on the device (§4) the Worker also runs the builder. The main
+  thread creates buffers and uploads them, at most about 4 ms of upload per frame.
+- **Several tiles load at once.** Order: tiles needed by a link, a search or a followed
+  vehicle; then by error on screen; then where the camera is heading (`ahead()` and
+  `zoomAhead()` in today's scheduler).
+- **No compiles while moving.** The tile kit's programs are warmed at boot, as `prewarm.ts`
+  does today.
+- **Only listed files are fetched**, from `tiles/index.json`, so a missing tile never reaches
+  the Worker on the server.
+
+### 3.7 The far look: white or colour
+
+The white study model was Sam's choice for far views and for anything not yet loaded
+(2026-11-27 and 2026-11-28). Today white means two things: "this is far away" and "this hasn't
+loaded". The second is the one that reads as broken.
+
+In the tile tree, "hasn't loaded" is always drawn by a coloured or white parent *at the look of
+its own level*, so the two meanings separate. Which levels are white is then a pure art
+choice. The packs carry a colour per building mass and a painted ground at every level, so the
+choice is one switch at run time and costs no data either way.
+
+| Option | Far views | What it means |
+|---|---|---|
+| **A. White past a distance** (recommended) | Levels 3 and up draw as the white study model with ink, on both tiers. Levels 0–2 are always colour | Keeps Sam's choice for the full board. White begins about 8 km from the eye on a phone and 16 km on a desktop, as a band across the view, never as a patch beside colour. On High this changes today's full-board view, which is in colour |
+| B. Colour at every level | White only in the opening | The whole square reads as a painted model. Needs the far colours to match the near ones (the lesson of `ce1aed44`) |
+| C. White for everything above level 0 | As today's rows | Cheapest to make, but mid zoom shows white beside colour, which is what Sam has been seeing |
+
+The spike renders A and B at every rung, day and night, so Sam can choose from pictures.
+
+## 4. The pipeline: how `pnpm data` makes tiles
+
+**One builder, two hosts.** `buildTile(source) → pack` is today's builder code (ground,
+generic buildings, houses, trees, road kit, landmarks), arranged to take one tile's source
+data plus a margin and return packed buffers. It runs in Node during `pnpm data`, and the same
+code can run in a Web Worker on the device. City's builders already run in Node: the white
+placeholder bake and the sliced-build tests do it (`placeholder.node.ts`,
+`terrain/sliced-build.test.ts`).
+
+**Stages** (`pnpm data:tiles`, run by `pnpm data`):
+
+1. **Sources for the square.** Overture buildings, OpenStreetMap roads, rail and land use, the
+   elevation grid, canopy, traffic volumes. All are open data the pipeline already uses for
+   today's board. No paid feed.
+2. **Hand-built areas.** The bake builds today's areas with their own code, all joined, as
+   City does after everything has mounted. A cutter then assigns every mesh to a tile by the
+   rules in §3.4 and writes level 0 packs. Landmarks go to the landmark layer.
+3. **Ordinary tiles.** The generic builders run per tile, seeded by the tile's index, on
+   source data for the tile plus a margin, so the result at an edge is the same from both
+   sides.
+4. **Coarser levels.** Each level is made from the one below by the far-form functions City
+   already has (house blocks, far-board boxes, canopy masses, decimated ground), then the
+   painted relief for levels 5–6. Colours come from the level 0 functions.
+5. **Checks.** Per-tile caps (§3.1), no new programs, edge agreement, road lint, and a
+   contract test that holds `tiles/index.json` to `web/src/model/types.ts`.
+6. **Index.** `tiles/index.json` lists every tile: bounds, height range, files with bytes and
+   hash, and its measured cost per tier, which the run-time budget reads.
+
+**Only changed tiles rebuild.** A tile's pack is a function of its source data and the builder
+code's hash (the ground bake's hash of builder sources already works this way,
+`web/ground-bake-code.ts`). The first full bake is long: today's browser build costs about
+0.26 s per km² at 1×, and up to 1.8 s for heavy highway ground (M, v1 §3), so the square is
+roughly 5–40 minutes of single-thread work for level 0 (E), and it parallelises by tile. CI
+doesn't bake the square. It runs the contract tests on a small fixture set, as it does today
+with cached data.
+
+**Baked or built on the device?** Download size decides, per tile:
+
+| | Baked pack | Built in a Worker from source |
+|---|---|---|
+| File holds | Finished buffers | Footprints, heights, tree points, road shapes, ground heights |
+| Size per level 0 tile, gz (E) | 1–2 MB on Low, more on High | about 0.1 MB (today's row source is about 0.45 MB/km² raw; M) |
+| Device work | Inflate and upload | The builder, off the main thread: about 0.2 s per tile at 1× (E, from 0.26 s/km²) |
+| Use for | Hand-built areas, landmarks, and every level above 0 | Ordinary level 0 tiles across the square |
+
+Baking all 1,936 level 0 tiles for both tiers would be several GB to host and 5–10 MB to
+visit one neighbourhood on a phone (E). So the plan is: **levels 1–6 everywhere and level 0 for
+hand-built areas are baked; ordinary level 0 tiles are built in a Worker**, unless the spike
+measures real packs small enough to bake everything (threshold in §6). Either way the page
+receives the same pack.
+
+**Hosting** (Cloudflare free plan: 20,000 files per version, 25 MiB per file, static assets
+free and unmetered; #435 §2):
+
+| | Count or size (E) |
+|---|---:|
+| Tiles | 2,591 |
+| Files: level 0 at up to 3 per tile (Low, High, street pack), others at 2 | about 7,100 |
+| Landmark files and today's other assets | about 1,000 |
+| **Total files** | **about 8,100 of 20,000** (the bake fails at 15,000) |
+| Largest file | under 5 MB (limit 25 MiB) |
+| Hosted bytes, with ordinary level 0 built on the device | about 0.8 GB |
+| Opening view download to settle | 8–12 MB (today about 18 MB; M, v1 §3) |
+
+No documented cap on total asset bytes was found in #435's check; that is a risk (§7). Nothing
+here runs on the server per visitor, and `run_worker_first` stays `/api/*` only.
+
+**Deploy.** Any change to tiles needs `pnpm data`, a rebuild of `web/dist` and a redeploy, and
+its PR says so. Tile files live in a versioned folder (`tiles/v1/`) so a rebake publishes
+beside the old set and old pages keep working.
+
+## 5. What is reused and what is retired
+
+**Reused as it is:**
+
+- All the art: landmark builders, the materials library, the road kit, vehicle models, trees,
+  generic buildings and houses. They move to run at bake time (or in the Worker); the look
+  doesn't change.
+- The far forms that become levels 1, 3 and 4: `city/house-lod.ts` blocks, `city/far-board.ts`
+  boxes, far and very-far ground in `terrain/model.ts`, `trees/far-canopy.ts`, landmark near
+  and far cells, and the white placeholder's format, bake and reader.
+- The stipple dissolve and the white opening.
+- The packing work of #575 and #837–#842 (Int16 positions, byte normals and colours).
+- The bake runner (`vite.bake.config.ts`), `.gz` with `DecompressionStream`, and the builder
+  hash for staleness.
+- From `city/stream/`: `ahead()` and `zoomAhead()`, the priority order, and the fog-edge
+  geometry. From `park-people.ts`: the fixed mesh, reach test and thinning. From
+  `road-traffic.ts`: the cap model.
+- The 800 m lattice from #435, which the house tiles already use.
+- The harness: `perf-run.mjs` with `&peak=1`, `perf-budget.json`, the blink and pixel-compare
+  scripts, `audit:ground`, road lint, the perf lock.
+
+**Retired from the run time** (some of it lives on inside the bake):
+
+- `SquareMosaic`'s load rules, `StreamCity`, `Residency` and its full, far and white tiers,
+  `east-view.ts`, the one-east-row rule, evict-then-build, the 5 km in-view rule, and the
+  special cases for R16, row 1 and Show full board.
+- Run-time seam work: opening and closing joins, the kept seam snapshot, seam buildings, the
+  ground-map join, `healEastSeam`, extending and retracting the North Line and the freight
+  edge, and rebuilding traffic on every mount.
+- Boards and rows as load units: the tables in `square-board/sections.ts`, `PARK_BOARDS`, and
+  the branches on a board's id (19 comparisons against `'r16'` alone today). The bake still uses them.
+- Area builds on the main thread: `BuildTurns` and the slicing of area builds.
+- Per-board white files (`board.bin.gz`, `south.bin.gz`, `east.bin.gz`) and per-board ground
+  maps sized by a board's bounds.
+- The parked ground bake for brookwood-south.
+- Perf entries tied to rows (`low-east-walk`, `low-row1-*`, `low-r16-*`). Rung entries replace
+  them.
+
+## 6. Increments
+
+Each ships on its own and leaves City working. Sizes are agent-hours (E).
+
+### 0. The spike (15–25 h; no product code, nothing merges to `main` except its report)
+
+**Question:** does the tile tree hold the Low and High gates at every rung with the whole
+square filled, and does it look right?
+
+**Build**, on a branch that is thrown away:
+
+1. **Cut real tiles.** Run today's builders in Node and cut the result into 800 m tiles with
+   the §3.4 rules, for five samples: a tower tile (Midtown central), a house tile (east S5), a
+   mixed tile (row 1), a landmark-dense tile (downtown) and a park tile (Piedmont or Historic
+   Fourth Ward). Write them as packs, with a street pack each.
+2. **Make the coarser levels** from City's existing far forms: house blocks and far ground for
+   level 1, far-board boxes for levels 2–3, the white placeholder's masses for level 4, and a
+   painted relief for levels 5–6. Rough is fine.
+3. **Fill the square.** Give each of the 1,936 tiles one of the samples by a seeded choice
+   (mostly houses, some mixed, few towers), moved into place. Each loaded tile gets **its own
+   copy** of the buffers. Sharing them would hide the memory cost the spike exists to measure.
+4. **A minimal run time** behind a dev-only switch: the selection of §3.2 with its budget, a
+   Worker loader, upload per frame, release after upload, and the dissolve. Today's board is
+   not mounted. A second mode keeps it mounted with the tree around it, to price the migration.
+5. **Agents at their caps:** people on made-up paths and cars on made-up lanes placed by the
+   §3.5 rules, with the real train network on top.
+6. **Camera:** raise the maximum orbit to frame the square (about 90 km on a desktop, about
+   260 km on the A16 canvas; C), with the near plane scaled to the distance.
+
+**Measure**, Low (A16 canvas at 6×, then the A16 itself through the coordinator) and High, by
+day and at 22:00, at each of the five rungs and on two routes (a 10 km pan at the 1 km rung,
+and a zoom from 300 m to the whole square and back):
+
+- geometry, live heap peak and heap after GC, textures, triangles, draws, programs;
+- frame rate on the device, the longest task and the longest frame;
+- time to the first coloured frame, time for a tile to go coarse to fine, time to settle;
+- bytes fetched per rung, and the gz size of each sample pack;
+- stills at every rung, day and night, in looks A and B (§3.7).
+
+| The plan goes ahead if | The plan stops and changes if |
+|---|---|
+| Low live heap peak ≤ 300 MB at every rung and on both routes | It passes 330 MB (the gate is 355) |
+| Low geometry ≤ 140 MB without the cache | It passes 165 MB |
+| Low triangles ≤ 1.5M and the A16 holds 30 fps at the 1 km rung | The A16 is under 24 fps (today's opening view) |
+| High draws at night ≤ 470 at every rung | They pass 495 |
+| High geometry ≤ 250 MB and textures ≤ 750 MB | Geometry passes 275 MB or textures 890 MB |
+| No new programs | Any |
+| Longest task ≤ 100 ms at 6× on both routes | A task passes 250 ms |
+| A tile goes coarse to fine in ≤ 3 s on the A16 | It takes more than 8 s |
+| Release after upload works on Safari and Chrome, and a lost context recovers | It can't be done; then heap is re-budgeted with arrays kept |
+| Level 0 sample packs are ≤ 0.4 MB gz on Low: bake everything | Larger: ordinary level 0 tiles are built in a Worker (§4), and the spike times that build on the A16 |
+
+**What the spike doesn't prove:** real variety (the airport, Spaghetti Junction), how real
+roads look where two levels meet, landmark far versions, the bake's running time, and live
+MARTA. Those belong to increments 1–3.
+
+**Output:** `docs/handoffs/tile-spike.md` with the tables above filled in, the stills, and a
+revised §3.3.
+
+### 1. The whole square at far zoom (25–35 h)
+
+The pack format, the cutter, the reader, `tiles/index.json` and its contract test. Bake levels
+3–6 for all 1,239 km² from open data. City draws them outside today's board, in place of the
+studio table and the white strip, and the camera can pull back to the whole square.
+
+- **Sam sees:** the whole city from far out; nothing empty anywhere.
+- **Cost on Low:** levels 5–6 only until increment 4 frees memory (the opening view has no
+  room: 163 of 165 MB; M). High draws levels 3–4 as well.
+- **Needs:** `pnpm data`, a rebuild and a redeploy.
+
+### 2. Tile selection and loading; coloured neighbours (30–40 h)
+
+The run time of §3.2 and §3.6 for real, and levels 1–2 baked for the east strip and a ring
+around today's board. Rows that aren't the loaded one draw as coloured neighbourhood tiles in
+place of white.
+
+- **Sam sees:** stepping away from an east row drops it to a simpler coloured form. The park's
+  two halves are both in colour.
+- **Still true until increment 3:** one east row at full detail at a time on a phone.
+
+### 3. Rows and R16 become packs (30–45 h)
+
+The bake builds the east rows, R16 and row 1 and cuts them into level 0 tiles. They load as
+packs through the Worker. The one-row rule, `east-view.ts` and the evictions go.
+
+- **Sam sees:** rows fill in within seconds, and as many as the budget allows are at full
+  detail together.
+- **Gate:** a pixel comparison of each row against today's run-time build, day and night.
+
+### 4. Today's board becomes packs, one section at a time (60–100 h)
+
+Outermost first: the Brookwood rows, the Midtown rows, the bands and corners, King and Sweet
+Auburn, and downtown last. Each section ships on its own with the same pixel comparison, and
+each one lowers the phone's fixed cost. When downtown has moved, `SquareMosaic` and
+`city/stream/` are deleted and level 1–4 tiles are allowed on Low everywhere.
+
+- **This is the largest and riskiest step** (§7). It is ordered so the simplest sections teach
+  the cutter before downtown's landmarks, decks and undercroft need it.
+- **Sam sees:** nothing at the opening view, by design. Memory headroom, faster loading, and
+  no long tasks.
+
+### 5. People and cars around the camera (15–20 h; can run beside 2–4)
+
+The placement rules of §3.5 over whatever is loaded: people on every loaded sidewalk and path,
+not only the 21 listed boards, and traffic that no longer rebuilds on a mount.
+
+- **Sam sees:** people wherever he zooms in.
+
+### 6. Filling the square (per wave)
+
+Level 0–2 tiles for new ground come from the pipeline with no run-time code: data, plus any
+landmarks. Waves in the order Sam chooses (§8). The Worker builder ships with the first wave if
+the spike said to build on the device.
+
+**Order.** 0 first, and nothing else starts until it reports. Then 1 and 5 can run together,
+then 2, 3, 4. Increment 6 can begin after 3, for ground beyond today's board on High, and
+after 4 on Low.
+
+**Owners.** One integration owner for increments 1–4 (the tile run time and the cutter), one
+for the bake and pipeline, one for agents (5). The spike's owner should be the tile owner.
+
+## 7. Risks
+
+- **Moving the hand-built board into packs (increment 4).** Several systems read built meshes
+  at run time: night windows, far-form draw ranges, ghost overlays that borrow programs,
+  traffic lanes taken from deck geometry, ground height sampling, picking, follow bounds. Each
+  must be turned into data in the pack. An audit of every reader comes first, section by
+  section, and the pixel comparison is the gate.
+- **Seasons, night and weather on fixed buffers.** A pack can't be recoloured on the CPU once
+  its arrays are released. Night already works by attributes and uniforms. Season colours for
+  trees must come from a palette at draw time, without adding a program. If they can't, tree
+  buffers keep their arrays, and the heap budget carries them.
+- **The look where two levels meet.** A pixel-or-two rule is sound in principle, and City's
+  ink lines and flat colours are less forgiving than a photo-real scene. The spike's stills
+  and a blink test at each switch are the check. If a switch shows, its K rises and the budget
+  pays.
+- **New forms at levels 2, 5 and 6.** They are art, not just data. Sam should see them early.
+- **Heap is still not predictable from geometry.** The spike measures it with real buffers at
+  every rung. If release after upload fails, the Low tile caps come down.
+- **Worker memory.** A Worker's heap isn't in the page's heap figure, but the phone counts it.
+  The spike records process memory as well as the page heap, and Safari's own figure where it
+  can be read.
+- **Draws on High at night** are within 50 of the ceiling at the 3 km rung (E). The fallback
+  is fewer draws per level 0 tile (merge quarters for materials that don't need the
+  precision).
+- **Hosting size.** No documented limit on total static bytes was found. At about 0.8 GB the
+  plan is far beyond today's 80 MB `web/dist`. Check the limit and the deploy time with a
+  dummy upload during increment 1. The fallback is building more on the device.
+- **File count** is at about 40% of the cap. A second set of tiles published beside the first
+  during a rebake doubles it for that deploy, so old sets must be pruned.
+- **Two systems during the migration.** Until increment 4 ends, today's board and the tree
+  live together and Low has little room. Increments 1–3 are sized to fit that.
+- **Truth tiers.** Unchanged: positions never depend on loaded tiles, cars and people stay
+  `illustrative`, and a far marker for a train is the same train. A reviewer should check the
+  train marker and the bus cap against the data model before they ship.
+- **The spike might say no.** Then the likely changes are fewer, larger tiles in view on Low
+  (a higher switch distance), or a smaller close-range form. The thresholds in §6 exist so
+  that answer arrives in days.
+
+## 8. Decisions that are Sam's
+
+1. **Go ahead with the spike, and pause new work on the row system until it reports?**
+   Recommended: yes. The far-form PR in flight finishes.
+2. **The far look** (§3.7): A, white from level 3 up on both tiers; B, colour everywhere; or
+   C. Recommended: A, decided from the spike's stills. This is the one place the plan could
+   change the white study model Sam chose.
+3. **Detail behind the camera may drop to a coarser coloured form when memory is full**, and
+   refine again when turned to. This revisits D1. Recommended: yes; it is what lets memory
+   follow the screen.
+4. **Today's board is re-cut into tiles**, with the pixel comparison as the gate. Tiny
+   differences from re-packing are accepted inside a threshold the coordinator sets.
+   Recommended: yes.
+5. **A whole-square view.** Should the camera pull back until the square fits (about 90 km on
+   a desktop, about 260 km on a portrait phone, where the square is about 240 px wide)? Or
+   should the phone stop at a closer limit? Recommended: allow it on both, and judge from the
+   spike's stills.
+6. **Budgets stay where they are** (Low 190 MB geometry and 355 MB heap peak; High 495 night
+   draws and 100 programs). The plan fits inside them and asks for no increase.
+7. **Hosting.** If total bytes become a problem, the choice is between building more on the
+   device (slower fill on old phones) and a second free static host for tiles. The second has
+   monthly caps and needs Sam's say. Not needed now.
+8. **Which ground first** once the tree works (increment 6): finish the east strip to the
+   BeltLine, north to Buckhead, or south to the airport.
+
+## 9. Open measurement slots
+
+These wait for `docs/handoffs/stream-measure.md`. Each replaces an E above; none changes the
+design, and the spike measures the same things under the new design in any case.
+
+| Slot | Used in | What it settles |
+|---|---|---|
+| Fixed floor with every unloadable board white; what the 12 pinned areas hold | §3.3 | Whether a 40 MB floor is realistic, and how much increment 4 frees per section |
+| White-to-colour time for one east row, split into waiting, fetch, parse, build, upload, compile and dissolve | §1, §3.6 | How much of the minute the Worker and packs remove, and how much is queueing |
+| Peak during a row swap against heap after GC | §3.3 | The size of "one tile in flight" |
+| Per-board cost by layer for a house row and a tower row | §3.1 | Whether the per-tile caps fit real tiles |
+| Bytes and file count per board | §4 | The baked-or-built threshold |
+
+I asked for the first three as additions to the measurement task, but could not deliver the
+message: this session can't open a message to the coordinator's Run (the pairing to the Air is
+stale), only reply to one.
+
+## Review record
+
+*To be filled in after `pnpm review`.*
