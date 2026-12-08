@@ -1,4 +1,4 @@
-import { Mesh } from 'three';
+import { DoubleSide, Mesh, Raycaster, Vector3, type Material } from 'three';
 import { describe, expect, it } from 'vitest';
 import { inConnectorLanes } from './connector-paint';
 import { deckAt, FIFTH_LENGTH, FIFTH_PARK, fifthPoint, fifthStation, fifthStreetGround, parkEastEnd } from './fifth-street-ends';
@@ -102,6 +102,33 @@ describe('Fifth Street park deck', () => {
       expect(Math.min(...fixture.map(v => v.y))).toBeGreaterThan(Math.max(...hub.map(v => v.y)) + 0.02);
     }
     expect(vertices.some(v => v.share === 0)).toBe(true);
+    // A wall is continuous: where two segments share a vertex, they share its light.
+    const colour = washed[0].geometry.getAttribute('color');
+    const seen = new Map<string, number>(), jumps: string[] = [];
+    vertices.forEach((v, i) => {
+      const key = [v.x, v.y, v.z, colour.getX(i), colour.getY(i)].map(n => n.toFixed(3)).join();
+      const other = seen.get(key);
+      if (other !== undefined && Math.abs(other - v.share) > 0.01) jumps.push(`${key}: ${other.toFixed(2)} ${v.share.toFixed(2)}`);
+      else seen.set(key, v.share);
+    });
+    expect(jumps).toEqual([]);
+    // A pool on a planting bed lies on that bed all the way round.
+    const shell = (park.group.children as Mesh[]).find(m => m !== washed[0])!;
+    (shell.material as Material).side = DoubleSide;
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    const under = (x: number, y: number, z: number) => {
+      ray.ray.origin.set(x, y + 0.05, z);
+      const hit = ray.intersectObject(shell, false)[0];
+      return hit ? y - hit.point.y : Infinity;
+    };
+    let beds = 0;
+    for (const tree of park.plantings) {
+      if (under(tree.x + 0.05, tree.y + 0.1, tree.z + 0.05) > 0.2) continue; // a lawn tree, on the tread
+      beds++;
+      for (const v of vertices.filter(v => v.share === 0 && Math.hypot(v.x - tree.x, v.z - tree.z) < 1.6 && Math.abs(v.y - tree.y - 0.1) < 0.3))
+        expect(under(v.x + (tree.x - v.x) * 0.02, v.y, v.z + (tree.z - v.z) * 0.02)).toBeLessThan(0.3);
+    }
+    expect(beds).toBeGreaterThan(3);
     // The seat wall's foot is the brightest masonry.
     expect(vertices.filter(v => Math.abs(v.share - 1.3) < 0.1).length).toBeGreaterThan(50);
     const [minX, minZ, maxX, maxZ] = park.crownLight.box;

@@ -4,7 +4,7 @@ import { nightWash } from '../materials/night-wash';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 type Planting = { x: number; z: number; y: number; heightM: number; spreadM: number };
-import { FIFTH_LAWN, deckAt, FIFTH_LENGTH as LENGTH, FIFTH_PARK, fifthGrades, fifthOutline, fifthPoint as parkPoint, parkEastEnd } from './fifth-street-ends';
+import { FIFTH_LAWN, deckAt, FIFTH_LENGTH as LENGTH, FIFTH_PARK, fifthGrades, fifthOutline, fifthPoint as parkPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
 import { DECK_LIFT } from './transport-data';
 
 /**
@@ -71,9 +71,12 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     for (let i = from; i < lights.vertices; i++)
       wash.push(typeof share === 'number' ? share : share(lights.pos[3 * i], lights.pos[3 * i + 1], lights.pos[3 * i + 2]));
   };
-  /** A wall face lit from its foot: more at `foot` than at the height above it. */
-  const fromFoot = (foot: number, height: number, bright: number) => (_x: number, y: number) =>
-    bright * (1 - 0.7 * Math.max(0, Math.min(1, (y - foot) / height)));
+  /** A wall face lit from its foot, `lift` above the deck. Measured at each vertex's own station, so
+   * segments of a sloping wall meet in the same light. */
+  const fromFoot = (lift: (s: number) => number, height: number, bright: number) => (x: number, y: number, z: number) => {
+    const s = fifthStation(x, z);
+    return bright * (1 - 0.7 * Math.max(0, Math.min(1, (y - top(s) - lift(s)) / height)));
+  };
   /** The deck's own tread (midtown-connector-decks.ts), which walls and furniture stand on. */
   const flat = DECK_LIFT;
   // A horizontal band between offsets t0 < t1 (from each offset's east end to the west end).
@@ -115,7 +118,7 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
         const a = ss[i - 1], b = ss[i];
         if (openings.some(c => Math.abs((a + b) / 2 - c) < 2)) continue;
         const ya = flat + 0.45 * rise(a), yb = flat + 0.45 * rise(b);
-        glow(() => lights.quad(P(a, t(w), flat - LAP), P(b, t(w), flat - LAP), P(b, t(w), yb), P(a, t(w), ya), PRECAST), fromFoot(top(a) + flat, 0.45, 1.3));
+        glow(() => lights.quad(P(a, t(w), flat - LAP), P(b, t(w), flat - LAP), P(b, t(w), yb), P(a, t(w), ya), PRECAST), fromFoot(() => flat, 0.45, 1.3));
         glow(() => lights.quad(P(a, t(w), ya), P(b, t(w), yb), P(b, t(w + 0.35), yb), P(a, t(w + 0.35), ya), CAP), 0.8);
         // The washed mesh casts no shadow (that would cost a draw), so a hidden twin under the cap
         // casts the seat wall's from the shell. The risers' shadows come from the beds above them.
@@ -135,7 +138,7 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
         // Lapped past both beds: the riser is in the washed mesh, and an edge shared between meshes
         // cracks and inks as dots.
         glow(() => lights.quad(P(a, t(lo(a)), height(a, below) - LAP), P(b, t(lo(b)), height(b, below) - LAP), P(b, t(lo(b)), height(b, h) + LAP), P(a, t(lo(a)), height(a, h) + LAP), k % 2 ? PRECAST_RIB : PRECAST),
-          fromFoot(top(a) + height(a, below), h - below, 0.6));
+          fromFoot(s => height(s, below), h - below, 0.6));
       }
     });
     // The outer wall: ribbed precast from the girders to the cap, hiding the freeway.
@@ -173,7 +176,17 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
       // the deck's height where it lies, 10 cm up: a level disc buried half of itself in the sloping
       // tread, and closer to it the tread's depth offset hides the pool from afar.
       const reach = row.tier ? 1.5 : 2.8;
-      const on = (at: number, across: number) => P(at, t(across), (row.tier ? height(at, bed) : flat) + 0.1);
+      // Held to its own bed or lawn strip: past the edge it would hang over the tier below.
+      const next = side.tiers.findIndex(([, th]) => th === bed) + 1;
+      const edges = (at: number) => {
+        const inner = tierStart(at), line = (f: number) => inner + (o - inner) * f;
+        if (!row.tier) return [w + 0.35, inner];
+        return [line(side.tiers[next - 1][0]), next < side.tiers.length ? line(side.tiers[next][0]) : o];
+      };
+      const on = (at: number, across: number) => {
+        const [near, far] = edges(at);
+        return P(at, t(Math.max(near, Math.min(far, across))), (row.tier ? height(at, bed) : flat) + 0.1);
+      };
       const hub = on(s, d), rim = Array.from({ length: 10 }, (_, i) => on(s + reach * Math.cos(i * Math.PI / 5), d + reach * Math.sin(i * Math.PI / 5)));
       glow(() => rim.forEach((p, i) => lights.tri(hub, rim[(i + 1) % 10], p, row.tier ? BED : FIFTH_LAWN)),
         (px, _y, pz) => Math.hypot(px - x, pz - z) < 0.1 ? 1 : 0);
