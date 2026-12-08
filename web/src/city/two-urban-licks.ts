@@ -27,11 +27,11 @@ function restaurant(shell: Shell, floor: number) {
       }
     }
   }
-  body.box(5.6, 1.7, .18, 38.4, floor + 4.6, .12, iron);
-  // Backed block letters on the entrance fascia, facing the trail (+v).
+  body.box(.18, 1.7, 5.6, -.1, floor + 3.2, -9, iron);
+  // Backed block letters on the entrance fascia, beside the visitor entrance (-u).
   const rows = ['11101010111','01001010101','01001010101','01001110101','01001010111'];
   rows.forEach((row, i) => [...row].forEach((pixel, j) => {
-    if (pixel === '1') body.box(.31, .26, .05, 36.85 + j * .31, floor + 5.12 - i * .26, .24, cream);
+    if (pixel === '1') lights.box(.05, .26, .31, -.22, floor + 3.72 - i * .26, -10.55 + j * .31, cream);
   }));
 }
 
@@ -41,7 +41,7 @@ export function createTwoUrbanLicks(buildings: VBuilding[], site: VBuilding, gri
   if (!shell) return null;
   const { body } = shell;
   const floor = Math.max(...site.rings[0].slice(4).map(([x, z]) => grid.sample(x, z)!)) + .32;
-  const roof = floor + site.h;
+  const roof = floor + (site.h ?? 8.1);
   shell.prism(wound(shell.ring, 1), shell.base - 1, roof, '#c6c4b9', '#999891', { wall: surfaces.stucco() });
   body.box(41, floor - shell.base + 1, 7.5, 21.2, (shell.base - 1 + floor) / 2, 3.6, '#988879');
   for (const u of bays) {
@@ -51,6 +51,8 @@ export function createTwoUrbanLicks(buildings: VBuilding[], site: VBuilding, gri
     for (let j = -2; j <= 2; j++) body.box(.1, 1.35, .18, u + j, floor + 5.82, .1, cream);
     body.box(5.8, .1, .2, u, floor + 5.82, .1, cream);
   }
+  body.box(.3, 3.4, 1.7, -.08, floor + 1.7, -5.2, cream);
+  body.box(.12, 2.6, 1.35, -.25, floor + 1.85, -5.2, glass);
   body.box(2.6, 3.2, .22, 38.4, floor + 1.6, .03, glass);
   body.box(.13, 3.2, .25, 38.4, floor + 1.6, .08, cream);
   body.box(42.1, .29, 3.3, 21.2, roof + .06, 1.5, '#787a77');
@@ -59,7 +61,7 @@ export function createTwoUrbanLicks(buildings: VBuilding[], site: VBuilding, gri
     body.box(4.6, 1, 2.6, u, roof + .5, -26, '#aaaba3');
     for (const offset of [-1, 1]) body.box(1.4, .14, 1.4, u + offset, roof + 1.07, -26, '#686d6a');
   }
-  shell.facade([0, -4], [0, -40], floor + 2, roof - .9, 1, 5, .72, .6, [glass], 0);
+  shell.facade([0, -13], [0, -40], floor + 2, roof - .9, 1, 5, .72, .6, [glass], 0);
   if (tenant) restaurant(shell, floor);
   return shell.finish('#f0cf9a', .6);
 }
