@@ -5636,3 +5636,14 @@ tree's number comes from the 1 m cell it stands in. That costs one city-wide res
 mapped trees on the default boards, and then a landmark edit changes only the trees it touches.
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
+
+## 2026-12-08 — A busy Saturday on the Eastside Trail
+
+At 3 PM, the diorama's 584 m of trail in East S6 went from 23 illustrative figures to 60 on High,
+about one every 9.7 m.
+Low went from 11 to 30, one every 19.5 m. The surprise was how much more that changes the crossing
+than the park. The matched High frame at Ponce de Leon went from 8 figures to 22, while the nearby
+Fourth Ward Park frame held 60 on both versions. Wide views can still thin the crowd when they hit
+the shared figure limit. [Matched High and Low stills](log/ui/park-people/trail-density.md).
+
+![The denser Saturday crowd at Ponce de Leon on High](log/ui/park-people/trail-density-high-head.jpg)
