@@ -36,7 +36,7 @@ export interface SpikeHost {
   clockMs(): number;
 }
 
-interface FormInfo { url: string; bytes: number; tris: number; draws: number; keys: number[]; street: { bytes: number; tris: number; draws: number } | null; y: [number, number] }
+interface FormInfo { url: string; bytes: number; tris: number; draws: number; keys: number[]; pass?: number; street: { bytes: number; tris: number; draws: number } | null; y: [number, number] }
 export interface SpikeIndex {
   v: 1;
   leaves: Record<string, string>;
@@ -127,7 +127,7 @@ export class TileSpike {
     startMs: 0, firstColourMs: 0, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
     coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
-    contextLost: 0, contextRestored: 0, maxQueue: 0, forceUploadMs: [] as number[],
+    contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, forceUploadMs: [] as number[],
   };
   private wantSince = new Map<string, number>();
   agents?: SpikeAgents;
@@ -175,8 +175,10 @@ export class TileSpike {
   }
 
   /** Mode tiles: today's board leaves the GPU and the heap; its objects stay, empty and hidden. */
-  private strip() {
+  private lastStrip = 0;
+  private strip(first = true) {
     const t0 = performance.now();
+    let n = 0;
     const roots = this.host.roots();
     for (const root of this.host.content()) {
       root.traverse(o => {
@@ -186,12 +188,13 @@ export class TileSpike {
         if (!KEEP.has(catOf(roots, m))) return;
         m.geometry.dispose();
         m.geometry = EMPTY;
+        n++;
         m.visible = false;
         if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).count = 0; }
       });
     }
-    this.stripped = true;
-    this.s.stripMs = Math.round(performance.now() - t0);
+    if (first) { this.stripped = true; this.s.stripMs = Math.round(performance.now() - t0); }
+    return n;
   }
 
   async start() {
@@ -236,6 +239,7 @@ export class TileSpike {
     // Cost and height range from the index.
     const form = Math.min(level, 5);
     const keys = new Set<number>();
+    let passDraws = 0;
     let y0 = Infinity, y1 = -Infinity;
     const seen = new Set<string>();
     for (const [a, b] of leaves) {
@@ -245,9 +249,10 @@ export class TileSpike {
       t.cost.bytes += f.bytes - (level === 0 && f.street ? f.street.bytes : 0);
       t.cost.tris += f.tris - (level === 0 && f.street ? f.street.tris : 0);
       if (!seen.has(src)) { seen.add(src); for (const k of f.keys) keys.add(k); }
+      passDraws += f.pass ?? 0;
       y0 = Math.min(y0, f.y[0]); y1 = Math.max(y1, f.y[1]);
     }
-    t.cost.draws = level === 0 ? (this.index!.sources[this.index!.leaves[`${li0},${lj0}`]]?.[this.tier]?.[0]?.draws ?? 0) : keys.size;
+    t.cost.draws = level === 0 ? (this.index!.sources[this.index!.leaves[`${li0},${lj0}`]]?.[this.tier]?.[0]?.draws ?? 0) : keys.size + passDraws;
     t.cost.tex = Math.round(this.mapPx * this.mapPx * 4 * 4 / 3 + this.lmPx * this.lmPx * 4 * 4 / 3);
     if (!Number.isFinite(y0)) { y0 = 250; y1 = 300; }
     t.box.set(new THREE.Vector3(x0, y0 - 5, z0), new THREE.Vector3(x0 + side, y1 + 5, z0 + side));
@@ -547,6 +552,12 @@ export class TileSpike {
 
   update(dtMs: number, now: number, fogFar: number) {
     if (!this.index || !this.root) return;
+    // Today's board makes some forms lazily (far house blocks, landmark cells): strip those too.
+    if (this.stripped && now - this.lastStrip > 2000) {
+      this.lastStrip = now;
+      const t0 = performance.now(), n = this.strip(false);
+      if (n) { this.s.restripped += n; this.s.restripMsMax = Math.max(this.s.restripMsMax, Math.round(performance.now() - t0)); }
+    }
     const eye = this.host.camera.position;
     this.select(eye, fogFar);
     // Want: the cut, its street packs, and every ancestor (coarsest first through the queue order).
@@ -670,12 +681,17 @@ export class TileSpike {
 
   /** Keep what is wanted; drop the oldest of the rest while over budget (levels 5–6 stay). */
   private evict(now: number, want: Set<Tile>) {
-    let gpu = 0;
+    // §3.3: the cache is what is left under the budget. Geometry and textures are capped apart:
+    // the budget plus a small headroom each (Low 15 MB, High 40 MB).
+    let gpu = 0, tex = 0;
     const ready: Tile[] = [];
-    for (const t of this.tiles.values()) if (t.state === 'ready') { gpu += t.gpu + t.texBytes; if (!want.has(t) && t.level < 5) ready.push(t); }
-    const cap = this.budget.bytes + this.budget.tex + (this.host.low ? 15 : 40) * 1048576; // cache headroom
+    for (const t of this.tiles.values()) if (t.state === 'ready') { gpu += t.gpu; tex += t.texBytes; if (!want.has(t) && t.level < 5) ready.push(t); }
+    const head = (this.host.low ? 15 : 40) * 1048576;
     ready.sort((a, b) => a.lastUsed - b.lastUsed);
-    for (const t of ready) { if (gpu <= cap) break; gpu -= t.gpu + t.texBytes; this.unload(t); }
+    for (const t of ready) {
+      if (gpu <= this.budget.bytes + head && tex <= this.budget.tex + head) break;
+      gpu -= t.gpu; tex -= t.texBytes; this.unload(t);
+    }
   }
 
   stats() {
@@ -691,6 +707,7 @@ export class TileSpike {
       wireMB: Math.round(this.s.wireBytes / 104857.6) / 10, peakReservedMB: Math.round(this.s.peakReserved / 104857.6) / 10,
       fetchMsP50: pct(this.s.fetchMs, .5), fetchMsP95: pct(this.s.fetchMs, .95), buildMsP50: pct(this.s.buildMs, .5), buildMsP95: pct(this.s.buildMs, .95), buildMsMax: pct(this.s.buildMs, 1),
       coarseToFineMsP50: pct(this.s.coarseToFineMs, .5), coarseToFineMsP95: pct(this.s.coarseToFineMs, .95), coarseToFineMsMax: pct(this.s.coarseToFineMs, 1), coarseToFineN: this.s.coarseToFineMs.length,
+      restripped: this.s.restripped, restripMsMax: this.s.restripMsMax,
       forceUploadMsP95: pct(this.s.forceUploadMs, .95), forceUploadMsMax: pct(this.s.forceUploadMs, 1),
       uploadMsMax: Math.round(this.s.uploadMsMax * 10) / 10, uploadMsP95: pct(this.s.uploadMs, .95),
       maxQueue: this.s.maxQueue, contextLost: this.s.contextLost, contextRestored: this.s.contextRestored,

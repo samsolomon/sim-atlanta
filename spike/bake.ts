@@ -31,7 +31,7 @@ const keyId = new Map<string, number>();
 const kid = (k: string) => { let n = keyId.get(k); if (n === undefined) { n = keys.length; keys.push(k); keyId.set(k, n); } return n; };
 const mkey = (d: MergedDraw) => [d.spec.mat, d.spec.role ?? '', d.spec.street ? 's' : '', d.spec.lit ? 'l' : '', d.spec.inst ? 'i' : '', d.spec.glow ? 'g' : ''].join('#');
 
-interface FormInfo { url: string; bytes: number; tris: number; draws: number; keys: number[]; street: { bytes: number; tris: number; draws: number } | null; y: [number, number]; gz: number; raw: number; mapBytes: number }
+interface FormInfo { url: string; bytes: number; tris: number; draws: number; keys: number[]; pass: number; street: { bytes: number; tris: number; draws: number } | null; y: [number, number]; gz: number; raw: number; mapBytes: number }
 const sources: Record<string, Record<string, (FormInfo | null)[]>> = {};
 const report: string[] = [];
 
@@ -41,10 +41,13 @@ function info(id: string, draws: MergedDraw[], y: [number, number], url: string,
   return {
     url, y, gz, raw, mapBytes,
     bytes: sum(draws, 'bytes'), tris: sum(draws, 'tris'), draws: base.length,
-    keys: [...new Set(base.map(d => kid(mkey(d))))],
+    keys: [...new Set(base.filter(d => !pass(d)).map(d => kid(mkey(d))))],
+    // Draws a multi-leaf tile can't merge (instances, glow ranges, no index): one each per leaf.
+    pass: base.filter(pass).length,
     street: street.length ? { bytes: sum(street, 'bytes'), tris: sum(street, 'tris'), draws: street.length } : null,
   };
 }
+function pass(d: MergedDraw) { return !!(d.spec.inst || d.spec.glow || !d.index); }
 function byteSize(d: MergedDraw) {
   let b = d.index?.byteLength ?? 0;
   for (const a of Object.values(d.attrs)) b += a.byteLength;
@@ -140,7 +143,9 @@ function coarsen(pack: DecodedPack, level: number): DecodedPack {
       attrs[k] = sub;
     }
     const I = used.length > 65535 ? new Uint32Array(tris.map(v => remap.get(v)!)) : new Uint16Array(tris.map(v => remap.get(v)!));
-    out.push({ spec: { ...d.spec, index: { type: I instanceof Uint32Array ? 'Uint32' : 'Uint16', blob: { off: 0, len: 0 } }, tris: I.length / 3 }, attrs, index: I });
+    // Levels 3–5 drop the facade glow ranges (lit windows): a glow draw can't merge with its
+    // neighbours, and a level 5 tile gathers about 1,000 leaves of them.
+    out.push({ spec: { ...d.spec, glow: undefined, index: { type: I instanceof Uint32Array ? 'Uint32' : 'Uint16', blob: { off: 0, len: 0 } }, tris: I.length / 3 }, attrs, index: I });
   }
   return { ...pack, draws: out };
 }
@@ -158,6 +163,8 @@ for (const tier of ['low', 'high']) {
       // Dev signatures → compiled-GLSL signatures, the same in production builds.
       for (const d of pack.draws) { const g = SIGMAP.get(d.spec.mat); if (g) { d.spec.mat = g; sigHits++; } else sigMiss.add(d.spec.mat); }
       if (COARSE[level]) pack = coarsen(pack, level);
+      // Level 2 is the far-box form: no window glow ranges either (they block merging).
+      if (level === 2) for (const d of pack.draws) d.spec.glow = undefined;
       // Levels above 0 carry no street pack.
       if (level > 0) pack = { ...pack, draws: pack.draws.filter(d => !d.spec.street) };
       const draws = mergeParts([{ pack, dx: 0, dz: 0, quarter: 0 }], true, 7);
