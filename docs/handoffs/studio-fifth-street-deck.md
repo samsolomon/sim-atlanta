@@ -23,8 +23,7 @@ estimated.
 Photos checked in an Orca tab on 2026-12-07 (not committed). Day and golden hour (Smallwood project
 page): vine-wrapped trellis columns, red brick bands beside the street, concrete walk, a long seat
 wall, black post-top lamps. Dusk (the same firm's photo, seen only as a small image-search thumbnail): warm uplights
-washing the trees along the planting walls, a lit seat wall, dim lawns. Gap: City lights the lamp and
-uplight fixtures only; tree canopies and the seat wall are not washed. No full-night photo was found.
+washing the trees along the planting walls, a lit seat wall, dim lawns. No full-night photo was found.
 
 Deploy: ground changed, so `pnpm data:bake` and rebuild `web/dist`.
 
@@ -74,3 +73,18 @@ Low ground audit: the branch stopped at "2/13 areas loaded", main timed out afte
 `lint:roads` passes both tiers; several counts fell and the budgets were left as they are.
 
 Screenshots: [`docs/log/ui/fifth-street-deck/`](../log/ui/fifth-street-deck/).
+
+## Night wash (follow-up, branch `samsolomon/fifth-street-night-wash`)
+
+- `materials/night-wash.ts`: Auburn Avenue's wash hook, moved here, now also lights the park's seat
+  wall, tier walls and a pool on the lawn or bed under each tree. They sit in the park's existing lit
+  mesh. A second hook warms leaf clumps inside the deck's bounding box, fading with height.
+- The species trees' leaf material takes the same hook with an empty box, so City keeps one leaf
+  program instead of two.
+- All of the lighting is estimated from the dusk thumbnail. Brightness, reach and falloff are mine.
+- The crown box is axis-aligned around a slightly turned deck, so a tree just off a corner would warm
+  too.
+- Against the merged deck: night full board 482 draws (485 with `?east=1`) and 94 programs, unchanged.
+  Low's opening view read 154 draws against 153 in one run; the full board stayed 338.
+- Still [`night-wash.jpg`](../log/ui/fifth-street-deck/night-wash.jpg). The perf pass ran before the
+  last commit, which only changes two constants in the crown shader.

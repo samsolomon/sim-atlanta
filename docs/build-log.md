@@ -5583,3 +5583,14 @@ a 5 m grid storing heights in 10 cm steps, so one rounding step is already a 2% 
 bulk of the fill; the finish is cut as exact graded strips, 2.5 m apart. Two surprises: the deck rode up
 12 cm onto the ground raised to meet it, and the bare-earth survey had been humping the freeway's outer
 lanes up to 7 m toward the deck's girders all along.
+
+## 2026-12-07 — A park you can find at night
+
+The finished Fifth Street deck was almost black after dark: two rows of lamp dots on navy. It now has a
+warm seat wall, lit tier walls, a pool under every tree and crowns lit from below, with no scene lights
+and no new draws. The surprise was the shader budget. Patching the tree leaf material for the crowns
+added a program, because one other leaf material had been sharing the plain one; giving it the same
+patch with nothing lit brought the count back to 94. The first light pools were also invisible from
+170 m until they were lifted 10 cm clear of the deck's depth offset.
+
+![Fifth Street at night, before and after](log/ui/fifth-street-deck/night-wash.jpg)
