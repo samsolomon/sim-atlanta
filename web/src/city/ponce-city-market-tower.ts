@@ -42,9 +42,9 @@ export function strand(into: Builder, a: P3, b: P3, normal: P3, width = 0.34, co
   }
 }
 
-export interface TowerLights { bulbs: Builder; red: Builder; tent: Builder; flood: Builder }
+export interface TowerLights { bulbs: Builder; red: Builder; blue: Builder; tent: Builder; flood: Builder }
 
-export function pcmTower(shell: Shell, ground: number, foot: number, seed: number, { bulbs, red, tent, flood }: TowerLights,
+export function pcmTower(shell: Shell, ground: number, foot: number, seed: number, { bulbs, red, blue, tent, flood }: TowerLights,
   colours: { brick: string; trim: string; panes: readonly string[] }) {
   const { body, lights, prism } = shell;
   const { brick, trim, panes } = colours;
@@ -130,19 +130,19 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
     for (const t of [-1.4, SIDE / 2]) strand(tent, at(t, y(M.eave), 1.6), [cu, y(M.pole - 6), cv], normal, 0.34, '#cdbd9c');
   });
 
-  // The flagpole and an illustrative flag, flying east.
+  // The flagpole and an illustrative flag, flying east; it is floodlit, each colour in its own glow.
   body.box(0.35, M.pole - M.apex, 0.35, cu, y((M.pole + M.apex) / 2), cv, '#cfd0cc');
-  const fly = (u0: number, u1: number, y0: number, y1: number, off: number, colour: string) => {
+  const fly = (into: Builder, u0: number, u1: number, y0: number, y1: number, off: number, colour: string) => {
     for (const side of [1, -1]) {
       const v = cv + side * off;
       const c: P3[] = [[cu + u0, y0, v], [cu + u0, y1, v], [cu + u1, y1, v], [cu + u1, y0, v]];
       if (side > 0) c.reverse();
-      body.quad(c[0], c[1], c[2], c[3], colour);
+      into.quad(c[0], c[1], c[2], c[3], colour);
     }
   };
   const stripe = 3.9 / 7;
-  for (let k = 0; k < 7; k++) fly(0.18, 6.5, y(M.pole) - (k + 1) * stripe, y(M.pole) - k * stripe, 0.03, k % 2 ? '#e8e4da' : '#b3343a');
-  fly(0.18, 2.9, y(M.pole) - 4 * stripe, y(M.pole), 0.07, '#2f3f74');
+  for (let k = 0; k < 7; k++) fly(k % 2 ? lights : red, 0.18, 6.5, y(M.pole) - (k + 1) * stripe, y(M.pole) - k * stripe, 0.03, k % 2 ? '#e8e4da' : '#b3343a');
+  fly(blue, 0.18, 2.9, y(M.pole) - 4 * stripe, y(M.pole), 0.07, '#2f3f74');
 
   pcmBlade(shell, ground, red);
 }
