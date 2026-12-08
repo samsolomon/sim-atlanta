@@ -117,6 +117,9 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
         const ya = flat + 0.45 * rise(a), yb = flat + 0.45 * rise(b);
         glow(() => lights.quad(P(a, t(w), flat - LAP), P(b, t(w), flat - LAP), P(b, t(w), yb), P(a, t(w), ya), PRECAST), fromFoot(top(a) + flat, 0.45, 1.3));
         glow(() => lights.quad(P(a, t(w), ya), P(b, t(w), yb), P(b, t(w + 0.35), yb), P(a, t(w + 0.35), ya), CAP), 0.8);
+        // The washed mesh casts no shadow (that would cost a draw), so a hidden twin under the cap
+        // casts the seat wall's from the shell. The risers' shadows come from the beds above them.
+        body.quad(P(a, t(w), ya - 0.02), P(b, t(w), yb - 0.02), P(b, t(w + 0.35), yb - 0.02), P(a, t(w + 0.35), ya - 0.02), CAP);
       }
     }
     // Tiers: a planting bed on top and a riser facing the lawn.
@@ -230,10 +233,10 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
   };
   lampRow(FIFTH_PARK.roadHalf + 0.5, -1);
   lampRow(-FIFTH_PARK.roadHalf - 0.5, 1);
-  // Ground uplights at each tree (estimated): a warm pool of light on the lawn or bed at night.
+  // Ground uplights at each tree (estimated), standing just clear of their pools.
   for (const p of plantings) {
     const r = 0.36;
-    const ring = Array.from({ length: 6 }, (_, i) => [p.x + r * Math.cos(i * Math.PI / 3), p.y + 0.03, p.z + r * Math.sin(i * Math.PI / 3)]);
+    const ring = Array.from({ length: 6 }, (_, i) => [p.x + r * Math.cos(i * Math.PI / 3), p.y + 0.14, p.z + r * Math.sin(i * Math.PI / 3)]);
     glow(() => { for (let i = 1; i < 5; i++) lights.tri(ring[0], ring[i + 1], ring[i], UPLIT); }, LAMP);
   }
 

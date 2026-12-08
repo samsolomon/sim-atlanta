@@ -90,8 +90,20 @@ describe('Fifth Street park deck', () => {
     expect(washed).toHaveLength(1);
     const share = washed[0].geometry.getAttribute('aWash');
     expect(share.count).toBe(washed[0].geometry.getAttribute('position').count);
-    // Pools fade to nothing at their rims, so by night they end softly.
-    expect(Array.from(share.array).filter(v => v === 0).length).toBeGreaterThan(0);
+    // Under every tree: a fixture bright enough to read as the source, standing above its pool's
+    // lit middle. And the pools fade to nothing at their rims.
+    const at = washed[0].geometry.getAttribute('position');
+    const vertices = Array.from({ length: at.count }, (_, i) => ({ x: at.getX(i), y: at.getY(i), z: at.getZ(i), share: share.getX(i) }));
+    for (const tree of park.plantings) {
+      const near = vertices.filter(v => Math.hypot(v.x - tree.x, v.z - tree.z) < 0.4 && Math.abs(v.y - tree.y) < 0.3);
+      const fixture = near.filter(v => v.share > 4), hub = near.filter(v => v.share === 1);
+      expect(fixture.length).toBeGreaterThan(0);
+      expect(hub.length).toBeGreaterThan(0);
+      expect(Math.min(...fixture.map(v => v.y))).toBeGreaterThan(Math.max(...hub.map(v => v.y)) + 0.02);
+    }
+    expect(vertices.some(v => v.share === 0)).toBe(true);
+    // The seat wall's foot is the brightest masonry.
+    expect(vertices.filter(v => Math.abs(v.share - 1.3) < 0.1).length).toBeGreaterThan(50);
     const [minX, minZ, maxX, maxZ] = park.crownLight.box;
     for (const p of park.plantings) {
       expect(p.x).toBeGreaterThan(minX); expect(p.x).toBeLessThan(maxX);
