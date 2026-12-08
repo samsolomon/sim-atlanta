@@ -383,15 +383,15 @@ describe('StreamCity keeping east rows (High)', () => {
     expect(s.mayBuildEast('east-d', at('east-d'), 4310)).toBe(true);
   });
 
-  it('keeps them past the fog and over budget, until the camera is zoomed right out', () => {
+  it('keeps them past the fog and over budget, and only the current one once zoomed right out', () => {
     const { h, view, unmounts, look } = high(['east-a', 'east-b'], { baseMB: 1000 });
     h.camera.position.set(2500, 300, -20000);
     const s = new StreamCity(h);
     for (const t of [0, 6000, 12000]) look(s, 'east-a', t);
     expect(unmounts).toEqual([]);
     view.orbitM = 6000;
-    for (const t of [13000, 19000]) look(s, 'east-a', t);
-    expect(unmounts.sort()).toEqual(['east-a', 'east-b']);
+    look(s, 'east-a', 13000);
+    expect(unmounts).toEqual(['east-b']);
   });
 
   it('comes down to one row while the target stands on R16', () => {

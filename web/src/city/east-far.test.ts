@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { farGround, farMasses, farRoads, farRows, rowsOnScreen, sameRow, type FarView } from './east-far';
+import { farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 const view = (over: Partial<FarView> = {}): FarView => ({
@@ -88,6 +88,25 @@ describe('the far form', () => {
     expect(top).toEqual([[-100, 50, 40], [100, 60, 40], [100, 60, -40], [-100, 50, -40]]);
     expect([24, 28].map(v => Math.sign(normal.getZ(v)))).toEqual([1, -1]);
     expect(g.getAttribute('position').count - farMasses(area, colors).getAttribute('position').count).toBe(12);
+  });
+});
+
+describe('merged rows', () => {
+  const strip = { minX: 0, maxX: 80, minZ: 0, maxZ: 80 };
+  const moved: PlaceholderAreaData = { ...area, area: { ...area.area, oz: 60, bounds: { minX: 0, maxX: 40, minZ: 40, maxZ: 80 } } };
+  it('places each row on the strip map and in the world', () => {
+    const row = farRow(moved, colors, strip);
+    expect([...row.land.getAttribute('uv').array].slice(0, 4)).toEqual([0, .5, .5, .5]);
+    const p = row.masses.getAttribute('position');
+    expect([p.getX(0), p.getY(0), p.getZ(0)]).toEqual([15, 0, 55]);
+  });
+  it('makes one geometry of several rows, each keeping its own triangles', () => {
+    const a = farRow(area, colors, strip).masses, b = farRow(moved, colors, strip).masses, both = mergeRows([a, b]);
+    const verts = a.getAttribute('position').count;
+    expect(both.getAttribute('position').count).toBe(verts + b.getAttribute('position').count);
+    expect(both.index!.getX(a.index!.count)).toBe(verts + b.index!.getX(0));
+    expect(both.getAttribute('color').normalized).toBe(true);
+    expect(mergeRows([]).index!.count).toBe(0);
   });
 });
 

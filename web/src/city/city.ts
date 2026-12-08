@@ -1784,6 +1784,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
     dataRoot: DATA, quality, sceneZeroM: grid.manifest.vertical.sceneZeroNavd88M, signal: options.signal,
     view: eastFarView,
+    strip: square.eastRows.map(id => square.boardBounds[id]).reduce((s, b) => ({ minX: Math.min(s.minX, b.minX), maxX: Math.max(s.maxX, b.maxX), minZ: Math.min(s.minZ, b.minZ), maxZ: Math.max(s.maxZ, b.maxZ) })),
     mounted: id => mosaic.areas.has(id as never),
     white: (id, on) => { if (!on) placeholder?.hide(id); else placeholder?.show(id); },
   }) : undefined;

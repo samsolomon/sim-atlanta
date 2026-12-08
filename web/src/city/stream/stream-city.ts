@@ -134,12 +134,14 @@ export class StreamCity {
 
   /**
    * How many east rows may stay built: the tier's cap, but one while the target stands on R16 or row 1
-   * or something needs one of them, since those with more rows than one are over the heap ceiling.
+   * or something needs one of them (with more rows than one they are over the heap ceiling), and one
+   * zoomed right out, where the coloured far form can't be told from a built row and each built row
+   * costs draws the night board hasn't got.
    */
   private cap() {
     const east = this.host.eastRows ?? [];
     const crowded = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && (this.host.needed(b) || !!this.host.standsOn?.(b)));
-    return crowded ? 1 : this.host.eastCap ?? 1;
+    return crowded || this.zoomedOut ? 1 : this.host.eastCap ?? 1;
   }
 
   /** A row kept built because it was viewed lately: neither the budget nor D5 sends it back, only the cap. */
