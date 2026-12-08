@@ -110,10 +110,9 @@ east walk; raw file `r35n.txt` in the release gate folder on the Air):
 Three things follow.
 
 - **Frame rate was not what failed on this walk.** It ran at 78–86 fps, and the downtown view
-  below at 56–57. Earlier phone work found triangles move the A16's frame rate (§2), and the
-  spike's stop row of 24 fps is an older reading of the opening view that this run didn't
-  repeat. So the Low table in §3.3 keeps its triangle caps, and the spike reads frame rate on
-  the A16 at every rung. The run counts 50–55 draw calls. The Studio's phone tier counts
+  below at 56–57. Earlier phone work found triangles move the A16's frame rate (§2), when it
+  ran near 24 fps. So the Low table in §3.3 keeps its triangle caps, and the spike's
+  frame-rate gate is set against this run at the same cameras, not against the old 24 (§6). The run counts 50–55 draw calls. The Studio's phone tier counts
   80–342 by distance on the same board (M, stream-measure; table in §3.3), so the two are not
   counting the same thing or the same moment, and the Low draws column in §3.3 is for the
   spike to read on the phone.
@@ -337,12 +336,15 @@ the same: 394 MB high-water against 308 live on Low for S4 to S5, and 531 agains
 (M, swap runs). That garbage is made by the builder, so it moves to the Worker with it, and
 the in-flight limit above only has to cover finished buffers.
 
-Do the heap targets hold if arrays can't be released? Only just. At today's row ratio (1.3),
-the worst Low row in the table below (1 km, every tile at its cap) needs 138 MB of heap for its
-tiles and landmarks, 10 MB in flight and about 25 MB of cache. That leaves 127 MB for the
-floor under a 300 MB peak, and today's downtown-only start is 118 MB with downtown still in
-it. With arrays released the same row has well over 100 MB to spare (E). The spike measures both
-ways, and the heap cells below stay targets until it has.
+Do the heap targets hold if arrays can't be released? It is borderline. Dense rows run 1.3
+to 1.45 MB of heap per MB of geometry. At those ratios the worst Low row in the table below
+(1 km, every tile at its cap) needs 138–154 MB of heap for its tiles and landmarks, 10 MB in
+flight and 25–28 MB of cache. That leaves 108–127 MB for the floor under a 300 MB peak.
+Today's downtown-only start is 118 MB after a collection and 129 MB at its live peak, with
+downtown still in it (M). So with arrays kept the plan fits only if the floor comes in well
+under today's downtown-only start, or the cache shrinks. With arrays released the same row
+has well over 100 MB to spare (E). The spike measures both ways, and the heap cells below stay
+targets until it has.
 
 **Tiles in view** come from a script that builds the tree, places City's camera (22° lens,
 tilt 35–70° from vertical, fog at 3 × orbit) at 3,000 random positions and headings per rung,
@@ -391,9 +393,12 @@ Against these, the Low table above, with every tile at its cap, holds about the 
 from 1 km to 10 km (within 6 MB) and less at both ends, and draws fewer triangles at every
 rung. Its draw counts are the exception: 160–210
 at the three near rungs, where today's merged board needs 80–137. Tiles batch per tile, not
-per board. On the A16, 143 fewer draws once bought 1.5 fps (M, v2), so the cost should be
-about a frame per second; the spike reads it on the phone, and if it is more, level 0 tiles
-merge their quarters into fewer draws (§7).
+per board. What that costs on the phone is not known. The one reading is that 143 fewer draws
+bought 1.5 fps on the A16 (M, v2), with no baseline recorded. If it was taken near the 24 fps
+the A16 ran at then, a draw is about 17 µs, and 100 more draws are 1.7 ms a frame: about 5 fps
+off today's 56, and about 10 off today's 86 (E). That is affordable but not free, so the
+spike reads frame rate against release 35 at matched cameras (§6), and if the loss is more
+than its gate allows, level 0 tiles merge their quarters into fewer draws (§7).
 
 **If the opening view needs K = 2.5 on Low** to match today's look, it has 18 tiles in view
 (11 at level 0, 7 at level 1; C): 123 MB at the caps and 183 MB in total, which is over 165.
@@ -509,7 +514,7 @@ stream-measure on the Studio, from local files):
 | Today | Desktop tier | Phone tier at 6× | A16 itself |
 |---|---:|---:|---:|
 | Ready | 1.5 s | 6.9 s cold, 6.2 s warm | 9.6–10.6 s |
-| Renderer exists / first frame | 1.0 s / 1.3 s | 5.1 s / 6.6 s | not split |
+| Downtown built and renderer created / first frame (the `city:renderer` and `city:first-frame` marks; raw files, my reading) | 1.0 s / 1.3 s | 5.1 s / 6.6 s | not split |
 | Longest tasks before ready | 0.42 s | 2.4 s, 1.2 s, 1.0 s and 0.5 s | not split |
 | Last pinned area built | 5.8 s | 27.5 s | not read |
 | Longest task or gap after ready | under 0.1 s | 177 ms | 0.6–1.5 s, settling to 320–380 ms |
@@ -524,12 +529,13 @@ to ready where the A16 reads about 10 s, and 177 ms for the worst stall after re
 A16 reads 0.6–1.5 s. It slows JavaScript only, not the graphics card, so it can't show what an
 upload or a compile costs on the phone. The network and the route differ, so these are not ratios, but phone
 targets here are judged on the A16, and the 6× run is for catching a regression between phone
-runs. **The ≤ 5 s target for a first coloured frame on the A16 has nothing measured behind it
-yet.** At 6×, 5.1 s pass before the renderer exists, 4.3 s of them in five long tasks, the longest
-2.4 s. If that
-is the engine's own start, tiles don't shorten it and the target needs separate work on
-start-up; if it is downtown being built, packs remove it. The spike's first profile settles
-which, and its stop row (§6) resets the target if needed.
+runs. **The ≤ 5 s target for a first coloured frame on the A16 rests on a reading of the code, not
+on a profile.** At 6×, 5.1 s pass before the renderer is created, 4.3 s of them in five long
+tasks, the longest 2.4 s. Between the page's `city:data` and `city:renderer` marks the code
+builds downtown on the main thread: its ground, its decks and several dozen landmarks
+(`city.ts`). So most of that time looks like content, which the bake takes over, and not the
+engine's own start, which tiles wouldn't shorten. Nobody has profiled it. The spike's first
+profile does (§6), and its stop row resets the target if the engine's share is large.
 
 How:
 
@@ -773,7 +779,8 @@ and a zoom from 300 m to the whole square and back):
   pan route and on release 35's east walk so the two can be compared;
 - time to the first coloured frame, time for a tile to go coarse to fine, time to settle;
 - a CPU profile of the start, from navigation to the first coloured frame, at 6× and on the
-  A16, to say what today's 4.3 s of long tasks before the renderer are (§3.6);
+  A16, to say how today's 4.3 s of long tasks before the renderer split between building
+  downtown and the engine's own start (§3.6);
 - heap with tile arrays kept and with them released, since the targets only just hold with
   them kept (§3.3), and heap across the whole of each route, to see whether the 1–4 MB that
   four mount cycles leave behind today (§9) keeps growing as the cache turns over;
@@ -788,7 +795,7 @@ and a zoom from 300 m to the whole square and back):
 | **The opener test:** at the three opening shots and Show full board, the built board shows no difference from release 35 that the coordinator can see in a blink comparison, on both tiers | A difference shows at K = 1.25 on Low or 2.5 on High. Then K rises or the level 1 and 2 forms keep more, the tables in §3.3 are redone at the K that passes, and the plan goes ahead only if those still fit |
 | Low live heap peak ≤ 300 MB at every rung and on both routes | It passes 330 MB (the gate is 355) |
 | Low geometry ≤ 150 MB without the cache | It passes 165 MB |
-| Low triangles ≤ 1.5M and the A16 holds 30 fps at the 1 km rung | The A16 is under 24 fps (today's opening view) |
+| Low triangles ≤ 1.5M, and on the A16 the frame rate at release 35's two cameras (the east walk, 78–86 fps; the downtown park view at 500 m, 56–57 fps), over the real tiles cut from today's board, is within 10% of release 35 | It is more than 25% under release 35 at either camera, or under 30 fps at any rung |
 | High draws at night ≤ 470 at every rung | They pass 495 |
 | High geometry ≤ 250 MB and textures ≤ 750 MB | Geometry passes 275 MB or textures 890 MB |
 | No new programs | Any |
@@ -986,17 +993,13 @@ argument (§3.3), and showed where the phone's time goes (§3.6).
 | Peak during a row swap against settled heap | §3.3 | High-water runs 43–86 MB over the live peak on Low and up to 135 MB on High, all of it builder garbage. A 10 MB (Low) and 16 MB (High) in-flight limit is enough once building is in the Worker |
 | Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Per km², the east rows hold 4.0–12.7 MB of geometry on Low (median 9.2) and 8.4–24.2 MB on High (median 15.2). **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
 | Bytes and files per board | §4 | 135–179 KB per km² on the wire, three files a board; all 25 boards are 5.6 MB in 80 files |
-| Where the start-up time goes | §3.6 | At 6×: data at 0.7 s, renderer at 5.1 s, first frame at 6.6 s, ready at 6.9 s, last pinned area at 27.5 s. **Still open:** the same split on the A16 itself (asked of the coordinator; otherwise the spike's first A16 run), and what the 4.3 s of long tasks before the renderer are |
+| Where the start-up time goes | §3.6 | At 6×: data at 0.7 s, downtown built and the renderer created at 5.1 s (from the raw files; the report's table doesn't carry that column), first frame at 6.6 s, ready at 6.9 s, last pinned area at 27.5 s. **Still open:** the same split on the A16 itself (asked of the coordinator; otherwise the spike's first A16 run), and a profile of the 4.3 s of long tasks before the renderer |
 
-Two things in the evidence are outside this plan and worth a look by whoever owns the release.
-Mounting and unmounting a board four times returns its geometry to the byte and leaves the
-heap 1–4 MB higher (286 to 289 MB on Low for R16, 351 to 355 MB on High). The report calls
-that no leak worth designing around, and notes four cycles can't say whether the creep stops;
-the tile cache will cycle far more often, so the spike's routes should watch it.
-And the page asks for five files that aren't there when it opens (three `.bin` files under
-`scene/downtown/` and two `ground-bake` files); on the live host a request for a missing file
-reaches the Worker, which the free tier counts, so it is worth checking whether production
-does the same.
+One thing in the report is outside this plan and worth knowing. Mounting and unmounting a
+board four times returns its geometry to the byte and leaves the heap 1–4 MB higher (286 to
+289 MB on Low for R16, 351 to 355 MB on High). The report calls that no leak worth designing
+around, and notes four cycles can't say whether the creep stops; the tile cache will cycle far
+more often, so the spike's routes watch it (§6).
 
 The floor, swap and timing-split readings were not in the measurement task as written. I asked
 the measurement agent for them directly on 2026-12-07. This session could not open a message
