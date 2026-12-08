@@ -138,7 +138,10 @@ it('lights every glow mesh at night, each in its own colour, and none by day', (
   model.setNight(1);
   for (const m of meshes) expect(m.material.emissiveIntensity).toBeGreaterThan(0.5);
   // Thin shapes in open air need to outshine the ink pass.
-  for (const i of [0, 4]) expect(meshes[i].material.emissiveIntensity).toBeGreaterThan(2);
+  for (const i of [0, 4]) {
+    expect(meshes[i].material.emissiveIntensity).toBeGreaterThan(2);
+    expect(meshes[i].material.emissiveIntensity).toBeLessThan(2.6);
+  }
   expect(new Set(meshes.map(m => m.material.emissive.getHexString())).size).toBe(names.length);
 });
 

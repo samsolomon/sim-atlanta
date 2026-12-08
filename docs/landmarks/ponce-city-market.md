@@ -293,7 +293,7 @@ looks like a seasonal display, and the model shows it all year.
 
 - Six light meshes besides the shell's warm white, each its own glow range of the same draw.
 - **The ink pass shapes what can be drawn.** It darkens thin shapes that stand free, so the rooftop
-  letters are struck three times a hand apart and they and the tent of strings glow well past white.
+  letters are struck three times a hand apart and they and the tent of strings glow past white.
   The lawn's and the roof deck's strings lie just clear of the surface: at head height they drew as a
   black cage. By day the tent reads as thin dark guy wires.
 - **Footprint:** `maxProjection: 49` and one declared detached cluster (the lawn), agreed with the

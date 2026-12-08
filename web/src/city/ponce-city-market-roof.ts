@@ -68,8 +68,10 @@ export function pcmSign(shell: Shell, roof: number, sign: Builder) {
   const { u0, width, v, height, aboveRoof, colour } = PCM_SIGN;
   const foot = roof + aboveRoof;
   // Struck three times a hand apart: bolder strokes than the glyphs', so they survive the ink pass.
-  for (const shift of [0, .2, .4]) write(sign, 'PONCE CITY MARKET', u0 + shift, width - .4, foot, height, () => v, colour);
-  write(body, 'PONCE CITY MARKET', u0, width, foot, height, () => v - .3, '#37302d');
+  for (const shift of [0, .2, .4]) {
+    write(sign, 'PONCE CITY MARKET', u0 + shift, width - .4, foot, height, () => v, colour);
+    write(body, 'PONCE CITY MARKET', u0 + shift, width - .4, foot, height, () => v - .3, '#37302d');
+  }
   const bays = 10, step = width / bays;
   for (let i = 0; i <= bays; i++) for (const back of [.55, 3]) body.box(.22, aboveRoof, .22, u0 + i * step, roof + aboveRoof / 2, v - back, steel);
   for (const y of [roof + aboveRoof / 2, foot - .15]) for (const back of [.55, 3]) body.box(width, .2, .18, u0 + width / 2, y, v - back, steel);
@@ -183,7 +185,7 @@ function dome(into: Builder, u: number, y: number, v: number, r: number) {
 }
 
 /** The south front over the courtyard: the two raised brick bays, the fire escape and the painted panels. */
-export function pcmSouthFront(shell: Shell, seed: number, ground: number, roof: number, brick: string, trim: string, panes: readonly string[]) {
+export function pcmSouthFront(shell: Shell, seed: number, ground: number, roof: number, brick: string, trim: string, panes: readonly string[], terrace: number) {
   const { body, prism } = shell;
   const wall = surfaces.brick({ colour: 'deepRed' }), stone = surfaces.limestone({ colour: 'warm', course: .8 });
   for (const [u0, u1, top, bays] of [[-14, 1.8, 5, 3], [-72.6, -65, 3.5, 1]] as const) {
@@ -208,7 +210,7 @@ export function pcmSouthFront(shell: Shell, seed: number, ground: number, roof: 
   for (let bay = 0; bay < 7; bay++) {
     const u = -63.4 + bay * 6.9;
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const x = u + i * 1.6, y = ground + 5 + j * 2;
+      const x = u + i * 1.6, y = terrace + .1 + j * 2;
       body.quad([x, y, 45.62], [x, y + 2, 45.62], [x + 1.6, y + 2, 45.62], [x + 1.6, y, 45.62], paints[(bay + i * 3 + j * 2) % 4]);
     }
   }
@@ -321,7 +323,7 @@ function pcmLawn({ body }: Shell, bulbs: Builder, at: (u: number, v: number) => 
   const middle = (u0 + u1) / 2;
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const u = u0 + i * du, v = v0 + j * dv;
-    body.quad(p(u, v), p(u, v + dv), p(u + du, v + dv), p(u + du, v), Math.abs(u + du / 2 - middle) < 1 ? '#8a8378' : '#84854f');
+    body.quad(p(u, v), p(u, v + dv), p(u + du, v + dv), p(u + du, v), Math.abs(u + du / 2 - middle) < 1 ? '#8a8378' : '#6f7d4c');
   }
   const rows = 7, step = (v1 - v0 - 2) / (rows - 1);
   // In short pieces, so a string follows the ground the lawn follows.
@@ -332,7 +334,7 @@ function pcmLawn({ body }: Shell, bulbs: Builder, at: (u: number, v: number) => 
         const u = from[0] + (to[0] - from[0]) * t, v = from[1] + (to[1] - from[1]) * t;
         return [u, at(u, v) + .4, v];
       });
-      strand(bulbs, a, b, [0, 1, 0], .42, '#8f8d58');
+      strand(bulbs, a, b, [0, 1, 0], .42, '#78824f');
     }
   };
   for (let i = 0; i < rows - 1; i++) {

@@ -90,7 +90,7 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
     const south = q[0] < p[0] - 1 || (mu > -75 && mu < 3 && mv > 45);
     // Over the courtyard the first floor above the terrace is the painted panels (pcmSouthFront).
     const terrace = mu > -75 && mu < 3 && mv > 44 && mv < 47;
-    const grid = { lo: ground + (terrace ? 9.6 : 5.1), hi: roof - 0.9, rows: terrace ? 7 : 8, bay: 6.9, fill: 0.74, verticalFill: 0.64 };
+    const grid = { lo: ground + (terrace ? 12.6 : 5.1), hi: roof - 0.9, rows: terrace ? 6 : 8, bay: 6.9, fill: 0.74, verticalFill: 0.64 };
     litFacade(shell, seed, face++, p, q, grid.lo, grid.hi, grid.rows, grid.bay, grid.fill, grid.verticalFill, panes, south ? 0.68 : 0.55);
     pcmRelief(shell, p, q, grid, { brick, trim });
     // String courses over the retail floor and under the top storey.
@@ -117,26 +117,27 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
 
   // ---- the roof, the sign and the courtyard (ponce-city-market-roof.ts) ----------------------
   pcmParapet(shell, plan, roof, brick, trim);
-  pcmSouthFront(shell, seed, ground, roof, brick, trim, panes);
   pcmRooftop(shell, roof, { bulbs, blue });
   pcmPlant(shell, roof, brick, trim);
   pcmSign(shell, roof, letters);
   const shipping = buildings.find(b => b.id === ponceShippingRoomId && b.rings.length === 1);
+  // The courtyard stands a floor above the Ponce grade, so the painted panels start at its terrace.
+  let yard = ground;
+  if (shipping) yard = shipping.rings[0].reduce((sum, [x, z]) => sum + (grid.sample(x, z) ?? shell.base), 0) / shipping.rings[0].length;
+  pcmSouthFront(shell, seed, ground, roof, brick, trim, panes, yard + 4.6);
   if (shipping) {
     const local: P2[] = shipping.rings[0].map(([x, z]) => [(x - ORIGIN[0]) * c + (z - ORIGIN[1]) * s, -(x - ORIGIN[0]) * s + (z - ORIGIN[1]) * c]);
-    let sum = 0;
-    for (const [x, z] of shipping.rings[0]) sum += grid.sample(x, z) ?? shell.base;
     const at = (u: number, v: number) => grid.sample(...world(u, v)) ?? shell.base;
-    pcmCourtyard(shell, local, sum / shipping.rings[0].length, brick, { bulbs, red }, at);
+    pcmCourtyard(shell, local, yard, brick, { bulbs, red }, at);
   }
 
   // Each light colour is its own mesh with its own glow, which the landmark batch draws as more glow
   // ranges of the same draw (materials/landmark-batch.ts). The first is the shell's warm white.
   const model = shell.finish('#f2d5a5', 0.6);
   // The sign and the tent of strings stand free against the dark, where the City's ink pass darkens
-  // thin shapes, so they glow well past white.
-  const glows = ([['pcm-sign', letters, '#ff9c33', 3.2], ['pcm-bulbs', bulbs, '#ffcf85', 1.15], ['pcm-red', red, '#d3141c', 0.75],
-    ['pcm-blue', blue, '#2f78ff', 1.1], ['pcm-tent', tent, '#ffd595', 5], ['pcm-flood', flood, '#8a3012', 0.55]] as const).map(([name, builder, emissive, peak]) => {
+  // thin shapes, so they glow past white (much higher blooms into a glare close up).
+  const glows = ([['pcm-sign', letters, '#ff9c33', 2.3], ['pcm-bulbs', bulbs, '#ffcf85', 1.15], ['pcm-red', red, '#d3141c', 0.75],
+    ['pcm-blue', blue, '#2f78ff', 1.1], ['pcm-tent', tent, '#ffd595', 2.2], ['pcm-flood', flood, '#8a3012', 0.55]] as const).map(([name, builder, emissive, peak]) => {
     const mesh = new Mesh(builder.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive, emissiveIntensity: 0 }));
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = !lampShadowsOff;
