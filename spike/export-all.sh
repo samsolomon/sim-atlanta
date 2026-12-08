@@ -48,4 +48,7 @@ case "${1:-all}" in
     run "Sigmap High board" "{\"url\":\"$B/?view=city&dev&stream=0&$N\",\"low\":false,\"wait\":110,\"steps\":[${E/NAME/high-board},{\"view\":[0,1,3200,400,-2300],\"wait\":40},${E/NAME/high-board-top}]}"
     run "Sigmap Low board" "{\"url\":\"$B/?view=city&dev&stream=0&houses=near&$N\",\"low\":true,\"wait\":150,\"steps\":[${E/NAME/low-board},{\"view\":[0,1,3200,400,-2300],\"wait\":40},${E/NAME/low-board-top}]}"
     run "Sigmap far" "{\"url\":\"$B/?view=city&dev&east=1&perf=inv&farm=0&spikefar=colour&$N&cam=2600,-2900,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[{\"view\":[0,1,13000,400,-2300],\"wait\":45},${E/NAME/low-far}]}" ;;
+  sigmap16) E="{\"eval\":\"__tileSpike.sigmap('NAME').then(r => JSON.stringify(r))\"}" # 0b: R16's materials (the board maps never saw R16)
+    run "Sigmap High R16" "{\"url\":\"$B/?view=city&dev&$N&cam=400,-6100,0,50,900\",\"low\":false,\"wait\":150,\"steps\":[{\"view\":[0,50,900,400,-6100],\"wait\":100},${E/NAME/high-r16}]}"
+    run "Sigmap Low R16" "{\"url\":\"$B/?view=city&dev&houses=near&$N&cam=400,-6100,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[{\"view\":[0,50,900,400,-6100],\"wait\":100},${E/NAME/low-r16}]}" ;;
 esac
