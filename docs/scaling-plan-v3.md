@@ -16,11 +16,9 @@ replace the estimates before anything real is built.
 
 **Measurements.** A separate agent measured each board's heap, geometry, draws, bytes and
 white-to-colour time. Its report is `docs/handoffs/stream-measure.md` on branch
-`samsolomon/stream-measure` (read at `b8b7903f7`, 2026-12-08), with the raw files in
+`samsolomon/stream-measure` (final at `edfcdfe8d`, 2026-12-08), with the raw files in
 `~/Developer/streaming-evidence/stream-measure/` on the Studio. Figures tagged
-"M, stream-measure" come from it. Two of its sections were still being written when this
-revision was made. The cold-link timings here are read from its raw files
-(`link-*.json`), and its heap snapshots are not used. §9 says what each reading settled.
+"M, stream-measure" come from it, and §9 says what each reading settled.
 
 Words used below:
 
@@ -204,10 +202,14 @@ geometry and 23.0 MB of heap, and 32.9 MB and 37.4 MB on High. Seen close, with 
 the Low scene holds 32 MB more than without it. Per 800 m tile that is 8 MB, 15 MB and
 15.5 MB. Buildings are most of a house row: 14.6 of S4's 17.2 MB of Low geometry. R16, the densest
 board that can unload, adds 33.4 MB on Low and 58.2 MB on High over 2.24 km² (9.5 and 16.6 MB
-per tile), but 16–25 MB of that is shared traffic and placeholder data, not tile content.
+per tile). Nearly half of that (16 and 25 MB) is the north rail line and the highway
+structures that mount with it, which are tile content here.
 Today's own board averages less: 135 MB on Low and 212 MB on High over 19 km², about 4.5 and
-7 MB per tile, city-wide layers included. So the caps below hold today's densest rows with
-nothing to spare on High, and the spike's downtown sample is the test of a tower tile.
+7 MB per tile, city-wide layers included. So the caps below hold today's densest house rows with
+nothing to spare on High, and R16's average is already 0.6 MB over High's. A tile that holds
+an interchange will be over it. The spike's downtown and interchange samples decide whether
+High's level 0 cap rises, which tightens its 3 km rung further (§3.3), or decks get a slimmer
+level 0 form.
 
 | Per tile, at most (E; the spike sets the real values) | Low | High |
 |---|---:|---:|
@@ -331,7 +333,13 @@ Packs carry no parsed JSON and no builder closures onto the main thread. And a t
 can be released after upload, because nothing on the page reads them: ground height comes from
 a small height grid per tile, and a lost graphics context reloads from the browser cache.
 Today three.js keeps every array: of the phone tier's 285 MB with the board loaded, 188 MB is
-arrays and 97 MB is objects (M).
+arrays and 97 MB is objects (M). Heap snapshots name what is kept besides scene geometry and
+code, about 120 MB on the floor: copies of buildings kept for the far form, night and picking
+(25–31 MB), sampling copies and indexes for decks, bridges and track (17), parsed
+`context.json` (14), ground heights and their indexes (13), traffic and trains (6–8), and
+about 45 MB unattributed (M, stream-measure; approximate). Packs drop the parsed source and
+the far-form copies outright. The rest are the run-time readers listed in §7, and each needs
+a small per-tile stand-in that the tile's budget counts.
 
 Building on the main thread is the other cost. Mounting a dense east row on Low leaves 18–23 MB
 behind but pushes the heap's high-water mark 100–110 MB over where it settles (S2–S5: 406–418
@@ -1028,7 +1036,7 @@ argument (§3.3), and showed where the phone's time goes (§3.6).
 | Question | Used in | Answer (M, stream-measure) |
 |---|---|---|
 | The fixed floor, and what the 12 pinned areas hold | §3.3, §6 | Downtown alone: 52.5 MB of Low geometry, 118 MB of heap. All twelve: 135 MB and 285 MB. Each northern row holds 11–13 MB of geometry and 20–29 MB of heap on Low. **Still open:** the engine with no area at all, which today's page can't start |
-| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row. For S5, 2.4 s pass before it is mounted: 1.3 s of main-thread JavaScript, 0.9 s idle between build slices, under 0.1 s waiting for a turn, 13 ms of fetch from local files, 1 ms of upload calls and no shader compile; then the 1 s dissolve. R16 takes 13.8 s, 10.2 s of it JavaScript, mostly grading ramps and decks, which is work the bake does in this plan. No task over 160 ms. So a row's own time is not the minute. The cold-link run is: opened from a link at 6×, S5 colours 23.2 s after navigation, S6 at 19.3 s and R16 at 40.7 s, each after waiting for the pinned areas ahead of it (High: 5.2 s, 4.1 s and 8.8 s). Settled |
+| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row. For S5, 2.4 s pass before it is mounted: 1.3 s of main-thread JavaScript, 0.9 s idle between build slices, under 0.1 s waiting for a turn, 13 ms of fetch from local files, 1 ms of upload calls and no shader compile; then the 1 s dissolve. R16 takes 13.8 s, 10.2 s of it JavaScript, mostly grading ramps and decks, which is work the bake does in this plan. No task over 160 ms. So a row's own time is not the minute. The cold-link run is (report §3): opened from a link at 6×, S5 colours 23.2 s after navigation, S6 at 19.3 s and R16 at 40.7 s, each after waiting for the pinned areas ahead of it (High: 5.2 s, 4.1 s and 8.8 s). Settled |
 | Peak during a row swap against settled heap | §3.3 | High-water runs 43–86 MB over the live peak on Low and up to 135 MB on High, all of it builder garbage. A 10 MB (Low) and 16 MB (High) in-flight limit is enough once building is in the Worker |
 | Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Per km², the east rows hold 4.0–12.7 MB of geometry on Low (median 9.2) and 8.4–24.2 MB on High (median 15.2). **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
 | Bytes and files per board | §4 | 135–179 KB per km² on the wire, three files a board; all 25 boards are 5.6 MB in 80 files |
@@ -1043,12 +1051,6 @@ more often, so the spike's routes watch it (§6).
 The floor, swap and timing-split readings were not in the measurement task as written. I asked
 the measurement agent for them directly on 2026-12-07. This session could not open a message
 to the coordinator's Run (the pairing to the Air is refused); it can only reply to one.
-
-One figure in the report differs from this plan. It says the whole square frames at about
-56 km on a desktop and 160 km on a phone. With City's 22° vertical lens, 35.2 km of ground
-needs 90 km looking straight down on a desktop, and about 110 km at Show full board's tilt
-with all four corners in frame (C, `rungs.py`; 225–270 km on a phone). This plan keeps its
-own figures.
 
 ## Review record
 

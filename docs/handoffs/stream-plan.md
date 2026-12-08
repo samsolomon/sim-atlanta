@@ -30,14 +30,11 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 
 ## Open
 
-- **The measurement report is in** (`docs/handoffs/stream-measure.md` at `b8b7903f7` on
-  `samsolomon/stream-measure`), and the plan's figures are checked against it. Its cold-link
-  and heap-snapshot sections were still being written; the plan reads the cold-link timings
-  from the raw `link-*.json` files (a linked row colours at 19–23 s at 6×, R16 at 41 s, which
-  supports queueing behind the pinned areas as the cause of Sam's "most of a minute"). No
-  measurement slot is left open in the plan. Worth one more look when the report's last two
-  sections are pushed: that its cold-link table agrees, and whether the heap snapshots say
-  anything about the engine's share of the floor (§3.3).
+- **The measurement report is in and final** (`docs/handoffs/stream-measure.md` at `edfcdfe8d`
+  on `samsolomon/stream-measure`). The plan's figures are checked against it, including the
+  cold-link timings (a linked row colours at 19–23 s at 6×, R16 at 41 s: the queue behind the
+  pinned areas is Sam's "most of a minute") and the heap snapshots. No measurement slot is
+  left open in the plan.
 - **The three extra readings** the plan asked the measurement agent for (the floor with boards
   left out, the timing split for one row, and the peak during a row swap) were run and are in
   the plan.
