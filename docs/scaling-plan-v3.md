@@ -84,7 +84,7 @@ Words used below:
 | A park split across two rows, half white (#889) | Hand-placed rows, and a cap of one row, so the two halves can't both be loaded. The fix moved the seam by hand | A uniform grid with a budget that always holds every tile on screen at some level (§3.4) |
 | One east row at a time | The row budget is what today's pinned board leaves: Low heap peak 354 of 355, after GC 326 of 340 (M) | Nothing is pinned at full. Today's board becomes tiles like the rest |
 | R16 goes white beside an east row | "Evict, then build": R16 and row 1 are the only things allowed to give memory back | Same as above |
-| Most of a minute from white to colour | One area builds at a time on the main thread, in slices, after any eviction's 1 s dissolve. Building a dense east row also makes about 100 MB of short-lived garbage on the phone tier (M, interim, stream-measure). **[measure]** will say how the minute splits between waiting, fetching and building | Packs arrive ready to upload from a Worker. Several load at once (§3.6) |
+| Most of a minute from white to colour | One area builds at a time on the main thread, in slices, after any eviction's 1 s dissolve. Building a dense east row also makes about 100 MB of short-lived garbage on the phone tier (M, interim, stream-measure). On the desktop tier a row takes 1.6–2.4 s and R16 3.8 s, about 1 s of it the dissolve, with no frame over 50 ms (M, interim, stream-measure), so the minute belongs to the phone tier. **[measure]** will say how it splits there between waiting, fetching and building | Packs arrive ready to upload from a Worker. Several load at once (§3.6) |
 | Low east walk at 354 of 355 MB | The fixed cost of the pinned board is the whole budget | The fixed cost becomes the top two levels plus the city-wide layers (§3.3) |
 
 Two measured facts show that the pinned board, not the east strip, is the problem. The Low walk
@@ -92,6 +92,29 @@ without `?east=1` peaks at 347 MB while R16 is up, against 351 with it (M, studi
 handoff). And freeing detail from today's areas "where it isn't seen" under today's rules frees
 1.6–21 MB at close views, when a row needs about 12 MB of geometry and 25 MB of heap (M and E,
 east plan §3).
+
+**What the A16 itself says** (M, coordinator, release 35, Low, Android Chrome, six runs of the
+east walk; raw file `r35n.txt` in the release gate folder on the Air):
+
+| | East rows on | East rows off |
+|---|---|---|
+| Frame rate | 78–79 fps | 82–86 fps |
+| Time to ready | 9.6–10.6 s | 9.9–10.2 s |
+| Worst gaps between frames after ready | 733, 978 and 1,511 ms, then about 320–380 ms | 611–756 ms |
+| Geometry | 173.4 MB | 180.7 MB |
+| Draw calls | 55 | 50 |
+
+Three things follow.
+
+- **Frame rate is not the phone's problem.** The walk runs at 78–86 fps, so triangles and
+  draws have room on the A16, and the Low table in §3.3 is bounded by memory.
+- **The phone's problems are time and stalls:** about 10 s to ready, and the main thread
+  stopping for 0.6–1.5 s while rows swap. The stalls are there with the east rows off as well,
+  so they are not peculiar to the east strip. This is why building moves off the main thread
+  before anything else (§3.6), and why the spike's phone gates are the time to the first
+  coloured frame and the worst gap between frames (§6).
+- **People are free at this scale.** At a downtown park camera at 500 m, people on and off read
+  the same frame rate (56–57 fps) and the same geometry (137.3 MB), one draw call apart.
 
 ## 2. What the earlier plans got right and wrong
 
@@ -398,7 +421,8 @@ distance):
 - **Per-frame work is bounded by the caps and the loaded tiles.** Traffic steps only the lanes
   of loaded tiles within reach, and never rebuilds because a tile arrived.
 - **Past the reach they are simply not drawn.** At the 10 km rung a car is under a pixel.
-- **Caps rise only by a measured A/B** on the A16, like any budget.
+- **Caps rise only by a measured A/B** on the A16, like any budget. The first reading is in:
+  today's park people cost nothing measurable on the A16 at 500 m (M, §1).
 
 ### 3.6 Loading
 
@@ -410,11 +434,19 @@ distance):
 | A whole new view settled after a jump | ≤ 5 s | ≤ 10 s |
 | Longest main-thread task after the first frame | ≤ 50 ms | ≤ 100 ms at 6× CPU throttle |
 | Longest frame while panning at the 1 km rung | ≤ 33 ms | ≤ 50 ms (the bar #435 proposed) |
+| Longest gap between frames on the device while tiles load | ≤ 50 ms | ≤ 150 ms on the A16 itself |
 | Bytes before the first coloured frame | ≤ 1.5 MB | ≤ 1.5 MB |
 
-Today's figures for comparison: Low `ready` is 1.5 s on the Studio and 6.4 s at 6× (M, v2);
-the long-task gates after ready are 150–650 ms (M, `perf-budget.json`); and Sam reports most of
-a minute for a row to go from white to colour.
+Today's figures for comparison. On the A16 itself, release 35 takes 9.6–10.6 s to ready, and
+after that its worst gaps between frames are 0.6–1.5 s, settling to 320–380 ms (M,
+coordinator; §1). On the Studio, Low `ready` is 1.5 s and 6.4 s at 6× (M, v2, an earlier
+release), and the long-task gates after ready are 150–650 ms (M, `perf-budget.json`). On the
+desktop tier a row goes from white to colour in 1.6–2.4 s with no frame over 50 ms (M,
+interim, stream-measure). Sam reports most of a minute for a row on his phone.
+
+The 6× throttle is a stand-in, and it flatters the phone: it read 6.4 s where the A16 now
+reads about 10 s. The releases differ, so that is a caution and not a ratio. Phone targets in
+this table are judged on the A16. The 6× run is for catching a regression between phone runs.
 
 How:
 
@@ -653,6 +685,8 @@ and a zoom from 300 m to the whole square and back):
 
 - geometry, live heap peak and heap after GC, textures, triangles, draws, programs;
 - frame rate on the device, the longest task and the longest frame;
+- on the A16 itself, by the coordinator's release 35 method (six runs of a walk): the time to
+  the first coloured frame and to ready, and the worst gaps between frames after it;
 - time to the first coloured frame, time for a tile to go coarse to fine, time to settle;
 - bytes fetched per rung, and the gz size of each sample pack;
 - stills at every rung, day and night, in looks A and B (§3.7);
@@ -670,6 +704,8 @@ and a zoom from 300 m to the whole square and back):
 | High geometry ≤ 250 MB and textures ≤ 750 MB | Geometry passes 275 MB or textures 890 MB |
 | No new programs | Any |
 | Longest task ≤ 100 ms at 6× on both routes | A task passes 250 ms |
+| On the A16 itself, the worst gap between frames on the pan route is ≤ 150 ms | It passes 400 ms. Release 35 reads 320–380 ms once settled and 0.6–1.5 s at worst |
+| The first coloured frame on the A16 comes in ≤ 5 s | It takes more than 8 s. Then the spike reports what the engine's own start costs with no tile at all, and the target is reset from that. Release 35 is ready at about 10 s |
 | A tile goes coarse to fine in ≤ 3 s on the A16 | It takes more than 8 s |
 | Release after upload works on Safari and Chrome, and a lost context recovers | It can't be done; then heap is re-budgeted with arrays kept |
 | Level 0 sample packs are ≤ 0.4 MB gz on Low: bake everything | Larger: ordinary level 0 tiles are built in a Worker (§4), and the spike times that build on the A16 |
@@ -787,6 +823,10 @@ for the bake and pipeline, one for agents (5). The spike's owner should be the t
   and a blink test at each switch are the check. If a switch shows, its K rises and the budget
   pays.
 - **New forms at levels 2, 5 and 6.** They are art, not just data. Sam should see them early.
+- **The 6× throttle is not the phone.** It under-read the time to ready (§3.6), and it can't
+  show a stall from an upload or a collection on the phone's own graphics driver. Every phone
+  gate in the spike and in each increment is read on the A16 itself, by the method of the
+  coordinator's release 35 run.
 - **Heap is still not predictable from geometry.** The spike measures it with real buffers at
   every rung. If release after upload fails, the Low tile caps come down.
 - **Worker memory.** A Worker's heap isn't in the page's heap figure, but the phone counts it.
@@ -907,3 +947,8 @@ and one answered:
   first and what Low does if the room isn't there.
 
 The second round's fixes have not been reviewed again: the review charter allows two rounds.
+
+After the second round the coordinator sent readings from the A16 itself (release 35). They are
+in §1, and they added the phone rows to §3.6, §6 and §7. They change no part of the design;
+they move the phone's emphasis from frame rate to time to ready and stalls. Not reviewed by
+Codex.

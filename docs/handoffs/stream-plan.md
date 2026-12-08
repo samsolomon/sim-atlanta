@@ -12,6 +12,10 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
   `80b077d00`). Ten findings in all, nine folded in and one answered. The second round's fixes
   are unreviewed (two rounds is the charter's limit). The plan's last section records them.
 
+- Real A16 readings from the coordinator (release 35, `msg_2bac12e24bc0`) are folded into §1,
+  §3.5, §3.6, §6 and §7: 78–86 fps on the east walk, about 10 s to ready, stalls of 0.6–1.5 s
+  while rows swap, and people at no measurable cost. Added after the two review rounds.
+
 ## Next action
 
 1. Sam's answers to §8 of the plan. The first one decides everything else: run the spike, and
@@ -33,7 +37,8 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
   saying the draft is up.
 - **Messaging.** This session could not open a message to the coordinator: the Run isn't known
   to the Studio's Orca, and `--on air` is refused ("Remote Orca runtime rejected the pairing
-  token"). Only `reply --id` to a message that has reached this session works, and none had.
+  token"). Only `reply --id` to a message that has reached this session works. The first one arrived
+  at 23:50 on 2026-12-07 (the A16 readings), and the reply to it carries the plan's head.
 
 ## Checks
 
