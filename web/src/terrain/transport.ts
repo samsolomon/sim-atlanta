@@ -19,7 +19,7 @@ import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructu
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
 import { hideCovered, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
-import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
+import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
 import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
@@ -31,7 +31,7 @@ import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
-const DECK_LIFT = .12, LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
+const LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
 /** Seam ends crossed so obliquely that their corners need more than the usual SEAM_SLIDE_M, listed
  * with the one grade both halves carry along the seam there. 38964506 crosses z 1100 at 26 degrees
  * and needs 8.5 m; the south band's survey falls 6.3% to this node and row 1's 6.9% after it. */
@@ -1372,7 +1372,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               const weights = run.deckWeight;
               const weight = weights[index] + (weights[index+1]-weights[index])*(vertex-index);
               const bare = groundAt(x,z);
-              if (bare !== null) y = Math.max(bare, bare + weight * (y - bare));
+              // A held deck lets ground come up flush with its tread, and rides only on what would
+              // otherwise stand through it.
+              if (bare !== null) y = run.held ? Math.max(y, bare - DECK_LIFT + 1e-4) : Math.max(bare, bare + weight * (y - bare));
             }
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
@@ -1469,10 +1471,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           if (depth) {
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
+            const walled = (p: number[], q: number[]) => !run.parapetAt || run.parapetAt((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
             if (bridge && use === 'road') {
               // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
-              if (leftSide && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, run, a, d)) parapet(a, d, b, c, 0);
-              if (rightSide && !sidewalkOpen(-1, lastS, s) && !eastTrailOpening(city, run, b, c)) parapet(b, c, a, d, 1);
+              if (leftSide && walled(a, d) && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, run, a, d)) parapet(a, d, b, c, 0);
+              if (rightSide && walled(b, c) && !sidewalkOpen(-1, lastS, s) && !eastTrailOpening(city, run, b, c)) parapet(b, c, a, d, 1);
             }
             // a, b sit at the previous station; c, d at this one.
             const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
@@ -1567,7 +1570,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
     } else {
       const walkway = ['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls);
-      const color = ribbon ? PAL.asphaltHwy : sidepath || eastTrail(city, run) ? pathConcrete : walkway ? PAL.sidewalk : PAL.asphalt;
+      const color = run.tread ?? (ribbon ? PAL.asphaltHwy : sidepath || eastTrail(city, run) ? pathConcrete : walkway ? PAL.sidewalk : PAL.asphalt);
       // At a deck toe the two shoulders and the center follow different
       // triangles of bare earth. Carry that crossfall into the pavement mesh.
       // A landing deck bands only its last seam, and only where the board under it bends
