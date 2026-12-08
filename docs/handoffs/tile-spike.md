@@ -4,7 +4,7 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges). Owner: the tile-spik
 `docs/scaling-plan-v3.md` on `samsolomon/stream-plan`, §6 increment 0. Evidence is in
 `docs/log/tile-spike/` (stills, contact sheets, raw JSONL and the A16 notes).
 
-## Verdict: four stop rows tripped
+## Verdict: four stop rows tripped, plus the gap row
 
 1. **Frame rate on the east walk (stop, by 2 points, not like-for-like).** The first reading,
    22–27 fps against 85–86 (df13c6460), came from the harness: the `eastwalk` route presses Show
@@ -14,13 +14,21 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges). Owner: the tile-spik
    tiles run at 84.9, 85.2 and 85.5 (mean 85.2). Tiles reach 73% of today's board, 27% under, so
    the more-than-25% stop trips; the rate stays above 30 fps. Steady frames are equal: p50 11.1 ms
    in both, with render and update no slower. The loss is periodic spikes, p95 33 ms against
-   22. But the views differ: the walk's east end is sample copies (the east rows weren't in the
-   export), and tiles draw 35–43k triangles against today's 998k. **The row trips, but it doesn't
+   22. But the views differ: tiles draw 35–43k triangles (A16 p50) against today's 998k, and
+   at the walk's end 222k against 1.36M on the Studio. The cause of the thinner scene isn't
+   known; the east end of the walk is also sample copies, since the east rows weren't in the
+   export. **The row trips, but it doesn't
    test the tile draw path; it tests this harness's spikes over a thinner scene.**
-2. **First coloured frame on the A16 (stop at 8 s).** From tile start to the first tile frame
+2. **First coloured frame and coarse to fine on the A16 (two rows, both stop at 8 s).** From tile start to the first tile frame
    takes 7.3–9.5 s on the routes and 12.4–14.8 s at the park and 1 km cameras. From
    navigation it is 17.9–25.5 s, because the harness builds today's board first to take its
-   materials. Even the tile part alone passes 8 s at the cameras. **Coarse to fine trips with it**
+   materials. Even the tile part alone passes 8 s at the cameras. These A16 times are to the
+   first *cut-level* tile (`firstColourMs`, levels 0–4). On the Studio at 6× the levels 5–6
+   relief draws 0.8–2.0 s earlier (+1.3–1.5 s after tile start, against +2.3–3.3 s for the
+   cut), so the A16's first coloured frame of any tile is somewhat earlier than shown, and
+   wasn't measured there. Navigation to any tile can't come before tile start, which is 9.4–10.9 s
+   on the A16: that is the engine's own start including today's board, which the stop clause
+   asks for. **Coarse to fine trips with it**
    (stop at 8 s): p95 11.9–13.9 s at the cameras and 9.6–10.2 s on the zoom. Both come from one
    cause: the Worker builds level 0 tiles one after another at 1.4–3.3 s p95 each on the A16,
    with 8–18 queued, and the first visible tile waits behind the queue.
@@ -30,10 +38,13 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges). Owner: the tile-spik
    slab stands where today's board shows Midtown's blocks (`opener/low-1300-bofa.jpg`). High's
    three close shots are near (2–6% by day). At night 14–16% differs, mostly the lit-window
    pattern. Show full board differs on both tiers by design (the square is filled around the
-   board), but it also shows the black holes and brown slabs listed under Stills. The plan's own
-   remedy applies: Low's K rises, or levels 1 and 2 keep more, and the §3.3 tables are redone
-   at the K that passes. Part of Low's coarseness comes from draws per tile (revised §3.3,
-   item 7): until instances merge across leaves, the budget bites from 3 km.
+   board), but it also shows the black holes and brown slabs listed under Stills. **This isn't
+   yet a clean reading of K.** At BofA the cut used 40 of Low's 220 draws and 4 of 100 MB, so the
+   budget didn't bind. A rerun at K = 2.5 (`opener-K/`) gave the identical cut, one level 0 tile
+   and one level 3 tile, so K didn't bind either. The likely limit is the fog-range test in
+   `select()`, which counts tiles beyond 3× the orbit as out of view, together with the level 3
+   tile's dark ground. Fix those two first, then rerun the opener test to price K, as §6
+   intends. Draws per tile (revised §3.3, item 7) limit the 3 km rung, not these shots.
 
 The worst gaps after first colour are also at or over the 400 ms stop in early-start mode: pan
 289–433 ms and zoom 422–600 ms. With a late start the pan reads 111–122 ms, so most of that is
@@ -53,7 +64,8 @@ The opener test fails on the Studio itself.
 | g | ec0b28fa7 + 933d0ad0c | Ancestors free once a cut tile is faded in; cache capped at the budget; forced upload uses the tiles' own materials; zero normals fixed |
 | h | f0176c987 | `aSurface` uploads as half floats; `route:spikeeast` (east walk without Show full board) |
 
-Studio rows below are build g unless marked. Build h's rungs repeat build g's numbers to the
+Studio rows below are build g unless marked. Low zoom routes and High day routes were last
+run on build f, before the cache cap and forced-upload changes. Build h's rungs repeat build g's numbers to the
 megabyte; it changes only the look.
 
 ## The go/stop table
@@ -61,14 +73,14 @@ megabyte; it changes only the look.
 | Row | Go if | Stop if | Result | Verdict |
 |---|---|---|---|---|
 | Opener test | No blink difference at the 3 opening shots + Show full board | A difference at K 1.25 Low / 2.5 High | Pixels differing by more than 24/255 (grade off, h). Low day: BofA 48%, Ansley 37%, Centennial 33%, board 46%. Low night: 8–13%, board 2%. High day: Ansley 2%, Centennial 4%, BofA 6%, board 89%. High night: 14–16%, board 3%. Composites in `opener/` | **Stop on Low** (and High's full board) |
-| Low live heap peak | ≤ 300 MB | > 330 | Rungs 199–206 MB; routes 216–289 MB (pan night peak 289, g) | Go |
+| Low live heap peak | ≤ 300 MB | > 330 | Rungs 199–206 MB; routes 216–293 MB (peak 293: pan, late start, f) | Go |
 | Low geometry without cache | ≤ 150 MB | > 165 | 74–112 MB *with* the cache at every rung; routes 122–132 | Go |
 | Low triangles | ≤ 1.5M | — | ≤ 0.98M (10 km rung) | Go |
 | A16 fps at release 35's cameras | within 10% | > 25% under or < 30 fps | Park cam 73.6–75.1 vs 51.2–51.9 (+44%, f). East walk without the full-board press, matched baseline: 61.9 vs 85.2 (73%, h); with it, 22–27 vs 85–86 (f, harness). Studio Low 6×: 53–54 vs 57.4 (93–94%) | **Stop (27% under), not like-for-like** |
 | High draws at night | ≤ 470 | > 495 | ≤ 349 (3 km rung); routes ≤ 176 | Go |
 | High geometry | ≤ 250 MB | > 275 | Rungs 180–237; routes 231–258 (g). Build f read 298 on the night zoom (coarse parents pinned + 40 MB cache headroom), fixed in g | Go (target hit on routes only after the fix) |
 | High textures | ≤ 750 MB | > 890 | perf's 772 MB counts today's board ground maps (406) and post (330), not tile maps. Tile maps: ≤ 62 MB selected, 175–266 MB held with cache | Go on tiles' own share; perf's total doesn't measure the tile world |
-| No new programs | none | any | At the 1 km camera every program the tiles link also exists on today's board (97 vs 98 unique). Rungs read Low 82–83 and High 98–99 against 81/96 for today's board measured on the route, not at the same rung views, so equality at every rung isn't shown. Build f added 3–4 (forced-upload override), fixed in g | Go at 1 km; unproven elsewhere |
+| No new programs | none | any | At the 16 opener views (both tiers, day and night, matched cameras) the tiles link the same number of programs as today's board at 14, and differ by one at two (Low night board 79 vs 80, High night board 94 vs 93). At the 1 km camera every program the tiles link also exists on today's board. Build f added 3–4 (forced-upload override), fixed in g | Go, within one program at the full-board view |
 | Longest task at 6× | ≤ 100 ms | > 250 | Routes 0–79 ms (f, g); settled rungs 0. The one-time strip of today's board is 361–662 ms at 6× (harness) | Go for tiles; strip is harness cost |
 | A16 worst gap, pan and east walk | ≤ 150 ms | > 400 | Pan early 289–433 (f) and 344–455 (g), late 111–122 (f; c: 122–200). Zoom early 422/600 (f). East walk on `spikeeast` 356–422 (h) | **At/over the stop in early mode**; go-ish in late mode |
 | A16 first coloured frame | ≤ 5 s | > 8 s | Nav→colour 17.9–25.5 s; tile start→colour 7.3–14.8 s | **Stop** |
@@ -181,10 +193,15 @@ It holds only when the run time keeps it literally. These changes come from the 
   strip it. The camera sat at the full-board frame (18 km up, 11 level 3 tiles) for most of the
   150 s settle. With a late start, tiles never began, and the A16 runs had no frame window.
   `route:spikeeast` is the same path without that press. Studio, Low 6×: early tiles 54.1 fps,
-  late 53.2, today's board on `eastwalk` 57.4. A16: 61.9 against 85.2. The A16's spikes are the
-  candidates for the loss: the 2 s restrip still finds about 420 meshes per run, forced uploads
-  draw through the scene, and upload p95 is 22–27 ms. A restrip-off rerun was declined because the
-  scene isn't like-for-like anyway. The real test is east-row tiles cut from a full export,
+  late 53.2, today's board on `eastwalk` 57.4. A16: 61.9 against 85.2. The spikes show on the
+  Studio too: p95 33.3 ms on `spikeeast` against 16.8 for today's board and for the tile pan.
+  The restrip isn't the cause, since its count is cumulative and stops growing after the start.
+  The forced uploads drawn through the scene (upload p95 22–27 ms on the A16) are a candidate.
+  A 25 s CPU profile of `spikeeast` at 6× (`profile.mjs`) shows 27% idle and the rest spread
+  across three.js rendering, matrix updates, timetable sampling and paint, with no tile-path
+  function standing out, so the spikes stay unattributed. The scene is thinner too: at the
+  walk's end camera tiles draw 222k triangles in 29 calls against today's 1.36M in 64 (Low),
+  with two level 0 tiles selected at 8 MB. Not explained. The real test is east-row tiles cut from a full export,
   measured with a production loader (increments 1–2). Raw data: the coordinator's
   `gate/spikedf1`, `spikedf1b`, `spikeec0` and `spikef01` on the Air.
 - **Gap before colour on ec0b28fa7:** a single 3.1–3.5 s gap in every A16 pan run. It fits the
