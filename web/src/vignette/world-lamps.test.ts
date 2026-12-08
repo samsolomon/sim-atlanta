@@ -65,3 +65,23 @@ it('stands a lamp beside an edge path on the park side of it', () => {
     for (let i = 0; i < posts.count; i++) { posts.getMatrixAt(i, at); expect(at.elements[14]).toBeGreaterThan(0); }
   }
 });
+
+it('widens the verge at selected park stations without reseeding the other lamps', () => {
+  const ctx = { fillRect() {}, createRadialGradient: () => null, set fillStyle(_v: unknown) {}, set globalCompositeOperation(_v: unknown) {} };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx, width: 0, height: 0 }) });
+  const bounds = { minX: -300, maxX: 300, minZ: -300, maxZ: 300 };
+  const path: [number, number][] = [[-200, 0], [200, 0]];
+  const lamps = (dimOffset?: (x: number, z: number) => number) => {
+    const world = new World({ bounds, buildings: [], roads: [], rail: [] }, null, { terrain: 'flat', clumps: 3, lightMapMax: 64 });
+    world.buildLights(undefined, () => 0, undefined, { include: () => false, paths: [], lamps: [], dimPaths: [path], dimOffset });
+    const posts = world.group.getObjectByName('Street lamp posts') as THREE.InstancedMesh;
+    const at = new THREE.Matrix4();
+    return Array.from({ length: posts.count }, (_, i) => {
+      posts.getMatrixAt(i, at);
+      return [at.elements[12], at.elements[14]];
+    });
+  };
+  const before = lamps(), after = lamps(x => x < -100 ? 2.9 : 1.4);
+  expect(before.some(([x]) => x < -100)).toBe(true);
+  expect(after).toEqual(before.map(([x, z]) => x < -100 ? [x, Math.sign(z) * Math.fround(2.9)] : [x, z]));
+});
