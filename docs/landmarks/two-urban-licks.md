@@ -1,6 +1,6 @@
 # Two Urban Licks, Eastside Trail
 
-At 820 Ralph McGill Boulevard NE, the patio and warehouse occupy the east side of the trail. The S7 context contains the restaurant node inside the seven-corner retail outline `osm:way:211747265`. Its trail wall runs southeast for about 42.6 m. The building extends about 45.5 m back from it. The closest building corner sits 19.5 m east of the trail centreline. The terrace projects 7.35 m toward the trail and leaves the future rail strip west of the trail clear.
+At 820 Ralph McGill Boulevard NE, the patio and warehouse occupy the east side of the trail. The position recorded for the restaurant node in the [Old Fourth Ward study](old-fourth-ward.md) falls inside the S7 context’s seven-corner retail outline `osm:way:211747265`. Its trail wall runs southeast for about 42.6 m. The building extends about 45.5 m back from it. The closest building corner sits 19.5 m east of the trail centreline. The terrace projects 7.35 m toward the trail and leaves the future rail strip west of the trail clear.
 
 ## Photographs and estimates
 
