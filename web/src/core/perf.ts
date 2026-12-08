@@ -921,6 +921,8 @@ export const perf = {
   get result() { return lastResult; },
   /** Sliced area builds under way: a harness that waits for the whole view waits for zero. */
   get building() { return sliceInput.building; },
+  /** Whether the page took the baked downtown streets (city/downtown-bake.ts), and why not. */
+  get downtownBake() { return { ...downtownBakeStats }; },
 };
 
 Object.assign(globalThis, { __perf: perf });

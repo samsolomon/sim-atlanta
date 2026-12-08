@@ -1053,8 +1053,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const withCovered = withCoveredRail(surface, plans);
         const covers = buildingCover(vd.buildings);
         // Baked streets: adopted when their print matches this page's inputs (city/downtown-bake.ts).
-        const approaches = (terrain!.board.getObjectByName('bridge approaches') as THREE.Mesh | undefined)?.geometry;
-        const print = () => transportPrint(quality, vignetteText ?? '', terrain!.terrainTriangles.geometry, approaches, { plans, walls: cutWalls.walls, cut });
+        const print = () => transportPrint(quality, vignetteText ?? '',
+          { gridSha256: ground.manifest.sha256, openings: downtownOpenings, join: downtownJoin, yields: terrain!.terrainTriangles.carvedYields },
+          { plans, walls: cutWalls.walls, cut });
         const bake = await downtownBake;
         downtownBake = undefined;
         const replay = checkedTransport(bake ?? null, print) ?? undefined;

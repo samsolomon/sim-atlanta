@@ -6,12 +6,19 @@
  * stage was a 1.3 s main-thread task.
  *
  * The check is a print of the transport's inputs as this page has them, against the print stored
- * when baked: the code (downtown-bake-code.ts: every site source), the vignette data, the drawn
- * ground (carved surface and bridge approaches, so every yield, join and patch), the covered-span
- * plans, cut walls and east cut. Anything different builds the streets in the browser as before
- * (`downtownBakeStats.fallbacks`), so a stale bake is slower, never wrong. `?bake=0` turns it off.
+ * when baked: the code (downtown-bake-code.ts: every site source), the vignette data, the ground
+ * grid (its sha256), and what is derived from the rest of the data before the streets: the ground's
+ * openings, joins and yields (rings and floors), the covered-span plans, cut walls and east cut.
+ * Anything different builds the streets in the browser as before (`downtownBakeStats.fallbacks`),
+ * so a stale bake is slower, never wrong. `?bake=0` turns it off.
+ *
+ * Derived numbers are printed to 0.1 mm, and the drawn ground itself is not printed: Node and a
+ * browser differ in the last bit of some Math results (trig in the rail alignments), and one such
+ * bit can tip a near tie in the ground's tessellation (on 2026-12-08, 3 vertices moved 4 mm near
+ * Garnett). So a bake made in Node can stand on ground a few millimetres from the browser's own at
+ * a handful of vertices; it is never a different input.
  */
-import type * as THREE from 'three';
+import type { GroundYield } from '../terrain/surface-build';
 import code from './downtown-bake-code';
 import { decodeBundle, encodeBundle } from '../terrain/bundle';
 import { bakeBytes } from '../terrain/ground-bake';
@@ -51,18 +58,32 @@ export function printer() {
   };
 }
 
-/** A geometry's positions, for the print (the drawn ground and its bridge approaches). */
-const positions = (g: THREE.BufferGeometry | undefined) => g?.getAttribute('position')?.array as Float32Array | undefined;
+/** A number to 0.1 mm: below that, Node and the browser may differ (see above). */
+const tenth = (v: number) => Number.isFinite(v) ? Math.round(v * 1e4) : String(v);
+/** Plain data as JSON, its numbers to 0.1 mm. */
+export const quantized = (v: unknown) => JSON.stringify(v, (_k, x) => typeof x === 'number' ? tenth(x) : x) ?? '';
+
+/** The ground's yields as the print reads them: flags, ring, and the floor at each corner and the middle. */
+function yieldsText(yields: readonly GroundYield[]) {
+  return quantized(yields.map(y => {
+    let cx = 0, cz = 0;
+    for (const [x, z] of y.ring) { cx += x / y.ring.length; cz += z / y.ring.length; }
+    const floor = (x: number, z: number) => { try { return y.floor(x, z, 0); } catch { return null; } };
+    return [(y.grade ? 1 : 0) + (y.conformEdges ? 2 : 0) + (y.crisp ? 4 : 0), y.ring, [...y.ring, [cx, cz] as const].map(([x, z]) => floor(x, z))];
+  }));
+}
+
+/** What the downtown ground was made from, as the streets stage sees it. */
+export interface GroundInputs { gridSha256: string; openings: unknown; join: unknown; yields: readonly GroundYield[] }
 
 /**
  * The print of what the downtown transport is built from. `vignette` is vignette.json's text, as
  * fetched; `extra` is the rest of the inputs as plain data (covered-span plans, cut walls, east cut).
  */
-export function transportPrint(quality: string, vignette: string, surface: THREE.BufferGeometry, approaches: THREE.BufferGeometry | undefined, extra: unknown) {
-  const p = printer().text(code).text(quality).text(vignette).floats(positions(surface)!);
-  const a = positions(approaches);
-  if (a) p.floats(a); else p.number(-1);
-  return p.text(JSON.stringify(extra) ?? '').value;
+export function transportPrint(quality: string, vignette: string, ground: GroundInputs, extra: unknown) {
+  return printer().text(code).text(quality).text(vignette).text(ground.gridSha256)
+    .text(quantized({ openings: ground.openings, join: ground.join ?? null })).text(yieldsText(ground.yields))
+    .text(quantized(extra)).value;
 }
 
 export function encodeDowntownBake(bake: DowntownBake) { return encodeBundle(MAGIC, VERSION, bake); }

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { dataRoot } from '../terrain/ground-bake.node';
-import { decodeDowntownBake, downtownBakeOff, downtownBakeStats, encodeDowntownBake } from './downtown-bake';
+import { decodeDowntownBake, downtownBakeOff, downtownBakeStats, encodeDowntownBake, transportPrint } from './downtown-bake';
 import { bakeDowntown, buildDowntown, type BuiltDowntown } from './downtown-bake.node';
 
 const staged = existsSync(new URL('scene/downtown/vignette.json', dataRoot));
@@ -66,4 +66,18 @@ it('is off for ?bake=0 and for unpacked or unreleased perf variants', () => {
   expect(downtownBakeOff('?perf=run&pack=off')).toBe(true);
   expect(downtownBakeOff('?perf=run&release=off')).toBe(true);
   expect(downtownBakeOff('?pack=off')).toBe(false);
+});
+
+// Node and a browser can differ in the last bit of a Math result (on 2026-12-08 the rail openings
+// came out ~1e-12 m apart), so the print reads derived numbers to 0.1 mm and never the drawn ground.
+it('prints the same inputs the same across a last-bit difference, and a millimetre apart differently', () => {
+  const ring = [[0, 0], [10, 0], [10, 10]] as const;
+  const at = (dx: number) => transportPrint('low', '{}', {
+    gridSha256: 'abc',
+    openings: [{ start: [-365.67789140420956 + dx, -19.3, 563.08], end: [-370.05, -18.7, 569.78], halfWidthM: 5.2 }],
+    join: undefined,
+    yields: [{ ring, floor: (x: number) => -2 + x * 1e-3 + dx }],
+  }, { plans: [], walls: [], cut: null });
+  expect(at(4e-13)).toBe(at(0));
+  expect(at(1e-3)).not.toBe(at(0));
 });
