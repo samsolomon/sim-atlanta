@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FIFTH_BRICK, FIFTH_LAWN } from './fifth-street-ends';
 import { ribbons, sectionAt, taperedJoints, type Ribbon, type Section } from './connector-corridor';
 
 /**
@@ -24,7 +25,7 @@ export interface LintBoard {
 }
 
 /** Tread colours by kind, as Builder writes them (vignette/world PAL and ground-audit CITY_COLORS). */
-export const TREAD_COLORS = { road: ['#54565d', '#5d5f66'], walk: ['#d9d3c7', '#e6e2d6'] } as const;
+export const TREAD_COLORS = { road: ['#54565d', '#5d5f66'], walk: ['#d9d3c7', '#e6e2d6', FIFTH_LAWN, FIFTH_BRICK] } as const;
 /** Parapet and fascia concrete (PAL.concrete). */
 export const PARAPET_COLOR = '#c9c4b9';
 /** Other walls that read as parapets: 17th Street's edge barriers (seventeenth-street.ts) and the

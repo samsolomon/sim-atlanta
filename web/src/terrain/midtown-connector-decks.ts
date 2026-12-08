@@ -3,6 +3,7 @@ import crossings from '../city/fixtures/midtown-connector/crossings.json';
 import approaches from '../city/fixtures/midtown-connector/approaches.json';
 import profiles from '../city/fixtures/midtown-connector/decks.json';
 import landbridges from '../city/fixtures/midtown-connector/landbridges.json';
+import { FIFTH_LENGTH, deckAt, FIFTH_PARK, FIFTH_STRIPS, fifthOffset, fifthOutline, fifthPoint, fifthStation, parkEastEnd } from './fifth-street-ends';
 import type { TerrainCity, TransportRun } from './transport-data';
 import type { P2 } from '../vignette/geom';
 
@@ -12,9 +13,26 @@ const landingByEnds = new Map(landings.map(p => [endKey(p.start,p.end),p]));
 const surveyed = new Map(profiles.map(p => [endKey(p.start, p.end), p]));
 
 const landbridgeByRoad = new Map(landbridges.map(p => [endKey(p.start, p.end), p]));
-/** Fifth Street's park deck (Georgia Tech, 2007): about 24 m of roadway (two lanes, a turn lane,
- * bike lanes and a 24 ft sidewalk) between lawn and plaza decks; 51 m wide in all (lidar). */
-const LAND_BRIDGE = { road: { width: 24, lanes: 3, opposing: 1 }, plazaOffset: 18.5, plazaWidth: 13, blendM: 6 };
+/** Fifth Street's park deck (Georgia Tech, 2007) as strips of one tread: the roadway, a brick curb
+ * band and a walk each side, and a lawn deck each side. fifth-street-park.ts walls and plants it. */
+function landBridgeRuns(land: (typeof landbridges)[number], road: Pick<TransportRun, 'cls' | 'name' | 'pts'> & { sub?: string | null }): TransportRun[] {
+  return FIFTH_STRIPS.map(({ from, to, tread }) => {
+    const mid = (from + to) / 2, first = parkEastEnd(to);
+    // Both ends lap onto the land: a tread that only meets the ground leaves a seam that inks as dashes.
+    const stations = [first - .3, ...land.pts.map(([x, z]) => fifthStation(x, z)).filter(s => s > first + .5 && s < FIFTH_LENGTH - .5), FIFTH_LENGTH + .3];
+    const pts = stations.map(s => fifthPoint(s, mid));
+    const street = mid === 0;
+    return { cls: street ? road.cls : 'footway', name: street ? road.name : null, sub: street ? road.sub ?? undefined : undefined,
+      kind: 'bridge', sourceAxis: street ? road.pts : pts, pts, deckNavd88M: stations.map(deckAt), tread,
+      // The weights mark a deck cars ride; `held` keeps it at its measured height to both ends,
+      // never riding up on the ground filled to meet it (fifth-street-ends.ts).
+      deckWeight: stations.map(() => 1), held: true,
+      // Parapets on the whole deck's outer edges only, none between its strips.
+      parapetAt: (x, z) => { const t = fifthOffset(x, z); return t > FIFTH_PARK.north - .5 || t < FIFTH_PARK.south + .5; },
+      // A few centimetres over its neighbours: abutting treads leave pinholes that ink as dots.
+      crossSection: { width: to - from + .06, lanes: street ? 3 : 1, opposing: street ? 1 : 0 } };
+  });
+}
 
 /** A polyline offset sideways (+ is left of travel). */
 function offset(pts: P2[], by: number): P2[] {
@@ -52,20 +70,7 @@ export function midtownConnectorDecks(city: TerrainCity): TerrainCity {
   for (const road of city.roads) {
     if (road.tunnel || road.pts.length < 2) continue;
     const land = landbridgeByRoad.get(endKey(road.pts[0], road.pts.at(-1)!));
-    if (land) {
-      // The deck meets the street at grade: blend the profile into bare earth over its last metres.
-      const pts = land.pts as P2[];
-      let total = 0;
-      const cum = pts.map((p, i) => (total += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
-      const weights = cum.map(s => Math.min(1, s / LAND_BRIDGE.blendM, (total - s) / LAND_BRIDGE.blendM));
-      roads.unshift({ cls: road.cls, name: road.name, sub: road.sub ?? undefined, kind: 'bridge', sourceAxis: road.pts,
-        pts, deckNavd88M: land.heights, deckWeight: weights, crossSection: { ...LAND_BRIDGE.road } });
-      for (const side of [1, -1]) {
-        const plaza = offset(pts, side * LAND_BRIDGE.plazaOffset);
-        roads.unshift({ cls: 'footway', name: null, kind: 'bridge', sourceAxis: plaza, pts: plaza,
-          deckNavd88M: land.heights, deckWeight: weights, crossSection: { width: LAND_BRIDGE.plazaWidth, lanes: 1, opposing: 0 } });
-      }
-    }
+    if (land) roads.unshift(...landBridgeRuns(land, road));
     for (const part of approachesByRoad.get(endKey(road.pts[0], road.pts.at(-1)!)) ?? []) {
       roads.unshift({ cls: road.cls, name: road.name, sub: road.sub ?? undefined, kind: 'bridge',
         sourceAxis: road.pts, pts: part.pts as P2[], deckNavd88M: part.heights, deckWeight: part.weights });
@@ -81,11 +86,8 @@ export function midtownConnectorDecks(city: TerrainCity): TerrainCity {
   return { ...city, terrainTransport: { ...transport, roads } };
 }
 
-/** The land bridges' outlines (their full measured width), to keep trees off the freeway below. */
-const landBridgeOutlines = landbridges.map(land => {
-  const pts = land.pts as P2[], half = LAND_BRIDGE.plazaOffset + LAND_BRIDGE.plazaWidth / 2;
-  return [...offset(pts, half), ...offset(pts, -half).reverse()];
-});
+/** The park deck's outline, to keep the canopy map's crowns off the freeway below. */
+const landBridgeOutlines = [fifthOutline()];
 function inside(x: number, z: number, ring: P2[]) {
   let hit = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

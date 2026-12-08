@@ -111,6 +111,7 @@ import { piedmontDrivingClubId, createPiedmontDrivingClub } from '../city/piedmo
 import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hospital';
 import { buildMidtownLandmark, createMidtownLandmark, midtownLandmarkIds } from '../city/midtown-landmarks';
 import { midtownVents } from '../city/midtown-marta-vents';
+import { fifthStreetPark } from './fifth-street-park';
 import { activeOval } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
 import { piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
@@ -590,6 +591,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       yield 'landmark ' + site.id;
     }
   }
+  // The Fifth Street park deck, before the carve: it grades the ground beside its corner.
+  const fifthPark = fifthStreetPark(city.bounds, grid.manifest.vertical.sceneZeroNavd88M, groundAt);
+  if (fifthPark) landmarks.push(fifthPark);
   // Hard surfaces the drawn terrain yields to (stair runs cut into a slope).
   // Carve before anything else samples the ground inside their footprints.
   const winn = winnPark(city, groundAt, options.quality);
