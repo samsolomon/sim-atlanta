@@ -448,6 +448,20 @@ describe('StreamCity keeping east rows (High)', () => {
     }
   });
 
+  it('drops only the heavy row when that also makes room under the cap', () => {
+    const { h, mounted, unmounts, look } = high(['east-a', 'east-b']);
+    h.eastCap = 2;
+    weigh(mounted.get('east-b')!.group, heavyRowMB + 1);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-c', 2000);
+    expect(s.mayBuildEast('east-c', at('east-c'), 2010)).toBe(false);
+    s.tick(2300);
+    expect(unmounts).toEqual(['east-b']);
+    expect(s.mayBuildEast('east-c', at('east-c'), 2310)).toBe(true);
+  });
+
   it('drops no heavy row for looking at a row already built', () => {
     const { h, mounted, unmounts, look } = high(['east-a', 'east-b']);
     weigh(mounted.get('east-b')!.group, heavyRowMB + 1);

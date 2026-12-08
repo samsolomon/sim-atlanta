@@ -205,7 +205,9 @@ export class StreamCity {
     const others = this.mountedRows().filter(id => id !== incoming);
     const old = others.filter(goes).sort((a, b) => this.recency(a, b));
     const past = Math.max(0, others.length + 1 - this.cap()), building = !mounted.has(incoming);
-    const rows = old.filter((id, i) => i < past || (building && this.heavy(id)));
+    const heavy = building ? old.filter(id => this.heavy(id)) : [];
+    // A heavy row that goes counts toward the cap, so a light one is not lost with it.
+    const rows = [...heavy, ...old.filter(id => !heavy.includes(id)).slice(0, Math.max(0, past - heavy.length))];
     return [...(this.host.eastEvicts ?? []).filter(id => !east.includes(id) && id !== incoming && id !== parent && mounted.has(id) && goes(id)
       && !this.host.standsOn?.(id) && (id === 'r16' || !this.host.wanted(id))), ...rows];
   }
