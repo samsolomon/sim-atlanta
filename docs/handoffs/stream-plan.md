@@ -36,16 +36,23 @@ stop rows and the gap row. At the coordinator's request the plan was revised, do
 - §3.3 puts the cuts the spike drew beside the planned ones, and adopts its nine rules. The
   memory gates passed for the cuts drawn; from 3 km out those were coarser than the plan's.
 - §6 has the spike's outcome, a table of what Sam would be waiving if building started now,
-  the open question of how level 0 tiles reach a phone, a new increment 0b (12–18 h on the
+  the open question of how level 0 tiles reach a phone, a new increment 0b (20–30 h on the
   throwaway branch) and a new order: 0b with 1b beside it, then 1, 2, 3, 4. The rows 0b can't
   read are written into the gates of increments 1 and 2, each with a stop.
 - §8 says which of Sam's decisions are ready.
 
-One finding of mine from reading the spike's code, which the coordinator's summary did not
-have: its Worker downloaded baked packs and only unpacked, merged and painted them
-(`web/src/city/tile-spike/worker.ts`). So both the size row and the timing row failed for the
-baked route. Building ordinary tiles from source in a Worker, which is what the plan chose
-(§4), has never been timed on the A16.
+One thing from reading the spike's code that the coordinator's summary did not have: its
+Worker downloaded baked packs and only unpacked, merged and painted them
+(`web/src/city/tile-spike/worker.ts`). Baked packs are this plan's own route for everything
+that exists today (hand-built areas in §4, the east rows in increment 3), so the size row and
+the timing rows bear on increments 3 and 4 directly, and the download is a cost of the plan as
+written: 31 MB at the phone tier's start in the spike, against 5.6 MB for all of today's
+boards. Building from source in a Worker, which the plan keeps for ordinary ground outside
+today's board, has never been timed on the A16. 0b benches both.
+
+Also changed by the spike's per-tile draw cost (about 20 for a level 0 tile): the desktop's
+3 km view no longer fits its draw ceiling as first tabled, and is held to about 12 level 0
+tiles with the rest at level 1 (§3.3).
 
 This revision is not reviewed by Codex (the two rounds are used).
 
@@ -53,8 +60,8 @@ This revision is not reviewed by Codex (the two rounds are used).
 
 1. Sam's answer to §8 item 1: run 0b and start 1b (recommended), build now and waive the rows
    in §6's table, or stop.
-2. If 0b: whoever ran the spike owns it; it needs the perf lock, the coordinator's A16 and a
-   Safari device.
+2. If 0b: whoever ran the spike owns it; it needs the perf lock, the coordinator's A16 and,
+   for Safari, the coordinator's iPhone 15 Pro or a Mac.
 3. If 1b: it is product code on today's start-up path (`data:bake`, terrain and streets) and
    needs an owner and an A16 gate run.
 
