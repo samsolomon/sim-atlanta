@@ -210,6 +210,10 @@ def bake_patch(tile, name, north_tile=None):
                    ground=ground, trees=[], rail=[], source=dict(
                        attribution="© OpenStreetMap contributors", sha256=hashlib.sha256(raw).hexdigest(),
                        url="https://api.openstreetmap.org/api/0.6/map.json?bbox="+bbox(name)))
+    if name in ASSEMBLED:
+        # No one request returns this archive, so name how it was made instead of a URL.
+        del context["source"]["url"]
+        context["source"]["assembled"] = ASSEMBLED[name]
     if heights:
         context["source"]["heights"] = heights_note(heights)
     if name == "south-band" or name in SOUTH_ROWS:

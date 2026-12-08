@@ -164,8 +164,12 @@ const PAINT = ['#c8553d', '#e0a33a', '#3f8f8a', '#5a6fb0', '#d9d2c0'];
 /** Unit normal pointing to the right of travel. */
 const side = (p: { nx: number; nz: number }, d: number, x: number, z: number): P2 => [x + p.nx * d, z + p.nz * d];
 
-function deckParts(deck: ReturnType<typeof trailDeck>, bridge: TrailBridge, ground: Ground, mesh: Builder) {
+function deckParts(deck: ReturnType<typeof trailDeck>, bridge: TrailBridge, ground: Ground, mesh: Builder, row: TerrainCity['bounds']) {
   const { line, span } = deck;
+  // North Avenue's bridges stand in S7 and run on past its north edge at z -1930, where the deck is cut
+  // off and there is no ground. Their abutment walls stop at the row's edge with it.
+  const on = ([x, z]: P2): P2 => [Math.min(row.maxX, Math.max(row.minX, x)), Math.min(row.maxZ, Math.max(row.minZ, z))];
+  const off = (p: P2) => p[0] < row.minX || p[0] > row.maxX || p[1] < row.minZ || p[1] > row.maxZ;
   const yAt = (s: number) => bridge.y[0] + (bridge.y[1] - bridge.y[0]) * s / line.length;
   const at = (s: number, d: number): P2 => { const p = line.at(s); return side(p, d, p.x, p.z); };
   const quad = (a: P2, ay0: number, ay1: number, b: P2, by0: number, by1: number, color: string) => {
@@ -198,12 +202,14 @@ function deckParts(deck: ReturnType<typeof trailDeck>, bridge: TrailBridge, grou
   for (const [s0, s1, street] of [[0, span[0], span[0]], [span[1], line.length, span[1]]]) {
     const run = stations(s0, s1, 3);
     for (const s of [1, -1]) for (let i = 0; i + 1 < run.length; i++) {
-      const a = run[i], b = run[i + 1], pa = at(a, s * (half + .1)), pb = at(b, s * (half + .1));
+      const a = run[i], b = run[i + 1], ra = at(a, s * (half + .1)), rb = at(b, s * (half + .1));
+      if (off(ra) && off(rb)) continue;
+      const pa = on(ra), pb = on(rb);
       const ga = ground(pa[0], pa[1]), gb = ground(pb[0], pb[1]);
       if (ga === null || gb === null || (ga >= yAt(a) && gb >= yAt(b))) continue;
       quad(pa, Math.min(ga, yAt(a)) - .4, yAt(a), pb, Math.min(gb, yAt(b)) - .4, yAt(b), WALL);
     }
-    const left = at(street, -half - .25), right = at(street, half + .25);
+    const left = on(at(street, -half - .25)), right = on(at(street, half + .25));
     const gl = ground(left[0], left[1]), gr = ground(right[0], right[1]);
     if (gl === null || gr === null) continue;
     const floor = Math.min(gl, gr) - .4, top = yAt(street) - .05;
@@ -269,7 +275,7 @@ export function drawEastTrail(city: TerrainCity, ground: Ground, mesh: Builder) 
   if (!eastTrailCity(city)) return;
   for (const road of city.roads as Road[]) {
     const bridge = road.bridge && eastTrail(city, road) ? bridgeOf(road) : undefined;
-    if (bridge) deckParts(trailDeck(city, road, bridge), bridge, ground, mesh);
+    if (bridge) deckParts(trailDeck(city, road, bridge), bridge, ground, mesh, city.bounds);
   }
   for (const { at: [x, z], toward: [tx, tz] } of eastTrailLamps(city)) {
     const g = ground(x, z);

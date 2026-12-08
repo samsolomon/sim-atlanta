@@ -290,6 +290,7 @@ only one east row is mounted at a time. The rows now meet just north of North Av
   `healEastSeam` paints only the shared stretch (it also stretched S10's strip over King before).
   `bridgeOf` allows 0.25 m: the seam cuts 0.18 m off North Avenue's west trail bridge.
 - Seen from S6 (Ponce City Market), North Avenue and its trail bridges are now white.
+- S7 waits for Midtown south as well as the north band, so a building across x 1800 matches both.
 - Deploy: `pnpm data:square-board`, `pnpm data:bake`, rebuild `web/dist`. Behind `?east=1`.
 - Gates (a6f7bfb87): Low east walk 351/355 peak, High 440/460, High night board 485/495 draws.
   A walk on to S7 (temporary route) peaks at 352 heap and 184 geometry on Low (355 and 190).

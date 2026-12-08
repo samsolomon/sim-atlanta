@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { bridgeOf } from '../terrain/eastside-trail';
 import { GroundGrid } from '../terrain/grid';
 import type { TerrainCity } from '../terrain/transport-data';
 import { bounds, joins, neighbors, verifySeam } from './sections';
@@ -90,8 +91,8 @@ describe('the S6/S7 seam at z -1930', () => {
   });
 
   it("leaves North Avenue's west trail bridge to S7 alone", () => {
-    const starts = (city: TerrainCity) => city.roads.filter(r => r.bridge && Math.hypot(r.pts[0][0] - 2552.67, r.pts[0][1] + 1930.18) < .25).length;
-    expect([starts(context), starts(s7)]).toEqual([0, 1]);
+    const found = (city: TerrainCity) => city.roads.filter(r => r.bridge && bridgeOf(r)?.id === 'north-avenue-west').length;
+    expect([found(context), found(s7)]).toEqual([0, 1]);
   });
 
   it('continues Midtown south along the stretch S7 now shares with it: ground, roads and walks', () => {
