@@ -22,7 +22,7 @@ estimated.
 
 Photos checked in an Orca tab on 2026-12-07 (not committed). Day and golden hour (Smallwood project
 page): vine-wrapped trellis columns, red brick bands beside the street, concrete walk, a long seat
-wall, black post-top lamps. Dusk (the same firm's photo, found through image search): warm uplights
+wall, black post-top lamps. Dusk (the same firm's photo, seen only as a small image-search thumbnail): warm uplights
 washing the trees along the planting walls, a lit seat wall, dim lawns. Gap: City lights the lamp and
 uplight fixtures only; tree canopies and the seat wall are not washed. No full-night photo was found.
 
@@ -60,14 +60,17 @@ along Williams Street north of the junction, and the freeway's outer lanes humpe
 
 | | main | branch |
 |---|---|---|
-| draws, night full board | 481 | 482 |
+| draws, night full board (limit 482) | 481 | 482 |
+| draws, night full board, `?east=1` (limit 491) | 484 | 485 |
 | draws, day full board High / Low | 430 / 337 | 431 / 338 |
 | draws, park camera High / Low | 110 / 81 | 111 / 82 |
 | triangles, full board | 6.591 M | 6.605 M |
 | geometry / heap after GC | 207.8 / 344 MB | 208.5 / 346 MB |
 | programs | 94 | 94 |
 
-High ground audit: identical per area. `lint:roads` passes both tiers; several counts fell and the
-budgets were left as they are. The Low ground audit does not finish on main either (#817).
+The extra draw: of the park's two meshes one merges into a landmark batch and the other (the lamps, I
+believe) finds no partner. High ground audit: identical per area, but it does not sample these seams.
+Low ground audit: the branch stopped at "2/13 areas loaded", main timed out after 15 minutes (#817).
+`lint:roads` passes both tiers; several counts fell and the budgets were left as they are.
 
 Screenshots: [`docs/log/ui/fifth-street-deck/`](../log/ui/fifth-street-deck/).
