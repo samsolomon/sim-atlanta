@@ -44,4 +44,17 @@ it('raises the entrance tower above the four-storey roof and lights a subset of 
   expect(Math.max(...body.pos.filter((_, i) => i % 3 === 1))).toBeCloseTo(19);
   expect(windows.pos.length).toBeGreaterThan(0);
   expect(windows.pos.length).toBeLessThan(body.pos.length);
+  for (const edge of [1, 3]) {
+    const a = ring[edge], b = ring[edge + 1];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length;
+    const heights: number[] = [];
+    for (let i = 0; i < windows.pos.length; i += 3) {
+      const x = windows.pos[i] - a[0], z = windows.pos[i + 2] - a[1];
+      const along = ux * x + uz * z, outward = ux * z - uz * x;
+      if (along > 0 && along < length && Math.abs(outward - .12) < .01) heights.push(windows.pos[i + 1]);
+    }
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThan(12.8);
+  }
 });

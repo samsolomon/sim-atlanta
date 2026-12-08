@@ -54,9 +54,9 @@ function stairTower(w: Wall, body: Builder, lamps: Builder, base: number, top: n
   for (let i = 0; i < 5; i++) w.panel(body, u + .85 + i * 1.62, .68, crown - .95, crown - .55, 1.07, '#ae997c');
 }
 
-function ribbon(w: Wall, body: Builder, lamps: Builder, span: number, top: number) {
+function ribbon(w: Wall, body: Builder, lamps: Builder, span: number, top: number, firstFloor: number) {
   const bays = Math.max(1, Math.floor(span / 4.6)), pitch = span / bays;
-  for (let floor = 0; floor < 4; floor++) {
+  for (let floor = firstFloor; floor < 4; floor++) {
     const y = top - factoryHeight + floor * 4.05 + .95;
     w.panel(body, .2, span - .4, y - .2, y + .02, .15, sill);
     for (let i = 0; i < bays; i++) {
@@ -80,7 +80,10 @@ const factory: BuildingFinish = {
       w.panel(body, 0, w.length, base - .8, top, 0, buff);
       if (w.length < 10) return;
       const front = i === ring.length - 1;
-      ribbon(w, body, lamps, front ? w.length - 10 : w.length, top);
+      // The east garage and south warehouse stand four metres uphill. Their roofs cover
+      // three storeys of these party walls. Only the uppermost ribbon opens above them.
+      const firstFloor = i === 1 || i === 3 ? 3 : 0;
+      ribbon(w, body, lamps, front ? w.length - 10 : w.length, top, firstFloor);
       if (front) stairTower(w, body, lamps, base, top);
     });
   },
