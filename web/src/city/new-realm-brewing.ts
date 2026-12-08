@@ -37,7 +37,7 @@ const glyphs: Record<string, string[]> = {
 // u runs across the trail frontage, v back into Common Ground. Wall and
 // luminous faces both append to the row's existing building shader.
 export const breweryFinish: BuildingFinish = {
-  wall: cream, roof: timber, parapet: 0,
+  wall: cream, roof: slab, parapet: 0,
   dressRoof() { }, // the pavilion below supplies its own metal roof
   drawRing(body, ring, _hole, base, roof, lamps) {
     const front = ring.reduce((a, b) => a[0] < b[0] ? a : b);
@@ -83,7 +83,13 @@ export const breweryFinish: BuildingFinish = {
       x += (rows[0].length + 1) * .29;
     }
     // Roof terrace, long service counter, open bar and its pale standing-seam canopy.
-    box(.1, 5.8, len - .2, 20.9, roof + .01, roof + .18, timber);
+    // Pale membrane meets the surrounding factory at 8 m. Only the occupied
+    // terrace takes decking, including the exposed strip beneath its tables.
+    box(.18, 1.15, len - .36, 25.55, roof + .015, roof + .18, timber);
+    for (let v = 1.52; v < 5.7; v += .42) {
+      body.quad(p(.19, roof + .185, v), p(len - .19, roof + .185, v),
+        p(len - .19, roof + .185, v + .035), p(.19, roof + .185, v + .035), "#675747");
+    }
     box(.7, 19.7, 13.5, 6.6, roof + .18, roof + 3.55, '#705449');
     box(1.1, 17.7, 12.4, 1, roof + .18, roof + 1.24, iron);
     for (const u of [.65, 7.25, 13.85]) box(u, 6, .19, .23, roof + .18, roof + 3.65, iron);
