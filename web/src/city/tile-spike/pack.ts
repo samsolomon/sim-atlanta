@@ -110,7 +110,7 @@ const hash = (s: string) => { let x = 2166136261; for (let i = 0; i < s.length; 
  * A material's signature: two materials with the same one draw the same (same program, same
  * parameters). The tile runtime looks packs' materials up by it.
  */
-export function sig(m: THREE.Material, o: { noMap?: boolean } = {}): string {
+export function sig(m: THREE.Material, o: { noMap?: boolean; prog?: string } = {}): string {
   const a = m as THREE.Material & Record<string, unknown> & { color?: THREE.Color; emissive?: THREE.Color; map?: THREE.Texture | null };
   const tex = (t: THREE.Texture | null | undefined) => {
     if (!t) return '';
@@ -118,10 +118,24 @@ export function sig(m: THREE.Material, o: { noMap?: boolean } = {}): string {
     return `${t.name}:${im?.width ?? 0}x${im?.height ?? 0}`;
   };
   return [
-    m.type, m.customProgramCacheKey?.() ?? '', m.onBeforeCompile ? hash(m.onBeforeCompile.toString()) : '',
+    m.type, o.prog ? 'gl:' + o.prog : m.customProgramCacheKey?.() ?? '', o.prog ? '' : m.onBeforeCompile ? hash(m.onBeforeCompile.toString()) : '',
     m.vertexColors ? 'vc' : '', m.side, m.transparent ? 't' : '', m.alphaTest, a.flatShading ? 'f' : '',
     a.color?.getHexString?.() ?? '', a.emissive?.getHexString?.() ?? '', o.noMap ? 'tilemap' : tex(a.map), tex(a.alphaMap as THREE.Texture), tex(a.emissiveMap as THREE.Texture),
     JSON.stringify(a.defines ?? {}), m.name, m.opacity, m.depthWrite ? 1 : 0, m.polygonOffset ? `po${m.polygonOffsetFactor},${m.polygonOffsetUnits}` : '',
     m.colorWrite ? 1 : 0, m.blending, m.clippingPlanes?.length ?? 0,
   ].join('|');
+}
+
+/**
+ * The signature keyed by the material's compiled GLSL (its #define lines dropped, which vary with
+ * the mesh: instancing, lights) instead of its JavaScript source, which minifying changes: the
+ * same in dev and production builds. Null until the material has been drawn once.
+ */
+export function glSig(m: THREE.Material, renderer: THREE.WebGLRenderer, o: { noMap?: boolean } = {}): string | null {
+  const p = (renderer.properties.get(m) as { currentProgram?: { program?: WebGLProgram } }).currentProgram;
+  if (!p?.program) return null;
+  const gl = renderer.getContext();
+  const shaders = gl.getAttachedShaders(p.program) ?? [];
+  const src = shaders.map(sh => (gl.getShaderSource(sh) ?? '').split('\n').filter(l => !l.startsWith('#define')).join('\n')).join('\n');
+  return sig(m, { ...o, prog: hash(src) });
 }

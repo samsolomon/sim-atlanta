@@ -22,4 +22,10 @@ case "${1:-all}" in
   far5) L='["41,36","42,36"]'; A='{"eval":"JSON.stringify(__perf.report(false).areas)"}'; st=''
     for lv in 2 3 4 5; do for tier in low high; do base=512; [ $tier = high ] && base=1024; px=$(( base >> lv )); st="$st{\"export\":{\"form\":\"l$lv\",\"level\":$lv,\"mapPx\":$px,\"lmPx\":$(( px / 4 )),\"tier\":\"$tier\",\"leaves\":$L}},"; done; done
     run "Far S5" "{\"url\":\"$B/?view=city&dev&east=1&perf=inv&farm=0&spikefar=colour&$N&cam=2600,-2900,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[{\"view\":[0,1,2500,2600,-2900],\"wait\":60},$A,${st%,}]}" ;;
+  sigmap) E="{\"eval\":\"__tileSpike.sigmap('NAME').then(r => JSON.stringify(r))\"}"
+    run "Sigmap High east" "{\"url\":\"$B/?view=city&dev&east=1&$N&cam=2600,-2900,0,50,900\",\"low\":false,\"wait\":150,\"steps\":[${E/NAME/high-east}]}"
+    run "Sigmap Low east" "{\"url\":\"$B/?view=city&dev&east=1&houses=near&$N&cam=2600,-2900,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[${E/NAME/low-east}]}"
+    run "Sigmap High board" "{\"url\":\"$B/?view=city&dev&stream=0&$N\",\"low\":false,\"wait\":110,\"steps\":[${E/NAME/high-board},{\"view\":[0,1,3200,400,-2300],\"wait\":40},${E/NAME/high-board-top}]}"
+    run "Sigmap Low board" "{\"url\":\"$B/?view=city&dev&stream=0&houses=near&$N\",\"low\":true,\"wait\":150,\"steps\":[${E/NAME/low-board},{\"view\":[0,1,3200,400,-2300],\"wait\":40},${E/NAME/low-board-top}]}"
+    run "Sigmap far" "{\"url\":\"$B/?view=city&dev&east=1&perf=inv&farm=0&spikefar=colour&$N&cam=2600,-2900,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[{\"view\":[0,1,13000,400,-2300],\"wait\":45},${E/NAME/low-far}]}" ;;
 esac

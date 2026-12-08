@@ -21,6 +21,11 @@ const cfg = JSON.parse(readFileSync(new URL('./spike.json', import.meta.url), 'u
   board: string[];
 };
 
+const SIGMAP = new Map<string, string>();
+const SIGDIR = join(ROOT, 'sigmap');
+if (existsSync(SIGDIR)) for (const f of readdirSync(SIGDIR)) for (const [k, v] of Object.entries(JSON.parse(readFileSync(join(SIGDIR, f), 'utf8')) as Record<string, string>)) SIGMAP.set(k, v);
+let sigHits = 0;
+const sigMiss = new Set<string>();
 const keys: string[] = [];
 const keyId = new Map<string, number>();
 const kid = (k: string) => { let n = keyId.get(k); if (n === undefined) { n = keys.length; keys.push(k); keyId.set(k, n); } return n; };
@@ -150,6 +155,8 @@ for (const tier of ['low', 'high']) {
       const src = `r:${leaf}`;
       const buf = readFileSync(join(dir, f));
       let pack = decode(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+      // Dev signatures → compiled-GLSL signatures, the same in production builds.
+      for (const d of pack.draws) { const g = SIGMAP.get(d.spec.mat); if (g) { d.spec.mat = g; sigHits++; } else sigMiss.add(d.spec.mat); }
       if (COARSE[level]) pack = coarsen(pack, level);
       // Levels above 0 carry no street pack.
       if (level > 0) pack = { ...pack, draws: pack.draws.filter(d => !d.spec.street) };
@@ -190,3 +197,4 @@ writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 1, leaves, sources, k
 writeFileSync(join(ROOT, 'bake-report.tsv'), report.join('\n') + '\n');
 console.log(report.join('\n'));
 console.log('leaves', counts);
+console.log('sigmap', SIGMAP.size, 'entries; draws rewritten', sigHits, '; signatures with no entry', sigMiss.size, [...sigMiss].slice(0, 4).map(k => k.slice(0, 90)));

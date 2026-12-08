@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { exportLeaves } from './export';
-import { sig } from './pack';
+import { glSig, sig } from './pack';
 
 export interface SpikeDevCtx {
   scene: THREE.Scene; camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; controls: unknown;
@@ -47,6 +47,25 @@ export function attachSpikeDev(ctx: SpikeDevCtx) {
       });
       const list = [...groups.entries()].sort((a, b) => b[1].MB - a[1].MB).map(([k, g]) => ({ k: k.slice(0, 140), meshes: g.meshes, MB: +g.MB.toFixed(2), inst: g.inst, obc: g.obc, cats: [...g.cats].join(','), attrs: [...g.attrs].join(','), names: [...g.names].join(';') }));
       return { programs: ctx.renderer.info.programs?.length, lines, cats: Object.fromEntries(Object.entries(cats).map(([k, c]) => [k, { ...c, MB: +c.MB.toFixed(1) }])), groups: list.length, obcMB: +list.filter(g => g.obc).reduce((s, g) => s + g.MB, 0).toFixed(1), top: list.slice(0, 80), sceneChildren: ctx.scene.children.map(c => `${c.type}:${c.name}:${catOf(roots, c)}`) };
+    },
+    /** Dev signature → GLSL signature for every drawn material in City's content (bake rewrites packs with it). */
+    async sigmap(name: string) {
+      const { out } = contentRoots(ctx);
+      const map: Record<string, string> = {};
+      let none = 0;
+      for (const root of out) root.traverse(o => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          if (!mat) continue;
+          for (const noMap of [false, true]) {
+            const g = glSig(mat, ctx.renderer, { noMap });
+            if (g) map[sig(mat, { noMap })] = g; else none++;
+          }
+        }
+      });
+      const res = await fetch('/__spike/write?path=' + encodeURIComponent(`sigmap/${name}.json`), { method: 'POST', body: JSON.stringify(map) });
+      return { entries: Object.keys(map).length, notCompiled: none, ok: res.ok };
     },
     /** Export leaves ("i,j" lattice indices) under `form` for this tier. */
     async export(o: { leaves: string[]; form: string; level: number; mapPx: number }) {

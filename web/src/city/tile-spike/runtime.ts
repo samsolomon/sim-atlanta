@@ -11,7 +11,7 @@
  * - Upload a few MB per frame, release the arrays after upload, dissolve new tiles in.
  */
 import * as THREE from 'three';
-import { LEAF, ROOT_LEAVES, ROOT_X, ROOT_Z, SQUARE_LEAVES, SQUARE_OFFSET, sig } from './pack';
+import { glSig, LEAF, ROOT_LEAVES, ROOT_X, ROOT_Z, SQUARE_LEAVES, SQUARE_OFFSET, sig } from './pack';
 import type { MergedDraw } from './merge';
 import { catOf, KEEP } from './content';
 import { SpikeAgents } from './agents';
@@ -105,6 +105,7 @@ export class TileSpike {
   private kit = new Map<string, THREE.Material>();
   private kitMissing = new Map<string, number>();
   private kitLoose = new Map<string, THREE.Material>();
+  private kitLooseHits = 0;
   private fallback?: THREE.Material;
   private worker?: Worker;
   private nextId = 1;
@@ -126,7 +127,7 @@ export class TileSpike {
     startMs: 0, firstColourMs: 0, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
     coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
-    contextLost: 0, contextRestored: 0, maxQueue: 0,
+    contextLost: 0, contextRestored: 0, maxQueue: 0, forceUploadMs: [] as number[],
   };
   private wantSince = new Map<string, number>();
   agents?: SpikeAgents;
@@ -160,7 +161,13 @@ export class TileSpike {
         if (!this.kit.has(k)) this.kit.set(k, mat);
         const k2 = sig(mat, { noMap: true });
         if (!this.kit.has(k2)) this.kit.set(k2, mat);
-        for (const kk of [k, k2]) { const l = loose(kk); if (!this.kitLoose.has(l)) this.kitLoose.set(l, mat); }
+        // By compiled GLSL (the bake rewrites packs to these), and loosely by that without colours.
+        for (const noMap of [false, true]) {
+          const g = glSig(mat, this.host.renderer, { noMap });
+          if (!g) continue;
+          if (!this.kit.has(g)) this.kit.set(g, mat);
+          const l = loose(g); if (!this.kitLoose.has(l)) this.kitLoose.set(l, mat);
+        }
         if (!this.fallback && mat.type === 'MeshLambertMaterial' && mat.vertexColors && !(mat as THREE.MeshLambertMaterial).map) this.fallback = mat;
       }
     });
@@ -325,7 +332,8 @@ export class TileSpike {
   private material(d: MergedDraw, t: Tile, map?: THREE.Texture, lm?: THREE.Texture): THREE.Material {
     // Exact signature first; then the same program and state with time-of-day colour and opacity
     // ignored (the export ran at 22:00, the kit can be harvested by day: glow washes fade).
-    let base = this.kit.get(d.spec.mat) ?? this.kitLoose.get(loose(d.spec.mat));
+    let base = this.kit.get(d.spec.mat);
+    if (!base) { base = this.kitLoose.get(loose(d.spec.mat)); if (base) this.kitLooseHits++; }
     if (!base) { this.kitMissing.set(d.spec.mat, (this.kitMissing.get(d.spec.mat) ?? 0) + 1); base = this.fallback!; }
     const ground = d.spec.role === 'ground' && map;
     const lit = d.spec.lit && lm;
@@ -380,6 +388,7 @@ export class TileSpike {
       (t as Tile & { lm?: THREE.Texture }).lm = tex(r.lm);
     }
     let made = 0;
+    const madeNow: THREE.Mesh[] = [];
     const draws = r.draws ?? [];
     while (p.next < draws.length && (made === 0 || made < budget)) {
       const d = draws[p.next++];
@@ -427,11 +436,15 @@ export class TileSpike {
       if (!d.inst) for (let k = 0; k < q.length; k += 2) if (q[k + 1]) g.addGroup(q[k], q[k + 1], 0);
       t.group.add(mesh);
       t.meshes.push({ mesh, d, full });
+      madeNow.push(mesh);
       t.gpu += bytes;
       made += bytes;
       // The reply's arrays now belong to the geometry; drop our handle.
       d.attrs = {} as MergedDraw['attrs']; d.index = undefined; d.inst = undefined;
     }
+    // Upload this frame's meshes now (within the per-frame byte budget), so arrays go even for
+    // tiles that never draw.
+    if (!KEEP_ARRAYS && madeNow.length) this.forceUpload(t, madeNow);
     const ms = performance.now() - t0;
     this.s.uploadMs.push(Math.round(ms * 10) / 10);
     this.s.uploadMsMax = Math.max(this.s.uploadMsMax, ms);
@@ -460,6 +473,27 @@ export class TileSpike {
     t.gpu = 0; t.texBytes = 0;
     t.state = 'none'; t.faded = false;
     this.s.evictions++;
+  }
+
+  /** Upload a tile's buffers now, drawn once into a 1 × 1 target with colour writes off, so its
+   * arrays go even if it never draws (an ancestor whose children arrive first, a cached tile). */
+  private uploadScene = new THREE.Scene();
+  private uploadTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  private uploadMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  private forceUpload(t: Tile, meshes: THREE.Mesh[]) {
+    const t0 = performance.now();
+    const r = this.host.renderer, prev = r.getRenderTarget();
+    const holder = this.uploadScene;
+    holder.overrideMaterial = this.uploadMat;
+    const back: [THREE.Mesh, boolean, boolean][] = [];
+    for (const m of meshes) { back.push([m, m.frustumCulled, m.visible]); m.frustumCulled = false; m.visible = true; holder.add(m); }
+    const sm = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(this.uploadTarget);
+    r.render(holder, this.host.camera);
+    r.setRenderTarget(prev);
+    r.shadowMap.autoUpdate = sm;
+    for (const [m, fc, v] of back) { m.frustumCulled = fc; m.visible = v; t.group!.add(m); }
+    this.s.forceUploadMs.push(Math.round((performance.now() - t0) * 10) / 10);
   }
 
   private reloadAll() {
@@ -650,13 +684,14 @@ export class TileSpike {
     let tiles = 0; for (const t of this.tiles.values()) if (t.state === 'ready') tiles++;
     return {
       mode: this.mode, tier: this.tier, K: this.K, budgetMB: Math.round(this.budget.bytes / 1048576), stripped: this.stripped, stripMs: this.s.stripMs,
-      kit: this.s.kitSize, kitMissing: [...this.kitMissing.values()].reduce((a, b) => a + b, 0), kitMissingSigs: [...this.kitMissing.keys()].slice(0, 5).map(k => k.slice(0, 80)),
+      kit: this.s.kitSize, kitLooseHits: this.kitLooseHits, kitMissing: [...this.kitMissing.values()].reduce((a, b) => a + b, 0), kitMissingSigs: [...this.kitMissing.keys()].slice(0, 5).map(k => k.slice(0, 80)),
       selected: this.s.selected, drawnByLevel: this.s.drawnByLevel, loadedTiles: tiles, gpuMB: this.s.gpuMB, texMB: this.s.texMB,
       selectedCost: used && { MB: Math.round(used.bytes / 1048576), tris: used.tris, draws: used.draws, texMB: Math.round(used.tex / 1048576) },
       firstColourMs: this.s.firstColourMs, loads: this.s.loads, failed: this.s.failed, evictions: this.s.evictions, budgetHitFrames: this.s.budgetHits,
       wireMB: Math.round(this.s.wireBytes / 104857.6) / 10, peakReservedMB: Math.round(this.s.peakReserved / 104857.6) / 10,
       fetchMsP50: pct(this.s.fetchMs, .5), fetchMsP95: pct(this.s.fetchMs, .95), buildMsP50: pct(this.s.buildMs, .5), buildMsP95: pct(this.s.buildMs, .95), buildMsMax: pct(this.s.buildMs, 1),
       coarseToFineMsP50: pct(this.s.coarseToFineMs, .5), coarseToFineMsP95: pct(this.s.coarseToFineMs, .95), coarseToFineMsMax: pct(this.s.coarseToFineMs, 1), coarseToFineN: this.s.coarseToFineMs.length,
+      forceUploadMsP95: pct(this.s.forceUploadMs, .95), forceUploadMsMax: pct(this.s.forceUploadMs, 1),
       uploadMsMax: Math.round(this.s.uploadMsMax * 10) / 10, uploadMsP95: pct(this.s.uploadMs, .95),
       maxQueue: this.s.maxQueue, contextLost: this.s.contextLost, contextRestored: this.s.contextRestored,
       agents: this.agents?.stats() ?? null,
