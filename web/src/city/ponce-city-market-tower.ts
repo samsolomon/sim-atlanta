@@ -125,8 +125,9 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
     // The shaft's small windows.
     const a = at(0, 0, 0), b = at(SIDE, 0, 0), p: P2 = [a[0], a[2]], q: P2 = [b[0], b[2]];
     litFacade(shell, seed, 100 + i, p, q, y(43), y(M.belt - 0.4), 2, 5.6, 0.24, 0.55, panes, 0.7);
-    // The tent of strings from the eave up to the flagpole.
-    for (const t of [-1.4, 5.2, 11.8]) strand(tent, at(t, y(M.eave), 1.6), [cu, y(M.pole - 6), cv], normal, 0.34, '#cdbd9c');
+    // The tent of strings from the eave up to the flagpole: the corner and the middle of each face.
+    // By day every one inks as a dark wire, so there are no more than read as a tent at night.
+    for (const t of [-1.4, SIDE / 2]) strand(tent, at(t, y(M.eave), 1.6), [cu, y(M.pole - 6), cv], normal, 0.34, '#cdbd9c');
   });
 
   // The flagpole and an illustrative flag, flying east.
