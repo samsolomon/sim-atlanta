@@ -210,7 +210,7 @@ import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
-import { cameraWatch, nextTask, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { breathe, cameraWatch, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -491,19 +491,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const stages: Record<string, number> = {};
   const build = async (name: string, fn: () => void | Promise<void>) => {
     options.progress?.(`Building ${name}…`);
-    // Let the loading plate paint and a Map click cancel between construction stages.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Let the loading plate paint (a frame when one is due: core/slice.ts breathe) and a Map click
+    // cancel between construction stages.
+    await breathe();
     options.signal?.throwIfAborted();
     const start = performance.now();
     await fn();
     stages[name] = Math.round(performance.now() - start);
     perf.phase(`stage:${name}`);
   };
-  /** Inside a stage: hand the main thread back (a long stage is several tasks, none over ~0.5 s on
-   * the A16), then go on. The part done so far gets a phase, `stage:<stage>/<part>`. */
+  /** Inside a stage: hand the main thread back, with a painted frame when one is due (core/slice.ts
+   * breathe: on the A16 two such tasks ran back to back as one 1.15 s gap), then go on. The part
+   * done so far gets a phase, `stage:<stage>/<part>`. */
   const pause = async (part: string) => {
     perf.phase(`stage:${part}`);
-    await nextTask();
+    await breathe();
     options.signal?.throwIfAborted();
   };
   /** A generator build run in tasks of about 40 ms (core/slice.ts runInTasks). */
@@ -1396,18 +1398,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return null;
     }, trafficOptions.roadHeight) : undefined;
   const trafficView = new THREE.Frustum(), trafficViewMatrix = new THREE.Matrix4();
-  // Downtown's arterial cars (with the streetcars' moving blocks, ~0.4 s at 6x CPU) are built once
-  // colour shows, so they hold up neither the first frame nor the reveal: the cars join a moment
-  // after the city shows, placed by the same clock (startArterials, from the frame loop).
+  // Downtown's arterial cars (with the streetcars' moving blocks) are built once colour shows, in
+  // tasks, so they hold up neither the first frame nor the reveal nor a frame after it: the cars
+  // join a moment after the city shows, placed by the same clock (startArterials, from the frame loop).
   let arterials: ArterialTraffic | undefined;
   let arterialsStarted = false;
   const startArterials = () => {
     if (arterialsStarted || cityDisposed || options.signal?.aborted) return;
     arterialsStarted = true;
     if (!trafficOptions || !corridors?.length) return;
-    arterials = new ArterialTraffic({ ...trafficOptions, arterials: corridors, movingBlocks });
-    scene.add(arterials.group);
-    requestPrewarm();
+    // In tasks of ~40 ms, so the layer never holds a frame back on a phone (A16: one 0.9-1.2 s gap after ready, built whole).
+    runInTasks(ArterialTraffic.steps({ ...trafficOptions, arterials: corridors, movingBlocks }), 40, options.signal).then(built => {
+      if (cityDisposed) { built.dispose(); return; }
+      arterials = built;
+      scene.add(built.group);
+      requestPrewarm();
+    }, error => { if (!options.signal?.aborted) console.warn('City: arterial traffic failed', error); });
   };
   if (traffic) scene.add(traffic.group);
   const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, matchMedia('(prefers-reduced-motion: reduce)').matches);

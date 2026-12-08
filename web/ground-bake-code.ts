@@ -53,5 +53,17 @@ export function groundBakeCodePlugin(): Plugin {
       if (path.endsWith('/src/city/downtown-bake-code.ts')) return `export default ${JSON.stringify(transportBakeCode())};`;
       return undefined;
     },
+    // The dev server loads each fingerprint once: a source edit must drop them, or a bake made before
+    // the edit would still match and replay what the edit changed.
+    configureServer(server) {
+      server.watcher.on('change', file => {
+        const f = file.replace(/\\/g, '/');
+        if (/\.test\.ts$/.test(f) || !/\.(ts|json)$/.test(f)) return;
+        for (const mod of server.moduleGraph.idToModuleMap.values()) {
+          const id = mod.id?.replace(/\\/g, '/') ?? '';
+          if (id.endsWith('/src/terrain/bake-code.ts') || id.endsWith('/src/city/downtown-bake-code.ts')) server.moduleGraph.invalidateModule(mod);
+        }
+      });
+    },
   };
 }
