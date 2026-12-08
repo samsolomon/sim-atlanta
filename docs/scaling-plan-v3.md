@@ -18,9 +18,9 @@ replace the estimates before anything real is built.
 white-to-colour time. Its report is `docs/handoffs/stream-measure.md` on branch
 `samsolomon/stream-measure` (read at `b8b7903f7`, 2026-12-08), with the raw files in
 `~/Developer/streaming-evidence/stream-measure/` on the Studio. Figures tagged
-"M, stream-measure" come from it. Two of its sections were still to follow when this revision
-was made: the cold-link timing, which this plan marks **[measure]**, and its heap snapshots.
-§9 says what each reading settled.
+"M, stream-measure" come from it. Two of its sections were still being written when this
+revision was made. The cold-link timings here are read from its raw files
+(`link-*.json`), and its heap snapshots are not used. §9 says what each reading settled.
 
 Words used below:
 
@@ -89,7 +89,7 @@ Words used below:
 | A park split across two rows, half white (#889) | Hand-placed rows, and a cap of one row, so the two halves can't both be loaded. The fix moved the seam by hand | A uniform grid with a budget that always holds every tile on screen at some level (§3.4) |
 | One east row at a time | The row budget is what today's pinned board leaves: Low heap peak 354 of 355, after GC 326 of 340 (M) | Nothing is pinned at full. Today's board becomes tiles like the rest |
 | R16 goes white beside an east row | "Evict, then build": R16 and row 1 are the only things allowed to give memory back | Same as above |
-| Most of a minute from white to colour | One area builds at a time on the main thread, and the 12 pinned areas go first. Alone, a row is quick: 2.2–3.6 s on the phone tier at 6× and 1.6–2.4 s on the desktop tier, about 1 s of it the dissolve and the rest the build; R16 takes 13.8 s and 3.8 s (M, stream-measure). But after the page opens, the pinned areas build one after another until 27.5 s at 6× and 5.8 s on a desktop (M). A row asked for in that time waits its turn, and the A16 is slower than the 6× stand-in, so there the wait is most of a minute (E; the measurement agent's cold-link run is the direct reading, **[measure]**). An eviction's 1 s dissolve comes first when memory is short | Packs arrive ready to upload from a Worker. Several load at once, and nothing queues behind a pinned board (§3.6) |
+| Most of a minute from white to colour | One area builds at a time on the main thread, and the 12 pinned areas go first. Alone, a row is quick: 2.2–3.6 s on the phone tier at 6× and 1.6–2.4 s on the desktop tier, about 1 s of it the dissolve and the rest the build; R16 takes 13.8 s and 3.8 s (M, stream-measure). But after the page opens, the pinned areas build one after another until 27.5 s at 6× and 5.8 s on a desktop (M). A row asked for in that time waits its turn: opened from a link at 6×, east rows S5 and S6 turn coloured 23 s and 19 s after navigation, behind six or seven pinned areas, and R16 at 41 s, behind all of them (5 s, 4 s and 9 s on a desktop) (M, stream-measure, cold-link run). The A16 is slower than the 6× stand-in by about half again to ready, so there the same wait is most of a minute (E). An eviction's 1 s dissolve comes first when memory is short | Packs arrive ready to upload from a Worker. Several load at once, and nothing queues behind a pinned board (§3.6) |
 | Low east walk at 354 of 355 MB | The fixed cost of the pinned board is the whole budget | The fixed cost becomes the top two levels plus the city-wide layers (§3.3) |
 
 Two measured facts show that the pinned board, not the east strip, is the problem. The Low walk
@@ -1028,7 +1028,7 @@ argument (§3.3), and showed where the phone's time goes (§3.6).
 | Question | Used in | Answer (M, stream-measure) |
 |---|---|---|
 | The fixed floor, and what the 12 pinned areas hold | §3.3, §6 | Downtown alone: 52.5 MB of Low geometry, 118 MB of heap. All twelve: 135 MB and 285 MB. Each northern row holds 11–13 MB of geometry and 20–29 MB of heap on Low. **Still open:** the engine with no area at all, which today's page can't start |
-| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row. For S5, 2.4 s pass before it is mounted: 1.3 s of main-thread JavaScript, 0.9 s idle between build slices, under 0.1 s waiting for a turn, 13 ms of fetch from local files, 1 ms of upload calls and no shader compile; then the 1 s dissolve. R16 takes 13.8 s, 10.2 s of it JavaScript, mostly grading ramps and decks, which is work the bake does in this plan. No task over 160 ms. So a row's own time is not the minute. **[measure]**: the cold-link run, which times a row asked for while the pinned areas are still building |
+| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row. For S5, 2.4 s pass before it is mounted: 1.3 s of main-thread JavaScript, 0.9 s idle between build slices, under 0.1 s waiting for a turn, 13 ms of fetch from local files, 1 ms of upload calls and no shader compile; then the 1 s dissolve. R16 takes 13.8 s, 10.2 s of it JavaScript, mostly grading ramps and decks, which is work the bake does in this plan. No task over 160 ms. So a row's own time is not the minute. The cold-link run is: opened from a link at 6×, S5 colours 23.2 s after navigation, S6 at 19.3 s and R16 at 40.7 s, each after waiting for the pinned areas ahead of it (High: 5.2 s, 4.1 s and 8.8 s). Settled |
 | Peak during a row swap against settled heap | §3.3 | High-water runs 43–86 MB over the live peak on Low and up to 135 MB on High, all of it builder garbage. A 10 MB (Low) and 16 MB (High) in-flight limit is enough once building is in the Worker |
 | Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Per km², the east rows hold 4.0–12.7 MB of geometry on Low (median 9.2) and 8.4–24.2 MB on High (median 15.2). **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
 | Bytes and files per board | §4 | 135–179 KB per km² on the wire, three files a board; all 25 boards are 5.6 MB in 80 files |
