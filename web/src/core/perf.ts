@@ -567,6 +567,8 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // The east strip's walk (?east=1), after Show full board: from R16 east into S1, then south through
   // S2 into S3, and a hold there. Only S3 may be resident at the end, and R16 not at all.
   eastwalk: { dist: 700, bearing: 90, tilt: 50, path: [[400, -6100], [2300, -6100], [2300, -4500]], sampleMs: 100000, travelMs: 75000, oneWay: true, fullBoard: true },
+  // Tile spike: the east walk over tiles. Show full board would only make today's board build areas the tiles strip.
+  spikeeast: { dist: 700, bearing: 90, tilt: 50, path: [[400, -6100], [2300, -6100], [2300, -4500]], sampleMs: 100000, travelMs: 75000, oneWay: true },
   // Streaming's moving check (?stream=1): from the board view north of downtown, dolly in and pan south to
   // the street at row 1, and back, so row 1's mount lands in the sample while the camera moves.
   dollystream: { dist: 12000, bearing: 0, tilt: 50, path: [[400, -2300], [400, 1300]], dists: [12000, 150], sampleMs: 40000 },

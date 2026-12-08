@@ -444,7 +444,10 @@ export class TileSpike {
       let bytes = 0;
       for (const [k, a] of Object.entries(d.attrs)) {
         const s = d.spec.attrs[k];
-        const attr = new THREE.BufferAttribute(a, s.size, s.norm);
+        // The material library's aSurface is half floats (Uint16 bits). The export recorded only the array
+        // type, so without this the shader read the raw bits (1.0 as 15360): white facades, and at night
+        // lit windows so bright that the bloom whited out the High frame.
+        const attr = k === 'aSurface' && a instanceof Uint16Array ? new THREE.Float16BufferAttribute(a, s.size) : new THREE.BufferAttribute(a, s.size, s.norm);
         attr.onUpload(releaseArray);
         g.setAttribute(k, attr);
         bytes += a.byteLength;

@@ -11,12 +11,12 @@ try {
   console.log('start', await mean());
   const keys = await b.evaluate(`JSON.stringify([...new Set(__tm.map(o => o.userData.perf + ' ' + [o.material].flat()[0].type + ' ' + (o.userData.want || '').split('|').slice(1, 2)))])`);
   for (const k of JSON.parse(keys)) {
-    await b.evaluate(`__tm.forEach(o => o.visible = (o.userData.perf + ' ' + [o.material].flat()[0].type + ' ' + (o.userData.want || '').split('|').slice(1, 2)) === ${JSON.stringify(k)} ? false : o.userData.v0)`);
+    await b.evaluate(`__tm.forEach(o => [o.material].flat()[0].visible = !((o.userData.perf + ' ' + [o.material].flat()[0].type + ' ' + (o.userData.want || '').split('|').slice(1, 2)) === ${JSON.stringify(k)}))`);
     await sleep(300); const m = await mean(); if (m < 200) console.log(m, k);
   }
-  await b.evaluate(`__tm.forEach(o => o.visible = o.userData.v0)`);
+  await b.evaluate(`__tm.forEach(o => [o.material].flat()[0].visible = true)`);
   // by category
   for (const c of ['landscape', 'buildings', 'terrain', 'trees', 'transport', 'other']) {
-    await b.evaluate(`__tm.forEach(o => o.visible = o.userData.perf === '${c}' ? false : o.userData.v0)`); await sleep(300); console.log('hide cat', c, await mean());
+    await b.evaluate(`(() => { __tm.forEach(o => [o.material].flat()[0].visible = true); __tm.forEach(o => { if (o.userData.perf === '${c}') [o.material].flat()[0].visible = false; }); })()`); await sleep(300); console.log('hide cat', c, await mean());
   }
 } finally { await b.close(); }
