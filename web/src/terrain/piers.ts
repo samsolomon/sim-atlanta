@@ -222,7 +222,9 @@ export function supportMatrices(supports: Support[]) {
 /** Supports registered by each board's transport build, keyed by its board data. */
 const boards = new Map<object, Float32Array>();
 const listeners = new Set<() => void>();
-export function setPiers(owner: object, matrices: Float32Array) { boards.set(owner, matrices); for (const f of listeners) f(); }
+const leads = new WeakSet<object>();
+/** Register a board's supports; `lead` draws them before every other board's (downtown's). */
+export function setPiers(owner: object, matrices: Float32Array, lead = false) { if (lead) leads.add(owner); boards.set(owner, matrices); for (const f of listeners) f(); }
 export function clearPiers(owner: object) { if (boards.delete(owner)) for (const f of listeners) f(); }
 
 /**
@@ -245,15 +247,10 @@ export function createPierMesh(template?: THREE.Material) {
   const group = new THREE.Group();
   group.name = 'Bridge supports';
   const refit = () => {
-    // In a fixed order, not the order boards registered: builds sliced into tasks (city.ts) can
-    // finish in either order, and where two boards' supports coincide the draw order picks which
-    // one shows. A board's supports are keyed by its first (x, z, then y and count).
-    const key = (a: Float32Array) => a.length ? [a[12], a[14], a[13], a.length] : [Infinity, 0, 0, 0];
-    const all = [...boards.values()].sort((a, b) => {
-      const ka = key(a), kb = key(b);
-      for (let i = 0; i < 4; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
-      return 0;
-    });
+    // The leading board's (downtown's) first, then the rest as they registered: the order every
+    // build drew in before downtown's stages ran in tasks (city.ts), when another board's supports
+    // could register first. Where two boards' supports coincide, the order picks which one shows.
+    const all = [...boards].sort(([a], [b]) => Number(leads.has(b)) - Number(leads.has(a))).map(([, m]) => m);
     const count = all.reduce((n, a) => n + a.length / 16, 0);
     if (count > mesh.instanceMatrix.count) {
       group.remove(mesh);

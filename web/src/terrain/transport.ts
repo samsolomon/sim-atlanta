@@ -153,7 +153,11 @@ function bakedGeometry(m: BakedTransportMesh) {
   return g;
 }
 /** Record a transport's drawing (the bake script), or replay one (the page, once the bake checked out). */
-export interface TransportBake { record?: (baked: BakedTransport) => void; replay?: BakedTransport }
+export interface TransportBake {
+  record?: (baked: BakedTransport) => void; replay?: BakedTransport;
+  /** Downtown's: its bridge supports draw before every other board's (terrain/piers.ts setPiers). */
+  leadPiers?: boolean;
+}
 
 /**
  * createSurfaceTransport as a build that yields between runs (core/slice.ts). Runs draw into the
@@ -2163,7 +2167,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
-      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports));
+      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), bake?.leadPiers);
     };
     const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);

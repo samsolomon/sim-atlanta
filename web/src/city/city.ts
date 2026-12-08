@@ -1071,7 +1071,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
               b.quad(p, q, r, t, PAL.concreteDark);
               b.quad(p, t, r, q, PAL.concreteDark);
             }
-          }, { replay, record }));
+          }, { replay, record, leadPiers: true }));
         await pause('streets and freight/transport');
         // With the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on far
         // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
