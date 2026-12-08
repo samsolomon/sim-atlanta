@@ -64,7 +64,6 @@ import { createLoews, loewsId } from '../city/loews-atlanta';
 import { create1355Peachtree, peachtree1355Id } from '../city/peachtree-1355';
 import { convocationCenterId, createConvocationCenter } from '../city/convocation-center';
 import { createPonceCityMarket, ponceCityMarketId } from '../city/ponce-city-market';
-import { createTwoUrbanLicks, twoUrbanLicksId } from '../city/two-urban-licks';
 import { createForth, createOverline, forthId, overlineId } from '../city/overline-forth';
 import { createThePeach, thePeachId } from '../city/the-peach';
 import { createRegistry, registryId } from '../city/registry-on-the-park';
@@ -579,7 +578,6 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === convocationCenterId ? createConvocationCenter(sceneryCity.buildings, site, grid)
       : site.id === ponceCityMarketId ? createPonceCityMarket(sceneryCity.buildings, site, grid)
       : site.id === overlineId ? createOverline(sceneryCity.buildings, site, grid)
-      : site.id === twoUrbanLicksId ? createTwoUrbanLicks(sceneryCity.buildings, site, grid)
       : site.id === forthId ? createForth(sceneryCity.buildings, site, grid)
       // The heaviest landmark modules build in steps (core/slice.ts).
       : create === createSkylineLandmark ? yield* buildSkylineLandmark(sceneryCity.buildings, site, foundation(site.rings, groundAt, grid.manifest.stepM / 2), groundAt)
