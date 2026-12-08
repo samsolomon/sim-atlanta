@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Builder } from '../vignette/geom';
-import type { VBuilding } from '../vignette/world';
+import { World, type VBuilding } from '../vignette/world';
 import { breweryBuildings, breweryId, warehouseId } from './new-realm-brewing';
 import { factoryBuildings, factoryFinish, factoryHeight, factoryId } from './telephone-factory';
 
@@ -18,6 +19,22 @@ it('overrides only the four-storey block and keeps the brewery cut and its footi
   expect(factoryFinish(breweryId)).toBeUndefined();
   expect(buildings.find(b => b.id === factoryId)?.h).toBe(9.1);
   expect(rendered.find(b => b.id === factoryId)?.h).toBe(factoryHeight);
+});
+
+it('dresses the cut warehouse part while leaving the brewery roof opening clear', () => {
+  const wing = breweryBuildings(buildings).find(b => b.id === warehouseId)!;
+  const bounds = { minX: 2700, maxX: 2900, minZ: -1750, maxZ: -1500 };
+  const world = new World({ bounds, buildings: [wing], roads: [], rail: [] }, null,
+    { terrain: 'flat', clumps: 1, lightMapMax: 64 });
+  world.buildBuildings(() => 0, 3, b => factoryFinish(b.id), 'low');
+  const mesh = world.group.children[0] as Mesh;
+  const hit = (x: number, z: number) => new Raycaster(new Vector3(x, 50, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0];
+  expect(hit(2740, -1682)).toBeUndefined();
+  expect(hit(2780, -1655)?.point.y).toBeCloseTo(8);
+  // Solar ranks sit on the north end, inset five metres along and six back from the edge.
+  const [a, b] = wing.rings[0].slice(2, 4), length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length;
+  expect(hit(a[0] + ux * 5 + uz * 6, a[1] + uz * 5 - ux * 6)?.point.y).toBeCloseTo(8.3);
 });
 
 it('raises the entrance tower above the four-storey roof and lights a subset of flats', () => {
