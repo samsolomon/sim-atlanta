@@ -772,6 +772,11 @@ and a zoom from 300 m to the whole square and back):
   the first coloured frame and to ready, and the worst gaps between frames after it, on the
   pan route and on release 35's east walk so the two can be compared;
 - time to the first coloured frame, time for a tile to go coarse to fine, time to settle;
+- a CPU profile of the start, from navigation to the first coloured frame, at 6× and on the
+  A16, to say what today's 4.3 s of long tasks before the renderer are (§3.6);
+- heap with tile arrays kept and with them released, since the targets only just hold with
+  them kept (§3.3), and heap across the whole of each route, to see whether the 1–4 MB that
+  four mount cycles leave behind today (§9) keeps growing as the cache turns over;
 - bytes fetched per rung, and the gz size of each sample pack;
 - stills at every rung, day and night, in looks A and B (§3.7);
 - **the opener test:** stills at today's three opening shots and at Show full board, on both
