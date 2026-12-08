@@ -429,7 +429,11 @@ export class SquareMosaic {
   private parentRow(id: Board) { return (midtownRows as Board[]).indexOf(this.stem(id)); }
   /** The board an east row waits for: its parent, or for a row standing free of it, the board that parent stands on,
    * so the mounted board stays in one piece (the plinth has no gap) and the parent itself stays white. */
-  private stem(id: Board) { const parent = neighbors[id][0]; return standsFree(id) ? neighbors[parent][0] : parent; }
+  private stem(id: Board) {
+    // The last board an east row joins is the furthest along the load chain: S7 waits for Midtown south,
+    // which comes after the north band, so a building across x 1800 finds its other half to match.
+    return standsFree(id) ? neighbors[neighbors[id][0]][0] : neighbors[id][neighbors[id].length - 1];
+  }
   private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
 
   /** How soon a section's build should start, from the newest request. */

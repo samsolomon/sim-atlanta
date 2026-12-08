@@ -39,7 +39,7 @@ function offsetRing(ring: P2[], d: number): P2[] {
   });
 }
 
-/** True when the board owns any of the park (it straddles the S6/S7 seam, and only the part inside draws). */
+/** True when the board owns any of the park's detail: S7 alone since the S6/S7 seam moved to z -1930. */
 export const touchesFourthWardPark = (b: TerrainCity['bounds']) => b.minX < 2510 && b.maxX > 2410 && b.minZ < -1560 && b.maxZ > -1730;
 
 export function drawFourthWardPark(city: TerrainCity, ground: Ground, mesh: Builder) {

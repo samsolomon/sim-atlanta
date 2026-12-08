@@ -26,12 +26,44 @@ describe('spanClip', () => {
     expect(spanClip(central, rects)).toMatchObject({ minZ: -3300, maxZ: -1700 });
   });
 
+  it('opens Midtown south for S7, which only partly sits beside it', () => {
+    const band = { minX: -1000, maxX: 1800, minZ: -1700, maxZ: -1300 };
+    const s7 = { minX: 1800, maxX: 3500, minZ: -1930, maxZ: -1300 };
+    const rects = [south, central, band, s7];
+    expect(spanClip(south, rects).maxX).toBe(3500);
+    expect(spanClip(central, rects).maxX).toBe(1800);
+    expect(spanClip(s7, rects)).toEqual({ minX: -1000, maxX: 3500, minZ: -1930, maxZ: -1300 });
+  });
+
   it('closes the parent again once the east row unmounts', () => {
     expect(spanClip(south, [south, central]).maxX).toBe(1800);
   });
 });
 
 describe('healEastSeam', () => {
+  it('paints only the stretch the two boards share, at its place on each map', async () => {
+    const drawn: number[][] = [];
+    const strips: { width: number; height: number }[] = [];
+    const blank: object = new Proxy(function () { }, { get: () => blank, apply: () => blank });
+    const context = (onDraw?: (args: number[]) => void) => new Proxy({}, { get: (_, key) =>
+      key === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) })
+        : key === 'drawImage' && onDraw ? (_image: unknown, ...args: number[]) => onDraw(args) : blank });
+    class Canvas { width = 0; height = 0; getContext() { return context(); } }
+    vi.stubGlobal('HTMLCanvasElement', Canvas);
+    vi.stubGlobal('document', { createElement: () => { const c = new Canvas(); strips.push(c); return c; } });
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ roads: [] })));
+    // One pixel per metre on both maps.
+    const side = (id: string, minX: number, maxX: number, minZ: number, maxZ: number) => {
+      const canvas = new Canvas();
+      Object.assign(canvas, { width: maxX - minX, height: maxZ - minZ, getContext: () => context(args => drawn.push(args)) });
+      return { id, area: { bounds: { minX, maxX, minZ, maxZ }, board: { material: { map: { image: canvas } } } } };
+    };
+    await healEastSeam('/data', side('midtown-south', -1000, 1800, -2500, -1700), side('east-s7', 1800, 3500, -1930, -1300), 'low', () => true);
+    vi.unstubAllGlobals();
+    // [left, top, width, height]: 230 m shared, at the south end of Midtown south and the north end of S7.
+    expect(drawn.map(([, top, , height]) => [top, height])).toEqual([[570, 230], [0, 230]]);
+  });
+
   it("reads King's and Auburn's contexts where they ship, not under square-board/", async () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => { urls.push(url); return new Response(JSON.stringify({ roads: [] })); });

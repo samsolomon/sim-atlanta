@@ -1,7 +1,7 @@
 {
   "version": 1,
   "file": "ground.i16",
-  "sha256": "0fc5f1ebb065792dd080d14bb0c3ee79f691debab701b8ced8bec57d05a085ee",
+  "sha256": "9b8f703c6e54979dcc136f769c2d5dcac99b91fa2db9c0f20559182429744ca6",
   "attribute": "bare-earth ground elevation",
   "tier": "inferred",
   "source": {
@@ -41,10 +41,10 @@
     "minX": 1800.0,
     "maxX": 3500.0,
     "minZ": -2500.0,
-    "maxZ": -1700.0
+    "maxZ": -1930.0
   },
   "stepM": 5,
-  "rows": 161,
+  "rows": 115,
   "cols": 341,
   "layout": "inclusive nodes, row-major from minZ and minX; x varies fastest",
   "encoding": "signed int16 little-endian",
