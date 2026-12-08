@@ -82,6 +82,9 @@ Screenshots: [`docs/log/ui/fifth-street-deck/`](../log/ui/fifth-street-deck/).
 - The species trees' leaf material takes the same hook with an empty box, so City keeps one leaf
   program instead of two.
 - All of the lighting is estimated from the dusk thumbnail. Brightness, reach and falloff are mine.
+- The crown fade is measured from the deck, not each tree, so the tall trees on the north deck's raised
+  bed ([`night-north-beds.jpg`](../log/ui/fifth-street-deck/night-north-beds.jpg)) are dimmer than the
+  lawn trees. Their small pools are cut to the bed's width.
 - The crown box is axis-aligned around a slightly turned deck, so a tree just off a corner would warm
   too.
 - Against the merged deck: night full board 482 draws (485 with `?east=1`) and 94 programs, unchanged.
@@ -89,5 +92,6 @@ Screenshots: [`docs/log/ui/fifth-street-deck/`](../log/ui/fifth-street-deck/).
 - The washed mesh casts no shadow, because that would cost a draw. A hidden twin under the seat
   wall's cap casts its shadow from the shell.
 - Still [`night-wash.jpg`](../log/ui/fifth-street-deck/night-wash.jpg). The perf pass ran before the
-  crown falloff and review commits, which change two shader constants, the uplights' height and add the
-  hidden twin (a few hundred triangles); none adds a mesh or a material.
+  crown falloff and review commits, which change shader constants, vertex positions and wash values and
+  add the hidden twin (a few hundred triangles); none adds a mesh or a material. Two review rounds; the
+  second round's two fixes have tests but no third review.
