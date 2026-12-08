@@ -155,6 +155,8 @@ if (perfEnabled && previousRun && !previousRun.completed) {
   console.warn('PERF_PREVIOUS_RUN_INCOMPLETE', JSON.stringify(previousRun));
 }
 
+let firstRender: { ms: number; programsBefore: number; programsAfter: number } | null = null;
+
 /** A load phase, timed from navigation start. */
 function phase(name: string) {
   const p = { name, ms: Math.round(performance.now()), heapMB: heapMB() };
@@ -703,6 +705,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     downtownBake: { ...downtownBakeStats },
     // The downtown ground's build in its Worker (terrain/surface-prebuild.ts), ms; null when built inline.
     surfaceWorkerMs: surfaceWorkerStats.lastMs,
+    // ...and when, on the page's clock: posted, built in the Worker (start, end), received.
+    surfaceWorker: { posted: surfaceWorkerStats.postedAt, start: surfaceWorkerStats.startAt, end: surfaceWorkerStats.endAt, received: surfaceWorkerStats.receivedAt },
+    // City's first render (the white model on a phone): CPU ms in render, and programs before and after it.
+    firstRender,
     // Cut-site ground patches (terrain/ground-patch.ts): blocks taken as built and blocks clipped here.
     groundPatch: { adopted: patchStats.adopted, fallbacks: patchStats.fallbacks },
     // Sliced section builds' main-thread work, ms (core/slice.ts): each build's own, for release
@@ -787,6 +793,8 @@ export const perf = {
   enabled: perfEnabled, phase, frame, attach, detach, report, inventory, run, top, applyHide, watchSlow, hash,
   fps: frames,
   shadowUpdate() { shadowUpdates++; },
+  /** City's first render: its CPU ms and the programs compiled before and after it. */
+  firstRender(ms: number, programsBefore: number, programsAfter: number) { firstRender = { ms: Math.round(ms), programsBefore, programsAfter }; },
   setPrewarmPending(fn: (() => number) | null) { prewarmPending = fn; },
   /** Objects the shader prewarm still has to draw (colour and shadow depth); 0 when none or no prewarm. */
   get prewarmPending() { return prewarmPending?.() ?? 0; },

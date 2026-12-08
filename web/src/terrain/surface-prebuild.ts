@@ -23,10 +23,13 @@ const pending = new Map<number, { resolve: (b: BuiltSurface) => void; reject: (e
 function start() {
   if (worker) return worker;
   worker = new Worker(new URL('./surface-worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (e: MessageEvent<{ id: number; built?: BuiltSurface; error?: string; ms?: number }>) => {
+  worker.onmessage = (e: MessageEvent<{ id: number; built?: BuiltSurface; error?: string; ms?: number; startAbs?: number; endAbs?: number }>) => {
     const p = pending.get(e.data.id);
     if (!p) return;
     if (e.data.ms !== undefined) surfaceWorkerStats.lastMs = Math.round(e.data.ms);
+    const page = (abs: number | undefined) => abs === undefined ? null : Math.round(abs - performance.timeOrigin);
+    surfaceWorkerStats.startAt = page(e.data.startAbs); surfaceWorkerStats.endAt = page(e.data.endAbs);
+    surfaceWorkerStats.receivedAt = Math.round(performance.now());
     pending.delete(e.data.id);
     if (e.data.built) p.resolve(e.data.built);
     else p.reject(Error(e.data.error ?? 'surface worker failed'));
@@ -53,6 +56,7 @@ export function prebuildSurface(grid: GroundGrid, quality: TerrainQuality, openi
   return new Promise<BuiltSurface>((resolve, reject) => {
     pending.set(id, { resolve, reject });
     clearTimeout(idle);
+    surfaceWorkerStats.postedAt = Math.round(performance.now());
     start().postMessage({ id, input }, [heights.buffer]);
   }).catch(error => {
     console.warn('Surface worker unavailable; building on the main thread', error);

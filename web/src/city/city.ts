@@ -920,7 +920,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
         // here rather than taken from the cut patch.
         // Taken once: City's closures keep this scope, and must not keep the prebuilt arrays.
+        // 1c: whether the Worker's ground is waited on here (wait to in), with landmarks before it or not.
+        perf.phase('terrain:surface-wait');
         const surface = await downtownSurface;
+        perf.phase('terrain:surface-in');
         downtownSurface = undefined;
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
         const downtownPatch = cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null;
@@ -1040,7 +1043,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             centennial, skyView, capitol, congressCenter, arena, atlantaCityHall, americasMart, hurtBuilding, theCenter,
             samNunn, imperialHotel, candler, equitable, grady, georgeMuse, tenParkPlace, oneParkPlace, allenPlaza55, barclayHotel, renaissanceLofts, aymDeck, theMitchell, olympia,
           ] as (LandmarkEntry | null | undefined)[]).filter((l): l is LandmarkEntry => !!l);
+          perf.phase('landmarks:batch');
           const batches = downtownBatches = await inTasks(buildLandmarkBatches(listed, world.group, { name: 'Downtown landmark batches', lod: low ? LANDMARK_LOD.low : LANDMARK_LOD.high }));
+          perf.phase('landmarks:batched');
           world.group.add(batches.group);
           if (FAR_LANDMARKS) farRoots.push(batches.group);
           if (import.meta.env.DEV) {
@@ -3061,6 +3066,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     grade.uniforms.uTime.value = ts / 1000;
     renderer.info.reset();
     const renderStart = performance.now();
+    const programsBefore = firstFrame ? 0 : renderer.info.programs?.length ?? 0;
     // Count only redraws that render: with shadows off, needsUpdate is set but no pass runs.
     if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();
     whiteModel?.before();
@@ -3075,7 +3081,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     whiteModel?.after();
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
+    if (!firstFrame) { firstFrame = true; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));
