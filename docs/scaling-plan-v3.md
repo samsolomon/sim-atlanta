@@ -1065,3 +1065,9 @@ After the second round the coordinator sent readings from the A16 itself (releas
 in §1, and they added the phone rows to §3.6, §6 and §7. They change no part of the design;
 they move the phone's emphasis from frame rate to time to ready and stalls. Not reviewed by
 Codex.
+
+On 2026-12-08 the measurement agent's report (`b8b7903f7`) was folded in: §1, §3.1, §3.3,
+§3.6, §6 and §9. The per-tile caps and the budget tables did not change. What changed is the
+evidence under them, three extra readings for the spike (a start-up profile, heap with arrays
+kept and released, heap across each route), and the phone's frame-rate gate, which is now set
+against release 35 at matched cameras. Not reviewed by Codex.
