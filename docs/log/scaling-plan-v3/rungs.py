@@ -91,13 +91,13 @@ def select(h, poly, eye, K, counts, x0, z0, s, bb):
         counts[lvl] = counts.get(lvl, 0) + 1
 
 
-def run(name, aspect, K, rungs, trials=160):
+def run(name, aspect, K, rungs, trials=3000):
     random.seed(7)
     print(f"\n{name}: aspect {aspect:.3f}, refine while eye distance < {K} x tile size")
     for label, d in rungs:
         worst = None; worst_total = -1; mean_total = 0; amin = 1e30; amax = 0
         for t in range(trials):
-            tilt = random.choice([35, 45, 55, 62, 70])
+            tilt = random.choice([35, 55, 70, 70])
             bearing = random.uniform(0, 2 * math.pi)
             ox, oz = random.uniform(-LEAF * 4, LEAF * 4), random.uniform(-LEAF * 4, LEAF * 4)
             h, poly = footprint(d, tilt, aspect)
@@ -129,6 +129,4 @@ for thing, m in (('person 1.7 m', 1.7), ('car 4.5 m', 4.5), ('train car 23 m', 2
           ' 3 px at', round(m * f_a16 / 3), 'm (A16),', round(m * f_desk * 2 / 3), 'm (desktop device px)')
 R = [('300 m', 300), ('1 km', 1000), ('3 km', 3000), ('10 km', 10000)]
 run('Low, A16 384x692', phone, 1.25, R + [('whole square', whole_phone)])
-run('Low, A16, K=2', phone, 2.0, R + [('whole square', whole_phone)])
 run('High, 1440x900', desk, 2.5, R + [('whole square', whole_desk)])
-run('High, K=2', desk, 2.0, R + [('whole square', whole_desk)])
