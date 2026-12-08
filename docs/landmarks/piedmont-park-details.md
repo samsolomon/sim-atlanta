@@ -4,7 +4,7 @@ Plan for Sam's decision, 2026-12-08. This pass starts with the existing miniatur
 
 ## City today
 
-The [baseline stills](../log/piedmont-park-details/README.md) use a paused November 20 clock and show the same high-tier camera at 14:00 and 23:00. See that index for the camera URLs. The gate also has a development-only close view so we can compare what a builder can inspect with what a visitor will see.
+City stills are pending the shared Studio window. The capture list covers the Oval, Greystone, the Charles Allen Drive gate, lake furniture, the dog park and Park Tavern. The daylight and full-night images use matched High cameras and a paused November 20 clock at 14:00 and 23:00. The gate also gets a development-only close view.
 
 | Place | Existing scene and scope |
 | --- | --- |
@@ -15,6 +15,10 @@ The [baseline stills](../log/piedmont-park-details/README.md) use a paused Novem
 | Greystone | Custom granite bathhouse with arched entry and hipped roofs, pool and deck, white butterfly pergolas, lake wall and coping. Warm windows and twin globes give the pool edge its night silhouette. |
 | Park Tavern | East S5 has the named generic building mass on OSM way 181972288 at the 10th–Monroe end. The park-side patio, separation from the walk, and shelter profile are the detail targets. |
 | Dog park | East S4 supplies the terrain, canopy and nearby paths. The archived OSM extract carries the two fence rings tagged `leisure=dog_park`. City has no dedicated fenced-enclosure pass here. |
+
+## Saturday park and trail figures
+
+The comparison is pending the shared Studio window. Compare main before and after [PR #895](https://github.com/samsolomon/sim-atlanta/pull/895) at Saturday 15:00 on High and Low with the east rows enabled. Count Piedmont and Eastside Trail figures passing the camera cull, and record the shared cap's effect at the widest tested cameras that still show both.
 
 ## Proposed work, placement and cost
 
