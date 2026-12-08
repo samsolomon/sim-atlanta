@@ -66,6 +66,12 @@ ctx.onmessage = async (ev: MessageEvent<TileRequest>) => {
       const parts: Part[] = decoded.map((pack, n) => ({ pack, dx: r.parts[n].dx, dz: r.parts[n].dz, quarter: r.parts[n].quarter, dropStreet: r.parts[n].dropStreet }));
       draws = mergeParts(parts, true, r.id + 1, r.side);
     }
+    // Zero normals (some of today's draws carry them) light as NaN, which the bloom spreads white.
+    for (const d of draws) {
+      const n = d.attrs.normal; if (!n || d.spec.attrs.normal?.size !== 3) continue;
+      const up = n instanceof Float32Array ? 1 : n instanceof Int8Array ? 127 : n instanceof Int16Array ? 32767 : 1;
+      for (let i = 0; i + 2 < n.length; i += 3) if (n[i] === 0 && n[i + 1] === 0 && n[i + 2] === 0) n[i + 1] = up;
+    }
     let bytes = 0;
     for (const d of draws) {
       for (const a of Object.values(d.attrs)) { transfer.push(a.buffer); bytes += a.byteLength; }

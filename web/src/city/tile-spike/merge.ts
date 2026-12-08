@@ -111,7 +111,8 @@ export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800):
           for (let i = 0; i < n; i++) {
             const x = decodeVal(a[i * s.size], s.type, s.norm), y = decodeVal(a[i * s.size + 1], s.type, s.norm), z = decodeVal(a[i * s.size + 2], s.type, s.norm);
             let nx = N[0] * x + N[1] * y + N[2] * z, ny = N[3] * x + N[4] * y + N[5] * z, nz = N[6] * x + N[7] * y + N[8] * z;
-            const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+            // A zero normal (some of today's draws carry them) would light as NaN and bloom the frame white.
+            const l = Math.hypot(nx, ny, nz); if (l < 1e-6) { nx = 0; ny = 1; nz = 0; } else { nx /= l; ny /= l; nz /= l; }
             nr[o++] = Math.round(nx * 127); nr[o++] = Math.round(ny * 127); nr[o++] = Math.round(nz * 127);
           }
         }
