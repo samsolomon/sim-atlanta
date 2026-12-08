@@ -112,7 +112,7 @@ export class StreamCity {
     if (!b || !spec) return false;
     const c = this.host.camera;
     const fresh = this.incoming && (this.last - this.incoming.at < StreamCity.incomingMs || this.evictions(this.incoming.id).length > 0) ? this.incoming.id : this.resident();
-    const evict = !!fresh && this.evictions(fresh).includes(id);
+    const evict = this.leaves(id) || (!!fresh && this.evictions(fresh).includes(id));
     const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id) || this.keeps(id), evict };
     return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
   }
@@ -146,6 +146,16 @@ export class StreamCity {
 
   /** A row kept built because it was viewed lately: neither the budget nor D5 sends it back, only the cap. */
   private keeps(id: string) { return (this.host.eastCap ?? 1) > 1 && !this.zoomedOut && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id); }
+
+  /**
+   * High, zoomed right out with the target off the strip (the full board): even the last row goes to
+   * its far form. With one left the night board is over its draws.
+   */
+  private leaves(id: string) {
+    const rows = this.host.eastRows;
+    return (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
+      && !rows.some(r => this.host.standsOn?.(r));
+  }
 
   /** Note which kept rows are on screen, and which one the view is on (the hysteresis in east-view.ts). */
   private look(now: number) {
@@ -286,7 +296,7 @@ export class StreamCity {
     let candidate = false;
     for (const b of this.host.boards) {
       if (this.leaving.has(b.id)) continue;
-      const v: AreaView = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id) || this.keeps(b.id), evict: evict.has(b.id) };
+      const v: AreaView = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id) || this.keeps(b.id), evict: evict.has(b.id) || this.leaves(b.id) };
       views.set(b.id, v);
       if (b.floor === 'white' && mounted.has(b.id) && !v.needed && !v.wanted) candidate = true;
     }

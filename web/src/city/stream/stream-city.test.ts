@@ -394,6 +394,17 @@ describe('StreamCity keeping east rows (High)', () => {
     expect(unmounts).toEqual(['east-b']);
   });
 
+  it('keeps none built on the full board, with the target off the strip', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b']);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    view.orbitM = 20000;
+    view.target = { x: 0, z: 0 };
+    view.shares = new Map([['east-a', .05]]);
+    s.tick(1000);
+    expect(unmounts.sort()).toEqual(['east-a', 'east-b']);
+  });
+
   it('comes down to one row while the target stands on R16', () => {
     const { h, view, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
     const s = new StreamCity(h);
