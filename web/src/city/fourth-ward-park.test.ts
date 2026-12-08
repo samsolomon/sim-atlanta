@@ -4,8 +4,11 @@ import { Builder } from '../vignette/geom';
 import type { TerrainCity } from '../terrain/transport-data';
 import { drawFourthWardPark, stage, touchesFourthWardPark } from './fourth-ward-park';
 
-const s6 = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 };
-const s7 = { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 };
+const s6 = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1930 };
+const s7 = { minX: 1800, maxX: 3500, minZ: -1930, maxZ: -1300 };
+// A made-up seam through the park, as S6 and S7 had until 2026-12-07: the drawing still splits cleanly.
+const north = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 };
+const south = { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 };
 const city = (bounds: typeof s6) => ({ bounds }) as unknown as TerrainCity;
 /** A slope, so every wall sees a drop across it. */
 const bowl = (x: number, z: number) => 280 + 0.4 * x + 0.3 * z;
@@ -29,7 +32,7 @@ it('has the ten mapped retaining walls and a closed basin from OSM', () => {
 });
 
 it('draws only on the boards that hold the park', () => {
-  expect([touchesFourthWardPark(s6), touchesFourthWardPark(s7)]).toEqual([true, true]);
+  expect([touchesFourthWardPark(s6), touchesFourthWardPark(s7)]).toEqual([false, true]);
   expect(touchesFourthWardPark({ minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 })).toBe(false);
   expect(draw({ minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 }, bowl).pos.length).toBe(0);
 });
@@ -47,16 +50,16 @@ it('takes wall heights from the DEM nodes, not from the board ground', () => {
   expect(wallsOnly(w1)).toBeGreaterThan(0);
 });
 
-it('keeps each board to its own side of the seam, so one row at a time still shows its half', () => {
+it('keeps each board to its own side of a seam, so one board at a time still shows its half', () => {
   const inside = (m: Builder, b: typeof s6) => {
     for (let i = 0; i < m.pos.length; i += 3) if (m.pos[i] < b.minX - 12 || m.pos[i] > b.maxX + 12 || m.pos[i + 2] < b.minZ - 12 || m.pos[i + 2] > b.maxZ + 12) return false;
     return true;
   };
-  const a = draw(s6, bowl), b = draw(s7, bowl);
+  const a = draw(north, bowl), b = draw(south, bowl);
   expect(a.pos.length).toBeGreaterThan(0);
   expect(b.pos.length).toBeGreaterThan(a.pos.length);
-  expect(inside(a, s6)).toBe(true);
-  expect(inside(b, s7)).toBe(true);
+  expect(inside(a, north)).toBe(true);
+  expect(inside(b, south)).toBe(true);
 });
 
 it('puts the amphitheatre stage on the basin\'s south end and its fan south of it', () => {
@@ -78,5 +81,5 @@ it('leaves no gap where the pond coping crosses the seam: each segment belongs t
   const quads = (m: Builder) => m.pos.length;
   // The two boards together draw at least what a single board over both would, less nothing at z -1700.
   const both = draw({ minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1300 }, bowl);
-  expect(quads(draw(s6, bowl)) + quads(draw(s7, bowl))).toBe(quads(both));
+  expect(quads(draw(north, bowl)) + quads(draw(south, bowl))).toBe(quads(both));
 });

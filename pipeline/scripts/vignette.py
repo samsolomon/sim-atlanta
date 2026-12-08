@@ -33,14 +33,15 @@ VIGNETTES = {
     "summerhill-north": {"x": (-1000., 1800.), "z": (1100., 1500.)},
     "sweet-auburn": {"x": (1000.0, 1800.0), "z": (-520.0, 280.0)},
     # The east strip's rows S1-S11 (docs/east-extension-plan.md), each beside one of today's boards at
-    # x 1800 and sharing its z edges. City loads them under ?east=1.
+    # x 1800 and sharing its z edges, except S6 and S7, which meet at z -1930 (north of North Avenue) so
+    # Historic Fourth Ward Park is whole in S7. City loads them under ?east=1.
     "east-s1": {"x": (1800., 3500.), "z": (-6500., -5700.)},
     "east-s2": {"x": (1800., 3500.), "z": (-5700., -4900.)},
     "east-s3": {"x": (1800., 3500.), "z": (-4900., -4100.)},
     "east-s4": {"x": (1800., 3500.), "z": (-4100., -3300.)},
     "east-s5": {"x": (1800., 3500.), "z": (-3300., -2500.)},
-    "east-s6": {"x": (1800., 3500.), "z": (-2500., -1700.)},
-    "east-s7": {"x": (1800., 3500.), "z": (-1700., -1300.)},
+    "east-s6": {"x": (1800., 3500.), "z": (-2500., -1930.)},
+    "east-s7": {"x": (1800., 3500.), "z": (-1930., -1300.)},
     "east-s8": {"x": (1800., 3500.), "z": (-1300., -520.)},
     "east-s9": {"x": (1800., 3500.), "z": (-520., 280.)},
     "east-s10": {"x": (1800., 3500.), "z": (280., 1100.)},

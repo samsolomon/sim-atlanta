@@ -26,6 +26,13 @@ EAST_ROWS = {
     "east-s5": "midtown-central", "east-s6": "midtown-south", "east-s7": "north-band", "east-s8": "north-corner",
     "east-s9": "auburn", "east-s10": "king", "east-s11": "summerhill-north"}
 ROW_PARENTS = {**SOUTH_ROWS, **EAST_ROWS}
+# A row that also meets a second board: S7 reaches north of z -1700, beside Midtown South.
+ROW_ALSO = {"east-s7": "midtown-south"}
+# Archives that were not fetched as one box (the S6/S7 seam moved from z -1700 on 2026-12-07). Remove a
+# row's entry when fetch_east_osm.py archives it again.
+ASSEMBLED = {
+    "east-s6": "the archive fetched for z -2500 to -1700; the row now ends at z -1930",
+    "east-s7": "cut from the archives fetched for z -2500 to -1700 and -1700 to -1300"}
 # Where a parent's published files live. Sweet Auburn and King Memorial predate the square-board packs.
 PARENT_DIRS = {"auburn": (PACK.parent / "sweet-auburn", AUBURN), "king": (PACK.parent / "king-memorial", KING)}
 
@@ -102,8 +109,8 @@ def row_buildings(name, buildings):
     """A south or east row's buildings from its map's: exclusions removed, height estimates joined.
     A building across the parent's seam keeps the height its published half has, so the two agree."""
     kept = [b for b in buildings if b["id"].split("/")[0] not in EXCLUDED.get(name, {})]
-    parent = {b["id"].split("/")[0]: b for b in
-              json.loads(parent_context(name).read_bytes())["buildings"]}
+    published = [parent_context(name)] + ([PACK / ROW_ALSO[name] / "context.json"] if name in ROW_ALSO else [])
+    parent = {b["id"].split("/")[0]: b for path in published for b in json.loads(path.read_bytes())["buildings"]}
     across = sorted({b["id"].split("/")[0] for b in kept} & set(parent))
     for building in kept:
         ref = building["id"].split("/")[0]
@@ -137,7 +144,8 @@ def record(name, out, raw, context, heights):
     return json.dumps(dict(
         row=name, bounds=context["bounds"], **{"north" if name in SOUTH_ROWS else "west": ROW_PARENTS[name]},
         osm=dict(file=source_path(name).relative_to(PACK).as_posix(), sha256=sha(source_path(name)),
-                 jsonSha256=hashlib.sha256(raw).hexdigest(), bbox=bbox(name)),
+                 jsonSha256=hashlib.sha256(raw).hexdigest(), bbox=bbox(name),
+                 **({"assembled": ASSEMBLED[name]} if name in ASSEMBLED else {})),
         overture=dict(file=f"overture/{name}.json.gz", **heights),
         excluded=EXCLUDED.get(name, {}),
         counts=dict(
@@ -181,12 +189,20 @@ def bake_patch(tile, name, north_tile=None):
         heights = np.fromfile(out / "ground.i16", dtype="<i2").reshape(manifest["rows"], manifest["cols"])
         terrain.verify_shared_edge(heights, AUBURN if name == "north-corner" else KING)
         terrain.verify_shared_edge(heights, PACK / name.replace("-corner", "-band"))
+    if name in ROW_ALSO:
+        import numpy as np
+        heights = np.fromfile(out / "ground.i16", dtype="<i2").reshape(manifest["rows"], manifest["cols"])
+        terrain.verify_shared_edge(heights, PACK / ROW_ALSO[name])
     raw = gzip.decompress(source_path(name).read_bytes())
     station = dict(station_building="osm:way:265350477", named_deck=38978515) if name == "brookwood-station" else {}
     buildings, roads, ground = extract_context(paths_on_old_rail(raw) if name in EAST_ROWS else raw, manifest["bounds"], water=name in EAST_ROWS, **station)
     for road in roads:
         if road["cls"].endswith("_link"):
             road["cls"], road["sub"] = road["cls"][:-5], "link"
+    if name == "east-s6":
+        # The seam at z -1930 leaves 0.18 m of North Avenue's west trail bridge here, which City would
+        # dress as a second whole bridge with its own heights. S7 holds the bridge.
+        roads = [r for r in roads if not (r["bridge"] and sum(math.dist(a, b) for a, b in zip(r["pts"], r["pts"][1:])) < .5)]
     heights = None
     if name in ROW_PARENTS:
         buildings, heights = row_buildings(name, buildings)
@@ -194,6 +210,10 @@ def bake_patch(tile, name, north_tile=None):
                    ground=ground, trees=[], rail=[], source=dict(
                        attribution="© OpenStreetMap contributors", sha256=hashlib.sha256(raw).hexdigest(),
                        url="https://api.openstreetmap.org/api/0.6/map.json?bbox="+bbox(name)))
+    if name in ASSEMBLED:
+        # No one request returns this archive, so name how it was made instead of a URL.
+        del context["source"]["url"]
+        context["source"]["assembled"] = ASSEMBLED[name]
     if heights:
         context["source"]["heights"] = heights_note(heights)
     if name == "south-band" or name in SOUTH_ROWS:

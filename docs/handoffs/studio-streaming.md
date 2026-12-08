@@ -277,3 +277,23 @@ Sam: "I have to get close for it to appear and the second I step away it disappe
 
 - **Measured at `ba38bc54`** (one run): `pnpm test` passes; the full `test:perf` passed at `be7a8be4`, before the R16 guard. Low east walk geometry peak 173.1/190, heap after GC 324/340, heap peak 352/355. High east walk 266.1/300, 409/460, 434/460. High night full board with `?east=1` 484 draws/495. Low with S6 mounted: 124.8 MB geometry and 293 MB heap at 9 km; 146.5 and 293 seen from the board at 2.5 km (read at `be7a8be4`).
 - **Owed:** an A16 run of the east walk, and a phone pinch over the strip (the zoom hold is tested on the wheel and in a unit test, not on a touch screen).
+
+## 2026-12-07: the S6/S7 seam moved to z −1930 (`samsolomon/east-park-row`)
+
+Sam could not see the whole of Historic Fourth Ward Park: it straddled the old seam at z −1700, and
+only one east row is mounted at a time. The rows now meet just north of North Avenue.
+
+- Data: cut from the archived OSM maps and canopy; nothing fetched. S6 + S7 have the same 1,135
+  buildings, road metres and ground areas as before. `square_board.py` `ASSEMBLED` records it; drop a
+  row's entry when `fetch_east_osm.py` archives it again.
+- Code: `neighbors['east-s7']` is `[north-band, midtown-south]`. The first is still what it stands on.
+  `healEastSeam` paints only the shared stretch (it also stretched S10's strip over King before).
+  `bridgeOf` allows 0.25 m: the seam cuts 0.18 m off North Avenue's west trail bridge.
+- Seen from S6 (Ponce City Market), North Avenue and its trail bridges are now white.
+- S7 waits for Midtown south as well as the north band, so a building across x 1800 matches both.
+- Deploy: `pnpm data:square-board`, `pnpm data:bake`, rebuild `web/dist`. Behind `?east=1`.
+- Gates (bd33aa9b8, with #886): Low east walk heap peak 354/355 and after GC 326/340, High 437/460,
+  High night board 486/495 draws (main 485; the extra one is Midtown south's second east wall).
+  A walk on to S7 (temporary route) peaks at 354 heap and 184.8 geometry on Low (355 and 190); the
+  geometry peak is at S5, not S7. Road lint passes.
+- Next: the coloured far form for on-screen neighbour rows (coordinator, 2026-12-07).

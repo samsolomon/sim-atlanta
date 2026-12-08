@@ -50,7 +50,7 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
     expect(wall()).toBe(false);
     expect(row.board.getObjectByName('joining edge')!.visible).toBe(false);
     // The two sides meet at the seam.
-    for (let z = -2490; z < -1700; z += 40) expect(Math.abs(row.terrainAt(1800.01, z)! - parent.terrainAt(1799.99, z)!), `z ${z}`).toBeLessThan(0.15);
+    for (let z = -2490; z < -1930; z += 40) expect(Math.abs(row.terrainAt(1800.01, z)! - parent.terrainAt(1799.99, z)!), `z ${z}`).toBeLessThan(0.15);
     // The parent can't go while the row stands on it.
     expect(() => disconnect(mounted, 'midtown-south')).toThrow(/east-s6/);
 
@@ -63,6 +63,43 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
 
     await addSection('east-s6', mounted, 'low', signal, { eastRows: true });
     expect(wall()).toBe(false);
+  } finally {
+    for (const area of mounted.values()) area.dispose();
+    vi.unstubAllGlobals();
+  }
+}, 120_000);
+
+const s7Ready = staged(['north-band', 'north-corner', 'midtown-south', 'east-s7']);
+
+it.skipIf(!s7Ready)('mounts S7 on the north band, opening its second join to Midtown south and closing it when that leaves', async () => {
+  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  vi.stubGlobal('fetch', async (url: string) => {
+    try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
+  });
+  vi.stubGlobal('location', { search: '?slice=0' });
+  const manifest = JSON.parse(readFileSync(new URL('scene/downtown/ground.json', data), 'utf8'));
+  const grid = new GroundGrid(manifest, bytes(new URL('scene/downtown/ground.i16', data)));
+  const downtown = createDowntownTerrain(grid, { bounds: bounds.downtown, roads: [], rail: [], buildings: [] }, [], { quality: 'low', join: joins('downtown') });
+  const mounted = new Map<Board, Area>([['downtown', downtown]]);
+  const signal = new AbortController().signal;
+  try {
+    await addSection('north', mounted, 'low', signal, { eastRows: true });
+    await addSection('midtown-south', mounted, 'low', signal, { eastRows: true });
+    await addSection('east-s7', mounted, 'low', signal, { eastRows: true });
+    const west = mounted.get('midtown-south') as TrafficArea, row = mounted.get('east-s7') as TrafficArea;
+    const parentWall = west.board.getObjectByName(`joining edge ${neighbors['midtown-south'].indexOf('east-s7')}`)!;
+    const rowWall = row.board.getObjectByName('joining edge 1')!;
+    expect([parentWall.visible, rowWall.visible]).toEqual([false, false]);
+    // The church across x 1800 takes Midtown south's floor, though S7 stands on the north band.
+    const church = row.connectorBoard.city.buildings.find(b => b.id.startsWith('osm:way:269871972'))!;
+    expect(church.floorY).toBeTypeOf('number');
+    for (let z = -1920; z < -1700; z += 40) expect(Math.abs(row.terrainAt(1800.01, z)! - west.terrainAt(1799.99, z)!), `z ${z}`).toBeLessThan(0.15);
+    // Midtown south is not what S7 stands on, so it may leave, and S7 walls that stretch again.
+    disconnect(mounted, 'midtown-south');
+    west.dispose();
+    expect(rowWall.visible).toBe(true);
+    expect(row.board.getObjectByName('joining edge')!.visible).toBe(false);
   } finally {
     for (const area of mounted.values()) area.dispose();
     vi.unstubAllGlobals();

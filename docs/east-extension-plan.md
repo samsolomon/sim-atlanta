@@ -93,6 +93,11 @@ Market, Freedom Parkway at x 1800, and a followed train from King Memorial to th
 and S10 also need the viaduct, CSX and I-20 surveyed first. The per-row checklist is
 [expansion-checklist.md](expansion-checklist.md).
 
+**Changed 2026-12-07:** S6 and S7 now meet at z −1930, just north of North Avenue, not at z −1700
+where their western boards meet. S6 is −2500 to −1930 and S7 is −1930 to −1300, so Historic Fourth
+Ward Park is whole in S7 and Ponce City Market whole in S6. S7 stands on the north band and also joins
+Midtown south. The tables and counts above and below that were made before this use the old seam.
+
 ## 2. Streaming decisions (D2, D3, the far form)
 
 **What the strip does** with rules City already has:

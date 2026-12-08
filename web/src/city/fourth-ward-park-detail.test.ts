@@ -3,8 +3,8 @@ import features from '../../../pipeline/prototypes/fourth-ward-park/features.jso
 import { Builder, type P2 } from '../vignette/geom';
 import { drawFourthWardParkDetail, jet, overlookLine } from './fourth-ward-park-detail';
 
-const s7 = { minX: 1800, maxX: 3500, minZ: -1700, maxZ: -1300 };
-const s6 = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1700 };
+const s7 = { minX: 1800, maxX: 3500, minZ: -1930, maxZ: -1300 };
+const s6 = { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1930 };
 const ground = () => 280;
 const ring = features.basin.ring as P2[];
 const inRing = (x: number, z: number) => {
