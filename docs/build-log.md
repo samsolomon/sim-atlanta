@@ -5625,3 +5625,14 @@ for 1.6 MB more geometry on Low and no new draw. The surprise was the ink outlin
 thing standing free into a black line, so the string lights drew as a cage and the neon letters
 barely showed. Strings now lie just clear of their surface, and the letters are struck three times
 and glow past white. [Before and after at 9 PM](log/pcm-review-r34/1-south-night.jpg).
+
+## 2026-12-07 — Three trees, 1,800 new colours
+
+Release 35 widened the Fifth Street park deck's tree exclusion, which dropped 6 crowns where it had
+dropped 3. Pines turned maple and maples turned pine along the whole of that Midtown row, blocks away
+from any change: each mapped tree took the next number from one seeded stream, so removing one dealt
+every later tree its neighbour's card. An offline replay put it at about 1,860 of 2,440 trees. Now a
+tree's number comes from the 1 m cell it stands in. That costs one city-wide reshuffle of the 18,372
+mapped trees on the default boards, and then a landmark edit changes only the trees it touches.
+
+![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
