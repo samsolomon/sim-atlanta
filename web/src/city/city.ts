@@ -1580,14 +1580,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Whichever of the pair mounts second: S1 and S11 can be in before their parent.
       for (const [id, row] of mosaic!.areas) {
         if (!square!.isEastRow(id)) continue;
-        const parentId = square!.boardNeighbors[id][0], parent = mosaic!.areas.get(parentId);
-        if (!parent || !(added.has(id) || added.has(parentId))) continue;
-        let undo: (() => void) | undefined, gone = false;
-        const disposeRow = row.dispose.bind(row);
-        row.dispose = () => { gone = true; undo?.(); disposeRow(); };
-        void healEastSeam(DATA, { id: parentId, area: parent }, { id, area: row }, quality, () => !gone && !eastController.signal.aborted)
-          .then(restore => { undo = restore; })
-          .catch(error => console.warn('City: east seam roads failed', error));
+        // Every board it joins along x 1800: its parent, and for S7 Midtown south too.
+        for (const parentId of square!.boardNeighbors[id]) {
+          const parent = mosaic!.areas.get(parentId);
+          if (!parent || !(added.has(id) || added.has(parentId))) continue;
+          let undo: (() => void) | undefined, gone = false;
+          const disposeRow = row.dispose.bind(row);
+          row.dispose = () => { gone = true; undo?.(); disposeRow(); };
+          void healEastSeam(DATA, { id: parentId, area: parent }, { id, area: row }, quality, () => !gone && !eastController.signal.aborted)
+            .then(restore => { undo = restore; })
+            .catch(error => console.warn('City: east seam roads failed', error));
+        }
       }
       const northernRow = added.get('r16');
       if (northernRow) {

@@ -30,9 +30,11 @@ const groundCanvas = (side: Side) => {
   return map && map.image instanceof HTMLCanvasElement ? { map, canvas: map.image } : undefined;
 };
 
-/** `west` and `east` share the edge x = east.minX and the same north-south span. Returns the undo. */
+/** `west` and `east` share a stretch of the edge x = east.minX. Returns the undo. */
 export async function healEastSeam(root: string, west: Side, east: Side, quality: TerrainQuality, still: () => boolean) {
-  const x = east.area.bounds.minX, { minZ, maxZ } = east.area.bounds;
+  const x = east.area.bounds.minX;
+  // Only the edge the two share: S6 is shorter than Midtown south, S7 and S10 reach past their parents.
+  const minZ = Math.max(west.area.bounds.minZ, east.area.bounds.minZ), maxZ = Math.min(west.area.bounds.maxZ, east.area.bounds.maxZ);
   const [westRoads, eastRoads] = await Promise.all([west, east].map(async ({ id }) => {
     // Both contexts were fetched to mount the boards, so take the cached copy: a lost connection
     // after that mustn't leave the seam unrepaired.
@@ -62,14 +64,17 @@ export async function healEastSeam(root: string, west: Side, east: Side, quality
     const left = (x - SEAM_REACH_M - bounds.minX) * perM, width = SEAM_REACH_M * 2 * perM;
     const from = Math.max(0, Math.floor(left)), to = Math.min(canvas.width, Math.ceil(left + width));
     const ctx = canvas.getContext('2d')!;
-    const before = ctx.getImageData(from, 0, to - from, canvas.height);
+    const perZ = canvas.height / (bounds.maxZ - bounds.minZ);
+    const top = (minZ - bounds.minZ) * perZ, height = (maxZ - minZ) * perZ;
+    const first = Math.max(0, Math.floor(top)), end = Math.min(canvas.height, Math.ceil(top + height));
+    const before = ctx.getImageData(from, first, to - from, end - first);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(both.canvas, left, 0, width, canvas.height);
+    ctx.drawImage(both.canvas, left, top, width, height);
     ctx.restore();
     map.needsUpdate = true;
     undo.push(() => {
-      ctx.putImageData(before, from, 0);
+      ctx.putImageData(before, from, first);
       map.needsUpdate = true;
     });
   }

@@ -5583,3 +5583,13 @@ a 5 m grid storing heights in 10 cm steps, so one rounding step is already a 2% 
 bulk of the fill; the finish is cut as exact graded strips, 2.5 m apart. Two surprises: the deck rode up
 12 cm onto the ground raised to meet it, and the bare-earth survey had been humping the freeway's outer
 lanes up to 7 m toward the deck's girders all along.
+
+## 2026-12-07 — Moving a seam to keep a park whole
+
+Historic Fourth Ward Park sat across two east rows, and the city only mounts one at a time, so half of
+it was always a white model. The fix was to move the seam 230 m north rather than hold two rows: no
+new data, no new memory, and the same 1,135 buildings re-dealt between S6 and S7. The surprise was how
+much had quietly assumed rows line up with their western neighbours: the road ink at the shared edge
+would have been stretched down the wrong board, and a footbridge lost 18 cm and with them its identity.
+
+![The park from the north, before and after](log/east-park-row/park-from-north.jpg)
