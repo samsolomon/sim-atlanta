@@ -199,6 +199,10 @@ def bake_patch(tile, name, north_tile=None):
     for road in roads:
         if road["cls"].endswith("_link"):
             road["cls"], road["sub"] = road["cls"][:-5], "link"
+    if name == "east-s6":
+        # The seam at z -1930 leaves 0.18 m of North Avenue's west trail bridge here, which City would
+        # dress as a second whole bridge with its own heights. S7 holds the bridge.
+        roads = [r for r in roads if not (r["bridge"] and sum(math.dist(a, b) for a, b in zip(r["pts"], r["pts"][1:])) < .5)]
     heights = None
     if name in ROW_PARENTS:
         buildings, heights = row_buildings(name, buildings)

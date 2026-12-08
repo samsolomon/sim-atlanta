@@ -91,6 +91,9 @@ it.skipIf(!s7Ready)('mounts S7 on the north band, opening its second join to Mid
     const parentWall = west.board.getObjectByName(`joining edge ${neighbors['midtown-south'].indexOf('east-s7')}`)!;
     const rowWall = row.board.getObjectByName('joining edge 1')!;
     expect([parentWall.visible, rowWall.visible]).toEqual([false, false]);
+    // The church across x 1800 takes Midtown south's floor, though S7 stands on the north band.
+    const church = row.connectorBoard.city.buildings.find(b => b.id.startsWith('osm:way:269871972'))!;
+    expect(church.floorY).toBeTypeOf('number');
     for (let z = -1920; z < -1700; z += 40) expect(Math.abs(row.terrainAt(1800.01, z)! - west.terrainAt(1799.99, z)!), `z ${z}`).toBeLessThan(0.15);
     // Midtown south is not what S7 stands on, so it may leave, and S7 walls that stretch again.
     disconnect(mounted, 'midtown-south');

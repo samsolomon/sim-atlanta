@@ -346,8 +346,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
       const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
       // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
-      const host = isWhiteRow(id) ? mounted.get(neighbors[id][0]) as TrafficArea | undefined : undefined;
-      const city = host ? seamBuildings(mapped, host) : mapped;
+      // Every board it joins that is in: S7 matches the north band and Midtown south.
+      const city = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {
+        const host = mounted.get(other) as TrafficArea | undefined;
+        return host ? seamBuildings(own, host) : own;
+      }, mapped);
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;

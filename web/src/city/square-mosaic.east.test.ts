@@ -67,6 +67,15 @@ it('loads the row after its parent, from within 300 m or from a destination deep
   expect(asked).not.toContain('east-s6');
 });
 
+it('loads S7 after both boards it joins', async () => {
+  await visit(true, 3200, -1500);
+  expect(asked).toContain('east-s7');
+  for (const first of ['north', 'midtown-south'] as const) {
+    expect(asked.indexOf(first), first).toBeGreaterThan(-1);
+    expect(asked.indexOf(first), first).toBeLessThan(asked.indexOf('east-s7'));
+  }
+});
+
 it('loads S1 and S11 without their parent, once the board under that parent is in', async () => {
   for (const [row, x, z, parent, stem] of [['east-s1', 2500, -6100, 'r16', 'brookwood-station'], ['east-s11', 2500, 1300, 'summerhill-north', 'south']] as const) {
     await visit(true, x, z);

@@ -81,10 +81,17 @@ describe('the S6/S7 seam at z -1930', () => {
 
   it('holds Historic Fourth Ward Park in S7 and Ponce City Market in S6, both whole', () => {
     expect(parkOf(context)).toEqual([]);
+    expect(parkOf(s7).length).toBeGreaterThan(0);
     expect(Math.min(...parkOf(s7).map(p => p[1]))).toBeGreaterThan(-1930);
     const market = (city: TerrainCity) => city.buildings.filter(b => b.id.split('/')[0] === 'osm:way:184803195');
     expect(market(s7)).toEqual([]);
+    expect(market(context).length).toBeGreaterThan(0);
     expect(Math.max(...market(context).flatMap(b => b.rings.flat()).map(p => p[1]))).toBeLessThan(-1930);
+  });
+
+  it("leaves North Avenue's west trail bridge to S7 alone", () => {
+    const starts = (city: TerrainCity) => city.roads.filter(r => r.bridge && Math.hypot(r.pts[0][0] - 2552.67, r.pts[0][1] + 1930.18) < .25).length;
+    expect([starts(context), starts(s7)]).toEqual([0, 1]);
   });
 
   it('continues Midtown south along the stretch S7 now shares with it: ground, roads and walks', () => {
