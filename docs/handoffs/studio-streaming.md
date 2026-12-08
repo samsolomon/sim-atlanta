@@ -309,17 +309,18 @@ board, or while R16 is mounted. A missing file leaves the white, with one consol
 - **Data:** `pnpm data:bake` writes `scene/placeholder/far/<row>.bin.gz` (11 files, about 235 KiB;
   a visitor fetches at most the built row and two neighbours, plus their `context.json`). The three
   white files are byte-identical to main's.
-- **Measured at 42a0788d:** Low east walk heap peak 347 MB (355), after GC 321 (340), geometry peak
-  173.5 MB (190). High walk 429 (460), 405 (460), 266.8 (300). High night board 486 draws (495),
-  94 programs. The far rows add 4 draws and no program on either tier; three of them hold 0.79 MB
-  of geometry, and the Low walk's geometry peak is the same 173.5 MB as before them. Review fixes
-  after that head (decks, bridge paint, a late white file, a layout guard) were not re-timed.
+- **Measured at 512b597f** (with #890 merged): Low east walk heap peak 352 and 349 MB over two runs
+  (355), after GC 321 (340), geometry peak 173.6 MB (190). High walk 429 (460), 405 (460), 266.9
+  (300). High night board 486 draws (495), 94 programs. The far rows add 4 draws and no program on
+  either tier, and three of them hold 0.79 MB of geometry. #889's head read 354 / 326 / 173.5 on the
+  Low walk, so heap differences of a few MB are run-to-run noise; Low has little room at the peak.
 - **Bridges:** most east rows' white has no decks, so the far map paints bridge roads on the ground.
   A far file whose bounds differ from its `context.json` is refused, and the white stays.
 - **Limits:** far rows have no lit windows, trees or shadows of their own. A landmark is a block in
   its area-weighted colour (Ponce City Market reads as a plain mass). Landmarks that straddle a seam
   keep the sliver the white already had at S7/S8. At Freedom Parkway the built S7 deck ends as a
   small dark tab at that seam ([still](../log/east-far/freedom-parkway-seam.jpg)).
+- On a phone at 700 m the far ground is visibly soft (4 m a texel); it reads well from 1,700 m.
 - **Held:** keeping R16/row 1 mounted beside an east row on High waits for the new streaming plan
   (coordinator, 2026-12-07). If it goes ahead, the "none while R16 is mounted" rule has to change
   with it, or High loses the far form.
