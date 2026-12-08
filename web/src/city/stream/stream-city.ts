@@ -148,13 +148,14 @@ export class StreamCity {
   private keeps(id: string) { return (this.host.eastCap ?? 1) > 1 && !this.zoomedOut && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id); }
 
   /**
-   * High, zoomed right out with the target off the strip (the full board): even the last row goes to
-   * its far form. With one left the night board is over its draws.
+   * High, zoomed right out and away from the strip (the full board): even the last row goes to its far
+   * form. With one left the night board is over its draws. A row the target is still within reach of
+   * stays, or the mosaic would build it again at once.
    */
   private leaves(id: string) {
     const rows = this.host.eastRows;
     return (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
-      && !rows.some(r => this.host.standsOn?.(r));
+      && !this.host.wanted(id) && !rows.some(r => this.host.standsOn?.(r));
   }
 
   /** Note which kept rows are on screen, and which one the view is on (the hysteresis in east-view.ts). */

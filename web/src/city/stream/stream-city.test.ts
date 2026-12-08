@@ -405,6 +405,18 @@ describe('StreamCity keeping east rows (High)', () => {
     expect(unmounts.sort()).toEqual(['east-a', 'east-b']);
   });
 
+  it('keeps a row the target is still within reach of, so it is not built again at once', () => {
+    const { h, view, unmounts, look } = high(['east-a']);
+    h.wanted = id => id === 'east-a';
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    view.orbitM = 6500;
+    view.target = { x: 1700, z: 400 };
+    view.shares = new Map();
+    for (const t of [1000, 7000, 13000]) s.tick(t);
+    expect(unmounts).toEqual([]);
+  });
+
   it('comes down to one row while the target stands on R16', () => {
     const { h, view, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
     const s = new StreamCity(h);
