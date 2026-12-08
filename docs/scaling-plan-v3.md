@@ -259,8 +259,14 @@ and what the 12 pinned areas hold.
 parsed JSON and no builder closures onto the main thread. And a tile's arrays can be released
 after upload, because nothing on the page reads them: ground height comes from a small height
 grid per tile, and a lost graphics context reloads from the browser cache. Today three.js
-keeps every array (214 MB on Low at the opening view; M, v1 §2.2). So the heap cells below are
-targets for the spike to confirm, not arithmetic.
+keeps every array (214 MB on Low at the opening view; M, v1 §2.2). An interim reading from the
+measurement agent shows the split: with today's 12 areas loaded on Low, heap is 287 MB, of
+which 188 MB is array buffers and 98 MB is JavaScript objects (M, interim,
+`mem-low-east-s6.json`, 2026-12-07). Mounting east row S6 added 10 MB that stayed and about
+55 MB more that existed only while it built (a high-water mark of 351 MB against 297 settled).
+So most of the phone's heap is arrays the page keeps after upload, and most of a row's peak is
+build-time garbage on the main thread. Both are what packs remove. The heap cells below are
+still targets for the spike to confirm, not arithmetic.
 
 **Tiles in view** come from a script that builds the tree, places City's camera (22° lens,
 tilt 35–70° from vertical, fog at 3 × orbit) at 3,000 random positions and headings per rung,
