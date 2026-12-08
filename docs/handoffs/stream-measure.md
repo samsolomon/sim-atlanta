@@ -7,22 +7,25 @@ Measured on `origin/main` = `fedf2a479` (what release 35 shipped), with `?east=1
 
 - **An east row is cheap; the 12 pinned boards are the bill.** At a settled downtown view, with every
   unloadable board white, City holds **285 MB heap / 135 MB geometry / 105 MB textures on Low** and
-  **351 / 212 / 772 on High**. One east row adds 6–23 MB heap on Low (9–37 on High). R16 adds 61 (78).
+  **351 / 212 / 772 on High**. One east row adds 6–23 MB heap on Low (9–37 on High). R16 adds about 46 (54), plus 16 (24) of
+  Brookwood house geometry that showed up with it (see §1).
 - **Nothing here fits 1,239 km² at full detail.** At the east rows' median density the square is about
   **14.5 GB heap and 3.3 GB of textures on Low** (22 GB and 26 GB on High). Only the part in view can
-  be resident, and far views need a form that costs hundreds of times less than today's full detail.
+  be resident, and a whole-square view needs a form at least ~50 times cheaper than today's full detail.
 - **Today's unit is the wrong size at both ends.** A 300 m view on a phone shows about 0.013 km²
   (a row is 1.4 km²). A 10 km view shows 15 km² on Low and 42 km² on High (11 and 31 rows).
-- **Unmounting works.** Geometry returns exactly, GPU object counts are flat from the second cycle,
-  and heap drifts under 1 MB per cycle. No leak worth designing around.
+- **Unmounting frees the board.** Geometry and typed arrays return, and GPU object counts are flat after
+  the first cycle. The JS object heap creeps: about +3 MB (Low) and +4 MB (High) over 14 cycles of one
+  row, slowing to ~0.1 MB a cycle but not flat. With many small tiles, check it again.
 - **A row turns coloured in seconds, not a minute, from a settled foreground tab:** 2.2–3.5 s on Low at
   6× CPU (R16 13.8 s), 1 s of that the dissolve. Boot is the slow part: on Low at 6× the first colour is at
   6.9 s and the **last pinned board at 27.5 s**.
 - **The long wait is the queue.** A cold link straight to a row on Low at 6× turns it coloured at
   **19–23 s** (R16 **41 s**), because the pinned areas it stands on build first, one at a time.
-- **The Studio understates phone stalls.** On the real A16 (coordinator, release 35) frame rate is fine,
-  but ready takes ~10 s and the main thread stalls **0.6–1.5 s** while rows swap. Here, at 6× CPU, a single
-  row mount has no task over 150 ms. The 6× throttle slows JavaScript only, not the GPU.
+- **The Studio understates phone stalls.** The same east walk the coordinator ran on the A16, run here at
+  6× CPU, draws the same scene (55 draws, 173.4 MB geometry), yet its longest task is **109–126 ms** and its
+  worst frame **33–50 ms** (266–330 ms tasks while still loading after ready). The A16 saw **0.6–1.5 s**.
+  Ready: ~7 s here, ~10 s there. I can't say what the phone spends that time on.
 - **Wire and hosting are not the constraint yet**: ~155 KB/km² compressed, 3 files per board.
 
 ## Method
@@ -50,6 +53,12 @@ Measured on `origin/main` = `fedf2a479` (what release 35 shipped), with `?east=1
   local, so none of these include network latency: add the wire bytes at the visitor's bandwidth.
 - Browser runs and snapshot parsing held `~/Developer/perf.lock`. east-zoom reported overlapping work at
   23:27–23:30; those four High timings were rerun and matched within 0.2 s.
+- **Agreement with the existing gates:** R16 mounted reads 347 MB (the east walk's R16 leg: 347–348), S6
+  mounted 297 (handoff: 293). The comment in `city/stream/stream-city.ts` saying R16 frees 15.7 MB of
+  heap is from 2026-11-30 and out of date.
+- **Main has moved** since `fedf2a479`: #888, #890, #891, #893 and **#892, a coloured far form for up to
+  two east neighbour rows**, are not in these measurements. #892's own handoff reports 3 far rows =
+  0.79 MB geometry, +4 draws, no new programs, 11 files of ~235 KiB in all (not re-measured).
 - Raw JSON, CPU profiles and heap snapshots: `~/Developer/streaming-evidence/stream-measure/` (Studio).
 
 ## 1. Memory and draw cost per board
@@ -105,9 +114,9 @@ Low:
 | Midtown upper | 2.24 | 29.2 | 11.4 | 11.6 | 1 |
 | Midtown central | 2.24 | 26.1 | 12.4 | 8.6 | 1 |
 | Midtown south | 2.24 | 20.5 | 13.1 | 6.0 | 1 |
-| North band + north corner | 1.12 | 13.6 | 7.3 | 4.6 | 2 |
-| South band + south corner | 1.12 | 8.6 | 5.7 | 3.1 | 2 |
-| King + Auburn (Auburn stands on King) | 0.29 | 13.8 | 8.3 | 3.5 | 2 |
+| North band + north corner | 1.74 | 13.6 | 7.3 | 4.6 | 2 |
+| South band + south corner | 1.17 | 8.6 | 5.7 | 3.1 | 2 |
+| King + Auburn (Auburn stands on King) | 0.93 | 13.8 | 8.3 | 3.5 | 2 |
 | Auburn alone | 0.64 | 8.7 | 5.5 | 2.7 | 1 |
 
 | Boot state | heap after GC | live peak in boot | high-water | geometry | texture | draws | triangles | areas |
@@ -123,9 +132,9 @@ High:
 | Midtown upper | 2.24 | 38.3 | 22.6 | 53.5 | 1 |
 | Midtown central | 2.24 | 34.6 | 24.1 | 50.4 | 1 |
 | Midtown south | 2.24 | 28.9 | 20.1 | 47.8 | 1 |
-| North band + north corner | 1.12 | 17.1 | 11.4 | 37.2 | 2 |
-| South band + south corner | 1.12 | 11.9 | 8.5 | 24.9 | 2 |
-| King + Auburn (Auburn stands on King) | 0.29 | 17.3 | 12.3 | 20.8 | 2 |
+| North band + north corner | 1.74 | 17.1 | 11.4 | 37.2 | 2 |
+| South band + south corner | 1.17 | 11.9 | 8.5 | 24.9 | 2 |
+| King + Auburn (Auburn stands on King) | 0.93 | 17.3 | 12.3 | 20.8 | 2 |
 | Auburn alone | 0.64 | 9.9 | 6.6 | 14.6 | 1 |
 
 | Boot state | heap after GC | live peak in boot | high-water | geometry | texture | draws | triangles | areas |
@@ -174,10 +183,15 @@ High:
 | S11 | 0.68 | 9.2 | 361 | 360 | 405 | 7.5 | 14.6 | 219 | 52 | 1.57M | 97 |
 ### What fills a board
 
-Columns up to "geometry outside the board group" are geometry arrays by scene category (that column is
-R16's north rail and highway structures, which City mounts beside its group); these plus "typed arrays outside the
+Columns up to "geometry outside the board group" are geometry arrays by scene category; these plus "typed arrays outside the
 scene" and "JS objects" add up to the heap Δ. Roads on the ground are paint in the ground texture;
 "roads/rail/decks" is only the 3D structures.
+
+**R16's "outside the board group" is not R16.** It is house geometry on **Brookwood station (8.4 MB Low,
+12.8 High) and Brookwood south (7.2, 11.3)**, plus 0.6 of freight and seam buildings. It is present at
+the home view after a visit to R16 and gone in the reading after the unmount. I did not trace why
+(near-detail house builds from the visit are my guess). Taking it out, R16 itself is about 46 MB heap on
+Low and 54 on High. The R16 totals in the tables include it.
 
 Low:
 
@@ -294,6 +308,9 @@ KB = 1,000 bytes.
 | south-corner | 0.05 | 3 | 19 | 9 | 179 |
 | south-band | 1.12 | 3 | 360 | 152 | 136 |
 | **all 25 boards** | 36.0 | 80 | 14204 | 5582 | 155 |
+Five files in the staged data are not on the live site (`downtown/{buildings,roads,track}.bin`, two
+`ground-bake-*.bin.gz`); a City boot requests none of them, so they are left out.
+
 White placeholder (stored gzipped, fetched at boot): `board` 231 KB, `south` 13 KB, `east` 207 KB:
 **451 KB for 32 km², ~14 KB/km²**.
 
@@ -345,7 +362,8 @@ High:
 |---|---:|---:|---:|---:|
 | waiting for a build turn or eviction (before the build starts) | ~100 | ~75 | ~60 | ~20 |
 | fetch (3 files, local server) | 10 | 13 | 14 | 8 |
-| main-thread JavaScript (parse, geometry build, per-frame work) | 800 | 1,280 | 10,200 | 215 |
+| section build JavaScript (what could move off the main thread) | 555 | 930 | 7,290 | 130 |
+| other JavaScript (City's per-frame update, and build helpers the profile did not name) | 245 | 345 | 2,890 | 85 |
 | idle (between build slices and frames) | 690 | 930 | 1,800 | 720 |
 | GC | 17 | 31 | 240 | 7 |
 | GPU upload calls | 3 | 1 | 10 | 2 |
@@ -354,8 +372,9 @@ High:
 | **mounted** | **1,620** | **2,390** | **13,330** | **960** |
 | dissolve | 1,000 | 1,000 | 850 | 1,000 |
 
-The rows of the profile are sampled self time and overlap the first two lines. JavaScript includes
-City's normal per-frame update. R16's time is JavaScript: its largest named costs are `lower`,
+The profile's lines are sampled self time and overlap the first two (wait and fetch).
+JSON parse could not be separated. The second JavaScript line mixes work that stays on the main thread
+with unnamed build functions, so the movable share is at least the first line. R16's time is JavaScript: its largest named costs are `lower`,
 `footprintContains`, `apartFromFootprint` (ramp and deck grading). `context.json` is fetched a second
 time at the end of an east mount (the seam heal), from cache. No eviction was pending in these runs.
 
@@ -404,6 +423,13 @@ single task after ready was 205 ms.
 | `east=1` | 78–79 | 9.6–10.6 s | 733 / 978 / 1,511 ms, then ~320–380 | 173.4 MB | 55 |
 | east off | 82–86 | 9.9–10.2 s | 611–756 ms | 180.7 MB | 50 |
 
+The same route in headless Chrome on the Studio (384×692, 6× CPU, `perf-run.mjs`, two runs each):
+
+| | ready | longest task / worst frame in the walk | longest task after ready, before the walk | geometry | draws | heap after GC |
+|---|---:|---:|---:|---:|---:|---:|
+| `east=1` | 6.9 / 7.2 s | 117, 109 / 50, 33 ms | 286, 278 ms | 173.4 MB | 55 | 328, 327 MB |
+| east off | 7.2 / 6.7 s | 120, 126 / 33, 50 ms | 330, 266 ms | 180.7 MB | 50 | 347, 348 MB |
+
 Park people on vs off (downtown park view, 500 m): same fps (~56–57) and geometry, +1 draw.
 Not re-measured by me; raw on the Air, `~/Developer/sim-atlanta-releases/gate/r35n.txt`.
 
@@ -428,8 +454,15 @@ High:
 | S5 | 351.4 → 352.1 → 352.7 → 354.1 → 354.1 | 211.8 → 211.8 → 211.8 → 211.8 → 211.8 | 551 → 555 → 555 → 555 → 555 | 100 → 100 → 100 → 100 → 100 | 97 → 97 → 97 → 97 → 97 | True |
 - Geometry returns to the byte (R16 keeps 0.3–0.4 MB of shared geometry).
 - GL geometry count settles after cycle 1 (+2 to +13 shared objects), then stays flat. Programs never change.
-- Heap: +0.4 to +1.8 MB after the first cycle, then 0 to +1 MB per cycle. Four cycles can't say whether
-  that creep stops.
+- Heap: +0.4 to +1.8 MB after the first cycle, then up to +1 MB per cycle.
+
+**Fourteen cycles of S5** (heap after GC, MB; start, then after each unmount):
+
+- Low: 285.7, 286.2, 286.9, 287.4, 287.4, 287.8, 287.9, 288.0, 288.2, 288.3, 288.3, 288.4, 288.5, 288.6, 288.6
+- High: 351.3, 352.9, 353.5, 354.2, 354.0, 354.4, 354.5, 354.8, 354.7, 355.0, 354.9, 355.0, 355.1, 355.3, 355.5
+
+All of the growth is in the V8 object heap; typed-array bytes read the same every time (187.6 Low, 249.2
+High). What holds it was not traced.
 
 ### Peak during a swap (one row resident, the camera goes to the next)
 
@@ -458,10 +491,10 @@ East rows are the best proxy here for ordinary neighbourhoods (11 rows, 13.6 km�
 R16 (freeway interchange) and Midtown are denser. **No suburban, airport or industrial ground has been
 measured**; most of the square is likely sparser than these, so treat the medians as high for it.
 
-| per km² | Low: min / median / max | High: min / median / max | R16 Low / High |
+| per km² | Low: min / median / max | High: min / median / max | R16 Low / High, without the Brookwood houses |
 |---|---:|---:|---:|
-| JS heap MB | 7.2 / 11.7 / 16.9 | 10.6 / 18.1 / 27.5 | 27.5 / 35.0 |
-| geometry MB | 4.0 / 9.2 / 12.7 | 8.4 / 15.2 / 24.2 | 14.9 / 26.0 |
+| JS heap MB | 7.2 / 11.7 / 16.9 | 10.6 / 18.1 / 27.5 | 20.5 / 24.2 |
+| geometry MB | 4.0 / 9.2 / 12.7 | 8.4 / 15.2 / 24.2 | 7.9 / 15.2 |
 | texture MB (ground map) | 2.65 / 2.65 / 2.7 | 21.3 / 21.4 / 21.5 | 2.8 / 21.8 |
 | triangles held | 130k / 253k / 363k | 397k / 513k / 795k | 225k / 540k |
 | wire KB (compressed) | 134 / 150 / 166 | same files | 135 |
@@ -544,7 +577,7 @@ A visitor downloads only what they look at. A 10 km view is 2–14 MB of today's
 - Night, rain, and live MARTA (the clock is pinned).
 - Real-phone memory, GPU upload and compile stalls (only the coordinator's A16 figures above).
 - Network latency and slow links (local server).
-- A long session's heap beyond 4 cycles; a swap while an eviction waits on a dissolve.
+- What causes the A16's stalls. A long session's heap across many different boards; a swap while an eviction waits on a dissolve.
 - GPU memory from the driver.
 
 ## Appendix: harness
@@ -592,5 +625,5 @@ index c38ae27f0..f6897d4e6 100644
      /** Hide at once (the area is on screen already). */
 ```
 
-Scripts (`m.mjs` modes mem, time, boot, link, prof, cycle, swap, without, zoom, snap; `snap.mjs`,
+Scripts (`walk.sh` for the east walk, `long.sh` for the 14 cycles, `m.mjs` modes mem, time, boot, link, prof, cycle, swap, without, zoom, snap; `snap.mjs`,
 `tables.py`) are copied beside the raw data in `~/Developer/streaming-evidence/stream-measure/harness/`.
