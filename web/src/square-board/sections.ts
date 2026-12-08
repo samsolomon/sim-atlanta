@@ -12,6 +12,7 @@ import { mountNorthRowSteps, type NorthRowMount } from '../city/north-row-mount'
 import { underpassFloor, underpassGround } from '../terrain/underpass';
 import { northAvenue } from '../terrain/north-ave';
 import { midtownConnectorGround } from '../terrain/midtown-connector-ground';
+import { fifthStreetGround } from '../terrain/fifth-street-ends';
 import { midtownConnectorDecks, withoutLandBridgeTrees } from '../terrain/midtown-connector-decks';
 import { midtownConnectorPiers } from '../terrain/midtown-connector-piers';
 import { seventeenthAccess } from '../city/seventeenth-street';
@@ -218,7 +219,8 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== manifest.sha256)
     throw Error('Ground checksum mismatch at ' + path);
-  const terrain = midtownConnectorGround(manifest, bytes);
+  let terrain = midtownConnectorGround(manifest, bytes);
+  if (path.endsWith('/midtown-central')) terrain = fifthStreetGround(manifest, terrain);
   if (brookwood) return brookwood(manifest, terrain);
   if (northBand) return northConnectorGround(manifest, bytes);
   if (path.endsWith('/midtown-south')) underpassGround(northAvenue, manifest, terrain);

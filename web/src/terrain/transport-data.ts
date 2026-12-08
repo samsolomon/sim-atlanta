@@ -35,6 +35,12 @@ export interface TransportRun {
   linesFrom?: P2;
   /** Share of the deck profile at each approach vertex. Zero meets local terrain. */
   deckWeight?: number[];
+  /** A weighted deck that keeps its own height where the ground rises flush with its tread. */
+  held?: boolean;
+  /** Which of the deck's edge segments carry a parapet (by midpoint); all, if absent. */
+  parapetAt?: (x: number, z: number) => boolean;
+  /** The tread's colour, where it is not what the class gives. */
+  tread?: string;
   /** Original directed centerline before resampling a measured deck or its approach. */
   sourceAxis?: P2[];
   crossSection?: { width: number; lanes: number; opposing: number };
@@ -98,3 +104,6 @@ export function roadWidth(road: RoadDimensions) {
   if (road.cls === 'motorway' && road.sub === 'link') return 6.5;
   return widths[road.cls] ?? 4;
 }
+
+/** A deck's tread above its surveyed height, metres. */
+export const DECK_LIFT = .12;
