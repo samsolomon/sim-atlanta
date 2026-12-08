@@ -8,8 +8,9 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 - [`docs/scaling-plan-v3.md`](../scaling-plan-v3.md): the plan. No product code.
 - [`docs/log/scaling-plan-v3/rungs.py`](../log/scaling-plan-v3/rungs.py): the script behind the
   tile counts and pixel sizes in §3.3 and §3.5. `python3 docs/log/scaling-plan-v3/rungs.py`.
-- Review: `pnpm review` with Codex (`gpt-6.2-sol`, medium) on `596430d48`. Four findings (three
-  significant, one minor), all folded in. The plan's last section records them.
+- Review: `pnpm review` with Codex (`gpt-6.2-sol`, medium), two rounds (`596430d48`, then
+  `80b077d00`). Ten findings in all, nine folded in and one answered. The second round's fixes
+  are unreviewed (two rounds is the charter's limit). The plan's last section records them.
 
 ## Next action
 
@@ -27,7 +28,9 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 - **Three extra readings the plan needs** from the measurement task, in order of value: the
   fixed floor with every unloadable board white; the white-to-colour time for one east row split
   into waiting, fetch, parse, build, upload, compile and dissolve; and the peak during a row
-  swap against heap after GC.
+  swap against heap after GC. Sent to the measurement agent directly on 2026-12-07 (a
+  local peer session, `stream-measure-19`), with a request to pass the coordinator one line
+  saying the draft is up.
 - **Messaging.** This session could not open a message to the coordinator: the Run isn't known
   to the Studio's Orca, and `--on air` is refused ("Remote Orca runtime rejected the pairing
   token"). Only `reply --id` to a message that has reached this session works, and none had.
@@ -35,4 +38,5 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 ## Checks
 
 Docs only, so no build or test run. The review is the check. The script's numbers were
-re-run after the review at 3,000 samples per rung.
+re-run after each review round: 3,000 samples per rung, an exact tile test, and a whole-square
+orbit fitted to the square's corners.

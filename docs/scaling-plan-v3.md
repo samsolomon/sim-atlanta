@@ -42,7 +42,7 @@ Words used below:
    tiles. Each level up covers four times the ground with about the same number of triangles and
    bytes. The camera picks, for each part of the screen, the level whose detail is about a pixel
    or two, and stops refining when the tier's budget is reached. Across 3,000 sampled camera
-   positions per rung, a phone never had more than 12 tiles in view and a desktop never more
+   positions per rung, a phone never had more than 13 tiles in view and a desktop never more
    than 34 (C, §3.3), whether the board is 21 km² or 1,239.
 3. **Nothing is ever empty, and "not loaded yet" stops being white.** The top two levels of the
    tree (the whole square as a painted relief with a skyline) are always in memory, a few MB. A
@@ -221,10 +221,12 @@ only under budget pressure. It is still a change to that decision, so it is list
 It doesn't grow with the square.
 
 **The camera has to change for the whole-square view.** Today the orbit stops at 32 km and the
-far plane is the orbit plus 4 km (`city.ts`). Framing the square needs an orbit of about 90 km
-on a desktop and about 260 km on the A16 canvas (C). The far edge of the square is then 10 km
-deeper than the target at a 35° tilt and more than 20 km deeper at 70°, so the far plane must
-reach the orbit plus the square's far corner, or it clips the board. The near plane scales with
+far plane is the orbit plus 4 km (`city.ts`). Fitting all four corners of the square in the
+view, at Show full board's 35° tilt and 15° bearing with an 8% margin, needs an orbit of about
+110 km on a desktop, 225 km on the A16 canvas and 270 km on a taller phone (C). The orbit must
+come from the corners, not from scaling today's rule up: a first estimate of 90 km clipped the
+near corner. The far corner is then many kilometres deeper than the target, so the far plane
+must reach it, or it clips the board. The near plane scales with
 the orbit to keep depth precision, and the studio table (40 km today) grows to sit under the
 whole square. Fog keeps its rule (3 × orbit), which at these distances fogs nothing on the
 board.
@@ -237,9 +239,12 @@ board.
 
 The cache is whatever is left, so the left side is always within the gate. The other terms
 must fit without it. **Packs in flight** are arrays that have been inflated or built but not
-yet uploaded. They have one shared limit in bytes, not a count of tiles: 10 MB on Low and
-16 MB on High (E). The Worker holds a finished pack back until the page has room under that
-limit, so four packs landing together after a jump can't stack up on the main thread (§3.6).
+yet uploaded, on the page and in the Worker together. They have one shared limit in bytes, not
+a count of tiles: 10 MB on Low and 16 MB on High (E). A pack's inflated size is in the index,
+and the loader reserves that many bytes *before* it inflates or builds. If the reservation
+doesn't fit, the pack waits as a compressed file. So four packs landing together after a jump
+can't stack up, and the limit holds across both threads (§3.6). The Worker's scratch space
+while building is extra, and the spike measures it.
 
 **The fixed floor** is what is in memory with no tile at level 0–4: the engine, the shell, the
 city-wide layers (rail and road centre lines, the timetable, vehicle models, the material kit)
@@ -260,7 +265,9 @@ targets for the spike to confirm, not arithmetic.
 **Tiles in view** come from a script that builds the tree, places City's camera (22° lens,
 tilt 35–70° from vertical, fog at 3 × orbit) at 3,000 random positions and headings per rung,
 and counts the tiles step 2 selects. "Worst" below is the largest count among those samples,
-not a proven maximum; the run-time budget, not this count, is what caps memory. The worst case is
+not a proven maximum: the reviewer's own exact check found one more tile at one Low rung than
+this script did, and that count is the one in the table. The run-time budget, not this count,
+is what caps memory. The worst case is
 nearly always the 70° tilt. The script and its output are in
 `docs/log/scaling-plan-v3/rungs.py`.
 
@@ -273,9 +280,9 @@ nearly always the 70° tilt. The script and its output are in
 | 1 km | 0.1–0.5 km² | 8 (3.6): 6 at level 0, 2 at level 1 | 40 MB | 0.8M | 195 | 100 MB | ≤ 300 MB |
 | 3 km | 1–4 km² | 12 (5.9): 6 at level 0, 3 at level 1, 3 at level 2 | 60 MB | 1.2M | 210 | 120 MB | ≤ 300 MB |
 | **Opening view** (3.7 km, 67–70° tilt) | 4.7–6.6 km² | 13 (7.2): 4 at level 0, 6 at level 1, 3 at level 2 | 65 MB | 1.3M | 200 | 125 MB | ≤ 300 MB |
-| 10 km | 11–48 km² | 11 (5.8), levels 1–3 | 55 MB | 1.1M | 110 | 115 MB | ≤ 300 MB |
+| 10 km | 11–48 km² | 12 (5.8), levels 1–3 | 60 MB | 1.2M | 115 | 120 MB | ≤ 300 MB |
 | **Show full board today** (23 km, 35° tilt) | 56 km² | 4 (3.8), level 4 | 20 MB | 0.4M | 80 | 80 MB | ≤ 280 MB |
-| Whole square (orbit about 260 km) | all 1,239 km² | 1 at level 6, with level 5 loaded | 10 MB | 0.2M | 60 | 60 MB | ≤ 250 MB |
+| Whole square (orbit about 225 km) | all 1,239 km² | 1 at level 6, with level 5 loaded | 10 MB | 0.2M | 60 | 60 MB | ≤ 250 MB |
 
 "Total" adds the 40 MB floor and 20 MB of landmarks in view (today's landmark batches for the
 whole board are about 37 MB on Low; M, v1 §2.2). The worst row leaves 40 MB under the
@@ -301,7 +308,7 @@ texture.
 | 3 km | 3–12 km² | 29 (17.6): 22 at level 0, 7 at level 1 | 232 MB | 5.8M | 445 / 485 | 162 MB |
 | 10 km | 31–138 km² | 34 (19.9), levels 1–3 | 272 MB | 6.8M | 245 / 285 | 190 MB |
 | **Show full board today** (20 km, 35° tilt) | 123 km² | 12 (8.5), level 3 | 96 MB | 2.4M | 155 / 195 | 67 MB |
-| Whole square (orbit about 90 km) | all 1,239 km² | 7 (5.0), levels 4–5 | 56 MB | 1.4M | 135 / 175 | 40 MB |
+| Whole square (orbit about 110 km) | all 1,239 km² | 4 at level 5, with level 6 | 32 MB | 0.8M | 125 / 165 | 22 MB |
 
 The heap target on High is a live peak of 400 MB or less at every row (E; the gate is 460, and
 today's east walk peaks at 437; M).
@@ -338,6 +345,7 @@ One rule per kind of thing, applied by the bake. Nothing is joined or cut at run
 | **Ground** | Heights come from one elevation grid with shared nodes on tile edges, so both sides agree exactly (today's `verifySeam` holds this). A coarser level's edge uses a subset of the finer level's nodes, and every tile has a short skirt, so two levels can meet without a crack |
 | **Ground paint** (roads at grade, parks, lawns, water, land use) | Painted per tile from the same source shapes, so a park or a road continues across an edge with nothing to line up |
 | **Buildings and houses** | Owned whole by the tile that holds their centre. They may overhang the edge. Never clipped |
+| **Overhangs and what is in view** | Each tile's entry in the index carries the bounds of its *contents*, overhangs included, and a parent's bounds contain its children's. The view test in §3.2 uses those bounds, not the tile's square. So a bridge whose midpoint tile is off screen is still drawn when its end is in view, and its ground cut never shows without it |
 | **Trees and planting** | Owned by the tile that holds the trunk |
 | **Bridges, decks, viaducts, tunnel portals** | Each span is one object owned by the tile that holds its midpoint, overhang allowed. Ribbons split only at span joints. The bake carves the ground under a span in every tile it crosses, from the same span |
 | **Rail and road centre lines** | A city-wide layer, always loaded, for the whole square. Trains and cars take their position and height from it, so a train never depends on which tiles are loaded. Track and road *geometry* (ballast, rails, lanes) is tile content |
@@ -396,8 +404,8 @@ How:
   transferables. For tiles built on the device (§4) the Worker also runs the builder. The main
   thread creates buffers and uploads them, at most about 4 ms of upload per frame.
 - **Several tiles load at once, under one limit on bytes in flight** (§3.3). Fetches run in
-  parallel, because compressed files are small. Inflating and building wait their turn when
-  the page already holds its limit of arrays not yet uploaded. Order: tiles needed by a link, a search or a followed
+  parallel, because compressed files are small. Inflating and building start only once the pack's
+  inflated size has been reserved under that limit. Order: tiles needed by a link, a search or a followed
   vehicle; then by error on screen; then where the camera is heading (`ahead()` and
   `zoomAhead()` in today's scheduler).
 - **No compiles while moving.** The tile kit's programs are warmed at boot, as `prewarm.ts`
@@ -406,8 +414,7 @@ How:
   the Worker on the server.
 - **Tile files are cached for good.** Today's data is served `max-age=0, must-revalidate` (M,
   interim, stream-measure), so every file is checked with the host on every visit. Tile files
-  have their hash in the index and live in a versioned folder, so a static `_headers` rule can
-  mark them `immutable`. The ground files are also served uncompressed today (`.i16`), which
+  are named by their content hash (§4), so a static `_headers` rule can mark them `immutable`. The ground files are also served uncompressed today (`.i16`), which
   packs fix by shipping `.gz`.
 
 **Download to settle a cold view** (E, from the tile counts in §3.3, 0.1 MB for an ordinary
@@ -529,7 +536,7 @@ free and unmetered; #435 §2):
 | Tiles | 2,591 |
 | Files: level 0 at up to 3 per tile (Low, High, street pack), others at 2 | about 7,100 |
 | Landmark files and today's other assets | about 1,000 |
-| **Total files** | **about 8,100 of 20,000** (the bake fails at 15,000) |
+| **Total files** | **about 8,100 of 20,000** (the bake fails at 17,000, which leaves room for the previous release's changed tiles) |
 | Largest file | under 5 MB (limit 25 MiB) |
 | Hosted bytes, with ordinary level 0 built on the device | about 0.8 GB |
 | Opening view download to settle | 8–12 MB (today about 18 MB; M, v1 §3) |
@@ -538,8 +545,16 @@ No documented cap on total asset bytes was found in #435's check; that is a risk
 here runs on the server per visitor, and `run_worker_first` stays `/api/*` only.
 
 **Deploy.** Any change to tiles needs `pnpm data`, a rebuild of `web/dist` and a redeploy, and
-its PR says so. Tile files live in a versioned folder (`tiles/v1/`) so a rebake publishes
-beside the old set and old pages keep working.
+its PR says so.
+
+**Rebakes and open tabs.** Tile files are named by the hash of their contents, and each
+release has its own index. A rebake then adds files only for the tiles that changed. A tab
+opened on the last release keeps working because the files its index names are still there:
+the deploy keeps every file named by the current index or the one before it, and prunes older
+ones. A tab older than that can ask for a file that is gone. That request misses, reaches the
+Worker and counts against the daily limit, so the page treats the first miss as "the city has
+been updated": it stops asking for tiles from its old index, keeps drawing what it has, and
+shows the existing reload notice.
 
 ## 5. What is reused and what is retired
 
@@ -608,9 +623,9 @@ square filled, and does it look right?
    not mounted. A second mode keeps it mounted with the tree around it, to price the migration.
 5. **Agents at their caps:** people on made-up paths and cars on made-up lanes placed by the
    §3.5 rules, with the real train network on top.
-6. **Camera:** raise the maximum orbit to frame the square (about 90 km on a desktop, about
-   260 km on the A16 canvas; C), with the far plane out to the square's far corner and the
-   near plane scaled to the distance (§3.2).
+6. **Camera:** raise the maximum orbit to frame the square, fitted to its four corners (about
+   110 km on a desktop, about 225 km on the A16 canvas; C), with the far plane out to the
+   square's far corner and the near plane scaled to the distance (§3.2).
 
 **Measure**, Low (A16 canvas at 6×, then the A16 itself through the coordinator) and High, by
 day and at 22:00, at each of the five rungs and on two routes (a 10 km pan at the 1 km rung,
@@ -655,8 +670,14 @@ The pack format, the cutter, the reader, `tiles/index.json` and its contract tes
 studio table and the white strip, and the camera can pull back to the whole square.
 
 - **Sam sees:** the whole city from far out; nothing empty anywhere.
-- **Low:** levels 5–6 only, at most 3 MB of geometry and 3 MB of heap (E), because the opening
-  view has 163 of the 165 MB it may use (M). Gate: `low` and `low-board` unchanged.
+- **Low:** levels 5–6 only, at most 3 MB of geometry and 3 MB of heap (E). The `low` gate runs
+  the Centennial shot and lets geometry reach 185 MB (190 less its 5 MB reserve). That shot
+  read 163.4 MB at the phone viewport and 169.1 MB at the A16 viewport on 2026-12-04 (M, east
+  plan §3). The note in `perf-budget.json` still says 184.6 MB, from before the packing work,
+  so the increment's first job is to re-measure it. If the shot has less than 3 MB of room
+  under 185, Low loads levels 5–6 only once the camera pulls back past today's board, where
+  `low-board` reads 141.5 MB (M). Until today's board is gone (increment 4), the board itself
+  and the studio table are what Low draws at the opening view, so nothing is empty either way.
 - **High:** levels 3–4 as well, at most 20 MB (E), inside the room High has at the opening
   views (253–263 of 300 MB; M, east plan §3).
 - **Needs:** `pnpm data`, a rebuild and a redeploy.
@@ -758,8 +779,10 @@ for the bake and pipeline, one for agents (5). The spike's owner should be the t
 - **Hosting size.** No documented limit on total static bytes was found. At about 0.8 GB the
   plan is far beyond today's 80 MB `web/dist`. Check the limit and the deploy time with a
   dummy upload during increment 1. The fallback is building more on the device.
-- **File count** is at about 40% of the cap. A second set of tiles published beside the first
-  during a rebake doubles it for that deploy, so old sets must be pruned.
+- **File count** is at about 40% of the cap. Keeping the previous release's files adds only
+  the tiles that changed, because names are content hashes. A rebake that changes every tile
+  (a new pack format) would double the count for one release, to about 16,000 of 20,000, so
+  format changes need the older set pruned in the same deploy and are rare by design.
 - **Two systems during the migration.** Until increment 4 ends, today's board and the tree
   live together. Increments 1 and 2 are sized to fit the little room Low has, and increment 3
   is where phones get memory back. The edge between run-time sections and tiles moves one row
@@ -786,8 +809,8 @@ for the bake and pipeline, one for agents (5). The spike's owner should be the t
 4. **Today's board is re-cut into tiles**, with the pixel comparison as the gate. Tiny
    differences from re-packing are accepted inside a threshold the coordinator sets.
    Recommended: yes.
-5. **A whole-square view.** Should the camera pull back until the square fits (about 90 km on
-   a desktop, about 260 km on a portrait phone, where the square is about 240 px wide)? Or
+5. **A whole-square view.** Should the camera pull back until the square fits (about 110 km on
+   a desktop, 225–270 km on a portrait phone, where the square is about 280 px wide)? Or
    should the phone stop at a closer limit? Recommended: allow it on both, and judge from the
    spike's stills.
 6. **Budgets stay where they are** (Low 190 MB geometry and 355 MB heap peak; High 495 night
@@ -839,5 +862,28 @@ Those are the spike's job.
 
 After that round I added the opening-view and full-board rows and the opener test (§3.2, §3.3,
 §6), a Low memory line for each increment and the three northern rows in increment 3 (§6), and
-ground maps and the headless-build caveat (§4). A second Codex round on those is recorded
-below.
+ground maps and the headless-build caveat (§4).
+
+**Second round** on `80b077d00`, same reviewer. Six findings, all significant, five folded in
+and one answered:
+
+- **Fixed (§3.2, §6, §8):** the 90 km desktop orbit clipped the square's near corner at Show
+  full board's pose. The orbit is now fitted to the four corners: about 110 km on a desktop and
+  225–270 km on a phone.
+- **Fixed (`rungs.py`, §3.3):** the script's tile test sampled points and could miss a tile
+  that only crosses the view's edge. It is now an exact polygon test. The reviewer's count for
+  the Low 10 km rung (12, one more than the script finds) is the one in the table.
+- **Fixed (§3.3, §3.6):** the in-flight limit let a pack start inflating whenever the page was
+  under the limit, so the total could pass it. Bytes are now reserved before inflating or
+  building, from the size recorded in the index.
+- **Fixed (§4, §7):** pruning a tile version would strand a tab still using its index. Files
+  are now named by content hash, the previous release's files are kept, and a first miss tells
+  the page to stop and offer a reload.
+- **Fixed (§3.4):** an overhanging bridge could be skipped while its ground cut was drawn.
+  View tests now use content bounds that include overhangs, carried up the tree.
+- **Answered (§6, increment 1):** the reviewer read 184.6 MB for the Low opener from the note
+  in `perf-budget.json`, which would leave 0.4 MB of room. That note predates the packing work;
+  the same shot read 163.4 and 169.1 MB on 2026-12-04. The increment now says to re-measure
+  first and what Low does if the room isn't there.
+
+The second round's fixes have not been reviewed again: the review charter allows two rounds.

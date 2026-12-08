@@ -62,17 +62,31 @@ def inside(poly, x, z):
     return c
 
 
+def _cross(ax, az, bx, bz, cx, cz):
+    return (bx - ax) * (cz - az) - (bz - az) * (cx - ax)
+
+
+def _segs_meet(a, b, c, d):
+    d1 = _cross(c[0], c[1], d[0], d[1], a[0], a[1]); d2 = _cross(c[0], c[1], d[0], d[1], b[0], b[1])
+    d3 = _cross(a[0], a[1], b[0], b[1], c[0], c[1]); d4 = _cross(a[0], a[1], b[0], b[1], d[0], d[1])
+    return (d1 > 0) != (d2 > 0) and (d3 > 0) != (d4 > 0)
+
+
 def box_hits(poly, bb, x0, z0, s):
+    """Exact test: the tile's square meets the view's ground polygon."""
     if x0 > bb[2] or x0 + s < bb[0] or z0 > bb[3] or z0 + s < bb[1]:
         return False
-    # sample the tile and test poly vertices in the tile
     for (px, pz) in poly:
         if x0 <= px <= x0 + s and z0 <= pz <= z0 + s:
             return True
-    k = 6
-    for i in range(k + 1):
-        for j in range(k + 1):
-            if inside(poly, x0 + s * i / k, z0 + s * j / k):
+    corners = [(x0, z0), (x0 + s, z0), (x0 + s, z0 + s), (x0, z0 + s)]
+    if any(inside(poly, cx, cz) for (cx, cz) in corners):
+        return True
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        for j in range(4):
+            if _segs_meet(a, b, corners[j], corners[(j + 1) % 4]):
                 return True
     return False
 
@@ -117,11 +131,33 @@ def run(name, aspect, K, rungs, trials=3000, tilts=(35, 55, 70, 70)):
         print(f"  {label:>12} orbit {d/1000:6.1f} km  ground in view {amin:8.2f}-{amax:8.2f} km2  tiles mean {mean_total/trials:5.1f} worst {worst_total:3d} at tilt {worst[0]} by level {worst[1]}")
 
 
+def fit_orbit(aspect, tilt=35.0, bearing=15.0, margin=1.08):
+    """Smallest orbit (m) at which the square's four corners are inside the view, times a margin."""
+    tv = math.tan(math.radians(FOV / 2)); th = tv * aspect
+    pitch = math.radians(90 - tilt); b = math.radians(bearing)
+    def fits(d):
+        h = d * math.cos(math.radians(tilt)); back = d * math.sin(math.radians(tilt))
+        for (cx, cz) in ((-SQ / 2, -SQ / 2), (SQ / 2, -SQ / 2), (SQ / 2, SQ / 2), (-SQ / 2, SQ / 2)):
+            # rotate the corner into the camera's ground frame (x right, z forward), eye at z = -back
+            x = cx * math.cos(b) - cz * math.sin(b); z = cx * math.sin(b) + cz * math.cos(b) + back
+            depth = z * math.cos(pitch) + h * math.sin(pitch)
+            up = z * math.sin(pitch) - h * math.cos(pitch)
+            if depth <= 0 or abs(x) > depth * th or abs(up) > depth * tv:
+                return False
+        return True
+    lo, hi = 1e3, 2e6
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if fits(mid): hi = mid
+        else: lo = mid
+    return hi * margin
+
+
 phone = 384 / 692
 desk = 1440 / 900
-whole_desk = SQ * 1.6 / (2 * math.tan(math.radians(11)) * desk)
-whole_phone = SQ * 1.6 / (2 * math.tan(math.radians(11)) * phone)
-print('whole-square orbit: desktop', round(whole_desk), 'phone(A16)', round(whole_phone))
+whole_desk = fit_orbit(desk)
+whole_phone = fit_orbit(phone)
+print('whole-square orbit (35 deg tilt, 15 deg bearing, 8% margin): desktop', round(whole_desk), 'phone(A16)', round(whole_phone), ' portrait phone 411x891', round(fit_orbit(411 / 891)))
 f_a16 = 346 / math.tan(math.radians(11)); f_desk = 450 / math.tan(math.radians(11))
 print('focal px: A16', round(f_a16), 'desktop CSS', round(f_desk), 'device', round(f_desk * 2))
 for thing, m in (('person 1.7 m', 1.7), ('car 4.5 m', 4.5), ('train car 23 m', 23), ('6-car train 137 m', 137)):
