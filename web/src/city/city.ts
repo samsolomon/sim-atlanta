@@ -1391,9 +1391,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return null;
     }, trafficOptions.roadHeight) : undefined;
   const trafficView = new THREE.Frustum(), trafficViewMatrix = new THREE.Matrix4();
-  // Downtown's arterial cars (with the streetcars' moving blocks, ~0.4 s at 6x CPU) are built just after
-  // the first frame, so they never hold it up: the cars join a moment after the city shows, placed by
-  // the same clock (startArterials, from the frame loop).
+  // Downtown's arterial cars (with the streetcars' moving blocks, ~0.4 s at 6x CPU) are built once
+  // colour shows, so they hold up neither the first frame nor the reveal: the cars join a moment
+  // after the city shows, placed by the same clock (startArterials, from the frame loop).
   let arterials: ArterialTraffic | undefined;
   let arterialsStarted = false;
   const startArterials = () => {
@@ -3062,7 +3062,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     whiteModel?.after();
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; perf.phase('city:first-frame'); setTimeout(startArterials, 0); }
+    if (!firstFrame) { firstFrame = true; perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));
