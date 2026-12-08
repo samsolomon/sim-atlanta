@@ -40,6 +40,9 @@ jobs:
           cache: pip
           cache-dependency-path: .github/requirements-ci.txt
 
+      - name: Device gate and performance lock tests
+        run: node --test tools/*.test.mjs
+
       - name: Cache Rust build
         uses: actions/cache@v6
         with:

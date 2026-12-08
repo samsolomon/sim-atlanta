@@ -153,6 +153,7 @@ python3 "$studio_lock" run --name "older branch" -- pnpm test:perf
 
 Use one wrapper per batch. A wrapped command can start other benchmark commands directly
 inside the same lease. Use `--path` or `PERF_LOCK_PATH` for isolated tests of the queue.
+Run both tools' CI checks locally with `node --test tools/*.test.mjs`.
 
 ## Budgets (`pnpm test:perf`)
 
