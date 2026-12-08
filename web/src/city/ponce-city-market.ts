@@ -143,7 +143,7 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
     model.group.add(mesh);
     return { mesh, peak };
   });
-  // The courtyard lawn and its string lights stand between the wings, up to 48 m from any mapped
+  // The courtyard lawn and its string lights lie between the wings, up to 48 m from any mapped
   // wall; the test holds everything past 11 m to near the ground.
   model.group.userData.footprint = { maxProjection: 49 };
   return {

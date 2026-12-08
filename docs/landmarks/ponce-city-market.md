@@ -280,12 +280,12 @@ looks like a seasonal display, and the model shows it all year.
 | Tower top | belt 52 m, belfry with two cream-trimmed arched windows a face, stepped cornice 62 to 64.5 m, low hipped roof to a small flat cap at 69.5 m | apex documented; the rest **estimated** from the photographs |
 | Flagpole and flag | to 87 m, a plain striped flag | **estimate**; the flag is illustrative |
 | Night, tower | crossed strings on belfry and upper shaft, floodlit brick, lit arches, cornice and hip, a tent of strings to the pole | photograph |
-| PONCE blade | red, on the Ponce face near the tower's corner, read from east and west, clock under it, 22 to 40 m | photograph; size and place **estimated** |
+| PONCE blade | red, on the middle of the tower's Ponce face (placed from the Commons views), read from east and west, clock under it, 22 to 40 m | photograph; size and place **estimated** |
 | Roof at night | strings over Skyline Park, blue strips on deck edges, lit domes by a pitched tent | photograph; positions **estimated** |
 | Windows at night | about 0.68 lit on the south, 0.55 elsewhere | photograph; shares **estimated** |
 | South front | two raised brick bays, a fire escape, painted teal, orange and cream panels over the terrace | day photograph; sizes **estimated** |
 | Entrance | red banner with notched ends and white name, MARKET ENTRANCE on a fascia either side | day photograph; the building's own name |
-| Lawn | 18 by 44 m between the mapped footways, strings from posts | day photograph and footways; **estimate** |
+| Lawn | 18 by 44 m between the mapped footways, strings crossing it just above the grass | day photograph and footways; **estimate** |
 | Brick | `#8c6b5c`, warmer than before | day photograph (a sunset, so held back) |
 | Wall relief | brick piers on every bay line, a pale sill, two mullions and a transom per window, string courses over the retail floor and under the top storey | Commons [*Ponce City Market 2*](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_2.JPG) and category views; depths **estimated** |
 | Tower base | windows on every floor of the Ponce face, twin arched doors | Commons category views |
@@ -297,7 +297,7 @@ looks like a seasonal display, and the model shows it all year.
   The lawn's and the roof deck's strings lie just clear of the surface: at head height they drew as a
   black cage. By day the tent reads as thin dark guy wires.
 - **Footprint:** `maxProjection: 49` and one declared detached cluster (the lawn), agreed with the
-  coordinator; a test holds everything past 11 m from a mapped wall under 5.2 m.
+  coordinator; a test holds everything past 11 m from a mapped wall under 0.8 m.
 - Not drawn: tenant signs and murals, courtyard trees and furniture, the entrance stair canopy.
 - No water tower: none shows in either of Sam's photographs, and the tank is inside the clock tower.
 

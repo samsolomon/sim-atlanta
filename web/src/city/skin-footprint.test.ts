@@ -92,7 +92,7 @@ const KNOWN: Record<string, number> = {
  * part fails.
  */
 const KNOWN_DETACHED: Record<string, number> = {
-  'osm:way:184803195': 1, // Ponce City Market, east-s6. Declared: the entrance lawn with its posts and strings, on the ground between the wings
+  'osm:way:184803195': 1, // Ponce City Market, east-s6. Declared: the entrance lawn and its strings, on the ground between the wings
   'osm:way:1021839184': 84, // EUHM staff deck, midtown-south, worst 0.67 m off
   // Midtown station east entrance, midtown-central. Declared, not floating: the free-standing coffered
   // canopy on its six piers, two entrance headers on posts and two draped plaza pavings all stand on the
