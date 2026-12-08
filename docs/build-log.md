@@ -5677,7 +5677,7 @@ form. Now every loaded east row stays coloured, drawn as two meshes however many
 desktop keeps the last two rows built. The ask was three: walking the strip with three peaked at
 483 MB of heap against a 460 ceiling. Two still read 462–471, and a second-by-second trace showed
 why: the peak is the new row building beside the one still standing, so it depends on which one that
-is. A row holding more than 23.5 MB of geometry (S2 holds 23, S4 30) now leaves before the next one
-builds. The walk reads 452–462, and the market's row (15 MB) stays.
+is. A row holding more than 20 MB of geometry (S2 holds 23, S4 30) now leaves before the next one
+builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)

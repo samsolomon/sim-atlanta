@@ -33,10 +33,11 @@ export { geometryBytes };
 export const highEastRows = 2;
 /**
  * A built row with more geometry than this goes before another builds, even within the cap: the heap
- * peaks while the new row builds beside it, 468 MB with S4 (30 MB) and 460 with S3 (24 MB) against a
- * 460 ceiling. S2 (23 MB), S6 with Ponce City Market (15 MB) and S7 stay; S5 (27 MB) goes too.
+ * peaks while the new row builds beside it, 468 MB with S4 (30 MB) and 462 with S2 (23 MB) against a
+ * 460 ceiling. So S2 to S5 and S10 (22 to 30 MB) go; S1, S6 with Ponce City Market (15 MB) and S7 to
+ * S9 (19 MB at most) can stay.
  */
-export const heavyRowMB = 23.5;
+export const heavyRowMB = 20;
 
 export interface StreamHost {
   /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */
