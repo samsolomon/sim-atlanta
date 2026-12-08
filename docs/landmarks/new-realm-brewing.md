@@ -12,7 +12,7 @@ The 2.2 m entrance recess, 2.9 m fascia projection, vertical boards, dark plante
 
 The two faceted grain bins have an estimated 3.9 m diameter and 12 m height including hopper, supports and cap. The raised garden is approximately 31 × 9 m, with a pale retaining wall, dark rails, tables and a short stair at the brewery end. The table layouts, levels, and line of the retaining wall are estimated. The garden stays east of the trail centreline. The model adds no other factory wall.
 
-At full night, three rows of suspended bulbs trace a sag between posts, with additional bulbs around the terrace sides. Each bulb has upward and outward luminous faces. The serving windows, counter edge, gridded clerestories, pier washes and flat name lettering share the existing City building shader. Painted brick, precast, cedar and bronze glass come from the materials library. Galvanized grain bins, timber boards and textile parasols use vertex colours in that same draw.
+At full night, three rows of suspended bulbs trace a sag between posts, with additional bulbs around the terrace sides. Each bulb has upward and outward luminous faces. Table lanterns and shielded planter lights keep the seating visible between bulb strings. Their exact type and placement are inferred from the photographs’ warm light at table height. The serving windows, counter edge, gridded clerestories, pier washes and flat name lettering share the existing City building shader. Painted brick, precast, cedar and bronze glass come from the materials library. Galvanized grain bins, timber boards and textile parasols use vertex colours in that same draw.
 
 At the two trail-side corners, the S7 bare-earth grid samples −32.64 and −32.66 m in scene coordinates. The venue and host footings both round down to −34 m. The inset doorway threshold is estimated at −32.55 m. The pale roof membrane reaches the surrounding factory at −26 m, and the timber deck ends inside the membrane edge.
 
@@ -24,8 +24,8 @@ The paired views use the 150 m minimum orbit at High quality on 20 November 2026
 
 | View | Daylight at 14:00 EST | Full night at 22:00 EST |
 |---|---|---|
-| Eastside Trail entrance | [Still](../log/new-realm-brewing/trail-day.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2723,-1686,53,68,150&t=2026-11-20T14:00:00-05:00) | [Still](../log/new-realm-brewing/trail-night.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2723,-1686,53,68,150&t=2026-11-20T22:00:00-05:00) |
-| Elevated trail beside the grain yard | [Still](../log/new-realm-brewing/roof-day.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2722,-1688,133,62,150&t=2026-11-20T14:00:00-05:00) | [Still](../log/new-realm-brewing/roof-night.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2722,-1688,133,62,150&t=2026-11-20T22:00:00-05:00) |
+| Eastside Trail entrance | [Still](../log/new-realm-brewing/trail-day.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2724,-1684,32,75,150&t=2026-11-20T14:00:00-05:00) | [Still](../log/new-realm-brewing/trail-night.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2724,-1684,32,75,150&t=2026-11-20T22:00:00-05:00) |
+| Elevated trail beside the grain yard | [Still](../log/new-realm-brewing/roof-day.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2722,-1688,106,66,150&t=2026-11-20T14:00:00-05:00) | [Still](../log/new-realm-brewing/roof-night.png) · [Camera](http://localhost:5302/?view=city&east=1&q=high&cam=2722,-1688,106,66,150&t=2026-11-20T22:00:00-05:00) |
 
 [Trail comparison](../log/new-realm-brewing/trail-comparison.jpg) · [Elevated trail comparison](../log/new-realm-brewing/roof-comparison.jpg)
 

@@ -21,6 +21,10 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
     }
     box(u - 1.42, v - .48, 2.84, .96, floor + .82, floor + .95, '#b88b62');
     for (const z of [v - .98, v + .68]) box(u - 1.4, z, 2.8, .34, floor + .43, floor + .56, timber);
+    // Portable lantern on the table, a warm shade above the timber top.
+    const lampU = u + .85;
+    box(lampU - .17, v - .17, .34, .34, floor + .95, floor + 1.08, steel);
+    taper(lampU, v, floor + 1.08, floor + 1.52, .23, .19, 6, ['#f5d092'], lamps);
     if (umbrella) {
       box(u - .07, v - .07, .14, .14, floor + .95, floor + 2.75, steel);
       taper(u, v, floor + 2.35, floor + 2.98, 1.82, .08, 8, [umbrella]);
@@ -69,6 +73,15 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
     box(u, 16.61, 3.9, .12, floor + 1.07, floor + 2.95, '#ca9d5b', lamps);
     box(u + 1.85, 16.55, .13, .09, floor + 1.1, floor + 2.95, steel);
   }
+  // Wrap the return with two glazed service bays, visible on the oblique approach.
+  for (const v of [17.45, 21.7]) {
+    box(.50, v, .08, 3.65, floor + 1.24, floor + 2.91, '#af9170', lamps);
+    box(.47, v + 1.75, .1, .15, floor + 1.24, floor + 2.91, steel);
+  }
+  for (const u of [2.2, 4.8, 7.4, 10, 12.6]) {
+    taper(u, 14.6, floor, floor + .79, .16, .09, 6, [steel]);
+    taper(u, 14.6, floor + .79, floor + .94, .36, .36, 8, [timber]);
+  }
   box(.97, 15.3, 12.9, 1.4, floor, floor + 1.01, '#594439');
   box(.85, 15.15, 13.15, 1.42, floor + 1.01, floor + 1.17, '#bc925c', lamps);
   box(2, 22.9, 2.8, 1.45, floor + 3.91, floor + 4.56, '#92958f');
@@ -80,6 +93,9 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
   for (const u of [.2, 13.8]) {
     for (const v of [-.9, 4.7, 10.3]) {
       box(u, v, .96, 4.95, floor, floor + .98, '#55544e');
+      // Low, shielded fixtures along the inside edge pick out the deck at night.
+      const edge = u < 1 ? u + .96 : u - .08;
+      box(edge, v + .42, .08, 4.05, floor + .57, floor + .75, '#bb915c', lamps);
       taper(u + .48, v + 1.15, floor + .98, floor + 1.42, .54, .39, 7, ['#687254']);
       taper(u + .48, v + 3.55, floor + .98, floor + 1.49, .6, .36, 7, ['#71815b']);
     }
