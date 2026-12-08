@@ -219,6 +219,8 @@ import { takePrefetched } from '../core/prefetch';
 import { glassFloorStrength, installGlassFloor } from '../vignette/glass-floor';
 import { TileSpike, SPIKE_SQ, squareFitOrbit } from './tile-spike/runtime';
 import { contentRoots } from './tile-spike/content';
+import { runSpikeTests } from './tile-spike/tests';
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('spiketest')) (globalThis as { __spikeGroundCapture?: unknown[] }).__spikeGroundCapture = [];
 
 export type Quality = 'low' | 'high';
 
@@ -2175,6 +2177,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (spike) {
     table.scale.setScalar(3);
     (window as unknown as Record<string, unknown>).__spike = spike;
+    if (new URLSearchParams(location.search).get('spiketest')) void runSpikeTests(spike, renderer);
   }
 
   /** A point the orbit target is gliding to (framing a place). */
@@ -3217,6 +3220,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     clampTarget();
   };
 
+  if (spike) {
+    // Tile spike (throwaway): the same camera setter in production builds, for the frozen A16 and measuring builds.
+    (window as unknown as Record<string, unknown>).__spikeView = (bearing: number, tilt: number, dist: number, x: number, z: number) => {
+      manualCamera();
+      setView(-bearing, tilt, THREE.MathUtils.clamp(dist, controls.minDistance, controls.maxDistance), x, z);
+    };
+  }
   if (import.meta.env.DEV) {
     // Dev-only: frame a camera link (bearing, tilt, distance, x, z) without a reload.
     // zoom > 1 narrows the lens from the same position, for close-up evidence shots.

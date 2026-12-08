@@ -88,6 +88,9 @@ interface Tile {
 
 const EMPTY = new THREE.BufferGeometry();
 
+/** A signature without colour, emissive and opacity, which City animates with the clock. */
+function loose(k: string) { return k.split('|').filter((_, i) => i !== 8 && i !== 9 && i !== 15).join('|'); }
+
 export class TileSpike {
   readonly mode: 'tiles' | 'mounted';
   readonly K: number;
@@ -101,6 +104,7 @@ export class TileSpike {
   private root?: Tile;
   private kit = new Map<string, THREE.Material>();
   private kitMissing = new Map<string, number>();
+  private kitLoose = new Map<string, THREE.Material>();
   private fallback?: THREE.Material;
   private worker?: Worker;
   private nextId = 1;
@@ -156,6 +160,7 @@ export class TileSpike {
         if (!this.kit.has(k)) this.kit.set(k, mat);
         const k2 = sig(mat, { noMap: true });
         if (!this.kit.has(k2)) this.kit.set(k2, mat);
+        for (const kk of [k, k2]) { const l = loose(kk); if (!this.kitLoose.has(l)) this.kitLoose.set(l, mat); }
         if (!this.fallback && mat.type === 'MeshLambertMaterial' && mat.vertexColors && !(mat as THREE.MeshLambertMaterial).map) this.fallback = mat;
       }
     });
@@ -318,7 +323,9 @@ export class TileSpike {
   }
 
   private material(d: MergedDraw, t: Tile, map?: THREE.Texture, lm?: THREE.Texture): THREE.Material {
-    let base = this.kit.get(d.spec.mat);
+    // Exact signature first; then the same program and state with time-of-day colour and opacity
+    // ignored (the export ran at 22:00, the kit can be harvested by day: glow washes fade).
+    let base = this.kit.get(d.spec.mat) ?? this.kitLoose.get(loose(d.spec.mat));
     if (!base) { this.kitMissing.set(d.spec.mat, (this.kitMissing.get(d.spec.mat) ?? 0) + 1); base = this.fallback!; }
     const ground = d.spec.role === 'ground' && map;
     const lit = d.spec.lit && lm;
@@ -405,7 +412,7 @@ export class TileSpike {
         mesh = new THREE.Mesh(g, [mat]);
       }
       g.userData.spikeBytes = bytes;
-      g.userData.spikeReleased = true;
+      g.userData.spikeReleased = !KEEP_ARRAYS;
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(d.spec.matrix);
       mesh.castShadow = !!d.spec.shadow;
@@ -657,4 +664,6 @@ export class TileSpike {
   }
 }
 
-function releaseArray(this: { array: unknown }) { this.array = null; }
+/** ?keep=1 keeps every tile array after upload (the heap comparison §6 asks for). */
+const KEEP_ARRAYS = new URLSearchParams(globalThis.location?.search ?? '').get('keep') === '1';
+function releaseArray(this: { array: unknown }) { if (!KEEP_ARRAYS) this.array = null; }

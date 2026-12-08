@@ -99,6 +99,8 @@ export function groundMapSize(bounds: TerrainCity['bounds'], quality: TerrainQua
 
 /** The board carries ground detail, so slopes, voids and rail openings share its geometry. */
 export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass) {
+  // Tile spike (throwaway): ?spiketest captures the board's paint inputs for the Worker paint test.
+  (globalThis as { __spikeGroundCapture?: unknown[] }).__spikeGroundCapture?.push({ data, quality });
   const canvas = document.createElement('canvas');
   Object.assign(canvas, groundMapSize(data.bounds, quality));
   const ctx = canvas.getContext('2d')!;
