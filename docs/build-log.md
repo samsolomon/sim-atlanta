@@ -5689,6 +5689,15 @@ Fourth Ward Park frame held 60 on both versions. Wide views can still thin the c
 the shared figure limit. [Matched High and Low stills](log/ui/park-people/trail-density.md).
 
 ![The denser Saturday crowd at Ponce de Leon on High](log/ui/park-people/trail-density-high-head.jpg)
+
+## 2026-12-08 — The small details that survive a park-wide view
+
+At a 150 m orbit, an east-shore bench registers as one dark shape and its slats vanish into the ink. The Oval's gravel loop and two clay diamonds still show up, so the plan gives its open pergola a few broad timber ribs and a circular opening. East of the park, the mapped large dog enclosure crosses about 231.5 m of the reserved trail-side rail strip. The small enclosure's mapped edge is at least 21.1 m from the archived trail centreline. That makes the smaller enclosure the first one to build, after a survey and Sam's go.
+
+At Saturday 3 PM, the shared 960 m frame held 115 Piedmont figures on High before and after the trail density change. The trail went from 15 to 29 in the same frame. The plan budgets up to three additional High night draws and no additional Low geometry.
+
+![The Active Oval in daylight and at full night, before the detail pass](log/piedmont-park-details/oval.jpg)
+
 ## 2026-12-08 — Downtown, a second and a half sooner on the phone
 
 On the Galaxy A16, downtown used to build in one 3 s main-thread task, so the page sat frozen for
