@@ -293,6 +293,9 @@ export function foundation(rings: P2[][], sceneY: (x: number, z: number) => numb
 
 /** Dev only: `?houses=near|far` pins every house tile to one version, for before-and-after checks. */
 function houseLodForce() {
+  // Tile spike 0b: the route B bench Worker pins near houses, as the level 0 export did.
+  const spike = (globalThis as { __spikeHouses?: 'near' | 'far' }).__spikeHouses;
+  if (spike) return spike;
   if (!import.meta.env.DEV || typeof location === 'undefined') return undefined;
   const v = new URLSearchParams(location.search).get('houses');
   return v === 'near' || v === 'far' ? v : undefined;

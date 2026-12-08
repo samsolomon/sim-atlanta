@@ -756,6 +756,25 @@ export class TileSpike {
     }
   }
 
+  /** Debug (0b): what the tile tree draws under a screen point (NDC x, y in −1..1), nearest first. */
+  pick(nx: number, ny: number) {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(nx, ny), this.host.camera);
+    // Mesh bounds are set from the tile box in the tile's frame; picking needs true ones (?keep=1).
+    this.group.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry.attributes.position?.array?.length && !m.userData.picked) { m.userData.picked = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).computeBoundingSphere(); (m as THREE.InstancedMesh).computeBoundingBox(); } } });
+    const raw = rc.intersectObject(this.group, true);
+    if (nx === 9) { const ms: THREE.Mesh[] = []; this.group.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) ms.push(o as THREE.Mesh); });
+      const m = ms[0]; const sp = m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld);
+      return [{ raw: raw.length, cam: this.host.camera.position.toArray().map(Math.round), dir: rc.ray.direction.toArray().map(v => +v.toFixed(2)), sphere: [...sp.center.toArray().map(Math.round), Math.round(sp.radius)], idx: !!m.geometry.index, groups: m.geometry.groups.length, mat: Array.isArray(m.material), pos: m.geometry.attributes.position.count, near: rc.near, far: rc.far, side: (Array.isArray(m.material) ? m.material[0] : m.material).side }] as never; }
+    const hits = raw.filter(h => { for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false; return true; }).slice(0, 4);
+    return hits.map(h => {
+      let t: Tile | undefined;
+      for (const x of this.tiles.values()) { let o: THREE.Object3D | null = h.object; while (o && o !== x.group) o = o.parent; if (o) { t = x; break; } }
+      const mm = (h.object as THREE.Mesh).material, m = (Array.isArray(mm) ? mm[h.face?.materialIndex ?? 0] ?? mm[0] : mm) as THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null };
+      return { d: Math.round(h.distance), p: h.point.toArray().map(Math.round), tile: t?.key, level: t?.level, mesh: h.object.name, mat: m.type, color: m.color?.getHexString(), map: !!m.map, cat: h.object.userData.perf, want: String(h.object.userData.want ?? '').slice(0, 50), white: m === (this as unknown as { white: unknown }).white };
+    });
+  }
+
   stats() {
     const pct = (a: number[], p: number) => a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] : null;
     const used = (this as unknown as { used?: { bytes: number; tris: number; draws: number; tex: number } }).used;
