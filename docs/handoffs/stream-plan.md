@@ -16,6 +16,11 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
   §3.5, §3.6, §6 and §7: 78–86 fps on the east walk, about 10 s to ready, stalls of 0.6–1.5 s
   while rows swap, and people at no measurable cost. Added after the two review rounds.
 
+- The coordinator's A16 phase trail for release 35's start (`msg_6e7302cc9317`) is in §3.6:
+  terrain 3.0 s and streets and freight 1.35 s of the phone's 9.4 s to a first frame. It added
+  increment 1b (start-up: those two stages leave the main thread), which can run beside 1–3.
+  Passed to the spike agent (`tile-spike-da`) on 2026-12-08.
+
 ## Next action
 
 1. Sam's answers to §8 of the plan. The first one decides everything else: run the spike, and

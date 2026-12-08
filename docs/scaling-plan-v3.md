@@ -56,7 +56,9 @@ Words used below:
 4. **No building work on the main thread.** Tiles arrive as packs. A pack is either baked by
    `pnpm data` or built in a Web Worker by the same builder code. The page only uploads them, a
    few per frame. This is what turns "most of a minute from white to colour" into a target of
-   about a second per tile on a desktop and three on the A16 (§3.6).
+   about a second per tile on a desktop and three on the A16 (§3.6). On the A16 itself, 4.3 s
+   of today's 10 s start is terrain and streets being built on the main thread (M); that part
+   can move first, on its own (§6, increment 1b).
 5. **No hand-placed seams.** The tile grid is uniform. Buildings, trees and bridge spans belong
    to one tile each and may overhang it. Ground and paint are cut on the grid from one source,
    so both sides of an edge agree. Landmarks are not tile content at close range: they are their
@@ -120,6 +122,8 @@ Three things follow.
   stopping for 0.6–1.5 s while rows swap. The stalls are there with the east rows off as well,
   so they are not peculiar to the east strip. The 6× stand-in doesn't show them: its longest
   task after ready is 177 ms, while the pinned areas are still building (M, stream-measure).
+  On the phone the trail puts the gaps at level-of-detail swaps and at each pinned area
+  mounting, from 12 s to past 16 s (M, coordinator; §3.6).
   This is why building moves off the main thread
   before anything else (§3.6), and why the spike's phone gates are the time to the first
   coloured frame and the worst gap between frames (§6).
@@ -514,9 +518,9 @@ stream-measure on the Studio, from local files):
 | Today | Desktop tier | Phone tier at 6× | A16 itself |
 |---|---:|---:|---:|
 | Ready | 1.5 s | 6.9 s cold, 6.2 s warm | 9.6–10.6 s |
-| Downtown built and renderer created / first frame (the `city:renderer` and `city:first-frame` marks; raw files, my reading) | 1.0 s / 1.3 s | 5.1 s / 6.6 s | not split |
-| Longest tasks before ready | 0.42 s | 2.4 s, 1.2 s, 1.0 s and 0.5 s | not split |
-| Last pinned area built | 5.8 s | 27.5 s | not read |
+| Downtown built and renderer created / first frame (the `city:renderer` and `city:first-frame` marks; raw files, my reading) | 1.0 s / 1.3 s | 5.1 s / 6.6 s | 7.7 s / 9.4 s |
+| Longest tasks before ready | 0.42 s | 2.4 s, 1.2 s, 1.0 s and 0.5 s | 2.8 s (terrain), 1.3 s (streets and freight), about 1 s twice |
+| Last pinned area built | 5.8 s | 27.5 s | past 16.4 s (the last one in the trail) |
 | Longest task or gap after ready | under 0.1 s | 177 ms | 0.6–1.5 s, settling to 320–380 ms |
 | One east row alone, white to colour | 1.6–2.4 s | 2.2–3.6 s | not read |
 | R16 alone | 3.8 s | 13.8 s | not read |
@@ -529,13 +533,31 @@ to ready where the A16 reads about 10 s, and 177 ms for the worst stall after re
 A16 reads 0.6–1.5 s. It slows JavaScript only, not the graphics card, so it can't show what an
 upload or a compile costs on the phone. The network and the route differ, so these are not ratios, but phone
 targets here are judged on the A16, and the 6× run is for catching a regression between phone
-runs. **The ≤ 5 s target for a first coloured frame on the A16 rests on a reading of the code, not
-on a profile.** At 6×, 5.1 s pass before the renderer is created, 4.3 s of them in five long
-tasks, the longest 2.4 s. Between the page's `city:data` and `city:renderer` marks the code
-builds downtown on the main thread: its ground, its decks and several dozen landmarks
-(`city.ts`). So most of that time looks like content, which the bake takes over, and not the
-engine's own start, which tiles wouldn't shorten. Nobody has profiled it. The spike's first
-profile does (§6), and its stop row resets the target if the engine's share is large.
+runs. **Where the A16's 10 s goes** (M, coordinator, release 35's phase trail, median of six runs;
+milliseconds from navigation):
+
+| Phase reached | At | Step | Note |
+|---|---:|---:|---|
+| Page booted, City opened, data in | 1,720 | | 1.7 s before any building |
+| Alignments | 2,100 | +380 | |
+| **Terrain** | 5,100 | **+3,000** | one 2.8 s gap on the main thread |
+| Sidewalks and trails | 5,250 | +150 | |
+| **Streets and freight** | 6,600 | **+1,350** | a 1.3 s gap |
+| Streetcar, MARTA, lights; renderer created | 7,650 | +1,050 | |
+| City built | 8,650 | +1,000 | a gap of about 1 s |
+| First frame | 9,400 | +750 | |
+| Areas released; ready | 9,600–10,600 | +200–1,200 | another gap of about 1 s |
+
+After ready, level-of-detail swaps and the pinned areas mounting (King at 12.1 s, the far
+boards at 15.5 s, the north band at 15.7 s, Sweet Auburn at 16.4 s) make the gaps of
+0.3–1.5 s.
+
+So 4.3 s of the phone's 10 s is two stages, terrain and streets, built on the main thread
+before any area work. The engine's own share is small: 1.7 s pass before building starts.
+**That makes ≤ 5 s to a first coloured frame reachable, and says what reaches it:** taking
+those two stages off the main thread brings today's 9.4 s to about 5 s with nothing else
+changed (E), and packs for downtown's buildings take the next second. It also means the
+first-colour win doesn't have to wait for the tile tree: §6 pulls it forward as increment 1b.
 
 How:
 
@@ -772,15 +794,16 @@ square filled, and does it look right?
 day and at 22:00, at each of the five rungs and on two routes (a 10 km pan at the 1 km rung,
 and a zoom from 300 m to the whole square and back):
 
-- geometry, live heap peak and heap after GC, textures, triangles, draws, programs;
+- geometry, live heap peak and heap after GC, textures, triangles, draws, programs. Heap
+  comes from the Studio or from DevTools attached to the phone: Android Chrome's own heap
+  figure reads a flat 10 MB on the A16 (M, coordinator);
 - frame rate on the device, the longest task and the longest frame;
 - on the A16 itself, by the coordinator's release 35 method (six runs of a walk): the time to
   the first coloured frame and to ready, and the worst gaps between frames after it, on the
   pan route and on release 35's east walk so the two can be compared;
 - time to the first coloured frame, time for a tile to go coarse to fine, time to settle;
-- a CPU profile of the start, from navigation to the first coloured frame, at 6× and on the
-  A16, to say how today's 4.3 s of long tasks before the renderer split between building
-  downtown and the engine's own start (§3.6);
+- the phase trail of the start, from navigation to the first coloured frame, at 6× and on
+  the A16, laid beside release 35's (§3.6: terrain 3.0 s, streets and freight 1.35 s);
 - heap with tile arrays kept and with them released, since the targets only just hold with
   them kept (§3.3), and heap across the whole of each route, to see whether the 1–4 MB that
   four mount cycles leave behind today (§9) keeps growing as the cache turns over;
@@ -833,6 +856,22 @@ studio table and the white strip, and the camera can pull back to the whole squa
 - **High:** levels 3–4 as well, at most 20 MB (E), inside the room High has at the opening
   views (253–263 of 300 MB; M, east plan §3).
 - **Needs:** `pnpm data`, a rebuild and a redeploy.
+
+### 1b. Start-up: downtown's terrain and streets leave the main thread (15–25 h, E; can run beside 1–3)
+
+The phone's trail (§3.6) names two stages that cost 4.3 s of its 10 s before the first frame:
+terrain (3.0 s) and streets and freight (1.35 s). This step produces both ahead of time, in
+the bake where they depend only on data, or in a Worker where they don't, and the page
+uploads the result. They are written in increment 1's pack format, as downtown's ground and
+its street layer, so increment 4 reuses them and nothing here is thrown away.
+
+- **Sam sees:** the phone shows the city about four seconds sooner.
+- **Gate, on the A16:** first frame at 6 s or less (it is 9.4 s), and no gap over 1 s before
+  ready (there are four).
+- **Risk:** downtown's landmark builders read ground heights while they build, so the baked
+  ground must give the heights the run-time build gave. `data:bake` already ties its ground
+  bake to the terrain module by hash; a pixel comparison at the openers is the check.
+- **Needs:** `pnpm data` with `data:bake`, a rebuild and a redeploy.
 
 ### 2. Tile selection and loading; coloured neighbours (30–40 h)
 
@@ -993,7 +1032,7 @@ argument (§3.3), and showed where the phone's time goes (§3.6).
 | Peak during a row swap against settled heap | §3.3 | High-water runs 43–86 MB over the live peak on Low and up to 135 MB on High, all of it builder garbage. A 10 MB (Low) and 16 MB (High) in-flight limit is enough once building is in the Worker |
 | Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Per km², the east rows hold 4.0–12.7 MB of geometry on Low (median 9.2) and 8.4–24.2 MB on High (median 15.2). **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
 | Bytes and files per board | §4 | 135–179 KB per km² on the wire, three files a board; all 25 boards are 5.6 MB in 80 files |
-| Where the start-up time goes | §3.6 | At 6×: data at 0.7 s, downtown built and the renderer created at 5.1 s (from the raw files; the report's table doesn't carry that column), first frame at 6.6 s, ready at 6.9 s, last pinned area at 27.5 s. **Still open:** the same split on the A16 itself (asked of the coordinator; otherwise the spike's first A16 run), and a profile of the 4.3 s of long tasks before the renderer |
+| Where the start-up time goes | §3.6 | At 6×: data at 0.7 s, downtown built and the renderer created at 5.1 s (from the raw files; the report's table doesn't carry that column), first frame at 6.6 s, ready at 6.9 s, last pinned area at 27.5 s. On the A16 (M, coordinator's phase trail): terrain takes 3.0 s and streets and freight 1.35 s of the 9.4 s to a first frame, and only 1.7 s pass before building starts. Settled |
 
 One thing in the report is outside this plan and worth knowing. Mounting and unmounting a
 board four times returns its geometry to the byte and leaves the heap 1–4 MB higher (286 to
@@ -1071,3 +1110,6 @@ On 2026-12-08 the measurement agent's report (`b8b7903f7`) was folded in: §1, �
 evidence under them, three extra readings for the spike (a start-up profile, heap with arrays
 kept and released, heap across each route), and the phone's frame-rate gate, which is now set
 against release 35 at matched cameras. Not reviewed by Codex.
+
+Later the same day the coordinator sent the A16's phase trail for release 35's start (§3.6).
+It settled the last start-up question and added increment 1b. Not reviewed by Codex.
