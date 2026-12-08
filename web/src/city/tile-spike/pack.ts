@@ -137,5 +137,8 @@ export function glSig(m: THREE.Material, renderer: THREE.WebGLRenderer, o: { noM
   const gl = renderer.getContext();
   const shaders = gl.getAttachedShaders(p.program) ?? [];
   const src = shaders.map(sh => (gl.getShaderSource(sh) ?? '').split('\n').filter(l => !l.startsWith('#define')).join('\n')).join('\n');
-  return sig(m, { ...o, prog: hash(src) });
+  const h = hash(src);
+  const dbg = (globalThis as { __glsrc?: Record<string, string> }).__glsrc;
+  if (dbg) dbg[h] = src;
+  return sig(m, { ...o, prog: h });
 }

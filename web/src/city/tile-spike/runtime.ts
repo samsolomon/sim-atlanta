@@ -186,11 +186,30 @@ export class TileSpike {
 
   /** Mode tiles: today's board leaves the GPU and the heap; its objects stay, empty and hidden. */
   private lastStrip = 0;
+  /** core/prewarm's draw: these meshes alone on a scratch layer (lights too), into the 1x1 target. */
+  private drawOnce(batch: THREE.Mesh[]) {
+    const LAYER = 30, r = this.host.renderer, scene = this.host.scene, restore: (() => void)[] = [];
+    scene.traverse(l => { if ((l as THREE.Light).isLight && !l.layers.isEnabled(LAYER)) { l.layers.enable(LAYER); restore.push(() => l.layers.disable(LAYER)); } });
+    for (const o of batch) {
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) { const q = p; q.visible = true; restore.push(() => { q.visible = false; }); }
+      if (o.frustumCulled) { o.frustumCulled = false; restore.push(() => { o.frustumCulled = true; }); }
+      if (!o.layers.isEnabled(LAYER)) { o.layers.enable(LAYER); restore.push(() => o.layers.disable(LAYER)); }
+    }
+    const cam = (this.host.camera as THREE.PerspectiveCamera).clone();
+    cam.layers.set(LAYER);
+    const prev = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate;
+    r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false;
+    try { r.setRenderTarget(this.uploadTarget); r.render(scene, cam); } catch { /* stand-ins stay */ } finally {
+      r.setRenderTarget(prev); r.shadowMap.autoUpdate = auto; r.shadowMap.needsUpdate = need;
+      for (let i = restore.length - 1; i >= 0; i--) restore[i]();
+    }
+  }
+
   private strip(first = true) {
     const t0 = performance.now();
     const roots = this.host.roots();
     const doomed: THREE.Mesh[] = [];
-    const fresh = new Set<THREE.Object3D>();
+    const fresh = new Map<THREE.Material, THREE.Mesh>();
     for (const root of this.host.content()) {
       root.traverse(o => {
         const m = o as THREE.Mesh;
@@ -198,15 +217,13 @@ export class TileSpike {
         // Vehicles nested in an area's group (Brookwood's freight) keep their meshes.
         if (!KEEP.has(catOf(roots, m))) return;
         doomed.push(m);
-        if (!first && (Array.isArray(m.material) ? m.material : [m.material]).some(x => x && !this.harvested.has(x))) fresh.add(root);
+        for (const x of Array.isArray(m.material) ? m.material : [m.material]) if (x && !this.harvested.has(x) && !fresh.has(x)) fresh.set(x, m);
       });
     }
-    // Areas that mounted after the start: compile their materials (once per root) and take them
-    // into the kit before their geometry goes, else they never compile and tiles wait on them.
-    for (const root of fresh) {
-      try { this.host.renderer.compile(root, this.host.camera, this.host.scene); } catch { /* stand-ins stay */ }
-      this.harvest([root]);
-    }
+    // Materials never drawn yet (areas that mounted after the start): draw one mesh per material
+    // once, alone, into the 1x1 target so it compiles the program a real frame would (renderer.compile
+    // skips per-material clipping and compiles for the screen, with tone mapping), then harvest it.
+    if (fresh.size) { this.drawOnce([...fresh.values()]); for (const m of fresh.values()) this.harvest([m]); }
     for (const m of doomed) {
       m.geometry.dispose();
       m.geometry = EMPTY;
