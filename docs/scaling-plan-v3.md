@@ -15,12 +15,12 @@ pass or stop threshold in the spike (§6, increment 0), because the point of the
 replace the estimates before anything real is built.
 
 **Measurements.** A separate agent measured each board's heap, geometry, draws, bytes and
-white-to-colour time (`docs/handoffs/stream-measure.md`, branch `samsolomon/stream-measure`).
-Its runs were complete bar one when this revision was made (2026-12-08), and its written report
-had not been pushed. Figures tagged "M, stream-measure" are read from its evidence files and
-its own draft tables (`~/Developer/streaming-evidence/stream-measure/` on the Studio); the
-reading of them is mine until the report confirms it. §9 says what each one settled. The one
-reading still to come is marked **[measure]**.
+white-to-colour time. Its report is `docs/handoffs/stream-measure.md` on branch
+`samsolomon/stream-measure` (read at `b8b7903f7`, 2026-12-08), with the raw files in
+`~/Developer/streaming-evidence/stream-measure/` on the Studio. Figures tagged
+"M, stream-measure" come from it. Two of its sections were still to follow when this revision
+was made: the cold-link timing, which this plan marks **[measure]**, and its heap snapshots.
+§9 says what each reading settled.
 
 Words used below:
 
@@ -132,7 +132,10 @@ Three things follow.
 **Right, and kept:**
 
 - Memory per km² is the wall: 7.6–7.9 MB of Low geometry and about 25 MB of heap per km² at
-  full detail (M, v2 §3.1). About 20 km² fits. The square is 60 times that.
+  full detail (M, v2 §3.1). About 20 km² fits. The square is 60 times that. The new
+  measurements agree: the east rows run 7–17 MB of Low heap per km² (median 11.7) and R16
+  27.5, so the whole square at full detail would be about 14.5 GB of heap on a phone and
+  22 GB on a desktop (M, stream-measure §5).
 - Far forms that sit beside near forms add memory (+9 MB for #613, +18 MB for the merged
   landmark far meshes; M, v2). A tile here holds one form at a time.
 - Triangles move phone frame rate; draw calls barely do (−143 calls gave +1.5 fps; M, v2).
@@ -518,7 +521,8 @@ likely cause.
 
 Two cautions come out of this table. **The 6× throttle under-reads the phone.** It reads 6.9 s
 to ready where the A16 reads about 10 s, and 177 ms for the worst stall after ready where the
-A16 reads 0.6–1.5 s. The network and the route differ, so these are not ratios, but phone
+A16 reads 0.6–1.5 s. It slows JavaScript only, not the graphics card, so it can't show what an
+upload or a compile costs on the phone. The network and the route differ, so these are not ratios, but phone
 targets here are judged on the A16, and the 6× run is for catching a regression between phone
 runs. **The ≤ 5 s target for a first coloured frame on the A16 has nothing measured behind it
 yet.** At 6×, 5.1 s pass before the renderer exists, 4.3 s of them in five long tasks, the longest
@@ -973,16 +977,17 @@ argument (§3.3), and showed where the phone's time goes (§3.6).
 | Question | Used in | Answer (M, stream-measure) |
 |---|---|---|
 | The fixed floor, and what the 12 pinned areas hold | §3.3, §6 | Downtown alone: 52.5 MB of Low geometry, 118 MB of heap. All twelve: 135 MB and 285 MB. Each northern row holds 11–13 MB of geometry and 20–29 MB of heap on Low. **Still open:** the engine with no area at all, which today's page can't start |
-| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row, of which the build is 1.2–2.6 s, the dissolve 1 s and the fetch about 10 ms from local files; R16 13.8 s. No task over 160 ms. So a row's own time is not the minute. **[measure]**: the cold-link run, which times a row asked for while the pinned areas are still building |
+| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row. For S5, 2.4 s pass before it is mounted: 1.3 s of main-thread JavaScript, 0.9 s idle between build slices, under 0.1 s waiting for a turn, 13 ms of fetch from local files, 1 ms of upload calls and no shader compile; then the 1 s dissolve. R16 takes 13.8 s, 10.2 s of it JavaScript, mostly grading ramps and decks, which is work the bake does in this plan. No task over 160 ms. So a row's own time is not the minute. **[measure]**: the cold-link run, which times a row asked for while the pinned areas are still building |
 | Peak during a row swap against settled heap | §3.3 | High-water runs 43–86 MB over the live peak on Low and up to 135 MB on High, all of it builder garbage. A 10 MB (Low) and 16 MB (High) in-flight limit is enough once building is in the Worker |
-| Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Densest row: 12.6 MB per km² on Low, 24 MB on High. **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
+| Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Per km², the east rows hold 4.0–12.7 MB of geometry on Low (median 9.2) and 8.4–24.2 MB on High (median 15.2). **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
 | Bytes and files per board | §4 | 135–179 KB per km² on the wire, three files a board; all 25 boards are 5.6 MB in 80 files |
 | Where the start-up time goes | §3.6 | At 6×: data at 0.7 s, renderer at 5.1 s, first frame at 6.6 s, ready at 6.9 s, last pinned area at 27.5 s. **Still open:** the same split on the A16 itself (asked of the coordinator; otherwise the spike's first A16 run), and what the 4.3 s of long tasks before the renderer are |
 
 Two things in the evidence are outside this plan and worth a look by whoever owns the release.
-Mounting and unmounting a board five times leaves the heap 1–4 MB higher at the end on both
-tiers (286 to 289 MB on Low for R16, 351 to 355 MB on High), which is small but had not
-clearly levelled off by the fifth round.
+Mounting and unmounting a board four times returns its geometry to the byte and leaves the
+heap 1–4 MB higher (286 to 289 MB on Low for R16, 351 to 355 MB on High). The report calls
+that no leak worth designing around, and notes four cycles can't say whether the creep stops;
+the tile cache will cycle far more often, so the spike's routes should watch it.
 And the page asks for five files that aren't there when it opens (three `.bin` files under
 `scene/downtown/` and two `ground-bake` files); on the live host a request for a missing file
 reaches the Worker, which the free tier counts, so it is worth checking whether production
@@ -991,6 +996,12 @@ does the same.
 The floor, swap and timing-split readings were not in the measurement task as written. I asked
 the measurement agent for them directly on 2026-12-07. This session could not open a message
 to the coordinator's Run (the pairing to the Air is refused); it can only reply to one.
+
+One figure in the report differs from this plan. It says the whole square frames at about
+56 km on a desktop and 160 km on a phone. With City's 22° vertical lens, 35.2 km of ground
+needs 90 km looking straight down on a desktop, and about 110 km at Show full board's tilt
+with all four corners in frame (C, `rungs.py`; 225–270 km on a phone). This plan keeps its
+own figures.
 
 ## Review record
 

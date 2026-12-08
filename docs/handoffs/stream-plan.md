@@ -25,14 +25,12 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 
 ## Open
 
-- **The measurement agent's written report had not been pushed** when the plan was last
-  revised (2026-12-08, about 04:00; `docs/handoffs/stream-measure.md`, branch
-  `samsolomon/stream-measure`). Its runs were complete bar one (a cold-link timing), so the
-  plan now carries its figures, read from its evidence folder
-  (`~/Developer/streaming-evidence/stream-measure/` on the Studio) and its draft tables, and
-  says so at the top. §9 of the plan lists what they settled. To do when the report lands:
-  check the plan's figures against it, and fill the one **[measure]** left (the cold-link run,
-  §1 and §9).
+- **The measurement report is in** (`docs/handoffs/stream-measure.md` at `b8b7903f7` on
+  `samsolomon/stream-measure`), and the plan's figures are checked against it. Two of its
+  sections were still to follow: the cold-link timing and the heap snapshots. The plan has one
+  **[measure]** left, for the cold-link run (§1 and §9): it should say how long a row takes
+  when it is asked for while the pinned areas are still building, which the plan gives as the
+  likely cause of Sam's "most of a minute".
 - **The three extra readings** the plan asked the measurement agent for (the floor with boards
   left out, the timing split for one row, and the peak during a row swap) were run and are in
   the plan.
