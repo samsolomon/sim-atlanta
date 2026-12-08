@@ -31,6 +31,8 @@ export class GroundSurface {
   /** Tests: carve with full builds only (to compare a local carve against). */
   static fullCarves = false;
   private yields: GroundYield[] = [];
+  /** The yields carved so far (read-only; city/downtown-bake.ts prints them). */
+  get carvedYields(): readonly GroundYield[] { return this.yields; }
   /** The last tessellation's block detail and node and lowered vertices, for a local carve. */
   private carveState?: { detail: Uint8Array; remap: Int32Array; lowered: ReadonlyMap<number, number> };
   /** Blocks the next tessellation rebuilds alone (a local carve), or undefined for a full build. */

@@ -58,15 +58,18 @@ import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
 import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
-import { GroundSurface } from '../terrain/surface';
+import { GroundSurface, type BuiltSurface } from '../terrain/surface';
+import { prebuildSurface } from '../terrain/surface-prebuild';
+import { checkedTransport, fetchDowntownBake, transportPrint, type DowntownBake } from './downtown-bake';
+import downtownBakeCode from './downtown-bake-code';
 import { inConnectorLanes } from '../terrain/connector-paint';
-import { createDowntownTerrain, takeGroundLodChange, type FarForm } from '../terrain/model';
+import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, takeGroundLodChange, type FarForm } from '../terrain/model';
 import { takeFarChange, updateFarForms } from '../terrain/far-form';
 import { underpassDrive } from './underpass-drive';
-import { createSurfaceTransport } from '../terrain/transport';
+import { buildSurfaceTransport, createSurfaceTransport, type BakedTransport } from '../terrain/transport';
 import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
-import type { TerrainCity } from '../terrain/transport-data';
+import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
@@ -202,12 +205,12 @@ import { listenForTap, pickVehicle, type FreightPick, type VehicleSelection } fr
 import { Snow } from './snow';
 import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
 import { pickOpeningShot, shotDistance } from './opening-shots';
-import { batchLandmarkBodies, batchLandmarks, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
+import { batchLandmarkBodies, batchLandmarks, buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
-import { cameraWatch, releaseCamera, runBudgeted, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { breathe, cameraWatch, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -305,6 +308,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   selectVehicle?: (vehicle: VehicleSelection | null) => void;
   /** The vehicle the card shows now, if any: City x-rays it where it is hidden (city/ghosts.ts). */
   selected?: () => VehicleSelection | null;
+  /** The bake (`pnpm data:bake`, city/downtown-bake.node.ts): called with downtown's ground and streets
+   * once they are built, before anything else uses them. It may throw to stop the build there. */
+  /** The bake: record downtown's streets (instead of fetching a bake). */
+  recordDowntownBake?: (bake: DowntownBake) => void;
+  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport>; roads: readonly TransportRun[] }) => void;
 }): Promise<CityView> {
   const DATA = `${BASE}/data`;
   const low = quality === 'low';
@@ -329,8 +337,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return null;
     }
   }
+  // Downtown's baked streets (city/downtown-bake.ts), fetched while the rest loads and builds.
+  let downtownBake: Promise<DowntownBake | null> | undefined = options.recordDowntownBake ? undefined : fetchDowntownBake(DATA, quality, options.signal);
+  // vignette.json's text, kept only until the streets are built: the bake's print reads it.
+  let vignetteText: string | undefined;
   const [vd, manifest, trees, trafficData, arterialData] = await Promise.all([
-    asset('vignette.json').then(r => r.json() as Promise<TerrainCity>),
+    asset('vignette.json').then(r => r.text()).then(text => { vignetteText = text; return JSON.parse(text) as TerrainCity; }),
     asset('scene.json').then(r => r.json() as Promise<SceneManifest>),
     asset('trees.json').then(r => r.json() as Promise<{ trees: [number, number, number, number][] }>),
     optionalJSON<Pick<TrafficData, 'hourly'>>('traffic.json'),
@@ -374,6 +386,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   const query = new URLSearchParams(location.search);
+  /** `?worker=0`: build downtown's first ground surface on the main thread (A/B runs). */
+  const surfaceWorkerOff = () => query.get('worker') === '0';
   // A/B for phone measurements: ?ground=old draws the near ground at every distance.
   GroundSurface.farLow = query.get('ground') !== 'old';
   const board = query.get('board');
@@ -475,16 +489,27 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // ---- the board ----------------------------------------------------------------------
   const t0 = performance.now();
   const stages: Record<string, number> = {};
-  const build = async (name: string, fn: () => void) => {
+  const build = async (name: string, fn: () => void | Promise<void>) => {
     options.progress?.(`Building ${name}…`);
-    // Let the loading plate paint and a Map click cancel between construction stages.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Let the loading plate paint (a frame when one is due: core/slice.ts breathe) and a Map click
+    // cancel between construction stages.
+    await breathe();
     options.signal?.throwIfAborted();
     const start = performance.now();
-    fn();
+    await fn();
     stages[name] = Math.round(performance.now() - start);
     perf.phase(`stage:${name}`);
   };
+  /** Inside a stage: hand the main thread back, with a painted frame when one is due (core/slice.ts
+   * breathe: on the A16 two such tasks ran back to back as one 1.15 s gap), then go on. The part
+   * done so far gets a phase, `stage:<stage>/<part>`. */
+  const pause = async (part: string) => {
+    perf.phase(`stage:${part}`);
+    await breathe();
+    options.signal?.throwIfAborted();
+  };
+  /** A generator build run in tasks of about 40 ms (core/slice.ts runInTasks). */
+  const inTasks = <T,>(b: Build<T>) => runInTasks(b, 40, options.signal);
   // The night light map is 2 m texels on low (7 MB instead of 28 MB for downtown's 2 km board).
   const worldOptions = { cityFacades: true, terrain: 'flat' as const, clumps: low ? 4 : 8, lightMapMax: low ? 1024 : 2048 };
   let terrain: ReturnType<typeof createDowntownTerrain> | undefined;
@@ -681,7 +706,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     });
     if (grid) {
       const ground = grid;
-      await build('terrain', () => {
+      // Covered spans (covered-span.ts): portal recess slots. Recess depths first: the aprons and the
+      // fill behind each headwall read them.
+      const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
+      fitRecesses(spanPlans, vd.buildings);
+      // Downtown's first ground surface depends on the grid and its openings alone, so a Worker builds
+      // it while the landmarks build here (terrain/surface-prebuild.ts; same triangles). The plain far
+      // level, as the in-page build boots on: the settled one follows in the background as before.
+      const downtownJoin = mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined;
+      const downtownOpenings = [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)];
+      /** The ground patch downtown's terrain applied (its bytes), for the streets bake's print. */
+      let downtownPatchBytes: Uint8Array | null = null;
+      let downtownSurface: Promise<BuiltSurface> | undefined = surfaceWorkerOff() ? undefined
+        : prebuildSurface(ground, quality, downtownOpenings, downtownJoin, quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, false);
+      await build('terrain', async () => {
         const buildings = floyd?.buildings ?? vd.buildings;
         const groundAt = (x: number, z: number) => {
           const h = ground.sample(x, z);
@@ -722,6 +760,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         flatiron = createFlatiron(library?.buildings ?? librarySite, groundAt);
         const towerSite = flatiron?.buildings ?? library?.buildings ?? librarySite;
         healey = createHealey(towerSite, groundAt);
+        await pause('terrain/landmarks 1');
         const afterHealey = healey?.buildings ?? towerSite;
         hardRock = createHardRock(afterHealey, ground);
         const afterHardRock = hardRock?.buildings ?? afterHealey;
@@ -796,6 +835,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterMuseumTower = courtlandGrand?.buildings ?? afterMuseumTowerOnly;
         oneParkTower = createOneParkTower(afterMuseumTower, ground);
         const afterOnePark = oneParkTower?.buildings ?? afterMuseumTower;
+        await pause('terrain/landmarks 2');
         georgiaPower = createGeorgiaPower(afterOnePark, ground);
         const afterPower = georgiaPower?.buildings ?? afterOnePark;
         peachtreeTowers = createPeachtreeTowers(afterPower, ground);
@@ -856,15 +896,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         imperialHotel = createImperialHotel(afterOneParkPlace, ground);
         const afterImperialHotel = imperialHotel?.buildings ?? afterOneParkPlace;
         georgeMuse = createGeorgeMuse(afterImperialHotel, ground, low ? 'low' : 'high');
+        await pause('terrain/landmarks 3');
         // The Landmark deck draws its own lot, aisles included.
         drawn = landmarkDeck ? { ...vd, roads: vd.roads.filter(r => !landmarkDeck!.ownDrive(r)),
           terrainTransport: vd.terrainTransport && { ...vd.terrainTransport, roads: vd.terrainTransport.roads.filter(r => !landmarkDeck!.ownDrive(r)) } } : vd;
         const city = { ...drawn, buildings: georgeMuse?.buildings ?? afterImperialHotel,
           ground: congressCenter ? [...(vd.ground ?? []), congressCenter.apron] : vd.ground };
-        // Covered spans (covered-span.ts): portal recess slots.
-        const spanPlans = coveredPlans(mouthHeight(ground, undefined, cut), vd.terrainTransport?.rail);
-        // Recess depths first: the aprons and the fill behind each headwall read them.
-        fitRecesses(spanPlans, vd.buildings);
         // Rail cuts through the raised precinct get straight walls (terrain/lost-deck.ts).
         const raisedNodes = lostDeckNodeSet(ground.manifest), gb = ground.manifest.bounds, step = ground.manifest.stepM;
         // No wall yield may raise or cut the ground under a bridge.
@@ -880,8 +917,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // Cut banks and benches (road kit 4) are carved with the board's own ground before streets drape;
         // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
         // here rather than taken from the cut patch.
+        // Taken once: City's closures keep this scope, and must not keep the prebuilt arrays.
+        const surface = await downtownSurface;
+        downtownSurface = undefined;
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
-        terrain = createDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined, openings: [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)], deferFarBoxes: true });
+        const downtownPatch = cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null;
+        if (downtownPatch) downtownPatchBytes = cutPatchBytes;
+        terrain = await inTasks(buildDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: downtownPatch, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
+        await pause('terrain/ground');
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
         const landmarksFrom = world.group.children.length;
@@ -995,7 +1038,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             centennial, skyView, capitol, congressCenter, arena, atlantaCityHall, americasMart, hurtBuilding, theCenter,
             samNunn, imperialHotel, candler, equitable, grady, georgeMuse, tenParkPlace, oneParkPlace, allenPlaza55, barclayHotel, renaissanceLofts, aymDeck, theMitchell, olympia,
           ] as (LandmarkEntry | null | undefined)[]).filter((l): l is LandmarkEntry => !!l);
-          const batches = downtownBatches = batchLandmarks(listed, world.group, { name: 'Downtown landmark batches', lod: low ? LANDMARK_LOD.low : LANDMARK_LOD.high });
+          const batches = downtownBatches = await inTasks(buildLandmarkBatches(listed, world.group, { name: 'Downtown landmark batches', lod: low ? LANDMARK_LOD.low : LANDMARK_LOD.high }));
           world.group.add(batches.group);
           if (FAR_LANDMARKS) farRoots.push(batches.group);
           if (import.meta.env.DEV) {
@@ -1008,14 +1051,24 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         terrain!.addFar(farBoxesDowntown, farRoots);
       });
       await build('sidewalks and trails', () => { travellers = cityTravellers(vd, onSlab(ground.manifest, terrain!.groundAt), low); });
-      await build('streets and freight', () => {
+      await build('streets and freight', async () => {
         // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
         const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
         const plans = coveredPlans(mouthHeight(ground, terrain!.groundAt, cut), surface.terrainTransport?.rail);
         fitRecesses(plans, vd.buildings);
         const withCovered = withCoveredRail(surface, plans);
         const covers = buildingCover(vd.buildings);
-        transport = createSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
+        // Baked streets: adopted when their print matches this page's inputs (city/downtown-bake.ts).
+        const print = () => transportPrint(quality, vignetteText ?? '',
+          { gridSha256: ground.manifest.sha256, openings: downtownOpenings, join: downtownJoin, yields: terrain!.terrainTriangles.carvedYields, patch: downtownPatchBytes },
+          { plans, walls: cutWalls.walls, cut });
+        const bake = await downtownBake;
+        downtownBake = undefined;
+        const replay = checkedTransport(bake ?? null, print) ?? undefined;
+        const recordPrint = options.recordDowntownBake ? print() : 0;
+        const record = options.recordDowntownBake && ((transport: BakedTransport) => options.recordDowntownBake!({ code: downtownBakeCode, quality, print: recordPrint, transport }));
+        vignetteText = undefined;
+        transport = await inTasks(buildSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => {
             coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low);
             // Both faces: a wall is seen from the cut and, over its coping, from the deck.
@@ -1024,15 +1077,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
               b.quad(p, q, r, t, PAL.concreteDark);
               b.quad(p, t, r, q, PAL.concreteDark);
             }
-          });
+          }, { replay, record, leadPiers: true }));
+        await pause('streets and freight/transport');
         // With the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on far
         // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
         if (slab.on) transport.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.polygonOffset) m.polygonOffsetFactor = 0; });
         coveredSpans = coveredSpanData(plans);
         coveredFreight = coveredRuns(plans, surface.terrainTransport?.rail ?? []);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
-        terrain!.carve(transport.cutting);
+        await inTasks(terrain!.carveSteps(transport.cutting));
         terrain!.groundSurface.endBake();
+        options.boardHook?.({ terrain: terrain!, transport, roads: withCovered.terrainTransport?.roads ?? [] });
       });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;
@@ -1343,11 +1398,24 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return null;
     }, trafficOptions.roadHeight) : undefined;
   const trafficView = new THREE.Frustum(), trafficViewMatrix = new THREE.Matrix4();
-  const arterials = trafficOptions && corridors?.length
-    ? new ArterialTraffic({ ...trafficOptions, arterials: corridors, movingBlocks })
-    : undefined;
+  // Downtown's arterial cars (with the streetcars' moving blocks) are built once colour shows, in
+  // tasks, so they hold up neither the first frame nor the reveal nor a frame after it: the cars
+  // join a moment after the city shows, placed by the same clock (startArterials, from the frame loop).
+  let arterials: ArterialTraffic | undefined;
+  let arterialsStarted = false;
+  const startArterials = () => {
+    if (arterialsStarted || cityDisposed || options.signal?.aborted) return;
+    arterialsStarted = true;
+    if (!trafficOptions || !corridors?.length) return;
+    // In tasks of ~40 ms, so the layer never holds a frame back on a phone (A16: one 0.9-1.2 s gap after ready, built whole).
+    runInTasks(ArterialTraffic.steps({ ...trafficOptions, arterials: corridors, movingBlocks }), 40, options.signal).then(built => {
+      if (cityDisposed) { built.dispose(); return; }
+      arterials = built;
+      scene.add(built.group);
+      requestPrewarm();
+    }, error => { if (!options.signal?.aborted) console.warn('City: arterial traffic failed', error); });
+  };
   if (traffic) scene.add(traffic.group);
-  if (arterials) scene.add(arterials.group);
   const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
     midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople) : undefined;
@@ -3005,7 +3073,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     whiteModel?.after();
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; perf.phase('city:first-frame'); }
+    if (!firstFrame) { firstFrame = true; perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));

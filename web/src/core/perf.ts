@@ -15,6 +15,7 @@
 import type * as THREE from 'three';
 import { sectionOwnWorkMs, sectionWorkMs, sliceInput } from './slice';
 import { bakeStats } from '../terrain/ground-bake';
+import { downtownBakeStats } from '../city/downtown-bake';
 import { geometryBytes as sceneBytes } from './geometry-bytes';
 import { patchStats } from '../terrain/surface-build';
 
@@ -686,6 +687,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     mounts: phases.filter(p => p.name.startsWith('area:') && p.ms >= sampleStart).flatMap(p => p.name.slice(5).split('+')),
     // Longest main-thread task during the sample, and how many passed 100 ms.
     // The longest task a visitor meets after the page is ready, while the other areas load.
+    // Before ready (start-up, increment 1b): the longest main-thread task and every one over 100 ms
+    // ([start, ms]), the "no gap over 1 s before ready" gate.
+    bootLongestTaskMs: at('ready') === null ? null : Math.max(0, ...longTasks.filter(l => l.start < at('ready')!).map(l => l.ms)),
+    bootLongTasks: at('ready') === null ? null : longTasks.filter(l => l.start < at('ready')! && l.ms > 100).map(l => [l.start, l.ms]),
     loadLongestTaskMs: at('ready') === null ? null : Math.max(0, ...longTasks.filter(l => l.start >= at('ready')! && l.start < sampleStart).map(l => l.ms)),
     longestTaskMs: Math.max(0, ...longTasks.filter(l => l.start >= sampleStart).map(l => l.ms)),
     longTasksOver100: longTasks.filter(l => l.start >= sampleStart && l.ms > 100).length,
@@ -693,6 +698,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // Baked ground (terrain/ground-bake.ts): bakes adopted and fallbacks (with why), for ?perf&bake=1
     // A/B runs (off by default since release 20).
     groundBake: { adopted: bakeStats.adopted, fallbacks: bakeStats.fallbacks, reasons: bakeStats.reasons.slice(0, 8) },
+    // Baked downtown streets (city/downtown-bake.ts): adopted, or why not. A phone run without it is a 1b regression.
+    downtownBake: { ...downtownBakeStats },
     // Cut-site ground patches (terrain/ground-patch.ts): blocks taken as built and blocks clipped here.
     groundPatch: { adopted: patchStats.adopted, fallbacks: patchStats.fallbacks },
     // Sliced section builds' main-thread work, ms (core/slice.ts): each build's own, for release
@@ -914,6 +921,8 @@ export const perf = {
   get result() { return lastResult; },
   /** Sliced area builds under way: a harness that waits for the whole view waits for zero. */
   get building() { return sliceInput.building; },
+  /** Whether the page took the baked downtown streets (city/downtown-bake.ts), and why not. */
+  get downtownBake() { return { ...downtownBakeStats }; },
 };
 
 Object.assign(globalThis, { __perf: perf });
