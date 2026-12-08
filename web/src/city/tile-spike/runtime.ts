@@ -577,6 +577,8 @@ export class TileSpike {
       if (t.state !== 'ready') { notReady++; if (!this.wantSince.has(t.key)) this.wantSince.set(t.key, now); this.request(t); }
     }
     this.s.wantedNotReady = notReady;
+    // Coarse to fine counts from when a tile was last wanted, not first: drop the time when it stops.
+    for (const k of this.wantSince.keys()) { const t = this.tiles.get(k); if (!t || !want.has(t)) this.wantSince.delete(k); }
     this.s.selected = this.sel.length;
     // Drop queued tiles nobody wants any more.
     this.queue = this.queue.filter(t => { if (want.has(t) || t.level >= 5) return true; t.state = 'none'; return false; });
