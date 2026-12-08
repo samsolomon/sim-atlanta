@@ -1,0 +1,9 @@
+# Small fixes handoff
+
+- Owner and integration owner are the small-fixes worker. Branch `small-fixes`. Reviewed source commit `608743f04e49eb2118b71bde8e8f5ceac7e02d4f` from `f04f6fdeb065cbd34773effe6cbe398728f875b1`.
+- Ponce City Market's pole now uses the same existing lit mesh as the flag's white stripes. The Fifth Street raised bed has a separate height reference within the shared leaf shader.
+- The north and east clamps near Ansley behaved as expected in the tested drags and orbits. The evidence records the exact targets and settled poses.
+- `pnpm data:bake`, `pnpm test` and `pnpm build` passed locally after staging the current east board and canopy packs. The Mac browser suite passed, including camera input, board exterior, north follow and link targeting.
+- Deployment needs `pnpm data:bake`, a rebuild of `web/dist` and a redeploy. The terrain sources are part of the ground-bake fingerprint. The PR uses the existing map data packs.
+- The lawn trunk nearest the raised-bed lighting box is 6.21 m clear in z. Its clumps can reach at most 4.52 m from the trunk even on Low. The raised-bed clumps can reach at most 3.01 m and their trunks are at least 4 m inside the box. The matched overhead view shows the intended separation.
+- [Ponce comparison](../log/small-fixes/pcm-comparison.jpg) · [Fifth Street comparison](../log/small-fixes/deck-comparison.jpg) · [Camera URLs, full frames and Ansley probes](../log/small-fixes/README.md)

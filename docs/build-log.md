@@ -5636,3 +5636,7 @@ tree's number comes from the 1 m cell it stands in. That costs one city-wide res
 mapped trees on the default boards, and then a landmark edit changes only the trees it touches.
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
+
+### 2026-12-08 — A flagpole and eight deck crowns after dark
+
+Ponce City Market’s flag was 17.5 m above the tower cap, but its 35 cm pole disappeared in the ink. The revised 85 cm pole uses the same soft light as the flag’s cream stripes. On Fifth Street, eight raised-bed trees now use a light reference 3 m above their average planting height, so their taller crowns catch the wash. At the north edge near Ansley, the camera stopped at z = −6500 m, then panned back in and orbited with its 800 m distance intact. [Ponce comparison](log/small-fixes/pcm-comparison.jpg) · [Fifth Street comparison](log/small-fixes/deck-comparison.jpg) · [Cameras and Ansley probes](log/small-fixes/README.md)
