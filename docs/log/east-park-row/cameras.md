@@ -1,0 +1,6 @@
+All at `&t=2026-11-20T14:00:00-05:00`, 1440x900, `/?view=city&east=1&cam=`:
+
+- `park-from-north.jpg`: `2477,-1600,180,50,600` (before: atlanta.solomon.io, release 34)
+- `after-800m.jpg`: `2477,-1580,180,50,800`
+- `after-north-avenue.jpg`: `2562,-1890,0,55,230` (S6 is white north of the seam)
+- `after-west-seam.jpg`: `1830,-1830,90,45,420`

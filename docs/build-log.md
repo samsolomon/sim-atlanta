@@ -5573,3 +5573,13 @@ down seven times toward the north and Forth is a faceted glass tower in a pale d
 surprise was a window bug no still would have explained: one helper walked the walls the wrong way
 round, so every window and floor band sat 7 cm inside the brick. [Before and after, from over the
 pond](log/old-fourth-ward-neighbours/pond-day.jpg).
+
+## 2026-12-07 — Moving a seam to keep a park whole
+
+Historic Fourth Ward Park sat across two east rows, and the city only mounts one at a time, so half of
+it was always a white model. The fix was to move the seam 230 m north rather than hold two rows: no
+new data, no new memory, and the same 1,135 buildings re-dealt between S6 and S7. The surprise was how
+much had quietly assumed rows line up with their western neighbours: the road ink at the shared edge
+would have been stretched down the wrong board, and a footbridge lost 18 cm and with them its identity.
+
+![The park from the north, before and after](log/east-park-row/park-from-north.jpg)
