@@ -27,11 +27,28 @@ function restaurant(shell: Shell, floor: number) {
       }
     }
   }
+  // Trail end of the deck: a rust fire bowl with low timber seats and standing lanterns.
+  const bowl = (i: number, radius: number, height: number) => {
+    const angle = i * Math.PI / 5;
+    return [38 + radius * Math.cos(angle), floor + height, 4.3 + radius * Math.sin(angle)];
+  };
+  for (let i = 0; i < 10; i++) {
+    body.quad(bowl(i, .48, .1), bowl(i, .83, .72), bowl(i + 1, .83, .72), bowl(i + 1, .48, .1), '#86634e');
+    body.tri(bowl(i + 1, .83, .72), bowl(i, .83, .72), bowl(0, 0, .32), '#51433c');
+  }
+  for (const v of [2.5, 6.1]) {
+    body.box(1.4, .36, .55, 38, floor + .28, v, '#936f55');
+    body.box(1.4, .44, .13, 38, floor + .65, v + Math.sign(v - 4.3) * .27, '#ad886a');
+  }
+  for (const u of [4, 18, 32]) {
+    body.box(.14, .65, .14, u, floor + .32, 6.9, iron);
+    lights.box(.32, 1.1, .32, u, floor + 1.17, 6.9, cream);
+  }
   body.box(.18, 1.7, 5.6, -.1, floor + 3.2, -9, iron);
   // Backed block letters on the entrance fascia, beside the visitor entrance (-u).
-  const rows = ['11101010111','01001010101','01001010101','01001110101','01001010111'];
+  const rows = ['111011000110111', '010011000110101', '010010101010101', '010010101010101', '010001010100111'];
   rows.forEach((row, i) => [...row].forEach((pixel, j) => {
-    if (pixel === '1') lights.box(.05, .26, .31, -.22, floor + 3.72 - i * .26, -10.55 + j * .31, cream);
+    if (pixel === '1') lights.box(.05, .26, .25, -.22, floor + 3.72 - i * .26, -10.75 + j * .25, cream);
   }));
 }
 
