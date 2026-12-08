@@ -10,10 +10,12 @@ const scope = self as unknown as { onmessage: ((e: MessageEvent<{ id: number; in
 scope.onmessage = e => {
   const { id, input } = e.data;
   try {
+    const start = performance.now();
     const built = buildSurfaceArrays(input);
+    const ms = performance.now() - start;
     const transfer: Transferable[] = [built.heights.buffer, built.pos.buffer, built.uv.buffer, built.normal.buffer, built.index.buffer, built.starts.buffer];
     if (built.far) transfer.push(built.far.pos.buffer, built.far.uv.buffer, built.far.normal.buffer, built.far.index.buffer);
-    scope.postMessage({ id, built }, transfer);
+    scope.postMessage({ id, built, ms }, transfer);
   } catch (error) {
     scope.postMessage({ id, error: String(error) });
   }

@@ -7,6 +7,7 @@ import type { GroundGrid } from './grid';
 import type { OpenSlot } from './openings';
 import { surfaceSpec, type BuiltSurface } from './surface';
 import { buildSurfaceArrays, nodeHeights, type TerrainJoins, type TerrainQuality } from './surface-build';
+import { surfaceWorkerStats } from './surface-stats';
 
 let worker: Worker | undefined;
 let seq = 0;
@@ -18,12 +19,14 @@ function closeWhenIdle() {
 }
 const pending = new Map<number, { resolve: (b: BuiltSurface) => void; reject: (e: Error) => void }>();
 
+
 function start() {
   if (worker) return worker;
   worker = new Worker(new URL('./surface-worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (e: MessageEvent<{ id: number; built?: BuiltSurface; error?: string }>) => {
+  worker.onmessage = (e: MessageEvent<{ id: number; built?: BuiltSurface; error?: string; ms?: number }>) => {
     const p = pending.get(e.data.id);
     if (!p) return;
+    if (e.data.ms !== undefined) surfaceWorkerStats.lastMs = Math.round(e.data.ms);
     pending.delete(e.data.id);
     if (e.data.built) p.resolve(e.data.built);
     else p.reject(Error(e.data.error ?? 'surface worker failed'));
