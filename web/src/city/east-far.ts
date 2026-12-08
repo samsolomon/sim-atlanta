@@ -138,9 +138,20 @@ export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, dec
   return geometry;
 }
 
+/**
+ * What the far map paints. The ground painter leaves bridges to their decks, and most east rows'
+ * white has none, so here a bridge's road is painted on the ground and stays connected from above.
+ */
+export const farRoads = (city: TerrainCity): TerrainCity => ({ ...city, roads: city.roads.map(r => r.bridge ? { ...r, bridge: false } : r) });
+
+/** A far file and a map of different row layouts would stretch the map over the row. */
+export function sameRow(a: TerrainCity['bounds'], b: TerrainCity['bounds']) {
+  return (['minX', 'maxX', 'minZ', 'maxZ'] as const).every(k => Math.abs(a[k] - b[k]) < .5);
+}
+
 /** City's ground map at the far form's scale, with the row's trees as dots. */
 export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: number }, quality: TerrainQuality) {
-  const texture = groundMap(city, quality, undefined, FAR.pxPerM[quality]);
+  const texture = groundMap(farRoads(city), quality, undefined, FAR.pxPerM[quality]);
   const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
   const sx = canvas.width / (b.maxX - b.minX), sz = canvas.height / (b.maxZ - b.minZ);
   ctx.setTransform(sx, 0, 0, sz, -b.minX * sx, -b.minZ * sz);
@@ -185,6 +196,7 @@ export function createEastFar(o: {
       get(`scene/square-board/${row}/context.json`).then(r => r.json() as Promise<TerrainCity>),
     ]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
+    if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
     const texture = farMap(city, o.quality);
     const land = new THREE.Mesh(farGround(far.area), groundMaterial(texture, { value: 0 }, o.sceneZeroM));
     land.receiveShadow = true;

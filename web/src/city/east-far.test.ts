@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { farGround, farMasses, farRows, type FarView } from './east-far';
+import { farGround, farMasses, farRoads, farRows, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 const view = (over: Partial<FarView> = {}): FarView => ({
@@ -78,6 +78,20 @@ describe('the far form', () => {
     expect(top).toEqual([[-100, 50, 40], [100, 60, 40], [100, 60, -40], [-100, 50, -40]]);
     expect([24, 28].map(v => Math.sign(normal.getZ(v)))).toEqual([1, -1]);
     expect(g.getAttribute('position').count - farMasses(area, colors).getAttribute('position').count).toBe(12);
+  });
+});
+
+describe('the far map', () => {
+  it('paints bridge roads, which the ground painter leaves out', () => {
+    const roads = [{ cls: 'trunk', bridge: true, pts: [[0, 0], [10, 0]] }, { cls: 'motorway', tunnel: true, pts: [[0, 5], [10, 5]] }];
+    const city = { bounds: area.area.bounds, roads, buildings: [], rail: [] } as unknown as Parameters<typeof farRoads>[0];
+    expect(farRoads(city).roads.map(r => [!!r.bridge, !!r.tunnel])).toEqual([[false, false], [false, true]]);
+    expect(roads[0].bridge).toBe(true);
+  });
+  it('refuses a map of another row layout', () => {
+    const b = area.area.bounds;
+    expect(sameRow(b, { ...b })).toBe(true);
+    expect(sameRow(b, { ...b, maxZ: b.maxZ + 230 })).toBe(false);
   });
 });
 
