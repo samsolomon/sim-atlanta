@@ -129,7 +129,7 @@ const points = (mesh: Mesh) => {
 
 it('lights every glow mesh at night, each in its own colour, and none by day', () => {
   const { model } = both();
-  const names = ['pcm-sign', 'pcm-bulbs', 'pcm-red', 'pcm-blue'];
+  const names = ['pcm-sign', 'pcm-bulbs', 'pcm-red', 'pcm-blue', 'pcm-tent', 'pcm-flood'];
   const meshes = names.map(n => model.group.getObjectByName(n) as Mesh<import('three').BufferGeometry, import('three').MeshLambertMaterial>);
   for (const m of meshes) {
     expect(m.geometry.getAttribute('position').count).toBeGreaterThan(0);
@@ -137,6 +137,8 @@ it('lights every glow mesh at night, each in its own colour, and none by day', (
   }
   model.setNight(1);
   for (const m of meshes) expect(m.material.emissiveIntensity).toBeGreaterThan(0.5);
+  // Thin shapes in open air need to outshine the ink pass.
+  for (const i of [0, 4]) expect(meshes[i].material.emissiveIntensity).toBeGreaterThan(2);
   expect(new Set(meshes.map(m => m.material.emissive.getHexString())).size).toBe(names.length);
 });
 
@@ -146,7 +148,7 @@ it('tops the tower with a flagpole well above the hipped roof, inside a tent of 
   const roof = new Raycaster(new Vector3(2405, 200, -2135), new Vector3(0, -1, 0)).intersectObjects(model.group.children.slice(0, 2), false)[0].point.y;
   const top = Math.max(...points(body).map(p => p.y));
   expect(top - roof).toBeGreaterThan(PCM_TOWER_M.pole - PCM_TOWER_M.apex - 2);
-  const strings = Math.max(...points(model.group.getObjectByName('pcm-bulbs') as Mesh).map(p => p.y));
+  const strings = Math.max(...points(model.group.getObjectByName('pcm-tent') as Mesh).map(p => p.y));
   expect(strings - roof).toBeGreaterThan(8);
   expect(strings).toBeLessThan(top);
 });
@@ -158,7 +160,7 @@ it('keeps everything far from a mapped wall low, over the lawn', () => {
     if (outsideRings(rings, p.x, p.z) <= 11) continue;
     far++;
     const above = p.y - grid.sample(p.x, p.z)! + grid.manifest.vertical.sceneZeroNavd88M;
-    expect(above).toBeLessThan(5.2);
+    expect(above).toBeLessThan(0.8);
     expect(above).toBeGreaterThan(-0.4);
   }
   expect(far).toBeGreaterThan(0);

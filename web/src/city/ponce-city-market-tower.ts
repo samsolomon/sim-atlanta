@@ -42,9 +42,9 @@ export function strand(into: Builder, a: P3, b: P3, normal: P3, width = 0.34, co
   }
 }
 
-export interface TowerLights { bulbs: Builder; red: Builder }
+export interface TowerLights { bulbs: Builder; red: Builder; tent: Builder; flood: Builder }
 
-export function pcmTower(shell: Shell, ground: number, foot: number, seed: number, { bulbs, red }: TowerLights,
+export function pcmTower(shell: Shell, ground: number, foot: number, seed: number, { bulbs, red, tent, flood }: TowerLights,
   colours: { brick: string; trim: string; panes: readonly string[] }) {
   const { body, lights, prism } = shell;
   const { brick, trim, panes } = colours;
@@ -109,6 +109,9 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
     // Warm uplight under the cornice, and a string along the eave.
     quad(lights, 0, SIDE, y(M.cornice - 0.6), y(M.cornice - 0.1), 0.2, trim);
     strand(bulbs, at(-1.7, y(M.eave - 0.15), 1.8), at(SIDE + 1.7, y(M.eave - 0.15), 1.8), normal, 0.4, '#d8c9a8');
+    // The floodlit brick of the belfry and upper shaft: brick by day, warm at night.
+    quad(flood, 0, SIDE, y(M.belfry), y(M.cornice), 0.04, brick);
+    quad(flood, 0, SIDE, y(43), y(M.belt), 0.04, brick);
     // Strings in crossed diagonals: the three brick piers of the belfry, then the shaft below it.
     const cross = (t0: number, t1: number, y0: number, y1: number) => {
       strand(bulbs, at(t0, y0, 0.18), at(t1, y1, 0.18), normal);
@@ -123,7 +126,7 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
     const a = at(0, 0, 0), b = at(SIDE, 0, 0), p: P2 = [a[0], a[2]], q: P2 = [b[0], b[2]];
     litFacade(shell, seed, 100 + i, p, q, y(43), y(M.belt - 0.4), 2, 5.6, 0.24, 0.55, panes, 0.7);
     // The tent of strings from the eave up to the flagpole.
-    for (const t of [-1.4, 3.5, 8.5, 13.5]) strand(bulbs, at(t, y(M.eave), 1.6), [cu, y(M.pole - 6), cv], normal, 0.26, '#cdbd9c');
+    for (const t of [-1.4, 5.2, 11.8]) strand(tent, at(t, y(M.eave), 1.6), [cu, y(M.pole - 6), cv], normal, 0.34, '#cdbd9c');
   });
 
   // The flagpole and an illustrative flag, flying east.

@@ -112,7 +112,8 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
 
   // ---- the tower (ponce-city-market-tower.ts) ------------------------------------------------
   const letters = new Builder(), bulbs = new Builder(), red = new Builder(), blue = new Builder();
-  pcmTower(shell, ground, foot, seed, { bulbs, red }, { brick, trim, panes });
+  const tent = new Builder(), flood = new Builder();
+  pcmTower(shell, ground, foot, seed, { bulbs, red, tent, flood }, { brick, trim, panes });
 
   // ---- the roof, the sign and the courtyard (ponce-city-market-roof.ts) ----------------------
   pcmParapet(shell, plan, roof, brick, trim);
@@ -132,8 +133,10 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
   // Each light colour is its own mesh with its own glow, which the landmark batch draws as more glow
   // ranges of the same draw (materials/landmark-batch.ts). The first is the shell's warm white.
   const model = shell.finish('#f2d5a5', 0.6);
-  const glows = ([['pcm-sign', letters, '#ff9c33', 1.35], ['pcm-bulbs', bulbs, '#ffcf85', 1.15], ['pcm-red', red, '#d3141c', 0.75],
-    ['pcm-blue', blue, '#2f78ff', 1.1]] as const).map(([name, builder, emissive, peak]) => {
+  // The sign and the tent of strings stand free against the dark, where the City's ink pass darkens
+  // thin shapes, so they glow well past white.
+  const glows = ([['pcm-sign', letters, '#ff9c33', 3.2], ['pcm-bulbs', bulbs, '#ffcf85', 1.15], ['pcm-red', red, '#d3141c', 0.75],
+    ['pcm-blue', blue, '#2f78ff', 1.1], ['pcm-tent', tent, '#ffd595', 5], ['pcm-flood', flood, '#8a3012', 0.55]] as const).map(([name, builder, emissive, peak]) => {
     const mesh = new Mesh(builder.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive, emissiveIntensity: 0 }));
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = !lampShadowsOff;

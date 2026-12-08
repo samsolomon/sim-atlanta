@@ -5573,3 +5573,13 @@ down seven times toward the north and Forth is a faceted glass tower in a pale d
 surprise was a window bug no still would have explained: one helper walked the walls the wrong way
 round, so every window and floor band sat 7 cm inside the brick. [Before and after, from over the
 pond](log/old-fourth-ward-neighbours/pond-day.jpg).
+
+## 2026-12-07: Ponce City Market, rebuilt after the first live look
+
+Sam looked at release 34 and saw a flat-topped, unlit block with a sign you could barely find. The
+second pass gives it brick piers, sills and mullions on every window, an arched belfry under a hipped
+roof and a flag, the red entrance banner, a lawn of lights, and a tower strung and floodlit at night,
+for 1.6 MB more geometry on Low and no new draw. The surprise was the ink outline: it turns any thin
+thing standing free into a black line, so the string lights drew as a cage and the neon letters
+barely showed. Strings now lie just clear of their surface, and the letters are struck three times
+and glow past white. [Before and after at 9 PM](log/pcm-review-r34/1-south-night.jpg).

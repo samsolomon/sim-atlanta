@@ -67,7 +67,8 @@ export function pcmSign(shell: Shell, roof: number, sign: Builder) {
   const { body } = shell;
   const { u0, width, v, height, aboveRoof, colour } = PCM_SIGN;
   const foot = roof + aboveRoof;
-  write(sign, 'PONCE CITY MARKET', u0, width, foot, height, () => v, colour);
+  // Struck three times a hand apart: bolder strokes than the glyphs', so they survive the ink pass.
+  for (const shift of [0, .2, .4]) write(sign, 'PONCE CITY MARKET', u0 + shift, width - .4, foot, height, () => v, colour);
   write(body, 'PONCE CITY MARKET', u0, width, foot, height, () => v - .3, '#37302d');
   const bays = 10, step = width / bays;
   for (let i = 0; i <= bays; i++) for (const back of [.55, 3]) body.box(.22, aboveRoof, .22, u0 + i * step, roof + aboveRoof / 2, v - back, steel);
@@ -149,15 +150,15 @@ export function pcmRooftop(shell: Shell, roof: number, { bulbs, blue }: { bulbs:
     body.quad([18, roof + 4.4, from], [18, roof + 6.6, to], [44.4, roof + 6.6, to], [44.4, roof + 4.4, from], '#b7a78f');
   // The domes beside it, lit from inside.
   for (const [u, v] of [[22, 37], [28, 37.6], [34, 37], [40, 37.6], [50, 30]] as const) dome(lights, u, roof, v, 2);
-  // Strings zigzagging over the golf lawn and the walk, from thin posts.
-  const up: P3 = [0, 1, 0], high = roof + 3.8;
-  for (let u = -57; u <= -11; u += 7.6) for (const v of [11, 31]) body.box(.14, 3.8, .14, u, roof + 1.9, v, steel);
+  // Strings zigzagging over the golf lawn and the walk. They lie just clear of the deck: held up in
+  // the air, the City's ink pass would blacken lines this thin.
+  const up: P3 = [0, 1, 0], low = roof + .38;
   for (let u = -57; u < -12; u += 7.6) {
-    strand(bulbs, [u, high, 11], [u + 7.6, high, 31], up, .4, '#d9c9a0');
-    strand(bulbs, [u, high, 31], [u + 7.6, high, 11], up, .4, '#d9c9a0');
+    strand(bulbs, [u, low, 11], [u + 7.6, low, 31], up, .4, '#a39a72');
+    strand(bulbs, [u, low, 31], [u + 7.6, low, 11], up, .4, '#a39a72');
   }
-  for (const v of [11, 31]) strand(bulbs, [-57, high, v], [-11.4, high, v], up, .4, '#d9c9a0');
-  for (let u = -96; u < -78; u += 4.5) strand(bulbs, [u, roof + 4, 12], [u + 4.5, roof + 4, 33], up, .4, '#d9c9a0');
+  for (const v of [11, 31]) strand(bulbs, [-57, low, v], [-11.4, low, v], up, .4, '#a39a72');
+  for (let u = -96; u < -78; u += 4.5) strand(bulbs, [u, low, 12], [u + 4.5, low, 33], up, .4, '#a8a498');
   // Blue light strips on the roof deck's edges, just proud of the parapets.
   const edge = (u0: number, u1: number, v: number, y: number) =>
     blue.quad([u0, y, v], [u0, y + .3, v], [u1, y + .3, v], [u1, y, v], '#6f8fb8');
@@ -310,7 +311,9 @@ export function pcmCourtyard(shell: Shell, ring: P2[], ground: number, brick: st
   pcmLawn(shell, bulbs, at);
 }
 
-/** The lawn follows the ground in 2 m cells; strings cross it from posts down both sides. */
+/** The lawn follows the ground in 2 m cells. Its strings cross it just clear of the grass and in the
+ *  grass's own colour: by day they hardly show, at night they glow. Held at head height, the City's
+ *  ink pass drew them as a black cage. */
 function pcmLawn({ body }: Shell, bulbs: Builder, at: (u: number, v: number) => number) {
   const { u0, u1, v0, v1 } = PCM_LAWN, nu = Math.round((u1 - u0) / 2), nv = Math.round((v1 - v0) / 2);
   const du = (u1 - u0) / nu, dv = (v1 - v0) / nv;
@@ -320,18 +323,22 @@ function pcmLawn({ body }: Shell, bulbs: Builder, at: (u: number, v: number) => 
     const u = u0 + i * du, v = v0 + j * dv;
     body.quad(p(u, v), p(u, v + dv), p(u + du, v + dv), p(u + du, v), Math.abs(u + du / 2 - middle) < 1 ? '#8a8378' : '#84854f');
   }
-  const posts = 7, step = (v1 - v0 - 2) / (posts - 1), height = 4.6;
-  const head = (u: number, i: number): [number, number, number] => {
-    const v = v0 + 1 + i * step;
-    return [u, at(u, v) + height, v];
+  const rows = 7, step = (v1 - v0 - 2) / (rows - 1);
+  // In short pieces, so a string follows the ground the lawn follows.
+  const run = (from: P2, to: P2) => {
+    const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 2);
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [k / n, (k + 1) / n].map((t): P3 => {
+        const u = from[0] + (to[0] - from[0]) * t, v = from[1] + (to[1] - from[1]) * t;
+        return [u, at(u, v) + .4, v];
+      });
+      strand(bulbs, a, b, [0, 1, 0], .42, '#8f8d58');
+    }
   };
-  for (let i = 0; i < posts; i++) for (const u of [u0, u1]) {
-    const [, y, v] = head(u, i);
-    body.box(.18, height + .3, .18, u, y - (height + .3) / 2, v, steel);
+  for (let i = 0; i < rows - 1; i++) {
+    const near = v0 + 1 + i * step, far = near + step;
+    run([u0 + .5, near], [u1 - .5, far]);
+    run([u1 - .5, near], [u0 + .5, far]);
   }
-  for (let i = 0; i < posts - 1; i++) {
-    strand(bulbs, head(u0, i), head(u1, i + 1), [0, 1, 0], .36, '#e0cfa4');
-    strand(bulbs, head(u1, i), head(u0, i + 1), [0, 1, 0], .36, '#e0cfa4');
-  }
-  for (let i = 0; i < posts; i++) strand(bulbs, head(u0, i), head(u1, i), [0, 1, 0], .36, '#e0cfa4');
+  for (let i = 0; i < rows; i++) run([u0 + .5, v0 + 1 + i * step], [u1 - .5, v0 + 1 + i * step]);
 }

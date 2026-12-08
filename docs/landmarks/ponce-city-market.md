@@ -279,7 +279,7 @@ looks like a seasonal display, and the model shows it all year.
 |---|---|---|
 | Tower top | belt 52 m, belfry with two cream-trimmed arched windows a face, stepped cornice 62 to 64.5 m, low hipped roof to a small flat cap at 69.5 m | apex documented; the rest **estimated** from the photographs |
 | Flagpole and flag | to 87 m, a plain striped flag | **estimate**; the flag is illustrative |
-| Night, tower | crossed strings on belfry and upper shaft, lit arches, cornice and hip, a tent of strings to the pole | photograph |
+| Night, tower | crossed strings on belfry and upper shaft, floodlit brick, lit arches, cornice and hip, a tent of strings to the pole | photograph |
 | PONCE blade | red, on the Ponce face near the tower's corner, read from east and west, clock under it, 22 to 40 m | photograph; size and place **estimated** |
 | Roof at night | strings over Skyline Park, blue strips on deck edges, lit domes by a pitched tent | photograph; positions **estimated** |
 | Windows at night | about 0.68 lit on the south, 0.55 elsewhere | photograph; shares **estimated** |
@@ -291,7 +291,11 @@ looks like a seasonal display, and the model shows it all year.
 | Tower base | windows on every floor of the Ponce face, twin arched doors | Commons category views |
 | Rooftop plant | brick stair heads, two tall dark screens, air units, ducts, cafe umbrellas | day photograph and aerial; sizes and places **estimated** |
 
-- Four light colours besides the shell's warm white, each its own mesh and glow range.
+- Six light meshes besides the shell's warm white, each its own glow range of the same draw.
+- **The ink pass shapes what can be drawn.** It darkens thin shapes that stand free, so the rooftop
+  letters are struck three times a hand apart and they and the tent of strings glow well past white.
+  The lawn's and the roof deck's strings lie just clear of the surface: at head height they drew as a
+  black cage. By day the tent reads as thin dark guy wires.
 - **Footprint:** `maxProjection: 49` and one declared detached cluster (the lawn), agreed with the
   coordinator; a test holds everything past 11 m from a mapped wall under 5.2 m.
 - Not drawn: tenant signs and murals, courtyard trees and furniture, the entrance stair canopy.
@@ -299,7 +303,10 @@ looks like a seasonal display, and the model shows it all year.
 
 ### Review cameras
 
-Both with `?view=city&east=1`, at 14:00 and 21:00:
+Both with `?view=city&east=1`, at 14:00 and 21:00 (stills in `docs/log/pcm-review-r34/`):
 
-- South, matching the day photograph: `cam=2372,-2060,0,68,360`
-- North-east, on the tower and blade: `cam=2405,-2135,-125,66,260`
+- South front, matching the day photograph: `cam=2372,-2095,0,74,500`
+- Tower from the north-east, matching the night photograph: `cam=2368,-2106,-125,66,440`
+
+The night photograph is taken from the east to north-east: Ponce de Leon is on its right and the
+Midtown skyline behind it.
