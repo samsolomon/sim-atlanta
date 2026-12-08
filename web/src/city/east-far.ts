@@ -16,6 +16,7 @@ import type { TerrainQuality } from '../terrain/surface';
 import type { TerrainCity } from '../terrain/transport-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
+import { deckCorners } from './placeholder';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 export const FAR = {
@@ -106,18 +107,19 @@ export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, dec
   }
   // The white's bridge decks: a road-coloured top and two fascias per segment.
   const deckTop = bytes(DECK), deckSide = bytes(DECK_SIDE);
+  const { bounds } = area, edgesDm = [bounds.minZ, bounds.maxZ].map(v => Math.round((v - area.oz) * 10));
   for (let i = 0, pt = 0; i < (deckN?.length ?? 0); pt += deckN![i], i++) {
-    const half = deckWD![i * 2] / 2, depth = deckWD![i * 2 + 1];
-    for (let k = pt; k + 1 < pt + deckN![i]; k++) {
-      const [ax, az, ay] = deckP!.subarray(k * 3, k * 3 + 3), [bx, bz, by] = deckP!.subarray(k * 3 + 3, k * 3 + 6);
-      const length = Math.hypot(bx - ax, bz - az);
-      if (!length) continue;
-      const sx = -(bz - az) / length * half, sz = (bx - ax) / length * half;
-      const p = vertex(ax + sx, ay, az + sz, 0, 1, 0, deckTop);
-      vertex(bx + sx, by, bz + sz, 0, 1, 0, deckTop); vertex(bx - sx, by, bz - sz, 0, 1, 0, deckTop); vertex(ax - sx, ay, az - sz, 0, 1, 0, deckTop);
+    const n = deckN![i];
+    if (n < 2) continue;
+    const P = (j: number) => [deckP![(pt + j) * 3], deckP![(pt + j) * 3 + 2], deckP![(pt + j) * 3 + 1]]; // x, top y, z
+    const corners = deckCorners(n, P, deckWD![i * 2] / 2, deckWD![i * 2 + 1], edgesDm);
+    for (let j = 0; j + 1 < n; j++) {
+      const a = corners[j], c = corners[j + 1];
+      const p = vertex(a.lt[0], a.lt[1], a.lt[2], 0, 1, 0, deckTop);
+      for (const q of [c.lt, c.rt, a.rt]) vertex(q[0], q[1], q[2], 0, 1, 0, deckTop);
       index.push(p, p + 1, p + 2, p, p + 2, p + 3);
-      wall(ax + sx, az + sz, bx + sx, bz + sz, ay - depth, by - depth, ay, by, deckSide);
-      wall(bx - sx, bz - sz, ax - sx, az - sz, by - depth, ay - depth, by, ay, deckSide);
+      wall(a.lt[0], a.lt[2], c.lt[0], c.lt[2], a.lb[1], c.lb[1], a.lt[1], c.lt[1], deckSide);
+      wall(c.rt[0], c.rt[2], a.rt[0], a.rt[2], c.rb[1], a.rb[1], c.rt[1], a.rt[1], deckSide);
     }
   }
   const skirt = bytes(SKIRT);
@@ -246,6 +248,8 @@ export function createEastFar(o: {
     },
     /** The unload was called off. */
     uncover(row: string) { const entry = held.get(row); if (entry) entry.group.visible = false; },
+    /** Whether the far form is what stands on the row now. */
+    shows(row: string) { return !!held.get(row)?.group.visible; },
     get rows() { return [...held.keys()]; },
     dispose() {
       disposed = true;

@@ -3164,8 +3164,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (freezeOn && mesh) freezeStatic(mesh);
         // The orbit target may stand on an east row's white before the row loads.
         if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
-        // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
-        if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
+        // Added hidden: a row still unloaded dissolves in (unless its coloured far form already stands
+        // there); a mounted one takes it as its far form.
+        if (!area) { if (!eastFar?.shows(id)) p.appear(id); } else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }
       // The file's promise outlives this closure (it is compared above): empty its array, so the decoded rings, roofs and decks aren't held for the page's life.
       rows.length = 0;

@@ -63,6 +63,13 @@ describe('the far form', () => {
       expect(outward).toBeGreaterThan(0);
     }
   });
+  it('mitres a bend, so both segments end on one cross-section', () => {
+    const bend: PlaceholderAreaData = { ...area, deckN: Uint8Array.from([3]), deckWD: Int16Array.from([80, 10]), deckP: Int16Array.from([-100, -100, 50, 0, -100, 50, 80, -40, 50]) };
+    const pos = farMasses(bend, colors).getAttribute('position');
+    const at = (v: number) => [pos.getX(v), pos.getY(v), pos.getZ(v)];
+    // Each segment is 12 vertices: top (a.l, c.l, c.r, a.r) and two fascias. The second starts at 32.
+    expect([at(32), at(35)]).toEqual([at(21), at(22)]);
+  });
   it('keeps the white\'s bridge decks, which hiding the white would take away', () => {
     const deck: PlaceholderAreaData = { ...area, deckN: Uint8Array.from([2]), deckWD: Int16Array.from([80, 10]), deckP: Int16Array.from([-100, 0, 50, 100, 0, 60]) };
     const g = farMasses(deck, colors), pos = g.getAttribute('position'), normal = g.getAttribute('normal');
