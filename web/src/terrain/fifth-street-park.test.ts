@@ -83,4 +83,19 @@ describe('Fifth Street park deck', () => {
       expect(s).toBeLessThan(FIFTH_LENGTH);
     }
   });
+
+  it('washes only what the night lights, and uplights every tree it plants', () => {
+    const park = fifthStreetPark(bounds, sceneZero, ground)!;
+    const washed = (park.group.children as Mesh[]).filter(m => m.geometry.getAttribute('aWash'));
+    expect(washed).toHaveLength(1);
+    const share = washed[0].geometry.getAttribute('aWash');
+    expect(share.count).toBe(washed[0].geometry.getAttribute('position').count);
+    // Pools fade to nothing at their rims, so by night they end softly.
+    expect(Array.from(share.array).filter(v => v === 0).length).toBeGreaterThan(0);
+    const [minX, minZ, maxX, maxZ] = park.crownLight.box;
+    for (const p of park.plantings) {
+      expect(p.x).toBeGreaterThan(minX); expect(p.x).toBeLessThan(maxX);
+      expect(p.z).toBeGreaterThan(minZ); expect(p.z).toBeLessThan(maxZ);
+    }
+  });
 });

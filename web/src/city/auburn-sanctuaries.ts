@@ -1,4 +1,5 @@
 import { BufferAttribute, DoubleSide, Group, Mesh, MeshLambertMaterial } from 'three';
+import { nightWash } from '../materials/night-wash';
 import { Builder, rng } from '../vignette/geom';
 
 export const heritageId = 'osm:way:173532779';
@@ -192,12 +193,7 @@ export function sanctuaryShells(ids: Set<string>, zero: number) {
       }
     }
     geometry.setAttribute('aWash', new BufferAttribute(wash, 1));
-    const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-    material.onBeforeCompile = shader => {
-      shader.uniforms.uAuburnNight = night;
-      shader.vertexShader = 'attribute float aWash; varying float vWash;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWash=aWash;');
-      shader.fragmentShader = 'uniform float uAuburnNight; varying float vWash;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(.76,.32,.08) * vWash * uAuburnNight;');
-    };
+    const material = nightWash(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), night);
     const mesh = new Mesh(geometry, material);
     mesh.position.y = -zero; mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = id; mesh.updateMatrixWorld();

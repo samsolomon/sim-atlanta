@@ -698,6 +698,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const scenery = yield* buildScenery(sceneryCity, streetTrees, options.quality, grid.manifest.stepM, sceneryGround, options,
     replace, bd => homes.isHouse(bd.id), crownSize);
   yield 'scenery';
+  if (fifthPark) { scenery.crownLight.box.value.fromArray(fifthPark.crownLight.box); scenery.crownLight.base.value = fifthPark.crownLight.base; }
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
