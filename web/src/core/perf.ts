@@ -604,7 +604,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // The first prewarm has finished and nothing is queued now: a later area mount starts another.
     const prewarmed = perfOverrides.prewarmOff || (phases.some(p => p.name === 'city:prewarmed') && (prewarmPending?.() ?? 0) === 0);
     // A sliced area build logs its phase only when it mounts, so count builds still under way.
-    const spikePending = (globalThis as { __tileSpikePending?: () => number }).__tileSpikePending?.() ?? 0;
+    const spikePending = (globalThis as { __tileSpikePending?: () => number }).__tileSpikePending?.() ?? (params.has('tiles') ? 1 : 0);
     if (prewarmed && sliceInput.building === 0 && spikePending === 0 && performance.now() - last > quietMs) { settled = true; break; }
     await sleep(250);
   }

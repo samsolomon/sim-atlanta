@@ -17,5 +17,6 @@ case "$1" in
   mounted-high) timeout 900 node rungs.mjs --out $O/rungs.jsonl --hold 12 --label high-mounted-day "$U&tiles=mounted&$DAY" ;;
   routes-low)  for r in spikepan spikezoom; do for T in $DAY $NIGHT; do timeout 1500 node measure.mjs --out $O/routes.jsonl --low --cpu 6 --label low-$r-${T:16:2} "$R&tiles=1&motion=route:$r&$T"; done; done ;;
   routes-high) for r in spikepan spikezoom; do for T in $DAY $NIGHT; do timeout 900 node measure.mjs --out $O/routes.jsonl --label high-$r-${T:16:2} "$R&tiles=1&motion=route:$r&$T"; done; done ;;
+  base-high) timeout 900 node measure.mjs --out $O/routes.jsonl --label high-base-day "$B/?view=city&perf=run&peak=1&$DAY" ;;
   base-low)  timeout 1500 node measure.mjs --out $O/routes.jsonl --low --cpu 6 --label low-base-day "$B/?view=city&perf=run&peak=1&$DAY" ;;
 esac

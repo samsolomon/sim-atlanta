@@ -2926,7 +2926,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (spike) {
       // Start once the board has built and gone quiet (the kit is complete), then every frame.
       if (!spikeStarted) {
-        const quiet = firstFrame && sliceInput.building === 0 && perf.hasPhase('ready') && performance.now() - perf.lastPhaseMs() > 3000;
+        // ?spikeearly=1 starts at 'ready', while areas still mount (they are stripped as they come).
+        const early = new URLSearchParams(location.search).has('spikeearly');
+        const quiet = early ? firstFrame && perf.hasPhase('ready') : firstFrame && sliceInput.building === 0 && perf.hasPhase('ready') && performance.now() - perf.lastPhaseMs() > 3000;
         if (quiet && !spikeQuietSince) spikeQuietSince = performance.now();
         if (quiet) { spikeStarted = true; perf.phase('spike:start'); void spike.start().then(() => perf.phase('spike:index')); }
       } else {

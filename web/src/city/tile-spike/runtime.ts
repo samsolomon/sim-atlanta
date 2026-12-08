@@ -106,6 +106,10 @@ export class TileSpike {
   private kitMissing = new Map<string, number>();
   private kitLoose = new Map<string, THREE.Material>();
   private kitLooseHits = 0;
+  /** ?spikeearly=1: draws whose material wasn't in the kit yet (an area still mounting); retried. */
+  private standIn = false;
+  private kitHas(k: string) { return this.kit.has(k) || this.kitLoose.has(loose(k)); }
+  private unresolved: { mesh: THREE.Mesh; d: MergedDraw; t: Tile }[] = [];
   private fallback?: THREE.Material;
   private worker?: Worker;
   private nextId = 1;
@@ -127,7 +131,7 @@ export class TileSpike {
     startMs: 0, firstColourMs: 0, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
     coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
-    contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, unclipped: 0, forceUploadMs: [] as number[],
+    contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, unclipped: 0, resolvedLater: 0, forceUploadMs: [] as number[],
   };
   private wantSince = new Map<string, number>();
   agents?: SpikeAgents;
@@ -285,7 +289,7 @@ export class TileSpike {
     return (this.index!.sources[src]?.[this.tier]?.[0] as (FormInfo & { gy?: number }) | null)?.gy ?? this.host.groundY(x, z);
   }
 
-  private pending() { return this.loadingN + this.queue.length + this.replies.length + this.s.wantedNotReady; }
+  private pending() { return (this.s.firstColourMs ? 0 : 1) + this.loadingN + this.queue.length + this.replies.length + this.s.wantedNotReady; }
 
   private request(t: Tile) {
     if (t.state !== 'none') return;
@@ -343,7 +347,7 @@ export class TileSpike {
     // ignored (the export ran at 22:00, the kit can be harvested by day: glow washes fade).
     let base = this.kit.get(d.spec.mat);
     if (!base) { base = this.kitLoose.get(loose(d.spec.mat)); if (base) this.kitLooseHits++; }
-    if (!base) { this.kitMissing.set(d.spec.mat, (this.kitMissing.get(d.spec.mat) ?? 0) + 1); base = this.fallback!; }
+    if (!base) { this.kitMissing.set(d.spec.mat, (this.kitMissing.get(d.spec.mat) ?? 0) + 1); base = this.fallback!; this.standIn = true; }
     const ground = d.spec.role === 'ground' && map;
     const lit = d.spec.lit && lm;
     const glow = d.spec.glow;
@@ -415,7 +419,9 @@ export class TileSpike {
       const box = t.box.clone().translate(this.v.set(-t.x0, 0, -t.z0));
       g.boundingBox = box;
       g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      this.standIn = false;
       const mat = this.material(d, t, (t as Tile & { map?: THREE.Texture }).map, (t as Tile & { lm?: THREE.Texture }).lm);
+      const standIn = this.standIn;
       let mesh: THREE.Mesh;
       if (d.inst) {
         const im = new THREE.InstancedMesh(g, mat, d.spec.inst!.count);
@@ -450,6 +456,7 @@ export class TileSpike {
       t.group.add(mesh);
       t.meshes.push({ mesh, d, full });
       madeNow.push(mesh);
+      if (standIn) this.unresolved.push({ mesh, d, t });
       t.gpu += bytes;
       made += bytes;
       // The reply's arrays now belong to the geometry; drop our handle.
@@ -565,6 +572,17 @@ export class TileSpike {
       this.lastStrip = now;
       const t0 = performance.now(), n = this.strip(false);
       if (n) { this.s.restripped += n; this.s.restripMsMax = Math.max(this.s.restripMsMax, Math.round(performance.now() - t0)); }
+      // Areas that mounted since: their materials join the kit, and stand-ins take them.
+      if (n || this.unresolved.length) {
+        this.harvest();
+        this.unresolved = this.unresolved.filter(u => {
+          if (!u.t.group || !this.kitHas(u.d.spec.mat)) return !!u.t.group;
+          const m = this.material(u.d, u.t, (u.t as Tile & { map?: THREE.Texture }).map, (u.t as Tile & { lm?: THREE.Texture }).lm);
+          u.mesh.material = Array.isArray(u.mesh.material) ? [m] : m;
+          this.s.resolvedLater++;
+          return false;
+        });
+      }
     }
     const eye = this.host.camera.position;
     this.select(eye, fogFar);
@@ -717,7 +735,7 @@ export class TileSpike {
       wireMB: Math.round(this.s.wireBytes / 104857.6) / 10, peakReservedMB: Math.round(this.s.peakReserved / 104857.6) / 10,
       fetchMsP50: pct(this.s.fetchMs, .5), fetchMsP95: pct(this.s.fetchMs, .95), buildMsP50: pct(this.s.buildMs, .5), buildMsP95: pct(this.s.buildMs, .95), buildMsMax: pct(this.s.buildMs, 1),
       coarseToFineMsP50: pct(this.s.coarseToFineMs, .5), coarseToFineMsP95: pct(this.s.coarseToFineMs, .95), coarseToFineMsMax: pct(this.s.coarseToFineMs, 1), coarseToFineN: this.s.coarseToFineMs.length,
-      unclipped: this.s.unclipped, restripped: this.s.restripped, restripMsMax: this.s.restripMsMax,
+      unclipped: this.s.unclipped, resolvedLater: this.s.resolvedLater, unresolved: this.unresolved.length, startMs: this.s.startMs, restripped: this.s.restripped, restripMsMax: this.s.restripMsMax,
       forceUploadMsP95: pct(this.s.forceUploadMs, .95), forceUploadMsMax: pct(this.s.forceUploadMs, 1),
       uploadMsMax: Math.round(this.s.uploadMsMax * 10) / 10, uploadMsP95: pct(this.s.uploadMs, .95),
       maxQueue: this.s.maxQueue, contextLost: this.s.contextLost, contextRestored: this.s.contextRestored,
