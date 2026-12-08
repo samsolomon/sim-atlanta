@@ -14,6 +14,11 @@ computed from the camera's geometry by the script described in §3.3. Every E in
 pass or stop threshold in the spike (§6, increment 0), because the point of the spike is to
 replace the estimates before anything real is built.
 
+**The spike has run** (2026-12-08). §0 opens with its outcome, and §6 has the detail.
+Sections 1–5 and 7 were written before it. Where they say what the spike "will" measure or
+decide, the current word is §6's outcome and the "after the spike" notes in §3.1, §3.3, §3.6
+and §4.
+
 **Measurements.** A separate agent measured each board's heap, geometry, draws, bytes and
 white-to-colour time. Its report is `docs/handoffs/stream-measure.md` on branch
 `samsolomon/stream-measure` (final at `bf749d319`, 2026-12-08), with the raw files in
@@ -30,6 +35,30 @@ Words used below:
 - **Rung**: a camera distance used for budgets: 300 m, 1 km, 3 km, 10 km and the whole square.
 
 ## 0. Summary
+
+> **Status, 2026-12-08: the spike has run, and it tripped stop rows.** Its report is
+> `docs/handoffs/tile-spike.md` on branch `samsolomon/tile-spike` (`ec556112f`). In short:
+>
+> - **What held, on the Studio:** memory follows the screen. With the square filled, the phone
+>   tier's heap stays at 199–206 MB at every distance and peaks at 216–293 MB on the routes
+>   (gate 355). Desktop night draws stay under 350 (ceiling 495). No new shader programs. No
+>   task over 79 ms at 6×. Releasing arrays after upload works in Chrome and is now required.
+> - **What tripped:** the look test at the opening views on the phone tier (33–48% of pixels
+>   differ by day); on the A16, the time to a first coloured tile (7–15 s after tiles start)
+>   and from coarse to fine (10–14 s); the A16 frame rate on the east walk (73% of today's);
+>   and the worst gaps after first colour (up to 0.6 s).
+> - **Why none of those is yet a verdict on the design:** the look test was limited by two
+>   faults in the spike's own selection, not by the budget or by K. The timing rows measured a
+>   single Worker unpacking baked tiles one at a time behind a queue. The frame-rate run drew a
+>   far thinner scene than today's, so it compares nothing like for like, in either direction.
+> - **What changes in the plan:** how level 0 tiles reach a phone is open again (§6). Draws
+>   must be merged in the bake before the planned views are reachable (§3.3). The memory result
+>   holds for the views the spike drew, which from 3 km out were coarser than this plan's
+>   tables.
+> - **Recommended next step:** a short follow-up on the same throwaway branch (increment 0b,
+>   12–18 h) to turn the tripped rows into real readings, with the start-up work (increment 1b)
+>   beside it because it depends on none of them. §6 lists what Sam would be waiving if the
+>   build started now instead, and §8 says which of his decisions are ready.
 
 1. **All six things Sam saw have one cause.** Today's 12 areas are always loaded at full detail.
    On a phone at the opening view they alone use 163 of 190 MB of geometry and 304 of 340 MB of
@@ -53,7 +82,7 @@ Words used below:
    spike makes stills of both.
 4. **No building work on the main thread.** Tiles arrive as packs. A pack is either baked by
    `pnpm data` or built in a Web Worker by the same builder code. The page only uploads them, a
-   few per frame. This is what turns "most of a minute from white to colour" into a target of
+   few per frame. (After the spike: which of the two serves level 0 on a phone is open; §6.) This is what turns "most of a minute from white to colour" into a target of
    about a second per tile on a desktop and three on the A16 (§3.6). On the A16 itself, 4.3 s
    of today's 10 s start is terrain and streets being built on the main thread (M); that part
    can move first, on its own (§6, increment 1b).
@@ -71,7 +100,7 @@ Words used below:
    road kit and materials run in Node at `pnpm data` time and their output is cut into tiles.
    The per-board code stays there. What is retired is the run-time machinery that mounts,
    joins, unmounts and rations boards (§5).
-8. **First, a spike.** Before any real build: fill the whole square with copies of tiles cut
+8. **First, a spike** (done; see the status note above). Before any real build: fill the whole square with copies of tiles cut
    from today's board, drive the camera through the five rungs on Low and High, and measure.
    The spike has stop thresholds. If heap, draws or hitches miss them, this plan changes before
    it costs anything (§6).
@@ -210,36 +239,33 @@ and 212 MB on High over 19 km², about 4.5 and 7 MB per tile, city-wide layers i
 the caps below hold today's densest rows, with nothing to spare on High for the densest house
 row.
 
-| Per tile, at most (E; the spike sets the real values) | Low | High |
+| Per tile, at most (E, as corrected by the spike's findings below) | Low | High |
 |---|---:|---:|
-| Triangles | 100,000 | 200,000 |
+| Triangles | no per-tile cap (see below) | no per-tile cap |
 | Geometry, level 0 | 8 MB, plus 7 MB for the street pack | 16 MB |
 | Geometry, levels 1 to 6 | 5 MB | 8 MB |
-| Draws | 12 at level 0, 4 above | the same |
+| Draws | target after merging in the bake: about 20 at level 0, 12 above (E). Measured unmerged: 20 at level 0, about 100 at level 2 | the same |
 | Ground map | 512 px square (1.4 MB) | 1,024 px (5.6 MB); 2,048 px (22 MB) only with the street pack |
 | New shader programs | 0 | 0 |
 
-**Early readings from the spike** (M, interim, the tile-spike agent on 2026-12-08, from 43
-real level 0 tiles cut from today's board on High; its report replaces this note and redoes
-the tables in §3.3):
+**What the spike found about these caps** (M, tile-spike, 43 real level 0 tiles cut from
+today's board; `docs/handoffs/tile-spike.md`):
 
-- **The geometry cap holds, because of quantizing.** Every one of the 43 tiles is under 16 MB
-  with Int16 positions and Int8 normals. The largest is downtown at 13.9 MB, and the
-  Brookwood tile with the Connector is 12.5 MB. As raw three.js arrays the same tiles reach
-  17 MB. No R16 tile was cut, so this is the reading for the Connector, not for
-  R16's interchange.
-- **The triangle cap is wrong.** The busiest tile holds 1.03 million triangles, five times
-  the 200,000 in the table. Today's board averages more than the caps on both tiers. The
-  triangle columns in §3.3 are therefore not bounds for downtown, and the spike sets the real
-  cap from what the A16 and the Studio can draw.
-- **Draws are what break, not bytes.** Level 2 tiles reach about 100 draws against the 4 in
-  the table, because instanced trees and the night glow on facades can't merge across a
-  tile's four children. Without glow at levels 2–5 the 10 km night view fell from 595 draws
-  to 310, against a ceiling of 495. Merging instances that share geometry, in the bake, is
-  the remaining fix.
-- **Level 0 packs are too big to bake as planned:** 0.4–4 MB gz on Low, against the 0.4 MB
-  threshold in §6. So ordinary level 0 tiles are built in a Worker, which is §4's fallback,
-  and §4's hosting figures for baked level 0 tiles are an upper case.
+- **The geometry caps hold, because of quantizing.** Every tile is under 16 MB on High with
+  Int16 positions and Int8 normals. The largest is downtown at 13.9 MB, and the Brookwood tile
+  with the Connector is 12.5 MB. As raw three.js arrays the same tiles reach 17 MB. No R16
+  tile was cut. At the 1 km view a level 0 tile averaged 4 MB on Low and 6 MB on High.
+- **A per-tile triangle cap is the wrong tool, and it is withdrawn.** The busiest tile holds
+  1.03 million triangles, and an average one about 100,000 on Low and 220,000 on High, which
+  is already the old cap. Triangles are held by the view's budget in §3.2 instead: at most
+  1.5M in a frame on Low and 6.85M on High, as today.
+- **The draw caps (12 and 4) were wrong, and draws are what limit the view.** A level 0 tile
+  costs about 20 draws on either tier, and a level 2 tile about 100, because instanced trees
+  and the night glow on facades don't merge across a tile's four children. The fix belongs to
+  the bake: merge instances that share geometry across leaves, and draw no glow at levels 2–5.
+  Until then the draw budget cuts views from 3 km out (§3.3).
+- **Packs must carry what an attribute means, not only its array type.** A half-float
+  attribute exported as "Uint16" painted facades white and bloomed the night frame.
 
 The bake fails a tile that is over its caps, so the bound can't drift (§4). For scale, today's
 rows hold 2.6 MB of ground map per km² on Low and 21 MB on High (M, stream-measure): 1.7 and
@@ -465,8 +491,9 @@ today's east walk peaks at 437; M).
   hold about 12 level 0 tiles at once (7.7 km²), against 3–12 km² of ground in view at 3 km.
   So over dense ground the far half of a 3 km view on High would be level 1, which is the
   merged house blocks City already draws past 1 km. At today's board's average density
-  (6.5 MB per tile) the mean view is about 180 MB and fits. The spike has to show how often
-  the budget bites on High and what that looks like. If it bites in ordinary views, High's K
+  (6.5 MB per tile) the mean view is about 180 MB and fits. The spike had to show how often
+  the budget bites on High and what that looks like. (It bites from 3 km out on both tiers,
+  on draws; see "After the spike" below.) If it bites in ordinary views, High's K
   comes down from 2.5 toward 2, which is 23 tiles at worst in place of 29 (C).
 - Draws are the tile caps, plus 60 for landmarks, 30 for agents, 17 for post passes, and a
   shadow draw for each draw of the level 0 tiles that meet the shadow box (at most four tiles).
@@ -480,6 +507,86 @@ today's east walk peaks at 437; M).
   and it is one of the stills the opener test compares.
 - Programs: tiles use the existing material kit and add none. A tile form that needs a new
   program fails the bake's check.
+
+#### After the spike: what was measured, and the rules it adds
+
+The two tables above are the plan's estimates at the caps, for the worst camera. The spike
+measured one camera per rung over downtown, on the Studio, with the square filled (M,
+tile-spike, build g; `docs/log/tile-spike/data/rungs-g.jsonl` on its branch). "Held" is all
+geometry in memory: tiles in view, the cache and the floor.
+
+**Low** (tile budget 100 MB, 220 draws):
+
+| Rung | Cut in the table above (worst camera) | Cut the spike drew | Tile geometry in view | Triangles in frame | Draws in frame | Geometry held | Heap peak / after GC |
+|---|---|---|---:|---:|---:|---:|---:|
+| 300 m | 4 at level 0 | 2 at level 0 | 8 MB | 0.22M | 52 | 112 MB | 206 / 199 MB |
+| 1 km | 8: 6 at level 0, 2 at level 1 | 4 at level 0 | 17 MB | 0.44M | 100 | 74 MB | 199 / 199 |
+| 3 km | 12: 6 at level 0, 3 at level 1, 3 at level 2 | **1 at level 3** | 2 MB | 0.08M | 44 | 82 MB | 199 / 199 |
+| 10 km | 12 at levels 1–3 | 5: 1 at level 2, 4 at level 3 | 24 MB | 0.98M | 205 | 112 MB | 201 / 200 |
+| Whole square | 1 at level 6 | 1 at level 6 | 14 MB | 0.52M | 54 | 112 MB | 201 / 201 |
+
+**High** (tile budget 210 MB):
+
+| Rung | Cut in the table above (worst camera) | Cut the spike drew | Tile geometry in view | Triangles in frame | Draws, day / night | Geometry held | Heap |
+|---|---|---|---:|---:|---|---:|---:|
+| 300 m | 4 at level 0 | 3 at level 0 | 19 MB | 0.77M | 83 / 98 | 187 MB | 252 MB |
+| 1 km | 10 at level 0 | 5 at level 0 | 29 MB | 1.23M | 141 / 156 | 187 MB | 252 |
+| 3 km | 29: 22 at level 0, 7 at level 1 | **11: 9 at level 0, 1 at level 1, 1 at level 2** | 103 MB | 4.13M | 332 / 349 | 237 MB | 253 |
+| 10 km | 34 at levels 1–3 | 8: 4 at level 1, 4 at level 3 | 55 MB | 3.32M | 315 / 340 | 213 MB | 252 |
+| Whole square | 4 at level 5 | 4 at level 5 | 14 MB | 0.41M | 81 / 103 | 213 MB | 253 |
+
+On the routes Low's heap peaks at 216–293 MB and its geometry at 122–132 MB; High's geometry
+reads 231–258 MB.
+
+**Read these with three cautions.**
+
+- **Every memory gate passed, for the cuts the spike drew.** At 300 m and 1 km those are the
+  planned cuts for an ordinary camera. From 3 km out the draw budget cut the view short: Low
+  at 3 km drew a single level 3 tile where the table has twelve tiles at levels 0–2, and High
+  at 3 km drew 11 where it has 29. Memory at the planned cuts is untested until draws are
+  merged in the bake.
+- **One camera, on the Studio.** The A16 can't report heap, so Low's heap is a Studio figure.
+- **High's textures were not measured for the tile world.** The harness still held today's
+  board maps and post targets (772 MB). The tiles' own maps were 62 MB in view and 175–266 MB
+  with the cache.
+
+**Rules the spike adds** (its nine findings; all are adopted):
+
+1. **The cache is what is left under the tile budget, with nothing on top.** Tiles in view
+   plus cache are capped at the tier's tile budget, for geometry and for textures: 100 MB on
+   Low and 210 MB on High. A tier's geometry total is therefore tile budget + floor +
+   landmarks, and it sits there whenever the cache is warm: at most 160 MB on Low (usable
+   165) and 275 MB on High (usable 275). The spike's "go" line of 250 MB for High was wrong
+   and is withdrawn; its stop line of 275 stands and leaves High no room. With 15–40 MB of
+   headroom on the cache, High reached 298 MB.
+2. **An ancestor stays loaded only while it covers something**: while a tile under it is still
+   loading or dissolving in. Level 5 is always loaded, so a cover always exists. Keeping every
+   ancestor of the view was most of that 298 MB. The price is refetching: about 10% more
+   bytes on a route.
+3. **The in-flight limit must be a hard wait.** The spike reserved bytes but did not block,
+   and the reservation peaked at 45 MB on Low and 49 MB on High against limits of 10 and 16.
+   The heap rows passed anyway. Increment 2 enforces it.
+4. **The floor is under 40 MB.** Geometry outside tiles reads 14–28 MB on Low and about 28 MB
+   on High, and that still includes leftovers of today's board. The 40 MB target stands as an
+   upper bound.
+5. **Arrays must be released after upload on Low.** The same pan peaks at 233 MB with arrays
+   released and 364 MB with them kept, which is over the 355 gate. The "borderline" case above
+   is settled: kept arrays don't fit. Release is proven in Chrome on the Studio and the A16.
+   **Safari is untested**, and a lost graphics context then has to reload its tiles, which
+   took 2.8 s on the Studio and 10.4 s on the A16.
+6. **Heap with release** is 201–206 MB after GC on Low for 122–132 MB of geometry, and does
+   not grow across one load's five rungs. Growth over many cache turnovers was not isolated.
+7. **Draws need merging across leaves in the bake** (§3.1). Until then the tile counts in the
+   first two tables are not reachable from 3 km out.
+8. **The material kit is keyed by the program a real frame links**, not by what
+   `renderer.compile` reports, which never matched (759 misses). A draw into a 1×1 target with
+   the lights on gives the right key, and tiles then add no program.
+9. **Packs carry attribute meaning** (§3.1), and zero-length normals in today's draws are
+   replaced in the bake.
+
+**Still unproven after the spike:** memory at the planned cuts; K, on both tiers (the look
+test did not reach it; §6); heap on a real phone; texture memory for a tile-only scene; and
+everything on Safari.
 
 **Spike thresholds** for these tables are in §6.
 
@@ -588,6 +695,18 @@ before any area work. The engine's own share is small: 1.7 s pass before buildin
 those two stages off the main thread brings today's 9.4 s to about 5 s with nothing else
 changed (E), and packs for downtown's buildings take the next second. It also means the
 first-colour win doesn't have to wait for the tile tree: §6 pulls it forward as increment 1b.
+
+**The spike did not confirm the tile targets on the phone** (M, tile-spike, A16). From the
+moment tiles start, the first tile from levels 0–4 showed after 7.3–9.5 s on the routes and
+12.4–14.8 s at the two fixed cameras, and coarse to fine took 10–14 s at p95, against targets
+of 5 s and 3 s and stops of 8 s. The cause was one Worker unpacking baked tiles in turn, at
+1.4–3.3 s each, with 8–18 waiting. The relief from levels 5–6 draws sooner (0.8–2.0 s sooner
+on the Studio at 6×), but its time on the A16 was not recorded, and neither was any time from
+navigation without today's board being built first. So two rows of the table above are
+restated for the phone, and neither has been met: **a coloured frame from the always-loaded
+levels within 5 s of navigation**, and **the first level 0 tile in view within 3 s of the
+camera coming to rest, nearest first, with the whole view settled within 10 s**. §6 says how
+each gets tested.
 
 How:
 
@@ -721,6 +840,17 @@ hand-built areas are baked; ordinary level 0 tiles are built in a Worker**, unle
 measures real packs small enough to bake everything (threshold in §6). Either way the page
 receives the same pack.
 
+**After the spike** (M, tile-spike): real level 0 packs are 0.41–3.99 MB gz on Low (tower
+1.15, house 1.86, mixed 0.41, landmark 3.99, park 1.04), so baking everything is ruled out by
+size, as expected. One 1 km view on Low fetched 11 MB of them, and High's 3 km view 54 MB.
+The spike then served *every* level 0 tile as a baked pack through one Worker, so its A16
+times are for that route. The route this section chose for ordinary tiles, building from
+source in a Worker, has no phone reading at all; §6 sets the test. Two other results: downtown
+does not build in Node, because landmarks and the ground map create canvases, so hand-built
+areas bake through headless Chrome (about 110 s to build the board, then about 3 s per form).
+And the ground map painted in a Worker matches the page pixel for pixel in Chrome, at 18 ms a
+leaf on the Studio and 333 ms on the A16; Safari is untested.
+
 **Hosting** (Cloudflare free plan: 20,000 files per version, 25 MiB per file, static assets
 free and unmetered; #435 §2):
 
@@ -790,6 +920,12 @@ shows the existing reload notice.
 ## 6. Increments
 
 Each ships on its own and leaves City working. Sizes are agent-hours (E).
+
+**Order after the spike:** 0 (done) → **0b** (close the spike's open rows) with **1b**
+(start-up) beside it → 1 → 2 → 3 → 4, with 5 beside 2–4 and 6 after. The numbers are kept so
+earlier references still point at the right step. 1b moves to the front because it is the
+only step that attacks the phone's measured problem (4.3 s of its 10 s start) without
+depending on any row the spike tripped.
 
 ### 0. The spike (20–30 h; no product code, nothing merges to `main` except its report)
 
@@ -869,6 +1005,86 @@ MARTA. Those belong to increments 1–3.
 **Output:** `docs/handoffs/tile-spike.md` with the tables above filled in, the stills, and a
 revised §3.3.
 
+#### What the spike found (2026-12-08)
+
+Report: `docs/handoffs/tile-spike.md` on `samsolomon/tile-spike` at `ec556112f`, with stills
+and raw data under `docs/log/tile-spike/`. The spike's run time is frozen at `f0176c987`.
+A16 runs were made by the coordinator.
+
+**Rows that passed** (Studio; Low at 6×): Low heap peak 199–206 MB at the rungs and 216–293
+on the routes (go ≤ 300); Low geometry 74–112 MB with the cache (go ≤ 150); Low triangles
+≤ 0.98M; High night draws ≤ 349 (go ≤ 470); High geometry 180–237 at the rungs and 231–258 on
+the routes (stop 275); no new programs, within one at the full-board view; longest task
+0–79 ms at 6×; release after upload and a lost context in Chrome; the ground map in a Worker
+in Chrome. §3.3 gives the cautions: these hold for the cuts the spike drew.
+
+**Rows that tripped or were never really tested.** The last column is what Sam accepts
+unproven if real building starts before the row is read properly.
+
+| Row | Result | Is it a clean reading? | Where it can be read properly | Waived if building starts now |
+|---|---|---|---|---|
+| **Opener test** (the look at the three opening shots and Show full board) | **Stop on Low:** 33–48% of pixels differ by day, 8–13% at night. High's close shots 2–6% by day, 14–16% at night; High's full board 89% | No. At the BofA shot the cut used 40 of 220 draws and 4 of 100 MB, and a rerun at K = 2.5 gave the same cut, so neither the budget nor K was the limit. The likely causes are in the spike: its selection treats tiles past the fog distance as off screen, and its level 3 ground is dark. The baseline was this branch without tiles, not the live release 35 bundle | 0b, cheaply | **Yes: whether the phone's opening view can match today's at any K that fits the budget.** This is the plan's main look claim |
+| **A16 first coloured frame** | **Stop:** 7.3–14.8 s from tile start to the first tile of levels 0–4 (stop 8 s); 17.9–25.5 s from navigation | Partly. The time from navigation includes building today's board for its materials, which is harness. The first frame from levels 5–6 was not recorded on the A16 | Tile-side queueing: 0b. From navigation: only with a material kit that doesn't need today's board built, which is increment 1 | **Yes: that a phone shows colour within 5 s** |
+| **A16 coarse to fine** | **Stop:** p95 11.9–13.9 s at the cameras, 9.6–10.2 s on the zoom, 1.8–3.1 s on the pan (stop 8 s) | Yes for what it ran: one Worker unpacking baked tiles in turn at 1.4–3.3 s each, 8–18 queued. That figure mixes single level 0 packs with coarse tiles the harness merged from leaves at run time, which a real bake does ahead | 0b (the route bench below) | **Yes: that detail fills in within seconds on a phone**, which is the complaint this plan started from |
+| **A16 frame rate at release 35's cameras** | **Stop on the east walk:** 61.9 fps against 85.2, which is 73%. Park camera 74 against 52 | No, in either direction. On the walk tiles drew 35–43k triangles against today's 998k, and at the park 626k against 2.0M. So tiles ran slower while drawing a twentieth of the scene, with regular spikes (p95 33 ms against 22) that a profile did not attribute; and the park camera's gain is not a pass. Steady frames were equal (p50 11.1 ms both) | Partly in 0b (east rows exported, triangle counts matched, forced uploads off). Fully only with a production loader: increment 2's gate | **Yes: that tiles cost no frame rate on the phone. The one sign there is points the wrong way** |
+| **A16 worst gap after first colour** | **At or over the stop** with tiles starting early: pan 289–455 ms, zoom 422–600, east walk 356–422 (stop 400). With a late start the pan reads 111–122 | No. Most of it is today's board still mounting under the route. One build also had a single 3.1–3.5 s gap before colour, which fits tile programs compiling at first upload; production would prewarm | Increment 2's gate, where no board mounts underneath | **Yes: that tiles end the 0.6–1.5 s stalls** |
+| Safari | Not tested: release after upload, the Worker ground map, a lost context | — | 0b, with an iPhone or a Mac | **Yes, and release after upload is now required on Low** (§3.3) |
+| Memory at the planned cuts | Not tested from 3 km out (§3.3) | — | 0b, once the bake merges draws | Yes: the budget tables beyond 1 km |
+| Heap on a phone | Not measurable on the A16 from the page | — | DevTools attached to the phone, any step | Yes: Low heap is a Studio figure |
+| Texture memory of a tile-only scene | Not measurable in the harness | — | Increment 2 | Yes, on High |
+| Level 0 packs ≤ 0.4 MB gz | Larger: 0.41–3.99 MB | Yes | — | No: the plan already built ordinary tiles from source |
+| Downtown builds in Node | Needs a browser | Yes | — | No: the bake uses headless Chrome (§4) |
+
+**The level 0 route is open.** Two rows failed for the route the spike ran, and the route
+this plan chose was not run:
+
+| Route | A phone downloads | Measured | Not measured |
+|---|---|---|---|
+| **A. Baked packs** (what the spike ran) | 0.41–3.99 MB gz a tile on Low; 11 MB for one 1 km view | Unpack in one Worker: p95 0.17–0.33 s on the Studio, 1.4–3.3 s on the A16, mixed with run-time merges | A single pre-merged pack on its own on the A16; two Workers; nearest tile first |
+| **B. Built from source in a Worker** (this plan's choice for ordinary tiles, §4) | about 0.1 MB a tile | On the Studio's main thread at 6×, the section build of an east row is 0.56–0.93 s, about 0.3–0.45 s a tile; R16 is about 2 s a tile (M, stream-measure). The ground map paints in a Worker in 333 ms a leaf on the A16 | Any time on the A16; whether the ordinary builders run in a Worker at all (downtown's need a document) |
+
+Either route can hand over a tile one 400 m quarter at a time, nearest first, which is what
+the first-tile target needs. Route A's download is also Sam's to weigh: hosting stays free,
+but a phone visitor would pull tens of MB to look around one neighbourhood (§8).
+
+**Recommendation:** run 0b before any tile-tree building, and start 1b now. 0b costs a
+fraction of increments 1–2, and three of the rows it reads decide their design: K sets every
+budget, the route sets the loader and the bake, and merged draws set the tables. The rows 0b
+can't read are written into the gates of increments 1 and 2 below, each with a stop.
+
+### 0b. Close the spike's open rows (12–18 h; same throwaway branch; no product code)
+
+1. **The look, and K.** Fix the two faults (tiles past the fog distance counted as off screen;
+   the dark level 3 ground), pre-merge levels 1–2 in the spike's bake with instances merged
+   across leaves and no glow at levels 2–5, and rerun the opener test against the live release
+   35 bundle. Then raise K until the phone's opening shots pass, and read what that K costs.
+   - Go: a K exists at which Low's opening shots show no difference in a blink comparison and
+     the §3.3 gates still hold at that K.
+   - **Stop: no such K. Then the phone keeps today's board at the opening views, and the tile
+     tree is only for ground outside it and for far views; this plan is rewritten on that
+     basis before anything is built.**
+   - Also from this step: clean stills at every rung in looks A and B, for §8's decisions,
+     and memory at the planned cuts at 3 km and 10 km.
+2. **The level 0 route, on the A16.** One page that does nothing but load the five sample
+   tiles by route A (one pre-merged pack each; one Worker and two; nearest first) and by route
+   B (the east S5 and row 1 builders run in a Worker from today's `context.json`), six runs
+   each, reporting time per tile, time to the first tile and bytes.
+   - Go: a route gives the first tile within 3 s and all five within 10 s.
+   - Stop: neither does. Then level 0 is built by quarter, or the level 1 form carries the
+     phone at 1 km and level 0 is for closer than that, and §3.3 is redone for it.
+3. **Frame rate like for like.** Export the east rows, so the walk's tiles are real. Match
+   triangle counts within 20% of today's at the same cameras, and say why the spike's scene
+   was thinner. Run the walk with the forced uploads off to see whether the spikes go.
+   - Go: within 10% of the same build without tiles. Stop: more than 25% under with matched
+     triangles and the cause not found.
+4. **The first frame from levels 5–6 on the A16**, from the moment tiles start.
+5. **Safari**, on an iPhone or a Mac: release after upload, the Worker ground map, a lost
+   context.
+
+**What 0b cannot read**, and where it goes instead: the time from navigation to colour
+without today's board (increment 1's gate), and stalls and frame rate with a production
+loader over real tiles (increment 2's gate).
+
 ### 1. The whole square at far zoom (25–35 h)
 
 The pack format, the cutter, the reader, `tiles/index.json` and its contract test. Bake levels
@@ -886,15 +1102,24 @@ studio table and the white strip, and the camera can pull back to the whole squa
   and the studio table are what Low draws at the opening view, so nothing is empty either way.
 - **High:** levels 3–4 as well, at most 20 MB (E), inside the room High has at the opening
   views (253–263 of 300 MB; M, east plan §3).
+- **From the spike:** the bake runs hand-built areas through headless Chrome (§4). The pack
+  format records what each attribute means (§3.3, rule 9). The material kit is made from the
+  material library directly and keyed by the programs a real frame links (rule 8), so tiles
+  can draw without today's board being built first.
+- **Gate carried over from the spike, on the A16:** with a dev-only switch that starts City
+  on the kit and levels 5–6 alone, a coloured frame within 5 s of navigation. **Stop: more
+  than 8 s.** Then the engine's own start is the cost, tiles can't shorten it, and start-up
+  gets its own step before increment 2.
 - **Needs:** `pnpm data`, a rebuild and a redeploy.
 
-### 1b. Start-up: downtown's terrain and streets leave the main thread (15–25 h, E; can run beside 1–3)
+### 1b. Start-up: downtown's terrain and streets leave the main thread (15–25 h, E; first, beside 0b)
 
 The phone's trail (§3.6) names two stages that cost 4.3 s of its 10 s before the first frame:
 terrain (3.0 s) and streets and freight (1.35 s). This step produces both ahead of time, in
 the bake where they depend only on data, or in a Worker where they don't, and the page
-uploads the result. They are written in increment 1's pack format, as downtown's ground and
-its street layer, so increment 4 reuses them and nothing here is thrown away.
+uploads the result. They are written by today's `data:bake`, beside the ground bake it already makes, so this step
+needs nothing from the tile tree and can go first. When downtown moves into tiles (increment
+4), the cutter takes the same baked ground and street layer as its source.
 
 - **Sam sees:** the phone shows the city about four seconds sooner.
 - **Gate, on the A16:** first frame at 6 s or less (it is 9.4 s), and no gap over 1 s before
@@ -917,6 +1142,23 @@ the loaded one draw as coloured tiles in place of white.
   as they are (geometry 190, heap peak 355). Level 1 neighbours don't fit on a phone until
   increment 3 gives memory back. One east row at full detail at a time is still true on Low.
 - **High:** levels 1–2, inside the room increment 1 left.
+- **From the spike, built in:** the level 0 route 0b chose; the in-flight limit as a hard
+  wait, the ancestor rule and the cache rule (§3.3, rules 1–3); tiles requested nearest first,
+  coarse levels before fine; tile programs prewarmed through `core/prewarm.ts` so nothing
+  compiles at first upload; levels 1–2 baked with instances merged across leaves.
+- **Gates carried over from the spike, on the A16, over real east-row tiles with no board
+  mounting underneath:**
+
+  | Gate | Go | Stop |
+  |---|---|---|
+  | Worst gap between frames after first colour, east walk and pan | ≤ 150 ms | > 400 ms |
+  | Frame rate against the same build without tiles, triangle counts within 20% | within 10% | more than 25% under |
+  | First level 0 tile in view after the camera rests; whole view settled | ≤ 3 s; ≤ 10 s | first tile > 8 s |
+  | Tile ground maps on High, in view plus cache | inside the texture budget | over it |
+
+  **If a stop trips, the tile run time does not ship.** Today's rows stay as they are, the
+  far levels from increment 1 and the start-up gain from 1b are kept, and this plan is
+  rewritten from what tripped.
 
 ### 3. The north end becomes packs: the east rows, R16, row 1 and three of today's rows (45–65 h)
 
@@ -1028,28 +1270,53 @@ for the bake and pipeline, one for agents (5). The spike's owner should be the t
 
 ## 8. Decisions that are Sam's
 
-1. **Go ahead with the spike, and pause new work on the row system until it reports?**
-   Recommended: yes. The far-form PR in flight finishes.
+Updated after the spike. "Ready" means Sam has what he needs to decide now.
+
+1. **What happens next.** Ready.
+   - **(a) Recommended: run 0b, and start 1b.** 0b is 12–18 h on the throwaway branch and
+     reads the look test, the level 0 route, memory at the planned views and Safari before
+     anything real is built. 1b is the first product code (15–25 h) and gives the phone its
+     city about four seconds sooner whatever happens to the tile tree. New work on the row
+     system stays paused meanwhile.
+   - **(b) Start building the tile tree now** (increments 1 and 2, 55–75 h). Sam then accepts
+     unproven everything in the last column of §6's table. The heaviest are that the phone's
+     opening view can match today's, that detail fills in within seconds on a phone, and that
+     tiles cost no frame rate. Increment 2's gates would catch a failure, after the hours are
+     spent.
+   - **(c) Stop the tile tree** and keep improving rows. The spike gives no reason to: memory,
+     the reason rows can't scale, is the part it proved.
 2. **The far look** (§3.7): A, white past about 8 km on a phone and 16 km on a desktop; B,
-   colour everywhere; or C. Recommended: A, decided from the spike's stills. This is the one place the plan could
-   change the white study model Sam chose.
+   colour everywhere; or C. **Not ready.** The spike made stills of both
+   (`docs/log/tile-spike/sheet-A.jpg` and `sheet-B.jpg` on its branch), and look A's white
+   model shows as intended, but the 10 km stills carry black squares and brown slabs from
+   harness faults. 0b remakes them clean. Recommended then: A. This is the one place the plan
+   could change the white study model Sam chose.
 3. **Detail behind the camera may drop to a coarser coloured form when memory is full**, and
-   refine again when turned to. This revisits D1. Recommended: yes; it is what lets memory
-   follow the screen.
-4. **Today's board is re-cut into tiles**, with the pixel comparison as the gate. Tiny
-   differences from re-packing are accepted inside a threshold the coordinator sets.
-   Recommended: yes.
+   refine again when turned to. This revisits D1. **Ready**, and the spike adds its price: a
+   tile dropped and wanted again is fetched again, about 10% more download on a long route.
+   Recommended: yes; it is what lets memory follow the screen.
+4. **Today's board is re-cut into tiles**, with the pixel comparison as the gate. **Ready in
+   principle; the threshold is not.** On the desktop tier the spike's close shots differ from
+   today's by 2–6% of pixels by day and 14–16% at night, mostly the lit-window pattern and a
+   small shift of window grids from packed positions. Whether that is acceptable is Sam's,
+   from 0b's side-by-side stills. Recommended: yes to the re-cut.
 5. **A whole-square view.** Should the camera pull back until the square fits (about 110 km on
    a desktop, 225–270 km on a portrait phone, where the square is about 280 px wide)? Or
-   should the phone stop at a closer limit? Recommended: allow it on both, and judge from the
-   spike's stills.
+   should the phone stop at a closer limit? **Ready to look at:** the last column of the
+   spike's contact sheets is this view. Recommended: allow it on both.
 6. **Budgets stay where they are** (Low 190 MB geometry and 355 MB heap peak; High 495 night
-   draws and 100 programs). The plan fits inside them and asks for no increase.
-7. **Hosting.** If total bytes become a problem, the choice is between building more on the
-   device (slower fill on old phones) and a second free static host for tiles. The second has
-   monthly caps and needs Sam's say. Not needed now.
-8. **Which ground first** once the tree works (increment 6): finish the east strip to the
-   BeltLine, north to Buckhead, or south to the airport.
+   draws and 100 programs). **Ready.** The spike fits inside them on the Studio and the plan
+   asks for no increase. High's geometry has no spare room once the cache is warm (§3.3,
+   rule 1).
+7. **How much a phone visitor downloads.** New, and **not ready until 0b's bench.** Hosting
+   stays free either way. If level 0 tiles are baked, one 1 km view on a phone is about 11 MB
+   and looking around a neighbourhood is tens of MB; built on the phone from source it is
+   about a tenth of that, and may be slower to appear. If total hosted bytes ever become the
+   problem, a second free static host has monthly caps and needs Sam's say; not needed now.
+8. **A Safari device for 0b.** Release after upload is now required on the phone tier and is
+   untested on Safari. Someone has to run three checks on an iPhone or a Mac. **Ready.**
+9. **Which ground first** once the tree works (increment 6): finish the east strip to the
+   BeltLine, north to Buckhead, or south to the airport. Not needed yet.
 
 ## 9. What the measurements settled, and what is still open
 
@@ -1140,5 +1407,10 @@ against release 35 at matched cameras. Not reviewed by Codex.
 Later the same day the coordinator sent the A16's phase trail for release 35's start (§3.6).
 It settled the last start-up question and added increment 1b. Not reviewed by Codex.
 
-The spike agent's first readings are noted in §3.1. They confirm the geometry caps and show
-the per-tile triangle and draw caps are wrong; the spike's report is where those are redone.
+**After the spike** (2026-12-08, `docs/handoffs/tile-spike.md` at `ec556112f`): §0 carries a
+status note; §3.1 withdraws the per-tile triangle cap and restates the draw caps; §3.3 gains
+the measured cuts beside the planned ones and the spike's nine rules; §3.6 restates two phone
+targets; §4 records the pack sizes and the headless Chrome bake; §6 gains the spike's outcome,
+the table of what would be waived, the open level 0 route, increment 0b and the new order,
+with the unread rows written into the gates of increments 1 and 2; §8 is rewritten with
+readiness. This revision has not been reviewed by Codex: the charter's two rounds are used.

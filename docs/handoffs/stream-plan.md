@@ -26,12 +26,37 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
   too big to bake as planned. The spike's report (`docs/handoffs/tile-spike.md`) is where
   §3.1's caps and §3.3's tables get redone; this plan only flags them.
 
+## After the spike (2026-12-08)
+
+The spike (`docs/handoffs/tile-spike.md` at `ec556112f` on `samsolomon/tile-spike`) tripped four
+stop rows and the gap row. At the coordinator's request the plan was revised, docs only:
+
+- §0 opens with a status note: what held (memory, on the Studio), what tripped, and why none
+  of the trips is yet a verdict on the design.
+- §3.3 puts the cuts the spike drew beside the planned ones, and adopts its nine rules. The
+  memory gates passed for the cuts drawn; from 3 km out those were coarser than the plan's.
+- §6 has the spike's outcome, a table of what Sam would be waiving if building started now,
+  the open question of how level 0 tiles reach a phone, a new increment 0b (12–18 h on the
+  throwaway branch) and a new order: 0b with 1b beside it, then 1, 2, 3, 4. The rows 0b can't
+  read are written into the gates of increments 1 and 2, each with a stop.
+- §8 says which of Sam's decisions are ready.
+
+One finding of mine from reading the spike's code, which the coordinator's summary did not
+have: its Worker downloaded baked packs and only unpacked, merged and painted them
+(`web/src/city/tile-spike/worker.ts`). So both the size row and the timing row failed for the
+baked route. Building ordinary tiles from source in a Worker, which is what the plan chose
+(§4), has never been timed on the A16.
+
+This revision is not reviewed by Codex (the two rounds are used).
+
 ## Next action
 
-1. Sam's answers to §8 of the plan. The first one decides everything else: run the spike, and
-   pause new work on the row system until it reports.
-2. If yes: the spike (§6, increment 0). Its owner should be whoever will own the tile run time.
-   It needs the perf lock for its timed runs and the coordinator's A16.
+1. Sam's answer to §8 item 1: run 0b and start 1b (recommended), build now and waive the rows
+   in §6's table, or stop.
+2. If 0b: whoever ran the spike owns it; it needs the perf lock, the coordinator's A16 and a
+   Safari device.
+3. If 1b: it is product code on today's start-up path (`data:bake`, terrain and streets) and
+   needs an owner and an A16 gate run.
 
 ## Open
 
