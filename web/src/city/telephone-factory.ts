@@ -97,7 +97,7 @@ const factory: BuildingFinish = {
 
 function warehouse(north: boolean): BuildingFinish {
   return {
-    wall: paint, roof: roofColour, parapet: 0, dressParts: north,
+    wall: paint, roof: north ? concrete : roofColour, parapet: 0, dressParts: north,
     drawRing(body, ring, _hole, base, top, lamps) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length], w = elevation(a, b);
