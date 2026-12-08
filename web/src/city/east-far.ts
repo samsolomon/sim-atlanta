@@ -49,6 +49,8 @@ export function farRows(view: FarView, held: ReadonlySet<string>, c = FAR): stri
 }
 
 const SKIRT = new THREE.Color('#b59676');
+const DECK = new THREE.Color('#3c455a'), DECK_SIDE = new THREE.Color('#bdb6a8');
+const bytes = (c: THREE.Color) => [c.r, c.g, c.b].map(v => Math.round(v * 255));
 const TREES = ['#5d7040', '#8d6a2f', '#8a4a2b', '#40603a'];
 
 /** The white's ground grid with texture coordinates over the row. */
@@ -74,8 +76,8 @@ export function farGround({ area, ground }: PlaceholderAreaData): THREE.BufferGe
   return geometry;
 }
 
-/** The masses in their colours, and the row's skirt. Decimetres from the area's origin, like the white. */
-export function farMasses({ area, ground, ringN, y, xz, roof }: PlaceholderAreaData, colors: Uint8Array): THREE.BufferGeometry {
+/** The masses in their colours, the row's skirt and the white's decks. Decimetres from the area's origin, like the white. */
+export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, deckP }: PlaceholderAreaData, colors: Uint8Array): THREE.BufferGeometry {
   const pos: number[] = [], normal: number[] = [], color: number[] = [], index: number[] = [];
   const vertex = (x: number, yy: number, z: number, nx: number, ny: number, nz: number, rgb: ArrayLike<number>) => {
     pos.push(x, yy, z); normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127)); color.push(rgb[0], rgb[1], rgb[2]);
@@ -102,7 +104,23 @@ export function farMasses({ area, ground, ringN, y, xz, roof }: PlaceholderAreaD
     for (let k = 0; k < (n - 2) * 3; k++) index.push(first + roof[tri++]);
     at += n;
   }
-  const skirt = [SKIRT.r * 255, SKIRT.g * 255, SKIRT.b * 255].map(Math.round);
+  // The white's bridge decks: a road-coloured top and two fascias per segment.
+  const deckTop = bytes(DECK), deckSide = bytes(DECK_SIDE);
+  for (let i = 0, pt = 0; i < (deckN?.length ?? 0); pt += deckN![i], i++) {
+    const half = deckWD![i * 2] / 2, depth = deckWD![i * 2 + 1];
+    for (let k = pt; k + 1 < pt + deckN![i]; k++) {
+      const [ax, az, ay] = deckP!.subarray(k * 3, k * 3 + 3), [bx, bz, by] = deckP!.subarray(k * 3 + 3, k * 3 + 6);
+      const length = Math.hypot(bx - ax, bz - az);
+      if (!length) continue;
+      const sx = -(bz - az) / length * half, sz = (bx - ax) / length * half;
+      const p = vertex(ax + sx, ay, az + sz, 0, 1, 0, deckTop);
+      vertex(bx + sx, by, bz + sz, 0, 1, 0, deckTop); vertex(bx - sx, by, bz - sz, 0, 1, 0, deckTop); vertex(ax - sx, ay, az - sz, 0, 1, 0, deckTop);
+      index.push(p, p + 1, p + 2, p, p + 2, p + 3);
+      wall(ax + sx, az + sz, bx + sx, bz + sz, ay - depth, by - depth, ay, by, deckSide);
+      wall(bx - sx, bz - sz, ax - sx, az - sz, by - depth, ay - depth, by, ay, deckSide);
+    }
+  }
+  const skirt = bytes(SKIRT);
   const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
   const dx = (c: number) => Math.round((Math.min(b.minX + c * step, b.maxX) - area.ox) * 10);
   const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);

@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { farGround, farMasses, farRows, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
@@ -60,5 +62,33 @@ describe('the far form', () => {
       const outward = (pos.getX(v) + pos.getX(v + 1)) * normal.getX(v) + (pos.getZ(v) + pos.getZ(v + 1)) * normal.getZ(v);
       expect(outward).toBeGreaterThan(0);
     }
+  });
+  it('keeps the white\'s bridge decks, which hiding the white would take away', () => {
+    const deck: PlaceholderAreaData = { ...area, deckN: Uint8Array.from([2]), deckWD: Int16Array.from([80, 10]), deckP: Int16Array.from([-100, 0, 50, 100, 0, 60]) };
+    const g = farMasses(deck, colors), pos = g.getAttribute('position'), normal = g.getAttribute('normal');
+    // After the block's 20 vertices: the top, then a fascia each side.
+    const top = [20, 21, 22, 23].map(v => [pos.getX(v), pos.getY(v), pos.getZ(v)]);
+    expect(top).toEqual([[-100, 50, 40], [100, 60, 40], [100, 60, -40], [-100, 50, -40]]);
+    expect([24, 28].map(v => Math.sign(normal.getZ(v)))).toEqual([1, -1]);
+    expect(g.getAttribute('position').count - farMasses(area, colors).getAttribute('position').count).toBe(12);
+  });
+});
+
+describe('areaPaint', () => {
+  it('weighs a landmark\'s colours by area, not by vertex count', () => {
+    // A 100 m2 blue roof of two triangles beside a hundred tiny red ones, and a green wall.
+    const pos: number[] = [], color: number[] = [];
+    const tri = (a: number[], b: number[], c: number[], rgb: number[]) => { pos.push(...a, ...b, ...c); color.push(...rgb, ...rgb, ...rgb); };
+    tri([0, 5, 0], [0, 5, 10], [10, 5, 10], [0, 0, 1]);
+    tri([0, 5, 0], [10, 5, 10], [10, 5, 0], [0, 0, 1]);
+    for (let i = 0; i < 100; i++) tri([i, 5, 20], [i, 5, 20.1], [i + .1, 5, 20.1], [1, 0, 0]);
+    tri([0, 0, 0], [10, 0, 0], [10, 5, 0], [0, 1, 0]);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    const paint = areaPaint(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()))!;
+    expect(paint.slice(0, 3)).toEqual([0, 255, 0]);
+    expect(paint[5]).toBeGreaterThan(250);
+    expect(paint[3]).toBeLessThan(5);
   });
 });

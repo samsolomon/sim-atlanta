@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { ShapeUtils, Vector2, type Object3D } from 'three';
+import { ShapeUtils, Vector2, Vector3, type Color, type Mesh, type Object3D } from 'three';
 import { brookwoodGrid } from './brookwood';
 import { boxesFromObject, orientedRect, tapLandmarks, type FarBox } from './far-board';
 import { addSection, bounds, joins, midtownRows, neighbors, eastRows, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
@@ -93,7 +93,48 @@ function inRing(r: Ring, x: number, z: number) {
 /** `paint`: wall then roof colour, linear bytes (the east rows' far form, east-far-data.ts). */
 interface Mass { ring: Ring; y0: number; y1: number; paint: number[] }
 
-interface Landmark { name: string; boxes: FarBox[] }
+interface Landmark { name: string; boxes: FarBox[]; paint?: number[] }
+
+const bytesOf = (rgb: number[]) => rgb.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255));
+
+/**
+ * A landmark's wall and roof colour weighted by area, for the east far form. A far box's own colour
+ * is a mean over vertices, so a few big roof triangles lose to many small trim ones (Ponce City
+ * Market's grey roof read brick brown).
+ */
+export function areaPaint(root: Object3D): number[] | undefined {
+  const wall = [0, 0, 0, 0], roof = [0, 0, 0, 0];
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    const m = o as Mesh;
+    if (!m.isMesh || !m.visible || m.userData.noMass) return;
+    const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+    const p = m.geometry.getAttribute('position'), colors = m.geometry.getAttribute('color'), index = m.geometry.index;
+    if (!p || mat.transparent) return;
+    const tint = (mat as { color?: Color }).color;
+    if (!colors && !tint) return;
+    for (let t = 0, count = index?.count ?? p.count; t + 2 < count; t += 3) {
+      const [i, j, k] = [t, t + 1, t + 2].map(v => index ? index.getX(v) : v);
+      a.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      b.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld);
+      c.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld);
+      n.subVectors(b, a).cross(c.sub(a));
+      const size = n.length();
+      if (!size) continue;
+      const up = n.y / size;
+      // Undersides are never seen from the camera.
+      if (up < -.7) continue;
+      const into = up > .7 ? roof : wall;
+      into[0] += size * (colors?.getX(i) ?? 1) * (tint?.r ?? 1);
+      into[1] += size * (colors?.getY(i) ?? 1) * (tint?.g ?? 1);
+      into[2] += size * (colors?.getZ(i) ?? 1) * (tint?.b ?? 1);
+      into[3] += size;
+    }
+  });
+  const w = wall[3] ? wall : roof, r = roof[3] ? roof : wall;
+  return w[3] ? bytesOf([w[0] / w[3], w[1] / w[3], w[2] / w[3], r[0] / r[3], r[1] / r[3], r[2] / r[3]]) : undefined;
+}
 
 /**
  * The masses of one area: its far boxes and its landmark parts, simplified and seated. A part
@@ -105,8 +146,8 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
   const out: Mass[] = [];
   let floating = 0;
   const truncated: string[] = [];
-  const place = (b: FarBox, restsOn: Mass[] | null) => {
-    const roof = b.roof ?? b, paint = [b.r, b.g, b.b, roof.r, roof.g, roof.b].map(v => Math.round(Math.min(1, Math.max(0, v)) * 255));
+  const place = (b: FarBox, restsOn: Mass[] | null, own?: number[]) => {
+    const roof = b.roof ?? b, paint = own ?? bytesOf([b.r, b.g, b.b, roof.r, roof.g, roof.b]);
     let ring = boxRing(b);
     if (ring.length > 4) ring = simplify(ring, SIMPLIFY_M);
     ring = capRing(ring);
@@ -134,7 +175,7 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
   for (const l of landmarks) {
     const kept: Mass[] = [];
     // Bottom up, so each band finds the one it rests on.
-    for (const b of [...l.boxes].sort((a, c) => a.y0 - c.y0)) { const m = place(b, kept); if (m) kept.push(m); }
+    for (const b of [...l.boxes].sort((a, c) => a.y0 - c.y0)) { const m = place(b, kept, l.paint); if (m) kept.push(m); }
     const top = Math.max(...l.boxes.map(b => b.y1)), keptTop = Math.max(...kept.map(m => m.y1));
     if (kept.length && keptTop < top - 1) truncated.push(`${l.name} (${(top - keptTop).toFixed(0)} m short)`);
     out.push(...kept);
@@ -232,7 +273,7 @@ export async function bakePlaceholder() {
   tapLandmarks((group, container) => {
     const list = tapped.get(container) ?? [];
     const boxes = boxesFromObject(group, container, 3, true);
-    if (boxes.length) list.push({ name: group.name || 'landmark', boxes });
+    if (boxes.length) list.push({ name: group.name || 'landmark', boxes, paint: areaPaint(group) });
     tapped.set(container, list);
   });
   const quality = 'low' as const;

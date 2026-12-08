@@ -44,7 +44,7 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'city/skyline-reflection.ts': { bytes: 131_072, bucket: 'building', note: '128x64 panoramas borrowed by mirrored glass' },
   'city/midtown-marta-vents.ts': { bytes: 2_663_648, bucket: 'other', note: 'Electric Saturation mural' },
   'city/figure-looks.ts': { bytes: 1_536, bucket: 'other', note: 'street figure palette' },
-  'terrain/ground-map.ts': { bytes: 420_000_000, bucket: 'other', note: 'terrain ground maps, up to 5735x1639 and 4096x4096 (routed to the terrain owner)' },
+  'terrain/ground-map.ts': { bytes: 420_000_000, bucket: 'other', note: 'terrain ground maps, up to 5735x1639 and 4096x4096, plus at most two small east far-form maps (city/east-far.ts; routed to the terrain owner)' },
   'terrain/transport.ts': { bytes: 43_692, bucket: 'other', note: 'freight track 128x16' },
   'trees/foliage-kit.ts': { bytes: 9 * 1_398_100, bucket: 'other', note: '9 leaf shapes x 512x512 RGBA8 plus mipmaps; eastern redbud adds cordate.' },
   'trees/ginkgo-variants.ts': { bytes: 0, bucket: 'other', note: 'leaf atlas (lab and opt-in variants)' },
