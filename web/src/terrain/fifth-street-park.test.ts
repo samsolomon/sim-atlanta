@@ -136,5 +136,11 @@ describe('Fifth Street park deck', () => {
       expect(p.x).toBeGreaterThan(minX); expect(p.x).toBeLessThan(maxX);
       expect(p.z).toBeGreaterThan(minZ); expect(p.z).toBeLessThan(maxZ);
     }
+    const { box: [west, north, east, south], base: bedBase } = park.crownLight.raisedBed;
+    for (const tree of park.plantings) {
+      const inBedWash = tree.x >= west && tree.x <= east && tree.z >= north && tree.z <= south;
+      expect(inBedWash).toBe(tree.heightM === 10);
+      if (inBedWash) expect(bedBase).toBeGreaterThan(tree.y);
+    }
   });
 });
