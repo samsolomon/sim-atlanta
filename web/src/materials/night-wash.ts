@@ -1,4 +1,4 @@
-import type { MeshLambertMaterial, Vector4 } from 'three';
+import { type MeshLambertMaterial, Vector4 } from 'three';
 
 /**
  * A warm night wash where photographs show lit masonry or planting, with no scene lights. Each
@@ -33,3 +33,8 @@ export function crownWash(material: MeshLambertMaterial, wash: CrownWash, night:
   };
   return material;
 }
+
+/** The same hook with nothing lit, for other leaf materials of this shape: left plain, they kept a
+ * second program alive beside the crowns' one. */
+export const unlitCrowns = (material: MeshLambertMaterial) =>
+  crownWash(material, { box: { value: new Vector4() }, base: { value: 0 } }, { value: 0 });
