@@ -4,7 +4,7 @@ Plan for Sam's decision, 2026-12-08. This pass starts with the existing miniatur
 
 ## City today
 
-The [City stills](../log/piedmont-park-details/README.md) use matched High cameras at 14:00 and 23:00 with a paused November 20 clock. The Oval and dog park daylight panels still need a reshoot. The gate also has a development-only 28 m close view.
+The [City stills](../log/piedmont-park-details/README.md) use matched High cameras at 14:00 and 23:00 with a paused November 20 clock. The gate also has a development-only 28 m close view.
 
 | Place | Existing scene and scope |
 | --- | --- |
