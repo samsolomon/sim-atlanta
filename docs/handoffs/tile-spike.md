@@ -31,8 +31,10 @@ per frame, start-up) are the ones the throttle can't show.
 | c | bc74b47ea | Keep-all clip planes, tree bounds, lazy forms restripped, no glow at L2–5 |
 | f | df13c6460 | `&spikeearly=1` (tile tree starts at City's `ready`); materials drawn once before harvest |
 | g | ec0b28fa7 + 933d0ad0c | Ancestors free once a cut tile is faded in; cache capped at the budget; forced upload uses the tiles' own materials; zero normals fixed |
+| h | f0176c987 | `aSurface` uploads as half floats; `route:spikeeast` (east walk without Show full board) |
 
-Studio rows below are build g unless marked.
+Studio rows below are build g unless marked. Build h's rungs repeat build g's numbers to the
+megabyte; it changes only the look.
 
 ## The go/stop table
 
@@ -77,27 +79,98 @@ Studio rows below are build g unless marked.
 Low night, High day and High night; columns are 300 m, 1 km, 3 km, 10 km and the whole square.
 The full stills are in `stills-B/` and `stills-A/`.
 
-Known faults in them:
+The stills are from build h (f0176c987). Faults found in them, and what happened:
 
-- **High night, 1 km and beyond, is blown out to white.** Today's board at the same camera is
-  clean (`night1km-base.jpg`), and so is mounted mode. It was already in build d
-  (`cmp-old-new.jpg`). Not caused by zero normals (fixed; no change), tile transparents, the far
-  plane, or any single tile material key. Hiding the hemisphere light darkens it, so it is a
-  lit surface or the bloom feeding on one. **Unexplained; these four stills don't show the
-  real look.**
-- **Brown and black slabs at 10 km** (both tiers) are level 1 and 3 tiles: TODO cause.
-- **White boxes floating at Low 3 km**: TODO cause.
+- **High night was blown out to white from 1 km out** (builds a–g; `cmp-old-new.jpg`).
+  Cause: the material library's `aSurface` attribute is half floats. The export recorded only
+  "Uint16", so tiles uploaded the raw bits (1.0 arrived as 15,360), and at night the lit-window
+  term saturated and the bloom spread it. Found by hiding tile materials one key at a time with
+  `material.visible`. Earlier bisects set `mesh.visible`, which the dissolve resets every frame,
+  so they proved nothing. Fixed: `night1km-base.jpg` (today's board) against
+  `night1km-fixed.jpg` (tiles). The same fault painted day facades white and drew the white
+  boxes at Low 3 km; both are gone in build h.
+- **Tan boxes that stay unlit at night** remain in the tiles at 1 km (`night1km-fixed.jpg`,
+  upper left). Probably materials matched through the loose kit key, which ignores colour and
+  opacity, taking a day variant. Unverified.
+- **Black squares and brown slabs at 10 km** (both tiers) remain. The black squares are probably
+  dissolve holes: a refined parent treats children beyond the fog distance as off screen and
+  hides their quarters (`draw()` in runtime.ts, `cc = inCut ? walk(c) : true`). The brown
+  slabs are level 1 tiles, probably with a missing or dark ground map. Both are unverified, and
+  neither changes a measured row.
 - Look A's white model at level ≥ 3 shows as intended in `sheet-A.jpg`.
+- Still missing everywhere: street furniture, and some window-grid shift from quantised
+  positions.
 
 ## Revised §3.3 (what the spike changes)
 
-TODO
+The identity stands:
+
+> fixed floor + tiles in view + landmarks in view + agents + packs in flight + cache ≤ gate − reserve
+
+It holds only when the run time keeps it literally. These changes come from the spike:
+
+1. **The cache is what is left under the budget, with no headroom on top.** Selection plus
+   cache, for geometry and for textures, is each capped at the tier's budget (Low 100 MB, High
+   210 MB of tile geometry). Build f added 15/40 MB of headroom per cap, and High total geometry
+   then reached 271–298 MB against the 275 stop. With the cap at the budget it reads 231–258.
+   At the end of a zoom the selection itself is only 17–25 MB on High, so the cache is nearly
+   all of it. That is correct, but it means **the High total sits at its target whenever the
+   cache is warm**. A per-tier geometry target therefore has to be budget + floor + landmarks,
+   not budget + cache.
+2. **Ancestors are wanted only while they cover something.** A parent stays pinned only while
+   a selected tile under it is still loading or dissolving in. Pinning every ancestor of the cut
+   kept the far view's coarse parents through a zoom back in, and was most of the 298 MB.
+   Level 5 stays loaded, so a cover always exists. The cost is refetching: wire per High route
+   rose about 10% (317–330 to 342–377 MB).
+3. **Packs in flight were not held to 10/16 MB.** The measured peak of reserved bytes is
+   44.6 MB on Low and 48.8 MB on High (the queue reaches 11 on Low and 38 on High). The
+   spike's loader reserved bytes but didn't block on the limit. Increment 2 needs the limit as
+   a hard wait. The heap rows above passed even with it unenforced.
+4. **The floor measures under 40 MB.** Geometry outside tiles reads 14–28 MB on Low and about
+   28 MB on High. That is the leftovers of today's board in this harness: transport, vehicles,
+   trains and the levels 5–6 relief. It is an upper bound for the engine-only floor.
+5. **Heap: release after upload is required on Low, not optional.** The Low pan peaks at
+   233 MB, 204 after GC, with arrays released, and at 364 MB, 350 after GC, with them kept
+   (`&keep=1`, same build and route). Kept arrays cost about 130–145 MB and pass the 330 MB
+   stop. The "borderline" paragraph of §3.3 resolves to: arrays must go.
+6. **Heap per MB of geometry** with release: Low 201–206 MB after GC for 122–132 MB of
+   geometry, which includes today's engine, materials and agents. Heap across a route didn't
+   grow over one load's five rungs: heap after GC is 199–206 MB on Low at every rung. Growth
+   over many cache turnovers (the 3–4 MB per mount cycle of §9) wasn't isolated; heap after GC
+   at the end of the routes is 201–206 MB on Low and 254–256 MB on High.
+7. **Draws per tile need merging across leaves.** The budget's draw count bites from 3 km:
+   level 2 tiles cost about 100 draws (instanced and glow passes don't merge), so Low at 3 km
+   draws one level 3 tile where the table expects a mix of levels 0–2. Views stay inside every
+   gate but coarser than the plan's table. The bake has to merge instances across leaves before
+   the tables' tile counts are reachable.
+8. **The material kit must be keyed by what a real frame compiles.** `renderer.compile`
+   skips per-material clipping and compiles for the screen with tone mapping, so its programs
+   never match a frame drawn into the post target (759 misses). Keys come from the program a
+   real draw links, with `#define` lines removed (stable between dev and production builds).
+   A draw into a 1×1 target on a scratch layer, lights included, is how the spike forces that.
+   Tiles then add no program. A forced upload through an override material added 3–4.
+9. **Exports must carry attribute semantics, not just the array type.** The material
+   library's half-float `aSurface` came through as `Uint16` and painted facades white and, at
+   night, bloomed the High frame white. Zero-length normals in some of today's draws need
+   replacing in the bake. Both are fixed in the spike (f0176c987, 933d0ad0c).
 
 ## Open
 
-- East walk attribution: TODO.
-- Opener test: TODO.
-- Heap with arrays kept: TODO.
+- **East walk:** the 22–27 fps came from the harness. The `eastwalk` route presses Show full
+  board, which in tiles mode makes today's board build every area only for the tile tree to
+  strip it. The camera sat at the full-board frame for most of the 150 s settle, and with a late
+  start tiles never began. `route:spikeeast` is the same path without that press. On the
+  Studio at Low 6×: early tiles 54.1 fps, late 53.2, today's board on `eastwalk` 57.4 (93–94%).
+  The A16 rerun on f0176c987 is requested; until it lands, the row reads "stop measured, cause
+  harness, rerun pending".
+- **Gap before colour on ec0b28fa7:** a single 3.1–3.5 s gap in every A16 pan run. It fits the
+  forced upload compiling tile programs on the main thread at first upload. A production run
+  time would prewarm (`core/prewarm.ts`).
+- **First colour:** the Worker builds L0 tiles at 1.4–3.3 s p95 each on the A16, with 8–18
+  queued at start, so the first visible tile waits behind a serial queue. Coarse to fine at
+  the cameras is 12–14 s on the A16 (Studio: under 3 s). Increment 1b's start work has to put
+  the in-view coarse levels first and build L0 in parallel or bake it.
+- **Safari:** release after upload and the Worker ground map are untested.
 
 ## Next action
 
