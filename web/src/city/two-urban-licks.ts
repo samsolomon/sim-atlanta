@@ -1,6 +1,7 @@
 import { surfaces } from '../materials';
 import type { GroundGrid } from '../terrain/grid';
 import type { VBuilding } from '../vignette/world';
+import type { P2 } from '../vignette/geom';
 import { landmarkShell } from './landmark-shell';
 import { wound } from './skin-kit';
 
@@ -15,8 +16,8 @@ function restaurant(shell: Shell, floor: number) {
   for (const u of bays) {
     for (const offset of [-1.4, 1.4]) {
       // Pendant shades seen through the open bays, backed against the dark interior.
-      lights.box(.8, .32, .14, u + offset, floor + 3.2, .21, '#ecd5a4');
-      body.box(.88, .23, .16, u + offset, floor + 3.46, .22, iron);
+      lights.box(.8, .32, .42, u + offset, floor + 3.2, -.9, '#ecd5a4');
+      body.box(.88, .23, .52, u + offset, floor + 3.46, -.9, iron);
     }
     for (const v of [2.0, 5.2]) {
       body.box(1.5, .14, .95, u, floor + .78, v, '#a48469');
@@ -59,10 +60,18 @@ export function createTwoUrbanLicks(buildings: VBuilding[], site: VBuilding, gri
   const { body } = shell;
   const floor = Math.max(...site.rings[0].slice(4).map(([x, z]) => grid.sample(x, z)!)) + .32;
   const roof = floor + (site.h ?? 8.1);
-  shell.prism(wound(shell.ring, 1), shell.base - 1, roof, '#c6c4b9', '#999891', { wall: surfaces.stucco() });
+  // Model the open roller doors as recesses. The solid lintel storey bridges them.
+  const openings: P2[] = bays.flatMap(u => [
+    [u - 2.95, 0], [u - 2.95, -2.4], [u + 2.95, -2.4], [u + 2.95, 0],
+  ] as P2[]);
+  const lower = [...shell.ring.slice(0, 5), ...openings, ...shell.ring.slice(6)];
+  const masonry = { wall: surfaces.stucco() };
+  shell.prism(wound(lower, 1), shell.base - 1, floor + 3.9, '#c6c4b9', '#999891', masonry);
+  shell.prism(wound(shell.ring, 1), floor + 3.9, roof, '#c6c4b9', '#999891', masonry);
   body.box(41, floor - shell.base + 1, 7.5, 21.2, (shell.base - 1 + floor) / 2, 3.6, '#988879');
   for (const u of bays) {
-    body.box(5.9, 3.8, .16, u, floor + 2, .06, '#444747');
+    body.box(5.85, 3.85, .15, u, floor + 1.96, -2.35, '#534b44');
+    body.box(5.9, .18, 2.6, u, floor - .09, -1.15, '#988879');
     body.box(6.2, .38, .35, u, floor + 4.08, .14, iron);
     body.box(5.8, 1.35, .15, u, floor + 5.82, .06, glass);
     for (let j = -2; j <= 2; j++) body.box(.1, 1.35, .18, u + j, floor + 5.82, .1, cream);
