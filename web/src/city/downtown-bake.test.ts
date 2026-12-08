@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { dataRoot } from '../terrain/ground-bake.node';
-import { decodeDowntownBake, downtownBakeOff, downtownBakeStats, encodeDowntownBake, transportPrint } from './downtown-bake';
+import { decodeDowntownBake, downtownBakeOff, downtownBakeStats, encodeDowntownBake, transportPrint, DEV_DRAW_FLAGS } from './downtown-bake';
 import { bakeDowntown, buildDowntown, type BuiltDowntown } from './downtown-bake.node';
 
 const staged = existsSync(new URL('scene/downtown/vignette.json', dataRoot));
@@ -80,4 +80,19 @@ it('prints the same inputs the same across a last-bit difference, and a millimet
   }, { plans: [], walls: [], cut: null });
   expect(at(4e-13)).toBe(at(0));
   expect(at(1e-3)).not.toBe(at(0));
+});
+
+it('prints the ground patch it was carved with, byte for byte', () => {
+  const print = (patch: Uint8Array | null) => transportPrint('low', '{}', { gridSha256: 'abc', openings: [], join: undefined, yields: [], patch }, {});
+  expect(print(new Uint8Array([1, 2, 3]))).toBe(print(new Uint8Array([1, 2, 3])));
+  expect(print(new Uint8Array([1, 2, 4]))).not.toBe(print(new Uint8Array([1, 2, 3])));
+  expect(print(null)).not.toBe(print(new Uint8Array(0)));
+});
+
+// A dev A/B switch the replayed draw phase would skip must turn the bake off (downtownBakeOff).
+it('knows every dev switch the streets draw phase reads', () => {
+  const source = readFileSync(new URL('../terrain/transport.ts', import.meta.url), 'utf8');
+  const read = [...source.matchAll(/devOff\('(\w+)'\)/g)].map(m => m[1]);
+  expect(read.length).toBeGreaterThan(0);
+  expect([...new Set(read)].sort()).toEqual([...DEV_DRAW_FLAGS].sort());
 });

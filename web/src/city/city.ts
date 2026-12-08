@@ -713,6 +713,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // level, as the in-page build boots on: the settled one follows in the background as before.
       const downtownJoin = mosaic ? mosaic.joins('downtown') : previewNorth ? [eastJoin, northWestJoin] : previewEast ? eastJoin : undefined;
       const downtownOpenings = [...terrainOpenings(marta), ...(cut ? cutOpenings(ground) : []), ...(mosaic ? capitolTunnelSlots() : []), ...coveredSlots(spanPlans, vd.buildings)];
+      /** The ground patch downtown's terrain applied (its bytes), for the streets bake's print. */
+      let downtownPatchBytes: Uint8Array | null = null;
       let downtownSurface: Promise<BuiltSurface> | undefined = surfaceWorkerOff() ? undefined
         : prebuildSurface(ground, quality, downtownOpenings, downtownJoin, quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, false);
       await build('terrain', async () => {
@@ -917,7 +919,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const surface = await downtownSurface;
         downtownSurface = undefined;
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
-        terrain = await inTasks(buildDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
+        const downtownPatch = cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null;
+        if (downtownPatch) downtownPatchBytes = cutPatchBytes;
+        terrain = await inTasks(buildDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: downtownPatch, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
         await pause('terrain/ground');
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
@@ -1054,7 +1058,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const covers = buildingCover(vd.buildings);
         // Baked streets: adopted when their print matches this page's inputs (city/downtown-bake.ts).
         const print = () => transportPrint(quality, vignetteText ?? '',
-          { gridSha256: ground.manifest.sha256, openings: downtownOpenings, join: downtownJoin, yields: terrain!.terrainTriangles.carvedYields },
+          { gridSha256: ground.manifest.sha256, openings: downtownOpenings, join: downtownJoin, yields: terrain!.terrainTriangles.carvedYields, patch: downtownPatchBytes },
           { plans, walls: cutWalls.walls, cut });
         const bake = await downtownBake;
         downtownBake = undefined;

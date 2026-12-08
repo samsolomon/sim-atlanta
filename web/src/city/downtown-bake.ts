@@ -34,11 +34,16 @@ export interface DowntownBake { code: string; quality: string; print: number; tr
 /** For the perf summary and tests: whether the page took the bake, and why not when it didn't. */
 export const downtownBakeStats = { fetched: false, adopted: false, fallbacks: 0, reason: '' as string };
 
+/** Dev switches that change what the streets' draw phase draws (terrain/transport.ts devOff). */
+export const DEV_DRAW_FLAGS = ['nomerge', 'nomitre', 'nomouth', 'nozl', 'nogore'] as const;
+
 /** The page asks for no bake (`?bake=0`), or runs a variant the bake wasn't made with. */
 export function downtownBakeOff(search = globalThis.location?.search ?? '') {
   const q = new URLSearchParams(search);
   // Variants that change what the draw phase leaves: unpacked attributes and unreleased builders.
-  return q.get('bake') === '0' || (q.has('perf') && (q.get('pack') === 'off' || q.get('release') === 'off'));
+  // And the dev A/B switches the skipped draw phase reads (terrain/transport.ts devOff, city.ts ?slab=on).
+  const devDraw = import.meta.env?.DEV && (DEV_DRAW_FLAGS.some(k => q.has(k)) || q.get('slab') === 'on');
+  return q.get('bake') === '0' || !!devDraw || (q.has('perf') && (q.get('pack') === 'off' || q.get('release') === 'off'));
 }
 
 /** FNV-1a, fed numbers (as float64 bits), float32 arrays (as bits) and strings. */
@@ -53,6 +58,7 @@ export function printer() {
       for (let i = 0; i < w.length; i++) word(w[i]);
       return this.number(a.length);
     },
+    bytes(b: Uint8Array | null) { if (!b) return this.number(-1); for (let i = 0; i < b.length; i++) word(b[i]); return this.number(b.length); },
     text(s: string) { for (let i = 0; i < s.length; i++) word(s.charCodeAt(i)); return this.number(s.length); },
     get value() { return h; },
   };
@@ -74,7 +80,11 @@ function yieldsText(yields: readonly GroundYield[]) {
 }
 
 /** What the downtown ground was made from, as the streets stage sees it. */
-export interface GroundInputs { gridSha256: string; openings: unknown; join: unknown; yields: readonly GroundYield[] }
+export interface GroundInputs {
+  gridSha256: string; openings: unknown; join: unknown; yields: readonly GroundYield[];
+  /** The pipeline ground patch applied to it (terrain/ground-patch.ts), as fetched, or null. */
+  patch?: Uint8Array | null;
+}
 
 /**
  * The print of what the downtown transport is built from. `vignette` is vignette.json's text, as
@@ -83,6 +93,7 @@ export interface GroundInputs { gridSha256: string; openings: unknown; join: unk
 export function transportPrint(quality: string, vignette: string, ground: GroundInputs, extra: unknown) {
   return printer().text(code).text(quality).text(vignette).text(ground.gridSha256)
     .text(quantized({ openings: ground.openings, join: ground.join ?? null })).text(yieldsText(ground.yields))
+    .bytes(ground.patch ?? null)
     .text(quantized(extra)).value;
 }
 
