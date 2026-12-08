@@ -186,24 +186,28 @@ export class TileSpike {
 
   /** Mode tiles: today's board leaves the GPU and the heap; its objects stay, empty and hidden. */
   private lastStrip = 0;
-  /** core/prewarm's draw: these meshes alone on a scratch layer (lights too), into the 1x1 target. */
+  /** core/prewarm's draw: these meshes alone on a scratch layer, into the 1x1 target, so each
+   * compiles the program a real frame would and uploads its buffers. Lights keep the layer. */
+  private lightsOnLayer() {
+    this.host.scene.traverse(l => { if ((l as THREE.Light).isLight) l.layers.enable(DRAW_LAYER); });
+  }
   private drawOnce(batch: THREE.Mesh[]) {
-    const LAYER = 30, r = this.host.renderer, scene = this.host.scene, restore: (() => void)[] = [];
-    scene.traverse(l => { if ((l as THREE.Light).isLight && !l.layers.isEnabled(LAYER)) { l.layers.enable(LAYER); restore.push(() => l.layers.disable(LAYER)); } });
+    const r = this.host.renderer, restore: (() => void)[] = [];
     for (const o of batch) {
       for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) { const q = p; q.visible = true; restore.push(() => { q.visible = false; }); }
       if (o.frustumCulled) { o.frustumCulled = false; restore.push(() => { o.frustumCulled = true; }); }
-      if (!o.layers.isEnabled(LAYER)) { o.layers.enable(LAYER); restore.push(() => o.layers.disable(LAYER)); }
+      if (!o.layers.isEnabled(DRAW_LAYER)) { o.layers.enable(DRAW_LAYER); restore.push(() => o.layers.disable(DRAW_LAYER)); }
     }
-    const cam = (this.host.camera as THREE.PerspectiveCamera).clone();
-    cam.layers.set(LAYER);
+    this.drawCam.copy(this.host.camera as THREE.PerspectiveCamera);
+    this.drawCam.layers.set(DRAW_LAYER);
     const prev = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate;
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false;
-    try { r.setRenderTarget(this.uploadTarget); r.render(scene, cam); } catch { /* stand-ins stay */ } finally {
+    try { r.setRenderTarget(this.uploadTarget); r.render(this.host.scene, this.drawCam); } catch { /* stand-ins stay */ } finally {
       r.setRenderTarget(prev); r.shadowMap.autoUpdate = auto; r.shadowMap.needsUpdate = need;
       for (let i = restore.length - 1; i >= 0; i--) restore[i]();
     }
   }
+  private drawCam = new THREE.PerspectiveCamera();
 
   private strip(first = true) {
     const t0 = performance.now();
@@ -223,7 +227,7 @@ export class TileSpike {
     // Materials never drawn yet (areas that mounted after the start): draw one mesh per material
     // once, alone, into the 1x1 target so it compiles the program a real frame would (renderer.compile
     // skips per-material clipping and compiles for the screen, with tone mapping), then harvest it.
-    if (fresh.size) { this.drawOnce([...fresh.values()]); for (const m of fresh.values()) this.harvest([m]); }
+    if (fresh.size) { this.lightsOnLayer(); this.drawOnce([...fresh.values()]); for (const m of fresh.values()) this.harvest([m]); }
     for (const m of doomed) {
       m.geometry.dispose();
       m.geometry = EMPTY;
@@ -239,6 +243,7 @@ export class TileSpike {
     this.started = performance.now();
     this.s.startMs = Math.round(this.started);
     this.harvest();
+    this.lightsOnLayer();
     if (this.mode === 'tiles') this.strip();
     this.host.scene.add(this.group);
     const res = await fetch(`/spike/tiles/index.json`);
@@ -527,22 +532,17 @@ export class TileSpike {
 
   /** Upload a tile's buffers now, drawn once into a 1 × 1 target with colour writes off, so its
    * arrays go even if it never draws (an ancestor whose children arrive first, a cached tile). */
-  private uploadScene = new THREE.Scene();
   private uploadTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-  private uploadMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  private uploadHolder = new THREE.Group();
+  /** Draw the tile's meshes once with their own materials, alone on the scratch layer, so their buffers
+   * upload now (and the arrays can go) with the programs a real frame uses: no override program. */
   private forceUpload(t: Tile, meshes: THREE.Mesh[]) {
     const t0 = performance.now();
-    const r = this.host.renderer, prev = r.getRenderTarget();
-    const holder = this.uploadScene;
-    holder.overrideMaterial = this.uploadMat;
-    const back: [THREE.Mesh, boolean, boolean][] = [];
-    for (const m of meshes) { back.push([m, m.frustumCulled, m.visible]); m.frustumCulled = false; m.visible = true; holder.add(m); }
-    const sm = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
-    r.setRenderTarget(this.uploadTarget);
-    r.render(holder, this.host.camera);
-    r.setRenderTarget(prev);
-    r.shadowMap.autoUpdate = sm;
-    for (const [m, fc, v] of back) { m.frustumCulled = fc; m.visible = v; t.group!.add(m); }
+    const holder = this.uploadHolder;
+    if (holder.parent !== this.group) this.group.add(holder);
+    for (const m of meshes) holder.add(m);
+    this.drawOnce(meshes);
+    for (const m of meshes) t.group!.add(m);
     this.s.forceUploadMs.push(Math.round((performance.now() - t0) * 10) / 10);
   }
 
@@ -615,9 +615,11 @@ export class TileSpike {
     }
     const eye = this.host.camera.position;
     this.select(eye, fogFar);
-    // Want: the cut, its street packs, and every ancestor (coarsest first through the queue order).
+    // Want: the cut, its street packs, and the ancestors of cut tiles still loading or dissolving
+    // in (coarsest first through the queue order). A drawn, faded-in tile frees its ancestors to the
+    // cache, or zooming back in pins every coarse parent of the far view past the budget.
     const want = new Set<Tile>([...this.sel, ...this.streets]);
-    for (const t of this.sel) for (let p = t.parent; p; p = p.parent) want.add(p);
+    for (const t of this.sel) if (t.state !== 'ready' || !t.faded) for (let p = t.parent; p; p = p.parent) want.add(p);
     let notReady = 0;
     for (const t of want) {
       t.lastUsed = now;
@@ -738,12 +740,12 @@ export class TileSpike {
 
   /** Keep what is wanted; drop the oldest of the rest while over budget (levels 5–6 stay). */
   private evict(now: number, want: Set<Tile>) {
-    // §3.3: the cache is what is left under the budget. Geometry and textures are capped apart:
-    // the budget plus a small headroom each (Low 15 MB, High 40 MB).
+    // §3.3: the cache is what is left under the budget. Geometry and textures are capped apart, each
+    // at the budget (with headroom on top, total geometry sat at the 275 MB stop on High).
     let gpu = 0, tex = 0;
     const ready: Tile[] = [];
     for (const t of this.tiles.values()) if (t.state === 'ready') { gpu += t.gpu; tex += t.texBytes; if (!want.has(t) && t.level < 5) ready.push(t); }
-    const head = (this.host.low ? 15 : 40) * 1048576;
+    const head = 0;
     ready.sort((a, b) => a.lastUsed - b.lastUsed);
     for (const t of ready) {
       if (gpu <= this.budget.bytes + head && tex <= this.budget.tex + head) break;
@@ -774,5 +776,7 @@ export class TileSpike {
 }
 
 /** ?keep=1 keeps every tile array after upload (the heap comparison §6 asks for). */
+/** Scratch layer for one-off draws (core/prewarm uses 31). */
+const DRAW_LAYER = 30;
 const KEEP_ARRAYS = new URLSearchParams(globalThis.location?.search ?? '').get('keep') === '1';
 function releaseArray(this: { array: unknown }) { if (!KEEP_ARRAYS) this.array = null; }
