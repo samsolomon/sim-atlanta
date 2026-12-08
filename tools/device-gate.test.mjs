@@ -113,3 +113,36 @@ test('manual mode prints one URL at a time and writes one summary per run', asyn
   assert.equal((await summaries.next()).done, true);
   assert.equal((await readFile(report, 'utf8')).trim().split('\n').length, 2);
 });
+
+test('Android mode reserves its reverse port, launches Chrome and clears only that port', async t => {
+  const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
+  t.after(() => rm(dist, { recursive: true, force: true }));
+  await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
+  const adb = join(dist, 'adb');
+  const log = join(dist, 'adb.log');
+  await writeFile(adb, `#!/usr/bin/env node
+const { appendFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+if (args[2] === 'shell') {
+  const url = new URL(args[3].split("'")[1]);
+  fetch(new URL('/__result', url), {
+    method: 'POST',
+    body: JSON.stringify({ runId: url.searchParams.get('device-run'), result: { summary: { fps: 24 }, phases: [] }, gaps: [] }),
+  }).then(response => {
+    if (!response.ok) process.exitCode = 1;
+  });
+}
+`, { mode: 0o700 });
+  const script = fileURLToPath(new URL('./device-gate.mjs', import.meta.url));
+  const child = spawn(process.execPath, [script, '--dist', dist, '--mode', 'android', '--adb', adb,
+    '--serial', 'example', '--port', '0', '--timeout', '3', '/?q=low'], { stdio: ['ignore', 'ignore', 'inherit'] });
+  assert.deepEqual(await once(child, 'close'), [0, null]);
+  const [reverse, shell, remove] = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  const port = reverse[4];
+  assert.match(port, /^tcp:\d+$/);
+  assert.deepEqual(reverse, ['-s', 'example', 'reverse', '--no-rebind', port, port]);
+  assert.deepEqual(shell.slice(0, 3), ['-s', 'example', 'shell']);
+  assert.match(shell[3], /^am start -W -S .* -d 'http:\/\/127\.0\.0\.1:\d+\/\?q=low&perf=run&device-run=[\w-]+' com\.android\.chrome$/);
+  assert.deepEqual(remove, ['-s', 'example', 'reverse', '--remove', port]);
+});
