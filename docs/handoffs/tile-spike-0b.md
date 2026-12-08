@@ -6,6 +6,17 @@ Evidence: `docs/log/tile-spike/0b/`. Increment 0's report is `docs/handoffs/tile
 
 Status: **in progress.** Item 2 (route bench) is done. Items 1, 3, 4 and 5 are open.
 
+## Sam's decisions (plan §8)
+
+Decided by Sam on 2026-12-08, relayed by the coordinator:
+
+- **Decision 3: yes.** Detail behind the camera may drop to a coarser coloured form.
+- **Decision 6: yes.** The current budgets stay.
+
+Waiting on this report's stills and numbers: decisions 2, 5 and 7, and the re-pack threshold.
+Safari (item 5): Sam runs the iPhone check later. The one-page list is kept ready and doesn't
+block the other items.
+
 ## 2. The level 0 route, on the A16: go (route A)
 
 **Go: route A gives the first tile in 0.14–0.64 s and all five in 0.48–0.86 s on the A16. Both
