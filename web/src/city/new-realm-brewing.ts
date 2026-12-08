@@ -3,6 +3,11 @@ import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
 
 export const breweryId = 'osm:way:961282227';
+export const breweryPorch = {
+  // Four corners of the 2.25 m entrance recess. Cut only earth above the slab.
+  ring: [[2725.23, -1679.23], [2734.7, -1667.7], [2736.44, -1669.13], [2726.97, -1680.66]] as P2[],
+  floor: () => -32.63,
+};
 export const warehouseId = 'osm:way:211747264';
 
 // The venue crosses this one warehouse edge. Keep the original footprint for

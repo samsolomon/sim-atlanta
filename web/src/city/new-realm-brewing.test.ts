@@ -1,9 +1,11 @@
+import { GroundGrid } from "../terrain/grid";
+import { GroundSurface } from "../terrain/surface";
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { pointInRing, type P2 } from '../vignette/geom';
 import { World, type VBuilding } from '../vignette/world';
 import { Mesh, Raycaster, Vector3 } from "three";
-import { breweryBuildings, breweryFinish, breweryId, warehouseId } from './new-realm-brewing';
+import { breweryBuildings, breweryFinish, breweryId, breweryPorch, warehouseId } from './new-realm-brewing';
 
 const file = new URL('../../../pipeline/prototypes/square-board/east-s7/context.json', import.meta.url);
 const buildings: VBuilding[] = JSON.parse(readFileSync(file, 'utf8')).buildings;
@@ -43,4 +45,20 @@ it('reaches the recessed lit doors through the factory frontage in the existing 
   const hit = new Raycaster(eye, inward).intersectObject(mesh)[0];
   expect(hit.distance).toBeCloseTo(4.04, 2);
   expect(mesh.geometry.getAttribute('aStyle').getX(hit.face!.a)).toBe(-2);
+});
+
+it.each(['low', 'high'] as const)('keeps the %s terrain below both outer doorways', quality => {
+  const grid = new GroundGrid(JSON.parse(readFileSync(new URL('ground.json', file), 'utf8')),
+    Uint8Array.from(readFileSync(new URL('ground.i16', file))).buffer);
+  const mesh = new GroundSurface(grid, quality);
+  const [left, right, , rear] = breweryPorch.ring;
+  mesh.carve([breweryPorch]);
+  for (const u of [.02, .2, .5, .8, .98]) {
+    for (const v of [.05, .45, .95]) {
+      const x = left[0] + u * (right[0] - left[0]) + v * (rear[0] - left[0]);
+      const z = left[1] + u * (right[1] - left[1]) + v * (rear[1] - left[1]);
+      expect(mesh.sampleScene(x, z)!).toBeLessThan(-32.55);
+    }
+  }
+  mesh.geometry.dispose();
 });
