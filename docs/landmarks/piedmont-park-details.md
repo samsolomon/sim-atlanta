@@ -4,7 +4,7 @@ Plan for Sam's decision, 2026-12-08. This pass starts with the existing miniatur
 
 ## City today
 
-City stills are pending the shared Studio window. The capture list covers the Oval, Greystone, the Charles Allen Drive gate, lake furniture, the dog park and Park Tavern. The daylight and full-night images use matched High cameras and a paused November 20 clock at 14:00 and 23:00. The gate also gets a development-only close view.
+The [City stills](../log/piedmont-park-details/README.md) use matched High cameras at 14:00 and 23:00 with a paused November 20 clock. The Oval and dog park daylight panels still need a reshoot. The gate also has a development-only 28 m close view.
 
 | Place | Existing scene and scope |
 | --- | --- |
@@ -18,7 +18,16 @@ City stills are pending the shared Studio window. The capture list covers the Ov
 
 ## Saturday park and trail figures
 
-The comparison is pending the shared Studio window. Compare main before and after [PR #895](https://github.com/samsolomon/sim-atlanta/pull/895) at Saturday 15:00 on High and Low with the east rows enabled. Count Piedmont and Eastside Trail figures passing the camera cull, and record the shared cap's effect at the widest tested cameras that still show both.
+The comparison uses main before [PR #895](https://github.com/samsolomon/sim-atlanta/pull/895) at `f04f6fdeb` and after it at `e02d6a6d9`. Both used the same staged data, a 999 × 496 CSS pixel viewport, `east=1` with S5 loaded, and Saturday, November 21 at 15:00 Atlanta time. The widest sampled orbit that still submitted figures in both locations was 1,480 m on both tiers. The 1,600 m and wider samples did not draw people in both locations. The 960 m frame tests a denser view.
+
+| Tier and orbit | Piedmont in frame | Trail in frame | Weather-eligible candidates on routes in view | Shared cap |
+| --- | ---: | ---: | ---: | ---: |
+| [Low at 1,480 m](http://localhost:5305/?view=city&east=1&q=low&t=2026-11-21T15:00:00-05:00&speed=0&ui=classic&dev&slice=0&cam=2040,-3240,15,57,1480) | 22 → 22 | 13 → 28 | 69 → 89 | 150 |
+| [Low at 960 m](http://localhost:5305/?view=city&east=1&q=low&t=2026-11-21T15:00:00-05:00&speed=0&ui=classic&dev&slice=0&cam=2040,-3240,15,57,960) | 61 → 61 | 10 → 19 | 110 → 130 | 150 |
+| [High at 1,480 m](http://localhost:5305/?view=city&east=1&q=high&t=2026-11-21T15:00:00-05:00&speed=0&ui=classic&dev&slice=0&cam=2040,-3240,15,57,1480) | 41 → 41 | 22 → 47 | 129 → 172 | 300 |
+| [High at 960 m](http://localhost:5305/?view=city&east=1&q=high&t=2026-11-21T15:00:00-05:00&speed=0&ui=classic&dev&slice=0&cam=2040,-3240,15,57,960) | 115 → 115 | 15 → 29 | 206 → 249 | 300 |
+
+A temporary read-only probe tallied the figures submitted after the frustum and minimum-size filters. Trees and other scenery can obscure some figures. The candidate column is counted before the individual cull, since the cap is applied at route level. In all four comparisons the density threshold stayed at 0.789 on both revisions, no Piedmont figures were lost, and the denser trail increased its own count. No park cap change is proposed for these cameras.
 
 ## Proposed work, placement and cost
 
