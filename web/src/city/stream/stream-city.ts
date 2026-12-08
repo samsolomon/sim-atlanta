@@ -26,9 +26,11 @@ export { geometryBytes };
 
 /**
  * East rows High keeps built, the current one included, least recently viewed out first (Sam,
- * 2026-12-08; a stopgap until the tile tree). Low keeps one: its east walk has no heap to spare.
+ * 2026-12-08; a stopgap until the tile tree). Two, not the three asked for: walking S1 to S7 with three
+ * peaked at 483 MB of heap and 324 MB of geometry, over 460 and 300. Low keeps one: its east walk has
+ * no heap to spare.
  */
-export const highEastRows = 3;
+export const highEastRows = 2;
 
 export interface StreamHost {
   /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */
