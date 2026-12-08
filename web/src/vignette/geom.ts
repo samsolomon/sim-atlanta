@@ -158,6 +158,19 @@ export function rng(seed: number) {
   };
 }
 
+/** A number in [0, 1) fixed by the 1 m cell holding (x, z). The canopy map's crowns sit at cell
+ * centres, so a coordinate can drift by under half a metre without changing its tree. */
+export function cellRandom(x: number, z: number) {
+  let h = 2166136261;
+  for (const v of [Math.floor(x), Math.floor(z)]) {
+    h = Math.imul(h ^ (v & 0xffff), 16777619);
+    h = Math.imul(h ^ (v >>> 16), 16777619);
+  }
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 export function hashStr(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
