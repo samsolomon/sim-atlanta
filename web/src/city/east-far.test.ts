@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { areaPaint } from './placeholder.node';
+import { decodeEastFar, encodeEastFar } from './east-far-data';
+import { farGround, farMasses, farRoads, farRows, sameRow, type FarView } from './east-far';
+import type { PlaceholderAreaData } from './placeholder-data';
+
+const view = (over: Partial<FarView> = {}): FarView => ({
+  orbitM: 600, built: ['east-s7'], blocked: false,
+  shares: new Map([['east-s5', .02], ['east-s6', .3], ['east-s7', .4], ['east-s8', .1], ['east-s9', .05]]), ...over,
+});
+
+describe('farRows', () => {
+  it('holds the built row and the two neighbours most in view', () => {
+    expect(farRows(view(), new Set())).toEqual(['east-s7', 'east-s6', 'east-s8']);
+  });
+  it('holds nothing on the full board, beside R16, or before the camera has been east', () => {
+    expect(farRows(view({ orbitM: 5001 }), new Set(['east-s6']))).toEqual([]);
+    expect(farRows(view({ blocked: true }), new Set(['east-s6']))).toEqual([]);
+    expect(farRows(view({ built: [] }), new Set())).toEqual([]);
+  });
+  it('keeps a held row at a smaller share than brings one in, and through the swap between rows', () => {
+    const faint = view({ shares: new Map([['east-s5', .02]]) });
+    expect(farRows(faint, new Set())).toEqual(['east-s7']);
+    expect(farRows(faint, new Set(['east-s5']))).toEqual(['east-s7', 'east-s5']);
+    // One row has gone and the next is not built yet.
+    expect(farRows(view({ built: [] }), new Set(['east-s6']))).toEqual(['east-s7', 'east-s6']);
+  });
+});
+
+/** A 40 m square row with one 10 m high block on it. */
+const area: PlaceholderAreaData = {
+  area: { id: 'east-s6', ox: 20, oz: 20, bounds: { minX: 0, maxX: 40, minZ: 0, maxZ: 40 }, bottomY: -5,
+    ground: { step: 40, cols: 2, rows: 2 }, buildings: 1, ringVerts: 4, roofTris: 2 },
+  ground: Int16Array.from([10, 20, 30, 40]), ringN: Uint8Array.from([4]), y: Int16Array.from([0, 100]),
+  xz: Int16Array.from([-50, -50, -50, 50, 50, 50, 50, -50]), roof: Uint8Array.from([0, 1, 2, 0, 2, 3]),
+};
+const colors = Uint8Array.from([200, 0, 0, 0, 0, 200]);
+
+describe('the far form', () => {
+  it('reads back the row and its colours from its file', () => {
+    const file = encodeEastFar(area, colors);
+    const back = decodeEastFar(file.buffer.slice(0) as ArrayBuffer);
+    expect([...back.colors]).toEqual([...colors]);
+    expect([back.area.area.id, ...back.area.ground]).toEqual(['east-s6', 10, 20, 30, 40]);
+    expect(() => encodeEastFar(area, new Uint8Array(12))).toThrow();
+  });
+  it('lays the ground at the grid heights with the map north side up', () => {
+    const g = farGround(area);
+    expect([...g.getAttribute('position').array]).toEqual([0, 1, 0, 40, 2, 0, 0, 3, 40, 40, 4, 40]);
+    expect([...g.getAttribute('uv').array]).toEqual([0, 1, 1, 1, 0, 0, 1, 0]);
+    // Its faces look up.
+    expect(g.getAttribute('normal').getY(0)).toBeGreaterThan(.9);
+  });
+  it('paints walls and roofs their own colours, walls facing out', () => {
+    const g = farMasses(area, colors);
+    const color = g.getAttribute('color'), normal = g.getAttribute('normal'), pos = g.getAttribute('position');
+    // Four walls of four vertices, then the roof.
+    expect([color.getX(0), color.getZ(0)]).toEqual([200 / 255, 0]);
+    expect([color.getX(16), color.getZ(16), normal.getY(16)]).toEqual([0, 200 / 255, 1]);
+    for (let v = 0; v < 16; v += 4) {
+      const outward = (pos.getX(v) + pos.getX(v + 1)) * normal.getX(v) + (pos.getZ(v) + pos.getZ(v + 1)) * normal.getZ(v);
+      expect(outward).toBeGreaterThan(0);
+    }
+  });
+  it('mitres a bend, so both segments end on one cross-section', () => {
+    const bend: PlaceholderAreaData = { ...area, deckN: Uint8Array.from([3]), deckWD: Int16Array.from([80, 10]), deckP: Int16Array.from([-100, -100, 50, 0, -100, 50, 80, -40, 50]) };
+    const pos = farMasses(bend, colors).getAttribute('position');
+    const at = (v: number) => [pos.getX(v), pos.getY(v), pos.getZ(v)];
+    // Each segment is 12 vertices: top (a.l, c.l, c.r, a.r) and two fascias. The second starts at 32.
+    expect([at(32), at(35)]).toEqual([at(21), at(22)]);
+  });
+  it('keeps the white\'s bridge decks, which hiding the white would take away', () => {
+    const deck: PlaceholderAreaData = { ...area, deckN: Uint8Array.from([2]), deckWD: Int16Array.from([80, 10]), deckP: Int16Array.from([-100, 0, 50, 100, 0, 60]) };
+    const g = farMasses(deck, colors), pos = g.getAttribute('position'), normal = g.getAttribute('normal');
+    // After the block's 20 vertices: the top, then a fascia each side.
+    const top = [20, 21, 22, 23].map(v => [pos.getX(v), pos.getY(v), pos.getZ(v)]);
+    expect(top).toEqual([[-100, 50, 40], [100, 60, 40], [100, 60, -40], [-100, 50, -40]]);
+    expect([24, 28].map(v => Math.sign(normal.getZ(v)))).toEqual([1, -1]);
+    expect(g.getAttribute('position').count - farMasses(area, colors).getAttribute('position').count).toBe(12);
+  });
+});
+
+describe('the far map', () => {
+  it('paints bridge roads, which the ground painter leaves out', () => {
+    const roads = [{ cls: 'trunk', bridge: true, pts: [[0, 0], [10, 0]] }, { cls: 'motorway', tunnel: true, pts: [[0, 5], [10, 5]] }];
+    const city = { bounds: area.area.bounds, roads, buildings: [], rail: [] } as unknown as Parameters<typeof farRoads>[0];
+    expect(farRoads(city).roads.map(r => [!!r.bridge, !!r.tunnel])).toEqual([[false, false], [false, true]]);
+    expect(roads[0].bridge).toBe(true);
+  });
+  it('refuses a map of another row layout', () => {
+    const b = area.area.bounds;
+    expect(sameRow(b, { ...b })).toBe(true);
+    expect(sameRow(b, { ...b, maxZ: b.maxZ + 230 })).toBe(false);
+  });
+});
+
+describe('areaPaint', () => {
+  it('weighs a landmark\'s colours by area, not by vertex count', () => {
+    // A 100 m2 blue roof of two triangles beside a hundred tiny red ones, and a green wall.
+    const pos: number[] = [], color: number[] = [];
+    const tri = (a: number[], b: number[], c: number[], rgb: number[]) => { pos.push(...a, ...b, ...c); color.push(...rgb, ...rgb, ...rgb); };
+    tri([0, 5, 0], [0, 5, 10], [10, 5, 10], [0, 0, 1]);
+    tri([0, 5, 0], [10, 5, 10], [10, 5, 0], [0, 0, 1]);
+    for (let i = 0; i < 100; i++) tri([i, 5, 20], [i, 5, 20.1], [i + .1, 5, 20.1], [1, 0, 0]);
+    tri([0, 0, 0], [10, 0, 0], [10, 5, 0], [0, 1, 0]);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    const paint = areaPaint(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()))!;
+    expect(paint.slice(0, 3)).toEqual([0, 255, 0]);
+    expect(paint[5]).toBeGreaterThan(250);
+    expect(paint[3]).toBeLessThan(5);
+  });
+});

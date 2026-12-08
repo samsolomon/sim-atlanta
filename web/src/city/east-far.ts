@@ -1,0 +1,274 @@
+/**
+ * The east strip's coloured far form (?east=1; coordinator, 2026-12-07). Only one east row is built at
+ * a time (heap), so its neighbours on screen used to stand white. They now draw in colour at a small
+ * cost: the white's own coarse ground and masses, the ground painted with City's ground painter from
+ * the row's map at a few metres a texel, and each mass in its building's colour. Both materials are
+ * ones the built boards already compile, so it adds no shader program.
+ *
+ * Past FAR.orbitM (the full board) and while R16 is mounted (the memory peak) there is none: the rows
+ * stay white. A row's far form is also made while the row itself is built, hidden under it, so it can
+ * take over the moment the row unloads.
+ */
+import * as THREE from 'three';
+import { groundMap } from '../terrain/ground-map';
+import { groundMaterial } from '../terrain/model';
+import type { TerrainQuality } from '../terrain/surface';
+import type { TerrainCity } from '../terrain/transport-data';
+import { bakeBytes } from '../terrain/ground-bake';
+import { decodeEastFar, eastFarFile } from './east-far-data';
+import { deckCorners } from './placeholder';
+import type { PlaceholderAreaData } from './placeholder-data';
+
+export const FAR = {
+  /** Neighbour rows shown in colour at most, besides the built one. */
+  rows: 2,
+  orbitM: 5000,
+  /** Screen share that brings a row in, and the smaller one that keeps it. */
+  enter: .03, leave: .01,
+  /** Ground texels per metre. */
+  pxPerM: { low: .25, high: .5 } satisfies Record<TerrainQuality, number>,
+};
+
+export type FarView = {
+  orbitM: number;
+  /** Screen share per east row. */
+  shares: Map<string, number>;
+  /** East rows built now. */
+  built: string[];
+  /** R16 is mounted. */
+  blocked: boolean;
+};
+
+/** The rows to hold a far form for: the built ones, and the neighbours most in view. */
+export function farRows(view: FarView, held: ReadonlySet<string>, c = FAR): string[] {
+  // Nothing built and nothing held: the camera has not been to the east strip.
+  if (view.blocked || view.orbitM > c.orbitM || (!view.built.length && !held.size)) return [];
+  const neighbours = [...view.shares]
+    .filter(([id, share]) => !view.built.includes(id) && share >= (held.has(id) ? c.leave : c.enter))
+    .sort((a, b) => b[1] - a[1]).slice(0, c.rows).map(([id]) => id);
+  return [...view.built, ...neighbours];
+}
+
+const SKIRT = new THREE.Color('#b59676');
+const DECK = new THREE.Color('#3c455a'), DECK_SIDE = new THREE.Color('#bdb6a8');
+const bytes = (c: THREE.Color) => [c.r, c.g, c.b].map(v => Math.round(v * 255));
+const TREES = ['#5d7040', '#8d6a2f', '#8a4a2b', '#40603a'];
+
+/** The white's ground grid with texture coordinates over the row. */
+export function farGround({ area, ground }: PlaceholderAreaData): THREE.BufferGeometry {
+  const { cols, rows, step } = area.ground, b = area.bounds;
+  const pos = new Float32Array(cols * rows * 3), uv = new Float32Array(cols * rows * 2);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, x = Math.min(b.minX + c * step, b.maxX), z = Math.min(b.minZ + r * step, b.maxZ);
+    pos.set([x, ground[i] / 10, z], i * 3);
+    uv.set([(x - b.minX) / (b.maxX - b.minX), 1 - (z - b.minZ) / (b.maxZ - b.minZ)], i * 2);
+  }
+  const index: number[] = [];
+  for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
+    const p = r * cols + c;
+    // Split p00 to p11, as the white's cells are (placeholder.ts groundAt).
+    index.push(p, p + cols, p + cols + 1, p, p + cols + 1, p + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** The masses in their colours, the row's skirt and the white's decks. Decimetres from the area's origin, like the white. */
+export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, deckP }: PlaceholderAreaData, colors: Uint8Array): THREE.BufferGeometry {
+  const pos: number[] = [], normal: number[] = [], color: number[] = [], index: number[] = [];
+  const vertex = (x: number, yy: number, z: number, nx: number, ny: number, nz: number, rgb: ArrayLike<number>) => {
+    pos.push(x, yy, z); normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127)); color.push(rgb[0], rgb[1], rgb[2]);
+    return pos.length / 3 - 1;
+  };
+  const wall = (ax: number, az: number, bx: number, bz: number, a0: number, b0: number, a1: number, b1: number, rgb: ArrayLike<number>) => {
+    const length = Math.hypot(bx - ax, bz - az);
+    if (!length) return;
+    const nx = -(bz - az) / length, nz = (bx - ax) / length;
+    const p = vertex(ax, a0, az, nx, 0, nz, rgb);
+    vertex(bx, b0, bz, nx, 0, nz, rgb); vertex(bx, b1, bz, nx, 0, nz, rgb); vertex(ax, a1, az, nx, 0, nz, rgb);
+    index.push(p, p + 1, p + 2, p, p + 2, p + 3);
+  };
+  let at = 0, tri = 0;
+  for (let i = 0; i < ringN.length; i++) {
+    const n = ringN[i], y0 = y[i * 2], y1 = y[i * 2 + 1];
+    const sides = colors.subarray(i * 6, i * 6 + 3), top = colors.subarray(i * 6 + 3, i * 6 + 6);
+    for (let k = 0; k < n; k++) {
+      const a = (at + k) * 2, b = (at + (k + 1) % n) * 2;
+      wall(xz[a], xz[a + 1], xz[b], xz[b + 1], y0, y0, y1, y1, sides);
+    }
+    const first = pos.length / 3;
+    for (let k = 0; k < n; k++) vertex(xz[(at + k) * 2], y1, xz[(at + k) * 2 + 1], 0, 1, 0, top);
+    for (let k = 0; k < (n - 2) * 3; k++) index.push(first + roof[tri++]);
+    at += n;
+  }
+  // The white's bridge decks: a road-coloured top and two fascias per segment.
+  const deckTop = bytes(DECK), deckSide = bytes(DECK_SIDE);
+  const { bounds } = area, edgesDm = [bounds.minZ, bounds.maxZ].map(v => Math.round((v - area.oz) * 10));
+  for (let i = 0, pt = 0; i < (deckN?.length ?? 0); pt += deckN![i], i++) {
+    const n = deckN![i];
+    if (n < 2) continue;
+    const P = (j: number) => [deckP![(pt + j) * 3], deckP![(pt + j) * 3 + 2], deckP![(pt + j) * 3 + 1]]; // x, top y, z
+    const corners = deckCorners(n, P, deckWD![i * 2] / 2, deckWD![i * 2 + 1], edgesDm);
+    for (let j = 0; j + 1 < n; j++) {
+      const a = corners[j], c = corners[j + 1];
+      const p = vertex(a.lt[0], a.lt[1], a.lt[2], 0, 1, 0, deckTop);
+      for (const q of [c.lt, c.rt, a.rt]) vertex(q[0], q[1], q[2], 0, 1, 0, deckTop);
+      index.push(p, p + 1, p + 2, p, p + 2, p + 3);
+      wall(a.lt[0], a.lt[2], c.lt[0], c.lt[2], a.lb[1], c.lb[1], a.lt[1], c.lt[1], deckSide);
+      wall(c.rt[0], c.rt[2], a.rt[0], a.rt[2], c.rb[1], a.rb[1], c.rt[1], a.rt[1], deckSide);
+    }
+  }
+  const skirt = bytes(SKIRT);
+  const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
+  const dx = (c: number) => Math.round((Math.min(b.minX + c * step, b.maxX) - area.ox) * 10);
+  const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);
+  const edge = (c0: number, r0: number, c1: number, r1: number) =>
+    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, ground[r0 * cols + c0], ground[r1 * cols + c1], skirt);
+  for (let c = 0; c + 1 < cols; c++) { edge(c, 0, c + 1, 0); edge(c + 1, rows - 1, c, rows - 1); }
+  for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(Int16Array.from(pos), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(normal), 3, true));
+  geometry.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(color), 3, true));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+/**
+ * What the far map paints. The ground painter leaves bridges to their decks, and most east rows'
+ * white has none, so here a bridge's road is painted on the ground and stays connected from above.
+ */
+export const farRoads = (city: TerrainCity): TerrainCity => ({ ...city, roads: city.roads.map(r => r.bridge ? { ...r, bridge: false } : r) });
+
+/** A far file and a map of different row layouts would stretch the map over the row. */
+export function sameRow(a: TerrainCity['bounds'], b: TerrainCity['bounds']) {
+  return (['minX', 'maxX', 'minZ', 'maxZ'] as const).every(k => Math.abs(a[k] - b[k]) < .5);
+}
+
+/** City's ground map at the far form's scale, with the row's trees as dots. */
+export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: number }, quality: TerrainQuality) {
+  const texture = groundMap(farRoads(city), quality, undefined, FAR.pxPerM[quality]);
+  const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
+  const sx = canvas.width / (b.maxX - b.minX), sz = canvas.height / (b.maxZ - b.minZ);
+  ctx.setTransform(sx, 0, 0, sz, -b.minX * sx, -b.minZ * sz);
+  const trees = (city.trees ?? []).slice(0, city.treeLowCount);
+  TREES.forEach((fill, k) => {
+    ctx.beginPath();
+    for (let i = k; i < trees.length; i += TREES.length) {
+      const [x, z, , radius] = trees[i];
+      ctx.moveTo(x + radius, z);
+      ctx.arc(x, z, radius, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = fill;
+    ctx.fill();
+  });
+  return texture;
+}
+
+type Held = { group: THREE.Group; dispose(): void };
+
+export function createEastFar(o: {
+  dataRoot: string; quality: TerrainQuality; sceneZeroM: number; signal?: AbortSignal;
+  view: () => FarView | null;
+  /** Whether City has the row built. */
+  mounted: (row: string) => boolean;
+  /** Show or hide the row's white. */
+  white: (row: string, on: boolean) => void;
+}) {
+  const group = new THREE.Group();
+  group.name = 'east far form';
+  const held = new Map<string, Held>();
+  const failed = new Set<string>();
+  let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false;
+
+  async function load(row: string) {
+    const get = async (file: string) => {
+      const response = await fetch(`${o.dataRoot}/${file}`, { signal: o.signal });
+      if (!response.ok) throw Error(`${file} (${response.status})`);
+      return response;
+    };
+    const [far, city] = await Promise.all([
+      get(eastFarFile(row)).then(bakeBytes).then(decodeEastFar),
+      get(`scene/square-board/${row}/context.json`).then(r => r.json() as Promise<TerrainCity>),
+    ]);
+    if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
+    if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
+    const texture = farMap(city, o.quality);
+    const land = new THREE.Mesh(farGround(far.area), groundMaterial(texture, { value: 0 }, o.sceneZeroM));
+    land.receiveShadow = true;
+    const masses = new THREE.Mesh(farMasses(far.area, far.colors), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    masses.position.set(far.area.area.ox, 0, far.area.area.oz);
+    masses.scale.setScalar(.1);
+    const own = new THREE.Group();
+    own.name = 'east far ' + row;
+    own.add(land, masses);
+    // Not the board: taps and the camera's ground go on reading the white and the built rows.
+    land.raycast = masses.raycast = () => {};
+    own.visible = false;
+    group.add(own);
+    held.set(row, { group: own, dispose() {
+      own.removeFromParent();
+      texture.dispose();
+      for (const mesh of [land, masses]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    } });
+  }
+
+  const place = (row: string, entry: Held) => {
+    const show = !o.mounted(row);
+    if (entry.group.visible === show) return;
+    entry.group.visible = show;
+    if (show) o.white(row, false);
+  };
+  const drop = (row: string) => {
+    const entry = held.get(row)!;
+    // The white comes back only where the far form was what stood there.
+    if (!o.mounted(row)) o.white(row, true);
+    entry.dispose();
+    held.delete(row);
+  };
+
+  return {
+    group,
+    /** Per frame. */
+    tick(now: number) {
+      for (const [row, entry] of held) place(row, entry);
+      if (now < next || disposed) return;
+      next = now + 250;
+      const view = o.view();
+      if (!view) return;
+      wanted = farRows(view, new Set(held.keys()));
+      for (const row of [...held.keys()]) if (!wanted.includes(row)) drop(row);
+      for (const row of failed) if (!wanted.includes(row)) failed.delete(row);
+      const row = wanted.find(id => !held.has(id) && !failed.has(id));
+      if (!row || loading) return;
+      loading = row;
+      // A row whose files fail stays white, and is tried again only once it has left the view.
+      load(row).catch(error => { failed.add(row); if (!o.signal?.aborted) console.warn(`City: ${row} far form failed`, error); })
+        .finally(() => { loading = undefined; });
+    },
+    /** Stand in for a row about to unload. False without one: the caller shows the white. */
+    cover(row: string) {
+      const entry = held.get(row);
+      if (!entry) return false;
+      entry.group.visible = true;
+      o.white(row, false);
+      return true;
+    },
+    /** The unload was called off. */
+    uncover(row: string) { const entry = held.get(row); if (entry) entry.group.visible = false; },
+    /** Whether the far form is what stands on the row now. */
+    shows(row: string) { return !!held.get(row)?.group.visible; },
+    get rows() { return [...held.keys()]; },
+    dispose() {
+      disposed = true;
+      for (const entry of held.values()) entry.dispose();
+      held.clear();
+      group.removeFromParent();
+    },
+  };
+}
+export type EastFar = ReturnType<typeof createEastFar>;

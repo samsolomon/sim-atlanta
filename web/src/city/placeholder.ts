@@ -68,6 +68,46 @@ export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal, fi
 interface Built { geometry: THREE.BufferGeometry; massEnd: number; groundEnd: number; skirtEnd: number; genericEnd: number | null }
 
 /**
+ * A deck run's cross-sections, in decimetres from the area's origin: left and right of the run, top
+ * and soffit, at each of its `n` points `P` (x, top y, z). `edgesDm` are the area's north and south
+ * edges. The white draws them, and so does the east rows' far form (east-far.ts).
+ */
+export function deckCorners(n: number, P: (j: number) => number[], half: number, depth: number, edgesDm: number[]) {
+  // The cross-section at point j: left and right of the run, top and soffit. Both segments at a
+  // bend use the same one, mitred between their directions, so the joint has no gap or overlap.
+  const side = (j0: number, j1: number): [number, number] => {
+    const a = P(j0), c = P(j1), dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
+    return [-dz / l, dx / l];
+  };
+  // A run that ends on the area's north or south edge (a seam with the board beside it) ends flush
+  // with that edge, on a cut along it, as the neighbour's deck does: a cap square to a skewed run
+  // would overlap the deck there on one side and leave a wedge on the other.
+  // Slide corner c along the run's direction (dx, dz) onto the edge plane at `plane`.
+  const flush = (c: number[], dx: number, dz: number, plane: number) => {
+    const t = (plane - c[2]) / dz;
+    return [Math.round(c[0] + dx * t), c[1], Math.round(plane)];
+  };
+  return Array.from({ length: n }, (_, j) => {
+    const into = side(Math.max(0, j - 1), Math.max(1, j)), away = side(Math.min(n - 2, j), Math.min(n - 1, j + 1));
+    let mx = into[0] + away[0], mz = into[1] + away[1];
+    const l = Math.hypot(mx, mz);
+    [mx, mz] = l > 1e-6 ? [mx / l, mz / l] : into;
+    // A mitre reaches out by 1 / cos(half the bend); a hairpin is held to twice the half width.
+    const reach = half / Math.max(0.5, mx * into[0] + mz * into[1]);
+    const [x, yy, z] = P(j), ox = Math.round(mx * reach), oz = Math.round(mz * reach);
+    const out = { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
+    // The two ends of the run, slid along it onto the edge (a middle point is never on one).
+    if (j === 0 || j === n - 1) {
+      const at = P(j), other = P(j === 0 ? 1 : n - 2), dx = at[0] - other[0], dz = at[2] - other[2];
+      const plane = edgesDm.find(e => Math.abs(at[2] - e) <= 3);
+      if (plane !== undefined && Math.abs(dz) >= 0.05 * Math.hypot(dx, dz))
+        for (const key of ['lt', 'rt', 'lb', 'rb'] as const) out[key] = flush(out[key], dx, dz, plane);
+    }
+    return out;
+  });
+}
+
+/**
  * One area's geometry, in decimetres from (ox, 0, oz) (the mesh scales by 0.1). The index runs
  * skirt, ground, masses, so a draw range ending early drops masses first and the skirt last; the
  * masses come shuffled from the bake and the ground cells are shuffled here.
@@ -201,39 +241,7 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     const n = deckN[i], half = deckWD[i * 2] / 2, depth = deckWD[i * 2 + 1];
     if (n < 2) continue;
     const P = (j: number) => [deckP[(pt + j) * 3], deckP[(pt + j) * 3 + 2], deckP[(pt + j) * 3 + 1]]; // x, top y, z
-    // The cross-section at point j: left and right of the run, top and soffit. Both segments at a
-    // bend use the same one, mitred between their directions, so the joint has no gap or overlap.
-    const side = (j0: number, j1: number): [number, number] => {
-      const a = P(j0), c = P(j1), dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
-      return [-dz / l, dx / l];
-    };
-    // A run that ends on the area's north or south edge (a seam with the board beside it) ends flush
-    // with that edge, on a cut along it, as the neighbour's deck does: a cap square to a skewed run
-    // would overlap the deck there on one side and leave a wedge on the other.
-    const edgesDm = [dm(b.minZ - area.oz), dm(b.maxZ - area.oz)];
-    // Slide corner c along the run's direction (dx, dz) onto the edge plane at `plane`.
-    const flush = (c: number[], dx: number, dz: number, plane: number) => {
-      const t = (plane - c[2]) / dz;
-      return [Math.round(c[0] + dx * t), c[1], Math.round(plane)];
-    };
-    const corners = Array.from({ length: n }, (_, j) => {
-      const into = side(Math.max(0, j - 1), Math.max(1, j)), away = side(Math.min(n - 2, j), Math.min(n - 1, j + 1));
-      let mx = into[0] + away[0], mz = into[1] + away[1];
-      const l = Math.hypot(mx, mz);
-      [mx, mz] = l > 1e-6 ? [mx / l, mz / l] : into;
-      // A mitre reaches out by 1 / cos(half the bend); a hairpin is held to twice the half width.
-      const reach = half / Math.max(0.5, mx * into[0] + mz * into[1]);
-      const [x, yy, z] = P(j), ox = Math.round(mx * reach), oz = Math.round(mz * reach);
-      const out = { lt: [x + ox, yy, z + oz], rt: [x - ox, yy, z - oz], lb: [x + ox, yy - depth, z + oz], rb: [x - ox, yy - depth, z - oz] };
-      // The two ends of the run, slid along it onto the edge (a middle point is never on one).
-      if (j === 0 || j === n - 1) {
-        const at = P(j), other = P(j === 0 ? 1 : n - 2), dx = at[0] - other[0], dz = at[2] - other[2];
-        const plane = edgesDm.find(e => Math.abs(at[2] - e) <= 3);
-        if (plane !== undefined && Math.abs(dz) >= 0.05 * Math.hypot(dx, dz))
-          for (const key of ['lt', 'rt', 'lb', 'rb'] as const) out[key] = flush(out[key], dx, dz, plane);
-      }
-      return out;
-    });
+    const corners = deckCorners(n, P, half, depth, [dm(b.minZ - area.oz), dm(b.maxZ - area.oz)]);
     for (let j = 0; j < n - 1; j++) {
       const a = corners[j], c = corners[j + 1];
       // Each quad's (b − a) × (e − a) points out (placeholder-decks.test.ts checks every face).

@@ -1703,6 +1703,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
     mosaic.eastSeen = target => stream.seenEastRow(target);
   }
+  /** Neighbouring east rows on screen, in colour (east-far.ts). */
+  const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
+    dataRoot: DATA, quality, sceneZeroM: grid.manifest.vertical.sceneZeroNavd88M, signal: options.signal,
+    view: () => {
+      if (!placeholder) return null;
+      const own = controls.target, orbitM = camera.position.distanceTo(own);
+      const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
+      return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000),
+        built: square.eastRows.filter(id => mosaic.areas.has(id)), blocked: mosaic.areas.has('r16') };
+    },
+    mounted: id => mosaic.areas.has(id as never),
+    white: (id, on) => { if (!on) placeholder?.hide(id); else placeholder?.show(id); },
+  }) : undefined;
+  if (eastFar) scene.add(eastFar.group);
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -1715,6 +1729,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // became needed or wanted during the dissolve). The white dissolves back out, and the driver
       // may ask again later.
       if (stream && !stream.permits(id)) {
+        eastFar?.uncover(id);
         placeholder?.reveal(id);
         stream?.cancel(id);
         return;
@@ -1737,7 +1752,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic.rerun();
     };
     // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
-    if (inView && placeholder) placeholder.appear(id, go);
+    // An east row hands over to its coloured far form at once, with no white between.
+    if (eastFar?.cover(id)) go();
+    else if (inView && placeholder) placeholder.appear(id, go);
     else { placeholder?.show(id); go(); }
   }
   function approachNorth(x: number, z: number) {
@@ -2939,6 +2956,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (placeholder) {
       placeholder.update(ts);
       stream?.tick(ts);
+      eastFar?.tick(ts);
       // Night blue with cream ink after dark; white while the opening's white model holds.
       const dark = whiteModel?.phase === 'white' ? 0 : atm.dark;
       placeholder.setNight(dark);
@@ -3146,8 +3164,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (freezeOn && mesh) freezeStatic(mesh);
         // The orbit target may stand on an east row's white before the row loads.
         if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
-        // Added hidden: a row still unloaded dissolves in; a mounted one takes it as its far form.
-        if (!area) p.appear(id); else (area as FarFormArea).setFarForm?.(farFormOf(id));
+        // Added hidden: a row still unloaded dissolves in (unless its coloured far form already stands
+        // there); a mounted one takes it as its far form.
+        if (!area) { if (!eastFar?.shows(id)) p.appear(id); } else (area as FarFormArea).setFarForm?.(farFormOf(id));
       }
       // The file's promise outlives this closure (it is compared above): empty its array, so the decoded rings, roofs and decks aren't held for the page's life.
       rows.length = 0;
@@ -3344,6 +3363,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       whiteModel?.dispose();
       cityDisposed = true;
       placeholder?.dispose();
+      eastFar?.dispose();
       stopGestures?.();
       directDrag?.dispose();
       squareButton?.remove();
