@@ -30,6 +30,18 @@ describe.skipIf(!staged)('the street through both ends of the Fifth Street deck'
         ray.ray.origin.set(x, ground + 8, z);
         return Math.max(ground, ray.intersectObjects(decks, false)[0]?.point.y ?? -Infinity);
       };
+      // The City hands the park's crown box to its leaf material: dropped, the trees go dark.
+      const boxes: THREE.Vector4[] = [];
+      area.group.traverse(o => {
+        const material = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!material || Array.isArray(material)) return;
+        const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+        material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+        const box = shader.uniforms.uCrownBox?.value as THREE.Vector4 | undefined;
+        if (box) boxes.push(box);
+      });
+      const [midX, midZ] = fifthPoint(FIFTH_LENGTH / 2, 0);
+      expect(boxes.some(b => b.x < midX && midX < b.z && b.y < midZ && midZ < b.w)).toBe(true);
       const faults: string[] = [];
       // The street and walks for 60 m; the lawns for the 15 m they carry onto the land, and the last
       // metre inside each outer edge, where the ground once gave way early.
