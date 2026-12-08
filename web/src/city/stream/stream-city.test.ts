@@ -331,3 +331,86 @@ describe('StreamCity east gate', () => {
     expect(unmounts).toEqual([]); // nothing over budget, no build waiting
   });
 });
+
+describe('StreamCity keeping east rows (High)', () => {
+  const ids = ['east-a', 'east-b', 'east-c', 'east-d'];
+  const rect = (i: number) => ({ minX: 1800, maxX: 3500, minZ: i * 800, maxZ: (i + 1) * 800 });
+  const at = (id: string) => ({ x: 2500, z: ids.indexOf(id) * 800 + 400 });
+  const r16Box = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 };
+  function high(mountedIds: string[], o: { baseMB?: number } = {}) {
+    const mounted = new Map(mountedIds.map(id => [id, { group: new Group() }]));
+    const camera = new PerspectiveCamera(22, 1.6);
+    camera.position.set(2500, 300, 400);
+    const unmounts: string[] = [];
+    const view = { target: at('east-a'), orbitM: 500, shares: new Map<string, number>(), needed: [] as string[] };
+    const inside = (r: { minX: number; maxX: number; minZ: number; maxZ: number }, p: { x: number; z: number }) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
+    const boards = [{ id: 'r16', bounds: r16Box, floor: 'white' as const }, ...ids.map((id, i) => ({ id, bounds: rect(i), floor: 'white' as const }))];
+    const h: StreamHost = {
+      boards, mounted: () => mounted, camera, fogFar: () => 100, inShadow: () => false,
+      needed: id => view.needed.includes(id), wanted: () => false, sceneGeometryMB: () => o.baseMB ?? 0,
+      unmount: id => { unmounts.push(id); mounted.delete(id); },
+      eastEvicts: ['r16', ...ids], eastRows: ids, eastCap: 3, target: () => view.target,
+      eastSeen: () => ({ orbitM: view.orbitM, shares: view.shares }),
+      standsOn: (id, p = view.target) => inside(boards.find(b => b.id === id)!.bounds, p),
+      low: false,
+    };
+    /** Look at a row: the target on it and most of the screen. */
+    const look = (s: StreamCity, id: string, now: number) => { view.target = at(id); view.shares = new Map([[id, .6]]); s.tick(now); };
+    return { h, view, mounted, unmounts, look };
+  }
+
+  it('keeps the rows already built when another is asked for within the cap', () => {
+    const { h, unmounts, look } = high(['east-a', 'east-b']);
+    const s = new StreamCity(h);
+    look(s, 'east-c', 0);
+    expect(s.mayBuildEast('east-c', at('east-c'), 10)).toBe(true);
+    s.tick(300);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('drops the least recently viewed row, and only once a fourth is asked for', () => {
+    const { h, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-a', 2000);
+    look(s, 'east-c', 3000);
+    expect(unmounts).toEqual([]);
+    look(s, 'east-d', 4000);
+    expect(s.mayBuildEast('east-d', at('east-d'), 4010)).toBe(false);
+    s.tick(4300);
+    expect(unmounts).toEqual(['east-b']);
+    expect(s.mayBuildEast('east-d', at('east-d'), 4310)).toBe(true);
+  });
+
+  it('keeps them past the fog and over budget, until the camera is zoomed right out', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b'], { baseMB: 1000 });
+    h.camera.position.set(2500, 300, -20000);
+    const s = new StreamCity(h);
+    for (const t of [0, 6000, 12000]) look(s, 'east-a', t);
+    expect(unmounts).toEqual([]);
+    view.orbitM = 6000;
+    for (const t of [13000, 19000]) look(s, 'east-a', t);
+    expect(unmounts.sort()).toEqual(['east-a', 'east-b']);
+  });
+
+  it('comes down to one row while the target stands on R16', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-c', 2000);
+    view.target = { x: 0, z: -6000 };
+    view.shares = new Map();
+    s.tick(3000);
+    expect(unmounts).toEqual(['east-a', 'east-b']);
+  });
+
+  it('adds no row past the cap beside needed ones', () => {
+    const { h, view } = high(['east-a', 'east-b', 'east-c']);
+    view.needed = ['east-a', 'east-b', 'east-c'];
+    view.shares = new Map([['east-d', .6]]);
+    view.target = at('east-d');
+    expect(new StreamCity(h).seenEastRow(view.target)).toBeNull();
+  });
+});

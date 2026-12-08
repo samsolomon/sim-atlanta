@@ -1,13 +1,13 @@
 /**
- * The east strip's coloured far form (?east=1; coordinator, 2026-12-07). Only one east row is built at
- * a time (heap), so its neighbours on screen used to stand white. They now draw in colour at a small
- * cost: the white's own coarse ground and masses, the ground painted with City's ground painter from
+ * The east strip's coloured far form (?east=1; coordinator, 2026-12-07). Only a few east rows are built
+ * (heap), so the rest used to stand white. Every row that has been on screen now draws in colour at a
+ * small cost: the white's own coarse ground and masses, the ground painted with City's ground painter from
  * the row's map at a few metres a texel, and each mass in its building's colour. Both materials are
  * ones the built boards already compile, so it adds no shader program.
  *
- * Past FAR.orbitM (the full board) and while R16 is mounted (the memory peak) there is none: the rows
- * stay white. A row's far form is also made while the row itself is built, hidden under it, so it can
- * take over the moment the row unloads.
+ * Past FAR.orbitM (the full board) nothing new is fetched, so a row never seen stays white there. Low
+ * holds none while R16 is mounted (its memory peak). A row's far form is also made while the row itself
+ * is built, hidden under it, so it can take over the moment the row unloads.
  */
 import * as THREE from 'three';
 import { groundMap } from '../terrain/ground-map';
@@ -20,33 +20,48 @@ import { deckCorners } from './placeholder';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 export const FAR = {
-  /** Neighbour rows shown in colour at most, besides the built one. */
-  rows: 2,
+  /** Past this orbit nothing new is fetched; rows already loaded stay in colour. */
   orbitM: 5000,
-  /** Screen share that brings a row in, and the smaller one that keeps it. */
-  enter: .03, leave: .01,
   /** Ground texels per metre. */
   pxPerM: { low: .25, high: .5 } satisfies Record<TerrainQuality, number>,
 };
 
 export type FarView = {
   orbitM: number;
-  /** Screen share per east row. */
-  shares: Map<string, number>;
+  /** East rows on screen, nearest first. */
+  visible: string[];
   /** East rows built now. */
   built: string[];
-  /** R16 is mounted. */
+  /** R16 is mounted on Low, which has no heap for both. */
   blocked: boolean;
+  /** A board is building: new far forms wait for it. */
+  busy: boolean;
 };
 
-/** The rows to hold a far form for: the built ones, and the neighbours most in view. */
+/**
+ * The rows to hold a far form for, in the order to load them: those on screen and not built, then the
+ * built ones (hidden, ready to take over), then every row already held. A loaded row is never given up
+ * except to R16 on Low.
+ */
 export function farRows(view: FarView, held: ReadonlySet<string>, c = FAR): string[] {
-  // Nothing built and nothing held: the camera has not been to the east strip.
-  if (view.blocked || view.orbitM > c.orbitM || (!view.built.length && !held.size)) return [];
-  const neighbours = [...view.shares]
-    .filter(([id, share]) => !view.built.includes(id) && share >= (held.has(id) ? c.leave : c.enter))
-    .sort((a, b) => b[1] - a[1]).slice(0, c.rows).map(([id]) => id);
-  return [...view.built, ...neighbours];
+  if (view.blocked) return [];
+  const near = view.orbitM <= c.orbitM;
+  const onScreen = near ? view.visible.filter(id => !view.built.includes(id)) : [];
+  return [...new Set([...onScreen, ...(near ? view.built : []), ...held])];
+}
+
+const box = new THREE.Box3(), frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
+
+/** The rows any part of which the camera can see within `maxM`, nearest first. */
+export function rowsOnScreen(camera: THREE.Camera, groundY: number,
+  rows: readonly { id: string; bounds: { minX: number; maxX: number; minZ: number; maxZ: number } }[], maxM: number) {
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return rows.map(({ id, bounds: b }) => {
+    box.min.set(b.minX, groundY - 40, b.minZ);
+    box.max.set(b.maxX, groundY + 80, b.maxZ);
+    return { id, m: frustum.intersectsBox(box) ? box.distanceToPoint(camera.position) : Infinity };
+  }).filter(r => r.m <= maxM).sort((a, b) => a.m - b.m).map(r => r.id);
 }
 
 const SKIRT = new THREE.Color('#b59676');
@@ -244,7 +259,7 @@ export function createEastFar(o: {
       for (const row of [...held.keys()]) if (!wanted.includes(row)) drop(row);
       for (const row of failed) if (!wanted.includes(row)) failed.delete(row);
       const row = wanted.find(id => !held.has(id) && !failed.has(id));
-      if (!row || loading) return;
+      if (!row || loading || view.busy) return;
       loading = row;
       // A row whose files fail stays white, and is tried again only once it has left the view.
       load(row).catch(error => { failed.add(row); if (!o.signal?.aborted) console.warn(`City: ${row} far form failed`, error); })

@@ -6,7 +6,8 @@ import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { createEastFar, type EastFar } from './east-far';
+export { createEastFar, rowsOnScreen, type EastFar } from './east-far';
+export { highEastRows } from './stream/stream-city';
 export { bounds as boardBounds, isSouthRow, isEastRow, standsFree, eastRows, neighbors as boardNeighbors };
 export { eastView, screenShares } from './stream/east-view';
 import { isSouthRow } from '../square-board/sections';
@@ -174,6 +175,8 @@ export class SquareMosaic {
   /** An east row's join to its parent exists only where City loads east rows; the parents' other joins keep their indices. */
   readonly joins = (id: Board) => this.east ? joins(id) : joins(id).filter((_, i) => !isEastRow(neighbors[id][i]));
   private loading = new Set<Section>();
+  /** A section is building: other east work waits for it. */
+  get building() { return this.loading.size > 0; }
   /** Section loads still running, including follow-ups they start. */
   private inflight = new Set<Promise<void>>();
   private failed = new Set<Section>();

@@ -2,29 +2,39 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { farGround, farMasses, farRoads, farRows, sameRow, type FarView } from './east-far';
+import { farGround, farMasses, farRoads, farRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 const view = (over: Partial<FarView> = {}): FarView => ({
-  orbitM: 600, built: ['east-s7'], blocked: false,
-  shares: new Map([['east-s5', .02], ['east-s6', .3], ['east-s7', .4], ['east-s8', .1], ['east-s9', .05]]), ...over,
+  orbitM: 600, built: ['east-s7'], blocked: false, busy: false, visible: ['east-s7', 'east-s6', 'east-s8', 'east-s5', 'east-s4'], ...over,
 });
 
 describe('farRows', () => {
-  it('holds the built row and the two neighbours most in view', () => {
-    expect(farRows(view(), new Set())).toEqual(['east-s7', 'east-s6', 'east-s8']);
+  it('holds every row on screen, the unbuilt ones first, then the built one', () => {
+    expect(farRows(view(), new Set())).toEqual(['east-s6', 'east-s8', 'east-s5', 'east-s4', 'east-s7']);
+    // With nothing built yet, what is on screen still loads.
+    expect(farRows(view({ built: [], visible: ['east-s2'] }), new Set())).toEqual(['east-s2']);
   });
-  it('holds nothing on the full board, beside R16, or before the camera has been east', () => {
-    expect(farRows(view({ orbitM: 5001 }), new Set(['east-s6']))).toEqual([]);
+  it('never gives up a loaded row, off screen or zoomed right out', () => {
+    expect(farRows(view({ visible: [], built: [] }), new Set(['east-s2']))).toEqual(['east-s2']);
+    // Past the orbit limit nothing new is fetched.
+    expect(farRows(view({ orbitM: 5001 }), new Set(['east-s2']))).toEqual(['east-s2']);
+    expect(farRows(view({ orbitM: 5001 }), new Set())).toEqual([]);
+  });
+  it('holds none beside R16 on Low', () => {
     expect(farRows(view({ blocked: true }), new Set(['east-s6']))).toEqual([]);
-    expect(farRows(view({ built: [] }), new Set())).toEqual([]);
   });
-  it('keeps a held row at a smaller share than brings one in, and through the swap between rows', () => {
-    const faint = view({ shares: new Map([['east-s5', .02]]) });
-    expect(farRows(faint, new Set())).toEqual(['east-s7']);
-    expect(farRows(faint, new Set(['east-s5']))).toEqual(['east-s7', 'east-s5']);
-    // One row has gone and the next is not built yet.
-    expect(farRows(view({ built: [] }), new Set(['east-s6']))).toEqual(['east-s7', 'east-s6']);
+});
+
+describe('rowsOnScreen', () => {
+  const row = (id: string, minZ: number) => ({ id, bounds: { minX: -400, maxX: 400, minZ, maxZ: minZ + 800 } });
+  const rows = [row('behind', 900), row('here', -400), row('next', -1200), row('far', -9000)];
+  const camera = new THREE.PerspectiveCamera(30, 1.6, 1, 50000);
+  camera.position.set(0, 300, 700);
+  camera.lookAt(0, 200, 0);
+  it('lists what the camera sees within reach, nearest first, however little of it shows', () => {
+    expect(rowsOnScreen(camera, 0, rows, 5000)).toEqual(['here', 'next']);
+    expect(rowsOnScreen(camera, 0, rows, 20000)).toEqual(['here', 'next', 'far']);
   });
 });
 
