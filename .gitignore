@@ -16,3 +16,4 @@ pipeline/scripts/art/__pycache__/
 pipeline/scripts/__pycache__/
 __pycache__/
 *.pyc
+web/public/spike/

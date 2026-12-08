@@ -271,6 +271,8 @@ function texturesOf(material: THREE.Material, out: Set<THREE.Texture>) {
   }
 }
 function geometryBytes(g: THREE.BufferGeometry, seen: Set<ArrayBufferLike | ArrayLike<number>>) {
+  // Tile spike: packs release their arrays after upload and record what they uploaded.
+  if (g.userData.spikeBytes !== undefined) return g.userData.spikeBytes as number;
   let b = 0;
   const add = (a: { array: ArrayLike<number> & { byteLength?: number; buffer?: ArrayBufferLike } } | null | undefined) => {
     if (!a) return;
@@ -322,10 +324,10 @@ function inventory() {
       b.geometries++;
       const bytes = geometryBytes(g, arrSeen);
       b.geometryBytes += bytes;
-      b.cpuBytes += bytes; // three keeps attribute arrays after upload
+      if (!g.userData.spikeReleased) b.cpuBytes += bytes; // three keeps attribute arrays after upload
     }
     for (const a of [m.instanceMatrix, m.instanceColor]) {
-      if (a && !arrSeen.has(a.array)) { arrSeen.add(a.array); b.geometryBytes += a.array.byteLength; b.cpuBytes += a.array.byteLength; }
+      if (a && a.array && !arrSeen.has(a.array)) { arrSeen.add(a.array); b.geometryBytes += a.array.byteLength; b.cpuBytes += a.array.byteLength; }
     }
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const ts = new Set<THREE.Texture>();
@@ -544,6 +546,10 @@ if (perfEnabled && typeof PerformanceObserver !== 'undefined') {
 const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number; travelMs?: number;
   /** Travel the path once and hold at its end. */ oneWay?: boolean; /** Press Show full board before settling. */ fullBoard?: boolean }> = {
   north: { dist: 700, bearing: 0, tilt: 50, path: [[400, -650], [400, -5300]] },
+  // Tile spike (docs/scaling-plan-v3.md §6): a 10 km pan at the 1 km rung, out and back.
+  spikepan: { dist: 1000, bearing: 0, tilt: 50, path: [[400, -2300], [10400, -2300]], sampleMs: 60000 },
+  // Tile spike: 300 m to the whole square (the orbit's limit) and back.
+  spikezoom: { dist: 300, bearing: 15, tilt: 45, path: [[400, -2300], [400, -2300]], dists: [300, 400000], sampleMs: 60000 },
   zoomout: { dist: 3000, bearing: 0, tilt: 35, path: [[400, -2300], [400, -2300]], dists: [3000, 25000] },
   // Looks north into R16, which the default view leaves unloaded, so its whole mount lands in the
   // sample; long enough for a sliced mount on a throttled phone profile.
@@ -598,7 +604,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // The first prewarm has finished and nothing is queued now: a later area mount starts another.
     const prewarmed = perfOverrides.prewarmOff || (phases.some(p => p.name === 'city:prewarmed') && (prewarmPending?.() ?? 0) === 0);
     // A sliced area build logs its phase only when it mounts, so count builds still under way.
-    if (prewarmed && sliceInput.building === 0 && performance.now() - last > quietMs) { settled = true; break; }
+    const spikePending = (globalThis as { __tileSpikePending?: () => number }).__tileSpikePending?.() ?? 0;
+    if (prewarmed && sliceInput.building === 0 && spikePending === 0 && performance.now() - last > quietMs) { settled = true; break; }
     await sleep(250);
   }
   // A full-board route is only valid if the button was there and R16 was in before the walk began.
@@ -699,6 +706,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // comparisons, and the older figure that also counts whatever overlapped it.
     sectionOwnWorkMs: { ...sectionOwnWorkMs },
     sectionWorkMs: { ...sectionWorkMs },
+    // Tile spike: the tile run time's own figures (city/tile-spike/runtime.ts).
+    spike: (globalThis as { __tileSpikeStats?: () => unknown }).__tileSpikeStats?.() ?? null,
   };
   const r = { summary, ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample };
   lastResult = r;
@@ -774,6 +783,9 @@ function detach(c?: PerfContext) {
 }
 
 export const perf = {
+  /** Tile spike: whether a phase has landed, and when the last one did. */
+  hasPhase: (n: string) => phases.some(p => p.name === n),
+  lastPhaseMs: () => phases[phases.length - 1]?.ms ?? 0,
   enabled: perfEnabled, phase, frame, attach, detach, report, inventory, run, top, applyHide, watchSlow, hash,
   fps: frames,
   shadowUpdate() { shadowUpdates++; },

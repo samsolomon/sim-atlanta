@@ -217,6 +217,8 @@ import { deviceFacts, deviceTier } from '../core/device-tier';
 import { rolloutBatch } from '../trees/rollout-city';
 import { takePrefetched } from '../core/prefetch';
 import { glassFloorStrength, installGlassFloor } from '../vignette/glass-floor';
+import { TileSpike, SPIKE_SQ, squareFitOrbit } from './tile-spike/runtime';
+import { contentRoots } from './tile-spike/content';
 
 export type Quality = 'low' | 'high';
 
@@ -450,7 +452,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // landmark counts, for the areas built after that (usually all of them; the file decodes in a
   // few ms). An area built before, or every area if the file fails, keeps coloured boxes.
   setWhiteFar(false);
-  if (low) void placeholderLoad.then(p => { if (p && !cityDisposed && p.data.every(d => d.area.landmarks !== undefined)) setWhiteFar(true); });
+  // Tile spike: ?spikefar=colour keeps Low's coloured far boxes (the far export for coarse levels).
+  if (low && query.get('spikefar') !== 'colour') void placeholderLoad.then(p => { if (p && !cityDisposed && p.data.every(d => d.area.landmarks !== undefined)) setWhiteFar(true); });
   /** The white far form of an area the placeholder can stand in for, or null. */
   const farFormOf = (id: string): FarForm | null => !isWhiteFar() || !placeholder?.canFar(id) ? null : {
     toFar: done => placeholder?.far(id, true, done),
@@ -1920,7 +1923,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
-  const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
+  const spikeOn = new URLSearchParams(location.search).has('tiles');
+  const pointOnBoard = (x: number, z: number) => spikeOn ? { x: THREE.MathUtils.clamp(x, SPIKE_SQ.x0, SPIKE_SQ.x1), z: THREE.MathUtils.clamp(z, SPIKE_SQ.z0, SPIKE_SQ.z1) } : mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
   // Over an east row that isn't loaded, the camera stands at the white file's ground.
@@ -2082,6 +2086,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (mosaic && !drive) {
       controls.maxDistance = midtown ? Math.max(32000, 11700 / Math.max(.25, camera.aspect)) : Math.max(11000, 9600 / Math.max(.25, camera.aspect));
       camera.far = Math.max(20000, controls.maxDistance + 4000);
+      if (spikeOn) { controls.maxDistance = squareFitOrbit(camera.aspect); camera.far = controls.maxDistance * 1.6; }
     }
     camera.updateProjectionMatrix();
     // A new shape can bring an east row on screen with the camera still (a no-op before the first approach).
@@ -2152,6 +2157,25 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   };
   // A load cancelled while building must not take over from the City that replaced it.
   if (!options.signal?.aborted) perf.attach(perfContext);
+  // Tile spike (throwaway, docs/scaling-plan-v3.md §6 increment 0): ?tiles=1 or ?tiles=mounted.
+  const spike = new URLSearchParams(location.search).has('tiles') ? new TileSpike({
+    scene, camera, renderer, low, target: () => controls.target,
+    content: () => contentRoots({ scene, roots: () => perfContext.roots() }).out,
+    roots: () => perfContext.roots() as Map<THREE.Object3D, string>,
+    dark: () => atm.dark,
+    agentTemplates: () => {
+      const first = (g?: THREE.Object3D) => { let m: THREE.InstancedMesh | undefined; g?.traverse(o => { if (!m && (o as THREE.InstancedMesh).isInstancedMesh && o.name !== 'masts') m = o as THREE.InstancedMesh; }); return m; };
+      return { car: first(traffic?.group ?? arterials?.group ?? midtownArterials?.group), person: first(figures?.group) };
+    },
+    hideAgents: () => { for (const g of [traffic?.group, arterials?.group, midtownArterials?.group, figures?.group]) if (g) g.visible = false; },
+    groundY: (x, z) => targetY(THREE.MathUtils.clamp(x, b.minX, b.maxX), THREE.MathUtils.clamp(z, b.minZ, b.maxZ)),
+    clockMs: () => options.clockMs(),
+  }) : undefined;
+  let spikeStarted = false, spikeQuietSince = 0;
+  if (spike) {
+    table.scale.setScalar(3);
+    (window as unknown as Record<string, unknown>).__spike = spike;
+  }
 
   /** A point the orbit target is gliding to (framing a place). */
   let glideTo: THREE.Vector3 | null = null;
@@ -2871,7 +2895,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
     parkPeople?.setSky(atm);
-    figures?.update(sceneTime, camera, container.clientHeight);
+    if (!spike?.stripped) figures?.update(sceneTime, camera, container.clientHeight);
     // Cars off screen (with a shadow-length margin) are not posed or height-sampled.
     if (trafficHeightsStale) {
       trafficHeightsStale = false;
@@ -2879,17 +2903,37 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     camera.updateMatrixWorld();
     trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    traffic?.update(sceneTime, atm.dark, trafficView);
-    arterials?.update(sceneTime, atm.dark, trafficView);
-    midtownArterials?.update(sceneTime, atm.dark, trafficView);
+    if (!spike?.stripped) {
+      traffic?.update(sceneTime, atm.dark, trafficView);
+      arterials?.update(sceneTime, atm.dark, trafficView);
+      midtownArterials?.update(sceneTime, atm.dark, trafficView);
+    }
     lightPools?.end();
     if (import.meta.env.DEV && lightPools?.overflowed) console.warn('Headlight pools over capacity this frame');
     const speciesDt = Math.min(0.1, Math.max(0, (ts - speciesTs) / 1000));
     speciesTs = ts;
-    for (const a of [terrain, east, north, ...(mosaic ? mosaic.patches.values() : [])]) (a as { update?: (dt: number, c: THREE.Camera) => void } | undefined)?.update?.(speciesDt, camera);
-    const northEdge = mosaic?.areas.get('r16'), southEdge = mosaic?.areas.get('brookwood-station');
-    if (northEdge && southEdge) seamNormals.sync(northEdge.board.geometry, southEdge.board.geometry);
-    rolloutBatch.update(speciesDt, camera, camera.position.distanceTo(controls.target));
+    if (!spike?.stripped) {
+      for (const a of [terrain, east, north, ...(mosaic ? mosaic.patches.values() : [])]) (a as { update?: (dt: number, c: THREE.Camera) => void } | undefined)?.update?.(speciesDt, camera);
+      const northEdge = mosaic?.areas.get('r16'), southEdge = mosaic?.areas.get('brookwood-station');
+      if (northEdge && southEdge) seamNormals.sync(northEdge.board.geometry, southEdge.board.geometry);
+      rolloutBatch.update(speciesDt, camera, camera.position.distanceTo(controls.target));
+    }
+    if (spike) {
+      // Start once the board has built and gone quiet (the kit is complete), then every frame.
+      if (!spikeStarted) {
+        const quiet = firstFrame && sliceInput.building === 0 && perf.hasPhase('ready') && performance.now() - perf.lastPhaseMs() > 3000;
+        if (quiet && !spikeQuietSince) spikeQuietSince = performance.now();
+        if (quiet) { spikeStarted = true; perf.phase('spike:start'); void spike.start().then(() => perf.phase('spike:index')); }
+      } else {
+        const orbit = camera.position.distanceTo(controls.target);
+        // The camera must frame the whole square (§3.2): the far plane reaches its far corner.
+        let far = 0;
+        for (const [x, z] of [[SPIKE_SQ.x0, SPIKE_SQ.z0], [SPIKE_SQ.x1, SPIKE_SQ.z0], [SPIKE_SQ.x0, SPIKE_SQ.z1], [SPIKE_SQ.x1, SPIKE_SQ.z1]]) far = Math.max(far, Math.hypot(camera.position.x - x, camera.position.y, camera.position.z - z));
+        far = Math.max(20000, far * 1.05);
+        if (Math.abs(far - camera.far) > 0.02 * camera.far) { camera.far = far; camera.updateProjectionMatrix(); }
+        spike.update(ts, performance.now(), orbit * 3);
+      }
+    }
     if (!drive) {
       // Tighten the depth range with the orbit distance (city/depth-range.ts).
       const p = camera.position;
@@ -2913,6 +2957,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         for (const x of [r.minX, r.maxX]) for (const y of [-200, 600]) for (const z of [r.minZ, r.maxZ])
           near = Math.min(near, -(m[2] * x + m[6] * y + m[10] * z + m[14]));
       }
+      if (spike?.stripped) near = Math.min(near, camera.position.distanceTo(controls.target) * 0.6);
       ink.enabled = foliageMask.enabled = near < INK_FADE_END_M;
     }
     // Decided only now: the first frame, before this check, mustn't build ghosts for a far view.
@@ -2925,8 +2970,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       gtao.pdMaterial.uniforms.tDepth.value = gtao.depthTexture;
       const lo = gtao.gtaoMaterial.uniforms.sceneBoxMin.value as THREE.Vector3;
       const hi = gtao.gtaoMaterial.uniforms.sceneBoxMax.value as THREE.Vector3;
-      lo.set(b.minX, -500, b.minZ);
-      hi.set(b.maxX, 3000, b.maxZ);
+      lo.set(spikeOn ? SPIKE_SQ.x0 : b.minX, -500, spikeOn ? SPIKE_SQ.z0 : b.minZ);
+      hi.set(spikeOn ? SPIKE_SQ.x1 : b.maxX, 3000, spikeOn ? SPIKE_SQ.z1 : b.maxZ);
       for (const r of [mosaic?.bounds, east?.bounds, north?.bounds]) {
         if (!r) continue;
         lo.x = Math.min(lo.x, r.minX); lo.z = Math.min(lo.z, r.minZ);
@@ -3182,6 +3227,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.updateProjectionMatrix();
     };
     (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, freight, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount };
+    // Tile spike (throwaway): export and inspection hooks (city/tile-spike/dev.ts).
+    void import('./tile-spike/dev').then(m => m.attachSpikeDev({ scene, camera, renderer, controls, roots: () => perfContext.roots(), areas: () => [...(mosaic ? [...mosaic.areas.entries(), ...mosaic.patches.entries()] : []), ...(terrain ? [['downtown', terrain]] : []), ...(east ? [['king', east]] : []), ...(north ? [['auburn', north]] : [])] as [string, unknown][], world }));
     // Dev-only: which landmark meshes draw on their own, and why (materials/landmark-batch.ts).
     (window as unknown as Record<string, unknown>).__landmarkBatchReport = landmarkBatchReport;
     // Dev-only ground-contact audit (see terrain/ground-audit.ts): window.__groundAudit().

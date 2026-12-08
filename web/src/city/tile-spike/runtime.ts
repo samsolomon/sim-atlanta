@@ -1,0 +1,660 @@
+/**
+ * Tile spike (throwaway; docs/scaling-plan-v3.md §6 increment 0, step 4): a minimal tile run time.
+ *
+ * `?tiles=1` takes the materials City built (the kit), strips today's board, and draws the whole
+ * square from the tile tree. `?tiles=mounted` keeps the board and draws the tree around it.
+ *
+ * - Selection (§3.2): from the root, refine while the eye is nearer than K × side, largest screen
+ *   error first, and stop when the tier's budget (geometry, triangles, draws, texture) is full.
+ * - Draw the deepest ready tile; a missing one is drawn by its nearest loaded ancestor, by quarters.
+ * - Loading: a Worker fetches, inflates and merges; bytes in flight are reserved first.
+ * - Upload a few MB per frame, release the arrays after upload, dissolve new tiles in.
+ */
+import * as THREE from 'three';
+import { LEAF, ROOT_LEAVES, ROOT_X, ROOT_Z, SQUARE_LEAVES, SQUARE_OFFSET, sig } from './pack';
+import type { MergedDraw } from './merge';
+import { catOf, KEEP } from './content';
+import { SpikeAgents } from './agents';
+import type { TileReply, TileRequest } from './worker';
+
+export interface SpikeHost {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  target(): THREE.Vector3;
+  low: boolean;
+  /** Content roots: what City built that tiles replace. */
+  content(): THREE.Object3D[];
+  roots(): Map<THREE.Object3D, string>;
+  /** Night factor 0..1. */
+  dark(): number;
+  /** Agent templates from City's own layers (no new programs). */
+  agentTemplates(): { car?: THREE.InstancedMesh; person?: THREE.InstancedMesh };
+  /** Mode tiles: City's own agents stop (their lanes and paths were the board's). */
+  hideAgents(): void;
+  groundY(x: number, z: number): number;
+  clockMs(): number;
+}
+
+interface FormInfo { url: string; bytes: number; tris: number; draws: number; keys: number[]; street: { bytes: number; tris: number; draws: number } | null; y: [number, number] }
+export interface SpikeIndex {
+  v: 1;
+  leaves: Record<string, string>;
+  sources: Record<string, Record<'low' | 'high', (FormInfo | null)[]>>;
+  /** Merge keys by id (for the draw estimate). */
+  keys: string[];
+  /** Leaves today's board covers (empty in ?tiles=mounted). */
+  board: string[];
+}
+
+const LEVELS = 6;
+export const SPIKE_SQ = { x0: ROOT_X + SQUARE_OFFSET * LEAF, z0: ROOT_Z + SQUARE_OFFSET * LEAF, x1: ROOT_X + (SQUARE_OFFSET + SQUARE_LEAVES) * LEAF, z1: ROOT_Z + (SQUARE_OFFSET + SQUARE_LEAVES) * LEAF };
+
+/** The orbit that holds the square's four corners at Show full board's pose (35° tilt, 15°
+ * bearing, 22° lens) with an 8 % margin (§3.2). */
+export function squareFitOrbit(aspect: number, tiltDeg = 35, bearingDeg = 15, margin = 0.08) {
+  const cam = new THREE.PerspectiveCamera(22, aspect, 1, 1e7);
+  const cx = (SPIKE_SQ.x0 + SPIKE_SQ.x1) / 2, cz = (SPIKE_SQ.z0 + SPIKE_SQ.z1) / 2;
+  const fits = (d: number) => {
+    const az = THREE.MathUtils.degToRad(-bearingDeg), po = THREE.MathUtils.degToRad(tiltDeg);
+    cam.position.set(cx + d * Math.sin(po) * Math.sin(az), d * Math.cos(po), cz + d * Math.sin(po) * Math.cos(az));
+    cam.lookAt(cx, 0, cz);
+    cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const v = new THREE.Vector3();
+    for (const [x, z] of [[SPIKE_SQ.x0, SPIKE_SQ.z0], [SPIKE_SQ.x1, SPIKE_SQ.z0], [SPIKE_SQ.x0, SPIKE_SQ.z1], [SPIKE_SQ.x1, SPIKE_SQ.z1]]) {
+      v.set(x, 0, z).project(cam);
+      if (Math.abs(v.x) > 1 - margin || Math.abs(v.y) > 1 - margin || v.z > 1) return false;
+    }
+    return true;
+  };
+  let lo = 1000, hi = 2e6;
+  for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+  return Math.ceil(hi);
+}
+const params = new URLSearchParams(globalThis.location?.search ?? '');
+const num = (k: string, d: number) => params.has(k) ? Number(params.get(k)) : d;
+
+interface Tile {
+  key: string; level: number; i: number; j: number; x0: number; z0: number; side: number;
+  box: THREE.Box3; leaves: [number, number][]; parent?: Tile; children?: (Tile | null)[];
+  cost: { bytes: number; tris: number; draws: number; tex: number };
+  state: 'none' | 'loading' | 'ready';
+  group?: THREE.Group; meshes: { mesh: THREE.Mesh; d: MergedDraw; full: number }[];
+  pending?: { reply: TileReply; next: number };
+  textures: THREE.Texture[]; materials: THREE.Material[];
+  fadeStart: number; faded: boolean; lastUsed: number; gpu: number; texBytes: number; wantedAt: number;
+  street?: Tile; isStreet?: boolean;
+}
+
+const EMPTY = new THREE.BufferGeometry();
+
+export class TileSpike {
+  readonly mode: 'tiles' | 'mounted';
+  readonly K: number;
+  readonly budget: { bytes: number; tris: number; draws: number; tex: number };
+  readonly inflight: number;
+  readonly uploadPerFrame: number;
+  readonly streetRange: number;
+  stripped = false;
+  private index?: SpikeIndex;
+  private tiles = new Map<string, Tile>();
+  private root?: Tile;
+  private kit = new Map<string, THREE.Material>();
+  private kitMissing = new Map<string, number>();
+  private fallback?: THREE.Material;
+  private worker?: Worker;
+  private nextId = 1;
+  private reserved = 0;
+  private queue: Tile[] = [];
+  private loadingN = 0;
+  private replies: Tile[] = [];
+  private group = new THREE.Group();
+  private frustum = new THREE.Frustum();
+  private m4 = new THREE.Matrix4();
+  private v = new THREE.Vector3();
+  private glowClones: { u: { value: Float32Array }; night: Float32Array }[] = [];
+  private started = 0;
+  private readonly tier: 'low' | 'high';
+  private readonly mapPx: number;
+  private readonly lmPx: number;
+  // Stats
+  private s = {
+    startMs: 0, firstColourMs: 0, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
+    coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
+    selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
+    contextLost: 0, contextRestored: 0, maxQueue: 0,
+  };
+  private wantSince = new Map<string, number>();
+  agents?: SpikeAgents;
+  private drawnL0 = new Set<string>();
+
+  constructor(private host: SpikeHost) {
+    this.mode = params.get('tiles') === 'mounted' ? 'mounted' : 'tiles';
+    this.tier = host.low ? 'low' : 'high';
+    this.K = num('K', host.low ? 1.25 : 2.5);
+    // Tile budget (§3.3): what the tier may give tiles after the floor, landmarks and agents.
+    this.budget = host.low
+      ? { bytes: num('tbudget', 100) * 1048576, tris: num('ttris', 1.5e6), draws: num('tdraws', 220), tex: num('ttex', 120) * 1048576 }
+      : { bytes: num('tbudget', 210) * 1048576, tris: num('ttris', 5.5e6), draws: num('tdraws', 380), tex: num('ttex', 600) * 1048576 };
+    this.inflight = (host.low ? 10 : 16) * 1048576;
+    this.uploadPerFrame = (host.low ? 1.5 : 4) * 1048576;
+    this.streetRange = host.low ? 1000 : 2000;
+    this.mapPx = host.low ? 512 : 1024;
+    this.lmPx = host.low ? 128 : 256;
+    this.group.name = 'tile spike';
+    this.group.userData.perf = 'buildings';
+  }
+
+  /** The kit: every material City built, by signature. */
+  private harvest() {
+    for (const root of this.host.content()) root.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        if (!mat) continue;
+        const k = sig(mat);
+        if (!this.kit.has(k)) this.kit.set(k, mat);
+        const k2 = sig(mat, { noMap: true });
+        if (!this.kit.has(k2)) this.kit.set(k2, mat);
+        if (!this.fallback && mat.type === 'MeshLambertMaterial' && mat.vertexColors && !(mat as THREE.MeshLambertMaterial).map) this.fallback = mat;
+      }
+    });
+    this.s.kitSize = this.kit.size;
+  }
+
+  /** Mode tiles: today's board leaves the GPU and the heap; its objects stay, empty and hidden. */
+  private strip() {
+    const t0 = performance.now();
+    const roots = this.host.roots();
+    for (const root of this.host.content()) {
+      root.traverse(o => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.geometry || m.geometry === EMPTY) return;
+        // Vehicles nested in an area's group (Brookwood's freight) keep their meshes.
+        if (!KEEP.has(catOf(roots, m))) return;
+        m.geometry.dispose();
+        m.geometry = EMPTY;
+        m.visible = false;
+        if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).count = 0; }
+      });
+    }
+    this.stripped = true;
+    this.s.stripMs = Math.round(performance.now() - t0);
+  }
+
+  async start() {
+    this.started = performance.now();
+    this.s.startMs = Math.round(this.started);
+    this.harvest();
+    if (this.mode === 'tiles') this.strip();
+    this.host.scene.add(this.group);
+    const res = await fetch(`/spike/tiles/index.json`);
+    this.index = await res.json() as SpikeIndex;
+    if (this.mode === 'mounted') for (const k of this.index.board) this.index.leaves[k] = 'none';
+    this.build(LEVELS, 0, 0);
+    this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    this.worker.onmessage = (ev: MessageEvent<TileReply>) => this.onReply(ev.data);
+    const canvas = this.host.renderer.domElement;
+    canvas.addEventListener('webglcontextlost', () => { this.s.contextLost++; });
+    canvas.addEventListener('webglcontextrestored', () => { this.s.contextRestored++; this.reloadAll(); });
+    // Agents at their caps (§3.5): people within about 1 km on the phone, cars within 2.7 km.
+    if (this.mode === 'tiles') this.host.hideAgents();
+    if (params.get('agents') !== '0') {
+      this.agents = new SpikeAgents(this.host.agentTemplates(), this.host.low ? { people: 150, cars: 72 } : { people: 300, cars: 180 },
+        this.host.low ? { people: 1000, cars: 2700 } : { people: 2500, cars: 6000 },
+        (x, z) => this.drawnL0.has(`${Math.floor((x - ROOT_X) / LEAF)},${Math.floor((z - ROOT_Z) / LEAF)}`), (x, z) => this.groundAt(x, z));
+      this.host.scene.add(this.agents.group);
+    }
+    // Levels 5 and 6 are always loaded.
+    for (const t of this.tiles.values()) if (t.level >= 5) this.request(t);
+    Object.assign(globalThis, { __tileSpikePending: () => this.pending(), __tileSpikeStats: () => this.stats(), __tileSpikeObj: this });
+  }
+
+  private build(level: number, i: number, j: number, parent?: Tile): Tile | null {
+    const n = 1 << level;
+    const li0 = i * n, lj0 = j * n;
+    // Outside the square: no tile.
+    const s0 = SQUARE_OFFSET, s1 = SQUARE_OFFSET + SQUARE_LEAVES;
+    if (li0 + n <= s0 || li0 >= s1 || lj0 + n <= s0 || lj0 >= s1) return null;
+    const side = LEAF * n, x0 = ROOT_X + li0 * LEAF, z0 = ROOT_Z + lj0 * LEAF;
+    const leaves: [number, number][] = [];
+    for (let a = Math.max(li0, s0); a < Math.min(li0 + n, s1); a++) for (let b = Math.max(lj0, s0); b < Math.min(lj0 + n, s1); b++) leaves.push([a, b]);
+    const t: Tile = { key: `${level}/${i}/${j}`, level, i, j, x0, z0, side, box: new THREE.Box3(), leaves, parent, cost: { bytes: 0, tris: 0, draws: 0, tex: 0 },
+      state: 'none', meshes: [], textures: [], materials: [], fadeStart: 0, faded: false, lastUsed: 0, gpu: 0, texBytes: 0, wantedAt: 0 };
+    // Cost and height range from the index.
+    const form = Math.min(level, 5);
+    const keys = new Set<number>();
+    let y0 = Infinity, y1 = -Infinity;
+    const seen = new Set<string>();
+    for (const [a, b] of leaves) {
+      const src = this.index!.leaves[`${a},${b}`];
+      const f = src && src !== 'none' ? this.index!.sources[src]?.[this.tier]?.[form] : null;
+      if (!f) continue;
+      t.cost.bytes += f.bytes - (level === 0 && f.street ? f.street.bytes : 0);
+      t.cost.tris += f.tris - (level === 0 && f.street ? f.street.tris : 0);
+      if (!seen.has(src)) { seen.add(src); for (const k of f.keys) keys.add(k); }
+      y0 = Math.min(y0, f.y[0]); y1 = Math.max(y1, f.y[1]);
+    }
+    t.cost.draws = level === 0 ? (this.index!.sources[this.index!.leaves[`${li0},${lj0}`]]?.[this.tier]?.[0]?.draws ?? 0) : keys.size;
+    t.cost.tex = Math.round(this.mapPx * this.mapPx * 4 * 4 / 3 + this.lmPx * this.lmPx * 4 * 4 / 3);
+    if (!Number.isFinite(y0)) { y0 = 250; y1 = 300; }
+    t.box.set(new THREE.Vector3(x0, y0 - 5, z0), new THREE.Vector3(x0 + side, y1 + 5, z0 + side));
+    this.tiles.set(t.key, t);
+    if (level > 0) {
+      t.children = [0, 1, 2, 3].map(q => this.build(level - 1, i * 2 + (q & 1), j * 2 + (q >> 1), t));
+      // Bounds of the contents, children's included (overhangs).
+      for (const c of t.children) if (c) t.box.union(c.box);
+    } else {
+      const f = this.index!.sources[this.index!.leaves[`${li0},${lj0}`]]?.[this.tier]?.[0];
+      if (f?.street) {
+        const s: Tile = { ...t, key: `s/${i}/${j}`, isStreet: true, cost: { bytes: f.street.bytes, tris: f.street.tris, draws: f.street.draws, tex: 0 }, meshes: [], textures: [], materials: [] };
+        t.street = s;
+        this.tiles.set(s.key, s);
+      }
+    }
+    if (level === LEVELS) this.root = t;
+    return t;
+  }
+
+  /** Ground height for agents: City's own where a leaf is drawn in its true place, else the sample's mean. */
+  private groundAt(x: number, z: number) {
+    const key = `${Math.floor((x - ROOT_X) / LEAF)},${Math.floor((z - ROOT_Z) / LEAF)}`;
+    const src = this.index?.leaves[key];
+    if (!src || src === `r:${key}`) return this.host.groundY(x, z);
+    return (this.index!.sources[src]?.[this.tier]?.[0] as (FormInfo & { gy?: number }) | null)?.gy ?? this.host.groundY(x, z);
+  }
+
+  private pending() { return this.loadingN + this.queue.length + this.replies.length + this.s.wantedNotReady; }
+
+  private request(t: Tile) {
+    if (t.state !== 'none') return;
+    // A failed tile waits 5 s before it is asked for again.
+    const failedAt = (t as Tile & { failedAt?: number }).failedAt;
+    if (failedAt !== undefined && performance.now() - failedAt < 5000) return;
+    t.state = 'loading';
+    t.wantedAt = performance.now();
+    this.queue.push(t);
+  }
+
+  private pump() {
+    // Coarsest first, then the most screen error.
+    this.queue.sort((a, b) => (b.isStreet ? -1 : b.level) - (a.isStreet ? -1 : a.level) || b.wantedAt - a.wantedAt);
+    this.s.maxQueue = Math.max(this.s.maxQueue, this.queue.length);
+    while (this.queue.length) {
+      const t = this.queue[0];
+      const need = t.cost.bytes + t.cost.tex;
+      if (this.reserved > 0 && this.reserved + need > this.inflight) break;
+      this.queue.shift();
+      this.reserved += need;
+      this.s.peakReserved = Math.max(this.s.peakReserved, this.reserved);
+      this.loadingN++;
+      const form = Math.min(t.level, 5);
+      const parts: TileRequest['parts'] = [];
+      const half = t.side / 2;
+      for (const [a, b] of t.leaves) {
+        const src = this.index!.leaves[`${a},${b}`];
+        const f = src && src !== 'none' ? this.index!.sources[src]?.[this.tier]?.[form] : null;
+        if (!f) continue;
+        const dx = ROOT_X + a * LEAF - t.x0, dz = ROOT_Z + b * LEAF - t.z0;
+        parts.push({ url: f.url, dx, dz, quarter: (dx >= half ? 1 : 0) + (dz >= half ? 2 : 0), dropStreet: t.level === 0 && !t.isStreet, onlyStreet: t.isStreet } as TileRequest['parts'][0]);
+      }
+      const req: TileRequest = { id: this.nextId++, key: t.key, side: t.side, parts, mapPx: t.isStreet ? 0 : this.mapPx, lmPx: t.isStreet ? 0 : this.lmPx, merge: t.level > 0 };
+      (t as Tile & { need: number }).need = need;
+      this.worker!.postMessage(req);
+    }
+  }
+
+  private onReply(r: TileReply) {
+    const t = this.tiles.get(r.key);
+    this.loadingN--;
+    if (!t) return;
+    this.reserved -= (t as Tile & { need: number }).need ?? 0;
+    if (r.error) { this.s.failed++; t.state = 'none'; (t as Tile & { failedAt?: number }).failedAt = performance.now(); if (this.s.failed < 20) console.warn('tile', r.key, r.error); return; }
+    this.s.wireBytes += r.wire;
+    this.s.fetchMs.push(Math.round(r.fetchMs));
+    this.s.buildMs.push(Math.round(r.buildMs));
+    t.pending = { reply: r, next: 0 };
+    this.replies.push(t);
+  }
+
+  private material(d: MergedDraw, t: Tile, map?: THREE.Texture, lm?: THREE.Texture): THREE.Material {
+    let base = this.kit.get(d.spec.mat);
+    if (!base) { this.kitMissing.set(d.spec.mat, (this.kitMissing.get(d.spec.mat) ?? 0) + 1); base = this.fallback!; }
+    const ground = d.spec.role === 'ground' && map;
+    const lit = d.spec.lit && lm;
+    const glow = d.spec.glow;
+    if (!ground && !lit && !glow) return base;
+    const c = base.clone();
+    c.userData = base.userData;
+    const obc = base.onBeforeCompile.bind(base);
+    const key = base.customProgramCacheKey.bind(base);
+    const lmBounds = new THREE.Vector4(t.x0, t.z0, t.side, t.side);
+    let glowU: { count: { value: number }; range: { value: Int32Array }; rgb: { value: Float32Array } } | undefined;
+    if (glow) {
+      const n = Math.min(24, glow.ranges.length / 2);
+      glowU = { count: { value: n }, range: { value: new Int32Array(48) }, rgb: { value: new Float32Array(72) } };
+      glowU.range.value.set(glow.ranges.slice(0, n * 2));
+      const night = new Float32Array(72); night.set(glow.rgb.slice(0, n * 3));
+      this.glowClones.push({ u: glowU.rgb, night });
+    }
+    c.onBeforeCompile = (sh, r) => {
+      obc(sh, r);
+      if (lit) { sh.uniforms.uLightMap = { value: lm }; sh.uniforms.uLmBounds = { value: lmBounds }; }
+      if (glowU) { sh.uniforms.uGlowCount = glowU.count; sh.uniforms.uGlowRange = glowU.range; sh.uniforms.uGlowRgb = glowU.rgb; }
+    };
+    c.customProgramCacheKey = key;
+    if (ground) (c as THREE.MeshLambertMaterial).map = map;
+    t.materials.push(c);
+    return c;
+  }
+
+  /** Make meshes from a reply, a few MB per frame; returns bytes made. */
+  private upload(t: Tile, budget: number) {
+    const p = t.pending!;
+    const r = p.reply;
+    const t0 = performance.now();
+    if (!t.group) {
+      t.group = new THREE.Group();
+      t.group.position.set(t.x0, 0, t.z0);
+      t.group.name = `tile ${t.key}`;
+      t.group.visible = false;
+      this.group.add(t.group);
+      const tex = (bmp?: ImageBitmap) => {
+        if (!bmp) return undefined;
+        const x = new THREE.Texture(bmp as unknown as HTMLImageElement);
+        x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; x.needsUpdate = true;
+        // Release the bitmap once it is on the GPU.
+        x.onUpdate = () => { bmp.close(); };
+        t.textures.push(x);
+        t.texBytes += bmp.width * bmp.height * 4 * 4 / 3;
+        return x;
+      };
+      (t as Tile & { map?: THREE.Texture }).map = tex(r.map);
+      (t as Tile & { lm?: THREE.Texture }).lm = tex(r.lm);
+    }
+    let made = 0;
+    const draws = r.draws ?? [];
+    while (p.next < draws.length && (made === 0 || made < budget)) {
+      const d = draws[p.next++];
+      const g = new THREE.BufferGeometry();
+      let bytes = 0;
+      for (const [k, a] of Object.entries(d.attrs)) {
+        const s = d.spec.attrs[k];
+        const attr = new THREE.BufferAttribute(a, s.size, s.norm);
+        attr.onUpload(releaseArray);
+        g.setAttribute(k, attr);
+        bytes += a.byteLength;
+      }
+      if (d.index) { const ia = new THREE.BufferAttribute(d.index, 1); ia.onUpload(releaseArray); g.setIndex(ia); bytes += d.index.byteLength; }
+      // Bounds from the tile box (the arrays go after upload).
+      const box = t.box.clone().translate(this.v.set(-t.x0, 0, -t.z0));
+      g.boundingBox = box;
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const mat = this.material(d, t, (t as Tile & { map?: THREE.Texture }).map, (t as Tile & { lm?: THREE.Texture }).lm);
+      let mesh: THREE.Mesh;
+      if (d.inst) {
+        const im = new THREE.InstancedMesh(g, mat, d.spec.inst!.count);
+        im.instanceMatrix = new THREE.InstancedBufferAttribute(d.inst.matrix, 16);
+        im.instanceMatrix.onUpload(releaseArray);
+        if (d.inst.color) { im.instanceColor = new THREE.InstancedBufferAttribute(d.inst.color, 3); im.instanceColor.onUpload(releaseArray); }
+        im.boundingSphere = g.boundingSphere.clone();
+        im.boundingBox = box.clone();
+        bytes += d.inst.matrix.byteLength + (d.inst.color?.byteLength ?? 0);
+        mesh = im;
+      } else {
+        mesh = new THREE.Mesh(g, [mat]);
+      }
+      g.userData.spikeBytes = bytes;
+      g.userData.spikeReleased = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.fromArray(d.spec.matrix);
+      mesh.castShadow = !!d.spec.shadow;
+      mesh.receiveShadow = !!d.spec.receive;
+      mesh.renderOrder = d.spec.order ?? 0;
+      mesh.raycast = () => {};
+      mesh.userData.perf = d.spec.cat;
+      const full = d.index ? d.index.length : (d.attrs.position.length / d.spec.attrs.position.size);
+      // Quarters: draw groups. With no quarter table the whole draw is one group.
+      const q = d.quarters?.length ? d.quarters : [0, full];
+      (mesh as unknown as { quarters: number[] }).quarters = q;
+      if (!d.inst) for (let k = 0; k < q.length; k += 2) if (q[k + 1]) g.addGroup(q[k], q[k + 1], 0);
+      t.group.add(mesh);
+      t.meshes.push({ mesh, d, full });
+      t.gpu += bytes;
+      made += bytes;
+      // The reply's arrays now belong to the geometry; drop our handle.
+      d.attrs = {} as MergedDraw['attrs']; d.index = undefined; d.inst = undefined;
+    }
+    const ms = performance.now() - t0;
+    this.s.uploadMs.push(Math.round(ms * 10) / 10);
+    this.s.uploadMsMax = Math.max(this.s.uploadMsMax, ms);
+    if (p.next >= draws.length) {
+      t.pending = undefined;
+      t.state = 'ready';
+      t.fadeStart = -1; // starts when first drawn
+      this.s.loads++;
+      this.s.readyTiles++;
+      const since = this.wantSince.get(t.key);
+      if (since !== undefined && t.level === 0) this.s.coarseToFineMs.push(Math.round(performance.now() - since));
+      return { made, done: true };
+    }
+    return { made, done: false };
+  }
+
+  private unload(t: Tile) {
+    if (t.group) {
+      for (const { mesh } of t.meshes) mesh.geometry.dispose();
+      this.group.remove(t.group);
+      t.group = undefined;
+    }
+    for (const x of t.textures) x.dispose();
+    for (const m of t.materials) m.dispose();
+    t.meshes = []; t.textures = []; t.materials = [];
+    t.gpu = 0; t.texBytes = 0;
+    t.state = 'none'; t.faded = false;
+    this.s.evictions++;
+  }
+
+  private reloadAll() {
+    for (const t of this.tiles.values()) if (t.state === 'ready') { this.unload(t); this.request(t); }
+  }
+
+  // ---- per frame -------------------------------------------------------------------------
+  private sel: Tile[] = [];
+  private streets: Tile[] = [];
+  private refined = new Set<Tile>();
+
+  /** §3.2: the cut of the tree to draw this frame, within the budget. */
+  private select(eye: THREE.Vector3, fogFar: number) {
+    const cam = this.host.camera;
+    cam.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const inView = (t: Tile) => this.frustum.intersectsBox(t.box) && t.box.distanceToPoint(eye) < fogFar;
+    const used = { bytes: 0, tris: 0, draws: 0, tex: 0 };
+    const add = (t: Tile, k: 1 | -1) => { used.bytes += k * t.cost.bytes; used.tris += k * t.cost.tris; used.draws += k * t.cost.draws; used.tex += k * t.cost.tex; };
+    const fits = () => used.bytes <= this.budget.bytes && used.tris <= this.budget.tris && used.draws <= this.budget.draws && used.tex <= this.budget.tex;
+    const err = (t: Tile) => t.side / Math.max(1, t.box.distanceToPoint(eye));
+    const cut = new Set<Tile>();
+    this.refined.clear();
+    const heap: Tile[] = [];
+    if (this.root && inView(this.root)) { cut.add(this.root); add(this.root, 1); heap.push(this.root); }
+    let hits = 0;
+    while (heap.length) {
+      // Largest error first.
+      let bi = 0;
+      for (let k = 1; k < heap.length; k++) if (err(heap[k]) > err(heap[bi])) bi = k;
+      const t = heap[bi];
+      heap[bi] = heap[heap.length - 1]; heap.pop();
+      if (!t.children) continue;
+      const d = t.box.distanceToPoint(eye);
+      // Hysteresis: a refined tile stays refined until 10 % past its switch.
+      const wasRefined = (t as Tile & { wasRefined?: boolean }).wasRefined;
+      if (!(d < this.K * t.side * (wasRefined ? 1.1 : 1))) continue;
+      const kids = t.children.filter((c): c is Tile => !!c && inView(c));
+      add(t, -1); for (const c of kids) add(c, 1);
+      if (!fits()) { for (const c of kids) add(c, -1); add(t, 1); hits++; continue; }
+      cut.delete(t);
+      this.refined.add(t);
+      for (const c of kids) { cut.add(c); heap.push(c); }
+    }
+    for (const t of this.tiles.values()) (t as Tile & { wasRefined?: boolean }).wasRefined = this.refined.has(t);
+    if (hits) this.s.budgetHits++;
+    this.sel = [...cut];
+    this.streets = this.sel.filter(t => t.level === 0 && t.street && t.box.distanceToPoint(eye) < this.streetRange).map(t => t.street!);
+    (this as unknown as { used: typeof used }).used = used;
+  }
+
+  update(dtMs: number, now: number, fogFar: number) {
+    if (!this.index || !this.root) return;
+    const eye = this.host.camera.position;
+    this.select(eye, fogFar);
+    // Want: the cut, its street packs, and every ancestor (coarsest first through the queue order).
+    const want = new Set<Tile>([...this.sel, ...this.streets]);
+    for (const t of this.sel) for (let p = t.parent; p; p = p.parent) want.add(p);
+    let notReady = 0;
+    for (const t of want) {
+      t.lastUsed = now;
+      if (t.state !== 'ready') { notReady++; if (!this.wantSince.has(t.key)) this.wantSince.set(t.key, now); this.request(t); }
+    }
+    this.s.wantedNotReady = notReady;
+    this.s.selected = this.sel.length;
+    // Drop queued tiles nobody wants any more.
+    this.queue = this.queue.filter(t => { if (want.has(t) || t.level >= 5) return true; t.state = 'none'; return false; });
+    this.pump();
+    // Upload within this frame's byte budget.
+    let left = this.uploadPerFrame;
+    while (this.replies.length && left > 0) {
+      const t = this.replies[0];
+      if (!want.has(t) && t.level < 5) { this.replies.shift(); t.pending = undefined; t.state = 'none'; continue; }
+      const r = this.upload(t, left);
+      left -= r.made;
+      if (r.done) this.replies.shift();
+      else break;
+    }
+    this.draw(now);
+    this.evict(now, want);
+    // Night glow on landmark batches follows the night factor.
+    const dark = this.host.dark();
+    for (const g of this.glowClones) for (let k = 0; k < g.night.length; k++) g.u.value[k] = g.night[k] * dark;
+    this.agents?.update(eye, this.host.target(), this.host.clockMs());
+    let gpu = 0, tex = 0;
+    for (const t of this.tiles.values()) { gpu += t.gpu; tex += t.texBytes; }
+    this.s.gpuMB = Math.round(gpu / 104857.6) / 10;
+    this.s.texMB = Math.round(tex / 104857.6) / 10;
+  }
+
+  /** Draw the deepest ready tile; ancestors fill what isn't covered, by quarters. */
+  private draw(now: number) {
+    for (const t of this.tiles.values()) if (t.group) t.group.visible = false;
+    const byLevel = new Array(LEVELS + 1).fill(0);
+    this.drawnL0.clear();
+    const sel = new Set(this.sel);
+    const walk = (t: Tile): boolean => {
+      // Returns whether t's area is fully covered by drawn, faded-in tiles at t or below.
+      let covered: boolean;
+      const quartersCovered = [true, true, true, true];
+      if (this.refined.has(t) && t.children) {
+        covered = true;
+        t.children.forEach((c, q) => {
+          if (!c) return;
+          const inCut = sel.has(c) || this.refined.has(c);
+          const cc = inCut ? walk(c) : true; // off screen: nothing to cover
+          quartersCovered[q] = cc;
+          if (!cc) covered = false;
+        });
+        if (covered) return true;
+        if (t.state !== 'ready') return false;
+        this.show(t, quartersCovered, now);
+        byLevel[t.level]++;
+        return t.faded;
+      }
+      // A tile in the cut.
+      if (t.state !== 'ready') return false;
+      this.show(t, [false, false, false, false], now);
+      byLevel[t.level]++;
+      if (t.level === 0) this.drawnL0.add(`${t.i},${t.j}`);
+      if (t.street?.state === 'ready' && this.streets.includes(t.street)) { this.show(t.street, [false, false, false, false], now); }
+      if (!this.s.firstColourMs && t.level < 5) this.s.firstColourMs = Math.round(now - this.started);
+      return t.faded;
+    };
+    if (this.root) walk(this.root);
+    this.s.drawnByLevel = byLevel;
+  }
+
+  /** Look A (§3.7): ground past the level 2 to 3 switch draws as the white study model. */
+  private readonly lookA = params.get('look') === 'A';
+  private readonly white = new THREE.MeshLambertMaterial({ color: '#e9e4da' });
+
+  private show(t: Tile, hide: boolean[], now: number) {
+    if (!t.group) return;
+    t.group.visible = true;
+    if (this.lookA) {
+      const wantWhite = t.level >= 3;
+      if ((t as Tile & { white?: boolean }).white !== wantWhite) {
+        (t as Tile & { white?: boolean }).white = wantWhite;
+        for (const { mesh } of t.meshes) {
+          mesh.userData.colour ??= mesh.material;
+          mesh.material = wantWhite ? ((mesh as THREE.InstancedMesh).isInstancedMesh ? this.white : [this.white]) : mesh.userData.colour;
+        }
+      }
+    }
+    if (t.fadeStart < 0) t.fadeStart = now;
+    const f = Math.min(1, (now - t.fadeStart) / 1000);
+    if (f >= 1 && !t.faded) { t.faded = true; const since = this.wantSince.get(t.key); if (since !== undefined) this.wantSince.delete(t.key); }
+    for (const { mesh, full } of t.meshes) {
+      const q = (mesh as unknown as { quarters: number[] }).quarters;
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+        const im = mesh as THREE.InstancedMesh;
+        const n = (im.instanceMatrix as THREE.InstancedBufferAttribute).count;
+        im.count = Math.ceil(n * f);
+        im.visible = !hide.every(Boolean);
+        continue;
+      }
+      const g = mesh.geometry;
+      g.clearGroups();
+      let any = false;
+      for (let k = 0; k < q.length; k += 2) {
+        if (!q[k + 1] || hide[k / 2]) continue;
+        const n = Math.ceil(q[k + 1] / 3 * f) * 3;
+        if (!n) continue;
+        // Contiguous visible quarters draw as one range (one draw call).
+        const last = g.groups[g.groups.length - 1];
+        if (last && last.start + last.count === q[k]) last.count += n;
+        else g.addGroup(q[k], n, 0);
+        any = true;
+      }
+      mesh.visible = any && full > 0;
+    }
+  }
+
+  /** Keep what is wanted; drop the oldest of the rest while over budget (levels 5–6 stay). */
+  private evict(now: number, want: Set<Tile>) {
+    let gpu = 0;
+    const ready: Tile[] = [];
+    for (const t of this.tiles.values()) if (t.state === 'ready') { gpu += t.gpu + t.texBytes; if (!want.has(t) && t.level < 5) ready.push(t); }
+    const cap = this.budget.bytes + this.budget.tex + (this.host.low ? 15 : 40) * 1048576; // cache headroom
+    ready.sort((a, b) => a.lastUsed - b.lastUsed);
+    for (const t of ready) { if (gpu <= cap) break; gpu -= t.gpu + t.texBytes; this.unload(t); }
+  }
+
+  stats() {
+    const pct = (a: number[], p: number) => a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] : null;
+    const used = (this as unknown as { used?: { bytes: number; tris: number; draws: number; tex: number } }).used;
+    let tiles = 0; for (const t of this.tiles.values()) if (t.state === 'ready') tiles++;
+    return {
+      mode: this.mode, tier: this.tier, K: this.K, budgetMB: Math.round(this.budget.bytes / 1048576), stripped: this.stripped, stripMs: this.s.stripMs,
+      kit: this.s.kitSize, kitMissing: [...this.kitMissing.values()].reduce((a, b) => a + b, 0), kitMissingSigs: [...this.kitMissing.keys()].slice(0, 5).map(k => k.slice(0, 80)),
+      selected: this.s.selected, drawnByLevel: this.s.drawnByLevel, loadedTiles: tiles, gpuMB: this.s.gpuMB, texMB: this.s.texMB,
+      selectedCost: used && { MB: Math.round(used.bytes / 1048576), tris: used.tris, draws: used.draws, texMB: Math.round(used.tex / 1048576) },
+      firstColourMs: this.s.firstColourMs, loads: this.s.loads, failed: this.s.failed, evictions: this.s.evictions, budgetHitFrames: this.s.budgetHits,
+      wireMB: Math.round(this.s.wireBytes / 104857.6) / 10, peakReservedMB: Math.round(this.s.peakReserved / 104857.6) / 10,
+      fetchMsP50: pct(this.s.fetchMs, .5), fetchMsP95: pct(this.s.fetchMs, .95), buildMsP50: pct(this.s.buildMs, .5), buildMsP95: pct(this.s.buildMs, .95), buildMsMax: pct(this.s.buildMs, 1),
+      coarseToFineMsP50: pct(this.s.coarseToFineMs, .5), coarseToFineMsP95: pct(this.s.coarseToFineMs, .95), coarseToFineMsMax: pct(this.s.coarseToFineMs, 1), coarseToFineN: this.s.coarseToFineMs.length,
+      uploadMsMax: Math.round(this.s.uploadMsMax * 10) / 10, uploadMsP95: pct(this.s.uploadMs, .95),
+      maxQueue: this.s.maxQueue, contextLost: this.s.contextLost, contextRestored: this.s.contextRestored,
+      agents: this.agents?.stats() ?? null,
+    };
+  }
+}
+
+function releaseArray(this: { array: unknown }) { this.array = null; }
