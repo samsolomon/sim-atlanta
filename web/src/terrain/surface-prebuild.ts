@@ -17,7 +17,7 @@ function closeWhenIdle() {
   clearTimeout(idle);
   if (!pending.size) idle = setTimeout(() => { if (!pending.size) { worker?.terminate(); worker = undefined; } }, 2000);
 }
-const pending = new Map<number, { resolve: (b: BuiltSurface) => void; reject: (e: Error) => void }>();
+const pending = new Map<number, { resolve: (b: BuiltSurface) => void; reject: (e: Error) => void; timed: boolean }>();
 
 
 function start() {
@@ -26,10 +26,12 @@ function start() {
   worker.onmessage = (e: MessageEvent<{ id: number; built?: BuiltSurface; error?: string; ms?: number; startAbs?: number; endAbs?: number }>) => {
     const p = pending.get(e.data.id);
     if (!p) return;
-    if (e.data.ms !== undefined) surfaceWorkerStats.lastMs = Math.round(e.data.ms);
+    if (p.timed && e.data.ms !== undefined) surfaceWorkerStats.lastMs = Math.round(e.data.ms);
     const page = (abs: number | undefined) => abs === undefined ? null : Math.round(abs - performance.timeOrigin);
-    surfaceWorkerStats.startAt = page(e.data.startAbs); surfaceWorkerStats.endAt = page(e.data.endAbs);
-    surfaceWorkerStats.receivedAt = Math.round(performance.now());
+    if (p.timed) {
+      surfaceWorkerStats.startAt = page(e.data.startAbs); surfaceWorkerStats.endAt = page(e.data.endAbs);
+      surfaceWorkerStats.receivedAt = Math.round(performance.now());
+    }
     pending.delete(e.data.id);
     if (e.data.built) p.resolve(e.data.built);
     else p.reject(Error(e.data.error ?? 'surface worker failed'));
@@ -45,7 +47,9 @@ function start() {
 }
 
 export function prebuildSurface(grid: GroundGrid, quality: TerrainQuality, openings: readonly OpenSlot[] | undefined,
-  join: TerrainJoins | undefined, farErrorM?: number, farLower = false): Promise<BuiltSurface> {
+  join: TerrainJoins | undefined, farErrorM?: number, farLower = false,
+  /** Downtown's boot build: its times go to the perf summary (terrain/surface-stats.ts); other builds' don't. */
+  timed = false): Promise<BuiltSurface> {
   const spec = surfaceSpec(grid);
   const { heights, minY } = nodeHeights(spec, (r, c) => grid.node(r, c));
   const input = { spec, heights, minY, quality, openings: openings ? [...openings] : [], join, farErrorM, farLower };
@@ -54,9 +58,10 @@ export function prebuildSurface(grid: GroundGrid, quality: TerrainQuality, openi
   // The heights are transferred, so keep a copy for the inline fallback.
   const fallback = { ...input, heights: heights.slice() };
   return new Promise<BuiltSurface>((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, timed });
     clearTimeout(idle);
-    surfaceWorkerStats.postedAt = Math.round(performance.now());
+    // A new timed build clears the last one's times, so a fallback never reports stale ones.
+    if (timed) Object.assign(surfaceWorkerStats, { lastMs: null, startAt: null, endAt: null, receivedAt: null, postedAt: Math.round(performance.now()) });
     start().postMessage({ id, input }, [heights.buffer]);
   }).catch(error => {
     console.warn('Surface worker unavailable; building on the main thread', error);

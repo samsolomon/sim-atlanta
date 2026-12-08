@@ -718,7 +718,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       /** The ground patch downtown's terrain applied (its bytes), for the streets bake's print. */
       let downtownPatchBytes: Uint8Array | null = null;
       let downtownSurface: Promise<BuiltSurface> | undefined = surfaceWorkerOff() ? undefined
-        : prebuildSurface(ground, quality, downtownOpenings, downtownJoin, quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, false)
+        : prebuildSurface(ground, quality, downtownOpenings, downtownJoin, quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, false, true)
           // When the Worker's ground arrives, against the landmark stages it overlaps (1c: is it ever waited on?).
           .then(built => { perf.phase('surface:ready'); return built; });
       await build('terrain', async () => {
@@ -3250,15 +3250,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   };
   // A painted frame here and before the first render (core/slice.ts breathe): City's setup since the
   // lights stage and the first render ran back to back on the A16, a 1.1-1.4 s frame gap. Code past
-  // this point already tolerates a yield (the placeholder race below can wait 400 ms).
+  // this point already tolerates a yield (the placeholder race below can wait 400 ms). No abort check:
+  // the renderer and canvas exist now, and the caller disposes a City it no longer wants (main.ts).
   await breathe(0);
-  options.signal?.throwIfAborted();
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
   if (early) attachPlaceholder(early.p, false);
   else void placeholderLoad.then(p => attachPlaceholder(p, true));
   await breathe();
-  options.signal?.throwIfAborted();
   raf = requestAnimationFrame(frame);
 
   const panPx = (dxPx: number, dyPx: number) => {
