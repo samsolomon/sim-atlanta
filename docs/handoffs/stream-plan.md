@@ -35,7 +35,7 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 
 ## Open
 
-- **The measurement report is in and final** (`docs/handoffs/stream-measure.md` at `edfcdfe8d`
+- **The measurement report is in and final** (`docs/handoffs/stream-measure.md` at `bf749d319`
   on `samsolomon/stream-measure`). The plan's figures are checked against it, including the
   cold-link timings (a linked row colours at 19–23 s at 6×, R16 at 41 s: the queue behind the
   pinned areas is Sam's "most of a minute") and the heap snapshots. No measurement slot is
