@@ -74,11 +74,14 @@ test('a killed wrapper stops its command and the next waiter recovers the lock',
   holder.child.kill('SIGSTOP');
   const next = run('next');
   await until(() => list().includes('Waiting: next'));
+  const last = run('last');
+  await until(() => list().includes('Waiting: last'));
   assert.match(list(), /^Holding: holder since /);
   holder.child.kill('SIGKILL');
   assert.deepEqual(await holder.done, [null, 'SIGKILL']);
   assert.deepEqual(await next.done, [0, null]);
-  assert.deepEqual(await runs(), ['holder', 'next']);
+  assert.deepEqual(await last.done, [0, null]);
+  assert.deepEqual(await runs(), ['holder', 'next', 'last']);
   assert.equal(list(), 'Holding: none\n');
 });
 

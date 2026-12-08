@@ -149,6 +149,8 @@ uses the timetable.
   the release handoff. Claim the window before timing a browser run. While it is held,
   schedule other benchmarks and heavy builds or renders for later. Lightweight work can
   continue. Return the window with the tested commit and result, including a failed run.
+  Use the [Studio performance lock queue](docs/perf.md#studio-performance-lock). On an older
+  branch, export `tools/perf-lock.py` from an updated branch and run it from your worktree.
 - Keep one current handoff per active worktree. Use its Orca worktree comment, or point
   the comment at its existing handoff. Record the responsible owner, commit, next action,
   and link to test results or screenshots. Update it when ownership or status changes.

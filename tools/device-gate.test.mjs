@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { collector, summarize } from './device-gate.mjs';
 
@@ -77,4 +80,36 @@ test('collector serves dist, injects before the app and validates incoming repor
   const terminal = { runId: 'active', result: { phases: [], summary: {} }, gaps: [] };
   assert.equal((await post(terminal)).status, 204);
   assert.deepEqual(reports, [terminal]);
+});
+
+test('manual mode prints one URL at a time and writes one summary per run', async t => {
+  const dist = await mkdtemp(join(tmpdir(), 'device-gate-cli-test-'));
+  await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
+  const report = join(dist, 'results.jsonl');
+  const script = fileURLToPath(new URL('./device-gate.mjs', import.meta.url));
+  const child = spawn(process.execPath, [script, '--dist', dist, '--port', '0',
+    '--timeout', '3', '--output', report, '/?q=low', '/?q=high&perf=silent']);
+  const closed = once(child, 'close');
+  const runs = createInterface({ input: child.stderr })[Symbol.asyncIterator]();
+  const summaries = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  t.after(async () => {
+    child.kill();
+    await closed;
+    await rm(dist, { recursive: true, force: true });
+  });
+  for (const [quality, perf] of [['low', 'run'], ['high', 'silent']]) {
+    const url = new URL((await runs.next()).value);
+    assert.equal(url.searchParams.get('q'), quality);
+    assert.equal(url.searchParams.get('perf'), perf);
+    const runId = url.searchParams.get('device-run');
+    const response = await fetch(new URL('/__result', url), {
+      method: 'POST',
+      body: JSON.stringify({ runId, result: { summary: { fps: 24 }, phases: [] }, gaps: [] }),
+    });
+    assert.equal(response.status, 204);
+    assert.equal(JSON.parse((await summaries.next()).value).run, runId);
+  }
+  assert.deepEqual(await closed, [0, null]);
+  assert.equal((await summaries.next()).done, true);
+  assert.equal((await readFile(report, 'utf8')).trim().split('\n').length, 2);
 });

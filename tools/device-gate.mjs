@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { appendFile, readFile, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
+
+const execute = promisify(execFile);
 
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -15,9 +17,9 @@ const mime = {
   '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
 };
 
-export function summarize(runId, data = {}) {
+export function summarize(runId, data = {}, failure = 'timeout') {
   const { result, trail, gaps = [] } = data;
-  const phases = trail?.phases ?? result?.phases ?? [];
+  const phases = result?.phases ?? trail?.phases ?? [];
   const worst = new Map();
   for (const [start, duration] of gaps) {
     const phase = phases.findLast(p => p.ms <= start)?.name ?? 'navigation';
@@ -27,7 +29,7 @@ export function summarize(runId, data = {}) {
   }
   return JSON.stringify({
     run: runId,
-    status: result ? 'result' : 'timeout',
+    status: result ? 'result' : failure,
     fps: result?.summary?.fps ?? result?.fps10s?.fps ?? null,
     readyMs: result?.summary?.readyMs ?? phases.find(p => p.name === 'ready')?.ms ?? null,
     trail: phases.map(({ name, ms }) => [name, ms]),
@@ -51,7 +53,7 @@ export async function collector(directory, accept) {
   const [sha, collect] = await Promise.all(['sha.js', 'collect.js'].map(name =>
     readFile(new URL(`./device-gate/${name}`, import.meta.url), 'utf8')));
   const injection = `<script>${sha}</script><script>${collect}</script>`;
-  return createServer(async (request, response) => {
+  return createServer({ requestTimeout: 30_000 }, async (request, response) => {
     const end = code => response.writeHead(code).end();
     response.setHeader('Cache-Control', 'no-store');
     try {
@@ -131,17 +133,14 @@ async function main() {
   }
   const port = Number(values.port);
   const timeout = Number(values.timeout) * 1000;
-  if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isFinite(timeout) || timeout < 1 || timeout > 2147483647
+  if (!Number.isInteger(port) || port < 0 || port > 65535 || !Number.isFinite(timeout) || timeout < 1 || timeout > 2147483647
     || !positionals.length || !['manual', 'android'].includes(values.mode)) {
     throw new Error('Supply URL arguments, a valid mode, TCP port and positive timeout. See --help.');
   }
   const android = values.mode === 'android';
-  const origin = new URL(`http://${android ? '127.0.0.1' : values.host}:${port}`).origin;
-  const runs = positionals.map(input => runUrl(origin, input));
   await stat(resolve(values.dist, 'index.html'));
-  const adb = (...args) => execFileSync(values.adb, [...(values.serial ? ['-s', values.serial] : []), ...args],
-    { stdio: ['ignore', 'ignore', 'inherit'], timeout: 15_000 });
-  const socket = `tcp:${port}`;
+  const adb = (...args) => execute(values.adb, [...(values.serial ? ['-s', values.serial] : []), ...args],
+    { timeout: 15_000 });
 
   let current;
   const server = await collector(values.dist, data => {
@@ -154,6 +153,8 @@ async function main() {
     server.once('error', fail);
     server.listen(port, values.bind, done);
   });
+  const actualPort = server.address().port;
+  const socket = `tcp:${actualPort}`;
 
   let mapped = false;
   let interrupted;
@@ -164,8 +165,10 @@ async function main() {
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   try {
+    const origin = new URL(`http://${android ? '127.0.0.1' : values.host}:${actualPort}`).origin;
+    const runs = positionals.map(input => runUrl(origin, input));
     if (android) {
-      adb('reverse', '--no-rebind', socket, socket);
+      await adb('reverse', '--no-rebind', socket, socket);
       mapped = true;
     }
     for (const run of runs) {
@@ -178,7 +181,8 @@ async function main() {
         console.error(run.url.href);
         if (android) {
           const quoted = `'${run.url.href.replaceAll("'", "'\\''")}'`;
-          adb('shell', `am start -W -S -a android.intent.action.VIEW -d ${quoted} com.android.chrome`);
+          const { stdout, stderr } = await adb('shell', `am start -W -S -a android.intent.action.VIEW -d ${quoted} com.android.chrome`);
+          if (/^Error\b/m.test(stdout + stderr)) throw new Error((stdout + stderr).trim());
         }
         timer = setTimeout(run.finish, timeout);
         await completion;
@@ -189,7 +193,8 @@ async function main() {
         clearTimeout(timer);
         current = undefined;
       }
-      const summary = summarize(run.runId, run.data);
+      const failure = launchError ? 'launch-error' : interrupted ? 'interrupted' : 'timeout';
+      const summary = summarize(run.runId, run.data, failure);
       console.log(summary);
       if (values.output) await appendFile(values.output, JSON.stringify({
         ...JSON.parse(summary), requestedUrl: run.url.href, data: run.data, launchError,
@@ -197,9 +202,8 @@ async function main() {
       if (!run.data?.result) process.exitCode = 1;
     }
   } finally {
-    server.close();
-    server.closeAllConnections();
-    if (mapped) adb('reverse', '--remove', socket);
+    await new Promise(done => server.close(done));
+    if (mapped) await adb('reverse', '--remove', socket);
     if (interrupted) process.exitCode = interrupted === 'SIGINT' ? 130 : 143;
   }
 }
