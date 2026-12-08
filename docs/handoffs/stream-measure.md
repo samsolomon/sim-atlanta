@@ -18,6 +18,8 @@ Measured on `origin/main` = `fedf2a479` (what release 35 shipped), with `?east=1
 - **A row turns coloured in seconds, not a minute, from a settled foreground tab:** 2.2–3.5 s on Low at
   6× CPU (R16 13.8 s), 1 s of that the dissolve. Boot is the slow part: on Low at 6× the first colour is at
   6.9 s and the **last pinned board at 27.5 s**.
+- **The long wait is the queue.** A cold link straight to a row on Low at 6× turns it coloured at
+  **19–23 s** (R16 **41 s**), because the pinned areas it stands on build first, one at a time.
 - **The Studio understates phone stalls.** On the real A16 (coordinator, release 35) frame rate is fine,
   but ready takes ~10 s and the main thread stalls **0.6–1.5 s** while rows swap. Here, at 6× CPU, a single
   row mount has no task over 150 ms. The 6× throttle slows JavaScript only, not the GPU.
@@ -46,7 +48,7 @@ Measured on `origin/main` = `fedf2a479` (what release 35 shipped), with `?east=1
 - **Timing runs** force no GC and walk no scene. *Cold* = fresh profile, first visit to the board.
   *Remount* = same page after an unmount. *Reload* = page reloaded in the same profile. The server is
   local, so none of these include network latency: add the wire bytes at the visitor's bandwidth.
-- Timed and memory runs held `~/Developer/perf.lock`. east-zoom reported overlapping work at
+- Browser runs and snapshot parsing held `~/Developer/perf.lock`. east-zoom reported overlapping work at
   23:27–23:30; those four High timings were rerun and matched within 0.2 s.
 - Raw JSON, CPU profiles and heap snapshots: `~/Developer/streaming-evidence/stream-measure/` (Studio).
 
@@ -172,13 +174,14 @@ High:
 | S11 | 0.68 | 9.2 | 361 | 360 | 405 | 7.5 | 14.6 | 219 | 52 | 1.57M | 97 |
 ### What fills a board
 
-Columns up to "shared" are geometry arrays by scene category; these plus "typed arrays outside the
+Columns up to "geometry outside the board group" are geometry arrays by scene category (that column is
+R16's north rail and highway structures, which City mounts beside its group); these plus "typed arrays outside the
 scene" and "JS objects" add up to the heap Δ. Roads on the ground are paint in the ground texture;
 "roads/rail/decks" is only the 3D structures.
 
 Low:
 
-| Board | buildings | ground | trees | roads/rail/decks | landscape/yards | shared (traffic, white…) | typed arrays outside the scene | JS objects (V8) | heap Δ | ground texture (GPU) | triangles held | park people |
+| Board | buildings | ground | trees | roads/rail/decks | landscape/yards | geometry outside the board group | typed arrays outside the scene | JS objects (V8) | heap Δ | ground texture (GPU) | triangles held | park people |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | R16 | 7.0 | 1.1 | 0.9 | 7.4 | 0.9 | 16.1 | 17.5 | 11.6 | 61.5 | 6.1 | 504k | 9 |
 | row 1 | 5.1 | 1.8 | 0.3 | 1.1 | 0.3 | -0.1 | 0.9 | 3.5 | 12.2 | 3.2 | 257k | 28 |
@@ -195,7 +198,7 @@ Low:
 | S11 | 2.7 | 1.0 | 0.2 | 0.2 | 0.2 | -0.0 | 0.4 | 1.6 | 5.6 | 1.8 | 132k | 7 |
 High:
 
-| Board | buildings | ground | trees | roads/rail/decks | landscape/yards | shared (traffic, white…) | typed arrays outside the scene | JS objects (V8) | heap Δ | ground texture (GPU) | triangles held | park people |
+| Board | buildings | ground | trees | roads/rail/decks | landscape/yards | geometry outside the board group | typed arrays outside the scene | JS objects (V8) | heap Δ | ground texture (GPU) | triangles held | park people |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | R16 | 8.3 | 10.4 | 3.8 | 7.5 | 3.3 | 24.9 | 9.4 | 10.8 | 78.4 | 48.3 | 1209k | 22 |
 | row 1 | 6.6 | 2.5 | 1.0 | 1.1 | 2.3 | 0.0 | 0.8 | 3.9 | 17.9 | 24.4 | 447k | 56 |
@@ -215,7 +218,48 @@ is traffic (0.6 MB of geometry on Low for the whole board, 1.2 on High). East ro
 
 ### Retained non-scene data (heap snapshots)
 
-*(still running)*
+The unminified build, snapshot at home before and after the mount; each object is attributed by the
+shortest path that retains it (names, not dominators), so read the split as approximate. Code and
+source are inflated by not minifying.
+
+Low (MB):
+
+| What retains it | whole floor (all pinned boards) | + R16 | + row 1 | + S5 |
+|---|---:|---:|---:|---:|
+| geometry arrays (three.js attributes) | 149.3 | 46.4 | 8.7 | 17.1 |
+| code and JS source (unminified build) | 29.6 | -0.7 | 0.2 | 0.1 |
+| decks, bridges, track: sampling copies and indexes | 16.9 | 0.5 | 0.6 | 0.2 |
+| ground: heights and sampling indexes | 12.9 | 1.7 | 0.3 | 0.4 |
+| buildings: copies kept for far form, night and picking | 25.1 | 3.0 | 1.1 | 1.5 |
+| parsed source data (context.json: footprints, roads, trees, ground) | 13.4 | 0.9 | 0.5 | 0.9 |
+| traffic, trains, people | 6.3 | 0.2 | 0.1 | 0.0 |
+| unattributed typed arrays | 1.7 | 1.6 | 0.0 | 0.0 |
+| unattributed objects | 43.5 | 7.6 | 1.0 | 0.7 |
+| **total in snapshot** | 299 | 61.2 | 12.5 | 21.0 |
+
+High (MB):
+
+| What retains it | whole floor (all pinned boards) | + R16 | + row 1 | + S5 |
+|---|---:|---:|---:|---:|
+| geometry arrays (three.js attributes) | 207.5 | 55.5 | 13.4 | 28.8 |
+| code and JS source (unminified build) | 29.2 | -0.5 | 0.0 | -0.1 |
+| decks, bridges, track: sampling copies and indexes | 16.9 | 0.5 | 0.6 | 0.2 |
+| ground: heights and sampling indexes | 12.9 | 1.7 | 0.3 | 0.4 |
+| buildings: copies kept for far form, night and picking | 30.7 | 3.7 | 1.3 | 1.6 |
+| parsed source data (context.json: footprints, roads, trees, ground) | 13.7 | 0.9 | 0.6 | 0.9 |
+| traffic, trains, people | 7.5 | 0.2 | 0.4 | 0.0 |
+| unattributed typed arrays | 1.7 | 9.0 | 0.0 | 0.3 |
+| unattributed objects | 44.5 | 7.7 | 1.1 | 1.0 |
+| **total in snapshot** | 365 | 78.8 | 17.7 | 33.2 |
+
+- On the floor, about 120 MB is **not** geometry or code: building copies kept for the far form, night
+  and picking (25–31), deck and track sampling indexes (17), parsed `context.json` (14), ground height
+  indexes (13), traffic and trains (6–8), and ~45 unattributed.
+- A new board is mostly geometry arrays (70–87%). The white placeholder's own geometry (6.7 MB for the
+  whole board) is inside the first line.
+- The geometry line is larger than the scene count in the floor table because it also holds arrays that
+  are kept but not in the scene.
+
 ## 2. Bytes on the wire
 
 Measured against the live site (release 35, same commit) with `Accept-Encoding: gzip, br, zstd`.
@@ -337,7 +381,22 @@ High:
 | warm 2 | 129 | 1132 | 1323 | 1323 | 5436 | 60 | 2 | 82 |
 
 Areas coloured at (ms, cold run 1): king 1559, north-band+north-corner 2094, auburn 2217, south-band+south-corner 2367, midtown-south 2786, midtown-central 3337, midtown-upper 4052, brookwood-south 5169, brookwood-station 5830
-*(still running)*
+### A cold link straight to an unloadable board
+
+A fresh profile opens with the camera already on the board, so the board queues behind the pinned
+areas it stands on. Times are from navigation to the end of the dissolve (one run each).
+
+| Board | Low 6×: ready | Low 6×: board coloured | High: ready | High: board coloured |
+|---|---:|---:|---:|---:|
+| S5 | 6.9 s | **23.2 s** | 1.5 s | 5.2 s |
+| S6 | 7.1 s | **19.3 s** | 1.5 s | 4.1 s |
+| R16 | 6.7 s | **40.7 s** | 1.4 s | 8.8 s |
+
+This is the long wait: on Low the pinned areas build one at a time for ~2–4.5 s each, and the board
+waits for the ones it stands on (S5 after five sections and Midtown upper; R16 after all nine, then
+~12 s of its own build). The same rows from a settled view take 2.6–3.3 s (R16 13.8 s). The longest
+single task after ready was 205 ms.
+
 ### Real A16 (coordinator, release 35, Low, `route:eastwalk&peak=1`, 6 runs)
 
 | | fps | ready | worst frame gaps after ready | geometry | draws |
@@ -456,8 +515,9 @@ High:
 | 3000 m | 352 | 211.8 | 772 | 207 | 5.77M | 97 | 12 | – |
 | 10000 m | 353 | 211.8 | 772 | 413 | 6.66M | 97 | 12 | – |
 | 25000 m | 353 | 211.8 | 772 | 435 | 6.73M | 97 | 12 | – |
-(25 km is within today's 32 km camera limit. Framing the whole 35 km square needs about 56 km on a
-16:10 screen and 160 km on the phone's portrait canvas.)
+(25 km is within today's 32 km camera limit. Framing the whole 35 km square, looking straight down,
+needs about 90 km on a landscape screen and 160 km on the phone's portrait canvas, and more when
+tilted: the planner puts it at about 110 km and 225–270 km at 35°, all four corners in frame.)
 
 ### Cloudflare free tier
 
