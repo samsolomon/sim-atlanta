@@ -4,6 +4,7 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { landmarkShell } from './landmark-shell';
+import { pcmCourse, pcmRelief } from './ponce-city-market-facade';
 import { letterQuads } from './ponce-city-market-roof';
 import { litFacade, wound } from './skin-kit';
 
@@ -54,6 +55,21 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
   const doors = y(9.2);
   prism(box(0), foot, doors, trim, trim, { wall: surfaces.limestone({ colour: 'warm', course: 1.2 }) });
   prism(box(0), doors - 0.05, y(M.cornice), brick, brick, { wall: brickSurface });
+  // The shaft's windows on the floors below the roof, and the twin arched doors on Ponce de Leon.
+  const north = FACES[0];
+  const lows: P2[] = [[PCM_TOWER.u0, PCM_TOWER.v0], [PCM_TOWER.u1, PCM_TOWER.v0]];
+  litFacade(shell, seed, 130, lows[0], lows[1], y(12), y(42), 7, 4.2, 0.42, 0.6, panes, 0.55);
+  pcmRelief(shell, lows[0], lows[1], { lo: y(12), hi: y(42), rows: 7, bay: 4.2, fill: 0.42, verticalFill: 0.6 }, { brick, trim });
+  pcmCourse(shell, lows[0], lows[1], y(42.3), trim);
+  for (const t of [SIDE / 2 - 2.6, SIDE / 2 + 2.6]) {
+    for (const [r, out, colour, into] of [[2.2, 0.12, trim, body], [1.6, 0.18, '#3b4a52', lights]] as const) {
+      into.quad(north(t - r, y(0), out), north(t - r, y(6), out), north(t + r, y(6), out), north(t + r, y(0), out), colour);
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI - (k * Math.PI) / 6, b = Math.PI - ((k + 1) * Math.PI) / 6;
+        into.tri(north(t, y(6), out), north(t + r * Math.cos(a), y(6) + r * Math.sin(a), out), north(t + r * Math.cos(b), y(6) + r * Math.sin(b), out), colour);
+      }
+    }
+  }
   // The moulded belt under the belfry, and the heavy stepped cornice over it.
   prism(box(0.8), y(M.belt), y(M.belfry), trim, trim, { wall: limestone });
   prism(box(0.5), y(M.cornice), y(M.cornice + 0.6), trim, trim, { wall: limestone });
@@ -127,14 +143,14 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
   pcmBlade(shell, ground, red);
 }
 
-/** The red PONCE blade on the Ponce front's corner of the tower, read from east and west, and its clock. */
-export const PCM_BLADE = { u: 7.4, out: 2.4, lo: 22, hi: 40 };
+/** The red PONCE blade on the tower's Ponce face, read from east and west, and its clock. */
+export const PCM_BLADE = { u: 1.4, out: 2.4, lo: 22, hi: 40 };
 function pcmBlade({ body, lights }: Shell, ground: number, red: Builder) {
   const { u, out, lo, hi } = PCM_BLADE;
   const near = PCM_TOWER.v0 - 0.25, far = PCM_TOWER.v0 - out - 0.25, mid = (near + far) / 2;
   body.box(0.34, hi - lo, near - far, u, ground + (lo + hi) / 2, mid, '#5a1d1d');
   // The clock's dark case, joined to the blade's foot.
-  body.box(0.34, 2.8, near - far + 0.3, u, ground + lo - 1.4, mid, '#2e2a28');
+  body.box(0.34, 2.8, near - far + 0.3, u, ground + lo - 1.4, mid, '#2f7d86');
   for (const y of [lo + 1, hi - 1]) body.box(0.25, 0.25, 0.5, u, ground + y, PCM_TOWER.v0 - 0.15, '#4a4642');
   for (const side of [1, -1]) {
     const face = u + side * 0.2;

@@ -287,6 +287,9 @@ looks like a seasonal display, and the model shows it all year.
 | Entrance | red banner with notched ends and white name, MARKET ENTRANCE on a fascia either side | day photograph; the building's own name |
 | Lawn | 18 by 44 m between the mapped footways, strings from posts | day photograph and footways; **estimate** |
 | Brick | `#8c6b5c`, warmer than before | day photograph (a sunset, so held back) |
+| Wall relief | brick piers on every bay line, a pale sill, two mullions and a transom per window, string courses over the retail floor and under the top storey | Commons [*Ponce City Market 2*](https://commons.wikimedia.org/wiki/File:Ponce_City_Market_2.JPG) and category views; depths **estimated** |
+| Tower base | windows on every floor of the Ponce face, twin arched doors | Commons category views |
+| Rooftop plant | brick stair heads, two tall dark screens, air units, ducts, cafe umbrellas | day photograph and aerial; sizes and places **estimated** |
 
 - Four light colours besides the shell's warm white, each its own mesh and glow range.
 - **Footprint:** `maxProjection: 49` and one declared detached cluster (the lawn), agreed with the

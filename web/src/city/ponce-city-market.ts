@@ -4,7 +4,8 @@ import type { GroundGrid } from '../terrain/grid';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { lampShadowsOff, landmarkShell } from './landmark-shell';
-import { pcmCourtyard, pcmParapet, pcmRooftop, pcmSign, pcmSouthFront } from './ponce-city-market-roof';
+import { pcmCourtyard, pcmParapet, pcmPlant, pcmRooftop, pcmSign, pcmSouthFront } from './ponce-city-market-roof';
+import { pcmCourse, pcmRelief } from './ponce-city-market-facade';
 import { pcmTower } from './ponce-city-market-tower';
 import { litFacade, seedOf, wound } from './skin-kit';
 
@@ -27,7 +28,7 @@ export const ponceCityMarketRoofAboveM = 42;
 export const ponceCityMarketTowerAboveM = 69.5;
 
 const brick = '#8c6b5c', trim = '#d6cdb9', roofTone = '#8f8d88', concrete = '#d2cdc2';
-const panes = ['#6b7b83', '#74848c', '#5f7079'];
+const panes = ['#5c6c75', '#66767f', '#51626b'];
 const storefront = ['#3a4248', '#444d53'];
 
 export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, grid: GroundGrid) {
@@ -89,7 +90,12 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
     const south = q[0] < p[0] - 1 || (mu > -75 && mu < 3 && mv > 45);
     // Over the courtyard the first floor above the terrace is the painted panels (pcmSouthFront).
     const terrace = mu > -75 && mu < 3 && mv > 44 && mv < 47;
-    litFacade(shell, seed, face++, p, q, ground + (terrace ? 9.6 : 5.1), roof - 0.9, terrace ? 7 : 8, 6.9, 0.72, 0.56, panes, south ? 0.68 : 0.55);
+    const grid = { lo: ground + (terrace ? 9.6 : 5.1), hi: roof - 0.9, rows: terrace ? 7 : 8, bay: 6.9, fill: 0.74, verticalFill: 0.64 };
+    litFacade(shell, seed, face++, p, q, grid.lo, grid.hi, grid.rows, grid.bay, grid.fill, grid.verticalFill, panes, south ? 0.68 : 0.55);
+    pcmRelief(shell, p, q, grid, { brick, trim });
+    // String courses over the retail floor and under the top storey.
+    if (!terrace) pcmCourse(shell, p, q, ground + 4.5, trim);
+    pcmCourse(shell, p, q, roof - 5.6, trim);
     litFacade(shell, seed, face++, p, q, ground + 0.8, ground + 4.2, 1, 3.45, 0.86, 0.9, storefront, 0.8);
     // The molded cornice is the one pale line round the roof edge.
     const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), nx = dz / len * 0.14, nz = -dx / len * 0.14;
@@ -112,6 +118,7 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
   pcmParapet(shell, plan, roof, brick, trim);
   pcmSouthFront(shell, seed, ground, roof, brick, trim, panes);
   pcmRooftop(shell, roof, { bulbs, blue });
+  pcmPlant(shell, roof, brick, trim);
   pcmSign(shell, roof, letters);
   const shipping = buildings.find(b => b.id === ponceShippingRoomId && b.rings.length === 1);
   if (shipping) {

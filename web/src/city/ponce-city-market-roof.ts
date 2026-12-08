@@ -5,6 +5,7 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { landmarkShell } from './landmark-shell';
+import { pcmRelief } from './ponce-city-market-facade';
 import { strand } from './ponce-city-market-tower';
 import { litFacade, wound } from './skin-kit';
 
@@ -141,8 +142,8 @@ export function pcmRooftop(shell: Shell, roof: number, { bulbs, blue }: { bulbs:
   prism(box(-4.3, 13.5, 17, 37.6), roof, roof + 4.5, '#bcb8ae', '#d5d2ca');
   prism(box(18, 44.4, 13.4, 22), roof, roof + 4.4, '#dedad2', white);
   prism(box(18, 44.4, 22, 32.2), roof, roof + 4.4, '#e4e1d9', white);
-  // Plant by the sign's west end and on the wings.
-  for (const [u, v] of [[-90, 39], [-82, 39], [40, 100], [20, 140]] as const) body.box(4, 1.6, 3, u, roof + .8, v, '#a3a29d');
+  // Plant by the sign's west end.
+  for (const [u, v] of [[-90, 39], [-82, 39]] as const) body.box(4, 1.6, 3, u, roof + .8, v, '#a3a29d');
   // The big tent's pitched canvas.
   for (const [from, to] of [[13.4, 22.8], [32.2, 22.8]] as const)
     body.quad([18, roof + 4.4, from], [18, roof + 6.6, to], [44.4, roof + 6.6, to], [44.4, roof + 4.4, from], '#b7a78f');
@@ -187,7 +188,9 @@ export function pcmSouthFront(shell: Shell, seed: number, ground: number, roof: 
   for (const [u0, u1, top, bays] of [[-14, 1.8, 5, 3], [-72.6, -65, 3.5, 1]] as const) {
     prism(box(u0, u1, 40, 45.95), ground - 1, roof + top, brick, brick, { wall });
     prism(box(u0, u1, 40, 45.95), roof + top, roof + top + .4, trim, trim, { wall: stone });
-    litFacade(shell, seed, 320 + bays, [u1, 45.95], [u0, 45.95], ground + 9.6, roof + top - .8, 8, (u1 - u0) / bays, .5, .55, panes, .6);
+    const grid = { lo: ground + 9.6, hi: roof + top - .8, rows: 8, bay: (u1 - u0) / bays, fill: .5, verticalFill: .6 };
+    litFacade(shell, seed, 320 + bays, [u1, 45.95], [u0, 45.95], grid.lo, grid.hi, grid.rows, grid.bay, grid.fill, grid.verticalFill, panes, .6);
+    pcmRelief(shell, [u1, 45.95], [u0, 45.95], grid, { brick, trim });
   }
   // The fire escape: a landing at each floor and a flight between, zigzag.
   for (let i = 0; i < 8; i++) {
@@ -208,6 +211,33 @@ export function pcmSouthFront(shell: Shell, seed: number, ground: number, roof: 
       body.quad([x, y, 45.62], [x, y + 2, 45.62], [x + 1.6, y + 2, 45.62], [x + 1.6, y, 45.62], paints[(bay + i * 3 + j * 2) % 4]);
     }
   }
+}
+
+/** Rooftop plant on the wings and the main block's ends: the brick stair heads, the two tall dark
+ *  screens, rows of air units with their fans, ducts, and cafe umbrellas by the tents. */
+export function pcmPlant({ body, prism }: Shell, roof: number, brick: string, trim: string) {
+  const wall = surfaces.brick({ colour: 'deepRed' });
+  for (const [u0, u1, v0, v1, h] of [[-107, -99, 46, 56, 5.5], [-84, -76, 88, 98, 4.5], [50, 61, 66, 76, 5.5], [4, 13, 156, 166, 4.5], [-99, -92, 4, 11, 4]] as const) {
+    prism(box(u0, u1, v0, v1), roof, roof + h, brick, '#8f8d88', { wall });
+    prism(box(u0 - .25, u1 + .25, v0 - .25, v1 + .25), roof + h, roof + h + .35, trim, trim);
+  }
+  for (const [u, v, w, d] of [[-93, 52, 7, 5], [16, 50, 8, 6]] as const) body.box(w, 6.5, d, u, roof + 3.25, v, '#2f3032');
+  const unit = (u: number, v: number) => {
+    body.box(3.4, 1.5, 2.4, u, roof + .75, v, '#b9bab5');
+    for (const du of [-.85, .85]) body.box(1.1, .25, 1.1, u + du, roof + 1.62, v, '#55585a');
+  };
+  for (let v = 60; v <= 84; v += 6) for (const u of [-101, -94, -87]) unit(u, v);
+  for (let v = 84; v <= 150; v += 7.5) for (const u of [14, 22]) unit(u, v);
+  for (let v = 90; v <= 144; v += 18) for (const u of [38, 48]) unit(u, v);
+  for (const [u, v0, v1] of [[-83, 56, 84], [30, 56, 152], [56, 84, 150]] as const) body.box(1.2, .8, v1 - v0, u, roof + .5, (v0 + v1) / 2, '#a7a9a5');
+  const shades = ['#c85a3c', '#e8e2d2', '#3f8f96', '#e0b23c'];
+  [[-72, 30], [-68, 33], [-64, 29], [48, 12], [53, 16], [48, 21], [-70, 12], [-65, 15]].forEach(([u, v], i) => {
+    body.box(.14, 2.3, .14, u, roof + 1.15, v, steel);
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3, b = (k + 1) * Math.PI / 3;
+      body.tri([u + 1.7 * Math.cos(a), roof + 2.2, v + 1.7 * Math.sin(a)], [u, roof + 3, v], [u + 1.7 * Math.cos(b), roof + 2.2, v + 1.7 * Math.sin(b)], shades[i % 4]);
+    }
+  });
 }
 
 /** The roof's brick parapet and pale coping, with the raised ends on the Ponce front. */

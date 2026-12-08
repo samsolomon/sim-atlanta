@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { Mesh, Raycaster, Vector3 } from 'three';
+import { Color, Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
@@ -78,11 +78,14 @@ it('lights most windows, more of the south front than the Ponce front', () => {
   sign.geometry.computeBoundingBox();
   const roof = sign.geometry.boundingBox!.min.y - PCM_SIGN.aboveRoof;
   // Upper window vertices on one wall line, over the courtyard's width (model frame: x is u, z is v).
+  // Only the panes' own colours count: the sills, mullions and piers share the wall line.
+  const glass = ['#5c6c75', '#66767f', '#51626b'].map(hex => new Color(hex));
   const on = (mesh: Mesh, v: number) => {
-    const at = mesh.geometry.getAttribute('position');
+    const at = mesh.geometry.getAttribute('position'), colour = mesh.geometry.getAttribute('color');
     let n = 0;
     for (let i = 0; i < at.count; i++)
-      if (Math.abs(at.getZ(i) - v) < 0.4 && at.getX(i) > -70 && at.getX(i) < -10 && at.getY(i) < roof - 2 && at.getY(i) > roof - 30) n++;
+      if (Math.abs(at.getZ(i) - v) < 0.4 && at.getX(i) > -70 && at.getX(i) < -10 && at.getY(i) < roof - 2 && at.getY(i) > roof - 30 &&
+        glass.some(c => Math.abs(c.r - colour.getX(i)) + Math.abs(c.g - colour.getY(i)) + Math.abs(c.b - colour.getZ(i)) < 0.006)) n++;
     return n;
   };
   const share = (v: number) => on(lamps, v) / (on(lamps, v) + on(body, v));
