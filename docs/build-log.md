@@ -5669,3 +5669,15 @@ could finish in a different order, and two loads of the same view drew coinciden
 different order. Downtown's piers now explicitly go first, as they always did.
 
 ![Show full board, Low, 2 PM: main, 1b and their difference (none)](log/startup-1b/board-low-day.png)
+
+## 2026-12-08: Keeping the east rows you just looked at
+
+Zoom into Ponce City Market, look at the next block over, and the market used to fall back to a plain
+form. Now every loaded east row stays coloured, drawn as two meshes however many there are, and
+desktop keeps the last two rows built. The ask was three: walking the strip with three peaked at
+483 MB of heap against a 460 ceiling. Two still read 462–471, and a second-by-second trace showed
+why: the peak is the new row building beside the one still standing, so it depends on which one that
+is. A row holding more than 23.5 MB of geometry (S2 holds 23, S4 30) now leaves before the next one
+builds. The walk reads 452–462, and the market's row (15 MB) stays.
+
+![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
