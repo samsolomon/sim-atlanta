@@ -80,22 +80,32 @@ ctx.onmessage = async (ev: MessageEvent<TileRequest>) => {
     }
     // Maps: one image per leaf part, drawn into the tile's map at its place.
     const paint = async (which: 'map' | 'lm', px: number) => {
-      // 0b: a pre-merged tile carries its leaves' maps, each with its place in the tile.
-      const pre = decoded.length === 1 ? decoded[0].maps?.filter(m => m.kind === which) : undefined;
-      const imgs = pre?.length
-        ? pre.map((m, k) => ({ bytes: m.bytes, p: { url: `${r.parts[0].url}#${which}${k}`, dx: m.dx, dz: m.dz, quarter: 0 }, mime: m.mime }))
-        : decoded.map((d, n) => ({ bytes: d[which], p: r.parts[n], mime: d.header[which]?.mime })).filter(x => x.bytes);
+      // Every image placed in the tile: a part's own map at the part's place, or (0b) the maps a pack
+      // carries with their own places, for a pre-merged tile's leaves or a spliced leaf's halves (clipped).
+      type Place = { key: string; bytes: Uint8Array; mime: string; dx: number; dz: number; clip?: [number, number, number, number] };
+      const imgs: Place[] = [];
+      decoded.forEach((d, n) => {
+        const p = r.parts[n];
+        const own = d.maps?.filter(m => m.kind === which);
+        if (own?.length) own.forEach((m, k) => imgs.push({ key: `${p.url}#${which}${k}`, bytes: m.bytes, mime: m.mime, dx: p.dx + m.dx, dz: p.dz + m.dz, clip: m.clip }));
+        else if (d[which]) imgs.push({ key: p.url, bytes: d[which]!, mime: d.header[which]!.mime, dx: p.dx, dz: p.dz });
+      });
       if (!imgs.length) return undefined;
-      if (imgs.length === 1 && r.parts.length === 1 && !pre?.length) {
-        return createImageBitmap(new Blob([imgs[0].bytes! as BlobPart], { type: imgs[0].mime }), { imageOrientation: which === 'map' ? 'flipY' : 'flipY' });
+      if (imgs.length === 1 && r.parts.length === 1 && !imgs[0].clip && !imgs[0].dx && !imgs[0].dz && r.side === LEAF) {
+        return createImageBitmap(new Blob([imgs[0].bytes as BlobPart], { type: imgs[0].mime }), { imageOrientation: 'flipY' });
       }
       const cv = new OffscreenCanvas(px, px);
       const g = cv.getContext('2d')!;
       const k = px / r.side;
       // One decode per distinct image (a sample repeats across the tile).
       const cache = new Map<string, Promise<ImageBitmap>>();
-      const bitmap = (x: typeof imgs[0]) => { let b = cache.get(x.p.url); if (!b) cache.set(x.p.url, b = createImageBitmap(new Blob([x.bytes! as BlobPart], { type: x.mime }))); return b; };
-      for (const x of imgs) g.drawImage(await bitmap(x), x.p.dx * k, x.p.dz * k, LEAF * k, LEAF * k);
+      const bitmap = (x: Place) => { let b = cache.get(x.key); if (!b) cache.set(x.key, b = createImageBitmap(new Blob([x.bytes as BlobPart], { type: x.mime }))); return b; };
+      for (const x of imgs) {
+        const bmp = await bitmap(x);
+        if (x.clip) { g.save(); g.beginPath(); g.rect((x.dx + x.clip[0]) * k, (x.dz + x.clip[1]) * k, (x.clip[2] - x.clip[0]) * k, (x.clip[3] - x.clip[1]) * k); g.clip(); }
+        g.drawImage(bmp, x.dx * k, x.dz * k, LEAF * k, LEAF * k);
+        if (x.clip) g.restore();
+      }
       for (const b of cache.values()) (await b).close();
       return createImageBitmap(cv, { imageOrientation: 'flipY' });
     };

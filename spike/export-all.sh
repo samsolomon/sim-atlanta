@@ -34,6 +34,14 @@ case "${1:-all}" in
       done
       run "East 0b $tier" "{\"url\":\"$B/?view=city&dev&east=1&houses=near&$N&cam=2650,-6100,0,50,900\",\"low\":$lo,\"wait\":150,\"steps\":[${st%,}]}"
     done ;;
+  r16) # 0b: R16 (z −6500…−5700, leaf row j 32, x −1000…1800), which stream=0 never builds and an east row
+    # evicts: streaming on, no east rows, the camera on R16. Written as forms r0/r1; the splice takes 40,32's
+    # west half from here and its east half from the east export.
+    for tier in ${=TIERS:-low high}; do
+      if [ $tier = high ]; then lo=false; px=1024; lm=256; p1=512; l1=128; else lo=true; px=512; lm=128; p1=256; l1=64; fi
+      L='["37,32","38,32","39,32","40,32"]'
+      run "R16 0b $tier" "{\"url\":\"$B/?view=city&dev&houses=near&$N&cam=400,-6100,0,50,900\",\"low\":$lo,\"wait\":150,\"steps\":[{\"view\":[0,50,900,400,-6100],\"wait\":100},{\"eval\":\"JSON.stringify(__perf.report(false).areas?.map?.(a => a.id ?? a) ?? null).slice(0, 400)\"},{\"export\":{\"form\":\"r0\",\"level\":0,\"mapPx\":$px,\"lmPx\":$lm,\"tier\":\"$tier\",\"leaves\":$L}},{\"export\":{\"form\":\"r1\",\"level\":1,\"mapPx\":$p1,\"lmPx\":$l1,\"tier\":\"$tier\",\"leaves\":$L}}]}"
+    done ;;
   sigmap) E="{\"eval\":\"__tileSpike.sigmap('NAME').then(r => JSON.stringify(r))\"}"
     run "Sigmap High east" "{\"url\":\"$B/?view=city&dev&east=1&$N&cam=2600,-2900,0,50,900\",\"low\":false,\"wait\":150,\"steps\":[${E/NAME/high-east}]}"
     run "Sigmap Low east" "{\"url\":\"$B/?view=city&dev&east=1&houses=near&$N&cam=2600,-2900,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[${E/NAME/low-east}]}"

@@ -10,7 +10,7 @@ import { ARRAYS, PackWriter, type ArrayName, type DrawSpec, type PackHeader, rea
 
 type TA = Float32Array | Int16Array | Uint16Array | Int8Array | Uint8Array | Uint32Array | Int32Array;
 export interface Decoded { spec: DrawSpec; attrs: Record<string, TA>; index?: TA; inst?: { matrix: Float32Array; color?: Float32Array } }
-export interface DecodedPack { header: PackHeader; draws: Decoded[]; map?: Uint8Array; lm?: Uint8Array; maps?: { bytes: Uint8Array; mime: string; px: number; dx: number; dz: number; kind: 'map' | 'lm' }[] }
+export interface DecodedPack { header: PackHeader; draws: Decoded[]; map?: Uint8Array; lm?: Uint8Array; maps?: { bytes: Uint8Array; mime: string; px: number; dx: number; dz: number; kind: 'map' | 'lm'; clip?: [number, number, number, number] }[] }
 
 const view = (buf: ArrayBuffer, base: number, type: ArrayName, off: number, len: number): TA => {
   const C = ARRAYS[type];
@@ -29,7 +29,7 @@ export function decode(buf: ArrayBuffer): DecodedPack {
     return { spec, attrs, index, inst };
   });
   const u8 = (b?: { blob: { off: number; len: number } }) => b ? new Uint8Array(buf, bodyOff + b.blob.off, b.blob.len) : undefined;
-  return { header, draws, map: u8(header.map), lm: u8(header.lm), maps: header.maps?.map(m => ({ bytes: u8(m)!, mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind })) };
+  return { header, draws, map: u8(header.map), lm: u8(header.lm), maps: header.maps?.map(m => ({ bytes: u8(m)!, mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind, clip: m.clip })) };
 }
 
 const DIV: Partial<Record<ArrayName, number>> = { Int16: 32767, Uint16: 65535, Int8: 127, Uint8: 255, Int32: 2147483647, Uint32: 4294967295 };
@@ -211,5 +211,5 @@ export function encode(id: string, level: number, tier: 'low' | 'high', draws: M
   return w.finish({ v: 1, id, level, tier, draws: specs, y,
     map: map ? { blob: w.blob(map.bytes), mime: map.mime, px: map.px } : undefined,
     lm: lm ? { blob: w.blob(lm.bytes), mime: lm.mime, px: lm.px } : undefined,
-    maps: maps?.map(m => ({ blob: w.blob(m.bytes), mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind })) });
+    maps: maps?.map(m => ({ blob: w.blob(m.bytes), mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind, clip: m.clip })) });
 }

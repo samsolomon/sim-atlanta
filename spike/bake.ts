@@ -61,13 +61,13 @@ function byteSize(d: MergedDraw) {
 function writePack(tier: string, form: string, src: string, level: number, draws: MergedDraw[], pack: DecodedPack) {
   const bytes = encode(src, level, tier as 'low' | 'high', draws, pack.header.y,
     pack.map && pack.header.map ? { bytes: pack.map, mime: pack.header.map.mime, px: pack.header.map.px } : undefined,
-    pack.lm && pack.header.lm ? { bytes: pack.lm, mime: pack.header.lm.mime, px: pack.header.lm.px } : undefined);
+    pack.lm && pack.header.lm ? { bytes: pack.lm, mime: pack.header.lm.mime, px: pack.header.lm.px } : undefined, pack.maps);
   const gz = gzipSync(bytes, { level: 9 });
   const dir = join(OUT, tier, form);
   mkdirSync(dir, { recursive: true });
   const name = `${src.replace(/[^\w]/g, '_')}.pkz`;
   writeFileSync(join(dir, name), gz);
-  return { url: `/spike/tiles/${tier}/${form}/${name}`, gz: gz.byteLength, raw: bytes.byteLength, mapBytes: (pack.map?.byteLength ?? 0) + (pack.lm?.byteLength ?? 0) };
+  return { url: `/spike/tiles/${tier}/${form}/${name}`, gz: gz.byteLength, raw: bytes.byteLength, mapBytes: (pack.map?.byteLength ?? 0) + (pack.lm?.byteLength ?? 0) + (pack.maps ?? []).reduce((t, m) => t + m.bytes.byteLength, 0) };
 }
 
 /** Coarser forms from the far export (§6 step 2): the ground as an n × n grid over the leaf, and
@@ -172,7 +172,7 @@ for (const tier of ['low', 'high']) {
       if (level > 0) pack = { ...pack, draws: pack.draws.filter(d => !d.spec.street) };
       const draws = mergeParts([{ pack, dx: 0, dz: 0, quarter: 0 }], true, 7);
       const w = writePack(tier, form, src, level, draws, pack);
-      if (level === 1 || level === 2) ((kept[src] ??= {})[tier] ??= {})[level] = { header: pack.header, draws, map: pack.map, lm: pack.lm };
+      if (level === 1 || level === 2) ((kept[src] ??= {})[tier] ??= {})[level] = { header: pack.header, draws, map: pack.map, lm: pack.lm, maps: pack.maps };
       const fi = info(src, draws, pack.header.y, w.url, w.gz, w.raw, w.mapBytes);
       // Mean ground height, for agents on copies.
       let gs = 0, gn = 0;
@@ -226,8 +226,11 @@ for (const tier of ['low', 'high']) for (const level of [1, 2]) {
       const dx = (a - ti * n) * 800, dz = (b - tj * n) * 800, half = n * 400;
       parts.push({ pack: f, dx, dz, quarter: (dx >= half ? 1 : 0) + (dz >= half ? 2 : 0) });
       tags.push(`${src}@${dx},${dz}`);
-      if (f.map && f.header.map) maps.push({ bytes: f.map, mime: f.header.map.mime, px: f.header.map.px, dx, dz, kind: 'map' });
-      if (f.lm && f.header.lm) maps.push({ bytes: f.lm, mime: f.header.lm.mime, px: f.header.lm.px, dx, dz, kind: 'lm' });
+      if (f.maps?.length) for (const m of f.maps) maps.push({ ...m, dx: dx + m.dx, dz: dz + m.dz });
+      else {
+        if (f.map && f.header.map) maps.push({ bytes: f.map, mime: f.header.map.mime, px: f.header.map.px, dx, dz, kind: 'map' });
+        if (f.lm && f.header.lm) maps.push({ bytes: f.lm, mime: f.header.lm.mime, px: f.header.lm.px, dx, dz, kind: 'lm' });
+      }
     }
     if (!parts.length) continue;
     tileCount++;
