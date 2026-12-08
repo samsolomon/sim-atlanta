@@ -130,7 +130,7 @@ export class TileSpike {
   private readonly lmPx: number;
   // Stats
   private s = {
-    startMs: 0, firstColourMs: 0, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
+    startMs: 0, firstColourMs: 0, firstAnyMs: 0, firstAnyLevel: -1, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
     coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
     contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, unclipped: 0, resolvedLater: 0, forceUploadMs: [] as number[],
@@ -508,7 +508,8 @@ export class TileSpike {
     }
     // Upload this frame's meshes now (within the per-frame byte budget), so arrays go even for
     // tiles that never draw.
-    if (!KEEP_ARRAYS && madeNow.length) this.forceUpload(t, madeNow);
+    // 0b: ?forceup=0 leaves the upload to the first frame that draws the mesh (arrays still go after it).
+    if (!KEEP_ARRAYS && FORCE_UP && madeNow.length) this.forceUpload(t, madeNow);
     const ms = performance.now() - t0;
     this.s.uploadMs.push(Math.round(ms * 10) / 10);
     this.s.uploadMsMax = Math.max(this.s.uploadMsMax, ms);
@@ -610,7 +611,8 @@ export class TileSpike {
   update(dtMs: number, now: number, fogFar: number) {
     if (!this.index || !this.root) return;
     // Today's board makes some forms lazily (far house blocks, landmark cells): strip those too.
-    if (this.stripped && now - this.lastStrip > 2000) {
+    // 0b: ?restrip=0 turns the 2 s restrip off (a periodic harness cost on the walk).
+    if (RESTRIP && this.stripped && now - this.lastStrip > 2000) {
       this.lastStrip = now;
       const t0 = performance.now(), n = this.strip(false);
       if (n) { this.s.restripped += n; this.s.restripMsMax = Math.max(this.s.restripMsMax, Math.round(performance.now() - t0)); }
@@ -689,12 +691,14 @@ export class TileSpike {
         if (t.state !== 'ready') return false;
         this.show(t, quartersCovered, now);
         byLevel[t.level]++;
+        if (!this.s.firstAnyMs) { this.s.firstAnyMs = Math.round(now - this.started); this.s.firstAnyLevel = t.level; }
         return t.faded;
       }
       // A tile in the cut.
       if (t.state !== 'ready') return false;
       this.show(t, [false, false, false, false], now);
       byLevel[t.level]++;
+      if (!this.s.firstAnyMs) { this.s.firstAnyMs = Math.round(now - this.started); this.s.firstAnyLevel = t.level; }
       if (t.level === 0) this.drawnL0.add(`${t.i},${t.j}`);
       if (t.street?.state === 'ready' && this.streets.includes(t.street)) { this.show(t.street, [false, false, false, false], now); }
       if (!this.s.firstColourMs && t.level < 5) this.s.firstColourMs = Math.round(now - this.started);
@@ -800,7 +804,7 @@ export class TileSpike {
       kit: this.s.kitSize, kitLooseHits: this.kitLooseHits, kitMissing: [...this.kitMissing.values()].reduce((a, b) => a + b, 0), kitMissingSigs: [...this.kitMissing.keys()].slice(0, 5).map(k => k.slice(0, 80)),
       selected: this.s.selected, drawnByLevel: this.s.drawnByLevel, loadedTiles: tiles, gpuMB: this.s.gpuMB, texMB: this.s.texMB,
       selectedCost: used && { MB: Math.round(used.bytes / 1048576), tris: used.tris, draws: used.draws, texMB: Math.round(used.tex / 1048576) },
-      firstColourMs: this.s.firstColourMs, loads: this.s.loads, failed: this.s.failed, evictions: this.s.evictions, budgetHitFrames: this.s.budgetHits,
+      firstColourMs: this.s.firstColourMs, firstAnyMs: this.s.firstAnyMs, firstAnyLevel: this.s.firstAnyLevel, loads: this.s.loads, failed: this.s.failed, evictions: this.s.evictions, budgetHitFrames: this.s.budgetHits,
       wireMB: Math.round(this.s.wireBytes / 104857.6) / 10, peakReservedMB: Math.round(this.s.peakReserved / 104857.6) / 10,
       fetchMsP50: pct(this.s.fetchMs, .5), fetchMsP95: pct(this.s.fetchMs, .95), buildMsP50: pct(this.s.buildMs, .5), buildMsP95: pct(this.s.buildMs, .95), buildMsMax: pct(this.s.buildMs, 1),
       coarseToFineMsP50: pct(this.s.coarseToFineMs, .5), coarseToFineMsP95: pct(this.s.coarseToFineMs, .95), coarseToFineMsMax: pct(this.s.coarseToFineMs, 1), coarseToFineN: this.s.coarseToFineMs.length,
@@ -816,6 +820,8 @@ export class TileSpike {
 /** ?keep=1 keeps every tile array after upload (the heap comparison §6 asks for). */
 /** Scratch layer for one-off draws (core/prewarm uses 31). */
 const DRAW_LAYER = 30;
+const FORCE_UP = new URLSearchParams(globalThis.location?.search ?? '').get('forceup') !== '0';
+const RESTRIP = new URLSearchParams(globalThis.location?.search ?? '').get('restrip') !== '0';
 const PREMERGE = new URLSearchParams(globalThis.location?.search ?? '').get('premerge') !== '0';
 const FOG_TEST = new URLSearchParams(globalThis.location?.search ?? '').get('spikefog') !== '0';
 const FORCE_LEVEL = (v => v === null ? null : Number(v))(new URLSearchParams(globalThis.location?.search ?? '').get('force'));

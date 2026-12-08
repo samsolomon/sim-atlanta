@@ -22,17 +22,17 @@ case "${1:-all}" in
   far5) L='["41,36","42,36"]'; A='{"eval":"JSON.stringify(__perf.report(false).areas)"}'; st=''
     for lv in 2 3 4 5; do for tier in low high; do base=512; [ $tier = high ] && base=1024; px=$(( base >> lv )); st="$st{\"export\":{\"form\":\"l$lv\",\"level\":$lv,\"mapPx\":$px,\"lmPx\":$(( px / 4 )),\"tier\":\"$tier\",\"leaves\":$L}},"; done; done
     run "Far S5" "{\"url\":\"$B/?view=city&dev&east=1&perf=inv&farm=0&spikefar=colour&$N&cam=2600,-2900,0,50,900\",\"low\":true,\"wait\":150,\"steps\":[{\"view\":[0,1,2500,2600,-2900],\"wait\":60},$A,${st%,}]}" ;;
-  east0b) # 0b: the east rows at L0/L1 for cols 40–42, one camera stop per pair of rows (streaming on, east=1).
-    # Written as forms e0/e1; the bake splices col 40's east half (x ≥ 1800) onto the board export.
-    for tier in ${TIERS:-low high}; do
+  east0b) # 0b: east rows S1–S5 (z −6500…−2500, leaf rows j 32–36) at L0/L1 for cols 40–42, one stop per row:
+    # City keeps one east row resident at a time. Streaming on (east=1). Written as forms e0/e1.
+    for tier in ${=TIERS:-low high}; do
       if [ $tier = high ]; then lo=false; px=1024; lm=256; p1=512; l1=128; else lo=true; px=512; lm=128; p1=256; l1=64; fi
       st=''
-      for j in 32 34 36 38 40; do
-        z=$(( -32100 + 800 * (j + 1) )); j2=$(( j + 1 ))
-        L="[\"40,$j\",\"41,$j\",\"42,$j\",\"40,$j2\",\"41,$j2\",\"42,$j2\"]"
-        st="$st{\"view\":[0,50,1000,2600,$z],\"wait\":90},{\"eval\":\"JSON.stringify(__perf.report(false).areas?.map?.(a => a.id ?? a) ?? null).slice(0, 400)\"},{\"export\":{\"form\":\"e0\",\"level\":0,\"mapPx\":$px,\"lmPx\":$lm,\"tier\":\"$tier\",\"leaves\":$L}},{\"export\":{\"form\":\"e1\",\"level\":1,\"mapPx\":$p1,\"lmPx\":$l1,\"tier\":\"$tier\",\"leaves\":$L}},"
+      for j in 32 33 34 35 36; do
+        z=$(( -32100 + 800 * j + 400 ))
+        L="[\"40,$j\",\"41,$j\",\"42,$j\"]"
+        st="$st{\"view\":[0,50,900,2650,$z],\"wait\":100},{\"eval\":\"JSON.stringify(__perf.report(false).areas?.map?.(a => a.id ?? a) ?? null).slice(0, 400)\"},{\"export\":{\"form\":\"e0\",\"level\":0,\"mapPx\":$px,\"lmPx\":$lm,\"tier\":\"$tier\",\"leaves\":$L}},{\"export\":{\"form\":\"e1\",\"level\":1,\"mapPx\":$p1,\"lmPx\":$l1,\"tier\":\"$tier\",\"leaves\":$L}},"
       done
-      run "East 0b $tier" "{\"url\":\"$B/?view=city&dev&east=1&houses=near&$N&cam=2600,-5700,0,50,1000\",\"low\":$lo,\"wait\":150,\"steps\":[${st%,}]}"
+      run "East 0b $tier" "{\"url\":\"$B/?view=city&dev&east=1&houses=near&$N&cam=2650,-6100,0,50,900\",\"low\":$lo,\"wait\":150,\"steps\":[${st%,}]}"
     done ;;
   sigmap) E="{\"eval\":\"__tileSpike.sigmap('NAME').then(r => JSON.stringify(r))\"}"
     run "Sigmap High east" "{\"url\":\"$B/?view=city&dev&east=1&$N&cam=2600,-2900,0,50,900\",\"low\":false,\"wait\":150,\"steps\":[${E/NAME/high-east}]}"

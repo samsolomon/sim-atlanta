@@ -28,6 +28,12 @@ for (const shot of shots) {
     const png = await b.send('Page.captureScreenshot', { format: 'png' });
     const name = `${tier}-${clock.replace(':', '')}-${shot}-${mode}.png`;
     writeFileSync(`${outDir}/${name}`, Buffer.from(png.data, 'base64'));
+    // 0b: the camera, for masking diffs to today's footprint (only the tile build exposes it).
+    const cam = await b.evaluate(`window.__tileSpikeObj ? JSON.stringify((c => ({ mw: c.matrixWorld.elements, pinv: c.projectionMatrixInverse.elements, w: innerWidth, h: innerHeight }))(__tileSpikeObj.host.camera)) : null`).catch(() => null);
+    if (cam) writeFileSync(`${outDir}/${name.replace('.png', '.cam.json')}`, cam);
+    // and the page's UI boxes (CSS px), left out of the diff.
+    const ui = await b.evaluate(`JSON.stringify([...document.querySelectorAll('body *')].filter(e => e.tagName !== 'CANVAS' && !e.querySelector('canvas') && ['fixed', 'absolute'].includes(getComputedStyle(e).position)).map(e => e.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.width * r.height < innerWidth * innerHeight * 0.5).map(r => [r.left, r.top, r.right, r.bottom].map(Math.round)))`).catch(() => '[]');
+    writeFileSync(`${outDir}/${name.replace('.png', '.ui.json')}`, ui);
     const st = await b.evaluate('JSON.stringify({ inv: (i => i && ({ geo: i.total.geometryMB, tex: i.total.textureMB }))(__perf.report(true).memory), r: (r => ({ calls: r.calls, tris: r.triangles, progs: r.programs }))(__perf.report(false).renderer), spike: window.__tileSpikeStats ? (({ drawnByLevel, selectedCost }) => ({ drawnByLevel, selectedCost }))(__tileSpikeStats()) : null })').catch(e => String(e));
     appendFileSync(`${outDir}/opener.tsv`, [name, Math.round((Date.now() - t0) / 1000), st].join('\t') + '\n');
     console.log(name, Math.round((Date.now() - t0) / 1000), 's', st);
