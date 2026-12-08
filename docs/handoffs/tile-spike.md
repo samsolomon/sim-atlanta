@@ -70,7 +70,7 @@ megabyte; it changes only the look.
 | High textures | ≤ 750 MB | > 890 | perf's 772 MB counts today's board ground maps (406) and post (330), not tile maps. Tile maps: ≤ 62 MB selected, 175–266 MB held with cache | Go on tiles' own share; perf's total doesn't measure the tile world |
 | No new programs | none | any | At the 1 km camera every program the tiles link also exists on today's board (97 vs 98 unique). Rungs read Low 82–83 and High 98–99 against 81/96 for today's board measured on the route, not at the same rung views, so equality at every rung isn't shown. Build f added 3–4 (forced-upload override), fixed in g | Go at 1 km; unproven elsewhere |
 | Longest task at 6× | ≤ 100 ms | > 250 | Routes 0–79 ms (f, g); settled rungs 0. The one-time strip of today's board is 361–662 ms at 6× (harness) | Go for tiles; strip is harness cost |
-| A16 worst gap, pan and east walk | ≤ 150 ms | > 400 | Pan early 289–433 (two runs at 400/433), late 111–122 (c: 122–200). Zoom early 422/600 | **At/over the stop in early mode**; go-ish in late mode |
+| A16 worst gap, pan and east walk | ≤ 150 ms | > 400 | Pan early 289–433 (f) and 344–455 (g), late 111–122 (f; c: 122–200). Zoom early 422/600 (f). East walk on `spikeeast` 356–422 (h) | **At/over the stop in early mode**; go-ish in late mode |
 | A16 first coloured frame | ≤ 5 s | > 8 s | Nav→colour 17.9–25.5 s; tile start→colour 7.3–14.8 s | **Stop** |
 | A16 coarse to fine | ≤ 3 s | > 8 s | A16 p95 (f): pan 1.8–3.1 s; park and 1 km cameras 11.9–13.9 s; zoom 9.6–10.2 s. Studio p95 0.7–1.9 s Low, 2.8–3.1 s High | **Stop** at the cameras and on the zoom (serial Worker builds, 1.4–3.3 s p95 each) |
 | Release after upload; lost context | works on Safari and Chrome | can't | Chrome: 100% of arrays released (Studio and A16). Lost context recovers: 2.8 s Studio, 10.4 s A16. **Safari not tested** | Go on Chrome |
@@ -89,7 +89,7 @@ megabyte; it changes only the look.
 - **Phase trail** (Low 6×, Studio, build f/g early): ready about 6.5 s, tile start 6.6 s, first
   tile colour +2.1–2.5 s. Neither terrain nor street paint is baked into a new path: tiles carry
   today's ground maps as webp per leaf, painted by City's own painter.
-- **Heap kept vs released:** see Open.
+- **Heap kept vs released:** Low pan, 364/350 MB (peak/after GC) kept against 233/204 released; see revised §3.3, item 5. The A16 can't read heap (it reports a flat 10 MB).
 - **Agents** at their caps: people 150/300 and cars 72/180 (Low/High) within 1 and 2.7 km on
   Low, 2.5 and 6 km on High, on made-up paths over drawn L0 tiles.
 
@@ -199,4 +199,6 @@ It holds only when the run time keeps it literally. These changes come from the 
 
 ## Next action
 
-The coordinator holds the stop. The planner decides what changes.
+The coordinator takes this report to Sam with the plan, and the planner revises §3.3 and §6
+from it. The spike's runtime is frozen at f0176c987 (served builds f, g and h were frozen
+`vite build` copies in the agent's scratchpad, now stopped). Nothing here merges to `main`.
