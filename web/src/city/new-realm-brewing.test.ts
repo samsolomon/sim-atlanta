@@ -44,7 +44,11 @@ it('reaches the recessed lit doors through the factory frontage in the existing 
   const eye = new Vector3(2725.23, -30, -1679.23).addScaledVector(across, 1.45).addScaledVector(inward, -2);
   const hit = new Raycaster(eye, inward).intersectObject(mesh)[0];
   expect(hit.distance).toBeCloseTo(4.04, 2);
-  expect(mesh.geometry.getAttribute('aStyle').getX(hit.face!.a)).toBe(-2);
+  const styles = mesh.geometry.getAttribute('aStyle');
+  expect(styles.getX(hit.face!.a)).toBe(-2);
+  const deck = new Vector3(2725.23, -15, -1679.23).addScaledVector(across, 7.2).addScaledVector(inward, 4.3);
+  const fromAbove = new Raycaster(deck, new Vector3(0, -1, 0)).intersectObject(mesh)[0];
+  expect(styles.getX(fromAbove.face!.a)).toBe(-3);
 });
 
 it.each(['low', 'high'] as const)('keeps the %s terrain below both outer doorways', quality => {

@@ -46,7 +46,7 @@ const glyphs: Record<string, string[]> = {
 export const breweryFinish: BuildingFinish = {
   wall: cream, roof: slab, parapet: 0,
   dressRoof() { }, // the pavilion below supplies its own metal roof
-  drawRing(body, ring, _hole, base, roof, lamps) {
+  drawRing(body, ring, _hole, base, roof, lamps, wash = body) {
     const front = ring.reduce((a, b) => a[0] < b[0] ? a : b);
     const axis = [9.47, 11.53], len = Math.hypot(...axis);
     const p = (u: number, y: number, v: number) => [
@@ -84,7 +84,7 @@ export const breweryFinish: BuildingFinish = {
     const boards = ['#98704c', '#a57a52', '#ad8059', '#936846'];
     for (let i = 0; i < 42; i++) {
       const u = -.1 + i * .36;
-      box(u, nose - .035, .345, .055, roof - 1.02, roof + .19, boards[i % boards.length]);
+      box(u, nose - .035, .345, .055, roof - 1.02, roof + .19, boards[i % boards.length], wash);
     }
     for (let i = 0; i < 6; i++) {
       const u = i * 2.51;
@@ -107,6 +107,6 @@ export const breweryFinish: BuildingFinish = {
       }));
       x += (rows[0].length + 1) * .29;
     }
-    breweryOutdoors(body, lamps, p, box, roof, timber);
+    breweryOutdoors(body, lamps, p, box, roof, timber, wash);
   },
 };

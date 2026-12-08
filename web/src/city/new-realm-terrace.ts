@@ -3,7 +3,7 @@ import type { Builder } from '../vignette/geom';
 type Point = (u: number, y: number, v: number) => number[];
 type Box = (u: number, v: number, w: number, d: number, lo: number, hi: number, colour: string, batch?: Builder) => void;
 
-export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Box, roof: number, timber: string) {
+export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Box, roof: number, timber: string, wash: Builder) {
   const steel = '#444441';
   function taper(u: number, v: number, lo: number, hi: number, bottom: number, top: number, sides: number, colours: string[], batch = body) {
     for (let i = 0; i < sides; i++) {
@@ -19,8 +19,8 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
       box(x, v - .36, .18, .72, floor, floor + .82, steel);
       box(x, v - .95, .18, 1.9, floor + .31, floor + .43, steel);
     }
-    box(u - 1.42, v - .48, 2.84, .96, floor + .82, floor + .95, '#b88b62');
-    for (const z of [v - .98, v + .68]) box(u - 1.4, z, 2.8, .34, floor + .43, floor + .56, timber);
+    box(u - 1.42, v - .48, 2.84, .96, floor + .82, floor + .95, '#b88b62', wash);
+    for (const z of [v - .98, v + .68]) box(u - 1.4, z, 2.8, .34, floor + .43, floor + .56, timber, wash);
     // Portable lantern on the table, a warm shade above the timber top.
     const lampU = u + .85;
     box(lampU - .17, v - .17, .34, .34, floor + .95, floor + 1.08, steel);
@@ -63,10 +63,10 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
   }
 
   const floor = roof + .18;
-  box(.12, -2.7, 14.67, 29.25, roof, floor, timber);
+  box(.12, -2.7, 14.67, 29.25, roof, floor, timber, wash);
   // Facade of the enclosed bar, its pass-throughs and a bar-top that catches
   // their light. The front half of the terrace remains open to the sky.
-  box(.55, 16.7, 13.85, 9.45, floor, floor + 3.65, '#533e33');
+  box(.55, 16.7, 13.85, 9.45, floor, floor + 3.65, '#533e33', wash);
   box(.24, 16.1, 14.48, 10.3, floor + 3.65, floor + 3.91, '#b0aba0');
   for (let u = .95; u < 14; u += 1.35) box(u, 16.18, .07, 10.14, floor + 3.91, floor + 3.98, '#939288');
   for (const u of [1.1, 5.45, 9.8]) {
@@ -82,7 +82,7 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
     taper(u, 14.6, floor, floor + .79, .16, .09, 6, [steel]);
     taper(u, 14.6, floor + .79, floor + .94, .36, .36, 8, [timber]);
   }
-  box(.97, 15.3, 12.9, 1.4, floor, floor + 1.01, '#594439');
+  box(.97, 15.3, 12.9, 1.4, floor, floor + 1.01, '#594439', wash);
   box(.85, 15.15, 13.15, 1.42, floor + 1.01, floor + 1.17, '#bc925c', lamps);
   box(2, 22.9, 2.8, 1.45, floor + 3.91, floor + 4.56, '#92958f');
   for (const u of [3.65, 10.65]) {

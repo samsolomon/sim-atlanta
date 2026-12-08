@@ -67,7 +67,8 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
         float litWin = vStyle < -1.5 ? 1.0 : 0.0;
-        float litLevel = 0.46;
+        // A softly illuminated surface reflects its finish colour. Glass is the source.
+        float litLevel = vStyle < -2.5 ? dot(diffuseColor.rgb, vec3(0.25, 0.55, 0.2)) * 0.72 : 0.46;
         if (vStyle > -0.5) {
           // The wall's real (per-face) normal: exact, unlike screen-space derivatives, which are
           // noisy at city-scale coordinates and made windows speckle and shimmer.
