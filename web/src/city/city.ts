@@ -60,14 +60,16 @@ import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { GroundSurface, type BuiltSurface } from '../terrain/surface';
 import { prebuildSurface } from '../terrain/surface-prebuild';
+import { checkedTransport, fetchDowntownBake, transportPrint, type DowntownBake } from './downtown-bake';
+import downtownBakeCode from './downtown-bake-code';
 import { inConnectorLanes } from '../terrain/connector-paint';
 import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, takeGroundLodChange, type FarForm } from '../terrain/model';
 import { takeFarChange, updateFarForms } from '../terrain/far-form';
 import { underpassDrive } from './underpass-drive';
-import { buildSurfaceTransport, createSurfaceTransport } from '../terrain/transport';
+import { buildSurfaceTransport, createSurfaceTransport, type BakedTransport } from '../terrain/transport';
 import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
-import type { TerrainCity } from '../terrain/transport-data';
+import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
@@ -308,7 +310,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   selected?: () => VehicleSelection | null;
   /** The bake (`pnpm data:bake`, city/downtown-bake.node.ts): called with downtown's ground and streets
    * once they are built, before anything else uses them. It may throw to stop the build there. */
-  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport> }) => void;
+  /** The bake: record downtown's streets (instead of fetching a bake). */
+  recordDowntownBake?: (bake: DowntownBake) => void;
+  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport>; roads: readonly TransportRun[] }) => void;
 }): Promise<CityView> {
   const DATA = `${BASE}/data`;
   const low = quality === 'low';
@@ -333,8 +337,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return null;
     }
   }
+  // Downtown's baked streets (city/downtown-bake.ts), fetched while the rest loads and builds.
+  let downtownBake: Promise<DowntownBake | null> | undefined = options.recordDowntownBake ? undefined : fetchDowntownBake(DATA, quality, options.signal);
+  // vignette.json's text, kept only until the streets are built: the bake's print reads it.
+  let vignetteText: string | undefined;
   const [vd, manifest, trees, trafficData, arterialData] = await Promise.all([
-    asset('vignette.json').then(r => r.json() as Promise<TerrainCity>),
+    asset('vignette.json').then(r => r.text()).then(text => { vignetteText = text; return JSON.parse(text) as TerrainCity; }),
     asset('scene.json').then(r => r.json() as Promise<SceneManifest>),
     asset('trees.json').then(r => r.json() as Promise<{ trees: [number, number, number, number][] }>),
     optionalJSON<Pick<TrafficData, 'hourly'>>('traffic.json'),
@@ -1044,6 +1052,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         fitRecesses(plans, vd.buildings);
         const withCovered = withCoveredRail(surface, plans);
         const covers = buildingCover(vd.buildings);
+        // Baked streets: adopted when their print matches this page's inputs (city/downtown-bake.ts).
+        const approaches = (terrain!.board.getObjectByName('bridge approaches') as THREE.Mesh | undefined)?.geometry;
+        const print = () => transportPrint(quality, vignetteText ?? '', terrain!.terrainTriangles.geometry, approaches, { plans, walls: cutWalls.walls, cut });
+        const bake = await downtownBake;
+        downtownBake = undefined;
+        const replay = checkedTransport(bake ?? null, print) ?? undefined;
+        const recordPrint = options.recordDowntownBake ? print() : 0;
+        const record = options.recordDowntownBake && ((transport: BakedTransport) => options.recordDowntownBake!({ code: downtownBakeCode, quality, print: recordPrint, transport }));
+        vignetteText = undefined;
         transport = await inTasks(buildSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => {
             coveredStats = drawCoveredSpans(b, plans, terrain!.terrainAt, covers, low);
@@ -1053,7 +1070,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
               b.quad(p, q, r, t, PAL.concreteDark);
               b.quad(p, t, r, q, PAL.concreteDark);
             }
-          }));
+          }, { replay, record }));
         await pause('streets and freight/transport');
         // With the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on far
         // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
@@ -1063,7 +1080,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         await inTasks(terrain!.carveSteps(transport.cutting));
         terrain!.groundSurface.endBake();
-        options.boardHook?.({ terrain: terrain!, transport });
+        options.boardHook?.({ terrain: terrain!, transport, roads: withCovered.terrainTransport?.roads ?? [] });
       });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;

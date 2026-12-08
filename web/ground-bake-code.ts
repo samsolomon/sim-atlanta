@@ -34,10 +34,24 @@ export function groundBakeCode(roots = ROOTS, base = repo) {
   return h.digest('hex').slice(0, 16);
 }
 
-/** Serves src/terrain/bake-code.ts as the current fingerprint. */
+/**
+ * Baked downtown streets (city/downtown-bake.ts) come out of City's whole downtown build: the
+ * landmarks feed its ground and roads. So every site source counts (tests left out), with the
+ * pipeline inputs above. A release re-bakes (`pnpm data` runs data:bake); between, a stale bake only
+ * means the streets build in the browser again.
+ */
+export const TRANSPORT_ROOTS = ['web/src', ...ROOTS.filter(r => !r.startsWith('web/src'))];
+export const transportBakeCode = () => groundBakeCode(TRANSPORT_ROOTS);
+
+/** Serves src/terrain/bake-code.ts and src/city/downtown-bake-code.ts as the current fingerprints. */
 export function groundBakeCodePlugin(): Plugin {
   return {
     name: 'ground-bake-code',
-    load: id => id.replace(/\\/g, '/').endsWith('/src/terrain/bake-code.ts') ? `export default ${JSON.stringify(groundBakeCode())};` : undefined,
+    load: id => {
+      const path = id.replace(/\\/g, '/');
+      if (path.endsWith('/src/terrain/bake-code.ts')) return `export default ${JSON.stringify(groundBakeCode())};`;
+      if (path.endsWith('/src/city/downtown-bake-code.ts')) return `export default ${JSON.stringify(transportBakeCode())};`;
+      return undefined;
+    },
   };
 }

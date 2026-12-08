@@ -15,6 +15,7 @@
 import type * as THREE from 'three';
 import { sectionOwnWorkMs, sectionWorkMs, sliceInput } from './slice';
 import { bakeStats } from '../terrain/ground-bake';
+import { downtownBakeStats } from '../city/downtown-bake';
 import { geometryBytes as sceneBytes } from './geometry-bytes';
 import { patchStats } from '../terrain/surface-build';
 
@@ -697,6 +698,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // Baked ground (terrain/ground-bake.ts): bakes adopted and fallbacks (with why), for ?perf&bake=1
     // A/B runs (off by default since release 20).
     groundBake: { adopted: bakeStats.adopted, fallbacks: bakeStats.fallbacks, reasons: bakeStats.reasons.slice(0, 8) },
+    // Baked downtown streets (city/downtown-bake.ts): adopted, or why not. A phone run without it is a 1b regression.
+    downtownBake: { ...downtownBakeStats },
     // Cut-site ground patches (terrain/ground-patch.ts): blocks taken as built and blocks clipped here.
     groundPatch: { adopted: patchStats.adopted, fallbacks: patchStats.fallbacks },
     // Sliced section builds' main-thread work, ms (core/slice.ts): each build's own, for release
