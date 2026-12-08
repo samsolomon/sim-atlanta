@@ -19,10 +19,13 @@ describe('the night wash', () => {
 
   it('lights crowns from the box it is given, and shares one program with the unlit leaves', () => {
     const box = { value: new Vector4(1, 2, 3, 4) }, base = { value: 5 }, night = { value: 1 };
-    const lit = crownWash(new MeshLambertMaterial(), { box, base }, night), shader = compile(lit);
+    const raisedBed = { box: { value: new Vector4(1, 2, 3, 3) }, base: { value: 8 } };
+    const lit = crownWash(new MeshLambertMaterial(), { box, base, raisedBed }, night), shader = compile(lit);
     expect(shader.uniforms.uCrownBox).toBe(box);
     expect(shader.uniforms.uCrownBase).toBe(base);
     expect(shader.uniforms.uCrownNight).toBe(night);
+    expect(shader.uniforms.uCrownBedBox).toBe(raisedBed.box);
+    expect(shader.uniforms.uCrownBedBase).toBe(raisedBed.base);
     expect(shader.vertexShader).toContain('vCrown = (modelMatrix * crownAt).xyz;');
     expect(shader.fragmentShader).toMatch(/totalEmissiveRadiance \+= .*crownIn \* uCrownNight/);
     expect(unlitCrowns(new MeshLambertMaterial()).customProgramCacheKey()).toBe(lit.customProgramCacheKey());

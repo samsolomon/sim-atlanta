@@ -16,20 +16,27 @@ export function nightWash(material: MeshLambertMaterial, night: { value: number 
 
 /** Uplit tree crowns: leaf clumps inside `box` (min x, min z, max x, max z) warm from below at night.
  * An empty box lights nothing. */
-export type CrownWash = { box: { value: Vector4 }; base: { value: number } };
+type CrownBand = { box: { value: Vector4 }; base: { value: number } };
+export type CrownWash = CrownBand & { raisedBed?: CrownBand };
 
 export function crownWash(material: MeshLambertMaterial, wash: CrownWash, night: { value: number }) {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { uCrownBox: wash.box, uCrownBase: wash.base, uCrownNight: night });
+    Object.assign(shader.uniforms, {
+      uCrownBox: wash.box, uCrownBase: wash.base, uCrownNight: night,
+      uCrownBedBox: wash.raisedBed?.box ?? { value: new Vector4(1, 1, -1, -1) },
+      uCrownBedBase: wash.raisedBed?.base ?? wash.base,
+    });
     shader.vertexShader = 'varying vec3 vCrown;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
  vec4 crownAt = vec4(transformed, 1.);
  #ifdef USE_INSTANCING
  crownAt = instanceMatrix * crownAt;
  #endif
  vCrown = (modelMatrix * crownAt).xyz;`);
-    shader.fragmentShader = 'uniform vec4 uCrownBox; uniform float uCrownBase; uniform float uCrownNight; varying vec3 vCrown;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    shader.fragmentShader = 'uniform vec4 uCrownBox, uCrownBedBox; uniform float uCrownBase, uCrownBedBase, uCrownNight; varying vec3 vCrown;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
  float crownIn = step(uCrownBox.x, vCrown.x) * step(vCrown.x, uCrownBox.z) * step(uCrownBox.y, vCrown.z) * step(vCrown.z, uCrownBox.w);
- totalEmissiveRadiance += diffuseColor.rgb * vec3(.76,.32,.08) * crownIn * uCrownNight * .7 * clamp(1.1 - (vCrown.y - uCrownBase - 2.5) / 4.5, .2, 1.);`);
+ float inBed = step(uCrownBedBox.x, vCrown.x) * step(vCrown.x, uCrownBedBox.z) * step(uCrownBedBox.y, vCrown.z) * step(vCrown.z, uCrownBedBox.w);
+ float crownBase = mix(uCrownBase, uCrownBedBase, inBed);
+ totalEmissiveRadiance += diffuseColor.rgb * vec3(.76,.32,.08) * crownIn * uCrownNight * .7 * clamp(1.1 - (vCrown.y - crownBase - 2.5) / 4.5, .2, 1.);`);
   };
   return material;
 }
