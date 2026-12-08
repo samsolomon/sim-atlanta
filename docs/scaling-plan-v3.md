@@ -84,7 +84,7 @@ Words used below:
 | A park split across two rows, half white (#889) | Hand-placed rows, and a cap of one row, so the two halves can't both be loaded. The fix moved the seam by hand | A uniform grid with a budget that always holds every tile on screen at some level (§3.4) |
 | One east row at a time | The row budget is what today's pinned board leaves: Low heap peak 354 of 355, after GC 326 of 340 (M) | Nothing is pinned at full. Today's board becomes tiles like the rest |
 | R16 goes white beside an east row | "Evict, then build": R16 and row 1 are the only things allowed to give memory back | Same as above |
-| Most of a minute from white to colour | One area builds at a time on the main thread, in slices, after any eviction's 1 s dissolve. **[measure]** will say how the minute splits between waiting, fetching and building | Packs arrive ready to upload from a Worker. Several load at once (§3.6) |
+| Most of a minute from white to colour | One area builds at a time on the main thread, in slices, after any eviction's 1 s dissolve. Building a dense east row also makes about 100 MB of short-lived garbage on the phone tier (M, interim, stream-measure). **[measure]** will say how the minute splits between waiting, fetching and building | Packs arrive ready to upload from a Worker. Several load at once (§3.6) |
 | Low east walk at 354 of 355 MB | The fixed cost of the pinned board is the whole budget | The fixed cost becomes the top two levels plus the city-wide layers (§3.3) |
 
 Two measured facts show that the pinned board, not the east strip, is the problem. The Low walk
@@ -152,16 +152,23 @@ That is 2,591 tiles in all. The forms at levels 1, 3 and 4 already exist in City
 versions (`city/house-lod.ts`, `city/far-board.ts`, `terrain/model.ts` far and very-far ground,
 `city/placeholder.ts`). Level 2 and levels 5–6 are new forms.
 
-**Every tile costs about the same, whatever its level.** This is the rule that bounds memory.
+**Every tile has the same cap, whatever its level.** This is the rule that bounds memory.
 Each level covers four times the ground, so each form must be about four times cheaper per km².
-The measured costs of today's forms already fall that way: 7.6–7.9 MB/km² at full detail,
-0.43 MB/km² for the far-board boxes, 0.17 MB/km² for the white placeholder (M, v2 and
-white-placeholder.md).
+The measured costs of today's forms already fall that way: 7.6–7.9 MB/km² at full detail on
+today's board, 0.43 MB/km² for the far-board boxes, 0.17 MB/km² for the white placeholder (M,
+v2 and white-placeholder.md).
+
+Level 0 gets a higher cap, set by the densest ground measured so far. East row S4
+(Virginia-Highland, 1.36 km² of houses) adds 17 MB of Low geometry seen from a distance and
+32 MB seen close, and 33 MB on High (M, interim, stream-measure `mem-*-east-s4.json`,
+2026-12-07). Per 800 m tile that is 8 MB, 15 MB and 16 MB. Today's own board averages less:
+135 MB on Low and 212 MB on High over 21 km² (M, interim), about 4 and 6.5 MB per tile.
 
 | Per tile, at most (E; the spike sets the real values) | Low | High |
 |---|---:|---:|
 | Triangles | 100,000 | 200,000 |
-| Geometry | 5 MB | 8 MB |
+| Geometry, level 0 | 8 MB, plus 7 MB for the street pack | 16 MB |
+| Geometry, levels 1 to 6 | 5 MB | 8 MB |
 | Draws | 12 at level 0, 4 above | the same |
 | Ground map | 512 px square (1.4 MB) | 1,024 px (5.6 MB); 2,048 px (22 MB) only with the street pack |
 | New shader programs | 0 | 0 |
@@ -282,25 +289,28 @@ nearly always the 70° tilt. The script and its output are in
 
 | Rung | Ground in view (C) | Tiles in view, worst (mean) (C) | Tile geometry at the caps (E) | Triangles at the caps (E) | Draws by day (E) | Geometry total with floor and landmarks (E) | Heap peak target (E) |
 |---|---|---|---:|---:|---:|---:|---:|
-| 300 m | 0.01–0.04 km² | 4 (1.7), level 0 | 20 MB | 0.4M | 160 | 80 MB | ≤ 280 MB |
-| 1 km | 0.1–0.5 km² | 8 (3.6): 6 at level 0, 2 at level 1 | 40 MB | 0.8M | 195 | 100 MB | ≤ 300 MB |
-| 3 km | 1–4 km² | 12 (5.9): 6 at level 0, 3 at level 1, 3 at level 2 | 60 MB | 1.2M | 210 | 120 MB | ≤ 300 MB |
-| **Opening view** (3.7 km, 67–70° tilt) | 4.7–6.6 km² | 13 (7.2): 4 at level 0, 6 at level 1, 3 at level 2 | 65 MB | 1.3M | 200 | 125 MB | ≤ 300 MB |
+| 300 m | 0.01–0.04 km² | 4 (1.7), level 0, all with street packs | 60 MB | 0.4M | 160 | 120 MB | ≤ 280 MB |
+| 1 km | 0.1–0.5 km² | 8 (3.6): 6 at level 0 (4 with street packs), 2 at level 1 | 86 MB | 0.8M | 195 | 146 MB | ≤ 300 MB |
+| 3 km | 1–4 km² | 12 (5.9): 6 at level 0, 3 at level 1, 3 at level 2 | 78 MB | 1.2M | 210 | 138 MB | ≤ 300 MB |
+| **Opening view** (3.7 km, 67–70° tilt) | 4.7–6.6 km² | 13 (7.2): 4 at level 0, 6 at level 1, 3 at level 2 | 77 MB | 1.3M | 200 | 137 MB | ≤ 300 MB |
 | 10 km | 11–48 km² | 12 (5.8), levels 1–3 | 60 MB | 1.2M | 115 | 120 MB | ≤ 300 MB |
 | **Show full board today** (23 km, 35° tilt) | 56 km² | 4 (3.8), level 4 | 20 MB | 0.4M | 80 | 80 MB | ≤ 280 MB |
 | Whole square (orbit about 225 km) | all 1,239 km² | 1 at level 6, with level 5 loaded | 10 MB | 0.2M | 60 | 60 MB | ≤ 250 MB |
 
 "Total" adds the 40 MB floor and 20 MB of landmarks in view (today's landmark batches for the
-whole board are about 37 MB on Low; M, v1 §2.2). The worst row leaves 40 MB under the
-165 MB that Low may use, which is the cache. Draws are the tile caps plus 40 for landmarks, 20
+whole board are about 37 MB on Low; M, v1 §2.2). The worst row, with every tile at its cap,
+leaves 19 MB under the 165 MB that Low may use, which is the cache. At the mean tile counts
+and today's average density the same rows are 80–100 MB. Street packs load on at most four
+tiles, those within about 1 km of the eye. Draws are the tile caps plus 40 for landmarks, 20
 for agents, 5 for post passes and a shadow draw for each draw of up to four level 0 tiles;
 today's opening view is 338 (M, white-placeholder.md). Programs stay at or under today's 80,
 because tiles add none.
 
 **If the opening view needs K = 2.5 on Low** to match today's look, it has 18 tiles in view
-(11 at level 0, 7 at level 1; C): 90 MB at the caps and 150 MB in total. That still fits under
-165 MB, but with almost no cache, so a turn of the camera would reload. That is the price the
-opener test in §6 is there to find out.
+(11 at level 0, 7 at level 1; C): 123 MB at the caps and 183 MB in total, which is over 165.
+At today's average density it is about 115 MB and fits. In dense house neighbourhoods the
+budget would hold the furthest tiles a level coarser, and a turn of the camera would reload.
+That is the price the opener test in §6 is there to find out.
 
 **High** (1,440 × 900 at DPR 2, K = 2.5). Gates: geometry 300 MB (reserve 25), heap 460 MB,
 triangles 6.85M, 475 draws by day and 495 at night on the full board, 100 programs, 890 MB of
@@ -308,10 +318,10 @@ texture.
 
 | Rung | Ground in view (C) | Tiles in view, worst (mean) (C) | Tile geometry at the caps (E) | Triangles at the caps (E) | Draws, day / night (E) | Ground maps (E) |
 |---|---|---|---:|---:|---|---:|
-| 300 m | 0.03–0.12 km² | 4 (2.0), level 0 | 32 MB | 0.8M | 205 / 245 | 88 MB |
-| 1 km | 0.3–1.4 km² | 10 (5.4), level 0 | 80 MB | 2.0M | 275 / 315 | 122 MB |
-| **Opening view** (1.3 km, 67–70° tilt) | 1.6–2.3 km² | 12 (8.8), level 0 | 96 MB | 2.4M | 300 / 340 | 133 MB |
-| 3 km | 3–12 km² | 29 (17.6): 22 at level 0, 7 at level 1 | 232 MB | 5.8M | 445 / 485 | 162 MB |
+| 300 m | 0.03–0.12 km² | 4 (2.0), level 0 | 64 MB | 0.8M | 205 / 245 | 88 MB |
+| 1 km | 0.3–1.4 km² | 10 (5.4), level 0 | 160 MB | 2.0M | 275 / 315 | 122 MB |
+| **Opening view** (1.3 km, 67–70° tilt) | 1.6–2.3 km² | 12 (8.8), level 0 | 192 MB | 2.4M | 300 / 340 | 133 MB |
+| 3 km | 3–12 km² | 29 (17.6): 22 at level 0, 7 at level 1 | 408 MB | 5.8M | 445 / 485 | 162 MB |
 | 10 km | 31–138 km² | 34 (19.9), levels 1–3 | 272 MB | 6.8M | 245 / 285 | 190 MB |
 | **Show full board today** (20 km, 35° tilt) | 123 km² | 12 (8.5), level 3 | 96 MB | 2.4M | 155 / 195 | 67 MB |
 | Whole square (orbit about 110 km) | all 1,239 km² | 4 at level 5, with level 6 | 32 MB | 0.8M | 125 / 165 | 22 MB |
@@ -319,14 +329,18 @@ texture.
 The heap target on High is a live peak of 400 MB or less at every row (E; the gate is 460, and
 today's east walk peaks at 437; M).
 
-- **At their caps, the 3 km and 10 km rungs don't fit, and the budget is what holds them.**
-  With the floor (40 MB) and landmarks in view (25 MB) added they would be 297 and 337 MB,
-  over the 275 MB the tier may use. The 10 km rung would also sit at the triangle ceiling, and
-  the 3 km rung within 10 draws of the night ceiling. Step 3 of §3.2 holds every one of these:
-  the tiles furthest from the centre stay a level coarser. The mean counts are about 60% of
-  the worst, and real tiles are under their caps, so the spike has to show how often the
-  budget actually bites on High and what that looks like. If it bites in ordinary views, High's
-  K comes down from 2.5.
+- **High at 3 km is the tightest case in the plan, and K = 2.5 is probably too generous
+  there.** With the floor (40 MB) and landmarks in view (25 MB) added, the 3 km rung at its
+  caps would be 473 MB and the 10 km rung 337 MB, against the 275 MB the tier may use. The
+  opening view would be 257 MB. The 10 km rung would also sit at the triangle ceiling, and the
+  3 km rung within 10 draws of the night ceiling. Step 3 of §3.2 holds every one of these: the
+  tiles furthest from the centre stay a level coarser. In a dense house neighbourhood, High can
+  hold about 12 level 0 tiles at once (7.7 km²), against 3–12 km² of ground in view at 3 km.
+  So over dense ground the far half of a 3 km view on High would be level 1, which is the
+  merged house blocks City already draws past 1 km. At today's board's average density
+  (6.5 MB per tile) the mean view is about 180 MB and fits. The spike has to show how often
+  the budget bites on High and what that looks like. If it bites in ordinary views, High's K
+  comes down from 2.5 toward 2, which is 23 tiles at worst in place of 29 (C).
 - Draws are the tile caps, plus 60 for landmarks, 30 for agents, 17 for post passes, and a
   shadow draw for each draw of the level 0 tiles that meet the shadow box (at most four tiles).
   Night adds 40 for lamps and lit panes; lit windows ride the wall draw, as they have since
@@ -650,7 +664,7 @@ and a zoom from 300 m to the whole square and back):
 |---|---|
 | **The opener test:** at the three opening shots and Show full board, the built board shows no difference from release 35 that the coordinator can see in a blink comparison, on both tiers | A difference shows at K = 1.25 on Low or 2.5 on High. Then K rises or the level 1 and 2 forms keep more, the tables in §3.3 are redone at the K that passes, and the plan goes ahead only if those still fit |
 | Low live heap peak ≤ 300 MB at every rung and on both routes | It passes 330 MB (the gate is 355) |
-| Low geometry ≤ 140 MB without the cache | It passes 165 MB |
+| Low geometry ≤ 150 MB without the cache | It passes 165 MB |
 | Low triangles ≤ 1.5M and the A16 holds 30 fps at the 1 km rung | The A16 is under 24 fps (today's opening view) |
 | High draws at night ≤ 470 at every rung | They pass 495 |
 | High geometry ≤ 250 MB and textures ≤ 750 MB | Geometry passes 275 MB or textures 890 MB |
@@ -709,11 +723,11 @@ Midtown upper**, and cuts them into level 0 tiles. They load as packs through th
 stop being mounted by `SquareMosaic`. The one-row rule, `east-view.ts` and the evictions go.
 
 - **Why three of today's rows are in this step:** converting only the rows that can already
-  unload would make them load faster, and a phone would still have room for one. A row of
-  today's board holds 18–29 MB of geometry and 16–56 MB of heap on Low (M: R16's matched pair
-  in v1 §2.1, and R16's measured unmount in `stream-city.ts`; the heap readings disagree, which
-  is one reason §9 asks for the floor). Three rows that can drop to level 1 or 2 when they are
-  far or off screen give back roughly 50–90 MB of geometry and 50–150 MB of heap (E). That is
+  unload would make them load faster, and a phone would still have room for one. R16,
+  which is the size of one of today's Midtown rows, adds 33–44 MB of geometry and 61 MB of
+  heap on Low when it mounts (M, interim, stream-measure `mem-low-r16.json`; earlier readings
+  were 18–29 MB and 16–56 MB). Three rows that can drop to level 1 or 2 when they are far or
+  off screen give back roughly 50–100 MB of geometry and 50–180 MB of heap (E). That is
   the room for several rows at full detail and for level 1 neighbours on a phone.
 - **Sam sees:** rows fill in within seconds, several at once, on a phone too.
 - **Low gate:** the east walk's heap peak falls to 320 MB or less (it is 354), with at least
@@ -834,10 +848,10 @@ design, and the spike measures the same things under the new design in any case.
 
 | Slot | Used in | What it settles |
 |---|---|---|
-| Fixed floor with every unloadable board white; what the 12 pinned areas hold | §3.3 | Whether a 40 MB floor is realistic, and how much increment 4 frees per section |
+| Fixed floor with every unloadable board white; what the 12 pinned areas hold | §3.3 | Whether a 40 MB floor is realistic, and how much increment 4 frees per section. Interim: with the 12 areas loaded and everything else white, Low reads 135 MB of geometry and 286 MB of heap (98 MB of objects, 188 MB of arrays); High reads 212 MB and 351 MB (102 and 249). The engine's share of that, with no area at all, is still unmeasured |
 | White-to-colour time for one east row, split into waiting, fetch, parse, build, upload, compile and dissolve | §1, §3.6 | How much of the minute the Worker and packs remove, and how much is queueing |
 | Peak during a row swap against heap after GC | §3.3 | The size of the "packs in flight" limit |
-| Per-board cost by layer for a house row and a tower row | §3.1 | Whether the per-tile caps fit real tiles |
+| Per-board cost by layer for a house row and a tower row | §3.1 | Whether the per-tile caps fit real tiles. Interim per-row totals set the level 0 caps in §3.1; the split by layer is still to come |
 | Bytes and file count per board | §4 | The baked-or-built threshold |
 
 The first three rows were not in the measurement task as written. I asked the measurement agent
