@@ -87,11 +87,10 @@ Screenshots: [`docs/log/ui/fifth-street-deck/`](../log/ui/fifth-street-deck/).
   lawn trees. Their small pools are cut to the bed's width.
 - The crown box is axis-aligned around a slightly turned deck, so a tree just off a corner would warm
   too.
-- Against the merged deck: night full board 482 draws (485 with `?east=1`) and 94 programs, unchanged.
-  Low's opening view read 154 draws against 153 in one run; the full board stayed 338.
-- The washed mesh casts no shadow, because that would cost a draw. A hidden twin under the seat
-  wall's cap casts its shadow from the shell.
-- Still [`night-wash.jpg`](../log/ui/fifth-street-deck/night-wash.jpg). The perf pass ran before the
-  crown falloff and review commits, which change shader constants, vertex positions and wash values and
-  add the hidden twin (a few hundred triangles); none adds a mesh or a material. Two review rounds; the
-  second round's two fixes have tests but no third review.
+- Measured on `884f3c007` against `main` at `fedf2a479`, same staged data: night full board 482 draws
+  (486 with `?east=1`, limit 491), High full board 431, Low 153 / 338, programs 94 High and 80 Low full
+  board. All equal on both; the branch adds 326 triangles on the full board.
+- The washed mesh casts no shadow, because that would cost a draw. A hidden twin under the seat wall's
+  cap casts from the shell instead (a 45 cm wall's shadow is too small to judge in the stills).
+- Still [`night-wash.jpg`](../log/ui/fifth-street-deck/night-wash.jpg). Two review rounds; the second
+  round's two fixes have tests but no third review.
