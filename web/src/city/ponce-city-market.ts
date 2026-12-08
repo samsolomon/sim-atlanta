@@ -137,8 +137,8 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
   // The sign and the tent of strings stand free against the dark, where the City's ink pass darkens
   // thin shapes, so they glow past white (much higher blooms into a glare close up).
   const glows = ([['pcm-sign', letters, '#ff9c33', 2.3], ['pcm-bulbs', bulbs, '#ffcf85', 1.15], ['pcm-red', red, '#d3141c', 0.75],
-    ['pcm-blue', blue, '#2f78ff', 1.1], ['pcm-tent', tent, '#ffd595', 2.2], ['pcm-flood', flood, '#7a3c22', 0.3],
-    ['pcm-wash', wash, '#f2d5a5', 0.17]] as const).map(([name, builder, emissive, peak]) => {
+    ['pcm-blue', blue, '#2f78ff', 1.1], ['pcm-tent', tent, '#ffd595', 2.2], ['pcm-flood', flood, '#7a3c22', 0.36],
+    ['pcm-wash', wash, '#f2d5a5', 0.24]] as const).map(([name, builder, emissive, peak]) => {
     const mesh = new Mesh(builder.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive, emissiveIntensity: 0 }));
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = !lampShadowsOff;

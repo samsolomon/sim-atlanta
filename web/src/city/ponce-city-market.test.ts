@@ -137,12 +137,12 @@ it('lights every glow mesh at night, each in its own colour, and none by day', (
   }
   model.setNight(1);
   for (const m of meshes.slice(0, 5)) expect(m.material.emissiveIntensity).toBeGreaterThan(0.5);
-  // The tower's uplight is a wash: its brick and stone stay well under the lit windows.
+  // The tower's uplight is a wash: its brick and stone stay under half the lit windows.
   const glow = (m: (typeof meshes)[number]) => (m.material.emissive.r + m.material.emissive.g + m.material.emissive.b) * m.material.emissiveIntensity;
   const windows = model.group.children[1] as (typeof meshes)[number];
   for (const m of meshes.slice(5)) {
     expect(glow(m)).toBeGreaterThan(0);
-    expect(glow(m)).toBeLessThan(0.35 * glow(windows));
+    expect(glow(m)).toBeLessThan(0.5 * glow(windows));
   }
   // Thin shapes in open air need to outshine the ink pass.
   for (const i of [0, 4]) {
