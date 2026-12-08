@@ -4,6 +4,7 @@
  * sidewalks, the MARTA line (tunnel portal, open cut, viaduct), freight tracks,
  * detailed buildings and trees.
  */
+import { crownWash, type CrownWash } from '../materials/night-wash';
 import { boxFromVertices, dominantWallStyle, type FarBox } from '../city/far-board';
 import * as THREE from 'three';
 import type { Tier } from '../model/types';
@@ -217,6 +218,8 @@ export class World {
   private packLater: THREE.BufferGeometry | null = null;
   /** 0 by day → 1 at night: lit windows. */
   readonly night = { value: 0 };
+  /** Crowns a landmark uplights at night (Fifth Street's park deck). Empty lights nothing. */
+  readonly crownLight: CrownWash = { box: { value: new THREE.Vector4() }, base: { value: 0 } };
   readonly b: VData['bounds'];
   private gridStep: number;
   private nx: number;
@@ -1159,7 +1162,7 @@ export class World {
     }
     }
     const n = this.trees.length;
-    const leafMat = new THREE.MeshLambertMaterial({ flatShading: true });
+    const leafMat = crownWash(new THREE.MeshLambertMaterial({ flatShading: true }), this.crownLight, this.night);
     // Canopies are clusters of small faceted leaf clumps (after the reference style), not one blob.
     this.canopy = new THREE.InstancedMesh(leafGeometry, leafMat, n * this.opts.clumps);
     // Pines: two stacked five-sided cones.

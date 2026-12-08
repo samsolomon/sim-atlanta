@@ -4,6 +4,7 @@
  * and one leaf carpet when a species drops one.
  */
 import * as THREE from 'three';
+import { unlitCrowns } from '../materials/night-wash';
 import { Builder } from '../vignette/geom';
 import { hash01, type Dims, type SizeClass, type Species, type TreeQuality } from './species';
 
@@ -77,7 +78,7 @@ export function createTrees(placements: TreePlacement[], quality: TreeQuality, g
   const group = new THREE.Group();
   group.name = 'species trees';
   const barkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const leafMat = new THREE.MeshLambertMaterial({ flatShading: true });
+  const leafMat = unlitCrowns(new THREE.MeshLambertMaterial({ flatShading: true }));
   const carpetMat = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const meshes: THREE.InstancedMesh[] = [];
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string, shadow = true) => {
