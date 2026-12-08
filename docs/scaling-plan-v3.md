@@ -14,10 +14,13 @@ computed from the camera's geometry by the script described in §3.3. Every E in
 pass or stop threshold in the spike (§6, increment 0), because the point of the spike is to
 replace the estimates before anything real is built.
 
-**Measurement slots.** A separate agent is measuring each board's heap, geometry, draws, bytes
-and white-to-colour time (`docs/handoffs/stream-measure.md`, branch `samsolomon/stream-measure`).
-Its report had not landed when this draft was written. The places that wait for it are marked
-**[measure]**, and §9 lists them.
+**Measurements.** A separate agent measured each board's heap, geometry, draws, bytes and
+white-to-colour time (`docs/handoffs/stream-measure.md`, branch `samsolomon/stream-measure`).
+Its runs were complete bar one when this revision was made (2026-12-08), and its written report
+had not been pushed. Figures tagged "M, stream-measure" are read from its evidence files and
+its own draft tables (`~/Developer/streaming-evidence/stream-measure/` on the Studio); the
+reading of them is mine until the report confirms it. §9 says what each one settled. The one
+reading still to come is marked **[measure]**.
 
 Words used below:
 
@@ -84,7 +87,7 @@ Words used below:
 | A park split across two rows, half white (#889) | Hand-placed rows, and a cap of one row, so the two halves can't both be loaded. The fix moved the seam by hand | A uniform grid with a budget that always holds every tile on screen at some level (§3.4) |
 | One east row at a time | The row budget is what today's pinned board leaves: Low heap peak 354 of 355, after GC 326 of 340 (M) | Nothing is pinned at full. Today's board becomes tiles like the rest |
 | R16 goes white beside an east row | "Evict, then build": R16 and row 1 are the only things allowed to give memory back | Same as above |
-| Most of a minute from white to colour | One area builds at a time on the main thread, in slices, after any eviction's 1 s dissolve. Building a dense east row also makes about 100 MB of short-lived garbage on the phone tier (M, interim, stream-measure). On the desktop tier a row takes 1.6–2.4 s and R16 3.8 s, about 1 s of it the dissolve, with no frame over 50 ms (M, interim, stream-measure). That is one row alone, on the Studio, from local files, so one row's own build on a fast desktop is not the minute. **[measure]** will say how the phone tier splits between waiting, fetching and building; queueing behind other builds and evictions is still open on both tiers | Packs arrive ready to upload from a Worker. Several load at once (§3.6) |
+| Most of a minute from white to colour | One area builds at a time on the main thread, and the 12 pinned areas go first. Alone, a row is quick: 2.2–3.6 s on the phone tier at 6× and 1.6–2.4 s on the desktop tier, about 1 s of it the dissolve and the rest the build; R16 takes 13.8 s and 3.8 s (M, stream-measure). But after the page opens, the pinned areas build one after another until 27.5 s at 6× and 5.8 s on a desktop (M). A row asked for in that time waits its turn, and the A16 is slower than the 6× stand-in, so there the wait is most of a minute (E; the measurement agent's cold-link run is the direct reading, **[measure]**). An eviction's 1 s dissolve comes first when memory is short | Packs arrive ready to upload from a Worker. Several load at once, and nothing queues behind a pinned board (§3.6) |
 | Low east walk at 354 of 355 MB | The fixed cost of the pinned board is the whole budget | The fixed cost becomes the top two levels plus the city-wide layers (§3.3) |
 
 Two measured facts show that the pinned board, not the east strip, is the problem. The Low walk
@@ -110,12 +113,15 @@ Three things follow.
   below at 56–57. Earlier phone work found triangles move the A16's frame rate (§2), and the
   spike's stop row of 24 fps is an older reading of the opening view that this run didn't
   repeat. So the Low table in §3.3 keeps its triangle caps, and the spike reads frame rate on
-  the A16 at every rung. The run counts 50–55 draw calls, where `white-placeholder.md` records
-  338 for Low's opening view; I can't tell from here whether the two count the same thing, so
-  the Low draws column in §3.3 is an estimate for the spike to read on the phone.
+  the A16 at every rung. The run counts 50–55 draw calls. The Studio's phone tier counts
+  80–342 by distance on the same board (M, stream-measure; table in §3.3), so the two are not
+  counting the same thing or the same moment, and the Low draws column in §3.3 is for the
+  spike to read on the phone.
 - **The phone's problems are time and stalls:** about 10 s to ready, and the main thread
   stopping for 0.6–1.5 s while rows swap. The stalls are there with the east rows off as well,
-  so they are not peculiar to the east strip. This is why building moves off the main thread
+  so they are not peculiar to the east strip. The 6× stand-in doesn't show them: its longest
+  task after ready is 177 ms, while the pinned areas are still building (M, stream-measure).
+  This is why building moves off the main thread
   before anything else (§3.6), and why the spike's phone gates are the time to the first
   coloured frame and the worst gap between frames (§6).
 - **People cost nothing measurable at this scale.** At a downtown park camera at 500 m, people on and off read
@@ -186,11 +192,16 @@ The measured costs of today's forms already fall that way: 7.6–7.9 MB/km² at 
 today's board, 0.43 MB/km² for the far-board boxes, 0.17 MB/km² for the white placeholder (M,
 v2 and white-placeholder.md).
 
-Level 0 gets a higher cap, set by the densest ground measured so far. East row S4
-(Virginia-Highland, 1.36 km² of houses) adds 17 MB of Low geometry seen from a distance and
-32 MB seen close, and 33 MB on High (M, interim, stream-measure `mem-*-east-s4.json`,
-2026-12-07). Per 800 m tile that is 8 MB, 15 MB and 16 MB. Today's own board averages less:
-135 MB on Low and 212 MB on High over 21 km² (M, interim), about 4 and 6.5 MB per tile.
+Level 0 gets a higher cap, set by the densest ground measured so far (M, stream-measure,
+per-board tables). East row S4 (Virginia-Highland, 1.36 km² of houses) adds 17.2 MB of Low
+geometry and 23.0 MB of heap, and 32.9 MB and 37.4 MB on High. Seen close, with near forms,
+the Low scene holds 32 MB more than without it. Per 800 m tile that is 8 MB, 15 MB and
+15.5 MB. Buildings are most of a house row: 14.6 of S4's 17.2 MB of Low geometry. R16, the densest
+board that can unload, adds 33.4 MB on Low and 58.2 MB on High over 2.24 km² (9.5 and 16.6 MB
+per tile), but 16–25 MB of that is shared traffic and placeholder data, not tile content.
+Today's own board averages less: 135 MB on Low and 212 MB on High over 19 km², about 4.5 and
+7 MB per tile, city-wide layers included. So the caps below hold today's densest rows with
+nothing to spare on High, and the spike's downtown sample is the test of a tower tile.
 
 | Per tile, at most (E; the spike sets the real values) | Low | High |
 |---|---:|---:|
@@ -201,7 +212,9 @@ Level 0 gets a higher cap, set by the densest ground measured so far. East row S
 | Ground map | 512 px square (1.4 MB) | 1,024 px (5.6 MB); 2,048 px (22 MB) only with the street pack |
 | New shader programs | 0 | 0 |
 
-The bake fails a tile that is over its caps, so the bound can't drift (§4).
+The bake fails a tile that is over its caps, so the bound can't drift (§4). For scale, today's
+rows hold 2.6 MB of ground map per km² on Low and 21 MB on High (M, stream-measure): 1.7 and
+14 MB per tile, which sits between the two High sizes above.
 
 Positions are Int16 inside each tile. At level 0 the bake stores them per 400 m quarter, which
 keeps the step at 0.6 cm, inside the 500 m rule from §2. The quarters are also the unit a
@@ -283,25 +296,50 @@ while building is extra, and the spike measures it.
 
 **The fixed floor** is what is in memory with no tile at level 0–4: the engine, the shell, the
 city-wide layers (rail and road centre lines, the timetable, vehicle models, the material kit)
-and levels 5–6. Target: at most 40 MB of geometry on Low (E). Today's city-wide transport
-layers are 41 MB on Low for the built board (M, v1 §2.2), and most of that is deck and track
-geometry that moves into tiles. **[measure]**: today's floor with every unloadable board white,
-and what the 12 pinned areas hold.
+and levels 5–6. Target: at most 40 MB of geometry on Low (E). The nearest measurement is a
+start with only downtown loaded and every other area white (M, stream-measure, leave-out
+boots):
 
-**Heap is the tight gate and can't be worked out from geometry.** Whole-scene heap runs
-0.9–1.25 × geometry, but R16's unmount freed 29 MB of geometry and only 16 MB of heap (M,
-`stream-city.ts`). Two things in this design lower heap per MB of geometry. Packs carry no
-parsed JSON and no builder closures onto the main thread. And a tile's arrays can be released
-after upload, because nothing on the page reads them: ground height comes from a small height
-grid per tile, and a lost graphics context reloads from the browser cache. Today three.js
-keeps every array (214 MB on Low at the opening view; M, v1 §2.2). An interim reading from the
-measurement agent shows the split: with today's 12 areas loaded on Low, heap is 287 MB, of
-which 188 MB is array buffers and 98 MB is JavaScript objects (M, interim,
-`mem-low-east-s6.json`, 2026-12-07). Mounting east row S6 added 10 MB that stayed and about
-55 MB more that existed only while it built (a high-water mark of 351 MB against 297 settled).
-So most of the phone's heap is arrays the page keeps after upload, and most of a row's peak is
-build-time garbage on the main thread. Both are what packs remove. The heap cells below are
-still targets for the spike to confirm, not arithmetic.
+| Loaded | Low geometry | Low heap after GC (objects + arrays) | Low textures | High geometry | High heap |
+|---|---:|---:|---:|---:|---:|
+| Downtown only | 52.5 MB | 118 MB (49 + 68) | 41 MB | 62.8 MB | 130 MB |
+| All 12 pinned areas | 135.1 MB | 285 MB (97 + 188) | 105 MB | 211.8 MB | 351 MB |
+
+Downtown's own 4 km² at full detail is inside the first row, so the floor proper is below it.
+Downtown can't be left out today, so the engine alone is still unmeasured. On the whole board
+buildings are 65.5 MB of the 135 MB, roads, rail and decks 25 MB, and ground 22 MB (M). A
+40 MB floor therefore asks the city-wide layers and levels 5–6 to fit in what downtown-only
+holds once downtown's buildings and ground have left for tiles: plausible, not shown.
+
+What each pinned area holds, by leaving it out (M; Low geometry / Low heap): Brookwood Station
+11.2 / 24.3 MB, Brookwood South 13.3 / 28.0, Midtown upper 11.4 / 29.3, Midtown central
+12.4 / 26.0, Midtown south 13.1 / 20.5, the north band and corner 7.3 / 13.6, and the south
+band and corner, King and Sweet Auburn 13.9 / 25.7 together.
+
+**Heap is the tight gate and can't be worked out from geometry.** Per area it runs from 1.3
+to 2.6 MB of heap for each MB of geometry: 1.3–1.8 for the east rows, 1.6–2.6 for the
+hand-built northern areas (M, stream-measure). The rest is JavaScript objects (1.6–4 MB for a
+row; 48 MB for the eleven pinned areas beyond downtown) and typed arrays outside the scene
+(53 MB with the whole board loaded). Two things in this design lower heap per MB of geometry.
+Packs carry no parsed JSON and no builder closures onto the main thread. And a tile's arrays
+can be released after upload, because nothing on the page reads them: ground height comes from
+a small height grid per tile, and a lost graphics context reloads from the browser cache.
+Today three.js keeps every array: of the phone tier's 285 MB with the board loaded, 188 MB is
+arrays and 97 MB is objects (M).
+
+Building on the main thread is the other cost. Mounting a dense east row on Low leaves 18–23 MB
+behind but pushes the heap's high-water mark 100–110 MB over where it settles (S2–S5: 406–418
+against 304–309); on High the mark reaches 556 MB (M). A swap from one row to the next reads
+the same: 394 MB high-water against 308 live on Low for S4 to S5, and 531 against 396 on High
+(M, swap runs). That garbage is made by the builder, so it moves to the Worker with it, and
+the in-flight limit above only has to cover finished buffers.
+
+Do the heap targets hold if arrays can't be released? Only just. At today's row ratio (1.3),
+the worst Low row in the table below (1 km, every tile at its cap) needs 138 MB of heap for its
+tiles and landmarks, 10 MB in flight and about 25 MB of cache. That leaves 127 MB for the
+floor under a 300 MB peak, and today's downtown-only start is 118 MB with downtown still in
+it. With arrays released the same row has well over 100 MB to spare (E). The spike measures both
+ways, and the heap cells below stay targets until it has.
 
 **Tiles in view** come from a script that builds the tree, places City's camera (22° lens,
 tilt 35–70° from vertical, fog at 3 × orbit) at 3,000 random positions and headings per rung,
@@ -333,6 +371,26 @@ tiles, those within about 1 km of the eye. Draws are the tile caps plus 40 for l
 for agents, 5 for post passes and a shadow draw for each draw of up to four level 0 tiles;
 today's opening view is 338 (M, white-placeholder.md). Programs stay at or under today's 80,
 because tiles add none.
+
+For comparison, today's board on the Studio with the twelve pinned areas loaded and everything
+else white (M, stream-measure, zoom run; Low, then High):
+
+| Distance | 300 m | 1 km | 3 km | 10 km | 25 km |
+|---|---:|---:|---:|---:|---:|
+| Low geometry held | 153 MB | 145 MB | 132 MB | 121 MB | 119 MB |
+| Low triangles drawn | 2.06M | 1.93M | 1.81M | 2.12M | 1.84M |
+| Low draws | 80 | 94 | 137 | 337 | 342 |
+| High geometry held | 224 MB | 216 MB | 212 MB | 212 MB | 212 MB |
+| High triangles drawn | 4.41M | 5.27M | 5.77M | 6.66M | 6.73M |
+| High draws | 99 | 141 | 207 | 413 | 435 |
+
+Against these, the Low table above, with every tile at its cap, holds about the same geometry
+from 1 km to 10 km (within 6 MB) and less at both ends, and draws fewer triangles at every
+rung. Its draw counts are the exception: 160–210
+at the three near rungs, where today's merged board needs 80–137. Tiles batch per tile, not
+per board. On the A16, 143 fewer draws once bought 1.5 fps (M, v2), so the cost should be
+about a frame per second; the spike reads it on the phone, and if it is more, level 0 tiles
+merge their quarters into fewer draws (§7).
 
 **If the opening view needs K = 2.5 on Low** to match today's look, it has 18 tiles in view
 (11 at level 0, 7 at level 1; C): 123 MB at the caps and 183 MB in total, which is over 165.
@@ -442,18 +500,32 @@ distance):
 | Longest gap between frames on the device while tiles are arriving (a pan into new ground, a zoom or a jump) | ≤ 50 ms | ≤ 150 ms on the A16 itself |
 | Bytes before the first coloured frame | ≤ 1.5 MB | ≤ 1.5 MB |
 
-Today's figures for comparison. On the A16 itself, release 35 takes 9.6–10.6 s to ready, and
-after that its worst gaps between frames are 0.6–1.5 s, settling to 320–380 ms (M,
-coordinator; §1). On the Studio, Low `ready` is 1.5 s and 6.4 s at 6× (M, v2, an earlier
-release), and the long-task gates after ready are 150–650 ms (M, `perf-budget.json`). On the
-desktop tier a row goes from white to colour in 1.6–2.4 s with no frame over 50 ms (M,
-interim, stream-measure; one row alone, from local files). Sam reports most of a minute for a
-row; the task doesn't say on which device.
+Today's figures for comparison (M; A16 from the coordinator's release 35 run, the rest from
+stream-measure on the Studio, from local files):
 
-The 6× throttle is a stand-in, and it may flatter the phone: it read 6.4 s where the A16 now
-reads about 10 s. The releases, the route and the network all differ, so that is a caution
-and not a ratio. Phone targets in
-this table are judged on the A16. The 6× run is for catching a regression between phone runs.
+| Today | Desktop tier | Phone tier at 6× | A16 itself |
+|---|---:|---:|---:|
+| Ready | 1.5 s | 6.9 s cold, 6.2 s warm | 9.6–10.6 s |
+| Renderer exists / first frame | 1.0 s / 1.3 s | 5.1 s / 6.6 s | not split |
+| Longest tasks before ready | 0.42 s | 2.4 s, 1.2 s, 1.0 s and 0.5 s | not split |
+| Last pinned area built | 5.8 s | 27.5 s | not read |
+| Longest task or gap after ready | under 0.1 s | 177 ms | 0.6–1.5 s, settling to 320–380 ms |
+| One east row alone, white to colour | 1.6–2.4 s | 2.2–3.6 s | not read |
+| R16 alone | 3.8 s | 13.8 s | not read |
+
+Sam reports most of a minute for a row; the task doesn't say on which device. §1 gives the
+likely cause.
+
+Two cautions come out of this table. **The 6× throttle under-reads the phone.** It reads 6.9 s
+to ready where the A16 reads about 10 s, and 177 ms for the worst stall after ready where the
+A16 reads 0.6–1.5 s. The network and the route differ, so these are not ratios, but phone
+targets here are judged on the A16, and the 6× run is for catching a regression between phone
+runs. **The ≤ 5 s target for a first coloured frame on the A16 has nothing measured behind it
+yet.** At 6×, 5.1 s pass before the renderer exists, 4.3 s of them in five long tasks, the longest
+2.4 s. If that
+is the engine's own start, tiles don't shorten it and the target needs separate work on
+start-up; if it is downtown being built, packs remove it. The spike's first profile settles
+which, and its stop row (§6) resets the target if needed.
 
 How:
 
@@ -472,7 +544,7 @@ How:
 - **Only listed files are fetched**, from `tiles/index.json`, so a missing tile never reaches
   the Worker on the server.
 - **Tile files are cached for good.** Today's data is served `max-age=0, must-revalidate` (M,
-  interim, stream-measure), so every file is checked with the host on every visit. Tile files
+  stream-measure), so every file is checked with the host on every visit. Tile files
   are named by their content hash (§4), so a static `_headers` rule can mark them `immutable`. The ground files are also served uncompressed today (`.i16`), which
   packs fix by shipping `.gz`.
 
@@ -577,7 +649,7 @@ with cached data.
 | | Baked pack | Built in a Worker from source |
 |---|---|---|
 | File holds | Finished buffers | Footprints, heights, tree points, road shapes, ground heights |
-| Size per level 0 tile on the wire | 1–2 MB on Low, more on High (E) | about 0.1 MB: today's rows are 0.14–0.17 MB/km² as served, e.g. east S5 is 115 KB of context and 110 KB of ground for 1.36 km² (M, interim, stream-measure `wire.tsv`, live release 35) |
+| Size per level 0 tile on the wire | 1–2 MB on Low, more on High (E) | about 0.1 MB: today's rows are 0.14–0.17 MB/km² as served, e.g. east S5 is 115 KB of context and 110 KB of ground for 1.36 km² (M, stream-measure `wire.tsv`, live release 35; all 25 boards are 5.6 MB on the wire in 80 files for 36 km², 155 KB per km²) |
 | Device work | Inflate and upload | The builder, off the main thread: about 0.2 s per tile at 1× (E, from 0.26 s/km²) |
 | Use for | Hand-built areas, landmarks, and every level above 0 | Ordinary level 0 tiles across the square |
 
@@ -768,11 +840,13 @@ stop being mounted by `SquareMosaic`. The one-row rule, `east-view.ts` and the e
 
 - **Why three of today's rows are in this step:** converting only the rows that can already
   unload would make them load faster, and a phone would still have room for one. R16,
-  which is the size of one of today's Midtown rows, adds 33–44 MB of geometry and 61 MB of
-  heap on Low when it mounts (M, interim, stream-measure `mem-low-r16.json`; earlier readings
-  were 18–29 MB and 16–56 MB). Three rows that can drop to level 1 or 2 when they are far or
-  off screen give back roughly 50–100 MB of geometry and 50–180 MB of heap (E). That is
-  the room for several rows at full detail and for level 1 neighbours on a phone.
+  which is the size of one of today's Midtown rows, adds 33.4 MB of geometry and 61.5 MB of
+  heap on Low when it mounts, and takes the live peak to 377 MB (M, stream-measure). The three
+  rows named here hold 35.9 MB of geometry and 81.6 MB of heap on Low, and 72.5 MB and
+  107.5 MB on High (M, leave-out boots: 285 MB of Low heap with all twelve areas, 204 MB
+  without these three). Whatever of that a level 1 or 2 form doesn't need comes back when
+  they are far or off screen. That is the room for several rows at full detail (a dense east
+  row is 18–23 MB of Low heap; M) and for level 1 neighbours on a phone.
 - **Sam sees:** rows fill in within seconds, several at once, on a phone too.
 - **Low gate:** the east walk's heap peak falls to 320 MB or less (it is 354), with at least
   three east rows at full detail in view at once.
@@ -890,23 +964,33 @@ for the bake and pipeline, one for agents (5). The spike's owner should be the t
 8. **Which ground first** once the tree works (increment 6): finish the east strip to the
    BeltLine, north to Buckhead, or south to the airport.
 
-## 9. Open measurement slots
+## 9. What the measurements settled, and what is still open
 
-These wait for `docs/handoffs/stream-measure.md`. Each replaces an E above; none changes the
-design, and the spike measures the same things under the new design in any case.
+From the measurement agent's evidence and draft tables (see the note at the top). None of it
+changed the design. It moved the level 0 caps up (§3.1), put real numbers under the heap
+argument (§3.3), and showed where the phone's time goes (§3.6).
 
-| Slot | Used in | What it settles |
+| Question | Used in | Answer (M, stream-measure) |
 |---|---|---|
-| Fixed floor with every unloadable board white; what the 12 pinned areas hold | §3.3 | Whether a 40 MB floor is realistic, and how much increment 4 frees per section. Interim: with the 12 areas loaded and everything else white, Low reads 135 MB of geometry and 286 MB of heap (98 MB of objects, 188 MB of arrays); High reads 212 MB and 351 MB (102 and 249). The engine's share of that, with no area at all, is still unmeasured |
-| White-to-colour time for one east row, split into waiting, fetch, parse, build, upload, compile and dissolve | §1, §3.6 | How much of the minute the Worker and packs remove, and how much is queueing |
-| Peak during a row swap against heap after GC | §3.3 | The size of the "packs in flight" limit |
-| The A16's 10 s to ready, split into download, parse, build, upload and compile | §3.6 | Whether ≤ 5 s to a first coloured frame is in reach, and how much of the 10 s is the engine's own start, which tiles don't change. Asked of the coordinator; if `r35n.txt` doesn't carry it, the spike's first A16 run does |
-| Per-board cost by layer for a house row and a tower row | §3.1 | Whether the per-tile caps fit real tiles. Interim per-row totals set the level 0 caps in §3.1; the split by layer is still to come |
-| Bytes and file count per board | §4 | The baked-or-built threshold |
+| The fixed floor, and what the 12 pinned areas hold | §3.3, §6 | Downtown alone: 52.5 MB of Low geometry, 118 MB of heap. All twelve: 135 MB and 285 MB. Each northern row holds 11–13 MB of geometry and 20–29 MB of heap on Low. **Still open:** the engine with no area at all, which today's page can't start |
+| White-to-colour time for one row, and where it goes | §1, §3.6 | Alone at 6×: 2.2–3.6 s for an east row, of which the build is 1.2–2.6 s, the dissolve 1 s and the fetch about 10 ms from local files; R16 13.8 s. No task over 160 ms. So a row's own time is not the minute. **[measure]**: the cold-link run, which times a row asked for while the pinned areas are still building |
+| Peak during a row swap against settled heap | §3.3 | High-water runs 43–86 MB over the live peak on Low and up to 135 MB on High, all of it builder garbage. A 10 MB (Low) and 16 MB (High) in-flight limit is enough once building is in the Worker |
+| Cost by layer for a house row | §3.1 | Buildings are about 80–85% of a dense row's geometry (S4: 14.6 of 17.2 MB on Low). Densest row: 12.6 MB per km² on Low, 24 MB on High. **Still open:** a tower tile cut from downtown, which is the spike's downtown sample |
+| Bytes and files per board | §4 | 135–179 KB per km² on the wire, three files a board; all 25 boards are 5.6 MB in 80 files |
+| Where the start-up time goes | §3.6 | At 6×: data at 0.7 s, renderer at 5.1 s, first frame at 6.6 s, ready at 6.9 s, last pinned area at 27.5 s. **Still open:** the same split on the A16 itself (asked of the coordinator; otherwise the spike's first A16 run), and what the 4.3 s of long tasks before the renderer are |
 
-The first three rows were not in the measurement task as written. I asked the measurement agent
-for them directly on 2026-12-07. This session could not open a message to the coordinator's Run
-(the pairing to the Air is refused); it can only reply to one.
+Two things in the evidence are outside this plan and worth a look by whoever owns the release.
+Mounting and unmounting a board five times leaves the heap 1–4 MB higher at the end on both
+tiers (286 to 289 MB on Low for R16, 351 to 355 MB on High), which is small but had not
+clearly levelled off by the fifth round.
+And the page asks for five files that aren't there when it opens (three `.bin` files under
+`scene/downtown/` and two `ground-bake` files); on the live host a request for a missing file
+reaches the Worker, which the free tier counts, so it is worth checking whether production
+does the same.
+
+The floor, swap and timing-split readings were not in the measurement task as written. I asked
+the measurement agent for them directly on 2026-12-07. This session could not open a message
+to the coordinator's Run (the pairing to the Air is refused); it can only reply to one.
 
 ## Review record
 

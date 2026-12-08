@@ -25,16 +25,17 @@ Coordinator: the Air City-view Claude (Run `run_348717205e38`).
 
 ## Open
 
-- **The measurement report had not landed** when the plan was pushed
-  (`docs/handoffs/stream-measure.md`, branch `samsolomon/stream-measure`). The plan marks the five
-  places that wait for it (§9). Two interim figures from that agent's `wire.tsv` are used and
-  labelled interim: bytes per row as served, and the `max-age=0` cache header.
-- **Three extra readings the plan needs** from the measurement task, in order of value: the
-  fixed floor with every unloadable board white; the white-to-colour time for one east row split
-  into waiting, fetch, parse, build, upload, compile and dissolve; and the peak during a row
-  swap against heap after GC. Sent to the measurement agent directly on 2026-12-07 (a
-  local peer session, `stream-measure-19`), with a request to pass the coordinator one line
-  saying the draft is up.
+- **The measurement agent's written report had not been pushed** when the plan was last
+  revised (2026-12-08, about 04:00; `docs/handoffs/stream-measure.md`, branch
+  `samsolomon/stream-measure`). Its runs were complete bar one (a cold-link timing), so the
+  plan now carries its figures, read from its evidence folder
+  (`~/Developer/streaming-evidence/stream-measure/` on the Studio) and its draft tables, and
+  says so at the top. §9 of the plan lists what they settled. To do when the report lands:
+  check the plan's figures against it, and fill the one **[measure]** left (the cold-link run,
+  §1 and §9).
+- **The three extra readings** the plan asked the measurement agent for (the floor with boards
+  left out, the timing split for one row, and the peak during a row swap) were run and are in
+  the plan.
 - **Messaging.** This session could not open a message to the coordinator: the Run isn't known
   to the Studio's Orca, and `--on air` is refused ("Remote Orca runtime rejected the pairing
   token"). Only `reply --id` to a message that has reached this session works. The first one arrived
