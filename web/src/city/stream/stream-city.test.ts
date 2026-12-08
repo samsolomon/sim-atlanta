@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, Group, Mesh, PerspectiveCamera } from 'three';
-import { StreamCity, type StreamHost } from './stream-city';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, PerspectiveCamera } from 'three';
+import { StreamCity, type StreamHost, heavyRowMB } from './stream-city';
 
 const r16 = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 };
 const station = { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 };
@@ -427,6 +427,36 @@ describe('StreamCity keeping east rows (High)', () => {
     view.shares = new Map();
     s.tick(3000);
     expect(unmounts).toEqual(['east-a', 'east-b']);
+  });
+
+  const weigh = (group: Group, mb: number) => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Uint8Array(Math.round(mb * 1048576)), 1));
+    group.add(new Mesh(geometry));
+  };
+
+  it('drops a heavy row before building beside it, and keeps a light one', () => {
+    for (const [mb, gone] of [[heavyRowMB + 1, ['east-a']], [heavyRowMB - 1, []]] as const) {
+      const { h, mounted, unmounts, look } = high(['east-a']);
+      weigh(mounted.get('east-a')!.group, mb);
+      const s = new StreamCity(h);
+      look(s, 'east-a', 0);
+      look(s, 'east-b', 1000);
+      expect(s.mayBuildEast('east-b', at('east-b'), 1010)).toBe(gone.length === 0);
+      s.tick(1300);
+      expect(unmounts).toEqual(gone);
+    }
+  });
+
+  it('drops no heavy row for looking at a row already built', () => {
+    const { h, mounted, unmounts, look } = high(['east-a', 'east-b']);
+    weigh(mounted.get('east-b')!.group, heavyRowMB + 1);
+    const s = new StreamCity(h);
+    look(s, 'east-b', 0);
+    look(s, 'east-a', 1000);
+    expect(s.mayBuildEast('east-a', at('east-a'), 1010)).toBe(true);
+    s.tick(7000);
+    expect(unmounts).toEqual([]);
   });
 
   it('adds no row past the cap beside needed ones', () => {

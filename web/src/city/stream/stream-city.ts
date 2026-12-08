@@ -31,6 +31,12 @@ export { geometryBytes };
  * no heap to spare.
  */
 export const highEastRows = 2;
+/**
+ * A built row with more geometry than this goes before another builds, even within the cap: the heap
+ * peaks while the new row builds beside it, 468 MB with S4 (30 MB) and 460 with S3 (24 MB) against a
+ * 460 ceiling. S2 (23 MB), S6 with Ponce City Market (15 MB) and S7 stay; S5 (27 MB) goes too.
+ */
+export const heavyRowMB = 23.5;
 
 export interface StreamHost {
   /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */
@@ -176,6 +182,16 @@ export class StreamCity {
     if (chosen && rows.includes(chosen)) this.eastCurrent = chosen;
   }
 
+  /** Each built row's geometry, measured the first time a build asks about it. */
+  private weights = new WeakMap<object, number>();
+  private heavy(id: string) {
+    const group = this.host.mounted().get(id)?.group;
+    if (!group) return false;
+    let mb = this.weights.get(group);
+    if (mb === undefined) this.weights.set(group, mb = geometryBytes(group) / 1048576);
+    return mb > heavyRowMB;
+  }
+
   /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
   private evictions(incoming: string) {
     const mounted = this.host.mounted();
@@ -184,9 +200,12 @@ export class StreamCity {
     const east = this.host.eastRows ?? [];
     const parent = this.host.eastParent?.(incoming);
     const goes = (id: string) => (this.host.canUnmount?.(id) ?? true) && !this.host.needed(id);
-    // East rows go only past the cap, the least recently viewed first.
+    // East rows go past the cap, the least recently viewed first, and a heavy one goes before any build
+    // beside it. A row that is already up asks for no build, so looking back at one drops nothing.
     const others = this.mountedRows().filter(id => id !== incoming);
-    const rows = others.filter(goes).sort((a, b) => this.recency(a, b)).slice(0, Math.max(0, others.length + 1 - this.cap()));
+    const old = others.filter(goes).sort((a, b) => this.recency(a, b));
+    const past = Math.max(0, others.length + 1 - this.cap()), building = !mounted.has(incoming);
+    const rows = old.filter((id, i) => i < past || (building && this.heavy(id)));
     return [...(this.host.eastEvicts ?? []).filter(id => !east.includes(id) && id !== incoming && id !== parent && mounted.has(id) && goes(id)
       && !this.host.standsOn?.(id) && (id === 'r16' || !this.host.wanted(id))), ...rows];
   }
