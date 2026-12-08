@@ -92,15 +92,14 @@ function stripeLot(ctx: CanvasRenderingContext2D, ring: P2[], lineWidth: number)
 export const GROUND_PX_PER_M: Record<TerrainQuality, number> = { low: 0.724, high: 4096 / 2000 };
 
 /** Canvas size of a board's ground map at a tier. */
-export function groundMapSize(bounds: TerrainCity['bounds'], quality: TerrainQuality) {
-  const px = GROUND_PX_PER_M[quality];
+export function groundMapSize(bounds: TerrainCity['bounds'], quality: TerrainQuality, px = GROUND_PX_PER_M[quality]) {
   return { width: Math.max(1, Math.ceil((bounds.maxX - bounds.minX) * px)), height: Math.max(1, Math.ceil((bounds.maxZ - bounds.minZ) * px)) };
 }
 
 /** The board carries ground detail, so slopes, voids and rail openings share its geometry. */
-export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass) {
+export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, pxPerM?: number) {
   const canvas = document.createElement('canvas');
-  Object.assign(canvas, groundMapSize(data.bounds, quality));
+  Object.assign(canvas, groundMapSize(data.bounds, quality, pxPerM));
   const ctx = canvas.getContext('2d')!;
   const b = data.bounds;
   ctx.scale(canvas.width / (b.maxX - b.minX), canvas.height / (b.maxZ - b.minZ));

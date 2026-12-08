@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { ShapeUtils, Vector2, type Object3D } from 'three';
+import { ShapeUtils, Vector2, Vector3, type Color, type Mesh, type Object3D } from 'three';
 import { brookwoodGrid } from './brookwood';
 import { boxesFromObject, orientedRect, tapLandmarks, type FarBox } from './far-board';
 import { addSection, bounds, joins, midtownRows, neighbors, eastRows, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
@@ -18,6 +18,7 @@ import { GroundGrid } from '../terrain/grid';
 import { capitolTunnelGround } from '../terrain/capitol-tunnel';
 import { createDowntownTerrain } from '../terrain/model';
 import { dataRoot } from '../terrain/ground-bake.node';
+import { encodeEastFar } from './east-far-data';
 import { encodePlaceholder, type PlaceholderAreaData } from './placeholder-data';
 
 const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
@@ -89,9 +90,51 @@ function inRing(r: Ring, x: number, z: number) {
   return inside;
 }
 
-interface Mass { ring: Ring; y0: number; y1: number }
+/** `paint`: wall then roof colour, linear bytes (the east rows' far form, east-far-data.ts). */
+interface Mass { ring: Ring; y0: number; y1: number; paint: number[] }
 
-interface Landmark { name: string; boxes: FarBox[] }
+interface Landmark { name: string; boxes: FarBox[]; paint?: number[] }
+
+const bytesOf = (rgb: number[]) => rgb.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255));
+
+/**
+ * A landmark's wall and roof colour weighted by area, for the east far form. A far box's own colour
+ * is a mean over vertices, so a few big roof triangles lose to many small trim ones (Ponce City
+ * Market's grey roof read brick brown).
+ */
+export function areaPaint(root: Object3D): number[] | undefined {
+  const wall = [0, 0, 0, 0], roof = [0, 0, 0, 0];
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    const m = o as Mesh;
+    if (!m.isMesh || !m.visible || m.userData.noMass) return;
+    const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+    const p = m.geometry.getAttribute('position'), colors = m.geometry.getAttribute('color'), index = m.geometry.index;
+    if (!p || mat.transparent) return;
+    const tint = (mat as { color?: Color }).color;
+    if (!colors && !tint) return;
+    for (let t = 0, count = index?.count ?? p.count; t + 2 < count; t += 3) {
+      const [i, j, k] = [t, t + 1, t + 2].map(v => index ? index.getX(v) : v);
+      a.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      b.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld);
+      c.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld);
+      n.subVectors(b, a).cross(c.sub(a));
+      const size = n.length();
+      if (!size) continue;
+      const up = n.y / size;
+      // Undersides are never seen from the camera.
+      if (up < -.7) continue;
+      const into = up > .7 ? roof : wall;
+      into[0] += size * (colors?.getX(i) ?? 1) * (tint?.r ?? 1);
+      into[1] += size * (colors?.getY(i) ?? 1) * (tint?.g ?? 1);
+      into[2] += size * (colors?.getZ(i) ?? 1) * (tint?.b ?? 1);
+      into[3] += size;
+    }
+  });
+  const w = wall[3] ? wall : roof, r = roof[3] ? roof : wall;
+  return w[3] ? bytesOf([w[0] / w[3], w[1] / w[3], w[2] / w[3], r[0] / r[3], r[1] / r[3], r[2] / r[3]]) : undefined;
+}
 
 /**
  * The masses of one area: its far boxes and its landmark parts, simplified and seated. A part
@@ -103,7 +146,8 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
   const out: Mass[] = [];
   let floating = 0;
   const truncated: string[] = [];
-  const place = (b: FarBox, restsOn: Mass[] | null) => {
+  const place = (b: FarBox, restsOn: Mass[] | null, own?: number[]) => {
+    const roof = b.roof ?? b, paint = own ?? bytesOf([b.r, b.g, b.b, roof.r, roof.g, roof.b]);
     let ring = boxRing(b);
     if (ring.length > 4) ring = simplify(ring, SIMPLIFY_M);
     ring = capRing(ring);
@@ -117,21 +161,21 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
       if (y !== null) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
     }
     if (hi > -Infinity && b.y0 - hi > 3) {
-      if (b.carried) return { ring, y0: b.y0, y1: b.y1 };
+      if (b.carried) return { ring, y0: b.y0, y1: b.y1, paint };
       // Rests on a kept part: starts inside its height (or within 1.5 m of its top), over its footprint.
-      if (restsOn?.some(k => k.y0 < b.y0 && k.y1 >= b.y0 - 1.5 && inRing(k.ring, cx, cz))) return { ring, y0: b.y0, y1: b.y1 };
+      if (restsOn?.some(k => k.y0 < b.y0 && k.y1 >= b.y0 - 1.5 && inRing(k.ring, cx, cz))) return { ring, y0: b.y0, y1: b.y1, paint };
       floating++;
       return null;
     }
     const y0 = Math.min(b.y0, lo);
-    return b.y1 - y0 < 1 ? null : { ring, y0, y1: b.y1 };
+    return b.y1 - y0 < 1 ? null : { ring, y0, y1: b.y1, paint };
   };
   for (const b of area.farBoxes) { const m = place(b, null); if (m) out.push(m); }
   const generic = out.length;
   for (const l of landmarks) {
     const kept: Mass[] = [];
     // Bottom up, so each band finds the one it rests on.
-    for (const b of [...l.boxes].sort((a, c) => a.y0 - c.y0)) { const m = place(b, kept); if (m) kept.push(m); }
+    for (const b of [...l.boxes].sort((a, c) => a.y0 - c.y0)) { const m = place(b, kept, l.paint); if (m) kept.push(m); }
     const top = Math.max(...l.boxes.map(b => b.y1)), keptTop = Math.max(...kept.map(m => m.y1));
     if (kept.length && keptTop < top - 1) truncated.push(`${l.name} (${(top - keptTop).toFixed(0)} m short)`);
     out.push(...kept);
@@ -218,7 +262,7 @@ function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, gene
   return {
     area: { id, ox, oz, bounds: b, bottomY, ground: { step: GROUND_STEP, cols, rows }, buildings: masses.length, ringVerts: xz.length / 2, roofTris: roof.length / 3, landmarks: masses.length - generic,
       ...(deckN.length ? { decks: deckN.length, deckVerts: deckP.length / 3 } : {}) },
-    ground, ringN, y, xz: Int16Array.from(xz), roof: Uint8Array.from(roof),
+    ground, ringN, y, xz: Int16Array.from(xz), roof: Uint8Array.from(roof), paint: Uint8Array.from(masses.flatMap(m => m.paint)),
     ...(deckN.length ? { deckN: Uint8Array.from(deckN), deckWD: Int16Array.from(deckWD), deckP: Int16Array.from(deckP) } : {}),
   };
 }
@@ -229,7 +273,7 @@ export async function bakePlaceholder() {
   tapLandmarks((group, container) => {
     const list = tapped.get(container) ?? [];
     const boxes = boxesFromObject(group, container, 3, true);
-    if (boxes.length) list.push({ name: group.name || 'landmark', boxes });
+    if (boxes.length) list.push({ name: group.name || 'landmark', boxes, paint: areaPaint(group) });
     tapped.set(container, list);
   });
   const quality = 'low' as const;
@@ -302,9 +346,11 @@ export async function bakePlaceholder() {
       lines.push(`${id}: ${meeting.length} bridge runs end at x ${x}; ${data.area.decks ?? 0} decks, ${data.area.deckVerts ?? 0} points`);
     }
     const eastFile = gzipSync(encodePlaceholder(east), { level: 9 });
+    const eastFar = east.map(data => ({ row: data.area.id, file: gzipSync(encodeEastFar(data, data.paint!), { level: 9 }) }));
+    lines.push(`east far: ${eastFar.length} rows, ${(eastFar.reduce((s, r) => s + r.file.length, 0) / 1024).toFixed(0)} KiB gz`);
     // Past about 150 KB gz the coordinator decides before the file splits (east plan §2; msg 2026-12-06).
     lines.push(`east: ${east.length} rows, ${eastFile.length} bytes gz${eastFile.length > 150 * 1024 ? ' (OVER 150 KB: tell the coordinator before splitting)' : ''}`);
-    return { file, areas, southFile, south, eastFile, east, report: lines.join('\n') };
+    return { file, areas, southFile, south, eastFile, east, eastFar, report: lines.join('\n') };
   } finally {
     tapLandmarks(null);
     for (const a of mounted.values()) a.dispose();

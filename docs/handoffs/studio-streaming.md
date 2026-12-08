@@ -297,3 +297,32 @@ only one east row is mounted at a time. The rows now meet just north of North Av
   A walk on to S7 (temporary route) peaks at 354 heap and 184.8 geometry on Low (355 and 190); the
   geometry peak is at S5, not S7. Road lint passes.
 - Next: the coloured far form for on-screen neighbour rows (coordinator, 2026-12-07).
+
+## 2026-12-07: east neighbours draw in colour (`samsolomon/east-far-form`)
+
+Only one east row is built, so its on-screen neighbours stood white. Up to two of them now draw a
+coloured far form (`web/src/city/east-far.ts`): the white's 40 m ground grid and masses, City's
+ground painter at 0.25 (Low) or 0.5 (High) texels per metre with trees as dots, and one wall and one
+roof colour per mass. It reuses the ground and Lambert programs. None past a 5 km orbit, on the full
+board, or while R16 is mounted. A missing file leaves the white, with one console warning and no retry.
+
+- **Data:** `pnpm data:bake` writes `scene/placeholder/far/<row>.bin.gz` (11 files, about 235 KiB;
+  a visitor fetches at most the built row and two neighbours, plus their `context.json`). The three
+  white files are byte-identical to main's.
+- **Measured at 512b597f** (with #890 merged): Low east walk heap peak 352 and 349 MB over two runs
+  (355), after GC 321 (340), geometry peak 173.6 MB (190). High walk 429 (460), 405 (460), 266.9
+  (300). High night board 486 draws (495), 94 programs. The far rows add 4 draws and no program on
+  either tier, and three of them hold 0.79 MB of geometry. #889's head read 354 / 326 / 173.5 on the
+  Low walk, so heap differences of a few MB are run-to-run noise; Low has little room at the peak.
+- **Bridges:** most east rows' white has no decks, so the far map paints bridge roads on the ground.
+  A far file whose bounds differ from its `context.json` is refused, and the white stays.
+- **Limits:** far rows have no lit windows, trees or shadows of their own. A landmark is a block in
+  its area-weighted colour (Ponce City Market reads as a plain mass). Landmarks that straddle a seam
+  keep the sliver the white already had at S7/S8. At Freedom Parkway the built S7 deck ends as a
+  small dark tab at that seam ([still](../log/east-far/freedom-parkway-seam.jpg)).
+- On a phone at 700 m the far ground is visibly soft (4 m a texel); it reads well from 1,700 m.
+- **Held:** keeping R16/row 1 mounted beside an east row on High waits for the new streaming plan
+  (coordinator, 2026-12-07). If it goes ahead, the "none while R16 is mounted" rule has to change
+  with it, or High loses the far form.
+
+[Before and after](../log/east-far/before-after.jpg), [zoom, pan and a missing file](../log/east-far/motion.jpg).

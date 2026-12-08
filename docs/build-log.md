@@ -5605,6 +5605,17 @@ patch with nothing lit brought the count back to 94. The first light pools were 
 
 ![Fifth Street at night, before and after](log/ui/fifth-street-deck/night-wash.jpg)
 
+## 2026-12-07 — Colour for the neighbours
+
+East of downtown the city builds one row at a time, so stepping back showed one coloured strip in a
+field of white models. The neighbours now get a cheap stand-in made from what was already there: the
+white's blocks, painted, over a ground map at a few metres a texel. It costs 4 draws, no new shader,
+and 235 KiB of baked files. The surprise was Ponce City Market coming out brick brown from above: a
+block's colour had been averaged over vertices, so hundreds of tiny trim triangles outvoted the two
+big grey ones that are the roof. Weighting by area fixed the vote.
+
+![Old Fourth Ward and the S7/S8 edge, before and after](log/east-far/before-after.jpg)
+
 ## 2026-12-07: Ponce City Market, rebuilt after the first live look
 
 Sam looked at release 34 and saw a flat-topped, unlit block with a sign you could barely find. The
