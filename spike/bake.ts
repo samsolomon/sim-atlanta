@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { decode, encode, mergeParts, type DecodedPack, type MergedDraw } from '../web/src/city/tile-spike/merge';
 import { SQUARE_LEAVES, SQUARE_OFFSET } from '../web/src/city/tile-spike/pack';
 
@@ -33,6 +34,8 @@ const mkey = (d: MergedDraw) => [d.spec.mat, d.spec.role ?? '', d.spec.street ? 
 
 interface FormInfo { url: string; bytes: number; tris: number; draws: number; keys: number[]; pass: number; street: { bytes: number; tris: number; draws: number } | null; y: [number, number]; gz: number; raw: number; mapBytes: number }
 const sources: Record<string, Record<string, (FormInfo | null)[]>> = {};
+/** 0b: the level 1 and 2 forms, kept for pre-merging per tile. */
+const kept: Record<string, Record<string, Record<number, DecodedPack>>> = {};
 const report: string[] = [];
 
 function info(id: string, draws: MergedDraw[], y: [number, number], url: string, gz: number, raw: number, mapBytes: number): FormInfo {
@@ -169,6 +172,7 @@ for (const tier of ['low', 'high']) {
       if (level > 0) pack = { ...pack, draws: pack.draws.filter(d => !d.spec.street) };
       const draws = mergeParts([{ pack, dx: 0, dz: 0, quarter: 0 }], true, 7);
       const w = writePack(tier, form, src, level, draws, pack);
+      if (level === 1 || level === 2) ((kept[src] ??= {})[tier] ??= {})[level] = { header: pack.header, draws, map: pack.map, lm: pack.lm };
       const fi = info(src, draws, pack.header.y, w.url, w.gz, w.raw, w.mapBytes);
       // Mean ground height, for agents on copies.
       let gs = 0, gn = 0;
@@ -186,21 +190,69 @@ let seed = 12345;
 const rand = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
 const total = cfg.mix.reduce((s, [, w]) => s + w, 0);
 const counts: Record<string, number> = {};
+const pattern: string[] = [];
+for (let k = 0; k < 64; k++) {
+  let x = rand() * total, pick = cfg.mix[0][0];
+  for (const [name, w] of cfg.mix) { if ((x -= w) < 0) { pick = name; break; } }
+  pattern.push(`r:${cfg.samples[pick]}`);
+}
 for (let i = SQUARE_OFFSET; i < SQUARE_OFFSET + SQUARE_LEAVES; i++) for (let j = SQUARE_OFFSET; j < SQUARE_OFFSET + SQUARE_LEAVES; j++) {
   const k = `${i},${j}`;
   let src: string;
   if (sources[`r:${k}`]) src = `r:${k}`;
   else {
-    let x = rand() * total, pick = cfg.mix[0][0];
-    for (const [name, w] of cfg.mix) { if ((x -= w) < 0) { pick = name; break; } }
-    src = `r:${cfg.samples[pick]}`;
+    // 0b: one seeded 8 × 8 block of samples, repeated on the level 3 grid, so pre-merged level 1 and 2
+    // tiles repeat instead of each being its own combination.
+    src = pattern[(i % 8) * 8 + (j % 8)];
     if (!sources[src]) src = 'none';
   }
   leaves[k] = src;
   counts[src.startsWith('r:') && !sources[`r:${k}`] ? 'sample:' + src : src.startsWith('r:') ? 'real' : src] = (counts[src.startsWith('r:') && !sources[`r:${k}`] ? 'sample:' + src : src.startsWith('r:') ? 'real' : src] ?? 0) + 1;
 }
+// 0b: pre-merged level 1 and 2 tiles, one pack per distinct combination of leaf forms, instances
+// merged across leaves (levels 2–5 carry no glow already).
+const tiles: Record<string, Record<string, FormInfo>> = { low: {}, high: {} };
+const premerge: string[] = [];
+for (const tier of ['low', 'high']) for (const level of [1, 2]) {
+  const n = 1 << level, made = new Map<string, FormInfo>();
+  let tileCount = 0;
+  for (let ti = SQUARE_OFFSET >> level; ti <= (SQUARE_OFFSET + SQUARE_LEAVES - 1) >> level; ti++) for (let tj = SQUARE_OFFSET >> level; tj <= (SQUARE_OFFSET + SQUARE_LEAVES - 1) >> level; tj++) {
+    const parts: Parameters<typeof mergeParts>[0] = [], tags: string[] = [];
+    const maps: NonNullable<DecodedPack['maps']> = [];
+    for (let a = ti * n; a < ti * n + n; a++) for (let b = tj * n; b < tj * n + n; b++) {
+      const src = leaves[`${a},${b}`];
+      const f = src && src !== 'none' ? kept[src]?.[tier]?.[level] : undefined;
+      if (!f) continue;
+      const dx = (a - ti * n) * 800, dz = (b - tj * n) * 800, half = n * 400;
+      parts.push({ pack: f, dx, dz, quarter: (dx >= half ? 1 : 0) + (dz >= half ? 2 : 0) });
+      tags.push(`${src}@${dx},${dz}`);
+      if (f.map && f.header.map) maps.push({ bytes: f.map, mime: f.header.map.mime, px: f.header.map.px, dx, dz, kind: 'map' });
+      if (f.lm && f.header.lm) maps.push({ bytes: f.lm, mime: f.header.lm.mime, px: f.header.lm.px, dx, dz, kind: 'lm' });
+    }
+    if (!parts.length) continue;
+    tileCount++;
+    const tag = tags.join('|');
+    let fi = made.get(tag);
+    if (!fi) {
+      const draws = mergeParts(parts, true, made.size + 11, n * 800, true);
+      let y: [number, number] = [Infinity, -Infinity];
+      for (const p of parts) y = [Math.min(y[0], p.pack.header.y[0]), Math.max(y[1], p.pack.header.y[1])];
+      const name = createHash('sha1').update(tag).digest('hex').slice(0, 12);
+      const bytes = encode(`m${level}:${name}`, level, tier as 'low' | 'high', draws, y, undefined, undefined, maps);
+      const gz = gzipSync(bytes, { level: 9 });
+      const dir = join(OUT, tier, `m${level}`); mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${name}.pkz`), gz);
+      fi = info(name, draws, y, `/spike/tiles/${tier}/m${level}/${name}.pkz`, gz.byteLength, bytes.byteLength, maps.reduce((s2, m) => s2 + m.bytes.byteLength, 0));
+      made.set(tag, fi);
+    }
+    tiles[tier][`${level}/${ti}/${tj}`] = fi;
+  }
+  const all = [...made.values()];
+  premerge.push(`${tier} L${level}: ${tileCount} tiles, ${made.size} distinct packs, gz ${(all.reduce((s2, f) => s2 + f.gz, 0) / 1048576).toFixed(1)} MB, draws ${Math.min(...all.map(f => f.draws + (f.pass ?? 0)))}–${Math.max(...all.map(f => f.draws + (f.pass ?? 0)))}`);
+}
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 1, leaves, sources, keys, board: cfg.board }));
+writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 1, leaves, sources, keys, board: cfg.board, tiles }));
+console.log(premerge.join('\n'));
 writeFileSync(join(ROOT, 'bake-report.tsv'), report.join('\n') + '\n');
 console.log(report.join('\n'));
 console.log('leaves', counts);

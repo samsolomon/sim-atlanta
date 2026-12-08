@@ -45,6 +45,8 @@ export interface SpikeIndex {
   keys: string[];
   /** Leaves today's board covers (empty in ?tiles=mounted). */
   board: string[];
+  /** 0b: pre-merged level 1 and 2 tiles ("level/i/j"), one pack each; ?premerge=0 merges leaves at run time. */
+  tiles?: Record<'low' | 'high', Record<string, FormInfo>>;
 }
 
 const LEVELS = 6;
@@ -296,6 +298,8 @@ export class TileSpike {
       y0 = Math.min(y0, f.y[0]); y1 = Math.max(y1, f.y[1]);
     }
     t.cost.draws = level === 0 ? (this.index!.sources[this.index!.leaves[`${li0},${lj0}`]]?.[this.tier]?.[0]?.draws ?? 0) : keys.size + passDraws;
+    const pre = PREMERGE ? this.index!.tiles?.[this.tier]?.[t.key] : undefined;
+    if (pre) { t.cost.bytes = pre.bytes; t.cost.tris = pre.tris; t.cost.draws = pre.draws; (t as Tile & { pre?: FormInfo }).pre = pre; }
     t.cost.tex = Math.round(this.mapPx * this.mapPx * 4 * 4 / 3 + this.lmPx * this.lmPx * 4 * 4 / 3);
     if (!Number.isFinite(y0)) { y0 = 250; y1 = 300; }
     t.box.set(new THREE.Vector3(x0, y0 - 5, z0), new THREE.Vector3(x0 + side, y1 + 5, z0 + side));
@@ -358,7 +362,9 @@ export class TileSpike {
         const dx = ROOT_X + a * LEAF - t.x0, dz = ROOT_Z + b * LEAF - t.z0;
         parts.push({ url: f.url, dx, dz, quarter: (dx >= half ? 1 : 0) + (dz >= half ? 2 : 0), dropStreet: t.level === 0 && !t.isStreet, onlyStreet: t.isStreet } as TileRequest['parts'][0]);
       }
-      const req: TileRequest = { id: this.nextId++, key: t.key, side: t.side, parts, mapPx: t.isStreet ? 0 : this.mapPx, lmPx: t.isStreet ? 0 : this.lmPx, merge: t.level > 0 };
+      const pre = (t as Tile & { pre?: FormInfo }).pre;
+      if (pre) parts.splice(0, parts.length, { url: pre.url, dx: 0, dz: 0, quarter: 0 });
+      const req: TileRequest = { id: this.nextId++, key: t.key, side: t.side, parts, mapPx: t.isStreet ? 0 : this.mapPx, lmPx: t.isStreet ? 0 : this.lmPx, merge: t.level > 0 && !pre };
       (t as Tile & { need: number }).need = need;
       this.worker!.postMessage(req);
     }
@@ -563,7 +569,8 @@ export class TileSpike {
     const cam = this.host.camera;
     cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const inView = (t: Tile) => this.frustum.intersectsBox(t.box) && t.box.distanceToPoint(eye) < fogFar;
+    // 0b: ?spikefog=0 drops the fog-range test (tiles past the fog's far distance counted as off screen).
+    const inView = (t: Tile) => this.frustum.intersectsBox(t.box) && (!FOG_TEST || t.box.distanceToPoint(eye) < fogFar);
     const used = { bytes: 0, tris: 0, draws: 0, tex: 0 };
     const add = (t: Tile, k: 1 | -1) => { used.bytes += k * t.cost.bytes; used.tris += k * t.cost.tris; used.draws += k * t.cost.draws; used.tex += k * t.cost.tex; };
     const fits = () => used.bytes <= this.budget.bytes && used.tris <= this.budget.tris && used.draws <= this.budget.draws && used.tex <= this.budget.tex;
@@ -583,10 +590,12 @@ export class TileSpike {
       const d = t.box.distanceToPoint(eye);
       // Hysteresis: a refined tile stays refined until 10 % past its switch.
       const wasRefined = (t as Tile & { wasRefined?: boolean }).wasRefined;
-      if (!(d < this.K * t.side * (wasRefined ? 1.1 : 1))) continue;
+      // 0b: ?force=<level> refines every tile in view down to that level, past K and the budget (part one).
+      const forced = FORCE_LEVEL !== null && t.level > FORCE_LEVEL && (!FORCE_FOOT || this.onBoard(t));
+      if (!forced && !(d < this.K * t.side * (wasRefined ? 1.1 : 1))) continue;
       const kids = t.children.filter((c): c is Tile => !!c && inView(c));
       add(t, -1); for (const c of kids) add(c, 1);
-      if (!fits()) { for (const c of kids) add(c, -1); add(t, 1); hits++; continue; }
+      if (!forced && !fits()) { for (const c of kids) add(c, -1); add(t, 1); hits++; continue; }
       cut.delete(t);
       this.refined.add(t);
       for (const c of kids) { cut.add(c); heap.push(c); }
@@ -756,6 +765,13 @@ export class TileSpike {
     }
   }
 
+  /** Whether a tile covers any of today's board leaves (?forcefoot=1 forces only those). */
+  private onBoard(t: Tile) {
+    const b = this.boardSet ??= new Set(this.index!.board);
+    return t.leaves.some(([i, j]) => b.has(`${i},${j}`));
+  }
+  private boardSet?: Set<string>;
+
   /** Debug (0b): what the tile tree draws under a screen point (NDC x, y in −1..1), nearest first. */
   pick(nx: number, ny: number) {
     const rc = new THREE.Raycaster();
@@ -800,5 +816,9 @@ export class TileSpike {
 /** ?keep=1 keeps every tile array after upload (the heap comparison §6 asks for). */
 /** Scratch layer for one-off draws (core/prewarm uses 31). */
 const DRAW_LAYER = 30;
+const PREMERGE = new URLSearchParams(globalThis.location?.search ?? '').get('premerge') !== '0';
+const FOG_TEST = new URLSearchParams(globalThis.location?.search ?? '').get('spikefog') !== '0';
+const FORCE_LEVEL = (v => v === null ? null : Number(v))(new URLSearchParams(globalThis.location?.search ?? '').get('force'));
+const FORCE_FOOT = new URLSearchParams(globalThis.location?.search ?? '').get('forcefoot') === '1';
 const KEEP_ARRAYS = new URLSearchParams(globalThis.location?.search ?? '').get('keep') === '1';
 function releaseArray(this: { array: unknown }) { if (!KEEP_ARRAYS) this.array = null; }

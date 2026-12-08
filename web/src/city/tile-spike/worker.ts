@@ -80,9 +80,13 @@ ctx.onmessage = async (ev: MessageEvent<TileRequest>) => {
     }
     // Maps: one image per leaf part, drawn into the tile's map at its place.
     const paint = async (which: 'map' | 'lm', px: number) => {
-      const imgs = decoded.map((d, n) => ({ bytes: d[which], p: r.parts[n], mime: d.header[which]?.mime })).filter(x => x.bytes);
+      // 0b: a pre-merged tile carries its leaves' maps, each with its place in the tile.
+      const pre = decoded.length === 1 ? decoded[0].maps?.filter(m => m.kind === which) : undefined;
+      const imgs = pre?.length
+        ? pre.map((m, k) => ({ bytes: m.bytes, p: { url: `${r.parts[0].url}#${which}${k}`, dx: m.dx, dz: m.dz, quarter: 0 }, mime: m.mime }))
+        : decoded.map((d, n) => ({ bytes: d[which], p: r.parts[n], mime: d.header[which]?.mime })).filter(x => x.bytes);
       if (!imgs.length) return undefined;
-      if (imgs.length === 1 && r.parts.length === 1) {
+      if (imgs.length === 1 && r.parts.length === 1 && !pre?.length) {
         return createImageBitmap(new Blob([imgs[0].bytes! as BlobPart], { type: imgs[0].mime }), { imageOrientation: which === 'map' ? 'flipY' : 'flipY' });
       }
       const cv = new OffscreenCanvas(px, px);

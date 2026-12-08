@@ -1,0 +1,384 @@
+starting…
+route A · workers 1 · whole · low · 6 runs · order tower park house landmark mixed · Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+run 1: first tile 142 ms (first part 142) · all 5 tiles 286 ms · wire 8.43 MB
+  mixed: post 2 reply 32 (fetch 18 unpack 3) upload 110 done 142 · 0.40 MB wire 0.9 MB unpacked
+  park: post 2 reply 143 (fetch 32 unpack 12) upload 21 done 164 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 1 reply 164 (fetch 40 unpack 5) upload 25 done 189 · 1.14 MB wire 4.6 MB unpacked
+  house: post 2 reply 189 (fetch 53 unpack 3) upload 24 done 213 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 2 reply 214 (fetch 91 unpack 8) upload 72 done 286 · 3.99 MB wire 12.4 MB unpacked
+run 2: first tile 44 ms (first part 44) · all 5 tiles 182 ms · wire 8.43 MB
+  mixed: post 0 reply 28 (fetch 18 unpack 3) upload 16 done 44 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 54 (fetch 38 unpack 10) upload 18 done 72 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 73 (fetch 46 unpack 5) upload 26 done 99 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 99 (fetch 60 unpack 4) upload 22 done 120 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 121 (fetch 106 unpack 7) upload 61 done 182 · 3.99 MB wire 12.4 MB unpacked
+run 3: first tile 37 ms (first part 37) · all 5 tiles 175 ms · wire 8.43 MB
+  mixed: post 0 reply 22 (fetch 14 unpack 3) upload 15 done 37 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 44 (fetch 29 unpack 9) upload 15 done 59 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 61 (fetch 37 unpack 12) upload 23 done 84 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 84 (fetch 48 unpack 3) upload 33 done 117 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 117 (fetch 85 unpack 7) upload 59 done 175 · 3.99 MB wire 12.4 MB unpacked
+run 4: first tile 37 ms (first part 37) · all 5 tiles 173 ms · wire 8.43 MB
+  mixed: post 0 reply 22 (fetch 14 unpack 3) upload 15 done 37 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 45 (fetch 32 unpack 9) upload 17 done 62 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 62 (fetch 39 unpack 5) upload 23 done 85 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 85 (fetch 55 unpack 3) upload 23 done 108 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 112 (fetch 101 unpack 7) upload 61 done 173 · 3.99 MB wire 12.4 MB unpacked
+run 5: first tile 38 ms (first part 38) · all 5 tiles 173 ms · wire 8.43 MB
+  mixed: post 0 reply 23 (fetch 13 unpack 3) upload 15 done 38 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 51 (fetch 28 unpack 9) upload 15 done 66 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 68 (fetch 36 unpack 5) upload 21 done 89 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 89 (fetch 53 unpack 3) upload 21 done 110 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 110 (fetch 90 unpack 7) upload 63 done 173 · 3.99 MB wire 12.4 MB unpacked
+run 6: first tile 34 ms (first part 34) · all 5 tiles 168 ms · wire 8.43 MB
+  mixed: post 0 reply 21 (fetch 14 unpack 3) upload 13 done 34 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 42 (fetch 29 unpack 10) upload 16 done 57 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 59 (fetch 37 unpack 12) upload 21 done 79 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 80 (fetch 47 unpack 3) upload 21 done 101 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 107 (fetch 84 unpack 7) upload 62 done 168 · 3.99 MB wire 12.4 MB unpacked
+
+SUMMARY {"route":"A","workers":1,"split":"whole","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[142,44,37,37,38,34],"allMs":[286,182,175,173,173,168],"medFirst":38,"medAll":175,"maxFirst":142,"maxAll":286,"wireMB":8.43}
+route A · workers 2 · whole · low · 6 runs · order tower park house landmark mixed · Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+run 1: first tile 39 ms (first part 39) · all 5 tiles 165 ms · wire 8.43 MB
+  mixed: post 0 reply 25 (fetch 14 unpack 3) upload 15 done 39 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 41 (fetch 29 unpack 4) upload 16 done 57 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 57 (fetch 31 unpack 4) upload 26 done 83 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 83 (fetch 50 unpack 3) upload 21 done 104 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 105 (fetch 88 unpack 7) upload 59 done 165 · 3.99 MB wire 12.4 MB unpacked
+run 2: first tile 37 ms (first part 37) · all 5 tiles 164 ms · wire 8.43 MB
+  mixed: post 0 reply 23 (fetch 14 unpack 3) upload 14 done 37 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 42 (fetch 32 unpack 4) upload 15 done 57 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 58 (fetch 35 unpack 5) upload 21 done 79 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 79 (fetch 50 unpack 3) upload 22 done 101 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 102 (fetch 88 unpack 7) upload 61 done 164 · 3.99 MB wire 12.4 MB unpacked
+run 3: first tile 39 ms (first part 39) · all 5 tiles 170 ms · wire 8.43 MB
+  mixed: post 1 reply 25 (fetch 17 unpack 3) upload 14 done 39 · 0.40 MB wire 0.9 MB unpacked
+  park: post 1 reply 44 (fetch 34 unpack 5) upload 16 done 59 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 59 (fetch 38 unpack 6) upload 23 done 83 · 1.14 MB wire 4.6 MB unpacked
+  house: post 1 reply 83 (fetch 55 unpack 3) upload 22 done 105 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 1 reply 106 (fetch 93 unpack 7) upload 64 done 170 · 3.99 MB wire 12.4 MB unpacked
+run 4: first tile 37 ms (first part 37) · all 5 tiles 161 ms · wire 8.43 MB
+  mixed: post 0 reply 23 (fetch 13 unpack 3) upload 14 done 37 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 40 (fetch 29 unpack 5) upload 14 done 54 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 54 (fetch 32 unpack 4) upload 21 done 76 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 76 (fetch 52 unpack 3) upload 21 done 97 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 103 (fetch 90 unpack 7) upload 58 done 161 · 3.99 MB wire 12.4 MB unpacked
+run 5: first tile 34 ms (first part 34) · all 5 tiles 167 ms · wire 8.43 MB
+  mixed: post 0 reply 21 (fetch 13 unpack 3) upload 13 done 34 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 40 (fetch 30 unpack 4) upload 14 done 54 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 56 (fetch 32 unpack 5) upload 23 done 79 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 80 (fetch 48 unpack 3) upload 21 done 101 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 103 (fetch 87 unpack 7) upload 64 done 167 · 3.99 MB wire 12.4 MB unpacked
+run 6: first tile 39 ms (first part 39) · all 5 tiles 168 ms · wire 8.43 MB
+  mixed: post 0 reply 25 (fetch 15 unpack 3) upload 14 done 39 · 0.40 MB wire 0.9 MB unpacked
+  park: post 0 reply 44 (fetch 33 unpack 4) upload 14 done 58 · 1.03 MB wire 2.6 MB unpacked
+  tower: post 0 reply 58 (fetch 36 unpack 4) upload 22 done 80 · 1.14 MB wire 4.6 MB unpacked
+  house: post 0 reply 80 (fetch 55 unpack 3) upload 21 done 101 · 1.85 MB wire 5.2 MB unpacked
+  landmark: post 0 reply 106 (fetch 92 unpack 7) upload 62 done 168 · 3.99 MB wire 12.4 MB unpacked
+
+SUMMARY {"route":"A","workers":2,"split":"whole","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[39,37,39,37,34,39],"allMs":[165,164,170,161,167,168],"medFirst":39,"medAll":167,"maxFirst":39,"maxAll":170,"wireMB":8.43}
+route A · workers 1 · quarter · low · 6 runs · order tower park house landmark mixed · Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+run 1: first tile 91 ms (first part 31) · all 5 tiles 221 ms · wire 10.27 MB
+  tower q0: post 0 reply 25 (fetch 11 unpack 10) upload 6 done 31 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 31 (fetch 18 unpack 6) upload 12 done 43 · 0.23 MB wire 0.4 MB unpacked
+  park q1: post 0 reply 43 (fetch 19 unpack 5) upload 7 done 50 · 0.30 MB wire 0.6 MB unpacked
+  tower q2: post 0 reply 50 (fetch 17 unpack 7) upload 8 done 58 · 0.28 MB wire 0.7 MB unpacked
+  tower q1: post 0 reply 59 (fetch 20 unpack 4) upload 9 done 68 · 0.32 MB wire 0.8 MB unpacked
+  park q2: post 0 reply 68 (fetch 21 unpack 4) upload 5 done 74 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 0 reply 74 (fetch 26 unpack 3) upload 6 done 79 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 79 (fetch 34 unpack 8) upload 12 done 91 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 0 reply 92 (fetch 41 unpack 5) upload 7 done 99 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 100 (fetch 40 unpack 7) upload 6 done 106 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 106 (fetch 46 unpack 4) upload 9 done 114 · 0.68 MB wire 1.3 MB unpacked
+  landmark q0: post 0 reply 115 (fetch 49 unpack 11) upload 9 done 124 · 0.45 MB wire 1.1 MB unpacked
+  house q3: post 0 reply 124 (fetch 57 unpack 4) upload 10 done 134 · 0.94 MB wire 1.9 MB unpacked
+  mixed q0: post 0 reply 134 (fetch 58 unpack 4) upload 5 done 139 · 0.27 MB wire 0.5 MB unpacked
+  mixed q1: post 0 reply 139 (fetch 60 unpack 3) upload 4 done 143 · 0.24 MB wire 0.4 MB unpacked
+  mixed q2: post 0 reply 143 (fetch 60 unpack 3) upload 2 done 145 · 0.03 MB wire 0.0 MB unpacked
+  mixed q3: post 0 reply 146 (fetch 61 unpack 3) upload 3 done 148 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 148 (fetch 68 unpack 10) upload 16 done 164 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 165 (fetch 76 unpack 12) upload 22 done 187 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 193 (fetch 85 unpack 5) upload 28 done 221 · 1.68 MB wire 5.0 MB unpacked
+run 2: first tile 91 ms (first part 35) · all 5 tiles 232 ms · wire 10.27 MB
+  park q0: post 0 reply 23 (fetch 12 unpack 5) upload 12 done 35 · 0.23 MB wire 0.4 MB unpacked
+  tower q0: post 0 reply 36 (fetch 10 unpack 7) upload 8 done 44 · 0.19 MB wire 0.4 MB unpacked
+  tower q2: post 0 reply 45 (fetch 15 unpack 7) upload 8 done 52 · 0.28 MB wire 0.7 MB unpacked
+  park q1: post 0 reply 52 (fetch 20 unpack 4) upload 6 done 58 · 0.30 MB wire 0.6 MB unpacked
+  tower q1: post 0 reply 59 (fetch 20 unpack 4) upload 8 done 67 · 0.32 MB wire 0.8 MB unpacked
+  park q2: post 0 reply 67 (fetch 22 unpack 3) upload 6 done 72 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 0 reply 72 (fetch 28 unpack 3) upload 6 done 78 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 79 (fetch 35 unpack 8) upload 12 done 91 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 0 reply 91 (fetch 42 unpack 5) upload 10 done 101 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 101 (fetch 42 unpack 7) upload 8 done 109 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 109 (fetch 48 unpack 5) upload 8 done 117 · 0.68 MB wire 1.3 MB unpacked
+  landmark q0: post 0 reply 118 (fetch 52 unpack 9) upload 8 done 126 · 0.45 MB wire 1.1 MB unpacked
+  house q3: post 0 reply 126 (fetch 59 unpack 7) upload 10 done 137 · 0.94 MB wire 1.9 MB unpacked
+  mixed q0: post 0 reply 137 (fetch 59 unpack 7) upload 6 done 142 · 0.27 MB wire 0.5 MB unpacked
+  mixed q1: post 0 reply 143 (fetch 61 unpack 7) upload 5 done 148 · 0.24 MB wire 0.4 MB unpacked
+  mixed q2: post 0 reply 148 (fetch 61 unpack 7) upload 4 done 152 · 0.03 MB wire 0.0 MB unpacked
+  mixed q3: post 0 reply 152 (fetch 61 unpack 8) upload 2 done 154 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 154 (fetch 66 unpack 13) upload 20 done 174 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 181 (fetch 76 unpack 14) upload 23 done 204 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 204 (fetch 87 unpack 5) upload 28 done 232 · 1.68 MB wire 5.0 MB unpacked
+run 3: first tile 176 ms (first part 79) · all 5 tiles 396 ms · wire 10.27 MB
+  tower q0: post 1 reply 65 (fetch 48 unpack 8) upload 14 done 79 · 0.19 MB wire 0.4 MB unpacked
+  park q1: post 1 reply 84 (fetch 59 unpack 15) upload 7 done 91 · 0.30 MB wire 0.6 MB unpacked
+  park q0: post 1 reply 91 (fetch 72 unpack 9) upload 5 done 97 · 0.23 MB wire 0.4 MB unpacked
+  tower q1: post 1 reply 98 (fetch 70 unpack 11) upload 7 done 105 · 0.32 MB wire 0.8 MB unpacked
+  tower q2: post 1 reply 105 (fetch 71 unpack 11) upload 8 done 112 · 0.28 MB wire 0.7 MB unpacked
+  park q2: post 1 reply 113 (fetch 80 unpack 4) upload 5 done 117 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 1 reply 142 (fetch 127 unpack 4) upload 5 done 147 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 1 reply 162 (fetch 146 unpack 6) upload 14 done 176 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 1 reply 193 (fetch 175 unpack 7) upload 9 done 201 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 1 reply 201 (fetch 182 unpack 5) upload 10 done 211 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 1 reply 220 (fetch 202 unpack 6) upload 10 done 231 · 0.68 MB wire 1.3 MB unpacked
+  landmark q0: post 1 reply 232 (fetch 208 unpack 8) upload 9 done 240 · 0.45 MB wire 1.1 MB unpacked
+  house q3: post 1 reply 252 (fetch 236 unpack 4) upload 13 done 265 · 0.94 MB wire 1.9 MB unpacked
+  mixed q1: post 1 reply 265 (fetch 244 unpack 5) upload 7 done 272 · 0.24 MB wire 0.4 MB unpacked
+  mixed q2: post 1 reply 272 (fetch 244 unpack 5) upload 3 done 275 · 0.03 MB wire 0.0 MB unpacked
+  mixed q0: post 1 reply 275 (fetch 246 unpack 4) upload 6 done 281 · 0.27 MB wire 0.5 MB unpacked
+  mixed q3: post 1 reply 281 (fetch 252 unpack 3) upload 4 done 285 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 1 reply 310 (fetch 289 unpack 8) upload 18 done 328 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 1 reply 337 (fetch 311 unpack 13) upload 23 done 360 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 1 reply 366 (fetch 345 unpack 8) upload 30 done 396 · 1.68 MB wire 5.0 MB unpacked
+run 4: first tile 155 ms (first part 79) · all 5 tiles 340 ms · wire 10.27 MB
+  tower q0: post 0 reply 68 (fetch 48 unpack 13) upload 11 done 79 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 79 (fetch 58 unpack 8) upload 7 done 86 · 0.23 MB wire 0.4 MB unpacked
+  tower q2: post 0 reply 86 (fetch 54 unpack 13) upload 6 done 93 · 0.28 MB wire 0.7 MB unpacked
+  park q1: post 0 reply 93 (fetch 64 unpack 8) upload 6 done 98 · 0.30 MB wire 0.6 MB unpacked
+  tower q1: post 0 reply 99 (fetch 70 unpack 7) upload 9 done 108 · 0.32 MB wire 0.8 MB unpacked
+  park q2: post 0 reply 108 (fetch 91 unpack 5) upload 6 done 114 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 0 reply 121 (fetch 103 unpack 4) upload 7 done 128 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 143 (fetch 125 unpack 7) upload 13 done 155 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 0 reply 161 (fetch 147 unpack 6) upload 8 done 169 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 169 (fetch 153 unpack 6) upload 8 done 177 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 183 (fetch 168 unpack 7) upload 8 done 191 · 0.68 MB wire 1.3 MB unpacked
+  landmark q0: post 0 reply 191 (fetch 174 unpack 7) upload 10 done 201 · 0.45 MB wire 1.1 MB unpacked
+  mixed q0: post 0 reply 225 (fetch 212 unpack 3) upload 7 done 233 · 0.27 MB wire 0.5 MB unpacked
+  mixed q1: post 0 reply 233 (fetch 212 unpack 4) upload 6 done 238 · 0.24 MB wire 0.4 MB unpacked
+  house q3: post 0 reply 242 (fetch 228 unpack 5) upload 11 done 252 · 0.94 MB wire 1.9 MB unpacked
+  mixed q3: post 0 reply 252 (fetch 228 unpack 5) upload 2 done 254 · 0.02 MB wire 0.0 MB unpacked
+  mixed q2: post 0 reply 254 (fetch 229 unpack 5) upload 2 done 256 · 0.03 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 266 (fetch 248 unpack 9) upload 18 done 284 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 287 (fetch 268 unpack 9) upload 21 done 308 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 312 (fetch 292 unpack 12) upload 28 done 340 · 1.68 MB wire 5.0 MB unpacked
+run 5: first tile 114 ms (first part 63) · all 5 tiles 258 ms · wire 10.27 MB
+  park q0: post 0 reply 51 (fetch 29 unpack 16) upload 12 done 63 · 0.23 MB wire 0.4 MB unpacked
+  tower q0: post 0 reply 63 (fetch 33 unpack 15) upload 8 done 71 · 0.19 MB wire 0.4 MB unpacked
+  tower q2: post 0 reply 71 (fetch 39 unpack 11) upload 9 done 80 · 0.28 MB wire 0.7 MB unpacked
+  park q1: post 0 reply 80 (fetch 42 unpack 13) upload 7 done 87 · 0.30 MB wire 0.6 MB unpacked
+  tower q1: post 0 reply 87 (fetch 46 unpack 9) upload 7 done 94 · 0.32 MB wire 0.8 MB unpacked
+  park q2: post 0 reply 95 (fetch 52 unpack 6) upload 4 done 100 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 0 reply 100 (fetch 66 unpack 4) upload 4 done 104 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 104 (fetch 81 unpack 6) upload 10 done 114 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 0 reply 123 (fetch 104 unpack 12) upload 8 done 132 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 132 (fetch 98 unpack 21) upload 8 done 140 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 140 (fetch 117 unpack 5) upload 9 done 149 · 0.68 MB wire 1.3 MB unpacked
+  landmark q0: post 0 reply 149 (fetch 117 unpack 8) upload 9 done 158 · 0.45 MB wire 1.1 MB unpacked
+  house q3: post 0 reply 158 (fetch 135 unpack 9) upload 11 done 169 · 0.94 MB wire 1.9 MB unpacked
+  mixed q1: post 0 reply 169 (fetch 140 unpack 5) upload 6 done 175 · 0.24 MB wire 0.4 MB unpacked
+  mixed q0: post 0 reply 175 (fetch 141 unpack 5) upload 6 done 181 · 0.27 MB wire 0.5 MB unpacked
+  mixed q2: post 0 reply 181 (fetch 142 unpack 5) upload 3 done 184 · 0.03 MB wire 0.0 MB unpacked
+  mixed q3: post 0 reply 184 (fetch 142 unpack 5) upload 2 done 186 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 189 (fetch 161 unpack 20) upload 16 done 205 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 205 (fetch 170 unpack 14) upload 22 done 226 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 228 (fetch 181 unpack 6) upload 30 done 258 · 1.68 MB wire 5.0 MB unpacked
+run 6: first tile 99 ms (first part 43) · all 5 tiles 238 ms · wire 10.27 MB
+  tower q0: post 0 reply 30 (fetch 14 unpack 10) upload 14 done 43 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 44 (fetch 17 unpack 9) upload 9 done 52 · 0.23 MB wire 0.4 MB unpacked
+  park q1: post 0 reply 53 (fetch 22 unpack 5) upload 6 done 59 · 0.30 MB wire 0.6 MB unpacked
+  tower q2: post 0 reply 59 (fetch 20 unpack 8) upload 7 done 66 · 0.28 MB wire 0.7 MB unpacked
+  tower q1: post 0 reply 67 (fetch 23 unpack 8) upload 8 done 75 · 0.32 MB wire 0.8 MB unpacked
+  park q2: post 0 reply 76 (fetch 25 unpack 5) upload 4 done 80 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 0 reply 80 (fetch 29 unpack 6) upload 5 done 86 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 86 (fetch 35 unpack 11) upload 13 done 99 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 0 reply 99 (fetch 42 unpack 10) upload 8 done 107 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 108 (fetch 42 unpack 13) upload 8 done 116 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 116 (fetch 47 unpack 14) upload 9 done 125 · 0.68 MB wire 1.3 MB unpacked
+  landmark q0: post 0 reply 125 (fetch 51 unpack 16) upload 10 done 135 · 0.45 MB wire 1.1 MB unpacked
+  mixed q0: post 0 reply 135 (fetch 60 unpack 8) upload 5 done 140 · 0.27 MB wire 0.5 MB unpacked
+  mixed q1: post 0 reply 140 (fetch 63 unpack 6) upload 6 done 146 · 0.24 MB wire 0.4 MB unpacked
+  house q3: post 0 reply 146 (fetch 62 unpack 7) upload 10 done 157 · 0.94 MB wire 1.9 MB unpacked
+  mixed q2: post 0 reply 157 (fetch 63 unpack 6) upload 4 done 160 · 0.03 MB wire 0.0 MB unpacked
+  mixed q3: post 0 reply 160 (fetch 63 unpack 13) upload 2 done 162 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 163 (fetch 69 unpack 18) upload 16 done 179 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 180 (fetch 77 unpack 13) upload 23 done 203 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 204 (fetch 88 unpack 6) upload 34 done 238 · 1.68 MB wire 5.0 MB unpacked
+
+SUMMARY {"route":"A","workers":1,"split":"quarter","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[91,91,176,155,114,99],"allMs":[221,232,396,340,258,238],"medFirst":114,"medAll":258,"maxFirst":176,"maxAll":396,"wireMB":10.27}
+route A · workers 2 · quarter · low · 6 runs · order tower park house landmark mixed · Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+run 1: first tile 98 ms (first part 38) · all 5 tiles 202 ms · wire 10.27 MB
+  park q2: post 0 reply 30 (fetch 9 unpack 8) upload 8 done 38 · 0.19 MB wire 0.3 MB unpacked
+  tower q0: post 0 reply 38 (fetch 11 unpack 5) upload 6 done 44 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 46 (fetch 12 unpack 5) upload 4 done 51 · 0.23 MB wire 0.4 MB unpacked
+  tower q2: post 0 reply 51 (fetch 15 unpack 4) upload 7 done 58 · 0.28 MB wire 0.7 MB unpacked
+  tower q1: post 0 reply 58 (fetch 15 unpack 5) upload 9 done 67 · 0.32 MB wire 0.8 MB unpacked
+  park q1: post 0 reply 67 (fetch 21 unpack 3) upload 6 done 73 · 0.30 MB wire 0.6 MB unpacked
+  house q2: post 0 reply 73 (fetch 21 unpack 4) upload 4 done 77 · 0.27 MB wire 0.5 MB unpacked
+  house q0: post 0 reply 77 (fetch 25 unpack 3) upload 7 done 84 · 0.57 MB wire 1.2 MB unpacked
+  landmark q0: post 0 reply 84 (fetch 34 unpack 4) upload 7 done 91 · 0.45 MB wire 1.1 MB unpacked
+  park q3: post 0 reply 91 (fetch 39 unpack 4) upload 7 done 98 · 0.58 MB wire 1.1 MB unpacked
+  tower q3: post 0 reply 99 (fetch 39 unpack 4) upload 11 done 110 · 0.79 MB wire 2.7 MB unpacked
+  house q1: post 0 reply 110 (fetch 46 unpack 5) upload 8 done 118 · 0.68 MB wire 1.3 MB unpacked
+  mixed q2: post 0 reply 118 (fetch 51 unpack 2) upload 2 done 120 · 0.03 MB wire 0.0 MB unpacked
+  mixed q0: post 0 reply 120 (fetch 51 unpack 3) upload 5 done 124 · 0.27 MB wire 0.5 MB unpacked
+  mixed q3: post 0 reply 124 (fetch 47 unpack 7) upload 1 done 126 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 127 (fetch 49 unpack 5) upload 14 done 141 · 0.91 MB wire 2.5 MB unpacked
+  house q3: post 0 reply 141 (fetch 52 unpack 3) upload 9 done 150 · 0.94 MB wire 1.9 MB unpacked
+  mixed q1: post 0 reply 150 (fetch 54 unpack 2) upload 5 done 155 · 0.24 MB wire 0.4 MB unpacked
+  landmark q1: post 0 reply 156 (fetch 65 unpack 10) upload 19 done 175 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 175 (fetch 74 unpack 4) upload 27 done 202 · 1.68 MB wire 5.0 MB unpacked
+run 2: first tile 80 ms (first part 34) · all 5 tiles 209 ms · wire 10.27 MB
+  tower q0: post 0 reply 24 (fetch 12 unpack 6) upload 10 done 34 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 34 (fetch 15 unpack 5) upload 7 done 41 · 0.23 MB wire 0.4 MB unpacked
+  park q1: post 0 reply 41 (fetch 16 unpack 4) upload 7 done 48 · 0.30 MB wire 0.6 MB unpacked
+  tower q1: post 0 reply 49 (fetch 15 unpack 5) upload 8 done 57 · 0.32 MB wire 0.8 MB unpacked
+  tower q2: post 0 reply 57 (fetch 16 unpack 4) upload 7 done 64 · 0.28 MB wire 0.7 MB unpacked
+  park q2: post 0 reply 64 (fetch 21 unpack 3) upload 4 done 68 · 0.19 MB wire 0.3 MB unpacked
+  tower q3: post 0 reply 69 (fetch 26 unpack 4) upload 11 done 80 · 0.79 MB wire 2.7 MB unpacked
+  house q2: post 0 reply 80 (fetch 32 unpack 4) upload 5 done 84 · 0.27 MB wire 0.5 MB unpacked
+  house q0: post 0 reply 84 (fetch 36 unpack 3) upload 8 done 93 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 93 (fetch 34 unpack 5) upload 8 done 101 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 101 (fetch 39 unpack 5) upload 8 done 109 · 0.68 MB wire 1.3 MB unpacked
+  house q3: post 0 reply 110 (fetch 44 unpack 3) upload 8 done 118 · 0.94 MB wire 1.9 MB unpacked
+  mixed q2: post 0 reply 118 (fetch 45 unpack 2) upload 2 done 120 · 0.03 MB wire 0.0 MB unpacked
+  mixed q1: post 0 reply 120 (fetch 46 unpack 2) upload 4 done 124 · 0.24 MB wire 0.4 MB unpacked
+  mixed q3: post 0 reply 124 (fetch 47 unpack 2) upload 3 done 127 · 0.02 MB wire 0.0 MB unpacked
+  mixed q0: post 0 reply 127 (fetch 51 unpack 2) upload 6 done 133 · 0.27 MB wire 0.5 MB unpacked
+  landmark q0: post 0 reply 133 (fetch 50 unpack 4) upload 8 done 141 · 0.45 MB wire 1.1 MB unpacked
+  landmark q2: post 0 reply 148 (fetch 59 unpack 4) upload 16 done 165 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 165 (fetch 61 unpack 5) upload 20 done 185 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 185 (fetch 76 unpack 4) upload 25 done 209 · 1.68 MB wire 5.0 MB unpacked
+run 3: first tile 123 ms (first part 37) · all 5 tiles 210 ms · wire 10.27 MB
+  house q2: post 0 reply 28 (fetch 18 unpack 5) upload 9 done 37 · 0.27 MB wire 0.5 MB unpacked
+  mixed q2: post 0 reply 39 (fetch 19 unpack 7) upload 3 done 41 · 0.03 MB wire 0.0 MB unpacked
+  park q0: post 0 reply 41 (fetch 15 unpack 12) upload 5 done 47 · 0.23 MB wire 0.4 MB unpacked
+  park q2: post 0 reply 47 (fetch 17 unpack 10) upload 5 done 52 · 0.19 MB wire 0.3 MB unpacked
+  tower q2: post 0 reply 52 (fetch 18 unpack 9) upload 8 done 60 · 0.28 MB wire 0.7 MB unpacked
+  tower q0: post 0 reply 60 (fetch 17 unpack 11) upload 5 done 65 · 0.19 MB wire 0.4 MB unpacked
+  tower q1: post 0 reply 66 (fetch 24 unpack 5) upload 8 done 74 · 0.32 MB wire 0.8 MB unpacked
+  house q0: post 0 reply 74 (fetch 24 unpack 6) upload 8 done 82 · 0.57 MB wire 1.2 MB unpacked
+  mixed q0: post 0 reply 82 (fetch 26 unpack 4) upload 5 done 87 · 0.27 MB wire 0.5 MB unpacked
+  landmark q0: post 0 reply 87 (fetch 31 unpack 5) upload 8 done 95 · 0.45 MB wire 1.1 MB unpacked
+  park q1: post 0 reply 95 (fetch 35 unpack 3) upload 6 done 101 · 0.30 MB wire 0.6 MB unpacked
+  landmark q2: post 0 reply 101 (fetch 44 unpack 5) upload 15 done 116 · 0.91 MB wire 2.5 MB unpacked
+  park q3: post 0 reply 117 (fetch 48 unpack 4) upload 7 done 123 · 0.58 MB wire 1.1 MB unpacked
+  tower q3: post 0 reply 124 (fetch 43 unpack 10) upload 11 done 135 · 0.79 MB wire 2.7 MB unpacked
+  mixed q3: post 0 reply 135 (fetch 50 unpack 7) upload 2 done 137 · 0.02 MB wire 0.0 MB unpacked
+  house q1: post 0 reply 137 (fetch 50 unpack 8) upload 8 done 145 · 0.68 MB wire 1.3 MB unpacked
+  mixed q1: post 0 reply 145 (fetch 51 unpack 6) upload 4 done 150 · 0.24 MB wire 0.4 MB unpacked
+  house q3: post 0 reply 150 (fetch 57 unpack 3) upload 10 done 160 · 0.94 MB wire 1.9 MB unpacked
+  landmark q1: post 0 reply 160 (fetch 67 unpack 12) upload 22 done 182 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 183 (fetch 77 unpack 5) upload 27 done 210 · 1.68 MB wire 5.0 MB unpacked
+run 4: first tile 89 ms (first part 37) · all 5 tiles 215 ms · wire 10.27 MB
+  park q2: post 1 reply 24 (fetch 10 unpack 8) upload 13 done 37 · 0.19 MB wire 0.3 MB unpacked
+  tower q0: post 0 reply 37 (fetch 12 unpack 6) upload 6 done 43 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 43 (fetch 15 unpack 7) upload 5 done 48 · 0.23 MB wire 0.4 MB unpacked
+  tower q2: post 0 reply 48 (fetch 17 unpack 5) upload 7 done 55 · 0.28 MB wire 0.7 MB unpacked
+  tower q1: post 0 reply 56 (fetch 17 unpack 6) upload 9 done 65 · 0.32 MB wire 0.8 MB unpacked
+  park q1: post 1 reply 65 (fetch 24 unpack 3) upload 7 done 72 · 0.30 MB wire 0.6 MB unpacked
+  house q2: post 1 reply 72 (fetch 26 unpack 3) upload 5 done 77 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 77 (fetch 34 unpack 4) upload 12 done 89 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 1 reply 89 (fetch 38 unpack 4) upload 9 done 98 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 1 reply 98 (fetch 40 unpack 4) upload 8 done 107 · 0.58 MB wire 1.1 MB unpacked
+  mixed q2: post 1 reply 107 (fetch 41 unpack 3) upload 4 done 110 · 0.03 MB wire 0.0 MB unpacked
+  landmark q0: post 1 reply 111 (fetch 39 unpack 6) upload 8 done 119 · 0.45 MB wire 1.1 MB unpacked
+  mixed q0: post 1 reply 119 (fetch 44 unpack 2) upload 5 done 124 · 0.27 MB wire 0.5 MB unpacked
+  house q1: post 1 reply 124 (fetch 54 unpack 3) upload 9 done 133 · 0.68 MB wire 1.3 MB unpacked
+  mixed q3: post 1 reply 133 (fetch 56 unpack 2) upload 3 done 136 · 0.02 MB wire 0.0 MB unpacked
+  mixed q1: post 1 reply 136 (fetch 56 unpack 3) upload 6 done 141 · 0.24 MB wire 0.4 MB unpacked
+  landmark q2: post 1 reply 142 (fetch 61 unpack 4) upload 16 done 157 · 0.91 MB wire 2.5 MB unpacked
+  house q3: post 1 reply 157 (fetch 66 unpack 3) upload 10 done 167 · 0.94 MB wire 1.9 MB unpacked
+  landmark q1: post 1 reply 167 (fetch 79 unpack 11) upload 20 done 187 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 1 reply 189 (fetch 89 unpack 4) upload 26 done 215 · 1.68 MB wire 5.0 MB unpacked
+run 5: first tile 97 ms (first part 37) · all 5 tiles 227 ms · wire 10.27 MB
+  tower q0: post 0 reply 24 (fetch 12 unpack 5) upload 13 done 37 · 0.19 MB wire 0.4 MB unpacked
+  park q0: post 0 reply 38 (fetch 14 unpack 5) upload 6 done 44 · 0.23 MB wire 0.4 MB unpacked
+  park q1: post 0 reply 44 (fetch 16 unpack 5) upload 6 done 50 · 0.30 MB wire 0.6 MB unpacked
+  tower q2: post 0 reply 50 (fetch 18 unpack 5) upload 9 done 59 · 0.28 MB wire 0.7 MB unpacked
+  tower q1: post 0 reply 59 (fetch 19 unpack 4) upload 7 done 67 · 0.32 MB wire 0.8 MB unpacked
+  park q2: post 0 reply 67 (fetch 23 unpack 3) upload 11 done 78 · 0.19 MB wire 0.3 MB unpacked
+  house q2: post 0 reply 78 (fetch 35 unpack 3) upload 6 done 84 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 84 (fetch 35 unpack 5) upload 12 done 97 · 0.79 MB wire 2.7 MB unpacked
+  house q0: post 0 reply 103 (fetch 43 unpack 3) upload 7 done 111 · 0.57 MB wire 1.2 MB unpacked
+  park q3: post 0 reply 111 (fetch 43 unpack 6) upload 8 done 118 · 0.58 MB wire 1.1 MB unpacked
+  house q1: post 0 reply 118 (fetch 47 unpack 3) upload 9 done 127 · 0.68 MB wire 1.3 MB unpacked
+  mixed q2: post 0 reply 127 (fetch 52 unpack 2) upload 3 done 130 · 0.03 MB wire 0.0 MB unpacked
+  landmark q0: post 0 reply 130 (fetch 50 unpack 7) upload 10 done 140 · 0.45 MB wire 1.1 MB unpacked
+  mixed q0: post 0 reply 140 (fetch 56 unpack 2) upload 6 done 146 · 0.27 MB wire 0.5 MB unpacked
+  house q3: post 0 reply 146 (fetch 58 unpack 3) upload 10 done 156 · 0.94 MB wire 1.9 MB unpacked
+  mixed q3: post 0 reply 156 (fetch 58 unpack 2) upload 3 done 159 · 0.02 MB wire 0.0 MB unpacked
+  mixed q1: post 0 reply 159 (fetch 63 unpack 2) upload 4 done 162 · 0.24 MB wire 0.4 MB unpacked
+  landmark q2: post 0 reply 164 (fetch 70 unpack 5) upload 15 done 179 · 0.91 MB wire 2.5 MB unpacked
+  landmark q1: post 0 reply 179 (fetch 75 unpack 13) upload 22 done 201 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 201 (fetch 86 unpack 5) upload 26 done 227 · 1.68 MB wire 5.0 MB unpacked
+run 6: first tile 112 ms (first part 36) · all 5 tiles 205 ms · wire 10.27 MB
+  park q2: post 0 reply 25 (fetch 13 unpack 7) upload 10 done 36 · 0.19 MB wire 0.3 MB unpacked
+  park q0: post 0 reply 36 (fetch 15 unpack 4) upload 7 done 43 · 0.23 MB wire 0.4 MB unpacked
+  tower q0: post 0 reply 43 (fetch 15 unpack 5) upload 6 done 49 · 0.19 MB wire 0.4 MB unpacked
+  tower q2: post 0 reply 49 (fetch 18 unpack 5) upload 8 done 57 · 0.28 MB wire 0.7 MB unpacked
+  tower q1: post 0 reply 57 (fetch 18 unpack 5) upload 9 done 66 · 0.32 MB wire 0.8 MB unpacked
+  house q2: post 0 reply 66 (fetch 24 unpack 6) upload 5 done 72 · 0.27 MB wire 0.5 MB unpacked
+  park q1: post 0 reply 72 (fetch 30 unpack 3) upload 6 done 78 · 0.30 MB wire 0.6 MB unpacked
+  house q0: post 0 reply 78 (fetch 30 unpack 4) upload 7 done 85 · 0.57 MB wire 1.2 MB unpacked
+  landmark q0: post 0 reply 85 (fetch 36 unpack 4) upload 9 done 94 · 0.45 MB wire 1.1 MB unpacked
+  mixed q0: post 0 reply 95 (fetch 44 unpack 3) upload 5 done 100 · 0.27 MB wire 0.5 MB unpacked
+  tower q3: post 0 reply 101 (fetch 47 unpack 5) upload 12 done 112 · 0.79 MB wire 2.7 MB unpacked
+  park q3: post 0 reply 112 (fetch 51 unpack 4) upload 7 done 119 · 0.58 MB wire 1.1 MB unpacked
+  mixed q2: post 0 reply 119 (fetch 51 unpack 6) upload 2 done 121 · 0.03 MB wire 0.0 MB unpacked
+  mixed q3: post 0 reply 121 (fetch 55 unpack 5) upload 2 done 123 · 0.02 MB wire 0.0 MB unpacked
+  landmark q2: post 0 reply 123 (fetch 57 unpack 4) upload 14 done 137 · 0.91 MB wire 2.5 MB unpacked
+  house q1: post 0 reply 137 (fetch 60 unpack 3) upload 7 done 144 · 0.68 MB wire 1.3 MB unpacked
+  mixed q1: post 0 reply 144 (fetch 62 unpack 2) upload 4 done 149 · 0.24 MB wire 0.4 MB unpacked
+  house q3: post 0 reply 149 (fetch 69 unpack 3) upload 9 done 157 · 0.94 MB wire 1.9 MB unpacked
+  landmark q1: post 0 reply 158 (fetch 81 unpack 11) upload 21 done 179 · 1.32 MB wire 3.7 MB unpacked
+  landmark q3: post 0 reply 179 (fetch 90 unpack 5) upload 26 done 205 · 1.68 MB wire 5.0 MB unpacked
+
+SUMMARY {"route":"A","workers":2,"split":"quarter","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[98,80,123,89,97,112],"allMs":[202,209,210,215,227,205],"medFirst":98,"medAll":210,"maxFirst":123,"maxAll":227,"wireMB":10.27}
+route B · workers 1 · whole · low · 6 runs · order tower park house landmark mixed · Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  [B] east-s5: near house tiles 6, 0 ms
+  [B] east-s5: shimmed canvases 1; fetch 24 ms (overlapping), build 397 ms, cut 137 ms, 3 leaves, 3 packs, 39 draws, 17.2 MB; tris per leaf 40,36:3030441 41,36:13563029 42,36:6945893
+  [B] summerhill-north: near house tiles 5, 0 ms
+  [B] summerhill-north: shimmed canvases 2; fetch 16 ms (overlapping), build 293 ms, cut 86 ms, 4 leaves, 4 packs, 61 draws, 8.6 MB; tris per leaf 37,41:1304365 38,41:311635 39,41:1796174 40,41:1139993
+run 1: first tile 689 ms (first part 689) · all 2 tiles 1069 ms · wire 1.22 MB
+  east-s5: post 0 reply 640 (fetch 24 unpack 397) upload 49 done 689 · 0.88 MB wire 17.2 MB unpacked
+  summerhill-north: post 0 reply 1021 (fetch 16 unpack 293) upload 48 done 1069 · 0.34 MB wire 8.6 MB unpacked
+  [B] east-s5: near house tiles 6, 0 ms
+  [B] east-s5: shimmed canvases 1; fetch 28 ms (overlapping), build 385 ms, cut 126 ms, 3 leaves, 3 packs, 39 draws, 17.2 MB; tris per leaf 40,36:3030441 41,36:13563029 42,36:6945893
+  [B] summerhill-north: near house tiles 5, 0 ms
+  [B] summerhill-north: shimmed canvases 2; fetch 30 ms (overlapping), build 328 ms, cut 87 ms, 4 leaves, 4 packs, 61 draws, 8.6 MB; tris per leaf 37,41:1304365 38,41:311635 39,41:1796174 40,41:1139993
+run 2: first tile 640 ms (first part 640) · all 2 tiles 1033 ms · wire 1.22 MB
+  east-s5: post 0 reply 586 (fetch 28 unpack 385) upload 55 done 640 · 0.88 MB wire 17.2 MB unpacked
+  summerhill-north: post 0 reply 1002 (fetch 30 unpack 328) upload 30 done 1033 · 0.34 MB wire 8.6 MB unpacked
+  [B] east-s5: near house tiles 6, 0 ms
+  [B] east-s5: shimmed canvases 1; fetch 38 ms (overlapping), build 383 ms, cut 139 ms, 3 leaves, 3 packs, 39 draws, 17.2 MB; tris per leaf 40,36:3030441 41,36:13563029 42,36:6945893
+  [B] summerhill-north: near house tiles 5, 0 ms
+  [B] summerhill-north: shimmed canvases 2; fetch 16 ms (overlapping), build 303 ms, cut 93 ms, 4 leaves, 4 packs, 61 draws, 8.6 MB; tris per leaf 37,41:1304365 38,41:311635 39,41:1796174 40,41:1139993
+run 3: first tile 668 ms (first part 668) · all 2 tiles 1025 ms · wire 1.22 MB
+  east-s5: post 0 reply 613 (fetch 38 unpack 383) upload 55 done 668 · 0.88 MB wire 17.2 MB unpacked
+  summerhill-north: post 0 reply 996 (fetch 16 unpack 303) upload 29 done 1025 · 0.34 MB wire 8.6 MB unpacked
+  [B] east-s5: near house tiles 6, 0 ms
+  [B] east-s5: shimmed canvases 1; fetch 35 ms (overlapping), build 404 ms, cut 141 ms, 3 leaves, 3 packs, 39 draws, 17.2 MB; tris per leaf 40,36:3030441 41,36:13563029 42,36:6945893
+  [B] summerhill-north: near house tiles 5, 0 ms
+  [B] summerhill-north: shimmed canvases 2; fetch 20 ms (overlapping), build 303 ms, cut 86 ms, 4 leaves, 4 packs, 61 draws, 8.6 MB; tris per leaf 37,41:1304365 38,41:311635 39,41:1796174 40,41:1139993
+run 4: first tile 683 ms (first part 683) · all 2 tiles 1045 ms · wire 1.22 MB
+  east-s5: post 0 reply 624 (fetch 35 unpack 404) upload 59 done 683 · 0.88 MB wire 17.2 MB unpacked
+  summerhill-north: post 0 reply 1014 (fetch 20 unpack 303) upload 31 done 1045 · 0.34 MB wire 8.6 MB unpacked
+  [B] east-s5: near house tiles 6, 0 ms
+  [B] east-s5: shimmed canvases 1; fetch 54 ms (overlapping), build 441 ms, cut 138 ms, 3 leaves, 3 packs, 39 draws, 17.2 MB; tris per leaf 40,36:3030441 41,36:13563029 42,36:6945893
+  [B] summerhill-north: near house tiles 5, 0 ms
+  [B] summerhill-north: shimmed canvases 2; fetch 32 ms (overlapping), build 332 ms, cut 93 ms, 4 leaves, 4 packs, 61 draws, 8.6 MB; tris per leaf 37,41:1304365 38,41:311635 39,41:1796174 40,41:1139993
+run 5: first tile 742 ms (first part 742) · all 2 tiles 1128 ms · wire 1.22 MB
+  east-s5: post 0 reply 670 (fetch 54 unpack 441) upload 72 done 742 · 0.88 MB wire 17.2 MB unpacked
+  summerhill-north: post 0 reply 1098 (fetch 32 unpack 332) upload 31 done 1128 · 0.34 MB wire 8.6 MB unpacked
+  [B] east-s5: near house tiles 6, 0 ms
+  [B] east-s5: shimmed canvases 1; fetch 40 ms (overlapping), build 404 ms, cut 130 ms, 3 leaves, 3 packs, 39 draws, 17.2 MB; tris per leaf 40,36:3030441 41,36:13563029 42,36:6945893
+  [B] summerhill-north: near house tiles 5, 0 ms
+  [B] summerhill-north: shimmed canvases 2; fetch 23 ms (overlapping), build 312 ms, cut 93 ms, 4 leaves, 4 packs, 61 draws, 8.6 MB; tris per leaf 37,41:1304365 38,41:311635 39,41:1796174 40,41:1139993
+run 6: first tile 679 ms (first part 679) · all 2 tiles 1068 ms · wire 1.22 MB
+  east-s5: post 0 reply 619 (fetch 40 unpack 404) upload 60 done 679 · 0.88 MB wire 17.2 MB unpacked
+  summerhill-north: post 0 reply 1027 (fetch 23 unpack 312) upload 41 done 1068 · 0.34 MB wire 8.6 MB unpacked
+
+SUMMARY {"route":"B","workers":1,"split":"whole","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[689,640,668,683,742,679],"allMs":[1069,1033,1025,1045,1128,1068],"medFirst":683,"medAll":1068,"maxFirst":742,"maxAll":1128,"wireMB":1.22}
+
+SUITE [{"route":"A","workers":1,"split":"whole","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[142,44,37,37,38,34],"allMs":[286,182,175,173,173,168],"medFirst":38,"medAll":175,"maxFirst":142,"maxAll":286,"wireMB":8.43},{"route":"A","workers":2,"split":"whole","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[39,37,39,37,34,39],"allMs":[165,164,170,161,167,168],"medFirst":39,"medAll":167,"maxFirst":39,"maxAll":170,"wireMB":8.43},{"route":"A","workers":1,"split":"quarter","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[91,91,176,155,114,99],"allMs":[221,232,396,340,258,238],"medFirst":114,"medAll":258,"maxFirst":176,"maxAll":396,"wireMB":10.27},{"route":"A","workers":2,"split":"quarter","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[98,80,123,89,97,112],"allMs":[202,209,210,215,227,205],"medFirst":98,"medAll":210,"maxFirst":123,"maxAll":227,"wireMB":10.27},{"route":"B","workers":1,"split":"whole","tier":"low","runs":6,"ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","firstMs":[689,640,668,683,742,679],"allMs":[1069,1033,1025,1045,1128,1068],"medFirst":683,"medAll":1068,"maxFirst":742,"maxAll":1128,"wireMB":1.22}]

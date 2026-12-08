@@ -63,6 +63,8 @@ export interface PackHeader {
   lm?: { blob: BlobRef; mime: string; px: number };
   /** Height range for bounds. */
   y: [number, number];
+  /** 0b: a pre-merged tile's per-leaf maps (ground 'map' and light 'lm'), each placed at dx, dz in the tile. */
+  maps?: { blob: BlobRef; mime: string; px: number; dx: number; dz: number; kind: 'map' | 'lm' }[];
 }
 
 export const ARRAYS = {

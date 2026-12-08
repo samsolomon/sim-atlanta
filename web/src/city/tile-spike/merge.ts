@@ -10,7 +10,7 @@ import { ARRAYS, PackWriter, type ArrayName, type DrawSpec, type PackHeader, rea
 
 type TA = Float32Array | Int16Array | Uint16Array | Int8Array | Uint8Array | Uint32Array | Int32Array;
 export interface Decoded { spec: DrawSpec; attrs: Record<string, TA>; index?: TA; inst?: { matrix: Float32Array; color?: Float32Array } }
-export interface DecodedPack { header: PackHeader; draws: Decoded[]; map?: Uint8Array; lm?: Uint8Array }
+export interface DecodedPack { header: PackHeader; draws: Decoded[]; map?: Uint8Array; lm?: Uint8Array; maps?: { bytes: Uint8Array; mime: string; px: number; dx: number; dz: number; kind: 'map' | 'lm' }[] }
 
 const view = (buf: ArrayBuffer, base: number, type: ArrayName, off: number, len: number): TA => {
   const C = ARRAYS[type];
@@ -29,7 +29,7 @@ export function decode(buf: ArrayBuffer): DecodedPack {
     return { spec, attrs, index, inst };
   });
   const u8 = (b?: { blob: { off: number; len: number } }) => b ? new Uint8Array(buf, bodyOff + b.blob.off, b.blob.len) : undefined;
-  return { header, draws, map: u8(header.map), lm: u8(header.lm) };
+  return { header, draws, map: u8(header.map), lm: u8(header.lm), maps: header.maps?.map(m => ({ bytes: u8(m)!, mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind })) };
 }
 
 const DIV: Partial<Record<ArrayName, number>> = { Int16: 32767, Uint16: 65535, Int8: 127, Uint8: 255, Int32: 2147483647, Uint32: 4294967295 };
@@ -56,12 +56,23 @@ export interface MergedDraw { spec: DrawSpec; attrs: Record<string, TA>; index?:
  * a few draws per material. `shuffle` orders triangles randomly within each quarter, so a growing
  * draw range dissolves the tile in.
  */
-export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800): MergedDraw[] {
+export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800, mergeInst = false): MergedDraw[] {
   const groups = new Map<string, { q: number; d: Decoded; m: number[]; dx: number; dz: number }[]>();
+  const instGroups = new Map<string, { d: Decoded; list: { m: number[]; d: Decoded }[] }>();
   const out: MergedDraw[] = [];
   for (const p of parts) for (const d of p.pack.draws) {
     if (p.dropStreet && d.spec.street) continue;
     const m = mul(translate(p.dx, 0, p.dz), d.spec.matrix);
+    if (mergeInst && d.inst && !d.spec.glow) {
+      // 0b: instances of one base geometry merge across leaves: the leaf's placement goes into each
+      // instance matrix, and the base geometry is kept once.
+      const a = d.attrs.position;
+      const key = [d.spec.mat, d.spec.role ?? '', d.spec.street ? 's' : '', d.spec.shadow ? 'c' : '', d.spec.receive ? 'r' : '', d.spec.order ?? 0, Object.keys(d.attrs).sort().join(','), a.length, d.index?.length ?? 0, Array.from(a.subarray(0, 24)).join(','), d.inst.color ? 'col' : ''].join('#');
+      let g = instGroups.get(key);
+      if (!g) instGroups.set(key, g = { d, list: [] });
+      g.list.push({ m, d });
+      continue;
+    }
     if (d.inst || d.spec.glow || !d.index) {
       // Passthrough: its own draw, moved.
       out.push({ spec: { ...d.spec, matrix: m }, attrs: d.attrs, index: d.index, inst: d.inst, quarters: [] });
@@ -70,6 +81,22 @@ export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800):
     const names = Object.keys(d.attrs).sort().map(k => k === 'position' || k === 'normal' ? k : `${k}:${d.spec.attrs[k].type}:${d.spec.attrs[k].size}:${d.spec.attrs[k].norm}`).join(',');
     const key = [d.spec.mat, d.spec.role ?? '', d.spec.street ? 's' : '', d.spec.lit ? 'l' : '', d.spec.shadow ? 'c' : '', d.spec.receive ? 'r' : '', d.spec.order ?? 0, names].join('#');
     (groups.get(key) ?? groups.set(key, []).get(key)!).push({ q: p.quarter, d, m, dx: p.dx, dz: p.dz });
+  }
+  for (const { d: base, list } of instGroups.values()) {
+    let n = 0; for (const { d } of list) n += d.spec.inst!.count;
+    const matrix = new Float32Array(n * 16), color = base.inst!.color ? new Float32Array(n * 3) : undefined;
+    let o = 0;
+    for (const { m, d } of list) {
+      const im = d.inst!.matrix;
+      for (let k = 0; k < d.spec.inst!.count; k++) {
+        const w = mul(m, Array.from(im.subarray(k * 16, k * 16 + 16)));
+        for (let c = 0; c < 16; c++) matrix[(o + k) * 16 + c] = w[c];
+        if (color) color.set(d.inst!.color!.subarray(k * 3, k * 3 + 3), (o + k) * 3);
+      }
+      o += d.spec.inst!.count;
+    }
+    const ident = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    out.push({ spec: { ...base.spec, matrix: ident, inst: { ...base.spec.inst!, count: n } }, attrs: base.attrs, index: base.index, inst: { matrix, color }, quarters: [] });
   }
   let rnd = seed >>> 0 || 1;
   const rand = () => { rnd ^= rnd << 13; rnd ^= rnd >>> 17; rnd ^= rnd << 5; return (rnd >>> 0) / 4294967296; };
@@ -172,7 +199,7 @@ export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800):
 }
 
 /** Write merged draws back as a pack. */
-export function encode(id: string, level: number, tier: 'low' | 'high', draws: MergedDraw[], y: [number, number], map?: { bytes: Uint8Array; mime: string; px: number }, lm?: { bytes: Uint8Array; mime: string; px: number }) {
+export function encode(id: string, level: number, tier: 'low' | 'high', draws: MergedDraw[], y: [number, number], map?: { bytes: Uint8Array; mime: string; px: number }, lm?: { bytes: Uint8Array; mime: string; px: number }, maps?: NonNullable<DecodedPack['maps']>) {
   const w = new PackWriter();
   const specs: DrawSpec[] = draws.map(d => {
     const attrs: DrawSpec['attrs'] = {};
@@ -183,5 +210,6 @@ export function encode(id: string, level: number, tier: 'low' | 'high', draws: M
   });
   return w.finish({ v: 1, id, level, tier, draws: specs, y,
     map: map ? { blob: w.blob(map.bytes), mime: map.mime, px: map.px } : undefined,
-    lm: lm ? { blob: w.blob(lm.bytes), mime: lm.mime, px: lm.px } : undefined });
+    lm: lm ? { blob: w.blob(lm.bytes), mime: lm.mime, px: lm.px } : undefined,
+    maps: maps?.map(m => ({ blob: w.blob(m.bytes), mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind })) });
 }
