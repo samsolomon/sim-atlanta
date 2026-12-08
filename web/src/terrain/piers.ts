@@ -245,7 +245,15 @@ export function createPierMesh(template?: THREE.Material) {
   const group = new THREE.Group();
   group.name = 'Bridge supports';
   const refit = () => {
-    const all = [...boards.values()];
+    // In a fixed order, not the order boards registered: builds sliced into tasks (city.ts) can
+    // finish in either order, and where two boards' supports coincide the draw order picks which
+    // one shows. A board's supports are keyed by its first (x, z, then y and count).
+    const key = (a: Float32Array) => a.length ? [a[12], a[14], a[13], a.length] : [Infinity, 0, 0, 0];
+    const all = [...boards.values()].sort((a, b) => {
+      const ka = key(a), kb = key(b);
+      for (let i = 0; i < 4; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+      return 0;
+    });
     const count = all.reduce((n, a) => n + a.length / 16, 0);
     if (count > mesh.instanceMatrix.count) {
       group.remove(mesh);
