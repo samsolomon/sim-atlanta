@@ -144,6 +144,10 @@ it('lights every glow mesh at night, each in its own colour, and none by day', (
     expect(glow(m)).toBeGreaterThan(0);
     expect(glow(m)).toBeLessThan(0.5 * glow(windows));
   }
+  // The brick stays under release 36's 0.16, and the hip roof is washed, not lit like a window.
+  expect(glow(meshes[5])).toBeLessThan(0.12);
+  const hit = new Raycaster(new Vector3(2405, 200, -2135), new Vector3(0, -1, 0)).intersectObjects(model.group.children, false)[0];
+  expect(hit.object.name).toBe('pcm-wash');
   // Thin shapes in open air need to outshine the ink pass.
   for (const i of [0, 4]) {
     expect(meshes[i].material.emissiveIntensity).toBeGreaterThan(2);
