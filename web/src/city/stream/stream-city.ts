@@ -192,6 +192,13 @@ export class StreamCity {
     return mb > heavyRowMB;
   }
 
+  /** High: R16 or row 1 is called for and a second east row is still up, on its way out. */
+  rowToLeave() {
+    if ((this.host.eastCap ?? 1) <= 1 || this.cap() > 1) return false;
+    const rows = this.mountedRows();
+    return rows.length > 1 && rows.some(id => (this.host.canUnmount?.(id) ?? true) && !this.host.needed(id));
+  }
+
   /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
   private evictions(incoming: string) {
     const mounted = this.host.mounted();

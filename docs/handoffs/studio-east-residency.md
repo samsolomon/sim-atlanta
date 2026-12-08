@@ -74,6 +74,7 @@ For the plan:
 
 Open:
 
-- High, walking back onto R16: R16 can start building while the second row is still leaving. Peaks
-  460 and 489 MB against 452–460 on release 37 (Studio). Not fixed.
+- High, walking back onto R16: R16 started building while the second row was still leaving (peaks up
+  to 489 MB against 452–460 on release 37). R16 and row 1 now hold their build until it has gone.
+  Unit-tested; the timed walk is on the PR.
 - South rows S8–S11 have geometry figures (S8–S10) but no heap walk.

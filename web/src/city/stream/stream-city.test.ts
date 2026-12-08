@@ -473,6 +473,22 @@ describe('StreamCity keeping east rows (High)', () => {
     expect(unmounts).toEqual([]);
   });
 
+  it('has a row to leave while R16 is called for and two are still up, and never with a cap of one', () => {
+    const { h, view, mounted, look } = high(['east-a', 'east-b']);
+    h.eastCap = 2;
+    h.unmount = () => { }; // the dissolve: still mounted until it ends
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    expect(s.rowToLeave()).toBe(false);
+    view.target = { x: 0, z: -6000 };
+    expect(s.rowToLeave()).toBe(true);
+    mounted.delete('east-b');
+    expect(s.rowToLeave()).toBe(false);
+    mounted.set('east-b', { group: new Group() });
+    h.eastCap = 1;
+    expect(s.rowToLeave()).toBe(false);
+  });
+
   it('adds no row past the cap beside needed ones', () => {
     const { h, view } = high(['east-a', 'east-b', 'east-c']);
     view.needed = ['east-a', 'east-b', 'east-c'];

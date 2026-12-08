@@ -1772,6 +1772,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (stream && mosaic?.east) {
     mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
     mosaic.eastSeen = target => stream.seenEastRow(target);
+    mosaic.rowLeaving = () => stream.rowToLeave();
   }
   const eastFarView = () => {
     if (!placeholder || !square || !mosaic) return null;
