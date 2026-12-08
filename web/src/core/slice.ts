@@ -124,6 +124,30 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
   } finally { sliceInput.building--; }
 }
 
+/** Resolves on a fresh task: a MessageChannel message (setTimeout clamps nested waits to 4 ms). */
+export function nextTask(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise(r => setTimeout(r, 0));
+  return new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+}
+
+/**
+ * Run a build as fast as it goes, but hand the main thread back between steps once `sliceMs` of
+ * work has passed: for builds before the first frame, where nothing else needs the frame but a
+ * long task still blocks input, the loading plate and the browser's own work. Same result as
+ * runSync. On abort the build is closed (its `finally` blocks run) and the abort reason thrown.
+ */
+export async function runInTasks<T>(build: Build<T>, sliceMs = 40, signal?: AbortSignal): Promise<T> {
+  let start = performance.now();
+  for (;;) {
+    const r = build.next();
+    if (r.done) return r.value;
+    if (performance.now() - start < sliceMs) continue;
+    await nextTask();
+    if (signal?.aborted) { build.return(undefined as T); signal.throwIfAborted(); }
+    start = performance.now();
+  }
+}
+
 /**
  * How City builds an area on this page: spread over frames, a share of each (frameShare; the
  * sliced-build gate: no long task while an area mounts). Null builds it in one task: under

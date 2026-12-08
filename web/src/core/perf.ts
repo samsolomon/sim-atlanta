@@ -686,6 +686,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     mounts: phases.filter(p => p.name.startsWith('area:') && p.ms >= sampleStart).flatMap(p => p.name.slice(5).split('+')),
     // Longest main-thread task during the sample, and how many passed 100 ms.
     // The longest task a visitor meets after the page is ready, while the other areas load.
+    // Before ready (start-up, increment 1b): the longest main-thread task and every one over 100 ms
+    // ([start, ms]), the "no gap over 1 s before ready" gate.
+    bootLongestTaskMs: at('ready') === null ? null : Math.max(0, ...longTasks.filter(l => l.start < at('ready')!).map(l => l.ms)),
+    bootLongTasks: at('ready') === null ? null : longTasks.filter(l => l.start < at('ready')! && l.ms > 100).map(l => [l.start, l.ms]),
     loadLongestTaskMs: at('ready') === null ? null : Math.max(0, ...longTasks.filter(l => l.start >= at('ready')! && l.start < sampleStart).map(l => l.ms)),
     longestTaskMs: Math.max(0, ...longTasks.filter(l => l.start >= sampleStart).map(l => l.ms)),
     longTasksOver100: longTasks.filter(l => l.start >= sampleStart && l.ms > 100).length,
