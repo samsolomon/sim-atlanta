@@ -11,6 +11,11 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { decode, encode, mergeParts, type DecodedPack, type MergedDraw } from '../web/src/city/tile-spike/merge';
 import { SQUARE_LEAVES, SQUARE_OFFSET } from '../web/src/city/tile-spike/pack';
+import { capForm } from './capform';
+// 0b prototype: CAP=1 replaces the level 1 and 2 forms with capped prism forms (capform.ts).
+const CAP = process.env.CAP === '1';
+const capReport: string[] = [];
+let capTpl: DecodedPack['draws'][0] | null = null;
 
 const ROOT = new URL('../web/public/spike/', import.meta.url).pathname;
 const RAW = join(ROOT, 'raw');
@@ -72,14 +77,16 @@ function writePack(tier: string, form: string, src: string, level: number, draws
 
 /** Coarser forms from the far export (§6 step 2): the ground as an n × n grid over the leaf, and
  * only the building and canopy masses at least `minH` tall (connected pieces of the far mesh). */
-const COARSE: Record<number, { n: number; minH: number; minArea: number }> = { 3: { n: 8, minH: 14, minArea: 1500 }, 4: { n: 4, minH: 30, minArea: 6000 }, 5: { n: 2, minH: 60, minArea: 1e12 } };
+const COARSE: Record<number, { n: number; minH: number; minArea: number }> = { 11: { n: 32, minH: 1e9, minArea: 1e18 }, 12: { n: 16, minH: 1e9, minArea: 1e18 }, 3: { n: 8, minH: 14, minArea: 1500 }, 4: { n: 4, minH: 30, minArea: 6000 }, 5: { n: 2, minH: 60, minArea: 1e12 } };
 const DIVS: Record<string, number> = { Int16: 32767, Uint16: 65535, Int8: 127, Uint8: 255 };
 function worldPositions(d: DecodedPack['draws'][0]) {
   const a = d.attrs.position, s = d.spec.attrs.position, m = d.spec.matrix, n = a.length / s.size;
   const div = s.norm ? DIVS[s.type] ?? 1 : 1;
   const P = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const x = Math.max(a[i * s.size] / div, -1), y = Math.max(a[i * s.size + 1] / div, -1), z = Math.max(a[i * s.size + 2] / div, -1);
+    // Normalised integers clamp at -1 (the most negative code is past it); raw floats don't clamp.
+    const lo = s.norm ? -1 : -Infinity;
+    const x = Math.max(a[i * s.size] / div, lo), y = Math.max(a[i * s.size + 1] / div, lo), z = Math.max(a[i * s.size + 2] / div, lo);
     P[i * 3] = m[0] * x + m[4] * y + m[8] * z + m[12]; P[i * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; P[i * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
   }
   return P;
@@ -165,7 +172,14 @@ for (const tier of ['low', 'high']) {
       let pack = decode(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
       // Dev signatures → compiled-GLSL signatures, the same in production builds.
       for (const d of pack.draws) { const g = SIGMAP.get(d.spec.mat); if (g) { d.spec.mat = g; sigHits++; } else sigMiss.add(d.spec.mat); }
-      if (COARSE[level]) pack = coarsen(pack, level);
+      if (CAP && (level === 1 || level === 2)) {
+        const t0 = performance.now();
+        capTpl ??= pack.draws.find(d => 'aStyle' in d.spec.attrs) ?? null;
+        const tpl = pack.draws.find(d => 'aStyle' in d.spec.attrs) ?? capTpl;
+        const r = capForm(pack, level, coarsen(pack, 10 + level).draws, tpl);
+        pack = r.pack;
+        capReport.push([tier, level, leaf, `${Math.round(performance.now() - t0)} ms`, JSON.stringify(r.stats)].join('\t'));
+      } else if (COARSE[level]) pack = coarsen(pack, level);
       // Level 2 is the far-box form: no window glow ranges either (they block merging).
       if (level === 2) for (const d of pack.draws) d.spec.glow = undefined;
       // Levels above 0 carry no street pack.
@@ -257,6 +271,7 @@ mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 1, leaves, sources, keys, board: cfg.board, tiles }));
 console.log(premerge.join('\n'));
 writeFileSync(join(ROOT, 'bake-report.tsv'), report.join('\n') + '\n');
+if (CAP) writeFileSync(join(ROOT, 'cap-report.tsv'), capReport.join('\n') + '\n');
 console.log(report.join('\n'));
 console.log('leaves', counts);
 console.log('sigmap', SIGMAP.size, 'entries; draws rewritten', sigHits, '; signatures with no entry', sigMiss.size, [...sigMiss].slice(0, 4).map(k => k.slice(0, 90)));

@@ -6,9 +6,11 @@ import { mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs'
 const [base, outDir, tier, clock, mode, ...rest] = process.argv.slice(2);
 const shots = rest.length ? rest : ['bofa', 'ansley', 'centennial', 'board'];
 mkdirSync(outDir, { recursive: true });
-for (const shot of shots) {
+for (const spec of shots) {
+  // A shot is an opening shot id, or name=x,z,bearing,tilt,dist for a cam= view.
+  const [shot, camArg] = spec.split('=');
   const t = `2026-12-01T${clock}:00-05:00`;
-  const url = `${base}/?view=city&open=${shot}&t=${encodeURIComponent(t)}&speed=0.001&perf=silent&nopass=grade${mode === "tiles" ? "&tiles=1&stream=0" + (process.env.EXTRA ?? "") : ""}${process.env.Q ?? ""}`;
+  const url = `${base}/?view=city&${camArg ? `cam=${camArg}` : `open=${shot}`}&t=${encodeURIComponent(t)}&speed=0.001&perf=silent&nopass=grade${mode === "tiles" ? "&tiles=1&stream=0" + (process.env.EXTRA ?? "") : ""}${process.env.Q ?? ""}`;
   const b = await open(tier === 'low' ? { viewport: A16 } : { desktop: true });
   const t0 = Date.now();
   try {
