@@ -5741,6 +5741,6 @@ in 45 s whenever the camera is near the strip's north end; that is not fixed. Re
 
 At the 150 m orbit, eight broad timber ribs and a 3.9 m roof opening make the park’s circular hub recognizable. A painted pad and a granite planter seat trace the ring underneath. Four mapped benches turn toward Lake Clara Meer, and the affected lamp posts move 1.5 m out of the wide path inside the Charles Allen Drive gate. The nighttime view keeps the hub dark and leaves its existing path pools visible.
 
-On the matched High board, the change added 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low remained at 349 MB peak heap during the east walk.
+Each full-board frame adds 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low peaked at 351 MB of heap during the east walk.
 
 ![The Active Oval hub before and after in daylight](log/piedmont-entrances-oval/arbor-day.jpg)

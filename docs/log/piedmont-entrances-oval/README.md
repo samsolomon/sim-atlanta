@@ -36,6 +36,6 @@ All pairs use the same 150 m camera before and after, with the clock pinned to 1
 
 ## Measured render impact
 
-The matched Studio frames use main `24cb4bb93` and implementation `a7f23eb1f`. The default High views hold 99 programs in daylight and at night. Each full-board frame adds 432 triangles and keeps 94 programs. The `east=1` night board goes from 486 to 485 draws. Low east-walk peak heap stays at 349 MB. The 150 m Low Piedmont frame stays at 175 MB of geometry.
+Studio measured current main `64af15be6` against `95c1ed1cc`. Each full-board frame adds 432 triangles. The `east=1` night board goes from 485 to 485 draws and keeps 94 programs. Default High stays at 99 programs at 14:00 and 99 at 22:00. Low east-walk peak heap is 348 MB on base and 351 MB on head. Low east-walk peak geometry is 173 MB and the 150 m Low Piedmont view is 175 MB.
 
 Regenerate the ground and downtown transport bakes with `pnpm data:bake` on the current staged data before rebuilding `web/dist`. The terrain and app source changes invalidate the prior bake fingerprints.

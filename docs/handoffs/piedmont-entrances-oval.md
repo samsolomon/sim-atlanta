@@ -1,6 +1,6 @@
 # Piedmont entrances and Active Oval handoff
 
-Owner is Codex on `samsolomon/piedmont-entrances-oval`. State is ready for Sam’s review once CI is green. The PR carries the current branch head. Studio measured implementation `a7f23eb1f22080281d7d17221a19963ec1a507bc` against `24cb4bb93759d2d5594454d8e7f882e07c18d028`. The current-main refresh after the City performance harness landed is queued on the Studio.
+Owner is Codex on `samsolomon/piedmont-entrances-oval`. State is ready for Sam’s review. [PR #908](https://github.com/samsolomon/sim-atlanta/pull/908) carries the current branch head. Studio measured `95c1ed1cc4047b8953d4f3561aee26094528e082` against current main `64af15be6e4e1f31a9e183a0804a402bb20fe64d`. The matched camera images and local tests used the same Piedmont feature code at `a7f23eb1f`, before the upstream performance harness added its optional switches.
 
 [Matched City stills and camera URLs](../log/piedmont-entrances-oval/README.md)
 
@@ -17,6 +17,6 @@ I could not confirm a fixed spectator bench or rail at either softball backstop.
 
 The Mac `pnpm test` run passed 2,294 web tests with one fixture test skipped, and `pnpm build` generated 253 static share pages. The High full-board ground audit ran. A focused High check of 1,584 arbor contact samples found zero terrain penetrations. The subsequent Low full-board audit renderer stopped responding. The Low change moves existing poles using the existing ground sampler.
 
-The initial matched run added 432 triangles to each High full-board frame. With `east=1`, the 22:00 board went from 486 to 485 draws and kept 94 programs. Default High held 99 programs at 14:00 and 22:00. Low east-walk heap held at 349 MB, peak geometry at 173 MB, and Low Piedmont geometry at 175 MB. [Measurements and stills](../log/piedmont-entrances-oval/README.md)
+Each full-board frame adds 432 triangles. The `east=1` night board goes from 485 to 485 draws and keeps 94 programs. Default High stays at 99 programs at 14:00 and 99 at 22:00. Low east-walk peak heap is 348 MB on base and 351 MB on head. Low east-walk peak geometry is 173 MB and the 150 m Low Piedmont view is 175 MB. [Measurements and stills](../log/piedmont-entrances-oval/README.md)
 
 Deploy needs `pnpm data:bake` on current staged packs before the web rebuild. The terrain and app source changes invalidate the ground and downtown transport bake fingerprints. Sam can review the day and full-night pairs at normal orbit before merge. Greystone is the next separately dispatched PR.
