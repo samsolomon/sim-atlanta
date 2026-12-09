@@ -102,14 +102,20 @@ function gravelBuilding(high: boolean): BuildingFinish {
         }
         face.box(b,face.length/2,.45,face.length,.92,top-8.5,top-8.08,metal);
       }
+      // Glazed corner above the steps at Lake. Its thin steel roof projects
+      // beyond the display glass, with the brick offices set back above it.
+      const lake = edge(ring[2], ring[3]);
+      lake.box(b,lake.length-8.3,.9,15.3,2.05,top-8.15,top-7.9,metal);
+      lake.box(b,lake.length-8.3,.95,15.3,2.15,top-4.46,top-4.16,metal);
+      const display=edge(lake.plan(lake.length-15.9,1.86),lake.plan(lake.length-.7,1.86));
+      for (let j=0; j<4; j++) opening(b,lamps,display,(j+.5)*3.8,3.74,top-7.9,top-4.48,j===2);
       // Shallow folded roof and its brick gable ends, visible from Lake Avenue.
       const at = (a:P2,c:P2,t:number,y:number) => [a[0]+(c[0]-a[0])*t,y,a[1]+(c[1]-a[1])*t];
       for (let j=0; j<6; j++) {
         const a=j/6,c=(j+1)/6, low=top+.18, y0=low+(j%2)*1.13,y1=low+((j+1)%2)*1.13;
         b.quad(at(ring[0],ring[1],a,y0),at(ring[0],ring[1],c,y1),at(ring[3],ring[2],c,y1),at(ring[3],ring[2],a,y0),'#cac2af');
-        for (const [l,r] of [[ring[0],ring[1]],[ring[3],ring[2]]]) {
-          b.tri(at(l,r,a,top+.1),at(l,r,c,top+.1),at(l,r,j%2?a:c,low+1.13),masonry);
-        }
+        b.tri(at(ring[0],ring[1],a,top+.1),at(ring[0],ring[1],c,top+.1),at(ring[0],ring[1],j%2?a:c,low+1.13),masonry);
+        b.tri(at(ring[3],ring[2],c,top+.1),at(ring[3],ring[2],a,top+.1),at(ring[3],ring[2],j%2?a:c,low+1.13),masonry);
       }
     },
   };
@@ -137,6 +143,13 @@ function butlerBuilding(high: boolean): BuildingFinish {
           }
         }
         if (!garage) face.box(b,face.length/2,.55,face.length,1.12,top-12.7,top-12.28,metal);
+      }
+      // The brick screen ends in two vehicle bays at the southern approach.
+      const entry=edge(ring[0],ring[1]);
+      for (const u of [entry.length*.32,entry.length*.66]) {
+        entry.box(b,u,.19,5.9,.48,top-16.35,top-12.2,metal);
+        entry.pane(b,u,.46,5.3,top-16.35,top-12.65,'#303638');
+        entry.box(lamps,u,.51,2.1,.12,top-12.96,top-12.81,'#bbab86');
       }
       const back=frame(2555,-234,-.08);
       for (const side of [-1,1]) for (let bay=0; bay<9; bay++) {
