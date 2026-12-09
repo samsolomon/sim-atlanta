@@ -5999,3 +5999,9 @@ At the 596 m orbit, long glowing strips on the old generic office walls gave a m
 At eight on the first Saturday after MARTA’s published timetable ends, the map still has 20 MARTA trains. They occupy the same positions as the previous Saturday’s regular service, and the scene and each selected position say Inferred. A separate nine-pattern timetable for the Crescent went from 29 trip entries to 28. The missing entry was the 10:10 northbound train 20 departure on December 6. All three published Crescent train numbers still appear.
 
 ![The projected Green Line train in City at 08:00 on December 12](log/feeds43/city.jpg)
+
+## 2026-12-09 — 725 Ponce trail-level patio
+
+The review camera previously showed treads around a fixed plinth. A paved route now connects the eastern trail edge to the colonnade between six seat-wall planters. The lobby lighting and trail lamps remain visible after dark. The parking-side end returns into the lower bank.
+
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 351, 351] MB on base and [351, 351, 350] MB on head. The medians were 351 → 351 MB (+0 MB). [Matched day and night](log/725-ponce-patio/trail-close.jpg) · [Measurements and handoff](handoffs/725-ponce-patio.md)
