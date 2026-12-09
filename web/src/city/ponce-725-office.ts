@@ -8,8 +8,6 @@ export const officeGlass = '#' + new Color('#585650').lerp(
   new Color(surfaces.curtainGlass({ tint: 'silver' }).colour).multiplyScalar(.30), .12).getHexString();
 const steel = '#424440';
 const pitch = 3.65;
-// Lap the coplanar concrete within each band. Subpixel cracks become black crosses in the ink pass.
-const frameLap = .12;
 
 export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], index: number, top: number) {
   const edge = frontage(ring[index], ring[(index + 1) % ring.length]);
@@ -23,14 +21,21 @@ export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], ind
     const last = recess && index === 8 ? bays - 1 : bays;
     if (recess && index === 9) continue;
     const sill = y + .33, lintel = y + pitch - .76;
-    panel(body, first * width, last * width, row === 7 ? top - 30 : y - frameLap, sill, 0, frame);
-    panel(body, first * width, last * width, lintel, y + pitch, 0, frame);
+    const bottom = row === 7 ? top - 30 : y, upper = top - row * pitch;
     for (let bay = first; bay < last; bay++) {
       const left = width * bay, right = width * (bay + 1);
       const pier = Math.min(.61, width * .21);
       const u = left + pier, end = right - pier;
-      panel(body,left,u,sill-frameLap,lintel+frameLap,0,frame);
-      panel(body,end,right,sill-frameLap,lintel+frameLap,0,frame);
+      // Four mitred faces share their outer corners with adjacent bays and floors.
+      // Their inner edges exactly match the returns, including the long sill in the ink pass.
+      const bl = point(left,bottom,0), br = point(right,bottom,0);
+      const tl = point(left,upper,0), tr = point(right,upper,0);
+      const sl = point(u,sill,0), sr = point(end,sill,0);
+      const ll = point(u,lintel,0), lr = point(end,lintel,0);
+      body.quad(bl,br,sr,sl,frame);
+      body.quad(br,tr,lr,sr,frame);
+      body.quad(tr,tl,ll,lr,frame);
+      body.quad(tl,bl,sl,ll,frame);
       // Cast-concrete returns bring a sky-lit sill into the shadowed north grid.
       const recessDepth = -.32;
       for (const h of [sill,lintel]) body.quad(point(u,h,0),point(end,h,0),
