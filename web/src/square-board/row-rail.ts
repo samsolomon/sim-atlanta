@@ -60,7 +60,7 @@ export function modelledLegacyRail(legacy: TransportRun[], tracks: readonly Trac
 export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSource[],
   groundAt: (x: number, z: number) => number | null, high: boolean,
   positioned: RowTrackIndex, bounds?: VData['bounds']) {
-  const cuts: GroundYield[] = [];
+  const beds: BallastQuad[][] = [];
   for (const run of tracks) {
     const model = groundTrack(run.pts, groundAt, high, bounds);
     if (!model) {
@@ -72,10 +72,12 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
     if (pieces) pieces.push({ line, railheadAt });
     else positioned.set(run.id, [{ line, railheadAt }]);
     const bed = model.draw(builder);
-    if (bounds) cuts.push(...cuttingYields([bed], groundAt, bounds, CUTTING.width, !high));
+    if (bounds) beds.push(bed);
     yield 'track ' + run.id;
   }
-  return cuts;
+  // The terrain cutter must see adjacent beds together so it can omit a
+  // side slope that would intrude into another track's formation.
+  return bounds ? cuttingYields(beds, groundAt, bounds, CUTTING.width, !high) : [];
 }
 
 type BridgeOptions = {

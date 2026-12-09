@@ -51,6 +51,22 @@ it('keeps the Low geometry for twenty 1.2 km tracks below 50,000 triangles', () 
   expect(builder.vertices / 3).toBe(29_600);
 });
 
+it.each([false, true])('keeps a neighbouring ballast cutting out of the other track bed (High %s)', high => {
+  const cuts = runSync(drawRowRailGround(new Builder(), [
+    { id: 'osm:way:7', pts: [[20, 40], [80, 40]] },
+    { id: 'osm:way:8', pts: [[20, 45], [80, 45]] },
+  ], (_x, z) => z === 40 ? 2 : z === 45 ? 2.35 : 3.8, high, new Map(), bounds));
+  const coversNeighbour = cuts.filter(({ ring }) => {
+    const turns = ring.map(([x, z], i) => {
+      const [x1, z1] = ring[(i + 1) % ring.length];
+      return (x1 - x) * (44 - z) - (z1 - z) * (35.1 - x);
+    });
+    return turns.every(t => t > 0) || turns.every(t => t < 0);
+  });
+  expect(coversNeighbour).toHaveLength(1);
+  expect(coversNeighbour[0].floor(35.1, 44)).toBeCloseTo(2.43);
+});
+
 it('reports a zero-length bridge before sampling its deck', () => {
   const draw = () => drawRowRailBridges(new Builder(), [{ ...bridge, pts: [[100, 40], [100, 40]] }], () => 4, bounds, options);
   expect(draw).toThrow('Row rail bridge osm:way:145076183: zero-length clip');
