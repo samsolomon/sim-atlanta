@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('./perf-lock.py', import.meta.url));
 // Byte-for-byte snapshot from git show 0307dce5e:tools/perf-lock.py for shallow CI checkouts.
 const oldScript = fileURLToPath(new URL('./fixtures/perf-lock-0307dce5e.py', import.meta.url));
+const preAgingScript = fileURLToPath(new URL('./fixtures/perf-lock-700194fc8.py', import.meta.url));
 const python = 'python3';
 
 async function fixture(t, fakeClock = false) {
@@ -43,9 +44,10 @@ runpy.run_path(sys.argv[0], run_name="__main__")
   const pythonArgs = fakeClock ? ['-c', bootstrap, clock] : [];
   if (fakeClock) await setClock(10_000);
   const processes = [];
-  function launch(name, command, { timed = true, old = false, preAging = null } = {}) {
+  function launch(name, command, { timed = true, old = false, preAging = false } = {}) {
     const flags = timed && !old ? ['--timed'] : [];
-    const child = spawn(python, [...pythonArgs, preAging ?? (old ? oldScript : script), '--path', lock, 'run', '--name', name, ...flags, '--', ...command],
+    const wrapper = preAging ? preAgingScript : old ? oldScript : script;
+    const child = spawn(python, [...pythonArgs, wrapper, '--path', lock, 'run', '--name', name, ...flags, '--', ...command],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     const done = once(child, 'exit');
     processes.push({ child, done });
@@ -301,17 +303,10 @@ test('an aged untimed ticket cannot displace an earlier timed ticket', async t =
 });
 
 test('a timed run never defers to a pre-aging untimed waiter', async t => {
-  const { lock, run, untimed, list, until, runs, setClock } = await fixture(t, true);
+  const { lock, run, list, until, runs, setClock } = await fixture(t, true);
   await mkdir(lock);
-  const oldWrapper = process.env.PRE_AGING_LOCK_FIXTURE;
-  const aged = oldWrapper
-    ? run('pre-aging', 0, { timed: false, preAging: oldWrapper })
-    : untimed('pre-aging');
+  const aged = run('pre-aging', 0, { timed: false, preAging: true });
   await until(() => list().includes('Waiting: pre-aging'));
-  if (!oldWrapper) {
-    // Reproduce a 700194fc8 ticket in shallow CI checkouts.
-    await rm(join(lock + '.queue', 'shared-ticket-00000000000000000001', 'aging'));
-  }
   await setClock(12_000);
   const timed = run('new timed', 20);
   await until(() => list().includes('Waiting: new timed'));
@@ -330,10 +325,8 @@ test('a pre-aging timed waiter keeps timed-first behavior during rollout', async
   const aged = untimed('aged new', 20);
   await until(() => list().includes('Waiting: aged new'));
   await setClock(12_000);
-  const oldWrapper = process.env.PRE_AGING_LOCK_FIXTURE;
-  const timed = run('pre-aging timed', 20, { preAging: oldWrapper });
+  const timed = run('pre-aging timed', 20, { preAging: true });
   await until(() => list().includes('Waiting: pre-aging timed'));
-  if (!oldWrapper) await rm(join(lock + '.queue', 'ticket-00000000000000000001', 'aging'));
   await rm(lock, { recursive: true });
   await until(async () => (await runs()).includes('pre-aging timed'));
   assert.deepEqual(await runs(), ['pre-aging timed']);
