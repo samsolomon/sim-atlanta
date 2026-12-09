@@ -170,6 +170,16 @@ it('asks for R16 only from on it while an east row is resident, so a row just se
   expect(await ask(false, bounds.r16.maxX + 50)).toBe(true); // without ?east=1 the 100 m margin stays
 });
 
+it('holds a built R16 for the point the camera was asked to look at, past the orbit target that stops at its edge', async () => {
+  const z = (bounds.r16.minZ + bounds.r16.maxZ) / 2;
+  const mosaic = await visit(true, 0, z);
+  mosaic.patches.set('east-s1', { bounds: bounds['east-s1'], dispose() { } } as never);
+  mosaic.approach(bounds.r16.minX + 100, bounds.r16.minZ + 50, 'low', new AbortController().signal, () => { }, () => { });
+  expect(mosaic.holds('r16')).toBe(true);
+  mosaic.approach(bounds.r16.maxX + 500, z, 'low', new AbortController().signal, () => { }, () => { });
+  expect(mosaic.holds('r16')).toBe(false);
+});
+
 it('holds R16\'s build until the second east row has left', async () => {
   asked.length = 0;
   const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);

@@ -231,6 +231,9 @@ export class SquareMosaic {
     if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || (this.fullNorth && !this.northBarred()))) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
+    // The point the camera was asked to look at may lie past the orbit target, which stops at the edge of what is built:
+    // R16 or row 1 built for it is needed, or streaming sends it back at once and it is built again (the R16 thrash).
+    if (this.east && (id === 'r16' || id === 'summerhill-north') && this.areas.has(id) && inside(b, this.lastTarget.x, this.lastTarget.z)) return true;
     const s = this.seeking;
     return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
