@@ -5,19 +5,27 @@ import upper from '../../../pipeline/prototypes/square-board/midtown-upper/conte
 import central from '../../../pipeline/prototypes/square-board/midtown-central/context.json';
 import { segDist, type P2 } from '../vignette/geom';
 import { roadWidth, type TerrainCity } from '../terrain/transport-data';
-import { piedmontPark, placeBeside } from './piedmont-park';
+import { piedmontLampOffset, piedmontPark, placeBeside } from './piedmont-park';
 
 const flat = () => 290;
 const cities = { upper: upper as unknown as TerrainCity, central: central as unknown as TerrainCity };
 const within = (c: TerrainCity, [x, z]: P2) => x >= c.bounds.minX && x <= c.bounds.maxX && z >= c.bounds.minZ && z <= c.bounds.maxZ;
 
-test('places every mapped furniture point once across the two park boards, a kiosk at each main entrance, the shelters and the Peace Monument', () => {
+test('leaves verge clearance at the wide 10th Street entrance without moving lamps on the narrower side paths', () => {
+  const station: P2 = [1740.1, -3116.8];
+  const promenade = cities.central.roads.find(r => r.cls === 'pedestrian' && r.pts.some(([x, z]) => x === 1739.75 && z === -3113.75))!;
+  expect(piedmontLampOffset(...station)).toBeGreaterThan(roadWidth(promenade) / 2 + .5);
+  expect(piedmontLampOffset(1724.3, -3168.4)).toBe(1.4);
+  expect(piedmontLampOffset(1740.1, -3184)).toBe(1.4);
+});
+
+test('places mapped furniture, the three kiosks, the 14th Street board, the shelters and the Peace Monument across the park rows', () => {
   const placed = Object.values(cities).map(c => piedmontPark(c, flat, 'high'));
   // The two rows split the park at z = −3300: no point is built twice or dropped.
   const mapped = details.furniture.filter(p => Object.values(cities).some(c => within(c, p.at as P2))).length;
   expect(mapped).toBeGreaterThan(50);
-  // Three kiosks, two picnic shelters and the Peace Monument.
-  expect(placed.reduce((s, p) => s + (p?.pieces ?? 0), 0)).toBe(mapped + 3 + 3);
+  // Three kiosks, one entrance board, two picnic shelters and the Peace Monument.
+  expect(placed.reduce((s, p) => s + (p?.pieces ?? 0), 0)).toBe(mapped + 4 + 3);
   const tris = placed.reduce((s, p) => s + (p?.triangles ?? 0), 0);
   // Measured 3,284 for 57 pieces and three kiosks, before the shelters and monument.
   expect(tris).toBeLessThan(5500);

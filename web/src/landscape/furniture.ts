@@ -69,16 +69,23 @@ export function picnicTable(b: Builder, at: P2, ground: Ground, facing = 0) {
   for (const x of [-.7, .7]) box(b, .08, .72, 1.4, x, .36, 0, IRON);
 }
 
-/** A park map kiosk: a dark 1.3 × 1.6 m framed panel on two posts, the map face toward `facing`. No text or logos. */
+/** A portrait map panel on a single timber support, with a cream key and a schematic map. */
 export function kiosk(b: Builder, at: P2, ground: Ground, facing = 0) {
   const box = frame(at, ground, facing);
-  for (const x of [-.72, .72]) box(b, .1, 2.3, .1, x, 1.15, 0, PANEL);
-  box(b, 1.34, 1.6, .1, 0, 1.4, 0, PANEL);
-  // A cream map sheet with the park's green and its lake, so it never reads as an empty frame against the lawn.
-  box(b, 1.14, 1.36, .02, 0, 1.4, .06, MAP);
-  box(b, .7, .9, .01, -.1, 1.38, .075, MAP_PARK);
-  box(b, .26, .22, .01, -.02, 1.5, .082, MAP_LAKE);
-  box(b, 1.5, .1, .2, 0, 2.3, 0, PANEL);
+  box(b, .21, 1.86, .19, 0, .91, -.07, WOOD);
+  box(b, 1.26, 1.78, .09, 0, 1.64, 0, PANEL);
+  box(b, .39, .94, .016, -.38, 1.99, .05, MAP);
+  box(b, .62, 1.34, .02, .24, 1.65, .05, MAP_PARK);
+  box(b, .29, .30, .01, .19, 1.28, .066, MAP_LAKE);
+}
+
+/** The gate's green board, in two dark posts with broad light bands for the face. */
+export function parkEntranceSign(b: Builder, at: P2, ground: Ground, facing: number) {
+  const box = frame(at, ground, facing);
+  for (const x of [-.73, .73]) box(b, .14, 1.36, .13, x, .66, 0, PANEL);
+  box(b, 1.34, .74, .075, 0, .98, 0, '#285345');
+  box(b, .78, .07, .014, 0, 1.09, .044, MAP);
+  box(b, .45, .06, .014, 0, .95, .044, MAP);
 }
 
 export const FURNITURE: Record<FurnitureKind, (b: Builder, at: P2, ground: Ground, facing?: number) => void> = {

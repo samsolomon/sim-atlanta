@@ -69,7 +69,14 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
         float litWin = vStyle < -1.5 ? 1.0 : 0.0;
         // Authored night colours range from softly lit wood to bright ivory letters.
         float litLevel = 0.46;
-        if (vStyle < -2.5) {
+        vec3 nightColour = vec3(1.0, 0.72, 0.4);
+        if (vStyle < -3.5) {
+          nightColour = vec3(1.0, 0.91, 0.77);
+          // The vertex tint identifies the suite independently of weather on the material.
+          #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+            litLevel = mix(0.38, 0.94, smoothstep(0.092, 0.125, vColor.g));
+          #endif
+        } else if (vStyle < -2.5) {
           float luminance = dot(diffuseColor.rgb, vec3(0.25, 0.55, 0.2));
           litLevel = luminance * (0.55 + 2.55 * luminance);
         }
@@ -150,7 +157,7 @@ ${SIDING_GLSL}
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(1.0, 0.72, 0.4) * litWin * uNight * litLevel + vGlow;`,
+        totalEmissiveRadiance += nightColour * litWin * uNight * litLevel + vGlow;`,
       );
   };
 }

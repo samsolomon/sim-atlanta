@@ -1,4 +1,5 @@
 import { nextGreen, type CourseSignal } from './traffic-signals';
+import type { Build } from '../core/slice';
 
 export interface MovingBlock { rear: number; front: number }
 export type MovingBlocks = (seconds: number) => readonly MovingBlock[];
@@ -26,6 +27,31 @@ export class MovingQueue {
 
   constructor(private readonly signals: readonly CourseSignal[], private readonly length: number,
     private readonly speed: number, private readonly blocks: MovingBlocks) {}
+
+  /**
+   * The seek at() makes on its first call (no clock yet), as a build that yields every few grid
+   * steps (core/slice.ts): it replays the cohort from its earliest start to `now`, minutes of grid on
+   * a streetcar course. at() then carries on from here, so a layer can be primed in tasks before it
+   * shows instead of replaying in its first frame. Same state as at(trips, now) would leave.
+   */
+  *prime(trips: readonly QueueTrip[], now: number): Build<void> {
+    if (!trips.length) return;
+    this.cohort = trips.map(trip => ({ ...trip }));
+    this.key = trips.map(t => `${t.start}:${t.length}`).join('|');
+    this.tick = Math.floor(Math.min(...trips.map(t => t.start)) / STEP);
+    this.positions = trips.map(() => null);
+    this.rebuilding = false;
+    const order = trips.map((_,i)=>i).sort((a,b)=>trips[a].start-trips[b].start || a-b);
+    const target = Math.floor(now / STEP);
+    for (let n = 1; this.tick < target; n++) {
+      this.positions = this.advance(trips, order, this.positions, this.tick*STEP, (this.tick+1)*STEP);
+      this.tick++;
+      if (n % 16 === 0) yield 'queue replay';
+    }
+    // One at() on the primed grid (no replay left): sets the drawn poses, brakes and clock exactly as
+    // a fresh seek would, so a cohort that changes before the first draw keeps its survivors' poses.
+    this.at(trips, now);
+  }
 
   at(trips: readonly QueueTrip[], now: number): (number | null)[] {
     if (!trips.length) {

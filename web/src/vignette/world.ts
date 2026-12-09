@@ -52,6 +52,8 @@ export interface BuildingFinish {
   wall: string;
   roof: string;
   plainWalls?: boolean;
+  /** Dark daytime glazing with neutral warm-white interior light after dusk. */
+  officeWindows?: boolean;
   fallbackHeight?: number;
   /** Overrides the 1.1 m parapet on buildings taller than 6 m (0 for pitched roofs). */
   parapet?: number;
@@ -887,6 +889,7 @@ export class World {
     const b = new Builder();
     const shopLights = new Builder();
     const warmWash = new Builder();
+    const officeWindows = new Builder();
     const style: number[] = [];
     const base: number[] = [];
     const clutter: THREE.Matrix4[] = [];
@@ -990,7 +993,7 @@ export class World {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
         if (finish?.drawRing && dressMass) {
           const first = b.pos.length / 3;
-          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights, warmWash);
+          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, finish.officeWindows ? officeWindows : shopLights, warmWash);
           for (let j = first; j < b.pos.length / 3; j++) style.push(-1);
           continue;
         }
@@ -1049,7 +1052,7 @@ export class World {
     farBox();
     // Shop glass emits light; washed surfaces reflect a weaker light scaled by
     // their finish. Both styles use the existing building draw and night uniform.
-    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3]] as const) {
+    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3], [officeWindows, -4]] as const) {
       for (let i = 0; i < layer.pos.length; i += 3) {
         b.pos.push(layer.pos[i], layer.pos[i+1], layer.pos[i+2]);
         b.col.push(layer.col[i], layer.col[i+1], layer.col[i+2]);
@@ -1354,6 +1357,7 @@ export class World {
     mapped?: { include: (rd: VRoad) => boolean; paths: [number, number][][]; lamps: [number, number][]; lowDetail?: boolean;
       /** Park paths: lamps every 30 m with small, faint pools, so a park reads as dim paths in the dark. */
       dimPaths?: [number, number][][];
+      dimOffset?: (x: number, z: number) => number;
       /** The park those paths belong to: a lamp offset beside a path must still stand inside it. */
       dimWithin?: [number, number][];
       /** Light pools only, for lamps a landmark draws itself (Greystone's deck globes). */
@@ -1367,6 +1371,7 @@ export class World {
     mapped?: { include: (rd: VRoad) => boolean; paths: [number, number][][]; lamps: [number, number][]; lowDetail?: boolean;
       /** Park paths: lamps every 30 m with small, faint pools, so a park reads as dim paths in the dark. */
       dimPaths?: [number, number][][];
+      dimOffset?: (x: number, z: number) => number;
       /** The park those paths belong to: a lamp offset beside a path must still stand inside it. */
       dimWithin?: [number, number][];
       /** Light pools only, for lamps a landmark draws itself (Greystone's deck globes). */
@@ -1412,8 +1417,9 @@ export class World {
       const line = new Line(pts);
       for (let s = 6 + parkOffset() * 12; s < line.length; s += 30) {
         const p = line.at(s);
+        const offset = mapped?.dimOffset?.(p.x, p.z) ?? 1.4;
         for (const side of [1, -1]) {
-          const x = p.x + p.nx * 1.4 * side, z = p.z + p.nz * 1.4 * side;
+          const x = p.x + p.nx * offset * side, z = p.z + p.nz * offset * side;
           if (!clear(x, z) || !seamClear(z, 7) || onCarriageway(x, z)) continue;
           if (mapped?.dimWithin && !pointInRing(x, z, mapped.dimWithin)) continue;
           if (spots.some(o => Math.hypot(o.x - x, o.z - z) < 12)) break;

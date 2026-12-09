@@ -80,6 +80,12 @@ export interface StreamHost {
   eastWide?: boolean;
   /** A built east row with more geometry than this (MB) goes before another builds; default `heavyRowMB`. */
   heavyMB?: number;
+  /**
+   * Measurement only (?perf&eastfree=1): the cap is the one rule that sends an east row away, and R16
+   * and row 1 stay built beside the strip. Off: the heavy-row line, the R16 hold, their eviction for
+   * an east row, the one-row rule zoomed out or beside them, and the budget taking them back.
+   */
+  eastFree?: boolean;
   target?(): { x: number; z: number };
   low: boolean;
 }
@@ -118,6 +124,12 @@ export class StreamCity {
     this.residency = new Residency(this.specs, this.config, s => (host.mounted().has(s.id) ? 'full' : 'white'));
   }
 
+  /** The east rules in force, for a measurement run to echo (core/perf.ts). */
+  get eastRules() {
+    const cap = this.host.eastCap ?? 1;
+    return { cap: cap === Infinity ? 'all' as const : cap, free: !!this.host.eastFree };
+  }
+
   /**
    * Whether the rules still permit unmounting a board, from the camera now: City checks this when a
    * dissolve finishes, since the camera may have come closer or the board become needed meanwhile.
@@ -154,13 +166,17 @@ export class StreamCity {
    * costs draws the night board hasn't got.
    */
   private cap() {
+    if (this.host.eastFree) return this.host.eastCap ?? 1;
     const east = this.host.eastRows ?? [];
     const crowded = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && (this.host.needed(b) || !!this.host.standsOn?.(b)));
     return crowded || (this.zoomedOut && !this.host.eastWide) ? 1 : this.host.eastCap ?? 1;
   }
 
   /** A row kept built because it was viewed lately: neither the budget nor D5 sends it back, only the cap. */
-  private keeps(id: string) { return (this.host.eastCap ?? 1) > 1 && (!this.zoomedOut || !!this.host.eastWide) && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id); }
+  private keeps(id: string) {
+    if (this.host.eastFree) return this.host.mounted().has(id) && !!(this.host.eastRows?.includes(id) || this.host.eastEvicts?.includes(id));
+    return (this.host.eastCap ?? 1) > 1 && (!this.zoomedOut || !!this.host.eastWide) && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id);
+  }
 
   /**
    * High, zoomed right out and away from the strip (the full board): even the last row goes to its far
@@ -169,7 +185,7 @@ export class StreamCity {
    */
   private leaves(id: string) {
     const rows = this.host.eastRows;
-    return (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !this.host.eastWide && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
+    return !this.host.eastFree && (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !this.host.eastWide && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
       && !this.host.wanted(id) && !rows.some(r => this.host.standsOn?.(r));
   }
 
@@ -201,7 +217,7 @@ export class StreamCity {
 
   /** High: R16 or row 1 is called for and a second east row is still up, on its way out. */
   rowToLeave() {
-    if ((this.host.eastCap ?? 1) <= 1 || this.cap() > 1) return false;
+    if (this.host.eastFree || (this.host.eastCap ?? 1) <= 1 || this.cap() > 1) return false;
     const rows = this.mountedRows();
     return rows.length > 1 && rows.some(id => (this.host.canUnmount?.(id) ?? true) && !this.host.needed(id));
   }
@@ -219,10 +235,11 @@ export class StreamCity {
     const others = this.mountedRows().filter(id => id !== incoming);
     const old = others.filter(goes).sort((a, b) => this.recency(a, b));
     const past = Math.max(0, others.length + 1 - this.cap()), building = !mounted.has(incoming);
-    const heavy = building ? old.filter(id => this.heavy(id)) : [];
+    const heavy = building && !this.host.eastFree ? old.filter(id => this.heavy(id)) : [];
     // A heavy row that goes counts toward the cap, so a light one is not lost with it.
     const rows = [...heavy, ...old.filter(id => !heavy.includes(id)).slice(0, Math.max(0, past - heavy.length))];
-    return [...(this.host.eastEvicts ?? []).filter(id => !east.includes(id) && id !== incoming && id !== parent && mounted.has(id) && goes(id)
+    const beside = this.host.eastFree ? [] : this.host.eastEvicts ?? [];
+    return [...beside.filter(id => !east.includes(id) && id !== incoming && id !== parent && mounted.has(id) && goes(id)
       && !this.host.standsOn?.(id) && (id === 'r16' || !this.host.wanted(id))), ...rows];
   }
 
@@ -271,7 +288,7 @@ export class StreamCity {
     // into the row is held at the board's edge, still on it, until the row's white or the row arrives.
     const east = this.host.eastRows ?? [], parent = this.host.eastParent?.(id);
     // Without the row's white the target is held at the board's edge, still on it, so waiting would never end.
-    const under = (this.host.whiteIn?.(id) ?? true)
+    const under = !this.host.eastFree && (this.host.whiteIn?.(id) ?? true)
       && (this.host.eastEvicts ?? []).some(b => !east.includes(b) && b !== parent && !!this.host.standsOn?.(b, target));
     return !under && this.evictions(id).length === 0;
   }

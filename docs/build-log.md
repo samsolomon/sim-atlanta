@@ -5663,6 +5663,22 @@ mapped trees on the default boards, and then a landmark edit changes only the tr
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
 
+## 2026-12-08 — A phone gate with a queue
+
+The Galaxy A16 and iPhone now share a collector. Each run writes one line with its ready time,
+FPS, startup phases, and the three worst animation-frame gaps in each phase. Safari has no
+Long Task observer, and its plain HTTP connection also needs a test-only SHA-256 fallback.
+The overnight desktop smoke run exercised that fallback and posted 60 FPS, 1,133 ms to ready, and a
+183 ms worst gap in the streetcar phase.
+
+The Studio queue gives timed runs exclusive access and lets three untimed runs share it.
+The surprise was that a detached subprocess could keep a crashed run’s lock alive by
+inheriting one file descriptor. A guardian now owns the lease and keeps it out of the
+benchmark process. Fifteen tests cover the tools, including recovery alongside the
+earlier wrapper and the original mkdir recipe.
+
+![The Low Bank of America Plaza opener in the desktop collector run](log/device-gate-tool/desktop.jpg)
+
 ## 2026-12-08 — A busy Saturday on the Eastside Trail
 
 At 3 PM, the diorama's 584 m of trail in East S6 went from 23 illustrative figures to 60 on High,
@@ -5673,6 +5689,15 @@ Fourth Ward Park frame held 60 on both versions. Wide views can still thin the c
 the shared figure limit. [Matched High and Low stills](log/ui/park-people/trail-density.md).
 
 ![The denser Saturday crowd at Ponce de Leon on High](log/ui/park-people/trail-density-high-head.jpg)
+
+## 2026-12-08 — The small details that survive a park-wide view
+
+At a 150 m orbit, an east-shore bench registers as one dark shape and its slats vanish into the ink. The Oval's gravel loop and two clay diamonds still show up, so the plan gives its open pergola a few broad timber ribs and a circular opening. East of the park, the mapped large dog enclosure crosses about 231.5 m of the reserved trail-side rail strip. The small enclosure's mapped edge is at least 21.1 m from the archived trail centreline. That makes the smaller enclosure the first one to build, after a survey and Sam's go.
+
+At Saturday 3 PM, the shared 960 m frame held 115 Piedmont figures on High before and after the trail density change. The trail went from 15 to 29 in the same frame. The plan budgets up to three additional High night draws and no additional Low geometry.
+
+![The Active Oval in daylight and at full night, before the detail pass](log/piedmont-park-details/oval.jpg)
+
 ## 2026-12-08 — Downtown, a second and a half sooner on the phone
 
 On the Galaxy A16, downtown used to build in one 3 s main-thread task, so the page sat frozen for
@@ -5703,3 +5728,58 @@ is. A row holding more than 20 MB of geometry (S2 holds 23, S4 30) now leaves be
 builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
+
+## 2026-12-09: How many east rows can a desktop keep built?
+
+High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
+turned out to be #765's number, "about 10% over the heaviest opener", not a measured limit. A tour of
+the strip (S1 to S10, R16, row 1, back, full board) at cap 2, 4, 6 and all 10 rows found nothing that
+breaks: no context loss in any run, a 649 MB heap peak against a 4192 MB V8 limit. What gets worse is
+wide-view frame time. On a 16 GB MacBook Air the full board went from 54 fps to 43.6, 41.5 and 37.9,
+and its draws from 435 to 578, 610 and 669 against a 475 ceiling. The Studio held 60 fps throughout.
+
+Two surprises. More built rows also cut the hitches: the Air's worst moving gap fell from 167 to
+100 ms and row builds in the tour from 36 to 12, because rows stopped being rebuilt. And hiding every
+built row at the full board (a stop added for this) put the draws and triangles back to today's
+431–435 and 6.6M with the memory untouched, so the cost of a built row is drawing it, not keeping it.
+The texture growth is one 29 MB terrain canvas per row. At today's cap R16 mounts and unmounts 15 times
+in 45 s whenever the camera is near the strip's north end; that is not fixed. Report:
+[desktop-headroom handoff](handoffs/desktop-headroom.md).
+
+## 2026-12-09 — An open roof at the center of the Active Oval
+
+At the 150 m orbit, eight broad timber ribs and a 3.9 m roof opening make the park’s circular hub recognizable. A painted pad and a granite planter seat trace the ring underneath. Four mapped benches turn toward Lake Clara Meer, and the affected lamp posts move 1.5 m out of the wide path inside the Charles Allen Drive gate. The nighttime view keeps the hub dark and leaves its existing path pools visible.
+
+Each full-board frame adds 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low peaked at 351 MB of heap during the east walk.
+
+![The Active Oval hub before and after in daylight](log/piedmont-entrances-oval/arbor-day.jpg)
+
+## 2026-12-09 — The cars that froze the phone after it loaded
+
+About a second and a half after downtown said it was ready, the Galaxy A16 froze for 0.6–1.6 s. The
+cause was the Midtown and downtown arterial cars. Their traffic queues are a deterministic replay:
+to know where each car stands at 2 PM, the first lookup replays every car since the earliest trip
+began, half a second per step, in one main-thread task. That is 260 ms on the Studio at 6x CPU,
+which also lifted the low-north `test:perf` case to 300–322 ms against a 300 ms ceiling. Now the
+replay runs in sliced tasks before the layer shows, and its shaders compile on a hidden layer. On
+the phone the after-ready worst gap on the east walk fell from 1.3–1.6 s to 0.7–1.0 s, and the
+second worst from 0.6–0.8 s to under 0.4 s. On route north the worst fell from 0.6–0.8 s to under 0.4 s.
+
+The surprise was in the new measurements. The ground Worker builds downtown's surface in about
+0.3 s on the phone, but it starts 1.0–1.8 s after it is posted, each time within a few milliseconds
+of a main-thread task ending. Making the main thread do less before the first frame does not help
+if the Worker is waiting on that same main thread.
+
+![Downtown at 2 PM on Low, the opening view after the fix](log/startup-1c/low-day-centennial.jpg)
+
+## 2026-12-08 — A passage between the Fourth Ward Offices
+
+The small office building between the two mapped towers turned out to be their glass bridge. Its two 23.7 m ends land on the tower walls. Raising the underside 21 m above the estimated plaza opened the view through the complex, while three office floors and a planted terrace still span the gap. The slats cast dark lines across individual lit bays at night. At the Low close camera, the change added 664 triangles and 0.1 MB of geometry. High night stayed at 112 draws and 99 programs.
+
+![The opening below the new bridge from the park](https://raw.githubusercontent.com/samsolomon/sim-atlanta/9de85afb1/docs/log/ward-offices/ward-before-after.jpg)
+
+## 2026-12-09 — The occupied rooms at Fourth Ward
+
+The first office model lit scattered windows on every face. In the architect’s blue-hour view, whole suites stay on while neighbouring floors go dark. The revision groups 166 of 702 bays into suites, with the brightest rooms at the top of Tower Two and across the bridge. In daylight the same panes are dark glass. At the plaza, round columns now stand in front of the lobby glazing. On the Low close view the three structures together changed geometry by +0.0 MB against main.
+
+![Revised offices from the park, afternoon and full night](log/ward-offices/ward-head-park.jpg)
