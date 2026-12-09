@@ -40,7 +40,7 @@ function panel(b: Shell['body'], a: P2, c: P2, t0: number, t1: number, lo: numbe
   b.quad(p(t0, lo), p(t0, hi), p(t1, hi), p(t1, lo), color);
 }
 
-export function createHurtPlazaGarage(buildings: VBuilding[], grid: GroundGrid) {
+export function createHurtPlazaGarage(buildings: VBuilding[], grid: GroundGrid, quality: 'low' | 'high' = 'high') {
   const origin: P2 = [351, -16];
   const s = landmarkShell(buildings, grid, hurtPlazaGarageId, 'Hurt Plaza Garage', origin, [1, 0], [[0, 0]]);
   if (!s) return null;
@@ -70,9 +70,9 @@ export function createHurtPlazaGarage(buildings: VBuilding[], grid: GroundGrid) 
     // The shopfront runs from the face's lower street corner, so it meets the pavement all along
     // a sloping face (the uphill end runs into the ground).
     const low = Math.min(sample(a), sample(b));
-    if (length > 12) panel(s.body, a, b, 0.04, 0.96, low + 0.2, firstDeck - 0.9, 0.05, shopfront);
+    if (quality === 'high' && length > 12) panel(s.body, a, b, 0.04, 0.96, low + 0.2, firstDeck - 0.9, 0.05, shopfront);
     panel(s.body, a, b, 0, 1, firstDeck - 0.9, firstDeck, 0.09, spandrel);
-    if (edge === plaza) {
+    if (quality === 'high' && edge === plaza) {
       // A sloped awning, hung from the wall above the shopfronts.
       const dx = b[0] - a[0], dz = b[1] - a[1];
       const p = (t: number, y: number, out: number) => [a[0] + t * dx + out * dz / length, y, a[1] + t * dz - out * dx / length];
@@ -86,7 +86,7 @@ export function createHurtPlazaGarage(buildings: VBuilding[], grid: GroundGrid) 
       panel(s.body, a, b, 0, 1, yy - 1.1, yy, 0.09, spandrel);
       // Night: the ceiling fixtures read as a thin glowing line under each spandrel, broken up
       // by bay, so the deck is lit without turning into a lightbox.
-      if (length < 6) continue;
+      if (quality === 'low' || length < 6) continue;
       for (let i = 0; i < bays; i++) {
         if (litHash(seed, edge, k, i) >= 0.7) continue;
         panel(s.lights, a, b, (i + 0.1) / bays, (i + 0.9) / bays, yy - 1.45, yy - 1.15, 0.05, fixture);

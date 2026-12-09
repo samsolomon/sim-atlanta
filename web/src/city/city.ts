@@ -877,7 +877,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterAmericasMart = americasMart?.buildings ?? afterAtlantaCityHall;
         hurtBuilding = createHurtBuilding(afterAmericasMart, ground);
         const afterHurtBuilding = hurtBuilding?.buildings ?? afterAmericasMart;
-        hurtGarage = createHurtPlazaGarage(afterHurtBuilding, ground);
+        hurtGarage = createHurtPlazaGarage(afterHurtBuilding, ground, quality);
         const afterHurtGarage = hurtGarage?.buildings ?? afterHurtBuilding;
         theCenter = createTheCenter(afterHurtGarage, ground);
         const afterTheCenter = theCenter?.buildings ?? afterHurtGarage;
