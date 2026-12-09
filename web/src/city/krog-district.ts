@@ -78,7 +78,7 @@ function stoveWorks(high: boolean): BuildingFinish {
       b.quad(soffit[3],soffit[2],soffit[1],soffit[0],metal);
       for (let i=1; i<4; i++) {
         const next=(i+1)%4;
-        b.quad(canopy[next],soffit[next],soffit[i],canopy[i],'#adb0a6');
+        b.quad(canopy[i],soffit[i],soffit[next],canopy[next],'#adb0a6');
       }
       for (const z of [-251.8,-240.2]) deck.box(b,2505.1,z,.32,.32,base-.3,top-.3,metal);
     } : undefined,
