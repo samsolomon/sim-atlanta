@@ -1,4 +1,4 @@
-import { hulseyRow, hulseyServiceWay, paintHulseyFormation, paintHulseyTracks } from '../city/hulsey-yard';
+import { apronAccess, hulseyRow, hulseyServiceWay, paintHulseyFormation, paintHulseyTracks, paintYardApron } from '../city/hulsey-yard';
 import { paintTrackBed } from './track-bed';
 import { roadsidePoint } from '../../../pipeline/prototypes/paired-span-walls/walls';
 import { paintNorthboundWallShoulder } from '../../../pipeline/prototypes/paired-span-walls/shoulder';
@@ -298,10 +298,15 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     if (!paths) stroke(r, width, color);
     else for (const pts of paths) stroke(r, width, color, pts);
   };
+  if (yard === 'east-s9') paintYardApron(ctx);
   const crossings = roads.filter(ansleyCrossing);
   paintTrailShoulders(ctx, roads, data);
   for (const r of roads) {
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
+    if (yard === 'east-s9' && apronAccess(r)) {
+      stroke(r, 3.2, '#b9b5a7');
+      continue;
+    }
     if (yard && hulseyServiceWay(r)) {
       stroke(r, 3.2, '#aaa08a');
       continue;

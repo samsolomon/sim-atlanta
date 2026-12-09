@@ -1,5 +1,7 @@
+import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings } from "./yard-kit";
+import { apron, mastBases, siding, southFence, stacks } from "./fixtures/hulsey-stock";
 import fixture from './fixtures/hulsey-rail.json';
-import { Line, rng, type Builder, type P2 } from '../vignette/geom';
+import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
 import { cuttingYields } from '../terrain/cutting';
 import type { GroundYield } from '../terrain/surface';
 import { pierObstacles } from '../terrain/pier-clearance';
@@ -87,6 +89,53 @@ export function paintHulseyFormation(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
+export function apronAccess(road: Pick<VRoad, 'cls' | 'pts'>) {
+  return road.cls === 'service' && road.pts.length > 1 && road.pts.every(([x,z]) => pointInRing(x,z,apron));
+}
+
+// Pale jointed slabs between the ballast shoulders. Paint precedes the track pass.
+export function paintYardApron(ctx: CanvasRenderingContext2D) {
+  ctx.save();
+  ctx.beginPath();
+  apron.forEach(([x,z], i) => i ? ctx.lineTo(x,z) : ctx.moveTo(x,z));
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = "#c9c5b6";
+  ctx.fillRect(2170,-240,1350,525);
+  ctx.rotate(-.29);
+  const random = rng(182);
+  for (let x = 1920; x < 3600; x += 18) {
+    for (let z = 570; z < 1260; z += 9) {
+      ctx.fillStyle = random() < .5 ? "#b4b1a6" : "#e0dbca";
+      ctx.globalAlpha = .07 + .18 * random();
+      ctx.fillRect(x,z,17.8,8.8);
+      ctx.fillStyle = "#7e7a6d";
+      ctx.fillRect(x,z,.18,9);
+    }
+  }
+  ctx.restore();
+}
+
+const hulseyFixture = { strings: [siding], stacks };
+
+function spurLine(way: string) {
+  const track = runs['east-s9'].find(r => r.id === way && r.kind === 'ground' && r.sub === 'spur');
+  return track && new Line(track.pts);
+}
+
+export function hulseyStock(ground: (x: number, z: number) => number | null, high: boolean) {
+  return parkedYard(hulseyFixture, spurLine, ground, high);
+}
+
+export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) => number | null, high: boolean) {
+  yardBumpers(b, hulseyFixture, spurLine, ground, high);
+  entranceRoof(b, [2201.5,253.5], 25.1, 30.3, ground, high);
+  if (high) {
+    for (const pts of southFence) panelFence(b, pts, ground);
+    for (const at of mastBases) lightMast(b, at, 17, ground);
+  }
+}
+
 export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texelM: number) {
   for (const run of runs[row]) if (run.kind === 'ground') paintTrackBed(ctx, run, texelM);
 }
@@ -137,4 +186,9 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
     }
   }
   return cuts;
+}
+
+export function hulseyBuilding(id: string | undefined) {
+  if (id === 'osm:way:270491241') return yardBuildings.office;
+  if (id === 'osm:way:871673955') return yardBuildings.shed;
 }
