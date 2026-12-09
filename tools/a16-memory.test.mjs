@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { classify, cliffRecord, metrics, parseMemAvailable, parseProcessMemory, recommendation, stepValues, watchPressure } from './a16-memory.mjs';
+import { classify, cliffRecord, metrics, parseMemAvailable, parseProcessMemory, recommendation, runStep, stepValues, watchPressure } from './a16-memory.mjs';
 import { committedFrame, rendererForFrame, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 test('validate independent MiB and pixel-ratio staircases', () => {
@@ -62,6 +62,28 @@ test('only the owned target crash is a cliff, even without renderer telemetry', 
   assert.equal(record.reason, 'tab-killed');
   assert.equal(record.rendererPssKiB, null);
   assert.equal(classify({ cliff: pressure.cliff }), 'cliff');
+});
+
+test('an owned tab crash during failed-navigation cleanup still produces the cliff', async () => {
+  const listeners = new Set();
+  const cdp = {
+    listen(callback) { listeners.add(callback); return () => listeners.delete(callback); },
+    async send(method) {
+      if (method === 'Target.createTarget') return { targetId: 'owned' };
+      if (method === 'Target.attachToTarget') return { sessionId: 'owned-session' };
+      if (method === 'SystemInfo.getProcessInfo') return { processInfo: [] };
+      if (method === 'Page.navigate' || method === 'Tracing.start') throw Error('unavailable');
+    },
+  };
+  const adb = async () => {
+    await new Promise(done => setTimeout(done, 250));
+    for (const listener of listeners) listener({ method: 'Inspector.targetCrashed', sessionId: 'owned-session' });
+    return { stdout: 'MemAvailable: 70000 kB' };
+  };
+  const record = await runStep(cdp, {}, new URL('http://localhost'), adb, 1000, new AbortController().signal);
+  assert.equal(record.cliff.reason, 'tab-killed');
+  assert.equal(record.cliff.sample.availableKiB, 70000);
+  assert.equal(listeners.size, 0);
 });
 
 test('read Android measurements and map the traced root-frame renderer', () => {

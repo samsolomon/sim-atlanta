@@ -176,7 +176,7 @@ async function androidSample(adb, cdp, rendererPid) {
   return { ...sample, availableKiB: available, gpuPid, gpu, renderer };
 }
 
-async function runStep(cdp, state, url, adb, timeout, signal) {
+export async function runStep(cdp, state, url, adb, timeout, signal) {
   let captured;
   try {
     return await withOwnedTarget(cdp, async (sessionId, targetId) => {
@@ -213,7 +213,7 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
             if (pressure.cliff) break;
             await sleep(3000, undefined, { signal: telemetry.signal }).catch(() => {});
           }
-        })();
+        })().catch(error => attributionErrors.push(`memory sampling: ${error.message}`));
         const navigation = await Promise.race([
           pendingNavigation, pressure.stopped,
         ]);
@@ -262,7 +262,7 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
         // Navigation may reject just before the corresponding crash event.
         await Promise.race([pressure.stopped, sleep(200)]);
         if (pressure.cliff) return capture();
-        throw error;
+        return Object.assign(capture(), { error: error.message });
       } finally {
         telemetry.abort();
         if (endTrace) await endTrace(null).catch(() => {});
