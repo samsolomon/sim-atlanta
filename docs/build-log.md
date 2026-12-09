@@ -5637,6 +5637,22 @@ mapped trees on the default boards, and then a landmark edit changes only the tr
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
 
+## 2026-12-08 — A phone gate with a queue
+
+The Galaxy A16 and iPhone now share a collector. Each run writes one line with its ready time,
+FPS, startup phases, and the three worst animation-frame gaps in each phase. Safari has no
+Long Task observer, and its plain HTTP connection also needs a test-only SHA-256 fallback.
+The overnight desktop smoke run exercised that fallback and posted 60 FPS, 1,133 ms to ready, and a
+183 ms worst gap in the streetcar phase.
+
+The Studio queue gives timed runs exclusive access and lets three untimed runs share it.
+The surprise was that a detached subprocess could keep a crashed run’s lock alive by
+inheriting one file descriptor. A guardian now owns the lease and keeps it out of the
+benchmark process. Fifteen tests cover the tools, including recovery alongside the
+earlier wrapper and the original mkdir recipe.
+
+![The Low Bank of America Plaza opener in the desktop collector run](log/device-gate-tool/desktop.jpg)
+
 ## 2026-12-08 — A busy Saturday on the Eastside Trail
 
 At 3 PM, the diorama's 584 m of trail in East S6 went from 23 illustrative figures to 60 on High,
@@ -5665,19 +5681,3 @@ could finish in a different order, and two loads of the same view drew coinciden
 different order. Downtown's piers now explicitly go first, as they always did.
 
 ![Show full board, Low, 2 PM: main, 1b and their difference (none)](log/startup-1b/board-low-day.png)
-
-## 2026-12-09 — A phone gate with a queue
-
-The Galaxy A16 and iPhone now share a collector. Each run writes one line with its ready time,
-FPS, startup phases, and the three worst animation-frame gaps in each phase. Safari has no
-Long Task observer, and its plain HTTP connection also needs a test-only SHA-256 fallback.
-The desktop smoke run exercised that fallback and posted 60 FPS, 1,133 ms to ready, and a
-183 ms worst gap in the streetcar phase.
-
-The Studio queue gives timed runs exclusive access and lets three untimed runs share it.
-The surprise was that a detached subprocess could keep a crashed run’s lock alive by
-inheriting one file descriptor. A guardian now owns the lease and keeps it out of the
-benchmark process. Fifteen tests cover the tools, including recovery alongside the
-earlier wrapper and the original mkdir recipe.
-
-![The Low Bank of America Plaza opener in the desktop collector run](log/device-gate-tool/desktop.jpg)
