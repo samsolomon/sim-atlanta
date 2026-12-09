@@ -19,3 +19,24 @@ The data marks the skatepark as a pitch, which the terrain map colours green. Th
 **Architecture review (2026-12-09).** Keep the bowls in the shared terrain using local ground yields. Draw the ground-following bank tops from the same terrain triangles City renders and append their geometry and the North Avenue fixtures to the existing structure draw. Confirm that loading the mapped floodlights reuses an existing shader program.
 
 **Product design review (2026-12-09).** The pale concrete and rounded transitions identify the skatepark from the trail. The green panel and black bollards mark the North Avenue path without adding an overlay or a new on-screen label. The park entrance photos establish no dedicated night-light effect.
+
+## Model dimensions and lighting
+
+The concrete is painted into the existing terrain map across the 1,551 m² OSM ring. On High, two locally graded bowls use profiles estimated from aerial imagery and matched to the 5 m elevation grid at their rims. The deep pocket is approximately 13 × 14 m and up to 2.4 m deep. The broader pocket is approximately 19 × 13 m and up to 1.4 m deep. The 0.48 m coping band, transition radii and flat floor proportions are visual estimates. The leftmost pocket of the longer flow section still relies on the elevation grid.
+
+Two banks, approximately 4.1 m and 4.5 m wide and 0.75 m and 0.88 m tall, rise from the drawn ground triangles in the street section. Their positions, widths and rise are estimated. The banks share the existing structure mesh with four 8.5 m floodlight poles. The pole diameters, rectangular heads, fixture stations and 13–16 m spill radii are estimates. Pale undersides identify the light source and pools on the concrete reuse City’s night-light map, with its warmer colour grade. The trail rail reserve is outside the skatepark footprint. Exact lighting schedules and seasonal artwork were outside the available references.
+
+The S7 detail adds two pairs of footway-side bollards and a third bollard across the wider eastern approach, plus the green information panel. Their positions, the 1.06 m bollard height and 1.2 m panel width are estimates registered to the footways. The panel carries the photographed green-and-pale colour blocks. North Avenue uses City’s existing ambient night lighting.
+
+## Geometry at the row level
+
+The mounted-mesh count uses the same staged inputs with the two additions disabled and enabled. Triangle counts include the whole terrain and structure batches before camera culling.
+
+| High mesh | Base triangles | Head triangles | Change |
+| --- | ---: | ---: | ---: |
+| S7 terrain | 85,764 | 85,764 | 0 |
+| S7 structures | 15,729 | 15,957 | +228 |
+| S8 terrain | 106,080 | 107,982 | +1,902 |
+| S8 structures | 8,306 | 8,516 | +210 |
+
+Low row geometry changes by 0 bytes in S7 and 0 bytes in S8. A 0.5 m contact audit of the added structure triangles found zero penetrations among the 90 sampled points in S7 and 709 in S8.
