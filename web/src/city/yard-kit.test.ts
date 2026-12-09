@@ -5,12 +5,34 @@ import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { drawHulseyFurniture, hulseyStock } from './hulsey-yard';
 import { Builder } from '../vignette/geom';
+import { stacks } from './fixtures/hulsey-stock';
+
+it('preserves the roof height, position and paint of each occupied slot on Low', () => {
+  const high = hulseyStock(() => 0, true)!, low = hulseyStock(() => 0, false)!;
+  const a = high.group.children[1] as InstancedMesh, b = low.group.children[1] as InstancedMesh;
+  let box = 0, envelope = 0;
+  const roof = new Vector3(0, 1, 0);
+  const ma = new Matrix4(), mb = new Matrix4();
+  for (const row of stacks) for (const height of row.heights) {
+    if (!height) continue;
+    box += height;
+    a.getMatrixAt(box - 1, ma);
+    b.getMatrixAt(envelope, mb);
+    expect(roof.clone().applyMatrix4(ma).distanceTo(roof.clone().applyMatrix4(mb))).toBeLessThan(.001);
+    expect(a.geometry.getAttribute('aLoad').getX(box - 1)).toBe(b.geometry.getAttribute('aLoad').getX(envelope));
+    envelope++;
+  }
+  expect(envelope).toBe(b.count);
+  expect(box).toBe(a.count);
+  high.dispose();
+  low.dispose();
+});
 
 it.each([false, true])('covers the occupied siding and all six storage bands (High %s)', high => {
   const stock = hulseyStock(() => 0, high)!;
   const [cars, boxes] = stock.group.children as InstancedMesh[];
   expect(cars.count).toBe(37);
-  expect(boxes.count).toBe(high ? 375 : 188);
+  expect(boxes.count).toBe(high ? 329 : 179);
   const m = new Matrix4();
   cars.getMatrixAt(0,m);
   expect(m.elements[12]).toBeCloseTo(2355,-1);
@@ -19,7 +41,7 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
   const b = new Builder();
   drawHulseyFurniture(b, () => 0, high);
   const triangles = [cars,boxes].reduce((n, mesh) => n + mesh.count * mesh.geometry.getAttribute('position').count / 3, b.vertices / 3);
-  expect(triangles).toBeLessThan(60000);
+  expect(triangles).toBeLessThanOrEqual(high ? 51410 : 4188);
   stock.dispose();
 });
 

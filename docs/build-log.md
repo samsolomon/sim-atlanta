@@ -5935,9 +5935,9 @@ The green roof sweep found a hillside planter hiding in the optional far-detail 
 
 ## 2026-12-09 — A kilometre of parked cars at Hulsey
 
-From the Krog tunnel, the pale roofline on Hulsey’s curved siding looks almost continuous. Its breaks in the February aerial suggest 37 long freight cars across 1,052 metres. The six rows of containers are harder to count. Neighbouring roofs merge, and the camera sees only the upper layer. The yard fixture records those estimates separately from the mapped track and buildings. On the east apron, the whole string and all the stacks take two draws. From the west, you can see daylight beneath the inspection roof where five truck lanes enter the yard.
+From the Krog tunnel, the pale roofline on Hulsey’s curved siding looks almost continuous. Its breaks in the February aerial suggest 37 long freight cars across 1,052 metres. The six rows of containers are harder to count. Neighbouring roofs merge, and the camera sees only the upper layer. The revised apron leaves nine open positions among 179 occupied stacks. Recessed lower rails separate the tiers, and 55 single stacks break up the roofline. The 329 illustrative boxes include the one loose crosswise box visible in the aerial. On the east apron, the whole string and all the stacks take two draws. From the west, you can see daylight beneath the inspection roof where five truck lanes enter the yard.
 
-![Hulsey Yard before and after from the Krog tunnel approach](log/yard-kit/day.jpg)
+![Weathered boxes and varying stack heights on the east apron before and after](log/yard-kit/close.jpg)
 
 ## 2026-12-09 · Krog Street Market from the parking court
 

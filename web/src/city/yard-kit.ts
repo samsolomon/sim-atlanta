@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3 } from 'three';
-import { Builder, Line, type P2 } from '../vignette/geom';
+import { Builder, cellRandom, hashStr, Line, type P2 } from '../vignette/geom';
 import { FREIGHT_LENGTH, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
 import { surfaces } from '../materials';
 import type { BuildingFinish } from '../vignette/world';
@@ -29,9 +29,9 @@ export interface ParkedString extends YardPiece {
 export interface ContainerRow extends YardPiece {
   start: P2;
   end: P2;
-  count: number;
   feet: 20 | 40 | 53;
-  high: 1 | 2 | 3;
+  /** Height at each parking position. Zero leaves the hardstand clear. */
+  heights: readonly (0 | 1 | 2 | 3)[];
 }
 
 /** A handler can use the same instance matrix and clock hook when its yard is surveyed. */
@@ -100,35 +100,54 @@ function parkedCars(line: Line, spec: ParkedString, material: ReturnType<typeof 
   return cars.mesh;
 }
 
+const yardPaint = ['#887574', '#956f60', '#7b7472', '#87959c', '#788990',
+  '#a1a2a0', '#b8b3a6', '#b5b5aa', '#8d9290', '#69786d'];
+
 function stackedContainers(rows: ContainerRow[], material: ReturnType<typeof freightMaterial>, ground: Ground, high: boolean) {
   const box = new Builder();
-  box.box(1, .98, 1, 0, .5, 0, '#ffffff');
-  if (high) box.box(.009, .045, .95, .5, .94, 0, '#ffffff');
-  const boxes = stockBatch(box.geometry(), rows.reduce((n, r) => n + r.count * (high ? r.high : 1), 0), material, true);
-  // International blue, green, grey and occasional faded red from the existing look-alike palette.
-  const colors = [6, 7, 6, 8, 9, 5];
-  rows.forEach((row, seed) => {
-    const axis = new Line([row.start, row.end]), pitch = axis.length / row.count;
-    const layers = high ? row.high : 1, height = row.high * 2.89 / layers;
-    for (let i = 0; i < row.count; i++) {
-      const p = axis.at((i + .5) * pitch), y = ground(p.x, p.z);
+  // The narrow, recessed lower rail makes the joint visible between touching tiers.
+  if (high) box.box(.99, .065, .96, 0, .0325, 0, '#a3a3a3');
+  const rail = high ? .065 : 0;
+  box.box(1, 1 - rail, 1, 0, (1 + rail) / 2, 0, '#ffffff');
+  let count = 0;
+  for (const row of rows) {
+    for (const tiers of row.heights) count += high ? tiers : Math.min(tiers, 1);
+  }
+  const boxes = stockBatch(box.geometry(), count, material, true);
+  const geometry = boxes.mesh.geometry;
+  const shade = geometry.getAttribute('aShade'), paint = geometry.getAttribute('color');
+  const position = geometry.getAttribute('position');
+  for (let v = 0; v < shade.count; v++) {
+    const lowerEdge = !high && position.getY(v) < .01;
+    shade.setX(v, lowerEdge ? .65 : paint.getX(v));
+  }
+  for (const row of rows) {
+    const axis = new Line([row.start, row.end]), pitch = axis.length / row.heights.length;
+    const seed = hashStr(row.start.join(','));
+    for (const [slot, tiers] of row.heights.entries()) {
+      if (tiers === 0) continue;
+      const p = axis.at((slot + .5) * pitch);
+      const offset = (cellRandom(seed, slot) - .5) * .65;
+      const x = p.x + p.dz * offset, z = p.z - p.dx * offset, y = ground(x, z);
       if (y === null) continue;
-      for (let j = 0; j < layers; j++) {
+      // Low uses the same footprint, roof height and top paint as High.
+      for (let j = high ? 0 : tiers - 1; j < tiers; j++) {
         const m = new Matrix4().makeRotationY(Math.atan2(p.dx, p.dz))
-          .scale(new Vector3(row.feet * .3048, height, Math.min(2.44, pitch - .04)))
-          .setPosition(p.x, y + j * height, p.z);
+          .scale(new Vector3(row.feet * .3048, 2.89 * (high ? 1 : tiers), Math.min(2.44, pitch - .25)))
+          .setPosition(x, y + (high ? j * 2.89 : 0), z);
         const k = boxes.mesh.count++;
         boxes.mesh.setMatrixAt(k, m);
-        boxes.loads.setXYZW(k, colors[(seed + i + Math.floor(i / 3) + j) % colors.length] + 1, 0, 1, 1);
+        const color = Math.floor(cellRandom(seed, slot * 4 + j) * yardPaint.length);
+        boxes.loads.setXYZW(k, color + 1, 0, 1, 1);
       }
     }
-  });
+  }
   return boxes.mesh;
 }
 
 export function parkedYard(fixture: YardFixture, track: (way: string) => Line | undefined, ground: Ground, high: boolean,
   handlerGeometry?: (kind: HandlerPlacement['kind'], high: boolean) => BufferGeometry) {
-  const group = new Group(), material = freightMaterial([]);
+  const group = new Group(), material = freightMaterial([], yardPaint);
   group.name = 'Illustrative parked yard stock';
   const meshes: InstancedMesh[] = [];
   for (const spec of fixture.strings) {

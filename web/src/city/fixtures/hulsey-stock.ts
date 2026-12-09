@@ -7,13 +7,28 @@ export const siding = {
   way: 'osm:way:9260640', orientation: 'forward', tier: 'illustrative', car: 'autorack', start: 283, end: 1335, count: 37,
 } as const satisfies ParkedString;
 
-const row = (x: number, z0: number, z1: number, count: number): ContainerRow =>
-  ({ start: [x, z0], end: [x, z1], count, feet: 53, high: 2, tier: 'illustrative' });
+const row = (x: number, z0: number, z1: number, heights: ContainerRow['heights']): ContainerRow =>
+  ({ start: [x, z0], end: [x, z1], heights, feet: 53, tier: 'illustrative' });
 
 export const stacks: ContainerRow[] = [
-  row(3182, 101, 140, 15), row(3223, 39.6, 140, 39), row(3244, 29.8, 107.2, 30),
-  row(3266, 27.1, 107.2, 31), row(3328, 15.6, 109, 36), row(3347, 16.5, 109, 36),
-  { start: [3266, 8.5], end: [3268.5, 8.5], count: 1, feet: 40, high: 1, tier: 'illustrative' },
+  // The aerial supplies the six band extents. Individual tiers and vacancies are illustrative.
+  row(3182, 101, 140, [1,1,2,2,2,3,2,1,0,1,2,2,2,1,1]),
+  row(3223, 39.6, 140, [
+    2,2,1,1,2,3,3,2,2,2,1,0,1,1,2,2,3,2,2,1,
+    2,2,2,3,3,2,1,1,0,2,3,2,2,2,1,2,2,1,1]),
+  row(3244, 29.8, 107.2, [
+    1,2,2,1,1,0,2,2,3,3,2,2,2,1,2,
+    3,2,2,2,1,1,2,2,2,3,2,1,0,1,1]),
+  row(3266, 27.1, 107.2, [
+    1,2,2,2,3,2,2,1,1,2,2,1,2,2,3,3,
+    3,2,2,1,0,1,2,2,1,2,1,2,2,1,2]),
+  row(3328, 15.6, 109, [
+    2,2,2,3,3,2,2,1,1,0,1,2,2,2,3,2,2,1,
+    2,2,2,1,1,2,3,2,1,2,2,2,3,2,2,1,1,2]),
+  row(3347, 16.5, 109, [
+    1,1,0,1,2,2,2,2,3,3,2,2,3,2,2,1,1,1,
+    2,2,2,3,2,2,1,0,1,1,2,2,3,3,2,2,2,1]),
+  { start: [3266, 8.5], end: [3268.5, 8.5], heights: [1], feet: 40, tier: 'illustrative' },
 ];
 
 export const apron: P2[] = [

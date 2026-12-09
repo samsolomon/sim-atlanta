@@ -65,9 +65,16 @@ const patchKey = () => 'freight-containers-1';
  * Every City freight material: vertex-coloured Lambert, padded to FREIGHT_CLIP_PLANES, with the one
  * container patch and cache key, so downtown, Brookwood and the boot templates share a program.
  */
-export function freightMaterial(planes: THREE.Plane[]) {
+export function freightMaterial(planes: THREE.Plane[], containerPaint?: readonly string[]) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: freightClipPlanes(planes), clipShadows: true });
   material.onBeforeCompile = patchFreight;
+  if (containerPaint) {
+    const paints = { value: CONTAINER_PALETTE.map((base, i) => new THREE.Color(containerPaint[i] ?? base)) };
+    material.onBeforeCompile = shader => {
+      patchFreight(shader);
+      shader.uniforms.containerPalette = paints;
+    };
+  }
   material.customProgramCacheKey = patchKey;
   return material;
 }

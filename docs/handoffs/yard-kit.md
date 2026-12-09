@@ -2,7 +2,7 @@
 
 The yard-kit worker owns the branch. The coordinator owns the merge decision on [PR #927](https://github.com/samsolomon/sim-atlanta/pull/927). The yard integrates the merged rail rollout at `608f707d3`. The matched production captures compare Krog Market main `ccd98a941` with integrated kit code `3ee76c695`. [Survey, counts, assumptions and reuse plan](../landmarks/hulsey-yard.md)
 
-The February aerial puts the 1,052 m string on spur `osm:way:9260640`. The fixture places 37 illustrative cars and 375 illustrative boxes. It also restores the roof over the mapped western truck inspection lanes, two paired-head masts and the Wylie panel fence. PR #924 keeps this spur in the #921 physical rail fixture. R16 and Brookwood use the new row-pack path. The freight simulation and timetable keep their existing paths.
+The February aerial puts the 1,052 m string on spur `osm:way:9260640`. The fixture places 37 illustrative cars and 329 illustrative boxes across 179 occupied positions. Nine slots stand open. One crosswise loose box is visible on the east apron. The references do not establish additional loose boxes or a row of loaded chassis at the gate. It also restores the roof over the mapped western truck inspection lanes, two paired-head masts and the Wylie panel fence. PR #924 keeps this spur in the #921 physical rail fixture. R16 and Brookwood use the new row-pack path. The freight simulation and timetable keep their existing paths.
 
 | Frame | Camera and clock |
 |---|---|
