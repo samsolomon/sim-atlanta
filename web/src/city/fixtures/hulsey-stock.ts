@@ -26,3 +26,6 @@ export const southFence: P2[][] = [
   [[2789,124],[3000,134],[3151,142]], [[3189,143],[3235,143]],
   [[3243,112],[3354,112]],
 ];
+
+// West-facing 2023 photograph: two paired-head poles along the loading lane.
+export const mastBases: P2[] = [[2307,257], [2400,223]];

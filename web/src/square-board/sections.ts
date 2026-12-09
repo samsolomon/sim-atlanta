@@ -1,5 +1,5 @@
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
-import { drawHulseyGuideway, drawHulseyFurniture, hulseyStock } from '../city/hulsey-yard';
+import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, splitRowRail } from './row-rail';
 import type { RowRailRun } from '../model/types';
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
@@ -383,8 +383,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M;
       };
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
+      const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
-        finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? krogFinishes(quality === "high") : undefined,
+        finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.

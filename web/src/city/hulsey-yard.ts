@@ -1,5 +1,5 @@
-import { panelFence, parkedYard, entranceRoof } from "./yard-kit";
-import { apron, siding, southFence, stacks } from "./fixtures/hulsey-stock";
+import { panelFence, parkedYard, entranceRoof, lightMast, yardBuildings } from "./yard-kit";
+import { apron, mastBases, siding, southFence, stacks } from "./fixtures/hulsey-stock";
 import fixture from './fixtures/hulsey-rail.json';
 import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
 import { cuttingYields } from '../terrain/cutting';
@@ -125,7 +125,10 @@ export function hulseyStock(ground: (x: number,z: number) => number | null, high
 
 export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) => number | null, high: boolean) {
   entranceRoof(b, [2201.5,253.5], 25.1, 30.3, ground, high);
-  if (high) for (const pts of southFence) panelFence(b,pts,ground);
+  if (high) {
+    for (const pts of southFence) panelFence(b, pts, ground);
+    for (const at of mastBases) lightMast(b, at, 17, ground);
+  }
 }
 
 export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texelM: number) {
@@ -178,4 +181,9 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
     }
   }
   return cuts;
+}
+
+export function hulseyBuilding(id: string | undefined) {
+  if (id === 'osm:way:270491241') return yardBuildings.office;
+  if (id === 'osm:way:871673955') return yardBuildings.shed;
 }

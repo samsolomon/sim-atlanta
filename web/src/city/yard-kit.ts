@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { Builder, Line, type P2 } from '../vignette/geom';
 import { FREIGHT_LENGTH, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
+import { surfaces } from '../materials';
+import type { BuildingFinish } from '../vignette/world';
 import { freightMaterial } from './freight-batches';
 
 type Ground = (x: number, z: number) => number | null;
@@ -157,11 +159,11 @@ export function entranceRoof(b: Builder, at: P2, width: number, depth: number, g
   const [x,z] = at, y = ground(x,z);
   if (y === null) return;
   const roof = y + 5.8;
-  b.box(width, .45, depth, x, roof, z, '#c4c2b4');
+  b.box(width, .45, depth, x, roof, z, '#a6b5bc');
   for (const dx of [-width * .38, width * .38]) {
     for (let i = 0; i <= 5; i++) {
       const px = x + dx, pz = z - depth / 2 + i * depth / 5, base = ground(px,pz);
-      if (base !== null && base < roof) b.box(.32, roof - base, .32, px, (base + roof)/2, pz, '#777a74');
+      if (base !== null && base < roof) b.box(.32, roof - base, .32, px, (base + roof)/2, pz, surfaces.precast().colour);
     }
   }
   if (high) for (let i = 1; i < 5; i++)
@@ -177,5 +179,21 @@ export function panelFence(b: Builder, pts: P2[], ground: Ground) {
     const m = new Matrix4().makeRotationY(Math.atan2(p.dx, p.dz)).setPosition(p.x, y, p.z);
     b.box(.16, 2.2, next - s, 0, 1.05, 0, '#858783', m);
     b.box(.25, 2.35, .22, 0, 1.08, (next - s) / 2, '#616766', m);
+  }
+}
+
+export const yardBuildings: Record<'office' | 'shed', BuildingFinish> = {
+  office: { wall: surfaces.stucco().colour, roof: '#bfc5c3', parapet: .12, windowStyle: 5 },
+  shed: { wall: surfaces.precast().colour, roof: '#acb4b2', parapet: .08, windowStyle: 9 },
+};
+
+export function lightMast(b: Builder, at: P2, height: number, ground: Ground) {
+  const [x,z] = at, y = ground(x,z);
+  if (y === null) return;
+  b.box(1.2, .5, 1.2, x, y+.24, z, surfaces.precast().colour);
+  b.box(.30, height, .30, x, y+height/2, z, '#8c908d');
+  for (const side of [-1,1]) {
+    b.box(.9, .16, .20, x+side*.43, y+height, z, '#454a49');
+    b.box(.68, .42, .50, x+side*.75, y+height-.18, z, '#585e5b');
   }
 }
