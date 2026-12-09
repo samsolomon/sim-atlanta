@@ -5937,6 +5937,6 @@ The green roof sweep found a hillside planter hiding in the optional far-detail 
 
 The muted grey roof in the district view used to hide the height of the market’s two clerestories. In the architect’s photographs the pale metal has a dark glazed band underneath, and broad steel sashes divide the long brick wall. Those changes and the west awning add 972 triangles in the High market view. A few of the new bays light up at night, with the original market sign and pendant lamps still marking the entrance.
 
-On Low the lighter roof and darker brick use the existing vertices. The forecourt, kerbs, planted islands and rows of parking stalls share the ground canvas at both tiers. The Low close view held at 153.8 MB of geometry and a 300 MB median after collection. The night board held at 482 calls and 93 programs on both builds. [Measurements and review cameras](handoffs/krog-district-market.md)
+On Low the lighter roof and darker brick use the existing vertices. The forecourt, kerbs, planted islands and rows of parking stalls share the ground canvas at both tiers. On the matched Hulsey integration the Low close view held at 153.8 MB of geometry and a 300 MB median after collection. The night board held at 482 calls and 93 programs on both builds. [Measurements and review cameras](handoffs/krog-district-market.md)
 
 ![The market from across the parking court before and after, in daylight and at night](log/krog-district-market/hall.jpg)
