@@ -1,5 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { capRing } from './placeholder.node';
+import { Mesh, MeshLambertMaterial } from 'three';
+import { Builder } from '../vignette/geom';
+import { boxesFromObject, roofFromWall } from './far-board';
+import { areaPaint, capRing } from './placeholder.node';
+
+it('uses a neutral roof when only a green wall was sampled and keeps an authored green roof', () => {
+  const wall = (builder: Builder) => builder.quad([0, 0, 0], [0, 8, 0], [6, 8, 0], [6, 0, 0], '#638841');
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  const shell = new Builder();
+  wall(shell);
+  const walls = new Mesh(shell.geometry(), material);
+  const [box] = boxesFromObject(walls, walls);
+  expect(box.g).toBeGreaterThan(box.r);
+  expect(box.roof?.g).toBe(box.roof?.r);
+  const paint = areaPaint(walls)!;
+  expect(paint[1]).toBeGreaterThan(paint[0]);
+  expect(paint.slice(3)).toEqual([paint[3], paint[3], paint[3]]);
+
+  const capped = new Builder();
+  wall(capped);
+  capped.quad([0, 8, 0], [0, 8, 4], [6, 8, 4], [6, 8, 0], '#638841');
+  const planted = new Mesh(capped.geometry(), material);
+  expect(boxesFromObject(planted, planted)[0].roof?.g).toBeGreaterThan(box.r);
+  expect(areaPaint(planted)?.slice(3)).toEqual(paint.slice(0, 3));
+  planted.userData.farRoofColour = '#b9b3a6';
+  const roof = boxesFromObject(planted, planted)[0].roof!;
+  expect(roof.r).toBeGreaterThan(roof.g);
+  expect(areaPaint(planted)?.slice(3)).toEqual([Math.round(roof.r * 255), Math.round(roof.g * 255), Math.round(roof.b * 255)]);
+  const glass = { r: 0.2, g: 0.39, b: 0.37 };
+  expect(roofFromWall(glass)).toEqual(glass);
+});
 
 describe('placeholder bake rings', () => {
   it('caps a ring the simplifier cannot shrink (review: it hung the bake)', () => {
