@@ -150,6 +150,13 @@ test('recommend a common measured step below the earliest cliff', () => {
     status: step === 2 ? 'cliff' : 'pass',
   }));
   assert.equal(recommendation('pixels', [pixels]).safeStep, 1.75);
+  const heap = [0, 64, 128].map(step => ({
+    ...observed('heap', step, { heapMB: 240, v8HeapMiB: 320 + step }),
+    status: step === 128 ? 'cliff' : 'pass',
+  }));
+  assert.equal(recommendation('heap', [heap]).ceiling, 384);
+  delete heap[1].metrics.v8HeapMiB;
+  assert.equal(recommendation('heap', [heap]).status, 'heap-measurement-unavailable');
 });
 
 test('close only the target created by this run, even after a failed navigation', async () => {

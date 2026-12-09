@@ -95,8 +95,11 @@ export function recommendation(axis, repeats) {
   const safe = commonPass.findLast(run => run.step < firstCliff && run.step <= max);
   if (!safe || safe.step === baseline) return { cliffs, status: 'baseline-only', highestCommonPass: safe?.step };
   const commonSafe = repeats.map(runs => runs.find(run => run.step === safe.step).metrics);
+  if (axis === 'heap' && commonSafe.some(m => !Number.isFinite(m.v8HeapMiB))) {
+    return { cliffs, status: 'heap-measurement-unavailable', safeStep: safe.step };
+  }
   const ceiling = axis === 'pixels' ? Math.min(...commonSafe.map(m => m.pixels))
-    : axis === 'heap' ? Math.min(...commonSafe.map(m => m.heapMB))
+    : axis === 'heap' ? Math.min(...commonSafe.map(m => m.v8HeapMiB))
     : Math.min(...commonSafe.map(m => axis === 'geometry' ? m.geometryMB : m.textureMB)) + safe.step;
   return { cliffs, status: 'measured-bound', safeStep: safe.step, ceiling, unit: axis === 'pixels' ? 'pixels' : 'MiB' };
 }
@@ -182,10 +185,11 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
       let rendererPid = null;
       let rendererReady;
       let endTrace;
+      let v8HeapMiB;
       const telemetry = new AbortController();
       const pressure = watchPressure(cdp, sessionId, targetId);
       const capture = stress => {
-        captured = { stress, samples, attributionErrors, data: state.data, cliff: pressure.cliff };
+        captured = { stress, samples, attributionErrors, data: state.data, cliff: pressure.cliff, v8HeapMiB };
         return captured;
       };
       try {
@@ -198,18 +202,20 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
         try { endTrace = await rendererTrace(cdp, sessionId); }
         catch (error) { attributionErrors.push(error.message); }
       }
-      const poll = !adb ? null : (async () => {
-        while (!telemetry.signal.aborted) {
-          const sample = await androidSample(adb, cdp, rendererPid);
-          samples.push(sample);
-          pressure.observe(sample);
-          if (pressure.cliff) break;
-          await sleep(3000, undefined, { signal: telemetry.signal }).catch(() => {});
-        }
-      })();
+      let poll;
       try {
+        const pendingNavigation = cdp.send('Page.navigate', { url: url.href }, sessionId);
+        if (adb) poll = (async () => {
+          while (!telemetry.signal.aborted) {
+            const sample = await androidSample(adb, cdp, rendererPid);
+            samples.push(sample);
+            pressure.observe(sample);
+            if (pressure.cliff) break;
+            await sleep(3000, undefined, { signal: telemetry.signal }).catch(() => {});
+          }
+        })();
         const navigation = await Promise.race([
-          cdp.send('Page.navigate', { url: url.href }, sessionId), pressure.stopped,
+          pendingNavigation, pressure.stopped,
         ]);
         if (pressure.cliff) return capture();
         if (navigation.errorText) throw Error(navigation.errorText);
@@ -242,6 +248,14 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
           stress = proof?.result.value;
         } catch (error) {
           attributionErrors.push(`allocation proof: ${error.message}`);
+        }
+        if (stress?.axis === 'heap' && !pressure.cliff) {
+          try {
+            const heap = await Promise.race([cdp.send('Runtime.getHeapUsage', {}, sessionId), pressure.stopped]);
+            if (Number.isFinite(heap?.usedSize)) v8HeapMiB = heap.usedSize / MiB;
+          } catch (error) {
+            attributionErrors.push(`live V8 heap: ${error.message}`);
+          }
         }
         return capture(stress);
       } catch (error) {
@@ -364,6 +378,7 @@ async function main() {
           }
           finally { active = null; }
           const record = { type: 'step', axis, repeat, step, gapMs, url: url.href, ...capture, metrics: metrics(capture.data) };
+          if (record.metrics && Number.isFinite(capture.v8HeapMiB)) record.metrics.v8HeapMiB = capture.v8HeapMiB;
           record.status = controller.signal.aborted ? 'interrupted' : classify(record, runs[0]?.metrics, gapMs);
           if (record.status === 'inconclusive') process.exitCode = 1;
           await emit(record);

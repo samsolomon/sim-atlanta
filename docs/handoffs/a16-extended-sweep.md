@@ -5,7 +5,9 @@ phone sweep on the MacBook Air.
 
 Geometry, texture and JS heap accept up to 768 MiB. The heap axis keeps ordinary
 double-element arrays on V8's managed heap and verifies that the arrays still
-contain the requested payload. The City heap counter already includes them.
+contain the requested payload. The recommended total heap comes from a live CDP
+heap reading, alongside the City's own reported heap. A killed heap tab can reflect
+V8's renderer limit or system memory pressure.
 Buffer, texture and pixel pressure remain separate.
 
 The runner stops a repeat when an in-run sample reports less than 60 MiB of
