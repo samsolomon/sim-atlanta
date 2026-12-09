@@ -4,7 +4,7 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges), continuing from `ec5
 tile-spike agent. Plan: `docs/scaling-plan-v3.md` at `a31ad7e12` on `samsolomon/stream-plan`, §6 0b.
 Evidence: `docs/log/tile-spike/0b/`. Increment 0's report is `docs/handoffs/tile-spike.md`.
 
-Status: **in progress.** Item 2 (route bench) and part one of item 1 are done. Part two (the K sweep) ran and goes to Sam: no K passes Low's budgets (§1b). Clean stills at every rung, memory at 3 km and 10 km, and items 3, 4 and 5 are open.
+Status: **in progress (paused for usage, 2026-12-09 ~11:00).** §1c capped-level prototype: High holds at 1×, Low does not. Item 2 (route bench) and part one of item 1 are done. Part two (the K sweep) ran and goes to Sam: no K passes Low's budgets (§1b). Clean stills at every rung, memory at 3 km and 10 km, and items 3, 4 and 5 are open.
 
 ## Sam's decisions (plan §8)
 
@@ -154,6 +154,44 @@ at 99 MB and 2.1M triangles a tile. At 1× bytes trip on the level 2 children; p
 triangles trip. So 2× and 4× buy the close shots only because they let the cut through the
 oversized level 2. With level 1 and 2 at their caps, 1× would likely hold them. No budget up to 4×
 moves the full board off level 3; it needs about 64M triangles at level 0.
+
+## 1c. Capped level 1 and 2 prototype (coordinator, 2026-12-09)
+
+`CAP=1` in `spike/bake.ts` replaces the level 1 and 2 forms with `spike/capform.ts`, built per leaf from the far export:
+- **Buildings:** one oriented prism per connected piece, with baked wall and roof colour. Generic buildings keep their window style; landmarks are plain.
+- **Houses:** merged into occupancy blocks, one per 25 m cell at level 1 and 50 m at level 2.
+- **Ground:** a 32 × 32 grid per leaf at level 1 and 16 × 16 at level 2.
+- **Trees:** kept (every other one at level 2, 1.3× larger).
+- **Dropped:** transport decks and track, scenery, rooftop instances, window geometry, and the glow of lit landmark walls at night.
+
+The whole bake takes 46 s, at 20–190 ms per leaf.
+
+The same commit (5b0bd05c2) fixes a harness bug: the bake's coarsen clamped raw float positions at −1, which flattened levels 3–5. The K sweep's level 3 looks in §1b came from those flattened forms.
+
+| Per tile (`index.json`) | Before | Capped: MB avg (max), triangles avg, draws |
+|---|---|---|
+| Low level 1 (cap 5 MB) | 20.8 MB | 1.22 (2.00), 43k, 10 |
+| Low level 2 (cap 5 MB) | 75.9 MB | 3.08 (4.10), 63k, 11 |
+| High level 1 (cap 8 MB) | 30.5 MB | 2.17 (7.78), 129k, 11 |
+| High level 2 (cap 8 MB) | 99.2 MB | 6.33 (9.28: the east house tile 2/10/8, over), 162k, 12 |
+
+The three tiles named, Low / High:
+- BofA: 1/19/18 is 0.87 / 1.46 MB, 2/9/9 is 2.64 / 3.57 MB.
+- East house tile: 1/20/17 is 1.46 / 3.06 MB, 2/10/8 is 3.93 / 9.28 MB.
+- Board edge: 1/18/20 is 0.88 / 1.24 MB, 2/9/10 is 4.10 / 6.83 MB.
+
+**The opening shots at 1× budget with capped tiles** (`docs/log/tile-spike/0b/cap/kread.tsv`, against all level 0 from the fixed build):
+- **High holds.** At K 2.5 and 1×, all three shots draw level 0 and match it (0.0%), at 63–89 MB. Before capping, BofA was 45.9%. Extra High budget only paid for passing through the oversized level 2.
+- **Low does not hold.** Level 0 for these shots costs 2.5–3.5M triangles against Low's 1.5M, so the cut keeps level 1 near the centre, at 1.1–1.3M triangles and 21–40 MB.
+  - At K 1.25 the shots differ from level 0 by 26–39% by day and 14–19% at night.
+  - At K 2.5: BofA 38%, Centennial 33%, Ansley 8.6%.
+  - The still (`cap/low-1300-bofa-K1.25.jpg`) shows why: bounding prisms lose landmark silhouettes (BofA's spire) and window texture, and house blocks read as slabs.
+  - **So the cheapest capped form is not acceptable where Low's cut uses level 1 for an opener.**
+- **Open: today's board draws the same Low shots in about 1.5M triangles; all-level-0 tiles need 2.5–3.5M.** Tile-sized culling is suspected; not checked.
+
+**Not finished (usage wind-down):**
+- The per-tile look stills at cut distance (Low 3 km and 6 km, High 6 km and 12 km, day and night) are re-running. Their first run passed arguments in the wrong order. Scoring: `spike/capdiff.py <scratchpad>/caplook <out>`.
+- Build serve-0b5 (port 4799) holds this bake.
 
 ## 2. The level 0 route, on the A16: go (route A)
 
