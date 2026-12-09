@@ -1,6 +1,6 @@
 # Krog Street Market district review
 
-Columns compare the main-branch baseline (b64e66523) with the revised market. Each row uses the same camera, viewport and clock. The district frame reproduces Sam’s view at an estimated 596 m orbit and crops both columns identically. The entrance and Krog Street cameras use the normal 150 m minimum.
+Columns compare the main-branch baseline (8fc7bfe39) with the revised market. Each row uses the same camera, viewport and clock. The district frame reproduces Sam’s view at an estimated 596 m orbit and crops both columns identically. The entrance and Krog Street cameras use the normal 150 m minimum.
 
 | Composite | Day (EST) | Night (EST) |
 | --- | --- | --- |
