@@ -51,8 +51,30 @@ function tunnelFinish(high: boolean): BuildingFinish {
         const step = length / 18, v = (bay + .5) * step;
         for (const side of [-1, 1]) {
           box(b, side * 6.99, v, .05, step - .18, floor + .35, top - 1.05, fields[(bay + side + 1) % fields.length]);
-          box(b, side * 4.85, bay * step + .35, .5, .7, floor, top - .8, fields[(bay * 3 + side + 1) % fields.length]);
           box(lamps, side * 5.85, v, .42, 1.05, top - .95, top - .79, '#ffe4b0');
+        }
+        // Flared capitals cast the scalloped silhouette seen from the road.
+        for (const u of [-4.85, 0, 4.85]) {
+          const at = bay * (length - .9) / 17 + .45;
+          const colour = fields[(bay + Math.round(u) + 6) % fields.length];
+          box(b, u, at, .86, 1.04, floor, floor + .45, concrete);
+          box(b, u, at, .56, .69, floor + .45, top - 1.68, colour);
+          for (const side of [-1, 1]) {
+            const a = tunnel.plan(u + .28 * side, at - .35);
+            const c = tunnel.plan(u + .28 * side, at + .35);
+            const d = tunnel.plan(u + .28 * side, at + 1.15);
+            const e = tunnel.plan(u + .28 * side, at - 1.15);
+            const face = [[a[0], top - 1.68, a[1]], [c[0], top - 1.68, c[1]],
+              [d[0], top - .8, d[1]], [e[0], top - .8, e[1]]];
+            if (side > 0) face.reverse();
+            b.quad(face[0], face[1], face[2], face[3], colour);
+            const lower = [-.28, .28].map(x => tunnel.plan(u + x, at + side * .35));
+            const upper = [-.28, .28].map(x => tunnel.plan(u + x, at + side * 1.15));
+            const end = [[lower[0][0], top - 1.68, lower[0][1]], [lower[1][0], top - 1.68, lower[1][1]],
+              [upper[1][0], top - .8, upper[1][1]], [upper[0][0], top - .8, upper[0][1]]];
+            if (side < 0) end.reverse();
+            b.quad(end[0], end[1], end[2], end[3], colour);
+          }
         }
       }
       for (const v of [0, length]) {
@@ -76,8 +98,11 @@ function sign(b: Builder, label: string, start: number, y: number, size: number)
     if (ch === ' ') { u += size * 2; continue; }
     const bits = glyphs[ch], cols = bits.length / 5;
     for (let row = 0; row < 5; row++) for (let col = 0; col < cols; col++) {
-      if (bits[row * cols + col] === '1') porch.box(b, 18 - u - col * size, -4.53, size * 1.04, .08,
-        y + (4 - row) * size, y + (5 - row) * size, '#fff2cb');
+      if (bits[row * cols + col] !== '1') continue;
+      const x = 18 - u - col * size;
+      const a = porch.plan(x, -4.54), c = porch.plan(x - size, -4.54);
+      const lo = y + (4 - row) * size, hi = lo + size;
+      b.quad([a[0], lo, a[1]], [c[0], lo, c[1]], [c[0], hi, c[1]], [a[0], hi, a[1]], '#fff2cb');
     }
     u += (cols + 1) * size;
   }
@@ -85,7 +110,7 @@ function sign(b: Builder, label: string, start: number, y: number, size: number)
 
 function marketFinish(high: boolean): BuildingFinish {
   return {
-    wall: brick, roof: roofMetal, parapet: .22, windowStyle: 4,
+    wall: brick, roof: roofMetal, parapet: .22, windowStyle: 8,
     dressRoof(b, _ring, roof, lamps) {
       const box = porch.box, grade = roof - 7;
       box(b, 9, -.5, 16, 8, grade + 4.4, grade + 4.75, iron);
@@ -118,6 +143,16 @@ function marketFinish(high: boolean): BuildingFinish {
       for (const v of [11, 24, 55, 70]) {
         hall.box(b, 17.2, v, 3.3, 5.2, roof, roof + 1.15, '#727579');
         hall.box(b, 17.2, v, 2.6, 4.4, roof + 1.15, roof + 1.29, '#515559');
+      }
+      // Recessed industrial sashes along the long Krog Street elevation.
+      const east = frame(2573.35, -362.31, Math.atan2(-8.45, 86.68));
+      for (let bay = 0; bay < 10; bay++) {
+        const v = 4.6 + bay * 8.45;
+        east.box(b, .03, v, .16, 4.8, grade + 1.25, grade + 4.35, iron);
+        for (const pane of [-1.52, 0, 1.52]) {
+          east.box(lamps, .13, v + pane, .06, 1.38, grade + 1.46, grade + 4.11, '#917d68');
+        }
+        east.box(b, .14, v, .3, 5.0, grade + 1.1, grade + 1.32, concrete);
       }
     },
   };
