@@ -28,7 +28,7 @@ test('read Android measurements and map the traced root-frame renderer', () => {
 });
 
 const base = {
-  fps10s: 30, readyMs: 1000, worstPostReadyMs: 1000, areas: 12, geometryMB: 140,
+  fps10s: 30, sampleMs: 10_000, readyMs: 1000, worstPostReadyMs: 1000, areas: 12, geometryMB: 140,
   textureMB: 104, pixelRatio: 1, drawingBuffer: [384, 692], pixels: 384 * 692,
 };
 const observed = (axis, step, result = {}) => ({

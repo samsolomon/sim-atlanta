@@ -49,7 +49,7 @@ export function metrics(data) {
   }
   const { geometryMB, textureMB, pixelRatio, drawingBuffer, settled, areas } = result.summary;
   return {
-    fps10s: result.fps10s?.fps, readyMs, worstPostReadyMs, worstStartupMs, geometryMB, textureMB,
+    fps10s: result.fps10s?.fps, sampleMs: result.sampleMs, readyMs, worstPostReadyMs, worstStartupMs, geometryMB, textureMB,
     pixelRatio, drawingBuffer, pixels: drawingBuffer?.[0] * drawingBuffer?.[1], settled, areas,
   };
 }
@@ -57,7 +57,7 @@ export function metrics(data) {
 export function classify(run, baseline) {
   const { metrics: m, stress, axis, step } = run;
   const ratio = axis === 'pixels' ? step : 1;
-  if (!m || !Number.isFinite(m.fps10s) || !Number.isFinite(m.readyMs) || !m.pixels ||
+  if (!m || m.sampleMs !== 10_000 || !Number.isFinite(m.fps10s) || !Number.isFinite(m.readyMs) || !m.pixels ||
       m.pixelRatio !== ratio || !m.areas || !stress || stress.axis !== axis || stress.step !== step ||
       stress.error || stress.bytes !== (axis === 'pixels' ? 0 : step * MiB)) return 'inconclusive';
   if (baseline && m.drawingBuffer.some((size, i) =>
@@ -260,6 +260,8 @@ async function main() {
           if (controller.signal.aborted) break;
           const url = new URL(route, `http://127.0.0.1:${listenPort}`);
           if (url.origin !== `http://127.0.0.1:${listenPort}`) throw Error('URL leaves the test server');
+          url.searchParams.delete('motion');
+          url.searchParams.delete('peak');
           url.searchParams.set('view', 'city');
           url.searchParams.set('q', 'low');
           url.searchParams.set('perf', 'silent');
