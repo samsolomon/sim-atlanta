@@ -26,9 +26,9 @@ async function fixture(t, fakeClock = false) {
   const pythonArgs = fakeClock ? ['-c', bootstrap, clock] : [];
   if (fakeClock) await setClock(10_000);
   const processes = [];
-  function launch(name, command, { timed = true, old = false } = {}) {
+  function launch(name, command, { timed = true, old = false, preAging = null } = {}) {
     const flags = timed && !old ? ['--timed'] : [];
-    const child = spawn(python, [...pythonArgs, old ? oldScript : script, '--path', lock, 'run', '--name', name, ...flags, '--', ...command],
+    const child = spawn(python, [...pythonArgs, preAging ?? (old ? oldScript : script), '--path', lock, 'run', '--name', name, ...flags, '--', ...command],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     const done = once(child, 'exit');
     processes.push({ child, done });
@@ -281,4 +281,27 @@ test('an aged untimed ticket cannot displace an earlier timed ticket', async t =
   timed.child.kill();
   await until(async () => (await runs()).includes('aged'));
   aged.child.kill();
+});
+
+test('a timed run never defers to a pre-aging untimed waiter', async t => {
+  const { lock, run, untimed, list, until, runs, setClock } = await fixture(t, true);
+  await mkdir(lock);
+  const oldWrapper = process.env.PRE_AGING_LOCK_FIXTURE;
+  const aged = oldWrapper
+    ? run('pre-aging', 0, { timed: false, preAging: oldWrapper })
+    : untimed('pre-aging');
+  await until(() => list().includes('Waiting: pre-aging'));
+  if (!oldWrapper) {
+    // Reproduce a 700194fc8 ticket in shallow CI checkouts.
+    await rm(join(lock + '.queue', 'shared-ticket-00000000000000000001', 'aging'));
+  }
+  await setClock(12_000);
+  const timed = run('new timed', 20);
+  await until(() => list().includes('Waiting: new timed'));
+  await rm(lock, { recursive: true });
+  await until(async () => (await runs()).includes('new timed'));
+  assert.deepEqual(await runs(), ['new timed']);
+  timed.child.kill();
+  assert.deepEqual(await aged.done, [0, null]);
+  assert.deepEqual(await runs(), ['new timed', 'pre-aging']);
 });

@@ -137,13 +137,13 @@ python3 tools/perf-lock.py run --name "my worktree desktop dry run" -- \
 (`age=…s` for holders, `wait=…s` for waiters). A missing registration time displays
 `unknown`. Pass `--timed` for an exclusive run. Untimed runs share up to three slots
 and each kind keeps registration order. A waiting timed ticket normally blocks new
-untimed starts. Once an untimed ticket has waited more than 20 minutes, it goes before
-timed tickets that registered later. Older timed tickets keep their place. Use untimed
+untimed starts. Once an untimed ticket from the aging-aware wrapper has waited more than
+20 minutes, it goes before later timed tickets running that wrapper. Older timed tickets keep their place. Use untimed
 mode for screenshots, counts and builds that do not report timings.
 
 The queue takes the same `~/Developer/perf.lock` directory and writes its `owner` file. Old
-exclusive wrapper copies count as timed. Processes still running a wrapper without aging
-can acquire in their old order until they exit. Legacy mkdir users still exclude queue users and **can still
+exclusive wrapper copies count as timed. Copies without aging continue to use their old
+priority rules so an existing untimed waiter can still drain behind timed tickets. Legacy mkdir users still exclude queue users and **can still
 jump the queue** until they switch. A legacy lock with unknown liveness requires manual
 coordination. Queue leases survive pauses without looking up PIDs. A queue waiter or
 `list` reclaims a killed holder once its workload stops. Interrupt or terminate the

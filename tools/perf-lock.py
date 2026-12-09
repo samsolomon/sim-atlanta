@@ -59,6 +59,10 @@ def owner_text(entry):
 
 
 def untimed_first(untimed, timed, now):
+    # An older untimed process cannot accept priority while a timed ticket
+    # exists. Defer only to waiters that understand the same aging rule.
+    if not (untimed / "aging").is_file():
+        return False
     shared_since = registered(owner_text(untimed))
     timed_since = registered(owner_text(timed))
     if shared_since is None or timed_since is None or now - shared_since <= UNTIMED_AGE_SECONDS:
@@ -122,6 +126,8 @@ class Queue:
                 since = datetime.fromtimestamp(time.time()).astimezone().isoformat(timespec="seconds")
                 (self.staging / "owner").write_text(f"{name} since {since}\n")
                 (self.staging / "kind").write_text("timed" if timed else "untimed")
+                if not timed:
+                    (self.staging / "aging").touch()
                 self.staging.rename(ticket)
             except BaseException:
                 lease.close()
