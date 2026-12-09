@@ -12,7 +12,7 @@ The 2.2 m entrance recess, 2.9 m fascia projection, vertical boards, dark plante
 
 The two faceted grain bins have an estimated 3.9 m diameter and 12 m height including hopper, supports and cap. The raised garden is approximately 31 × 9 m, with a pale retaining wall, dark rails, tables and a short stair at the brewery end. The table layouts, levels, and line of the retaining wall are estimated. The garden stays east of the trail centreline. The model adds no other factory wall.
 
-At full night, three rows of suspended bulbs trace a sag between posts, with additional bulbs around the terrace sides. Each bulb has upward and outward luminous faces. Table lanterns and shielded planter lights keep the seating visible between bulb strings. Their exact type and placement are inferred from the photographs’ warm light at table height. The serving windows, counter edge, gridded clerestories, pier washes and flat name lettering share the existing City building shader. Painted brick, precast, cedar and bronze glass come from the materials library. Galvanized grain bins, timber boards and textile parasols use vertex colours in that same draw.
+At full night, three rows of suspended bulbs trace a sag between posts, with additional bulbs around the terrace sides. Each bulb has upward and outward luminous faces. Table lanterns and shielded planter lights keep the seating visible between bulb strings. Their exact type and placement are inferred from the photographs’ warm light at table height. The serving windows, counter edge, gridded clerestories, pier washes and flat name lettering share the existing City building shader. The deck, tabletops and wood fascia use a second face style in that shader to reflect a weaker amber light according to the finish colour. It uses the existing style attribute and night uniform. Painted brick, precast, cedar and bronze glass come from the materials library. Galvanized grain bins, timber boards and textile parasols use vertex colours in that same draw.
 
 At the two trail-side corners, the S7 bare-earth grid samples −32.64 and −32.66 m in scene coordinates. The venue and host footings both round down to −34 m. The inset doorway threshold is estimated at −32.55 m. The pale roof membrane reaches the surrounding factory at −26 m, and the timber deck ends inside the membrane edge.
 
@@ -20,7 +20,7 @@ The 40 m review camera showed ground through the two outer doorways. A render-ti
 
 ## Review cameras
 
-The paired views use the 150 m minimum orbit at High quality on 20 November 2026. Each link opens City at the recorded time and camera.
+The paired views use the 150 m minimum orbit at High quality on 20 November 2026. Each link opens City at the recorded time and camera. Comparing the night stills with the architect’s entrance and terrace photographs, the glowing bulb rows, bar windows and occupied deck remain distinct. Individual suspension wires and the smaller “Brewing Company” lettering disappear at this distance in the ink pass. The model keeps the bulb spacing and the larger “New Realm” name. The moonlit tanks remain silhouettes after dark. The stills hide the City controls for the crop.
 
 | View | Daylight at 14:00 EST | Full night at 22:00 EST |
 |---|---|---|
