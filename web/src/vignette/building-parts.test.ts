@@ -1,7 +1,7 @@
-import { Mesh, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Color, Mesh, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { expect, it } from 'vitest';
 import { genericV2 } from './generic-v2';
-import { World, type VBuilding } from './world';
+import { World, type BuildingFinish, type VBuilding } from './world';
 
 // A 40 x 40 m parent reported at 200 m whose mapped parts are a 150 m tower,
 // a 12 m podium and a canopy bridging 4-5 m between them.
@@ -15,10 +15,10 @@ const parent: VBuilding = {
   ],
 };
 
-function shell(buildings: VBuilding[], quality: 'low' | 'high' = 'high', cityFacades = false) {
+function shell(buildings: VBuilding[], quality: 'low' | 'high' = 'high', cityFacades = false, finish?: BuildingFinish) {
   const bounds = { minX: -20, maxX: 60, minZ: -20, maxZ: 60 };
   const w = new World({ bounds, buildings, roads: [], rail: [] }, null, { cityFacades, terrain: 'flat', clumps: 1, lightMapMax: 256 });
-  w.buildBuildings(() => 0, 8, undefined, quality);
+  w.buildBuildings(() => 0, 8, () => finish, quality);
   return w.group.children[0] as Mesh<BufferGeometry>;
 }
 const hit = (mesh: Mesh, x: number, z: number, from = 500, dir = -1) =>
@@ -58,4 +58,24 @@ it('uses v2 by default in City and honours the explicit legacy rollback', () => 
   expect(genericV2(true, 'legacy')).toBe(false);
   expect(genericV2(false, null)).toBe(false);
   expect(genericV2(false, 'v2')).toBe(true);
+});
+
+it('picks the same industrial roof on both tiers and gives mapped planting and authored roofs precedence', () => {
+  const warehouse = { ...parent, cls: 'warehouse', h: 8, parts: undefined };
+  const roof = (mesh: Mesh<BufferGeometry>) => {
+    const { position, color } = mesh.geometry.attributes;
+    const i = Array.from({ length: position.count }, (_, i) => i).find(i => position.getY(i) === 8)!;
+    return new Color(color.getX(i), color.getY(i), color.getZ(i));
+  };
+  const high = roof(shell([warehouse], 'high', true));
+  const matches = (color: Color, hex: string) => {
+    const expected = new Color(hex);
+    return Math.max(Math.abs(color.r - expected.r), Math.abs(color.g - expected.g), Math.abs(color.b - expected.b)) <= 1 / 255;
+  };
+  expect(['#b1b5b5', '#a4a8a9', '#bcc0be', '#999d9e'].some(hex => matches(high, hex))).toBe(true);
+  expect(roof(shell([warehouse], 'low', true))).toEqual(high);
+  expect(roof(shell([warehouse], 'low', false))).toEqual(high);
+  const planted = { ...warehouse, plantedRoof: true };
+  expect(matches(roof(shell([planted], 'high', true)), '#8fa66b')).toBe(true);
+  expect(matches(roof(shell([planted], 'high', true, { wall: '#aaaaaa', roof: '#629055' })), '#629055')).toBe(true);
 });

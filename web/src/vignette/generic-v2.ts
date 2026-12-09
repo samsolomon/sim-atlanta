@@ -50,8 +50,6 @@ export interface GenericLook {
   overhang: number;
   /** Penthouse / mechanical screen colour for the big rooftop unit. */
   penthouse: string;
-  /** Roof membrane or gravel; warm neutral, never the legacy towers' blue-grey. */
-  roof?: string;
 }
 
 // Palettes are taken from photographs of Atlanta's ordinary stock (docs/generic-buildings.md
@@ -166,15 +164,6 @@ export function archetypeFor(id: string, cls: string | null | undefined, h: numb
 
 /** The full look: palette, base, cap and shader style. `h` is the wall height above grade. */
 export function lookFor(id: string, arch: Arch, h: number): GenericLook {
-  const look = lookBody(id, arch, h);
-  const r = rng(hashStr(id + ':v2roof'));
-  // Green roofs stay rare; decks keep their own top deck colour.
-  look.roof = arch === Arch.Deck ? shade(look.wall, 0.9) : r() < 0.06 ? '#8fa66b' : pick(r, ROOFS);
-  return look;
-}
-const ROOFS = ['#e6e3dc', '#d6d2c9', '#c6c1b6', '#b3aea4', '#dcd8cf', '#a8a59e'];
-
-function lookBody(id: string, arch: Arch, h: number): GenericLook {
   // A second stream so the archetype pick above and these choices never shift each other.
   const r = rng(hashStr(id + ':v2look'));
   const variant = Math.floor(r() * 4) & 3;
@@ -229,6 +218,21 @@ function lookBody(id: string, arch: Arch, h: number): GenericLook {
         capH: split ? (h > 80 ? 6 : 3) : 0, cap: shade(frame, 0.95), overhang: 0, penthouse: shade(frame, 0.9) };
     }
   }
+}
+
+const MEMBRANE = ['#e6e3dc', '#dcd8cf', '#d6d2c9'];
+const GRAVEL = ['#c6c1b6', '#b3b0a9', '#bdbbb4'];
+const BITUMEN = ['#85817c', '#8e8c88', '#98938c'];
+const METAL = ['#b1b5b5', '#a4a8a9', '#bcc0be', '#999d9e'];
+const INDUSTRIAL = new Set(['industrial', 'warehouse', 'manufacture', 'shed', 'hangar']);
+const LOW_ROOFS = [...MEMBRANE, ...GRAVEL, ...BITUMEN];
+const TALL_ROOFS = [...MEMBRANE, ...GRAVEL];
+
+/** Illustrative flat roofing, using its own seed so rooftop equipment stays in place. */
+export function flatRoofColour(id: string, cls: string | null | undefined, tall: boolean, look: GenericLook | null) {
+  if (look?.arch === Arch.Deck) return shade(look.wall, 0.9);
+  const palette = cls && INDUSTRIAL.has(cls) ? METAL : tall ? TALL_ROOFS : LOW_ROOFS;
+  return palette[hashStr(id + ':flat-roof') % palette.length];
 }
 
 function shade(hex: string, k: number) {

@@ -53,6 +53,17 @@ class PartHeightTest(unittest.TestCase):
 
 
 class AttachPartsTest(unittest.TestCase):
+    def test_planted_roof_requires_mapped_grass(self):
+        found = buildings((1, {"building": "retail", "roof:material": "grass"}, 0, 0, 50, 40),
+                          (2, {"building:part": "yes", "roof:material": "grass", "height": "9"}, 0, 0, 20, 40),
+                          (3, {"building:part": "yes", "roof:colour": "green", "height": "12"}, 20, 0, 40, 40))
+        parent = found["osm:way:1"]
+        self.assertTrue(parent["plantedRoof"])
+        parts = {p["id"]: p for p in parent["parts"]}
+        self.assertTrue(parts["osm:way:2"]["plantedRoof"])
+        self.assertTrue(parts["podium"]["plantedRoof"])
+        self.assertNotIn("plantedRoof", parts["osm:way:3"])
+
     def test_podium_never_reports_the_whole_building_height(self):
         # Parts map 40% of a 100 m parent: the remainder is capped at the tallest part.
         b = buildings((1, {"building": "hotel", "height": "100", "building:levels": "30"}, 0, 0, 50, 50),
