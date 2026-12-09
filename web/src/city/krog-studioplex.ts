@@ -98,7 +98,11 @@ function lofts(high: boolean): BuildingFinish {
             const beam=edge(ring[1],ring[2]);
             beam.box(b,beam.length/2,length/2,.30,length,top-.33,top+.04,concrete);
           }
-          if (length>3) face.pane(warmWash ?? lamps,length/2,.04,length*.82,top-6.75,top-3.77,lobbyGlass);
+          if (length>3) {
+            face.pane(warmWash ?? lamps,length/2,.04,length*.86,top-6.75,top-3.77,shopGlass);
+            // A few upper studios face each open court behind the concrete grid.
+            if (i===0 || i===2) face.pane(warmWash ?? lamps,length*.41,.06,length*.4,top-2.92,top-.4,lobbyGlass);
+          }
           continue;
         }
         const bays = Math.max(1,Math.floor(length/6.25)),step=length/bays;
@@ -106,12 +110,12 @@ function lofts(high: boolean): BuildingFinish {
           const u=(j+.5)*step, width=Math.min(4.35,step*.75);
           for (let floor=0;floor<2;floor++) {
             const lo=top-6.75+floor*3.18;
-            const occupied=floor===0 ? (j+i)%9!==7 : (j+2*i)%8<2;
+            const occupied=floor===0 ? (j+i)%13!==9 : (j+2*i)%6<2;
             const paneWidth=floor===0 ? step*.92 : width;
             const sill=floor===0 ? lo-.43 : lo, head=floor===0 ? lo+2.8 : lo+2.52;
             face.pane(b,u,.05,paneWidth,sill,head,steel);
             const lowerLight = occupied && floor===0;
-            face.pane(lowerLight ? warmWash ?? lamps : occupied ? lamps : b,u,.1,paneWidth-.33,sill+.16,head-.15,lowerLight ? shopGlass : occupied ? occupiedGlass : glazing);
+            face.pane(occupied ? warmWash ?? lamps : b,u,.1,paneWidth-.33,sill+.16,head-.15,lowerLight ? shopGlass : occupied ? lobbyGlass : glazing);
             face.pane(b,u,.14,.14,sill+.16,head-.15,steel);
           }
           if (length>22 && j%2===0) {
@@ -122,7 +126,7 @@ function lofts(high: boolean): BuildingFinish {
         }
       }
     } : undefined,
-    dressRoof(b,_ring,top,lamps) {
+    dressRoof(b,_ring,top,lamps,warmWash) {
       if (!high) return;
       // The architect's overhead photo shows two fields of low mechanical
       // equipment and square roof lights outside the open central spine.
@@ -132,7 +136,7 @@ function lofts(high: boolean): BuildingFinish {
         wing.box(b,u,v,2.25,1.7,top,top+.82,'#928f84');
         wing.topFace(b,u+3.1,v+.5,1.55,1.38,top+.03,'#a8a59a');
         const occupiedBelow = (j+(u>0?2:0))%3 !== 0;
-        wing.topFace(occupiedBelow ? lamps : b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
+        wing.topFace(occupiedBelow ? warmWash ?? lamps : b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
       }
       const entry=frame(2343.65,-317.75,-.042);
       entry.box(b,0,-1.3,14.3,8.4,top+.62,top+.94,'#6b706b');
