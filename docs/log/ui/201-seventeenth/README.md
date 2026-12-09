@@ -24,7 +24,7 @@ April 2019 3DEP lidar, above the 276.2 m NAVD88 ground ring. The slab part `1562
 
 ## Lighting
 
-About 5% of offices are lit at 23:30, chosen with the shared `litHash`. The August 2026 reference shows more warm windows and a bright rooftop canopy. Its capture time and roof light source are unknown. The late-night occupancy and simplified unlit roof are illustrative. [Night reference](https://www.skydb.net/file/830320047/201-17th-street-atlanta/)
+On High, the shared `litHash` selects about a quarter of the office bays. The August 2026 reference shows warm windows and a bright rooftop canopy. Its capture time and roof light source are unknown, so the model uses estimated short fixtures on the roof spine. The office and roof sources share the same light batch. [Night reference](https://www.skydb.net/file/830320047/201-17th-street-atlanta/)
 
 ## Captures
 
