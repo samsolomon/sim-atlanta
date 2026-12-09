@@ -24,8 +24,11 @@ export function grocerySite(city: VData): VData {
   const forecourt: P2[] = [store[4],store[3],store[2],[2635.85,-1930],[2639.02,-2009.38],
     [2643.26,-2008.65],[2641.77,-2013.85],[2637.32,-2018.94],[2629.87,-2021.29],
     [2607.44,-2021.92],[2603.59,-2022.91],[2598.51,-2025.63],[2595.65,-2029.48],[2590,-2028]];
+  // The walk meets the porch apron from the east edge of the Eastside Trail.
+  const porchWalk: P2[] = [[2558.94,-1973.33],[2558.64,-1967.34],[2548.7,-1965.9],[2546.7,-1971.6]];
   return { ...city, buildings: city.buildings.map(groceryMass),
-    ground: [...(city.ground ?? []), { kind: 'loading_apron', sub: null, name: null, rings: [forecourt] }] };
+    ground: [...(city.ground ?? []), { kind: 'loading_apron', sub: null, name: null, rings: [forecourt] },
+      { kind: 'pedestrian', sub: null, name: null, rings: [porchWalk] }] };
 }
 
 // A 3.2 m descent under the store, measured into the lot-facing garage bay.
