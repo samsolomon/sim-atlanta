@@ -154,7 +154,8 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
             body.quad(edge.point(capU,base-.5,lo), edge.point(capU,base-.5,hi),
               edge.point(capU,terrace-step*.35,hi),edge.point(capU,terrace-step*.35,lo),slab);
           }
-          for (let u = index === 10 ? 7 : 3; u < length - 4; u += 8) {
+          // Both runs start beyond the miter of the inset lobby glass.
+          for (let u = 7; u < length - 4; u += 8) {
             panel(body, u, u + 3, terrace, terrace + .65, 1.3, brick);
             shelf(body, u, u + 3, terrace + .65, 1.3, '#566948');
             panel(lamps, u, u + .38, terrace + 2.4, terrace + 2.8, -4.95, '#f2c995');
