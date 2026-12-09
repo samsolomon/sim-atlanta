@@ -1,6 +1,6 @@
 # Green roofs · 2026-12-09
 
-The green-roofs worker owns the change and validation. The City coordinator owns integration. The production composites compare `0c43f9ecd` with `c617bd7ed`. A tools-only rebase preserved the compiled web assets. The implementation is now at `e518505f7` on `green-roofs` after main’s program fold and the Kroger model landed. The refreshed production comparison against `591b012e3` is queued. [Program fold handoff](programs-fold.md) · [Kroger handoff](kroger-725.md)
+The green-roofs worker owns the change and validation. The City coordinator owns integration. The production composites compare `0c43f9ecd` with `c617bd7ed`. A tools-only rebase preserved the compiled web assets. The implementation is now at `e518505f7` on `green-roofs` after main’s program fold and the Kroger model landed. Production comparisons are complete. The [PR #922](https://github.com/samsolomon/sim-atlanta/pull/922) is ready for integration after CI. [Program fold handoff](programs-fold.md) · [Kroger handoff](kroger-725.md)
 
 ## Source and count
 
@@ -80,12 +80,35 @@ The High Centennial and full-board frames use the identical camera and frozen cl
 
 [Thresholded pixel diffs](../log/green-roofs/pixel-diff.png)
 
+### Current main after the program fold and Kroger
+
+Base `591b012e3`, measured head `e518505f7`. The production preview settings match the first comparison.
+
+| View | Programs | Calls | Triangles | Geometry MB | Heap after GC MB | Peak heap MB |
+|---|---:|---:|---:|---:|---:|---:|
+| High Centennial day | 95 → 95 | 193 → 193 | 3,787,870 → 3,787,870 | 208.9 → 208.9 | 342 → 342 | — |
+| High Centennial night | 95 → 95 | 222 → 222 | 3,797,647 → 3,797,647 | 208.9 → 208.9 | 342 → 342 | — |
+| High Full board day | 93 → 93 | 431 → 431 | 6,612,958 → 6,612,958 | 208.7 → 208.7 | 342 → 342 | — |
+| High Full board night | 93 → 93 | 482 → 482 | 7,015,014 → 7,015,014 | 208.7 → 208.7 | 342 → 342 | — |
+
+| View | Programs | Calls | Triangles | Geometry MB | Heap after GC MB | Peak heap MB |
+|---|---:|---:|---:|---:|---:|---:|
+| Low Krog day | 80 → 80 | 59 → 59 | 517,999 → 517,999 | 152.8 → 152.8 | 301 → 300 | 302 → 300 |
+| Low Centennial day | 80 → 80 | 164 → 165 | 1,766,200 → 1,766,200 | 143.6 → 143.6 | 276 → 276 | 277 → 276 |
+| Low Full board day | 79 → 79 | 338 → 338 | 1,710,430 → 1,710,430 | 115.7 → 115.7 | 277 → 278 | 278 → 278 |
+
+The program fold brought Centennial down to 95 before the roof change. The updated palette kept it at 95 by day and at night and kept the board at 93. All four High draw and triangle pairs match. Low geometry has a delta of 0.0 MB and the sampled Low heap peaks stayed flat or fell. In the single post-GC samples, Krog fell by 1 MB and the board rose by 1 MB. The Low Centennial final frame had one more visible mesh and draw on the head. Geometry, material and mesh inventories and median triangle counts matched, while the two runs sampled different numbers of moving vehicles.
+
+The current-main daylight pixel diffs reproduce the earlier roof masks exactly at the same cutoff. Centennial has 194,637 changed scene pixels and the full board has 91,222, each out of 4,900,860 after the toolbar mask.
+
+[Current-main daylight pixel diffs](../log/green-roofs/current-pixel-diff.png)
+
 ## Checks and deployment
 
 Both revisions passed `pnpm data:bake`. Across all eleven colored east far packets, the only changed bytes after decompression were the roof RGB channels. All three white placeholder packets and both Brookwood South ground packets were byte-identical. The downtown transport packets kept the same geometry payload and changed only the code fingerprint and derived input fingerprint.
 
-The rebased head passed full `pnpm test` and `pnpm build`, including 20 Rust tests, the Python pipeline suite, 2,316 web tests in 440 files and 10 Worker tests. The staged-data suite ran. The standalone share build emitted 253 entries. The archived-board audit returned identical counts after the east-row-loading rebase. The subsequent tools-only rebase reproduced the SHA-256 manifest of every compiled web asset.
+The rebased head passed full `pnpm test` and `pnpm build`, including 20 Rust tests, the Python pipeline suite, 2,318 web tests in 442 files and 10 Worker tests. The staged-data suite ran. The standalone share build emitted 253 entries. The archived-board audit returned identical counts after the east-row-loading rebase. The subsequent tools-only rebase reproduced the SHA-256 manifest of every compiled web asset.
 
 On a checkout with staged release data, run `node scripts/stage-square-board.mjs` to refresh the OSM board context, then `pnpm data:bake` to refresh the colored east far forms and matching downtown fingerprints. Run `pnpm run deploy` for the approved release, which runs `pnpm build` to produce `web/dist` and publishes the Worker assets. A standard fresh release `pnpm data` already includes the context staging and bake. The roof change needs no new source download or raw DEM rebuild.
 
-Claude reviewed `5d6ff1118` and found no blocking code issue. The archived context regeneration check passed all 23 boards, resolving the question of other staged boards missing a grass tag. The byte comparison distinguishes the colored far packet, which needs refreshing, from the white placeholder, which carries shape only. The local regression test allows the renderer’s existing RGB quantization.
+Claude reviewed `5d6ff1118` and found no blocking code issue. The archived context regeneration check passed all 23 boards, resolving the question of other staged boards missing a grass tag. Chrome rendered the completed views. The coordinator’s Orca review tab shows the Krog composite because the embedded interactive view was still building at capture. The byte comparison distinguishes the colored far packet, which needs refreshing, from the white placeholder, which carries shape only. The local regression test allows the renderer’s existing RGB quantization.
