@@ -33,7 +33,8 @@ of pixels across the three opening shots and Show full board, both tiers, day an
 floors are 0.0% for release 35 against itself and for this branch without tiles, and 0.0–0.5% for
 tiles against tiles.** High's close shots are 0.1–1.1% by day and 0.1–0.4% at night. Low by day is
 1.5–3.7%, mostly house detail near the camera: City swaps a house's form by distance, and a tile
-holds one form. The full board's 3.7–3.8% sits along the board's north edge. Night is 0.1–0.9%.
+holds one form. On Low and on the full board most of the rest is the board's far edge, where release
+35 draws its pale placeholder and tiles draw content. A few tower faces on Low still differ (open). Night is 0.1–0.9%.
 The threshold is Sam's call.
 
 **The first cut was 2.3–6.2% by day, and it wasn't window grids** (as first reported). Landmark
@@ -95,20 +96,31 @@ the gap part two's K has to close.
 
 ## 1b. The look, part two: the K sweep (goes to Sam)
 
-**No K passes on Low inside §3.3's budgets, so by §6 0b the sweep goes to Sam. The cause is the
-bake's levels, not K:** levels 1 and 2 keep 60–90% of level 0's triangles per leaf (they are City's
-own near forms), and levels 3–5 drop to about 1,300 triangles per leaf, roughly ground alone
-(`bake-report.tsv`: per leaf, High 320k / 272k / 191k / 1.3k at levels 0–3, Low 126k / 103k / 98k /
-1.3k). The cut refines a tile only if its children fit the budget (`select()`), and a level 2 tile
-holds up to 16 leaves at near level 0 cost, so inside the budget the cut stops at level 3. There is
-no cheap middle rung for K to choose.
+**No K passes on Low inside §3.3's budgets, so by §6 0b the sweep goes to Sam. But the reading is
+limited by the harness's levels 1 and 2, which are far over the plan's own caps** (§3.1: at most
+5 MB per tile on Low and 8 MB on High at levels 1–6, each level about four times cheaper per km²).
+
+| Baked tiles (`index.json`) | Low: MB avg (max), triangles, draws | High: MB avg (max), triangles, draws |
+|---|---|---|
+| Level 1 (1.6 km, 484 tiles) | 20.8 (27.4), 460k, 30 | 30.5 (35.6), 757k, 31 |
+| Level 2 (3.2 km, 121 tiles) | 75.9 (85.4), 1.64M, 44 | 99.2 (113.1), 2.14M, 45 |
+
+The level 1 and 2 forms are City's own far versions as exported (§3.1 says level 1 "already
+exists in City"). Per leaf they keep 81% (level 1) and 77% (level 2) of level 0's triangles on Low,
+85% and 60% on High (`bake-report.tsv`), because Low keeps generic buildings at full detail to 15 km.
+Levels 3–5 drop to about 1,300 triangles per leaf. The cut refines a tile only if its children fit
+(`select()`). One Low level 2 tile holds more triangles than Low's whole frame budget (1.5M), so on
+Low the cut can never leave level 3 inside the budget. **So this is also a plan finding: City's far
+forms are not the four-times-cheaper rungs §3.1 assumes, and no K can be read on Low until levels 1
+and 2 meet their caps.** Building those forms is bake work beyond 0b's brief; it is Sam's call whether
+0b builds them before K is read again.
 
 Method: each K's stills against part one's all-level-0 tiles from the same build, footprint mask,
-floor from a repeat load (0.0% everywhere). Budget lifted (`tbudget=100000&ttris=1e9&tdraws=1e6`) so K
-alone sets the look and its cost is read off; then today's K at today's budget, and High at 2× and 4×.
-Build serve-0b2 (before the plain-walls fix; both sides of each diff carry it, so the K differences
-stand). Stills and composites: scratchpad `ksweep-out/`, `kb-out/`, `hb-out/` (to be re-shot on the
-fixed build for Sam).
+floor from a repeat load (0.0% everywhere). Budget lifted (`tbudget=100000&ttris=1e9&tdraws=1e6`) so
+K alone sets the look and its cost is read off; then today's K at today's budget, and High at 2× and
+4×. Build serve-0b2, before the plain-walls fix; both sides of each diff carry it, so the K
+differences stand. Tables: `docs/log/tile-spike/0b/part2/` (`ksweep.tsv`, `today-budget.tsv`,
+`high-budget.tsv`). Composites are in the scratchpad, to be re-shot on the fixed build for Sam.
 
 | Low, day (night) | K 1.25 (today) | K 2.5 | K 5 | K 10 | K 20 |
 |---|---|---|---|---|---|
@@ -117,12 +129,11 @@ fixed build for Sam).
 | Centennial | 3.9% (1.5) | 0.2% (0.0) | 0.0% | 0.0% | 0.0% |
 | Show full board | 32.7% (2.4) | 41.9% (2.7) | 2.1% (1.3) | 0.2% (0.1) | 0.0% |
 
-Cost of the first K with no difference (lifted budget; selected MB, renderer triangles, draws): Low
-shots at K 2.5: 126–193 MB, 3.1–5.1M, 381–523, against Low's 100 MB, 1.5M and 220. Low board at
-K 10: 624 MB, 15.7M, 1,070. High shots at K 2.5 (today's K): 63–102 MB, 2.7–4.4M, 237–414, against
-High's 210 MB, 5.5M and 380. High board at K 10: 2,014 MB, 73.7M, 2,202 (K 5 is 10.0%, level 2 at
-2,323 MB and 83M: costlier than level 0's 1,748 MB and 64.5M at K 20, because level 2 tiles cover
-more ground than the culled level 0 set).
+**Cost of no difference on Low** (lifted budget; selected MB; renderer triangles and draws, which
+include City's non-tile layers). The shots at K 10: 98–125 MB, 2.5–3.5M triangles, 418–517 draws,
+all level 0. Today's board draws the same shots in 1.5–1.8M triangles and 119–162 draws. Against
+Low's 100 MB, 1.5M and 220: memory about at budget, triangles and draws about twice over. The board
+at K 10 is 624 MB, 15.7M, 1,070.
 
 **At today's budget** (today's K): Low falls to level 3 at every shot, 49–62% different by day and
 8–12% at night; the board 33% (2.4). High: Ansley 0.0%, Centennial 8.7% (1.2), BofA 45.9% (8.7; one
@@ -134,17 +145,15 @@ level 3 tile), board 58.0% (4.4).
 |---|---|---|---|---|
 | 1× (210 MB, 5.5M, 380 draws) | 45.9% (8.7) | 8.7% (1.2) | 0.0% | 58.0% (4.4) |
 | 2× or 4× memory only | 15.5% (6.3) | 8.7% (1.2) | 0.0% | 58.0% (4.4) |
-| 2× all three limits | 0.0% | 0.0% | 0.0% | 58.0% (4.4) |
-| 4× all three limits | 0.0% | 0.0% | 0.0% | 58.0% (4.4) |
+| 2× all limits | 0.0% | 0.0% | 0.0% | 58.0% (4.4) |
+| 4× all limits | 0.0% | 0.0% | 0.0% | 58.0% (4.4) |
 
-Memory alone stops paying after 2× of the bytes: the draw limit binds (the shots need 237–414 draws
-at level 0, and the cut passes through costlier level 2 states on the way). 2× of all three limits
-gives the opening shots at level 0 for 63–102 MB. No budget up to 4× moves the full board off level 3;
-it needs about 64M triangles at level 0.
-
-**What would make a K pass:** real middle levels, a level 1 and 2 that cost a fraction of level 0
-(simplified buildings, merged blocks), so the cut can step down inside the budget. That is bake work
-outside 0b; Sam's call whether it enters the plan before increment 2.
+The opening shots at level 0 fit 1× on their own (63–102 MB, 2.7–4.4M triangles; draws 237–414
+renderer, near the 380). What fails is the path: to reach level 0 the cut passes through level 2,
+at 99 MB and 2.1M triangles a tile. At 1× bytes trip on the level 2 children; past 2× bytes,
+triangles trip. So 2× and 4× buy the close shots only because they let the cut through the
+oversized level 2. With level 1 and 2 at their caps, 1× would likely hold them. No budget up to 4×
+moves the full board off level 3; it needs about 64M triangles at level 0.
 
 ## 2. The level 0 route, on the A16: go (route A)
 
