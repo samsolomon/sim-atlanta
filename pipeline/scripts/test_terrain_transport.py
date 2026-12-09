@@ -1,7 +1,32 @@
+import json
 import unittest
 
-from terrain_transport import FREIGHT_MAIN, bake
+from terrain_transport import FREIGHT_MAIN, bake, osm_row_rail
 from vignette import project
+
+
+class OsmRowRailTest(unittest.TestCase):
+    def test_parallel_ways_and_structure_survive_clipping_into_neighbours(self):
+        elements = []
+        for index, extra in enumerate(({}, {"bridge": "yes"}, {"tunnel": "yes"}, {"railway": "abandoned"})):
+            lat = 33.7539 + index * .00005
+            nodes = [10 * index + 1, 10 * index + 2]
+            for node, lon in zip(nodes, (-84.394, -84.389)):
+                elements.append(dict(id=node, type="node", lat=lat, lon=lon))
+            tags = dict(railway="subway" if index == 2 else "rail")
+            tags.update(extra)
+            elements.append(dict(id=100 + index, type="way", nodes=nodes, tags=tags))
+        raw = json.dumps({"elements": elements})
+        west = osm_row_rail(raw, dict(minX=-120, maxX=0, minZ=-30, maxZ=30))
+        east = osm_row_rail(raw, dict(minX=0, maxX=100, minZ=-30, maxZ=30))
+        self.assertEqual([r["id"] for r in west], [f"osm:way:{i}" for i in (100, 101, 102)])
+        self.assertEqual([r["kind"] for r in west], ["ground", "bridge", "tunnel"])
+        self.assertEqual([r["mode"] for r in west], ["freight", "freight", "heavy_rail"])
+        self.assertEqual([r.get("heightTier") for r in west], ["inferred", "inferred", None])
+        self.assertEqual([r["pts"][-1] for r in west], [r["pts"][0] for r in east])
+        self.assertNotEqual(west[0]["pts"][-1], west[1]["pts"][-1])
+        self.assertTrue(all(r["pts"][0][0] == -120 for r in west))
+        self.assertTrue(all(r["pts"][-1][0] == 100 for r in east))
 
 
 class SurfaceWaysTest(unittest.TestCase):

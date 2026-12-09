@@ -40,6 +40,52 @@ def clip_runs(points, bounds):
         yield run
 
 
+OSM_RAIL_CLASSES = {
+    "rail": ("standard_gauge", "freight"),
+    "narrow_gauge": ("narrow_gauge", "freight"),
+    "subway": ("subway", "heavy_rail"),
+    "light_rail": ("light_rail", "light_rail"),
+    "tram": ("tram", "streetcar"),
+    "monorail": ("monorail", "light_rail"),
+    "funicular": ("funicular", "light_rail"),
+}
+
+
+def osm_row_rail(raw, bounds):
+    """Keep the physical OSM ways and IDs, including covered track for inventory.
+
+    If a way leaves and re-enters a row, its clips share the original way ID.
+    The alignment and form come from OSM. Any rendered rail height is inferred.
+    """
+    elements = json.loads(raw)["elements"]
+    nodes = {e["id"]: project(e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
+    ways = sorted((e for e in elements if e["type"] == "way"), key=lambda e: e["id"])
+    rail = []
+    for way in ways:
+        tags = way.get("tags", {})
+        rail_class = OSM_RAIL_CLASSES.get(tags.get("railway"))
+        if not rail_class or not all(node in nodes for node in way["nodes"]):
+            continue
+        cls, mode = rail_class
+        marked = lambda key: tags.get(key, "no") not in ("no", "false", "0")
+        if marked("tunnel") or marked("covered") or tags.get("location") == "underground":
+            kind = "tunnel"
+        elif marked("bridge") or tags.get("location") == "elevated":
+            kind = "bridge"
+        else:
+            kind = "ground"
+        for pts in clip_runs([nodes[node] for node in way["nodes"]], bounds):
+            run = dict(id=f"osm:way:{way['id']}", kind=kind, cls=cls, mode=mode, pts=pts)
+            if "name" in tags:
+                run["name"] = tags["name"]
+            if "service" in tags:
+                run["sub"] = tags["service"]
+            if kind != "tunnel":
+                run["heightTier"] = "inferred"
+            rail.append(run)
+    return rail
+
+
 def intervals(coords, flags, levels):
     """Resolve each rule along the full source geometry using WGS84 ellipsoid lengths."""
     distances = list(itertools.accumulate(GEOD.line_lengths(*zip(*coords)), initial=0.0))

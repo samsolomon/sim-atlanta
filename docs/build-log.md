@@ -5899,6 +5899,14 @@ The roof beside Krog Street Market looked like planted grass because the generic
 
 The High board audit found 356 flat roofs with the lawn color and 2,423 pitched roofs with one of two green asphalt colors. Stove Works now gets a grey gravel tone from its building ID. The same palette rule gives industrial sheds weathered metal and other flat roofs a mix of pale membrane, gravel and bitumen. After the bake, the only changed bytes in all eleven colored east far packets were roof colors. [Krog district before and after, in daylight and at 10 p.m.](log/green-roofs/krog.jpg)
 
+## 2026-12-09 — The physical tracks at Armour Yard
+
+Two northern row packets now carry 46 OpenStreetMap rail ways. Six cross the Brookwood seam at six distinct coordinates. R16 already had two Norfolk Southern mains and a siding, but the yard beside them was green. With the rest of the mapped tracks painted on the terrain, their turnouts and the MARTA yard lead read as part of the same railway.
+
+At the west edge, the CSX deck crosses the cut between two mapped abutments. The ground audit showed the bank cutting across one landing, so the ballast profile now grades the bank underneath it. The deck and the cut add 851 triangles on High while the Armour Yard view stays at 106 draws by day and 119 at full night. [Matched cameras, results and source notes](handoffs/rail-every-row-a.md)
+
+![Armour Yard before and after the archived tracks are drawn](log/rail-every-row-a/r16-day.jpg)
+
 ## 2026-12-09 — Rail through Hulsey Yard
 
 The dark parallel lines in Cabbagetown's yard came from four mapped asphalt access ways. The two CSX main tracks were present in the regional network as a single centreline tagged for two tracks, and S9's context carried an empty rail array. The archived OpenStreetMap ways gave us the physical pair, sidings and both MARTA tracks. Across the two rows, 20 ways clipped to 27 runs. The old loading ground now reads as worn gravel and patchy scrub between the tracks.
