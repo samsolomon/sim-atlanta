@@ -1,6 +1,6 @@
 # Hulsey Yard kit
 
-The yard-kit worker owns the branch. The coordinator owns the merge decision. The yard integrates the merged rail rollout at `608f707d3`. The matched production captures compare that main commit with kit code `8e14356d2`. [Survey, counts, assumptions and reuse plan](../landmarks/hulsey-yard.md)
+The yard-kit worker owns the branch. The coordinator owns the merge decision on [PR #927](https://github.com/samsolomon/sim-atlanta/pull/927). The yard integrates the merged rail rollout at `608f707d3`. The matched production captures compare that main commit with kit code `8e14356d2`. [Survey, counts, assumptions and reuse plan](../landmarks/hulsey-yard.md)
 
 The February aerial puts the 1,052 m string on spur `osm:way:9260640`. The fixture places 37 illustrative cars and 375 illustrative boxes. It also restores the roof over the mapped western truck inspection lanes, two paired-head masts and the Wylie panel fence. PR #924 keeps this spur in the #921 physical rail fixture. R16 and Brookwood use the new row-pack path. The freight simulation and timetable keep their existing paths.
 
@@ -11,6 +11,8 @@ The February aerial puts the 1,052 m string on spur `osm:way:9260640`. The fixtu
 | East apron | [Stack rows and parked string](http://127.0.0.1:5319/?view=city&east=1&q=high&cam=3210,84,-50,55,380&t=2026-11-20T14:00:00-05:00&speed=0) |
 
 The matched comparisons show the concrete and curved siding from Sam’s camera and the stack envelopes from the east apron. The ballast shoulders remain visible where they meet the hardstand. Full night leaves the yard dim. [Day comparison](../log/yard-kit/day.jpg) · [Night comparison](../log/yard-kit/night.jpg) · [East apron comparison](../log/yard-kit/close.jpg)
+
+The coordinator’s Orca tab holds the daylight comparison. The interactive preview there stalled on its opening frame. The production Chrome captures supplied all three comparisons.
 
 Both tiers retain all 37 cars. The terrain test samples both truck centres on every car against the actual S9 surface. The maximum difference was 1.9 mm Low and 2.3 mm High.
 
@@ -36,4 +38,4 @@ The first paired Low east walk peaked at 173.4 → 173.4 MiB of geometry and 349
 
 The final board frames matched at 6,737,800 triangles by day and 7,140,276 by night. The east walk mounts rows S1–S3. The yard batches mount in S9. The Low post-GC heap at the mounted subject camera measured 297 MiB on both builds.
 
-Two additional paired east walks are queued to check the 2 MiB spread in the first heap measurement.
+Across three fresh browsers per build, the east-walk heap peaks were 349, 349, 349 MiB on main and 351, 349, 349 MiB on the kit. The medians were 349 and 349 MiB, a 0 MiB difference.
