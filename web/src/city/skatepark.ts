@@ -161,7 +161,8 @@ export function drawSkatepark(mesh: Builder, city: TerrainCity, ground: Ground, 
 }
 
 export function drawNorthParkEntrance(mesh: Builder, ground: Ground) {
-  for (const [x, z] of [[2451.6, -1900.1], [2454.3, -1899.9], [2457, -1899.7], [2393.5, -1900.5], [2396.3, -1900.6]]) {
+  // Keep the bases beyond the mapped footway and cycleway edges at the two entrances.
+  for (const [x, z] of [[2451.6, -1900.1], [2454.55, -1899.4], [2457.5, -1899.95], [2393, -1900.5], [2397.8, -1901.35]]) {
     const y = ground(x, z);
     if (y === null) continue;
     mesh.box(.28, .22, .28, x, y + .1, z, '#353737');

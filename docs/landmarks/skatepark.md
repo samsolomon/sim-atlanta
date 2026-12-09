@@ -26,7 +26,7 @@ The concrete is painted into the existing terrain map across the 1,551 m² OSM r
 
 Two banks, approximately 4.1 m and 4.5 m wide and 0.75 m and 0.88 m tall, rise from the drawn ground triangles in the street section. Their positions, widths and rise are estimated. The banks share the existing structure mesh with four 8.5 m floodlight poles. The pole diameters, rectangular heads, fixture stations and 13–16 m spill radii are estimates. Pale undersides identify the light source and pools on the concrete reuse City’s night-light map, with its warmer colour grade. The trail rail reserve is outside the skatepark footprint. Exact lighting schedules and seasonal artwork were outside the available references.
 
-The S7 detail adds two pairs of footway-side bollards and a third bollard across the wider eastern approach, plus the green information panel. Their positions, the 1.06 m bollard height and 1.2 m panel width are estimates registered to the footways. The panel carries the photographed green-and-pale colour blocks. North Avenue uses City’s existing ambient night lighting.
+The S7 detail adds five bollards and the green information panel. Their positions, the 1.06 m bollard height and 1.2 m panel width are estimates registered to the footways. The 0.28 m bollard bases sit beside the paved footway and cycleway approaches. The panel carries the photographed green-and-pale colour blocks. North Avenue uses City’s existing ambient night lighting.
 
 ## Geometry at the row level
 
