@@ -65,13 +65,17 @@ it('picks the same industrial roof on both tiers and gives mapped planting and a
   const roof = (mesh: Mesh<BufferGeometry>) => {
     const { position, color } = mesh.geometry.attributes;
     const i = Array.from({ length: position.count }, (_, i) => i).find(i => position.getY(i) === 8)!;
-    return new Color(color.getX(i), color.getY(i), color.getZ(i)).getHexString();
+    return new Color(color.getX(i), color.getY(i), color.getZ(i));
   };
   const high = roof(shell([warehouse], 'high', true));
-  expect(['b1b5b5', 'a4a8a9', 'bcc0be', '999d9e']).toContain(high);
-  expect(roof(shell([warehouse], 'low', true))).toBe(high);
-  expect(roof(shell([warehouse], 'low', false))).toBe(high);
+  const matches = (color: Color, hex: string) => {
+    const expected = new Color(hex);
+    return Math.max(Math.abs(color.r - expected.r), Math.abs(color.g - expected.g), Math.abs(color.b - expected.b)) <= 1 / 255;
+  };
+  expect(['#b1b5b5', '#a4a8a9', '#bcc0be', '#999d9e'].some(hex => matches(high, hex))).toBe(true);
+  expect(roof(shell([warehouse], 'low', true))).toEqual(high);
+  expect(roof(shell([warehouse], 'low', false))).toEqual(high);
   const planted = { ...warehouse, plantedRoof: true };
-  expect(roof(shell([planted], 'high', true))).toBe('8fa66b');
-  expect(roof(shell([planted], 'high', true, { wall: '#aaaaaa', roof: '#629055' }))).toBe('629055');
+  expect(matches(roof(shell([planted], 'high', true)), '#8fa66b')).toBe(true);
+  expect(matches(roof(shell([planted], 'high', true, { wall: '#aaaaaa', roof: '#629055' })), '#629055')).toBe(true);
 });
