@@ -45,7 +45,7 @@ function tunnelFinish(high: boolean): BuildingFinish {
   return {
     wall: concrete, roof: '#756e62', parapet: 0, replacesRoof: true,
     dressRoof() {},
-    drawRing(b, _ring, _hole, _base, top, lamps) {
+    drawRing(b, _ring, _hole, _base, top, lamps, wash = b) {
       box(b, 0, length / 2, width, length, top - .8, top, '#756e62');
       box(b, 0, length / 2, width, length + 1, floor - .15, floor, '#555253');
       for (const side of [-1, 1]) {
@@ -59,6 +59,8 @@ function tunnelFinish(high: boolean): BuildingFinish {
         for (const side of [-1, 1]) {
           box(b, side * 6.99, v, .05, step - .18, floor + .35, top - 1.05, fields[(bay + side + 1) % fields.length]);
           box(lamps, side * 5.85, v, .42, 1.05, top - .95, top - .79, '#ffe4b0');
+          // Local spill on the sidewalk immediately under each ceiling fixture.
+          box(wash, side * 5.97, v, 1.48, 3.18, floor + .229, floor + .242, '#958771');
         }
         // Flared capitals cast the scalloped silhouette seen from the road.
         for (const u of [-4.85, 0, 4.85]) {
@@ -139,6 +141,12 @@ function marketFinish(high: boolean): BuildingFinish {
             [ridgeC[0], roof + 2.4, ridgeC[1]], [ridgeA[0], roof + 2.4, ridgeA[1]]];
           if (side > 0) slope.reverse();
           b.quad(slope[0], slope[1], slope[2], slope[3], side < 0 ? '#c3c3be' : '#b9b9b2');
+        }
+        for (const v of [0, 83.4]) {
+          const a = hall.plan(u - 4.1, v), c = hall.plan(u + 4.1, v), ridge = hall.plan(u, v);
+          const face = [[a[0], roof + 1.13, a[1]], [c[0], roof + 1.13, c[1]], [ridge[0], roof + 2.4, ridge[1]]];
+          if (v === 0) face.reverse();
+          b.tri(face[0], face[1], face[2], roofMetal);
         }
       }
       if (!high) return;
