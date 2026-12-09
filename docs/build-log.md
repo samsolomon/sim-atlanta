@@ -5918,3 +5918,9 @@ The largest open edge was 7.01 m above the shoulder, but its receiving bank rose
 The archived fence has 19 distinct vertices. Placing the ring against the February aerial and the Beltline’s published alignment showed that its closest corner leaves 4.78 m beyond the reserved rail strip, including fence thickness. The small enclosure gets a warm chip surface and open rails on High. The entrance remains clear where the concrete approach reaches the ring. The fence adds 1,398 triangles at the 150 m High camera. Both board triangle counts stayed flat, High night stayed at 486 draws with east enabled, and Low east-walk heap stayed at a 348 MB modal peak.
 
 ![The small enclosure from the Beltline before and after](log/piedmont-dog-park/trail-day.jpg)
+
+## 2026-12-09 — When a retaining wall becomes a roof
+
+The green roof sweep found a hillside planter hiding in the optional far-detail boxes. The box fitter took the top of the planting bed as its flat lid. Taking the retaining wall’s stone cap for that lid removed 564 green square metres from the High orthographic scan and 576 from Low. The difference is a few edge pixels at the different mesh resolutions. Every other roof sample matched, including the old shipping-room lawn at Ponce City Market. The phone captures kept their draw, triangle and geometry counts.
+
+![Downtown retaining-terrace proxy before and after](log/green-roofs-everywhere/terrace-before-after.png)
