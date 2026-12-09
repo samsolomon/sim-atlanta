@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { writeFile, appendFile, readFile, stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs, promisify } from 'node:util';
+import { collector } from './device-gate.mjs';
+import { connectCdp, rendererTrace, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+
+const execute = promisify(execFile);
+const MiB = 1024 * 1024;
+const axes = ['geometry', 'texture', 'pixels'];
+
+export function parseMemAvailable(text) {
+  const match = text.match(/^MemAvailable:\s+(\d+)\s+kB\b/m);
+  return match ? Number(match[1]) : null;
+}
+
+export function parseProcessMemory(text) {
+  const field = name => {
+    const match = text.match(new RegExp(`\\bTOTAL ${name}:\\s+([0-9,]+)`));
+    return match ? Number(match[1].replaceAll(',', '')) : null;
+  };
+  return { pssKiB: field('PSS'), rssKiB: field('RSS'), swapPssKiB: field('SWAP PSS') };
+}
+
+export function stepValues(text, axis) {
+  const values = text.split(',').map(value => value.trim() ? Number(value) : NaN);
+  const start = axis === 'pixels' ? 1 : 0;
+  const max = axis === 'pixels' ? 2 : 256;
+  if (values[0] !== start || values.some((value, i) => !Number.isFinite(value) || value > max ||
+    (axis !== 'pixels' && !Number.isInteger(value)) || (i > 0 && value <= values[i - 1]))) {
+    throw Error(`Invalid ${axis} steps. Start at ${start}, increase each step, and stop at ${max} or lower.`);
+  }
+  return values;
+}
+
+export function metrics(data) {
+  const result = data?.result;
+  if (!result) return null;
+  const readyMs = result.summary.readyMs;
+  let worstPostReadyMs = 0;
+  let worstStartupMs = 0;
+  for (const [at, gap] of data.gaps) {
+    if (at >= readyMs) worstPostReadyMs = Math.max(worstPostReadyMs, gap);
+    else worstStartupMs = Math.max(worstStartupMs, gap);
+  }
+  const { geometryMB, textureMB, pixelRatio, drawingBuffer, settled, areas } = result.summary;
+  return {
+    fps10s: result.fps10s?.fps, readyMs, worstPostReadyMs, worstStartupMs, geometryMB, textureMB,
+    pixelRatio, drawingBuffer, pixels: drawingBuffer?.[0] * drawingBuffer?.[1], settled, areas,
+  };
+}
+
+export function classify(run, baseline) {
+  const { metrics: m, stress, axis, step } = run;
+  const ratio = axis === 'pixels' ? step : 1;
+  if (!m || !Number.isFinite(m.fps10s) || !Number.isFinite(m.readyMs) || !m.pixels ||
+      m.pixelRatio !== ratio || !m.areas || !stress || stress.axis !== axis || stress.step !== step ||
+      stress.error || stress.bytes !== (axis === 'pixels' ? 0 : step * MiB)) return 'inconclusive';
+  if (baseline && m.drawingBuffer.some((size, i) =>
+    Math.abs(size / ratio - baseline.drawingBuffer[i]) > 2)) return 'inconclusive';
+  if (m.worstPostReadyMs > 1000 || (baseline && m.fps10s < baseline.fps10s / 2)) return 'cliff';
+  if (m.settled === false || m.fps10s <= 0) return 'inconclusive';
+  return 'pass';
+}
+
+export function recommendation(axis, repeats) {
+  const cliffs = repeats.map(runs => runs.find(run => run.status === 'cliff')?.step ?? null);
+  if (repeats.some(runs => runs[0]?.status !== 'pass')) return { cliffs, status: 'baseline-failed' };
+  const commonPass = repeats[0].filter(run => repeats.every(runs =>
+    runs.some(candidate => candidate.step === run.step && candidate.status === 'pass')));
+  const firstCliff = Math.min(...cliffs.filter(step => step !== null));
+  const baseline = axis === 'pixels' ? 1 : 0;
+  if (!Number.isFinite(firstCliff)) return { cliffs, status: 'cliff-not-observed', highestCommonPass: commonPass.at(-1)?.step };
+  // On the pixels axis pressure scales with area, not the DPR itself.
+  const max = axis === 'pixels'
+    ? Math.sqrt(1 + (firstCliff ** 2 - 1) * 0.8)
+    : baseline + (firstCliff - baseline) * 0.8;
+  const safe = commonPass.findLast(run => run.step < firstCliff && run.step <= max);
+  if (!safe || safe.step === baseline) return { cliffs, status: 'baseline-only', highestCommonPass: safe?.step };
+  const commonSafe = repeats.map(runs => runs.find(run => run.step === safe.step).metrics);
+  const ceiling = axis === 'pixels' ? Math.min(...commonSafe.map(m => m.pixels))
+    : Math.min(...commonSafe.map(m => axis === 'geometry' ? m.geometryMB : m.textureMB)) + safe.step;
+  return { cliffs, status: 'measured-bound', safeStep: safe.step, ceiling, unit: axis === 'pixels' ? 'pixels' : 'MiB' };
+}
+
+async function setupAndroid(adb, port) {
+  const { stdout } = await adb('devices');
+  const devices = stdout.trim().split('\n').slice(1).map(line => line.trim()).filter(Boolean);
+  if (devices.length !== 1 || !/\sdevice$/.test(devices[0])) throw Error('Connect exactly one authorized USB Android phone.');
+  await adb('reverse', '--no-rebind', `tcp:${port}`, `tcp:${port}`);
+  let forwardPort;
+  try {
+    const forwarded = await adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote');
+    forwardPort = Number(forwarded.stdout.trim());
+    if (!Number.isSafeInteger(forwardPort) || forwardPort < 1) throw Error('adb did not return a CDP forwarding port');
+    return { port: forwardPort, async close() {
+      try { await adb('forward', '--remove', `tcp:${forwardPort}`); }
+      finally { await adb('reverse', '--remove', `tcp:${port}`); }
+    } };
+  } catch (error) {
+    await adb('reverse', '--remove', `tcp:${port}`);
+    throw error;
+  }
+}
+
+async function androidSample(adb, cdp, rendererPid) {
+  const sample = { at: new Date().toISOString(), rendererPid, errors: [] };
+  async function read(operation, name) {
+    try { return await operation(); }
+    catch (error) { sample.errors.push(`${name}: ${error.message}`); return null; }
+  }
+  async function processMemory(pid) {
+    if (!pid) return null;
+    return parseProcessMemory((await adb('shell', 'dumpsys', 'meminfo', String(pid))).stdout);
+  }
+  const [available, processes, renderer] = await Promise.all([
+    read(async () => parseMemAvailable((await adb('shell', 'cat', '/proc/meminfo')).stdout), 'meminfo'),
+    read(() => cdp.send('SystemInfo.getProcessInfo'), 'process attribution'),
+    read(() => processMemory(rendererPid), 'renderer memory'),
+  ]);
+  const gpuPid = processes?.processInfo.find(process => process.type.toLowerCase() === 'gpu')?.id ?? null;
+  const gpu = await read(() => processMemory(gpuPid), 'GPU memory');
+  return { ...sample, availableKiB: available, gpuPid, gpu, renderer };
+}
+
+async function runStep(cdp, state, url, adb, timeout, signal) {
+  return withOwnedTarget(cdp, async sessionId => {
+    const samples = [];
+    const attributionErrors = [];
+    let rendererPid = null;
+    let rendererReady;
+    let endTrace;
+    const telemetry = new AbortController();
+    if (adb) {
+      try { endTrace = await rendererTrace(cdp); }
+      catch (error) { attributionErrors.push(error.message); }
+    }
+    const poll = !adb ? null : (async () => {
+      while (!telemetry.signal.aborted) {
+        samples.push(await androidSample(adb, cdp, rendererPid));
+        await sleep(3000, undefined, { signal: telemetry.signal }).catch(() => {});
+      }
+    })();
+    try {
+      const navigation = await cdp.send('Page.navigate', { url: url.href }, sessionId);
+      if (navigation.errorText) throw Error(navigation.errorText);
+      if (endTrace) {
+        const finishTrace = endTrace;
+        endTrace = null;
+        rendererReady = finishTrace(navigation.frameId).then(pid => {
+          rendererPid = pid;
+          if (!pid) attributionErrors.push('No renderer PID matched the root frame');
+        }).catch(error => attributionErrors.push(error.message));
+      }
+      const deadline = new AbortController();
+      const timer = setTimeout(() => deadline.abort(), timeout);
+      try {
+        await Promise.race([state.completed, sleep(timeout + 1, undefined,
+          { signal: AbortSignal.any([signal, deadline.signal]) })]).catch(() => {});
+      } finally {
+        clearTimeout(timer);
+        deadline.abort();
+      }
+      let stress;
+      try {
+        const proof = await cdp.send('Runtime.evaluate', {
+          expression: 'window.__a16StressProof', returnByValue: true,
+        }, sessionId);
+        stress = proof.result.value;
+      } catch (error) {
+        attributionErrors.push(`allocation proof: ${error.message}`);
+      }
+      return { stress, samples, attributionErrors, data: state.data };
+    } finally {
+      telemetry.abort();
+      if (endTrace) await endTrace(null).catch(() => {});
+      await rendererReady;
+      await poll;
+    }
+  });
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      dist: { type: 'string', default: 'web/dist' }, port: { type: 'string', default: '5306' },
+      axes: { type: 'string', default: axes.join(',') },
+      'steps-mib': { type: 'string', default: '0,32,64,96,128,160,192,224,256' },
+      'pixel-ratios': { type: 'string', default: '1,1.125,1.25,1.375,1.5,1.625,1.75,1.875,2' },
+      repeats: { type: 'string', default: '3' }, cooldown: { type: 'string', default: '10' },
+      timeout: { type: 'string', default: '200' }, output: { type: 'string' },
+      'cdp-port': { type: 'string' }, help: { type: 'boolean' },
+    },
+  });
+  if (values.help) {
+    console.log('Usage: node tools/a16-memory.mjs --output NEW.jsonl [--dist DIR] [--port PORT] [--axes geometry,texture,pixels] [--steps-mib 0,32,…] [--pixel-ratios 1,1.125,…,2] [--repeats 3] [--cooldown 10] [--timeout 200] [--cdp-port DESKTOP_PORT] URL');
+    return;
+  }
+  const selected = values.axes.split(',');
+  const port = Number(values.port);
+  const repeats = Number(values.repeats);
+  const timeout = Number(values.timeout) * 1000;
+  const cooldown = Number(values.cooldown) * 1000;
+  if (new Set(selected).size !== selected.length || selected.some(axis => !axes.includes(axis)) ||
+      !Number.isInteger(port) || port < 0 || port > 65535 || !Number.isInteger(repeats) || repeats < 1 || repeats > 10 ||
+      !Number.isFinite(timeout) || timeout < 1000 || timeout > 600_000 ||
+      !Number.isFinite(cooldown) || cooldown < 0 || cooldown > 600_000 || !values.output || positionals.length !== 1) {
+    throw Error('Invalid options. See --help.');
+  }
+  const steps = Object.fromEntries(selected.map(axis => [axis, stepValues(
+    axis === 'pixels' ? values['pixel-ratios'] : values['steps-mib'], axis)]));
+  const route = positionals[0];
+  if (!route.startsWith('/') || route.startsWith('//')) throw Error('Pass a server-relative City URL.');
+  await stat(resolve(values.dist, 'index.html'));
+  const source = await readFile(new URL('./device-gate/a16-stress.js', import.meta.url), 'utf8');
+  const adb = values['cdp-port'] ? null : (...args) => execute('adb', args, { timeout: 10_000 });
+  let active;
+  const server = await collector(values.dist, report => {
+    if (active?.runId !== report.runId) return false;
+    if (!active.data?.result) active.data = report;
+    if (report.result) active.finish();
+    return true;
+  }, runId => active?.runId === runId
+    ? `<script>window.__a16StressRequest=${JSON.stringify(active.request)};\n${source}</script>` : '');
+  await writeFile(values.output, '', { flag: 'wx' });
+  await new Promise((ready, fail) => {
+    server.once('error', fail);
+    server.listen(port, '127.0.0.1', ready);
+  });
+  const listenPort = server.address().port;
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  let android, cdp;
+  async function emit(record) {
+    const line = JSON.stringify(record);
+    await appendFile(values.output, line + '\n');
+    if (record.type === 'step') {
+      const { samples, attributionErrors, data, ...summary } = record;
+      console.log(JSON.stringify(summary));
+    } else console.log(line);
+  }
+  try {
+    android = adb ? await setupAndroid(adb, listenPort) : null;
+    cdp = await connectCdp(android?.port ?? Number(values['cdp-port']));
+    let attempted = 0;
+    for (const axis of selected) {
+      const trials = [];
+      for (let repeat = 1; repeat <= repeats && !controller.signal.aborted; repeat++) {
+        const runs = [];
+        trials.push(runs);
+        for (const step of steps[axis]) {
+          if (attempted++ > 0) await sleep(cooldown, undefined, { signal: controller.signal }).catch(() => {});
+          if (controller.signal.aborted) break;
+          const url = new URL(route, `http://127.0.0.1:${listenPort}`);
+          if (url.origin !== `http://127.0.0.1:${listenPort}`) throw Error('URL leaves the test server');
+          url.searchParams.set('view', 'city');
+          url.searchParams.set('q', 'low');
+          url.searchParams.set('perf', 'silent');
+          url.searchParams.set('pr', String(axis === 'pixels' ? step : 1));
+          const runId = randomUUID();
+          url.searchParams.set('device-run', runId);
+          active = { runId, request: { axis, step } };
+          active.completed = new Promise(done => { active.finish = done; });
+          let capture;
+          try { capture = await runStep(cdp, active, url, adb, timeout, controller.signal); }
+          catch (error) { capture = { error: error.message, data: active.data }; }
+          finally { active = null; }
+          const record = { type: 'step', axis, repeat, step, url: url.href, ...capture, metrics: metrics(capture.data) };
+          record.status = classify(record, runs[0]?.metrics);
+          await emit(record);
+          runs.push(record);
+          if (record.status !== 'pass') break;
+        }
+      }
+      if (trials.length) await emit({ type: 'axis', axis, ...recommendation(axis, trials) });
+      if (controller.signal.aborted) break;
+    }
+    if (controller.signal.aborted) process.exitCode = 130;
+  } finally {
+    cdp?.close();
+    try { await android?.close(); }
+    finally { await new Promise(done => server.close(done)); }
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
