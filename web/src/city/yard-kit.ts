@@ -1,0 +1,181 @@
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { Builder, Line, type P2 } from '../vignette/geom';
+import { FREIGHT_LENGTH, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
+import { freightMaterial } from './freight-batches';
+
+type Ground = (x: number, z: number) => number | null;
+type ParkedCar = Extract<FreightUnit, 'autorack' | 'boxcar' | 'grainHopper' | 'tank' | 'gondolaEmpty' | 'wellA' | 'centerbeamEmpty'> | 'flatcar';
+/** Reserved for a future illustrative loading cycle. Static rows register no clock callback. */
+export interface YardMotion {
+  path: readonly P2[];
+  clock: 'scene';
+  periodSeconds: number;
+}
+interface YardPiece {
+  tier: 'illustrative';
+  motion?: YardMotion;
+}
+export interface ParkedString extends YardPiece {
+  way: string;
+  orientation: 'forward' | 'reverse';
+  car: ParkedCar;
+  count: number;
+  start: number;
+  end: number;
+  wellLoad?: [string | null, string | null];
+}
+export interface ContainerRow extends YardPiece {
+  start: P2;
+  end: P2;
+  count: number;
+  feet: 20 | 40 | 53;
+  high: 1 | 2 | 3;
+}
+
+/** A handler can use the same instance matrix and clock hook when its yard is surveyed. */
+export interface HandlerPlacement extends YardPiece {
+  kind: 'reach-stacker' | 'gantry';
+  at: P2;
+  bearingDegrees: number;
+}
+
+export interface YardFixture {
+  strings: ParkedString[];
+  stacks: ContainerRow[];
+  handlers?: HandlerPlacement[];
+}
+
+// Static batches use the same vertex inputs and program as City's instanced
+// freight. No per-frame poses or simulation slots are allocated.
+function stockBatch(g: BufferGeometry, count: number, material: ReturnType<typeof freightMaterial>, container = false) {
+  const vertices = g.getAttribute('position').count;
+  const field = (value: number) => new BufferAttribute(new Float32Array(vertices).fill(value), 1);
+  g.setAttribute('stockLight', field(0));
+  g.setAttribute('aSlot', field(container ? 1 : 0));
+  g.setAttribute('aShade', field(1));
+  const loads = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  g.setAttribute('aLoad', loads);
+  const mesh = new InstancedMesh(g, material, count);
+  mesh.count = 0;
+  mesh.receiveShadow = true;
+  return { mesh, loads };
+}
+
+function carTemplate(spec: ParkedString, high: boolean, length: number) {
+  if (high && spec.car !== 'flatcar') {
+    const g = freightGeometry(spec.car, { well: spec.wellLoad ?? [null, null] });
+    const pos = g.getAttribute('position'), color = g.getAttribute('color');
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 1.5)
+      color.setXYZ(i, color.getX(i) * 1.45, color.getY(i) * .8, color.getZ(i) * .65);
+    return g;
+  }
+  const b = new Builder();
+  const h = spec.car === 'autorack' ? 4.35 : spec.car === 'wellA' || spec.car === 'flatcar' ? .55 : 2.7;
+  b.box(3.15, h, length - .8, 0, 1.15 + h / 2, 0, '#94938e');
+  b.box(2.85, .65, length - 1, 0, .92, 0, '#805842');
+  for (const end of [-1, 1]) b.box(2.55, .70, 3, 0, .46, end * length / 3, '#464849');
+  return b.geometry();
+}
+
+function parkedCars(line: Line, spec: ParkedString, material: ReturnType<typeof freightMaterial>, ground: Ground, high: boolean) {
+  const length = FREIGHT_LENGTH[spec.car === 'flatcar' ? 'centerbeamEmpty' : spec.car];
+  const cars = stockBatch(carTemplate(spec, high, length), spec.count, material);
+  const pitch = (spec.end - spec.start) / spec.count;
+  if (spec.start >= 0 && spec.end <= line.length) for (let i = 0; i < spec.count; i++) {
+    const s = spec.start + (i + .5) * pitch;
+    const a = line.at(s - length / 3), c = line.at(s + length / 3), p = line.at(s);
+    const ya = ground(a.x, a.z), yc = ground(c.x, c.z);
+    if (ya === null || yc === null) continue;
+    const m = new Matrix4().makeRotationY(Math.atan2(c.x - a.x, c.z - a.z))
+      .multiply(new Matrix4().makeRotationX(-Math.atan2(yc - ya, Math.hypot(c.x - a.x, c.z - a.z))))
+      .multiply(new Matrix4().makeRotationY(spec.orientation === 'reverse' ? Math.PI : 0))
+      .scale(new Vector3(1, 1, (pitch - .3) / length)).setPosition(p.x, (ya + yc) / 2, p.z);
+    cars.mesh.setMatrixAt(cars.mesh.count++, m);
+  }
+
+  return cars.mesh;
+}
+
+function stackedContainers(rows: ContainerRow[], material: ReturnType<typeof freightMaterial>, ground: Ground, high: boolean) {
+  const box = new Builder();
+  box.box(1, .98, 1, 0, .5, 0, '#ffffff');
+  if (high) box.box(.009, .045, .95, .5, .94, 0, '#ffffff');
+  const boxes = stockBatch(box.geometry(), rows.reduce((n, r) => n + r.count * (high ? r.high : 1), 0), material, true);
+  // International blue, green, grey and occasional faded red from the existing look-alike palette.
+  const colors = [6, 7, 6, 8, 9, 5];
+  rows.forEach((row, seed) => {
+    const axis = new Line([row.start, row.end]), pitch = axis.length / row.count;
+    const layers = high ? row.high : 1, height = row.high * 2.89 / layers;
+    for (let i = 0; i < row.count; i++) {
+      const p = axis.at((i + .5) * pitch), y = ground(p.x, p.z);
+      if (y === null) continue;
+      for (let j = 0; j < layers; j++) {
+        const m = new Matrix4().makeRotationY(Math.atan2(p.dx, p.dz))
+          .scale(new Vector3(row.feet * .3048, height, Math.min(2.44, pitch - .04)))
+          .setPosition(p.x, y + j * height, p.z);
+        const k = boxes.mesh.count++;
+        boxes.mesh.setMatrixAt(k, m);
+        boxes.loads.setXYZW(k, colors[(seed + i + Math.floor(i / 3) + j) % colors.length] + 1, 0, 1, 1);
+      }
+    }
+  });
+  return boxes.mesh;
+}
+
+export function parkedYard(fixture: YardFixture, track: (way: string) => Line | undefined, ground: Ground, high: boolean,
+  handlerGeometry?: (kind: HandlerPlacement['kind'], high: boolean) => BufferGeometry) {
+  const group = new Group(), material = freightMaterial([]);
+  group.name = 'Illustrative parked yard stock';
+  const meshes: InstancedMesh[] = [];
+  for (const spec of fixture.strings) {
+    const line = track(spec.way);
+    if (line) meshes.push(parkedCars(line, spec, material, ground, high));
+  }
+  if (fixture.stacks.length) meshes.push(stackedContainers(fixture.stacks, material, ground, high));
+  if (handlerGeometry && fixture.handlers?.length) {
+    for (const kind of ['reach-stacker','gantry'] as const) {
+      const placements = fixture.handlers.filter(p => p.kind === kind);
+      if (!placements.length) continue;
+      const { mesh } = stockBatch(handlerGeometry(kind, high), placements.length, material);
+      for (const {at: [x,z], bearingDegrees} of placements) {
+        const y = ground(x,z);
+        if (y !== null) mesh.setMatrixAt(mesh.count++, new Matrix4().makeRotationY(-bearingDegrees * Math.PI / 180).setPosition(x,y,z));
+      }
+      meshes.push(mesh);
+    }
+  }
+  for (const mesh of meshes) group.add(mesh);
+  return { group, dispose() {
+    for (const mesh of meshes) { mesh.dispose(); mesh.geometry.dispose(); }
+    material.dispose();
+    group.removeFromParent();
+  } };
+}
+
+// Roofed truck inspection lanes. Posts lie on lane dividers and permit through travel.
+export function entranceRoof(b: Builder, at: P2, width: number, depth: number, ground: Ground, high: boolean) {
+  const [x,z] = at, y = ground(x,z);
+  if (y === null) return;
+  const roof = y + 5.8;
+  b.box(width, .45, depth, x, roof, z, '#c4c2b4');
+  for (const dx of [-width * .38, width * .38]) {
+    for (let i = 0; i <= 5; i++) {
+      const px = x + dx, pz = z - depth / 2 + i * depth / 5, base = ground(px,pz);
+      if (base !== null && base < roof) b.box(.32, roof - base, .32, px, (base + roof)/2, pz, '#777a74');
+    }
+  }
+  if (high) for (let i = 1; i < 5; i++)
+    b.box(2.9, 2.4, 1.2, x, y + 1.2, z - depth/2 + i * depth/5, '#96988b');
+}
+
+export function panelFence(b: Builder, pts: P2[], ground: Ground) {
+  const line = new Line(pts);
+  for (let s = 0; s < line.length; s += 8) {
+    const next = Math.min(s + 8, line.length), p = line.at((s + next) / 2);
+    const y = ground(p.x, p.z);
+    if (y === null) continue;
+    const m = new Matrix4().makeRotationY(Math.atan2(p.dx, p.dz)).setPosition(p.x, y, p.z);
+    b.box(.16, 2.2, next - s, 0, 1.05, 0, '#858783', m);
+    b.box(.25, 2.35, .22, 0, 1.08, (next - s) / 2, '#616766', m);
+  }
+}

@@ -1,5 +1,5 @@
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
-import { drawHulseyGuideway } from '../city/hulsey-yard';
+import { drawHulseyGuideway, drawHulseyFurniture, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, splitRowRail } from './row-rail';
 import type { RowRailRun } from '../model/types';
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
@@ -423,6 +423,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const transports: ReturnType<typeof createSurfaceTransport>[] = [];
       const data = city.terrainTransport!;
       const hospitalLink = id === 'r16' ? piedmontNorthLink(rowBuildings, data.roads, area.groundAt) : null;
+      let yardStock: ReturnType<typeof hulseyStock>;
       try {
         const stationRoad = id === 'brookwood-station' && city.roads.find(road => road.id === 'osm:way:38978515');
         const separate = stationRoad ? data.roads.filter(run => run.pts === stationRoad.pts) : [];
@@ -434,7 +435,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
           : id === 'east-s9'
-            ? mesh => { railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
+            ? mesh => { drawHulseyFurniture(mesh, area.groundAt, quality === "high"); railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
             : city.rowRail?.some(run => run.kind === 'bridge')
               ? mesh => { railCuts = drawRowRailBridges(mesh, city.rowRail!, area.groundAt, city.bounds, quality === 'high'); }
               : undefined;
@@ -444,6 +445,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         transports.push(decks);
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);
         area.group.add(decks.group);
+        if (id === "east-s9") {
+          yardStock = hulseyStock(area.groundAt, quality === "high");
+          if (yardStock) area.group.add(yardStock.group);
+        }
         if (hospitalLink) area.group.add(hospitalLink.mesh);
         yield 'decks';
         if (stationRoad && separate.length) {
@@ -496,6 +501,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
               detail?.geometry.dispose();
               detail?.material.dispose();
             }
+            yardStock?.dispose();
             hospitalLink?.dispose();
             for (const t of transports) t.dispose();
             tunnel?.dispose();
@@ -506,7 +512,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             area.dispose();
           },
         });
-      } catch (error) { hospitalLink?.dispose(); for (const t of transports) t.dispose(); area.dispose(); throw error; }
+      } catch (error) { yardStock?.dispose(); hospitalLink?.dispose(); for (const t of transports) t.dispose(); area.dispose(); throw error; }
       const own = options?.prepare?.(id, added.get(id)!);
       if (own) yield* own;
     }
