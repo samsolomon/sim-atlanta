@@ -63,13 +63,16 @@ async function blocksOf(quality: TerrainQuality) {
         // What runs after the last step: joining the board, showing the buildings and the trees.
         probe.blocks.push(['connect', performance.now() - probe.mark]);
         probe.blocks.forEach(([label, ms], i) => out.push([`${row} ${label} #${i}`, ms]));
-        const city = (mounted.get(row) as TrafficArea).connectorBoard.city;
+        const area = mounted.get(row) as TrafficArea;
+        const city = area.connectorBoard.city;
         if (row === 'brookwood-station') {
-          expect(city.rowRail).toEqual([]);
+          expect(city.rowRail?.map(run => run.id)).toEqual(['osm:way:972819276']);
+          expect(area.railTracks?.get('osm:way:972819276')).toHaveLength(1);
           expect(city.terrainTransport!.rail.some(run => run.name === 'MARTA North Line' && run.replaced)).toBe(true);
         } else {
           expect(city.rowRail).toContainEqual(expect.objectContaining({ id: 'osm:way:92986378', kind: 'bridge' }));
           expect(city.rowRail).toContainEqual(expect.objectContaining({ id: 'osm:way:874902967', kind: 'ground' }));
+          expect(area.railTracks?.get('osm:way:874902967')).toHaveLength(1);
           expect(city.rowRail!.map(run => run.id)).not.toContain('osm:way:874902949');
         }
       }

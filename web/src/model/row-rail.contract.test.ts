@@ -3,7 +3,8 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import type { RowRailRun } from './types';
-import { drawRowRailBridges, splitRowRail } from '../square-board/row-rail';
+import { drawRowRailBridges, modelledLegacyRail, splitRowRail } from '../square-board/row-rail';
+import type { TransportRun } from '../terrain/transport-data';
 import { Builder, Line } from '../vignette/geom';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
@@ -73,12 +74,14 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
       const rail = packet(row).terrainTransport.rail;
       expect(rail.map(({ id, pts, kind }) => ({ id, pts, kind }))).toEqual(
         hulsey[row].map(({ id, pts, kind }) => ({ id, pts, kind })));
-      expect(splitRowRail(row, rail).visible).toEqual([]);
+      expect(splitRowRail(row, rail).visible).toEqual(rail.filter(run => run.kind === 'ground'));
     }
     for (const row of ['north-band', 'midtown-south'] as const) {
       const rail = packet(row).terrainTransport.rail;
       expect(rail.filter(r => r.mode === 'freight').map(r => r.pts)).toEqual(legacyNorth[row].map(r => r.pts));
-      expect(splitRowRail(row, rail).visible.every(run => run.mode === 'heavy_rail' && run.kind === 'bridge')).toBe(true);
+      const modelled = splitRowRail(row, rail).visible;
+      expect(modelled.every(run => run.kind !== 'tunnel')).toBe(true);
+      expect(modelledLegacyRail(legacyNorth[row] as TransportRun[], modelled).every(run => run.replaced)).toBe(true);
     }
     for (const row of ['midtown-central', 'midtown-upper', 'brookwood-south'] as const) {
       expect(splitRowRail(row, packet(row).terrainTransport.rail).visible).toEqual([]);

@@ -1,17 +1,18 @@
 import type { RowRailRun } from '../model/types';
 import { Line, type Builder, type P2 } from '../vignette/geom';
-import { drawRaisedTrackBed } from '../terrain/track-bed';
+import { drawRaisedTrackBed, groundTrack } from '../terrain/track-bed';
+import { hulseyGroundTracks } from '../city/hulsey-yard';
 import type { TransportRun } from '../terrain/transport-data';
 import norcross from '../city/fixtures/norcross-north-study.json';
 import { NORTH_LINE } from '../city/midtown-marta-guideway';
 import { cuttingYields, type BallastQuad } from '../terrain/cutting';
 import type { VData } from '../vignette/world';
+import type { GroundYield } from '../terrain/surface';
 
 // The fitted Station model owns the two NS mains, the steel lead and siding.
-// The existing Station ground also draws CSX to the seam at z = -5700.
 const stationTracks = new Set([
   'osm:way:144485854', 'osm:way:874902949', 'osm:way:874902959', 'osm:way:874902960',
-  'osm:way:874902961', 'osm:way:1043756764', 'osm:way:1043756765', 'osm:way:972819276',
+  'osm:way:874902961', 'osm:way:1043756764', 'osm:way:1043756765',
 ]);
 const northTracks = new Set(norcross.rail.map(run => run.id));
 
@@ -25,8 +26,8 @@ export function splitRowRail(row: string, rail: (TransportRun | RowRailRun)[]) {
       continue;
     }
     if (run.kind === 'tunnel') continue;
-    if (row === 'east-s9' || row === 'east-s10' || row === 'brookwood-south') continue;
-    if ((row === 'north-band' || row === 'midtown-south' || row === 'south-band') && run.mode === 'freight') continue;
+    if (row === 'brookwood-south') continue;
+    if ((row === 'east-s9' || row === 'east-s10') && run.kind === 'bridge') continue;
     if (row === 'brookwood-station' || row === 'r16') {
       if (run.name === NORTH_LINE) continue;
       if (row === 'brookwood-station' && stationTracks.has(run.id)) continue;
@@ -35,6 +36,45 @@ export function splitRowRail(row: string, rail: (TransportRun | RowRailRun)[]) {
     visible.push(run);
   }
   return { legacy, visible };
+}
+
+type TrackSource = Pick<RowRailRun, 'id' | 'pts'>;
+export type MountedRowTrack = Pick<NonNullable<ReturnType<typeof groundTrack>>, 'line' | 'railheadAt'>;
+export type RowTrackIndex = Map<RowRailRun['id'], MountedRowTrack[]>;
+
+export function groundRowTracks(row: string, runs: RowRailRun[] | undefined): TrackSource[] {
+  const tracks = runs?.filter(run => run.kind === 'ground') ?? [];
+  if (tracks.length || (row !== 'east-s9' && row !== 'east-s10')) return tracks;
+  return hulseyGroundTracks(row);
+}
+
+/** Keep the legacy treads available to road crossings. The physical model
+ * replaces their drawing only when the archive has the same axis. */
+export function modelledLegacyRail(legacy: TransportRun[], tracks: readonly TrackSource[]) {
+  return legacy.map(run => tracks.some(track => track.pts.length === run.pts.length &&
+    track.pts.every(([x, z], i) => x === run.pts[i][0] && z === run.pts[i][1]))
+    ? { ...run, replaced: true } : run);
+}
+
+export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSource[],
+  groundAt: (x: number, z: number) => number | null, high: boolean,
+  positioned: RowTrackIndex, bounds?: VData['bounds']) {
+  const cuts: GroundYield[] = [];
+  for (const run of tracks) {
+    const model = groundTrack(run.pts, groundAt, high);
+    if (!model) {
+      reportTrack(run, 'missing formation or zero-length run');
+      continue;
+    }
+    const { line, railheadAt } = model;
+    const pieces = positioned.get(run.id);
+    if (pieces) pieces.push({ line, railheadAt });
+    else positioned.set(run.id, [{ line, railheadAt }]);
+    const bed = model.draw(builder);
+    if (bounds) cuts.push(...cuttingYields([bed], groundAt, bounds));
+    yield 'track ' + run.id;
+  }
+  return cuts;
 }
 
 type BridgeOptions = {
@@ -53,7 +93,7 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
     if (run.kind !== 'bridge') continue;
     const line = new Line(run.pts);
     if (!line.length) {
-      reportBridge(run, 'zero-length clip');
+      reportTrack(run, 'zero-length clip');
       continue;
     }
     const deck = run.deckNavd88M;
@@ -61,7 +101,7 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
     let height: (s: number) => number;
     if (deck) {
       if (deck.length !== run.pts.length || !deck.every(Number.isFinite)) {
-        reportBridge(run, 'invalid deck grades');
+        reportTrack(run, 'invalid deck grades');
         continue;
       }
       height = s => {
@@ -71,11 +111,11 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
     } else {
       const first = groundAt(...start), last = groundAt(...end);
       if (first === null || last === null) {
-        reportBridge(run, `missing ground sample at ${(first === null ? start : end).join(', ')}`);
+        reportTrack(run, `missing ground sample at ${(first === null ? start : end).join(', ')}`);
         continue;
       }
       if (edge(start) || edge(end)) {
-        reportBridge(run, 'clipped span needs a shared deck grade');
+        reportTrack(run, 'clipped span needs a shared deck grade');
         continue;
       }
       height = s => first + (last - first) * s / line.length + .04;
@@ -92,8 +132,8 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
   return cuttingYields(beds, groundAt, bounds);
 }
 
-function reportBridge(run: RowRailRun, details: string) {
-  const message = `Row rail bridge ${run.id}: ${details}`;
+function reportTrack(run: TrackSource & Partial<Pick<RowRailRun, 'kind'>>, details: string) {
+  const message = `Row rail ${run.kind === 'bridge' ? 'bridge' : 'track'} ${run.id}: ${details}`;
   if (import.meta.env.DEV) throw Error(message);
   console.error(message);
 }

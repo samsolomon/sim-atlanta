@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import type { RowRailRun } from '../model/types';
 import { Builder } from '../vignette/geom';
-import { drawRowRailBridges } from './row-rail';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { drawRowRailGround, drawRowRailBridges, type RowTrackIndex } from './row-rail';
+import { runSync } from '../core/slice';
 
 const bounds = { minX: 0, maxX: 100, minZ: 0, maxZ: 100 };
 const options = { zero: 323.8, high: false };
@@ -13,6 +15,31 @@ const bridge: RowRailRun = {
 it('reports a clipped bridge whose seam height cannot be sampled', () => {
   const draw = () => drawRowRailBridges(new Builder(), [bridge], x => x === bounds.maxX ? null : 4, bounds, options);
   expect(draw).toThrow('Row rail bridge osm:way:145076183: missing ground sample at 100, 40');
+});
+
+it('gives both Low turnout legs the same railhead at their mapped junction', () => {
+  const builder = new Builder(), tracks: RowTrackIndex = new Map();
+  runSync(drawRowRailGround(builder, [
+    { id: 'osm:way:4', pts: [[20, 20], [20, 40], [20, 60]] },
+    { id: 'osm:way:5', pts: [[20, 40], [25, 60]] },
+  ], () => 2, false, tracks));
+  const a = tracks.get('osm:way:4')![0], b = tracks.get('osm:way:5')![0];
+  expect(a.line.pts[1]).toEqual(b.line.pts[0]);
+  expect(a.railheadAt(a.line.cum[1])).toBeCloseTo(b.railheadAt(0));
+  const geometry = builder.geometry(), material = new MeshBasicMaterial();
+  const model = new Mesh(geometry, material);
+  const hit = (x: number, z: number) =>
+    new Raycaster(new Vector3(x, 10, z), new Vector3(0, -1, 0)).intersectObject(model)[0].point.y;
+  try {
+    expect(hit(20, 20.4)).toBeGreaterThan(hit(20, 20.2));
+    expect(hit(20 - .7175, 20.4)).toBeCloseTo(a.railheadAt(.4));
+    expect(hit(20 + .7175, 20.4)).toBeCloseTo(a.railheadAt(.4));
+    expect(hit(21.7, 20.2)).toBeGreaterThan(2);
+    expect(hit(21.7, 20.2)).toBeLessThan(hit(20, 20.2));
+  } finally {
+    geometry.dispose();
+    material.dispose();
+  }
 });
 
 it('reports a zero-length bridge before sampling its deck', () => {

@@ -6,7 +6,8 @@ import { cuttingYields } from '../terrain/cutting';
 import type { GroundYield } from '../terrain/surface';
 import { pierObstacles } from '../terrain/pier-clearance';
 import type { VRoad } from '../vignette/world';
-import { drawRaisedTrackBed, paintTrackBed } from '../terrain/track-bed';
+import { drawRaisedTrackBed } from '../terrain/track-bed';
+import type { RowRailRun } from '../model/types';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 
 // One clipped run per physical OSM track. Same shape as terrainTransport.rail;
@@ -136,8 +137,8 @@ export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) =
   }
 }
 
-export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texelM: number) {
-  for (const run of runs[row]) if (run.kind === 'ground') paintTrackBed(ctx, run, texelM);
+export function hulseyGroundTracks(row: Row): Pick<RowRailRun, 'id' | 'pts'>[] {
+  return runs[row].filter(run => run.kind === 'ground') as Pick<RowRailRun, 'id' | 'pts'>[];
 }
 
 // NAVD88 metres. West end follows the measured King Memorial deck; the gradual

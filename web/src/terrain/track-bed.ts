@@ -1,9 +1,7 @@
 import type { BallastQuad } from './cutting';
-import { Line } from '../vignette/geom';
-import type { TransportRun } from './transport-data';
+import { Line, type Builder, type P2 } from '../vignette/geom';
 
-// The same cross section and sleeper period drive the downtown tread texture and the
-// ground-board paint. Ground paint follows the existing terrain mesh through cuttings.
+// The cross section is shared by the downtown treads and the modelled track.
 export const TRACK_BED_WIDTH = 4.2;
 export const TRACK_GAUGE = 1.435;
 export const TRACK_RAIL_WIDTH = .15;
@@ -19,66 +17,24 @@ export const TRACK_COLOURS = {
 
 const css = (rgb: readonly number[]) => `rgb(${rgb.join(',')})`;
 
-export function paintTrackBed(ctx: CanvasRenderingContext2D, run: Pick<TransportRun, 'pts'>, texelM: number) {
-  const line = new Line(run.pts);
-  if (!line.length) return;
-  ctx.save();
-  ctx.lineJoin = 'round';
-  const stroke = (path: Line, width: number, colour: string) => {
-    ctx.beginPath();
-    path.pts.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z));
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  };
-  // The shoulder width irregularity stops short of the ties. The weaker outer
-  // stroke blends the individual aggregate banks into the surrounding ground.
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    for (let i = 0, n = Math.ceil(line.length / 3); i <= n; i++) {
-      const s = line.length * (side < 0 ? i : n - i) / n;
-      const p = line.at(s);
-      const half = TRACK_BED_WIDTH / 2 + .30 * Math.sin(s * .48) + .23 * Math.cos(s * .93 + side);
-      const x = p.x + side * half * p.nx, z = p.z + side * half * p.nz;
-      if (side < 0 && !i) ctx.moveTo(x, z);
-      else ctx.lineTo(x, z);
-    }
-  }
-  ctx.closePath();
-  const shoulder = TRACK_COLOURS.shoulder;
-  ctx.fillStyle = shoulder;
-  ctx.fill();
-  ctx.strokeStyle = shoulder + '50';
-  ctx.lineWidth = 1.7;
-  ctx.stroke();
-  stroke(line, 2 * TRACK_TIE_HALF, css(TRACK_COLOURS.ballast));
-  if (texelM < TRACK_TIE_PERIOD) {
-    ctx.beginPath();
-    for (let s = TRACK_TIE_PERIOD / 2; s < line.length; s += TRACK_TIE_PERIOD) {
-      const p = line.at(s);
-      ctx.moveTo(p.x - p.nx * TRACK_TIE_HALF, p.z - p.nz * TRACK_TIE_HALF);
-      ctx.lineTo(p.x + p.nx * TRACK_TIE_HALF, p.z + p.nz * TRACK_TIE_HALF);
-    }
-    ctx.lineWidth = TRACK_TIE_PERIOD * TRACK_TIE_SHARE;
-    ctx.strokeStyle = css(TRACK_COLOURS.sleeper);
-    ctx.stroke();
-  }
-  // A fraction of a texel wider at the two board-map densities keeps the steel
-  // visible once mipmapped. The gauge remains at the standard 1.435 metres.
-  for (const side of [-1, 1]) {
-    stroke(line.offset(side * TRACK_GAUGE / 2), Math.min(.8, Math.max(TRACK_RAIL_WIDTH, .60 * texelM)), css(TRACK_COLOURS.rail));
-  }
-  ctx.restore();
+const RAIL_LIFT = .09;
+const TIE_LIFT = .045;
+const BALLAST_LIFT = .13;
+const HALF = TRACK_BED_WIDTH / 2;
+const TOP_HALF = 1.48;
+type Level = (x: number, z: number, s: number) => number;
+type Ground = (x: number, z: number) => number | null;
+
+function stationsFor(line: Line, step: number) {
+  const steps = Math.ceil(line.length / step);
+  return [...new Set([...line.cum, ...Array.from({ length: steps }, (_, i) => line.length * i / steps)])].sort((a, b) => a - b);
 }
 
-/** Add one raised track to an existing vertex-coloured structure batch. */
-export function drawRaisedTrackBed(builder: import('../vignette/geom').Builder, line: Line,
-  height: (x: number, z: number, s: number) => number, detailed: boolean) {
-  const deckHalf = TRACK_BED_WIDTH / 2;
+function meshTrack(builder: Builder, line: Line, height: Level, stations: number[],
+  detail: boolean, ground?: Ground) {
   const point = (s: number, offset: number, rise: number) => {
     const p = line.at(s);
-    const x = p.x - p.nx * offset, z = p.z - p.nz * offset;
-    return [x, height(p.x, p.z, s) + rise, z];
+    return [p.x - p.nx * offset, height(p.x, p.z, s) + rise, p.z - p.nz * offset];
   };
   const top = (a: number, b: number, left: number, right: number, y: number, colour: string): BallastQuad => {
     const quad = [point(a, left, y), point(a, right, y), point(b, right, y), point(b, left, y)] as const;
@@ -86,26 +42,68 @@ export function drawRaisedTrackBed(builder: import('../vignette/geom').Builder, 
     return quad;
   };
   const beds: BallastQuad[] = [];
-  const steps = Math.ceil(line.length / 6);
-  const stations = [...new Set([...line.cum, ...Array.from({ length: steps }, (_, i) => line.length * i / steps)])].sort((a, b) => a - b);
+  const deckHalf = ground ? TOP_HALF : HALF;
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
     beds.push(top(a, b, -deckHalf, deckHalf, 0, css(TRACK_COLOURS.ballast)));
-    builder.quad(point(a, -deckHalf, -1.15), point(b, -deckHalf, -1.15),
-      point(b, deckHalf, -1.15), point(a, deckHalf, -1.15), '#747e85');
+    if (!ground) builder.quad(point(a, -HALF, -1.15), point(b, -HALF, -1.15),
+      point(b, HALF, -1.15), point(a, HALF, -1.15), '#747e85');
     for (const side of [-1, 1]) {
       const v = side * deckHalf;
-      const face = [point(a, v, 0), point(b, v, 0), point(b, v, -1.15), point(a, v, -1.15)];
+      const toe = (s: number) => {
+        const p = point(s, side * HALF, ground ? -.18 : -1.15);
+        if (ground) {
+          const y = ground(p[0], p[2]);
+          if (y !== null) p[1] = Math.min(point(s, v, 0)[1] - .025, y - .01);
+        }
+        return p;
+      };
+      const face = [point(a, v, 0), point(b, v, 0), toe(b), toe(a)];
       if (side > 0) face.reverse();
-      builder.quad(face[0], face[1], face[2], face[3], '#89939a');
+      builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : '#89939a');
       const rail = side * TRACK_GAUGE / 2;
-      top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, .09, css(TRACK_COLOURS.rail));
+      top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, RAIL_LIFT, css(TRACK_COLOURS.rail));
     }
   }
-  if (detailed) {
+  if (detail || ground) {
     for (let s = TRACK_TIE_PERIOD / 2; s < line.length; s += TRACK_TIE_PERIOD) {
-      top(s - .1, Math.min(line.length, s + .1), -TRACK_TIE_HALF, TRACK_TIE_HALF, .045, '#4c5154');
+      top(s - .1, Math.min(s + .1, line.length), -TRACK_TIE_HALF, TRACK_TIE_HALF, TIE_LIFT, css(TRACK_COLOURS.sleeper));
     }
   }
   return beds;
+}
+
+/** Add one raised track to an existing vertex-coloured structure batch. */
+export function drawRaisedTrackBed(builder: Builder, line: Line, height: Level, detailed: boolean) {
+  return meshTrack(builder, line, height, stationsFor(line, 6), detailed);
+}
+
+/** The placed track and its running surface. The same samples drive the mesh
+ * and props that sit on its railheads. Distances follow the OSM way direction. */
+export function groundTrack(pts: P2[], ground: Ground, high: boolean) {
+  const line = new Line(pts);
+  if (!line.length) return null;
+  const stations = stationsFor(line, high ? 2.5 : 5);
+  const samples = stations.map(s => {
+    const p = line.at(s);
+    return ground(p.x, p.z);
+  });
+  const first = samples.find(y => y !== null);
+  if (first === undefined || first === null) return null;
+  let last = first;
+  const levels = samples.map(level => (last = level ?? last) + BALLAST_LIFT);
+  const bedAt = (s: number) => {
+    let lo = 0, hi = stations.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (s < stations[mid]) hi = mid;
+      else lo = mid;
+    }
+    return levels[lo] + (levels[hi] - levels[lo]) * (s - stations[lo]) / (stations[hi] - stations[lo] || 1);
+  };
+  return {
+    line,
+    railheadAt: (s: number) => bedAt(Math.max(0, Math.min(s, line.length))) + RAIL_LIFT,
+    draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), stations, high, ground),
+  };
 }

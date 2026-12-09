@@ -1,5 +1,4 @@
-import { apronAccess, hulseyRow, hulseyServiceWay, paintHulseyFormation, paintHulseyTracks, paintYardApron } from '../city/hulsey-yard';
-import { paintTrackBed } from './track-bed';
+import { apronAccess, hulseyRow, hulseyServiceWay, paintHulseyFormation, paintYardApron } from '../city/hulsey-yard';
 import { roadsidePoint } from '../../../pipeline/prototypes/paired-span-walls/walls';
 import { paintNorthboundWallShoulder } from '../../../pipeline/prototypes/paired-span-walls/shoulder';
 import { paintI85Corridor } from '../../../pipeline/prototypes/i85-cohesion/pavement';
@@ -344,10 +343,6 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
       // Wide residential streets (Ansley's circles) carry no centreline.
       mark(r, .4, STREET_LINE);
     }
-  }
-  if (yard) paintHulseyTracks(ctx, yard, texelM);
-  for (const run of data.rowRail ?? []) {
-    if (run.kind === 'ground') paintTrackBed(ctx, run, texelM);
   }
   paintStreetBridgeApproaches(ctx, data);
   paintJunctionApproaches(ctx, data);
