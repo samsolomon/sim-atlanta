@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classify, metrics, parseMemAvailable, parseProcessMemory, recommendation, stepValues } from './a16-memory.mjs';
-import { rendererForFrame, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+import { rendererForFrame, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 test('validate independent MiB and pixel-ratio staircases', () => {
   assert.deepEqual(stepValues('0,32,256', 'geometry'), [0, 32, 256]);
@@ -57,6 +57,7 @@ test('recommend a common measured step below the earliest cliff', () => {
   });
   assert.equal(recommendation('geometry', [[runs[0][0]]]).status, 'cliff-not-observed');
   assert.equal(recommendation('geometry', [[{ status: 'cliff', step: 0 }]]).status, 'baseline-failed');
+  assert.equal(recommendation('geometry', [[{ status: 'inconclusive', step: 0 }]]).status, 'inconclusive');
   const pixels = [1, 1.5, 1.75, 2].map(step => ({
     ...observed('pixels', step, { pixels: Math.round(base.pixels * step * step) }),
     status: step === 2 ? 'cliff' : 'pass',
@@ -80,4 +81,14 @@ test('close only the target created by this run, even after a failed navigation'
     throw Error('navigation failed');
   }), /navigation failed/);
   assert.deepEqual([...targets], ['unrelated']);
+});
+
+test('a target cleanup failure stops the sweep if the owned target still exists', async () => {
+  const cdp = { async send(method) {
+    if (method === 'Target.createTarget') return { targetId: 'owned' };
+    if (method === 'Target.attachToTarget') return { sessionId: 'session' };
+    if (method === 'Target.getTargets') return { targetInfos: [{ targetId: 'owned' }, { targetId: 'other' }] };
+    if (method === 'Target.closeTarget') throw Error('busy');
+  } };
+  await assert.rejects(withOwnedTarget(cdp, async () => 'result'), TargetCleanupError);
 });

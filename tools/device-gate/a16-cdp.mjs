@@ -53,6 +53,8 @@ export async function connectCdp(port) {
   return { send, listen, close: () => socket.close() };
 }
 
+export class TargetCleanupError extends Error {}
+
 export async function withOwnedTarget(cdp, operation) {
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   try {
@@ -60,7 +62,15 @@ export async function withOwnedTarget(cdp, operation) {
     await cdp.send('Target.activateTarget', { targetId });
     return await operation(sessionId, targetId);
   } finally {
-    await cdp.send('Target.closeTarget', { targetId });
+    try {
+      await cdp.send('Target.closeTarget', { targetId });
+    } catch (error) {
+      // A crashed tab may already be gone. Stop the sweep if we're unsure
+      // about ownership cleanup so a surviving test tab cannot affect it.
+      const found = await cdp.send('Target.getTargets').then(result =>
+        result.targetInfos.some(target => target.targetId === targetId), () => true);
+      if (found) throw new TargetCleanupError(`Could not close owned target ${targetId}: ${error.message}`);
+    }
   }
 }
 

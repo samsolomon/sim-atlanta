@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs, promisify } from 'node:util';
 import { collector } from './device-gate.mjs';
-import { connectCdp, rendererTrace, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+import { connectCdp, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 const execute = promisify(execFile);
 const MiB = 1024 * 1024;
@@ -69,7 +69,10 @@ export function classify(run, baseline) {
 
 export function recommendation(axis, repeats) {
   const cliffs = repeats.map(runs => runs.find(run => run.status === 'cliff')?.step ?? null);
-  if (repeats.some(runs => runs[0]?.status !== 'pass')) return { cliffs, status: 'baseline-failed' };
+  if (repeats.some(runs => runs[0]?.status === 'cliff')) return { cliffs, status: 'baseline-failed' };
+  if (repeats.some(runs => !runs.length || runs.some(run => run.status === 'inconclusive'))) {
+    return { cliffs, status: 'inconclusive' };
+  }
   const commonPass = repeats[0].filter(run => repeats.every(runs =>
     runs.some(candidate => candidate.step === run.step && candidate.status === 'pass')));
   const firstCliff = Math.min(...cliffs.filter(step => step !== null));
@@ -272,17 +275,24 @@ async function main() {
           active.completed = new Promise(done => { active.finish = done; });
           let capture;
           try { capture = await runStep(cdp, active, url, adb, timeout, controller.signal); }
-          catch (error) { capture = { error: error.message, data: active.data }; }
+          catch (error) {
+            if (error instanceof TargetCleanupError) throw error;
+            capture = { error: error.message, data: active.data };
+          }
           finally { active = null; }
           const record = { type: 'step', axis, repeat, step, url: url.href, ...capture, metrics: metrics(capture.data) };
-          record.status = classify(record, runs[0]?.metrics);
+          record.status = controller.signal.aborted ? 'interrupted' : classify(record, runs[0]?.metrics);
+          if (record.status === 'inconclusive') process.exitCode = 1;
           await emit(record);
           runs.push(record);
           if (record.status !== 'pass') break;
         }
       }
-      if (trials.length) await emit({ type: 'axis', axis, ...recommendation(axis, trials) });
-      if (controller.signal.aborted) break;
+      if (controller.signal.aborted) {
+        await emit({ type: 'axis', axis, status: 'interrupted' });
+        break;
+      }
+      await emit({ type: 'axis', axis, ...recommendation(axis, trials) });
     }
     if (controller.signal.aborted) process.exitCode = 130;
   } finally {
