@@ -3,9 +3,7 @@
  * (docs/scaling-plan-v3.md §3.1 caps). Pure: runs in Node (the bake) and in the Worker.
  *
  * Merged positions are Int16, normalised, quantised to the draw's box with one uniform scale
- * (so normals need no correction); normals are Int16 (0b: Int8 shifted facade window grids, which the
- * shader places by dot(world position, a tangent from the normal): one Int8 step is ~0.45°, metres of
- * phase at city distances; NORM8=1 in the bake restores Int8). Other attributes keep their type when every
+ * (so normals need no correction); normals are Int8. Other attributes keep their type when every
  * part agrees, else become Float32. Draws with facade glow ranges or instances aren't merged.
  */
 import { ARRAYS, PackWriter, type ArrayName, type DrawSpec, type PackHeader, readPack } from './pack';
@@ -34,8 +32,6 @@ export function decode(buf: ArrayBuffer): DecodedPack {
   return { header, draws, map: u8(header.map), lm: u8(header.lm), maps: header.maps?.map(m => ({ bytes: u8(m)!, mime: m.mime, px: m.px, dx: m.dx, dz: m.dz, kind: m.kind, clip: m.clip })) };
 }
 
-/** 0b: merged normals as Int8 (increment 0) or Int16 (default). */
-const NORM8 = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.NORM8 === '1';
 const DIV: Partial<Record<ArrayName, number>> = { Int16: 32767, Uint16: 65535, Int8: 127, Uint8: 255, Int32: 2147483647, Uint32: 4294967295 };
 const decodeVal = (v: number, type: ArrayName, norm: boolean) => norm && DIV[type] ? Math.max(v / DIV[type]!, -1) : v;
 
@@ -134,8 +130,7 @@ export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800, 
     for (const name of Object.keys(first.attrs)) {
       if (name === 'position') continue;
       if (name === 'normal') {
-        const nr = NORM8 ? new Int8Array(nv * 3) : new Int16Array(nv * 3);
-        const q = NORM8 ? 127 : 32767;
+        const nr = new Int8Array(nv * 3);
         let o = 0;
         for (const { d, m } of list) {
           const a = d.attrs.normal, s = d.spec.attrs.normal, N = normalMat(m);
@@ -145,11 +140,11 @@ export function mergeParts(parts: Part[], shuffle = true, seed = 1, side = 800, 
             let nx = N[0] * x + N[1] * y + N[2] * z, ny = N[3] * x + N[4] * y + N[5] * z, nz = N[6] * x + N[7] * y + N[8] * z;
             // A zero normal (some of today's draws carry them) would light as NaN and bloom the frame white.
             const l = Math.hypot(nx, ny, nz); if (l < 1e-6) { nx = 0; ny = 1; nz = 0; } else { nx /= l; ny /= l; nz /= l; }
-            nr[o++] = Math.round(nx * q); nr[o++] = Math.round(ny * q); nr[o++] = Math.round(nz * q);
+            nr[o++] = Math.round(nx * 127); nr[o++] = Math.round(ny * 127); nr[o++] = Math.round(nz * 127);
           }
         }
         attrs.normal = nr;
-        specAttrs.normal = { type: NORM8 ? 'Int8' : 'Int16', size: 3, norm: true, blob: { off: 0, len: 0 } };
+        specAttrs.normal = { type: 'Int8', size: 3, norm: true, blob: { off: 0, len: 0 } };
         continue;
       }
       const s0 = first.spec.attrs[name];
