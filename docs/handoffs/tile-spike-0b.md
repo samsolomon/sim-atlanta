@@ -190,8 +190,16 @@ The three tiles named, Low / High:
 - **Open: today's board draws the same Low shots in about 1.5M triangles; all-level-0 tiles need 2.5–3.5M.** Tile-sized culling is suspected; not checked.
 
 **Not finished (usage wind-down):**
-- The per-tile look stills at cut distance (Low 3 km and 6 km, High 6 km and 12 km, day and night) are re-running. Their first run passed arguments in the wrong order. Scoring: `spike/capdiff.py <scratchpad>/caplook <out>`.
-- Build serve-0b5 (port 4799) holds this bake.
+- **Per-tile look at the distance where the cut would use each level** (Low 3 km and 6 km, High 6 km and 12 km; the tile forced to level N against level 0, masked to the tile; `cap/look.tsv`, composites in `cap/`). By day:
+
+  | Tile | Low level 1 | Low level 2 | High level 1 | High level 2 |
+  |---|---|---|---|---|
+  | BofA | 49% | 50% | 38% | 49% |
+  | Board edge | 49% | 39% | 35% | 41% |
+  | East-row houses | 22% | 35% | 21% | 35% |
+
+  Night is 3.5–22% (the house tiles 3.5–5.8%). No tile kind is acceptable by day in this form. Houses come closest, and only at night. Prisms and solid blocks do not hold today's look at the distances the plan assigns to levels 1 and 2. Holding it needs real simplified models (landmark silhouettes, house roofs) or textured facades, not bounding forms.
+- Build serve-0b5 holds this bake; all preview and dev servers are stopped.
 
 ## 2. The level 0 route, on the A16: go (route A)
 
