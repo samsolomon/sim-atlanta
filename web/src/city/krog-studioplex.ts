@@ -1,0 +1,189 @@
+import { surfaces } from '../materials';
+import type { BuildingFinish } from '../vignette/world';
+import { edge, frame } from './krog-frame';
+
+const junctionId = 'osm:way:1396654871';
+const alleyIds = ['osm:way:738377168', 'osm:way:738377169', 'osm:way:738377170'];
+const brick = surfaces.brick({ colour: 'brown' }).colour;
+const concrete = surfaces.concrete().colour;
+const glazing = surfaces.curtainGlass({ tint: 'blueGreen' }).colour;
+const steel = '#3e4546', warm = '#b09a7a';
+
+// The row contains inferred heights for the office and each townhouse run.
+// Their common floor lines are visible in the developer and architect galleries.
+export function studioplexHeight(id: string) {
+  if (id === junctionId) return 19.8;
+  if (alleyIds.includes(id)) return 15.3;
+}
+
+function junction(high: boolean): BuildingFinish {
+  return {
+    wall: glazing, roof: '#b0aca1', parapet: .34, windowStyle: 0,
+    drawRing: high ? (b, ring, hole, base, top, lamps) => {
+      if (hole) return;
+      const porchCeiling = top - 13.6;
+      for (let i = 0; i < ring.length; i++) {
+        const face = edge(ring[i], ring[(i + 1) % ring.length]);
+        const length = face.length, centre = length / 2;
+        // Three long faces turn to the trail. The middle one is recessed in
+        // the footprint, between the two projecting glazed end blocks.
+        const trail = i === 0 || i === 2 || i === 4;
+        const porch = trail ? 3.6 : 0, terrace = i === 2;
+        const step = length / Math.max(1, Math.round(length / 5.4));
+        face.pane(b, centre, -porch, length, base - .5, porchCeiling, steel);
+        if (trail) {
+          face.box(b, centre, -porch / 2, length, porch, porchCeiling - .28, porchCeiling, '#a77b57');
+          for (const u of [.15, length - .15]) {
+            face.box(b, u, -porch / 2, .3, porch, base - .3, porchCeiling, steel);
+          }
+        }
+        for (let bay = 0; bay < Math.round(length / step); bay++) {
+          const u = (bay + .5) * step;
+          const dining = trail && (bay + i) % 5 !== 3;
+          face.pane(dining ? lamps : b, u, .05 - porch, step * .85, base + .4, porchCeiling - .85, dining ? warm : glazing);
+          if (trail && bay % 2 === 0) face.box(b, u - step * .45, -.35, .68, .7, base - .3, porchCeiling, concrete);
+        }
+        for (let floor = 0; floor < 3; floor++) {
+          const sill = porchCeiling + floor * 4.5, inset = terrace ? 1.6 : 0;
+          face.pane(b, centre, -inset, length, sill, sill + 4.5, steel);
+          for (let bay = 0; bay < Math.round(length / step); bay++) {
+            const u = (bay + .5) * step;
+            face.pane(b, u, .05 - inset, step - .24, sill + .27, sill + 4.29, (i + bay) % 3 ? glazing : '#758e94');
+            face.pane(b, u, .09 - inset, .12, sill + .27, sill + 4.29, steel);
+          }
+          if (terrace) {
+            face.box(b, centre, -.25, length, 3.2, sill - .22, sill + .17, '#946e52');
+            face.pane(b, centre, 1.34, length - .6, sill + .17, sill + 1.05, '#798b85');
+            for (const u of [.16,length-.16]) face.box(b,u,-.7,.32,1.8,sill, sill+4.5,steel);
+          }
+        }
+        if (length > 8) face.box(b, centre, .1, length, .66, top - .12, top + .14, '#a8a8a0');
+      }
+    } : undefined,
+    dressRoof(b, _ring, top) {
+      if (!high) return;
+      const roof = frame(2413, -357, -.17);
+      roof.box(b, 0, 0, 11, 28, top, top + 1.7, '#81837d');
+      for (const z of [-9, 0, 9]) roof.box(b,0,z,7,4.5,top+1.7,top+2.05,'#5c6260');
+    },
+  };
+}
+
+function lofts(high: boolean): BuildingFinish {
+  return {
+    wall: brick, roof: '#c9c4b6', windowStyle: 0, parapet: .2,
+    drawRing: high ? (b, ring, hole, base, top, lamps) => {
+      for (let i = 0; i < ring.length; i++) {
+        const face = edge(ring[i],ring[(i+1)%ring.length]);
+        const length = face.length;
+        face.pane(b,length/2,0,length,base-.5,top,hole ? '#b5ab95' : brick);
+        // The eleven surveyed roof openings reveal the old concrete grid.
+        // Leave the centres open all the way down to the planted court.
+        if (hole) {
+          face.box(b,length/2,0,length,.28,top-.29,top+.12,concrete);
+          if (i === 0 || i === 2) face.pane(lamps,length/2,.04,length*.46,base+.8,base+2.7,warm);
+          continue;
+        }
+        const bays = Math.max(1,Math.floor(length/6.25)),step=length/bays;
+        for (let j=0;j<bays;j++) {
+          const u=(j+.5)*step, width=Math.min(4.35,step*.75);
+          for (let floor=0;floor<2;floor++) {
+            const lo=top-6.75+floor*3.18;
+            const occupied=floor===0 ? (j+i)%4!==2 : (j+2*i)%7===2;
+            face.pane(b,u,.05,width,lo,lo+2.52,steel);
+            face.pane(occupied ? lamps : b,u,.1,width-.33,lo+.19,lo+2.34,occupied ? warm : glazing);
+            face.pane(b,u,.14,.14,lo+.19,lo+2.34,steel);
+          }
+          if (length>22 && j%2===0) {
+            face.box(b,u,.65,width+.3,1.6,top-4.05,top-3.82,'#89877b');
+            face.pane(b,u,1.42,width+.3,top-3.59,top-3.08,'#58615c');
+          }
+        }
+      }
+    } : undefined,
+    dressRoof(b,_ring,top) {
+      if (!high) return;
+      const entry=frame(2343.65,-317.75,-.042);
+      entry.box(b,0,-1.3,14.3,8.4,top+.62,top+.94,'#6b706b');
+      for (const x of [-6.3,6.3]) {
+        entry.box(b,x,-4.65,.34,.36,top-7.35,top+.62,steel);
+        entry.box(b,x,-1.3,.28,7.0,top+.37,top+.62,steel);
+      }
+    },
+  };
+}
+
+function alley(high: boolean, units: number): BuildingFinish {
+  return {
+    wall: '#c1b8ac', roof: '#d2cfc5', parapet: .42, windowStyle: 0,
+    dressRoof(b,ring,roof,lamps) {
+      if (!high) return;
+      const front=edge(ring[0],ring[1]), step=front.length/units, bottom=roof-15.3;
+      // The trail-level tenants have individual recessed shop windows. The
+      // three-storey townhouses stack over them behind projecting glazed bays.
+      for (let j=0;j<units;j++) {
+        const u=(j+.5)*step, width=step*.76, occupied=j%5!==3;
+        front.pane(b,u,.09,step-.18,bottom+.15,bottom+3.85,['#819a96','#a7896e','#777c77'][j%3]);
+        front.pane(occupied ? lamps : b,u,.14,step*.76,bottom+.44,bottom+3.07,occupied ? warm : glazing);
+        front.pane(b,u+.13*step,.18,.16,bottom+.44,bottom+3.07,steel);
+        front.box(b,u,.48,step-.2,1.18,bottom+3.5,bottom+3.72,'#636662');
+        front.box(b,u,.39,width+.28,1.0,bottom+6.65,roof-.86,'#8e8980');
+        for (let floor=0;floor<3;floor++) {
+          const lo=bottom+4.18+floor*3.46, v=floor ? .94 : .12;
+          const home=(j+floor)%7===1;
+          front.pane(home ? lamps : b,u,v,width,lo,lo+2.52,home ? warm : '#566669');
+          front.pane(b,u,v+.035,.18,lo,lo+2.52,steel);
+          if (floor) {
+            front.box(b,u,.76,width+.34,1.44,lo-.27,lo,'#555956');
+            front.pane(b,u,1.47,width+.32,lo+.15,lo+.74,'#454d4d');
+          }
+        }
+        front.box(b,u,-4.4,width,4.8,roof,roof+1.2,'#a39e94');
+        front.box(b,u,-4.4,width+.25,5.0,roof+1.2,roof+1.38,'#cdcac2');
+        front.box(b,j*step+.16,-9.5,.32,5.2,roof,roof+.96,'#b9b5aa');
+      }
+    },
+  };
+}
+
+function parkingDeck(high: boolean): BuildingFinish {
+  return {
+    wall: concrete, roof: '#a8a59b', windowStyle: 40, plainWalls: high, parapet: .45,
+    dressRoof(b,ring,roof,lamps) {
+      if (!high) return;
+      for (let i=0;i<ring.length;i++) {
+        const face=edge(ring[i],ring[(i+1)%ring.length]);
+        const bays=Math.max(1,Math.round(face.length/8)),step=face.length/bays;
+        for (let floor=0;floor<5;floor++) {
+          const lo=roof-16.2+floor*3.24;
+          face.pane(b,face.length/2,.12,face.length,lo+.61,lo+2.97,'#414744');
+          for (let bay=0;bay<bays;bay++) {
+            const u=(bay+.5)*step;
+            face.pane(b,bay*step+.31,.16,.62,lo+.61,lo+2.97,concrete);
+            if ((bay+floor)%4===1) face.pane(lamps,u,.16,1.35,lo+2.71,lo+2.86,warm);
+          }
+        }
+      }
+      const deck=frame(2323,-136,.03);
+      for (const z of [-8,8]) for (let j=-11;j<=11;j++) {
+        deck.box(b,j*2.9,z,.13,5.2,roof+.02,roof+.045,'#dcd5be');
+      }
+      deck.box(b,-32,-7,5.6,7.8,roof,roof+2.5,'#9a988c');
+      // Short pedestrian links span the gap to the warehouse to its north.
+      for (const x of [-9,18]) {
+        deck.box(b,x,-17,3.1,3.8,roof-9.3,roof-9.02,concrete);
+        for (const side of [-1,1]) deck.box(b,x+side*1.5,-17,.14,3.8,roof-9.02,roof-8.06,steel);
+      }
+    },
+  };
+}
+
+export function studioplexFinishes(high: boolean) {
+  const finishes = new Map<string, BuildingFinish>([
+    [junctionId,junction(high)],
+    ['osm:relation:11742136',lofts(high)],
+    ['osm:way:665457783',parkingDeck(high)],
+  ]);
+  alleyIds.forEach((id,i)=>finishes.set(id,alley(high,[7,5,7][i])));
+  return finishes;
+}

@@ -13,6 +13,27 @@ function fill(ctx: Paint, points: P2[], colour: string) {
 // The north forecourt at Lake and the west pedestrian entrance beneath the old
 // iron link. Service lanes and public paths are painted over these surfaces.
 export function paintMarketWalks(ctx: Paint) {
+  // Junction's trail-side public porch and planted outer edge stop inside
+  // the parcel. City paints mapped paths and the Eastside Trail afterwards.
+  fill(ctx, [[2448,-398],[2457,-397],[2441,-305],[2431,-305]], '#c3bdb0');
+  fill(ctx, [[2454,-385],[2456,-385],[2453,-366],[2451,-366]], '#838968');
+  fill(ctx, [[2448,-352],[2450,-352],[2447,-333],[2445,-333]], '#858b6e');
+  // SPX Alley's long dining terrace, with breaks between planting beds.
+  fill(ctx, [[2430,-290],[2440,-288],[2416,-152],[2406,-154]], '#c0b19b');
+  for (let i=0;i<6;i++) {
+    const x=2436-i*3.75, z=-278+i*21;
+    fill(ctx, [[x,z],[x+1.8,z+.3],[x-.3,z+12],[x-2,z+11.7]], '#858b68');
+  }
+  // Lofts entry court, central garden openings and the walk to the deck.
+  fill(ctx, [[2309,-325],[2368,-323],[2377,-316],[2376,-308],[2309,-311]], '#c6bcac');
+  fill(ctx, [[2338,-310],[2349,-309],[2342,-156],[2331,-157]], '#b6ae95');
+  fill(ctx, [[2338,-309],[2341,-309],[2334,-156],[2331,-157]], '#788363');
+  fill(ctx, [[2281,-155],[2371,-154],[2370,-150],[2281,-151]], '#c4beb1');
+  fill(ctx, [[2280,-151],[2284,-151],[2284,-121],[2280,-121]], '#bbb4a9');
+  for (let i=0;i<7;i++) {
+    ctx.fillStyle='#d8d0bd';
+    ctx.fillRect(2282+i*2.8,-267,.2,5.2);
+  }
   fill(ctx, [[2529, -400], [2552, -399], [2554, -385], [2574, -379], [2578, -369],
     [2553, -368], [2530, -359], [2518, -355], [2519, -370], [2525, -372]], '#c6bcaa');
   fill(ctx, [[2518, -368], [2529, -368], [2528, -356], [2517, -356]], '#cfbca5');
