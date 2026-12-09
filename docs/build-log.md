@@ -5733,6 +5733,12 @@ builds, and the market's row (15 MB) stays.
 
 At One Peachtree Pointe the entrance drum reaches 32.2 m, 4 m above the office block. The old skin omitted the drum walls on edges that meet the block. A ray from above still hit the roof, which hid the gap from the original height test. A side ray from over the block roof missed the glass entirely. The repair starts those walls at the block roof and closes the gap on both tiers. The Brookwood landmark batch still produces five draws each by day and night in the bake. [Original daylight comparison](log/ui/one-peachtree-pointe/before-after.jpg)
 
+## 2026-12-09 — One Peachtree Pointe's windows after dark
+
+The first return to the site at night showed a solid strip of white where the lobby glazing should have read as windows. Occupied bays now leave dark mullions and neighbouring panes, so the light stays within the glazing. Against `ebbb6cdf1` this added -20 High board triangles by day and +706 at night. Night board draws stayed at 482. Low geometry changed by +0.0 MB at the harness’s 0.1 MB resolution.
+
+![One Peachtree Pointe, before and after at full night](log/ui/one-peachtree-pointe/revival-night.jpg)
+
 ## 2026-12-09: How many east rows can a desktop keep built?
 
 High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
