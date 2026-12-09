@@ -63,7 +63,8 @@ export function classify(run, baseline, gapMs = 1000) {
   if (baseline && m.drawingBuffer.some((size, i) =>
     Math.abs(size / ratio - baseline.drawingBuffer[i]) > 2)) return 'inconclusive';
   if (!baseline && m.fps10s > 0) {
-    return m.settled === false || m.worstPostReadyMs > gapMs ? 'baseline-unstable' : 'pass';
+    if (m.settled === false) return 'inconclusive';
+    return m.worstPostReadyMs > gapMs ? 'baseline-unstable' : 'pass';
   }
   if (baseline && (m.fps10s < baseline.fps10s / 2 ||
       m.worstPostReadyMs > Math.max(gapMs, 2 * baseline.worstPostReadyMs))) return 'cliff';
@@ -301,7 +302,8 @@ async function main() {
         await emit({ type: 'axis', axis, status: 'interrupted' });
         break;
       }
-      await emit({ type: 'axis', axis, ...recommendation(axis, trials) });
+      const unstableBaselines = trials.flatMap((runs, i) => runs[0]?.status === 'baseline-unstable' ? [i + 1] : []);
+      await emit({ type: 'axis', axis, unstableBaselines, ...recommendation(axis, trials) });
     }
     if (controller.signal.aborted) process.exitCode = 130;
   } finally {

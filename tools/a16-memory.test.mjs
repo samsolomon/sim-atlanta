@@ -74,6 +74,7 @@ test('separate startup gaps and use strict post-ready and FPS criteria', () => {
   assert.equal(classify(observed('geometry', 32, { fps10s: 15 }), base), 'pass');
   assert.equal(classify(observed('geometry', 32, { fps10s: 14.9 }), base), 'cliff');
   assert.equal(classify(observed('geometry', 0, { worstPostReadyMs: 1133 })), 'baseline-unstable');
+  assert.equal(classify(observed('geometry', 0, { settled: false })), 'inconclusive');
   assert.equal(classify(observed('pixels', 1, { worstPostReadyMs: 1133 })), 'baseline-unstable');
   assert.equal(classify(observed('texture', 32, { worstPostReadyMs: 2001 }), base), 'cliff');
   assert.equal(classify(observed('texture', 32, { worstPostReadyMs: 1900 }), base), 'pass');
