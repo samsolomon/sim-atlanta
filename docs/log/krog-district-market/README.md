@@ -1,6 +1,6 @@
 # Krog Street Market district review
 
-Columns compare the main-branch baseline (8fc7bfe39) with the revised market. Each row uses the same camera, viewport and clock. The district frame reproduces Sam’s view at an estimated 596 m orbit and crops both columns identically. The entrance and Krog Street cameras use the normal 150 m minimum.
+Columns compare main at 8fc7bfe39 with the revised market at fd8b5c33c. Each row uses the same camera, viewport and clock. The district frame reproduces Sam’s view at an estimated 596 m orbit and crops both columns identically. The close cameras use the normal 150 m minimum. The subsequent Piedmont rebase adds paint and a fence on east-s4. These views load east-s9 with east-s4 outside the resident set.
 
 | Composite | Day (EST) | Night (EST) |
 | --- | --- | --- |
