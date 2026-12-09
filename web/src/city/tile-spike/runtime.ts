@@ -124,6 +124,13 @@ export class TileSpike {
   private m4 = new THREE.Matrix4();
   private v = new THREE.Vector3();
   private glowClones: { u: { value: Float32Array }; night: Float32Array }[] = [];
+  /** 0b: shared no-glow clones and their kit bases; City animates the bases' colours with the clock. */
+  private synced: [THREE.Material, THREE.Material][] = [];
+  /** 0b: base → its shared no-glow clone (kept here, not in userData, which Material.clone() serialises). */
+  private noGlow = new Map<THREE.Material, THREE.Material>();
+  /** 0b: per GLSL key, a facade instance with windows and no glow; and what kinds share each key. */
+  private facWindows = new Map<string, THREE.Material>();
+  private facKinds = new Map<string, { plain: number; windows: number; glow: number }>();
   private started = 0;
   private readonly tier: 'low' | 'high';
   private readonly mapPx: number;
@@ -131,7 +138,7 @@ export class TileSpike {
   // Stats
   private s = {
     startMs: 0, firstColourMs: 0, firstAnyMs: 0, firstAnyLevel: -1, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
-    coarseToFineMs: [] as number[], uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
+    coarseToFineMs: [] as number[], facadeFixes: 0, facadeWindows: 0, uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
     contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, unclipped: 0, resolvedLater: 0, forceUploadMs: [] as number[],
   };
@@ -178,6 +185,15 @@ export class TileSpike {
     for (const g of [g0, glSig(mat, this.host.renderer, { noMap: true })!]) {
       if (!this.kit.has(g)) this.kit.set(g, mat);
       const l = loose(g); if (!this.kitLoose.has(l)) this.kitLoose.set(l, mat);
+      // 0b: facade instances that share a key: keep one with windows and no glow ranges (it follows
+      // City's night uniform) for draws that carry window styles; count the rest for the report.
+      const fac = mat.userData.facade as { plain: boolean; glow: { count: { value: number } } } | undefined;
+      if (fac) {
+        const c = this.facKinds.get(g) ?? { plain: 0, windows: 0, glow: 0 };
+        if (fac.glow.count.value > 0) c.glow++; else if (fac.plain) c.plain++; else c.windows++;
+        this.facKinds.set(g, c);
+        if (!fac.plain && fac.glow.count.value === 0 && !this.facWindows.has(g)) this.facWindows.set(g, mat);
+      }
     }
     if (!this.fallback && mat.type === 'MeshLambertMaterial' && mat.vertexColors && !(mat as THREE.MeshLambertMaterial).map) this.fallback = mat;
     // Today's materials clip to today's board (clipScenery's edge planes). Tiles reach past it, so
@@ -392,7 +408,32 @@ export class TileSpike {
     const ground = d.spec.role === 'ground' && map;
     const lit = d.spec.lit && lm;
     const glow = d.spec.glow;
-    if (!ground && !lit && !glow) return base;
+    // 0b: facade materials (materials/facade.ts) carry per-instance uniforms the signature ignores:
+    // whether walls are plain, the night uniform, and a landmark batch's glow ranges (vertex ids). The
+    // kit held whichever instance registered first, a landmark batch with glow, so plain draws lit whole
+    // buildings at night from its ranges (increment 0's "tan boxes") and drew no windows. Now a draw
+    // with window styles (aStyle) takes an instance with windows and no glow under the same key, and a
+    // draw without its own glow gets no ranges. ?facfix=0 turns this off.
+    let fac = base.userData.facade as { plain: boolean; glow: { count: { value: number } } } | undefined;
+    if (FAC_FIX && fac && !glow && 'aStyle' in d.spec.attrs && (fac.plain || fac.glow.count.value > 0)) {
+      const w = this.facWindows.get(d.spec.mat);
+      if (w) { base = w; fac = w.userData.facade as typeof fac; this.s.facadeWindows++; }
+    }
+    const facFix = FAC_FIX && !!fac && !glow && fac!.glow.count.value > 0;
+    if (!ground && !lit && !glow && !facFix) return base;
+    if (!ground && !lit && !glow) {
+      // One shared clone per base material: no glow, nothing per tile.
+      const had = this.noGlow.get(base); if (had) return had;
+      const c = base.clone();
+      c.userData = base.userData;
+      const obc = base.onBeforeCompile.bind(base);
+      c.onBeforeCompile = (sh, r) => { obc(sh, r); if (FAC_MODE !== "2") sh.uniforms.uGlowCount = { value: 0 }; };
+      c.customProgramCacheKey = base.customProgramCacheKey.bind(base);
+      this.s.facadeFixes++;
+      this.synced.push([c, base]);
+      this.noGlow.set(base, c);
+      return c;
+    }
     const c = base.clone();
     c.userData = base.userData;
     const obc = base.onBeforeCompile.bind(base);
@@ -410,6 +451,7 @@ export class TileSpike {
       obc(sh, r);
       if (lit) { sh.uniforms.uLightMap = { value: lm }; sh.uniforms.uLmBounds = { value: lmBounds }; }
       if (glowU) { sh.uniforms.uGlowCount = glowU.count; sh.uniforms.uGlowRange = glowU.range; sh.uniforms.uGlowRgb = glowU.rgb; }
+      else if (fac && FAC_FIX) sh.uniforms.uGlowCount = { value: 0 };
     };
     c.customProgramCacheKey = key;
     if (ground) (c as THREE.MeshLambertMaterial).map = map;
@@ -661,6 +703,12 @@ export class TileSpike {
     // Night glow on landmark batches follows the night factor.
     const dark = this.host.dark();
     for (const g of this.glowClones) for (let k = 0; k < g.night.length; k++) g.u.value[k] = g.night[k] * dark;
+    for (const [c, b] of this.synced) {
+      const cm = c as THREE.MeshLambertMaterial, bm = b as THREE.MeshLambertMaterial;
+      if (bm.color) cm.color.copy(bm.color);
+      if (bm.emissive) { cm.emissive.copy(bm.emissive); cm.emissiveIntensity = bm.emissiveIntensity; }
+      cm.opacity = bm.opacity;
+    }
     this.agents?.update(eye, this.host.target(), this.host.clockMs());
     let gpu = 0, tex = 0;
     for (const t of this.tiles.values()) { gpu += t.gpu; tex += t.texBytes; }
@@ -824,6 +872,9 @@ const FORCE_UP = new URLSearchParams(globalThis.location?.search ?? '').get('for
 const RESTRIP = new URLSearchParams(globalThis.location?.search ?? '').get('restrip') !== '0';
 const PREMERGE = new URLSearchParams(globalThis.location?.search ?? '').get('premerge') !== '0';
 const FOG_TEST = new URLSearchParams(globalThis.location?.search ?? '').get('spikefog') !== '0';
+/** 0b: ?facfix=0 turns off the per-draw facade uniforms (plain flag, no inherited glow ranges). */
+const FAC_MODE = new URLSearchParams(globalThis.location?.search ?? "").get("facfix");
+const FAC_FIX = FAC_MODE !== "0";
 const FORCE_LEVEL = (v => v === null ? null : Number(v))(new URLSearchParams(globalThis.location?.search ?? '').get('force'));
 const FORCE_FOOT = new URLSearchParams(globalThis.location?.search ?? '').get('forcefoot') === '1';
 const KEEP_ARRAYS = new URLSearchParams(globalThis.location?.search ?? '').get('keep') === '1';
