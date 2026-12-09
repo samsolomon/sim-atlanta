@@ -110,7 +110,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   // S9 only. The yard apron follows the DeKalb and Wylie embankments, with
   // the Wylie edge returning into the south portal. Roads and paths paint over it.
   if (b.minX === 1800 && b.maxX === 3500 && b.minZ === -520 && b.maxZ === 280) {
-    const apron: P2[] = [[2360, 115], [2460, 84], [2566, 51], [2640, 34], [2800, -1],
+    const apron: P2[] = [[2360, 115], [2460, 84], [2566, 54], [2640, 34], [2800, -1],
       [2800, 131], [2715, 151], [2622, 178], [2611, 160], [2596, 165],
       [2588, 186], [2470, 219], [2360, 249]];
     const gravel = ctx.createLinearGradient(2360, 0, 2800, 0);
