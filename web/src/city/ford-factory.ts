@@ -1,3 +1,5 @@
+import type { OfficePatio } from "./ponce-725-patio";
+import type { DrapeGround } from "../terrain/drape";
 import { drawOfficeFacade, officeGlass } from "./ponce-725-office";
 import { frontage } from "./ponce-frontage";
 import { groceryFinish, groceryId, groceryMark, groceryPorch } from "./kroger-725";
@@ -11,7 +13,6 @@ const slab = surfaces.precast().colour;
 const glass = surfaces.curtainGlass().colour;
 const roof = surfaces.slate().colour;
 const ink = '#333939';
-const terraceY = -42.8;
 const officeId = 'osm:way:741961703';
 function portalPoint(ring: P2[], i: number, end: boolean, y: number, out: number) {
   const edge = frontage(ring[i], ring[(i + 1) % ring.length]);
@@ -23,21 +24,6 @@ function portalPoint(ring: P2[], i: number, end: boolean, y: number, out: number
   const nx = p[0] + q[0] - 2 * corner[0], nz = p[2] + q[2] - 2 * corner[1];
   const scale = 2 * out * out / (nx * nx + nz * nz);
   return [corner[0] + nx * scale, y, corner[1] + nz * scale];
-}
-
-// Grade just the recessed north entry and its three treads. The S6 DEM predates
-// construction and rises several metres through the trail-side half of the plaza.
-export function officeTerraceCuts(buildings: VBuilding[]) {
-  const ring = buildings.find(b => b.id === officeId)?.rings[0];
-  if (!ring) return [];
-  return [9,10].map(i => {
-    const plan = (end: boolean, depth: number): P2 => {
-      const [x,,z] = portalPoint(ring,i,end,0,depth);
-      return [x,z];
-    };
-    return { ring: [plan(false,-5), plan(true,-5), plan(true,2.6), plan(false,2.6)],
-      crisp: true, floor: () => terraceY - .75 };
-  });
 }
 
 const letters: Record<string, string> = {
@@ -77,7 +63,7 @@ function lobbyCorner(ring: P2[], y: number) {
 
 type Ground = (x: number, z: number) => number;
 
-function finish(factory: boolean, ground: Ground): BuildingFinish {
+function finish(factory: boolean, ground: Ground, patio?: OfficePatio, drawn?: DrapeGround): BuildingFinish {
   const wall = factory ? brick : slab;
   return {
     wall, roof, parapet: 0,
@@ -98,12 +84,8 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
             if (index === 8) {
               officeGlass(body, edge.point(end,base,-5), lobbyCorner(ring,base),
                 lobbyCorner(ring,top-30), edge.point(end,top-30,-5));
-              for (const y of [terraceY, top - 30]) body.quad(edge.point(end,y,0),
-                edge.point(length,y,0),lobbyCorner(ring,y),edge.point(end,y,-5),slab);
-              for (let u = end; u < length; u += 3) {
-                const a = edge.point(u,terraceY,0), b = edge.point(Math.min(u+3,length),terraceY,0);
-                body.quad(a,b,[b[0],ground(b[0],b[2])-.1,b[2]],[a[0],ground(a[0],a[2])-.1,a[2]],slab);
-              }
+              body.quad(edge.point(end,top-30,0),edge.point(length,top-30,0),
+                lobbyCorner(ring,top-30),edge.point(end,top-30,-5),slab);
               for (let u = end; u < length; u += 6) officeColumn(body, edge, u, base, top - 30);
               body.quad(edge.point(end,base,0),edge.point(end,base,-5),
                 edge.point(end,top-30,-5),edge.point(end,top-30,0),slab);
@@ -122,44 +104,14 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
           if (index === 10) body.quad(edge.point(length,base,0), edge.point(length,base,-5),
             edge.point(length,floor,-5), edge.point(length,floor,0), slab);
           for (let u = 0; u < length - 1; u += 7) officeColumn(body, edge, u, base, floor);
-          const terrace = terraceY;
-          body.quad([left[0],terrace,left[2]], edge.point(0,terrace,0),
-            edge.point(length,terrace,0), [right[0],terrace,right[2]], stone);
-          for (let step = 0; step < 3; step++) {
-            const level = terrace - step * .35, depth = 1.4 + step * .6;
-            body.quad(corner(false,level,0), corner(false,level,depth),
-              corner(true,level,depth), corner(true,level,0), stone);
-            const bottom = step === 2 ? base - .5 : level - .35;
-            body.quad(corner(false,bottom,depth), corner(true,bottom,depth),
-              corner(true,level,depth), corner(false,level,depth), slab);
-          }
-          // Cap the open stair ends. Where the old hillside stands above the
-          // bottom tread, face the cut in concrete up to the sampled bank.
-          const capEnd = index === 10;
-          const clipToBank = (a: number[], b: number[]) => {
-            const count = Math.ceil(Math.hypot(a[0]-b[0], a[2]-b[2])/2);
-            const at = (i: number) => a.map((v,k) => v + (b[k]-v)*i/count);
-            for (let i = 0; i < count; i++) {
-              const p = at(i), q = at(i+1);
-              const py = Math.max(p[1],ground(p[0],p[2])), qy = Math.max(q[1],ground(q[0],q[2]));
-              body.quad(p,q,[q[0],qy,q[2]],[p[0],py,p[2]],slab);
+          if (patio && drawn) {
+            if (index === 9) patio.draw(body, drawn);
+            for (let u = 7; u < length - 4; u += 8) {
+              const p = edge.point(u,0,-4.95);
+              const y = patio.grade(p[0],p[2]);
+              panel(lamps, u, u + .38, y + 2.4, y + 2.8, -4.95, '#f2c995');
+              panel(wash, u - .4, u + .8, y + .5, y + 2.4, -4.92, '#a48a71');
             }
-          };
-          // A small inset prevents z-fighting with the coincident terrain skirt.
-          clipToBank(corner(false,terrace-.72,2.56),corner(true,terrace-.72,2.56));
-          const capU = capEnd ? length-.04 : .04;
-          clipToBank(edge.point(capU,terrace-.72,-5),edge.point(capU,terrace-.72,2.6));
-          for (let step = 0; step < 3; step++) {
-            const lo = step === 0 ? -5 : .8 + step*.6, hi = 1.4 + step*.6;
-            body.quad(edge.point(capU,base-.5,lo), edge.point(capU,base-.5,hi),
-              edge.point(capU,terrace-step*.35,hi),edge.point(capU,terrace-step*.35,lo),slab);
-          }
-          // Both runs start beyond the miter of the inset lobby glass.
-          for (let u = 7; u < length - 4; u += 8) {
-            panel(body, u, u + 3, terrace, terrace + .65, 1.3, brick);
-            shelf(body, u, u + 3, terrace + .65, 1.3, '#566948');
-            panel(lamps, u, u + .38, terrace + 2.4, terrace + 2.8, -4.95, '#f2c995');
-            panel(wash, u - .4, u + .8, terrace + .5, terrace + 2.4, -4.92, '#a48a71');
           }
         }
         if (factory) {
@@ -226,8 +178,8 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
   };
 }
 
-export function fordFactoryFinishes(ground: Ground) {
-  const factory = finish(true, ground), office = finish(false, ground);
+export function fordFactoryFinishes(ground: Ground, patio?: OfficePatio, drawn?: DrapeGround) {
+  const factory = finish(true, ground), office = finish(false, ground, patio, drawn);
   return (building: VBuilding) => {
     if (building.id === 'osm:way:182531217') return factory;
     if (building.id === groceryId) return groceryFinish;

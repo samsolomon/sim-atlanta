@@ -5,7 +5,8 @@ import { Builder } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { inConnectorLanes } from '../terrain/connector-paint';
-import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
+import { officePatio } from '../city/ponce-725-patio';
+import { fordFactoryFinishes } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
 import { districtBuilding } from "../city/krog-district";
@@ -393,11 +394,14 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const h = grid.sample(x, z);
         return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M;
       };
+      const patio = id === 'east-s6' && quality === 'high' ? officePatio(city, terrainY) : undefined;
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
       let skirtCuts: GroundYield[] | undefined;
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
-        finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
+        finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
+          fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
+        finishFor: id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
@@ -416,7 +420,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         extraSlots: slots,
         // Bank breaklines (road kit, Sam's F2): carved before streets drape, so they follow the bank.
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
-        yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...officeTerraceCuts(city.buildings), ...groceryRampCut(city.buildings)]
+        yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...(patio?.cuts ?? []), ...groceryRampCut(city.buildings)]
           : id === 'east-s7' && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch]
           : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogPorchCut] : cuts,
         patch: patchBytes ? decodePatch(patchBytes, cuts) : null,

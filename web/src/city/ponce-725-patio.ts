@@ -1,0 +1,105 @@
+import { surfaces } from '../materials';
+import { drapeTriangle, type DrapeGround } from '../terrain/drape';
+import { eastTrail, TRAIL_WIDTH } from '../terrain/eastside-trail';
+import type { GroundYield } from '../terrain/surface';
+import type { TerrainCity } from '../terrain/transport-data';
+import type { Builder, P2 } from '../vignette/geom';
+import { frontage } from './ponce-frontage';
+
+const stone = surfaces.limestone().colour;
+const concrete = surfaces.precast().colour;
+type Grade = (x: number, z: number) => number | null;
+type Quad = [P2, P2, P2, P2];
+type Station = { trail: P2; lobby: P2 };
+
+export function officePatio(city: TerrainCity, terrain: Grade) {
+  const ring = city.buildings.find(b => b.id === 'osm:way:741961703')?.rings[0];
+  if (!ring || ring.length !== 11) return;
+  const side = frontage(ring[10], ring[0]), end = frontage(ring[9], ring[10]);
+  const road = city.roads.find(r => eastTrail(city,r) && r.pts.some(p =>
+    p[1] > ring[10][1] && p[1] < ring[0][1]));
+  if (!road) return;
+  const path = road.pts;
+  const zs = path.map(p => p[1]);
+  if (Math.min(...zs) > ring[9][1]-8 || Math.max(...zs) < ring[0][1]+8) return;
+  const trailDatum = terrain(...path[Math.floor(path.length/2)]);
+  if (trailDatum === null) return;
+  // Intersect the eastern edge of the 5.5 m mapped path with a line of constant z.
+  function trailEdge(z: number): P2 {
+    for (let i = 1; i < path.length; i++) {
+      const [x0,z0] = path[i-1], [x1,z1] = path[i];
+      if (z0 === z1 || (z-z0)*(z-z1) > 0) continue;
+      const slope = (x1-x0)/(z1-z0);
+      return [x0 + slope*(z-z0) + TRAIL_WIDTH/2*Math.hypot(1,slope),z];
+    }
+    throw Error('725 Ponce patio exceeds its mapped trail segment');
+  }
+  const grade = (x: number,z: number) => {
+    const edge = trailEdge(z);
+    return (terrain(...edge) ?? trailDatum) + .006*(x-edge[0]);
+  };
+  const plan = (v: number[]): P2 => [v[0],v[2]];
+  // The inset corner of the two five-metre lobby returns.
+  const inset = -5, a = side.point(0,0,inset), b = end.point(end.length,0,inset);
+  const corner = ring[10], dx = a[0]+b[0]-2*corner[0], dz = a[2]+b[2]-2*corner[1];
+  const s = 2*inset*inset/(dx*dx+dz*dz);
+  const joint: P2 = [corner[0]+s*dx,corner[1]+s*dz];
+  const sections: Station[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const u = side.length*i/8;
+    const lobby = i === 0 ? joint : plan(side.point(u,0,inset));
+    sections.push({ lobby, trail: trailEdge(side.point(u,0,0)[2]) });
+  }
+  const paved: Quad[] = [];
+  for (let i = 1; i < sections.length; i++) {
+    const p = sections[i-1], q = sections[i];
+    paved.push([p.trail,p.lobby,q.lobby,q.trail]);
+  }
+  const northFront = plan(end.point(0,0,1)), northBack = plan(end.point(0,0,inset));
+  // Share the entire side edge with the trail-facing apron.
+  paved.push([sections[0].trail, northFront, northBack, joint]);
+  const cuts: GroundYield[] = paved.map(ring => ({ ring, grade:true, floor:grade }));
+  // Feather the ends into the old landscape. The open route from the trail to
+  // the doorway lies entirely on the graded interior, clear of these banks.
+  function bank(p: P2, q: P2, distance: number) {
+    const lip = frontage(p,q), to = (u: number) => plan(lip.point(u,0,distance));
+    const outerP = to(0), outerQ = to(lip.length);
+    // Clip the landscaping at the eastern path edge, including its end returns.
+    for (const t of [outerP,outerQ]) t[0] = Math.max(t[0],trailEdge(t[1])[0]);
+    cuts.push({ ring:[p,q,outerQ,outerP], grade:true, floor:(x,z,original) => {
+      const along = Math.max(0,Math.min(1,Math.abs((x-p[0])*(p[1]-q[1])+(z-p[1])*(q[0]-p[0]))/(lip.length*Math.abs(distance))));
+      return grade(x,z)*(1-along)+(original ?? terrain(x,z) ?? grade(x,z))*along;
+    } });
+  }
+  bank(sections[0].trail,northFront,-5);
+  const last = sections[sections.length-1];
+  bank(last.lobby,last.trail,-4);
+
+  function draw(body: Builder, ground: DrapeGround) {
+    const source = ground.triangles;
+    if (!source) return;
+    const vertex = (p: P2) => [p[0],grade(...p)+.045,p[1]];
+    for (const quad of paved) {
+      const [a,b,c,d] = quad.map(vertex);
+      for (const tri of [[a,b,c],[a,c,d]]) {
+        drapeTriangle(source,tri[0],tri[1],tri[2],.045,(p,q,r) => body.tri(p,r,q,stone));
+      }
+    }
+    // WEB-27 and the east-looking panorama show long, low seat-wall planters
+    // with straight paved routes between them.
+    for (const u of [10,25,40]) for (const out of [4,12]) {
+      const corners = [[u,out],[u+5,out],[u+5,out+2.3],[u,out+2.3]].map(([x,d]) => side.point(x,0,d));
+      const level = Math.max(...corners.map(p => ground(p[0],p[2]) ?? grade(p[0],p[2]))) + .48;
+      const cap = corners.map(p => [p[0],level,p[2]]);
+      body.quad(cap[3],cap[2],cap[1],cap[0],concrete);
+      for (let k=0;k<4;k++) {
+        const j=(k+1)%4;
+        body.quad(vertex(plan(corners[k])),vertex(plan(corners[j])),cap[j],cap[k],concrete);
+      }
+      const bed = [[u+.3,out+.3],[u+4.7,out+.3],[u+4.7,out+2],[u+.3,out+2]].map(([x,d]) => side.point(x,level+.025,d));
+      body.quad(bed[3],bed[2],bed[1],bed[0],'#65754d');
+    }
+  }
+  return { cuts, draw, grade };
+}
+export type OfficePatio = NonNullable<ReturnType<typeof officePatio>>;
