@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classify, metrics, parseMemAvailable, parseProcessMemory, recommendation, stepValues } from './a16-memory.mjs';
-import { committedFrame, rendererForFrame, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+import { committedFrame, rendererForFrame, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 test('validate independent MiB and pixel-ratio staircases', () => {
   assert.deepEqual(stepValues('0,32,256', 'geometry'), [0, 32, 256]);
@@ -33,6 +33,28 @@ test('renderer attribution waits for the matching navigation loader', async () =
   const frames = [{ id: 'root', loaderId: 'blank', url: 'about:blank' }, committed];
   const cdp = { async send() { return { frameTree: { frame: frames.shift() } }; } };
   assert.equal(await committedFrame(cdp, 'session', { frameId: 'root', loaderId: 'test' }), committed);
+});
+
+test('page-session tracing associates a process-ready event with the committed renderer', async () => {
+  let listener;
+  const cdp = {
+    listen(callback) {
+      listener = callback;
+      return () => { listener = null; };
+    },
+    async send(method, _params, sessionId) {
+      assert.equal(sessionId, 'page-session');
+      if (method !== 'Tracing.end') return;
+      listener({ method: 'Tracing.dataCollected', sessionId, params: { value: [
+        { name: 'FrameCommittedInBrowser', args: { data: { frame: 'root', url: 'http://localhost' } } },
+        { name: 'ProcessReadyInBrowser', args: { data: { frame: 'root', processId: 123 } } },
+      ] } });
+      listener({ method: 'Tracing.tracingComplete', sessionId });
+    },
+  };
+  const finish = await rendererTrace(cdp, 'page-session');
+  assert.equal(await finish('root', 'http://localhost'), 123);
+  assert.equal(listener, null);
 });
 
 const base = {

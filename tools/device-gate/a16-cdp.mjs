@@ -88,41 +88,46 @@ export async function committedFrame(cdp, sessionId, navigation) {
 export function rendererForFrame(events, frameId, committedUrl) {
   const frames = new Map();
   const processes = new Map();
+  const readyFrames = new Map();
   for (const { name, args } of events) {
     const data = args?.data;
     if (name === 'TracingStartedInBrowser') {
       for (const frame of data?.frames ?? []) frames.set(frame.frame, frame);
     } else if (name === 'FrameCommittedInBrowser' && data?.frame) {
       frames.set(data.frame, data);
-    } else if (name === 'ProcessReadyInBrowser' && data?.processPseudoId && data.processId) {
-      processes.set(data.processPseudoId, data.processId);
+      readyFrames.delete(data.frame);
+    } else if (name === 'ProcessReadyInBrowser' && data?.processId) {
+      if (data.processPseudoId) processes.set(data.processPseudoId, data.processId);
+      if (data.frame) readyFrames.set(data.frame, data.processId);
     }
   }
   const frame = frames.get(frameId);
   if (committedUrl && frame?.url !== committedUrl) return null;
-  const pid = Number(frame?.processId) || Number(processes.get(frame?.processPseudoId));
+  const pid = Number(frame?.processId) || Number(readyFrames.get(frameId)) ||
+    Number(processes.get(frame?.processPseudoId));
   return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
 }
 
-export async function rendererTrace(cdp) {
+export async function rendererTrace(cdp, sessionId) {
   const events = [];
   let complete;
   const completed = new Promise(resolve => { complete = resolve; });
   const stop = cdp.listen(message => {
+    if (message.sessionId !== sessionId) return;
     if (message.method === 'Tracing.dataCollected') events.push(...message.params.value);
     if (message.method === 'Tracing.tracingComplete') complete();
   });
   try {
     await cdp.send('Tracing.start', {
       categories: 'disabled-by-default-devtools.timeline,devtools.timeline', transferMode: 'ReportEvents',
-    });
+    }, sessionId);
   } catch (error) {
     stop();
     throw error;
   }
   return async (frameId, committedUrl) => {
     try {
-      await cdp.send('Tracing.end');
+      await cdp.send('Tracing.end', {}, sessionId);
       await Promise.race([completed, sleep(5000, undefined, { ref: false }).then(() => {
         throw Error('Chrome renderer trace did not complete');
       })]);

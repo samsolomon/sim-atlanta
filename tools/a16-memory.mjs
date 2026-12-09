@@ -139,7 +139,7 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
     let endTrace;
     const telemetry = new AbortController();
     if (adb) {
-      try { endTrace = await rendererTrace(cdp); }
+      try { endTrace = await rendererTrace(cdp, sessionId); }
       catch (error) { attributionErrors.push(error.message); }
     }
     const poll = !adb ? null : (async () => {
