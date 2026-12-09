@@ -2,6 +2,8 @@ import { grocerySite, groceryRampCut } from "../city/kroger-725";
 import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, splitRowRail } from './row-rail';
 import type { RowRailRun } from '../model/types';
+import { pierObstacles } from '../terrain/pier-clearance';
+import { inConnectorLanes } from '../terrain/connector-paint';
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
@@ -248,7 +250,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   turn?: () => Promise<unknown>, work?: { ms: number }) {
   const path = dataRoot + '/scene/square-board/' + id;
   type Context = Omit<TerrainCity, 'terrainTransport'> & NeighborhoodCanopy & { name: string };
-  type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[] } };
+  type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[]; railFallback?: TransportRun[] } };
   const [grid, packet]: [GroundGrid, Packed] = await Promise.all([
     gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
   ]);
@@ -256,7 +258,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   const rail = terrainTransport && splitRowRail(id, terrainTransport.rail);
   const context: TerrainCity & Context = {
     ...rest, rowRail: rail?.visible,
-    terrainTransport: terrainTransport && { ...terrainTransport, rail: rail!.legacy },
+    terrainTransport: terrainTransport && { version: 1, roads: terrainTransport.roads, rail: terrainTransport.railFallback ?? rail!.legacy },
   };
   if (context.name !== id || !Array.isArray(context.trees) || Object.entries(bounds[id]).some(([k, v]) =>
     grid.manifest.bounds[k as keyof typeof context.bounds] !== v || context.bounds?.[k as keyof typeof context.bounds] !== v) || !context.roads.length || !context.buildings.length)
@@ -441,7 +443,13 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
                 railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high');
               }
             : city.rowRail?.some(run => run.kind === 'bridge')
-              ? mesh => { railCuts = drawRowRailBridges(mesh, city.rowRail!, area.groundAt, city.bounds, quality === 'high'); }
+              ? mesh => {
+                const clearPier = city.rowRail!.some(run => run.deckNavd88M)
+                  ? pierObstacles(city.roads, inConnectorLanes, data.rail) : undefined;
+                railCuts = drawRowRailBridges(mesh, city.rowRail!, area.groundAt, city.bounds, {
+                  zero: grid.manifest.vertical.sceneZeroNavd88M, high: quality === 'high', clearPier,
+                });
+              }
               : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
         if (railCuts) decks.cutting.push(...railCuts);

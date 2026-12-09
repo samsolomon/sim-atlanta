@@ -88,5 +88,6 @@ export function southConnectorTransport(context: TerrainCity): TerrainCity {
     ground(end, line.length);
     return { ...road, bridge: true };
   });
-  return { ...city, roads: sources, terrainTransport: { version: 1, roads, rail: context.terrainTransport?.rail ?? [] } };
+  const transport = context.terrainTransport;
+  return { ...city, roads: sources, terrainTransport: { version: 1, roads, rail: transport?.railFallback ?? transport?.rail ?? [] } };
 }

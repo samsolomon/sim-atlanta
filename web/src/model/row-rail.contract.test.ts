@@ -7,29 +7,45 @@ import { drawRowRailBridges, splitRowRail } from '../square-board/row-rail';
 import { Builder, Line } from '../vignette/geom';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
+import hulsey from '../city/fixtures/hulsey-rail.json';
+import legacyNorth from '../city/fixtures/midtown-rail.json';
 
 const prototypes = new URL('../../../pipeline/prototypes/', import.meta.url);
 const root = new URL('../../public/data/scene/square-board/', import.meta.url);
-const rows = ['brookwood-station', 'r16'] as const;
+const rowCounts = {
+  'brookwood-station': 20, r16: 26, 'east-s1': 2, 'east-s9': 18, 'east-s10': 9,
+  'brookwood-south': 9, 'midtown-central': 2, 'midtown-south': 14, 'midtown-upper': 7,
+  'north-band': 20, 'south-band': 9, 'summerhill-north': 4,
+};
+type Row = keyof typeof rowCounts;
+const rows = Object.keys(rowCounts) as Row[];
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 type Packet = { bounds: Bounds; terrainTransport: { version: 1; rail: RowRailRun[] } };
 
-const staged = (row: typeof rows[number]) => new URL(`${row}/context.json`, root);
-const packet = (row: typeof rows[number]): Packet => JSON.parse(readFileSync(staged(row), 'utf8'));
+const staged = (row: Row) => new URL(`${row}/context.json`, root);
+const packet = (row: Row): Packet => JSON.parse(readFileSync(staged(row), 'utf8'));
+const protectedRows: Row[] = ['r16', 'brookwood-station', 'brookwood-south'];
 
 describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row packs', () => {
   it.each(rows)('%s carries the clipped archive and service metadata through staging', row => {
     const data = packet(row), { bounds, terrainTransport } = data;
-    const archive = JSON.parse(gunzipSync(readFileSync(new URL(`combined-canopy/${row}.json.gz`, prototypes))).toString());
+    const archive = JSON.parse((protectedRows.includes(row)
+      ? gunzipSync(readFileSync(new URL(`combined-canopy/${row}.json.gz`, prototypes)))
+      : readFileSync(new URL(`square-board/${row}/context.json`, prototypes))).toString());
     expect(terrainTransport).toEqual(archive.terrainTransport);
     expect(terrainTransport.version).toBe(1);
-    expect(terrainTransport.rail).toHaveLength(row === 'r16' ? 26 : 20);
+    expect(terrainTransport.rail).toHaveLength(rowCounts[row]);
     for (const run of terrainTransport.rail) {
       expect(run.id).toMatch(/^osm:way:[1-9]\d*$/);
       expect(['freight', 'heavy_rail']).toContain(run.mode);
       expect(['ground', 'bridge', 'tunnel']).toContain(run.kind);
       expect(run.heightTier).toBe(run.kind === 'tunnel' ? undefined : 'inferred');
       expect(run.pts.length).toBeGreaterThan(1);
+      if (run.deckNavd88M) {
+        expect(run.kind).toBe('bridge');
+        expect(run.deckNavd88M).toHaveLength(run.pts.length);
+        expect(run.deckNavd88M.every(Number.isFinite)).toBe(true);
+      }
       for (const [x, z] of run.pts) {
         expect(x).toBeGreaterThanOrEqual(bounds.minX);
         expect(x).toBeLessThanOrEqual(bounds.maxX);
@@ -37,6 +53,40 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
         expect(z).toBeLessThanOrEqual(bounds.maxZ);
       }
     }
+  });
+
+  it('carries both South Line decks continuously across the South Band and Summerhill seam', () => {
+    for (const id of ['osm:way:46225717', 'osm:way:319512604']) {
+      const ends = (['south-band', 'summerhill-north'] as const).map(row => {
+        const run = packet(row).terrainTransport.rail.find(run => run.id === id)!;
+        const i = run.pts.findIndex(([, z]) => z === 1100);
+        return [run.pts[i], run.deckNavd88M![i]];
+      });
+      expect(ends[0]).toEqual(ends[1]);
+      expect(ends[0][0]).toBeDefined();
+      expect(ends[0][1]).toBeGreaterThan(310);
+    }
+  });
+
+  it('hands occupied ways and tunnel clips to their existing owners', () => {
+    for (const row of ['east-s9', 'east-s10'] as const) {
+      const rail = packet(row).terrainTransport.rail;
+      expect(rail.map(({ id, pts, kind }) => ({ id, pts, kind }))).toEqual(
+        hulsey[row].map(({ id, pts, kind }) => ({ id, pts, kind })));
+      expect(splitRowRail(row, rail).visible).toEqual([]);
+    }
+    for (const row of ['north-band', 'midtown-south'] as const) {
+      const rail = packet(row).terrainTransport.rail;
+      expect(rail.filter(r => r.mode === 'freight').map(r => r.pts)).toEqual(legacyNorth[row].map(r => r.pts));
+      expect(splitRowRail(row, rail).visible.every(run => run.mode === 'heavy_rail' && run.kind === 'bridge')).toBe(true);
+    }
+    for (const row of ['midtown-central', 'midtown-upper', 'brookwood-south'] as const) {
+      expect(splitRowRail(row, packet(row).terrainTransport.rail).visible).toEqual([]);
+    }
+    const east = splitRowRail('east-s1', packet('east-s1').terrainTransport.rail).visible;
+    expect(east.map(run => run.kind)).toEqual(['bridge', 'ground']);
+    expect(east[0].pts.at(-1)?.[0]).toBe(3500);
+    expect(east[0].deckNavd88M?.at(-1)).toBeCloseTo(255.196, 2);
   });
 
   it('preserves the individual mains and siding across the north row seam', () => {
@@ -58,7 +108,9 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
     const bridge = visible.find(run => run.id === 'osm:way:92986378')!;
     const [[x0, z0], [x1, z1]] = bridge.pts;
     const builder = new Builder();
-    const cuts = drawRowRailBridges(builder, visible, ground, manifest.bounds, quality === 'high');
+    const cuts = drawRowRailBridges(builder, visible, ground, manifest.bounds, {
+      zero: manifest.vertical.sceneZeroNavd88M, high: quality === 'high',
+    });
     const geometry = builder.geometry(), material = new MeshBasicMaterial();
     try {
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
