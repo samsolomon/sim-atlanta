@@ -5,7 +5,7 @@ import { hulseyGroundTracks } from '../city/hulsey-yard';
 import type { TransportRun } from '../terrain/transport-data';
 import norcross from '../city/fixtures/norcross-north-study.json';
 import { NORTH_LINE } from '../city/midtown-marta-guideway';
-import { cuttingYields, type BallastQuad } from '../terrain/cutting';
+import { CUTTING, cuttingYields, type BallastQuad } from '../terrain/cutting';
 import type { VData } from '../vignette/world';
 import type { GroundYield } from '../terrain/surface';
 
@@ -72,7 +72,7 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
     if (pieces) pieces.push({ line, railheadAt });
     else positioned.set(run.id, [{ line, railheadAt }]);
     const bed = model.draw(builder);
-    if (bounds) cuts.push(...cuttingYields([bed], groundAt, bounds));
+    if (bounds) cuts.push(...cuttingYields([bed], groundAt, bounds, CUTTING.width, !high));
     yield 'track ' + run.id;
   }
   return cuts;

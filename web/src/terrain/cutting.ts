@@ -24,7 +24,8 @@ export const CUTTING = { below: 0.05, slope: 1.5, width: 3, tolerance: 0.03, max
  * than `maxGrade` along the track is a DEM pit or a missing structure, not a cutting.
  */
 export function cuttingYields(runs: readonly (readonly BallastQuad[])[], ground: (x: number, z: number) => number | null,
-  inside: { minX: number; maxX: number; minZ: number; maxZ: number }, sideWidthM: number = CUTTING.width): GroundYield[] {
+  inside: { minX: number; maxX: number; minZ: number; maxZ: number }, sideWidthM: number = CUTTING.width,
+  mergeCoplanar = false): GroundYield[] {
   const beds: V[][] = [], sides: V[][] = [];
   for (const run of runs) {
     const bed = bedFlags(run, ground);
@@ -57,9 +58,35 @@ export function cuttingYields(runs: readonly (readonly BallastQuad[])[], ground:
     for (const k of keys) cells.set(k, [...cells.get(k) ?? [], t]);
   }
   // Each floor is the plane of its unclipped triangle; a clipped sliver can't define one.
-  return kept.map(t => ({ t: clip(t, inside), floor: plane(t) }))
-    .filter(({ t }) => t.length >= 3 && area(t) > 1e-4)
-    .map(({ t, floor }) => ({ ring: t.map(p => [p[0], p[2]] as const), floor }));
+  const yields: GroundYield[] = [];
+  for (let i = 0; i < kept.length; i++) {
+    const triangle = kept[i], floor = plane(triangle);
+    let polygon = triangle;
+    const next = mergeCoplanar ? kept[i + 1] : undefined;
+    // The shared diagonal is unnecessary if both triangles survived the
+    // overlap check and lie on the same plane. Keep their original outline.
+    if (next && triangle[0] === next[0] && triangle[2] === next[1]) {
+      const last = next[2];
+      const quad = [...triangle, last];
+      if (Math.abs(floor(last[0], last[2]) - last[1]) < 1e-5 && convex(quad)) {
+        polygon = quad;
+        i++;
+      }
+    }
+    const clipped = clip(polygon, inside);
+    if (clipped.length >= 3 && area(clipped) > 1e-4) {
+      yields.push({ ring: clipped.map(p => [p[0], p[2]] as const), floor });
+    }
+  }
+  return yields;
+}
+
+function convex(quad: V[]) {
+  const turns = quad.map((a, i) => {
+    const b = quad[(i + 1) % 4], c = quad[(i + 2) % 4];
+    return (b[0] - a[0]) * (c[2] - b[2]) - (b[2] - a[2]) * (c[0] - b[0]);
+  });
+  return turns.every(t => t > 0) || turns.every(t => t < 0);
 }
 
 const floorPoint = (p: V): V => [p[0], p[1] - CUTTING.below, p[2]];
