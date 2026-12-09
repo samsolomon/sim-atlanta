@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a Studio benchmark through the FIFO queue for the legacy mkdir lock."""
+"""Queue timed and untimed Studio runs alongside the legacy mkdir lock."""
 
 import argparse
 from contextlib import contextmanager
@@ -15,6 +15,8 @@ import signal
 import subprocess
 import sys
 import time
+
+SHARED_LIMIT = 3
 
 
 def rename_exclusive(source, target):
@@ -62,24 +64,32 @@ class Queue:
                     shutil.rmtree(old)
             if dead(self.lock):
                 self.retire_holder()
-            for ticket in self.tickets():
-                if dead(ticket):
-                    shutil.rmtree(ticket)
+            for entry in self.tickets(True) + self.tickets(False) + self.shared_holders():
+                if dead(entry):
+                    shutil.rmtree(entry)
             yield
 
-    def tickets(self):
-        return sorted(self.state.glob("ticket-*"))
+    def tickets(self, timed):
+        # The old wrapper reads ticket-* as its exclusive FIFO.
+        pattern = "ticket-*" if timed else "shared-ticket-*"
+        return sorted(self.state.glob(pattern))
+
+    def shared_holders(self):
+        return sorted(self.state.glob("shared-holder-*"))
 
     def retire_holder(self):
         retired = self.state / "retired"
         self.lock.rename(retired)
         shutil.rmtree(retired)
 
-    def enqueue(self, name):
+    def enqueue(self, name, timed):
         with self.transaction():
-            tickets = self.tickets()
-            number = int(tickets[-1].name.split("-")[1]) + 1 if tickets else 1
-            ticket = self.state / f"ticket-{number:020d}"
+            entries = self.tickets(timed)
+            if not timed:
+                entries += self.shared_holders()
+            number = 1 + max((int(entry.name.rsplit("-", 1)[1]) for entry in entries), default=0)
+            prefix = "ticket" if timed else "shared-ticket"
+            ticket = self.state / f"{prefix}-{number:020d}"
             self.staging.mkdir()
             # The descriptor, not a PID or timestamp, proves the same process
             # is still alive. A paused process keeps its kernel lease.
@@ -88,21 +98,84 @@ class Queue:
                 fcntl.flock(lease, fcntl.LOCK_EX)
                 since = datetime.now().astimezone().isoformat(timespec="seconds")
                 (self.staging / "owner").write_text(f"{name} since {since}\n")
+                (self.staging / "kind").write_text("timed" if timed else "untimed")
                 self.staging.rename(ticket)
             except BaseException:
                 lease.close()
                 raise
             return ticket, lease
 
+    def shared(self):
+        return (self.lock / "shared").is_file() and (self.lock / "lease").is_file()
+
+    def join_shared(self):
+        # Every shared holder takes LOCK_SH on the *same* anchor. The old
+        # wrapper cannot replace the directory or get LOCK_EX to reap it
+        # until all shared guardians have released their anchor descriptors.
+        if self.shared():
+            anchor = (self.lock / "lease").open("rb")
+            try:
+                fcntl.flock(anchor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                return anchor
+            except BaseException:
+                anchor.close()
+                raise
+        self.staging.mkdir()
+        anchor = (self.staging / "lease").open("xb")
+        try:
+            fcntl.flock(anchor, fcntl.LOCK_SH)
+            since = datetime.now().astimezone().isoformat(timespec="seconds")
+            (self.staging / "owner").write_text(f"untimed holders since {since}; use the current list\n")
+            (self.staging / "shared").touch()
+            if rename_exclusive(self.staging, self.lock):
+                return anchor
+        except BaseException:
+            anchor.close()
+            raise
+        anchor.close()
+        return None
+
+    def acquire(self, ticket, timed):
+        if self.tickets(timed)[0] != ticket:
+            return None, None
+        if timed:
+            return (self.lock, None) if rename_exclusive(ticket, self.lock) else (None, None)
+        if self.tickets(True) or len(self.shared_holders()) >= SHARED_LIMIT:
+            return None, None
+        if self.lock.exists() and not self.shared():
+            return None, None
+        anchor = self.join_shared()
+        if anchor is None:
+            return None, None
+        holder = self.state / ticket.name.replace("shared-ticket-", "shared-holder-", 1)
+        try:
+            ticket.rename(holder)
+        except BaseException:
+            anchor.close()
+            raise
+        return holder, anchor
+
     def list(self):
         with self.transaction():
-            try:
-                holder = (self.lock / "owner").read_text().strip()
-            except FileNotFoundError:
-                holder = "unknown legacy holder" if self.lock.exists() else "none"
-            print(f"Holding: {holder}")
-            for ticket in self.tickets():
-                print(f"Waiting: {(ticket / 'owner').read_text().strip()}")
+            holders = self.shared_holders() if self.shared() else [self.lock] if self.lock.exists() else []
+            if not holders:
+                print("Holding: none")
+            for holder in holders:
+                self.describe("Holding", holder)
+            for ticket in self.tickets(True) + self.tickets(False):
+                self.describe("Waiting", ticket)
+
+    @staticmethod
+    def describe(status, entry):
+        try:
+            name = (entry / "owner").read_text().strip()
+        except FileNotFoundError:
+            name = "unknown legacy holder"
+        try:
+            kind = (entry / "kind").read_text()
+        except FileNotFoundError:
+            kind = "exclusive (old copy)" if (entry / "lease").exists() else "exclusive (legacy)"
+        print(f"{status}: {name} [{kind}]")
 
 
 def guard(command, cancelled):
@@ -151,7 +224,7 @@ def guard(command, cancelled):
     return 1
 
 
-def run(queue, name, command):
+def run(queue, name, command, timed):
     interrupted = 0
 
     def interrupt(sig, _frame):
@@ -160,23 +233,27 @@ def run(queue, name, command):
 
     signal.signal(signal.SIGINT, interrupt)
     signal.signal(signal.SIGTERM, interrupt)
-    ticket, lease = queue.enqueue(name)
-    acquired = False
+    ticket, lease = queue.enqueue(name, timed)
+    holder = anchor = None
     try:
         while not interrupted:
             with queue.transaction():
-                acquired = queue.tickets()[0] == ticket and rename_exclusive(ticket, queue.lock)
-            if acquired:
+                holder, anchor = queue.acquire(ticket, timed)
+            if holder is not None:
                 result = guard(command, lambda: interrupted)
                 return 128 + interrupted if interrupted else result
             time.sleep(0.25)
         return 128 + interrupted
     finally:
         with lease, queue.transaction():
-            if acquired:
+            if holder == queue.lock:
                 queue.retire_holder()
             else:
-                shutil.rmtree(ticket)
+                shutil.rmtree(holder if holder is not None else ticket)
+                if anchor is not None:
+                    anchor.close()
+                    if dead(queue.lock):
+                        queue.retire_holder()
 
 
 def main():
@@ -186,6 +263,7 @@ def main():
     actions.add_parser("list")
     run_parser = actions.add_parser("run")
     run_parser.add_argument("--name", required=True)
+    run_parser.add_argument("--timed", action="store_true", help="exclude all other runs")
     run_parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     queue = Queue(args.path.expanduser().resolve())
@@ -195,7 +273,7 @@ def main():
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command or not args.name.strip() or "\n" in args.name or "\r" in args.name:
         run_parser.error("supply a one-line --name and a command")
-    return run(queue, args.name, command)
+    return run(queue, args.name, command, args.timed)
 
 
 if __name__ == "__main__":

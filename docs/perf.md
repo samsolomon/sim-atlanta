@@ -91,7 +91,7 @@ It force-stops Chrome between launches. Supply `--adb /path/to/adb` or `--serial
 
 ```sh
 adb devices
-python3 tools/perf-lock.py run --name "device gate A16" -- \
+python3 tools/perf-lock.py run --timed --name "device gate A16" -- \
   node tools/device-gate.mjs --mode android --dist "$device_dist" --port 5306 \
   --output /tmp/sim-atlanta-a16.jsonl "$phone_run" "$phone_pan" "$phone_run" "$phone_pan"
 ```
@@ -102,7 +102,7 @@ Safari as it appears, and keep that tab in the foreground until its result arriv
 
 ```sh
 studio_ip=$(/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4)
-python3 tools/perf-lock.py run --name "device gate iPhone" -- \
+python3 tools/perf-lock.py run --timed --name "device gate iPhone" -- \
   node tools/device-gate.mjs --mode manual --dist "$device_dist" --bind "$studio_ip" \
   --host "$studio_ip" --port 5306 --output /tmp/sim-atlanta-iphone.jsonl \
   "$phone_run" "$phone_pan" "$phone_run" "$phone_pan"
@@ -127,19 +127,25 @@ Use the queue on the Studio for timed runs and Chrome work. The command names ar
 
 ```sh
 python3 tools/perf-lock.py list
-python3 tools/perf-lock.py run --name "my worktree low east walk" -- \
+python3 tools/perf-lock.py run --timed --name "my worktree low east walk" -- \
   env PERF_ONLY=low-east-walk pnpm test:perf
 python3 tools/perf-lock.py run --name "my worktree desktop dry run" -- \
   node scripts/perf-run.mjs --out /tmp/sim-atlanta-perf --viewport 384x692@1 "$served_url"
 ```
 
-`list` shows the holder and queued names with their registration times. Queue users acquire
-in registration order. The queue takes the same `~/Developer/perf.lock` directory and writes
-its `owner` file. Legacy mkdir users still exclude queue users and **can still jump the queue**
-until they switch. A legacy lock with unknown liveness requires manual coordination. Queue
-leases survive pauses and recover on process exit without looking up PIDs. Interrupt or
-terminate the wrapper to stop its command and release the lock. Keep the benchmark in the
-foreground of the wrapped command.
+`list` shows every holder and queued name with its kind and registration time. Pass `--timed`
+for an exclusive run. Untimed runs share up to three slots. Once a timed ticket is waiting,
+the queue lets current holders finish before admitting another untimed run. Each kind runs
+in registration order. Use untimed mode for screenshots, counts and builds that do not
+report timings.
+
+The queue takes the same `~/Developer/perf.lock` directory and writes its `owner` file. Old
+wrapper copies count as timed. Legacy mkdir users still exclude queue users and **can still
+jump the queue** until they switch. A legacy lock with unknown liveness requires manual
+coordination. Queue leases survive pauses without looking up PIDs. A queue waiter or
+`list` reclaims a killed holder once its workload stops. Interrupt or terminate the
+wrapper to stop its command and release the lock. Keep the workload in the foreground of
+the wrapped command.
 
 On an older branch, export the single wrapper file from a branch that contains it (after
 merge, use `origin/main`), then invoke that file from your older worktree.
@@ -148,7 +154,7 @@ merge, use `origin/main`), then invoke that file from your older worktree.
 git fetch origin main
 studio_lock=$(mktemp /tmp/sim-atlanta-perf-lock.XXXXXX)
 git show origin/main:tools/perf-lock.py > "$studio_lock"
-python3 "$studio_lock" run --name "older branch" -- pnpm test:perf
+python3 "$studio_lock" run --timed --name "older branch" -- pnpm test:perf
 ```
 
 Use one wrapper per batch. A wrapped command can start other benchmark commands directly
