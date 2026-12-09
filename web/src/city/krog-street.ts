@@ -76,7 +76,7 @@ function sign(b: Builder, label: string, start: number, y: number, size: number)
     if (ch === ' ') { u += size * 2; continue; }
     const bits = glyphs[ch], cols = bits.length / 5;
     for (let row = 0; row < 5; row++) for (let col = 0; col < cols; col++) {
-      if (bits[row * cols + col] === '1') porch.box(b, u + col * size, -4.53, size * 1.04, .08,
+      if (bits[row * cols + col] === '1') porch.box(b, 18 - u - col * size, -4.53, size * 1.04, .08,
         y + (4 - row) * size, y + (5 - row) * size, '#fff2cb');
     }
     u += (cols + 1) * size;
@@ -90,19 +90,34 @@ function marketFinish(high: boolean): BuildingFinish {
       const box = porch.box, grade = roof - 7;
       box(b, 9, -.5, 16, 8, grade + 4.4, grade + 4.75, iron);
       for (const u of [1.35, 16.65]) box(b, u, -4.1, .28, .28, grade, grade + 4.4, iron);
+      // Two parallel monitors run down the market hall in the aerial.
+      const hall = frame(2530.7, -361.1, -.083);
+      for (const u of [10.3, 24.1]) {
+        hall.box(b, u, 41.7, 7.6, 83.4, roof, roof + 1.15, '#657777');
+        for (const side of [-1, 1]) {
+          const a = hall.plan(u + side * 4.1, 0), c = hall.plan(u + side * 4.1, 83.4);
+          const ridgeA = hall.plan(u, 0), ridgeC = hall.plan(u, 83.4);
+          const slope = [[a[0], roof + 1.13, a[1]], [c[0], roof + 1.13, c[1]],
+            [ridgeC[0], roof + 2.4, ridgeC[1]], [ridgeA[0], roof + 2.4, ridgeA[1]]];
+          if (side > 0) slope.reverse();
+          b.quad(slope[0], slope[1], slope[2], slope[3], side < 0 ? '#c3c3be' : '#b9b9b2');
+        }
+      }
       if (!high) return;
       box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
       sign(lamps, 'KROG STREET', 2.2, grade + 4.92, .32);
       sign(lamps, 'MARKET', 10.9, grade + 4.01, .19);
       for (const u of [3, 7, 11, 15]) {
+        box(b, u, 3.2, 3.56, .22, grade + .05, grade + 3.82, iron);
+        for (const dx of [-.86, .86]) box(lamps, u + dx, 3.04, 1.52, .12, grade + .29, grade + 3.45, '#a47d56');
         box(b, u, -2.8, .09, .09, grade + 3.76, grade + 4.4, iron);
         box(lamps, u, -2.8, .58, .58, grade + 3.62, grade + 3.8, '#ffda98');
         box(b, u, -.2, 1.9, .82, grade + .67, grade + .82, '#95694e');
         box(b, u, -.2, .22, .36, grade, grade + .67, iron);
       }
-      for (const v of [24, 49, 75]) {
-        box(b, -6, v, 3.3, 5.2, roof, roof + 1.15, '#727579');
-        box(b, -6, v, 2.6, 4.4, roof + 1.15, roof + 1.29, '#515559');
+      for (const v of [11, 24, 55, 70]) {
+        hall.box(b, 17.2, v, 3.3, 5.2, roof, roof + 1.15, '#727579');
+        hall.box(b, 17.2, v, 2.6, 4.4, roof + 1.15, roof + 1.29, '#515559');
       }
     },
   };
