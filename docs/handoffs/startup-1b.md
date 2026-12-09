@@ -43,9 +43,14 @@ Evidence:
   - Worst gap after ready: equal to main.
   - Raw data: `studio:~/Developer/ref/device-gate/s1bb*`.
 
-Known remainder (carried into 1c): one gap of 1.1–1.4 s just before first frame, made of the upload
-(renderer → built) and the program compile (built → first frame) back to back. It is no worse than
-main. The fix approved for 1c is parallel shader compile (option E) with a yield between upload and
-compile. Option A, starting the ground Worker as soon as the ground data arrives, is also approved
-for 1c: on the A16 the Worker takes ~2.7 s, and the main thread waits ~0.76 s for it. Option C,
-landmarks after first frame, is to be investigated with white-phase stills first.
+Known remainder (carried into 1c): one gap of 1.1–1.4 s just before first frame. It is the rest of
+City's setup after the lights stage (ending at `city:built`) and the first render, run back to back
+with no painted frame between them. It is no worse than main. (An earlier version of this note
+called it upload then compile.)
+
+Correction (2026-12-08, 1c): this note first said the A16's ground Worker takes ~2.7 s and that the
+main thread waits ~0.76 s for it, and proposed starting the Worker earlier (option A). Both were
+inferences from a window with few long tasks. That window, landmarks 3 → terrain/ground, is mostly
+the terrain build's 40 ms slices, which the long-task list does not show. A also cannot start
+earlier: the Worker needs the terrain openings, which come from the MARTA alignments. A is dropped.
+1c adds a `surface:ready` phase and `summary.surfaceWorkerMs` to measure the wait instead.

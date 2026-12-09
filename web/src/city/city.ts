@@ -718,7 +718,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       /** The ground patch downtown's terrain applied (its bytes), for the streets bake's print. */
       let downtownPatchBytes: Uint8Array | null = null;
       let downtownSurface: Promise<BuiltSurface> | undefined = surfaceWorkerOff() ? undefined
-        : prebuildSurface(ground, quality, downtownOpenings, downtownJoin, quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, false);
+        : prebuildSurface(ground, quality, downtownOpenings, downtownJoin, quality === 'low' && GroundSurface.farLow ? FAR_GROUND_ERROR_M : undefined, false, true)
+          // When the Worker's ground arrives, against the landmark stages it overlaps (1c: is it ever waited on?).
+          .then(built => { perf.phase('surface:ready'); return built; });
       await build('terrain', async () => {
         const buildings = floyd?.buildings ?? vd.buildings;
         const groundAt = (x: number, z: number) => {
@@ -918,7 +920,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // the rail viaduct's approach fills (rail-structures.ts) too. A block a fill touches is clipped
         // here rather than taken from the cut patch.
         // Taken once: City's closures keep this scope, and must not keep the prebuilt arrays.
+        // 1c: whether the Worker's ground is waited on here (wait to in), with landmarks before it or not.
+        perf.phase('terrain:surface-wait');
         const surface = await downtownSurface;
+        perf.phase('terrain:surface-in');
         downtownSurface = undefined;
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
         const downtownPatch = cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null;
@@ -1038,7 +1043,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             centennial, skyView, capitol, congressCenter, arena, atlantaCityHall, americasMart, hurtBuilding, theCenter,
             samNunn, imperialHotel, candler, equitable, grady, georgeMuse, tenParkPlace, oneParkPlace, allenPlaza55, barclayHotel, renaissanceLofts, aymDeck, theMitchell, olympia,
           ] as (LandmarkEntry | null | undefined)[]).filter((l): l is LandmarkEntry => !!l);
+          perf.phase('landmarks:batch');
           const batches = downtownBatches = await inTasks(buildLandmarkBatches(listed, world.group, { name: 'Downtown landmark batches', lod: low ? LANDMARK_LOD.low : LANDMARK_LOD.high }));
+          perf.phase('landmarks:batched');
           world.group.add(batches.group);
           if (FAR_LANDMARKS) farRoots.push(batches.group);
           if (import.meta.env.DEV) {
@@ -1152,6 +1159,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
+  // Hidden (layout kept) until City's first render: the setup below yields a painted frame
+  // (breathe), and an undrawn canvas paints black over the map or the paper plate.
+  renderer.domElement.style.visibility = 'hidden';
   perf.phase('city:renderer');
 
   const scene = new THREE.Scene();
@@ -1408,10 +1418,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     arterialsStarted = true;
     if (!trafficOptions || !corridors?.length) return;
     // In tasks of ~40 ms, so the layer never holds a frame back on a phone (A16: one 0.9-1.2 s gap after ready, built whole).
-    runInTasks(ArterialTraffic.steps({ ...trafficOptions, arterials: corridors, movingBlocks }), 40, options.signal).then(built => {
+    // The layer, then its streetcar queues replayed to the scene clock (road-traffic.ts primeQueues).
+    const opts = { ...trafficOptions, arterials: corridors, movingBlocks };
+    const build = function* () { const built = yield* ArterialTraffic.steps(opts); yield* built.primeQueues(options.clockMs()); return built; };
+    runInTasks(build(), 40, options.signal).then(async built => {
       if (cityDisposed) { built.dispose(); return; }
-      arterials = built;
+      // Hidden until the prewarmer has drawn it on its scratch layer (core/prewarm.ts upload): its
+      // programs compile and its buffers upload in prewarm steps, a frame apart, not in the frame the
+      // cars first show with their first update (test:perf low-north: one 305-322 ms task after ready).
+      built.group.visible = false;
       scene.add(built.group);
+      if (prewarmer) await prewarmer.upload(built.group);
+      if (cityDisposed) { scene.remove(built.group); built.dispose(); return; }
+      built.group.visible = true;
+      arterials = built;
+      perf.phase('arterials:shown');
+      // Their shadow-depth programs, and night variants, the usual way.
       requestPrewarm();
     }, error => { if (!options.signal?.aborted) console.warn('City: arterial traffic failed', error); });
   };
@@ -3067,6 +3089,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     grade.uniforms.uTime.value = ts / 1000;
     renderer.info.reset();
     const renderStart = performance.now();
+    const programsBefore = firstFrame ? 0 : renderer.info.programs?.length ?? 0;
     // Count only redraws that render: with shadows off, needsUpdate is set but no pass runs.
     if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();
     whiteModel?.before();
@@ -3081,7 +3104,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     whiteModel?.after();
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
+    if (!firstFrame) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));
@@ -3248,10 +3271,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       rows.length = 0;
     });
   };
+  // A painted frame here and before the first render (core/slice.ts breathe): City's setup since the
+  // lights stage and the first render ran back to back on the A16, a 1.1-1.4 s frame gap. Code past
+  // this point already tolerates a yield (the placeholder race below can wait 400 ms). No abort check:
+  // the renderer and canvas exist now, and the caller disposes a City it no longer wants (main.ts).
+  await breathe(0);
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
   if (early) attachPlaceholder(early.p, false);
   else void placeholderLoad.then(p => attachPlaceholder(p, true));
+  await breathe();
   raf = requestAnimationFrame(frame);
 
   const panPx = (dxPx: number, dyPx: number) => {

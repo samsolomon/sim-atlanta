@@ -8,6 +8,7 @@ import type { TrafficData } from '../vignette/traffic';
 import { LENGTH, PAINT, vanPaintIndex, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
+import type { Build } from '../core/slice';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
@@ -108,6 +109,23 @@ function offstage(lane: TrafficCourse) {
   // The full red, plus headway for a 15-car queue, at every light.
   const budget = lane.signals?.length && !lane.closed ? lane.signals.length * (SIGNAL_MAX_WAIT_S + 30) : 0;
   return (lane.offstageM ?? 0) + (budget + (lane.queueWaitS ?? 0)) * lane.speedMps;
+}
+
+/** The lane's slots shown at this hour's share, into `lane.active` (step and primeQueues alike). */
+function activeSlots(lane: LaneState, share: number) {
+  lane.active.length = 0;
+  for (const slot of lane.slots) if (slot.threshold < share) lane.active.push(slot);
+}
+
+/** Each active slot's current trip (its start and car length), into `lane.trips`, reused in place. */
+function fillTrips(lane: LaneState, seconds: number) {
+  const { active, trips, period } = lane, v = lane.course.speedMps;
+  trips.length = active.length;
+  for (let i = 0; i < active.length; i++) {
+    const trip = trips[i] ??= { start: 0, length: 0 };
+    trip.start = (Math.floor((seconds * v + active[i].phase) / period) * period - active[i].phase) / v;
+    trip.length = LENGTH[active[i].kind];
+  }
 }
 export interface TrafficCourse {
   line: Line;
@@ -449,6 +467,25 @@ export class RoadTraffic {
    * it every car is placed. Signalised and queued lanes are placed only while any part of them
    * is in view, except moving queues, which step every frame to keep their replay continuous.
    */
+  /**
+   * Replay every moving-block queue (streetcar courses) to `clockMs` in tasks, before the layer
+   * shows: otherwise the first update seeks each queue from its trips' start in one frame (A16: a
+   * 0.5-0.65 s task after ready; test:perf low-north 305-322 ms). Uses the trips step() will ask for,
+   * so its first queue.at() only carries on.
+   */
+  *primeQueues(clockMs: number): Build<void> {
+    if (!this.slots.length || !Number.isFinite(clockMs)) return;
+    const share = hourShare(this.opts.hourly, clockMs) / this.peak;
+    const seconds = (clockMs - Date.UTC(2026, 0, 1)) / 1000;
+    for (const lane of this.lanes) {
+      if (!lane.queue || !lane.timed) continue;
+      activeSlots(lane, share);
+      if (!lane.active.length) continue;
+      fillTrips(lane, seconds);
+      yield* lane.queue.prime(lane.trips, seconds);
+    }
+  }
+
   update(clockMs: number, darkness: number, view?: THREE.Frustum) {
     const started = performance.now();
     this.samples = this.lanesStepped = 0;
@@ -508,18 +545,12 @@ export class RoadTraffic {
       const inView = !view || view.intersectsBox(lane.bounds);
       if (!inView && !lane.queue) continue;
       this.lanesStepped++;
-      active.length = 0;
-      for (const slot of slots) if (slot.threshold < this.share) active.push(slot);
+      activeSlots(lane, this.share);
       if (!active.length) continue;
       const v = course.speedMps, period = lane.period;
       let positions: readonly (number | null)[] | null = null;
       if (lane.timed) {
-        trips.length = active.length;
-        for (let i = 0; i < active.length; i++) {
-          const trip = trips[i] ??= { start: 0, length: 0 };
-          trip.start = (Math.floor((seconds * v + active[i].phase) / period) * period - active[i].phase) / v;
-          trip.length = LENGTH[active[i].kind];
-        }
+        fillTrips(lane, seconds);
         const q0 = timing ? performance.now() : 0;
         positions = lane.queue?.at(trips, seconds) ?? signalPositions(course.signals!, course.line.length, v, trips, seconds, lane.brakes);
         if (timing) this.queueMs += performance.now() - q0;
