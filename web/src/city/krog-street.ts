@@ -167,8 +167,8 @@ function hallBays(b: Builder, lamps: Builder, ring: P2[], roof: number) {
 
 function marketFinish(high: boolean): BuildingFinish {
   return {
-    // Low uses the existing commercial wall pattern for a subdued window band.
-    wall: brick, roof: '#d5d3c9', parapet: .22, windowStyle: high ? 8 : 45,
+    // The Low storefront preset lights more ground-floor panes than upper offices.
+    wall: brick, roof: '#d5d3c9', parapet: .22, windowStyle: high ? 8 : 0,
     dressRoof(b, ring, roof, lamps, wash = b) {
       const box = porch.box, grade = porchGrade;
       box(b, 9, -.575, 16.4, 8.15, grade - 1.7, grade, concrete);

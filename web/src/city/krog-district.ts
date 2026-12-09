@@ -37,7 +37,7 @@ const westWallX = (z: number) => 2464.76 - (z+354.27)*21.82/143.58;
 function stoveWorks(high: boolean): BuildingFinish {
   const wall = '#927563', roof = '#cbc8ba';
   return {
-    wall, roof, windowStyle: 45, parapet: .17,
+    wall, roof, windowStyle: high ? 45 : 0, parapet: .17,
     drawRing: high ? (b, ring, hole, base, top, lamps) => {
       if (hole) return;
       for (let i=0; i<ring.length; i++) {
@@ -103,7 +103,7 @@ function stoveWorks(high: boolean): BuildingFinish {
 
 function gravelBuilding(high: boolean): BuildingFinish {
   return {
-    wall: masonry, roof: '#bdb8a9', parapet: .15, windowStyle: high ? 8 : 45,
+    wall: masonry, roof: '#bdb8a9', parapet: .15, windowStyle: high ? 8 : 0,
     dressRoof(b,ring,top,lamps) {
       if (!high) return;
       for (let i=0; i<ring.length; i++) {
@@ -150,7 +150,7 @@ function gravelBuilding(high: boolean): BuildingFinish {
 
 function butlerBuilding(high: boolean): BuildingFinish {
   return {
-    wall: '#815a49', roof: '#a8a49b', parapet: .55, windowStyle: high ? 8 : 45,
+    wall: '#815a49', roof: '#a8a49b', parapet: .55, windowStyle: high ? 8 : 0,
     dressRoof(b,ring,top,lamps) {
       if (!high) return;
       for (let i=0; i<ring.length; i++) {
