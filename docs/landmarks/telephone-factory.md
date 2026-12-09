@@ -17,6 +17,8 @@ The elevated trail camera looks across the grain bins toward the warehouse and r
 
 ## Review cameras
 
+- [tower-day still](../log/telephone-factory/tower-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2882,-1553,-41,58,150&t=2026-11-20T14:00:00-05:00)
+- [tower-night still](../log/telephone-factory/tower-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2882,-1553,-41,58,150&t=2026-11-20T23:00:00-05:00)
 - [trail-day still](../log/telephone-factory/trail-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T14:00:00-05:00)
 - [trail-night still](../log/telephone-factory/trail-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T23:00:00-05:00)
 - [loading-day still](../log/telephone-factory/loading-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2796,-1620,-118,47,350&t=2026-11-20T14:00:00-05:00)

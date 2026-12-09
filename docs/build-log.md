@@ -5687,3 +5687,7 @@ different order. Downtown's piers now explicitly go first, as they always did.
 From the Eastside Trail the Western Electric complex looks like a long warehouse. Around the corner, four storeys of steel windows meet a 19 m glass-block stair tower. The two sides even start at different grades. The warehouse footings sit about four metres higher, so the adjoining roofs hide three rows of factory windows. The model leaves those panes out and carries a pale industrial roof up to the brewery terrace. After dark, individual loft windows light up and the loading doors stay dark. On the High night board the two landmarks together use 486 draws and 94 programs, matching the board before either was added.
 
 ![The Ralph McGill entrance before and after the factory model](log/telephone-factory/entrance-day-comparison.jpg)
+
+The straight-on 150 m view exposed what the corner view hid: the three glass-block recesses went dark together. The street photograph shows a downlight at the head of each. The model now fades that light down the existing glass faces and lights each occupied loft across a whole sash band. Both quality tiers keep the same 2,708 factory and warehouse triangles.
+
+![The glass-block entrance in daylight and at full night](log/telephone-factory/tower-lighting.jpg)

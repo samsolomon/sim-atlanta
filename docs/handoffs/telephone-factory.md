@@ -8,8 +8,10 @@ S7 draws the four-storey factory and stair tower, the trail frontage and the loa
 
 ## Review images
 
-The [Ralph McGill entrance](../log/telephone-factory/entrance-day-comparison.jpg) shows the stair tower at the 150 m minimum orbit. The [trail](../log/telephone-factory/trail-lighting.jpg) and [loading](../log/telephone-factory/loading-lighting.jpg) pairs include both landmarks. Each pair uses the same daylight and full-night camera.
+The [square-on entrance pair](../log/telephone-factory/tower-lighting.jpg) frames the three glass-block recesses, pale piers and doorway at 150 m. The [trail](../log/telephone-factory/trail-lighting.jpg) and [loading](../log/telephone-factory/loading-lighting.jpg) pairs show both landmarks. The [elevated night comparison](../log/telephone-factory/elevated-night-comparison.jpg) includes the warm occupied bays next to the brewery.
 
+- [tower-day still](../log/telephone-factory/tower-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2882,-1553,-41,58,150&t=2026-11-20T14:00:00-05:00)
+- [tower-night still](../log/telephone-factory/tower-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2882,-1553,-41,58,150&t=2026-11-20T23:00:00-05:00)
 - [trail-day still](../log/telephone-factory/trail-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T14:00:00-05:00)
 - [trail-night still](../log/telephone-factory/trail-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T23:00:00-05:00)
 - [loading-day still](../log/telephone-factory/loading-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2796,-1620,-118,47,350&t=2026-11-20T14:00:00-05:00)
@@ -30,6 +32,44 @@ The [elevated daylight](../log/telephone-factory/elevated-day-comparison.jpg) an
 ## Performance
 
 The lighting revision changed the vertex colours and which existing faces receive light. The merged code before and after the edit emitted 2,708 oriented triangles across the factory and both warehouse wings at each tier. Sorting the float32 position triples in triangle order, including duplicates, produced SHA-256 `ba6dfb50aa786d835fcc90d340df05479cb132a9dd5bc811861daa0c0e3f2e4d` on both revisions. The three buildings still use the same City mesh and shader.
+
+### Merged main verification
+
+The merged revision tested on the Mac was `04ef5a9573f7fba034525e9866e0345e7e923346`. The data bake and `pnpm test` passed, including all six GPU browser tests. Rust passed 20 tests, the Python pipeline passed 39, the web suite passed 2,276, and the Worker passed 10. The one skipped web case is an empty placeholder for missing staged data; its real downtown foundation test ran.
+
+**The full performance suite failed one hard ceiling.** All 26 cases ran in the exclusive Studio ticket with zero retries. In `low-north`, the longest load task was **331 ms** against a 300 ms ceiling and 150 ms target. This route uses the default board. The other 25 cases met their hard ceilings, and neither shader sweep compiled a program after ready. The Low east walk peaked at 348 MB heap and 173 MB geometry. The default High night board measured 481 draws and 94 programs. The earlier matched east-enabled night board measured 486 draws and 94 programs.
+
+| Entry | Soft target, reserve or failure |
+| --- | --- |
+| `low` | programs 81 vs target 80 / textureMB 108.7 vs target 100 |
+| `low-ansley` | Within targets |
+| `low-board` | textureMB 108.7 vs target 100 |
+| `high` | textureMB 772 vs target 500 |
+| `high-bofa` | Within targets |
+| `high-ansley` | Within targets |
+| `high-board` | triangles 6604775 vs target 6500000 / programs 94 in reserve (ceiling 100) / textureMB 772 vs target 500 |
+| `high-night` | Within targets |
+| `high-night-board` | calls 481 vs target 480 |
+| `low-north` | **loadLongestTaskMs 331 exceeds ceiling 300** (target 150) |
+| `low-r16` | heapAfterGcMB 342 vs target 340 |
+| `high-r16` | Within targets |
+| `low-zoomout` | Within targets |
+| `low-r16-stay` | Within targets |
+| `low-r16-visit` | Within targets |
+| `low-row1-stay` | Within targets |
+| `low-row1-visit` | Within targets |
+| `low-row1-return` | Within targets |
+| `low-dolly-stream` | Within targets |
+| `high-dolly-stream` | Within targets |
+| `low-east-stay` | Within targets |
+| `low-east-visit` | Within targets |
+| `high-east-stay` | Within targets |
+| `high-east-visit` | Within targets |
+| `low-east-walk` | Within targets |
+| `high-east-walk` | Within targets |
+
+LOW SWEEP     81 programs at ready, 81 max; 0 compiled after ready (0 known), worst step frame 50 ms
+HIGH SWEEP     96 programs at ready, 96 max; 0 compiled after ready (0 known), worst step frame 50 ms
 
 ### Earlier combined measurement
 
