@@ -17,8 +17,8 @@ describe('enclosed autorack', () => {
       g.dispose();
     }
   });
-  it('faces the roof and end gables outward', () => {
-    const g = freightGeometry('autorack');
+  it.each([false, true])('faces the roof and end gables outward (low %s)', low => {
+    const g = freightGeometry('autorack', { low });
     const pos = g.getAttribute('position');
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3();
     let roof = 0;
@@ -32,6 +32,22 @@ describe('enclosed autorack', () => {
       else { expect(n.y).toBeGreaterThan(0); roof++; }
     }
     expect(roof).toBe(4);
+    g.dispose();
+  });
+  it('closes the Low roof directly against both gables', () => {
+    const g = freightGeometry('autorack', { low: true });
+    const pos = g.getAttribute('position');
+    const normals = g.getAttribute('normal');
+    // Each sloped edge has two endpoints shared by a roof panel and an end cap.
+    const roof = new Set<string>(), doors = new Set<string>();
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) < 5.2) continue;
+      const corner = [pos.getX(i), pos.getY(i), pos.getZ(i)].join(',');
+      if (normals.getY(i) > 0.5) roof.add(corner);
+      if (Math.abs(normals.getZ(i)) > 0.9) doors.add(corner);
+    }
+    expect(roof.size).toBe(6);
+    expect(doors).toEqual(roof);
     g.dispose();
   });
 });

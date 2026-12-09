@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3 } from 'three';
-import { Builder, cellRandom, hashStr, Line, type P2 } from '../vignette/geom';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Builder, cellRandom, compactAttributes, hashStr, Line, type P2 } from '../vignette/geom';
 import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
 import { surfaces } from '../materials';
 import type { BuildingFinish } from '../vignette/world';
@@ -67,15 +68,15 @@ function stockBatch(g: BufferGeometry, count: number, material: ReturnType<typeo
 }
 
 function carTemplate(spec: ParkedString, high: boolean, length: number, truck: number) {
-  if (high && spec.car !== 'flatcar') {
-    const g = freightGeometry(spec.car, { well: spec.wellLoad ?? [null, null] });
+  if (spec.car === 'autorack' || (high && spec.car !== 'flatcar')) {
+    const g = freightGeometry(spec.car, { low: !high, well: spec.wellLoad ?? [null, null] });
     const pos = g.getAttribute('position'), color = g.getAttribute('color');
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 1.5)
       color.setXYZ(i, color.getX(i) * 1.45, color.getY(i) * .8, color.getZ(i) * .65);
-    return g;
+    return high ? g : mergeVertices(compactAttributes(g));
   }
   const b = new Builder();
-  const h = spec.car === 'autorack' ? 4.35 : spec.car === 'wellA' || spec.car === 'flatcar' ? .55 : 2.7;
+  const h = spec.car === 'wellA' || spec.car === 'flatcar' ? .55 : 2.7;
   b.box(3.15, h, length - .8, 0, 1.15 + h / 2, 0, '#94938e');
   b.box(2.85, .65, length - 1, 0, .92, 0, '#805842');
   for (const end of [-1, 1]) b.box(2.55, .81, 3, 0, .405, end * truck, '#464849');

@@ -5949,6 +5949,12 @@ The green roof sweep found a hillside planter hiding in the optional far-detail 
 
 ![Downtown retaining-terrace proxy before and after](log/green-roofs-everywhere/terrace-before-after.png)
 
+## 2026-12-09 — What the parked autoracks look like up close
+
+From a 78 m orbit, you can pick out the gabled end doors and two bands of screened panels on Hulsey’s High freight cars. They have used the Model Lab autorack since the yard kit shipped. Low had just four boxes for each car. The lab’s reduced autorack gives Low the same arched roofline and eight wheels, with 408 triangles in place of 48. Its end doors now share the roof’s end profile. The previous 3 cm gap left a dotted line along the gable at this distance. The string still fits in one instanced draw.
+
+![Parked autoracks from 78 m on High and Low, before and after](log/hulsey-autoracks/close-day.jpg)
+
 ## 2026-12-09 — A kilometre of parked cars at Hulsey
 
 From the Krog tunnel, the pale roofline on Hulsey’s curved siding looks almost continuous. Its breaks in the February aerial suggest 37 long freight cars across 1,052 metres. The six rows of containers are harder to count. Neighbouring roofs merge, and the camera sees only the upper layer. The revised apron leaves nine open positions among 179 occupied stacks. Recessed lower rails separate the tiers, and 55 single stacks break up the roofline. The 329 illustrative boxes include the one loose crosswise box visible in the aerial. On the east apron, the whole string and all the stacks take two draws. From the west, you can see daylight beneath the inspection roof where five truck lanes enter the yard.
