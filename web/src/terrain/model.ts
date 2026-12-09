@@ -54,6 +54,7 @@ import { create1075Peachtree, peachtree1075Id } from '../city/1075-peachtree';
 import { createColonyHouse, colonyHouseId } from '../city/colony-house';
 import { createRambler, ramblerId } from '../city/rambler-atlanta';
 import { createMira, miraId } from '../city/mira-midtown-union';
+import { create201Seventeenth, seventeenth201Id } from '../city/201-seventeenth';
 import { createOneGeorgiaCenter, oneGeorgiaCenterId } from '../city/one-georgia-center';
 import { createCrownePlaza, crownePlazaId } from '../city/crowne-plaza-midtown';
 import { createMetropolis, metropolisId } from '../city/metropolis';
@@ -556,6 +557,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === colonyHouseId ? createColonyHouse(sceneryCity.buildings, site, grid)
       : site.id === ramblerId ? createRambler(sceneryCity.buildings, site, grid)
       : site.id === miraId ? createMira(sceneryCity.buildings, site, grid)
+      : site.id === seventeenth201Id ? create201Seventeenth(sceneryCity.buildings, site, grid, options.quality)
       : site.id === oneGeorgiaCenterId ? createOneGeorgiaCenter(sceneryCity.buildings, site, grid)
       : site.id === crownePlazaId ? createCrownePlaza(sceneryCity.buildings, site, grid)
       : site.id === metropolisId ? createMetropolis(sceneryCity.buildings, site, grid)
