@@ -15,7 +15,7 @@ The yard’s `carTemplate` in `web/src/city/yard-kit.ts` returns the reduced lab
 
 The camera looks along the curved string from 78 m at `cam=2355,206,58,77,78` with `dev&mindist=60`. The wide High comparison uses Sam’s `cam=2554,116,-71,67,928`. Both cameras use `east=1&speed=0` on 20 November 2026 at 14:00 and 22:00 Eastern. [Close daylight](../log/hulsey-autoracks/close-day.jpg) · [Close night](../log/hulsey-autoracks/close-night.jpg) · [Sam’s camera](../log/hulsey-autoracks/sam.jpg)
 
-For release, rebuild `web/dist` with `pnpm build` and publish the Worker assets with `pnpm deploy`. The models are generated in the client from the existing yard fixture and staged terrain.
+For release, run `pnpm data:bake` to refresh the downtown street cache stamp after the shared model change, rebuild `web/dist` with `pnpm build` and publish the Worker assets with `pnpm deploy`. The models are generated in the client from the existing yard fixture and staged terrain.
 
 The Low model joins the roof, slab sides and gabled doors at a shared end profile. All 37 cars use the same rib-free, 408-triangle mesh. The 78 m daylight close view measured 29 draws, 80 programs and 149.7 MiB of geometry. We zoom-checked both gables from opposite ends of the string. The east-end camera is `cam=3338,-70,-108,77,78`. [Low daylight](../log/hulsey-autoracks/low-gable-day.jpg) · [Both end gables enlarged](../log/hulsey-autoracks/low-gable-ends.png)
 
