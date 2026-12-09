@@ -1,4 +1,4 @@
-import { panelFence, parkedYard, entranceRoof, lightMast, yardBuildings } from "./yard-kit";
+import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings } from "./yard-kit";
 import { apron, mastBases, siding, southFence, stacks } from "./fixtures/hulsey-stock";
 import fixture from './fixtures/hulsey-rail.json';
 import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
@@ -116,14 +116,19 @@ export function paintYardApron(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
-export function hulseyStock(ground: (x: number,z: number) => number | null, high: boolean) {
-  return parkedYard({ strings: [siding], stacks }, way => {
-    const track = runs['east-s9'].find(r => r.id === way && r.kind === 'ground' && r.sub === 'spur');
-    return track && new Line(track.pts);
-  }, ground, high);
+const hulseyFixture = { strings: [siding], stacks };
+
+function spurLine(way: string) {
+  const track = runs['east-s9'].find(r => r.id === way && r.kind === 'ground' && r.sub === 'spur');
+  return track && new Line(track.pts);
+}
+
+export function hulseyStock(ground: (x: number, z: number) => number | null, high: boolean) {
+  return parkedYard(hulseyFixture, spurLine, ground, high);
 }
 
 export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) => number | null, high: boolean) {
+  yardBumpers(b, hulseyFixture, spurLine, ground, high);
   entranceRoof(b, [2201.5,253.5], 25.1, 30.3, ground, high);
   if (high) {
     for (const pts of southFence) panelFence(b, pts, ground);

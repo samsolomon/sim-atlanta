@@ -21,7 +21,7 @@ Reuse the model lab's boxcar, covered grain hopper, tank, gondola, well and cent
 
 | Primitive | Estimated incremental cost and placement |
 |---|---|
-| Apron, gravel, rail and turnouts | Zero draw/triangles on both tiers for ground paint. OSM track centrelines and a fixture-traced hardstand; one shared ballast path. A surveyed dead-end bumper could add about 48 High triangles in the structure batch. |
+| Apron, gravel, rail and turnouts | Zero draw/triangles on both tiers for ground paint. OSM track centrelines and a fixture-traced hardstand; one shared ballast path. An explicitly surveyed buffer stop adds 36 triangles in the structure batch. A clipped track endpoint alone never creates one. |
 | Parked stock | Roughly 600–2,500 High triangles per car depending on the lab class; Hulsey Low uses 48 per car. One draw for this string. |
 | Containers | 24 High triangles per box; 12 per complete Low stack. One draw for all rows. |
 | Buildings, fence, towers | Gate roof and columns share the existing structural draw. High adds booths and roughly 24 triangles per fence bay. Office and shed finishes reuse mapped building batches. Each paired-head light mast adds 72 High triangles to the existing structural draw; Low omits these poles. |

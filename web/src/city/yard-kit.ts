@@ -45,6 +45,8 @@ export interface YardFixture {
   strings: ParkedString[];
   stacks: ContainerRow[];
   handlers?: HandlerPlacement[];
+  /** Explicit surveyed stops only. A row boundary is not a physical track end. */
+  bumpers?: { way: string; chainage: number; orientation: 'forward' | 'reverse' }[];
 }
 
 // Static batches use the same vertex inputs and program as City's instanced
@@ -195,5 +197,19 @@ export function lightMast(b: Builder, at: P2, height: number, ground: Ground) {
   for (const side of [-1,1]) {
     b.box(.9, .16, .20, x+side*.43, y+height, z, '#454a49');
     b.box(.68, .42, .50, x+side*.75, y+height-.18, z, '#585e5b');
+  }
+}
+
+export function yardBumpers(b: Builder, fixture: YardFixture, track: (way: string) => Line | undefined, ground: Ground, high: boolean) {
+  for (const stop of fixture.bumpers ?? []) {
+    const line = track(stop.way);
+    if (!line || stop.chainage < 0 || stop.chainage > line.length) continue;
+    const p = line.at(stop.chainage), y = ground(p.x, p.z);
+    if (y === null) continue;
+    const yaw = Math.atan2(p.dx,p.dz) + (stop.orientation === 'reverse' ? Math.PI : 0);
+    const m = new Matrix4().makeRotationY(yaw).setPosition(p.x,y,p.z);
+    b.box(2.15, .38, .34, 0, .94, 0, '#8c5945', m);
+    for (const side of [-1,1])
+      b.box(.22, 1.02, high ? 1.1 : .48, side * .72, .48, .2, '#615b52', m);
   }
 }
