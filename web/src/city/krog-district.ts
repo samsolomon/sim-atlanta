@@ -53,7 +53,7 @@ function stoveWorks(high: boolean): BuildingFinish {
           for (let k=0; k<count; k++) {
             const x = start+(k+.5)*run/count;
             if (corrugated && i===2) face.pane(b,x,.04,5.7,base-.1,top-.5,'#8fa8a0');
-            opening(b,lamps,face,x,Math.min(5.1, run/count-1.5),top-4.8,top-1.2,k%5===1);
+            opening(b,lamps,face,x,Math.min(5.1, run/count-1.5),top-4.8,top-1.2,(k+i)%5!==3);
           }
         }
       }
@@ -61,7 +61,7 @@ function stoveWorks(high: boolean): BuildingFinish {
         const x = westWallX(z);
         const face = z===passageNorth ? edge([x,z],[2497.98,z]) : edge([2497.98,z],[x,z]);
         face.pane(b,face.length/2,0,face.length,base-.5,top,wall);
-        for (let i=0; i<6; i++) opening(b,lamps,face,(i+.5)*face.length/6,5.8,base+.25,top-1.1,i%3===1);
+        for (let i=0; i<6; i++) opening(b,lamps,face,(i+.5)*face.length/6,5.8,base+.25,top-1.1,i!==2);
       }
       const deck = frame(0,0,0);
       for (let x=2453; x<=2497; x+=7.3) {
@@ -113,7 +113,7 @@ function gravelBuilding(high: boolean): BuildingFinish {
           const u = (j+.5)*step;
           for (let floor=0; floor<3; floor++) {
             const sill = top-12.5+floor*4.0;
-            opening(b,lamps,face,u,floor===0 ? step-.52 : step-1.65,sill+.35,sill+3.7,floor===0 && j%4===1);
+            opening(b,lamps,face,u,floor===0 ? step-.52 : step-1.65,sill+.35,sill+3.7,floor===0 && (j+i)%5!==2);
           }
           face.box(b,j*step+.32,.19,.62,.46,top-8.2,top+.24,'#795846');
         }
@@ -125,7 +125,7 @@ function gravelBuilding(high: boolean): BuildingFinish {
       lake.box(b,lake.length-8.3,.9,15.3,2.05,top-8.15,top-7.9,metal);
       lake.box(b,lake.length-8.3,.95,15.3,2.15,top-4.46,top-4.16,metal);
       const display=edge(lake.plan(lake.length-15.9,1.86),lake.plan(lake.length-.7,1.86));
-      for (let j=0; j<4; j++) opening(b,lamps,display,(j+.5)*3.8,3.74,top-7.9,top-4.48,j===2);
+      for (let j=0; j<4; j++) opening(b,lamps,display,(j+.5)*3.8,3.74,top-7.9,top-4.48,j!==1);
       // Shallow folded roof and its brick gable ends, visible from Lake Avenue.
       const at = (a:P2,c:P2,t:number,y:number) => [a[0]+(c[0]-a[0])*t,y,a[1]+(c[1]-a[1])*t];
       for (let j=0; j<6; j++) {
@@ -167,7 +167,7 @@ function butlerBuilding(high: boolean): BuildingFinish {
             if (garage) {
               face.pane(b,u,.11,step-.55,sill+.85,sill+3.62,'#383e40');
             } else {
-              opening(b,lamps,face,u,step-(floor ? 1.9 : .8),sill+.43,sill+3.78,floor===0 && j%4===0);
+              opening(b,lamps,face,u,step-(floor ? 1.9 : .8),sill+.43,sill+3.78,floor===0 && (j+i)%6!==4);
             }
           }
         }

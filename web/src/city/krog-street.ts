@@ -157,7 +157,7 @@ function hallBays(b: Builder, lamps: Builder, ring: P2[], roof: number) {
       for (let col = 0; col < 3; col++) {
         const pane = u + (col-1) * (width-.28)/3;
         const w = (width-.28)/3 - .13;
-        const lit = (bay % 3 === 1 && col !== 2) || (bay % 3 === 2 && col === 2);
+        const lit = bay % 6 !== 4 && (col !== 2 || bay % 3 !== 2);
         face.pane(lit ? lamps : b, pane, .28, w, roof-5.25, roof-3.25, lit ? '#a88a68' : '#545e60');
         face.pane(b, pane, .28, w, roof-3.1, roof-2.4, '#788382');
       }
