@@ -8,7 +8,7 @@ on the Studio (`runs/` Studio, `air-results/` Air, `analyze.py` makes every tabl
 ## The answer in five lines
 
 1. **Nothing broke at any cap, up to every east row plus R16 and row 1.** 0 context losses in all runs;
-   the heap peaked at 679 MB against a 4192 MB V8 limit; no crash, no hang.
+   the heap peaked at 679 MB (live peak, forced GC every second) against a 4192 MB V8 limit; no crash, no hang.
 2. **What gets worse first is frame time in the wide views, not memory.** On the Air (M5, 16 GB) the
    full board falls from 54 fps (today) to 43.6 (4 rows), 41.5 (6) and 37.9 (all). The Studio holds 60
    at every cap, so a strong GPU never sees it. Full-board draws pass the 475/495 ceilings at 4 rows.
@@ -48,25 +48,25 @@ forced GC distorts frame times.
 - Draws and triangles are `renderer.info` for the held view. Geometry and texture MB are the app's
   own estimate (texture = RGBA8 with mips, ×4/3). GPU and renderer process memory are macOS
   `footprint` figures from `SystemInfo.getProcessInfo`.
-- Runs per table: Studio day frames 3 (today, all) and 2 (4, 6); Studio night frames 1; Studio heap
-  live peak 2 (today), 1 each otherwise; Studio uncapped 1; Air day frames 3 each.
+- Runs per table: Studio day frames 3 per cap; Studio night frames 1 per cap; Studio heap live peak
+  2 per cap; Studio uncapped 1 per cap; Air day frames 3 per cap.
   Where a cell shows `a (b–c)`, a is the median and b–c the range.
 
 ## Table per cap: memory (day, MB)
 
 | | today (2 rows) | 4 | 6 | all (10) |
 | --- | ---: | ---: | ---: | ---: |
-| Heap, live peak, whole tour (Studio) | 543 (525–561) | 578 | 679 | 649 |
-| Heap, live peak, S1–S10 walk | 483 (475–491) | 507 | 528 | 536 |
+| Heap, live peak, whole tour (Studio) | 543 (525–561) | 614 (578–649) | 660 (641–679) | 651 (649–653) |
+| Heap, live peak, S1–S10 walk | 483 (475–491) | 508 | 516 (505–528) | 538 (536–539) |
 | Heap after GC, most at any stop | 495 (458–505) | 532 | 557 | 617 |
-| Heap after GC, full board | 362 | 490 | 510 | 561 |
+| Heap after GC, full board | 362 | 490 | 511 | 561 |
 | Geometry, most at any stop | 291 | 354 | 373 | 421 |
 | Geometry peak while moving | 308 | 383 | 404 | 453 |
 | Textures and targets, estimate | 848 | 979 | 1029 | 1139 |
-| Renderer process at a stop: Studio / Air | 746 / 794 | 743 / 911 | 766 / 884 | 832 / 916 |
-| **GPU process at a stop: Studio** | 3789 | 4622 | 5076 | 5450 |
+| Renderer process at a stop: Studio / Air | 746 / 794 | 744 / 911 | 767 / 884 | 832 / 916 |
+| **GPU process at a stop: Studio** | 3789 | 4648 | 5064 | 5450 |
 | **GPU process at a stop: Air** | 2811 | 3254 | 3439 | 3666 |
-| GPU process, lifetime peak: Studio / Air | 4148 / 3024 | 4830 / 3345 | 5102 / 3479 | 5670 / 3688 |
+| GPU process, lifetime peak: Studio / Air | 4148 / 3024 | 4859 / 3345 | 5091 / 3479 | 5670 / 3688 |
 
 Reading it:
 
@@ -123,7 +123,7 @@ Air (headed, vsync, 3 runs each):
 | Return stops already built (of 4) | 1 | 1 | 2 | 4 |
 | Mean time to reach a return stop, s | 7.6 | 7.6 | 7.2 | 5.9 |
 
-Studio (headless, vsync, 2–3 runs): 60.0 fps and p95 16.7–16.8 ms at every stop at every cap, day
+Studio (headless, vsync, 3 runs): 60.0 fps and p95 16.7–16.8 ms at every stop at every cap, day
 and night; worst gap 17 ms held and 50 ms moving; 0–1 gaps over 50 ms; no long task. With vsync
 off (1 run each) the full board's median frame time goes 3.0 → 3.8 → 3.9 → 4.3 ms (p95 3.3 → 4.6),
 so the strong GPU has about 12 ms spare at "all". Render CPU p50 in the vsync runs: 2.3 → 2.8 → 3.0 → 3.2 ms.
@@ -231,12 +231,11 @@ Graphics menu option, and let `watchSlow` step down if the wide views run slow. 
 - **Not measured:** 8 GB machine, discrete or Windows GPUs, Safari or Firefox, battery power, a
   4K display, live MARTA traffic, the Air's `deviceMemory`.
 
-## Not yet in (when this was written)
+## Not yet in
 
-- The Air night set was still syncing; `air-results/` had the 12 day files only.
-- Two Studio tickets (`desktop-headroom day runs 3 of cap 4 and 6`, `heap peak walks, second runs`)
-  were queued behind other holders. When they finish, caps 4 and 6 get their third frame run and a
-  second heap peak. The tables above would shift by a few MB, not change shape.
+- The Air night set (running when the coordinator last wrote) had not reached `air-results/`: only the
+  12 day files were there. Night figures above are Studio only.
+- Studio night is one run per cap, and the Air has no hidden-rows run.
 
 ## Reproduce
 
