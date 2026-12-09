@@ -24,9 +24,11 @@ April 2019 3DEP lidar, above the 276.2 m NAVD88 ground ring. The slab part `1562
 
 ## Lighting
 
-About 5% of offices are lit at 23:30, chosen with the shared `litHash`. **Gap:** no night photograph. Everything is `illustrative`.
+About 5% of offices are lit at 23:30, chosen with the shared `litHash`. The August 2026 reference shows more warm windows and a bright rooftop canopy. Its capture time and roof light source are unknown. The late-night occupancy and simplified unlit roof are illustrative. [Night reference](https://www.skydb.net/file/830320047/201-17th-street-atlanta/)
 
 ## Captures
+
+[Verified day comparison](revival-day.jpg) · [Verified full-night comparison](revival-night.jpg)
 
 Clock 2026-11-20. Prefix each camera with `/?view=city&cam=`.
 

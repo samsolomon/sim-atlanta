@@ -5757,3 +5757,7 @@ Each full-board frame adds 432 triangles. With `east=1`, the night frame measure
 ### 2026-11-24 · 201 17th Street, an honest plain box
 
 201 17th Street is a light-blue glass office slab, and the photos agree that the glass is ordinary. Under the coordinator's recognition rule, the skin does not push its colour. It is recognisable for what the photos actually show: a double-height colonnade of white round columns along 17th Street, crisp pale floor lines, and a central spine that the lidar puts 4.5 m above the slab. The lidar matched the mapped heights to within a metre. The skin costs 606 triangles. [Before and after](log/ui/201-seventeenth/compare.jpg)
+
+### 2026-12-09 · 201 17th Street on the current board
+
+The restored skin kept High night at 482 full-board draws and the default High views at 99 programs. The full board adds 118 triangles by day and 358 by night. On Low, replacing the generic shell removed 74 triangles from the close view, and measured geometry stayed at 147.4 MB. The night reference shows more lit offices than our late-night estimate, but the warm panes stay individually defined. [Day](log/ui/201-seventeenth/revival-day.jpg) · [Full night](log/ui/201-seventeenth/revival-night.jpg)
