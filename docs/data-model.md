@@ -67,6 +67,18 @@ dropping trains into a diorama later.
 - The basemap's own railway lines are decoration only. Snapping GTFS paths onto NARN
   arcs is a later problem.
 
+### Physical track in streamed rows
+
+The pilot R16 and Brookwood Station row packets carry physical track ways in
+`terrainTransport.rail`. Each clip preserves its `osm:way:<id>` and uses the
+same centimetre-rounded scene coordinates at a shared boundary. An OSM way can
+leave and re-enter a row, so its ID identifies the source way across all clips.
+The `mode` describes the visible track treatment. Freight mains can also carry
+passenger trains. `kind` records ground, bridge or tunnel from the map tags.
+Visible rail levels are `inferred` from terrain or local fitted profiles.
+Tunnel clips stay in the inventory for seam checks, with their surface paint
+disabled. The timetable and illustrative freight simulation use their own paths.
+
 ## Rail elevation profiles (downtown)
 
 `railprep scene` gives every MARTA heavy-rail path through downtown a height profile, with one

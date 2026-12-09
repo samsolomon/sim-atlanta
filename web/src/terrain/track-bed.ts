@@ -1,6 +1,7 @@
 import type { BallastQuad } from './cutting';
 import { Line } from '../vignette/geom';
 import type { TransportRun } from './transport-data';
+import type { RowRailRun } from '../model/types';
 
 // The same cross section and sleeper period drive the downtown tread texture and the
 // ground-board paint. Ground paint follows the existing terrain mesh through cuttings.
@@ -18,8 +19,10 @@ export const TRACK_COLOURS = {
 
 const css = (rgb: readonly number[]) => `rgb(${rgb.join(',')})`;
 
-export function paintTrackBed(ctx: CanvasRenderingContext2D, run: TransportRun, texelM: number) {
-  const cityRail = run.cls === 'subway';
+export function paintTrackBed(ctx: CanvasRenderingContext2D,
+  run: Pick<TransportRun, 'cls' | 'pts'> & Partial<Pick<RowRailRun, 'mode'>>, texelM: number) {
+  const cityRail = run.mode ? run.mode !== 'freight' && run.mode !== 'intercity' : run.cls === 'subway';
+  const intercity = run.mode === 'intercity';
   const line = new Line(run.pts);
   if (!line.length) return;
   ctx.save();
@@ -45,9 +48,10 @@ export function paintTrackBed(ctx: CanvasRenderingContext2D, run: TransportRun, 
     }
   }
   ctx.closePath();
-  ctx.fillStyle = cityRail ? '#717e85' : '#907568';
+  const shoulder = cityRail ? '#717e85' : intercity ? '#7c7287' : '#907568';
+  ctx.fillStyle = shoulder;
   ctx.fill();
-  ctx.strokeStyle = cityRail ? '#717e8550' : '#90756850';
+  ctx.strokeStyle = shoulder + '50';
   ctx.lineWidth = 1.7;
   ctx.stroke();
   stroke(line, 2 * TRACK_TIE_HALF, cityRail ? '#596773' : css(TRACK_COLOURS.ballast));
@@ -72,12 +76,12 @@ export function paintTrackBed(ctx: CanvasRenderingContext2D, run: TransportRun, 
 
 /** Add one raised track to an existing vertex-coloured structure batch. */
 export function drawRaisedTrackBed(builder: import('../vignette/geom').Builder, line: Line,
-  height: (x: number, z: number) => number, detailed: boolean) {
+  height: (x: number, z: number, s: number) => number, detailed: boolean, mode?: RowRailRun['mode']) {
   const deckHalf = TRACK_BED_WIDTH / 2;
   const point = (s: number, offset: number, rise: number) => {
     const p = line.at(s);
     const x = p.x - p.nx * offset, z = p.z - p.nz * offset;
-    return [x, height(p.x, p.z) + rise, z];
+    return [x, height(p.x, p.z, s) + rise, z];
   };
   const top = (a: number, b: number, left: number, right: number, y: number, colour: string): BallastQuad => {
     const quad = [point(a, left, y), point(a, right, y), point(b, right, y), point(b, left, y)] as const;
@@ -89,7 +93,7 @@ export function drawRaisedTrackBed(builder: import('../vignette/geom').Builder, 
   const stations = [...new Set([...line.cum, ...Array.from({ length: steps }, (_, i) => line.length * i / steps)])].sort((a, b) => a - b);
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
-    beds.push(top(a, b, -deckHalf, deckHalf, 0, '#657887'));
+    beds.push(top(a, b, -deckHalf, deckHalf, 0, mode === 'freight' ? '#907568' : mode === 'intercity' ? '#7c7287' : '#657887'));
     builder.quad(point(a, -deckHalf, -1.15), point(b, -deckHalf, -1.15),
       point(b, deckHalf, -1.15), point(a, deckHalf, -1.15), '#747e85');
     for (const side of [-1, 1]) {

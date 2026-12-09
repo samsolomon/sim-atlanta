@@ -22,7 +22,7 @@ BASE = board.PACK / OLD
 OSM = "1c4daabb914a6884f532324f8f1a87df18e417e45f6484b8e5ec0bf496740ebf"
 PIN = ["043a350ddbe1ab6e2e04a7f976d8456ba7e2ba8ac2cacdea8deb0b4f135331f8",
        "fd11f5a2992dc774dd2eab8d3fa7a8be5a959b528d8b1cae2f60fbf5abb7df82",
-       "462e0c1824ec094f77535a209612cef7eedec5c6a3df21b7b1c5f51e79a4cbb6"]
+       "a49b8c3bc2da5784707429ef611c5bc0c3f725ddca24dd700f0acbf8cc84f4e9"]
 
 
 def digest(data):

@@ -1,6 +1,7 @@
 import { streetProfile } from './street-profile';
 import type { P2 } from '../vignette/geom';
 import type { VData } from '../vignette/world';
+import type { RowRailRun } from '../model/types';
 
 export interface TransportRun {
   /** Optional source-fitted pavement. Returns top triangles in the shared structural mesh. */
@@ -65,6 +66,8 @@ export type TerrainCity = VData & {
   golfTees?: { id: string; anchor: P2; sharedDatum: number | null; faces: [number, number, number][][] }[];
   golfBowls?: [number, number, number][][]; // x, z, inferred depth below the drawn terrain
   terrainTransport?: { version: 1; roads: TransportRun[]; rail: TransportRun[] };
+  /** Physical tracks assigned to the row renderer after resolving fitted structures. */
+  rowRail?: RowRailRun[];
 };
 
 const widths: Record<string, number> = { motorway: 14, trunk: 14, primary: 13, secondary: 11,

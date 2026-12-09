@@ -17,9 +17,9 @@
       "gzip9": 89220
     },
     "context.json": {
-      "sha256": "462e0c1824ec094f77535a209612cef7eedec5c6a3df21b7b1c5f51e79a4cbb6",
-      "bytes": 410001,
-      "gzip9": 101278
+      "sha256": "a49b8c3bc2da5784707429ef611c5bc0c3f725ddca24dd700f0acbf8cc84f4e9",
+      "bytes": 415966,
+      "gzip9": 102918
     }
   },
   "candidate": {
@@ -34,9 +34,9 @@
       "gzip9": 87519
     },
     "context.json": {
-      "sha256": "a0969a9924062678a316fc87a16db62962208621304433e1d30055a661afffa9",
-      "bytes": 339684,
-      "gzip9": 81430
+      "sha256": "b9f03cbaa1a949a35c99d2f9c524a52a38e29b35edd0165d6fbb485d0587f896",
+      "bytes": 347837,
+      "gzip9": 83565
     }
   },
   "seamXAtMinus5700": {

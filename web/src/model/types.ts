@@ -28,6 +28,20 @@ export type Id = string;
 
 export type Mode = 'heavy_rail' | 'light_rail' | 'streetcar' | 'intercity' | 'freight' | 'bus';
 
+/** A physical OSM way, clipped to a streamed row in City x/z metres.
+ * Its source ID is shared across rows and across any disjoint clips. */
+export interface RowRailRun {
+  id: `osm:way:${number}`;
+  cls: 'standard_gauge' | 'narrow_gauge' | 'subway' | 'light_rail' | 'tram' | 'monorail' | 'funicular';
+  mode: Exclude<Mode, 'bus'>;
+  name?: string;
+  sub?: string;
+  pts: [number, number][];
+  kind: 'ground' | 'bridge' | 'tunnel';
+  /** The rendering samples or interpolates the terrain. It has no measured railhead. */
+  heightTier?: Extract<Tier, 'inferred'>;
+}
+
 export interface Source {
   id: SourceId;
   name: string;

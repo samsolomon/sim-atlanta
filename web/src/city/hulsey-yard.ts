@@ -23,6 +23,19 @@ const yardServiceWays = [
   ['osm:way:871673953', [2001.65, 280], [1870.16, 337.67]],
   ['osm:way:871673964', [3453.08, -210.46], [2265.02, 237.08]],
   ['osm:way:871673965', [3461.82, -199.26], [2303.33, 233.73]],
+  // Surface approaches to the old entrance booths. The five covered ways
+  // between the approaches already stay out of the ground paint.
+  ['osm:way:871673947', [2214.14, 247.97], [2302.99, 242.89]],
+  ['osm:way:871673948', [2213.99, 254.21], [2288.68, 249.48]],
+  ['osm:way:871673949', [2142.46, 241.9], [2188.76, 259.5]],
+  ['osm:way:871673950', [2142.46, 241.9], [2188.61, 265.17]],
+  ['osm:way:871673951', [2142.46, 241.9], [2249.41, 266.58]],
+  ['osm:way:871673952', [2142.46, 241.9], [2302.99, 242.89]],
+  ['osm:way:871676361', [2142.46, 241.9], [2189.21, 241.45]],
+  ['osm:way:871676362', [2142.46, 241.9], [2189.06, 247.58]],
+  ['osm:way:871676363', [2142.46, 241.9], [2188.9, 253.69]],
+  ['osm:way:871676364', [2213.84, 259.95], [2274.83, 255.52]],
+  ['osm:way:871676365', [2213.7, 265.75], [2262.21, 261.01]],
 ] as const;
 
 export function hulseyServiceWay(road: Pick<VRoad, 'cls' | 'id' | 'pts'>) {
@@ -38,10 +51,10 @@ export function hulseyServiceWay(road: Pick<VRoad, 'cls' | 'id' | 'pts'>) {
 // Estimated worn formation from the Feb 2026 aerial. Broad mottled aggregate in
 // the loading area and finer scrub at the edges, all on the existing ground map.
 const formation: P2[] = [
-  [2180, 238], [2270, 215], [2415, 152], [2556, 108], [2745, 57], [2990, 6],
+  [2136, 241], [2180, 238], [2270, 215], [2415, 152], [2556, 108], [2745, 57], [2990, 6],
   [3190, -57], [3330, -133], [3487, -233], [3508, -206], [3445, -123],
   [3340, -42], [3225, 43], [3148, 99], [3000, 100], [2860, 120], [2710, 145],
-  [2625, 166], [2520, 194], [2360, 225], [2255, 251],
+  [2625, 166], [2520, 194], [2360, 225], [2263, 264], [2248, 272], [2185, 270],
 ];
 
 export function paintHulseyFormation(ctx: CanvasRenderingContext2D) {
@@ -60,10 +73,10 @@ export function paintHulseyFormation(ctx: CanvasRenderingContext2D) {
   ctx.clip();
   ctx.globalAlpha = .62;
   ctx.fillStyle = '#b6ab96';
-  ctx.fillRect(2170, -240, 1350, 500);
+  ctx.fillRect(2125, -240, 1395, 520);
   const colours = ['#a39b82', '#8b8b69', '#bfb49d', '#c5bcaa'];
   for (let i = 0; i < 3600; i++) {
-    const x = 2170 + 1350 * random(), z = -240 + 500 * random();
+    const x = 2125 + 1395 * random(), z = -240 + 520 * random();
     const r = .4 + 5 * random();
     ctx.globalAlpha = .16 + .16 * random();
     ctx.fillStyle = colours[i % colours.length];

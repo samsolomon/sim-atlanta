@@ -1,4 +1,5 @@
 import { hulseyRow, hulseyServiceWay, paintHulseyFormation, paintHulseyTracks } from '../city/hulsey-yard';
+import { paintTrackBed } from './track-bed';
 import { roadsidePoint } from '../../../pipeline/prototypes/paired-span-walls/walls';
 import { paintNorthboundWallShoulder } from '../../../pipeline/prototypes/paired-span-walls/shoulder';
 import { paintI85Corridor } from '../../../pipeline/prototypes/i85-cohesion/pavement';
@@ -333,6 +334,9 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     }
   }
   if (yard) paintHulseyTracks(ctx, yard, texelM);
+  for (const run of data.rowRail ?? []) {
+    if (run.kind === 'ground') paintTrackBed(ctx, run, texelM);
+  }
   paintStreetBridgeApproaches(ctx, data);
   paintJunctionApproaches(ctx, data);
   if ((data as TerrainCity & { name?: string }).name === 'brookwood-station')

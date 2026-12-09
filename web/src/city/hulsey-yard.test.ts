@@ -25,7 +25,7 @@ describe('Hulsey Yard source alignment', () => {
   });
 
   it('retints only the yard access lanes, including the seam cut and excluding adjacent driveways', () => {
-    expect((s9.roads as VRoad[]).filter(hulseyServiceWay)).toHaveLength(4);
+    expect((s9.roads as VRoad[]).filter(hulseyServiceWay)).toHaveLength(15);
     expect((s10.roads as VRoad[]).filter(hulseyServiceWay)).toHaveLength(1);
   });
 

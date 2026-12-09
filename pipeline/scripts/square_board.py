@@ -8,7 +8,7 @@ from pathlib import Path
 
 import downtown_terrain as terrain
 from king_memorial_context import extract_context
-from terrain_transport import clip_runs
+from terrain_transport import clip_runs, osm_row_rail
 from vignette import K, LAT0, LON0, MIDTOWN_ROWS, R, ROOT, VIGNETTES, project
 
 PACK = Path(ROOT) / "pipeline/prototypes/square-board"
@@ -18,6 +18,9 @@ AUBURN = PACK.parent / "sweet-auburn/ground"
 # South of today's board (docs/south-band-plan.md): each row's northern neighbour, which its terrain
 # must match node for node, and the buildings its context leaves out.
 SOUTH_ROWS = {"summerhill-north": "south-band"}
+# Publish physical ways in the two pilot rows. Other row packets keep their
+# existing drawing paths until their structures and seams have been checked.
+PHYSICAL_RAIL_ROWS = {"r16", "brookwood-station"}
 # East of today's board (docs/east-extension-plan.md): each row's western neighbour, held to the same rules.
 # Parents are City board ids (web/src/square-board/sections.ts). S10 meets King, the south corner and the
 # south band along x 1800; it stands on King, the first the plan names.
@@ -84,6 +87,13 @@ def south_freight(raw, bounds):
         for pts in clip_runs([nodes[i] for i in way["nodes"]], bounds):
             rails.append(dict(kind="ground", cls="standard_gauge", name=tags.get("name"), pts=pts))
     return rails
+
+
+def with_physical_rail(context, raw):
+    """Publish the physical rail ways in a row context without changing its other layers."""
+    transport = context.setdefault("terrainTransport", dict(version=1, roads=[], rail=[]))
+    transport["rail"] = osm_row_rail(raw, context["bounds"])
+    return context
 
 
 def join_heights(buildings, pack, drawn_north=()):
@@ -216,7 +226,9 @@ def bake_patch(tile, name, north_tile=None):
         context["source"]["assembled"] = ASSEMBLED[name]
     if heights:
         context["source"]["heights"] = heights_note(heights)
-    if name == "south-band" or name in SOUTH_ROWS:
+    if name in PHYSICAL_RAIL_ROWS:
+        with_physical_rail(context, raw)
+    elif name == "south-band" or name in SOUTH_ROWS:
         context["terrainTransport"] = dict(version=1, roads=[], rail=south_freight(raw, manifest["bounds"]))
     (out / "context.json").write_text(json.dumps(context, separators=(",", ":"))+"\n")
     if heights:
