@@ -185,6 +185,24 @@ function parkingDeck(high: boolean): BuildingFinish {
         }
       }
       const deck=frame(2323,-136,.03);
+      // The contractor's overhead view shows a raised central ramp against
+      // the two striped parking rows and a shallow canopy at its upper end.
+      const ramp=(u:number,v:number,y:number) => {
+        const [x,z]=deck.plan(u,v);
+        return [x,y,z];
+      };
+      const low=roof+.08, highEnd=roof+1.38;
+      b.quad(ramp(-32,-3.2,low),ramp(-32,3.2,low),ramp(26,3.2,highEnd),ramp(26,-3.2,highEnd),'#c0bcaf');
+      for (const v of [-3.2,3.2]) {
+        const corners=[ramp(-32,v,low),ramp(26,v,low),ramp(26,v,highEnd+.35),ramp(-32,v,low+.35)];
+        if (v<0) corners.reverse();
+        b.quad(corners[0],corners[1],corners[2],corners[3],concrete);
+      }
+      deck.box(b,29.5,0,7,6.4,roof,highEnd,'#c0bcaf');
+      deck.box(b,27,0,7.7,7.1,highEnd+2.4,highEnd+2.63,'#b8b7ac');
+      for (const u of [23.6,30.4]) for (const v of [-3.1,3.1]) {
+        deck.box(b,u,v,.27,.27,roof,highEnd+2.4,steel);
+      }
       for (const z of [-8,8]) for (let j=-11;j<=11;j++) {
         deck.box(b,j*2.9,z,.13,5.2,roof+.02,roof+.045,'#dcd5be');
       }
