@@ -5992,4 +5992,4 @@ At the 596 m orbit, long glowing strips on the old generic office walls gave a m
 
 From the requested 220 m camera, the grey-white beams now frame uniformly dark glass. The daylight checkerboard disappears. The recessed upper corner casts a deep shadow around the projecting two-storey room. At 22:00 the after-hours rooms read in pairs across three office rows.
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [349, 350, 350] MB on base and [349, 349, 349] MB on head. The medians were 350 → 349 MB (-1 MB). [Review still](log/725-ponce-windows/office.jpg) · [Full measurements](handoffs/725-ponce-windows.md)
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 349, 349] MB on base and [349, 349, 349] MB on head. The medians were 349 → 349 MB (+0 MB). [Review still](log/725-ponce-windows/office.jpg) · [Full measurements](handoffs/725-ponce-windows.md)
