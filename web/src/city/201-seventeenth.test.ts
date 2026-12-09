@@ -32,7 +32,7 @@ it('sets the slab and raised spine at their lidar heights', () => {
   expect(top(-284, -4187)).toBeCloseTo(276.2 + 77.1, 1); // central spine
 });
 
-it('lights a few offices and stays inside the routine budget', () => {
+it('uses the same lights mesh for offices and rooftop fixtures within the triangle budget', () => {
   const result = create201Seventeenth([site], site, grid)!;
   expect(result.group.children).toHaveLength(2);
   expect(triangles(result.group)).toBeLessThan(1000);
@@ -40,4 +40,6 @@ it('lights a few offices and stays inside the routine budget', () => {
   const lamps = result.group.children[1] as Mesh<BufferGeometry, MeshLambertMaterial>;
   expect(lamps.material.emissiveIntensity).toBeCloseTo(0.6);
   expect(lamps.geometry.attributes.position.count / 6).toBeGreaterThan(5);
+  lamps.geometry.computeBoundingBox();
+  expect(lamps.localToWorld(lamps.geometry.boundingBox!.max.clone()).y + 300).toBeCloseTo(276.2 + 77.1 - 0.65, 1);
 });

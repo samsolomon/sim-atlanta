@@ -71,7 +71,7 @@ export function create201Seventeenth(buildings: VBuilding[], site: VBuilding, gr
 
   if (quality === "low") return s.finish();
 
-  const faces = (plan: P2[], lo: number, hi: number, edgeSeed: number) => plan.forEach((a, edge) => {
+  const faces = (plan: P2[], lo: number, hi: number, occupancy: number) => plan.forEach((a, edge) => {
     const b = plan[(edge + 1) % plan.length];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < 4) return;
@@ -81,16 +81,28 @@ export function create201Seventeenth(buildings: VBuilding[], site: VBuilding, gr
     for (let f = 1; f <= floors; f++) panel(false, a, b, 0, 1, lo + f * pitch - 0.55, lo + f * pitch, 0.14, spandrel);
     const ribs = Math.max(1, Math.round(length / 4.5));
     for (let i = 1; i < ribs; i++) panel(false, a, b, i / ribs - 0.12 / length, i / ribs + 0.12 / length, lo, hi, 0.09, mullion);
-    // Offices at 23:30: about one bay in twenty, two ribs wide.
+    // The night photo shows distinct lit rooms across many floors. The capture time is unknown.
     const bays = Math.max(1, Math.round(ribs / 2));
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < bays; i++) {
-        if (litHash(seed, edge + edgeSeed, f, i) >= 0.05) continue;
+        if (litHash(seed, edge, f, i) >= occupancy) continue;
         panel(true, a, b, (i + 0.05) / bays, (i + 0.95) / bays, lo + f * pitch + 0.1, lo + (f + 1) * pitch - 0.65, 0.04, glassLit);
       }
   });
-  faces(slab, y(lobbyH), y(slabH), 0);
-  if (spine) faces(spine, y(slabH), y(spineH), 40);
+  faces(slab, y(lobbyH), y(slabH), 0.24);
+  const roofPlan = spine;
+  if (roofPlan) {
+    faces(roofPlan, y(slabH), y(spineH), 0);
+    // The bright roof canopy reads as a broken line of fixtures on the simplified roof spine.
+    // These use the office lights batch and leave the surrounding roof surfaces dark.
+    roofPlan.forEach((a, edge) => {
+      const b = roofPlan[(edge + 1) % roofPlan.length];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 25) return;
+      for (const start of [0.14, 0.44, 0.74]) {
+        panel(true, a, b, start, start + 0.12, y(spineH) - 1.05, y(spineH) - 0.65, 0.2, soffit);
+      }
+    });
+  }
 
   // The base: a dark recessed lobby behind a colonnade of white round columns (as square posts at
   // City range) under a white soffit band.
