@@ -163,7 +163,14 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
         }
         if (factory) panel(body, 0, length, top - .64, top, .22, stone);
         if (factory && index === 5) {
-          const u = length * .45, y = top - 15;
+          const u = length * .45;
+          // The trail climbs above the factory footing. Clear the drawn bank
+          // along the whole outer fascia, with room to walk under the canopy.
+          const grade = Math.max(...[u,u+5,u+10,u+15,u+19].map(x => {
+            const [px,,pz] = edge.point(x,0,3);
+            return ground(px,pz);
+          }));
+          const y = grade + 3.1;
           shelf(body, u, u + 19, y, 3, ink);
           panel(body, u, u + 19, y, y + 1.65, 3, ink);
           lettering(lamps, edge, 'FORD FACTORY LOFTS', u + .35, y + .15, 3.04, .25, '#68dace');
