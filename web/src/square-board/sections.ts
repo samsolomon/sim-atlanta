@@ -423,7 +423,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const transports: ReturnType<typeof createSurfaceTransport>[] = [];
       const data = city.terrainTransport!;
       const hospitalLink = id === 'r16' ? piedmontNorthLink(rowBuildings, data.roads, area.groundAt) : null;
-      let yardStock: ReturnType<typeof hulseyStock>;
+      let yardStock: ReturnType<typeof hulseyStock> | undefined;
       try {
         const stationRoad = id === 'brookwood-station' && city.roads.find(road => road.id === 'osm:way:38978515');
         const separate = stationRoad ? data.roads.filter(run => run.pts === stationRoad.pts) : [];
