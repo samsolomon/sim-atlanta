@@ -3,12 +3,23 @@ import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { drawHulseyFurniture, hulseyStock } from './hulsey-yard';
+import { drawHulseyFurniture, hulseyGroundTracks, hulseyStock } from './hulsey-yard';
 import { Builder } from '../vignette/geom';
-import { stacks } from './fixtures/hulsey-stock';
+import { siding, stacks } from './fixtures/hulsey-stock';
+import { runSync } from '../core/slice';
+import { drawRowRailGround, type RowTrackIndex } from '../square-board/row-rail';
+import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING } from '../vignette/freight-stock';
+
+function yardTracks(ground: (x: number, z: number) => number | null, high: boolean,
+  bounds?: Parameters<typeof drawRowRailGround>[5]) {
+  const tracks: RowTrackIndex = new Map();
+  runSync(drawRowRailGround(new Builder(), hulseyGroundTracks('east-s9'), ground, high, tracks, bounds));
+  return tracks;
+}
 
 it('preserves the roof height, position and paint of each occupied slot on Low', () => {
-  const high = hulseyStock(() => 0, true)!, low = hulseyStock(() => 0, false)!;
+  const flat = () => 0;
+  const high = hulseyStock(flat, true, yardTracks(flat, true)), low = hulseyStock(flat, false, yardTracks(flat, false));
   const a = high.group.children[1] as InstancedMesh, b = low.group.children[1] as InstancedMesh;
   let box = 0, envelope = 0;
   a.geometry.computeBoundingBox();
@@ -32,7 +43,8 @@ it('preserves the roof height, position and paint of each occupied slot on Low',
 });
 
 it.each([false, true])('covers the occupied siding and all six storage bands (High %s)', high => {
-  const stock = hulseyStock(() => 0, high)!;
+  const flat = () => 0;
+  const stock = hulseyStock(flat, high, yardTracks(flat, high));
   const [cars, boxes] = stock.group.children as InstancedMesh[];
   expect(cars.count).toBe(37);
   expect(boxes.count).toBe(high ? 329 : 179);
@@ -48,26 +60,41 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
   stock.dispose();
 });
 
-it.each(['low', 'high'] as const)('seats parked trucks on the S9 drawn terrain at %s', quality => {
+it.each(['low', 'high'] as const)('seats every parked truck on the S9 spur railhead at %s', quality => {
   const dir = new URL('../../../pipeline/prototypes/square-board/east-s9/', import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL('ground.json', dir), 'utf8'));
   const bytes = Uint8Array.from(readFileSync(new URL('ground.i16', dir)));
   const surface = new GroundSurface(new GroundGrid(manifest, bytes.buffer), quality);
   const ground = (x: number, z: number) => surface.sampleScene(x, z);
-  const stock = hulseyStock(ground, quality === 'high');
+  const high = quality === 'high';
+  const tracks = yardTracks(ground, high, manifest.bounds);
+  expect(siding.way).toBe('osm:way:9260640');
+  const [spur] = tracks.get(siding.way)!;
+  const [other] = tracks.get('osm:way:9260538')!;
+  expect(spur.line.pts).not.toEqual(other.line.pts);
+  const stock = hulseyStock(ground, high, tracks);
   const cars = stock.group.children[0] as InstancedMesh;
+  expect(cars.count).toBe(37);
+  cars.geometry.computeBoundingBox();
+  expect(cars.geometry.boundingBox!.min.y).toBeCloseTo(0, 4);
+  const pitch = (siding.end - siding.start) / siding.count;
+  const truck = FREIGHT_TRUCK_SPACING.autorack / 2;
+  const halfSpan = truck * (pitch - .3) / FREIGHT_LENGTH.autorack;
   const matrix = new Matrix4();
+  let maxPlanError = 0;
   let maxError = 0;
   for (let i = 0; i < cars.count; i++) {
     cars.getMatrixAt(i, matrix);
-    for (const z of [-19.51 / 2, 19.51 / 2]) {
-      const p = new Vector3(0, 0, z).applyMatrix4(matrix);
-      const rail = ground(p.x, p.z);
-      expect(rail).not.toBeNull();
-      maxError = Math.max(maxError, Math.abs(p.y - rail!));
+    for (const end of [-1, 1]) {
+      const s = siding.start + (i + .5) * pitch + end * halfSpan;
+      const expected = spur.line.at(s);
+      const p = new Vector3(0, 0, end * truck).applyMatrix4(matrix);
+      maxPlanError = Math.max(maxPlanError, Math.hypot(p.x - expected.x, p.z - expected.z));
+      maxError = Math.max(maxError, Math.abs(p.y - spur.railheadAt(s)));
     }
   }
-  expect(maxError).toBeLessThan(.03);
+  expect(maxPlanError).toBeLessThan(.001);
+  expect(maxError).toBeLessThan(.001);
   stock.dispose();
   surface.geometry.dispose();
 });

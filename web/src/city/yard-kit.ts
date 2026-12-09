@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { Builder, cellRandom, hashStr, Line, type P2 } from '../vignette/geom';
-import { FREIGHT_LENGTH, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
+import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
 import { surfaces } from '../materials';
 import type { BuildingFinish } from '../vignette/world';
 import { freightMaterial } from './freight-batches';
 
 type Ground = (x: number, z: number) => number | null;
+export type YardTrack = { line: Line; railheadAt: (s: number) => number };
 type ParkedCar = Extract<FreightUnit, 'autorack' | 'boxcar' | 'grainHopper' | 'tank' | 'gondolaEmpty' | 'wellA' | 'centerbeamEmpty'> | 'flatcar';
 /** Reserved for a future illustrative loading cycle. Static rows register no clock callback. */
 export interface YardMotion {
@@ -65,7 +66,7 @@ function stockBatch(g: BufferGeometry, count: number, material: ReturnType<typeo
   return { mesh, loads };
 }
 
-function carTemplate(spec: ParkedString, high: boolean, length: number) {
+function carTemplate(spec: ParkedString, high: boolean, length: number, truck: number) {
   if (high && spec.car !== 'flatcar') {
     const g = freightGeometry(spec.car, { well: spec.wellLoad ?? [null, null] });
     const pos = g.getAttribute('position'), color = g.getAttribute('color');
@@ -77,23 +78,26 @@ function carTemplate(spec: ParkedString, high: boolean, length: number) {
   const h = spec.car === 'autorack' ? 4.35 : spec.car === 'wellA' || spec.car === 'flatcar' ? .55 : 2.7;
   b.box(3.15, h, length - .8, 0, 1.15 + h / 2, 0, '#94938e');
   b.box(2.85, .65, length - 1, 0, .92, 0, '#805842');
-  for (const end of [-1, 1]) b.box(2.55, .70, 3, 0, .46, end * length / 3, '#464849');
+  for (const end of [-1, 1]) b.box(2.55, .81, 3, 0, .405, end * truck, '#464849');
   return b.geometry();
 }
 
-function parkedCars(line: Line, spec: ParkedString, material: ReturnType<typeof freightMaterial>, ground: Ground, high: boolean) {
-  const length = FREIGHT_LENGTH[spec.car === 'flatcar' ? 'centerbeamEmpty' : spec.car];
-  const cars = stockBatch(carTemplate(spec, high, length), spec.count, material);
+function parkedCars({ line, railheadAt }: YardTrack, spec: ParkedString, material: ReturnType<typeof freightMaterial>, high: boolean) {
+  const unit = spec.car === 'flatcar' ? 'centerbeamEmpty' : spec.car;
+  const length = FREIGHT_LENGTH[unit], truck = FREIGHT_TRUCK_SPACING[unit] / 2;
+  const cars = stockBatch(carTemplate(spec, high, length, truck), spec.count, material);
   const pitch = (spec.end - spec.start) / spec.count;
+  const halfSpan = truck * (pitch - .3) / length;
   if (spec.start >= 0 && spec.end <= line.length) for (let i = 0; i < spec.count; i++) {
     const s = spec.start + (i + .5) * pitch;
-    const a = line.at(s - length / 3), c = line.at(s + length / 3), p = line.at(s);
-    const ya = ground(a.x, a.z), yc = ground(c.x, c.z);
-    if (ya === null || yc === null) continue;
-    const m = new Matrix4().makeRotationY(Math.atan2(c.x - a.x, c.z - a.z))
-      .multiply(new Matrix4().makeRotationX(-Math.atan2(yc - ya, Math.hypot(c.x - a.x, c.z - a.z))))
+    const a = line.at(s - halfSpan), c = line.at(s + halfSpan);
+    const ya = railheadAt(s - halfSpan), yc = railheadAt(s + halfSpan);
+    const dx = c.x - a.x, dy = yc - ya, dz = c.z - a.z;
+    const m = new Matrix4().makeRotationY(Math.atan2(dx, dz))
+      .multiply(new Matrix4().makeRotationX(-Math.atan2(dy, Math.hypot(dx, dz))))
       .multiply(new Matrix4().makeRotationY(spec.orientation === 'reverse' ? Math.PI : 0))
-      .scale(new Vector3(1, 1, (pitch - .3) / length)).setPosition(p.x, (ya + yc) / 2, p.z);
+      .scale(new Vector3(1, 1, Math.hypot(dx, dy, dz) / (2 * truck)))
+      .setPosition((a.x + c.x) / 2, (ya + yc) / 2, (a.z + c.z) / 2);
     cars.mesh.setMatrixAt(cars.mesh.count++, m);
   }
 
@@ -145,14 +149,14 @@ function stackedContainers(rows: ContainerRow[], material: ReturnType<typeof fre
   return boxes.mesh;
 }
 
-export function parkedYard(fixture: YardFixture, track: (way: string) => Line | undefined, ground: Ground, high: boolean,
+export function parkedYard(fixture: YardFixture, track: (way: string) => YardTrack | undefined, ground: Ground, high: boolean,
   handlerGeometry?: (kind: HandlerPlacement['kind'], high: boolean) => BufferGeometry) {
   const group = new Group(), material = freightMaterial([], yardPaint);
   group.name = 'Illustrative parked yard stock';
   const meshes: InstancedMesh[] = [];
   for (const spec of fixture.strings) {
-    const line = track(spec.way);
-    if (line) meshes.push(parkedCars(line, spec, material, ground, high));
+    const run = track(spec.way);
+    if (run) meshes.push(parkedCars(run, spec, material, high));
   }
   if (fixture.stacks.length) meshes.push(stackedContainers(fixture.stacks, material, ground, high));
   if (handlerGeometry && fixture.handlers?.length) {

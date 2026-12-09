@@ -1,4 +1,4 @@
-import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings } from "./yard-kit";
+import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings, type YardTrack } from "./yard-kit";
 import { apron, mastBases, siding, southFence, stacks } from "./fixtures/hulsey-stock";
 import fixture from './fixtures/hulsey-rail.json';
 import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
@@ -124,8 +124,9 @@ function spurLine(way: string) {
   return track && new Line(track.pts);
 }
 
-export function hulseyStock(ground: (x: number, z: number) => number | null, high: boolean) {
-  return parkedYard(hulseyFixture, spurLine, ground, high);
+export function hulseyStock(ground: (x: number, z: number) => number | null, high: boolean,
+  tracks: ReadonlyMap<string, readonly YardTrack[]> | undefined) {
+  return parkedYard(hulseyFixture, way => tracks?.get(way)?.find(run => run.line.length >= siding.end), ground, high);
 }
 
 export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) => number | null, high: boolean) {

@@ -483,7 +483,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);
         area.group.add(decks.group);
         if (id === "east-s9") {
-          yardStock = hulseyStock(area.groundAt, quality === "high");
+          yardStock = hulseyStock(area.groundAt, quality === "high", rowTracks);
           if (yardStock) area.group.add(yardStock.group);
         }
         if (hospitalLink) area.group.add(hospitalLink.mesh);

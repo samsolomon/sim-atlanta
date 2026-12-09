@@ -44,6 +44,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
   };
   const beds: BallastQuad[] = [];
   const deckHalf = ground ? TOP_HALF : HALF;
+  const lowGround = ground !== undefined && !detail;
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
     beds.push(top(a, b, -deckHalf, deckHalf, 0, css(TRACK_COLOURS.ballast)));
@@ -59,15 +60,20 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
         }
         return p;
       };
-      const face = [point(a, v, 0), point(b, v, 0), toe(b), toe(a)];
-      if (side > 0) face.reverse();
-      builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : '#89939a');
+      // On Low the raised ballast tread carries the two rails. Drop the
+      // separate shoulder faces on ground runs, including at close turnouts.
+      if (!lowGround) {
+        const face = [point(a, v, 0), point(b, v, 0), toe(b), toe(a)];
+        if (side > 0) face.reverse();
+        builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : '#89939a');
+      }
       const rail = side * TRACK_GAUGE / 2;
       top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, TRACK_RAIL_LIFT, css(TRACK_COLOURS.rail));
     }
   }
   if (detail || ground) {
-    for (let s = TRACK_TIE_PERIOD / 2; s < line.length; s += TRACK_TIE_PERIOD) {
+    const tieSpacing = lowGround ? 3 * TRACK_TIE_PERIOD : TRACK_TIE_PERIOD;
+    for (let s = TRACK_TIE_PERIOD / 2; s < line.length; s += tieSpacing) {
       top(s - .1, Math.min(s + .1, line.length), -TRACK_TIE_HALF, TRACK_TIE_HALF, TIE_LIFT, css(TRACK_COLOURS.sleeper));
     }
   }

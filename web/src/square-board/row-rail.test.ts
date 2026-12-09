@@ -34,12 +34,21 @@ it('gives both Low turnout legs the same railhead at their mapped junction', () 
     expect(hit(20, 20.4)).toBeGreaterThan(hit(20, 20.2));
     expect(hit(20 - .7175, 20.4)).toBeCloseTo(a.railheadAt(.4));
     expect(hit(20 + .7175, 20.4)).toBeCloseTo(a.railheadAt(.4));
-    expect(hit(21.7, 20.2)).toBeGreaterThan(2);
-    expect(hit(21.7, 20.2)).toBeLessThan(hit(20, 20.2));
+    expect(hit(21.45, 20.2)).toBeGreaterThan(2);
+    expect(hit(21.45, 20.2)).toBeCloseTo(hit(20, 20.2));
   } finally {
     geometry.dispose();
     material.dispose();
   }
+});
+
+it('keeps the Low geometry for twenty 1.2 km tracks below 50,000 triangles', () => {
+  const builder = new Builder(), tracks: RowTrackIndex = new Map();
+  const yard = Array.from({ length: 20 }, (_, i) =>
+    ({ id: `osm:way:${i + 1}` as const, pts: [[5 * i, 0], [5 * i, 1200]] as [number, number][] }));
+  runSync(drawRowRailGround(builder, yard, () => 0, false, tracks));
+  expect(tracks.size).toBe(20);
+  expect(builder.vertices / 3).toBe(48_800);
 });
 
 it('reports a zero-length bridge before sampling its deck', () => {
