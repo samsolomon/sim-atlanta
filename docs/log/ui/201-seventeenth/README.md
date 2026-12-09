@@ -18,7 +18,7 @@ April 2019 3DEP lidar, above the 276.2 m NAVD88 ground ring. The slab part `1562
 ## Estimates
 
 - **Floors:** about 3.9 m each above a 9 m lobby. Spandrels are 0.55 m deep; mullions are paired at about 4.5 m.
-- **Colonnade:** posts about 9 m apart on the wall line, 0.9 m wide, under a 1 m white soffit. The lobby glass is recessed 1.8 m.
+- **Colonnade:** posts about 9 m apart on the wall line, 0.9 m wide, under a 1 m white soffit. The lobby glass is recessed 1.8 m. The two end canopies extend about 2 m behind the mapped slab edge to meet it.
 - **Glass:** `#8aa6bd`. Rendered sunlit at 11:30 high tier from `-284,-4215,0,72,200` with `&dev&mindist=20`, it reads H 198, S 23, V 66, inside the sunlit rule.
 - **Materials:** flat vertex colours, because a library surface is a hooked material that is not batched.
 

@@ -5760,4 +5760,8 @@ Each full-board frame adds 432 triangles. With `east=1`, the night frame measure
 
 ### 2026-12-09 · 201 17th Street on the current board
 
-The restored skin kept High night at 482 full-board draws and the default High views at 99 programs. The full board adds 118 triangles by day and 358 by night. On Low, replacing the generic shell removed 74 triangles from the close view, and measured geometry stayed at 147.4 MB. The night reference shows more lit offices than our late-night estimate, but the warm panes stay individually defined. [Day](log/ui/201-seventeenth/revival-day.jpg) · [Full night](log/ui/201-seventeenth/revival-night.jpg)
+The restored skin kept High night at 482 full-board draws and the default High views at 99 programs. The full board adds 118 triangles by day and 358 by night. On Low, replacing the generic shell removed 74 triangles from the close view, and measured geometry stayed at 147.4 MB. The night reference shows more lit offices than our late-night estimate, but the warm panes stay individually defined. [Original rebase views and final evidence](handoffs/201-seventeenth.md)
+
+### 2026-12-09 · Visible lights at 201 17th Street
+
+The night photo shows warm rooms across the curtain wall and a bright rooftop canopy. The model now uses separate office panes and short fixtures on the spine, both in the existing lamp mesh. The two end canopies also overlap the recessed lobby by about 0.2 m. The matched City counters and renders are in the handoff. [Day](log/ui/201-seventeenth/revival-day.jpg) · [Full night](log/ui/201-seventeenth/revival-night.jpg)
