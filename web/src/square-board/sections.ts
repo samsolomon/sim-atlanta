@@ -1,4 +1,4 @@
-import { fordFactoryFinish } from '../city/ford-factory';
+import { fordFactoryFinish, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
@@ -373,7 +373,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         extraSlots: slots,
         // Bank breaklines (road kit, Sam's F2): carved before streets drape, so they follow the bank.
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
-        ...((cuts) => ({ yields: id === "east-s7" && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch] : cuts, patch: patchBytes ? decodePatch(patchBytes, cuts) : null }))(siteCutYields(id, (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city)),
+        ...((cuts) => ({ yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...officeTerraceCuts(city.buildings)] : id === "east-s7" && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch] : cuts, patch: patchBytes ? decodePatch(patchBytes, cuts) : null }))(siteCutYields(id, (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city)),
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
         surface: takeSurface(patchIndex),

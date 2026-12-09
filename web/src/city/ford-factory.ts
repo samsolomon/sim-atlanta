@@ -8,6 +8,8 @@ const slab = surfaces.precast().colour;
 const glass = surfaces.curtainGlass().colour;
 const roof = surfaces.slate().colour;
 const ink = '#333939';
+const terraceY = -42.8;
+const officeId = 'osm:way:741961703';
 const letters: Record<string, string> = {
   F: '111100110100100', O: '111101101101111', R: '110101110101101',
   D: '110101101101110', A: '010101111101101', C: '111100100100111',
@@ -28,6 +30,22 @@ function frontage(a: P2, b: P2) {
     batch.quad(point(u,y,0), point(end,y,0), point(end,y,out), point(u,y,out), colour);
   }
   return { length, panel, shelf, point };
+}
+
+// Grade just the recessed north entry and its three treads. The S6 DEM predates
+// construction and rises several metres through the trail-side half of the plaza.
+export function officeTerraceCuts(buildings: VBuilding[]) {
+  const ring = buildings.find(b => b.id === officeId)?.rings[0];
+  if (!ring) return [];
+  return [9,10].map(i => {
+    const edge = frontage(ring[i], ring[(i + 1) % ring.length]);
+    const plan = (u: number, depth: number): P2 => {
+      const [x,,z] = edge.point(u,0,depth);
+      return [x,z];
+    };
+    return { ring: [plan(0,-5), plan(edge.length,-5), plan(edge.length,2.6), plan(0,2.6)],
+      floor: () => terraceY - .75 };
+  });
 }
 
 function lettering(batch: Builder, edge: ReturnType<typeof frontage>, text: string, start: number,
@@ -73,7 +91,9 @@ function finish(factory: boolean): BuildingFinish {
           body.quad(edge.point(end,base,0), edge.point(end,base,-5),
             edge.point(end,floor,-5), edge.point(end,floor,0), slab);
           for (let u = 0; u < length; u += 7) panel(body, u, Math.min(length,u + 1), base, floor, 0, slab);
-          const terrace = top - 40;
+          const terrace = terraceY;
+          body.quad([left[0],terrace,left[2]], [right[0],terrace,right[2]],
+            edge.point(length,terrace,0), edge.point(0,terrace,0), stone);
           for (let step = 0; step < 3; step++) {
             const level = terrace - step * .35, depth = 1.4 + step * .6;
             shelf(body, 0, length, level, depth, stone);
@@ -143,6 +163,6 @@ function finish(factory: boolean): BuildingFinish {
 const factory = finish(true), office = finish(false);
 export function fordFactoryFinish(building: VBuilding) {
   if (building.id === 'osm:way:182531217') return factory;
-  if (building.id === 'osm:way:741961703') return office;
+  if (building.id === officeId) return office;
   return undefined;
 }
