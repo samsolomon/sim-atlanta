@@ -2174,6 +2174,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   for (const builder of [structures, seventeenth, freight]) builder.release();
   uv.length = 0;
+  // The far draw range now owns this decision. The height sampler needs only the
+  // ordered vertex buffer and the tread index, so release the temporary face set.
+  farDrop.clear();
   let disposed = false;
   // Piers and bents under every elevated road deck (terrain/piers.ts), drawn City-wide as one
   // instanced mesh. Midtown's measured decks keep their own bents (midtown-connector-piers.ts),

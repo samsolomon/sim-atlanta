@@ -257,11 +257,22 @@ export function lintBridges(built: Built[]) {
     const t = built.find(q => q.board === b.board && b.runs.every(r => q.roads.includes(r)))!;
     const roads = b.runs.filter(r => !walkways.has(r.cls));
     const decks = roads.length ? roads : b.runs;
+    const ends = (run: TransportRun) => [run.pts[0], run.pts.at(-1)!];
+    const landings = t.roads.filter(r => r.rampApproach && !decks.includes(r) &&
+      decks.some(deck => deck.cls === r.cls && ends(deck).some(a =>
+        ends(r).some(p => Math.hypot(a[0] - p[0], a[1] - p[1]) < .08))));
     const xs = b.runs.flatMap(r => r.pts.map(p => p[0])), zs = b.runs.flatMap(r => r.pts.map(p => p[1]));
     const profiles = decks.filter(r => r.kind === 'bridge').map(r => profileOf(r, t.deckAt)).filter(p => p.length > 2);
     return {
       id: b.id, board: b.board,
       levelAt: (x: number, z: number) => { for (const r of decks) { const y = t.deckAt(x, z, r); if (y !== null) return y; } return null; },
+      landingAt: landings.length ? (x: number, z: number) => {
+        for (const run of landings) {
+          const y = t.deckAt(x, z, run);
+          if (y !== null) return y;
+        }
+        return null;
+      } : undefined,
       box: { minX: Math.min(...xs) - 20, maxX: Math.max(...xs) + 20, minZ: Math.min(...zs) - 20, maxZ: Math.max(...zs) + 20 },
       crossings: b.crossings.map(c => ({ x: c.x, z: c.z, spanM: c.spanM, deck: c.deck })),
       depthM: Math.max(...decks.map(r => DEPTH[t.source(r)] ?? 0.95)),
