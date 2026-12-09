@@ -98,19 +98,25 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
   // the outer lattice cells, steep spans and the bank beside a DEM pit.
   const leavesBoard = bounds && pts.some(([x]) => (bounds.minX === -1000 && x === bounds.minX)
     || (bounds.maxX === 3500 && x === bounds.maxX));
+  const northStart = bounds?.minZ === -6500 && pts[0][1] === bounds.minZ;
+  const northEnd = bounds?.minZ === -6500 && pts.at(-1)![1] === bounds.minZ;
+  const support = new Uint8Array(stations.length);
   const fitted = new Set<number>();
   if (bounds) for (let pass = 0; pass < (leavesBoard ? 1 : 2); pass++) {
-    const grades = stations.slice(1).map((s, i) => Math.abs(levels[i + 1] - levels[i]) / (s - stations[i]));
+    for (let i = 1; i < stations.length; i++) {
+      const grade = Math.abs(levels[i] - levels[i - 1]) / (stations[i] - stations[i - 1]);
+      if (grade <= CUTTING.maxGrade) continue;
+      // Keep the approach supported across the DEM discontinuity. Measure the
+      // runout in metres so Low and High fit the same length of formation.
+      for (let j = i; j >= 1 && stations[i - 1] - stations[j] <= 15; j--) support[j] = 1;
+      for (let j = i + 1; j < stations.length && stations[j - 1] - stations[i] <= 15; j++) support[j] = 1;
+    }
     for (let i = 1; i < stations.length; i++) {
       if (fitted.has(i)) continue;
-      // Raising the shoulder can make the next approach too steep to cut as
-      // well. Recheck its grade after the first pass before fixing that joint.
-      const steep = grades.slice(Math.max(0, i - 2), i + 1).some(slope => slope > CUTTING.maxGrade);
-      const besidePit = grades.slice(Math.max(0, i - 1 - CUTTING.pitClear), i + CUTTING.pitClear)
-        .some(slope => slope > CUTTING.pit);
-      if (!leavesBoard && !steep && !besidePit) continue;
-      fitted.add(i);
       const a = stations[i - 1], b = stations[i];
+      const northEdge = (northStart && a < 15) || (northEnd && line.length - b < 15);
+      if (!leavesBoard && !northEdge && !support[i]) continue;
+      fitted.add(i);
       let raise = 0;
       const steps = Math.ceil((b - a) / .5);
       for (let j = 0; j <= steps; j++) {
