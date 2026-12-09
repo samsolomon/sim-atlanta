@@ -22,7 +22,24 @@ async function fixture(t, fakeClock = false) {
     await writeFile(clock + '.new', String(seconds));
     await rename(clock + '.new', clock);
   }
-  const bootstrap = 'import pathlib,runpy,sys,time; clock,sys.argv=sys.argv[1],sys.argv[2:]; time.time=lambda:float(pathlib.Path(clock).read_text()); runpy.run_path(sys.argv[0],run_name="__main__")';
+  const bootstrap = `
+import datetime
+import pathlib
+import runpy
+import sys
+import time
+
+clock, sys.argv = pathlib.Path(sys.argv[1]), sys.argv[2:]
+time.time = lambda: float(clock.read_text())
+
+class FakeDateTime(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls.fromtimestamp(time.time(), tz)
+
+datetime.datetime = FakeDateTime
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
   const pythonArgs = fakeClock ? ['-c', bootstrap, clock] : [];
   if (fakeClock) await setClock(10_000);
   const processes = [];
@@ -298,6 +315,7 @@ test('a timed run never defers to a pre-aging untimed waiter', async t => {
   await setClock(12_000);
   const timed = run('new timed', 20);
   await until(() => list().includes('Waiting: new timed'));
+  assert.match(list(), /Waiting: pre-aging .* \[wait=2000s\]/);
   await rm(lock, { recursive: true });
   await until(async () => (await runs()).includes('new timed'));
   assert.deepEqual(await runs(), ['new timed']);
