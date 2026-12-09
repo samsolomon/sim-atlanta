@@ -52,6 +52,7 @@ function stoveWorks(high: boolean): BuildingFinish {
           const count = Math.floor(run/7);
           for (let k=0; k<count; k++) {
             const x = start+(k+.5)*run/count;
+            if (corrugated && i===2) face.pane(b,x,.04,5.7,base-.1,top-.5,'#8fa8a0');
             opening(b,lamps,face,x,Math.min(5.1, run/count-1.5),top-4.8,top-1.2,k%5===1);
           }
         }
@@ -68,7 +69,17 @@ function stoveWorks(high: boolean): BuildingFinish {
         deck.box(lamps,x,-246,.6,.64,top-.78,top-.56,'#b99f77');
       }
       // The photographs show a metal canopy projecting over the motor court.
-      deck.box(b,2501.6,-246,7.5,12.7,top-.35,top-.05,'#b2b6ae');
+      const roofEdge = (x:number, z:number) =>
+        [x,top+.18-(x-2497.8)*.041,z];
+      const canopy = [roofEdge(2497.8,-252.35),roofEdge(2497.8,-239.65),
+        roofEdge(2505.5,-239.65),roofEdge(2505.5,-252.35)];
+      b.quad(canopy[0],canopy[1],canopy[2],canopy[3],'#cecbbd');
+      const soffit = canopy.map(([x,y,z])=>[x,y-.21,z]);
+      b.quad(soffit[3],soffit[2],soffit[1],soffit[0],metal);
+      for (let i=1; i<4; i++) {
+        const next=(i+1)%4;
+        b.quad(canopy[next],soffit[next],soffit[i],canopy[i],'#adb0a6');
+      }
       for (const z of [-251.8,-240.2]) deck.box(b,2505.1,z,.32,.32,base-.3,top-.3,metal);
     } : undefined,
     dressRoof(b, _ring, top) {
@@ -146,6 +157,9 @@ function butlerBuilding(high: boolean): BuildingFinish {
         const a=ring[i],c=ring[(i+1)%ring.length],face=edge(a,c);
         const garage = Math.min(a[0],c[0])>2561 || Math.min(a[1],c[1])> -205;
         const bays=Math.max(1,Math.round(face.length/(garage?7.8:5.6))),step=face.length/bays;
+        // The Krog Street photograph shows a charcoal-clad inset between the
+        // two brick runs. Keep the windows in front of its cladding.
+        if (i===5) face.pane(b,step*4.5,.04,step*3,top-12.35,top+.3,'#535854');
         for (let j=0; j<bays; j++) {
           const u=(j+.5)*step;
           for (let floor=0; floor<4; floor++) {
