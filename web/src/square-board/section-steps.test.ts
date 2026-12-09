@@ -54,7 +54,7 @@ async function blocksOf(quality: TerrainQuality) {
   const out: [string, number][] = [];
   try {
     for (const row of ['north', ...midtownRows] as const) {
-      const measured = (ROWS as readonly string[]).includes(row);
+      const measured = row === 'brookwood-station' || row === 'r16';
       // Earlier rows build straight through; the measured ones build as a page would.
       vi.stubGlobal('location', { search: measured ? '' : '?slice=0' });
       probe.mark = 0; probe.blocks.length = 0;
