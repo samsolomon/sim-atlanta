@@ -8,6 +8,8 @@ export const officeGlass = '#' + new Color('#585650').lerp(
   new Color(surfaces.curtainGlass({ tint: 'silver' }).colour).multiplyScalar(.30), .12).getHexString();
 const steel = '#424440';
 const pitch = 3.65;
+// Lap the coplanar concrete within each band. Subpixel cracks become black crosses in the ink pass.
+const frameLap = .12;
 
 export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], index: number, top: number) {
   const edge = frontage(ring[index], ring[(index + 1) % ring.length]);
@@ -21,14 +23,14 @@ export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], ind
     const last = recess && index === 8 ? bays - 1 : bays;
     if (recess && index === 9) continue;
     const sill = y + .33, lintel = y + pitch - .76;
-    panel(body, first * width, last * width, row === 7 ? top - 30 : y, sill, 0, frame);
+    panel(body, first * width, last * width, row === 7 ? top - 30 : y - frameLap, sill, 0, frame);
     panel(body, first * width, last * width, lintel, y + pitch, 0, frame);
     for (let bay = first; bay < last; bay++) {
       const left = width * bay, right = width * (bay + 1);
       const pier = Math.min(.61, width * .21);
       const u = left + pier, end = right - pier;
-      panel(body,left,u,sill,lintel,0,frame);
-      panel(body,end,right,sill,lintel,0,frame);
+      panel(body,left,u,sill-frameLap,lintel+frameLap,0,frame);
+      panel(body,end,right,sill-frameLap,lintel+frameLap,0,frame);
       // Cast-concrete returns bring a sky-lit sill into the shadowed north grid.
       const recessDepth = -.32;
       for (const h of [sill,lintel]) body.quad(point(u,h,0),point(end,h,0),
