@@ -5907,6 +5907,14 @@ At the west edge, the CSX deck crosses the cut between two mapped abutments. The
 
 ![Armour Yard before and after the archived tracks are drawn](log/rail-every-row-a/r16-day.jpg)
 
+## 2026-12-09 — Putting the parked cars on the rails
+
+The paved yard contains two ways that were easy to confuse in a wide view. The parked string follows spur `9260640`, beside the separate `9260538` siding. All 37 cars now sit on the height of the rendered rail at both truck centres. The container stacks and concrete stay where the yard kit put them.
+
+Low keeps two rails and every third sleeper, and joins the straight grades between mapped bends. In a synthetic yard of twenty 1.2 km tracks, the model fell from 108,000 triangles to 29,600. Joining neighbouring planes in the ballast cuts reduced the terrain work without moving the rails. Three Low east walks came in at 350 MiB peak heap, matching the measured main baseline. [Matched views and counters](handoffs/rail-every-row-b.md#rebased-over-the-hulsey-yard-kit)
+
+![The parked string follows the physical track beside the Hulsey apron](log/rail-b-rebase/close.jpg)
+
 ## 2026-12-09 — The ballast gets a shoulder
 
 At Armour Yard, the fitted mains stood above the ground while the sidings read as stripes. The row renderer now builds two steel rails, sleepers and a raised grey-brown ballast bed on each mapped way. The switch legs use their original track alignments. The 12 row packs carry 140 clips from 104 OpenStreetMap ways, including the tunnels that stay below the street.
