@@ -48,6 +48,43 @@ export interface LayerResult {
   worst: Penetration | null;
 }
 
+// Keep the same 400 distinct 8 m sites the report previously displayed.
+const WORST_LIMIT = 400;
+type RankedHit = { hit: Penetration; order: number };
+const worstOrder = (a: RankedHit, b: RankedHit) => b.hit.depth - a.hit.depth || a.order - b.order;
+
+class WorstSites {
+  private readonly sites = new Map<string, RankedHit>();
+  private weakest?: string;
+
+  get threshold() {
+    return this.weakest === undefined ? -Infinity : this.sites.get(this.weakest)!.hit.depth;
+  }
+
+  add(hit: Penetration, order: number) {
+    if (hit.depth <= this.threshold) return;
+    const cell = Math.floor(hit.x / 8) + ',' + Math.floor(hit.z / 8);
+    const former = this.sites.get(cell);
+    if (former && hit.depth <= former.hit.depth) return;
+    if (this.weakest !== undefined && !former) this.sites.delete(this.weakest);
+    this.sites.set(cell, { hit, order });
+    if (this.sites.size < WORST_LIMIT) return;
+    // A site's best depth and the exclusion threshold only rise. A rejected
+    // sample can never become a top site later, even if its cell is revisited.
+    if (this.weakest !== undefined && former && this.weakest !== cell) return;
+    let weakest: RankedHit | undefined;
+    for (const [key, ranked] of this.sites) {
+      if (weakest && worstOrder(ranked, weakest) <= 0) continue;
+      this.weakest = key;
+      weakest = ranked;
+    }
+  }
+
+  report() {
+    return Array.from(this.sites.values()).sort(worstOrder).map(({ hit }) => hit);
+  }
+}
+
 const DEFAULT_SKIP = /^(sky|plinth|joining edge|rain|snow|traffic|trains?|cars?|buses|figures|freight cars)/i;
 
 export function defaultLayer(path: string[], mesh?: THREE.Mesh): string | null {
@@ -104,7 +141,8 @@ export function groundAudit(root: THREE.Object3D, boards: AuditBoard[], o: Audit
     return y === null ? null : [b, y];
   };
   const results = new Map<string, LayerResult & { cells: Set<string> }>();
-  const all: Penetration[] = [];
+  const examples = new WorstSites();
+  let penetrating = 0;
   root.updateMatrixWorld(true);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   const visit = (obj: THREE.Object3D, path: string[]) => {
@@ -180,9 +218,13 @@ export function groundAudit(root: THREE.Object3D, boards: AuditBoard[], o: Audit
           r.penetrating++;
           r.histogram[depth < .1 ? 0 : depth < .3 ? 1 : depth < 1 ? 2 : 3]++;
           r.cells.add(Math.floor(x / 4) + ',' + Math.floor(z / 4));
-          const hit = { layer, board: board.id, x, y, z, depth, path };
-          if (!r.worst || depth > r.worst.depth) r.worst = hit;
-          all.push(hit);
+          penetrating++;
+          const layerWorst = !r.worst || depth > r.worst.depth;
+          if (layerWorst || depth > examples.threshold) {
+            const hit = { layer, board: board.id, x, y, z, depth, path };
+            if (layerWorst) r.worst = hit;
+            examples.add(hit, penetrating);
+          }
         }
       }
     }
@@ -190,15 +232,7 @@ export function groundAudit(root: THREE.Object3D, boards: AuditBoard[], o: Audit
   visit(root, []);
   const layers = [...results.values()].map(({ cells, ...r }) => ({ ...r, sites: cells.size }))
     .sort((p, q) => (q.worst?.depth ?? 0) - (p.worst?.depth ?? 0) || q.penetrating - p.penetrating);
-  // Worst sites: one per 8 m cell, deepest first.
-  const seen = new Set<string>();
-  const worst = all.sort((p, q) => q.depth - p.depth).filter(h => {
-    const cell = Math.floor(h.x / 8) + ',' + Math.floor(h.z / 8);
-    if (seen.has(cell)) return false;
-    seen.add(cell);
-    return true;
-  }).slice(0, 400);
-  return { layers, worst, penetrating: all.length };
+  return { layers, worst: examples.report(), penetrating };
 }
 
 /** A close, oblique City camera that frames a penetration. */
