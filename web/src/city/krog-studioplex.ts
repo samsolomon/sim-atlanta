@@ -213,9 +213,10 @@ function parkingDeck(high: boolean): BuildingFinish {
       }
       deck.box(b,-32,-7,5.6,7.8,roof,roof+2.5,'#9a988c');
       // Short pedestrian links span the gap to the warehouse to its north.
-      for (const x of [-9,18]) {
-        deck.box(b,x,-17,3.1,3.8,roof-9.3,roof-9.02,concrete);
-        for (const side of [-1,1]) deck.box(b,x+side*1.5,-17,.14,3.8,roof-9.02,roof-8.06,steel);
+      for (const [x, length] of [[-9,5.8],[18,3.8]]) {
+        const center = -15.1 - length / 2;
+        deck.box(b,x,center,3.1,length,roof-9.3,roof-9.02,concrete);
+        for (const side of [-1,1]) deck.box(b,x+side*1.5,center,.14,length,roof-9.02,roof-8.06,steel);
       }
     },
   };
