@@ -58,7 +58,7 @@ function junction(high: boolean): BuildingFinish {
           face.pane(b, centre, -inset, length, sill, sill + 4.5, steel);
           for (let bay = 0; bay < Math.round(length / step); bay++) {
             const u = (bay + .5) * step;
-            const occupied = length > 16 && (bay + 3*i + 7*floor)%17 === 1;
+            const occupied = length > 12 && (bay + 3*i + 7*floor)%13 < 3;
             face.pane(occupied ? lamps : b, u, .05 - inset, step - .24, sill + .27, sill + 4.29, occupied ? occupiedGlass : (i + bay) % 3 ? glazing : '#758e94');
             face.pane(b, u, .09 - inset, .12, sill + .27, sill + 4.29, steel);
           }
@@ -98,7 +98,7 @@ function lofts(high: boolean): BuildingFinish {
             const beam=edge(ring[1],ring[2]);
             beam.box(b,beam.length/2,length/2,.30,length,top-.33,top+.04,concrete);
           }
-          if (i === 0 || i === 2) face.pane(warmWash ?? lamps,length/2,.04,length*.73,top-6.65,top-3.98,lobbyGlass);
+          if (length>3) face.pane(warmWash ?? lamps,length/2,.04,length*.82,top-6.75,top-3.77,lobbyGlass);
           continue;
         }
         const bays = Math.max(1,Math.floor(length/6.25)),step=length/bays;
@@ -106,12 +106,13 @@ function lofts(high: boolean): BuildingFinish {
           const u=(j+.5)*step, width=Math.min(4.35,step*.75);
           for (let floor=0;floor<2;floor++) {
             const lo=top-6.75+floor*3.18;
-            const occupied=floor===0 ? (j+i)%9!==7 : (j+2*i)%7===2;
-            const paneWidth=floor===0 ? step*.86 : width;
-            face.pane(b,u,.05,paneWidth,lo,lo+2.52,steel);
+            const occupied=floor===0 ? (j+i)%9!==7 : (j+2*i)%8<2;
+            const paneWidth=floor===0 ? step*.92 : width;
+            const sill=floor===0 ? lo-.43 : lo, head=floor===0 ? lo+2.8 : lo+2.52;
+            face.pane(b,u,.05,paneWidth,sill,head,steel);
             const lowerLight = occupied && floor===0;
-            face.pane(lowerLight ? warmWash ?? lamps : occupied ? lamps : b,u,.1,paneWidth-.33,lo+.19,lo+2.34,lowerLight ? shopGlass : occupied ? occupiedGlass : glazing);
-            face.pane(b,u,.14,.14,lo+.19,lo+2.34,steel);
+            face.pane(lowerLight ? warmWash ?? lamps : occupied ? lamps : b,u,.1,paneWidth-.33,sill+.16,head-.15,lowerLight ? shopGlass : occupied ? occupiedGlass : glazing);
+            face.pane(b,u,.14,.14,sill+.16,head-.15,steel);
           }
           if (length>22 && j%2===0) {
             face.topFace(b,u,.65,width+.3,1.6,top-3.82,'#89877b');
@@ -121,7 +122,7 @@ function lofts(high: boolean): BuildingFinish {
         }
       }
     } : undefined,
-    dressRoof(b,_ring,top) {
+    dressRoof(b,_ring,top,lamps) {
       if (!high) return;
       // The architect's overhead photo shows two fields of low mechanical
       // equipment and square roof lights outside the open central spine.
@@ -130,7 +131,8 @@ function lofts(high: boolean): BuildingFinish {
         const v=j*12;
         wing.box(b,u,v,2.25,1.7,top,top+.82,'#928f84');
         wing.topFace(b,u+3.1,v+.5,1.55,1.38,top+.03,'#a8a59a');
-        wing.topFace(b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
+        const occupiedBelow = (j+(u>0?2:0))%3 !== 0;
+        wing.topFace(occupiedBelow ? lamps : b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
       }
       const entry=frame(2343.65,-317.75,-.042);
       entry.box(b,0,-1.3,14.3,8.4,top+.62,top+.94,'#6b706b');
