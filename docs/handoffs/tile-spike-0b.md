@@ -4,7 +4,7 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges), continuing from `ec5
 tile-spike agent. Plan: `docs/scaling-plan-v3.md` at `a31ad7e12` on `samsolomon/stream-plan`, §6 0b.
 Evidence: `docs/log/tile-spike/0b/`. Increment 0's report is `docs/handoffs/tile-spike.md`.
 
-Status: **in progress.** Item 2 (route bench) and part one of item 1 are done. Part two (the K sweep), items 3, 4 and 5 are open.
+Status: **in progress.** Item 2 (route bench) and part one of item 1 are done. Part two (the K sweep) ran and goes to Sam: no K passes Low's budgets (§1b). Clean stills at every rung, memory at 3 km and 10 km, and items 3, 4 and 5 are open.
 
 ## Sam's decisions (plan §8)
 
@@ -28,23 +28,36 @@ block the other items.
 
 ## 1a. The look, part one: every tile in view at level 0, against release 35
 
-**Inside today's footprint, the all-level-0 tiles differ from the live release 35 bundle in 0.1–6.2%
+**Inside today's footprint, the all-level-0 tiles differ from the live release 35 bundle in 0.1–3.8%
 of pixels across the three opening shots and Show full board, both tiers, day and night. The repeat
 floors are 0.0% for release 35 against itself and for this branch without tiles, and 0.0–0.5% for
-tiles against tiles.** By day 2.3–6.2% differs, almost all of it window grids shifted by a few pixels
-(quantised positions, known since increment 0). At night it is 0.1–2.3%. The threshold is Sam's call.
+tiles against tiles.** High's close shots are 0.1–1.1% by day and 0.1–0.4% at night. Low by day is
+1.5–3.7%, mostly house detail near the camera: City swaps a house's form by distance, and a tile
+holds one form. The full board's 3.7–3.8% sits along the board's north edge. Night is 0.1–0.9%.
+The threshold is Sam's call.
 
-Stills (`docs/log/tile-spike/0b/part1/`): each composite is release 35 | tiles | difference ×4 inside
-the footprint, with the floors in the caption. `part1.tsv` has the table and `cams/` the camera
-matrices. Cameras are matched by City's own opening shots (`?open=`), clock pinned to 1 Dec at 13:00
-and 22:00, `speed=0.001`, `nopass=grade`. Low is the A16 viewport (384 × 692) and High is desktop.
+**The first cut was 2.3–6.2% by day, and it wasn't window grids** (as first reported). Landmark
+batches with lit walls draw by day with a plain twin material and swap to the facade program at
+night (`materials/landmark-batch.ts`). The export ran at 22:00, so their draws carry the facade
+program's key, which windowed generic buildings share; plain or windowed is a uniform, not code.
+The tiles then drew skins with a windowed instance, and with no window styles the shader read style
+0 and painted generic windows over the skins' modelled ones. A style-id map rendered over City and
+over the tiles showed it (skins untouched without tiles, style 0 with them), and Int16 normals
+changed no diff. Fix (fc1f9d4f6): a facade draw without window styles takes a plain instance
+(`?facfix=3` keeps the old behaviour). High BofA by day went from 6.2% to 0.2%.
+
+Stills (`docs/log/tile-spike/0b/part1/`, re-shot with the fix): each composite is release 35 |
+tiles | difference ×4 inside the footprint, with the floors in the caption. `part1.tsv` has the table
+and `cams/` the camera matrices. Cameras are matched by City's own opening shots (`?open=`), clock
+pinned to 1 Dec at 13:00 and 22:00, `speed=0.001`, `nopass=grade`. Low is the A16 viewport
+(384 × 692) and High is desktop.
 
 | Pixels differing by > 24/255, in today's footprint | Low day | Low night | High day | High night |
 |---|---|---|---|---|
-| BofA | 4.3% | 0.3% | 6.2% | 0.1% |
-| Ansley | 3.1% | 0.4% | 2.3% | 0.4% |
-| Centennial | 3.7% | 0.9% | 4.2% | 0.4% |
-| Show full board (footprint only) | 5.0% | 0.3% | 4.4% | 0.2% |
+| BofA | 1.5% | 0.3% | 0.2% | 0.1% |
+| Ansley | 2.7% | 0.4% | 0.1% | 0.4% |
+| Centennial | 2.9% | 0.9% | 1.1% | 0.4% |
+| Show full board (footprint only) | 3.7% | 0.3% | 3.8% | 0.2% |
 
 **What the all-level-0 view costs.** Part one is a look test, not a budget test: forced tiles skip K
 and the budget. Selected tiles, against today's board at the same shot (renderer triangles and draws):
@@ -79,6 +92,59 @@ the gap part two's K has to close.
   own glow gets no ranges. Low BofA at night went from 30% to 0.3%; day is unchanged.
 - The pale band over R16 at Show full board is City's white placeholder. Release 35 draws it too, so it
   stays (hiding it was tried and reverted).
+
+## 1b. The look, part two: the K sweep (goes to Sam)
+
+**No K passes on Low inside §3.3's budgets, so by §6 0b the sweep goes to Sam. The cause is the
+bake's levels, not K:** levels 1 and 2 keep 60–90% of level 0's triangles per leaf (they are City's
+own near forms), and levels 3–5 drop to about 1,300 triangles per leaf, roughly ground alone
+(`bake-report.tsv`: per leaf, High 320k / 272k / 191k / 1.3k at levels 0–3, Low 126k / 103k / 98k /
+1.3k). The cut refines a tile only if its children fit the budget (`select()`), and a level 2 tile
+holds up to 16 leaves at near level 0 cost, so inside the budget the cut stops at level 3. There is
+no cheap middle rung for K to choose.
+
+Method: each K's stills against part one's all-level-0 tiles from the same build, footprint mask,
+floor from a repeat load (0.0% everywhere). Budget lifted (`tbudget=100000&ttris=1e9&tdraws=1e6`) so K
+alone sets the look and its cost is read off; then today's K at today's budget, and High at 2× and 4×.
+Build serve-0b2 (before the plain-walls fix; both sides of each diff carry it, so the K differences
+stand). Stills and composites: scratchpad `ksweep-out/`, `kb-out/`, `hb-out/` (to be re-shot on the
+fixed build for Sam).
+
+| Low, day (night) | K 1.25 (today) | K 2.5 | K 5 | K 10 | K 20 |
+|---|---|---|---|---|---|
+| BofA | 0.5% (0.4) | 0.2% (0.0) | 0.0% | 0.0% | 0.0% |
+| Ansley | 0.7% (0.2) | 0.0% | 0.0% | 0.0% | 0.0% |
+| Centennial | 3.9% (1.5) | 0.2% (0.0) | 0.0% | 0.0% | 0.0% |
+| Show full board | 32.7% (2.4) | 41.9% (2.7) | 2.1% (1.3) | 0.2% (0.1) | 0.0% |
+
+Cost of the first K with no difference (lifted budget; selected MB, renderer triangles, draws): Low
+shots at K 2.5: 126–193 MB, 3.1–5.1M, 381–523, against Low's 100 MB, 1.5M and 220. Low board at
+K 10: 624 MB, 15.7M, 1,070. High shots at K 2.5 (today's K): 63–102 MB, 2.7–4.4M, 237–414, against
+High's 210 MB, 5.5M and 380. High board at K 10: 2,014 MB, 73.7M, 2,202 (K 5 is 10.0%, level 2 at
+2,323 MB and 83M: costlier than level 0's 1,748 MB and 64.5M at K 20, because level 2 tiles cover
+more ground than the culled level 0 set).
+
+**At today's budget** (today's K): Low falls to level 3 at every shot, 49–62% different by day and
+8–12% at night; the board 33% (2.4). High: Ansley 0.0%, Centennial 8.7% (1.2), BofA 45.9% (8.7; one
+level 3 tile), board 58.0% (4.4).
+
+**High's budget as a parameter** (decision 6 amended):
+
+| High | BofA day (night) | Centennial | Ansley | Board |
+|---|---|---|---|---|
+| 1× (210 MB, 5.5M, 380 draws) | 45.9% (8.7) | 8.7% (1.2) | 0.0% | 58.0% (4.4) |
+| 2× or 4× memory only | 15.5% (6.3) | 8.7% (1.2) | 0.0% | 58.0% (4.4) |
+| 2× all three limits | 0.0% | 0.0% | 0.0% | 58.0% (4.4) |
+| 4× all three limits | 0.0% | 0.0% | 0.0% | 58.0% (4.4) |
+
+Memory alone stops paying after 2× of the bytes: the draw limit binds (the shots need 237–414 draws
+at level 0, and the cut passes through costlier level 2 states on the way). 2× of all three limits
+gives the opening shots at level 0 for 63–102 MB. No budget up to 4× moves the full board off level 3;
+it needs about 64M triangles at level 0.
+
+**What would make a K pass:** real middle levels, a level 1 and 2 that cost a fraction of level 0
+(simplified buildings, merged blocks), so the cut can step down inside the budget. That is bake work
+outside 0b; Sam's call whether it enters the plan before increment 2.
 
 ## 2. The level 0 route, on the A16: go (route A)
 
