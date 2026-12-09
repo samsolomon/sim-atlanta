@@ -5933,6 +5933,12 @@ The green roof sweep found a hillside planter hiding in the optional far-detail 
 
 ![Downtown retaining-terrace proxy before and after](log/green-roofs-everywhere/terrace-before-after.png)
 
+## 2026-12-09 — A kilometre of parked cars at Hulsey
+
+From the Krog tunnel, the pale roofline on Hulsey’s curved siding looks almost continuous. Its breaks in the February aerial suggest 37 long freight cars across 1,052 metres. The six rows of containers are harder to count. Neighbouring roofs merge, and the camera sees only the upper layer. The yard fixture records those estimates separately from the mapped track and buildings. On the east apron, the whole string and all the stacks take two draws. From the west, you can see daylight beneath the inspection roof where five truck lanes enter the yard.
+
+![Hulsey Yard before and after from the Krog tunnel approach](log/yard-kit/day.jpg)
+
 ## 2026-12-09 · Krog Street Market from the parking court
 
 The muted grey roof in the district view used to hide the height of the market’s two clerestories. In the architect’s photographs the pale metal has a dark glazed band underneath, and broad steel sashes divide the long brick wall. Those changes and the west awning add 972 triangles in the High market view. A few of the new bays light up at night, with the original market sign and pendant lamps still marking the entrance.
