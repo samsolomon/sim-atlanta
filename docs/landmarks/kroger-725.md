@@ -1,0 +1,28 @@
+# Kroger at 725 Ponce
+
+The grocery has two approaches. Drivers coming from Ponce de Leon Avenue cross the shared Ford Factory surface lot to the north storefront. Walkers on the Eastside Trail enter from a covered porch below the west face of the office. Opening-day reporting gives the store as 60,000 square feet and the trail porch as 2,500 square feet. [Opening-day photographs by Jacob Nguyen](https://roughdraftatlanta.com/2019/09/10/photos-new-kroger-supermarket-at-725-ponce-set-to-open-oct-16/) · [Opening announcement and porch dimensions](https://whatnow.com/atlanta/retail/beltline-kroger-murder-kroger-open-october-16-725-ponce/)
+
+## Footprint and parking
+
+The S6 pack has distinct five-corner grocery (2,927 m²) and eleven-corner office polygons. The grocery's western edge meets the office at the same mapped vertices. The aerial shows a low, equipment-covered roof beside the office roof. The 51.5 m inferred height on the grocery polygon would put it above the office. City uses an estimated 10.8 m from the surface lot to the retail parapet on both tiers. The floor at −42.35 m follows the nearly level lot in the S6 ground grid. [Grocery footprint](https://www.openstreetmap.org/way/741961704) · [Office footprint](https://www.openstreetmap.org/way/741961703) · [Esri overhead imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.3643,33.7710,-84.3625,33.7730&bboxSR=4326&imageSR=3857&size=600,800&format=jpg&f=image)
+
+The north wall has pale concrete piers, rectangular upper windows and a dark-framed glass entrance beside two vehicle openings. The published section places parking on the mezzanine and three underground levels. City models the visible openings, return walls and first descending slab. The High model estimates a 3.2 m drop over 20 m, window subdivisions, the 3.2 m canopy projection and the glazing frame dimensions. The existing S6 parking polygon already draws the surface lot and stripes. The forecourt uses the mapped lot edge and Ford Place to continue the paving to the entrance, garage and service wall. The aerial shows a buff roof surface. The aerial resolves parked vehicles and aisles but does not establish cart corrals, so none were placed. [Leasing plan, pages 6, 12 and 16](https://static1.squarespace.com/static/5432a8fee4b0bb2c6b8c8f9e/t/5cbf4c6071c10b0700173747/1556040805891/725%2BPonce%2Brestaurant%2Bbrochure%2BFinal.pdf) · [ULI project description](https://ulidigitalmarketing.blob.core.windows.net/ulidcnc/sites/40/2022/04/725-Ponce.pdf) · [City of Atlanta project announcement](https://www.atlantaga.gov/Home/Components/News/News/4885/1338?arch=1&seldept=1) · [11Alive aerial at opening](https://www.youtube.com/watch?v=oVz7r4vqq5A)
+
+The aerial shows a service drive along the east wall and plant on the roof. Two shuttered service bays illustrate that side. Their exact positions, opening count, sill heights, roof enclosures and ducts are estimates. The shaded trail porch uses the office wall directly, with a 3.8 m projecting cover, glazing, a raised floor and square posts. The model keeps the west side of the trail clear. [Architect’s trail and oblique photographs](https://s9architecture.com/725-ponce/) · [Sign fabricator’s account](https://henryinc.com/portfolio/725-ponce/)
+
+## Signs and lighting
+
+The owner's full-night exterior shows warm light through the lower glazing, illuminated rooms and localized plaza lighting. The projected artwork on the office was temporary. A reliable full-night image resolving the lot-facing grocery fixtures or garage ramp was unavailable. The strip fixtures, ramp lights, warm storefront panes and sign brightness are estimates. [Owner’s night exterior, printed page 43](https://s201.q4cdn.com/928444072/files/doc_presentations/2025/Jun/30/Corporate-Responsibility-Report-2024-comp.pdf#page=44)
+
+Jacob Nguyen’s north storefront photograph shows the store sign high on the left side of the two-storey glazing. Matt Evans’s October 17 photograph shows the second sign on the pale end wall beside the steps up from North Avenue. The model places one blue oval with a broad white ribbon at each of those positions. Both marks are flat, hand-drawn geometry with estimated dimensions of 8 × 3.5 m. The garage bays have no sign. [Nguyen, lot-facing storefront](https://i0.wp.com/roughdraftatlanta.com/wp-content/uploads/2019/09/Ktm9Jwf6.jpg) · [Evans, North Avenue steps and trail end wall](https://images.squarespace-cdn.com/content/v1/56c62c242e83f8d146bf2cf7/1607628770421-GJCRAMYARNHCKEG5N40Z/IMG_20191017_125814740.jpg) · [Evans’s installation photographs](https://www.matthewevansart.com/murals)
+
+## Review cameras
+
+Both pairs use the normal 150 m orbit on High and the Atlanta clock on November 20, 2026.
+
+| Approach | Daylight | Full night |
+|---|---|---|
+| Ponce surface lot and parking ramp | [14:00](http://localhost:5312/?view=city&east=1&q=high&cam=2611,-2010,175,64,150&t=2026-11-20T14:00:00-05:00) | [22:00](http://localhost:5312/?view=city&east=1&q=high&cam=2611,-2010,175,64,150&t=2026-11-20T22:00:00-05:00) |
+| Trail porch and south end wall | [14:00](http://localhost:5312/?view=city&east=1&q=high&cam=2573,-1947,34,63,150&t=2026-11-20T14:00:00-05:00) | [22:00](http://localhost:5312/?view=city&east=1&q=high&cam=2573,-1947,34,63,150&t=2026-11-20T22:00:00-05:00) |
+
+The paired renders were checked against Nguyen’s north storefront and Evans’s trail-end photograph. The parking-side two-storey glazing, adjacent canopy and garage mouths read best in daylight. At night the blue fields and broad white strokes remain separate in both views, while the garage recedes into shadow. [Ponce approach](../log/kroger-725/ponce-lot.jpg) · [Trail approach](../log/kroger-725/trail-porch.jpg)

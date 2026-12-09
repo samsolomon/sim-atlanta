@@ -70,7 +70,11 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
         // Authored night colours range from softly lit wood to bright ivory letters.
         float litLevel = 0.46;
         vec3 nightColour = vec3(1.0, 0.72, 0.4);
-        if (vStyle < -3.5) {
+        if (vStyle < -4.5) {
+          // A coloured sign face emits its own tint through the existing facade program.
+          nightColour = diffuseColor.rgb;
+          litLevel = 0.78;
+        } else if (vStyle < -3.5) {
           nightColour = vec3(1.0, 0.91, 0.77);
           // The vertex tint identifies the suite independently of weather on the material.
           #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
