@@ -32,18 +32,29 @@ function frontage(a: P2, b: P2) {
   return { length, panel, shelf, point };
 }
 
+function portalPoint(ring: P2[], i: number, end: boolean, y: number, out: number) {
+  const edge = frontage(ring[i], ring[(i + 1) % ring.length]);
+  const p = edge.point(end ? edge.length : 0, y, out);
+  if (out === 0 || (i === 9) !== end) return p;
+  const other = i === 9 ? frontage(ring[10], ring[0]) : frontage(ring[9], ring[10]);
+  const q = other.point(i === 9 ? 0 : other.length, y, out);
+  const corner = ring[10];
+  const nx = p[0] + q[0] - 2 * corner[0], nz = p[2] + q[2] - 2 * corner[1];
+  const scale = 2 * out * out / (nx * nx + nz * nz);
+  return [corner[0] + nx * scale, y, corner[1] + nz * scale];
+}
+
 // Grade just the recessed north entry and its three treads. The S6 DEM predates
 // construction and rises several metres through the trail-side half of the plaza.
 export function officeTerraceCuts(buildings: VBuilding[]) {
   const ring = buildings.find(b => b.id === officeId)?.rings[0];
   if (!ring) return [];
   return [9,10].map(i => {
-    const edge = frontage(ring[i], ring[(i + 1) % ring.length]);
-    const plan = (u: number, depth: number): P2 => {
-      const [x,,z] = edge.point(u,0,depth);
+    const plan = (end: boolean, depth: number): P2 => {
+      const [x,,z] = portalPoint(ring,i,end,0,depth);
       return [x,z];
     };
-    return { ring: [plan(0,-5), plan(edge.length,-5), plan(edge.length,2.6), plan(0,2.6)],
+    return { ring: [plan(false,-5), plan(true,-5), plan(true,2.6), plan(false,2.6)],
       floor: () => terraceY - .75 };
   });
 }
@@ -75,15 +86,8 @@ function finish(factory: boolean): BuildingFinish {
         panel(body, 0, length, floor, top, 0, wall);
         if (portal) {
           // The inset walls meet on the bisector of the two mapped portal edges.
-          const left = edge.point(0, base, -5), right = edge.point(length, base, -5);
-          const fold = index === 9 ? right : left;
-          const adjacent = index === 9 ? frontage(ring[10], ring[0]) : frontage(ring[9], ring[10]);
-          const other = adjacent.point(index === 9 ? 0 : adjacent.length, base, -5);
-          const corner = ring[10];
-          const nx = fold[0] + other[0] - 2 * corner[0], nz = fold[2] + other[2] - 2 * corner[1];
-          const scale = 50 / (nx * nx + nz * nz);
-          fold[0] = corner[0] + nx * scale;
-          fold[2] = corner[1] + nz * scale;
+          const corner = (end: boolean,y: number,out: number) => portalPoint(ring,index,end,y,out);
+          const left = corner(false,base,-5), right = corner(true,base,-5);
           const upperLeft = [left[0],floor,left[2]], upperRight = [right[0],floor,right[2]];
           body.quad(left, right, upperRight, upperLeft, glass);
           body.quad(edge.point(0,floor,0), edge.point(length,floor,0), upperRight, upperLeft, slab);
@@ -96,8 +100,11 @@ function finish(factory: boolean): BuildingFinish {
             edge.point(length,terrace,0), edge.point(0,terrace,0), stone);
           for (let step = 0; step < 3; step++) {
             const level = terrace - step * .35, depth = 1.4 + step * .6;
-            shelf(body, 0, length, level, depth, stone);
-            panel(body, 0, length, level - .35, level, depth, slab);
+            body.quad(corner(false,level,0), corner(true,level,0),
+              corner(true,level,depth), corner(false,level,depth), stone);
+            const bottom = step === 2 ? base - .5 : level - .35;
+            body.quad(corner(false,bottom,depth), corner(true,bottom,depth),
+              corner(true,level,depth), corner(false,level,depth), slab);
           }
           for (let u = 3; u < length - 4; u += 8) {
             panel(body, u, u + 3, terrace, terrace + .65, 1.3, brick);
