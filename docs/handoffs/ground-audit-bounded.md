@@ -23,5 +23,6 @@ These are audit observations, not an assertion that there are zero ground defect
 To reproduce with the Dev server running, use
 `pnpm audit:ground --url http://127.0.0.1:5173 --q low --mode native --out /tmp/audit.json`.
 The default mode remains SwiftShader. East-row readiness scope is unchanged and was
-outside verification. No scene budgets, external deployment or production rebuild
-are needed.
+outside verification. No scene budgets apply. For the next release, run
+`pnpm data:bake` before rebuilding `web/dist`. The bake fingerprints include the
+changed terrain source, so an older bake would cause visitors to rebuild in the browser.
