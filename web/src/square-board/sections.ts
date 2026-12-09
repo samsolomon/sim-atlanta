@@ -1,4 +1,5 @@
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
+import { drawHulseyGuideway } from '../city/hulsey-yard';
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
@@ -413,7 +414,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : city;
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
-          : undefined;
+          : id === 'east-s9' || id === 'east-s10'
+            ? mesh => drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high')
+            : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
         transports.push(decks);
