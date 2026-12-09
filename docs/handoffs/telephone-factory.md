@@ -1,6 +1,8 @@
 # Telephone factory on Ralph McGill
 
-The telephone-factory worker owns [PR #899](https://github.com/samsolomon/sim-atlanta/pull/899) on `two-urban-licks`, stacked on `new-realm`. The combined City build and measurements use `aaaa54960186cc8bde6e103f5520f36baee28bb8`, including New Realm at `6220a81461f3571415adcadfcde6085354561c7d`. Final stills show the later garden-light change at `5ec36ea38`, stacked on the New Realm review head `a0df4dd7f`. That colour-only change was excluded from the performance run at the coordinator’s direction. The coordinator owns merge approval and retargeting after New Realm lands.
+The telephone-factory worker owns [PR #899](https://github.com/samsolomon/sim-atlanta/pull/899) on `two-urban-licks`. New Realm [#901](https://github.com/samsolomon/sim-atlanta/pull/901) landed in main at `9200e81c1`. The updated factory code at `b0a54b2eb` includes that merge and #897 and #898. The coordinator owns merge approval for #899.
+
+The Studio lead excused the first local full test and the performance rerun for New Realm’s colour-only garden change. For this revision the Studio lead requested a Mac test run including the GPU browser tests and a complete performance run on the merged head.
 
 S7 draws the four-storey factory and stair tower, the trail frontage and the loading wing. The brewery owns its cutout and the factory follows that boundary at the 8 m warehouse roofline. Sam’s decision to omit the former restaurant at every date is implemented. The [landmark record](../landmarks/telephone-factory.md) links the field references and lists the estimated heights, roof equipment and lighting.
 
@@ -27,6 +29,10 @@ The [elevated daylight](../log/telephone-factory/elevated-day-comparison.jpg) an
 
 ## Performance
 
+The lighting revision changed the vertex colours and which existing faces receive light. The merged code before and after the edit emitted 2,708 oriented triangles across the factory and both warehouse wings at each tier. Sorting the float32 position triples in triangle order, including duplicates, produced SHA-256 `ba6dfb50aa786d835fcc90d340df05479cb132a9dd5bc811861daa0c0e3f2e4d` on both revisions. The three buildings still use the same City mesh and shader.
+
+### Earlier combined measurement
+
 Measurements compare `f04f6fdeb065cbd34773effe6cbe398728f875b1` (both landmarks absent) and the combined build on the same Studio. The targeted night board and Low walk both used `east=1`. The [Low close camera](http://localhost:5303/?view=city&q=low&east=1&cam=2797,-1612,54,69,150&perf=run&t=2026-11-20T14:00:00-05:00) recorded 29 draws and 80 programs before, and 29 draws and 80 programs after.
 
 | Metric | Before either landmark | Combined head | Limit |
@@ -39,6 +45,8 @@ Measurements compare `f04f6fdeb065cbd34773effe6cbe398728f875b1` (both landmarks 
 | High full-board night, peak triangles | 7,130,984 | 7,130,996 | 7,500,000 |
 
 All 26 entries passed their hard ceilings on the first attempt. The Low and High shader sweeps each compiled zero programs after ready.
+
+Base comparisons for three earlier soft targets: Low programs (81 vs 80), **not compared**; Low R16 heap (342 MB vs 340 MB), **not compared**; Low north longest task (184 ms vs 150 ms), **not compared**.
 
 | Full-suite entry | Result | Soft target or reserve |
 | --- | --- | --- |
@@ -69,6 +77,12 @@ All 26 entries passed their hard ceilings on the first attempt. The Low and High
 | `low-east-walk` | Pass | — |
 | `high-east-walk` | Pass | — |
 
+## New Realm review risks
+
+- **Stale warehouse ring skipping the notch — still open for independently changed data.** The shipped S7 footprint passes `cuts only the intersection with the brewery from the warehouse mass on S7`. The code anchors the notch to the mapped edge, so an upstream move of that edge requires rechecking placement.
+- **Low far box taking the silo height — still open.** The generic distant box fits all body vertices in the brewery mass, including the silos. The close S7 views use the authored walls.
+- **Seam faces and generic parapet — fixed.** `closes all three brewery cut faces at the eight-metre deck without a generic parapet` checks each closing wall and the zero parapet. `dresses the cut warehouse part while leaving the brewery roof opening clear` checks the adjacent roof height and the opening by raycast.
+
 ## Deployment
 
-Run `pnpm data:bake` to regenerate the east placeholder and distant masses, then `pnpm build` to rebuild `web/dist`. Use the existing context packs. The change requires no upstream `pnpm data` download.
+For #901 and #899 together, use the existing context packs, run `pnpm data:bake`, run `pnpm build`, then deploy the Worker with the rebuilt `web/dist` assets.
