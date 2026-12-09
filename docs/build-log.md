@@ -5783,3 +5783,11 @@ The small office building between the two mapped towers turned out to be their g
 The first office model lit scattered windows on every face. In the architect’s blue-hour view, whole suites stay on while neighbouring floors go dark. The revision groups 166 of 702 bays into suites, with the brightest rooms at the top of Tower Two and across the bridge. In daylight the same panes are dark glass. At the plaza, round columns now stand in front of the lobby glazing. On the Low close view the three structures together changed geometry by +0.0 MB against main.
 
 ![Revised offices from the park, afternoon and full night](log/ward-offices/ward-head-park.jpg)
+
+### 2026-12-08 — Across the trail from Ponce City Market
+
+The six corners of Ford Factory Lofts and the eleven corners of 725 Ponce give the east side of the trail two different rhythms. Ford has four rows of factory sash and turquoise letters on the entrance canopy. Looking down from above the trail settled the sign question: the owner’s photograph shows a blank panel along the main roofline. At 725 Ponce the concrete frame lifts away from the terraced entrance. The ground survey rises more than 5 m above the lowest tread in places, so two joined cuts and concrete retaining faces hold the plaza open.
+
+At night the factory name reads at a 150 m orbit. Modeling both buildings added 6,942 triangles and 0.5 MB in the High night close view. It still took 59 draws and 95 programs. Low stayed at 165.4 MB with 37 draws and 83 programs.
+
+![Ponce City Market across the Eastside Trail from Ford Factory Lofts and 725 Ponce, at 14:00 and 22:00](log/ford-factory/ponce-crossing.jpg)
