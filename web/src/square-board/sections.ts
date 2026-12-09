@@ -1,3 +1,4 @@
+import { fordFactoryFinishes } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
@@ -361,7 +362,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
       const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : city;
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
-        finishFor: id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : undefined,
+        finishFor: id === 'east-s6' ? fordFactoryFinishes(quality === 'high') : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
