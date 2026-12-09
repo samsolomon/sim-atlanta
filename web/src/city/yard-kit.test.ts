@@ -8,7 +8,7 @@ import { Builder } from '../vignette/geom';
 import { siding, stacks } from './fixtures/hulsey-stock';
 import { runSync } from '../core/slice';
 import { drawRowRailGround, type RowTrackIndex } from '../square-board/row-rail';
-import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING } from '../vignette/freight-stock';
+import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING, freightGeometry } from '../vignette/freight-stock';
 
 function yardTracks(ground: (x: number, z: number) => number | null, high: boolean,
   bounds?: Parameters<typeof drawRowRailGround>[5]) {
@@ -55,8 +55,19 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
   expect(m.elements[12]).toBeCloseTo(3337,-1);
   const b = new Builder();
   drawHulseyFurniture(b, () => 0, high);
-  const triangles = [cars,boxes].reduce((n, mesh) => n + mesh.count * mesh.geometry.getAttribute('position').count / 3, b.vertices / 3);
-  expect(triangles).toBeLessThanOrEqual(high ? 51410 : 4188);
+  const lab = freightGeometry('autorack', { low: !high });
+  const position = cars.geometry.getAttribute('position'), labPosition = lab.getAttribute('position');
+  const index = cars.geometry.index;
+  expect(index?.count ?? position.count).toBe(labPosition.count);
+  for (let i = 0; i < labPosition.count; i++) {
+    const vertex = index ? index.getX(i) : i;
+    expect(position.getX(vertex)).toBe(labPosition.getX(i));
+    expect(position.getY(vertex)).toBe(labPosition.getY(i));
+    expect(position.getZ(vertex)).toBe(labPosition.getZ(i));
+  }
+  const triangles = cars.count * labPosition.count / 3 + boxes.count * boxes.geometry.getAttribute('position').count / 3 + b.vertices / 3;
+  expect(triangles).toBe(high ? 50306 : 18806);
+  lab.dispose();
   stock.dispose();
 });
 
