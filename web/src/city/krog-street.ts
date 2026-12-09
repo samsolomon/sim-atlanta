@@ -91,7 +91,7 @@ const glyphs: Record<string, string> = {
   K:'101101110101101', R:'110101110101101', O:'111101101101111', G:'111100101101111',
   S:'111100111001111', T:'111010010010010', E:'111100110100111', M:'1000111011101011000110001', A:'010101111101101',
 };
-const porch = frame(2550, -374, -.06);
+const porch = frame(2557.5, -376.8, -.09);
 function sign(b: Builder, label: string, start: number, y: number, size: number) {
   let u = start;
   for (const ch of label) {
