@@ -17,3 +17,5 @@ Main `8ead53979` and model `b963eb971` share cameras, clock and viewport in each
 | [Butler entry](entrance.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2555,-197,33,60,150&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2555,-197,33,60,150&t=2026-11-21T22:00:00-05:00) |
 
 [Photographs and estimates](../../landmarks/krog-district-studioplex.md) · [Measurements](../../handoffs/krog-district-studioplex.md)
+
+The district overview and Junction porch were reshot on model `e6b3e7863` after extending the west deck link to the lofts and carrying the porch paving under its recessed glazing. [West pedestrian link, day and night](bridge.jpg) · [Bridge camera](http://localhost:5314/?view=city&east=1&q=high&cam=2315,-153,-86,18,150&t=2026-11-21T10:00:00-05:00)
