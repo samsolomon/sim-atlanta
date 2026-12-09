@@ -323,3 +323,21 @@ test('a timed run never defers to a pre-aging untimed waiter', async t => {
   assert.deepEqual(await aged.done, [0, null]);
   assert.deepEqual(await runs(), ['new timed', 'pre-aging']);
 });
+
+test('a pre-aging timed waiter keeps timed-first behavior during rollout', async t => {
+  const { lock, run, untimed, list, until, runs, setClock } = await fixture(t, true);
+  await mkdir(lock);
+  const aged = untimed('aged new', 20);
+  await until(() => list().includes('Waiting: aged new'));
+  await setClock(12_000);
+  const oldWrapper = process.env.PRE_AGING_LOCK_FIXTURE;
+  const timed = run('pre-aging timed', 20, { preAging: oldWrapper });
+  await until(() => list().includes('Waiting: pre-aging timed'));
+  if (!oldWrapper) await rm(join(lock + '.queue', 'ticket-00000000000000000001', 'aging'));
+  await rm(lock, { recursive: true });
+  await until(async () => (await runs()).includes('pre-aging timed'));
+  assert.deepEqual(await runs(), ['pre-aging timed']);
+  timed.child.kill();
+  await until(async () => (await runs()).includes('aged new'));
+  aged.child.kill();
+});
