@@ -10,6 +10,7 @@ const glazing = surfaces.curtainGlass({ tint: 'blueGreen' }).colour;
 // Night emission comes from the occupied-window batch. During the day the
 // same glass reflects the sky, including over rooms that will be lit later.
 const steel = '#3e4546', occupiedGlass = '#76878a', lamp = '#b09a7a';
+const shopGlass = '#c6beb2', lobbyGlass = '#b9b1a3';
 
 // The row contains inferred heights for the office and each townhouse run.
 // Their common floor lines are visible in the developer and architect galleries.
@@ -21,7 +22,7 @@ export function studioplexHeight(id: string) {
 function junction(high: boolean): BuildingFinish {
   return {
     wall: glazing, roof: '#b0aca1', parapet: .34, windowStyle: 0,
-    drawRing: high ? (b, ring, hole, base, top, lamps) => {
+    drawRing: high ? (b, ring, hole, base, top, lamps, warmWash) => {
       if (hole) return;
       const porchCeiling = top - 13.6;
       for (let i = 0; i < ring.length; i++) {
@@ -41,8 +42,11 @@ function junction(high: boolean): BuildingFinish {
         }
         for (let bay = 0; bay < Math.round(length / step); bay++) {
           const u = (bay + .5) * step;
-          const dining = trail && (bay + i) % 5 !== 3;
-          face.pane(dining ? lamps : b, u, .05 - porch, step * .85, base + .4, porchCeiling - .85, dining ? occupiedGlass : glazing);
+          // The dining porch turns onto the street, with lobby glass on the
+          // ends and west court. Leave breaks between the occupied suites.
+          const publicFront = trail || i === 5 || i === 17;
+          const lit = publicFront ? (bay+i)%9 !== 7 : (bay+i)%4 !== 2;
+          face.pane(lit ? warmWash ?? lamps : b, u, .05 - porch, step * .89, base + .28, porchCeiling - .5, lit ? (publicFront ? shopGlass : lobbyGlass) : glazing);
           if (trail && bay % 2 === 0) face.box(b, u - step * .45, -.35, .68, .7, base - .3, porchCeiling, concrete);
           if (trail && bay % 3 === 1) {
             face.box(b,u,.65,2.7,1.25,base-.3,base+.55,concrete);
@@ -54,7 +58,8 @@ function junction(high: boolean): BuildingFinish {
           face.pane(b, centre, -inset, length, sill, sill + 4.5, steel);
           for (let bay = 0; bay < Math.round(length / step); bay++) {
             const u = (bay + .5) * step;
-            face.pane(b, u, .05 - inset, step - .24, sill + .27, sill + 4.29, (i + bay) % 3 ? glazing : '#758e94');
+            const occupied = length > 16 && (bay + 3*i + 7*floor)%17 === 1;
+            face.pane(occupied ? lamps : b, u, .05 - inset, step - .24, sill + .27, sill + 4.29, occupied ? occupiedGlass : (i + bay) % 3 ? glazing : '#758e94');
             face.pane(b, u, .09 - inset, .12, sill + .27, sill + 4.29, steel);
           }
           if (terrace) {
@@ -80,7 +85,7 @@ function junction(high: boolean): BuildingFinish {
 function lofts(high: boolean): BuildingFinish {
   return {
     wall: brick, roof: '#c9c4b6', windowStyle: 0, parapet: .2,
-    drawRing: high ? (b, ring, hole, base, top, lamps) => {
+    drawRing: high ? (b, ring, hole, base, top, lamps, warmWash) => {
       for (let i = 0; i < ring.length; i++) {
         const face = edge(ring[i],ring[(i+1)%ring.length]);
         const length = face.length;
@@ -93,7 +98,7 @@ function lofts(high: boolean): BuildingFinish {
             const beam=edge(ring[1],ring[2]);
             beam.box(b,beam.length/2,length/2,.30,length,top-.33,top+.04,concrete);
           }
-          if (i === 0 || i === 2) face.pane(lamps,length/2,.04,length*.46,base+.8,base+2.7,occupiedGlass);
+          if (i === 0 || i === 2) face.pane(warmWash ?? lamps,length/2,.04,length*.73,top-6.65,top-3.98,lobbyGlass);
           continue;
         }
         const bays = Math.max(1,Math.floor(length/6.25)),step=length/bays;
@@ -101,9 +106,11 @@ function lofts(high: boolean): BuildingFinish {
           const u=(j+.5)*step, width=Math.min(4.35,step*.75);
           for (let floor=0;floor<2;floor++) {
             const lo=top-6.75+floor*3.18;
-            const occupied=floor===0 ? (j+i)%4!==2 : (j+2*i)%7===2;
-            face.pane(b,u,.05,width,lo,lo+2.52,steel);
-            face.pane(occupied ? lamps : b,u,.1,width-.33,lo+.19,lo+2.34,occupied ? occupiedGlass : glazing);
+            const occupied=floor===0 ? (j+i)%9!==7 : (j+2*i)%7===2;
+            const paneWidth=floor===0 ? step*.86 : width;
+            face.pane(b,u,.05,paneWidth,lo,lo+2.52,steel);
+            const lowerLight = occupied && floor===0;
+            face.pane(lowerLight ? warmWash ?? lamps : occupied ? lamps : b,u,.1,paneWidth-.33,lo+.19,lo+2.34,lowerLight ? shopGlass : occupied ? occupiedGlass : glazing);
             face.pane(b,u,.14,.14,lo+.19,lo+2.34,steel);
           }
           if (length>22 && j%2===0) {
@@ -141,6 +148,9 @@ function alley(high: boolean, units: number): BuildingFinish {
     dressRoof(b,ring,roof,lamps) {
       if (!high) return;
       const front=edge(ring[0],ring[1]), step=front.length/units, bottom=roof-15.3;
+      // An opaque front behind the authored bays masks the generic windows.
+      // The rear and end walls keep their residential window pattern.
+      front.pane(b,front.length/2,.045,front.length,bottom-.5,roof+.42,'#c1b8ac');
       // The trail-level tenants have individual recessed shop windows. The
       // three-storey townhouses stack over them behind projecting glazed bays.
       for (let j=0;j<units;j++) {
