@@ -27,7 +27,7 @@ Yard-kit can look up `area.railTracks?.get('osm:way:9260538')` for the clipped p
 
 The East S1 bridge uses inferred abutments from the pinned 3DEP tiles at x 3401.59 and x 3501.46. The second is just outside the board. The two Civic Center ways share an estimated grade in the freeway cut. The South Line pair uses one continuous estimated grade across the South Band and Summerhill North seam at z 1100. Pier spacing and dimensions are estimated, with positions kept clear of mapped roads, Connector lanes and the existing freight ways. Bridge deck grades are `inferred`. Surface runs sample the existing terrain. Tunnel ways stay in the pack without surface rails. [Civic Center station profile](https://itsmarta.com/pdfs/Civic%20Center%20Station%20Profile.pdf#page=3) · [MARTA South Line alignment](https://itsmarta.com/uploadedFiles/More/About_MARTA/RTC-AA%282%29.pdf#page=113)
 
-The bridge renderer rejects unsupported short clips and missing heights in dev and tests and logs a source-specific error in production. The regression exercises a missing ground sample, a zero-length clip, and the same deck elevation on neighbouring clips. The archive contract checks all 12 staged packs, draws four new profiled crossings against their real terrain and pins the South Line seam grades. Both tiers also test the ground shoulder beside the R16 CSX bridge abutment.
+The bridge renderer rejects unsupported short clips and missing heights in dev and tests and logs a source-specific error in production. The regression exercises a missing ground sample, a zero-length clip, and the same deck elevation on neighbouring clips. The archive contract checks all 12 staged packs, draws four new profiled crossings against their real terrain and pins the South Line seam grades. Both tiers test the ground shoulder beside the R16 CSX bridge abutment, under Peachtree Road and at the north board edge. The final board audit cleared the Peachtree Road contacts. It still reports isolated R16 shoulder intersections up to 3.4 cm on High and 6.1 cm on Low, and up to 9.1 cm on the inherited Brookwood South model.
 
 ## Matched renders
 
@@ -50,13 +50,13 @@ The bridge renderer rejects unsupported short clips and missing heights in dev a
 
 Whole-scene counters from matched cameras, after the same rows settled at the PR A merge and PR B. The Low viewport is 384 × 692 at DPR 1 and the High viewport is 1440 × 900 at DPR 2. Triangles and draws describe the rendered frame. Geometry reports the total resident amount. Each value reads base → PR head. Across 38 matched views, draw counts stayed flat or fell and program counts stayed unchanged.
 
-The full-board Low east walk measured 350 → 354 MiB peak heap and 325 → 326 MiB after GC, with 174.0 → 178.1 MiB peak geometry. Both walks mounted the same East S1, S2 and S3 sequence. A synthetic yard of twenty 1.2 km tracks gives about 108,000 Low track triangles and 5.56 MiB of packed geometry attributes before the terrain carve. The actual R16 model is about 29,700 Low track triangles. A physical A16 still needs to clear the release 42 gate.
+The full-board Low east walk measured 350 → 354 MiB peak heap and 325 → 325 MiB after GC, with 174.0 → 177.9 MiB peak geometry. Both walks mounted the same East S1, S2 and S3 sequence. A synthetic yard of twenty 1.2 km tracks gives about 108,000 Low track triangles and 5.56 MiB of packed geometry attributes before the terrain carve. The actual R16 model is about 29,700 Low track triangles. A physical A16 still needs to clear the release 42 gate.
 
 | Row | View | Triangles | Draws | Geometry MiB | Programs |
 | --- | --- | ---: | ---: | ---: | ---: |
-| east-s1 | High day | 540,252 → 551,268 | 27 → 27 | 224 → 223.9 | 94 → 94 |
-| east-s1 | High night | 540,265 → 551,281 | 40 → 40 | 224 → 223.9 | 94 → 94 |
-| east-s1 | Low day | 285,895 → 295,939 | 21 → 21 | 140.8 → 142.6 | 80 → 80 |
+| east-s1 | High day | 540,252 → 550,215 | 27 → 27 | 224 → 223.8 | 94 → 94 |
+| east-s1 | High night | 540,265 → 550,228 | 40 → 40 | 224 → 223.8 | 94 → 94 |
+| east-s1 | Low day | 285,895 → 295,750 | 21 → 21 | 140.8 → 142.6 | 80 → 80 |
 | south-band | High day | 2,420,079 → 2,425,303 | 83 → 82 | 219.5 → 219 | 95 → 95 |
 | south-band | High night | 2,423,272 → 2,428,496 | 97 → 96 | 219.5 → 219 | 95 → 95 |
 | south-band | Low day | 945,562 → 952,483 | 54 → 53 | 134.2 → 135.5 | 80 → 80 |
@@ -66,21 +66,21 @@ The full-board Low east walk measured 350 → 354 MiB peak heap and 325 → 326 
 | north-band | High day | 5,308,668 → 5,348,202 | 149 → 149 | 209.5 → 208.8 | 95 → 95 |
 | north-band | High night | 5,328,247 → 5,367,781 | 165 → 165 | 209.5 → 208.8 | 95 → 95 |
 | north-band | Low day | 2,151,901 → 2,183,762 | 104 → 104 | 139.4 → 140.6 | 80 → 80 |
-| r16 | High day | 2,834,046 → 2,904,287 | 106 → 106 | 269 → 272 | 96 → 96 |
-| r16 | High night | 2,833,723 → 2,903,964 | 119 → 119 | 269.1 → 272.2 | 96 → 96 |
-| r16 | Low day | 1,301,044 → 1,352,487 | 77 → 77 | 176.7 → 180.7 | 81 → 81 |
+| r16 | High day | 2,834,046 → 2,900,735 | 106 → 106 | 269 → 271.8 | 96 → 96 |
+| r16 | High night | 2,833,723 → 2,900,412 | 119 → 119 | 269.1 → 272 | 96 → 96 |
+| r16 | Low day | 1,301,044 → 1,348,914 | 77 → 77 | 176.7 → 180.6 | 81 → 81 |
 | east-s9 | High day | 4,433,378 → 4,569,151 | 159 → 159 | 232.2 → 236.5 | 95 → 95 |
 | east-s9 | High night | 4,471,235 → 4,607,008 | 176 → 176 | 232.2 → 236.5 | 95 → 95 |
 | east-s9 | Low day | 1,457,363 → 1,546,697 | 103 → 103 | 143.7 → 147.8 | 80 → 80 |
-| east-s10 | High day | 3,829,955 → 3,886,954 | 127 → 127 | 239.5 → 239.3 | 95 → 95 |
-| east-s10 | High night | 3,848,414 → 3,905,413 | 144 → 144 | 239.5 → 239.3 | 95 → 95 |
-| east-s10 | Low day | 1,424,169 → 1,445,352 | 94 → 94 | 151.8 → 153.4 | 80 → 80 |
+| east-s10 | High day | 3,829,955 → 3,886,632 | 127 → 127 | 239.5 → 239.3 | 95 → 95 |
+| east-s10 | High night | 3,848,414 → 3,905,091 | 144 → 144 | 239.5 → 239.3 | 95 → 95 |
+| east-s10 | Low day | 1,424,169 → 1,444,806 | 94 → 94 | 151.8 → 153.4 | 80 → 80 |
 | brookwood-south | High day | 3,145,961 → 3,144,476 | 89 → 89 | 229 → 228.3 | 95 → 95 |
 | brookwood-south | High night | 3,144,016 → 3,142,531 | 103 → 103 | 229 → 228.3 | 95 → 95 |
 | brookwood-south | Low day | 1,448,853 → 1,447,106 | 64 → 64 | 150.3 → 151.6 | 80 → 80 |
-| brookwood-station | High day | 2,122,043 → 2,191,633 | 54 → 53 | 249.8 → 252.9 | 96 → 96 |
-| brookwood-station | High night | 2,122,056 → 2,191,646 | 67 → 66 | 249.9 → 253 | 96 → 96 |
-| brookwood-station | Low day | 926,746 → 978,057 | 39 → 38 | 164.5 → 168.5 | 81 → 81 |
+| brookwood-station | High day | 2,122,043 → 2,188,081 | 54 → 53 | 249.8 → 252.7 | 96 → 96 |
+| brookwood-station | High night | 2,122,056 → 2,188,094 | 67 → 66 | 249.9 → 252.8 | 96 → 96 |
+| brookwood-station | Low day | 926,746 → 974,484 | 39 → 38 | 164.5 → 168.3 | 81 → 81 |
 | midtown-south | High day | 4,150,732 → 4,156,772 | 109 → 107 | 209.6 → 208.8 | 95 → 95 |
 | midtown-south | High night | 4,160,717 → 4,166,757 | 124 → 122 | 209.6 → 208.8 | 95 → 95 |
 | midtown-south | Low day | 1,583,167 → 1,608,984 | 82 → 81 | 138.7 → 139.9 | 80 → 80 |
