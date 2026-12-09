@@ -40,8 +40,9 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     return (terrain(...edge) ?? trailDatum) + .006*(x-edge[0]);
   };
   const plan = (v: number[]): P2 => [v[0],v[2]];
-  // The inset corner of the two five-metre lobby returns.
-  const inset = -5, a = side.point(0,0,inset), b = end.point(end.length,0,inset);
+  // Carry the grade 25 cm behind the glass. The vertical earth skirt of
+  // the cut then stays inside the building instead of sharing the glass plane.
+  const inset = -5.25, a = side.point(0,0,inset), b = end.point(end.length,0,inset);
   const corner = ring[10], dx = a[0]+b[0]-2*corner[0], dz = a[2]+b[2]-2*corner[1];
   const s = 2*inset*inset/(dx*dx+dz*dz);
   const joint: P2 = [corner[0]+s*dx,corner[1]+s*dz];
