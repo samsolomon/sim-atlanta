@@ -11,6 +11,10 @@ The four-storey block faces Ralph McGill at 828, with the stair tower at its sou
 - The loft operator's evening image shows warm light on the brick beside white-lit entry glazing and darker upper sashes. Its name sign is visible against the neighbouring masonry. The model uses selected warm residential panes and an entrance light. No full-night photograph establishes a lighting pattern for all four storeys. [Operator's evening exterior](https://embed-ssl.wistia.com/deliveries/986eb7182c08156458fd96f782730c0c.webp?image_crop_resized=1280x720)
 - At Sam's direction the former restaurant's sign, furnishings and lights are omitted at every clock setting. Its announced closing date was December 31, 2026. New Realm's model belongs to the adjacent landmark PR. [Closure report](https://www.axios.com/local/atlanta/2026/12/08/two-urban-licks-close-atlanta-dec-31-old-fourth-ward)
 
+## Warehouse roof beside New Realm
+
+The elevated trail camera looks across the grain bins toward the warehouse and rooftop terrace. The [daylight comparison](../log/telephone-factory/elevated-day-comparison.jpg) and [full-night comparison](../log/telephone-factory/elevated-night-comparison.jpg) use New Realm alone at `a0df4dd7f` on the left and the combined complex on the right. The membrane reads pale along the warehouse parapet. Solar rows and mechanical equipment interrupt the roof plane. The raised garden remains green at ground level. [Matched day and full night](../log/telephone-factory/elevated-lighting.jpg)
+
 ## Review cameras
 
 - [trail-day still](../log/telephone-factory/trail-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T14:00:00-05:00)
@@ -21,6 +25,8 @@ The four-storey block faces Ralph McGill at 828, with the stair tower at its sou
 - [entrance-night still](../log/telephone-factory/entrance-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2859,-1553,10,60,150&t=2026-11-20T23:00:00-05:00)
 - [seam-day still](../log/telephone-factory/seam-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2840,-1600,200,55,250&t=2026-11-20T14:00:00-05:00)
 - [seam-night still](../log/telephone-factory/seam-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2840,-1600,200,55,250&t=2026-11-20T23:00:00-05:00)
+- [elevated-day still](../log/telephone-factory/elevated-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2722,-1688,106,66,150&t=2026-11-20T14:00:00-05:00)
+- [elevated-night still](../log/telephone-factory/elevated-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2722,-1688,106,66,150&t=2026-11-20T22:00:00-05:00)
 - [trail-low-day still](../log/telephone-factory/trail-low-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=low&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T14:00:00-05:00)
 - [trail-low-night still](../log/telephone-factory/trail-low-night.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=low&slice=0&speed=0&cam=2792,-1624,50,48,350&t=2026-11-20T23:00:00-05:00)
 - [loading-low-day still](../log/telephone-factory/loading-low-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=low&slice=0&speed=0&cam=2796,-1620,-118,47,350&t=2026-11-20T14:00:00-05:00)
