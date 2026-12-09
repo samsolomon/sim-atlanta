@@ -30,11 +30,11 @@ export function paintSmallDogPark(ctx: CanvasRenderingContext2D, { bounds }: Pic
 
 /** High fence relief in S4's existing structural mesh. The break leaves the path approach clear. */
 export function drawSmallDogParkFence(mesh: Builder, ground: (x: number, z: number) => number | null) {
-  // Way 182302110 crosses two successive edges at (1904.05, -3853.92) and (1907.09, -3858.07).
-  // Keep that corner clear. The overview and ground photo do not resolve the individual gate leaves.
-  const start: P2 = [1907.30, -3858.82];
-  const end: P2 = [1903.47, -3853.44];
-  const run = [start, ...smallDogParkRing.slice(18, -1), ...smallDogParkRing.slice(0, 17), end];
+  // Leave the full 2 m concrete walk (way 182302110) clear where it clips this corner.
+  // Ends follow the archived ring just beyond the path's 1.2 m centreline buffer, allowing for the posts.
+  const start: P2 = [1908.06, -3861.50];
+  const end: P2 = [1893.30, -3849.40];
+  const run = [start, ...smallDogParkRing.slice(18, -1), ...smallDogParkRing.slice(0, 15), end];
   for (let edge = 1; edge < run.length; edge++) {
     const line = new Line([run[edge - 1], run[edge]]);
     const sections = Math.ceil(line.length / 3.2);
