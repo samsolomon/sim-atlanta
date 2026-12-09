@@ -11,7 +11,7 @@ it('shares every interior frame edge with its neighbour or its window return', (
     for (const [p,q] of [[a,b],[b,c],[c,d],[d,a]]) {
       if (p[2] !== 0 || q[2] !== 0) continue;
       if (p[0] === q[0] && (p[0] === 0 || p[0] === 30)) continue;
-      if (p[1] === q[1] && (p[1] === 10 || p[1] === 40)) continue;
+      if (p[1] === q[1] && (p[1] < 10 || p[1] === 40)) continue;
       const key = [p.join(','),q.join(',')].sort().join('|');
       edges.set(key,(edges.get(key) ?? 0)+1);
     }

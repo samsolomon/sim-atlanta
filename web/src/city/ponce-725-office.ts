@@ -21,7 +21,8 @@ export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], ind
     const last = recess && index === 8 ? bays - 1 : bays;
     if (recess && index === 9) continue;
     const sill = y + .33, lintel = y + pitch - .76;
-    const bottom = row === 7 ? top - 30 : y, upper = top - row * pitch;
+    // Lap the bottom fascia over the long, unsplit podium face below the last row.
+    const bottom = row === 7 ? top - 30.12 : y, upper = top - row * pitch;
     for (let bay = first; bay < last; bay++) {
       const left = width * bay, right = width * (bay + 1);
       const pier = Math.min(.61, width * .21);
