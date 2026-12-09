@@ -1,4 +1,5 @@
 {
+  "desktopRendererPid": 14590,
   "productionMarkersFound": false,
   "ordinaryPreviewMarkers": {
     "active": false,
@@ -181,5 +182,6 @@
         "areas": 12
       }
     }
-  ]
+  ],
+  "rendererPidConfirmedBySystemInfo": true
 }
