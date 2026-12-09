@@ -1,3 +1,4 @@
+import { bench } from '../landscape/furniture';
 import { surfaces } from '../materials';
 import { drapeTriangle, type DrapeGround } from '../terrain/drape';
 import { eastTrail, TRAIL_WIDTH } from '../terrain/eastside-trail';
@@ -93,11 +94,35 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const source = ground.triangles;
     if (!source) return;
     const vertex = (p: P2) => [p[0],grade(...p)+.045,p[1]];
-    for (const quad of paved) {
-      const [a,b,c,d] = quad.map(vertex);
+    function pavingPatch(quad: Quad, colour: string, lift: number) {
+      const [a,b,c,d] = quad.map(p => [p[0],grade(...p)+lift,p[1]]);
       for (const tri of [[a,b,c],[a,c,d]]) {
-        drapeTriangle(source,tri[0],tri[1],tri[2],.045,(p,q,r) => body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),stone));
+        drapeTriangle(source!,tri[0],tri[1],tri[2],lift,(p,q,r) =>
+          body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),colour));
       }
+    }
+    for (const quad of paved) pavingPatch(quad,stone,.045);
+    // Expansion joints on the apron follow its bend and terminate at the path edge.
+    const between = (p: P2,q: P2,t: number): P2 => [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+    for (const [i,p] of sections.slice(0,-1).entries()) {
+      const q = sections[i+1];
+      for (const [a,b,c,d] of [[p.trail,p.facade,q.facade,q.trail],[p.facade,p.lobby,q.lobby,q.facade]]) {
+        const at = (u: number,v: number) => between(between(a,b,u),between(d,c,u),v);
+        const transverse = (v: number) => pavingPatch([at(0,v),at(1,v),at(1,v+.011),at(0,v+.011)],'#aaa698',.068);
+        transverse(0);
+        transverse(.5);
+        const lanes = a === p.trail ? 5 : 2;
+        const width = .055 / Math.hypot(b[0]-a[0],b[1]-a[1]);
+        for (let j=1;j<=lanes;j++) {
+          const u=j/lanes;
+          pavingPatch([at(u-width,0),at(u,0),at(u,1),at(u-width,1)],'#aaa698',.068);
+        }
+      }
+    }
+    const normal = side.point(0,0,1);
+    const facing = Math.atan2(normal[2]-ring[10][1],normal[0]-ring[10][0]);
+    for (const u of [13,28,43]) {
+      bench(body,plan(side.point(u,0,1.7)),(x,z) => (ground(x,z) ?? grade(x,z))+.045,facing);
     }
     // WEB-27 and the east-looking panorama show long, low seat-wall planters
     // with straight paved routes between them.
@@ -114,6 +139,10 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
       body.quad(bed[3],bed[2],bed[1],bed[0],'#65754d');
     }
   }
-  return { cuts, draw, grade, office };
+  const trees = [[12.5,5.15],[27.5,13.15],[42.5,5.15]].map(([u,out]): [number,number,number,number] => {
+    const [x,z] = plan(side.point(u,0,out));
+    return [x,z,5.2,1.8];
+  });
+  return { cuts, draw, grade, office, trees };
 }
 export type OfficePatio = NonNullable<ReturnType<typeof officePatio>>;

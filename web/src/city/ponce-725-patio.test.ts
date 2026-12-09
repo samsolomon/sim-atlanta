@@ -43,6 +43,9 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
     const [a,b] = trail.pts.slice(i-1,i+1);
     return a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]);
   }
+  expect(patio.trees).toHaveLength(3);
+  for (const [x,z,,radius] of patio.trees)
+    expect(x-radius-centre(z)).toBeGreaterThan(TRAIL_WIDTH/2);
   for (const cut of patio.cuts) for (const [x,z] of cut.ring)
     expect(x-centre(z)).toBeGreaterThanOrEqual(TRAIL_WIDTH/2-.01);
   for (const z of [-2040,-2030,-2020,-2010,-2000]) {

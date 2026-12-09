@@ -405,7 +405,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
       let skirtCuts: GroundYield[] | undefined;
-      const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
+      const crowns = neighborhoodTrees(canopy, quality);
+      const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
         finishFor: id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
