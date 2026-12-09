@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import type { RowRailRun } from './types';
 import { drawRowRailBridges, splitRowRail } from '../square-board/row-rail';
-import { Builder } from '../vignette/geom';
+import { Builder, Line } from '../vignette/geom';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 
@@ -58,7 +58,7 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
     const bridge = visible.find(run => run.id === 'osm:way:92986378')!;
     const [[x0, z0], [x1, z1]] = bridge.pts;
     const builder = new Builder();
-    drawRowRailBridges(builder, visible, ground, quality === 'high');
+    const cuts = drawRowRailBridges(builder, visible, ground, manifest.bounds, quality === 'high');
     const geometry = builder.geometry(), material = new MeshBasicMaterial();
     try {
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
@@ -66,6 +66,14 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
       expect(hits[0].point.y).toBeCloseTo((ground(x0, z0)! + ground(x1, z1)!) / 2 + .04, 3);
       expect(hits[0].point.y - ground(x, z)!).toBeGreaterThan(4);
       expect(visible.every(run => run.kind !== 'tunnel')).toBe(true);
+      // The shoulder of the south landing crosses the slab on the coarse DEM.
+      const landing = new Line(bridge.pts).at(.5);
+      const at = [landing.x - 1.8 * landing.nx, landing.z - 1.8 * landing.nz] as const;
+      const head = new Raycaster(new Vector3(at[0], 50, at[1]), new Vector3(0, -1, 0))
+        .intersectObject(new Mesh(geometry, material))[0].point.y;
+      expect(ground(...at)).toBeGreaterThan(head);
+      surface.carve(cuts);
+      expect(ground(...at)).toBeLessThan(head);
     } finally {
       geometry.dispose();
       material.dispose();

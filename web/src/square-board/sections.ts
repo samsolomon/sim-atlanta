@@ -428,16 +428,16 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const base = separate.length || hospitalLink
           ? { ...city, terrainTransport: { ...data, roads: data.roads.filter(run => !separate.includes(run) && run !== hospitalLink?.run) } }
           : city;
-        let guidewayCuts: GroundYield[] | undefined;
+        let railCuts: GroundYield[] | undefined;
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s9'
-            ? mesh => { guidewayCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
+            ? mesh => { railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
             : city.rowRail?.some(run => run.kind === 'bridge')
-              ? mesh => drawRowRailBridges(mesh, city.rowRail!, area.groundAt, quality === 'high')
+              ? mesh => { railCuts = drawRowRailBridges(mesh, city.rowRail!, area.groundAt, city.bounds, quality === 'high'); }
               : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
-        if (guidewayCuts) decks.cutting.push(...guidewayCuts);
+        if (railCuts) decks.cutting.push(...railCuts);
         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
         transports.push(decks);
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);

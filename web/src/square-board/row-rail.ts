@@ -4,6 +4,8 @@ import { drawRaisedTrackBed } from '../terrain/track-bed';
 import type { TransportRun } from '../terrain/transport-data';
 import norcross from '../city/fixtures/norcross-north-study.json';
 import { NORTH_LINE } from '../city/midtown-marta-guideway';
+import { cuttingYields, type BallastQuad } from '../terrain/cutting';
+import type { VData } from '../vignette/world';
 
 // The fitted Station model owns the two NS mains, the steel lead and siding.
 // The existing Station ground also draws CSX to the seam at z = -5700.
@@ -35,12 +37,14 @@ export function splitRowRail(row: string, rail: (TransportRun | RowRailRun)[]) {
 
 /** The pilot's unsurveyed span joins the open bed at its two mapped abutments. */
 export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
-  groundAt: (x: number, z: number) => number | null, high: boolean) {
+  groundAt: (x: number, z: number) => number | null, bounds: VData['bounds'], high: boolean) {
+  const beds: BallastQuad[][] = [];
   for (const run of runs) {
     if (run.kind !== 'bridge') continue;
     const line = new Line(run.pts);
     const first = groundAt(...run.pts[0]), last = groundAt(...run.pts.at(-1)!);
     if (first === null || last === null || !line.length) continue;
-    drawRaisedTrackBed(builder, line, (_x, _z, s) => first + (last - first) * s / line.length + .04, high, run.mode);
+    beds.push(drawRaisedTrackBed(builder, line, (_x, _z, s) => first + (last - first) * s / line.length + .04, high, run.mode));
   }
+  return cuttingYields(beds, groundAt, bounds);
 }
