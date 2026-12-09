@@ -55,7 +55,7 @@ export function officeTerraceCuts(buildings: VBuilding[]) {
       return [x,z];
     };
     return { ring: [plan(false,-5), plan(true,-5), plan(true,2.6), plan(false,2.6)],
-      floor: () => terraceY - .75 };
+      crisp: true, floor: () => terraceY - .75 };
   });
 }
 
@@ -72,7 +72,9 @@ function lettering(batch: Builder, edge: ReturnType<typeof frontage>, text: stri
   }
 }
 
-function finish(factory: boolean): BuildingFinish {
+type Ground = (x: number, z: number) => number;
+
+function finish(factory: boolean, ground: Ground): BuildingFinish {
   const wall = factory ? brick : slab;
   return {
     wall, roof, parapet: 0,
@@ -106,7 +108,28 @@ function finish(factory: boolean): BuildingFinish {
             body.quad(corner(false,bottom,depth), corner(true,bottom,depth),
               corner(true,level,depth), corner(false,level,depth), slab);
           }
-          for (let u = 3; u < length - 4; u += 8) {
+          // Cap the open stair ends. Where the old hillside stands above the
+          // bottom tread, face the cut in concrete up to the sampled bank.
+          const capEnd = index === 10;
+          const clipToBank = (a: number[], b: number[]) => {
+            const count = Math.ceil(Math.hypot(a[0]-b[0], a[2]-b[2])/2);
+            const at = (i: number) => a.map((v,k) => v + (b[k]-v)*i/count);
+            for (let i = 0; i < count; i++) {
+              const p = at(i), q = at(i+1);
+              const py = Math.max(p[1],ground(p[0],p[2])), qy = Math.max(q[1],ground(q[0],q[2]));
+              body.quad(p,q,[q[0],qy,q[2]],[p[0],py,p[2]],slab);
+            }
+          };
+          // A small inset prevents z-fighting with the coincident terrain skirt.
+          clipToBank(corner(false,terrace-.72,2.56),corner(true,terrace-.72,2.56));
+          const capU = capEnd ? length-.04 : .04;
+          clipToBank(edge.point(capU,terrace-.72,-5),edge.point(capU,terrace-.72,2.6));
+          for (let step = 0; step < 3; step++) {
+            const lo = step === 0 ? -5 : .8 + step*.6, hi = 1.4 + step*.6;
+            body.quad(edge.point(capU,base-.5,lo), edge.point(capU,base-.5,hi),
+              edge.point(capU,terrace-step*.35,hi),edge.point(capU,terrace-step*.35,lo),slab);
+          }
+          for (let u = index === 10 ? 7 : 3; u < length - 4; u += 8) {
             panel(body, u, u + 3, terrace, terrace + .65, 1.3, brick);
             shelf(body, u, u + 3, terrace + .65, 1.3, '#566948');
             panel(lamps, u, u + .38, terrace + 2.4, terrace + 2.8, -4.95, '#f2c995');
@@ -167,9 +190,11 @@ function finish(factory: boolean): BuildingFinish {
   };
 }
 
-const factory = finish(true), office = finish(false);
-export function fordFactoryFinish(building: VBuilding) {
-  if (building.id === 'osm:way:182531217') return factory;
-  if (building.id === officeId) return office;
-  return undefined;
+export function fordFactoryFinishes(ground: Ground) {
+  const factory = finish(true, ground), office = finish(false, ground);
+  return (building: VBuilding) => {
+    if (building.id === 'osm:way:182531217') return factory;
+    if (building.id === officeId) return office;
+    return undefined;
+  };
 }
