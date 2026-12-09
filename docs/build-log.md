@@ -5648,3 +5648,10 @@ tree's number comes from the 1 m cell it stands in. That costs one city-wide res
 mapped trees on the default boards, and then a landmark edit changes only the trees it touches.
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
+
+
+### 2026-12-08 — The telephone factory on Ralph McGill
+
+From the Eastside Trail the Western Electric complex looks like a long warehouse. Around the corner, four storeys of steel windows meet a 19 m glass-block stair tower. The two sides even start at different grades. The warehouse footings sit about four metres higher, so the adjoining roofs hide three rows of factory windows. The model leaves those panes out and carries a pale industrial roof up to the brewery terrace. After dark, individual loft windows light up and the loading doors stay dark. On the High night board the two landmarks together use 486 draws and 94 programs, matching the board before either was added.
+
+![The Ralph McGill entrance before and after the factory model](log/telephone-factory/entrance-day-comparison.jpg)
