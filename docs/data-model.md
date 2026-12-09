@@ -86,10 +86,16 @@ the abutment outside the board. The Civic Center and South Line pairs share
 their respective schematic deck grades. Those grades use the pinned ground
 profiles and leave room for the road and rail crossings under the deck. [MARTA South Line alignment](https://itsmarta.com/uploadedFiles/More/About_MARTA/RTC-AA%282%29.pdf#page=113)
 
-South Band's `railFallback` carries the five existing freight beds for its
-terrain renderer. Its `rail` array still lists the physical ways once each.
-The fitted Brookwood track and Hulsey guideway keep their existing ownership
-at their seams.
+Ground track shares the bridge renderer's rail gauge and sleeper geometry,
+with a raised ballast bed and sloped shoulders. A mounted row exposes each OSM way's modelled
+ground clips through `railTracks`. Each clip's `line.at(s)` gives position and
+heading, and `railheadAt(s)` gives its drawn rail height in scene metres for
+yard scenery. The distance `s` follows the source way direction.
+
+South Band's `railFallback` retains the five legacy freight runs for crossings
+and older clients. Its `rail` array lists the physical ways once each. OSM
+geometry supplies the new track model wherever it matches the legacy axis.
+The fitted Brookwood track and Hulsey guideway keep their existing ownership.
 
 ## Rail elevation profiles (downtown)
 

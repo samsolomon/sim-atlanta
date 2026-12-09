@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TRACK_COLOURS } from './track-bed';
 
 /**
  * Ground-contact audit: where does the drawn terrain poke up through a surface
@@ -100,6 +101,7 @@ export function defaultLayer(path: string[], mesh?: THREE.Mesh): string | null {
 export const CITY_COLORS: Record<string, string> = {
   asphalt: '#5d5f66', highway: '#54565d', sidewalk: '#d9d3c7', path: '#e6e2d6', marking: '#eeeae0', centreline: '#e6c04a',
   ballast: '#7f746a', tread: '#bdb7ab', stone: '#a29c90', curb: '#b6b0a4', mulch: '#5b4535', terrace: '#8aa266',
+  'track-bed': `rgb(${TRACK_COLOURS.ballast.join(',')})`,
 };
 export function cityLayer(path: string[], mesh: THREE.Mesh): string | null {
   const names = path.filter(Boolean);

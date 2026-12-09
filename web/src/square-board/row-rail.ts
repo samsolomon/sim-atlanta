@@ -51,7 +51,8 @@ export function groundRowTracks(row: string, runs: RowRailRun[] | undefined): Tr
 /** Keep the legacy treads available to road crossings. The physical model
  * replaces their drawing only when the archive has the same axis. */
 export function modelledLegacyRail(legacy: TransportRun[], tracks: readonly TrackSource[]) {
-  return legacy.map(run => tracks.some(track => track.pts.length === run.pts.length &&
+  return legacy.map(run => run.kind === 'ground' && run.freightS === undefined &&
+    tracks.some(track => track.pts.length === run.pts.length &&
     track.pts.every(([x, z], i) => x === run.pts[i][0] && z === run.pts[i][1]))
     ? { ...run, replaced: true } : run);
 }
@@ -61,7 +62,7 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
   positioned: RowTrackIndex, bounds?: VData['bounds']) {
   const cuts: GroundYield[] = [];
   for (const run of tracks) {
-    const model = groundTrack(run.pts, groundAt, high);
+    const model = groundTrack(run.pts, groundAt, high, bounds);
     if (!model) {
       reportTrack(run, 'missing formation or zero-length run');
       continue;

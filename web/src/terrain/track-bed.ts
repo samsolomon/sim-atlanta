@@ -24,6 +24,7 @@ const HALF = TRACK_BED_WIDTH / 2;
 const TOP_HALF = 1.48;
 type Level = (x: number, z: number, s: number) => number;
 type Ground = (x: number, z: number) => number | null;
+type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 function stationsFor(line: Line, step: number) {
   const steps = Math.ceil(line.length / step);
@@ -80,7 +81,7 @@ export function drawRaisedTrackBed(builder: Builder, line: Line, height: Level, 
 
 /** The placed track and its running surface. The same samples drive the mesh
  * and props that sit on its railheads. Distances follow the OSM way direction. */
-export function groundTrack(pts: P2[], ground: Ground, high: boolean) {
+export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: Bounds) {
   const line = new Line(pts);
   if (!line.length) return null;
   const stations = stationsFor(line, high ? 2.5 : 5);
@@ -91,7 +92,30 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean) {
   const first = samples.find(y => y !== null);
   if (first === undefined || first === null) return null;
   let last = first;
-  const levels = samples.map(level => (last = level ?? last) + BALLAST_LIFT);
+  const centre = samples.map(level => (last = level ?? last) + BALLAST_LIFT);
+  const levels = centre.slice();
+  // GroundSurface cannot grade the last lattice cell at a board edge. At the
+  // outer west and east edges, use the fitted Norcross track's crest rule.
+  // Raise a span only where its shoulder would cross the sampled crossfall.
+  const leavesBoard = bounds && pts.some(([x]) => (bounds.minX === -1000 && x === bounds.minX)
+    || (bounds.maxX === 3500 && x === bounds.maxX));
+  if (bounds && leavesBoard) for (let i = 1; i < stations.length; i++) {
+    const a = stations[i - 1], b = stations[i];
+    let raise = 0;
+    const steps = Math.ceil((b - a) / .5);
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps, at = line.at(a + (b - a) * t);
+      const y = centre[i - 1] + (centre[i] - centre[i - 1]) * t;
+      for (const off of [-TOP_HALF, -.75, 0, .75, TOP_HALF]) {
+        const x = Math.max(bounds.minX, Math.min(bounds.maxX, at.x + off * at.nx));
+        const z = Math.max(bounds.minZ, Math.min(bounds.maxZ, at.z + off * at.nz));
+        const crest = ground(x, z);
+        if (crest !== null) raise = Math.max(raise, crest + .04 - y);
+      }
+    }
+    levels[i - 1] = Math.max(levels[i - 1], centre[i - 1] + raise);
+    levels[i] = Math.max(levels[i], centre[i] + raise);
+  }
   const bedAt = (s: number) => {
     let lo = 0, hi = stations.length - 1;
     while (hi - lo > 1) {
