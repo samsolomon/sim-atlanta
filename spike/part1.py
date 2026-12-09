@@ -6,7 +6,7 @@ import os, sys, json
 import numpy as np
 from PIL import Image, ImageDraw
 
-FOOT = (-1000, 1800, -6500, 1500)  # today's board, flag off: x0, x1, z0, z1 (scene metres)
+FOOT = (-1000, 1800, -6500, 1100)  # today's board, flag off: x0, x1, z0, z1 (scene metres); its ground ends at z 1100 (spike/coverage.ts)
 THR = 24
 
 def mask_for(cam, w, h):
