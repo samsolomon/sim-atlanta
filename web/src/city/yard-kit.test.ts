@@ -11,14 +11,17 @@ it('preserves the roof height, position and paint of each occupied slot on Low',
   const high = hulseyStock(() => 0, true)!, low = hulseyStock(() => 0, false)!;
   const a = high.group.children[1] as InstancedMesh, b = low.group.children[1] as InstancedMesh;
   let box = 0, envelope = 0;
-  const roof = new Vector3(0, 1, 0);
+  a.geometry.computeBoundingBox();
+  b.geometry.computeBoundingBox();
+  const highRoof = new Vector3(0, a.geometry.boundingBox!.max.y, 0);
+  const lowRoof = new Vector3(0, b.geometry.boundingBox!.max.y, 0);
   const ma = new Matrix4(), mb = new Matrix4();
   for (const row of stacks) for (const height of row.heights) {
     if (!height) continue;
     box += height;
     a.getMatrixAt(box - 1, ma);
     b.getMatrixAt(envelope, mb);
-    expect(roof.clone().applyMatrix4(ma).distanceTo(roof.clone().applyMatrix4(mb))).toBeLessThan(.001);
+    expect(highRoof.clone().applyMatrix4(ma).distanceTo(lowRoof.clone().applyMatrix4(mb))).toBeLessThan(.001);
     expect(a.geometry.getAttribute('aLoad').getX(box - 1)).toBe(b.geometry.getAttribute('aLoad').getX(envelope));
     envelope++;
   }
