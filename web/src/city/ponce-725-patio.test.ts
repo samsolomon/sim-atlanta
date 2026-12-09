@@ -23,6 +23,8 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
   expect(paving.pos.length).toBe(paving.col.length);
   const ring = city.buildings.find(b => b.id === "osm:way:741961703")!.rings[0];
   const face = frontage(ring[10],ring[0]);
+  const [glassX,,glassZ] = face.point(face.length/2,0,-5.12);
+  expect(patio.cuts.some(c => pointInRing(glassX,glassZ,c.ring.map(([x,z]) => [x,z])))).toBe(true);
   for (const depth of [-4.8,-2,-.1,.3]) {
     const [x,,z] = face.point(face.length-.25,0,depth);
     let paved = false;
