@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { Builder } from '../vignette/geom';
 import type { TerrainCity } from '../terrain/transport-data';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
@@ -15,6 +16,10 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
   const surface = new GroundSurface(grid,'high');
   const patio = officePatio(city, terrain)!;
   surface.carve(patio.cuts);
+  const paving = new Builder();
+  patio.draw(paving, Object.assign((x: number,z: number) => surface.sampleScene(x,z), { triangles:surface }));
+  expect(paving.pos.length).toBeGreaterThan(0);
+  expect(paving.pos.length).toBe(paving.col.length);
   const trail = city.roads.find(r => eastTrail(city,r) &&
     r.pts.some(p => p[1] > -2040 && p[1] < -2000))!;
   function centre(z: number) {

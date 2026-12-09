@@ -82,7 +82,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     for (const quad of paved) {
       const [a,b,c,d] = quad.map(vertex);
       for (const tri of [[a,b,c],[a,c,d]]) {
-        drapeTriangle(source,tri[0],tri[1],tri[2],.045,(p,q,r) => body.tri(p,r,q,stone));
+        drapeTriangle(source,tri[0],tri[1],tri[2],.045,(p,q,r) => body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),stone));
       }
     }
     // WEB-27 and the east-looking panorama show long, low seat-wall planters
