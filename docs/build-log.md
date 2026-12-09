@@ -5616,6 +5616,18 @@ big grey ones that are the roof. Weighting by area fixed the vote.
 
 ![Old Fourth Ward and the S7/S8 edge, before and after](log/east-far/before-after.jpg)
 
+## 2026-12-08 — Finding the brewery inside the factory
+
+The New Realm building on the map covers 418.28 m². Of that, 396.51 m² also belongs to the surrounding factory. Drawing a restaurant on its own outline left its entrance behind a warehouse wall. The S7 renderer now cuts the bay at the two intersections, keeps the factory roof at 8 m, and puts the three glazed doors behind a timber sign. The close view found a second overlap at the threshold. A 2.25 m-deep cut clears the ground from the recessed floor. The night board still takes 486 draws and 94 programs, while Low geometry at the trail rose by 0.1 MB.
+
+![New Realm’s entrance from the Eastside Trail, daylight and full night](log/new-realm-brewing/trail-comparison.jpg)
+
+## 2026-12-08 — Lighting the roof at New Realm
+
+The first night view lost the brewery terrace under its metal roof. Moving the enclosure behind the open deck exposed the table tops and sagging rows of bulbs. Small luminous faces alone still left the timber dark, so the deck, tables and fascia now take a weaker amber wash in the same building draw. Two unmarked grain silos and a 31 m raised garden establish the elevated trail approach. Comparing the first colour pass with the entrance photograph put the ivory name above the terrace bulbs in brightness. The six thousand four hundred triangles stayed in place while charcoal silos, dark parasols and a warm garden replaced the earlier palette. Low geometry there rose from 150.7 MB at base to 151.1 MB. The High night board still draws 486 times with 94 programs.
+
+![Grain yard, terrace and raised garden from the elevated trail at daylight and full night](log/new-realm-brewing/roof-comparison.jpg)
+
 ## 2026-12-07: Ponce City Market, rebuilt after the first live look
 
 Sam looked at release 34 and saw a flat-topped, unlit block with a sign you could barely find. The

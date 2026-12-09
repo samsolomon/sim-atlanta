@@ -62,7 +62,7 @@ export interface BuildingFinish {
   /** The finish builds its entire roof, including open bays below the eaves. */
   replacesRoof?: boolean;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder) => void;
-  drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder) => void;
+  drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
 }
 export interface VRoad {
   id?: string;
@@ -884,6 +884,7 @@ export class World {
     withFarBoxes = false) {
     const b = new Builder();
     const shopLights = new Builder();
+    const warmWash = new Builder();
     const style: number[] = [];
     const base: number[] = [];
     const clutter: THREE.Matrix4[] = [];
@@ -986,7 +987,7 @@ export class World {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
         if (finish?.drawRing && !bd.parts?.length) {
           const first = b.pos.length / 3;
-          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights);
+          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights, warmWash);
           for (let j = first; j < b.pos.length / 3; j++) style.push(-1);
           continue;
         }
@@ -1043,13 +1044,15 @@ export class World {
       }
     }
     farBox();
-    // Painted shop glass shares the building draw. Only this glass receives the
-    // subdued interior light when the City's existing night uniform comes up.
-    for (let i = 0; i < shopLights.pos.length; i += 3) {
-      b.pos.push(shopLights.pos[i], shopLights.pos[i+1], shopLights.pos[i+2]);
-      b.col.push(shopLights.col[i], shopLights.col[i+1], shopLights.col[i+2]);
-      style.push(-2);
-      base.push(0);
+    // Shop glass emits light; washed surfaces reflect a weaker light scaled by
+    // their finish. Both styles use the existing building draw and night uniform.
+    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3]] as const) {
+      for (let i = 0; i < layer.pos.length; i += 3) {
+        b.pos.push(layer.pos[i], layer.pos[i+1], layer.pos[i+2]);
+        b.col.push(layer.col[i], layer.col[i+1], layer.col[i+2]);
+        style.push(nightStyle);
+        base.push(0);
+      }
     }
     // The finish is a few passes over every vertex; on a large house tile it was one 50 ms step at
     // 6x CPU, so a sliced build can pause between them.
