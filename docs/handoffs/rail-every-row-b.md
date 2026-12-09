@@ -18,15 +18,16 @@ The matched views compare main `ee5f142dd` with this rebased PR. They include th
 | Thin tread and every third sleeper | 48,800 | 353, 352, 352 | 176.0 |
 | Joined nearly straight spans | 29,600 | 351, 352, 352 | 175.5 |
 | Joined spans and coplanar cuts | 29,600 | 350, 350, 350 | 175.2, 175.2, 175.2 |
+| Final head after the review correction | 29,600 | 350, 351, 350 | 175.2, 175.2, 175.2 |
 
-The separate coplanar-cut commit keeps the rails, cars and High geometry unchanged. Its three measured peaks satisfy the 351 MiB target.
+The separate coplanar-cut commit keeps the rails, cars and High geometry unchanged. The adjoining track beds share a single cutting pass so overlapping slopes cannot enter a neighbouring formation.
 
 [Day](../log/rail-b-rebase/day.jpg) · [Full night](../log/rail-b-rebase/night.jpg) · [Apron close-up](../log/rail-b-rebase/close.jpg) · [Close at night](../log/rail-b-rebase/close-night.jpg) · [Low orbit at 150 m and 22°](../log/rail-b-rebase/low-limit.jpg)
 
 | Run | Main peak heap MiB | Head peak heap MiB | Main post-GC MiB | Head post-GC MiB | Main geometry peak MiB | Head geometry peak MiB |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 350 | 350 | 325 | 323 | 174 | 175.2 |
-| 2 | 350 | 350 | 325 | 324 | 174 | 175.2 |
+| 1 | 350 | 350 | 325 | 324 | 174 | 175.2 |
+| 2 | 350 | 351 | 325 | 324 | 174 | 175.2 |
 | 3 | 350 | 350 | 324 | 324 | 174 | 175.2 |
 
 | Row | View | Triangles | Draws | Resident geometry MiB | Programs |
@@ -46,9 +47,9 @@ The separate coplanar-cut commit keeps the rails, cars and High geometry unchang
 | r16 | High day | 2,834,046 → 2,900,447 | 106 → 106 | 269.0 → 271.8 | 96 → 96 |
 | r16 | High night | 2,833,723 → 2,900,124 | 119 → 119 | 269.1 → 272.0 | 96 → 96 |
 | r16 | Low day | 1,301,044 → 1,320,551 | 77 → 77 | 176.7 → 177.8 | 81 → 81 |
-| east-s9 | High day | 4,476,760 → 4,612,533 | 160 → 160 | 232.6 → 236.8 | 95 → 95 |
-| east-s9 | High night | 4,514,617 → 4,650,390 | 177 → 177 | 232.6 → 236.8 | 95 → 95 |
-| east-s9 | Low day | 1,459,295 → 1,487,705 | 104 → 104 | 143.7 → 144.7 | 80 → 80 |
+| east-s9 | High day | 4,476,760 → 4,610,774 | 160 → 160 | 232.6 → 236.7 | 95 → 95 |
+| east-s9 | High night | 4,514,617 → 4,648,631 | 177 → 177 | 232.6 → 236.7 | 95 → 95 |
+| east-s9 | Low day | 1,459,295 → 1,487,408 | 104 → 104 | 143.7 → 144.6 | 80 → 80 |
 | east-s10 | High day | 3,829,955 → 3,886,632 | 127 → 127 | 239.5 → 239.3 | 95 → 95 |
 | east-s10 | High night | 3,848,414 → 3,905,091 | 144 → 144 | 239.5 → 239.3 | 95 → 95 |
 | east-s10 | Low day | 1,424,169 → 1,427,797 | 94 → 94 | 151.8 → 151.9 | 80 → 80 |
@@ -69,12 +70,14 @@ The separate coplanar-cut commit keeps the rails, cars and High geometry unchang
 | midtown-upper | Low day | 1,843,489 → 1,846,148 | 86 → 86 | 159.0 → 159.1 | 80 → 80 |
 | centennial | High day | 3,795,933 → 3,847,436 | 194 → 194 | 209.6 → 208.8 | 95 → 95 |
 | centennial | High night | 3,826,290 → 3,877,793 | 222 → 222 | 209.6 → 208.8 | 95 → 95 |
-| hulsey-close | High day | 3,377,423 → 3,501,506 | 83 → 83 | 232.6 → 236.8 | 95 → 95 |
-| hulsey-close | High night | 3,412,044 → 3,536,127 | 99 → 99 | 232.6 → 236.8 | 95 → 95 |
-| hulsey-close | Low day | 703,266 → 734,208 | 51 → 51 | 144.2 → 145.1 | 79 → 79 |
-| hulsey-lowlimit | Low day | 270,148 → 291,568 | 27 → 27 | 149.7 → 150.7 | 80 → 80 |
+| hulsey-close | High day | 3,377,423 → 3,499,747 | 83 → 83 | 232.6 → 236.7 | 95 → 95 |
+| hulsey-close | High night | 3,412,044 → 3,534,368 | 99 → 99 | 232.6 → 236.7 | 95 → 95 |
+| hulsey-close | Low day | 703,266 → 733,911 | 51 → 51 | 144.2 → 145.1 | 79 → 79 |
+| hulsey-lowlimit | Low day | 270,148 → 291,271 | 27 → 27 | 149.7 → 150.7 | 80 → 80 |
 
 ## Original rollout before the yard kit
+
+
 
 Owner is the rail rollout worker. PR B branches from `608f707d3`, the merge of PR A #924. The coordinator owns the release 42 A16 gate and merge decision.
 
