@@ -86,7 +86,7 @@ function lofts(high: boolean): BuildingFinish {
         // The eleven surveyed roof openings reveal the old concrete grid.
         // Leave the centres open all the way down to the planted court.
         if (hole) {
-          face.box(b,length/2,0,length,.28,top-.29,top+.12,concrete);
+          face.topFace(b,length/2,0,length,.38,top+.02,concrete);
           if (i===0 && length>9) {
             const beam=edge(ring[1],ring[2]);
             beam.box(b,beam.length/2,length/2,.30,length,top-.33,top+.04,concrete);
@@ -105,7 +105,8 @@ function lofts(high: boolean): BuildingFinish {
             face.pane(b,u,.14,.14,lo+.19,lo+2.34,steel);
           }
           if (length>22 && j%2===0) {
-            face.box(b,u,.65,width+.3,1.6,top-4.05,top-3.82,'#89877b');
+            face.topFace(b,u,.65,width+.3,1.6,top-3.82,'#89877b');
+            face.pane(b,u,1.45,width+.3,top-4.05,top-3.82,'#89877b');
             face.pane(b,u,1.42,width+.3,top-3.59,top-3.08,'#58615c');
           }
         }
@@ -119,8 +120,8 @@ function lofts(high: boolean): BuildingFinish {
       for (const u of [-19,19]) for (let j=-5;j<=5;j++) {
         const v=j*12;
         wing.box(b,u,v,2.25,1.7,top,top+.82,'#928f84');
-        wing.box(b,u+3.1,v+.5,1.55,1.38,top,top+.55,'#a8a59a');
-        wing.box(b,u-4.5,v+3.8,2.35,2,top,top+.21,'#ddd9ca');
+        wing.topFace(b,u+3.1,v+.5,1.55,1.38,top+.03,'#a8a59a');
+        wing.topFace(b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
       }
       const entry=frame(2343.65,-317.75,-.042);
       entry.box(b,0,-1.3,14.3,8.4,top+.62,top+.94,'#6b706b');
@@ -145,7 +146,8 @@ function alley(high: boolean, units: number): BuildingFinish {
         front.pane(b,u,.09,step-.18,bottom+.15,bottom+3.85,['#819a96','#a7896e','#777c77'][j%3]);
         front.pane(occupied ? lamps : b,u,.14,step*.76,bottom+.44,bottom+3.07,occupied ? warm : glazing);
         front.pane(b,u+.13*step,.18,.16,bottom+.44,bottom+3.07,steel);
-        front.box(b,u,.48,step-.2,1.18,bottom+3.5,bottom+3.72,'#636662');
+        front.topFace(b,u,.48,step-.2,1.18,bottom+3.72,'#636662');
+        front.pane(b,u,1.07,step-.2,bottom+3.5,bottom+3.72,'#636662');
         front.box(b,u,.39,width+.28,1.0,bottom+6.65,roof-.86,'#8e8980');
         for (let floor=0;floor<3;floor++) {
           const lo=bottom+4.18+floor*3.46, v=floor ? .94 : .12;
@@ -153,14 +155,15 @@ function alley(high: boolean, units: number): BuildingFinish {
           front.pane(home ? lamps : b,u,v,width,lo,lo+2.52,home ? warm : '#566669');
           front.pane(b,u,v+.035,.18,lo,lo+2.52,steel);
           if (floor) {
-            front.box(b,u,.76,width+.34,1.44,lo-.27,lo,'#555956');
+            front.topFace(b,u,.76,width+.34,1.44,lo,'#555956');
+            front.pane(b,u,1.48,width+.34,lo-.27,lo,'#555956');
             front.pane(b,u,1.47,width+.32,lo+.15,lo+.74,'#454d4d');
           }
         }
-        front.box(b,u,-2.65,step-.22,4.5,roof+.02,roof+.13,'#a99d86');
+        front.topFace(b,u,-2.65,step-.22,4.5,roof+.04,'#a99d86');
         front.box(b,j*step+.16,-2.65,.32,4.6,roof,roof+1.12,'#b9b5aa');
         front.box(b,u,-8.4,1.2,1.1,roof,roof+.85,'#83857f');
-        front.box(b,u+1.34,-8.4,1.1,1.1,roof,roof+.68,'#97988f');
+        front.topFace(b,u+1.34,-8.4,1.1,1.1,roof+.03,'#97988f');
       }
     },
   };
@@ -204,7 +207,7 @@ function parkingDeck(high: boolean): BuildingFinish {
         deck.box(b,u,v,.27,.27,roof,highEnd+2.4,steel);
       }
       for (const z of [-8,8]) for (let j=-11;j<=11;j++) {
-        deck.box(b,j*2.9,z,.13,5.2,roof+.02,roof+.045,'#dcd5be');
+        deck.topFace(b,j*2.9,z,.13,5.2,roof+.035,'#dcd5be');
       }
       deck.box(b,-32,-7,5.6,7.8,roof,roof+2.5,'#9a988c');
       // Short pedestrian links span the gap to the warehouse to its north.
