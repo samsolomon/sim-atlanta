@@ -1,0 +1,187 @@
+{
+  "desktopRendererPid": 14590,
+  "productionMarkersFound": false,
+  "ordinaryPreviewMarkers": {
+    "active": false,
+    "request": false
+  },
+  "unrelatedPageCountPreserved": 1,
+  "addedPageCountRemaining": 0,
+  "rows": [
+    {
+      "axis": "geometry",
+      "step": 0,
+      "status": "pass",
+      "stress": {
+        "axis": "geometry",
+        "step": 0,
+        "bytes": 0,
+        "verifiedChunks": 0,
+        "error": null
+      },
+      "metrics": {
+        "fps10s": 60,
+        "sampleMs": 10000,
+        "readyMs": 1264,
+        "worstPostReadyMs": 100,
+        "worstStartupMs": 197.6,
+        "geometryMB": 142.3,
+        "textureMB": 110.3,
+        "pixelRatio": 1,
+        "drawingBuffer": [
+          800,
+          513
+        ],
+        "pixels": 410400,
+        "settled": true,
+        "areas": 12
+      }
+    },
+    {
+      "axis": "geometry",
+      "step": 8,
+      "status": "pass",
+      "stress": {
+        "axis": "geometry",
+        "step": 8,
+        "bytes": 8388608,
+        "verifiedChunks": 2,
+        "error": null
+      },
+      "metrics": {
+        "fps10s": 60,
+        "sampleMs": 10000,
+        "readyMs": 1090,
+        "worstPostReadyMs": 116.70000000000005,
+        "worstStartupMs": 150,
+        "geometryMB": 142.3,
+        "textureMB": 110.3,
+        "pixelRatio": 1,
+        "drawingBuffer": [
+          800,
+          513
+        ],
+        "pixels": 410400,
+        "settled": true,
+        "areas": 12
+      }
+    },
+    {
+      "axis": "texture",
+      "step": 0,
+      "status": "pass",
+      "stress": {
+        "axis": "texture",
+        "step": 0,
+        "bytes": 0,
+        "verifiedChunks": 0,
+        "error": null
+      },
+      "metrics": {
+        "fps10s": 60,
+        "sampleMs": 10000,
+        "readyMs": 1126,
+        "worstPostReadyMs": 116.59999999999991,
+        "worstStartupMs": 150.10000000000002,
+        "geometryMB": 142.3,
+        "textureMB": 110.3,
+        "pixelRatio": 1,
+        "drawingBuffer": [
+          800,
+          513
+        ],
+        "pixels": 410400,
+        "settled": true,
+        "areas": 12
+      }
+    },
+    {
+      "axis": "texture",
+      "step": 8,
+      "status": "pass",
+      "stress": {
+        "axis": "texture",
+        "step": 8,
+        "bytes": 8388608,
+        "verifiedChunks": 2,
+        "error": null
+      },
+      "metrics": {
+        "fps10s": 60,
+        "sampleMs": 10000,
+        "readyMs": 1095,
+        "worstPostReadyMs": 116.59999999999991,
+        "worstStartupMs": 150,
+        "geometryMB": 142.3,
+        "textureMB": 110.3,
+        "pixelRatio": 1,
+        "drawingBuffer": [
+          800,
+          513
+        ],
+        "pixels": 410400,
+        "settled": true,
+        "areas": 12
+      }
+    },
+    {
+      "axis": "pixels",
+      "step": 1,
+      "status": "pass",
+      "stress": {
+        "axis": "pixels",
+        "step": 1,
+        "bytes": 0,
+        "verifiedChunks": 0,
+        "error": null
+      },
+      "metrics": {
+        "fps10s": 60,
+        "sampleMs": 10000,
+        "readyMs": 1174,
+        "worstPostReadyMs": 116.70000000000005,
+        "worstStartupMs": 166.70000000000005,
+        "geometryMB": 142.3,
+        "textureMB": 110.3,
+        "pixelRatio": 1,
+        "drawingBuffer": [
+          800,
+          513
+        ],
+        "pixels": 410400,
+        "settled": true,
+        "areas": 12
+      }
+    },
+    {
+      "axis": "pixels",
+      "step": 2,
+      "status": "pass",
+      "stress": {
+        "axis": "pixels",
+        "step": 2,
+        "bytes": 0,
+        "verifiedChunks": 0,
+        "error": null
+      },
+      "metrics": {
+        "fps10s": 60,
+        "sampleMs": 10000,
+        "readyMs": 1158,
+        "worstPostReadyMs": 116.69999999999982,
+        "worstStartupMs": 183.39999999999998,
+        "geometryMB": 142.3,
+        "textureMB": 143.2,
+        "pixelRatio": 2,
+        "drawingBuffer": [
+          1600,
+          1026
+        ],
+        "pixels": 1641600,
+        "settled": true,
+        "areas": 12
+      }
+    }
+  ],
+  "rendererPidConfirmedBySystemInfo": true
+}

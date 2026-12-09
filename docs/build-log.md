@@ -5729,6 +5729,17 @@ builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
 
+## 2026-12-09 — Separating the phone's memory pressures
+
+A Low sweep now changes one thing at a time on the A16. Geometry and texture get independent
+32 MiB steps, and the pixel sweep runs from 1× to 2× pixel ratio while keeping Low. The studio
+dry run moved from 410,400 to 1,641,600 backing-store pixels. The same run uploaded 8 MiB per
+resource type and read it back before City began sampling.
+
+The surprise was that browser-level tracing did not name the tab's renderer. The runner now
+uses its page session and matches the committed frame before attributing memory to a PID.
+The A16 still has to establish the actual limit. [Desktop proof and Air setup](handoffs/a16-memory-ceiling.md).
+
 ## 2026-12-09: How many east rows can a desktop keep built?
 
 High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460

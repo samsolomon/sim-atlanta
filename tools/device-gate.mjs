@@ -48,7 +48,7 @@ function validReport(data) {
   return Boolean(data.trail || data.result);
 }
 
-export async function collector(directory, accept) {
+export async function collector(directory, accept, scriptForRun = () => '') {
   const root = await realpath(directory);
   const [sha, collect] = await Promise.all(['sha.js', 'collect.js'].map(name =>
     readFile(new URL(`./device-gate/${name}`, import.meta.url), 'utf8')));
@@ -84,7 +84,8 @@ export async function collector(directory, accept) {
       response.setHeader('Content-Type', mime[extension] ?? 'application/octet-stream');
       if (extension === '.html' && url.searchParams.has('device-run')) {
         const source = await readFile(path, 'utf8');
-        const html = source.replace(/<head\b[^>]*>/i, head => head + injection);
+        const script = scriptForRun(url.searchParams.get('device-run'));
+        const html = source.replace(/<head\b[^>]*>/i, head => head + injection + script);
         response.setHeader('Content-Length', Buffer.byteLength(html));
         return response.end(request.method === 'HEAD' ? undefined : html);
       }

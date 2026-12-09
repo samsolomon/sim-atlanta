@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { classify, metrics, parseMemAvailable, parseProcessMemory, recommendation, stepValues } from './a16-memory.mjs';
+import { committedFrame, rendererForFrame, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+
+test('validate independent MiB and pixel-ratio staircases', () => {
+  assert.deepEqual(stepValues('0,32,256', 'geometry'), [0, 32, 256]);
+  assert.deepEqual(stepValues('1,1.125,2', 'pixels'), [1, 1.125, 2]);
+  for (const input of ['0,  ', '0,1.2', '0,32,32', '0,257']) {
+    assert.throws(() => stepValues(input, 'texture'), /Invalid texture/);
+  }
+  assert.throws(() => stepValues('0,1,2', 'pixels'), /Invalid pixels/);
+});
+
+test('read Android measurements and map the traced root-frame renderer', () => {
+  assert.equal(parseMemAvailable('MemTotal: 3532892 kB\nMemAvailable: 117120 kB\n'), 117120);
+  assert.equal(parseMemAvailable('Permission denied'), null);
+  assert.deepEqual(parseProcessMemory(' TOTAL PSS: 1,504,643  TOTAL RSS: 152090  TOTAL SWAP PSS: 89291'),
+    { pssKiB: 1504643, rssKiB: 152090, swapPssKiB: 89291 });
+  assert.deepEqual(parseProcessMemory('No process found'), { pssKiB: null, rssKiB: null, swapPssKiB: null });
+  const events = [
+    { name: 'TracingStartedInBrowser', args: { data: { frames: [{ frame: 'other', processId: 77 }] } } },
+    { name: 'FrameCommittedInBrowser', args: { data: { frame: 'root', processPseudoId: 1, url: 'http://localhost' } } },
+    { name: 'ProcessReadyInBrowser', args: { data: { processPseudoId: 1, processId: 42 } } },
+  ];
+  assert.equal(rendererForFrame(events, 'root', 'http://localhost'), 42);
+  assert.equal(rendererForFrame(events, 'root', 'about:blank'), null);
+  assert.equal(rendererForFrame(events, 'missing'), null);
+});
+
+test('renderer attribution waits for the matching navigation loader', async () => {
+  const committed = { id: 'root', loaderId: 'test', url: 'http://localhost' };
+  const frames = [{ id: 'root', loaderId: 'blank', url: 'about:blank' }, committed];
+  const cdp = { async send() { return { frameTree: { frame: frames.shift() } }; } };
+  assert.equal(await committedFrame(cdp, 'session', { frameId: 'root', loaderId: 'test' }), committed);
+});
+
+test('page-session tracing associates a process-ready event with the committed renderer', async () => {
+  let listener;
+  const cdp = {
+    listen(callback) {
+      listener = callback;
+      return () => { listener = null; };
+    },
+    async send(method, _params, sessionId) {
+      assert.equal(sessionId, 'page-session');
+      if (method !== 'Tracing.end') return;
+      listener({ method: 'Tracing.dataCollected', sessionId, params: { value: [
+        { name: 'FrameCommittedInBrowser', args: { data: { frame: 'root', url: 'http://localhost' } } },
+        { name: 'ProcessReadyInBrowser', args: { data: { frame: 'root', processId: 123 } } },
+      ] } });
+      listener({ method: 'Tracing.tracingComplete', sessionId });
+    },
+  };
+  const finish = await rendererTrace(cdp, 'page-session');
+  assert.equal(await finish('root', 'http://localhost'), 123);
+  assert.equal(listener, null);
+});
+
+const base = {
+  fps10s: 30, sampleMs: 10_000, readyMs: 1000, worstPostReadyMs: 1000, areas: 12, geometryMB: 140,
+  textureMB: 104, pixelRatio: 1, drawingBuffer: [384, 692], pixels: 384 * 692,
+};
+const observed = (axis, step, result = {}) => ({
+  axis, step, stress: { axis, step, bytes: axis === 'pixels' ? 0 : step * 1024 * 1024 },
+  metrics: { ...base, ...result },
+});
+
+test('separate startup gaps and use strict post-ready and FPS criteria', () => {
+  const result = { summary: base, fps10s: { fps: 30 } };
+  const report = metrics({ result, gaps: [[500, 2000], [1000, 314]] });
+  assert.equal(report.worstStartupMs, 2000);
+  assert.equal(report.worstPostReadyMs, 314);
+  assert.equal(classify(observed('geometry', 32, { fps10s: 15 }), base), 'pass');
+  assert.equal(classify(observed('geometry', 32, { fps10s: 14.9 }), base), 'cliff');
+  assert.equal(classify(observed('texture', 32, { worstPostReadyMs: 1001 }), base), 'cliff');
+  assert.equal(classify(observed('pixels', 2, { pixelRatio: 2, drawingBuffer: [780, 1384], pixels: 780 * 1384 }), base),
+    'inconclusive');
+  assert.equal(classify({ ...observed('texture', 32), stress: { bytes: 0 } }, base), 'inconclusive');
+});
+
+test('recommend a common measured step below the earliest cliff', () => {
+  const runs = [[0, 32, 64, 96], [0, 32, 64], [0, 32, 64, 96]].map(trial =>
+    trial.map((step, i) => ({ ...observed('geometry', step), status: i === trial.length - 1 ? 'cliff' : 'pass' })));
+  assert.deepEqual(recommendation('geometry', runs), {
+    cliffs: [96, 64, 96], status: 'measured-bound', safeStep: 32, ceiling: 172, unit: 'MiB',
+  });
+  assert.equal(recommendation('geometry', [[runs[0][0]]]).status, 'cliff-not-observed');
+  assert.equal(recommendation('geometry', [[{ status: 'cliff', step: 0 }]]).status, 'baseline-failed');
+  assert.equal(recommendation('geometry', [[{ status: 'inconclusive', step: 0 }]]).status, 'inconclusive');
+  const pixels = [1, 1.5, 1.75, 2].map(step => ({
+    ...observed('pixels', step, { pixels: Math.round(base.pixels * step * step) }),
+    status: step === 2 ? 'cliff' : 'pass',
+  }));
+  assert.equal(recommendation('pixels', [pixels]).safeStep, 1.75);
+});
+
+test('close only the target created by this run, even after a failed navigation', async () => {
+  const targets = new Set(['unrelated']);
+  const cdp = { async send(method, params) {
+    if (method === 'Target.createTarget') {
+      targets.add('owned');
+      return { targetId: 'owned' };
+    }
+    assert.equal(params.targetId, 'owned');
+    if (method === 'Target.attachToTarget') return { sessionId: 'session' };
+    if (method === 'Target.closeTarget') targets.delete(params.targetId);
+  } };
+  await assert.rejects(withOwnedTarget(cdp, async session => {
+    assert.equal(session, 'session');
+    throw Error('navigation failed');
+  }), /navigation failed/);
+  assert.deepEqual([...targets], ['unrelated']);
+});
+
+test('a target cleanup failure stops the sweep if the owned target still exists', async () => {
+  const cdp = { async send(method) {
+    if (method === 'Target.createTarget') return { targetId: 'owned' };
+    if (method === 'Target.attachToTarget') return { sessionId: 'session' };
+    if (method === 'Target.getTargets') return { targetInfos: [{ targetId: 'owned' }, { targetId: 'other' }] };
+    if (method === 'Target.closeTarget') throw Error('busy');
+  } };
+  await assert.rejects(withOwnedTarget(cdp, async () => 'result'), TargetCleanupError);
+});

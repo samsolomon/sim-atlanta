@@ -1,0 +1,36 @@
+✔ validate independent MiB and pixel-ratio staircases (0.728083ms)
+✔ read Android measurements and map the traced root-frame renderer (0.30525ms)
+✔ renderer attribution waits for the matching navigation loader (101.802459ms)
+✔ page-session tracing associates a process-ready event with the committed renderer (0.24075ms)
+✔ separate startup gaps and use strict post-ready and FPS criteria (0.184417ms)
+✔ recommend a common measured step below the earliest cliff (0.204209ms)
+✔ close only the target created by this run, even after a failed navigation (0.159875ms)
+✔ a target cleanup failure stops the sweep if the owned target still exists (0.088875ms)
+✔ HTTP SHA-256 matches known empty, one-block and multi-block vectors (20.499709ms)
+✔ summary places each gap in its starting phase and keeps three worst per phase (0.418417ms)
+✔ collector serves dist, injects before the app and validates incoming reports (19.907125ms)
+✔ manual mode prints one URL at a time and writes one summary per run (43.025667ms)
+http://127.0.0.1:62295/?q=low&perf=run&device-run=e01e45c1-2697-4ef6-9707-51d69c17df54
+✔ Android mode reserves its reverse port, launches Chrome and clears only that port (196.293084ms)
+✔ queue lists arrival order with names and times and admits in that order (1885.556042ms)
+✔ a killed wrapper stops its command and the next waiter recovers the lock (909.072333ms)
+✔ dead waiters are pruned and an empty legacy lock stays held (707.24475ms)
+✔ SIGINT releases a holder (194.991792ms)
+✔ SIGTERM releases a holder (171.037833ms)
+✔ the guarded command cannot leak the lease to a detached process (350.81425ms)
+✔ three untimed holders can run, and a queued timed run takes priority over untimed waiters (1292.260375ms)
+✔ a shared holder can die without releasing the anchor of the other holders (661.992209ms)
+✔ an old holder and old waiters exclude new shared holders and share the timed FIFO (1184.423541ms)
+✔ an untimed caller waits for legacy mkdir and excludes it while holding (417.752833ms)
+✔ an aged untimed ticket runs before a later timed ticket, but newer untimed work cannot follow it (1496.819458ms)
+✔ an aged untimed ticket cannot displace an earlier timed ticket (763.677167ms)
+✔ a timed run never defers to a pre-aging untimed waiter (789.221958ms)
+✔ a pre-aging timed waiter keeps timed-first behavior during rollout (667.404916ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11532.2875
