@@ -17,7 +17,7 @@ import { leafState } from './time';
 import { PlacementIndex } from './spatial';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import { patchFacades } from '../materials/facade';
-import { ARCH_NAMES, archetypeFor, genericV2, lookFor, offsetRing, v2Samples, type GenericLook } from './generic-v2';
+import { ARCH_NAMES, archetypeFor, flatRoofColour, genericV2, lookFor, offsetRing, v2Samples, type GenericLook } from './generic-v2';
 
 /** Centre-to-track offset on the drawn double-track MARTA corridor, metres. */
 export const MARTA_TRACK_OFFSET = 2.1;
@@ -45,6 +45,8 @@ export interface VBuilding {
   hTier?: Extract<Tier, 'inferred'>;
   floors: number | null;
   rings: P2[][];
+  /** True when the source explicitly maps vegetation on the roof. */
+  plantedRoof?: boolean;
   /** Mapped building parts drawn in place of the whole footprint. */
   parts?: VBuildingPart[];
 }
@@ -974,6 +976,7 @@ export class World {
         }
         continue;
       }
+      const roofCol = finish?.roof ?? (bd.plantedRoof ? '#8fa66b' : flatRoofColour(bd.id, bd.cls, tall, look));
       const shop = bd.parts?.length ? null : woodruffLot(bd);
       for (const mass of masses) {
       farBox(); // one far box per mass: a podium and its tower are two boxes, not one fat one
@@ -1019,9 +1022,7 @@ export class World {
       const holes = mass.rings.slice(1).map((ring) => ring.map((p) => new THREE.Vector2(p[0], p[1])));
       const tris = THREE.ShapeUtils.triangulateShape(contour, holes);
       const all = [...contour, ...holes.flat()];
-      // Roofs: white membrane, gravel, tar and the odd green roof.
-      const legacyRoof = finish?.roof ?? pick(r, kind === 2 ? ['#9aa3a8', '#b7bcbf'] : ['#e9e7e1', '#d8d4cb', '#bdb8ad', '#9d9a94', '#c9c2b2', '#e9e7e1', '#8fa66b']);
-      const roofCol = look?.roof ?? legacyRoof;
+      if (!finish) r(); // Preserve the historic draw before choosing rooftop equipment.
       if (!finish?.replacesRoof || bd.parts?.length) for (const t of tris) b.tri([all[t[0]].x, roofY, all[t[0]].y], [all[t[1]].x, roofY, all[t[1]].y], [all[t[2]].x, roofY, all[t[2]].y], roofCol);
       if (mass.minH > 0) for (const t of tris) b.tri([all[t[0]].x, wallBase, all[t[0]].y], [all[t[2]].x, wallBase, all[t[2]].y], [all[t[1]].x, wallBase, all[t[1]].y], roofCol);
       if (dressMass) finish?.dressRoof?.(b, outer, roofY, shopLights, warmWash);

@@ -54,8 +54,8 @@ export const FAMILIES: Record<Siding, string[]> = {
   // Limestone ashlar (newer Ansley houses): pale warm cream.
   ashlar: ['#e4dccb', '#e8e0cf', '#ddd4c1'],
 };
-// Weathered mid-greys and warm browns, with a little muted green and red: roofs no longer dominate.
-const ASPHALT = ['#8f8a83', '#857e76', '#9a8d7e', '#8a7a6a', '#7c8a80', '#8e6f63', '#99938b', '#7e858a', '#7a8a72'];
+// Weathered mid-greys and warm browns with a little muted red.
+const ASPHALT = ['#8f8a83', '#857e76', '#9a8d7e', '#8a7a6a', '#828584', '#8e6f63', '#99938b', '#7e858a', '#888279'];
 const SLATE = ['#6f7880', '#68727b'];
 // Newer Ansley houses: cream limestone or white-painted brick under dark slate, with black steel windows.
 const LIMESTONE = '#e4dccb', WHITE_BRICK = '#efebe2', DARK_SLATE = ['#545b63', '#4c535b'], STEEL = '#22262a';
