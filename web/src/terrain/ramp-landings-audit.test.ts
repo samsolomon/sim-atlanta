@@ -28,7 +28,7 @@ import compiledLandings from './ramp-landings.json';
 import { streetPortals } from './street-bridges';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport, landingPortals } from './transport';
-import { DECK_LIFT, type TerrainCity, type TransportRun } from './transport-data';
+import { DECK_LIFT, type TerrainCity } from './transport-data';
 import { underpassGround } from './underpass';
 
 const boards = ['downtown', 'north-band', 'south-band', 'south-corner', 'north-corner',
@@ -79,7 +79,6 @@ function prepare(id: string, quality: 'low' | 'high' = 'high') {
 interface End {
   board: string;
   ribbon: Ribbon;
-  run: TransportRun;
   end: 0 | 1;
   p: P2;
   direction: P2;
@@ -234,7 +233,7 @@ survey('surveys and solves freeway landing curves using the staged City boards',
       const profile = run.deckNavd88M;
       const grade = profile ? (profile[index] - (profile[i] + (profile[i + 1] - profile[i]) * (inside - i))) / probe : 0;
       if ((terminalBands.get(key)?.drop ?? -Infinity) < drop) terminalBands.set(key, {
-        board: b.id, ribbon, run, end, p, direction, y, drop, grade, supported,
+        board: b.id, ribbon, end, p, direction, y, drop, grade, supported,
       });
     });
     result.dispose();

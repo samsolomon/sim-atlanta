@@ -1,14 +1,14 @@
 # Connector and I-20 ramp landings
 
-Owner: ramps. Base: `c617bd7ed`. Waiting for the matched browser captures and the final review.
+The ramps worktree owns this change. The A/B base is main at `591b012e3`.
 
 [Sam's reconstructed camera](http://localhost:5318/?view=city&q=high&cam=156,1084,61,71,319&weather=overcast&speed=0&t=2026-12-09T11:18:00-05:00) looks northeast over Summerhill. The upper cap on 68667797 stood at the south-band seam, where its own way resumed at grade. The lower cap on 181273020 had already crossed the seam and stood at the node it shares with 291953742. The third visible cap is 38964506 where it hands off to 38964489.
 
-The survey builds the motorway tread sections on the staged Connector and I-20 boards. It flags a terminal cross-section with at least 0.5 m of unsupported height and an aligned mapped receiving road at grade. It uses the greatest drop across the rendered width, which can occur out on the shoulder. It found 18 ends on 16 ways. The same survey samples the rebuilt treads every 0.5 m on High and Low. All 18 have a landing and the tread sample found zero missing intervals and zero ground penetration at millimetre precision. The solver matches the incoming height and grade and the outgoing ground height and grade. The largest sampled grade is 5.91%.
+The survey builds the motorway tread sections on the staged Connector and I-20 boards. It flags a terminal cross-section with more than 0.5 m of unsupported height and an aligned mapped receiving road at grade. It uses the greatest drop across the rendered width, which can occur out on the shoulder. It found 18 ends on 16 ways. The same survey samples the rebuilt treads every 0.5 m on High and Low. All 18 have a landing and the tread sample found zero missing intervals and zero ground penetration at millimetre precision. The solver gets the entry grade from up to 3 m of the existing profile and the exit grade from up to 5 m of ground on either side of the toe. It matches both heights and grades at those points. The largest sampled grade is 5.91%.
 
-Connected deck joints carry the profile to the next span. Examples include 38974028 and 38974034 across x = 1000, 38970413 across z = −520, and 38964506, 39160316, 39160317 and 39160881 across z = 1100. The 181273020 seam is continuous and its open end lies farther south. The MLK approach receives 755543583 and 1278959969, and Fulton Street receives 316454390. Tunnel mouths and exposed board edges without an in-board continuation are outside the landing count.
+Connected deck joints carry the roadway to the next span. That includes 38974028 and 38974034 across x = 1000, 38970413 across z = −520, 484857197 onto the surveyed Brookwood carrier, and 38964506, 39160316, 39160317 and 39160881 across z = 1100. The 181273020 seam is continuous and its open end lies farther south. The MLK approach receives 755543583 and 1278959969, and Fulton Street receives 316454390. The Capitol Gateway mouths continue under their lid. Exposed board edges beyond the mapped scene are outside the landing count.
 
-The two Summerhill receivers rise sharply beneath the old deck end. Their 7.01 m and 6.43 m unsupported edges close in 16 m and 17 m because the bank comes up to the roadway. The largest run is 104 m at 38964560, crossing onto its successor before the grade can tie in.
+The two Summerhill receivers rise sharply beneath the old deck end. Their 7.01 m and 6.43 m unsupported edges close in 16 m and 17 m because the bank comes up to the roadway. The largest run is 104 m at 38964560, crossing onto 963899627 before the grade can tie in.
 
 | OSM way | End in City metres | Drop before | Run | Steepest grade after, High / Low | Camera |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -40,4 +40,3 @@ RAMP_SURVEY=1 VERIFY_RAMP_LANDINGS=1 pnpm --filter web exec vitest run src/terra
 Set `WRITE_RAMP_LANDINGS=1` to regenerate the checked-in station data. `RAMP_REPORT_PATH` saves the numeric report.
 
 Deploy with `pnpm data:bake`, `pnpm build`, then the normal Worker deployment. The existing sources and staged City data supply the geometry.
-
