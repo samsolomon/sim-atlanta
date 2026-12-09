@@ -1,4 +1,5 @@
 import { golfBowlYields, golfTeeGrades } from './golf';
+import { applyRampLandings } from './ramp-landings';
 import { crownKey } from '../trees/rollout';
 import { boardLines, daylightSlots, underpassMesh, type Underpass } from './underpass';
 import { buildResidential } from '../city/residential';
@@ -438,6 +439,7 @@ export function createDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
  */
 export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees: Tree[], options: DowntownTerrainOptions) {
   checkBounds(grid, city);
+  applyRampLandings(city);
   city = midtownFoundations(city, grid.manifest.vertical.sceneZeroNavd88M);
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
   const openings = terrainOpenings(grid, options);

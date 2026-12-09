@@ -35,6 +35,10 @@ export interface TransportRun {
   linesFrom?: P2;
   /** Share of the deck profile at each approach vertex. Zero meets local terrain. */
   deckWeight?: number[];
+  /** End of a freeway approach that meets the drawn ground. */
+  rampToe?: 'start' | 'end';
+  /** Generated continuation of a freeway deck across ground-tagged pavement. */
+  rampApproach?: true;
   /** A weighted deck that keeps its own height where the ground rises flush with its tread. */
   held?: boolean;
   /** Which of the deck's edge segments carry a parapet (by midpoint); all, if absent. */

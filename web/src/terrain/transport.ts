@@ -24,7 +24,7 @@ import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './tra
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
 import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
-import { clearPiers, deckWidthOf, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
+import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
@@ -114,9 +114,12 @@ function acceptedBox(p: THREE.BufferAttribute, i: number): [number, number, numb
 }
 
 export function createSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
-  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake): SurfaceTransport {
-  return runSync(buildSurfaceTransport(city, grid, terrainGround, cut, extra, bake));
+  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake, inspectRampEnd?: InspectRampEnd): SurfaceTransport {
+  return runSync(buildSurfaceTransport(city, grid, terrainGround, cut, extra, bake, inspectRampEnd));
 }
+
+/** Build-time survey of the actual terminal cross-sections, in structural mesh coordinates. */
+export type InspectRampEnd = (ribbon: Ribbon, part: TransportRun, toe: 0 | 1, row: number[][]) => void;
 
 /** One mesh of a baked transport, as assembled: final attributes (positions as drawn, and the whole
  * deck the heights read when the slab hid some). */
@@ -341,7 +344,7 @@ export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[] 
 }
 
 export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
-  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake): Build<SurfaceTransport> {
+  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake, inspectRampEnd?: InspectRampEnd): Build<SurfaceTransport> {
   const replay = bake?.replay;
   // The Eastside Trail's bridges run on to the old rail grade (S6 and S7 only; eastside-trail.ts).
   city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
@@ -927,6 +930,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
       stations.sort((a, b) => a - b);
     }
+    if (run.rampApproach) {
+      // The solved stations and the ribbon's own section rows can coincide
+      // after projection. A millimetre-long sliver is a bad tread-height
+      // triangle, particularly where an edge widens through the joint.
+      const distinct = [0];
+      for (const s of stations) if (s - distinct.at(-1)! >= .025 && s < line.length - .025) distinct.push(s);
+      distinct.push(line.length);
+      stations.splice(0, stations.length, ...distinct);
+    }
     // A fused viaduct's measured surface is not flat between stations: it keeps every one.
     // So does any deck whose ribbon shares, covers or tapers an edge anywhere (its edges move row
     // by row), and any deck beside a Connector lane (its parapet opens and closes per segment, so a
@@ -1066,6 +1078,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // 1 at a landing end, 0 a seam away: the slab thins into the road over that seam.
     const settle = (s: number) => Math.max(
       lands[0] ? Math.max(0, 1 - s / seam) : 0, lands[1] ? Math.max(0, 1 - (line.length - s) / seam) : 0);
+    const toeDistance = (s: number) => run.rampToe === 'start' && start === owner.pts[0] ? s
+      : run.rampToe === 'end' && end === owner.pts.at(-1) ? line.length - s : Infinity;
+    const toeLift = (s: number) => {
+      const f = Math.min(1, toeDistance(s) / 2);
+      return f * f * (3 - 2 * f);
+    };
     // An approach raised over a terrain opening (an undercroft slot) has no measured end.
     const raised = landsOn ? [terrainGround.raisedEnds?.get(start), terrainGround.raisedEnds?.get(end)].map(h => h !== undefined && Number.isFinite(h) ? h : undefined) : [];
     const inferred = new Map<number, number>();
@@ -1139,7 +1157,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // An elevated shoulder carries a low concrete parapet except where the
     // adjacent pavement opens for a merge. Check the outside of both ends and
     // the middle against all mapped travel strips, including the managed lane.
-    const own: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
+    const ownRibbons: ReadonlySet<Ribbon> = new Set(ribbon ? [ribbon] : []);
     /** Parapet probe results on this deck, by point and level (opens). */
     const opened = new Map<string, boolean>();
     // Probes only matter beside a Connector lane: one check along the run (half the deck plus the
@@ -1349,7 +1367,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const known = opened.get(key);
         if (known !== undefined) return known;
         let level: number | undefined;
-        const open = someConnectorLane(x, z, .18, own, r => sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero));
+        const open = someConnectorLane(x, z, .18, ownRibbons, r => sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero));
         opened.set(key, open);
         return open;
       };
@@ -1412,7 +1430,19 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             if (plane) y = plane.height - sceneZero + plane.share * (y - (plane.height - sceneZero));
             const surface = run.deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
-            if (run.deckWeight) {
+            if (run.rampToe) {
+              // Match crossfall at the receiving edge. Sampling the bank at
+              // every station here would bend the grade back down into the cut.
+              const distance = toeDistance(at);
+              const blendM = Math.min(12, line.length);
+              if (distance < blendM) {
+                const toe = run.rampToe === 'start' ? 0 : line.length;
+                const bank = groundAt(...lateral(toe, off));
+                const base = profile[run.rampToe === 'start' ? 0 : profile.length - 1] - sceneZero;
+                const f = 1 - distance / blendM;
+                if (bank !== null) y += (bank - base) * f * f * (3 - 2 * f);
+              }
+            } else if (run.deckWeight) {
               const weights = run.deckWeight;
               const weight = weights[index] + (weights[index+1]-weights[index])*(vertex-index);
               const bare = groundAt(x,z);
@@ -1423,7 +1453,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Deck joints meet without a lip (Sam, S3; road kit primitive 3): each of two decks
             // sharing an end node blends its last JOINT_BLEND_M halfway to the other's level.
             y += jointLift[0] * Math.max(0, 1 - at / JOINT_BLEND_M) + jointLift[1] * Math.max(0, 1 - (line.length - at) / JOINT_BLEND_M);
-            y += zoneLiftAt(at);
+            if (!run.rampApproach) y += zoneLiftAt(at);
           } else if (bridge) {
             // Match the lateral grade of the approach just at the abutment. DEM
             // samples inside the freeway never set the height of the span.
@@ -1438,7 +1468,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
           if (mouth) y += mouthLift(mouth, x, z, y + sceneZero);
           if (textured && !shared) y = freightGrade(x, z, y);
-          section.push([x, y + lift, z]);
+          let top = y + lift * toeLift(at);
+          if (run.rampApproach) {
+            const ground = groundAt(x, z);
+            // At a near-flush sample, a small tessellation difference between
+            // tiers can leave a ground crease in the asphalt.
+            if (ground !== null && ground - top <= .025) top = Math.max(top, ground);
+          }
+          section.push([x, top, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
         if (mouth && (color === PAL.lineWhite || color === PAL.lineYellow) &&
@@ -1466,12 +1503,25 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (!drawQuad) ballast = null;
         if (prev && drawQuad) {
           const [a, b] = prev, [d, c] = section;
+          // Keep the solved grade through small terrain creases. The ramp is a
+          // hard surface, so lower only the cells that would break its tread.
+          if (mainDeck && run.rampApproach) {
+            const quad = [a, b, c, d] as BallastQuad;
+            const probes = [...quad, [0, 1, 2].map(i => (a[i]+c[i])/2), [0, 1, 2].map(i => (b[i]+d[i])/2)];
+            const inTread = probes.some(([x, y, z]) => (groundAt(x, z) ?? -Infinity) > y + .002);
+            if (inTread && Math.min(toeDistance(s), toeDistance(lastS)) > 5 && inCarvable(quad)) {
+              const floor = Math.min(...quad.map(p => p[1])) - .003;
+              deckYields.push({ ring: quad.map(([x, , z]) => [x, z]), floor: () => floor });
+            }
+          }
           if (southFootbridge && depth > 0) {
             const floorY = Math.min(a[1], b[1], c[1], d[1]) - .05;
             footbridgeYields.push({ ring: [a, b, c, d].map(([x, , z]) => [x, z]), floor: () => floorY });
           }
           // Upward-facing top, optionally with concrete or steel fascia on both sides.
-          if (use === 'road' && depth > 0) roadTop.push(structures.pos.length / 3, structures.pos.length / 3 + 3);
+          const toeTerrain = mainDeck && run.rampToe && Math.min(toeDistance(s), toeDistance(lastS)) < 5
+            ? terrainGround.footingTerrain : undefined;
+          if (use === 'road' && depth > 0 && !toeTerrain) roadTop.push(structures.pos.length / 3, structures.pos.length / 3 + 3);
           const drawn = (terrainGround as DrapeGround).triangles;
           // Ground ballast, for graded cuttings. The East cut's freight sits in its own slot.
           const graded = textured && !bridge && run !== cut?.freight && !run.bedAt;
@@ -1495,6 +1545,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
                   (v[3] * tri[0][2] + v[4] * tri[1][2] + v[5] * tri[2][2]) / TRACK_TIE_PERIOD);
               }, .25);
             }
+          } else if (toeTerrain) {
+            const emit = (p: number[], q: number[], r: number[]) => {
+              roadTop.push(structures.pos.length / 3);
+              structures.tri(p.slice(0, 3), q.slice(0, 3), r.slice(0, 3), color);
+            };
+            drapeTriangle(toeTerrain, a, b, c, 0, emit, .025);
+            drapeTriangle(toeTerrain, a, c, d, 0, emit, .025);
           } else {
             (textured ? freight : structures).quad(a, b, c, d, color);
             if (textured) uv.push(u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, s), s / TRACK_TIE_PERIOD);
@@ -1522,7 +1579,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               if (rightSide && walled(b, c) && !sidewalkOpen(-1, lastS, s) && !eastTrailOpening(city, run, b, c)) parapet(b, c, a, d, 1);
             }
             // a, b sit at the previous station; c, d at this one.
-            const thick = [depth * (1 - settle(lastS)), depth * (1 - settle(s))];
+            const thick = [depth * (1 - settle(lastS)) * toeLift(lastS), depth * (1 - settle(s)) * toeLift(s)];
             const down = ([x, y, z]: number[], at = 0) => [x, y - thick[at], z];
             const [da, db, dc, dd] = [down(a), down(b), down(c, 1), down(d, 1)];
             // Under a street deck (a ramp mouth) the side faces are buried 4 cm down and only showed
@@ -1531,6 +1588,21 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const buried = (p: number[], q: number[]) => !!mouth && onMouth(mouth, (p[0]+q[0])/2, (p[2]+q[2])/2);
             if (leftSide && !sharedOpen[0] && !buried(a, d)) structures.quad(a, d, dd, da, PAL.concreteDark);
             if (rightSide && !sharedOpen[1] && !buried(b, c)) structures.quad(b, db, dc, c, PAL.concreteDark);
+            // Below the shortest permissible pier, the toe meets a retained bank.
+            // Use the same structural batch and keep walls out of neighbouring ground lanes.
+            if (run.rampToe) {
+              const wall = (a: number[], b: number[], flip: boolean) => {
+                const ga = groundAt(a[0], a[2]), gb = groundAt(b[0], b[2]);
+                if (ga === null || gb === null || Math.max(a[1] - ga, b[1] - gb) > MIN_PIER_HEIGHT_M ||
+                    Math.max(a[1] - ga, b[1] - gb) <= .05 ||
+                    inConnectorLanes((a[0]+b[0])/2, (a[2]+b[2])/2, .15, ownRibbons)) return;
+                const p = [a[0], ga - .02, a[2]], q = [b[0], gb - .02, b[2]];
+                if (flip) structures.quad(b, a, p, q, PAL.concreteDark);
+                else structures.quad(a, b, q, p, PAL.concreteDark);
+              };
+              if (leftSide && !sharedOpen[0]) wall(da, dd, false);
+              if (rightSide && !sharedOpen[1]) wall(db, dc, true);
+            }
             buriedFaces?.add(structures.pos.length / 3);
             buriedFaces?.add(structures.pos.length / 3 + 3);
             // A road deck's top casts the deck's shadow, so its underside is redundant far away.
@@ -1547,7 +1619,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             }
           }
         }
-        if (capEnds && section.length === 2) {
+        if ((capEnds || (inspectRampEnd && mainDeck && ribbon)) && section.length === 2) {
           if (firstSection && !secondSection) secondSection = section;
           if (!firstSection) capFirstS = s;
           firstSection ??= section; beforeLast = lastSection; lastSection = section; capLastS = s;
@@ -1581,6 +1653,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         flushWall(0);
         wallRuns[0] = { pts: [a, mix(a, b)], others: [next[inner], mix(next[inner], next[1 - inner])] };
         flushWall(0);
+      }
+      if (inspectRampEnd && mainDeck && ribbon) {
+        if (firstSection && capFirstS < 1e-6) inspectRampEnd(ribbon, run, 0, firstSection);
+        if (lastSection && capLastS > line.length - 1e-6) inspectRampEnd(ribbon, run, 1, lastSection);
       }
       if (capEnds) for (const [k, [end, next]] of ([[firstSection, secondSection], [lastSection, beforeLast]] as const).entries()) {
         if (!end || !next || openEnd[k]) continue;
@@ -2115,7 +2191,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const half = junctionWidths.get(run);
       const widthM = half !== undefined ? 2 * half : ribbon ? ribbon.lanes * 3.55 + (ribbon.link ? 1.4 : 3.6) : walkway(run) ? 2.5 : deckWidthOf(run);
       const depthM = walkway(run) ? 0.4 : sharedDecks.has(run) ? (junctionRuns.includes(run) ? 0.85 : 0.8) : 0.95;
-      decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span: spanFor(run) });
+      // A separately solved landing can be shorter than the nominal span even
+      // though its high end is a joint in mid-air. Give it a bent if the feet clear.
+      const span = run.rampApproach ? Math.min(spanFor(run), new Line(run.pts).length / 2) : spanFor(run);
+      decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span });
     }
     // Rail viaducts (rail-structures.ts): one pier line under each structure's deck, along its
     // centreline, as wide as its outline (the deck slab is 0.85 m deep under the track's 0.08 m).
