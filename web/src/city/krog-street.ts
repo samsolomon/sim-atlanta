@@ -153,7 +153,16 @@ function marketFinish(high: boolean): BuildingFinish {
       for (let step = 0; step < 6; step++) {
         box(b, 17.36 + step * .32, -.6, .32, 2.6, grade - 1.7, grade - (step + 1) * .18, concrete);
       }
+      for (let i = 0; i < 9; i++) {
+        const u = 1.24 + i * 1.94;
+        box(b, u, -4.31, .13, .13, grade, grade + 1.13, iron);
+      }
+      for (const h of [.49, 1.05]) box(b, 9, -4.31, 15.65, .13, grade + h, grade + h + .09, iron);
+      for (const u of [2, 5.5, 9, 12.5, 16]) {
+        box(b, u, -.5, .16, 7.9, grade + 4.18, grade + 4.4, iron);
+      }
       box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
+      box(b, 4.85, -4.39, 5.1, .18, grade + 3.97, grade + 4.94, iron);
       sign(lamps, 'KROG STREET', 2.2, grade + 4.92, .32);
       sign(lamps, 'MARKET', 10.9, grade + 4.01, .19);
       for (const u of [3, 7, 11, 15]) {
