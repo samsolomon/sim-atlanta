@@ -125,6 +125,8 @@ def masses_to_parts(b, piece, masses):
             entry = dict(id=m["id"], rings=_rings(poly), h=round(m["top"], 1), tier=m["tier"])
             if m["bottom"] > 0:
                 entry["minH"] = round(m["bottom"], 1)
+            if m.get("plantedRoof"):
+                entry["plantedRoof"] = True
             out.append(entry)
     if not out:
         return None
@@ -164,7 +166,10 @@ def masses_to_parts(b, piece, masses):
     rest = piece.difference(covered)
     for poly in _polygons(rest, 20):
         if not poly.buffer(-0.75).is_empty:
-            out.append(dict(id="podium", rings=_rings(poly), h=round(podium_h, 1), tier=tier))
+            entry = dict(id="podium", rings=_rings(poly), h=round(podium_h, 1), tier=tier)
+            if b.get("plantedRoof"):
+                entry["plantedRoof"] = True
+            out.append(entry)
     return out
 
 
@@ -207,6 +212,7 @@ def attach_parts(buildings, pieces_by_id, outlines, parts, clip, king=False):
         for ref, ptags, shape in mine:
             top, bottom, tier = part_height(ptags, tags, king, tallest, taken)
             masses.append(dict(id=ref, top=top, bottom=bottom, tier=tier, shape=shape.intersection(piece),
+                               plantedRoof=ptags.get("roof:material") == "grass",
                                canopy=ptags.get("building:part") == "roof"))
         parts_out = masses_to_parts(b, piece, masses)
         if parts_out:
@@ -225,6 +231,8 @@ def attach_parts(buildings, pieces_by_id, outlines, parts, clip, king=False):
             part = dict(id=m["id"], rings=rings, h=round(m["top"], 1), tier=m["tier"])
             if m["bottom"] > 0:
                 part["minH"] = round(m["bottom"], 1)
+            if tags.get("roof:material") == "grass":
+                part["plantedRoof"] = True
             buildings.append(dict(id=m["id"] if i == 0 else f"{m['id']}/{i}", cls=kind if kind not in ("yes", None) else "yes",
                                   floors=int(_levels(tags.get("building:levels")) or 0) or None, h=part["h"],
                                   rings=rings, name=tags.get("name"), parts=[part]))
@@ -280,6 +288,8 @@ def extract_context(raw, bounds, *, king=False, station_building=None, named_dec
                 buildings.append(dict(id=ident, cls=building,
                                       floors=int(levels) if levels.isdigit() else None,
                                       h=parse_height(tags.get("height")) if not king else None, rings=rings, name=tags.get("name")))
+                if tags.get("roof:material") == "grass":
+                    buildings[-1]["plantedRoof"] = True
                 pieces_by_id[id(buildings[-1])] = (part, tags, ref)
             else:
                 cover.append(dict(kind=kind, sub=None, name=tags.get("name"), rings=rings))
