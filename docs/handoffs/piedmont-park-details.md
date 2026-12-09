@@ -1,6 +1,6 @@
 # Piedmont Park details handoff
 
-Owner is Codex on `samsolomon/piedmont-park-details`. State is plan approved and baseline reshot. Sam accepted all six defaults on 2026-12-08. [PR #900](https://github.com/samsolomon/sim-atlanta/pull/900) carries the current branch head. Both final reviews examined evidence commit `65a22847f` before this handoff and build-log entry.
+Owner is Codex on `samsolomon/piedmont-park-details`. State is plan approved and baseline reshot. Sam accepted all six defaults on 2026-12-08. [PR #900](https://github.com/samsolomon/sim-atlanta/pull/900) carries the current branch head. The original reviews covered the plan and baselines recorded in this history at `416590836`.
 
 - [Plan and Saturday counts](../landmarks/piedmont-park-details.md)
 - [Eight composites and camera URLs](../log/piedmont-park-details/README.md)
