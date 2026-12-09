@@ -5808,3 +5808,9 @@ At night the factory name reads at a 150 m orbit. Modeling both buildings added 
 City had the right 1,551 m² outline, but it painted the skatepark as a green playing field. The 5 m elevation grid already dipped into the bowls. Painting the concrete made the site recognizable, and replacing two of the coarse dips with local grades made the transitions read at a 150 m orbit. High adds 1,902 terrain triangles and 438 structure triangles across both rows, including the floodlights and the North Avenue entrance fixtures. Low uses the same painted footprint and adds zero geometry bytes. A 0.5 m contact comparison found zero new penetrations across 799 new High samples.
 
 ![Skatepark from the field, daylight and full night](log/skatepark/skate-field.jpg)
+
+## 2026-12-09 — Greystone’s walk from the Oval
+
+The Conservancy’s doorway photos and the aerial put a shallow concrete forecourt where the walk meets Greystone. The broad granite stairs farther toward the Oval are a different structure. City now drapes about 13 × 23 m of paving onto the drawn terrain on High and reuses the existing stone batch. A close ground audit found no penetrations in 17,799 forecourt samples. The existing stone draw carries 119 more triangles in the matched night frames. High night with the east strip stays at 486 draws and 94 programs. Low’s most frequent east-walk heap peak remains 348 MB and peak geometry remains 173 MB.
+
+![Greystone’s Oval-side forecourt before and after at a 150 m orbit](log/piedmont-greystone-approach/approach-day.jpg)
