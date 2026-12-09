@@ -5665,3 +5665,21 @@ could finish in a different order, and two loads of the same view drew coinciden
 different order. Downtown's piers now explicitly go first, as they always did.
 
 ![Show full board, Low, 2 PM: main, 1b and their difference (none)](log/startup-1b/board-low-day.png)
+
+## 2026-12-09 — The cars that froze the phone after it loaded
+
+About a second and a half after downtown said it was ready, the Galaxy A16 froze for 0.6–1.6 s. The
+cause was the Midtown and downtown arterial cars. Their traffic queues are a deterministic replay:
+to know where each car stands at 2 PM, the first lookup replays every car since the earliest trip
+began, half a second per step, in one main-thread task. That is 260 ms on the Studio at 6x CPU,
+which also lifted the low-north `test:perf` case to 300–322 ms against a 300 ms ceiling. Now the
+replay runs in sliced tasks before the layer shows, and its shaders compile on a hidden layer. On
+the phone the after-ready worst gap on the east walk fell from 1.3–1.6 s to 0.7–1.0 s, and the
+second worst from 0.6–0.8 s to under 0.4 s. On route north the worst fell from 0.6–0.8 s to under 0.4 s.
+
+The surprise was in the new measurements. The ground Worker builds downtown's surface in about
+0.3 s on the phone, but it starts 1.0–1.8 s after it is posted, each time within a few milliseconds
+of a main-thread task ending. Making the main thread do less before the first frame does not help
+if the Worker is waiting on that same main thread.
+
+![Downtown at 2 PM on Low, the opening view after the fix](log/startup-1c/low-day-centennial.jpg)
