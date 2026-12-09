@@ -180,7 +180,7 @@ async function one(cap, time) {
       machine: machine(), gpu: result?.renderer?.gpu ?? null, heapLimitMB: result?.heap?.limitMB ?? null,
       livePeakMB: mode === 'peak' ? livePeak : null, livePeakAt, peaksAfter: mode === 'peak' ? peaksAfter : null, missed,
       rawPeakMB: result?.tour?.heapRawPeakMB ?? null, geometryPeakMB: result?.tour?.geometryPeakMB ?? null,
-      contextLost: result?.tour?.contextLost ?? null, readyMs: result?.summary?.readyMs ?? null,
+      contextLost: result?.tour?.contextLost ?? null, readyMs: result?.summary?.readyMs ?? null, device: result?.device ?? null,
       bake: result ? { ground: result.summary.groundBake, downtown: result.summary.downtownBake } : null,
       eastRules: result?.summary?.eastRules ?? null, stops: result?.tour?.stops ?? [], logs: logs.slice(0, 40),
     };

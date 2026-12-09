@@ -19,6 +19,8 @@ export interface TourStop {
   orbit?: number;
   /** Count the draws each built row adds to this view. */
   draws?: boolean;
+  /** Hide every built east row, R16 and row 1 through the sample: the view as if they drew only a far form. */
+  hideBuilt?: boolean;
 }
 
 const rowZ = [-6100, -5300, -4500, -3700, -2900, -2215, -1615, -910, -120, 690];
@@ -38,6 +40,7 @@ export const eastTourStops: readonly TourStop[] = [
   { name: 'strip-wide', x: 2200, z: -2700, dist: 4800, bearing: 0, tilt: 45, draws: true },
   { name: 'full-board', ...full, fullBoard: true, draws: true },
   { name: 'full-board-turning', ...full, orbit: 6 },
+  { name: 'full-board-hidden', ...full, hideBuilt: true },
   { ...row(5, 'after-') },
 ];
 
@@ -152,9 +155,12 @@ export async function runTour(h: TourHooks, stops = eastTourStops,
       requestAnimationFrame(spin);
     };
     if (turning) requestAnimationFrame(spin);
+    const hidden: [THREE.Object3D, boolean][] = [];
+    if (stop.hideBuilt) for (const [id, group] of h.areaGroups()) if (id.startsWith('east-') || id === 'r16' || id === 'summerhill-north') { hidden.push([group, group.visible]); group.visible = false; }
     await sleep(holdMs);
     turning = false;
     const hold = windowStats(frames);
+    for (const [group, was] of hidden) group.visible = was;
     let draws: Record<string, number> | null = null;
     if (stop.draws) {
       // Hide one built row at a time and count what the frame no longer draws. The fewest calls of a

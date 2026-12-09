@@ -9,6 +9,7 @@ describe('the east headroom tour', () => {
       const b = bounds[s.board as keyof typeof bounds];
       expect(s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ, s.name).toBe(true);
     }
+    expect(eastTourStops.find(s => s.hideBuilt)?.name).toBe('full-board-hidden');
     expect([...new Set(waited.map(s => s.board))]).toEqual([...eastRows.slice(0, 10), 'r16', 'summerhill-north']);
   });
 
