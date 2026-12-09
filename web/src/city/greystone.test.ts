@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { VBuilding } from '../vignette/world';
 import { pointInRing, segDist, type P2 } from '../vignette/geom';
 import type { TerrainCity } from '../terrain/transport-data';
+import type { DrapeGround } from '../terrain/drape';
 import { createGreystone, greystoneId } from './greystone';
 import { piedmontLampPaths } from './piedmont-park';
 
@@ -25,6 +26,27 @@ describe('Greystone', () => {
   it('builds nothing for another site, or without ground', () => {
     expect(createGreystone([], { ...site, id: 'osm:way:2' }, null, () => 0)).toBeNull();
     expect(createGreystone([site], site, null, () => null)).toBeNull();
+  });
+
+  it('drapes the west forecourt over the drawn High terrain in the existing stone mesh', () => {
+    const ground: DrapeGround = () => -53;
+    const low = createGreystone([site], site, null, ground)!;
+    ground.triangles = { trianglesIn(_x0, _x1, _z0, _z1, visit) {
+      visit(1570, -53, -3560, 1600, -53, -3560, 1600, -53, -3520);
+      visit(1570, -53, -3560, 1600, -53, -3520, 1570, -53, -3520);
+    } };
+    const high = createGreystone([site], site, null, ground)!;
+    expect(high.triangles).toBeGreaterThan(low.triangles);
+    expect(high.group.children).toHaveLength(low.group.children.length);
+    expect(high.pools).toEqual(low.pools);
+    const stone = high.group.children[0] as import('three').Mesh;
+    const positions = stone.geometry.getAttribute('position');
+    const added = (high.triangles - low.triangles) * 3;
+    for (let i = 0; i < added; i++) {
+      expect(positions.getX(i)).toBeGreaterThanOrEqual(1578.39);
+      expect(positions.getX(i)).toBeLessThan(1591.4);
+      expect(positions.getY(i)).toBeCloseTo(-52.98, 3);
+    }
   });
 });
 

@@ -14,13 +14,12 @@
  * shader program.
  */
 import * as THREE from 'three';
+import { drapeTriangle, type DrapeGround } from '../terrain/drape';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { waterLevel } from './clara-meer';
 
 export const greystoneId = 'osm:way:182313892';
-type Ground = (x: number, z: number) => number | null;
-
 const GRANITE = '#c6c2b8', GRANITE_DARK = '#a9a59b', ROOF = '#a5aaaf', ROOF_RIDGE = '#979ca2', OPENING = '#34383d';
 const COPING = '#c9bfa8', DECK = '#dcd8cf', POOL = '#5fb8c4', POOL_EDGE = '#eeeae0', WHITE = '#f1f0eb', IRON = '#1d2023';
 
@@ -48,15 +47,35 @@ const LAGOON: P2[] = [[1622, -3532.2], [1638.8, -3533.2], [1641.3, -3529.2], [16
 const DECK_X: [number, number] = [1617.5, 1651.5], DECK_Z: [number, number] = [-3550, -3505];
 const SHORE: P2[] = [[1647, -3488], [1660, -3577]];
 
+// Oval-side forecourt traced from aerial imagery and registered to the west doorway in the
+// Conservancy's front and oblique photographs. The paved surface meets the adjoining path at grade.
+const FORECOURT: P2[] = [[1591.3, -3551.2], [1586.0, -3553.8], [1580.0, -3551.8], [1578.4, -3546.8],
+  [1578.8, -3538.9], [1582.4, -3533.0], [1587.7, -3530.8], [1591.3, -3532.0]];
+
 const lerp = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
-export function createGreystone(buildings: VBuilding[], site: VBuilding, _base: number | null, ground: Ground) {
+/** High uses the drawn ground triangles to carry the concrete finish in the existing stone mesh. */
+function forecourt(stone: Builder, ground: DrapeGround) {
+  const drawn = ground.triangles;
+  if (!drawn) return;
+  const heights = FORECOURT.map(([x, z]) => ground(x, z));
+  if (heights.some(y => y === null)) return;
+  const vertices = FORECOURT.map(([x, z], i) => [x, heights[i]!, z]);
+  for (let i = 1; i + 1 < vertices.length; i++) {
+    drapeTriangle(drawn, vertices[0], vertices[i], vertices[i + 1], .02, (a, b, c) => {
+      stone.tri(a.slice(0, 3), b.slice(0, 3), c.slice(0, 3), '#c9c4b6');
+    });
+  }
+}
+
+export function createGreystone(buildings: VBuilding[], site: VBuilding, _base: number | null, ground: DrapeGround) {
   if (site.id !== greystoneId) return null;
   const level = waterLevel(ground);
   const footprint = PARTS.flatMap(p => p.c);
   const grade = Math.min(...footprint.map(([x, z]) => ground(x, z) ?? Infinity));
   if (!Number.isFinite(grade) || level === null) return null;
   const stone = new Builder(), glow = new Builder(), lit = new Builder();
+  forecourt(stone, ground);
 
   for (const part of PARTS) {
     const [a, b, c, d] = part.c, y0 = grade - .4, y1 = grade + part.wall;
