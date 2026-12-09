@@ -5951,7 +5951,7 @@ The green roof sweep found a hillside planter hiding in the optional far-detail 
 
 ## 2026-12-09 — What the parked autoracks look like up close
 
-From a 78 m orbit, you can pick out the gabled end doors and two bands of screened panels on Hulsey’s High freight cars. They have used the Model Lab autorack since the yard kit shipped. Low had just four boxes for each car. The lab’s reduced autorack gives Low the same arched roofline and eight wheels, with 446 triangles in place of 48. The string still fits in one instanced draw.
+From a 78 m orbit, you can pick out the gabled end doors and two bands of screened panels on Hulsey’s High freight cars. They have used the Model Lab autorack since the yard kit shipped. Low had just four boxes for each car. The lab’s reduced autorack gives Low the same arched roofline and eight wheels, with 408 triangles in place of 48. Its end doors now share the roof’s end profile. The previous 3 cm gap left a dotted line along the gable at this distance. The string still fits in one instanced draw.
 
 ![Parked autoracks from 78 m on High and Low, before and after](log/hulsey-autoracks/close-day.jpg)
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Builder } from './geom';
+import { loft, type Builder } from './geom';
 
 /**
  * Enclosed bi-level autorack. Envelope from Greenbrier's Multi-Max: 93 ft 10 in over couplers,
@@ -16,20 +16,27 @@ export function autorackBody(b: Builder, low: boolean) {
   // The base flatcar and its side sills.
   b.box(W + 0.06, 0.35, IN_L + 0.4, 0, DECK - 0.17, 0, flat);
   const h = EAVE - DECK;
+  const L = IN_L / 2, e = EAVE, t = TOP, x = W / 2 + 0.03;
+  if (low) {
+    // Roof, sides and doors meet at the same end ring. A separate gable
+    // leaves a subpixel slit between the door and roof at grazing angles.
+    const ends = [-L, L].map(z => [
+      [-x, DECK, z], [x, DECK, z], [x, e, z], [0, t, z], [-x, e, z],
+    ]);
+    loft(b, ends, [flat, panel, roof, roof, panel], true, true, door);
+    return;
+  }
   for (const s of [-1, 1]) {
     // Side panels: solid lower skirt, perforated screen band above, solid top rail.
     b.box(0.06, h, IN_L, s * W / 2, DECK + h / 2, 0, panel);
-    if (!low) {
-      for (const [y0, y1] of [[DECK + 0.55, DECK + 1.75], [DECK + 2.25, EAVE - 0.35]]) {
-        b.box(0.02, y1 - y0, IN_L - 0.6, s * (W / 2 + 0.035), (y0 + y1) / 2, 0, screen);
-      }
-      const ribs = 22;
-      for (let i = 0; i <= ribs; i++) b.box(0.05, h - 0.1, 0.1, s * (W / 2 + 0.045), DECK + h / 2, -IN_L / 2 + 0.2 + (i * (IN_L - 0.4)) / ribs, rib);
+    for (const [y0, y1] of [[DECK + 0.55, DECK + 1.75], [DECK + 2.25, EAVE - 0.35]]) {
+      b.box(0.02, y1 - y0, IN_L - 0.6, s * (W / 2 + 0.035), (y0 + y1) / 2, 0, screen);
     }
+    const ribs = 22;
+    for (let i = 0; i <= ribs; i++) b.box(0.05, h - 0.1, 0.1, s * (W / 2 + 0.045), DECK + h / 2, -IN_L / 2 + 0.2 + (i * (IN_L - 0.4)) / ribs, rib);
   }
   // Arched roof: a shallow prism along the car.
   const arch = new THREE.BufferGeometry();
-  const L = IN_L / 2, e = EAVE, t = TOP, x = W / 2 + 0.03;
   // Wound so both roof faces point up and outward (FrontSide materials).
   const p = [
     [-x, e, -L], [0, t, L], [0, t, -L], [-x, e, -L], [-x, e, L], [0, t, L],
@@ -49,9 +56,7 @@ export function autorackBody(b: Builder, low: boolean) {
     gable.computeVertexNormals();
     b.addGeometry(gable, door);
     gable.dispose();
-    if (!low) {
-      b.box(0.06, h - 0.2, 0.04, 0, DECK + h / 2, z + end * 0.05, rib); // door seam
-      b.box(W - 0.3, 0.06, 0.04, 0, DECK + h * 0.5, z + end * 0.05, rib);
-    }
+    b.box(0.06, h - 0.2, 0.04, 0, DECK + h / 2, z + end * 0.05, rib); // door seam
+    b.box(W - 0.3, 0.06, 0.04, 0, DECK + h * 0.5, z + end * 0.05, rib);
   }
 }
