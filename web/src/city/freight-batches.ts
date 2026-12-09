@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { neverClip } from './brookwood';
+import { neverClip } from '../core/clip-planes';
 import { freightGeometry, type FreightUnit } from '../vignette/freight-stock';
 import { BOX_40_SCALE, CONTAINER_PALETTE } from '../vignette/intermodal';
 import { MAX_UNITS, type WellLoad } from './freight-consist';

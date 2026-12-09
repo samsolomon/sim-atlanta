@@ -52,6 +52,7 @@ import { bindDirectDrag } from './direct-drag';
 import { CityGlass } from './glass';
 import { canvasGlassAllowed, glassSource, setCanvasGlass } from '../ui/glass';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
+import { foldShadowClipPrograms } from './shadow-clip';
 import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
@@ -1153,6 +1154,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   renderer.info.autoReset = false;
   renderer.localClippingEnabled = true;
+  const foldPrograms = !perfOverrides.nopass.has('program-fold');
+  const disposeShadowClip = foldPrograms ? foldShadowClipPrograms(renderer) : undefined;
   // The tier's (or ?perf&pr's) ratio for the display City is on now; see watchPixelRatio below.
   const wantedPixelRatio = () => perfOverrides.pixelRatio ?? (low ? 1 : Math.min(devicePixelRatio, 2));
   renderer.setPixelRatio(wantedPixelRatio());
@@ -2115,7 +2118,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const ink = new ShaderPass(inkShader());
   // Named species' leaves (inkFoliageMesh) draw into a mask the ink pass reads; with none on the
   // board the pass does nothing and the ink is unchanged.
-  const foliageMask = new FoliageMaskPass(scene, camera, ink);
+  const foliageMask = new FoliageMaskPass(scene, camera, ink, foldPrograms);
   composer.addPass(foliageMask);
   composer.addPass(ink);
   const gtaoOld = perfEnabled && new URLSearchParams(location.search).get('gtao') === 'old';
@@ -3509,6 +3512,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       for (const pass of composer.passes) pass.dispose();
       composer.dispose();
       sceneTarget.dispose();
+      disposeShadowClip?.();
       renderer.dispose();
       renderer.domElement.remove();
     },
