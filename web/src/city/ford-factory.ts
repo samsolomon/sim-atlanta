@@ -43,11 +43,11 @@ function lettering(batch: Builder, edge: ReturnType<typeof frontage>, text: stri
   }
 }
 
-function finish(factory: boolean, high: boolean): BuildingFinish {
+function finish(factory: boolean): BuildingFinish {
   const wall = factory ? brick : slab;
   return {
     wall, roof, parapet: 0,
-    drawRing(body, ring, _hole, base, top, lamps) {
+    drawRing(body, ring, _hole, base, top, lamps, wash = body) {
       for (const [index, a] of ring.entries()) {
         const edge = frontage(a, ring[(index + 1) % ring.length]);
         const { length, panel, shelf } = edge;
@@ -56,12 +56,36 @@ function finish(factory: boolean, high: boolean): BuildingFinish {
         const floor = portal ? top - 30 : base;
         panel(body, 0, length, floor, top, 0, wall);
         if (portal) {
-          panel(body, 0, length, base, floor, -5, glass);
-          shelf(body, 0, length, floor, -5, slab);
+          // The inset walls meet on the bisector of the two mapped portal edges.
+          const left = edge.point(0, base, -5), right = edge.point(length, base, -5);
+          const fold = index === 9 ? right : left;
+          const adjacent = index === 9 ? frontage(ring[10], ring[0]) : frontage(ring[9], ring[10]);
+          const other = adjacent.point(index === 9 ? 0 : adjacent.length, base, -5);
+          const corner = ring[10];
+          const nx = fold[0] + other[0] - 2 * corner[0], nz = fold[2] + other[2] - 2 * corner[1];
+          const scale = 50 / (nx * nx + nz * nz);
+          fold[0] = corner[0] + nx * scale;
+          fold[2] = corner[1] + nz * scale;
+          const upperLeft = [left[0],floor,left[2]], upperRight = [right[0],floor,right[2]];
+          body.quad(left, right, upperRight, upperLeft, glass);
+          body.quad(edge.point(0,floor,0), edge.point(length,floor,0), upperRight, upperLeft, slab);
+          const end = index === 9 ? 0 : length;
+          body.quad(edge.point(end,base,0), edge.point(end,base,-5),
+            edge.point(end,floor,-5), edge.point(end,floor,0), slab);
           for (let u = 0; u < length; u += 7) panel(body, u, Math.min(length,u + 1), base, floor, 0, slab);
-          shelf(body, 0, length, floor - 15.5, 2.6, stone);
+          const terrace = top - 40;
+          for (let step = 0; step < 3; step++) {
+            const level = terrace - step * .35, depth = 1.4 + step * .6;
+            shelf(body, 0, length, level, depth, stone);
+            panel(body, 0, length, level - .35, level, depth, slab);
+          }
+          for (let u = 3; u < length - 4; u += 8) {
+            panel(body, u, u + 3, terrace, terrace + .65, 1.3, brick);
+            shelf(body, u, u + 3, terrace + .65, 1.3, '#566948');
+            panel(lamps, u, u + .38, terrace + 2.4, terrace + 2.8, -4.95, '#f2c995');
+            panel(wash, u - .4, u + .8, terrace + .5, terrace + 2.4, -4.92, '#a48a71');
+          }
         }
-        if (!high) continue;
         const floors = factory ? 4 : 8, pitch = factory ? 4.6 : 3.65;
         const bays = Math.max(1, Math.round(length / (factory ? 7 : 6)));
         for (let row = 0; row < floors; row++) {
@@ -76,6 +100,15 @@ function finish(factory: boolean, high: boolean): BuildingFinish {
               panel(body, x, x + .12, y, y + pitch - .72, .15, ink);
             }
             panel(body, u, end, y + pitch * .5, y + pitch * .5 + .12, .15, ink);
+            if (factory && row === 0) {
+              // Four segments give the top sash its shallow stone arch.
+              for (let n = 0; n < 4; n++) {
+                const x = u + (end - u) * n / 4, next = u + (end - u) * (n + 1) / 4;
+                const spring = (t: number) => top - 1.35 + .57 * Math.sin(Math.PI * t / 4);
+                body.quad(edge.point(x,spring(n),.2), edge.point(next,spring(n+1),.2),
+                  edge.point(next,top,.2), edge.point(x,top,.2), stone);
+              }
+            }
           }
         }
         if (factory) panel(body, 0, length, top - .64, top, .22, stone);
@@ -87,7 +120,8 @@ function finish(factory: boolean, high: boolean): BuildingFinish {
         }
         if (factory && index === 4) {
           const u = length * .46, y = top - 5;
-          const blade = frontage(edge.point(u,0,4).filter((_,i)=>i!==1) as P2, edge.point(u,0,0).filter((_,i)=>i!==1) as P2);
+          const [x,,z] = edge.point(u,0,4), [endX,,endZ] = edge.point(u,0,0);
+          const blade = frontage([x,z], [endX,endZ]);
           blade.panel(body, 0, 4, y, y + 2.4, 0, '#24539a');
           lettering(lamps, blade, 'FORD', .4, y + 1.1, .04, .19, '#e2e6e0');
           lettering(lamps, blade, 'FACTORY', .2, y + .2, .04, .13, '#e2e6e0');
@@ -95,7 +129,6 @@ function finish(factory: boolean, high: boolean): BuildingFinish {
       }
     },
     dressRoof(body, _outer, y) {
-      if (!high) return;
       if (factory) {
         body.box(9, 3, 9, 2544, y + 1.5, -2105, brick);
         body.box(10, .55, 10, 2544, y + 3.25, -2105, stone);
@@ -107,11 +140,9 @@ function finish(factory: boolean, high: boolean): BuildingFinish {
   };
 }
 
-export function fordFactoryFinishes(high: boolean) {
-  const factory = finish(true, high), office = finish(false, high);
-  return (building: VBuilding) => {
-    if (building.id === 'osm:way:182531217') return factory;
-    if (building.id === 'osm:way:741961703') return office;
-    return undefined;
-  };
+const factory = finish(true), office = finish(false);
+export function fordFactoryFinish(building: VBuilding) {
+  if (building.id === 'osm:way:182531217') return factory;
+  if (building.id === 'osm:way:741961703') return office;
+  return undefined;
 }
