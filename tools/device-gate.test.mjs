@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { collector, summarize } from './device-gate.mjs';
+
+const source = await readFile(new URL('./device-gate/sha.js', import.meta.url), 'utf8');
+
+test('HTTP SHA-256 matches known empty, one-block and multi-block vectors', async () => {
+  const crypto = {};
+  runInNewContext(source, { crypto });
+  for (const [input, expected] of [
+    ['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+    ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+    ['abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq',
+      '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'],
+    ['a'.repeat(1_000_000), 'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0'],
+  ]) {
+    const bytes = new TextEncoder().encode(`x${input}y`);
+    const view = new DataView(bytes.buffer, 1, input.length);
+    assert.equal(Buffer.from(await crypto.subtle.digest({ name: 'sha-256' }, view)).toString('hex'), expected);
+  }
+  const subtle = { digest: () => 'native' };
+  const secureCrypto = { subtle };
+  runInNewContext(source, { crypto: secureCrypto });
+  assert.equal(secureCrypto.subtle, subtle);
+});
+
+test('summary places each gap in its starting phase and keeps three worst per phase', () => {
+  const phases = [{ name: 'city:open', ms: 100 }, { name: 'ready', ms: 500 }];
+  const record = {
+    result: { fps10s: { fps: 18 }, summary: { readyMs: 500 } },
+    trail: { phases },
+    gaps: [[0, 120], [125, 250], [499, 460], [500, 100], [610, 550], [1200, 110], [1310, 115]],
+  };
+  assert.deepEqual(JSON.parse(summarize('abc', record)), {
+    run: 'abc', status: 'result', fps: 18, readyMs: 500,
+    trail: [['city:open', 100], ['ready', 500]],
+    worstGapsMs: { navigation: [120], 'city:open': [460, 250], ready: [550, 115, 110] },
+  });
+  const timeout = JSON.parse(summarize('abc', { trail: { phases } }));
+  assert.equal(timeout.status, 'timeout');
+  assert.equal(timeout.fps, null);
+  assert.equal(timeout.readyMs, 500);
+});
+
+test('collector serves dist, injects before the app and validates incoming reports', async t => {
+  const dist = await mkdtemp(join(tmpdir(), 'device-gate-test-'));
+  const html = '<html><head><script type="module" src="/assets.js"></script></head></html>';
+  await writeFile(join(dist, 'index.html'), html);
+  await writeFile(join(dist, 'assets.js'), 'console.log("app")');
+  const reports = [];
+  const server = await collector(dist, report => {
+    if (report.runId !== 'active') return false;
+    reports.push(report);
+    return true;
+  });
+  t.after(async () => {
+    server.close();
+    server.closeAllConnections();
+    await rm(dist, { recursive: true, force: true });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  assert.equal(await (await fetch(base)).text(), html);
+  const injected = await (await fetch(base + '/?device-run=active')).text();
+  assert.match(injected, /<head><script>/);
+  assert.ok(injected.indexOf('globalThis.crypto') < injected.indexOf('src="/assets.js"'));
+  assert.equal((await fetch(base + '/assets.js')).headers.get('content-type'), 'text/javascript; charset=utf-8');
+  const post = data => fetch(base + '/__result', { method: 'POST', body: JSON.stringify(data) });
+  assert.equal((await post({ result: {} })).status, 400);
+  assert.equal((await post({ runId: 'other', trail: { phases: [] }, gaps: [] })).status, 404);
+  const terminal = { runId: 'active', result: { phases: [], summary: {} }, gaps: [] };
+  assert.equal((await post(terminal)).status, 204);
+  assert.deepEqual(reports, [terminal]);
+});
+
+test('manual mode prints one URL at a time and writes one summary per run', async t => {
+  const dist = await mkdtemp(join(tmpdir(), 'device-gate-cli-test-'));
+  await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
+  const report = join(dist, 'results.jsonl');
+  const script = fileURLToPath(new URL('./device-gate.mjs', import.meta.url));
+  const child = spawn(process.execPath, [script, '--dist', dist, '--port', '0',
+    '--timeout', '3', '--output', report, '/?q=low', '/?q=high&perf=silent']);
+  const closed = once(child, 'close');
+  const runs = createInterface({ input: child.stderr })[Symbol.asyncIterator]();
+  const summaries = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  t.after(async () => {
+    child.kill();
+    await closed;
+    await rm(dist, { recursive: true, force: true });
+  });
+  for (const [quality, perf] of [['low', 'run'], ['high', 'silent']]) {
+    const url = new URL((await runs.next()).value);
+    assert.equal(url.searchParams.get('q'), quality);
+    assert.equal(url.searchParams.get('perf'), perf);
+    const runId = url.searchParams.get('device-run');
+    const response = await fetch(new URL('/__result', url), {
+      method: 'POST',
+      body: JSON.stringify({ runId, result: { summary: { fps: 24 }, phases: [] }, gaps: [] }),
+    });
+    assert.equal(response.status, 204);
+    assert.equal(JSON.parse((await summaries.next()).value).run, runId);
+  }
+  assert.deepEqual(await closed, [0, null]);
+  assert.equal((await summaries.next()).done, true);
+  assert.equal((await readFile(report, 'utf8')).trim().split('\n').length, 2);
+});
+
+test('Android mode reserves its reverse port, launches Chrome and clears only that port', async t => {
+  const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
+  t.after(() => rm(dist, { recursive: true, force: true }));
+  await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
+  const adb = join(dist, 'adb');
+  const log = join(dist, 'adb.log');
+  await writeFile(adb, `#!/usr/bin/env node
+const { appendFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+if (args[2] === 'shell') {
+  const url = new URL(args[3].split("'")[1]);
+  fetch(new URL('/__result', url), {
+    method: 'POST',
+    body: JSON.stringify({ runId: url.searchParams.get('device-run'), result: { summary: { fps: 24 }, phases: [] }, gaps: [] }),
+  }).then(response => {
+    if (!response.ok) process.exitCode = 1;
+  });
+}
+`, { mode: 0o700 });
+  const script = fileURLToPath(new URL('./device-gate.mjs', import.meta.url));
+  const child = spawn(process.execPath, [script, '--dist', dist, '--mode', 'android', '--adb', adb,
+    '--serial', 'example', '--port', '0', '--timeout', '3', '/?q=low'], { stdio: ['ignore', 'ignore', 'inherit'] });
+  assert.deepEqual(await once(child, 'close'), [0, null]);
+  const [reverse, shell, remove] = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  const port = reverse[4];
+  assert.match(port, /^tcp:\d+$/);
+  assert.deepEqual(reverse, ['-s', 'example', 'reverse', '--no-rebind', port, port]);
+  assert.deepEqual(shell.slice(0, 3), ['-s', 'example', 'shell']);
+  assert.match(shell[3], /^am start -W -S .* -d 'http:\/\/127\.0\.0\.1:\d+\/\?q=low&perf=run&device-run=[\w-]+' com\.android\.chrome$/);
+  assert.deepEqual(remove, ['-s', 'example', 'reverse', '--remove', port]);
+});

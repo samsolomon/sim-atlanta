@@ -1,0 +1,24 @@
+✔ HTTP SHA-256 matches known empty, one-block and multi-block vectors (21.81575ms)
+✔ summary places each gap in its starting phase and keeps three worst per phase (0.43325ms)
+✔ collector serves dist, injects before the app and validates incoming reports (21.614208ms)
+✔ manual mode prints one URL at a time and writes one summary per run (49.969333ms)
+http://127.0.0.1:63007/?q=low&perf=run&device-run=bdd43745-665f-4b49-a103-f7508dea5182
+✔ Android mode reserves its reverse port, launches Chrome and clears only that port (180.065958ms)
+✔ queue lists arrival order with names and times and admits in that order (1671.87775ms)
+✔ a killed wrapper stops its command and the next waiter recovers the lock (885.641667ms)
+✔ dead waiters are pruned and an empty legacy lock stays held (536.380792ms)
+✔ SIGINT releases a holder (170.260667ms)
+✔ SIGTERM releases a holder (170.176834ms)
+✔ the guarded command cannot leak the lease to a detached process (247.660459ms)
+✔ three untimed holders can run, and a queued timed run takes priority over untimed waiters (1212.670667ms)
+✔ a shared holder can die without releasing the anchor of the other holders (657.135083ms)
+✔ an old holder and old waiters exclude new shared holders and share the timed FIFO (1083.979125ms)
+✔ an untimed caller waits for legacy mkdir and excludes it while holding (411.982209ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7086.843708

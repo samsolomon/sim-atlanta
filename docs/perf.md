@@ -57,11 +57,9 @@ vehicle layers, and downtown landmarks (buildings). An object's `userData.perf` 
 
 ## Device protocol
 
-1. Build and serve a **frozen copy** of `web/dist`, so a rebuild never swaps assets under a running test:
-   `cp -R web/dist <scratch>/serve-X && npx vite preview --outDir <scratch>/serve-X --host 0.0.0.0 --port 46xx --strictPort`
-   (run it from `web/`).
-2. Send the coordinator the URLs. The coordinator runs each one in a fresh Chrome process on the A16
-   (adb reverse plus a localhost proxy), then returns the `perf-result` JSON or the box text.
+1. Build and serve a **frozen copy** of `web/dist`, so a rebuild never swaps assets under a running test.
+   Use a distinct copy for each candidate build.
+2. The device gate runs each URL in a fresh Chrome process on the A16 over adb reverse.
    Chrome opened by intent shows its URL bar, so the A16's canvas is **384x692**. That size is the baseline,
    and every result's `summary.drawingBuffer` should match it. Run each URL **twice** and report the median.
    Rerun any result with `summary.areas` below 12.
@@ -75,8 +73,93 @@ vehicle layers, and downtown landmarks (buildings). An object's `userData.perf` 
 | 3 | Midtown street level | `&cam=640,-3150,250,68,220` |
 | 4 | Brookwood | `&cam=-92,-5054,40,58,420` |
 
-A Studio dry run at the A16 viewport (fps there is meaningless, but counts and memory hold):
-`node scripts/perf-run.mjs --out <dir> [--eval '__perf.top(30)'] URL...`. It starts a fresh headless Chrome per URL.
+### Device gate commands
+
+From the repository root, prepare the build and the test URLs. Repeat or alternate URLs to match the test plan.
+
+```sh
+pnpm build
+device_dist=$(mktemp -d)
+cp -R web/dist/. "$device_dist/"
+phone_run='/?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=run&open=bofa'
+phone_pan="$phone_run&motion=pan"
+```
+
+**Galaxy A16.** Enable USB debugging, authorize the computer on the phone and use the adb from
+Android Platform Tools. The runner establishes its own reverse port mapping and clears it at exit.
+It force-stops Chrome between launches. Supply `--adb /path/to/adb` or `--serial SERIAL` as needed.
+
+```sh
+adb devices
+python3 tools/perf-lock.py run --timed --name "device gate A16" -- \
+  node tools/device-gate.mjs --mode android --dist "$device_dist" --port 5306 \
+  --output /tmp/sim-atlanta-a16.jsonl "$phone_run" "$phone_pan" "$phone_run" "$phone_pan"
+```
+
+**iPhone.** Connect Safari's device and the serving computer to the same Tailscale network.
+Set `studio_ip` to the server's Tailscale IPv4 address. Paste each URL printed by the tool into
+Safari as it appears, and keep that tab in the foreground until its result arrives.
+
+```sh
+studio_ip=$(/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4)
+python3 tools/perf-lock.py run --timed --name "device gate iPhone" -- \
+  node tools/device-gate.mjs --mode manual --dist "$device_dist" --bind "$studio_ip" \
+  --host "$studio_ip" --port 5306 --output /tmp/sim-atlanta-iphone.jsonl \
+  "$phone_run" "$phone_pan" "$phone_run" "$phone_pan"
+```
+
+The server accepts unauthenticated POSTs. Use it on a trusted network. `--bind` controls where it
+listens and `--host` controls the address printed for manual runs. The default run timeout is
+600 s per URL. Pass `--timeout SECONDS` to change it. A timeout still prints a summary from the
+latest received phase checkpoint and makes the command exit nonzero.
+
+Stdout contains one JSON line per URL with FPS, ready time in ms, the phase trail, and the three
+worst requestAnimationFrame gaps of at least 100 ms per phase. Each gap belongs to the last
+phase that had started when the gap began. `navigation` covers gaps before the first recorded
+phase. The optional JSONL file also preserves the raw report and gap list. Safari lacks a
+Long Task observer, so use these frame gaps for Safari comparisons. On plain HTTP where
+`crypto.subtle` is missing, the test server adds a JavaScript SHA-256 fallback. It runs on the
+page's main thread, so compare timings collected with the same origin and browser setup.
+
+### Studio performance lock
+
+Use the queue on the Studio for timed runs and Chrome work. The command names are unchanged.
+
+```sh
+python3 tools/perf-lock.py list
+python3 tools/perf-lock.py run --timed --name "my worktree low east walk" -- \
+  env PERF_ONLY=low-east-walk pnpm test:perf
+python3 tools/perf-lock.py run --name "my worktree desktop dry run" -- \
+  node scripts/perf-run.mjs --out /tmp/sim-atlanta-perf --viewport 384x692@1 "$served_url"
+```
+
+`list` shows every holder and queued name with its kind and registration time. Pass `--timed`
+for an exclusive run. Untimed runs share up to three slots. Once a timed ticket is waiting,
+the queue lets current holders finish before admitting another untimed run. Each kind runs
+in registration order. Use untimed mode for screenshots, counts and builds that do not
+report timings.
+
+The queue takes the same `~/Developer/perf.lock` directory and writes its `owner` file. Old
+wrapper copies count as timed. Legacy mkdir users still exclude queue users and **can still
+jump the queue** until they switch. A legacy lock with unknown liveness requires manual
+coordination. Queue leases survive pauses without looking up PIDs. A queue waiter or
+`list` reclaims a killed holder once its workload stops. Interrupt or terminate the
+wrapper to stop its command and release the lock. Keep the workload in the foreground of
+the wrapped command.
+
+On an older branch, export the single wrapper file from a branch that contains it (after
+merge, use `origin/main`), then invoke that file from your older worktree.
+
+```sh
+git fetch origin main
+studio_lock=$(mktemp /tmp/sim-atlanta-perf-lock.XXXXXX)
+git show origin/main:tools/perf-lock.py > "$studio_lock"
+python3 "$studio_lock" run --timed --name "older branch" -- pnpm test:perf
+```
+
+Use one wrapper per batch. A wrapped command can start other benchmark commands directly
+inside the same lease. Use `--path` or `PERF_LOCK_PATH` for isolated tests of the queue.
+Run both tools' CI checks locally with `node --test tools/*.test.mjs`.
 
 ## Budgets (`pnpm test:perf`)
 
