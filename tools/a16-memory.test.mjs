@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classify, metrics, parseMemAvailable, parseProcessMemory, recommendation, stepValues } from './a16-memory.mjs';
-import { rendererForFrame, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+import { committedFrame, rendererForFrame, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 test('validate independent MiB and pixel-ratio staircases', () => {
   assert.deepEqual(stepValues('0,32,256', 'geometry'), [0, 32, 256]);
@@ -20,11 +20,19 @@ test('read Android measurements and map the traced root-frame renderer', () => {
   assert.deepEqual(parseProcessMemory('No process found'), { pssKiB: null, rssKiB: null, swapPssKiB: null });
   const events = [
     { name: 'TracingStartedInBrowser', args: { data: { frames: [{ frame: 'other', processId: 77 }] } } },
-    { name: 'FrameCommittedInBrowser', args: { data: { frame: 'root', processPseudoId: 1 } } },
+    { name: 'FrameCommittedInBrowser', args: { data: { frame: 'root', processPseudoId: 1, url: 'http://localhost' } } },
     { name: 'ProcessReadyInBrowser', args: { data: { processPseudoId: 1, processId: 42 } } },
   ];
-  assert.equal(rendererForFrame(events, 'root'), 42);
+  assert.equal(rendererForFrame(events, 'root', 'http://localhost'), 42);
+  assert.equal(rendererForFrame(events, 'root', 'about:blank'), null);
   assert.equal(rendererForFrame(events, 'missing'), null);
+});
+
+test('renderer attribution waits for the matching navigation loader', async () => {
+  const committed = { id: 'root', loaderId: 'test', url: 'http://localhost' };
+  const frames = [{ id: 'root', loaderId: 'blank', url: 'about:blank' }, committed];
+  const cdp = { async send() { return { frameTree: { frame: frames.shift() } }; } };
+  assert.equal(await committedFrame(cdp, 'session', { frameId: 'root', loaderId: 'test' }), committed);
 });
 
 const base = {

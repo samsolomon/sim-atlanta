@@ -74,7 +74,18 @@ export async function withOwnedTarget(cdp, operation) {
   }
 }
 
-export function rendererForFrame(events, frameId) {
+export async function committedFrame(cdp, sessionId, navigation) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const { frameTree: { frame } } = await cdp.send('Page.getFrameTree', {}, sessionId);
+    if (frame.id === navigation.frameId && frame.loaderId === navigation.loaderId &&
+        frame.url !== 'about:blank') return frame;
+    await sleep(100);
+  }
+  throw Error('Chrome did not commit the test navigation before renderer attribution');
+}
+
+export function rendererForFrame(events, frameId, committedUrl) {
   const frames = new Map();
   const processes = new Map();
   for (const { name, args } of events) {
@@ -88,6 +99,7 @@ export function rendererForFrame(events, frameId) {
     }
   }
   const frame = frames.get(frameId);
+  if (committedUrl && frame?.url !== committedUrl) return null;
   const pid = Number(frame?.processId) || Number(processes.get(frame?.processPseudoId));
   return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
 }
@@ -108,13 +120,13 @@ export async function rendererTrace(cdp) {
     stop();
     throw error;
   }
-  return async frameId => {
+  return async (frameId, committedUrl) => {
     try {
       await cdp.send('Tracing.end');
       await Promise.race([completed, sleep(5000, undefined, { ref: false }).then(() => {
         throw Error('Chrome renderer trace did not complete');
       })]);
-      return rendererForFrame(events, frameId);
+      return rendererForFrame(events, frameId, committedUrl);
     } finally {
       stop();
     }

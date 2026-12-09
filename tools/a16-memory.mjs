@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs, promisify } from 'node:util';
 import { collector } from './device-gate.mjs';
-import { connectCdp, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+import { committedFrame, connectCdp, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 const execute = promisify(execFile);
 const MiB = 1024 * 1024;
@@ -154,10 +154,13 @@ async function runStep(cdp, state, url, adb, timeout, signal) {
       if (endTrace) {
         const finishTrace = endTrace;
         endTrace = null;
-        rendererReady = finishTrace(navigation.frameId).then(pid => {
-          rendererPid = pid;
-          if (!pid) attributionErrors.push('No renderer PID matched the root frame');
-        }).catch(error => attributionErrors.push(error.message));
+        rendererReady = (async () => {
+          let frame;
+          try { frame = await committedFrame(cdp, sessionId, navigation); }
+          catch (error) { attributionErrors.push(error.message); }
+          rendererPid = await finishTrace(frame?.id, frame?.url);
+          if (!rendererPid) attributionErrors.push('No renderer PID matched the committed page');
+        })().catch(error => attributionErrors.push(error.message));
       }
       const deadline = new AbortController();
       const timer = setTimeout(() => deadline.abort(), timeout);
