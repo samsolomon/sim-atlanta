@@ -479,7 +479,7 @@
     "target": {}
   },
   "high-east-walk": {
-    "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. S3 alone may be resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. High's ceilings are 300 geometry and 460 heap.",
+    "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. High keeps 2 rows, and a heavy one (S2) leaves before the next builds, so S1 and S3 are resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. High's ceilings are 300 geometry and 460 heap.",
     "tier": "high",
     "viewport": "desktop",
     "query": "&east=1&peak=1",
@@ -487,6 +487,7 @@
     "peak": true,
     "fullBoardStart": true,
     "eastResident": [
+      "east-s1",
       "east-s3"
     ],
     "gone": [
@@ -494,7 +495,6 @@
     ],
     "unmounts": [
       "r16",
-      "east-s1",
       "east-s2"
     ],
     "ceiling": {

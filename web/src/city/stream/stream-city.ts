@@ -24,6 +24,21 @@ export const streamBudget = (low: boolean): Budget => ({ geometryMB: low ? 190 -
 
 export { geometryBytes };
 
+/**
+ * East rows High keeps built, the current one included, least recently viewed out first (Sam,
+ * 2026-12-08; a stopgap until the tile tree). Two, not the three asked for: walking S1 to S7 with three
+ * peaked at 483 MB of heap and 324 MB of geometry, over 460 and 300. Low keeps one: its east walk has
+ * no heap to spare.
+ */
+export const highEastRows = 2;
+/**
+ * A built row with more geometry than this goes before another builds, even within the cap: the heap
+ * peaks while the new row builds beside it, 468 MB with S4 (30 MB) and 462 with S2 (23 MB) against a
+ * 460 ceiling. So S2 to S5 and S10 (22 to 30 MB) go; S1, S6 with Ponce City Market (15 MB) and S7 to
+ * S9 (19 MB at most) can stay.
+ */
+export const heavyRowMB = 20;
+
 export interface StreamHost {
   /** Board ids and boxes City can mount, and whether each is white-floor or pinned (1b). */
   boards: readonly { id: string; bounds: Rect; floor: 'far' | 'white'; pinned?: boolean }[];
@@ -57,6 +72,9 @@ export interface StreamHost {
   eastSeen?(target: { x: number; z: number }): Seen | null;
   /** An east row is wanted: Show full board's hold on R16 ends, so R16 may be sent back to white. */
   releaseFullNorth?(): void;
+  /** East rows to keep built (1 without it). Above 1, `target` says where the camera looks now. */
+  eastCap?: number;
+  target?(): { x: number; z: number };
   low: boolean;
 }
 
@@ -71,6 +89,10 @@ export class StreamCity {
   /** The east row the mosaic last asked to build, and when (the gate below), and the row the target belongs to. */
   private incoming: { id: string; at: number } | null = null;
   private eastCurrent: string | null = null;
+  /** When each mounted east row was last on screen or under the target, and how much of it showed. */
+  private readonly viewed = new Map<string, { at: number; share: number }>();
+  /** The camera is far enough out that a kept row may go like any other white-floor board (D5). */
+  private zoomedOut = false;
   /** The newest request has not met a tick yet: it counts however long the frame loop paused. */
   private incomingUnseen = false;
   /** A gate request stays live this long, ms: the mosaic asks again on every approach. */
@@ -99,13 +121,84 @@ export class StreamCity {
     if (!b || !spec) return false;
     const c = this.host.camera;
     const fresh = this.incoming && (this.last - this.incoming.at < StreamCity.incomingMs || this.evictions(this.incoming.id).length > 0) ? this.incoming.id : this.resident();
-    const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id),
-      evict: !!fresh && this.evictions(fresh).includes(id) };
+    const evict = this.leaves(id) || (!!fresh && this.evictions(fresh).includes(id));
+    const view = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(id), wanted: this.host.wanted(id) || this.keeps(id), evict };
     return decide(spec, view, 'full', fogEdge(this.host.fogFar(), c.fov, c.aspect), this.config).min === 'white';
   }
 
-  /** The east row that is mounted, if one is. */
-  private resident() { const mounted = this.host.mounted(); return this.host.eastRows?.find(id => mounted.has(id)) ?? null; }
+  private mountedRows() { const mounted = this.host.mounted(); return this.host.eastRows?.filter(id => mounted.has(id)) ?? []; }
+
+  /** The mounted east row the view is on, if one is mounted: the current one, else the latest viewed. */
+  private resident() {
+    const rows = this.mountedRows();
+    if (this.eastCurrent && rows.includes(this.eastCurrent)) return this.eastCurrent;
+    return rows.sort((a, b) => this.recency(b, a))[0] ?? null;
+  }
+
+  /** Below zero when `a` was viewed before `b` (or as lately, but less of it). */
+  private recency(a: string, b: string) {
+    const x = this.viewed.get(a), y = this.viewed.get(b);
+    return (x?.at ?? -1) - (y?.at ?? -1) || (x?.share ?? 0) - (y?.share ?? 0);
+  }
+
+  /**
+   * How many east rows may stay built: the tier's cap, but one while the target stands on R16 or row 1
+   * or something needs one of them (with more rows than one they are over the heap ceiling), and one
+   * zoomed right out, where the coloured far form can't be told from a built row and each built row
+   * costs draws the night board hasn't got.
+   */
+  private cap() {
+    const east = this.host.eastRows ?? [];
+    const crowded = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && (this.host.needed(b) || !!this.host.standsOn?.(b)));
+    return crowded || this.zoomedOut ? 1 : this.host.eastCap ?? 1;
+  }
+
+  /** A row kept built because it was viewed lately: neither the budget nor D5 sends it back, only the cap. */
+  private keeps(id: string) { return (this.host.eastCap ?? 1) > 1 && !this.zoomedOut && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id); }
+
+  /**
+   * High, zoomed right out and away from the strip (the full board): even the last row goes to its far
+   * form. With one left the night board is over its draws. A row the target is still within reach of
+   * stays, or the mosaic would build it again at once.
+   */
+  private leaves(id: string) {
+    const rows = this.host.eastRows;
+    return (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
+      && !this.host.wanted(id) && !rows.some(r => this.host.standsOn?.(r));
+  }
+
+  /** Note which kept rows are on screen, and which one the view is on (the hysteresis in east-view.ts). */
+  private look(now: number) {
+    if ((this.host.eastCap ?? 1) <= 1 || !this.host.target) return;
+    const target = this.host.target(), seen = this.host.eastSeen?.(target);
+    this.zoomedOut = !!seen && seen.orbitM > eastView.lookM;
+    const rows = this.mountedRows();
+    for (const id of this.viewed.keys()) if (!rows.includes(id)) this.viewed.delete(id);
+    for (const id of rows) {
+      const share = seen?.shares.get(id) ?? 0, under = !!this.host.standsOn?.(id, target);
+      if (under || share >= eastView.keepShare || !this.viewed.has(id)) this.viewed.set(id, { at: now, share: under ? 1 + share : share });
+    }
+    // Only a row that is up can become the current one here; one still to build is mayBuildEast's.
+    const chosen = this.seenEastRow(target) ?? rows.find(id => this.host.standsOn?.(id, target));
+    if (chosen && rows.includes(chosen)) this.eastCurrent = chosen;
+  }
+
+  /** Each built row's geometry, measured the first time a build asks about it. */
+  private weights = new WeakMap<object, number>();
+  private heavy(id: string) {
+    const group = this.host.mounted().get(id)?.group;
+    if (!group) return false;
+    let mb = this.weights.get(group);
+    if (mb === undefined) this.weights.set(group, mb = geometryBytes(group) / 1048576);
+    return mb > heavyRowMB;
+  }
+
+  /** High: R16 or row 1 is called for and a second east row is still up, on its way out. */
+  rowToLeave() {
+    if ((this.host.eastCap ?? 1) <= 1 || this.cap() > 1) return false;
+    const rows = this.mountedRows();
+    return rows.length > 1 && rows.some(id => (this.host.canUnmount?.(id) ?? true) && !this.host.needed(id));
+  }
 
   /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
   private evictions(incoming: string) {
@@ -114,9 +207,17 @@ export class StreamCity {
     // reach would keep both neighbours "wanted" and defeat the margin. Row 1 stays protected while wanted; R16's wanted is a look north, which an east build outranks (the mosaic then keeps it out).
     const east = this.host.eastRows ?? [];
     const parent = this.host.eastParent?.(incoming);
-    return (this.host.eastEvicts ?? []).filter(id => id !== incoming && id !== parent && mounted.has(id) && (this.host.canUnmount?.(id) ?? true)
-      && !this.host.needed(id) && (east.includes(id) || !this.host.standsOn?.(id))
-      && (east.includes(id) || id === 'r16' || !this.host.wanted(id)));
+    const goes = (id: string) => (this.host.canUnmount?.(id) ?? true) && !this.host.needed(id);
+    // East rows go past the cap, the least recently viewed first, and a heavy one goes before any build
+    // beside it. A row that is already up asks for no build, so looking back at one drops nothing.
+    const others = this.mountedRows().filter(id => id !== incoming);
+    const old = others.filter(goes).sort((a, b) => this.recency(a, b));
+    const past = Math.max(0, others.length + 1 - this.cap()), building = !mounted.has(incoming);
+    const heavy = building ? old.filter(id => this.heavy(id)) : [];
+    // A heavy row that goes counts toward the cap, so a light one is not lost with it.
+    const rows = [...heavy, ...old.filter(id => !heavy.includes(id)).slice(0, Math.max(0, past - heavy.length))];
+    return [...(this.host.eastEvicts ?? []).filter(id => !east.includes(id) && id !== incoming && id !== parent && mounted.has(id) && goes(id)
+      && !this.host.standsOn?.(id) && (id === 'r16' || !this.host.wanted(id))), ...rows];
   }
 
   /**
@@ -129,8 +230,8 @@ export class StreamCity {
     const east = this.host.eastRows ?? [], rivals = (this.host.eastEvicts ?? []).filter(b => !east.includes(b));
     if (rivals.some(b => this.host.standsOn?.(b, target))) return null;
     const under = east.find(id => this.host.standsOn?.(id, target)) ?? null, resident = this.resident();
-    // A needed row can't be evicted, so the view must not add a second beside it: the target decides.
-    if (resident && this.host.needed(resident)) return null;
+    // A needed row can't be evicted, so the view must not add one past the cap beside it: the target decides.
+    if (resident && this.host.needed(resident) && this.mountedRows().length >= this.cap()) return null;
     // With no row up, a look alone never takes R16 or row 1 off the screen or from Show full board:
     // only the target going to the row does.
     if (!resident && rivals.some(b => (seen.shares.get(b) ?? 0) >= eastView.keepShare || this.host.needed(b))) return null;
@@ -138,7 +239,7 @@ export class StreamCity {
   }
 
   /**
-   * The mosaic asks before building an east row (one east row resident, east plan §2). True once
+   * The mosaic asks before building an east row (one east row resident on Low, `eastCap` on High). True once
    * this is the row the view calls for (or, failing that, the one the target belongs to) and every other evictable board is
    * back to white; until then the build waits and `tick` sends them back. Evict, then build: the peak
    * never holds one row too many.
@@ -147,9 +248,8 @@ export class StreamCity {
     // No east row is requested any more (the camera went elsewhere): drop the request that justified evictions.
     if (id === null) { this.incoming = null; this.incomingUnseen = false; return true; }
     const rows = this.host.boards.filter(b => this.host.eastRows?.includes(b.id));
-    const mounted = this.host.mounted();
     // A mounted row is the current one until the target leaves its margin.
-    const resident = rows.find(r => mounted.has(r.id))?.id ?? this.eastCurrent;
+    const resident = this.resident() ?? this.eastCurrent;
     const chosen = this.seenEastRow(target) ?? eastRowUnder(rows, target.x, target.z, resident ?? null);
     // A swap the camera has since given up stops evicting for it, though its row is still in reach.
     if (record && this.incoming && this.incoming.id !== chosen) { this.incoming = null; this.incomingUnseen = false; }
@@ -205,6 +305,7 @@ export class StreamCity {
     if (now - this.last < everyMs) return;
     this.last = now;
     const mounted = this.host.mounted();
+    this.look(now);
     // An eviction a held east build waits on keeps its dissolve (slow frames must not restart it every leaveMs); a stuck one still lapses after ten times as long.
     const evicting = this.incoming ? new Set(this.evictions(this.incoming.id)) : new Set<string>();
     for (const [id, since] of this.leaving) if (!mounted.has(id) || now - since > StreamCity.leaveMs * (evicting.has(id) ? 10 : 1)) this.leaving.delete(id);
@@ -227,7 +328,7 @@ export class StreamCity {
     let candidate = false;
     for (const b of this.host.boards) {
       if (this.leaving.has(b.id)) continue;
-      const v: AreaView = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id), evict: evict.has(b.id) };
+      const v: AreaView = { eye: this.eye(b.bounds), shadow: this.host.inShadow(b.bounds), needed: this.host.needed(b.id), wanted: this.host.wanted(b.id) || this.keeps(b.id), evict: evict.has(b.id) || this.leaves(b.id) };
       views.set(b.id, v);
       if (b.floor === 'white' && mounted.has(b.id) && !v.needed && !v.wanted) candidate = true;
     }

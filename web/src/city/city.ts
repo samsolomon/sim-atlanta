@@ -1756,6 +1756,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
     eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
+    eastCap: low ? 1 : perfOverrides.eastCap ?? square.highEastRows,
+    target: () => controls.target,
     eastSeen: mosaic.east ? t => {
       const own = controls.target;
       // A destination outranks the view until it is reached: its row is the one to build.
@@ -1770,17 +1772,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (stream && mosaic?.east) {
     mosaic.eastGate = (id, target, record) => stream.mayBuildEast(id, target, performance.now(), record);
     mosaic.eastSeen = target => stream.seenEastRow(target);
+    mosaic.rowLeaving = () => stream.rowToLeave();
   }
-  /** Neighbouring east rows on screen, in colour (east-far.ts). */
+  const eastFarView = () => {
+    if (!placeholder || !square || !mosaic) return null;
+    const own = controls.target, orbitM = camera.position.distanceTo(own);
+    const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
+    return { orbitM, visible: square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
+      built: square.eastRows.filter(id => mosaic.areas.has(id)), blocked: low && mosaic.areas.has('r16'), busy: mosaic.building };
+  };
+  /** East rows on screen that aren't built, in colour (east-far.ts). */
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
     dataRoot: DATA, quality, sceneZeroM: grid.manifest.vertical.sceneZeroNavd88M, signal: options.signal,
-    view: () => {
-      if (!placeholder) return null;
-      const own = controls.target, orbitM = camera.position.distanceTo(own);
-      const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
-      return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000),
-        built: square.eastRows.filter(id => mosaic.areas.has(id)), blocked: mosaic.areas.has('r16') };
-    },
+    view: eastFarView,
+    strip: square.eastRows.map(id => square.boardBounds[id]).reduce((s, b) => ({ minX: Math.min(s.minX, b.minX), maxX: Math.max(s.maxX, b.maxX), minZ: Math.min(s.minZ, b.minZ), maxZ: Math.max(s.maxZ, b.maxZ) })),
     mounted: id => mosaic.areas.has(id as never),
     white: (id, on) => { if (!on) placeholder?.hide(id); else placeholder?.show(id); },
   }) : undefined;
@@ -3268,7 +3273,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     };
-    (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, freight, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount };
+    (window as unknown as Record<string, unknown>).__cityDev = { scene, camera, renderer, controls, ghosts, trains, freight, areas: () => mosaic?.areas, areaCount: () => mosaic?.areaCount, eastFar, eastFarView };
     // Dev-only: which landmark meshes draw on their own, and why (materials/landmark-batch.ts).
     (window as unknown as Record<string, unknown>).__landmarkBatchReport = landmarkBatchReport;
     // Dev-only ground-contact audit (see terrain/ground-audit.ts): window.__groundAudit().

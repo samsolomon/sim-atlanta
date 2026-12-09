@@ -169,3 +169,19 @@ it('asks for R16 only from on it while an east row is resident, so a row just se
   expect(await ask(true, bounds.r16.maxX - 50)).toBe(true);
   expect(await ask(false, bounds.r16.maxX + 50)).toBe(true); // without ?east=1 the 100 m margin stays
 });
+
+it('holds R16\'s build until the second east row has left', async () => {
+  asked.length = 0;
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  let leaving = true;
+  mosaic.rowLeaving = () => leaving;
+  const z = (bounds.r16.minZ + bounds.r16.maxZ) / 2;
+  mosaic.remember(0, z);
+  mosaic.approach(0, z, 'low', new AbortController().signal, () => { }, () => { });
+  const wait = () => new Promise(r => setTimeout(r, 250));
+  await wait();
+  expect(asked).not.toContain('r16');
+  leaving = false;
+  await wait();
+  expect(asked).toContain('r16');
+});
