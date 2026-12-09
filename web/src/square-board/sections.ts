@@ -1,6 +1,7 @@
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
 import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, drawRowRailGround, groundRowTracks, modelledLegacyRail, splitRowRail, type MountedRowTrack, type RowTrackIndex } from './row-rail';
+import { Builder } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { inConnectorLanes } from '../terrain/connector-paint';
@@ -51,7 +52,7 @@ import { houseSliver } from '../city/residential';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
-import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
+import { addSkirtDetails, buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
 import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
@@ -446,9 +447,18 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : city;
         const railCuts: GroundYield[] = skirtCuts ?? [];
         const bridges = city.rowRail?.filter(run => run.kind === 'bridge') ?? [];
+        // These west-side corridors sit outside the old street batches. The
+        // board skirt already spans them, so they leave street culling intact.
+        const skirtGround = id === 'north-band' || id === 'midtown-south' || id === 'south-band';
+        if (skirtGround && rowTracks) {
+          const mesh = new Builder();
+          railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', rowTracks, city.bounds)));
+          addSkirtDetails(area.board, mesh);
+        }
+        const streetGround = !skirtGround && id !== 'east-s10' ? rowTracks : undefined;
         function* rowRailExtra(mesh: Parameters<StructureExtra>[0]) {
-          if (rowTracks && id !== 'east-s10') {
-            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', rowTracks, city.bounds)));
+          if (streetGround) {
+            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', streetGround, city.bounds)));
           }
           if (id === 'east-s9') {
             drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
@@ -464,7 +474,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
-          : id === 'east-s9' || bridges.length || (rowTracks && id !== 'east-s10') ? rowRailExtra
+          : id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
           : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
         decks.cutting.push(...railCuts);

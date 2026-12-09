@@ -1,4 +1,4 @@
-import type { BallastQuad } from './cutting';
+import { CUTTING, type BallastQuad } from './cutting';
 import { Line, type Builder, type P2 } from '../vignette/geom';
 
 // The cross section is shared by the downtown treads and the modelled track.
@@ -94,12 +94,16 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
   let last = first;
   const centre = samples.map(level => (last = level ?? last) + BALLAST_LIFT);
   const levels = centre.slice();
-  // GroundSurface cannot grade the last lattice cell at a board edge. At the
-  // outer west and east edges, use the fitted Norcross track's crest rule.
-  // Raise a span only where its shoulder would cross the sampled crossfall.
+  // Use the fitted Norcross crest rule where the terrain cannot be cut:
+  // the outer lattice cells, steep spans and the bank beside a DEM pit.
   const leavesBoard = bounds && pts.some(([x]) => (bounds.minX === -1000 && x === bounds.minX)
     || (bounds.maxX === 3500 && x === bounds.maxX));
-  if (bounds && leavesBoard) for (let i = 1; i < stations.length; i++) {
+  const grades = stations.slice(1).map((s, i) => Math.abs(centre[i + 1] - centre[i]) / (s - stations[i]));
+  if (bounds) for (let i = 1; i < stations.length; i++) {
+    const grade = grades[i - 1];
+    const besidePit = grades.slice(Math.max(0, i - 1 - CUTTING.pitClear), i + CUTTING.pitClear)
+      .some(slope => slope > CUTTING.pit);
+    if (!leavesBoard && grade <= CUTTING.maxGrade && !besidePit) continue;
     const a = stations[i - 1], b = stations[i];
     let raise = 0;
     const steps = Math.ceil((b - a) / .5);

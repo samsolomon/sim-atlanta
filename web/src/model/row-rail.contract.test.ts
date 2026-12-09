@@ -3,8 +3,9 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import type { RowRailRun } from './types';
-import { drawRowRailBridges, modelledLegacyRail, splitRowRail } from '../square-board/row-rail';
+import { drawRowRailBridges, drawRowRailGround, modelledLegacyRail, splitRowRail } from '../square-board/row-rail';
 import type { TransportRun } from '../terrain/transport-data';
+import { runSync } from '../core/slice';
 import { Builder, Line } from '../vignette/geom';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
@@ -129,6 +130,18 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
       expect(ground(...at)).toBeGreaterThan(head);
       surface.carve(cuts);
       expect(ground(...at)).toBeLessThan(head);
+      const approach = visible.find(run => run.id === 'osm:way:92986352')!;
+      const formation = new Builder();
+      surface.carve(runSync(drawRowRailGround(formation, [approach], ground, quality === 'high', new Map(), manifest.bounds)));
+      const approachGeometry = formation.geometry();
+      try {
+        const bank = [-820.843, -5855.007] as const;
+        const hit = new Raycaster(new Vector3(bank[0], 50, bank[1]), new Vector3(0, -1, 0))
+          .intersectObject(new Mesh(approachGeometry, material))[0];
+        expect(hit?.point.y).toBeGreaterThan(ground(...bank)! - .03);
+      } finally {
+        approachGeometry.dispose();
+      }
     } finally {
       geometry.dispose();
       material.dispose();

@@ -92,9 +92,10 @@ ground clips through `railTracks`. Each clip's `line.at(s)` gives position and
 heading, and `railheadAt(s)` gives its drawn rail height in scene metres for
 yard scenery. The distance `s` follows the source way direction.
 
-South Band's `railFallback` retains the five legacy freight runs for crossings
-and older clients. Its `rail` array lists the physical ways once each. OSM
-geometry supplies the new track model wherever it matches the legacy axis.
+South Band's `railFallback` retains the five legacy freight runs for crossing
+and placement logic. Its `rail` array lists the physical ways once each.
+The runtime still accepts older packets with the five legacy runs in `rail`.
+OSM geometry supplies the new track model wherever it matches the legacy axis.
 The fitted Brookwood track and Hulsey guideway keep their existing ownership.
 
 ## Rail elevation profiles (downtown)

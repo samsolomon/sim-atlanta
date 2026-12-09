@@ -47,6 +47,16 @@ it('reports a zero-length bridge before sampling its deck', () => {
   expect(draw).toThrow('Row rail bridge osm:way:145076183: zero-length clip');
 });
 
+it('keeps both ballast shoulders over a bank where a steep approach cannot be cut', () => {
+  const builder = new Builder(), tracks: RowTrackIndex = new Map();
+  const bank = (x: number, z: number) => 2 - (z - 20) * .3 + Math.abs(x - 20) * .45;
+  runSync(drawRowRailGround(builder, [{ id: 'osm:way:6', pts: [[20, 20], [20, 40]] }],
+    bank, false, tracks, bounds));
+  const track = tracks.get('osm:way:6')![0];
+  expect(track.railheadAt(2.5) - .09).toBeGreaterThan(bank(21.48, 22.5));
+  expect(track.railheadAt(7.5) - .09).toBeGreaterThan(bank(18.52, 27.5));
+});
+
 it('renders a profiled bridge at the same height on both sides of a clipped seam', () => {
   const west = new Builder(), east = new Builder();
   const other: RowRailRun = { ...bridge, pts: [[100, 40], [175, 68.125]], deckNavd88M: [330, 332] };

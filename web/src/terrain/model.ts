@@ -85,8 +85,9 @@ import { cityHeightsId, createCityHeights } from '../city/city-heights';
 import { bethelPodiumId, bethelTowersId, createBethel } from '../city/bethel-towers';
 import { seventeenthPortals } from '../city/seventeenth-street';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { emptySliceStats, runBudgeted, runSync, sliceInput, type Build } from '../core/slice';
-import { Builder, pointInRing, type P2 } from '../vignette/geom';
+import { Builder, compactAttributes, pointInRing, type P2 } from '../vignette/geom';
 import { PlacementIndex, insideAny } from '../vignette/spatial';
 import { CITY_LOW_CLUMP_SCALE, World, clipRing, type BuildingFinish, type VBuilding, type VData } from '../vignette/world';
 import { inConnectorLanes } from './connector-paint';
@@ -252,11 +253,7 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
   if (wallsInSkirt) {
     // Two spheres, so the merged mesh is culled as the parts were: without the tail while it is open
     // (a board's far edge must not be drawn because its east wall's side is in view).
-    skirt.geometry.computeBoundingSphere();
-    const box = new THREE.Box3(), at = new THREE.Vector3(), p = skirt.geometry.getAttribute('position');
-    for (let i = 0; i < own; i++) box.expandByPoint(at.fromBufferAttribute(p, i));
-    surface.userData.skirtJoin = { index: inSkirt, mesh: skirt, own,
-      all: skirt.geometry.boundingSphere!, open: box.getBoundingSphere(new THREE.Sphere()) } satisfies SkirtJoin;
+    surface.userData.skirtJoin = skirtJoin(skirt, inSkirt, own);
   }
   shared.forEach((part, index) => {
     if (!part.pos.length || (wallsInSkirt && index === inSkirt)) return;
@@ -271,6 +268,33 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
 const EAST_LINE_X = 1800;
 
 interface SkirtJoin { index: number; mesh: THREE.Mesh; own: number; all: THREE.Sphere; open: THREE.Sphere }
+
+function skirtJoin(mesh: THREE.Mesh, index: number, own: number): SkirtJoin {
+  mesh.geometry.computeBoundingSphere();
+  const box = new THREE.Box3(), point = new THREE.Vector3(), positions = mesh.geometry.getAttribute('position');
+  for (let i = 0; i < own; i++) box.expandByPoint(point.fromBufferAttribute(positions, i));
+  return { index, mesh, own, all: mesh.geometry.boundingSphere!, open: box.getBoundingSphere(new THREE.Sphere()) };
+}
+
+/** Fit details after the site cuts, in the skirt's existing draw. Keep the
+ * joining wall last so opening it never hides any of the new geometry. */
+export function addSkirtDetails(board: THREE.Mesh, details: Builder) {
+  if (!details.vertices) return;
+  const skirt = board.children[0] as THREE.Mesh; // makeBoard adds the skirt before the joining walls.
+  const previous = skirt.geometry;
+  const extra = compactAttributes(details.geometry({ byteNormals: true }));
+  const merged = mergeGeometries([extra, compactAttributes(previous)])!;
+  const tail = board.userData.skirtJoin as SkirtJoin | undefined;
+  skirt.geometry = merged;
+  skirt.name = 'Terrain skirt and ground details';
+  skirt.receiveShadow = true;
+  if (tail) {
+    board.userData.skirtJoin = skirtJoin(skirt, tail.index, tail.own + extra.getAttribute('position').count);
+    showJoin(board, tail.index, previous.drawRange.count === Infinity);
+  }
+  previous.dispose();
+  extra.dispose();
+}
 
 /** Show or hide one joining edge's wall: its own mesh, or the tail of the skirt (makeBoard). */
 export function showJoin(board: THREE.Object3D, index: number, on: boolean) {
