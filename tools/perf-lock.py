@@ -17,6 +17,7 @@ import sys
 import time
 
 SHARED_LIMIT = 3
+UNTIMED_AGE_SECONDS = 20 * 60
 
 
 def rename_exclusive(source, target):
@@ -44,6 +45,25 @@ def dead(entry):
     except (FileNotFoundError, BlockingIOError):
         # Missing lease means legacy or unknown ownership. Leave it alone.
         return False
+
+
+def registered(owner):
+    try:
+        return datetime.fromisoformat(owner.rsplit(" since ", 1)[1]).timestamp()
+    except (IndexError, ValueError):
+        return None
+
+
+def owner_text(entry):
+    return (entry / "owner").read_text().strip()
+
+
+def untimed_first(untimed, timed, now):
+    shared_since = registered(owner_text(untimed))
+    timed_since = registered(owner_text(timed))
+    # With old second-resolution entries, protect the timed ticket on ties.
+    return (shared_since is not None and timed_since is not None
+            and now - shared_since > UNTIMED_AGE_SECONDS and shared_since < timed_since)
 
 
 class Queue:
@@ -96,7 +116,7 @@ class Queue:
             lease = (self.staging / "lease").open("xb")
             try:
                 fcntl.flock(lease, fcntl.LOCK_EX)
-                since = datetime.now().astimezone().isoformat(timespec="seconds")
+                since = datetime.fromtimestamp(time.time()).astimezone().isoformat(timespec="microseconds")
                 (self.staging / "owner").write_text(f"{name} since {since}\n")
                 (self.staging / "kind").write_text("timed" if timed else "untimed")
                 self.staging.rename(ticket)
@@ -138,9 +158,14 @@ class Queue:
     def acquire(self, ticket, timed):
         if self.tickets(timed)[0] != ticket:
             return None, None
+        timed_queue, untimed_queue = self.tickets(True), self.tickets(False)
+        prefer_untimed = bool(timed_queue and untimed_queue and
+                              untimed_first(untimed_queue[0], timed_queue[0], time.time()))
         if timed:
+            if prefer_untimed:
+                return None, None
             return (self.lock, None) if rename_exclusive(ticket, self.lock) else (None, None)
-        if self.tickets(True) or len(self.shared_holders()) >= SHARED_LIMIT:
+        if (timed_queue and not prefer_untimed) or len(self.shared_holders()) >= SHARED_LIMIT:
             return None, None
         if self.lock.exists() and not self.shared():
             return None, None
@@ -168,14 +193,17 @@ class Queue:
     @staticmethod
     def describe(status, entry):
         try:
-            name = (entry / "owner").read_text().strip()
+            name = owner_text(entry)
         except FileNotFoundError:
             name = "unknown legacy holder"
         try:
             kind = (entry / "kind").read_text()
         except FileNotFoundError:
             kind = "exclusive (old copy)" if (entry / "lease").exists() else "exclusive (legacy)"
-        print(f"{status}: {name} [{kind}]")
+        since = registered(name)
+        elapsed = f"{max(0, int(time.time() - since))}s" if since is not None else "unknown"
+        label = "wait" if status == "Waiting" else "age"
+        print(f"{status}: {name} [{kind}] [{label}={elapsed}]")
 
 
 def guard(command, cancelled):

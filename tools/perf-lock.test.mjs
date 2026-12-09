@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -13,14 +13,22 @@ const script = fileURLToPath(new URL('./perf-lock.py', import.meta.url));
 const oldScript = fileURLToPath(new URL('./fixtures/perf-lock-0307dce5e.py', import.meta.url));
 const python = 'python3';
 
-async function fixture(t) {
+async function fixture(t, fakeClock = false) {
   const dir = await mkdtemp(join(tmpdir(), 'perf-lock-test-'));
   const lock = join(dir, 'perf.lock');
   const log = join(dir, 'runs');
+  const clock = join(dir, 'clock');
+  async function setClock(seconds) {
+    await writeFile(clock + '.new', String(seconds));
+    await rename(clock + '.new', clock);
+  }
+  const bootstrap = 'import pathlib,runpy,sys,time; clock,sys.argv=sys.argv[1],sys.argv[2:]; time.time=lambda:float(pathlib.Path(clock).read_text()); runpy.run_path(sys.argv[0],run_name="__main__")';
+  const pythonArgs = fakeClock ? ['-c', bootstrap, clock] : [];
+  if (fakeClock) await setClock(10_000);
   const processes = [];
   function launch(name, command, { timed = true, old = false } = {}) {
     const flags = timed && !old ? ['--timed'] : [];
-    const child = spawn(python, [old ? oldScript : script, '--path', lock, 'run', '--name', name, ...flags, '--', ...command],
+    const child = spawn(python, [...pythonArgs, old ? oldScript : script, '--path', lock, 'run', '--name', name, ...flags, '--', ...command],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     const done = once(child, 'exit');
     processes.push({ child, done });
@@ -39,7 +47,7 @@ async function fixture(t) {
     await rm(dir, { recursive: true, force: true });
   });
   function list() {
-    return execFileSync(python, [script, '--path', lock, 'list'], { encoding: 'utf8' });
+    return execFileSync(python, [...pythonArgs, script, '--path', lock, 'list'], { encoding: 'utf8' });
   }
   async function until(condition) {
     for (let attempt = 0; attempt < 120; attempt++) {
@@ -54,7 +62,7 @@ async function fixture(t) {
       return '';
     })).trim().split('\n').filter(Boolean);
   }
-  return { lock, run, old, untimed, launch, list, until, runs };
+  return { lock, run, old, untimed, launch, list, until, runs, setClock };
 }
 
 test('queue lists arrival order with names and times and admits in that order', async t => {
@@ -65,7 +73,7 @@ test('queue lists arrival order with names and times and admits in that order', 
   await until(() => list().includes('Waiting: first'));
   const second = run('second');
   await until(() => list().includes('Waiting: second'));
-  assert.match(list(), /^Holding: legacy agent since yesterday \[exclusive \(legacy\)\]\nWaiting: first since [^\n]+ \[timed\]\nWaiting: second since [^\n]+ \[timed\]\n$/);
+  assert.match(list(), /^Holding: legacy agent since yesterday \[exclusive \(legacy\)\] \[age=unknown\]\nWaiting: first since [^\n]+ \[timed\] \[wait=\d+s\]\nWaiting: second since [^\n]+ \[timed\] \[wait=\d+s\]\n$/);
   assert.deepEqual(await runs(), []);
   await rm(lock, { recursive: true });
   await until(() => list().includes('Holding: first since'));
@@ -103,7 +111,7 @@ test('dead waiters are pruned and an empty legacy lock stays held', async t => {
   await until(() => list().includes('Waiting: live'));
   dead.child.kill('SIGKILL');
   await dead.done;
-  assert.match(list(), /^Holding: unknown legacy holder \[exclusive \(legacy\)\]\nWaiting: live since [^\n]+ \[timed\]\n$/);
+  assert.match(list(), /^Holding: unknown legacy holder \[exclusive \(legacy\)\] \[age=unknown\]\nWaiting: live since [^\n]+ \[timed\] \[wait=\d+s\]\n$/);
   assert.deepEqual(await runs(), []);
   await rm(lock, { recursive: true });
   assert.deepEqual(await live.done, [0, null]);
@@ -150,7 +158,7 @@ test('three untimed holders can run, and a queued timed run takes priority over 
   await until(() => list().includes('Waiting: d since'));
   const last = untimed('e');
   await until(() => list().includes('Waiting: e since'));
-  assert.equal(list().match(/^Holding: .* \[untimed\]$/gm)?.length, 3);
+  assert.equal(list().match(/^Holding: .* \[untimed\] \[age=\d+s\]$/gm)?.length, 3);
   assert.deepEqual(await runs(), ['a', 'b', 'c']);
   await assert.rejects(mkdir(lock), { code: 'EEXIST' });
   holders[2].child.kill();
@@ -229,4 +237,48 @@ test('an untimed caller waits for legacy mkdir and excludes it while holding', a
   shared.child.kill();
   await shared.done;
   await mkdir(lock);
+});
+
+test('an aged untimed ticket runs before a later timed ticket, but newer untimed work cannot follow it', async t => {
+  const { lock, run, untimed, list, until, runs, setClock } = await fixture(t, true);
+  await mkdir(lock);
+  const aged = untimed('aged', 20);
+  await until(() => list().includes('Waiting: aged'));
+  await setClock(10_100);
+  const timed = run('later timed', 20);
+  await until(() => list().includes('Waiting: later timed'));
+  await setClock(11_201);
+  const others = [];
+  for (const name of ['new one', 'new two', 'new three']) {
+    others.push(untimed(name, 20));
+    await until(() => list().includes(`Waiting: ${name}`));
+  }
+  assert.match(list(), /Waiting: aged .* \[wait=1201s\]/);
+  await rm(lock, { recursive: true });
+  await until(async () => (await runs()).includes('aged'));
+  assert.match(list(), /Holding: aged .* \[age=1201s\]/);
+  assert.deepEqual(await runs(), ['aged']);
+  aged.child.kill();
+  await until(async () => (await runs()).includes('later timed'));
+  assert.deepEqual(await runs(), ['aged', 'later timed']);
+  timed.child.kill();
+  await until(() => list().match(/^Holding: new .*\[untimed\]/gm)?.length === 3);
+  assert.ok(others.every(({ child }) => child.exitCode === null));
+});
+
+test('an aged untimed ticket cannot displace an earlier timed ticket', async t => {
+  const { lock, run, untimed, list, until, runs, setClock } = await fixture(t, true);
+  await mkdir(lock);
+  const timed = run('earlier timed', 20);
+  await until(() => list().includes('Waiting: earlier timed'));
+  await setClock(10_001);
+  const aged = untimed('aged', 20);
+  await until(() => list().includes('Waiting: aged'));
+  await setClock(12_000);
+  await rm(lock, { recursive: true });
+  await until(async () => (await runs()).includes('earlier timed'));
+  assert.deepEqual(await runs(), ['earlier timed']);
+  timed.child.kill();
+  await until(async () => (await runs()).includes('aged'));
+  aged.child.kill();
 });
