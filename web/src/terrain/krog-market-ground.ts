@@ -15,7 +15,8 @@ function fill(ctx: Paint, points: P2[], colour: string) {
 export function paintMarketWalks(ctx: Paint) {
   // Junction's trail-side public porch and planted outer edge stop inside
   // the parcel. City paints mapped paths and the Eastside Trail afterwards.
-  fill(ctx, [[2448,-398],[2457,-397],[2441,-305],[2431,-305]], '#c3bdb0');
+  // Carry the paving under the stepped-back glazing between the porch wings.
+  fill(ctx, [[2438,-398],[2457,-397],[2441,-305],[2421,-305]], '#c3bdb0');
   fill(ctx, [[2454,-385],[2456,-385],[2453,-366],[2451,-366]], '#838968');
   fill(ctx, [[2448,-352],[2450,-352],[2447,-333],[2445,-333]], '#858b6e');
   // The west court is inset between the office wings. Its paved service
