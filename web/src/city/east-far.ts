@@ -8,6 +8,10 @@
  * Past FAR.orbitM (the full board) nothing new is fetched, so a row never seen stays white there. Low
  * holds none while R16 is mounted (its memory peak). A row's far form is also made while the row itself
  * is built, hidden under it, so it can take over the moment the row unloads.
+ *
+ * On High a built row that is small on screen (eye farther than FAR.hideM, back inside FAR.showM) is
+ * drawn as its far form too, its built form kept in memory and hidden: the wide views then draw what they
+ * did with no row built, and a row comes back with no rebuild (coordinator, 2026-12-09).
  */
 import * as THREE from 'three';
 import { groundMap } from '../terrain/ground-map';
@@ -24,6 +28,10 @@ export const FAR = {
   orbitM: 5000,
   /** Ground texels per metre. */
   pxPerM: { low: .25, high: .5 } satisfies Record<TerrainQuality, number>,
+  /** A built row draws as its far form once its nearest edge is this far from the eye, */
+  hideM: 3000,
+  /** and as the built row again once it is this near: a band, so a row never flickers at the line. */
+  showM: 2400,
 };
 
 export type FarView = {
@@ -36,7 +44,12 @@ export type FarView = {
   blocked: boolean;
   /** A board is building: new far forms wait for it. */
   busy: boolean;
+  /** Eye to each east row's nearest edge, metres. */
+  eye?: ReadonlyMap<string, number>;
 };
+
+/** Whether a built row draws as its far form: far enough to hide, near enough to come back (a band between). */
+export const awayFrom = (eyeM: number, away: boolean, c = FAR) => away ? eyeM >= c.showM : eyeM > c.hideM;
 
 /**
  * The rows to hold a far form for, in the order to load them: those on screen and not built, then the
@@ -231,12 +244,16 @@ export function createEastFar(o: {
   mounted: (row: string) => boolean;
   /** Show or hide the row's white. */
   white: (row: string, on: boolean) => void;
+  /** Hide or show a built row's own form (High only; absent, a built row always draws). */
+  hideBuilt?: (row: string, hidden: boolean) => void;
 }) {
   const group = new THREE.Group();
   group.name = 'east far form';
   const held = new Map<string, Held>();
   const failed = new Set<string>();
   let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false, dirty = false;
+  /** Built rows drawn as their far form. */
+  const away = new Set<string>();
   /** The strip's map and its two meshes, made with the first row. */
   let strip: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; land: THREE.Mesh; masses: THREE.Mesh } | undefined;
 
@@ -308,20 +325,29 @@ export function createEastFar(o: {
     // The white comes back only where the far form was what stood there.
     if (!o.mounted(row)) o.white(row, true);
     held.delete(row);
+    leave(row);
     dirty = true;
   };
+  /** A row stops being drawn as its far form while built. */
+  const leave = (row: string) => { if (away.delete(row)) o.hideBuilt?.(row, false); };
 
   return {
     group,
     /** Per frame. */
     tick(now: number) {
-      for (const [row, entry] of held) show(row, entry, !o.mounted(row));
+      for (const [row, entry] of held) show(row, entry, !o.mounted(row) || away.has(row));
       if (dirty) rebuild();
       if (now < next || disposed) return;
       next = now + 250;
       const view = o.view();
       if (!view) return;
       wanted = farRows(view, new Set(held.keys()));
+      if (o.hideBuilt) for (const row of held.keys()) {
+        if (!o.mounted(row)) { leave(row); continue; }
+        const eye = view.eye?.get(row);
+        if (eye === undefined || awayFrom(eye, away.has(row)) === away.has(row)) continue;
+        if (away.has(row)) leave(row); else { away.add(row); o.hideBuilt(row, true); }
+      }
       for (const row of [...held.keys()]) if (!wanted.includes(row)) drop(row);
       if (!held.size) dropStrip();
       for (const row of failed) if (!wanted.includes(row)) failed.delete(row);
@@ -343,11 +369,13 @@ export function createEastFar(o: {
     /** The unload was called off. */
     uncover(row: string) {
       const entry = held.get(row);
-      if (entry) show(row, entry, false);
+      if (entry) show(row, entry, away.has(row));
       if (dirty) rebuild();
     },
     /** Whether the far form is what stands on the row now. */
     shows(row: string) { return !!held.get(row)?.shown; },
+    /** Built rows drawn as their far form now. */
+    get hidden() { return [...away]; },
     get rows() { return [...held.keys()]; },
     dispose() {
       disposed = true;

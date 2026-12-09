@@ -405,6 +405,31 @@ describe('StreamCity keeping east rows (High)', () => {
     expect(unmounts.sort()).toEqual(['east-a', 'east-b']);
   });
 
+  it('keeps every row, zoomed right out and far down the board, on the large class', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b']);
+    h.eastWide = true;
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    view.orbitM = 20000;
+    view.target = { x: 0, z: 0 };
+    view.shares = new Map([['east-a', .05]]);
+    for (const t of [1000, 7000, 13000]) s.tick(t);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('lets the large class keep a heavy row beside a build', () => {
+    const { h, mounted, unmounts, look } = high(['east-a']);
+    h.eastWide = true;
+    h.heavyMB = Infinity;
+    weigh(mounted.get('east-a')!.group, heavyRowMB + 10);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    expect(s.mayBuildEast('east-b', at('east-b'), 1010)).toBe(true);
+    s.tick(1300);
+    expect(unmounts).toEqual([]);
+  });
+
   it('keeps a row the target is still within reach of, so it is not built again at once', () => {
     const { h, view, unmounts, look } = high(['east-a']);
     h.wanted = id => id === 'east-a';

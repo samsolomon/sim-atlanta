@@ -31,6 +31,8 @@ export { geometryBytes };
  * no heap to spare.
  */
 export const highEastRows = 2;
+/** East rows a large-class High desktop (device-tier.ts deviceClass) keeps built. */
+export const largeEastRows = 4;
 /**
  * A built row with more geometry than this goes before another builds, even within the cap: the heap
  * peaks while the new row builds beside it, 468 MB with S4 (30 MB) and 462 with S2 (23 MB) against a
@@ -74,6 +76,10 @@ export interface StreamHost {
   releaseFullNorth?(): void;
   /** East rows to keep built (1 without it). Above 1, `target` says where the camera looks now. */
   eastCap?: number;
+  /** Large class: built rows stay up when the view zooms out (they draw their far form, east-far.ts hideBuilt). */
+  eastWide?: boolean;
+  /** A built east row with more geometry than this (MB) goes before another builds; default `heavyRowMB`. */
+  heavyMB?: number;
   target?(): { x: number; z: number };
   low: boolean;
 }
@@ -150,11 +156,11 @@ export class StreamCity {
   private cap() {
     const east = this.host.eastRows ?? [];
     const crowded = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && (this.host.needed(b) || !!this.host.standsOn?.(b)));
-    return crowded || this.zoomedOut ? 1 : this.host.eastCap ?? 1;
+    return crowded || (this.zoomedOut && !this.host.eastWide) ? 1 : this.host.eastCap ?? 1;
   }
 
   /** A row kept built because it was viewed lately: neither the budget nor D5 sends it back, only the cap. */
-  private keeps(id: string) { return (this.host.eastCap ?? 1) > 1 && !this.zoomedOut && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id); }
+  private keeps(id: string) { return (this.host.eastCap ?? 1) > 1 && (!this.zoomedOut || !!this.host.eastWide) && !!this.host.eastRows?.includes(id) && this.host.mounted().has(id); }
 
   /**
    * High, zoomed right out and away from the strip (the full board): even the last row goes to its far
@@ -163,7 +169,7 @@ export class StreamCity {
    */
   private leaves(id: string) {
     const rows = this.host.eastRows;
-    return (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
+    return (this.host.eastCap ?? 1) > 1 && this.zoomedOut && !this.host.eastWide && !!rows?.includes(id) && !this.host.needed(id) && (this.host.canUnmount?.(id) ?? true)
       && !this.host.wanted(id) && !rows.some(r => this.host.standsOn?.(r));
   }
 
@@ -190,7 +196,7 @@ export class StreamCity {
     if (!group) return false;
     let mb = this.weights.get(group);
     if (mb === undefined) this.weights.set(group, mb = geometryBytes(group) / 1048576);
-    return mb > heavyRowMB;
+    return mb > (this.host.heavyMB ?? heavyRowMB);
   }
 
   /** High: R16 or row 1 is called for and a second east row is still up, on its way out. */

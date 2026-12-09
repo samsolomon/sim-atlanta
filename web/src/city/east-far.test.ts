@@ -2,11 +2,20 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
+import { awayFrom, farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 const view = (over: Partial<FarView> = {}): FarView => ({
   orbitM: 600, built: ['east-s7'], blocked: false, busy: false, visible: ['east-s7', 'east-s6', 'east-s8', 'east-s5', 'east-s4'], ...over,
+});
+
+describe('awayFrom', () => {
+  it('hides a built row past 3 km and shows it again only inside 2.4 km', () => {
+    expect(awayFrom(3100, false)).toBe(true);
+    expect(awayFrom(2900, false)).toBe(false);
+    expect(awayFrom(2700, true)).toBe(true);
+    expect(awayFrom(2300, true)).toBe(false);
+  });
 });
 
 describe('farRows', () => {

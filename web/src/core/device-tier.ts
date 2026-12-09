@@ -10,7 +10,7 @@ export interface DeviceFacts {
   coarse: boolean;
   /** Shorter screen side in CSS px. */
   minScreen: number;
-  /** navigator.deviceMemory in GB (Chromium only, capped at 8), or null. */
+  /** navigator.deviceMemory in GB (Chromium only; current Chrome reports the real size, 16 and 32 seen, older builds capped at 8), or null. */
   memoryGB: number | null;
   /** navigator.hardwareConcurrency, or null. */
   cores: number | null;
@@ -28,6 +28,14 @@ export function deviceTier(f: DeviceFacts): { tier: 'low' | 'high'; reason: stri
   if (f.memoryGB !== null && f.memoryGB <= 4) return { tier: 'low', reason: `${f.memoryGB} GB device memory` };
   if (f.coarse && f.cores !== null && f.cores <= 4) return { tier: 'low', reason: `touch device with ${f.cores} cores` };
   return { tier: 'high', reason: 'desktop-class device' };
+}
+
+/** deviceMemory at which a High desktop keeps more built east rows (one constant, decided 2026-12-09). */
+export const LARGE_MEMORY_GB = 16;
+
+/** "large" = at least 16 GB reported and a fine pointer; unknown memory (Safari), 8 GB and below stay "small". */
+export function deviceClass(f: Pick<DeviceFacts, 'coarse' | 'memoryGB'>): 'large' | 'small' {
+  return !f.coarse && f.memoryGB !== null && f.memoryGB >= LARGE_MEMORY_GB ? 'large' : 'small';
 }
 
 let gpuName: string | null | undefined;

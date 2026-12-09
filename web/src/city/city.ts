@@ -216,7 +216,7 @@ import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
 import { shadowStepM } from './shadow-step';
 import { createPrewarmer, type Prewarmer } from '../core/prewarm';
-import { deviceFacts, deviceTier } from '../core/device-tier';
+import { deviceClass, deviceFacts, deviceTier } from '../core/device-tier';
 import { rolloutBatch } from '../trees/rollout-city';
 import { takePrefetched } from '../core/prefetch';
 import { glassFloorStrength, installGlassFloor } from '../vignette/glass-floor';
@@ -279,6 +279,14 @@ export function pickQuality(): Quality {
   const q = new URLSearchParams(location.search).get('q');
   if (q === 'low' || q === 'high') return q;
   return deviceTier(deviceFacts()).tier;
+}
+
+/** East-strip class on High: 16 GB or more on a fine pointer keeps more built rows; `&eastclass=large|small` forces either. */
+function eastClass(): 'large' | 'small' {
+  const o = new URLSearchParams(location.search).get('eastclass');
+  if (o === 'large' || o === 'small') return o;
+  const n = navigator as Navigator & { deviceMemory?: number };
+  return deviceClass({ coarse: matchMedia('(pointer: coarse)').matches, memoryGB: typeof n.deviceMemory === 'number' ? n.deviceMemory : null });
 }
 
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
@@ -1756,7 +1764,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A row that stands free of its parent (S1 on R16, S11 on row 1) doesn't need it, so the parent goes like any other board.
     eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
-    eastCap: low ? 1 : perfOverrides.eastCap ?? square.highEastRows,
+    eastCap: low ? 1 : perfOverrides.eastCap ?? (eastClass() === 'large' ? square.largeEastRows : square.highEastRows),
+    eastWide: !low && eastClass() === 'large',
+    // Large keeps every row up to the cap: the 20 MB line came from the 460 MB ceiling (S4 peaked 468 beside a build), which large lifts to 590.
+    heavyMB: !low && eastClass() === 'large' ? Infinity : undefined,
     target: () => controls.target,
     eastSeen: mosaic.east ? t => {
       const own = controls.target;
@@ -1778,7 +1789,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!placeholder || !square || !mosaic) return null;
     const own = controls.target, orbitM = camera.position.distanceTo(own);
     const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
-    return { orbitM, visible: square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
+    const p = camera.position, eye = new Map(boards.map(({ id, bounds: r }) =>
+      [id, Math.hypot(Math.max(r.minX - p.x, 0, p.x - r.maxX), Math.max(r.minZ - p.z, 0, p.z - r.maxZ), Math.max(0, p.y))]));
+    return { orbitM, visible: square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far), eye,
       built: square.eastRows.filter(id => mosaic.areas.has(id)), blocked: low && mosaic.areas.has('r16'), busy: mosaic.building };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
@@ -1788,6 +1801,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     strip: square.eastRows.map(id => square.boardBounds[id]).reduce((s, b) => ({ minX: Math.min(s.minX, b.minX), maxX: Math.max(s.maxX, b.maxX), minZ: Math.min(s.minZ, b.minZ), maxZ: Math.max(s.maxZ, b.maxZ) })),
     mounted: id => mosaic.areas.has(id as never),
     white: (id, on) => { if (!on) placeholder?.hide(id); else placeholder?.show(id); },
+    // High draws a small built row as its far form and keeps the built row in memory.
+    hideBuilt: low ? undefined : (id, hidden) => { const area = mosaic.areas.get(id as never); if (area) area.group.visible = !hidden; },
   }) : undefined;
   if (eastFar) scene.add(eastFar.group);
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */

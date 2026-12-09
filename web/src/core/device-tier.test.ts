@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { deviceTier, type DeviceFacts } from './device-tier';
+import { deviceClass, deviceTier, type DeviceFacts } from './device-tier';
 
 const desktop: DeviceFacts = { coarse: false, minScreen: 1080, memoryGB: 8, cores: 12, gpu: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)' };
+
+describe('deviceClass', () => {
+  it('is large only at 16 GB or more on a fine pointer', () => {
+    expect(deviceClass({ coarse: false, memoryGB: 16 })).toBe('large');
+    expect(deviceClass({ coarse: false, memoryGB: 32 })).toBe('large');
+    expect(deviceClass({ coarse: false, memoryGB: 8 })).toBe('small');
+    expect(deviceClass({ coarse: false, memoryGB: null })).toBe('small');
+    expect(deviceClass({ coarse: true, memoryGB: 16 })).toBe('small');
+  });
+});
 
 describe('deviceTier', () => {
   it('starts the Galaxy A16 on low', () => {
