@@ -28,3 +28,11 @@ it('raises the block and the ringed glass drum to their lidar roofs', () => {
   result.group.traverse(o => { if ('geometry' in o) triangles += (o as { geometry: { attributes: { position: { count: number } } } }).geometry.attributes.position.count / 3; });
   expect(triangles).toBeLessThan(2400);
 });
+
+it.each(['low', 'high'] as const)('closes the drum above the west block roof (%s)', quality => {
+  const result = createOnePeachtreePointe([site], site, grid, quality)!;
+  result.group.updateMatrixWorld(true);
+  const ray = new Raycaster(new Vector3(285, 15, -4844), new Vector3(1, 0, 0));
+  const hit = ray.intersectObject(result.group)[0];
+  expect(hit?.point.x).toBeCloseTo(298.75, 1);
+});

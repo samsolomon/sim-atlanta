@@ -70,10 +70,12 @@ export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding
   // The drum: blue ribbon glass with a cream band at every floor, a solid cream base storey.
   faces(drum, (a, b, length) => {
     const m = along(a, b, length, length / 2, 1.2 * out);
-    if (inRing(m, block)) return;
+    const adjoinsBlock = inRing(m, block);
+    // The block hides the lower wall. The drum continues 4 m above its roof.
+    const bottom = adjoinsBlock ? floor + H.block : footing;
     const q0 = along(a, b, length, 0, 0), q1 = along(a, b, length, length, 0);
-    body.quad([q0[0], footing, q0[1]], [q0[0], floor + H.drum, q0[1]], [q1[0], floor + H.drum, q1[1]], [q1[0], footing, q1[1]], glass);
-    if (quality === "low") return;
+    body.quad([q0[0], bottom, q0[1]], [q0[0], floor + H.drum, q0[1]], [q1[0], floor + H.drum, q1[1]], [q1[0], bottom, q1[1]], glass);
+    if (adjoinsBlock || quality === "low") return;
     const b0 = along(a, b, length, -0.02, 0.06 * out), b1 = along(a, b, length, length + 0.02, 0.06 * out);
     for (let y = floor + H.base; y < floor + H.drum - 0.5; y += H.storey)
       body.quad([b0[0], y - 0.45, b0[1]], [b0[0], y + 0.45, b0[1]], [b1[0], y + 0.45, b1[1]], [b1[0], y - 0.45, b1[1]], band);
