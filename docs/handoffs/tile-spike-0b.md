@@ -4,7 +4,7 @@ Branch `samsolomon/tile-spike` (throwaway; nothing merges), continuing from `ec5
 tile-spike agent. Plan: `docs/scaling-plan-v3.md` at `a31ad7e12` on `samsolomon/stream-plan`, §6 0b.
 Evidence: `docs/log/tile-spike/0b/`. Increment 0's report is `docs/handoffs/tile-spike.md`.
 
-Status: **in progress.** Item 2 (route bench) is done. Items 1, 3, 4 and 5 are open.
+Status: **in progress.** Item 2 (route bench) and part one of item 1 are done. Part two (the K sweep), items 3, 4 and 5 are open.
 
 ## Sam's decisions (plan §8)
 
@@ -25,6 +25,60 @@ Decided by Sam on 2026-12-08, relayed by the coordinator:
 Waiting on this report's stills and numbers: decisions 2, 5 and 7, and the re-pack threshold.
 Safari (item 5): Sam runs the iPhone check later. The one-page list is kept ready and doesn't
 block the other items.
+
+## 1a. The look, part one: every tile in view at level 0, against release 35
+
+**Inside today's footprint, the all-level-0 tiles differ from the live release 35 bundle in 0.1–6.2%
+of pixels across the three opening shots and Show full board, both tiers, day and night. The repeat
+floors are 0.0% for release 35 against itself and for this branch without tiles, and 0.0–0.5% for
+tiles against tiles.** By day 2.3–6.2% differs, almost all of it window grids shifted by a few pixels
+(quantised positions, known since increment 0). At night it is 0.1–2.3%. The threshold is Sam's call.
+
+Stills (`docs/log/tile-spike/0b/part1/`): each composite is release 35 | tiles | difference ×4 inside
+the footprint, with the floors in the caption. `part1.tsv` has the table and `cams/` the camera
+matrices. Cameras are matched by City's own opening shots (`?open=`), clock pinned to 1 Dec at 13:00
+and 22:00, `speed=0.001`, `nopass=grade`. Low is the A16 viewport (384 × 692) and High is desktop.
+
+| Pixels differing by > 24/255, in today's footprint | Low day | Low night | High day | High night |
+|---|---|---|---|---|
+| BofA | 4.3% | 0.3% | 6.2% | 0.1% |
+| Ansley | 3.1% | 0.4% | 2.3% | 0.4% |
+| Centennial | 3.7% | 0.9% | 4.2% | 0.4% |
+| Show full board (footprint only) | 5.0% | 0.3% | 4.4% | 0.2% |
+
+**What the all-level-0 view costs.** Part one is a look test, not a budget test: forced tiles skip K
+and the budget. Selected tiles, against today's board at the same shot (renderer triangles and draws):
+
+| Shot | Low tiles: MB, triangles, draws | Low today: triangles, draws | High tiles: MB, triangles, draws | High today: triangles, draws |
+|---|---|---|---|---|
+| BofA | 153, 3.6M, 382 | 1.5M, 121 | 73, 2.7M, 209 | 5.0M, 145 |
+| Ansley | 228, 5.2M, 380 | 1.5M, 119 | 79, 3.0M, 224 | 6.1M, 176 |
+| Centennial | 211, 5.2M, 500 | 1.8M, 162 | 245, 7.4M, 459 | 4.0M, 192 |
+| Show full board | 533, 13.2M, 1,444 | 1.7M, 338 | 1,512, 43.4M, 2,297 | 7.3M, 428 |
+
+Low's tile budget is 100 MB, 1.5M triangles and 220 draws, so every Low view here is over it. That is
+the gap part two's K has to close.
+
+**Harness faults fixed on the way (none of them a property of tiles):**
+
+- *Holes outside the footprint.* An offline check (`spike/coverage.ts`, ground coverage per leaf in
+  100 m cells) found the gaps. Today's board ground ends at z 1100, not 1500, so leaf row 41's south
+  half was empty, and so was the "mixed" sample (38,41) wherever it was copied. Column 40 had nothing
+  east of x 1800 at j 37–41 (east rows S6–S11 weren't exported), and column 42 nothing east of x 3500.
+  `spike/fill.ts` fills each gap from that leaf's pattern sample, clipped to the gap. The mixed sample
+  is now 39,40. Only two real one-cell ponds remain. The footprint mask now ends at z 1100.
+- *R16.* No export had R16 (`stream=0` never builds it). A streaming session exports it, and 40,32 is
+  spliced at x 1800 from R16 and S1 (`spike/splice.ts`, clipped maps). R16's materials were added to
+  the signature map, which now has no misses.
+- *Night "tan boxes"* (increment 0, unverified there). Facade materials carry per-instance uniforms
+  that the signature ignores: plain walls, the night uniform and a landmark batch's glow ranges, which
+  are vertex ids. On the main facade program the kit held a landmark batch's instance (plain, 16 glow
+  ranges), so ordinary buildings lit whole at night from its ranges and drew no windows. Found by
+  hiding material keys one at a time (`spike/bisect.mjs`). Now a draw with window styles takes a
+  windowed, glow-free instance under the same key (72 such, 47 landmark ones), and a draw without its
+  own glow gets no ranges. Low BofA at night went from 30% to 0.3%; day is unchanged.
+- The pale band over R16 at Show full board is City's white placeholder. Release 35 draws it too, so it
+  stays (hiding it was tried and reverted).
 
 ## 2. The level 0 route, on the A16: go (route A)
 
