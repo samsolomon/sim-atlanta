@@ -5911,7 +5911,7 @@ At the west edge, the CSX deck crosses the cut between two mapped abutments. The
 
 At Armour Yard, the fitted mains stood above the ground while the sidings read as stripes. The row renderer now builds two steel rails, sleepers and a raised grey-brown ballast bed on each mapped way. The switch legs use their original track alignments. The 12 row packs carry 140 clips from 104 OpenStreetMap ways, including the tunnels that stay below the street.
 
-Adding the western tracks to the road deck mesh stretched its bounds far enough to draw roads outside the camera. Putting those tracks in the existing board skirt restores the original culling. Armour Yard adds 66,689 triangles on High and 47,870 on Low in the matched view. Draws stay at 106 by day, 119 at full night and 77 on Low. [All row cameras and measurements](handoffs/rail-every-row-b.md)
+Adding the western tracks to the road deck mesh stretched its bounds far enough to draw roads outside the camera. Putting those tracks in the existing board skirt restores the original culling. Armour Yard adds 66,401 triangles on High and 47,335 on Low in the matched view. Draws stay at 106 by day, 119 at full night and 77 on Low. [All row cameras and measurements](handoffs/rail-every-row-b.md)
 
 ![Armour Yard before and after the ground tracks get raised ballast, steel rails and sleepers](log/rail-every-row-b/r16-day.jpg)
 

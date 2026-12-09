@@ -27,7 +27,7 @@ Yard-kit can look up `area.railTracks?.get('osm:way:9260538')` for the clipped p
 
 The East S1 bridge uses inferred abutments from the pinned 3DEP tiles at x 3401.59 and x 3501.46. The second is just outside the board. The two Civic Center ways share an estimated grade in the freeway cut. The South Line pair uses one continuous estimated grade across the South Band and Summerhill North seam at z 1100. Pier spacing and dimensions are estimated, with positions kept clear of mapped roads, Connector lanes and the existing freight ways. Bridge deck grades are `inferred`. Surface runs sample the existing terrain. Tunnel ways stay in the pack without surface rails. [Civic Center station profile](https://itsmarta.com/pdfs/Civic%20Center%20Station%20Profile.pdf#page=3) · [MARTA South Line alignment](https://itsmarta.com/uploadedFiles/More/About_MARTA/RTC-AA%282%29.pdf#page=113)
 
-The bridge renderer rejects unsupported short clips and missing heights in dev and tests and logs a source-specific error in production. The regression exercises a missing ground sample, a zero-length clip, and the same deck elevation on neighbouring clips. The archive contract checks all 12 staged packs, draws four new profiled crossings against their real terrain and pins the South Line seam grades. Both tiers test the ground shoulder beside the R16 CSX bridge abutment, under Peachtree Road and at the north board edge. The final board audit cleared the Peachtree Road contacts. It still reports isolated R16 shoulder intersections up to 3.4 cm on High and 6.1 cm on Low, and up to 9.1 cm on the inherited Brookwood South model.
+The bridge renderer rejects unsupported short clips and missing heights in dev and tests and logs a source-specific error in production. The regression exercises a missing ground sample, a zero-length clip, and the same deck elevation on neighbouring clips. The archive contract checks all 12 staged packs, draws four new profiled crossings against their real terrain and pins the South Line seam grades. R16’s CSX deck now takes its end grades from the modelled tracks that meet its abutments. Both tiers test the ground shoulder beside the R16 CSX bridge abutment, under Peachtree Road and at the north board edge. The final board audit cleared the Peachtree Road contacts. It still reports isolated R16 shoulder intersections up to 3.4 cm on High and 6.1 cm on Low, and up to 9.1 cm on the inherited Brookwood South model.
 
 ## Matched renders
 
@@ -66,9 +66,9 @@ The full-board Low east walk measured 350 → 354 MiB peak heap and 325 → 325 
 | north-band | High day | 5,308,668 → 5,348,202 | 149 → 149 | 209.5 → 208.8 | 95 → 95 |
 | north-band | High night | 5,328,247 → 5,367,781 | 165 → 165 | 209.5 → 208.8 | 95 → 95 |
 | north-band | Low day | 2,151,901 → 2,183,762 | 104 → 104 | 139.4 → 140.6 | 80 → 80 |
-| r16 | High day | 2,834,046 → 2,900,735 | 106 → 106 | 269 → 271.8 | 96 → 96 |
-| r16 | High night | 2,833,723 → 2,900,412 | 119 → 119 | 269.1 → 272 | 96 → 96 |
-| r16 | Low day | 1,301,044 → 1,348,914 | 77 → 77 | 176.7 → 180.6 | 81 → 81 |
+| r16 | High day | 2,834,046 → 2,900,447 | 106 → 106 | 269 → 271.8 | 96 → 96 |
+| r16 | High night | 2,833,723 → 2,900,124 | 119 → 119 | 269.1 → 272 | 96 → 96 |
+| r16 | Low day | 1,301,044 → 1,348,379 | 77 → 77 | 176.7 → 180.5 | 81 → 81 |
 | east-s9 | High day | 4,433,378 → 4,569,151 | 159 → 159 | 232.2 → 236.5 | 95 → 95 |
 | east-s9 | High night | 4,471,235 → 4,607,008 | 176 → 176 | 232.2 → 236.5 | 95 → 95 |
 | east-s9 | Low day | 1,457,363 → 1,546,697 | 103 → 103 | 143.7 → 147.8 | 80 → 80 |
@@ -78,9 +78,9 @@ The full-board Low east walk measured 350 → 354 MiB peak heap and 325 → 325 
 | brookwood-south | High day | 3,145,961 → 3,144,476 | 89 → 89 | 229 → 228.3 | 95 → 95 |
 | brookwood-south | High night | 3,144,016 → 3,142,531 | 103 → 103 | 229 → 228.3 | 95 → 95 |
 | brookwood-south | Low day | 1,448,853 → 1,447,106 | 64 → 64 | 150.3 → 151.6 | 80 → 80 |
-| brookwood-station | High day | 2,122,043 → 2,188,081 | 54 → 53 | 249.8 → 252.7 | 96 → 96 |
-| brookwood-station | High night | 2,122,056 → 2,188,094 | 67 → 66 | 249.9 → 252.8 | 96 → 96 |
-| brookwood-station | Low day | 926,746 → 974,484 | 39 → 38 | 164.5 → 168.3 | 81 → 81 |
+| brookwood-station | High day | 2,122,043 → 2,187,793 | 54 → 53 | 249.8 → 252.7 | 96 → 96 |
+| brookwood-station | High night | 2,122,056 → 2,187,806 | 67 → 66 | 249.9 → 252.8 | 96 → 96 |
+| brookwood-station | Low day | 926,746 → 973,949 | 39 → 38 | 164.5 → 168.3 | 81 → 81 |
 | midtown-south | High day | 4,150,732 → 4,156,772 | 109 → 107 | 209.6 → 208.8 | 95 → 95 |
 | midtown-south | High night | 4,160,717 → 4,166,757 | 124 → 122 | 209.6 → 208.8 | 95 → 95 |
 | midtown-south | Low day | 1,583,167 → 1,608,984 | 82 → 81 | 138.7 → 139.9 | 80 → 80 |
