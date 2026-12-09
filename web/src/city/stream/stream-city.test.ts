@@ -496,4 +496,52 @@ describe('StreamCity keeping east rows (High)', () => {
     view.target = at('east-d');
     expect(new StreamCity(h).seenEastRow(view.target)).toBeNull();
   });
+
+  it('free (measurement): every row and R16 stay through heavy rows, R16, the full board and the budget', () => {
+    const { h, view, mounted, unmounts, look } = high(['east-a', 'east-b', 'east-c'], { baseMB: 1000 });
+    mounted.set('r16', { group: new Group() });
+    for (const id of ['east-a', 'east-b', 'east-c']) weigh(mounted.get(id)!.group, heavyRowMB + 1);
+    h.eastCap = Infinity;
+    h.eastFree = true;
+    h.camera.position.set(2500, 300, -20000);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-d', 1000);
+    expect(s.mayBuildEast('east-d', at('east-d'), 1010)).toBe(true);
+    // On R16, then zoomed right out with the target off the strip.
+    view.target = { x: 0, z: -6000 };
+    view.shares = new Map();
+    for (const t of [2000, 8000]) s.tick(t);
+    expect(s.rowToLeave()).toBe(false);
+    view.orbitM = 20000;
+    view.target = { x: 0, z: 0 };
+    for (const t of [14000, 20000]) s.tick(t);
+    expect(unmounts).toEqual([]);
+    expect(s.permits('r16')).toBe(false);
+    expect(s.eastRules).toEqual({ cap: 'all', free: true });
+  });
+
+  it('free (measurement): the cap still sends the least recently viewed row, and only that', () => {
+    const { h, mounted, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
+    mounted.set('r16', { group: new Group() });
+    weigh(mounted.get('east-c')!.group, heavyRowMB + 1);
+    h.eastFree = true;
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-c', 2000);
+    look(s, 'east-d', 3000);
+    s.mayBuildEast('east-d', at('east-d'), 3010);
+    s.tick(3300);
+    expect(unmounts).toEqual(['east-a']);
+    expect(s.eastRules).toEqual({ cap: 3, free: true });
+  });
+
+  it('free (measurement): a row does not wait for the target to leave R16', () => {
+    for (const free of [false, true]) {
+      const { h } = high([]);
+      h.eastFree = free;
+      expect(new StreamCity(h).mayBuildEast('east-a', { x: 0, z: -6000 }, 0)).toBe(free);
+    }
+  });
 });
