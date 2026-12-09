@@ -7,7 +7,9 @@ const alleyIds = ['osm:way:738377168', 'osm:way:738377169', 'osm:way:738377170']
 const brick = surfaces.brick({ colour: 'brown' }).colour;
 const concrete = surfaces.concrete().colour;
 const glazing = surfaces.curtainGlass({ tint: 'blueGreen' }).colour;
-const steel = '#3e4546', warm = '#b09a7a';
+// Night emission comes from the occupied-window batch. During the day the
+// same glass reflects the sky, including over rooms that will be lit later.
+const steel = '#3e4546', occupiedGlass = '#76878a', lamp = '#b09a7a';
 
 // The row contains inferred heights for the office and each townhouse run.
 // Their common floor lines are visible in the developer and architect galleries.
@@ -40,7 +42,7 @@ function junction(high: boolean): BuildingFinish {
         for (let bay = 0; bay < Math.round(length / step); bay++) {
           const u = (bay + .5) * step;
           const dining = trail && (bay + i) % 5 !== 3;
-          face.pane(dining ? lamps : b, u, .05 - porch, step * .85, base + .4, porchCeiling - .85, dining ? warm : glazing);
+          face.pane(dining ? lamps : b, u, .05 - porch, step * .85, base + .4, porchCeiling - .85, dining ? occupiedGlass : glazing);
           if (trail && bay % 2 === 0) face.box(b, u - step * .45, -.35, .68, .7, base - .3, porchCeiling, concrete);
           if (trail && bay % 3 === 1) {
             face.box(b,u,.65,2.7,1.25,base-.3,base+.55,concrete);
@@ -91,7 +93,7 @@ function lofts(high: boolean): BuildingFinish {
             const beam=edge(ring[1],ring[2]);
             beam.box(b,beam.length/2,length/2,.30,length,top-.33,top+.04,concrete);
           }
-          if (i === 0 || i === 2) face.pane(lamps,length/2,.04,length*.46,base+.8,base+2.7,warm);
+          if (i === 0 || i === 2) face.pane(lamps,length/2,.04,length*.46,base+.8,base+2.7,occupiedGlass);
           continue;
         }
         const bays = Math.max(1,Math.floor(length/6.25)),step=length/bays;
@@ -101,7 +103,7 @@ function lofts(high: boolean): BuildingFinish {
             const lo=top-6.75+floor*3.18;
             const occupied=floor===0 ? (j+i)%4!==2 : (j+2*i)%7===2;
             face.pane(b,u,.05,width,lo,lo+2.52,steel);
-            face.pane(occupied ? lamps : b,u,.1,width-.33,lo+.19,lo+2.34,occupied ? warm : glazing);
+            face.pane(occupied ? lamps : b,u,.1,width-.33,lo+.19,lo+2.34,occupied ? occupiedGlass : glazing);
             face.pane(b,u,.14,.14,lo+.19,lo+2.34,steel);
           }
           if (length>22 && j%2===0) {
@@ -144,7 +146,7 @@ function alley(high: boolean, units: number): BuildingFinish {
       for (let j=0;j<units;j++) {
         const u=(j+.5)*step, width=step*.76, occupied=j%5!==3;
         front.pane(b,u,.09,step-.18,bottom+.15,bottom+3.85,['#819a96','#a7896e','#777c77'][j%3]);
-        front.pane(occupied ? lamps : b,u,.14,step*.76,bottom+.44,bottom+3.07,occupied ? warm : glazing);
+        front.pane(occupied ? lamps : b,u,.14,step*.76,bottom+.44,bottom+3.07,occupied ? occupiedGlass : glazing);
         front.pane(b,u+.13*step,.18,.16,bottom+.44,bottom+3.07,steel);
         front.topFace(b,u,.48,step-.2,1.18,bottom+3.72,'#636662');
         front.pane(b,u,1.07,step-.2,bottom+3.5,bottom+3.72,'#636662');
@@ -152,7 +154,7 @@ function alley(high: boolean, units: number): BuildingFinish {
         for (let floor=0;floor<3;floor++) {
           const lo=bottom+4.18+floor*3.46, v=floor ? .94 : .12;
           const home=(j+floor)%7===1;
-          front.pane(home ? lamps : b,u,v,width,lo,lo+2.52,home ? warm : '#566669');
+          front.pane(home ? lamps : b,u,v,width,lo,lo+2.52,home ? occupiedGlass : '#566669');
           front.pane(b,u,v+.035,.18,lo,lo+2.52,steel);
           if (floor) {
             front.topFace(b,u,.76,width+.34,1.44,lo,'#555956');
@@ -183,7 +185,7 @@ function parkingDeck(high: boolean): BuildingFinish {
           for (let bay=0;bay<bays;bay++) {
             const u=(bay+.5)*step;
             face.pane(b,bay*step+.31,.16,.62,lo+.61,lo+2.97,concrete);
-            if ((bay+floor)%4===1) face.pane(lamps,u,.16,1.35,lo+2.71,lo+2.86,warm);
+            if ((bay+floor)%4===1) face.pane(lamps,u,.16,1.35,lo+2.71,lo+2.86,lamp);
           }
         }
       }

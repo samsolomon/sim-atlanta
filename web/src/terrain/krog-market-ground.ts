@@ -18,6 +18,13 @@ export function paintMarketWalks(ctx: Paint) {
   fill(ctx, [[2448,-398],[2457,-397],[2441,-305],[2431,-305]], '#c3bdb0');
   fill(ctx, [[2454,-385],[2456,-385],[2453,-366],[2451,-366]], '#838968');
   fill(ctx, [[2448,-352],[2450,-352],[2447,-333],[2445,-333]], '#858b6e');
+  // The west court is inset between the office wings. Its paved service
+  // approach meets Auburn, while the northern sidewalk turns onto Irwin.
+  fill(ctx, [[2387,-327],[2409,-326],[2410,-318],[2404,-309],[2399,-310],
+    [2405,-321],[2382,-325],[2388,-363],[2394,-393],[2400,-401],
+    [2448,-402],[2448,-398],[2403,-397],[2399,-388],[2393,-388]], '#beb8ac');
+  fill(ctx, [[2388,-370],[2401,-369],[2397,-351],[2385,-353]], '#a5a096');
+  fill(ctx, [[2385,-346],[2387,-358],[2389,-358],[2387,-346]], '#858b69');
   // SPX Alley's long dining terrace, with breaks between planting beds.
   fill(ctx, [[2430,-290],[2440,-288],[2416,-152],[2406,-154]], '#c0b19b');
   for (let i=0;i<6;i++) {
