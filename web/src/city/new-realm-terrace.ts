@@ -45,7 +45,7 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
   }
   const lawn = roof - 6.45;
   box(-34, -12, 31, 8.8, lawn - 3.8, lawn, '#d3c9ad');
-  box(-33.6, -11.62, 30.2, 8, lawn, lawn + .07, '#87905e', wash);
+  box(-33.6, -11.62, 30.2, 8, lawn, lawn + .07, '#87905e');
   for (const v of [-12, -3.45]) {
     for (let u = -33.9; u < -2.95; u += 3.05) box(u, v, .13, .13, lawn, lawn + 1.15, steel);
     for (const h of [.53, 1.07]) box(-34, v, 31, .15, lawn + h, lawn + h + .09, steel);
