@@ -47,13 +47,18 @@ function storefront(body: Builder, lamps: Builder, face: Face, start: number, en
   }
 }
 
+function signBand(lamps: Builder, face: Face, mid: number, y: number, depth: number, height: number) {
+  face.panel(lamps,mid-4.3,mid+4.3,y,y+height,depth,'#e6d1ac');
+  lettering(lamps,face,SIGN_LETTERING,mid-3,y+.12,depth+.04,.085,warm);
+}
+
 function canopy(body: Builder, lamps: Builder, face: Face, start: number, end: number, y: number, depth: number) {
   face.shelf(body,start,end,y,depth,steel);
   face.shelf(body,start,end,y+.65,depth,deck);
   face.panel(body,start,end,y,y+.65,depth,steel);
-  const mid = (start+end)/2;
-  face.panel(lamps,mid-4.3,mid+4.3,y+.06,y+.59,depth+.04,'#e6d1ac');
-  lettering(lamps,face,SIGN_LETTERING,mid-3,y+.12,depth+.07,.085,warm);
+  for (const u of [start,end]) {
+    body.quad(face.point(u,y,0),face.point(u,y,depth),face.point(u,y+.65,depth),face.point(u,y+.65,0),steel);
+  }
   for (let u=start+1;u<end-1;u+=4.4) {
     face.panel(lamps,u,u+.85,y-.1,y+.04,depth-.07,warm);
   }
@@ -61,7 +66,7 @@ function canopy(body: Builder, lamps: Builder, face: Face, start: number, end: n
 
 export function groceryPorch(body: Builder, lamps: Builder, face: Face, ground: (x:number,z:number)=>number) {
   const start = 4, end = face.length - 5;
-  const floor = Math.max(...[start,(start+end)/2,end].map(u=>{
+  const floor = Math.max(...Array.from({length: 24}, (_,i) => start + (end-start)*i/23).map(u=>{
     const [x,,z]=face.point(u,0,3.8);
     return ground(x,z);
   })) + .12;
@@ -69,6 +74,14 @@ export function groceryPorch(body: Builder, lamps: Builder, face: Face, ground: 
   face.panel(body,start,end,floor-2.5,floor,3.8,concrete);
   storefront(body,lamps,face,start,end,floor,.22);
   canopy(body,lamps,face,start,end,floor+4.18,3.8);
+  signBand(lamps,face,(start+end)/2,floor+4.22,3.85,.54);
+  // Tie the pedestrian entry into the existing bank with a short apron.
+  const foot = (u: number) => {
+    const [x,,z] = face.point(u,0,6);
+    return [x,ground(x,z)+.05,z];
+  };
+  const mid = (start+end)/2;
+  body.quad(face.point(mid-3,floor+.02,3.8),foot(mid-3),foot(mid+3),face.point(mid+3,floor+.02,3.8),concrete);
   for (let u=start+.7;u<end;u+=7.5) {
     const [x,,z]=face.point(u,0,3.4);
     body.box(.48,4.18,.48,x,floor+2.09,z,steel);
@@ -91,14 +104,26 @@ export const groceryFinish: BuildingFinish = {
           body.quad(face.point(u,grade,0),face.point(u,rampY(20),-20),
             face.point(u,grade+4.2,-20),face.point(u,grade+4.2,0),deck);
         }
+        body.quad(face.point(22,grade-.20,2),face.point(40,grade-.20,2),
+          face.point(40,grade+.04,0),face.point(22,grade+.04,0),'#767878');
         body.quad(face.point(22,grade+.04,0),face.point(40,grade+.04,0),
           face.point(40,rampY(20)+.04,-20),face.point(22,rampY(20)+.04,-20),'#646568');
         face.panel(body,22,40,rampY(20),grade+4.2,-20,steel);
         face.shelf(body,22,40,grade+4.2,-20,deck);
-        for (const u of [25,35]) face.panel(lamps,u,u+1.8,grade+3.5,grade+3.8,-3,warm);
+        for (const u of [25,35]) {
+          face.panel(body,u-.15,u+1.95,grade+3.85,grade+4.2,-3.05,steel);
+          face.panel(lamps,u,u+1.8,grade+3.87,grade+4.05,-3,warm);
+        }
+        // The opening-day photograph has a two-storey glazed bay on the left,
+        // then glazed sliding doors under their own narrow, suspended canopy.
         storefront(body,lamps,face,1.2,21,grade,.16);
-        canopy(body,lamps,face,.9,21.5,grade+4.25,3.2);
-        for (let u=1.2;u<n-3;u+=9.8) {
+        face.panel(body,1.2,13,grade+4.1,top-1,.16,steel);
+        for (let u=1.5;u<12.5;u+=2.9) {
+          face.panel(body,u,u+2.5,grade+4.5,top-1.5,.21,glass);
+        }
+        signBand(lamps,face,6.6,top-2.6,.32,1.2);
+        canopy(body,lamps,face,13.1,21.5,grade+4.25,3.2);
+        for (let u=13.3;u<n-3;u+=9.8) {
           const end=Math.min(n-.9,u+8.5);
           face.panel(body,u,end,grade+6,grade+9, .08,steel);
           for (let x=u+.18;x<end-.35;x+=2) {
