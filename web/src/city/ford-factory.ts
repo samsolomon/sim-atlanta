@@ -1,3 +1,4 @@
+import { drawOfficeFacade, officeGlass } from "./ponce-725-office";
 import { frontage } from "./ponce-frontage";
 import { groceryFinish, groceryId, groceryMark, groceryPorch } from "./kroger-725";
 import { surfaces } from '../materials';
@@ -59,6 +60,12 @@ function lettering(batch: Builder, edge: ReturnType<typeof frontage>, text: stri
   }
 }
 
+function officeColumn(body: Builder, edge: ReturnType<typeof frontage>, u: number, base: number, top: number) {
+  for (const d of [0,-1]) edge.panel(body, u, u + 1, base, top, d, slab);
+  for (const side of [u,u + 1]) body.quad(edge.point(side,base,0), edge.point(side,base,-1),
+    edge.point(side,top,-1), edge.point(side,top,0), slab);
+}
+
 type Ground = (x: number, z: number) => number;
 
 function finish(factory: boolean, ground: Ground): BuildingFinish {
@@ -67,25 +74,39 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
     wall, roof, parapet: 0,
     // The mural artist photographed this end wall beside the steps from North Avenue.
     drawSigns: factory ? undefined : (signs,ring,top) => groceryMark(signs,frontage(ring[5],ring[6]),4.8,top-34,.22),
-    drawRing(body, ring, _hole, base, top, lamps, wash = body) {
+    drawRing(body, ring, _hole, base, top, lamps, wash = body, officeLights = body) {
       for (const [index, a] of ring.entries()) {
         const edge = frontage(a, ring[(index + 1) % ring.length]);
         const { length, panel, shelf } = edge;
         // The north portal under the offices opens onto the trail-side terrace.
         const portal = !factory && (index === 9 || index === 10);
         const floor = portal ? top - 30 : base;
-        panel(body, 0, length, floor, top, 0, wall);
+        if (factory) panel(body, 0, length, floor, top, 0, wall);
+        else {
+          if (!portal) {
+            const end = index === 8 ? length - 18 : length;
+            panel(body, 0, end, base, top - 30, 0, wall);
+            if (index === 8) {
+              panel(body, end, length, base, top - 30, -5, officeGlass);
+              shelf(body, end, length, top - 30, -5, slab);
+              for (let u = end; u < length; u += 6) officeColumn(body, edge, u, base, top - 30);
+              body.quad(edge.point(end,base,0),edge.point(end,base,-5),
+                edge.point(end,top-30,-5),edge.point(end,top-30,0),slab);
+            }
+          }
+          drawOfficeFacade(body, officeLights, ring, index, top);
+        }
         if (portal) {
           // The inset walls meet on the bisector of the two mapped portal edges.
           const corner = (end: boolean,y: number,out: number) => portalPoint(ring,index,end,y,out);
           const left = corner(false,base,-5), right = corner(true,base,-5);
           const upperLeft = [left[0],floor,left[2]], upperRight = [right[0],floor,right[2]];
-          body.quad(left, right, upperRight, upperLeft, glass);
+          body.quad(left, right, upperRight, upperLeft, officeGlass);
           body.quad(edge.point(0,floor,0), upperLeft, upperRight, edge.point(length,floor,0), slab);
           const end = index === 9 ? 0 : length;
           body.quad(edge.point(end,base,0), edge.point(end,base,-5),
             edge.point(end,floor,-5), edge.point(end,floor,0), slab);
-          for (let u = 0; u < length; u += 7) panel(body, u, Math.min(length,u + 1), base, floor, 0, slab);
+          for (let u = 0; u < length - 1; u += 7) officeColumn(body, edge, u, base, floor);
           const terrace = terraceY;
           body.quad([left[0],terrace,left[2]], edge.point(0,terrace,0),
             edge.point(length,terrace,0), [right[0],terrace,right[2]], stone);
@@ -125,27 +146,29 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
             panel(wash, u - .4, u + .8, terrace + .5, terrace + 2.4, -4.92, '#a48a71');
           }
         }
-        const floors = factory ? 4 : 8, pitch = factory ? 4.6 : 3.65;
-        const bays = Math.max(1, Math.round(length / (factory ? 7 : 6)));
-        for (let row = 0; row < floors; row++) {
-          const y = top - (row + 1) * pitch;
-          for (let i = 0; i < bays; i++) {
-            const u = length * i / bays + .42, end = length * (i + 1) / bays - .42;
-            if (end <= u) continue;
-            const lit = (i * 7 + row * 11 + index) % 9 < 2;
-            panel(lit ? lamps : body, u, end, y, y + pitch - .72, .09, lit ? '#d7b892' : glass);
-            for (let k = 1; k < 4; k++) {
-              const x = u + (end - u) * k / 4;
-              panel(body, x, x + .12, y, y + pitch - .72, .15, ink);
-            }
-            panel(body, u, end, y + pitch * .5, y + pitch * .5 + .12, .15, ink);
-            if (factory && row === 0) {
-              // Four segments give the top sash its shallow stone arch.
-              for (let n = 0; n < 4; n++) {
-                const x = u + (end - u) * n / 4, next = u + (end - u) * (n + 1) / 4;
-                const spring = (t: number) => top - 1.35 + .57 * Math.sin(Math.PI * t / 4);
-                body.quad(edge.point(x,spring(n),.2), edge.point(next,spring(n+1),.2),
-                  edge.point(next,top,.2), edge.point(x,top,.2), stone);
+        if (factory) {
+          const floors = 4, pitch = 4.6;
+          const bays = Math.max(1, Math.round(length / 7));
+          for (let row = 0; row < floors; row++) {
+            const y = top - (row + 1) * pitch;
+            for (let i = 0; i < bays; i++) {
+              const u = length * i / bays + .42, end = length * (i + 1) / bays - .42;
+              if (end <= u) continue;
+              const lit = (i * 7 + row * 11 + index) % 9 < 2;
+              panel(lit ? lamps : body, u, end, y, y + pitch - .72, .09, lit ? '#d7b892' : glass);
+              for (let k = 1; k < 4; k++) {
+                const x = u + (end - u) * k / 4;
+                panel(body, x, x + .12, y, y + pitch - .72, .15, ink);
+              }
+              panel(body, u, end, y + pitch * .5, y + pitch * .5 + .12, .15, ink);
+              if (row === 0) {
+                // Four segments give the top sash its shallow stone arch.
+                for (let n = 0; n < 4; n++) {
+                  const x = u + (end - u) * n / 4, next = u + (end - u) * (n + 1) / 4;
+                  const spring = (t: number) => top - 1.35 + .57 * Math.sin(Math.PI * t / 4);
+                  body.quad(edge.point(x,spring(n),.2), edge.point(next,spring(n+1),.2),
+                    edge.point(next,top,.2), edge.point(x,top,.2), stone);
+                }
               }
             }
           }
