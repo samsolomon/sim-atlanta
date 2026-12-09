@@ -1,6 +1,6 @@
 import type { RowRailRun } from '../model/types';
 import { Line, type Builder, type P2 } from '../vignette/geom';
-import { drawRaisedTrackBed, groundTrack } from '../terrain/track-bed';
+import { drawRaisedTrackBed, groundTrack, TRACK_RAIL_LIFT } from '../terrain/track-bed';
 import { hulseyGroundTracks } from '../city/hulsey-yard';
 import type { TransportRun } from '../terrain/transport-data';
 import norcross from '../city/fixtures/norcross-north-study.json';
@@ -81,8 +81,19 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
 type BridgeOptions = {
   zero: number;
   high: boolean;
+  approaches?: RowTrackIndex;
   clearPier?: (x: number, z: number, dx: number, dz: number, halfAcross: number, halfAlong: number) => boolean;
 };
+
+function approachBed([x, z]: P2, approaches: RowTrackIndex | undefined) {
+  if (!approaches) return null;
+  for (const pieces of approaches.values()) for (const { line, railheadAt } of pieces) {
+    const [x0, z0] = line.pts[0], [x1, z1] = line.pts.at(-1)!;
+    if (x === x0 && z === z0) return railheadAt(0) - TRACK_RAIL_LIFT;
+    if (x === x1 && z === z1) return railheadAt(line.length) - TRACK_RAIL_LIFT;
+  }
+  return null;
+}
 
 /** Shared grades preserve a split deck's height at a row edge. An unprofiled
  * bridge needs both of its actual abutments on the board. */
@@ -119,7 +130,9 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
         reportTrack(run, 'clipped span needs a shared deck grade');
         continue;
       }
-      height = s => first + (last - first) * s / line.length + .04;
+      const a = approachBed(start, options.approaches) ?? first + .04;
+      const b = approachBed(end, options.approaches) ?? last + .04;
+      height = s => a + (b - a) * s / line.length;
     }
     beds.push(drawRaisedTrackBed(builder, line, (_x, _z, s) => height(s), options.high));
     // Estimated supports on the longer spans. Keep them in the same deck batch

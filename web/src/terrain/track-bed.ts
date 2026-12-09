@@ -8,6 +8,7 @@ export const TRACK_RAIL_WIDTH = .15;
 export const TRACK_TIE_HALF = 1.35;
 export const TRACK_TIE_PERIOD = .8;
 export const TRACK_TIE_SHARE = 5 / 16;
+export const TRACK_RAIL_LIFT = .09;
 export const TRACK_COLOURS = {
   rail: [166, 155, 140],
   sleeper: [82, 63, 51],
@@ -17,7 +18,6 @@ export const TRACK_COLOURS = {
 
 const css = (rgb: readonly number[]) => `rgb(${rgb.join(',')})`;
 
-const RAIL_LIFT = .09;
 const TIE_LIFT = .045;
 const BALLAST_LIFT = .13;
 const HALF = TRACK_BED_WIDTH / 2;
@@ -63,7 +63,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
       if (side > 0) face.reverse();
       builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : '#89939a');
       const rail = side * TRACK_GAUGE / 2;
-      top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, RAIL_LIFT, css(TRACK_COLOURS.rail));
+      top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, TRACK_RAIL_LIFT, css(TRACK_COLOURS.rail));
     }
   }
   if (detail || ground) {
@@ -144,7 +144,7 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
   };
   return {
     line,
-    railheadAt: (s: number) => bedAt(Math.max(0, Math.min(s, line.length))) + RAIL_LIFT,
+    railheadAt: (s: number) => bedAt(Math.max(0, Math.min(s, line.length))) + TRACK_RAIL_LIFT,
     draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), stations, high, ground),
   };
 }

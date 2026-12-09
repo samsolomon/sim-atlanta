@@ -3,9 +3,10 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import type { RowRailRun } from './types';
-import { drawRowRailBridges, drawRowRailGround, modelledLegacyRail, splitRowRail } from '../square-board/row-rail';
+import { drawRowRailBridges, drawRowRailGround, modelledLegacyRail, splitRowRail, type RowTrackIndex } from '../square-board/row-rail';
 import type { TransportRun } from '../terrain/transport-data';
 import { runSync } from '../core/slice';
+import { TRACK_RAIL_LIFT } from '../terrain/track-bed';
 import { Builder, Line } from '../vignette/geom';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
@@ -28,7 +29,7 @@ const staged = (row: Row) => new URL(`${row}/context.json`, root);
 const packet = (row: Row): Packet => JSON.parse(readFileSync(staged(row), 'utf8'));
 const protectedRows: Row[] = ['r16', 'brookwood-station', 'brookwood-south'];
 
-describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row packs', () => {
+describe.skipIf(!rows.some(row => existsSync(staged(row))))('physical rail row packs', () => {
   it.each(rows)('%s carries the clipped archive and service metadata through staging', row => {
     const data = packet(row), { bounds, terrainTransport } = data;
     const archive = JSON.parse((protectedRows.includes(row)
@@ -110,29 +111,39 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
     const ground = (x: number, z: number) => surface.sampleScene(x, z);
     const { visible } = splitRowRail('r16', packet('r16').terrainTransport.rail);
     const bridge = visible.find(run => run.id === 'osm:way:92986378')!;
+    const north = visible.find(run => run.id === 'osm:way:972819276')!;
+    const south = visible.find(run => run.id === 'osm:way:92986352')!;
+    const formation = new Builder(), approaches: RowTrackIndex = new Map();
+    const approachCuts = runSync(drawRowRailGround(formation, [north, south], ground, quality === 'high', approaches, manifest.bounds));
+    const landing = approaches.get(north.id)![0];
+    const northBed = landing.railheadAt(landing.line.length) - TRACK_RAIL_LIFT;
+    const southBed = approaches.get(south.id)![0].railheadAt(0) - TRACK_RAIL_LIFT;
     const [[x0, z0], [x1, z1]] = bridge.pts;
     const builder = new Builder();
     const cuts = drawRowRailBridges(builder, visible, ground, manifest.bounds, {
-      zero: manifest.vertical.sceneZeroNavd88M, high: quality === 'high',
+      zero: manifest.vertical.sceneZeroNavd88M, high: quality === 'high', approaches,
     });
     const geometry = builder.geometry(), material = new MeshBasicMaterial();
     try {
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
       const hits = new Raycaster(new Vector3(x, 50, z), new Vector3(0, -1, 0)).intersectObject(new Mesh(geometry, material));
-      expect(hits[0].point.y).toBeCloseTo((ground(x0, z0)! + ground(x1, z1)!) / 2 + .04, 3);
+      expect(hits[0].point.y).toBeCloseTo((northBed + southBed) / 2, 3);
       expect(hits[0].point.y - ground(x, z)!).toBeGreaterThan(4);
       expect(visible.every(run => run.kind !== 'tunnel')).toBe(true);
-      // The shoulder of the south landing crosses the slab on the coarse DEM.
-      const landing = new Line(bridge.pts).at(.5);
-      const at = [landing.x - 1.8 * landing.nx, landing.z - 1.8 * landing.nz] as const;
+      const deck = new Line(bridge.pts);
+      for (const [s, bed] of [[.01, northBed], [deck.length - .01, southBed]]) {
+        const at = deck.at(s);
+        const deckAtAbutment = new Raycaster(new Vector3(at.x, 50, at.z), new Vector3(0, -1, 0))
+          .intersectObject(new Mesh(geometry, material))[0].point.y;
+        expect(deckAtAbutment).toBeCloseTo(bed, 2);
+      }
+      // Seat the shoulder of the northern landing in the coarse DEM.
+      const rim = deck.at(.5);
+      const at = [rim.x - 1.8 * rim.nx, rim.z - 1.8 * rim.nz] as const;
       const head = new Raycaster(new Vector3(at[0], 50, at[1]), new Vector3(0, -1, 0))
         .intersectObject(new Mesh(geometry, material))[0].point.y;
-      expect(ground(...at)).toBeGreaterThan(head);
-      surface.carve(cuts);
+      surface.carve([...cuts, ...approachCuts]);
       expect(ground(...at)).toBeLessThan(head);
-      const approach = visible.find(run => run.id === 'osm:way:92986352')!;
-      const formation = new Builder();
-      surface.carve(runSync(drawRowRailGround(formation, [approach], ground, quality === 'high', new Map(), manifest.bounds)));
       const approachGeometry = formation.geometry();
       try {
         for (const [x, z] of [[-820.843, -5855.007], [-71.482, -6416.99], [-61.492, -6417.274], [-59.023, -6417.346], [709.942, -6494.908]]) {

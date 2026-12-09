@@ -467,7 +467,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           if (bridges.length) {
             const clearPier = bridges.some(run => run.deckNavd88M) ? pierObstacles(city.roads, inConnectorLanes, data.rail) : undefined;
             railCuts.push(...drawRowRailBridges(mesh, bridges, area.groundAt, city.bounds, {
-              zero: grid.manifest.vertical.sceneZeroNavd88M, high: quality === 'high', clearPier,
+              zero: grid.manifest.vertical.sceneZeroNavd88M, high: quality === 'high', approaches: rowTracks, clearPier,
             }));
           }
         }
