@@ -37,7 +37,7 @@ function elevation(a: P2, b: P2) {
 }
 type Wall = ReturnType<typeof elevation>;
 
-const recessHead = new Color('#e1ddd0');
+const recessHead = new Color('#c4c0b4');
 
 function stairTower(w: Wall, body: Builder, wash: Builder, base: number, top: number) {
   const width = 9, u = w.length - width - .5, crown = top + 2.2;
@@ -48,7 +48,7 @@ function stairTower(w: Wall, body: Builder, wash: Builder, base: number, top: nu
     // The three concealed downlights brighten the upper glass courses. Interpolate
     // the reflected light across the existing glass quad, keeping its ribs distinct.
     const start = wash.col.length;
-    w.panel(wash, x, 1.64, base + 1, crown - 2.65, 1.12, '#878e87');
+    w.panel(wash, x, 1.64, base + 1, crown - 2.65, 1.12, '#7e857e');
     for (const vertex of [2, 4, 5]) recessHead.toArray(wash.col, start + vertex * 3);
     for (let y = base + 2; y < crown - 3; y += 1.05)
       w.panel(body, x, 1.64, y, y + .08, 1.15, '#aebbb3');
