@@ -28,7 +28,14 @@ const width = 14.8;
 const floor = -15.65;
 const rectangle = (side: number, start: number, end: number) =>
   [tunnel.plan(-side, start), tunnel.plan(side, start), tunnel.plan(side, end), tunnel.plan(-side, end)];
-export const krogCut = { ring: rectangle(width / 2, -3, length + 3), floor: () => floor - .15 };
+export const krogCut = {
+  ring: rectangle(width / 2, -13, length + 17),
+  floor(x: number, z: number, original = floor) {
+    const station = ((x - 2565.76) * 38.19 + (z - 51.79) * 110.69) / length;
+    const blend = Math.min(1, Math.max(0, (-station - 5) / 8, (station - length - 9) / 8));
+    return floor - .15 + blend * (original - floor + .15);
+  },
+};
 export const krogTunnel: VBuilding = {
   id: tunnelId, h: 5.45, floorY: floor, hTier: 'inferred', floors: null, rings: [rectangle(width / 2, 0, length)],
 };
@@ -92,6 +99,11 @@ const glyphs: Record<string, string> = {
   S:'111100111001111', T:'111010010010010', E:'111100110100111', M:'1000111011101011000110001', A:'010101111101101',
 };
 const porch = frame(2557.5, -376.8, -.09);
+const porchGrade = -24.05;
+export const krogPorchCut = {
+  ring: [porch.plan(.8, -4.65), porch.plan(17.2, -4.65), porch.plan(17.2, 3.5), porch.plan(.8, 3.5)],
+  floor: () => porchGrade - .18,
+};
 function sign(b: Builder, label: string, start: number, y: number, size: number) {
   let u = start;
   for (const ch of label) {
@@ -112,7 +124,8 @@ function marketFinish(high: boolean): BuildingFinish {
   return {
     wall: brick, roof: roofMetal, parapet: .22, windowStyle: 8,
     dressRoof(b, _ring, roof, lamps) {
-      const box = porch.box, grade = roof - 7;
+      const box = porch.box, grade = porchGrade;
+      box(b, 9, -.575, 16.4, 8.15, grade - 1.7, grade, concrete);
       box(b, 9, -.5, 16, 8, grade + 4.4, grade + 4.75, iron);
       for (const u of [1.35, 16.65]) box(b, u, -4.1, .28, .28, grade, grade + 4.4, iron);
       // Two parallel monitors run down the market hall in the aerial.
@@ -129,6 +142,9 @@ function marketFinish(high: boolean): BuildingFinish {
         }
       }
       if (!high) return;
+      for (let step = 0; step < 6; step++) {
+        box(b, 17.36 + step * .32, -.6, .32, 2.6, grade - 1.7, grade - (step + 1) * .18, concrete);
+      }
       box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
       sign(lamps, 'KROG STREET', 2.2, grade + 4.92, .32);
       sign(lamps, 'MARKET', 10.9, grade + 4.01, .19);
@@ -148,11 +164,11 @@ function marketFinish(high: boolean): BuildingFinish {
       const east = frame(2573.35, -362.31, Math.atan2(-8.45, 86.68));
       for (let bay = 0; bay < 10; bay++) {
         const v = 4.6 + bay * 8.45;
-        east.box(b, .03, v, .16, 4.8, grade + 1.25, grade + 4.35, iron);
+        east.box(b, .03, v, .16, 4.8, roof - 5.75, roof - 2.65, iron);
         for (const pane of [-1.52, 0, 1.52]) {
-          east.box(lamps, .13, v + pane, .06, 1.38, grade + 1.46, grade + 4.11, '#917d68');
+          east.box(lamps, .13, v + pane, .06, 1.38, roof - 5.54, roof - 2.89, '#917d68');
         }
-        east.box(b, .14, v, .3, 5.0, grade + 1.1, grade + 1.32, concrete);
+        east.box(b, .14, v, .3, 5.0, roof - 5.9, roof - 5.68, concrete);
       }
     },
   };
