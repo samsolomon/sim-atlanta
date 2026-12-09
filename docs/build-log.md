@@ -5871,3 +5871,9 @@ City had the right 1,551 m² outline, but it painted the skatepark as a green pl
 The Conservancy’s doorway photos and the aerial put a shallow concrete forecourt where the walk meets Greystone. The broad granite stairs farther toward the Oval are a different structure. City now drapes about 13 × 23 m of paving onto the drawn terrain on High and reuses the existing stone batch. A close ground audit found no penetrations in 17,799 forecourt samples. The existing stone draw carries 119 more triangles in the matched night frames. High night with the east strip stays at 486 draws and 94 programs. Low’s most frequent east-walk heap peak remains 348 MB and peak geometry remains 173 MB.
 
 ![Greystone’s Oval-side forecourt before and after at a 150 m orbit](log/piedmont-greystone-approach/approach-day.jpg)
+
+## 2026-12-09 — The store under 725 Ponce
+
+From the Ponce lot, the grocery sign hangs on two-storey glazing beside the sliding doors and parking ramp. From the trail, the second sign sits on the end wall beside the North Avenue steps. The grocery and the offices share a wall in the S6 data, but the grocery polygon’s 51.5 m height estimate put its roof above the office windows. Lowering the roof to an estimated 10.8 m restored the relationship visible in the aerial. A cut follows two lanes for 20 m and descends 3.2 m. The first still showed a grass strip across the garage entrance, so the finished forecourt follows the mapped surface lot and Ford Place right to the doors.
+
+Both signs use one blue oval and a broad white stroke. At a 150 m orbit the white stroke survives the ink pass and stays distinct at full night. High night S6 close added 536 triangles and held at 87 draws. Low close geometry held at 156.2 MB. [Ponce lot, day and night](log/kroger-725/ponce-lot.jpg) · [Trail porch and end wall](log/kroger-725/trail-porch.jpg) · [Photos and dimensions](landmarks/kroger-725.md)

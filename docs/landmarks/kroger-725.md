@@ -15,3 +15,14 @@ The aerial shows a service drive along the east wall and plant on the roof. Two 
 The owner's full-night exterior shows warm light through the lower glazing, illuminated rooms and localized plaza lighting. The projected artwork on the office was temporary. A reliable full-night image resolving the lot-facing grocery fixtures or garage ramp was unavailable. The strip fixtures, ramp lights, warm storefront panes and sign brightness are estimates. [Owner’s night exterior, printed page 43](https://s201.q4cdn.com/928444072/files/doc_presentations/2025/Jun/30/Corporate-Responsibility-Report-2024-comp.pdf#page=44)
 
 Jacob Nguyen’s north storefront photograph shows the store sign high on the left side of the two-storey glazing. Matt Evans’s October 17 photograph shows the second sign on the pale end wall beside the steps up from North Avenue. The model places one blue oval with a broad white ribbon at each of those positions. Both marks are flat, hand-drawn geometry with estimated dimensions of 8 × 3.5 m. The garage bays have no sign. [Nguyen, lot-facing storefront](https://i0.wp.com/roughdraftatlanta.com/wp-content/uploads/2019/09/Ktm9Jwf6.jpg) · [Evans, North Avenue steps and trail end wall](https://images.squarespace-cdn.com/content/v1/56c62c242e83f8d146bf2cf7/1607628770421-GJCRAMYARNHCKEG5N40Z/IMG_20191017_125814740.jpg) · [Evans’s installation photographs](https://www.matthewevansart.com/murals)
+
+## Review cameras
+
+Both pairs use the normal 150 m orbit on High and the Atlanta clock on November 20, 2026.
+
+| Approach | Daylight | Full night |
+|---|---|---|
+| Ponce surface lot and parking ramp | [14:00](http://localhost:5312/?view=city&east=1&q=high&cam=2611,-2010,175,64,150&t=2026-11-20T14:00:00-05:00) | [22:00](http://localhost:5312/?view=city&east=1&q=high&cam=2611,-2010,175,64,150&t=2026-11-20T22:00:00-05:00) |
+| Trail porch and south end wall | [14:00](http://localhost:5312/?view=city&east=1&q=high&cam=2573,-1947,34,63,150&t=2026-11-20T14:00:00-05:00) | [22:00](http://localhost:5312/?view=city&east=1&q=high&cam=2573,-1947,34,63,150&t=2026-11-20T22:00:00-05:00) |
+
+The paired renders were checked against Nguyen’s north storefront and Evans’s trail-end photograph. The parking-side two-storey glazing, adjacent canopy and garage mouths read best in daylight. At night the blue fields and broad white strokes remain separate in both views, while the garage recedes into shadow. [Ponce approach](../log/kroger-725/ponce-lot.jpg) · [Trail approach](../log/kroger-725/trail-porch.jpg)
