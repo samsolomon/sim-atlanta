@@ -10,7 +10,7 @@ const stone = surfaces.limestone().colour;
 const concrete = surfaces.precast().colour;
 type Grade = (x: number, z: number) => number | null;
 type Quad = [P2, P2, P2, P2];
-type Station = { trail: P2; lobby: P2 };
+type Station = { trail: P2; facade: P2; lobby: P2 };
 
 export function officePatio(city: TerrainCity, terrain: Grade) {
   const ring = city.buildings.find(b => b.id === 'osm:way:741961703')?.rings[0];
@@ -48,32 +48,35 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
   for (let i = 0; i <= 8; i++) {
     const u = side.length*i/8;
     const lobby = i === 0 ? joint : plan(side.point(u,0,inset));
-    sections.push({ lobby, trail: trailEdge(side.point(u,0,0)[2]) });
+    const facade = plan(side.point(u,0,0));
+    sections.push({ lobby, facade, trail: trailEdge(facade[1]) });
   }
   const paved: Quad[] = [];
   for (let i = 1; i < sections.length; i++) {
     const p = sections[i-1], q = sections[i];
-    paved.push([p.trail,p.lobby,q.lobby,q.trail]);
+    paved.push([p.trail,p.facade,q.facade,q.trail], [p.facade,p.lobby,q.lobby,q.facade]);
   }
   const northFront = plan(end.point(0,0,1)), northBack = plan(end.point(0,0,inset));
   // Share the entire side edge with the trail-facing apron.
-  paved.push([sections[0].trail, northFront, northBack, joint]);
+  paved.push([sections[0].trail,northFront,ring[9],ring[10]], [ring[10],ring[9],northBack,joint]);
   const cuts: GroundYield[] = paved.map(ring => ({ ring, grade:true, floor:grade }));
   // Feather the ends into the old landscape. The open route from the trail to
   // the doorway lies entirely on the graded interior, clear of these banks.
-  function bank(p: P2, q: P2, distance: number) {
-    const lip = frontage(p,q), to = (u: number) => plan(lip.point(u,0,distance));
-    const outerP = to(0), outerQ = to(lip.length);
+  function bank(p: P2, q: P2, offset: P2) {
+    const to = (v: P2): P2 => [v[0]+offset[0],v[1]+offset[1]];
+    const outerP = to(p), outerQ = to(q);
+    const cross = (x: number,z: number) => (q[0]-p[0])*z - (q[1]-p[1])*x;
     // Clip the landscaping at the eastern path edge, including its end returns.
     for (const t of [outerP,outerQ]) t[0] = Math.max(t[0],trailEdge(t[1])[0]);
     cuts.push({ ring:[p,q,outerQ,outerP], grade:true, floor:(x,z,original) => {
-      const along = Math.max(0,Math.min(1,Math.abs((x-p[0])*(p[1]-q[1])+(z-p[1])*(q[0]-p[0]))/(lip.length*Math.abs(distance))));
+      const along = Math.max(0,Math.min(1,Math.abs(cross(x-p[0],z-p[1])/cross(...offset))));
       return grade(x,z)*(1-along)+(original ?? terrain(x,z) ?? grade(x,z))*along;
     } });
   }
-  bank(sections[0].trail,northFront,-5);
+  bank(sections[0].trail,northFront,[0,-5]);
   const last = sections[sections.length-1];
-  bank(last.lobby,last.trail,-4);
+  bank(last.lobby,last.facade,[0,4]);
+  bank(last.facade,last.trail,[0,4]);
 
   function draw(body: Builder, ground: DrapeGround) {
     const source = ground.triangles;

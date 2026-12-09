@@ -6,9 +6,9 @@ The aerial places the landscaped apron east of the trail and west of the north o
 
 The owner’s night photograph shows warm lighting under the offices and outdoor fixtures near the circulation route. The permanent plaza uses the existing lobby and trail lights. [Owner’s night photograph, printed page 43](https://s201.q4cdn.com/928444072/files/doc_presentations/2025/Jun/30/Corporate-Responsibility-Report-2024-comp.pdf#page=44)
 
-The High finish extends from the 5 m recessed lobby to the eastern edge of the 5.5 m mapped path. The plaza inherits the longitudinal trail grade with an estimated 0.6% crossfall to the path. The 4–5 m transition banks at the ends, the six 5 × 2.3 m planting beds, their 0.48 m seat walls and their spacing are estimates from the photographs. Exact construction elevations and planting species were unavailable. The continuous through-route passes between the beds. The west side of the trail is clear throughout.
+The High finish extends from the 5 m recessed lobby to the eastern edge of the 5.5 m mapped path. Along the 54.8 m trail-facing office wall the horizontal distance from wall to trail edge ranges from 13.7 to 24.4 m at the ends. The sampled trail-edge elevation rises from −40.48 to −39.82 m in scene coordinates. The plaza inherits the longitudinal trail grade with an estimated 0.6% crossfall to the path. The 4–5 m transition banks at the ends, the six 5 × 2.3 m planting beds, their 0.48 m seat walls and their spacing are estimates from the photographs. Exact construction elevations and planting species were unavailable. The continuous through-route passes between the beds. The west side of the trail is clear throughout.
 
-City splits the paving on the drawn terrain triangles with a 4.5 cm drawing offset. The High terrain cuts can fill or lower the old bank. A regression check samples twenty points across five trail-to-lobby transects and verifies the planted area and terrain cuts stay east of the trail centreline.
+City splits the paving on the drawn terrain triangles with a 4.5 cm drawing offset. The High terrain cuts can fill or lower the old bank. A regression check samples twenty points across five trail-to-lobby transects and verifies the terrain cut vertices stay east of the trail centreline.
 
 ## Review cameras
 

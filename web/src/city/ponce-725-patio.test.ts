@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { Builder } from '../vignette/geom';
+import { frontage } from './ponce-frontage';
+import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import type { TerrainCity } from '../terrain/transport-data';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
@@ -20,6 +21,18 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
   patio.draw(paving, Object.assign((x: number,z: number) => surface.sampleScene(x,z), { triangles:surface }));
   expect(paving.pos.length).toBeGreaterThan(0);
   expect(paving.pos.length).toBe(paving.col.length);
+  const ring = city.buildings.find(b => b.id === "osm:way:741961703")!.rings[0];
+  const face = frontage(ring[10],ring[0]);
+  for (const depth of [-4.8,-2,-.1,.3]) {
+    const [x,,z] = face.point(face.length-.25,0,depth);
+    let paved = false;
+    for (let i = 0; i < paving.pos.length; i += 9) {
+      const tri: P2[] = [i,i+3,i+6].map(j => [paving.pos[j],paving.pos[j+2]]);
+      if (pointInRing(x,z,tri)) { paved = true; break; }
+    }
+    expect(paved).toBe(true);
+    expect(Math.abs(surface.sampleScene(x,z)!-patio.grade(x,z))).toBeLessThan(.10);
+  }
   const trail = city.roads.find(r => eastTrail(city,r) &&
     r.pts.some(p => p[1] > -2040 && p[1] < -2000))!;
   function centre(z: number) {
