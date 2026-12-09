@@ -67,6 +67,8 @@ export interface BuildingFinish {
   dressParts?: boolean;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder, warmWash?: Builder) => void;
   drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
+  /** Flat signs whose night emission keeps the face's authored colour in the building draw. */
+  drawSigns?: (signs: Builder, outer: P2[], top: number) => void;
 }
 export interface VRoad {
   id?: string;
@@ -890,6 +892,7 @@ export class World {
     const shopLights = new Builder();
     const warmWash = new Builder();
     const officeWindows = new Builder();
+    let signFaces: Builder | undefined;
     const style: number[] = [];
     const base: number[] = [];
     const clutter: THREE.Matrix4[] = [];
@@ -984,6 +987,7 @@ export class World {
       const wallBase = mass.minH > 0 ? originY + mass.minH : y0;
       // Walls (run to h + parapet), roof slightly below the parapet top.
       const parapet = finish?.parapet ?? (h - mass.minH > 6 ? 1.1 : 0);
+      if (dressMass && finish?.drawSigns) finish.drawSigns(signFaces ??= new Builder(), outer, roofY + parapet);
       // The shader's storey origin for these walls (legacy: one value per mass).
       const grade = mass.minH > 0 ? wallBase : foundationY ? originY : (y0 < -1 ? y0 + 0.5 : 0);
       const wallOrigin: number[] = [];
@@ -1052,7 +1056,8 @@ export class World {
     farBox();
     // Shop glass emits light; washed surfaces reflect a weaker light scaled by
     // their finish. Both styles use the existing building draw and night uniform.
-    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3], [officeWindows, -4]] as const) {
+    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3], [officeWindows, -4], [signFaces, -5]] as const) {
+      if (!layer) continue;
       for (let i = 0; i < layer.pos.length; i += 3) {
         b.pos.push(layer.pos[i], layer.pos[i+1], layer.pos[i+2]);
         b.col.push(layer.col[i], layer.col[i+1], layer.col[i+2]);

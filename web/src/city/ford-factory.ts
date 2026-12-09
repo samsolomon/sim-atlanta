@@ -1,7 +1,7 @@
-import { frontage, lettering } from "./ponce-frontage";
-import { groceryFinish, groceryId, groceryPorch } from "./kroger-725";
+import { frontage } from "./ponce-frontage";
+import { groceryFinish, groceryId, groceryMark, groceryPorch } from "./kroger-725";
 import { surfaces } from '../materials';
-import type { P2 } from '../vignette/geom';
+import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
 
 const brick = surfaces.brick().colour;
@@ -39,12 +39,34 @@ export function officeTerraceCuts(buildings: VBuilding[]) {
   });
 }
 
+const letters: Record<string, string> = {
+  F: '111100110100100', O: '111101101101111', R: '110101110101101',
+  D: '110101101101110', A: '010101111101101', C: '111100100100111',
+  T: '111010010010010', Y: '101101010010010', L: '100100100100111',
+  S: '111100111001111',
+};
+
+function lettering(batch: Builder, edge: ReturnType<typeof frontage>, text: string, start: number,
+  base: number, out: number, scale: number, colour: string) {
+  for (const [i, ch] of [...text].entries()) {
+    const bitmap = letters[ch];
+    if (!bitmap) continue;
+    for (let j = 0; j < bitmap.length; j++) {
+      if (bitmap[j] !== '1') continue;
+      const u = start + (i * 4 + j % 3) * scale, y = base + (4 - Math.floor(j / 3)) * scale;
+      edge.panel(batch, u, u + scale, y, y + scale, out, colour);
+    }
+  }
+}
+
 type Ground = (x: number, z: number) => number;
 
 function finish(factory: boolean, ground: Ground): BuildingFinish {
   const wall = factory ? brick : slab;
   return {
     wall, roof, parapet: 0,
+    // The mural artist photographed this end wall beside the steps from North Avenue.
+    drawSigns: factory ? undefined : (signs,ring,top) => groceryMark(signs,frontage(ring[5],ring[6]),4.8,top-34,.22),
     drawRing(body, ring, _hole, base, top, lamps, wash = body) {
       for (const [index, a] of ring.entries()) {
         const edge = frontage(a, ring[(index + 1) % ring.length]);

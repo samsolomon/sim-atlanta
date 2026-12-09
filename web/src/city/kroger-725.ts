@@ -1,11 +1,9 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
-import { frontage, lettering } from './ponce-frontage';
+import { frontage } from './ponce-frontage';
 
 export const groceryId = 'osm:way:741961704';
-// Set to the approved plain-text label to enable lettering on both fascias.
-const SIGN_LETTERING = '';
 const grade = -42.35;
 const concrete = surfaces.precast().colour;
 const deck = surfaces.concrete().colour;
@@ -50,9 +48,21 @@ function storefront(body: Builder, lamps: Builder, face: Face, start: number, en
   }
 }
 
-function signBand(lamps: Builder, face: Face, mid: number, y: number, depth: number, height: number) {
-  face.panel(lamps,mid-4.3,mid+4.3,y,y+height,depth,'#e6d1ac');
-  lettering(lamps,face,SIGN_LETTERING,mid-3,y+.12,depth+.04,.085,warm);
+// Two flat shapes in the existing night-window batch. A single broad rising
+// ribbon across a blue oval stays legible after the scene ink pass.
+export function groceryMark(lamps: Builder, face: Face, u: number, y: number, depth: number) {
+  const rx = 4, ry = 1.75;
+  const rim = (i: number) => {
+    const angle = i * Math.PI / 10;
+    return face.point(u + rx * Math.cos(angle), y + ry * Math.sin(angle), depth);
+  };
+  for (let i = 0; i < 20; i++) lamps.tri(face.point(u,y,depth),rim(i),rim(i+1),'#3c65a2');
+  const ribbon = [[-2.8,-.36],[-1.3,-.56],[.3,-.08],[1.65,.54],[2.8,.46]];
+  for (let i = 1; i < ribbon.length; i++) {
+    const [a,h] = ribbon[i-1], [b,k] = ribbon[i];
+    lamps.quad(face.point(u+a,y+h-.27,depth+.055),face.point(u+b,y+k-.27,depth+.055),
+      face.point(u+b,y+k+.27,depth+.055),face.point(u+a,y+h+.27,depth+.055),'#e8ede9');
+  }
 }
 
 function canopy(body: Builder, lamps: Builder, face: Face, start: number, end: number, y: number, depth: number) {
@@ -77,7 +87,6 @@ export function groceryPorch(body: Builder, lamps: Builder, face: Face, ground: 
   face.panel(body,start,end,floor-2.5,floor,3.8,concrete);
   storefront(body,lamps,face,start,end,floor,.22);
   canopy(body,lamps,face,start,end,floor+4.18,3.8);
-  signBand(lamps,face,(start+end)/2,floor+4.22,3.85,.54);
   // Tie the pedestrian entry into the existing bank with a short apron.
   const foot = (u: number) => {
     const [x,,z] = face.point(u,0,6);
@@ -93,6 +102,9 @@ export function groceryPorch(body: Builder, lamps: Builder, face: Face, ground: 
 
 export const groceryFinish: BuildingFinish = {
   wall: concrete, roof: surfaces.asphaltRoof({colour:'weathered'}).colour, parapet: 0,
+  drawSigns(signs,ring,top) {
+    groceryMark(signs,frontage(ring[3],ring[4]),5.8,top-2.65,.36);
+  },
   drawRing(body,ring,_hole,base,top,lamps) {
     for (const [i,a] of ring.entries()) {
       const face=frontage(a,ring[(i+1)%ring.length]);
@@ -124,7 +136,6 @@ export const groceryFinish: BuildingFinish = {
         for (let u=1.5;u<12.5;u+=2.9) {
           face.panel(body,u,u+2.5,grade+4.5,top-1.5,.21,glass);
         }
-        signBand(lamps,face,6.6,top-2.6,.32,1.2);
         canopy(body,lamps,face,13.1,21.5,grade+4.25,3.2);
         for (let u=13.3;u<n-3;u+=9.8) {
           const end=Math.min(n-.9,u+8.5);
