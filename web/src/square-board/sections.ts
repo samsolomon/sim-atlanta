@@ -1,3 +1,4 @@
+import { groceryMass, groceryRampCut } from "../city/kroger-725";
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
@@ -362,7 +363,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
-      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings, krogTunnel] } : city;
+      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s6" ? { ...city, buildings: city.buildings.map(groceryMass) } : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings, krogTunnel] } : city;
       const skatepark = id === 'east-s8' && quality === 'high';
       const terrainY = (x: number, z: number) => {
         const h = grid.sample(x, z);
@@ -381,7 +382,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         extraSlots: slots,
         // Bank breaklines (road kit, Sam's F2): carved before streets drape, so they follow the bank.
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
-        yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...officeTerraceCuts(city.buildings)]
+        yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...officeTerraceCuts(city.buildings), ...groceryRampCut(city.buildings)]
           : id === 'east-s7' && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch]
           : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogPorchCut] : cuts,
         patch: patchBytes ? decodePatch(patchBytes, cuts) : null,

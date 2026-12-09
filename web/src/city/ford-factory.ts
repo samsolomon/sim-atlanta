@@ -1,5 +1,7 @@
+import { frontage, lettering } from "./ponce-frontage";
+import { groceryFinish, groceryId, groceryPorch } from "./kroger-725";
 import { surfaces } from '../materials';
-import type { Builder, P2 } from '../vignette/geom';
+import type { P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
 
 const brick = surfaces.brick().colour;
@@ -10,28 +12,6 @@ const roof = surfaces.slate().colour;
 const ink = '#333939';
 const terraceY = -42.8;
 const officeId = 'osm:way:741961703';
-const letters: Record<string, string> = {
-  F: '111100110100100', O: '111101101101111', R: '110101110101101',
-  D: '110101101101110', A: '010101111101101', C: '111100100100111',
-  T: '111010010010010', Y: '101101010010010', L: '100100100100111',
-  S: '111100111001111',
-};
-
-// Each facade follows a mapped edge, including the fold in the 725 office plate.
-function frontage(a: P2, b: P2) {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length;
-  const point = (u: number, y: number, out: number) =>
-    [a[0] + dx * u - dz * out, y, a[1] + dz * u + dx * out];
-  function panel(batch: Builder, u: number, end: number, y: number, top: number, out: number, colour: string) {
-    batch.quad(point(u,y,out), point(end,y,out), point(end,top,out), point(u,top,out), colour);
-  }
-  function shelf(batch: Builder, u: number, end: number, y: number, out: number, colour: string) {
-    batch.quad(point(u,y,0), point(u,y,out), point(end,y,out), point(end,y,0), colour);
-  }
-  return { length, panel, shelf, point };
-}
-
 function portalPoint(ring: P2[], i: number, end: boolean, y: number, out: number) {
   const edge = frontage(ring[i], ring[(i + 1) % ring.length]);
   const p = edge.point(end ? edge.length : 0, y, out);
@@ -57,19 +37,6 @@ export function officeTerraceCuts(buildings: VBuilding[]) {
     return { ring: [plan(false,-5), plan(true,-5), plan(true,2.6), plan(false,2.6)],
       crisp: true, floor: () => terraceY - .75 };
   });
-}
-
-function lettering(batch: Builder, edge: ReturnType<typeof frontage>, text: string, start: number,
-  base: number, out: number, scale: number, colour: string) {
-  for (const [i, ch] of [...text].entries()) {
-    const bitmap = letters[ch];
-    if (!bitmap) continue;
-    for (let j = 0; j < bitmap.length; j++) {
-      if (bitmap[j] !== '1') continue;
-      const u = start + (i * 4 + j % 3) * scale, y = base + (4 - Math.floor(j / 3)) * scale;
-      edge.panel(batch, u, u + scale, y, y + scale, out, colour);
-    }
-  }
 }
 
 type Ground = (x: number, z: number) => number;
@@ -161,6 +128,7 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
             }
           }
         }
+        if (!factory && index === 0) groceryPorch(body, lamps, edge, ground);
         if (factory) panel(body, 0, length, top - .64, top, .22, stone);
         if (factory && index === 5) {
           const u = length * .45;
@@ -201,6 +169,7 @@ export function fordFactoryFinishes(ground: Ground) {
   const factory = finish(true, ground), office = finish(false, ground);
   return (building: VBuilding) => {
     if (building.id === 'osm:way:182531217') return factory;
+    if (building.id === groceryId) return groceryFinish;
     if (building.id === officeId) return office;
     return undefined;
   };
