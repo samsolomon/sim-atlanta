@@ -5904,3 +5904,9 @@ The High board audit found 356 flat roofs with the lawn color and 2,423 pitched 
 The dark parallel lines in Cabbagetown's yard came from four mapped asphalt access ways. The two CSX main tracks were present in the regional network as a single centreline tagged for two tracks, and S9's context carried an empty rail array. The archived OpenStreetMap ways gave us the physical pair, sidings and both MARTA tracks. Across the two rows, 20 ways clipped to 27 runs. The old loading ground now reads as worn gravel and patchy scrub between the tracks.
 
 The 117 m Krog tunnel kept its open portals and original lid. At the eastern end of the MARTA viaduct the drawn ground crossed the deck by 23 cm, so the same ballast-cut code that seats the downtown track now grades that landing. Across the two rows the rail adds 13,621 High triangles and 0.39 MiB of Low geometry, most of it in the existing deck batch. [Matched Hulsey Yard stills and cameras](handoffs/hulsey-rail.md#matched-city-views)
+
+## 2026-12-09 — The small dog enclosure at Piedmont
+
+The archived fence has 19 distinct vertices. Placing the ring against the February aerial and the Beltline’s published alignment showed that its closest corner leaves 4.78 m beyond the reserved rail strip, including fence thickness. The small enclosure gets a warm chip surface and open rails on High. The entrance remains clear where the concrete approach reaches the ring. The fence adds 1,398 triangles at the 150 m High camera. Both board triangle counts stayed flat, High night stayed at 486 draws with east enabled, and Low east-walk heap stayed at a 348 MB modal peak.
+
+![The small enclosure from the Beltline before and after](log/piedmont-dog-park/trail-day.jpg)
