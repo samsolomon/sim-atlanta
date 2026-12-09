@@ -113,18 +113,19 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     const apron: P2[] = [[2360, 115], [2460, 84], [2566, 54], [2640, 34], [2800, -1],
       [2800, 131], [2715, 151], [2622, 178], [2611, 160], [2596, 165],
       [2588, 186], [2470, 219], [2360, 249]];
-    const gravel = ctx.createLinearGradient(2360, 0, 2800, 0);
-    gravel.addColorStop(0, 'rgba(140,137,131,0)');
-    gravel.addColorStop(.12, '#8c8983');
-    gravel.addColorStop(.88, '#8c8983');
-    gravel.addColorStop(1, 'rgba(140,137,131,0)');
     ctx.save();
     ctx.beginPath();
     trace(ctx, apron);
     ctx.closePath();
-    ctx.fillStyle = gravel;
-    ctx.fill();
     ctx.clip();
+    ctx.fillStyle = '#8c8983';
+    ctx.fillRect(2413, -1, 334, 250);
+    // Feather each end over 53 m to meet the untouched yard surface.
+    for (let i = 0; i < 53; i++) {
+      ctx.globalAlpha = (i + .5) / 53;
+      ctx.fillRect(2360 + i, -1, 1, 250);
+      ctx.fillRect(2799 - i, -1, 1, 250);
+    }
     const grain = rng(907);
     for (let i = 0; i < 2600; i++) {
       const x = 2360 + 440 * grain(), z = -1 + 250 * grain();
