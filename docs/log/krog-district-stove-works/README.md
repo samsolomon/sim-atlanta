@@ -1,6 +1,8 @@
 # Krog Street district · Stove Works, Gravel and Butler
 
-Each pair uses identical camera, clock and viewport on main at ccd98a941 and model revision ae5bb125d. The district overview repeats the estimated camera aligned to eight roof centres in Sam’s release 40 image.
+Each pair uses identical camera, clock and viewport on main at ee5f142dd and model revision 63f0219d4. The district overview repeats the estimated camera aligned to eight roof centres in Sam’s release 40 image.
+
+The [district at 22:00](district-night.jpg) shows all four buildings. The [190 m Stove Works comparison](stove-night.jpg) shows the occupied lower bays across the factory frontage.
 
 | Before and after | Day, EST | Full night, EST |
 | --- | --- | --- |

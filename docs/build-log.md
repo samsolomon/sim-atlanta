@@ -5952,3 +5952,8 @@ On Low the lighter roof and darker brick use the existing vertices. The forecour
 The mapped warehouse looks solid from above, but a roof alone does not tell you where the walls end. The construction photographs show an open route from the BeltLine to Krog Street. Two openings and a line of exposed roof members now carry it through the factory to the motor court. Up the street, Gravel has a three-storey folded brick frontage. Across the street, Butler’s shop windows turn the corner to the garage bays. At the market itself, projecting piers and a warmer row of lower windows pick out the long brown brick wall at 10 pm.
 
 The 190 m district view gained 3,578 High triangles at 10 pm, with the same 124 draws. Low held at 155 MB geometry. Both full-board counts matched main, including 482 night draws and 93 programs. [Full measurements](handoffs/krog-district-stove-works.md) · [Day and night across the district](log/krog-district-stove-works/district.jpg)
+
+
+### 2026-12-09 · The Krog storefronts at closing time
+
+At 22:00, groups of warm windows now follow the Stove Works dining bays, the Gravel gateway, the Butler shops and the lower panes of the market hall. The upper offices stay dark. At the 190 m district orbit the whole PR measured 125 → 125 High night draws and 95 → 95 programs against main. Low district geometry measured 154 → 154 MB at the same hour. [Sam’s 596 m view](log/krog-district-stove-works/district-night.jpg) · [Stove Works frontage](log/krog-district-stove-works/stove-night.jpg)
