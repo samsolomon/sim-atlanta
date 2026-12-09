@@ -112,9 +112,9 @@ import { createPiedmontHospital, piedmontHospitalId } from '../city/piedmont-hos
 import { buildMidtownLandmark, createMidtownLandmark, midtownLandmarkIds } from '../city/midtown-landmarks';
 import { midtownVents } from '../city/midtown-marta-vents';
 import { fifthStreetPark } from './fifth-street-park';
-import { activeOval } from '../city/active-oval';
+import { activeOval, inOvalArbor } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
-import { piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
+import { piedmontLampOffset, piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
 import { createShepherdCenter, shepherdCenterIds, shepherdMainId } from '../city/shepherd-center';
 import { pradoCraftsman, pradoCraftsmanId } from '../city/prado-craftsman';
 import { WINN, winnPark } from '../city/winn-park';
@@ -659,7 +659,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const yardLayer = yield* homes.buildYards();
   if (yardLayer?.yields.length) yield* mesh.carveSteps(yardLayer.yields);
   yield 'yards carve';
-  let streetTrees = trees.filter(([x,z]) => !onJunction(city,x,z));
+  const clearOfArbor = ([x, z]: Tree) => options.quality === 'low' || !inOvalArbor(x, z);
+  let streetTrees = trees.filter(crown => clearOfArbor(crown) && !onJunction(city, crown[0], crown[1]));
   // Named species trees (trees/sites.ts) replace the generic crown the canopy map traced there.
   const named = treeSitesIn(city.bounds);
   if (piedmont) named.push(...piedmontGardenTrees);
@@ -670,7 +671,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     roads: city.roads, ground: city.ground, buildings: city.buildings, bounds: city.bounds,
     roundTwo: { id: options.rollout.row, eligible: new Set(options.rollout.allCrowns.slice(0, options.rollout.lowCount)
       .filter(([x, z, , r]) => !namedReplace?.(x, z, r)).map(([x, z]) => crownKey(x, z))) },
-    allCrowns: options.rollout.allCrowns.filter(([x, z]) => !onJunction(city, x, z)), tierCrowns: streetTrees, inAnsley: options.rollout.inAnsley,
+    allCrowns: options.rollout.allCrowns.filter(crown => clearOfArbor(crown) && !onJunction(city, crown[0], crown[1])),
+    tierCrowns: streetTrees, inAnsley: options.rollout.inAnsley,
     // `?trees=all-species`: convert only crowns the generic World would draw (its bounds and
     // building test), and leave named sites to trees/sites.ts.
     generic: drawTrees === 'generic',
@@ -906,7 +908,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
         span => span.finish==='disused-ballast' && s>=span.start && s<=span.end);
     };
     yield* scenery.lightSteps(board, groundAt, (x, z) => inConnectorLanes(x, z) || onSite(x, z) || reclaimedBed(x,z),
-      { ...options.lights, lowDetail: options.quality === 'low', dimPaths: piedmontLampPaths(city), dimWithin: piedmontRing(city),
+      { ...options.lights, lowDetail: options.quality === 'low', dimPaths: piedmontLampPaths(city), dimOffset: piedmontLampOffset,
+        dimWithin: piedmontRing(city),
         pools: [...(options.lights.pools ?? []), ...landmarks.flatMap(l => (l as { pools?: { at: [number, number]; r: number }[] }).pools ?? [])] });
     yield 'lights';
   }

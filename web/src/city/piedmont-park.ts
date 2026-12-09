@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import details from '../../../pipeline/prototypes/piedmont-edge/details.json';
 import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
-import { FURNITURE, type FurnitureKind } from '../landscape/furniture';
+import { FURNITURE, parkEntranceSign, type FurnitureKind } from '../landscape/furniture';
 import { landscapeMesh, type Ground } from '../landscape/primitives';
 import { roadWidth, type TerrainCity } from '../terrain/transport-data';
 import { gateFrame, piedmontGates } from './piedmont-gates';
@@ -14,6 +14,13 @@ import { gateFrame, piedmontGates } from './piedmont-gates';
  * Furniture positions are reported; the models, the kiosk positions and every dimension are illustrative.
  */
 const ENTRANCES = ['10th Street', '12th Street', '14th Street'];
+// Look points on the mapped shore for four bench nodes. The direction is illustrative.
+const OVERLOOKS: Record<string, P2> = {
+  'osm:node:13648628799': [1538.8, -3410.8],
+  'osm:node:13648669145': [1559.8, -3410.5],
+  'osm:node:13648687984': [1676.8, -3380.8],
+  'osm:node:13648691291': [1678.8, -3372.8],
+};
 type Bounds = TerrainCity['bounds'];
 const inside = (b: Bounds, [x, z]: P2) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
 
@@ -69,7 +76,9 @@ export function piedmontPark(city: TerrainCity, ground: Ground, quality: 'high' 
     for (const p of details.furniture) {
       if (!inside(b, p.at as P2)) continue;
       const spot = placeBeside(city, p.at as P2);
-      FURNITURE[p.kind as FurnitureKind](f, spot.at, ground, spot.facing);
+      const shore = OVERLOOKS[p.osm];
+      const facing = shore ? Math.atan2(shore[1] - spot.at[1], shore[0] - spot.at[0]) : spot.facing;
+      FURNITURE[p.kind as FurnitureKind](f, spot.at, ground, facing);
       pieces++;
     }
     for (const name of ENTRANCES) {
@@ -79,6 +88,13 @@ export function piedmontPark(city: TerrainCity, ground: Ground, quality: 'high' 
       // The map faces people walking in through the gate.
       const spot = placeBeside(city, at, .8);
       FURNITURE.kiosk(f, spot.at, ground, Math.atan2(-g.inward[1], -g.inward[0]));
+      pieces++;
+    }
+    // Street-facing green board immediately south of the 14th Street entrance pier.
+    const { at: gate } = gateFrame('14th Street');
+    const sign: P2 = [gate[0] - .85, gate[1] + 5.2];
+    if (inside(b, sign) && ground(...sign) !== null) {
+      parkEntranceSign(f, sign, ground, Math.PI);
       pieces++;
     }
   }
@@ -152,6 +168,14 @@ export function piedmontLampPaths(city: TerrainCity): P2[][] {
     const inside = stretchesInside(r.pts as P2[], park);
     return r.cls === 'footway' && inside.reduce((n, pts) => n + length(pts), 0) < 100 ? [] : inside;
   });
+}
+
+/** The first 67 m of the 10th Street promenade are wide enough to put the default dim
+ * lamp offset inside the paving. Keep its seeded stations and move those posts onto the verge. */
+export function piedmontLampOffset(x: number, z: number) {
+  const { at: [gateX, gateZ] } = gateFrame('10th Street');
+  const north = gateZ - z;
+  return north >= 0 && north < 67 && Math.abs(x - gateX) < 4 ? 2.9 : 1.4;
 }
 
 /**

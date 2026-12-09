@@ -1354,6 +1354,7 @@ export class World {
     mapped?: { include: (rd: VRoad) => boolean; paths: [number, number][][]; lamps: [number, number][]; lowDetail?: boolean;
       /** Park paths: lamps every 30 m with small, faint pools, so a park reads as dim paths in the dark. */
       dimPaths?: [number, number][][];
+      dimOffset?: (x: number, z: number) => number;
       /** The park those paths belong to: a lamp offset beside a path must still stand inside it. */
       dimWithin?: [number, number][];
       /** Light pools only, for lamps a landmark draws itself (Greystone's deck globes). */
@@ -1367,6 +1368,7 @@ export class World {
     mapped?: { include: (rd: VRoad) => boolean; paths: [number, number][][]; lamps: [number, number][]; lowDetail?: boolean;
       /** Park paths: lamps every 30 m with small, faint pools, so a park reads as dim paths in the dark. */
       dimPaths?: [number, number][][];
+      dimOffset?: (x: number, z: number) => number;
       /** The park those paths belong to: a lamp offset beside a path must still stand inside it. */
       dimWithin?: [number, number][];
       /** Light pools only, for lamps a landmark draws itself (Greystone's deck globes). */
@@ -1412,8 +1414,9 @@ export class World {
       const line = new Line(pts);
       for (let s = 6 + parkOffset() * 12; s < line.length; s += 30) {
         const p = line.at(s);
+        const offset = mapped?.dimOffset?.(p.x, p.z) ?? 1.4;
         for (const side of [1, -1]) {
-          const x = p.x + p.nx * 1.4 * side, z = p.z + p.nz * 1.4 * side;
+          const x = p.x + p.nx * offset * side, z = p.z + p.nz * offset * side;
           if (!clear(x, z) || !seamClear(z, 7) || onCarriageway(x, z)) continue;
           if (mapped?.dimWithin && !pointInRing(x, z, mapped.dimWithin)) continue;
           if (spots.some(o => Math.hypot(o.x - x, o.z - z) < 12)) break;

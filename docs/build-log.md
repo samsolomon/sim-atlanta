@@ -5745,3 +5745,11 @@ built row at the full board (a stop added for this) put the draws and triangles 
 The texture growth is one 29 MB terrain canvas per row. At today's cap R16 mounts and unmounts 15 times
 in 45 s whenever the camera is near the strip's north end; that is not fixed. Report:
 [desktop-headroom handoff](handoffs/desktop-headroom.md).
+
+## 2026-12-09 — An open roof at the center of the Active Oval
+
+At the 150 m orbit, eight broad timber ribs and a 3.9 m roof opening make the park’s circular hub recognizable. A painted pad and a granite planter seat trace the ring underneath. Four mapped benches turn toward Lake Clara Meer, and the affected lamp posts move 1.5 m out of the wide path inside the Charles Allen Drive gate. The nighttime view keeps the hub dark and leaves its existing path pools visible.
+
+Each full-board frame adds 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low peaked at 351 MB of heap during the east walk.
+
+![The Active Oval hub before and after in daylight](log/piedmont-entrances-oval/arbor-day.jpg)
