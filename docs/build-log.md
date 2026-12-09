@@ -5992,4 +5992,4 @@ At the 596 m orbit, long glowing strips on the old generic office walls gave a m
 
 The neutral smoke-grey panes sit 0.32 m behind a pale concrete frame. At the requested 220 m daylight orbit the wider piers and spandrels outline the bays on the shaded north side. The 150 m view shows the projecting glass room beside the open terrace. At night the same pairs of office rooms use the board’s warm interior light.
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 351, 351] MB on base and [350, 351, 350] MB on head. The medians were 351 → 350 MB (-1 MB). [Matched day and night](log/725-ponce-windows/office.jpg) · [Measurements and handoff](handoffs/725-ponce-windows.md)
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 351, 351] MB on base and [351, 350, 350] MB on head. The medians were 351 → 350 MB (-1 MB). [Matched day and night](log/725-ponce-windows/office.jpg) · [Measurements and handoff](handoffs/725-ponce-windows.md)
