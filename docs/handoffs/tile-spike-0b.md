@@ -11,7 +11,16 @@ Status: **in progress.** Item 2 (route bench) is done. Items 1, 3, 4 and 5 are o
 Decided by Sam on 2026-12-08, relayed by the coordinator:
 
 - **Decision 3: yes.** Detail behind the camera may drop to a coarser coloured form.
+  *Clarified the same evening (about 22:00):* on a full budget, detail behind the camera softens to a
+  coarser coloured form and never disappears or goes white. On desktop, with a larger budget, that should
+  be rare. Prefer keeping loaded detail over freeing memory early.
 - **Decision 6: yes.** The current budgets stay.
+  *Amended the same evening (about 22:00), replacing the morning answer:* Low's budgets stay (the A16 is
+  the floor). High's memory budget does not stay. It will be re-set from a desktop headroom measurement
+  (a separate agent, desktop-headroom) and scaled by device (`core/device-tier.ts` already reads memory and
+  cores). High's draw and program ceilings are unchanged for now. This report treats High's tile budget
+  and cache size as a parameter, not as the fixed 300 MB geometry and 460 MB heap, and reports looks and
+  costs at 1×, 2× and 4× today's High budget where that is cheap to add.
 
 Waiting on this report's stills and numbers: decisions 2, 5 and 7, and the re-pack threshold.
 Safari (item 5): Sam runs the iPhone check later. The one-page list is kept ready and doesn't
