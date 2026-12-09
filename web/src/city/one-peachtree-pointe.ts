@@ -62,8 +62,14 @@ export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding
           (litHash(seed, face, j, k) < 0.08 ? lights : body).quad([g0[0], y + 0.6, g0[1]], [g0[0], y + 2.6, g0[1]], [g1[0], y + 2.6, g1[1]], [g1[0], y + 0.6, g1[1]], window);
         }
       }
-      const s0 = along(a, b, length, 0.6, 0.05 * out), s1 = along(a, b, length, length - 0.6, 0.05 * out);
-      lights.quad([s0[0], footing, s0[1]], [s0[0], floor + 3.6, s0[1]], [s1[0], floor + 3.6, s1[1]], [s1[0], footing, s1[1]], storefront);
+      // Separate storefront panes with masonry between them. Only occupied bays emit at night.
+      const bay = length / bays;
+      for (let k = 0; k < bays; k++) {
+        const s0 = along(a, b, length, (k + 0.14) * bay, 0.05 * out);
+        const s1 = along(a, b, length, (k + 0.86) * bay, 0.05 * out);
+        const glazing = litHash(seed, face, rows, k) < 0.42 ? lights : body;
+        glazing.quad([s0[0], floor + 0.15, s0[1]], [s0[0], floor + 3.6, s0[1]], [s1[0], floor + 3.6, s1[1]], [s1[0], floor + 0.15, s1[1]], storefront);
+      }
     });
   }
 
@@ -87,7 +93,7 @@ export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding
   top(drum, floor + H.drum, roof);
   if (quality === "low") return shell.finish();
 
-  // The open ring crown on the drum: a cream ring on posts, about 1.5 m out from the glass.
+  // The open ring crown on the drum: a cream ring on posts above the glass.
   // The drum part includes a wedge back into the block, so take the curve's radius from the
   // round side: the median distance of its vertices from the rounded front's centre.
   const front = drum.filter(([, z]) => z > 3); // the rounded south front (local z points south)
