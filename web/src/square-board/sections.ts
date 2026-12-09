@@ -374,6 +374,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
         finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? krogFinishes(quality === "high") : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
+        // The S10 trail bridge is more than a kilometre away. Use the
+        // existing skirt batch so the King Memorial seam adds no draw.
+        boardDetails: id === 'east-s10'
+          ? (mesh, ground) => { drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high'); }
+          : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
         separateBuilding: id === 'brookwood-station' ? 'osm:way:265350477' : id === 'north-band' ? options?.northBuilding : undefined,
@@ -415,7 +420,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         let guidewayCuts: GroundYield[] | undefined;
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
-          : id === 'east-s9' || id === 'east-s10'
+          : id === 'east-s9'
             ? mesh => { guidewayCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
             : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
