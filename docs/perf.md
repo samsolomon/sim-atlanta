@@ -191,9 +191,12 @@ brightness across the run. The runner creates and closes only its own Chrome tar
 It opens an adb reverse mapping to its local collector and forwards Chrome's existing
 USB debugging socket for the duration of the run.
 
-Each axis starts with a fresh baseline for each of three repeats. A step below half its
-baseline's ten-second FPS or above a 1,000 ms post-ready animation-frame gap ends that
-repeat. The raw JSONL records startup gaps separately, verified storage, the City's own
+Each axis starts with a fresh baseline for each of three repeats. A later step ends
+the repeat if its ten-second FPS falls below half the baseline, or its worst post-ready
+gap exceeds both twice the baseline gap and 1,000 ms. Set `--gap-ms` or `A16_GAP_MS`
+to change the absolute floor. A measurable baseline over that floor is recorded as
+unstable and the staircase continues against it. The relative check accounts for stalls
+already present while Low loads. The raw JSONL records startup gaps separately, verified storage, the City's own
 geometry and texture counters, actual backing-store pixel count, and timestamped system
 and Chrome memory samples. Missing PID attribution appears in the raw output. If the
 starting viewport is 384×692, the pixel axis covers roughly 266,000 to 1,063,000 pixels.

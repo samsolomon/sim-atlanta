@@ -54,7 +54,7 @@ export function metrics(data) {
   };
 }
 
-export function classify(run, baseline) {
+export function classify(run, baseline, gapMs = 1000) {
   const { metrics: m, stress, axis, step } = run;
   const ratio = axis === 'pixels' ? step : 1;
   if (!m || m.sampleMs !== 10_000 || !Number.isFinite(m.fps10s) || !Number.isFinite(m.readyMs) || !m.pixels ||
@@ -62,14 +62,18 @@ export function classify(run, baseline) {
       stress.error || stress.bytes !== (axis === 'pixels' ? 0 : step * MiB)) return 'inconclusive';
   if (baseline && m.drawingBuffer.some((size, i) =>
     Math.abs(size / ratio - baseline.drawingBuffer[i]) > 2)) return 'inconclusive';
-  if (m.worstPostReadyMs > 1000 || (baseline && m.fps10s < baseline.fps10s / 2)) return 'cliff';
+  if (!baseline && m.fps10s > 0) {
+    if (m.settled === false) return 'inconclusive';
+    return m.worstPostReadyMs > gapMs ? 'baseline-unstable' : 'pass';
+  }
+  if (baseline && (m.fps10s < baseline.fps10s / 2 ||
+      m.worstPostReadyMs > Math.max(gapMs, 2 * baseline.worstPostReadyMs))) return 'cliff';
   if (m.settled === false || m.fps10s <= 0) return 'inconclusive';
   return 'pass';
 }
 
 export function recommendation(axis, repeats) {
   const cliffs = repeats.map(runs => runs.find(run => run.status === 'cliff')?.step ?? null);
-  if (repeats.some(runs => runs[0]?.status === 'cliff')) return { cliffs, status: 'baseline-failed' };
   if (repeats.some(runs => !runs.length || runs.some(run => run.status === 'inconclusive'))) {
     return { cliffs, status: 'inconclusive' };
   }
@@ -200,11 +204,12 @@ async function main() {
       'pixel-ratios': { type: 'string', default: '1,1.125,1.25,1.375,1.5,1.625,1.75,1.875,2' },
       repeats: { type: 'string', default: '3' }, cooldown: { type: 'string', default: '10' },
       timeout: { type: 'string', default: '200' }, output: { type: 'string' },
+      'gap-ms': { type: 'string', default: process.env.A16_GAP_MS ?? '1000' },
       'cdp-port': { type: 'string' }, help: { type: 'boolean' },
     },
   });
   if (values.help) {
-    console.log('Usage: node tools/a16-memory.mjs --output NEW.jsonl [--dist DIR] [--port PORT] [--axes geometry,texture,pixels] [--steps-mib 0,32,…] [--pixel-ratios 1,1.125,…,2] [--repeats 3] [--cooldown 10] [--timeout 200] [--cdp-port DESKTOP_PORT] URL');
+    console.log('Usage: node tools/a16-memory.mjs --output NEW.jsonl [--dist DIR] [--port PORT] [--axes geometry,texture,pixels] [--steps-mib 0,32,…] [--pixel-ratios 1,1.125,…,2] [--repeats 3] [--cooldown 10] [--timeout 200] [--gap-ms 1000] [--cdp-port DESKTOP_PORT] URL');
     return;
   }
   const selected = values.axes.split(',');
@@ -212,10 +217,12 @@ async function main() {
   const repeats = Number(values.repeats);
   const timeout = Number(values.timeout) * 1000;
   const cooldown = Number(values.cooldown) * 1000;
+  const gapMs = Number(values['gap-ms']);
   if (new Set(selected).size !== selected.length || selected.some(axis => !axes.includes(axis)) ||
       !Number.isInteger(port) || port < 0 || port > 65535 || !Number.isInteger(repeats) || repeats < 1 || repeats > 10 ||
       !Number.isFinite(timeout) || timeout < 1000 || timeout > 600_000 ||
-      !Number.isFinite(cooldown) || cooldown < 0 || cooldown > 600_000 || !values.output || positionals.length !== 1) {
+      !Number.isFinite(cooldown) || cooldown < 0 || cooldown > 600_000 ||
+      !Number.isFinite(gapMs) || gapMs <= 0 || !values.output || positionals.length !== 1) {
     throw Error('Invalid options. See --help.');
   }
   const steps = Object.fromEntries(selected.map(axis => [axis, stepValues(
@@ -283,19 +290,20 @@ async function main() {
             capture = { error: error.message, data: active.data };
           }
           finally { active = null; }
-          const record = { type: 'step', axis, repeat, step, url: url.href, ...capture, metrics: metrics(capture.data) };
-          record.status = controller.signal.aborted ? 'interrupted' : classify(record, runs[0]?.metrics);
+          const record = { type: 'step', axis, repeat, step, gapMs, url: url.href, ...capture, metrics: metrics(capture.data) };
+          record.status = controller.signal.aborted ? 'interrupted' : classify(record, runs[0]?.metrics, gapMs);
           if (record.status === 'inconclusive') process.exitCode = 1;
           await emit(record);
           runs.push(record);
-          if (record.status !== 'pass') break;
+          if (!['pass', 'baseline-unstable'].includes(record.status)) break;
         }
       }
       if (controller.signal.aborted) {
         await emit({ type: 'axis', axis, status: 'interrupted' });
         break;
       }
-      await emit({ type: 'axis', axis, ...recommendation(axis, trials) });
+      const unstableBaselines = trials.flatMap((runs, i) => runs[0]?.status === 'baseline-unstable' ? [i + 1] : []);
+      await emit({ type: 'axis', axis, unstableBaselines, ...recommendation(axis, trials) });
     }
     if (controller.signal.aborted) process.exitCode = 130;
   } finally {
