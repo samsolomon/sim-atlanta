@@ -5729,6 +5729,10 @@ builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
 
+### 2026-12-08 · The drum above the block
+
+At One Peachtree Pointe the entrance drum reaches 32.2 m, 4 m above the office block. The old skin omitted the drum walls on edges that meet the block. A ray from above still hit the roof, which hid the gap from the original height test. A side ray from over the block roof missed the glass entirely. The repair starts those walls at the block roof and closes the gap on both tiers. The Brookwood landmark batch still produces five draws each by day and night in the bake. [Original daylight comparison](log/ui/one-peachtree-pointe/before-after.jpg)
+
 ## 2026-12-09: How many east rows can a desktop keep built?
 
 High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
