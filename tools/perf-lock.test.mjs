@@ -16,13 +16,17 @@ async function fixture(t) {
   const lock = join(dir, 'perf.lock');
   const log = join(dir, 'runs');
   const processes = [];
-  function run(name, seconds = 0) {
-    const child = spawn(python, [script, '--path', lock, 'run', '--name', name,
-      '--', python, '-c', 'import sys,time; open(sys.argv[1], "a").write(sys.argv[2]+"\\n"); time.sleep(float(sys.argv[3]))',
-      log, name, String(seconds)], { stdio: ['ignore', 'ignore', 'inherit'] });
+  function launch(name, command) {
+    const child = spawn(python, [script, '--path', lock, 'run', '--name', name, '--', ...command],
+      { stdio: ['ignore', 'ignore', 'inherit'] });
     const done = once(child, 'exit');
     processes.push({ child, done });
     return { child, done };
+  }
+  function run(name, seconds = 0) {
+    return launch(name, [python, '-c',
+      'import sys,time; open(sys.argv[1], "a").write(sys.argv[2]+"\\n"); time.sleep(float(sys.argv[3]))',
+      log, name, String(seconds)]);
   }
   t.after(async () => {
     for (const { child } of processes) child.kill();
@@ -45,7 +49,7 @@ async function fixture(t) {
       return '';
     })).trim().split('\n').filter(Boolean);
   }
-  return { lock, run, list, until, runs };
+  return { lock, run, launch, list, until, runs };
 }
 
 test('queue lists arrival order with names and times and admits in that order', async t => {
@@ -111,3 +115,21 @@ for (const [signal, status] of [['SIGINT', 130], ['SIGTERM', 143]]) {
     assert.equal(list(), 'Holding: none\n');
   });
 }
+
+test('the guarded command cannot leak the lease to a detached process', async t => {
+  const { lock, launch } = await fixture(t);
+  const probe = `
+import os
+import sys
+
+lease = os.stat(sys.argv[1])
+for name in os.listdir("/dev/fd"):
+    try:
+        entry = os.fstat(int(name))
+    except OSError:
+        continue
+    assert not os.path.samestat(entry, lease), "lease inherited by command"
+`;
+  const holder = launch('descriptor probe', [python, '-c', probe, join(lock, 'lease')]);
+  assert.deepEqual(await holder.done, [0, null]);
+});

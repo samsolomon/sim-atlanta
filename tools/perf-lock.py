@@ -105,7 +105,7 @@ class Queue:
                 print(f"Waiting: {(ticket / 'owner').read_text().strip()}")
 
 
-def guard(command, cancelled, lease):
+def guard(command, cancelled):
     """Keep the lease until the command stops, even if its wrapper is killed."""
     if cancelled():
         return 1
@@ -115,9 +115,12 @@ def guard(command, cancelled, lease):
         os.close(writer)
         status = 1
         try:
+            # This process inherits the lease from run(). Keep the guardian
+            # outside the wrapper's terminal group and the lease out of exec.
+            os.setsid()
             # EOF before launch means the wrapper died between fork and exec.
             if not select.select([reader], [], [], 0)[0]:
-                child = subprocess.Popen(command, start_new_session=True, pass_fds=(lease.fileno(),))
+                child = subprocess.Popen(command, start_new_session=True)
                 while child.poll() is None:
                     if select.select([reader], [], [], 0.2)[0]:
                         try:
@@ -164,7 +167,7 @@ def run(queue, name, command):
             with queue.transaction():
                 acquired = queue.tickets()[0] == ticket and rename_exclusive(ticket, queue.lock)
             if acquired:
-                result = guard(command, lambda: interrupted, lease)
+                result = guard(command, lambda: interrupted)
                 return 128 + interrupted if interrupted else result
             time.sleep(0.25)
         return 128 + interrupted
