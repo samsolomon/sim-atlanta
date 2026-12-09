@@ -44,12 +44,13 @@ forced GC distorts frame times.
   An extra `--uncapped` run per cap shows frame time with vsync off.
 - **Air:** Mac17,4, M5, 16 GB, AC, headed Chrome, `ba32768a7` frozen build, 3 runs per cap, day.
   **Caveats the Air reported:** swap already 8.2 of 9.2 GB used, memory pressure level 2, two idle City
-  tabs open. These make its numbers pessimistic, not optimistic. Night set: see "Not yet in" below.
+  tabs open. These make its numbers pessimistic, not optimistic. The night set ran on the same machine
+  the same evening, 3 runs per cap.
 - Draws and triangles are `renderer.info` for the held view. Geometry and texture MB are the app's
   own estimate (texture = RGBA8 with mips, ×4/3). GPU and renderer process memory are macOS
   `footprint` figures from `SystemInfo.getProcessInfo`.
 - Runs per table: Studio day frames 3 per cap; Studio night frames 1 per cap; Studio heap live peak
-  2 per cap; Studio uncapped 1 per cap; Air day frames 3 per cap.
+  2 per cap; Studio uncapped 1 per cap; Air day and night frames 3 per cap.
   Where a cell shows `a (b–c)`, a is the median and b–c the range.
 
 ## Table per cap: memory (day, MB)
@@ -122,6 +123,24 @@ Air (headed, vsync, 3 runs each):
 | Row builds in the tour | 36 | 20 | 16 | 12 |
 | Return stops already built (of 4) | 1 | 1 | 2 | 4 |
 | Mean time to reach a return stop, s | 7.6 | 7.6 | 7.2 | 5.9 |
+
+Air at night (headed, vsync, 3 runs each; the lit windows and lamps add draws):
+
+| | today | 4 | 6 | all |
+| --- | ---: | ---: | ---: | ---: |
+| fps, close view | 58.8 | 57.1 | 57.8 | 53.8 |
+| fps, along the strip | 48.5 | 43.9 | 41.5 | 35.8 |
+| fps, strip-wide | 41.1 | 38.5 | 37.3 | 35.5 |
+| fps, full board | 49.5 (49–50) | 41.8 (41–43) | 39.7 (40) | 36.0 (30–37) |
+| Worst gap moving or building, ms | 200 | 184 | 115 | 167 |
+| Gaps over 50 ms while moving | 28 | 20 | 11 | 14 |
+| Longest main-thread task, ms | 146 | 161 | 85 | 90 |
+| Row builds in the tour | 35 | 20 | 16 | 12 |
+| GPU process at a stop, MB | 2834 | 3243 | 3452 | 3625 |
+
+Night repeats the day's shape, about 5 fps lower: the hitch count falls most between 2 and 6 rows
+(28 → 11), and "all" is slightly worse than 6 (14 gaps, 30 fps in the worst run, one 50 ms p95), so
+more built rows do not keep helping past 6. Night draws and triangles are the Studio figures above.
 
 Studio (headless, vsync, 3 runs): 60.0 fps and p95 16.7–16.8 ms at every stop at every cap, day
 and night; worst gap 17 ms held and 50 ms moving; 0–1 gaps over 50 ms; no long task. With vsync
@@ -233,21 +252,53 @@ Graphics menu option, and let `watchSlow` step down if the wide views run slow. 
 
 ## Not yet in
 
-- The Air night set (running when the coordinator last wrote) had not reached `air-results/`: only the
-  12 day files were there. Night figures above are Studio only.
-- Studio night is one run per cap, and the Air has no hidden-rows run.
+- Studio night is one run per cap, and the Air has no hidden-rows run (it ran `ba32768a7`).
+- The product change (cap 4 on capable desktops, far form for built rows in wide views, the R16
+  thrash) is east-zoom's, not part of this branch.
 
-## Reproduce
+## Harness and frozen-build recipe (for east-zoom and the Air)
 
-Frozen build for the Air: `~/Developer/streaming-evidence/desktop-headroom/desktop-headroom-frozen-ba32768a7.tar.gz`
-(+ `.sha256`). The directory `frozen/` is the newer `66a873e72`, with the hidden-rows stop; its README
-names `ba32768a7` and is not updated. `node headroom-run.mjs --serve` prints the eight by-hand URLs
-(today, 4, 6, all; day, night).
+Everything is behind `?perf`; production builds ignore the switches. No deploy step. The runner
+(`scripts/headroom-run.mjs`, with `scripts/chrome-cdp.mjs`) drives its own Chrome (own profile, debug
+port 0), serves a built `dist` itself with no `/api` (City shows the timetable, clock held), and
+writes one JSON per run.
+
+**Freeze a build** (do it inside your own perf-lock ticket; it bakes and builds):
 
 ```sh
-caffeinate -di node headroom-run.mjs --headed --out results --caps today,all,4,6 --times day --runs 3 --minutes 120
-node headroom-run.mjs --headed --out results --caps all --times day --runs 1   # the far-form check on the Air, ~5 min
+pnpm data:bake                                   # the bake hash covers the code; skipping it warns "stale"
+cd web && ./node_modules/.bin/vite build --outDir <evidence>/frozen/dist --emptyOutDir > build.log
+grep -i stale build.log && echo "rebuild: bake is stale"   # must print nothing
+cp scripts/headroom-run.mjs scripts/chrome-cdp.mjs <evidence>/frozen/ && git rev-parse --short HEAD > <evidence>/frozen/COMMIT
 ```
 
-Everything is behind `?perf`; production builds ignore the switches. No deploy step: no `pnpm data`
-or bake change (a bake was rerun only so the build matched its inputs).
+Tar `frozen/` (dist, the two scripts, a README) and ship it with a `.sha256`. Needs Node 22+, Chrome,
+and macOS for process memory (`footprint`). Run from the frozen folder:
+
+```sh
+# frame figures: GC only between stops. Day and night, 3 runs per cap, about 5 minutes each
+caffeinate -di node headroom-run.mjs --headed --out results --caps today,all,4,6 --times day,night --runs 3 --minutes 120
+# heap: forced GC every second, so frame figures are unusable; keep separate from the above
+caffeinate -di node headroom-run.mjs --headed --out results --caps today,all,4,6 --times day --runs 2 --mode peak --minutes 90
+# frame time without vsync (the Studio only; headless is fine)
+node headroom-run.mjs --out results --caps today,all,4,6 --times day --runs 1 --uncapped
+# print the by-hand URLs instead of running (today, 4, 6, all; day, night)
+node headroom-run.mjs --serve
+# the hidden-rows (far-form bound) check on the Air: ~5 minutes
+node headroom-run.mjs --headed --out results --caps all --times day --runs 1
+```
+
+A run whose result file exists is skipped, so the same command finishes an interrupted set.
+`--minutes` stops starting runs past that budget so a lock ticket ends on time. On the Air: plug it in,
+leave the window visible, close other tabs, and record swap and memory pressure (the JSON does).
+Tables: `python3 -I scripts/headroom-analyze.py <results dir>` prints every table above (stops, `hold` and
+`move` blocks, `peaksAfter`, `machine`) from the JSON files.
+
+By-URL knobs, for east-zoom's checks of the product change: `?perf=run&motion=tour:east&eastcap=4`
+(or `all`, `today` is the default) and `&eastfree=1`. At `eastcap=all` without `eastfree=1` the heavy-row
+rule and R16 hold still apply.
+
+Evidence on the Studio, `~/Developer/streaming-evidence/desktop-headroom/`: `runs/` (Studio JSON),
+`air-results/` (Air JSON, `run-day.log`, `run-night.log`), the frozen tarball for the Air
+(`desktop-headroom-frozen-ba32768a7.tar.gz`, `.sha256`), and `frozen/` at `66a873e72` (adds the
+hidden-rows stop; its README still says `ba32768a7`).
