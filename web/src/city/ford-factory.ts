@@ -96,8 +96,8 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
             const end = index === 8 ? length - 18 : length;
             panel(body, 0, end, base, top - 30, 0, wall);
             if (index === 8) {
-              body.quad(edge.point(end,base,-5), lobbyCorner(ring,base),
-                lobbyCorner(ring,top-30), edge.point(end,top-30,-5), officeGlass);
+              officeGlass(body, edge.point(end,base,-5), lobbyCorner(ring,base),
+                lobbyCorner(ring,top-30), edge.point(end,top-30,-5));
               for (const y of [terraceY, top - 30]) body.quad(edge.point(end,y,0),
                 edge.point(length,y,0),lobbyCorner(ring,y),edge.point(end,y,-5),slab);
               for (let u = end; u < length; u += 3) {
@@ -117,7 +117,7 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
           const left = index === 9 ? lobbyCorner(ring,base) : corner(false,base,-5);
           const right = corner(true,base,-5);
           const upperLeft = [left[0],floor,left[2]], upperRight = [right[0],floor,right[2]];
-          body.quad(left, right, upperRight, upperLeft, officeGlass);
+          officeGlass(body, left, right, upperRight, upperLeft);
           body.quad(edge.point(0,floor,0), upperLeft, upperRight, edge.point(length,floor,0), slab);
           if (index === 10) body.quad(edge.point(length,base,0), edge.point(length,base,-5),
             edge.point(length,floor,-5), edge.point(length,floor,0), slab);

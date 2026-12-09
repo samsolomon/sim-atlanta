@@ -3,9 +3,18 @@ import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import { frontage } from './ponce-frontage';
 
-const frame = '#' + new Color(surfaces.precast().colour).lerp(new Color('#fafaf5'), .92).getHexString();
-export const officeGlass = '#' + new Color('#585650').lerp(
-  new Color(surfaces.curtainGlass({ tint: 'silver' }).colour).multiplyScalar(.30), .12).getHexString();
+// Compensate for the warm daylight grade on the sun-facing concrete.
+const frame = new Color(surfaces.precast().colour).lerp(new Color('#c0cde6'), .95).getStyle();
+const silver = new Color(surfaces.curtainGlass({ tint: 'silver' }).colour);
+const charcoal = silver.clone().lerp(new Color('#77787a'), .78);
+const sky = silver.clone().lerp(new Color('#93979b'), .74);
+
+// The same six vertices already carry colours in both the body and lit-window batches.
+export function officeGlass(batch: Builder, lowerLeft: number[], lowerRight: number[], upperRight: number[], upperLeft: number[]) {
+  const start = batch.col.length;
+  batch.quad(lowerLeft, lowerRight, upperRight, upperLeft, charcoal);
+  for (const vertex of [2, 4, 5]) sky.toArray(batch.col, start + vertex * 3);
+}
 const steel = '#424440';
 const pitch = 3.65;
 
@@ -46,7 +55,8 @@ export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], ind
       // Pairs of occupied rooms on three office floors. Daytime glass is identical.
       const occupied = bays >= 4 && (row === 2 || row === 5 || row === 6) &&
         bay >= (row + index) % (bays - 1) && bay <= (row + index) % (bays - 1) + 1;
-      panel(occupied ? lights : body, u, end, sill, lintel, recessDepth, officeGlass);
+      officeGlass(occupied ? lights : body, point(u,sill,recessDepth), point(end,sill,recessDepth),
+        point(end,lintel,recessDepth), point(u,lintel,recessDepth));
       for (let k = 1; k < 3; k++) {
         const mullion = u + (end - u) * k / 3;
         panel(body, mullion, mullion + .10, sill, lintel, recessDepth + .045, steel);
@@ -62,16 +72,17 @@ export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], ind
   const a = backPoint(0), b = backPoint(1);
   const back = frontage([a[0],a[2]], [b[0],b[2]]);
   const low = top - 5 * pitch, high = top - 2 * pitch;
-  back.panel(body, 0, back.length, low, high, 0, officeGlass);
+  officeGlass(body, back.point(0,low,0), back.point(back.length,low,0),
+    back.point(back.length,high,0), back.point(0,high,0));
   for (const h of [low, high]) body.quad(point(0,h,0), point(length,h,0),
     back.point(back.length,h,0), back.point(0,h,0), frame);
   // Glazed volume hangs between the floor and roof of the open north terrace.
   const u = length * .25, end = length * .83;
   const sill = low + 2.1, lid = sill + 2 * pitch;
-  panel(body, u, end, sill, lid, 2, officeGlass);
+  officeGlass(body, point(u,sill,2), point(end,sill,2), point(end,lid,2), point(u,lid,2));
   const inset = (k: number, h: number) => back.point(k / length * back.length, h, 0);
-  for (const k of [u,end]) body.quad(inset(k,sill),point(k,sill,2),
-    point(k,lid,2),inset(k,lid),officeGlass);
+  for (const k of [u,end]) officeGlass(body, inset(k,sill),point(k,sill,2),
+    point(k,lid,2),inset(k,lid));
   for (const h of [sill,lid]) {
     body.quad(inset(u,h),inset(end,h),point(end,h,2),point(u,h,2),frame);
     panel(body,u,end,h-.18,h+.18,2.03,frame);
