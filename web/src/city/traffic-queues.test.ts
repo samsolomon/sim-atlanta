@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { MovingQueue } from './traffic-queues';
 import { signalPhase } from './traffic-signals';
+import { runSync } from '../core/slice';
 
 const trips=[{start:0,length:4},{start:2,length:4},{start:4,length:6}];
 const blocks=(t:number)=>[{rear:t<20?50:50+(t-20)*4,front:t<20?74:74+(t-20)*4}];
@@ -109,4 +110,17 @@ it('applies the moving-course brake at a red signal and clears it on green', () 
   expect(queue.brakes).toEqual([false]);
   expect(queue.at(trip, green - 1)).toEqual([88]);
   expect(queue.brakes).toEqual([true]);
+});
+it('primed in a sliced build, then shows what a fresh seek shows, without replaying again',()=>{
+  for(const [primeAt,showAt] of [[30,30],[30,30.25],[19.2,25.1],[45.7,46.3]]){
+    const q=make(),build=q.prime(trips,primeAt);let yields=0;
+    for(let r=build.next();!r.done;r=build.next())yields++;
+    expect(yields).toBeGreaterThan(0);
+    const before=q.steps;
+    expect(q.at(trips,showAt)).toEqual(make().at(trips,showAt));
+    // Only the grid steps since the prime, plus at()'s forward and fractional draws.
+    expect(q.steps-before).toBeLessThanOrEqual(Math.floor(showAt/.5)-Math.floor(primeAt/.5)+2);
+  }
+  // runSync drives the same build.
+  const q=make();runSync(q.prime(trips,30));expect(q.at(trips,30)).toEqual(make().at(trips,30));
 });

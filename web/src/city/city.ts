@@ -1415,10 +1415,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     arterialsStarted = true;
     if (!trafficOptions || !corridors?.length) return;
     // In tasks of ~40 ms, so the layer never holds a frame back on a phone (A16: one 0.9-1.2 s gap after ready, built whole).
-    runInTasks(ArterialTraffic.steps({ ...trafficOptions, arterials: corridors, movingBlocks }), 40, options.signal).then(built => {
+    // The layer, then its streetcar queues replayed to the scene clock (road-traffic.ts primeQueues).
+    const opts = { ...trafficOptions, arterials: corridors, movingBlocks };
+    const build = function* () { const built = yield* ArterialTraffic.steps(opts); yield* built.primeQueues(options.clockMs()); return built; };
+    runInTasks(build(), 40, options.signal).then(async built => {
       if (cityDisposed) { built.dispose(); return; }
-      arterials = built;
+      // Hidden until the prewarmer has drawn it on its scratch layer (core/prewarm.ts upload): its
+      // programs compile and its buffers upload in prewarm steps, a frame apart, not in the frame the
+      // cars first show with their first update (test:perf low-north: one 305-322 ms task after ready).
+      built.group.visible = false;
       scene.add(built.group);
+      if (prewarmer) await prewarmer.upload(built.group);
+      if (cityDisposed) { scene.remove(built.group); built.dispose(); return; }
+      built.group.visible = true;
+      arterials = built;
+      perf.phase('arterials:shown');
+      // Their shadow-depth programs, and night variants, the usual way.
       requestPrewarm();
     }, error => { if (!options.signal?.aborted) console.warn('City: arterial traffic failed', error); });
   };
