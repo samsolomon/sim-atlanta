@@ -1,6 +1,6 @@
 # Hulsey Yard and the rail yard kit
 
-Hulsey’s identifying features from Sam’s camera are the long car string, pale concrete around the tracks and an otherwise open apron. CSX closed the intermodal terminal in 2019. Regional records describe the quieter transload operation that reopened in 2020. In 2023 the former container yard was photographed largely empty. The staged scene uses the different occupancy visible on 2 February 2026. [ARC freight facility inventory](https://cdn.atlantaregional.org/wp-content/uploads/needs-assessment-report.pdf#page=40) · [2023 yard photographs](https://atlanta.stage.urbanize.city/post/hulsey-yard-beltline-empty-photos-csx-trains) · [February 2026 aerial](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.3708,33.7508,-84.3535,33.7570&bboxSR=4326&imageSR=3857&size=1800,775&format=jpg&f=image)
+Hulsey’s identifying features from Sam’s camera are the long car string, pale concrete around the tracks and an otherwise open apron. CSX closed the intermodal terminal in 2019. Regional records describe the quieter transload operation that reopened in 2020. In 2023 the former container yard was photographed largely empty. The staged scene uses the different occupancy visible on 2 February 2026. [ARC freight facility inventory](https://cdn.atlantaregional.org/wp-content/uploads/needs-assessment-report.pdf#page=40) · [2023 yard photographs](https://atlanta.urbanize.city/post/hulsey-yard-beltline-empty-photos-csx-trains) · [February 2026 aerial](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.3708,33.7508,-84.3535,33.7570&bboxSR=4326&imageSR=3857&size=1800,775&format=jpg&f=image)
 
 ### What was counted
 
@@ -22,9 +22,11 @@ Reuse the model lab's boxcar, covered grain hopper, tank, gondola, well and cent
 | Primitive | Estimated incremental cost and placement |
 |---|---|
 | Apron, gravel, rail and turnouts | Zero draw/triangles on both tiers for ground paint. OSM track centrelines and a fixture-traced hardstand; one shared ballast path. An explicitly surveyed buffer stop adds 36 triangles in the structure batch. A clipped track endpoint alone never creates one. |
-| Parked stock | Roughly 600–2,500 High triangles per car depending on the lab class; Hulsey Low uses 48 per car. One draw for this string. |
+| Parked stock | Hulsey’s lab autorack uses 1,094 High triangles per car and the Low silhouette uses 48. One draw for the complete string. Other High classes inherit their lab geometry. |
 | Containers | 24 High triangles per box; 12 per complete Low stack. One draw for all rows. |
 | Buildings, fence, towers | Gate roof and columns share the existing structural draw. High adds booths and roughly 24 triangles per fence bay. Office and shed finishes reuse mapped building batches. Each paired-head light mast adds 72 High triangles to the existing structural draw; Low omits these poles. |
+
+The complete Hulsey kit submits **51,410 High triangles** (40,478 cars, 9,000 boxes and 1,932 structural details) and **4,188 Low triangles** (1,776 cars, 2,256 stack envelopes and 156 structural details). Car and container vertex buffers plus instance attributes occupy 193,952 bytes on High and 26,640 bytes on Low. The covered entrance, fence and masts share the existing structure draw. The mapped office and shed reuse the building pass.
 
 Future reuse order: **Inman** for its active intermodal/classification tracks; **former Tilford** for the surviving transfer area; **Howells** for bulk transload. All three lie beyond today's detailed board. Sam is deciding the scope for Inman separately. [ARC northwest freight cluster](https://cdn.atlantaregional.org/wp-content/uploads/nw-atlanta-freight-cluster-plan-inventory-and-assessment-report-draft.pdf#page=121)
 
