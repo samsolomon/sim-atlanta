@@ -40,7 +40,7 @@ function ccw(ring: P2[]): P2[] {
   return area > 0 ? ring : [...ring].reverse();
 }
 
-export function create201Seventeenth(buildings: VBuilding[], site: VBuilding, grid: GroundGrid) {
+export function create201Seventeenth(buildings: VBuilding[], site: VBuilding, grid: GroundGrid, quality: "low" | "high" = "high") {
   const origin: P2 = [-284, -4187];
   const s = landmarkShell(buildings, grid, site.id, '201 17th Street', origin, [1, 0], [[0, 0], [-20, -10], [20, 10]]);
   if (!s) return null;
@@ -68,6 +68,8 @@ export function create201Seventeenth(buildings: VBuilding[], site: VBuilding, gr
   s.prism(slab, y(lobbyH) - 1, y(slabH), glass, roof);
   s.prism(offset(slab, -1.8), s.base, y(lobbyH) - 1, lobby, soffit);
   if (spine) s.prism(spine, y(slabH), y(spineH), glass, roof);
+
+  if (quality === "low") return s.finish();
 
   const faces = (plan: P2[], lo: number, hi: number, edgeSeed: number) => plan.forEach((a, edge) => {
     const b = plan[(edge + 1) % plan.length];

@@ -557,7 +557,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === colonyHouseId ? createColonyHouse(sceneryCity.buildings, site, grid)
       : site.id === ramblerId ? createRambler(sceneryCity.buildings, site, grid)
       : site.id === miraId ? createMira(sceneryCity.buildings, site, grid)
-      : site.id === seventeenth201Id ? create201Seventeenth(sceneryCity.buildings, site, grid)
+      : site.id === seventeenth201Id ? create201Seventeenth(sceneryCity.buildings, site, grid, options.quality)
       : site.id === oneGeorgiaCenterId ? createOneGeorgiaCenter(sceneryCity.buildings, site, grid)
       : site.id === crownePlazaId ? createCrownePlaza(sceneryCity.buildings, site, grid)
       : site.id === metropolisId ? createMetropolis(sceneryCity.buildings, site, grid)
