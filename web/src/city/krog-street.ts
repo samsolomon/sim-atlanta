@@ -6,7 +6,7 @@ import type { BuildingFinish, VBuilding } from '../vignette/world';
 
 const marketId = 'osm:relation:5413435';
 const tunnelId = 'krog-street-tunnel';
-const brick = surfaces.brick({ colour: 'commonRed' }).colour;
+const brick = surfaces.brick({ colour: 'deepRed' }).colour;
 const concrete = surfaces.precast().colour;
 const iron = '#414044';
 const roofMetal = '#adb2b1';
@@ -19,7 +19,11 @@ function frame(x: number, z: number, angle: number) {
   function box(b: Builder, u: number, v: number, w: number, d: number, lo: number, hi: number, colour: string) {
     b.box(w, hi - lo, d, u, (hi + lo) / 2, v, colour, matrix);
   }
-  return { box, plan };
+  function pane(b: Builder, u: number, v: number, width: number, lo: number, hi: number, colour: string) {
+    const left = plan(u-width/2, v), right = plan(u+width/2, v);
+    b.quad([left[0],lo,left[1]], [right[0],lo,right[1]], [right[0],hi,right[1]], [left[0],hi,left[1]], colour);
+  }
+  return { box, plan, pane };
 }
 
 // The long straight roadway segment between the short flares in the OSM tunnel.
@@ -148,9 +152,36 @@ function sign(b: Builder, label: string, start: number, y: number, size: number)
   }
 }
 
+// A sash is one dark-backed opening with subdivided panes. Keep the framing
+// against the brick so the distant ink pass does not consume the mullions.
+function hallBays(b: Builder, lamps: Builder, ring: P2[], roof: number) {
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], c = ring[(i + 1) % ring.length];
+    const dx = c[0]-a[0], dz = c[1]-a[1], length = Math.hypot(dx,dz);
+    if (length < 15 || Math.max(a[1],c[1]) < -361) continue;
+    const face = frame(a[0], a[1], Math.atan2(-dz, dx));
+    const count = Math.max(1, Math.round(length / 8.2));
+    const span = length / count, width = Math.min(5.5, span - 1.6);
+    for (let bay = 0; bay < count; bay++) {
+      const u = (bay + .5) * span;
+      face.box(b, u, .12, width, .25, roof-5.45, roof-2.15, '#353b3b');
+      face.box(b, u, .2, width+.36, .42, roof-5.63, roof-5.41, '#a59784');
+      face.box(b, u, .26, width+.35, .65, roof-2.23, roof-2.02, '#68716e');
+      for (let col = 0; col < 3; col++) {
+        const pane = u + (col-1) * (width-.28)/3;
+        const w = (width-.28)/3 - .13;
+        const lit = bay % 4 === 1 && col !== 2;
+        face.pane(lit ? lamps : b, pane, .28, w, roof-5.25, roof-3.25, lit ? '#8d7b67' : '#545e60');
+        face.pane(b, pane, .28, w, roof-3.1, roof-2.4, '#788382');
+      }
+    }
+  }
+}
+
 function marketFinish(high: boolean): BuildingFinish {
   return {
-    wall: brick, roof: roofMetal, parapet: .22, windowStyle: 8,
+    // Low uses the existing commercial wall pattern for a subdued window band.
+    wall: brick, roof: '#d5d3c9', parapet: .22, windowStyle: high ? 8 : 45,
     dressRoof(b, ring, roof, lamps, wash = b) {
       const box = porch.box, grade = porchGrade;
       box(b, 9, -.575, 16.4, 8.15, grade - 1.7, grade, concrete);
@@ -172,14 +203,21 @@ function marketFinish(high: boolean): BuildingFinish {
       // Two parallel monitors run down the market hall in the aerial.
       const hall = frame(2530.7, -361.1, -.083);
       for (const u of [10.3, 24.1]) {
-        hall.box(b, u, 41.7, 7.6, 83.4, roof, roof + 1.15, '#657777');
+        hall.box(b, u, 41.7, 7.6, 83.4, roof, roof + 1.15, '#46595c');
         for (const side of [-1, 1]) {
           const a = hall.plan(u + side * 4.1, 0), c = hall.plan(u + side * 4.1, 83.4);
           const ridgeA = hall.plan(u, 0), ridgeC = hall.plan(u, 83.4);
           const slope = [[a[0], roof + 1.13, a[1]], [c[0], roof + 1.13, c[1]],
             [ridgeC[0], roof + 2.4, ridgeC[1]], [ridgeA[0], roof + 2.4, ridgeA[1]]];
           if (side > 0) slope.reverse();
-          b.quad(slope[0], slope[1], slope[2], slope[3], side < 0 ? '#c3c3be' : '#b9b9b2');
+          b.quad(slope[0], slope[1], slope[2], slope[3], side < 0 ? '#b8c0bd' : '#d6d8d2');
+          if (high) {
+            const [x,z] = hall.plan(u + side*3.87, side < 0 ? 0 : 83.4);
+            const glazing = frame(x, z, -.083 + side*Math.PI/2);
+            for (let bay = 0; bay < 15; bay++) {
+              glazing.pane(b, (bay+.5)*83.4/15, 0, 5.15, roof+.22, roof+1.04, '#8c9c99');
+            }
+          }
         }
         for (const v of [0, 83.4]) {
           const a = hall.plan(u - 4.1, v), c = hall.plan(u + 4.1, v), ridge = hall.plan(u, v);
@@ -245,16 +283,23 @@ function marketFinish(high: boolean): BuildingFinish {
           bridge.box(b, bay * 23 / 9, side * 1.62, .13, .16, roof, roof + 3.1, iron);
         }
       }
-      // Recessed industrial sashes along the long Krog Street elevation.
-      const east = frame(2573.35, -362.31, Math.atan2(-8.45, 86.68));
-      for (let bay = 0; bay < 10; bay++) {
-        const v = 4.6 + bay * 8.45;
-        east.box(b, .03, v, .16, 4.8, roof - 5.75, roof - 2.65, iron);
-        for (const pane of [-1.52, 0, 1.52]) {
-          east.box(lamps, .13, v + pane, .06, 1.38, roof - 5.54, roof - 2.89, '#917d68');
-        }
-        east.box(b, .14, v, .3, 5.0, roof - 5.9, roof - 5.68, concrete);
+      // The weathered connector has small high lights in its sheet-metal skin.
+      for (const side of [-1, 1]) for (const bay of [1, 4, 7]) {
+        bridge.box(b, (bay+.5)*23/9, side*1.64, 1.55, .09, roof+1.56, roof+2.42, '#536264');
       }
+      // West dining terrace beside the elevated link, viewed from Krog Street.
+      const patio = frame(2530.42, -361.62, Math.atan2(-35.90, -2.83));
+      patio.box(b, 7.6, 1.1, 13.8, 2.35, roof-1.9, roof-1.63, '#9caaa6');
+      patio.box(b, 7.6, 2.15, 13.75, .17, roof-2.75, roof-1.91, '#a75e39');
+      for (const u of [1, 7.6, 14.2]) {
+        patio.box(b, u, 2.1, .18, .18, roof-7.7, roof-1.89, iron);
+      }
+      // Exposed steel members follow the front of the existing patio canopy.
+      box(b, 9, -3.9, 15.4, .2, grade+3.9, grade+4.16, iron);
+      for (const u of [1.5, 5.25, 9, 12.75, 16.5]) {
+        box(b, u, -3.9, .17, .21, grade+4.12, grade+4.4, iron);
+      }
+      hallBays(b, lamps, ring, roof);
     },
   };
 }

@@ -7,7 +7,7 @@ import { streetProfile, parallelPath } from './street-profile';
 import type { Underpass } from './underpass';
 import { ansleyCrossing, ansleyStreet, clipCarriageways, paintPradoIslands, paverSurface } from './ansley-street-edge';
 import * as THREE from 'three';
-import { Line, rng, segDist, type P2 } from '../vignette/geom';
+import { Line, pointInRing, rng, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
 import type { TerrainQuality } from './surface';
@@ -23,6 +23,7 @@ import { paintActiveOval } from '../city/active-oval';
 import { paintSmallDogPark } from '../city/piedmont-dog-park';
 import { paintWinnPark } from '../city/winn-park';
 import { paintSkatepark } from '../city/skatepark';
+import { paintMarketLot, paintMarketWalks } from './krog-market-ground';
 
 import { golfPaint } from './golf';
 
@@ -170,7 +171,10 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
       ctx.stroke();
       ctx.restore();
     }
-    if (g.kind === 'parking' && g.rings.length) stripeLot(ctx, g.rings[0], stallLine);
+    if (g.kind === 'parking' && g.rings.length) {
+      if (yard === 'east-s9' && pointInRing(2598, -360, g.rings[0])) paintMarketLot(ctx, stallLine);
+      else stripeLot(ctx, g.rings[0], stallLine);
+    }
     if (g.kind === 'swimming_pool') { ctx.lineWidth = .45; ctx.strokeStyle = '#dbd9c9'; ctx.stroke(); }
     if (g.kind === 'pitch') { ctx.lineWidth = .45; ctx.strokeStyle = '#e9e7db'; ctx.stroke(); }
   }
@@ -178,6 +182,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   paintWinnPark(ctx, data);
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
+  if (yard === 'east-s9') paintMarketWalks(ctx);
 
   if (underpass) for(const span of underpass.spans){
     if(span.finish!=='disused-ballast')continue;
