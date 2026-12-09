@@ -69,7 +69,7 @@ export interface BuildingFinish {
   /** Dress each drawn mass (the S7 warehouse has one notched podium). */
   dressParts?: boolean;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder, warmWash?: Builder) => void;
-  drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder, officeGlass?: Builder) => void;
+  drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
   /** Flat signs whose night emission keeps the face's authored colour in the building draw. */
   drawSigns?: (signs: Builder, outer: P2[], top: number) => void;
 }
@@ -1001,7 +1001,7 @@ export class World {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
         if (finish?.drawRing && dressMass) {
           const first = b.pos.length / 3;
-          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, finish.officeWindows ? officeWindows : shopLights, warmWash, officeWindows);
+          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, finish.officeWindows ? officeWindows : shopLights, warmWash);
           for (let j = first; j < b.pos.length / 3; j++) style.push(-1);
           continue;
         }

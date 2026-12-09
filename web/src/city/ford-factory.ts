@@ -83,7 +83,7 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
     wall, roof, parapet: 0,
     // The mural artist photographed this end wall beside the steps from North Avenue.
     drawSigns: factory ? undefined : (signs,ring,top) => groceryMark(signs,frontage(ring[5],ring[6]),4.8,top-34,.22),
-    drawRing(body, ring, _hole, base, top, lamps, wash = body, officeLights = body) {
+    drawRing(body, ring, _hole, base, top, lamps, wash = body) {
       for (const [index, a] of ring.entries()) {
         const edge = frontage(a, ring[(index + 1) % ring.length]);
         const { length, panel, shelf } = edge;
@@ -109,7 +109,7 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
                 edge.point(end,top-30,-5),edge.point(end,top-30,0),slab);
             }
           }
-          drawOfficeFacade(body, officeLights, ring, index, top);
+          drawOfficeFacade(body, lamps, ring, index, top);
         }
         if (portal) {
           // The inset walls meet on the bisector of the two mapped portal edges.

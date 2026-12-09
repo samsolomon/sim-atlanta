@@ -3,10 +3,10 @@ import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import { frontage } from './ponce-frontage';
 
-const frame = '#' + new Color(surfaces.precast().colour).lerp(new Color('#edf0ed'), .62).getHexString();
-export const officeGlass = '#' + new Color(surfaces.curtainGlass({ tint: 'blue' }).colour)
-  .multiplyScalar(.53).getHexString();
-const steel = '#384349';
+const frame = '#' + new Color(surfaces.precast().colour).lerp(new Color('#fafaf5'), .92).getHexString();
+export const officeGlass = '#' + new Color('#585650').lerp(
+  new Color(surfaces.curtainGlass({ tint: 'silver' }).colour).multiplyScalar(.30), .12).getHexString();
+const steel = '#424440';
 const pitch = 3.65;
 
 export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], index: number, top: number) {
@@ -20,17 +20,28 @@ export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], ind
     const first = recess && index === 10 ? 1 : 0;
     const last = recess && index === 8 ? bays - 1 : bays;
     if (recess && index === 9) continue;
-    panel(body, first * width, last * width, row === 7 ? top - 30 : y, y + pitch, 0, frame);
+    const sill = y + .33, lintel = y + pitch - .76;
+    panel(body, first * width, last * width, row === 7 ? top - 30 : y, sill, 0, frame);
+    panel(body, first * width, last * width, lintel, y + pitch, 0, frame);
     for (let bay = first; bay < last; bay++) {
-      const u = width * bay + .40, end = width * (bay + 1) - .40;
-      if (end <= u) continue;
+      const left = width * bay, right = width * (bay + 1);
+      const pier = Math.min(.61, width * .21);
+      const u = left + pier, end = right - pier;
+      panel(body,left,u,sill,lintel,0,frame);
+      panel(body,end,right,sill,lintel,0,frame);
+      // Cast-concrete returns bring a sky-lit sill into the shadowed north grid.
+      const recessDepth = -.32;
+      for (const h of [sill,lintel]) body.quad(point(u,h,0),point(end,h,0),
+        point(end,h,recessDepth),point(u,h,recessDepth),frame);
+      for (const x of [u,end]) body.quad(point(x,sill,0),point(x,sill,recessDepth),
+        point(x,lintel,recessDepth),point(x,lintel,0),frame);
       // Pairs of occupied rooms on three office floors. Daytime glass is identical.
       const occupied = bays >= 4 && (row === 2 || row === 5 || row === 6) &&
         bay >= (row + index) % (bays - 1) && bay <= (row + index) % (bays - 1) + 1;
-      panel(occupied ? lights : body, u, end, y + .16, y + pitch - .53, .07, officeGlass);
+      panel(occupied ? lights : body, u, end, sill, lintel, recessDepth, officeGlass);
       for (let k = 1; k < 3; k++) {
         const mullion = u + (end - u) * k / 3;
-        panel(body, mullion, mullion + .10, y + .16, y + pitch - .53, .12, steel);
+        panel(body, mullion, mullion + .10, sill, lintel, recessDepth + .045, steel);
       }
     }
   }
