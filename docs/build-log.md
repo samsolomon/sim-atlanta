@@ -5740,6 +5740,10 @@ The surprise was that browser-level tracing did not name the tab's renderer. The
 uses its page session and matches the committed frame before attributing memory to a PID.
 The A16 still has to establish the actual limit. [Desktop proof and Air setup](handoffs/a16-memory-ceiling.md).
 
+### 2026-12-08 · Room for the garage in the downtown batch
+
+Hurt Plaza Garage returned as one merged mesh on Low and two on High, where the fixtures light up under the concrete spandrels. The downtown CI bake counted 18 landmark draws by day and 22 by night on both base and head. The garage takes the place of the 30.6 m generic mass at its measured 21.9 m deck height, with the stair core rising to about 28 m. [Original day and night comparison](log/ui/hurt-plaza-garage/compare.jpg)
+
 ## 2026-12-09: How many east rows can a desktop keep built?
 
 High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
