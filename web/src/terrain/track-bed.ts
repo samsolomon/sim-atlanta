@@ -31,6 +31,31 @@ function stationsFor(line: Line, step: number) {
   return [...new Set([...line.cum, ...Array.from({ length: steps }, (_, i) => line.length * i / steps)])].sort((a, b) => a - b);
 }
 
+/** Keep mapped bends and simplify only nearly straight grades. Use the
+ * simplified profile for both the rendered tread and the railhead sampler. */
+function lowGroundProfile(line: Line, stations: number[], levels: number[]) {
+  const knots = new Set(line.cum);
+  const keep = [0];
+  for (let from = 0; from < stations.length - 1;) {
+    let to = from + 1;
+    while (to + 1 < stations.length && !knots.has(stations[to])) {
+      const end = to + 1, length = stations[end] - stations[from];
+      if (length > 15.00001) break;
+      const rise = levels[end] - levels[from];
+      let error = 0;
+      for (let i = from + 1; i < end; i++) {
+        const y = levels[from] + (stations[i] - stations[from]) * rise / length;
+        error = Math.max(error, Math.abs(levels[i] - y));
+      }
+      if (error > .02) break;
+      to = end;
+    }
+    keep.push(to);
+    from = to;
+  }
+  return { stations: keep.map(i => stations[i]), levels: keep.map(i => levels[i]) };
+}
+
 function meshTrack(builder: Builder, line: Line, height: Level, stations: number[],
   detail: boolean, ground?: Ground) {
   const point = (s: number, offset: number, rise: number) => {
@@ -139,7 +164,9 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
       levels[i] = Math.max(levels[i], centre[i] + raise);
     }
   }
+  const tread = high ? { stations, levels } : lowGroundProfile(line, stations, levels);
   const bedAt = (s: number) => {
+    const { stations, levels } = tread;
     let lo = 0, hi = stations.length - 1;
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
@@ -151,6 +178,6 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
   return {
     line,
     railheadAt: (s: number) => bedAt(Math.max(0, Math.min(s, line.length))) + TRACK_RAIL_LIFT,
-    draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), stations, high, ground),
+    draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), tread.stations, high, ground),
   };
 }

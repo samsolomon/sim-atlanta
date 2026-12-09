@@ -48,7 +48,7 @@ it('keeps the Low geometry for twenty 1.2 km tracks below 50,000 triangles', () 
     ({ id: `osm:way:${i + 1}` as const, pts: [[5 * i, 0], [5 * i, 1200]] as [number, number][] }));
   runSync(drawRowRailGround(builder, yard, () => 0, false, tracks));
   expect(tracks.size).toBe(20);
-  expect(builder.vertices / 3).toBe(48_800);
+  expect(builder.vertices / 3).toBe(29_600);
 });
 
 it('reports a zero-length bridge before sampling its deck', () => {
