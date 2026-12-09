@@ -26,26 +26,26 @@ The six primary panels use 14:00 and 22:00 EST on November 20, 2026. The cameras
 
 ## Measurements
 
-Paired production builds use base `8fc7bfe39` and pilot code `c80906b5a`. Figures are from the settled City frame at each camera, with identical mounted areas in each pair. Low uses a 384 × 692 viewport at DPR 1. These are Studio counts for the coordinator’s A16 check.
+Paired production builds start from the Hulsey merge `8fc7bfe39`. The R16 cameras and east walk include the final landing grade from `7850587e4`. Figures are from the settled City frame at each camera, with identical mounted areas in each pair. Low uses a 384 × 692 viewport at DPR 1. These are Studio counts for the coordinator’s A16 check.
 
 | View | Tier | Triangles, before → after | Draws | Geometry MiB | Programs | Heap after GC / peak MiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| R16 day | High | 2,833,195 → 2,833,511 | 106 → 106 | 267 → 267 | 96 → 96 | 419 / — → 419 / — |
-| R16 night | High | 2,832,872 → 2,833,188 | 119 → 119 | 267.1 → 267.2 | 96 → 96 | 419 / — → 419 / — |
+| R16 day | High | 2,833,195 → 2,834,046 | 106 → 106 | 267 → 267 | 96 → 96 | 419 / — → 419 / — |
+| R16 night | High | 2,832,872 → 2,833,723 | 119 → 119 | 267.1 → 267.2 | 96 → 96 | 419 / — → 419 / — |
 | Brookwood Station day | High | 2,679,808 → 2,679,808 | 88 → 88 | 221.7 → 221.7 | 95 → 95 | 355 / — → 355 / — |
 | Brookwood Station night | High | 2,680,465 → 2,680,465 | 102 → 102 | 221.7 → 221.7 | 95 → 95 | 355 / — → 355 / — |
 | Hulsey S9 day | High | 4,422,937 → 4,422,937 | 159 → 159 | 231.6 → 231.6 | 95 → 95 | 371 / — → 372 / — |
 | Hulsey S9 night | High | 4,460,794 → 4,460,794 | 176 → 176 | 231.6 → 231.6 | 95 → 95 | 371 / — → 371 / — |
-| R16 CSX day | High | 2,121,901 → 2,122,217 | 56 → 56 | 249.7 → 249.7 | 96 → 96 | 401 / — → 401 / — |
-| R16 CSX night | High | 2,121,386 → 2,121,702 | 68 → 68 | 249.9 → 249.9 | 96 → 96 | 401 / — → 401 / — |
+| R16 CSX day | High | 2,121,901 → 2,122,752 | 56 → 56 | 249.7 → 249.8 | 96 → 96 | 401 / — → 401 / — |
+| R16 CSX night | High | 2,121,386 → 2,122,237 | 68 → 68 | 249.9 → 249.9 | 96 → 96 | 401 / — → 401 / — |
 | Centennial day | High | 3,783,502 → 3,783,502 | 194 → 194 | 208.9 → 208.9 | 95 → 95 | 342 / — → 342 / — |
 | Centennial night | High | 3,813,859 → 3,813,859 | 222 → 222 | 208.9 → 208.9 | 95 → 95 | 342 / — → 342 / — |
-| R16 day | Low | 1,300,365 → 1,300,509 | 77 → 77 | 175.3 → 175.3 | 81 → 81 | 337 / — → 337 / — |
+| R16 day | Low | 1,300,365 → 1,301,044 | 77 → 77 | 175.3 → 175.4 | 81 → 81 | 337 / — → 337 / — |
 | Brookwood Station day | Low | 1,215,010 → 1,215,010 | 63 → 63 | 145.3 → 145.3 | 80 → 80 | 286 / — → 285 / — |
 | Hulsey S9 day | Low | 1,449,390 → 1,449,390 | 103 → 103 | 143.1 → 143.1 | 80 → 80 | 297 / — → 297 / — |
-| Low east walk | Low | 1,198,981 → 1,198,981 | 58 → 58 | 173.1 → 173.1 | 80 → 80 | 325 / 350 → 324 / 350 |
+| Low east walk | Low | 1,198,981 → 1,198,981 | 58 → 58 | 173.1 → 173.1 | 80 → 80 | 325 / 350 → 325 / 349 |
 
-R16 adds 316 High triangles and 144 Low triangles, all from the CSX deck. The Low R16 scene still rounds to 175.3 MiB. East-walk peak geometry is 173.5 → 173.6 MiB and peak heap holds at 350 MiB, with S3 resident at the end of both walks. The default High opener holds at 95 programs at both clocks after the earlier shader fold. The pilot R16 camera holds at 96.
+The R16 deck and its landing grade add 851 High triangles and 679 Low triangles. Low R16 geometry measures 175.3 → 175.4 MiB. East-walk peak geometry is 173.5 → 173.6 MiB and peak heap is 350 → 349 MiB, with S3 resident at the end of both walks. The default High opener holds at 95 programs at both clocks after the earlier shader fold. The pilot R16 camera holds at 96.
 
 ## Data and deployment
 
@@ -53,7 +53,9 @@ Run `pnpm data`, then `pnpm data:bake`, rebuild `web/dist`, and redeploy. After 
 
 The raw clips come from the archived OSM extracts in `pipeline/prototypes/square-board/source/brookwood-station.json.gz` and `pipeline/prototypes/r16-offline/r16.json.gz`. The packet schema test checks both approved archives and the staged result. The mount test checks the new R16 ways and the Station’s North Line override at both tiers. The bridge test casts a ray onto the CSX deck above the terrain cut.
 
-Full local `pnpm test`, `pnpm build`, `pnpm data:midtown`, `pnpm data:grade` and `pnpm data:bake` passed. R16 reproduced byte-for-byte with the pinned 3DEP tiles and OSM archive. Re-baking Brookwood Station gives the same rail array and terrain bytes. The approved context retains its existing extra parking polygon.
+Full local `pnpm test`, `pnpm build`, `pnpm data:midtown`, `pnpm data:grade` and `pnpm data:bake` passed. R16 reproduced byte-for-byte with the pinned 3DEP tiles and OSM archive. Re-baking Brookwood Station gave the same rail array and terrain bytes. The approved context retains its existing extra parking polygon. The final full-board ground audit reports zero R16 deck penetrations on both tiers after the CSX landing grade.
+
+Claude Sonnet on `3e728ee4d` found no blockers or significant issues. It flagged two plausible issues for future bridge ways that cross row boundaries or have missing terrain at a clipped end. The pilot span has both abutments inside R16, and its rendered approach and clearance are covered by the two-tier regression. The final landing grade followed the audit and passed the local suite, build and repeat captures. The review did not read the archived payloads. The staging hashes and pinned source replay cover them.
 
 ## Rollout
 

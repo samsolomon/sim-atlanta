@@ -5903,7 +5903,7 @@ The High board audit found 356 flat roofs with the lawn color and 2,423 pitched 
 
 Two northern row packets now carry 46 OpenStreetMap rail ways. Six cross the Brookwood seam at six distinct coordinates. R16 already had two Norfolk Southern mains and a siding, but the yard beside them was green. With the rest of the mapped tracks painted on the terrain, their turnouts and the MARTA yard lead read as part of the same railway.
 
-At the west edge, the CSX deck crosses the cut between two mapped abutments. It adds 316 triangles on High, including the sleepers, and shares the road deck batch. The Armour Yard view stays at 106 draws by day and 119 at full night. [Matched cameras, results and source notes](handoffs/rail-every-row-a.md)
+At the west edge, the CSX deck crosses the cut between two mapped abutments. The ground audit showed the bank cutting across one landing, so the ballast profile now grades the bank underneath it. The deck and the cut add 851 triangles on High while the Armour Yard view stays at 106 draws by day and 119 at full night. [Matched cameras, results and source notes](handoffs/rail-every-row-a.md)
 
 ![Armour Yard before and after the archived tracks are drawn](log/rail-every-row-a/r16-day.jpg)
 
