@@ -5638,6 +5638,16 @@ thing standing free into a black line, so the string lights drew as a cage and t
 barely showed. Strings now lie just clear of their surface, and the letters are struck three times
 and glow past white. [Before and after at 9 PM](log/pcm-review-r34/1-south-night.jpg).
 
+### 2026-12-08 · The drum above the block
+
+At One Peachtree Pointe the entrance drum reaches 32.2 m, 4 m above the office block. The old skin omitted the drum walls on edges that meet the block. A ray from above still hit the roof, which hid the gap from the original height test. A side ray from over the block roof missed the glass entirely. The repair starts those walls at the block roof and closes the gap on both tiers. The Brookwood landmark batch still produces five draws each by day and night in the bake. [Original daylight comparison](log/ui/one-peachtree-pointe/before-after.jpg)
+
+## 2026-12-09 — One Peachtree Pointe's windows after dark
+
+The first return to the site at night showed a solid strip of white where the lobby glazing should have read as windows. Occupied bays now leave dark mullions and neighbouring panes, so the light stays within the glazing. Against `ebbb6cdf1` the High board drew 20 fewer triangles by day and 706 more at night. Night board draws stayed at 482. Low geometry changed by +0.0 MB at the harness’s 0.1 MB resolution.
+
+![One Peachtree Pointe, before and after at full night](log/ui/one-peachtree-pointe/revival-night.jpg)
+
 ## 2026-12-08 — The telephone factory on Ralph McGill
 
 From the Eastside Trail the Western Electric complex looks like a long warehouse. Around the corner, four storeys of steel windows meet a 19 m glass-block stair tower. The two sides even start at different grades. The warehouse footings sit about four metres higher, so the adjoining roofs hide three rows of factory windows. The model leaves those panes out and carries a pale industrial roof up to the brewery terrace. After dark, individual loft windows light up and the loading doors stay dark. On the High night board the two landmarks together use 486 draws and 94 programs, matching the board before either was added.
@@ -5728,16 +5738,6 @@ is. A row holding more than 20 MB of geometry (S2 holds 23, S4 30) now leaves be
 builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
-
-### 2026-12-08 · The drum above the block
-
-At One Peachtree Pointe the entrance drum reaches 32.2 m, 4 m above the office block. The old skin omitted the drum walls on edges that meet the block. A ray from above still hit the roof, which hid the gap from the original height test. A side ray from over the block roof missed the glass entirely. The repair starts those walls at the block roof and closes the gap on both tiers. The Brookwood landmark batch still produces five draws each by day and night in the bake. [Original daylight comparison](log/ui/one-peachtree-pointe/before-after.jpg)
-
-## 2026-12-09 — One Peachtree Pointe's windows after dark
-
-The first return to the site at night showed a solid strip of white where the lobby glazing should have read as windows. Occupied bays now leave dark mullions and neighbouring panes, so the light stays within the glazing. Against `ebbb6cdf1` this added -20 High board triangles by day and +706 at night. Night board draws stayed at 482. Low geometry changed by +0.0 MB at the harness’s 0.1 MB resolution.
-
-![One Peachtree Pointe, before and after at full night](log/ui/one-peachtree-pointe/revival-night.jpg)
 
 ## 2026-12-09: How many east rows can a desktop keep built?
 
