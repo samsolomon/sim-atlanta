@@ -5767,7 +5767,7 @@ Each full-board frame adds 432 triangles. With `east=1`, the night frame measure
 
 ### 2026-11-24 · Hurt Plaza Garage: shorter than the map said
 
-The next downtown generic was a parking deck, and the lidar check earned its keep in the other direction. The map had it at 30.6 m. The 2019 returns put the top deck at 21.9 m, with only the stair core reaching about 28. The skin is deliberately plain: seven pale concrete spandrels over dark slots, shopfronts and a red awning on Hurt Plaza, 352 triangles. Lighting a garage at night without making it a lightbox came down to drawing only the ceiling fixtures, as a thin broken line under each deck. Requires a web rebuild only.
+The next downtown generic was a parking deck, and the lidar check earned its keep in the other direction. The map had it at 30.6 m. The 2019 returns put the top deck at 21.9 m, with only the stair core reaching about 28. The skin is deliberately plain: seven pale concrete spandrels over dark slots, shopfronts and a red awning on Hurt Plaza, 352 triangles. Lighting a garage at night without making it a lightbox came down to drawing only the ceiling fixtures, as a thin broken line under each deck.
 
 [Before and after](log/ui/hurt-plaza-garage/compare.jpg)
 
