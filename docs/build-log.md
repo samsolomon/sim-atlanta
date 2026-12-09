@@ -5622,6 +5622,12 @@ The New Realm building on the map covers 418.28 m². Of that, 396.51 m² also be
 
 ![New Realm’s entrance from the Eastside Trail, daylight and full night](log/new-realm-brewing/trail-comparison.jpg)
 
+## 2026-12-08 — Lighting the roof at New Realm
+
+The first night view lost the brewery terrace under its metal roof. Moving the enclosure behind the open deck exposed the table tops and sagging rows of bulbs. Small luminous faces alone still left the timber dark, so the deck, tables and fascia now take a weaker amber wash in the same building draw. Two unmarked grain silos and a 31 m raised garden establish the elevated trail approach. Low geometry there rose from 150.7 MB at base to 151.1 MB. The High night board still draws 486 times with 94 programs.
+
+![Grain yard, terrace and raised garden from the elevated trail at daylight and full night](log/new-realm-brewing/roof-comparison.jpg)
+
 ## 2026-12-07: Ponce City Market, rebuilt after the first live look
 
 Sam looked at release 34 and saw a flat-topped, unlit block with a sign you could barely find. The

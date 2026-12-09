@@ -31,14 +31,14 @@ The paired views use the 150 m minimum orbit at High quality on 20 November 2026
 
 ## Budgets
 
-| Measurement | Merge base `f04f6fdeb` | Source head `cbace159c` | Limit |
-|---|---:|---:|---:|
-| Low east-walk peak heap | 351 MB | 348 MB | 355 MB |
-| Low east-walk peak geometry | 173.6 MB | 173.6 MB | 190 MB |
-| Low east-walk final geometry | 172.7 MB | 172.7 MB | 190 MB |
-| Low close-view geometry | 150.7 MB | 150.8 MB | 190 MB |
-| Low close-view draws / programs | 30 / 82 | 30 / 82 | Zero increase |
-| High night full-board draws | 486 | 486 | 495 |
-| High night full-board programs | 94 | 94 | 100, zero increase |
+| Studio measurement | Merge base `f04f6fdeb` | First model `cbace159c` | Revised model `8b20cd1e3` | Limit |
+|---|---:|---:|---:|---:|
+| Low east-walk peak heap | 351 MB | 348 MB | 348 MB | 355 MB |
+| Low east-walk peak geometry | 173.6 MB | 173.6 MB | 173.6 MB | 190 MB |
+| Low east-walk final geometry | 172.7 MB | 172.7 MB | 172.7 MB | 190 MB |
+| Low S7 close geometry | 150.7 MB | 150.8 MB | 151.1 MB | 190 MB |
+| Low S7 close draws / programs | 30 / 82 | 30 / 82 | 30 / 82 | Zero increase |
+| High night full-board draws | 486 | 486 | 486 | 495 |
+| High night full-board programs | 94 | 94 | 94 | 100, zero increase |
 
-Both revisions used the same staged data, Chrome viewport and pinned clock. Low close used `cam=2740,-1682,110,62,150`, 384 × 692 at DPR 1 and 14:00 EST. Both runs mounted 13 areas. The head close view drew 440,614 triangles versus 439,430 at base. The targeted commands were `PERF_ONLY=low-east-walk pnpm test:perf --no-build`, `PERF_ONLY=high-night-board PERF_QUERY='&east=1' pnpm test:perf --no-build` and the Low close camera through `scripts/perf-run.mjs`. The telephone factory job owns the full performance suite on the combined head.
+All three revisions used the same staged data, pinned clocks and viewports. The Low close case used `cam=2740,-1682,110,62,150` at 14:00 EST, 384 × 692 at DPR 1, and mounted 13 areas. It drew 445,918 triangles at the revised head and 439,430 at the merge base. Both targeted perf cases passed with zero retries. The commands were `PERF_ONLY=low-east-walk pnpm test:perf --no-build`, `PERF_ONLY=high-night-board PERF_QUERY='&east=1' pnpm test:perf --no-build` and the Low close camera through `scripts/perf-run.mjs`. The telephone factory owns the full suite on the combined head.
