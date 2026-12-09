@@ -5775,6 +5775,12 @@ The next downtown generic was a parking deck, and the lidar check earned its kee
 
 [Before and after](log/ui/hurt-plaza-garage/compare.jpg)
 
+## 2026-12-09 — Hurt Plaza's seven deck bands
+
+The street drops along Hurt Plaza, but the garage decks stay level. At night their thin recessed fixtures mark the open bays, leaving the pale concrete and shadows readable. Against `9acfd0fea` this added -6 High board triangles by day and +226 at night. Night board draws stayed at 482. Low geometry changed by +0.0 MB at the harness’s 0.1 MB resolution.
+
+![Hurt Plaza Garage, before and after at full night](log/ui/hurt-plaza-garage/revival-night.jpg)
+
 ## 2026-12-09 — The cars that froze the phone after it loaded
 
 About a second and a half after downtown said it was ready, the Galaxy A16 froze for 0.6–1.6 s. The
