@@ -23,7 +23,7 @@ export function paintSmallDogPark(ctx: CanvasRenderingContext2D, { bounds }: Pic
   ctx.moveTo(...smallDogParkRing[0]);
   for (let i = 1; i < smallDogParkRing.length; i++) ctx.lineTo(...smallDogParkRing[i]);
   ctx.closePath();
-  ctx.fillStyle = '#ad9066';
+  ctx.fillStyle = '#b19771';
   ctx.fill();
   ctx.restore();
 }
