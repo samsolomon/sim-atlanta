@@ -5638,6 +5638,16 @@ thing standing free into a black line, so the string lights drew as a cage and t
 barely showed. Strings now lie just clear of their surface, and the letters are struck three times
 and glow past white. [Before and after at 9 PM](log/pcm-review-r34/1-south-night.jpg).
 
+## 2026-12-08 — The telephone factory on Ralph McGill
+
+From the Eastside Trail the Western Electric complex looks like a long warehouse. Around the corner, four storeys of steel windows meet a 19 m glass-block stair tower. The two sides even start at different grades. The warehouse footings sit about four metres higher, so the adjoining roofs hide three rows of factory windows. The model leaves those panes out and carries a pale industrial roof up to the brewery terrace. After dark, individual loft windows light up and the loading doors stay dark. On the High night board the two landmarks together use 486 draws and 94 programs, matching the board before either was added.
+
+![The Ralph McGill entrance before and after the factory model](log/telephone-factory/entrance-day-comparison.jpg)
+
+The straight-on 150 m view exposed what the corner view hid: the three glass-block recesses went dark together. The street photograph shows a downlight at the head of each. The model now fades that light down the existing glass faces and lights each occupied loft across a whole sash band. Both quality tiers keep the same 2,708 factory and warehouse triangles.
+
+![The glass-block entrance in daylight and at full night](log/telephone-factory/tower-lighting.jpg)
+
 ## 2026-12-08 — A flagpole and eight deck crowns after dark
 
 Ponce City Market’s flag was 17.5 m above the tower cap, but its 35 cm pole disappeared in the ink. The revised 85 cm pole uses the same soft light as the flag’s cream stripes. On Fifth Street, eight raised-bed trees now use a light reference 3 m above their average planting height, so their taller crowns catch the wash. At the north edge near Ansley, the camera stopped at z = −6500 m, then panned back in and orbited with its 800 m distance intact. [Ponce comparison](log/small-fixes/pcm-comparison.jpg) · [Fifth Street comparison](log/small-fixes/deck-comparison.jpg) · [Cameras and Ansley probes](log/small-fixes/README.md)
