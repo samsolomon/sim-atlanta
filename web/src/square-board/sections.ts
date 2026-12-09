@@ -388,13 +388,20 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
-      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s6" ? grocerySite(city) : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings.map(districtBuilding), krogTunnel] } : city;
+      let scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s6" ? grocerySite(city) : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings.map(districtBuilding), krogTunnel] } : city;
       const skatepark = id === 'east-s8' && quality === 'high';
       const terrainY = (x: number, z: number) => {
         const h = grid.sample(x, z);
         return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M;
       };
       const patio = id === 'east-s6' && quality === 'high' ? officePatio(city, terrainY) : undefined;
+      if (patio && patio.office.floorY === undefined) {
+        // The plaza fills the low point on the north office wall. Preserve the
+        // tower and roof datum from the mapped footprint before grading it.
+        const floorY = foundation(patio.office.rings, terrainY, grid.manifest.stepM/2);
+        if (floorY !== null) scenery = { ...scenery, buildings: scenery.buildings.map(b =>
+          b.id === patio.office.id ? { ...b, floorY } : b) };
+      }
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
       let skirtCuts: GroundYield[] | undefined;

@@ -17,3 +17,7 @@ The 220 m orbit matches the requested Ford Factory camera. The 58 m orbit looks 
 Ford approach. [Day](http://localhost:5312/?view=city&east=1&q=high&speed=0&cam=2553,-2029,215,63,220&t=2026-11-20T14:00:00-05:00) · [Night](http://localhost:5312/?view=city&east=1&q=high&speed=0&cam=2553,-2029,215,63,220&t=2026-11-20T22:00:00-05:00)
 
 Trail close. [Day](http://localhost:5312/?view=city&east=1&q=high&speed=0&dev&mindist=20&cam=2545,-2023,115,67,58&t=2026-11-20T14:00:00-05:00) · [Night](http://localhost:5312/?view=city&east=1&q=high&speed=0&dev&mindist=20&cam=2545,-2023,115,67,58&t=2026-11-20T22:00:00-05:00)
+
+The ungraded office footprint gives a −46 m tower datum. Filling the plaza moves the lowest drawn footing to −45 m. The model takes its tower datum before grading, preserving the roofline and window elevations.
+
+The terrain change requires `pnpm data:bake`, rebuilding `web/dist` and redeploying the static assets. The patio uses the existing S6 footprint and DEM.

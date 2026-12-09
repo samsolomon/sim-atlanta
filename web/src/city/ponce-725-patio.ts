@@ -13,8 +13,9 @@ type Quad = [P2, P2, P2, P2];
 type Station = { trail: P2; facade: P2; lobby: P2 };
 
 export function officePatio(city: TerrainCity, terrain: Grade) {
-  const ring = city.buildings.find(b => b.id === 'osm:way:741961703')?.rings[0];
-  if (!ring || ring.length !== 11) return;
+  const office = city.buildings.find(b => b.id === 'osm:way:741961703');
+  const ring = office?.rings[0];
+  if (!office || !ring || ring.length !== 11) return;
   const side = frontage(ring[10], ring[0]), end = frontage(ring[9], ring[10]);
   const road = city.roads.find(r => eastTrail(city,r) && r.pts.some(p =>
     p[1] > ring[10][1] && p[1] < ring[0][1]));
@@ -112,6 +113,6 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
       body.quad(bed[3],bed[2],bed[1],bed[0],'#65754d');
     }
   }
-  return { cuts, draw, grade };
+  return { cuts, draw, grade, office };
 }
 export type OfficePatio = NonNullable<ReturnType<typeof officePatio>>;
