@@ -5905,6 +5905,14 @@ The dark parallel lines in Cabbagetown's yard came from four mapped asphalt acce
 
 The 117 m Krog tunnel kept its open portals and original lid. At the eastern end of the MARTA viaduct the drawn ground crossed the deck by 23 cm, so the same ballast-cut code that seats the downtown track now grades that landing. Across the two rows the rail adds 13,621 High triangles and 0.39 MiB of Low geometry, most of it in the existing deck batch. [Matched Hulsey Yard stills and cameras](handoffs/hulsey-rail.md#matched-city-views)
 
+## 2026-12-09 — Where the flyovers meet the bank
+
+Two flyovers in Summerhill stopped with daylight under their end faces. One lost its measured deck where the board changed at z = 1100. The other held its height across that seam and dropped at the next OSM way. The same check around the Connector and I-20 found 18 unfinished ends on 16 ways.
+
+The largest open edge was 7.01 m above the shoulder, but its receiving bank rose fast enough for the road to meet it in 16 m at a 3.01% grade. A half-metre drop farther west took 104 m because the ground kept falling. The road kit now follows the mapped continuation, seats the lower edge in the bank and fits the deck into the existing pier and pavement batches. The steepest grade measured on either tier was 5.91%.
+
+![The I-20 and Connector flyovers before and after, from Sam’s camera](log/ui/road-kit/ramp-landings/sam-high.jpg)
+
 ## 2026-12-09 — The small dog enclosure at Piedmont
 
 The archived fence has 19 distinct vertices. Placing the ring against the February aerial and the Beltline’s published alignment showed that its closest corner leaves 4.78 m beyond the reserved rail strip, including fence thickness. The small enclosure gets a warm chip surface and open rails on High. The entrance remains clear where the concrete approach reaches the ring. The fence adds 1,398 triangles at the 150 m High camera. Both board triangle counts stayed flat, High night stayed at 486 draws with east enabled, and Low east-walk heap stayed at a 348 MB modal peak.

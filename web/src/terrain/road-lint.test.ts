@@ -128,6 +128,26 @@ describe('road lint', () => {
     expect(off - roadLint(alone, [board], { surfaceAt: x => x > 10 ? 5.8 : null }).boards.test.openM).toBeGreaterThanOrEqual(10);
   });
 
+  it('checks the actual edge of a connected landing for a lip', () => {
+    const join = 10.2;
+    const bridge = {
+      id: 'ramp', board: 'test', depthM: 1, crossings: [],
+      box: { minX: 0, maxX: 21, minZ: 0, maxZ: 10 },
+      levelAt: (x: number, z: number) => x >= 0 && x <= join && z >= 0 && z <= 10 ? 5 : null,
+    };
+    const score = (lip: number) => {
+      const grade = (x: number) => 5 + lip - .05 * (x - join);
+      const scene = new THREE.Group().add(mesh('Decks and embedded rails', [
+        quad(0, join, 0, 10, 5, ROAD),
+        quad(join, 21, 0, 10, grade(join), ROAD, grade(21)),
+      ]));
+      const landingAt = (x: number, z: number) => x >= join && x <= 21 && z >= 0 && z <= 10 ? grade(x) : null;
+      return roadLint(scene, [board], { bridges: [{ ...bridge, landingAt }] }).bridges![0].lipM;
+    };
+    expect(score(0)).toBe(0);
+    expect(score(.16)).toBeGreaterThanOrEqual(10);
+  });
+
   it('ignores meshes that are not road structures, and allows surveyed overlays', () => {
     const scene = new THREE.Group();
     scene.add(mesh('Some landmark', [quad(0, 10, 0, 10, 5, ROAD), quad(0, 10, 0, 10, 5.1, ROAD)]));

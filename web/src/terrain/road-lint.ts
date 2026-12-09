@@ -63,6 +63,8 @@ export interface LintBridge {
   board: string;
   /** Scene y of this bridge's own tread at (x, z), or null off it. */
   levelAt(x: number, z: number): number | null;
+  /** Drawn pavement of a generated landing that shares an end with this bridge. */
+  landingAt?(x: number, z: number): number | null;
   /** Plan box that holds the bridge's runs. */
   box: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Where it crosses each under-road, with the under-road's width along the deck axis. */
@@ -664,7 +666,26 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         // wins over a lower tread under it.
         const beside = o.surfaceAt?.((i + di) * cell, (j + dj) * cell) ?? null;
         if (beside !== null && Math.abs(beside - y) <= 0.03) continue;
-        if (other?.some(q => Math.abs(q.y - y) < 0.3) || (beside !== null && Math.abs(beside - y) < 0.3)) { c.lipM += cell; continue; }
+        if (other?.some(q => Math.abs(q.y - y) < 0.3) || (beside !== null && Math.abs(beside - y) < 0.3)) {
+          // A graded landing can change by >3 cm over one cell. Measure both
+          // surfaces at the actual deck edge before calling the height change a lip.
+          const landingAt = br.landingAt;
+          const dx = di * cell, dz = dj * cell;
+          const match = landingAt?.(x + dx, z + dz);
+          if (match != null && Math.abs(match - y) < .3) {
+            let inside = 0, outside = 1, edgeY = y;
+            for (let i = 0; i < 8; i++) {
+              const mid = (inside + outside) / 2;
+              const level = br.levelAt(x + dx * mid, z + dz * mid);
+              if (level === null) outside = mid;
+              else { inside = mid; edgeY = level; }
+            }
+            const nextY = landingAt?.(x + dx * outside, z + dz * outside);
+            if (nextY != null && Math.abs(nextY - edgeY) <= .03) continue;
+          }
+          c.lipM += cell;
+          continue;
+        }
         if (Math.max(walls.get(k) ?? -Infinity, walls.get(kn) ?? -Infinity) > y + 0.3) { c.walledM += cell; continue; }
         const gn = ground(kn);
         if (gn !== null && Math.abs(gn - y) < 0.5) continue;
