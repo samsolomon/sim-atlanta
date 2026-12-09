@@ -3,11 +3,29 @@
   const { axis, step } = window.__a16StressRequest;
   const bytes = axis === 'pixels' ? 0 : step * 1024 * 1024;
   const proof = { axis, step, bytes: 0, verifiedChunks: 0, error: null };
+  window.__a16StressProof = proof;
+  if (axis === 'heap') {
+    const arrays = [];
+    window.__a16StressResources = arrays;
+    try {
+      // Keep V8-managed double elements on the JS heap. Typed-array backing
+      // stores are external memory and would exercise a different budget.
+      for (let offset = 0; offset < bytes; offset += 4 * 1024 * 1024) {
+        arrays.push(new Array(Math.min(4 * 1024 * 1024, bytes - offset) / 8).fill(1.125));
+      }
+      Object.defineProperties(proof, {
+        bytes: { enumerable: true, get: () => arrays.reduce((total, array) => total + array.length * 8, 0) },
+        verifiedChunks: { enumerable: true, get: () => arrays.filter(array => array[0] === 1.125 && array.at(-1) === 1.125).length },
+      });
+    } catch (error) {
+      proof.error = error.message;
+    }
+    return;
+  }
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const gl = canvas.getContext('webgl2', { antialias: false });
   const resources = [];
-  window.__a16StressProof = proof;
   // Keep the independent context and allocations reachable until this tab closes.
   window.__a16StressResources = { canvas, resources };
   if (!gl) {

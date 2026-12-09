@@ -1,15 +1,89 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { classify, metrics, parseMemAvailable, parseProcessMemory, recommendation, stepValues } from './a16-memory.mjs';
+import { runInNewContext } from 'node:vm';
+import { classify, cliffRecord, metrics, parseMemAvailable, parseProcessMemory, recommendation, runStep, stepValues, watchPressure } from './a16-memory.mjs';
 import { committedFrame, rendererForFrame, rendererTrace, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
 
 test('validate independent MiB and pixel-ratio staircases', () => {
   assert.deepEqual(stepValues('0,32,256', 'geometry'), [0, 32, 256]);
   assert.deepEqual(stepValues('1,1.125,2', 'pixels'), [1, 1.125, 2]);
-  for (const input of ['0,  ', '0,1.2', '0,32,32', '0,257']) {
+  assert.deepEqual(stepValues('0,64,768', 'heap'), [0, 64, 768]);
+  for (const input of ['0,  ', '0,1.2', '0,32,32', '0,769']) {
     assert.throws(() => stepValues(input, 'texture'), /Invalid texture/);
   }
   assert.throws(() => stepValues('0,1,2', 'pixels'), /Invalid pixels/);
+});
+
+test('heap proof reads the size and endpoints of retained V8-managed arrays', () => {
+  const stress = readFileSync(new URL('./device-gate/a16-stress.js', import.meta.url), 'utf8');
+  const window = { __a16StressRequest: { axis: 'heap', step: 5 } };
+  runInNewContext(stress, { window });
+  const proof = window.__a16StressProof;
+  assert.equal(proof.bytes, 5 * 1024 * 1024);
+  assert.equal(proof.verifiedChunks, 2);
+  assert.equal(proof.error, null);
+  assert.equal(classify({ ...observed('heap', 5, { heapMB: 320 }), stress: proof }), 'pass');
+  window.__a16StressResources.pop();
+  assert.equal(proof.bytes, 4 * 1024 * 1024);
+  assert.equal(classify({ ...observed('heap', 5, { heapMB: 320 }), stress: proof }), 'inconclusive');
+});
+
+test('low MemAvailable stops at the first crossing and records attributable PSS', async () => {
+  let notify;
+  const pressure = watchPressure({ listen(callback) {
+    notify = callback;
+    return () => { notify = null; };
+  } }, 'owned-session', 'owned-target');
+  const sample = { availableKiB: 60 * 1024, gpu: { pssKiB: 700_000 }, renderer: { pssKiB: 300_000 } };
+  pressure.observe(sample);
+  assert.equal(pressure.cliff, null);
+  pressure.observe({ ...sample, availableKiB: 60 * 1024 - 1 });
+  await pressure.stopped;
+  const record = cliffRecord({ axis: 'geometry', repeat: 2, step: 512, cliff: pressure.cliff });
+  assert.equal(record.availableKiB, 60 * 1024 - 1);
+  assert.equal(record.gpuPssKiB, 700_000);
+  assert.equal(record.rendererPssKiB, 300_000);
+  assert.equal(record.reason, 'low-memory');
+  assert.equal(classify({ cliff: pressure.cliff }), 'cliff');
+  pressure.close();
+  assert.equal(notify, null);
+});
+
+test('only the owned target crash is a cliff, even without renderer telemetry', async () => {
+  let notify;
+  const pressure = watchPressure({ listen(callback) { notify = callback; return () => {}; } }, 'owned-session', 'owned-target');
+  notify({ method: 'Inspector.targetCrashed', sessionId: 'other' });
+  notify({ method: 'Target.targetDestroyed', params: { targetId: 'other' } });
+  assert.equal(pressure.cliff, null);
+  notify({ method: 'Inspector.targetCrashed', sessionId: 'owned-session' });
+  await pressure.stopped;
+  const record = cliffRecord({ axis: 'heap', repeat: 1, step: 640, cliff: pressure.cliff });
+  assert.equal(record.reason, 'tab-killed');
+  assert.equal(record.rendererPssKiB, null);
+  assert.equal(classify({ cliff: pressure.cliff }), 'cliff');
+});
+
+test('an owned tab crash during failed-navigation cleanup still produces the cliff', async () => {
+  const listeners = new Set();
+  const cdp = {
+    listen(callback) { listeners.add(callback); return () => listeners.delete(callback); },
+    async send(method) {
+      if (method === 'Target.createTarget') return { targetId: 'owned' };
+      if (method === 'Target.attachToTarget') return { sessionId: 'owned-session' };
+      if (method === 'SystemInfo.getProcessInfo') return { processInfo: [] };
+      if (method === 'Page.navigate' || method === 'Tracing.start') throw Error('unavailable');
+    },
+  };
+  const adb = async () => {
+    await new Promise(done => setTimeout(done, 250));
+    for (const listener of listeners) listener({ method: 'Inspector.targetCrashed', sessionId: 'owned-session' });
+    return { stdout: 'MemAvailable: 70000 kB' };
+  };
+  const record = await runStep(cdp, {}, new URL('http://localhost'), adb, 1000, new AbortController().signal);
+  assert.equal(record.cliff.reason, 'tab-killed');
+  assert.equal(record.cliff.sample.availableKiB, 70000);
+  assert.equal(listeners.size, 0);
 });
 
 test('read Android measurements and map the traced root-frame renderer', () => {
@@ -98,6 +172,13 @@ test('recommend a common measured step below the earliest cliff', () => {
     status: step === 2 ? 'cliff' : 'pass',
   }));
   assert.equal(recommendation('pixels', [pixels]).safeStep, 1.75);
+  const heap = [0, 64, 128].map(step => ({
+    ...observed('heap', step, { heapMB: 240, v8HeapMiB: 320 + step }),
+    status: step === 128 ? 'cliff' : 'pass',
+  }));
+  assert.equal(recommendation('heap', [heap]).ceiling, 384);
+  delete heap[1].metrics.v8HeapMiB;
+  assert.equal(recommendation('heap', [heap]).status, 'heap-measurement-unavailable');
 });
 
 test('close only the target created by this run, even after a failed navigation', async () => {

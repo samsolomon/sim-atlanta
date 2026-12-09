@@ -11,7 +11,8 @@ import { committedFrame, connectCdp, rendererTrace, TargetCleanupError, withOwne
 
 const execute = promisify(execFile);
 const MiB = 1024 * 1024;
-const axes = ['geometry', 'texture', 'pixels'];
+const axes = ['geometry', 'texture', 'pixels', 'heap'];
+const MIN_AVAILABLE_KIB = 60 * 1024;
 
 export function parseMemAvailable(text) {
   const match = text.match(/^MemAvailable:\s+(\d+)\s+kB\b/m);
@@ -29,7 +30,7 @@ export function parseProcessMemory(text) {
 export function stepValues(text, axis) {
   const values = text.split(',').map(value => value.trim() ? Number(value) : NaN);
   const start = axis === 'pixels' ? 1 : 0;
-  const max = axis === 'pixels' ? 2 : 256;
+  const max = axis === 'pixels' ? 2 : 768;
   if (values[0] !== start || values.some((value, i) => !Number.isFinite(value) || value > max ||
     (axis !== 'pixels' && !Number.isInteger(value)) || (i > 0 && value <= values[i - 1]))) {
     throw Error(`Invalid ${axis} steps. Start at ${start}, increase each step, and stop at ${max} or lower.`);
@@ -47,19 +48,23 @@ export function metrics(data) {
     if (at >= readyMs) worstPostReadyMs = Math.max(worstPostReadyMs, gap);
     else worstStartupMs = Math.max(worstStartupMs, gap);
   }
-  const { geometryMB, textureMB, pixelRatio, drawingBuffer, settled, areas } = result.summary;
+  const { geometryMB, textureMB, heapMB, pixelRatio, drawingBuffer, settled, areas } = result.summary;
   return {
     fps10s: result.fps10s?.fps, sampleMs: result.sampleMs, readyMs, worstPostReadyMs, worstStartupMs, geometryMB, textureMB,
-    pixelRatio, drawingBuffer, pixels: drawingBuffer?.[0] * drawingBuffer?.[1], settled, areas,
+    heapMB, pixelRatio, drawingBuffer, pixels: drawingBuffer?.[0] * drawingBuffer?.[1], settled, areas,
   };
 }
 
 export function classify(run, baseline, gapMs = 1000) {
   const { metrics: m, stress, axis, step } = run;
+  if (run.cliff) return 'cliff';
   const ratio = axis === 'pixels' ? step : 1;
   if (!m || m.sampleMs !== 10_000 || !Number.isFinite(m.fps10s) || !Number.isFinite(m.readyMs) || !m.pixels ||
       m.pixelRatio !== ratio || !m.areas || !stress || stress.axis !== axis || stress.step !== step ||
       stress.error || stress.bytes !== (axis === 'pixels' ? 0 : step * MiB)) return 'inconclusive';
+  if (axis === 'heap' && (stress.verifiedChunks !== Math.ceil(step / 4) || !Number.isFinite(m.heapMB))) {
+    return 'inconclusive';
+  }
   if (baseline && m.drawingBuffer.some((size, i) =>
     Math.abs(size / ratio - baseline.drawingBuffer[i]) > 2)) return 'inconclusive';
   if (!baseline && m.fps10s > 0) {
@@ -74,6 +79,7 @@ export function classify(run, baseline, gapMs = 1000) {
 
 export function recommendation(axis, repeats) {
   const cliffs = repeats.map(runs => runs.find(run => run.status === 'cliff')?.step ?? null);
+  if (repeats.some(runs => runs[0]?.status === 'cliff')) return { cliffs, status: 'baseline-unavailable' };
   if (repeats.some(runs => !runs.length || runs.some(run => run.status === 'inconclusive'))) {
     return { cliffs, status: 'inconclusive' };
   }
@@ -89,10 +95,46 @@ export function recommendation(axis, repeats) {
   const safe = commonPass.findLast(run => run.step < firstCliff && run.step <= max);
   if (!safe || safe.step === baseline) return { cliffs, status: 'baseline-only', highestCommonPass: safe?.step };
   const commonSafe = repeats.map(runs => runs.find(run => run.step === safe.step).metrics);
+  if (axis === 'heap' && commonSafe.some(m => !Number.isFinite(m.v8HeapMiB))) {
+    return { cliffs, status: 'heap-measurement-unavailable', safeStep: safe.step };
+  }
   const ceiling = axis === 'pixels' ? Math.min(...commonSafe.map(m => m.pixels))
+    : axis === 'heap' ? Math.min(...commonSafe.map(m => m.v8HeapMiB))
     : Math.min(...commonSafe.map(m => axis === 'geometry' ? m.geometryMB : m.textureMB)) + safe.step;
   return { cliffs, status: 'measured-bound', safeStep: safe.step, ceiling, unit: axis === 'pixels' ? 'pixels' : 'MiB' };
 }
+
+export function watchPressure(cdp, sessionId, targetId) {
+  let sample = null;
+  let resolve;
+  const stopped = new Promise(done => { resolve = done; });
+  const stop = reason => {
+    if (!pressure.cliff) {
+      pressure.cliff = { reason, at: new Date().toISOString(), sample };
+      resolve();
+    }
+  };
+  const close = cdp.listen(message => {
+    if ((message.sessionId === sessionId && (message.method === 'Inspector.targetCrashed' ||
+          (message.method === 'Inspector.detached' && message.params?.reason === 'target_closed'))) ||
+        (['Target.targetDestroyed', 'Target.targetCrashed'].includes(message.method) && message.params?.targetId === targetId)) {
+      stop('tab-killed');
+    }
+  });
+  const pressure = { stopped, close, cliff: null, observe(next) {
+    sample = next;
+    if (Number.isFinite(sample.availableKiB) && sample.availableKiB < MIN_AVAILABLE_KIB) stop('low-memory');
+    if (pressure.cliff?.sample === null) pressure.cliff.sample = sample;
+  } };
+  return pressure;
+}
+
+export const cliffRecord = ({ axis, repeat, step, cliff }) => ({
+  type: 'cliff', axis, repeat, step, ...cliff,
+  availableKiB: cliff.sample?.availableKiB ?? null,
+  gpuPssKiB: cliff.sample?.gpu?.pssKiB ?? null,
+  rendererPssKiB: cliff.sample?.renderer?.pssKiB ?? null,
+});
 
 async function setupAndroid(adb, port) {
   const { stdout } = await adb('devices');
@@ -134,64 +176,108 @@ async function androidSample(adb, cdp, rendererPid) {
   return { ...sample, availableKiB: available, gpuPid, gpu, renderer };
 }
 
-async function runStep(cdp, state, url, adb, timeout, signal) {
-  return withOwnedTarget(cdp, async sessionId => {
-    const samples = [];
-    const attributionErrors = [];
-    let rendererPid = null;
-    let rendererReady;
-    let endTrace;
-    const telemetry = new AbortController();
-    if (adb) {
-      try { endTrace = await rendererTrace(cdp, sessionId); }
-      catch (error) { attributionErrors.push(error.message); }
-    }
-    const poll = !adb ? null : (async () => {
-      while (!telemetry.signal.aborted) {
-        samples.push(await androidSample(adb, cdp, rendererPid));
-        await sleep(3000, undefined, { signal: telemetry.signal }).catch(() => {});
-      }
-    })();
-    try {
-      const navigation = await cdp.send('Page.navigate', { url: url.href }, sessionId);
-      if (navigation.errorText) throw Error(navigation.errorText);
-      if (endTrace) {
-        const finishTrace = endTrace;
-        endTrace = null;
-        rendererReady = (async () => {
-          let frame;
-          try { frame = await committedFrame(cdp, sessionId, navigation); }
-          catch (error) { attributionErrors.push(error.message); }
-          rendererPid = await finishTrace(frame?.id, frame?.url);
-          if (!rendererPid) attributionErrors.push('No renderer PID matched the committed page');
-        })().catch(error => attributionErrors.push(error.message));
-      }
-      const deadline = new AbortController();
-      const timer = setTimeout(() => deadline.abort(), timeout);
+export async function runStep(cdp, state, url, adb, timeout, signal) {
+  let captured;
+  try {
+    return await withOwnedTarget(cdp, async (sessionId, targetId) => {
+      const samples = [];
+      const attributionErrors = [];
+      let rendererPid = null;
+      let rendererReady;
+      let endTrace;
+      let v8HeapMiB;
+      const telemetry = new AbortController();
+      const pressure = watchPressure(cdp, sessionId, targetId);
+      const capture = stress => {
+        captured = { stress, samples, attributionErrors, data: state.data, cliff: pressure.cliff, v8HeapMiB };
+        return captured;
+      };
       try {
-        await Promise.race([state.completed, sleep(timeout + 1, undefined,
-          { signal: AbortSignal.any([signal, deadline.signal]) })]).catch(() => {});
-      } finally {
-        clearTimeout(timer);
-        deadline.abort();
-      }
-      let stress;
-      try {
-        const proof = await cdp.send('Runtime.evaluate', {
-          expression: 'window.__a16StressProof', returnByValue: true,
-        }, sessionId);
-        stress = proof.result.value;
+        await cdp.send('Inspector.enable', {}, sessionId);
       } catch (error) {
-        attributionErrors.push(`allocation proof: ${error.message}`);
+        pressure.close();
+        throw error;
       }
-      return { stress, samples, attributionErrors, data: state.data };
-    } finally {
-      telemetry.abort();
-      if (endTrace) await endTrace(null).catch(() => {});
-      await rendererReady;
-      await poll;
+      if (adb) {
+        try { endTrace = await rendererTrace(cdp, sessionId); }
+        catch (error) { attributionErrors.push(error.message); }
+      }
+      let poll;
+      try {
+        const pendingNavigation = cdp.send('Page.navigate', { url: url.href }, sessionId);
+        if (adb) poll = (async () => {
+          while (!telemetry.signal.aborted) {
+            const sample = await androidSample(adb, cdp, rendererPid);
+            samples.push(sample);
+            pressure.observe(sample);
+            if (pressure.cliff) break;
+            await sleep(3000, undefined, { signal: telemetry.signal }).catch(() => {});
+          }
+        })().catch(error => attributionErrors.push(`memory sampling: ${error.message}`));
+        const navigation = await Promise.race([
+          pendingNavigation, pressure.stopped,
+        ]);
+        if (pressure.cliff) return capture();
+        if (navigation.errorText) throw Error(navigation.errorText);
+        if (endTrace) {
+          const finishTrace = endTrace;
+          endTrace = null;
+          rendererReady = (async () => {
+            let frame;
+            try { frame = await committedFrame(cdp, sessionId, navigation); }
+            catch (error) { attributionErrors.push(error.message); }
+            rendererPid = await finishTrace(frame?.id, frame?.url);
+            if (!rendererPid) attributionErrors.push('No renderer PID matched the committed page');
+          })().catch(error => attributionErrors.push(error.message));
+        }
+        const deadline = new AbortController();
+        const timer = setTimeout(() => deadline.abort(), timeout);
+        try {
+          await Promise.race([state.completed, pressure.stopped, sleep(timeout + 1, undefined,
+            { signal: AbortSignal.any([signal, deadline.signal]) })]).catch(() => {});
+        } finally {
+          clearTimeout(timer);
+          deadline.abort();
+        }
+        if (pressure.cliff) return capture();
+        let stress;
+        try {
+          const proof = await Promise.race([cdp.send('Runtime.evaluate', {
+            expression: 'window.__a16StressProof', returnByValue: true,
+          }, sessionId), pressure.stopped]);
+          stress = proof?.result.value;
+        } catch (error) {
+          attributionErrors.push(`allocation proof: ${error.message}`);
+        }
+        if (stress?.axis === 'heap' && !pressure.cliff) {
+          try {
+            const heap = await Promise.race([cdp.send('Runtime.getHeapUsage', {}, sessionId), pressure.stopped]);
+            if (Number.isFinite(heap?.usedSize)) v8HeapMiB = heap.usedSize / MiB;
+          } catch (error) {
+            attributionErrors.push(`live V8 heap: ${error.message}`);
+          }
+        }
+        return capture(stress);
+      } catch (error) {
+        // Navigation may reject just before the corresponding crash event.
+        await Promise.race([pressure.stopped, sleep(200)]);
+        if (pressure.cliff) return capture();
+        return Object.assign(capture(), { error: error.message });
+      } finally {
+        telemetry.abort();
+        if (endTrace) await endTrace(null).catch(() => {});
+        await rendererReady;
+        await poll;
+        if (captured) captured.cliff = pressure.cliff;
+        pressure.close();
+      }
+    });
+  } catch (error) {
+    if (error instanceof TargetCleanupError && captured?.cliff) {
+      return { ...captured, terminal: true, cleanupError: error.message };
     }
-  });
+    throw error;
+  }
 }
 
 async function main() {
@@ -209,7 +295,7 @@ async function main() {
     },
   });
   if (values.help) {
-    console.log('Usage: node tools/a16-memory.mjs --output NEW.jsonl [--dist DIR] [--port PORT] [--axes geometry,texture,pixels] [--steps-mib 0,32,…] [--pixel-ratios 1,1.125,…,2] [--repeats 3] [--cooldown 10] [--timeout 200] [--gap-ms 1000] [--cdp-port DESKTOP_PORT] URL');
+    console.log('Usage: node tools/a16-memory.mjs --output NEW.jsonl [--dist DIR] [--port PORT] [--axes geometry,texture,pixels,heap] [--steps-mib 0,64,…,768] [--pixel-ratios 1,1.125,…,2] [--repeats 3] [--cooldown 10] [--timeout 200] [--gap-ms 1000] [--cdp-port DESKTOP_PORT] URL');
     return;
   }
   const selected = values.axes.split(',');
@@ -262,8 +348,9 @@ async function main() {
   try {
     android = adb ? await setupAndroid(adb, listenPort) : null;
     cdp = await connectCdp(android?.port ?? Number(values['cdp-port']));
+    await cdp.send('Target.setDiscoverTargets', { discover: true });
     let attempted = 0;
-    for (const axis of selected) {
+    sweep: for (const axis of selected) {
       const trials = [];
       for (let repeat = 1; repeat <= repeats && !controller.signal.aborted; repeat++) {
         const runs = [];
@@ -291,9 +378,16 @@ async function main() {
           }
           finally { active = null; }
           const record = { type: 'step', axis, repeat, step, gapMs, url: url.href, ...capture, metrics: metrics(capture.data) };
+          if (record.metrics && Number.isFinite(capture.v8HeapMiB)) record.metrics.v8HeapMiB = capture.v8HeapMiB;
           record.status = controller.signal.aborted ? 'interrupted' : classify(record, runs[0]?.metrics, gapMs);
           if (record.status === 'inconclusive') process.exitCode = 1;
           await emit(record);
+          if (record.cliff) await emit(cliffRecord(record));
+          if (record.terminal) {
+            process.exitCode = 1;
+            await emit({ type: 'axis', axis, status: 'target-cleanup-failed', error: record.cleanupError });
+            break sweep;
+          }
           runs.push(record);
           if (!['pass', 'baseline-unstable'].includes(record.status)) break;
         }
