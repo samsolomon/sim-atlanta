@@ -19,6 +19,9 @@ export function groceryMass(b: VBuilding): VBuilding {
 }
 
 // A 3.2 m descent under the store, measured into the lot-facing garage bay.
+// The party wall jogs inward behind the west lane. Keep its outer return
+// inside that jog for the full length of the ramp.
+const rampLeft = 22, rampRight = 36.8;
 const rampY = (depth: number) => grade - depth * .16;
 export function groceryRampCut(buildings: VBuilding[]) {
   const ring = buildings.find(b => b.id === groceryId)?.rings[0];
@@ -28,7 +31,7 @@ export function groceryRampCut(buildings: VBuilding[]) {
     const [x,,z] = face.point(u, 0, -depth);
     return [x,z];
   };
-  const entries = [plan(22,0), plan(40,0), plan(40,20), plan(22,20)];
+  const entries = [plan(rampLeft,0), plan(rampRight,0), plan(rampRight,20), plan(rampLeft,20)];
   const start = entries[0], end = entries[3];
   return [{ ring: entries, crisp: true, floor: (x: number,z: number) =>
     rampY(((x-start[0])*(end[0]-start[0]) + (z-start[1])*(end[1]-start[1])) / 20) - .15 }];
@@ -97,20 +100,20 @@ export const groceryFinish: BuildingFinish = {
       if (i === 3) {
         // Parking mezzanine below the ribbon windows. Both mouths share the descending slab.
         face.panel(body,0,n,grade+4.2,top,0,concrete);
-        for (const [left,right] of [[0,22],[30.7,31.8],[40,n]]) {
+        for (const [left,right] of [[0,rampLeft],[28.8,29.9],[rampRight,n]]) {
           face.panel(body,left,right,base-.5,grade+4.2,0,concrete);
         }
-        for (const u of [22,31.8,40]) {
+        for (const u of [rampLeft,29.9,rampRight]) {
           body.quad(face.point(u,grade,0),face.point(u,rampY(20),-20),
             face.point(u,grade+4.2,-20),face.point(u,grade+4.2,0),deck);
         }
-        body.quad(face.point(22,grade-.20,2),face.point(40,grade-.20,2),
-          face.point(40,grade+.04,0),face.point(22,grade+.04,0),'#767878');
-        body.quad(face.point(22,grade+.04,0),face.point(40,grade+.04,0),
-          face.point(40,rampY(20)+.04,-20),face.point(22,rampY(20)+.04,-20),'#646568');
-        face.panel(body,22,40,rampY(20),grade+4.2,-20,steel);
-        face.shelf(body,22,40,grade+4.2,-20,deck);
-        for (const u of [25,35]) {
+        body.quad(face.point(rampLeft,grade-.20,2),face.point(rampRight,grade-.20,2),
+          face.point(rampRight,grade+.04,0),face.point(rampLeft,grade+.04,0),'#767878');
+        body.quad(face.point(rampLeft,grade+.04,0),face.point(rampRight,grade+.04,0),
+          face.point(rampRight,rampY(20)+.04,-20),face.point(rampLeft,rampY(20)+.04,-20),'#646568');
+        face.panel(body,rampLeft,rampRight,rampY(20),grade+4.2,-20,steel);
+        face.shelf(body,rampLeft,rampRight,grade+4.2,-20,deck);
+        for (const u of [25,33]) {
           face.panel(body,u-.15,u+1.95,grade+3.85,grade+4.2,-3.05,steel);
           face.panel(lamps,u,u+1.8,grade+3.87,grade+4.05,-3,warm);
         }
