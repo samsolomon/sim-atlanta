@@ -5990,6 +5990,6 @@ At the 596 m orbit, long glowing strips on the old generic office walls gave a m
 
 ## 2026-12-09 — 725 Ponce office glazing and north terrace
 
-From the requested 220 m camera, the grey-white beams now frame uniformly dark glass. The daylight checkerboard disappears. The recessed upper corner casts a deep shadow around the projecting two-storey room. At 22:00 the after-hours rooms read in pairs across three office rows.
+The neutral smoke-grey panes sit 0.32 m behind a pale concrete frame. At the requested 220 m daylight orbit the wider piers and spandrels outline the bays on the shaded north side. The 150 m view shows the projecting glass room beside the open terrace. At night the same pairs of office rooms use the board’s warm interior light.
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 349, 349] MB on base and [349, 349, 349] MB on head. The medians were 349 → 349 MB (+0 MB). [Review still](log/725-ponce-windows/office.jpg) · [Full measurements](handoffs/725-ponce-windows.md)
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 351, 351] MB on base and [350, 351, 350] MB on head. The medians were 351 → 350 MB (-1 MB). [Matched day and night](log/725-ponce-windows/office.jpg) · [Measurements and handoff](handoffs/725-ponce-windows.md)

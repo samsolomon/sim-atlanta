@@ -10,4 +10,4 @@ Review at 220 m, facing the north end from the Ford Factory approach. [Day](http
 
 The second 180 m orbit shows sunlight on the concrete of the trail-facing wall. The glazing keeps the same neutral smoke-grey tint in the sun as well as in the parking-side shadow. [Day](http://localhost:5312/?view=city&east=1&q=high&cam=2553,-2029,35,63,180&t=2026-11-20T14:00:00-05:00&speed=0) · [Night](http://localhost:5312/?view=city&east=1&q=high&cam=2553,-2029,35,63,180&t=2026-11-20T22:00:00-05:00&speed=0)
 
-At 150 m the north glass room and the sunlit long side appear together. [Day](http://localhost:5312/?view=city&east=1&q=high&cam=2553,-2040,145,54,150&t=2026-11-20T14:00:00-05:00&speed=0) · [Night](http://localhost:5312/?view=city&east=1&q=high&cam=2553,-2040,145,54,150&t=2026-11-20T22:00:00-05:00&speed=0)
+At 150 m the shaded end grid, the projecting room and its bright terrace slab appear together. [Day](http://localhost:5312/?view=city&east=1&q=high&cam=2553,-2040,145,54,150&t=2026-11-20T14:00:00-05:00&speed=0) · [Night](http://localhost:5312/?view=city&east=1&q=high&cam=2553,-2040,145,54,150&t=2026-11-20T22:00:00-05:00&speed=0)

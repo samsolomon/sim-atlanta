@@ -1,37 +1,36 @@
 # 725 Ponce office glazing and north terrace
 
-The Ford Factory worker owns `ponce-725-windows`. Compared model `bb85e3c34` with main `2c2c99946`. The coordinator owns visual acceptance and the merge decision. [Branch PR](https://github.com/samsolomon/sim-atlanta/pulls?q=is%3Apr+head%3Aponce-725-windows) · [Sources, estimated dimensions and cameras](../landmarks/725-ponce-windows.md)
+The Ford Factory worker owns `ponce-725-windows`. The measured model is `09bbc9b75` against main `8ead53979`. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pulls?q=is%3Apr+head%3Aponce-725-windows) · [Estimates, sources and cameras](../landmarks/725-ponce-windows.md)
 
-From the requested 220 m camera, the grey-white beams now frame uniformly dark glass. The daylight checkerboard disappears. The recessed upper corner casts a deep shadow around the projecting two-storey room. At 22:00 the after-hours rooms read in pairs across three office rows.
+The neutral smoke-grey panes sit 0.32 m behind a pale concrete frame. At the requested 220 m daylight orbit the wider piers and spandrels outline the bays on the shaded north side. The 150 m view shows the projecting glass room beside the open terrace. At night the same pairs of office rooms use the board’s warm interior light.
 
-[office](../log/725-ponce-windows/office.jpg) · [trail](../log/725-ponce-windows/trail.jpg)
+[Requested 220 m Ford approach](../log/725-ponce-windows/office.jpg) · [180 m sunlit trail frontage](../log/725-ponce-windows/trail.jpg) · [150 m north corner](../log/725-ponce-windows/north-150.jpg)
 
-## Measurements
+## Budget
 
 | View | Programs, base → head | Draws, base → head | Triangles, base → head | Added triangles | Geometry MB, base → head |
 |---|---:|---:|---:|---:|---:|
-| High default | 95 → 95 | 193 → 193 | 3,800,301 → 3,800,301 | +0 | 209.1 → 209.1 |
-| High night default | 95 → 95 | 222 → 222 | 3,810,078 → 3,810,078 | +0 | 209.1 → 209.1 |
-| High board | 93 → 93 | 431 → 431 | 6,615,981 → 6,615,981 | +0 | 208.8 → 208.8 |
-| High night board | 93 → 93 | 482 → 482 | 7,018,037 → 7,017,645 | -392 | 208.8 → 208.8 |
-| Low S6 close | 80 → 80 | 79 → 79 | 1,291,318 → 1,291,318 | +0 | 157.1 → 157.1 |
-| High night S6 close | 95 → 95 | 106 → 106 | 3,126,249 → 3,124,813 | -1,436 | 231.6 → 231.5 |
+| High default | 95 → 95 | 193 → 193 | 3,851,804 → 3,851,804 | +0 | 208.8 → 208.8 |
+| High night default | 95 → 95 | 222 → 222 | 3,861,581 → 3,861,581 | +0 | 208.8 → 208.8 |
+| High board | 93 → 93 | 427 → 427 | 6,630,521 → 6,630,521 | +0 | 208.6 → 208.6 |
+| High night board | 93 → 93 | 478 → 478 | 7,032,185 → 7,032,577 | +392 | 208.6 → 208.6 |
+| Low S6 close | 80 → 80 | 79 → 79 | 1,298,978 → 1,298,978 | +0 | 157.3 → 157.3 |
+| High night S6 close | 95 → 95 | 106 → 106 | 3,152,682 → 3,156,060 | +3,378 | 231.4 → 231.6 |
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 349, 349] MB on base and [349, 349, 349] MB on head. The medians were 349 → 349 MB (+0 MB).
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 351, 351] MB on base and [350, 351, 350] MB on head. The medians were 351 → 350 MB (-1 MB).
 
-
+The controls and model used matching production builds, staged row packs and camera URLs. The two default High views used 95 programs on this main.
 
 ## Checks and release
 
-Claude Sonnet identified a cap closing the parking-side lobby and a missing floor. The corner now has one mitered glazing joint, a continuous floor and a concrete edge down to grade. Drawn terrain sampled every 0.5 m across the 18 × 5 m recess ranges from −45.07 to −42.95 m, below the −42.8 m parking-side floor.
-
 Review: Claude only (Sonnet); Grok unavailable (spending limit).
-Final model head d681b91d2 had no blocking or significant findings. The remaining P3 asked for a ground-contact check. The 0.5 m sampling and close render confirmed clearance. Earlier passes also identified the lobby miter and the first lamp, now seated on the glass beyond the miter.
 
-The High and Low full-board ground audits completed with S6 mounted at 0.5 m spacing. S6 had existing sidewalk, path and landscape contacts. At the new parking-side floor, the 407 site samples cleared the drawn terrain by at least 0.15 m.
+Sonnet found no blocking or significant code issue. It identified stale budget data and flagged navy glass in the previous stills. The new measurements replace that data. In the new captures the concrete reads pale grey in shadow at 220 m and cream-white in sun at 180 m. The recessed glass reads nearly black in shadow and charcoal in sun. At 150 m the roof and slab outline the dark projecting room.
 
-Sonnet reviewed the final code at d681b91d2. After rebasing onto 2c2c99946 the feature code retained identical patch ID e21618aeeacea6121ad8e1f22cf7baf3bd3603cb.
+Full local Rust, pipeline, web and Worker tests passed. The production build generated 253 share entries. The earlier lobby check sampled 407 points under the parking-side opening. The highest ground lay 0.15 m below its floor. The colour round retains that floor elevation.
 
-The full local `pnpm test` and `pnpm build` passed. Rebuild web/dist and run `pnpm data:bake` for release assets. Source feeds and DEM inputs are unchanged, so `pnpm data` is unnecessary.
+The colour round also models the depth of the window returns and routes lit rooms to the existing warm interior batch, so the code received a new review. The stand-alone windows change includes no terrain edits.
 
-The 6 m bays, 1 m columns, 5 m lobby setback, 18 m parking-side opening, upper terrace depth and 2 m projection are estimates. The photograph documents after-hours occupancy, but its suite pattern is illustrative.
+Run `pnpm data:bake`, rebuild `web/dist`, and redeploy the static assets. This feature uses the existing S6 data. It requires no upstream `pnpm data` run. The rail changes already on main retain their own data staging requirements.
+
+The 6 m bays, 1.22 m piers, 1.09 m spandrels, 0.32 m reveals, 5 m lobby setback, 18 m parking-side opening, 6 m upper terrace depth and 2 m projection are estimates. The suite locations illustrate after-hours occupancy.
