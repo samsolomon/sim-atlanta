@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Mesh, Raycaster, Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import s9 from '../../../pipeline/prototypes/square-board/east-s9/context.json';
 import s10 from '../../../pipeline/prototypes/square-board/east-s10/context.json';
@@ -7,7 +7,6 @@ import rail from './fixtures/hulsey-rail.json';
 import { drawHulseyGuideway, hulseyServiceWay } from './hulsey-yard';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
-import type { TerrainCity } from '../terrain/transport-data';
 import { Builder } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 
@@ -37,9 +36,10 @@ describe('Hulsey Yard source alignment', () => {
     const surface = new GroundSurface(grid, quality);
     const builder = new Builder();
     const ground = (x: number, z: number) => surface.sampleScene(x, z);
-    const cuts = drawHulseyGuideway(builder, 'east-s9', s9 as TerrainCity, manifest.vertical.sceneZeroNavd88M, ground, quality === 'high');
+    const city = { bounds: s9.bounds, roads: s9.roads as VRoad[] };
+    const cuts = drawHulseyGuideway(builder, 'east-s9', city, manifest.vertical.sceneZeroNavd88M, ground, quality === 'high');
     const geometry = builder.geometry();
-    const mesh = new Mesh(geometry);
+    const mesh = new Mesh(geometry, new MeshBasicMaterial());
     const [x, z] = [3017.029, -44.129];
     const ray = new Raycaster(new Vector3(x, 0, z), new Vector3(0, -1, 0));
     const y = ray.intersectObject(mesh)[0].point.y;

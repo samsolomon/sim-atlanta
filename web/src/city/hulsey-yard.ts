@@ -82,7 +82,7 @@ export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texel
 // descent through Krog to the mapped end of the viaduct is schematic.
 const deckProfile: P2[] = [[1785, 322.20], [1800, 322.42], [2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
 
-export function drawHulseyGuideway(builder: Builder, row: Row, city: TerrainCity,
+export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<TerrainCity, 'bounds' | 'roads'>,
   zero: number, ground: (x: number, z: number) => number | null, detailed: boolean): GroundYield[] {
   const cuts: GroundYield[] = [];
   const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
