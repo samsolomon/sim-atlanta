@@ -1,0 +1,19 @@
+# Krog district · Junction, Studioplex and SPX Alley
+
+Main `8ead53979` and model `b963eb971` share cameras, clock and viewport in each comparison. The overview repeats the 596 m camera reconstructed from eight roof centres in Sam’s release 40 screenshot.
+
+| Before and after | Day EST | Night EST |
+| --- | --- | --- |
+| [District overview](district.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2485,-315,-141.5,68.4,596&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2485,-315,-141.5,68.4,596&t=2026-11-21T22:00:00-05:00) |
+| [Junction porch](porch.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2422,-354,-103,66,190&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2422,-354,-103,66,190&t=2026-11-21T22:00:00-05:00) |
+| [SPX storefronts](shopfronts.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2412,-223,-77,66,190&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2412,-223,-77,66,190&t=2026-11-21T22:00:00-05:00) |
+| [Junction](junction.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2422,-353,102,62,190&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2422,-353,102,62,190&t=2026-11-21T22:00:00-05:00) |
+| [Studioplex](lofts.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2342,-231,35,46,235&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2342,-231,35,46,235&t=2026-11-21T22:00:00-05:00) |
+| [SPX Alley](alley.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2412,-223,90,65,190&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2412,-223,90,65,190&t=2026-11-21T22:00:00-05:00) |
+| [Studioplex deck](deck.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2323,-135,-95,65,165&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2323,-135,-95,65,165&t=2026-11-21T22:00:00-05:00) |
+| [Low frontage](low-arrival.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=low&cam=2422,-353,102,62,190&t=2026-11-21T10:00:00-05:00) | — |
+| [Lofts entrance](entry.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2344,-306,-160,64,150&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2344,-306,-160,64,150&t=2026-11-21T22:00:00-05:00) |
+| [Stove Works roof](seams.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2484,-253,-24,54,150&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2484,-253,-24,54,150&t=2026-11-21T22:00:00-05:00) |
+| [Butler entry](entrance.jpg) | [10:00](http://localhost:5314/?view=city&east=1&q=high&cam=2555,-197,33,60,150&t=2026-11-21T10:00:00-05:00) | [22:00](http://localhost:5314/?view=city&east=1&q=high&cam=2555,-197,33,60,150&t=2026-11-21T22:00:00-05:00) |
+
+[Photographs and estimates](../../landmarks/krog-district-studioplex.md) · [Measurements](../../handoffs/krog-district-studioplex.md)

@@ -5979,3 +5979,7 @@ The 190 m district view gained 3,578 High triangles at 10 pm, with the same 124 
 ### 2026-12-09 · The Krog storefronts at closing time
 
 At 22:00, groups of warm windows now follow the Stove Works dining bays, the Gravel gateway, the Butler shops and the lower panes of the market hall. The upper offices stay dark. At the 190 m district orbit the whole PR measured 125 → 125 High night draws and 95 → 95 programs against main. Low district geometry measured 154 → 154 MB at the same hour. [Sam’s 596 m view](log/krog-district-stove-works/district-night.jpg) · [Stove Works frontage](log/krog-district-stove-works/stove-night.jpg)
+
+### 2026-12-09 · From the Junction porch to the lofts
+
+The glazed offices at Junction stand above a recessed restaurant porch. Across the parking aisle, eleven real roof openings reveal the concrete court at Studioplex. The three SPX Alley townhouse blocks share a restaurant terrace beneath their projecting bays. The aerial showed the parking aisle and the private rooftop terraces on opposite sides of the homes. At Sam’s 596 m orbit the full change adds 4,970 High night triangles, with 115 → 115 draws and 94 → 94 programs. Low district median post-GC heap was 299 → 299 MB. [District day and night](log/krog-district-studioplex/district.jpg) · [Trail frontage](log/krog-district-studioplex/shopfronts.jpg)
