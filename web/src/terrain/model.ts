@@ -534,7 +534,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === peachtree715Id ? create715Peachtree(sceneryCity.buildings, site, grid, options.quality)
       : site.id === elevanceTechId ? createElevanceTech(sceneryCity.buildings, site, grid, options.quality)
       : site.id === crestOnPeachtreeId ? createCrestOnPeachtree(sceneryCity.buildings, site, grid, options.quality)
-      : site.id === onePeachtreePointeId ? createOnePeachtreePointe(sceneryCity.buildings, site, grid)
+      : site.id === onePeachtreePointeId ? createOnePeachtreePointe(sceneryCity.buildings, site, grid, options.quality)
       : site.id === twoPeachtreePointeId ? createTwoPeachtreePointe(sceneryCity.buildings, site, grid)
       : site.id === lilliMidtownId ? createLilliMidtown(sceneryCity.buildings, site, grid, options.quality)
       : site.id === traceMidtownId ? createTraceMidtown(sceneryCity.buildings, site, grid, options.quality)

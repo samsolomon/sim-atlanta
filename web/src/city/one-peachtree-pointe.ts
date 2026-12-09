@@ -8,7 +8,7 @@ import { along, faces, litHash, outwardSign, seedOf, wound } from './skin-kit';
 export const onePeachtreePointeId = 'osm:way:39450435';
 const origin: P2 = [315, -4840];
 
-// One Peachtree Pointe (1555 Peachtree, phase one in front of Two Peachtree Pointe): a seven-storey
+// One Peachtree Pointe (1545 Peachtree, phase one in front of Two Peachtree Pointe): a seven-storey
 // cream precast office block with punched blue windows between pilasters, and a glass entrance drum
 // at its south corner banded in cream at each floor and crowned by an open ring. SKYDB 772809535
 // (looking north at both buildings). Heights above median grade from the April 2019 lidar:
@@ -20,7 +20,7 @@ const H = { block: 28.2, drum: 32.2, ring: 34.1, notch: 21.6, base: 4.6, storey:
 const precast = '#ddd5c4', pilaster = '#e8e1d2', window = '#6c8594', glass = '#7f9fb0', band = '#e3dccc',
   roof = '#9c9890', storefront = '#4a5a64';
 
-export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding, grid: GroundGrid) {
+export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding, grid: GroundGrid, quality: "low" | "high" = "high") {
   const ring = (id: string) => site.parts?.find(p => p.id === id)?.rings[0]?.map(([x, z]): P2 => [x - origin[0], z - origin[1]]);
   const [blockR, drumR, notchR] = [BLOCK, DRUM, NOTCH].map(ring);
   if (!blockR || !drumR) return null;
@@ -41,29 +41,31 @@ export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding
   // stands against are skipped.
   shell.prism(block, footing, floor + H.block, precast, roof);
   if (notchR) shell.prism(wound(notchR, 1), footing, floor + H.notch, precast, roof);
-  const rows = Math.round((H.block - 1.6 - H.base) / H.storey);
-  faces(block, (a, b, length, face) => {
-    const m = along(a, b, length, length / 2, 1.2 * out);
-    if (length < 5 || inRing(m, drum)) return;
-    const bays = Math.max(1, Math.round(length / 3.6));
-    const p = along(a, b, length, -0.2, 0.3 * out), q = along(a, b, length, length + 0.2, 0.3 * out);
-    body.quad([p[0], floor + H.block - 1.1, p[1]], [p[0], floor + H.block, p[1]], [q[0], floor + H.block, q[1]], [q[0], floor + H.block - 1.1, q[1]], pilaster);
-    for (let k = 0; k <= bays; k++) {
-      const u = k * length / bays, f0 = along(a, b, length, u - 0.35, 0.12 * out), f1 = along(a, b, length, u + 0.35, 0.12 * out);
-      body.quad([f0[0], floor + H.base, f0[1]], [f0[0], floor + H.block - 1.1, f0[1]], [f1[0], floor + H.block - 1.1, f1[1]], [f1[0], floor + H.base, f1[1]], pilaster);
-    }
-    for (let j = 0; j < rows; j++) {
-      const y = floor + H.base + j * H.storey;
-      for (let k = 0; k < bays; k++) {
-        const u = (k + 0.5) * length / bays, w = Math.min(1.25, length / bays * 0.36);
-        const g0 = along(a, b, length, u - w, 0.06 * out), g1 = along(a, b, length, u + w, 0.06 * out);
-        // Offices at 23:30: mostly dark.
-        (litHash(seed, face, j, k) < 0.08 ? lights : body).quad([g0[0], y + 0.6, g0[1]], [g0[0], y + 2.6, g0[1]], [g1[0], y + 2.6, g1[1]], [g1[0], y + 0.6, g1[1]], window);
+  if (quality === "high") {
+    const rows = Math.round((H.block - 1.6 - H.base) / H.storey);
+    faces(block, (a, b, length, face) => {
+      const m = along(a, b, length, length / 2, 1.2 * out);
+      if (length < 5 || inRing(m, drum)) return;
+      const bays = Math.max(1, Math.round(length / 3.6));
+      const p = along(a, b, length, -0.2, 0.3 * out), q = along(a, b, length, length + 0.2, 0.3 * out);
+      body.quad([p[0], floor + H.block - 1.1, p[1]], [p[0], floor + H.block, p[1]], [q[0], floor + H.block, q[1]], [q[0], floor + H.block - 1.1, q[1]], pilaster);
+      for (let k = 0; k <= bays; k++) {
+        const u = k * length / bays, f0 = along(a, b, length, u - 0.35, 0.12 * out), f1 = along(a, b, length, u + 0.35, 0.12 * out);
+        body.quad([f0[0], floor + H.base, f0[1]], [f0[0], floor + H.block - 1.1, f0[1]], [f1[0], floor + H.block - 1.1, f1[1]], [f1[0], floor + H.base, f1[1]], pilaster);
       }
-    }
-    const s0 = along(a, b, length, 0.6, 0.05 * out), s1 = along(a, b, length, length - 0.6, 0.05 * out);
-    lights.quad([s0[0], footing, s0[1]], [s0[0], floor + 3.6, s0[1]], [s1[0], floor + 3.6, s1[1]], [s1[0], footing, s1[1]], storefront);
-  });
+      for (let j = 0; j < rows; j++) {
+        const y = floor + H.base + j * H.storey;
+        for (let k = 0; k < bays; k++) {
+          const u = (k + 0.5) * length / bays, w = Math.min(1.25, length / bays * 0.36);
+          const g0 = along(a, b, length, u - w, 0.06 * out), g1 = along(a, b, length, u + w, 0.06 * out);
+          // Offices at 23:30: mostly dark.
+          (litHash(seed, face, j, k) < 0.08 ? lights : body).quad([g0[0], y + 0.6, g0[1]], [g0[0], y + 2.6, g0[1]], [g1[0], y + 2.6, g1[1]], [g1[0], y + 0.6, g1[1]], window);
+        }
+      }
+      const s0 = along(a, b, length, 0.6, 0.05 * out), s1 = along(a, b, length, length - 0.6, 0.05 * out);
+      lights.quad([s0[0], footing, s0[1]], [s0[0], floor + 3.6, s0[1]], [s1[0], floor + 3.6, s1[1]], [s1[0], footing, s1[1]], storefront);
+    });
+  }
 
   // The drum: blue ribbon glass with a cream band at every floor, a solid cream base storey.
   faces(drum, (a, b, length) => {
@@ -71,17 +73,20 @@ export function createOnePeachtreePointe(buildings: VBuilding[], site: VBuilding
     if (inRing(m, block)) return;
     const q0 = along(a, b, length, 0, 0), q1 = along(a, b, length, length, 0);
     body.quad([q0[0], footing, q0[1]], [q0[0], floor + H.drum, q0[1]], [q1[0], floor + H.drum, q1[1]], [q1[0], footing, q1[1]], glass);
+    if (quality === "low") return;
     const b0 = along(a, b, length, -0.02, 0.06 * out), b1 = along(a, b, length, length + 0.02, 0.06 * out);
     for (let y = floor + H.base; y < floor + H.drum - 0.5; y += H.storey)
       body.quad([b0[0], y - 0.45, b0[1]], [b0[0], y + 0.45, b0[1]], [b1[0], y + 0.45, b1[1]], [b1[0], y - 0.45, b1[1]], band);
     body.quad([b0[0], floor + H.drum - 1, b0[1]], [b0[0], floor + H.drum, b0[1]], [b1[0], floor + H.drum, b1[1]], [b1[0], floor + H.drum - 1, b1[1]], band);
-    // The lobby glows behind the lowest glass at night, and a few offices above.
+    // The lobby glows behind the lowest glass at night.
     const l0 = along(a, b, length, 0.05, 0.08 * out), l1 = along(a, b, length, length - 0.05, 0.08 * out);
     lights.quad([l0[0], floor + 0.3, l0[1]], [l0[0], floor + H.base - 0.6, l0[1]], [l1[0], floor + H.base - 0.6, l1[1]], [l1[0], floor + 0.3, l1[1]], glass);
   });
   top(drum, floor + H.drum, roof);
+  if (quality === "low") return shell.finish();
+
   // The open ring crown on the drum: a cream ring on posts, about 1.5 m out from the glass.
-    // The drum part includes a wedge back into the block, so take the curve's radius from the
+  // The drum part includes a wedge back into the block, so take the curve's radius from the
   // round side: the median distance of its vertices from the rounded front's centre.
   const front = drum.filter(([, z]) => z > 3); // the rounded south front (local z points south)
   const fx = front.reduce((s, p) => s + p[0], 0) / front.length, fz = (Math.min(...front.map(p => p[1])) + Math.max(...front.map(p => p[1]))) / 2;
