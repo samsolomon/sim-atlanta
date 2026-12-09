@@ -174,6 +174,7 @@ import { createCapitol } from './capitol';
 import { createAtlantaCityHall } from './atlanta-city-hall';
 import { createAmericasMart } from './americasmart';
 import { createHurtBuilding } from './hurt-building';
+import { createHurtPlazaGarage } from './hurt-plaza-garage';
 import { createAymDeck } from './aym-deck';
 import { createTheMitchell } from './the-mitchell';
 import { createRenaissanceLofts } from './renaissance-lofts';
@@ -669,6 +670,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let atlantaCityHall: ReturnType<typeof createAtlantaCityHall> = null;
   let americasMart: ReturnType<typeof createAmericasMart> = null;
   let hurtBuilding: ReturnType<typeof createHurtBuilding> = null;
+  let hurtGarage: ReturnType<typeof createHurtPlazaGarage> = null;
   let theCenter: ReturnType<typeof createTheCenter> = null;
   let samNunn: ReturnType<typeof createSamNunn> = null;
   let aymDeck: ReturnType<typeof createAymDeck> = null;
@@ -875,8 +877,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterAmericasMart = americasMart?.buildings ?? afterAtlantaCityHall;
         hurtBuilding = createHurtBuilding(afterAmericasMart, ground);
         const afterHurtBuilding = hurtBuilding?.buildings ?? afterAmericasMart;
-        theCenter = createTheCenter(afterHurtBuilding, ground);
-        const afterTheCenter = theCenter?.buildings ?? afterHurtBuilding;
+        hurtGarage = createHurtPlazaGarage(afterHurtBuilding, ground, quality);
+        const afterHurtGarage = hurtGarage?.buildings ?? afterHurtBuilding;
+        theCenter = createTheCenter(afterHurtGarage, ground);
+        const afterTheCenter = theCenter?.buildings ?? afterHurtGarage;
         samNunn = createSamNunn(afterTheCenter, ground);
         const afterSamNunn = samNunn?.buildings ?? afterTheCenter;
         aymDeck = createAymDeck(afterSamNunn, ground);
@@ -1006,6 +1010,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (atlantaCityHall) world.group.add(atlantaCityHall.group);
         if (americasMart) world.group.add(americasMart.group);
         if (hurtBuilding) world.group.add(hurtBuilding.group);
+        if (hurtGarage) world.group.add(hurtGarage.group);
         if (theCenter) world.group.add(theCenter.group);
         if (samNunn) world.group.add(samNunn.group);
         if (aymDeck) world.group.add(aymDeck.group);
@@ -1040,7 +1045,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             hundredEdgewood, metropolitan, mariettaBackdrop, one12Courtland, citizensTrust, fultonGovernmentCenter, internationalGarage,
             georgiaAquarium, peachtreeInternationalDeck, worldOfCocaCola, williams250, fultonCourthouse, peachtreeOffices, williamOliver,
             omniAtlanta, fivePointsPlaza, twoPeachtree, fairliePoplar, georgiaPower, peachtreeTowers, georgiaPacific, stack, stadium, russell,
-            centennial, skyView, capitol, congressCenter, arena, atlantaCityHall, americasMart, hurtBuilding, theCenter,
+            centennial, skyView, capitol, congressCenter, arena, atlantaCityHall, americasMart, hurtBuilding, hurtGarage, theCenter,
             samNunn, imperialHotel, candler, equitable, grady, georgeMuse, tenParkPlace, oneParkPlace, allenPlaza55, barclayHotel, renaissanceLofts, aymDeck, theMitchell, olympia,
           ] as (LandmarkEntry | null | undefined)[]).filter((l): l is LandmarkEntry => !!l);
           perf.phase('landmarks:batch');
@@ -2629,6 +2634,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atlantaCityHall?.setNight(night);
       americasMart?.setNight(night);
       hurtBuilding?.setNight(night);
+      hurtGarage?.setNight(night);
       theCenter?.setNight(night);
       samNunn?.setNight(night);
       aymDeck?.setNight(night);

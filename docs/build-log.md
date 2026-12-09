@@ -5740,6 +5740,10 @@ The surprise was that browser-level tracing did not name the tab's renderer. The
 uses its page session and matches the committed frame before attributing memory to a PID.
 The A16 still has to establish the actual limit. [Desktop proof and Air setup](handoffs/a16-memory-ceiling.md).
 
+### 2026-12-08 · Room for the garage in the downtown batch
+
+Hurt Plaza Garage returned as one merged mesh on Low and two on High, where the fixtures light up under the concrete spandrels. The downtown CI bake counted 18 landmark draws by day and 22 by night on both base and head. The garage takes the place of the 30.6 m generic mass at its measured 21.9 m deck height, with the stair core rising to about 28 m. [Original day and night comparison](log/ui/hurt-plaza-garage/compare.jpg)
+
 ## 2026-12-09: How many east rows can a desktop keep built?
 
 High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
@@ -5764,6 +5768,18 @@ At the 150 m orbit, eight broad timber ribs and a 3.9 m roof opening make the pa
 Each full-board frame adds 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low peaked at 351 MB of heap during the east walk.
 
 ![The Active Oval hub before and after in daylight](log/piedmont-entrances-oval/arbor-day.jpg)
+
+### 2026-11-24 · Hurt Plaza Garage: shorter than the map said
+
+The next downtown generic was a parking deck, and the lidar check earned its keep in the other direction. The map had it at 30.6 m. The 2019 returns put the top deck at 21.9 m, with only the stair core reaching about 28. The skin is deliberately plain: seven pale concrete spandrels over dark slots, shopfronts and a red awning on Hurt Plaza, 352 triangles. Lighting a garage at night without making it a lightbox came down to drawing only the ceiling fixtures, as a thin broken line under each deck.
+
+[Before and after](log/ui/hurt-plaza-garage/compare.jpg)
+
+## 2026-12-09 — Hurt Plaza's seven deck bands
+
+The street drops along Hurt Plaza, but the garage decks stay level. At night their thin recessed fixtures mark the open bays, leaving the pale concrete and shadows readable. Against `9acfd0fea` this added -6 High board triangles by day and +226 at night. Night board draws stayed at 482. Low geometry changed by +0.0 MB at the harness’s 0.1 MB resolution.
+
+![Hurt Plaza Garage, before and after at full night](log/ui/hurt-plaza-garage/revival-night.jpg)
 
 ## 2026-12-09 — The cars that froze the phone after it loaded
 
