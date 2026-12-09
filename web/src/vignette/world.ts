@@ -65,7 +65,7 @@ export interface BuildingFinish {
   replacesRoof?: boolean;
   /** Dress each drawn mass (the S7 warehouse has one notched podium). */
   dressParts?: boolean;
-  dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder) => void;
+  dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder, warmWash?: Builder) => void;
   drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
 }
 export interface VRoad {
@@ -1020,7 +1020,7 @@ export class World {
       const roofCol = look?.roof ?? legacyRoof;
       if (!finish?.replacesRoof || bd.parts?.length) for (const t of tris) b.tri([all[t[0]].x, roofY, all[t[0]].y], [all[t[1]].x, roofY, all[t[1]].y], [all[t[2]].x, roofY, all[t[2]].y], roofCol);
       if (mass.minH > 0) for (const t of tris) b.tri([all[t[0]].x, wallBase, all[t[0]].y], [all[t[2]].x, wallBase, all[t[2]].y], [all[t[1]].x, wallBase, all[t[1]].y], roofCol);
-      if (dressMass) finish?.dressRoof?.(b, outer, roofY, shopLights);
+      if (dressMass) finish?.dressRoof?.(b, outer, roofY, shopLights, warmWash);
       const roofVerts = b.pos.length / 3 - before - wallVerts;
       for (let i = 0; i < wallVerts; i++) base.push(wallOrigin.length ? wallOrigin[i] : grade);
       for (let i = 0; i < roofVerts; i++) {

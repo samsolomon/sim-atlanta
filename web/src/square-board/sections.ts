@@ -1,7 +1,7 @@
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
-import { krogCut, krogFinishes, krogPorchCut, krogTunnel } from "../city/krog-street";
+import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from "../city/krog-street";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
@@ -257,7 +257,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   // The orbit and the lower road still use the original exposed surface.
   const drawnGrid=ramp ? eastPortalBank(grid) : grid;
   const trail = ramp && northeastTrailStudy(grid.manifest.bounds, ramp.originalHeight);
-  const slots = ramp && [...ramp.slots, ...(trail?.slots ?? [])];
+  const slots = id === "east-s9" ? krogSlots : ramp && [...ramp.slots, ...(trail?.slots ?? [])];
   return { id, grid:drawnGrid, context, ramp, trail, slots, baked, patchBytes };
 }
 
@@ -383,7 +383,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
         yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...officeTerraceCuts(city.buildings)]
           : id === 'east-s7' && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch]
-          : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogCut, krogPorchCut] : cuts,
+          : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogPorchCut] : cuts,
         patch: patchBytes ? decodePatch(patchBytes, cuts) : null,
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
@@ -455,7 +455,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           ? (x,z,road) => ramp.roadHeight(x,z,road.pts) ?? stockRoadHeight(x,z,road) : stockRoadHeight;
         yield 'piers and road heights';
         added.set(id, {
-          ...area, northTread, orbitGround: ramp?.originalHeight, deckAt: deckHeight,
+          ...area, northTread, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
           setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); },
           connectorBoard: { city, roadHeight: id !== 'midtown-south' ? roadHeight : (x, z, road) => {
             if (road.name === northAvenue.roadName) {

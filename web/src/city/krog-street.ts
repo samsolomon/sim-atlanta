@@ -1,14 +1,15 @@
 import { Matrix4 } from 'three';
 import { surfaces } from '../materials';
+import type { OpenSlot } from '../terrain/openings';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
 
 const marketId = 'osm:relation:5413435';
 const tunnelId = 'krog-street-tunnel';
-const brick = surfaces.brick({ colour: 'deepRed' }).colour;
+const brick = surfaces.brick({ colour: 'commonRed' }).colour;
 const concrete = surfaces.precast().colour;
 const iron = '#414044';
-const roofMetal = '#899091';
+const roofMetal = '#adb2b1';
 
 /** Local width across the front and depth into the building, both in metres. */
 function frame(x: number, z: number, angle: number) {
@@ -28,16 +29,22 @@ const width = 14.8;
 const floor = -15.65;
 const rectangle = (side: number, start: number, end: number) =>
   [tunnel.plan(-side, start), tunnel.plan(side, start), tunnel.plan(side, end), tunnel.plan(-side, end)];
-export const krogCut = {
-  ring: rectangle(width / 2, -13, length + 17),
-  floor(x: number, z: number, original = floor) {
-    const station = ((x - 2565.76) * 38.19 + (z - 51.79) * 110.69) / length;
-    const blend = Math.min(1, Math.max(0, (-station - 5) / 8, (station - length - 9) / 8));
-    return floor - .15 + blend * (original - floor + .15);
-  },
-};
+function slot(start: number, end: number, cutHeightM?: number): OpenSlot {
+  const [ax, az] = tunnel.plan(0, start), [bx, bz] = tunnel.plan(0, end);
+  return { start: [ax, floor - .2, az], end: [bx, floor - .2, bz], halfWidthM: width / 2, cutHeightM };
+}
+// Daylight at the mouths. Under the yard, subtract only triangles within the bore.
+export const krogSlots = [slot(-13, 0), slot(0, length, 4.9), slot(length, length + 17)];
+export function krogRoadFloor(x: number, z: number) {
+  const dx = x - 2565.76, dz = z - 51.79;
+  const v = (dx * 38.19 + dz * 110.69) / length;
+  if (v < -13 || v > length + 17 || Math.abs(dx * 110.69 - dz * 38.19) > width * length / 2) return null;
+  if (v < 0) return floor + (-15.33 - floor) * (-v / 13);
+  return floor + (-15.35 - floor) * Math.max(0, v - length) / 17;
+}
 export const krogTunnel: VBuilding = {
-  id: tunnelId, h: 5.45, floorY: floor, hTier: 'inferred', floors: null, rings: [rectangle(width / 2, 0, length)],
+  // The building batch samples this foundation on the intact lid between the two openings.
+  id: tunnelId, h: 5.45, floorY: floor, hTier: 'inferred', floors: null, rings: [rectangle(width / 2, 18, length - 18)],
 };
 
 function tunnelFinish(high: boolean): BuildingFinish {
@@ -46,8 +53,13 @@ function tunnelFinish(high: boolean): BuildingFinish {
     wall: concrete, roof: '#756e62', parapet: 0, replacesRoof: true,
     dressRoof() {},
     drawRing(b, _ring, _hole, _base, top, lamps, wash = b) {
-      box(b, 0, length / 2, width, length, top - .8, top, '#756e62');
-      box(b, 0, length / 2, width, length + 1, floor - .15, floor, '#555253');
+      box(b, 0, length / 2, width, length - 13, top - .8, top - .59, '#756e62');
+      for (const end of [0, length]) box(b, 0, end === 0 ? 3.25 : length - 3.25, width, 6.5, top - .8, top, concrete);
+      box(b, 0, length / 2, width, length, floor - .15, floor, '#555253');
+      for (const [v0, v1, y0, y1] of [[-13, 0, -15.33, floor], [length, length + 17, floor, -15.35]]) {
+        const [a,c,d,e] = rectangle(width / 2, v0, v1);
+        b.quad([a[0], y0, a[1]], [e[0], y1, e[1]], [d[0], y1, d[1]], [c[0], y0, c[1]], '#57545a');
+      }
       for (const side of [-1, 1]) {
         box(b, side * 7.2, length / 2, .4, length, floor, top - .8, concrete);
         box(b, side * 6.1, length / 2, 2.2, length, floor, floor + .23, concrete);
@@ -71,14 +83,14 @@ function tunnelFinish(high: boolean): BuildingFinish {
           for (const side of [-1, 1]) {
             const a = tunnel.plan(u + .28 * side, at - .35);
             const c = tunnel.plan(u + .28 * side, at + .35);
-            const d = tunnel.plan(u + .28 * side, at + 1.15);
-            const e = tunnel.plan(u + .28 * side, at - 1.15);
+            const d = tunnel.plan(u + .82 * side, at + 1.15);
+            const e = tunnel.plan(u + .82 * side, at - 1.15);
             const face = [[a[0], top - 1.68, a[1]], [c[0], top - 1.68, c[1]],
               [d[0], top - .8, d[1]], [e[0], top - .8, e[1]]];
             if (side > 0) face.reverse();
             b.quad(face[0], face[1], face[2], face[3], colour);
             const lower = [-.28, .28].map(x => tunnel.plan(u + x, at + side * .35));
-            const upper = [-.28, .28].map(x => tunnel.plan(u + x, at + side * 1.15));
+            const upper = [-.82, .82].map(x => tunnel.plan(u + x, at + side * 1.15));
             const end = [[lower[0][0], top - 1.68, lower[0][1]], [lower[1][0], top - 1.68, lower[1][1]],
               [upper[1][0], top - .8, upper[1][1]], [upper[0][0], top - .8, upper[0][1]]];
             if (side < 0) end.reverse();
@@ -89,7 +101,21 @@ function tunnelFinish(high: boolean): BuildingFinish {
       for (const v of [0, length]) {
         box(b, 0, v, width + .8, .7, top - 1.05, top + .2, '#67615d');
         for (let panel = 0; panel < 9; panel++) {
-          box(b, (panel - 4) * 1.63, v, 1.6, .73, top - .92, top - .13, fields[panel % fields.length]);
+          const nearLamp = panel < 2 || panel > 6;
+          box(nearLamp ? wash : b, (panel - 4) * 1.63, v, 1.6, .73, top - .92, top - .13, fields[panel % fields.length]);
+        }
+        // Painted wing walls return into the banks on either side of the headbeam.
+        for (const side of [-1, 1]) {
+          const face = v === 0 ? -.43 : length + .43;
+          box(b, side * 5.9, face, 1.05, .38, top - 1.36, top - .95, iron);
+          box(wash, side * 5.9, face, .85, .48, top - 1.34, top - 1.12, '#ffedc5');
+          const pier = side * 4.85;
+          box(wash, pier, v === 0 ? .09 : length - .09, .5, .14, floor + .5, top - 1.72, '#ae815f');
+          for (let n = 0; n < 5; n++) {
+            const u = side * (width / 2 + n + .46);
+            const outer = v === 0 ? -.42 : length + .42;
+            box(n < 2 ? wash : b, u, outer, 1.02, 1.02, floor - .1, top - .22 - n * .58, fields[(n + 2) % fields.length]);
+          }
         }
       }
     },
@@ -125,11 +151,24 @@ function sign(b: Builder, label: string, start: number, y: number, size: number)
 function marketFinish(high: boolean): BuildingFinish {
   return {
     wall: brick, roof: roofMetal, parapet: .22, windowStyle: 8,
-    dressRoof(b, _ring, roof, lamps) {
+    dressRoof(b, ring, roof, lamps, wash = b) {
       const box = porch.box, grade = porchGrade;
       box(b, 9, -.575, 16.4, 8.15, grade - 1.7, grade, concrete);
       box(b, 9, -.5, 16, 8, grade + 4.4, grade + 4.75, iron);
       for (const u of [1.35, 16.65]) box(b, u, -4.1, .28, .28, grade, grade + 4.4, iron);
+      // Hipped northern pavilion. Its two long eaves follow the narrow mapped wing.
+      const pavilion = frame(2540.2, -396.7, -.014);
+      const cap = (u: number, v: number, rise: number) => {
+        const [x,z] = pavilion.plan(u,v);
+        return [x, roof + rise, z];
+      };
+      const nw = cap(-5.45, 0, .12), ne = cap(5.45, 0, .12);
+      const sw = cap(-6.65, 28, .12), se = cap(7.5, 28, .12);
+      const northRidge = cap(0, 5.5, 2.65), southRidge = cap(.2, 21.5, 2.65);
+      b.tri(nw, northRidge, ne, '#b6bcb9');
+      b.quad(ne, northRidge, southRidge, se, '#a9b2b2');
+      b.tri(se, southRidge, sw, '#bfc2bb');
+      b.quad(sw, southRidge, northRidge, nw, '#9fa9a8');
       // Two parallel monitors run down the market hall in the aerial.
       const hall = frame(2530.7, -361.1, -.083);
       for (const u of [10.3, 24.1]) {
@@ -163,19 +202,48 @@ function marketFinish(high: boolean): BuildingFinish {
       }
       box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
       box(b, 4.85, -4.39, 5.1, .18, grade + 3.97, grade + 4.94, iron);
-      sign(lamps, 'KROG STREET', 2.2, grade + 4.92, .32);
-      sign(lamps, 'MARKET', 10.9, grade + 4.01, .19);
+      sign(wash, 'KROG STREET', 2.2, grade + 4.92, .32);
+      sign(wash, 'MARKET', 10.9, grade + 4.01, .19);
       for (const u of [3, 7, 11, 15]) {
         box(b, u, 3.2, 3.56, .22, grade + .05, grade + 3.82, iron);
         for (const dx of [-.86, .86]) box(lamps, u + dx, 3.04, 1.52, .12, grade + .29, grade + 3.45, '#a47d56');
-        box(b, u, -2.8, .09, .09, grade + 3.76, grade + 4.4, iron);
-        box(lamps, u, -2.8, .58, .58, grade + 3.62, grade + 3.8, '#ffda98');
+        box(b, u, -3.52, .09, .09, grade + 3.26, grade + 4.4, iron);
+        box(wash, u, -3.52, .65, .65, grade + 3.04, grade + 3.28, '#ffe5b0');
+        box(wash, u, -2.4, 3.65, 2.8, grade, grade + .025, '#aa9072');
         box(b, u, -.2, 1.9, .82, grade + .67, grade + .82, '#95694e');
         box(b, u, -.2, .22, .36, grade, grade + .67, iron);
       }
       for (const v of [11, 24, 55, 70]) {
         hall.box(b, 17.2, v, 3.3, 5.2, roof, roof + 1.15, '#727579');
         hall.box(b, 17.2, v, 2.6, 4.4, roof + 1.15, roof + 1.29, '#515559');
+      }
+      // Front pavilion and the shopfronts to either side of the dining terrace.
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length];
+        if (Math.max(a[1], c[1]) > -361.5) continue;
+        const dx = c[0] - a[0], dz = c[1] - a[1], run = Math.hypot(dx, dz);
+        if (run < 4.8) continue;
+        const face = frame(a[0], a[1], Math.atan2(-dz, dx));
+        const bays = Math.max(1, Math.floor(run / 4.8));
+        for (let j = 0; j < bays; j++) {
+          const u = run * (j + .5) / bays;
+          face.box(b, u, .08, 2.85, .22, grade + .62, grade + 3.65, iron);
+          for (const k of [-.88, 0, .88]) {
+            face.box(lamps, u + k, .21, .75, .07, grade + .84, grade + 3.39, '#ad8c65');
+          }
+          face.box(b, u, .24, 3.04, .32, grade + .48, grade + .7, concrete);
+        }
+      }
+      // Enclosed iron link from the Gravel Building to the original factory.
+      const bridge = frame(2508.7, -364.5, -.044);
+      bridge.box(b, 11.5, 0, 23, 3.25, roof - .43, roof + .1, iron);
+      bridge.box(b, 11.5, 0, 23.3, 3.55, roof + 2.9, roof + 3.16, roofMetal);
+      for (const side of [-1,1]) {
+        for (let bay = 0; bay < 9; bay++) {
+          bridge.box(b, (bay + .5) * 23 / 9, side * 1.52, 2.49, .16, roof + .1, roof + 2.91,
+            ['#805b48','#876c56','#746858'][bay % 3]);
+          bridge.box(b, bay * 23 / 9, side * 1.62, .13, .16, roof, roof + 3.1, iron);
+        }
       }
       // Recessed industrial sashes along the long Krog Street elevation.
       const east = frame(2573.35, -362.31, Math.atan2(-8.45, 86.68));

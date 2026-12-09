@@ -35,13 +35,19 @@ it.each(["low", "high"] as const)("mounts S9 with both tunnel lanes open at %s",
     const origin = new Vector3(2565.76, -13.65, 51.79).addScaledVector(right, lane);
     const ray = new Raycaster(origin.clone().addScaledVector(along, -4), along, 0, 126);
     expect(ray.intersectObject(mesh)).toHaveLength(0);
+    expect(ray.intersectObject(row.board, false)).toHaveLength(0);
     for (const station of [-10, -5, 119, 124, 130]) {
       const p = origin.clone().addScaledVector(along, station);
-      expect(ground.sampleScene(p.x, p.z)).toBeLessThan(-14.7);
+      const tread = new Raycaster(p, new Vector3(0, -1, 0)).intersectObject(mesh)[0];
+      expect(tread?.point.y).toBeLessThan(-15.3);
     }
     for (const station of [1, 29, 58, 87, 116]) {
       const p = origin.clone().addScaledVector(along, station);
-      expect(ground.sampleScene(p.x, p.z)).toBeLessThan(-15.65);
+      if (station > 20 && station < 100) {
+        const lid = ground.sampleScene(p.x, p.z)!;
+        expect(lid).toBeGreaterThan(-11);
+        expect(Math.abs(lid - (row.grid.sample(p.x, p.z)! - row.grid.manifest.vertical.sceneZeroNavd88M))).toBeLessThan(.45);
+      }
       expect(new Raycaster(p, new Vector3(0, 1, 0)).intersectObject(mesh)[0]?.distance).toBeCloseTo(2.65, 2);
     }
   }
