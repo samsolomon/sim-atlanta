@@ -39,11 +39,13 @@ The mounted-mesh count uses the same staged inputs with the two additions disabl
 | S8 terrain | 106,080 | 107,982 | +1,902 |
 | S8 structures | 8,306 | 8,516 | +210 |
 
-Low row geometry changes by 0 bytes in S7 and 0 bytes in S8. A 0.5 m contact audit of the added structure triangles found zero penetrations among the 90 sampled points in S7 and 709 in S8.
+Low row geometry changes by 0 bytes in S7 and 0 bytes in S8. The same 0.5 m contact audit on each row’s assembled transport mesh counted 101 pre-existing penetrations in S7 and 222 in S8 on both tiers. The High mesh included 90 more ground-contact samples in S7 and 709 more in S8 with the model enabled. The penetration counts and worst depths were the same before and after.
 
 ## Review cameras
 
 The High views use a static November 20, 2026 clock and 150 m orbit. S8’s floodlight fixtures and pools are High-only. The concrete footprint and coping paint also render on Low over the measured elevation grid.
+
+The [paired stills](../log/skatepark/README.md) show both angles and the before frames. Side-by-side review against the daylight and night references confirmed the pale concrete, distinct curved transitions and separate light sources. City’s warm pools give the deep bowl a readable floor. The broad transition reads primarily by its rim between pools, with less light than in the event photographs. At North Avenue, the sign and bollards read from both approaches in daylight and as silhouettes at night.
 
 | View | Scene camera | Daylight EST | Full night EST |
 | --- | --- | --- | --- |
