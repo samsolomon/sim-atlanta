@@ -6,8 +6,8 @@ The model head `429085707` rebases the Atlantic Station slab onto `62c9e660fc`, 
 
 The original PR had no night photo. A newly checked Southeast view, dated August 25, 2026, shows many warm offices and a bright roof structure. The photographer gives no exact time. The rebase retains the original 23:30 lighting estimate and simplified spine, so the light count and rooftop treatment are illustrative. [Ryan Hildebrand’s night photograph](https://www.skydb.net/file/830320047/201-17th-street-atlanta/)
 
-Local `pnpm test` passed all 434 web files, including the skin and footprint audit. Full `pnpm build` produced 253 share entries. Both checkout bakes succeeded after restaging the corridor, Sweet Auburn and square-board packs with this checkout's staging scripts. The affected landmark batch held at five day and night draws in both bakes. Runtime draw and program counts, Low geometry delta and matched normal-orbit stills are pending the Studio capture ticket.
+Local `pnpm test` passed all 434 web files, including the skin and footprint audit. Full `pnpm build` produced 253 share entries. Both checkout bakes succeeded after restaging the corridor, Sweet Auburn and square-board packs with this checkout's staging scripts. The affected landmark batch held at five day and night draws in both bakes. Runtime draw and program counts, Low geometry delta and matched normal-orbit stills remain pending. The Studio capture ticket was still behind six jobs at the one-hour cutoff, so it was withdrawn before the server started.
 
 Deployment requires **data:bake + rebuild**, then deploy `web/dist`. The coordinator owns integration and merge.
 
-Next action is to run the queued capture at `cam=-284,-4187,330,62,420` in default City, then update this handoff and the PR with the measured results. [Historical stills](../log/ui/201-seventeenth/README.md)
+Next action is to queue a new capture at `cam=-284,-4187,330,62,420` in default City, then update this handoff and the PR with the measured results. [Historical stills](../log/ui/201-seventeenth/README.md)
