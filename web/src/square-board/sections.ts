@@ -6,6 +6,7 @@ import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
 import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from "../city/krog-street";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
+import { drawSmallDogParkFence } from '../city/piedmont-dog-park';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
@@ -420,6 +421,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         let guidewayCuts: GroundYield[] | undefined;
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
+          : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
           : id === 'east-s9'
             ? mesh => { guidewayCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
             : undefined;
