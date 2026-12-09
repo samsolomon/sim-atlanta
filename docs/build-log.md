@@ -5624,7 +5624,7 @@ The New Realm building on the map covers 418.28 m². Of that, 396.51 m² also be
 
 ## 2026-12-08 — Lighting the roof at New Realm
 
-The first night view lost the brewery terrace under its metal roof. Moving the enclosure behind the open deck exposed the table tops and sagging rows of bulbs. Small luminous faces alone still left the timber dark, so the deck, tables and fascia now take a weaker amber wash in the same building draw. Two unmarked grain silos and a 31 m raised garden establish the elevated trail approach. Low geometry there rose from 150.7 MB at base to 151.1 MB. The High night board still draws 486 times with 94 programs.
+The first night view lost the brewery terrace under its metal roof. Moving the enclosure behind the open deck exposed the table tops and sagging rows of bulbs. Small luminous faces alone still left the timber dark, so the deck, tables and fascia now take a weaker amber wash in the same building draw. Two unmarked grain silos and a 31 m raised garden establish the elevated trail approach. Comparing the first colour pass with the entrance photograph put the ivory name above the terrace bulbs in brightness. The six thousand four hundred triangles stayed in place while charcoal silos, dark parasols and a warm garden replaced the earlier palette. Low geometry there rose from 150.7 MB at base to 151.1 MB. The High night board still draws 486 times with 94 programs.
 
 ![Grain yard, terrace and raised garden from the elevated trail at daylight and full night](log/new-realm-brewing/roof-comparison.jpg)
 
