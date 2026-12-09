@@ -232,8 +232,8 @@ export class SquareMosaic {
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
     // The point the camera was asked to look at may lie past the orbit target, which stops at the edge of what is built:
-    // R16 or row 1 built for it is needed, or streaming sends it back at once and it is built again (the R16 thrash).
-    if (this.east && (id === 'r16' || id === 'summerhill-north') && this.areas.has(id) && inside(b, this.lastTarget.x, this.lastTarget.z)) return true;
+    // R16 or row 1 (built, or being built: the East rows must leave first) is needed, or streaming sends it back at once and it is built again (the R16 thrash).
+    if (this.east && (id === 'r16' || id === 'summerhill-north') && inside(b, this.lastTarget.x, this.lastTarget.z)) return true;
     const s = this.seeking;
     return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
