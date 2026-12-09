@@ -42,6 +42,10 @@ export interface PerfContext {
   view?(x: number, z: number, dist: number, bearing: number, tilt: number): void;
   /** Areas mounted so far (mosaic keys), for the report. */
   areas?(): string[];
+  /** Each mounted area's root, for ?perf=run&motion=tour:east's draws per row. */
+  areaGroups?(): Map<string, THREE.Object3D>;
+  /** The east residency rules City is running (&eastcap, &eastfree), echoed in the result. */
+  eastRules?(): { cap: number | 'all'; free: boolean } | null;
   quality: string;
 }
 
@@ -53,6 +57,13 @@ const silent = mode === 'silent';
 /** `?perf` or `?perf=run`; off otherwise. */
 export const perfEnabled = mode !== null && mode !== '0' && mode !== 'off';
 const TRAIL_KEY = 'perf-trail';
+
+/** `&eastcap=`: a whole number of rows, or `all`; anything else keeps the tier's own cap. */
+export function parseEastCap(value: string | null): number | null {
+  if (value === 'all') return Infinity;
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
 
 /** A/B switches for device runs, read only under ?perf so they never reach a normal visit:
  *   &pr=0.75      pixel ratio override
@@ -72,7 +83,7 @@ const TRAIL_KEY = 'perf-trail';
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
 export const perfOverrides = (() => {
-  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false };
+  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false, eastCap: null, eastFree: false };
   const pr = Number(params.get('pr'));
   const sh = params.get('shadow');
   return {
@@ -96,6 +107,10 @@ export const perfOverrides = (() => {
     sampleWeightOff: params.get('sampleweight') === '1',
     /** &streamhold=1: streaming never unmounts a board (the growth checks' "stay" runs, with streaming otherwise as in the visit). */
     streamHold: params.get('streamhold') === '1',
+    /** &eastcap=4 or all: how many east rows High keeps built, to measure the cap (stream-city.ts highEastRows). */
+    eastCap: parseEastCap(params.get('eastcap')),
+    /** &eastfree=1: only the cap sends an east row away, and R16 and row 1 stay built (StreamHost.eastFree). */
+    eastFree: params.get('eastfree') === '1',
     /** &people=off: no park people (the A/B for their cost; downtown's walkers stay). */
     parksOff: params.get('people') === 'off',
   };
@@ -187,7 +202,10 @@ function frame(ts: number, update: number, render: number, triangles = 0) {
   tris[head] = triangles;
   head = (head + 1) % N;
   if (count < N) count++;
+  tourFrame?.(ts, update, render, triangles, ctx?.renderer.info.render.calls ?? 0);
 }
+/** The tour's own record of every rendered frame (core/perf-tour.ts). */
+let tourFrame: ((ts: number, update: number, render: number, triangles: number, calls: number) => void) | null = null;
 
 /** Indices of frames within the last `windowMs`, newest first. */
 function recent(windowMs: number) {
@@ -646,7 +664,33 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   const peak = () => { const scene = ctx?.scene; if (scene) geometryPeak = Math.max(geometryPeak, sceneBytes(scene, true)); };
   const peakTimer = peaking ? setInterval(peak, 250) : undefined;
   if (peaking) (window as unknown as { __perfSampling?: boolean }).__perfSampling = true;
-  await sleep(sampleMs);
+  let tour: Awaited<ReturnType<typeof import('./perf-tour')['runTour']>> | null = null;
+  if (motion === 'tour:east' && ctx) {
+    const c = ctx;
+    const w = window as unknown as { __perfSampling?: boolean };
+    const names = (prefix: string) => phases.filter(p => p.name.startsWith(prefix)).flatMap(p => p.name.slice(prefix.length).split('+'));
+    w.__perfSampling = true;
+    tour = await (await import('./perf-tour')).runTour({
+      view: (...a) => c.view?.(...a),
+      rotate: d => c.rotate?.(d),
+      areas: () => c.areas?.() ?? [],
+      areaGroups: () => c.areaGroups?.() ?? new Map(),
+      pressFullBoard: () => {
+        const b = [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => /full board/.test(b.textContent ?? ''));
+        b?.click();
+        return !!b;
+      },
+      quiet: ms => sliceInput.building === 0 && (prewarmPending?.() ?? 0) === 0 && performance.now() - (phases[phases.length - 1]?.ms ?? 0) > ms,
+      onFrame: fn => { tourFrame = fn; },
+      geometryMB: () => sceneBytes(c.scene, true) / 1048576,
+      memory: () => inventory()?.total ?? null,
+      heapMB,
+      unmounts: () => names('unmount:'),
+      mounts: () => names('area:'),
+      longTasks: (a, b) => longTasks.filter(l => l.start >= a && l.start <= b).map(l => l.ms),
+      canvas: c.renderer.domElement,
+    });
+  } else await sleep(sampleMs);
   if (peakTimer !== undefined) clearInterval(peakTimer);
   (window as unknown as { __perfSampling?: boolean }).__perfSampling = false;
   sampling = false;
@@ -680,6 +724,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     fullBoardStart,
     // Which are mounted at the end (the perf gate counts a board streaming took back once).
     areaIds: full.areas,
+    eastRules: ctx?.eastRules?.() ?? null,
     motion: params.get('motion') ?? 'static',
     settled,
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.
@@ -716,7 +761,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     sectionOwnWorkMs: { ...sectionOwnWorkMs },
     sectionWorkMs: { ...sectionWorkMs },
   };
-  const r = { summary, ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample };
+  const r = { summary, ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample, tour };
   lastResult = r;
   const line = 'PERF_RESULT ' + JSON.stringify(r);
   console.info(line);
@@ -730,6 +775,9 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
       `cpu update ${r.fps10s.updateP50} render ${r.fps10s.renderP50} ms  calls ${r.renderer?.calls} tris ${((r.renderer?.triangles ?? 0) / 1000).toFixed(0)}k progs ${r.renderer?.programs}`,
       `heap ${r.heap?.usedMB ?? 'n/a'} MB  tex ${m?.total.textureMB} MB  geo ${m?.total.geometryMB} MB  shadow upd ${r.shadowUpdatesInSample}`,
       `ready ${((phases.find(p => p.name === 'ready')?.ms ?? 0) / 1000).toFixed(1)} s  areas ${r.areas.join(',') || '—'}`,
+      ...(tour ? [`tour ${tour.complete ? 'complete' : 'INCOMPLETE'}  heap peak ${tour.heapRawPeakMB} MB (not collected)  geo peak ${tour.geometryPeakMB} MB  context lost ${tour.contextLost}`,
+        ...(tour.stops as { stop: string; hold: { fps: number; p95: number; calls: number }; move: { maxGapMs: number }; geometryMB: number; heapRawMB: number; east: string[] }[])
+          .map(s => `${s.stop.padEnd(18)} ${s.hold.fps} fps p95 ${s.hold.p95} gap ${s.move.maxGapMs} calls ${s.hold.calls} geo ${s.geometryMB} heap ${s.heapRawMB} rows ${s.east.length}`)] : []),
     ].join('\n');
   }
   document.title = 'PERF_DONE';

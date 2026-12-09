@@ -67,7 +67,12 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
         float litWin = vStyle < -1.5 ? 1.0 : 0.0;
+        // Authored night colours range from softly lit wood to bright ivory letters.
         float litLevel = 0.46;
+        if (vStyle < -2.5) {
+          float luminance = dot(diffuseColor.rgb, vec3(0.25, 0.55, 0.2));
+          litLevel = luminance * (0.55 + 2.55 * luminance);
+        }
         if (vStyle > -0.5) {
           // The wall's real (per-face) normal: exact, unlike screen-space derivatives, which are
           // noisy at city-scale coordinates and made windows speckle and shimmer.

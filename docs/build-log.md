@@ -5616,6 +5616,18 @@ big grey ones that are the roof. Weighting by area fixed the vote.
 
 ![Old Fourth Ward and the S7/S8 edge, before and after](log/east-far/before-after.jpg)
 
+## 2026-12-08 — Finding the brewery inside the factory
+
+The New Realm building on the map covers 418.28 m². Of that, 396.51 m² also belongs to the surrounding factory. Drawing a restaurant on its own outline left its entrance behind a warehouse wall. The S7 renderer now cuts the bay at the two intersections, keeps the factory roof at 8 m, and puts the three glazed doors behind a timber sign. The close view found a second overlap at the threshold. A 2.25 m-deep cut clears the ground from the recessed floor. The night board still takes 486 draws and 94 programs, while Low geometry at the trail rose by 0.1 MB.
+
+![New Realm’s entrance from the Eastside Trail, daylight and full night](log/new-realm-brewing/trail-comparison.jpg)
+
+## 2026-12-08 — Lighting the roof at New Realm
+
+The first night view lost the brewery terrace under its metal roof. Moving the enclosure behind the open deck exposed the table tops and sagging rows of bulbs. Small luminous faces alone still left the timber dark, so the deck, tables and fascia now take a weaker amber wash in the same building draw. Two unmarked grain silos and a 31 m raised garden establish the elevated trail approach. Comparing the first colour pass with the entrance photograph put the ivory name above the terrace bulbs in brightness. The six thousand four hundred triangles stayed in place while charcoal silos, dark parasols and a warm garden replaced the earlier palette. Low geometry there rose from 150.7 MB at base to 151.1 MB. The High night board still draws 486 times with 94 programs.
+
+![Grain yard, terrace and raised garden from the elevated trail at daylight and full night](log/new-realm-brewing/roof-comparison.jpg)
+
 ## 2026-12-07: Ponce City Market, rebuilt after the first live look
 
 Sam looked at release 34 and saw a flat-topped, unlit block with a sign you could barely find. The
@@ -5625,6 +5637,20 @@ for 1.6 MB more geometry on Low and no new draw. The surprise was the ink outlin
 thing standing free into a black line, so the string lights drew as a cage and the neon letters
 barely showed. Strings now lie just clear of their surface, and the letters are struck three times
 and glow past white. [Before and after at 9 PM](log/pcm-review-r34/1-south-night.jpg).
+
+## 2026-12-08 — The telephone factory on Ralph McGill
+
+From the Eastside Trail the Western Electric complex looks like a long warehouse. Around the corner, four storeys of steel windows meet a 19 m glass-block stair tower. The two sides even start at different grades. The warehouse footings sit about four metres higher, so the adjoining roofs hide three rows of factory windows. The model leaves those panes out and carries a pale industrial roof up to the brewery terrace. After dark, individual loft windows light up and the loading doors stay dark. On the High night board the two landmarks together use 486 draws and 94 programs, matching the board before either was added.
+
+![The Ralph McGill entrance before and after the factory model](log/telephone-factory/entrance-day-comparison.jpg)
+
+The straight-on 150 m view exposed what the corner view hid: the three glass-block recesses went dark together. The street photograph shows a downlight at the head of each. The model now fades that light down the existing glass faces and lights each occupied loft across a whole sash band. Both quality tiers keep the same 2,708 factory and warehouse triangles.
+
+![The glass-block entrance in daylight and at full night](log/telephone-factory/tower-lighting.jpg)
+
+## 2026-12-08 — A flagpole and eight deck crowns after dark
+
+Ponce City Market’s flag was 17.5 m above the tower cap, but its 35 cm pole disappeared in the ink. The revised 85 cm pole uses the same soft light as the flag’s cream stripes. On Fifth Street, eight raised-bed trees now use a light reference 3 m above their average planting height, so their taller crowns catch the wash. At the north edge near Ansley, the camera stopped at z = −6500 m, then panned back in and orbited with its 800 m distance intact. [Ponce comparison](log/small-fixes/pcm-comparison.jpg) · [Fifth Street comparison](log/small-fixes/deck-comparison.jpg) · [Cameras and Ansley probes](log/small-fixes/README.md)
 
 ## 2026-12-07 — Three trees, 1,800 new colours
 
@@ -5637,6 +5663,22 @@ mapped trees on the default boards, and then a landmark edit changes only the tr
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
 
+## 2026-12-08 — A phone gate with a queue
+
+The Galaxy A16 and iPhone now share a collector. Each run writes one line with its ready time,
+FPS, startup phases, and the three worst animation-frame gaps in each phase. Safari has no
+Long Task observer, and its plain HTTP connection also needs a test-only SHA-256 fallback.
+The overnight desktop smoke run exercised that fallback and posted 60 FPS, 1,133 ms to ready, and a
+183 ms worst gap in the streetcar phase.
+
+The Studio queue gives timed runs exclusive access and lets three untimed runs share it.
+The surprise was that a detached subprocess could keep a crashed run’s lock alive by
+inheriting one file descriptor. A guardian now owns the lease and keeps it out of the
+benchmark process. Fifteen tests cover the tools, including recovery alongside the
+earlier wrapper and the original mkdir recipe.
+
+![The Low Bank of America Plaza opener in the desktop collector run](log/device-gate-tool/desktop.jpg)
+
 ## 2026-12-08 — A busy Saturday on the Eastside Trail
 
 At 3 PM, the diorama's 584 m of trail in East S6 went from 23 illustrative figures to 60 on High,
@@ -5647,6 +5689,15 @@ Fourth Ward Park frame held 60 on both versions. Wide views can still thin the c
 the shared figure limit. [Matched High and Low stills](log/ui/park-people/trail-density.md).
 
 ![The denser Saturday crowd at Ponce de Leon on High](log/ui/park-people/trail-density-high-head.jpg)
+
+## 2026-12-08 — The small details that survive a park-wide view
+
+At a 150 m orbit, an east-shore bench registers as one dark shape and its slats vanish into the ink. The Oval's gravel loop and two clay diamonds still show up, so the plan gives its open pergola a few broad timber ribs and a circular opening. East of the park, the mapped large dog enclosure crosses about 231.5 m of the reserved trail-side rail strip. The small enclosure's mapped edge is at least 21.1 m from the archived trail centreline. That makes the smaller enclosure the first one to build, after a survey and Sam's go.
+
+At Saturday 3 PM, the shared 960 m frame held 115 Piedmont figures on High before and after the trail density change. The trail went from 15 to 29 in the same frame. The plan budgets up to three additional High night draws and no additional Low geometry.
+
+![The Active Oval in daylight and at full night, before the detail pass](log/piedmont-park-details/oval.jpg)
+
 ## 2026-12-08 — Downtown, a second and a half sooner on the phone
 
 On the Galaxy A16, downtown used to build in one 3 s main-thread task, so the page sat frozen for
@@ -5665,6 +5716,43 @@ could finish in a different order, and two loads of the same view drew coinciden
 different order. Downtown's piers now explicitly go first, as they always did.
 
 ![Show full board, Low, 2 PM: main, 1b and their difference (none)](log/startup-1b/board-low-day.png)
+
+## 2026-12-08: Keeping the east rows you just looked at
+
+Zoom into Ponce City Market, look at the next block over, and the market used to fall back to a plain
+form. Now every loaded east row stays coloured, drawn as two meshes however many there are, and
+desktop keeps the last two rows built. The ask was three: walking the strip with three peaked at
+483 MB of heap against a 460 ceiling. Two still read 462–471, and a second-by-second trace showed
+why: the peak is the new row building beside the one still standing, so it depends on which one that
+is. A row holding more than 20 MB of geometry (S2 holds 23, S4 30) now leaves before the next one
+builds, and the market's row (15 MB) stays.
+
+![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
+
+## 2026-12-09: How many east rows can a desktop keep built?
+
+High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
+turned out to be #765's number, "about 10% over the heaviest opener", not a measured limit. A tour of
+the strip (S1 to S10, R16, row 1, back, full board) at cap 2, 4, 6 and all 10 rows found nothing that
+breaks: no context loss in any run, a 649 MB heap peak against a 4192 MB V8 limit. What gets worse is
+wide-view frame time. On a 16 GB MacBook Air the full board went from 54 fps to 43.6, 41.5 and 37.9,
+and its draws from 435 to 578, 610 and 669 against a 475 ceiling. The Studio held 60 fps throughout.
+
+Two surprises. More built rows also cut the hitches: the Air's worst moving gap fell from 167 to
+100 ms and row builds in the tour from 36 to 12, because rows stopped being rebuilt. And hiding every
+built row at the full board (a stop added for this) put the draws and triangles back to today's
+431–435 and 6.6M with the memory untouched, so the cost of a built row is drawing it, not keeping it.
+The texture growth is one 29 MB terrain canvas per row. At today's cap R16 mounts and unmounts 15 times
+in 45 s whenever the camera is near the strip's north end; that is not fixed. Report:
+[desktop-headroom handoff](handoffs/desktop-headroom.md).
+
+## 2026-12-09 — An open roof at the center of the Active Oval
+
+At the 150 m orbit, eight broad timber ribs and a 3.9 m roof opening make the park’s circular hub recognizable. A painted pad and a granite planter seat trace the ring underneath. Four mapped benches turn toward Lake Clara Meer, and the affected lamp posts move 1.5 m out of the wide path inside the Charles Allen Drive gate. The nighttime view keeps the hub dark and leaves its existing path pools visible.
+
+Each full-board frame adds 432 triangles. With `east=1`, the night frame measured 485 draws and 94 programs. Low peaked at 351 MB of heap during the east walk.
+
+![The Active Oval hub before and after in daylight](log/piedmont-entrances-oval/arbor-day.jpg)
 
 ## 2026-12-09 — The cars that froze the phone after it loaded
 

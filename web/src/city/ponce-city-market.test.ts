@@ -160,8 +160,12 @@ it('lights every glow mesh at night, each in its own colour, and none by day', (
 it('tops the tower with a flagpole well above the hipped roof, inside a tent of strings', () => {
   const { model } = both();
   const body = model.group.children[0] as Mesh;
+  const lights = model.group.children[1] as Mesh;
   const roof = new Raycaster(new Vector3(2405, 200, -2135), new Vector3(0, -1, 0)).intersectObjects([body, model.group.getObjectByName('pcm-wash')!], false)[0].point.y;
-  const top = Math.max(...points(body).map(p => p.y));
+  // At this height the only geometry on the tower's axis is the pole itself.
+  const pole = new Raycaster(new Vector3(2399, roof + 5, -2134.6), new Vector3(1, 0, 0));
+  expect(pole.intersectObject(lights, false)).not.toHaveLength(0);
+  const top = Math.max(...points(lights).map(p => p.y));
   expect(top - roof).toBeGreaterThan(PCM_TOWER_M.pole - PCM_TOWER_M.apex - 2);
   const strings = Math.max(...points(model.group.getObjectByName('pcm-tent') as Mesh).map(p => p.y));
   expect(strings - roof).toBeGreaterThan(8);

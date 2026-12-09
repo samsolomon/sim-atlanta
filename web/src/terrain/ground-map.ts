@@ -168,7 +168,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     if (g.kind === 'swimming_pool') { ctx.lineWidth = .45; ctx.strokeStyle = '#dbd9c9'; ctx.stroke(); }
     if (g.kind === 'pitch') { ctx.lineWidth = .45; ctx.strokeStyle = '#e9e7db'; ctx.stroke(); }
   }
-  paintActiveOval(ctx, data.bounds);
+  paintActiveOval(ctx, data.bounds, quality);
   paintWinnPark(ctx, data);
 
   if (underpass) for(const span of underpass.spans){

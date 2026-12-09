@@ -1,8 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { perf, targetBytes, textureBytes } from './perf';
+import { parseEastCap, perf, targetBytes, textureBytes } from './perf';
 
 describe('perf', () => {
+  it('reads &eastcap= as a row count or all, and nothing else', () => {
+    expect(parseEastCap('4')).toBe(4);
+    expect(parseEastCap('all')).toBe(Infinity);
+    for (const v of [null, '', '0', '-1', '2.5', 'ALL', 'x']) expect(parseEastCap(v)).toBeNull();
+  });
+
   it('measures fps and frame-time percentiles from rAF stamps', () => {
     // 60 frames at 20 ms, then one 100 ms hitch.
     let ts = 100000;

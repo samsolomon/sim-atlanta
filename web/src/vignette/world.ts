@@ -61,8 +61,10 @@ export interface BuildingFinish {
   /** `litGlass` takes window glass that glows at night (it shares the building draw). */
   /** The finish builds its entire roof, including open bays below the eaves. */
   replacesRoof?: boolean;
+  /** Dress each drawn mass (the S7 warehouse has one notched podium). */
+  dressParts?: boolean;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder) => void;
-  drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder) => void;
+  drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
 }
 export interface VRoad {
   id?: string;
@@ -884,6 +886,7 @@ export class World {
     withFarBoxes = false) {
     const b = new Builder();
     const shopLights = new Builder();
+    const warmWash = new Builder();
     const style: number[] = [];
     const base: number[] = [];
     const clutter: THREE.Matrix4[] = [];
@@ -925,6 +928,7 @@ export class World {
       if (footing === null) continue;
       const originY = bd.floorY ?? footing;
       const finish = finishFor?.(bd);
+      const dressMass = !bd.parts?.length || finish?.dressParts;
       const whole = bd.h ?? (bd.floors ? bd.floors * 3.6 : finish?.fallbackHeight ?? 8);
       // Mapped building:parts replace the whole footprint, each with its own roof and base.
       const masses = bd.parts?.length
@@ -984,9 +988,9 @@ export class World {
       if (look && !shop) appendGenericWalls(b, mass.rings, mass.minH > 0 ? { ...look, baseH: 0 } : look, wallBase, grade, mass.minH > 0 ? wallBase : originY, roofY + parapet, style, wallOrigin);
       else for (const [ringIndex, ring] of mass.rings.entries()) {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
-        if (finish?.drawRing && !bd.parts?.length) {
+        if (finish?.drawRing && dressMass) {
           const first = b.pos.length / 3;
-          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights);
+          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights, warmWash);
           for (let j = first; j < b.pos.length / 3; j++) style.push(-1);
           continue;
         }
@@ -1013,14 +1017,14 @@ export class World {
       const roofCol = look?.roof ?? legacyRoof;
       if (!finish?.replacesRoof || bd.parts?.length) for (const t of tris) b.tri([all[t[0]].x, roofY, all[t[0]].y], [all[t[1]].x, roofY, all[t[1]].y], [all[t[2]].x, roofY, all[t[2]].y], roofCol);
       if (mass.minH > 0) for (const t of tris) b.tri([all[t[0]].x, wallBase, all[t[0]].y], [all[t[2]].x, wallBase, all[t[2]].y], [all[t[1]].x, wallBase, all[t[1]].y], roofCol);
-      if (!bd.parts?.length) finish?.dressRoof?.(b, outer, roofY, shopLights);
+      if (dressMass) finish?.dressRoof?.(b, outer, roofY, shopLights);
       const roofVerts = b.pos.length / 3 - before - wallVerts;
       for (let i = 0; i < wallVerts; i++) base.push(wallOrigin.length ? wallOrigin[i] : grade);
       for (let i = 0; i < roofVerts; i++) {
         style.push(-1);
         base.push(0);
       }
-      if ((finish?.dressRoof && !bd.parts?.length) || mass.minH > 0) continue;
+      if ((finish?.dressRoof && dressMass) || mass.minH > 0) continue;
       // Rooftop clutter: HVAC units, vents and a stair/elevator penthouse on bigger roofs.
       const area = ringArea(outer);
       const xs = outer.map((p) => p[0]);
@@ -1043,13 +1047,15 @@ export class World {
       }
     }
     farBox();
-    // Painted shop glass shares the building draw. Only this glass receives the
-    // subdued interior light when the City's existing night uniform comes up.
-    for (let i = 0; i < shopLights.pos.length; i += 3) {
-      b.pos.push(shopLights.pos[i], shopLights.pos[i+1], shopLights.pos[i+2]);
-      b.col.push(shopLights.col[i], shopLights.col[i+1], shopLights.col[i+2]);
-      style.push(-2);
-      base.push(0);
+    // Shop glass emits light; washed surfaces reflect a weaker light scaled by
+    // their finish. Both styles use the existing building draw and night uniform.
+    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3]] as const) {
+      for (let i = 0; i < layer.pos.length; i += 3) {
+        b.pos.push(layer.pos[i], layer.pos[i+1], layer.pos[i+2]);
+        b.col.push(layer.col[i], layer.col[i+1], layer.col[i+2]);
+        style.push(nightStyle);
+        base.push(0);
+      }
     }
     // The finish is a few passes over every vertex; on a large house tile it was one 50 ms step at
     // 6x CPU, so a sliced build can pause between them.
@@ -1348,6 +1354,7 @@ export class World {
     mapped?: { include: (rd: VRoad) => boolean; paths: [number, number][][]; lamps: [number, number][]; lowDetail?: boolean;
       /** Park paths: lamps every 30 m with small, faint pools, so a park reads as dim paths in the dark. */
       dimPaths?: [number, number][][];
+      dimOffset?: (x: number, z: number) => number;
       /** The park those paths belong to: a lamp offset beside a path must still stand inside it. */
       dimWithin?: [number, number][];
       /** Light pools only, for lamps a landmark draws itself (Greystone's deck globes). */
@@ -1361,6 +1368,7 @@ export class World {
     mapped?: { include: (rd: VRoad) => boolean; paths: [number, number][][]; lamps: [number, number][]; lowDetail?: boolean;
       /** Park paths: lamps every 30 m with small, faint pools, so a park reads as dim paths in the dark. */
       dimPaths?: [number, number][][];
+      dimOffset?: (x: number, z: number) => number;
       /** The park those paths belong to: a lamp offset beside a path must still stand inside it. */
       dimWithin?: [number, number][];
       /** Light pools only, for lamps a landmark draws itself (Greystone's deck globes). */
@@ -1406,8 +1414,9 @@ export class World {
       const line = new Line(pts);
       for (let s = 6 + parkOffset() * 12; s < line.length; s += 30) {
         const p = line.at(s);
+        const offset = mapped?.dimOffset?.(p.x, p.z) ?? 1.4;
         for (const side of [1, -1]) {
-          const x = p.x + p.nx * 1.4 * side, z = p.z + p.nz * 1.4 * side;
+          const x = p.x + p.nx * offset * side, z = p.z + p.nz * offset * side;
           if (!clear(x, z) || !seamClear(z, 7) || onCarriageway(x, z)) continue;
           if (mapped?.dimWithin && !pointInRing(x, z, mapped.dimWithin)) continue;
           if (spots.some(o => Math.hypot(o.x - x, o.z - z) < 12)) break;

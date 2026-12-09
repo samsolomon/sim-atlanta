@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, Group, Mesh, PerspectiveCamera } from 'three';
-import { StreamCity, type StreamHost } from './stream-city';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, PerspectiveCamera } from 'three';
+import { StreamCity, type StreamHost, heavyRowMB } from './stream-city';
 
 const r16 = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 };
 const station = { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 };
@@ -329,5 +329,219 @@ describe('StreamCity east gate', () => {
     const s = new StreamCity(h);
     for (const t of [0, 6000, 12000]) s.tick(t);
     expect(unmounts).toEqual([]); // nothing over budget, no build waiting
+  });
+});
+
+describe('StreamCity keeping east rows (High)', () => {
+  const ids = ['east-a', 'east-b', 'east-c', 'east-d'];
+  const rect = (i: number) => ({ minX: 1800, maxX: 3500, minZ: i * 800, maxZ: (i + 1) * 800 });
+  const at = (id: string) => ({ x: 2500, z: ids.indexOf(id) * 800 + 400 });
+  const r16Box = { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 };
+  function high(mountedIds: string[], o: { baseMB?: number } = {}) {
+    const mounted = new Map(mountedIds.map(id => [id, { group: new Group() }]));
+    const camera = new PerspectiveCamera(22, 1.6);
+    camera.position.set(2500, 300, 400);
+    const unmounts: string[] = [];
+    const view = { target: at('east-a'), orbitM: 500, shares: new Map<string, number>(), needed: [] as string[] };
+    const inside = (r: { minX: number; maxX: number; minZ: number; maxZ: number }, p: { x: number; z: number }) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
+    const boards = [{ id: 'r16', bounds: r16Box, floor: 'white' as const }, ...ids.map((id, i) => ({ id, bounds: rect(i), floor: 'white' as const }))];
+    const h: StreamHost = {
+      boards, mounted: () => mounted, camera, fogFar: () => 100, inShadow: () => false,
+      needed: id => view.needed.includes(id), wanted: () => false, sceneGeometryMB: () => o.baseMB ?? 0,
+      unmount: id => { unmounts.push(id); mounted.delete(id); },
+      eastEvicts: ['r16', ...ids], eastRows: ids, eastCap: 3, target: () => view.target,
+      eastSeen: () => ({ orbitM: view.orbitM, shares: view.shares }),
+      standsOn: (id, p = view.target) => inside(boards.find(b => b.id === id)!.bounds, p),
+      low: false,
+    };
+    /** Look at a row: the target on it and most of the screen. */
+    const look = (s: StreamCity, id: string, now: number) => { view.target = at(id); view.shares = new Map([[id, .6]]); s.tick(now); };
+    return { h, view, mounted, unmounts, look };
+  }
+
+  it('keeps the rows already built when another is asked for within the cap', () => {
+    const { h, unmounts, look } = high(['east-a', 'east-b']);
+    const s = new StreamCity(h);
+    look(s, 'east-c', 0);
+    expect(s.mayBuildEast('east-c', at('east-c'), 10)).toBe(true);
+    s.tick(300);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('drops the least recently viewed row, and only once a fourth is asked for', () => {
+    const { h, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-a', 2000);
+    look(s, 'east-c', 3000);
+    expect(unmounts).toEqual([]);
+    look(s, 'east-d', 4000);
+    expect(s.mayBuildEast('east-d', at('east-d'), 4010)).toBe(false);
+    s.tick(4300);
+    expect(unmounts).toEqual(['east-b']);
+    expect(s.mayBuildEast('east-d', at('east-d'), 4310)).toBe(true);
+  });
+
+  it('keeps them past the fog and over budget, and only the current one once zoomed right out', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b'], { baseMB: 1000 });
+    h.camera.position.set(2500, 300, -20000);
+    const s = new StreamCity(h);
+    for (const t of [0, 6000, 12000]) look(s, 'east-a', t);
+    expect(unmounts).toEqual([]);
+    view.orbitM = 6000;
+    look(s, 'east-a', 13000);
+    expect(unmounts).toEqual(['east-b']);
+  });
+
+  it('keeps none built on the full board, with the target off the strip', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b']);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    view.orbitM = 20000;
+    view.target = { x: 0, z: 0 };
+    view.shares = new Map([['east-a', .05]]);
+    s.tick(1000);
+    expect(unmounts.sort()).toEqual(['east-a', 'east-b']);
+  });
+
+  it('keeps a row the target is still within reach of, so it is not built again at once', () => {
+    const { h, view, unmounts, look } = high(['east-a']);
+    h.wanted = id => id === 'east-a';
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    view.orbitM = 6500;
+    view.target = { x: 1700, z: 400 };
+    view.shares = new Map();
+    for (const t of [1000, 7000, 13000]) s.tick(t);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('comes down to one row while the target stands on R16', () => {
+    const { h, view, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-c', 2000);
+    view.target = { x: 0, z: -6000 };
+    view.shares = new Map();
+    s.tick(3000);
+    expect(unmounts).toEqual(['east-a', 'east-b']);
+  });
+
+  const weigh = (group: Group, mb: number) => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Uint8Array(Math.round(mb * 1048576)), 1));
+    group.add(new Mesh(geometry));
+  };
+
+  it('drops a heavy row before building beside it, and keeps a light one', () => {
+    for (const [mb, gone] of [[heavyRowMB + 1, ['east-a']], [heavyRowMB - 1, []]] as const) {
+      const { h, mounted, unmounts, look } = high(['east-a']);
+      weigh(mounted.get('east-a')!.group, mb);
+      const s = new StreamCity(h);
+      look(s, 'east-a', 0);
+      look(s, 'east-b', 1000);
+      expect(s.mayBuildEast('east-b', at('east-b'), 1010)).toBe(gone.length === 0);
+      s.tick(1300);
+      expect(unmounts).toEqual(gone);
+    }
+  });
+
+  it('drops only the heavy row when that also makes room under the cap', () => {
+    const { h, mounted, unmounts, look } = high(['east-a', 'east-b']);
+    h.eastCap = 2;
+    weigh(mounted.get('east-b')!.group, heavyRowMB + 1);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-c', 2000);
+    expect(s.mayBuildEast('east-c', at('east-c'), 2010)).toBe(false);
+    s.tick(2300);
+    expect(unmounts).toEqual(['east-b']);
+    expect(s.mayBuildEast('east-c', at('east-c'), 2310)).toBe(true);
+  });
+
+  it('drops no heavy row for looking at a row already built', () => {
+    const { h, mounted, unmounts, look } = high(['east-a', 'east-b']);
+    weigh(mounted.get('east-b')!.group, heavyRowMB + 1);
+    const s = new StreamCity(h);
+    look(s, 'east-b', 0);
+    look(s, 'east-a', 1000);
+    expect(s.mayBuildEast('east-a', at('east-a'), 1010)).toBe(true);
+    s.tick(7000);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('has a row to leave while R16 is called for and two are still up, and never with a cap of one', () => {
+    const { h, view, mounted, look } = high(['east-a', 'east-b']);
+    h.eastCap = 2;
+    h.unmount = () => { }; // the dissolve: still mounted until it ends
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    expect(s.rowToLeave()).toBe(false);
+    view.target = { x: 0, z: -6000 };
+    expect(s.rowToLeave()).toBe(true);
+    mounted.delete('east-b');
+    expect(s.rowToLeave()).toBe(false);
+    mounted.set('east-b', { group: new Group() });
+    h.eastCap = 1;
+    expect(s.rowToLeave()).toBe(false);
+  });
+
+  it('adds no row past the cap beside needed ones', () => {
+    const { h, view } = high(['east-a', 'east-b', 'east-c']);
+    view.needed = ['east-a', 'east-b', 'east-c'];
+    view.shares = new Map([['east-d', .6]]);
+    view.target = at('east-d');
+    expect(new StreamCity(h).seenEastRow(view.target)).toBeNull();
+  });
+
+  it('free (measurement): every row and R16 stay through heavy rows, R16, the full board and the budget', () => {
+    const { h, view, mounted, unmounts, look } = high(['east-a', 'east-b', 'east-c'], { baseMB: 1000 });
+    mounted.set('r16', { group: new Group() });
+    for (const id of ['east-a', 'east-b', 'east-c']) weigh(mounted.get(id)!.group, heavyRowMB + 1);
+    h.eastCap = Infinity;
+    h.eastFree = true;
+    h.camera.position.set(2500, 300, -20000);
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-d', 1000);
+    expect(s.mayBuildEast('east-d', at('east-d'), 1010)).toBe(true);
+    // On R16, then zoomed right out with the target off the strip.
+    view.target = { x: 0, z: -6000 };
+    view.shares = new Map();
+    for (const t of [2000, 8000]) s.tick(t);
+    expect(s.rowToLeave()).toBe(false);
+    view.orbitM = 20000;
+    view.target = { x: 0, z: 0 };
+    for (const t of [14000, 20000]) s.tick(t);
+    expect(unmounts).toEqual([]);
+    expect(s.permits('r16')).toBe(false);
+    expect(s.eastRules).toEqual({ cap: 'all', free: true });
+  });
+
+  it('free (measurement): the cap still sends the least recently viewed row, and only that', () => {
+    const { h, mounted, unmounts, look } = high(['east-a', 'east-b', 'east-c']);
+    mounted.set('r16', { group: new Group() });
+    weigh(mounted.get('east-c')!.group, heavyRowMB + 1);
+    h.eastFree = true;
+    const s = new StreamCity(h);
+    look(s, 'east-a', 0);
+    look(s, 'east-b', 1000);
+    look(s, 'east-c', 2000);
+    look(s, 'east-d', 3000);
+    s.mayBuildEast('east-d', at('east-d'), 3010);
+    s.tick(3300);
+    expect(unmounts).toEqual(['east-a']);
+    expect(s.eastRules).toEqual({ cap: 3, free: true });
+  });
+
+  it('free (measurement): a row does not wait for the target to leave R16', () => {
+    for (const free of [false, true]) {
+      const { h } = high([]);
+      h.eastFree = free;
+      expect(new StreamCity(h).mayBuildEast('east-a', { x: 0, z: -6000 }, 0)).toBe(free);
+    }
   });
 });

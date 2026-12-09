@@ -1,3 +1,5 @@
+import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
+import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
@@ -356,8 +358,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
-      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : city;
+      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s7" ? { ...city, buildings: factoryBuildings(breweryBuildings(city.buildings)) } : city;
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
+        finishFor: id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
@@ -368,7 +371,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         extraSlots: slots,
         // Bank breaklines (road kit, Sam's F2): carved before streets drape, so they follow the bank.
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
-        ...((cuts) => ({ yields: cuts, patch: patchBytes ? decodePatch(patchBytes, cuts) : null }))(siteCutYields(id, (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city)),
+        ...((cuts) => ({ yields: id === "east-s7" && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch] : cuts, patch: patchBytes ? decodePatch(patchBytes, cuts) : null }))(siteCutYields(id, (x, z) => { const h = grid.sample(x, z); return h === null ? null : h - grid.manifest.vertical.sceneZeroNavd88M; }, grid.manifest.bounds, grid.manifest.stepM, city)),
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
         surface: takeSurface(patchIndex),

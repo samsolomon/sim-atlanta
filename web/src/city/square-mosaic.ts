@@ -6,7 +6,8 @@ import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
 /** Every board's rectangle, for the streaming driver (city/stream/stream-city.ts). */
-export { createEastFar, type EastFar } from './east-far';
+export { createEastFar, rowsOnScreen, type EastFar } from './east-far';
+export { highEastRows } from './stream/stream-city';
 export { bounds as boardBounds, isSouthRow, isEastRow, standsFree, eastRows, neighbors as boardNeighbors };
 export { eastView, screenShares } from './stream/east-view';
 import { isSouthRow } from '../square-board/sections';
@@ -126,6 +127,8 @@ export class SquareMosaic {
   private readonly turns?: BuildTurns;
   /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
   eastGate?: (id: Board | null, target: Point, record?: boolean) => boolean;
+  /** True while a second east row has still to leave; R16 and row 1 hold their build turn for it (StreamCity.rowToLeave). */
+  rowLeaving?: () => boolean;
   /** The east row the camera's view calls for (StreamCity.seenEastRow): it loads like one the target reaches. */
   eastSeen?: (target: Point) => string | null;
   private seenRow: string | null = null;
@@ -174,6 +177,11 @@ export class SquareMosaic {
   /** An east row's join to its parent exists only where City loads east rows; the parents' other joins keep their indices. */
   readonly joins = (id: Board) => this.east ? joins(id) : joins(id).filter((_, i) => !isEastRow(neighbors[id][i]));
   private loading = new Set<Section>();
+  private async rowGone(signal: AbortSignal) {
+    for (let waited = 0; waited < 8000 && !signal.aborted && this.rowLeaving?.(); waited += 100) await new Promise(r => setTimeout(r, 100));
+  }
+  /** A section is building: other east work waits for it. */
+  get building() { return this.loading.size > 0; }
   /** Section loads still running, including follow-ups they start. */
   private inflight = new Set<Promise<void>>();
   private failed = new Set<Section>();
@@ -396,6 +404,9 @@ export class SquareMosaic {
         }
         // An east row that queued behind another build asks again: the evictions it needs may not be done.
         if (isEastRow(direction as Board) && this.eastGate && !this.eastGate(direction as Board, this.wanted ?? this.lastTarget, false)) throw dropped;
+        // R16 and row 1 build beside one east row at most: High's second row leaves first, or the two
+        // and the build together are over the heap ceiling. Bounded, so a row that can't go holds nothing.
+        if ((direction === 'r16' || direction === 'summerhill-north') && this.rowLeaving?.()) return this.rowGone(signal);
       }));
       const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, eastRows: this.east, turn }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }

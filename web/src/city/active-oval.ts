@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import details from '../../../pipeline/prototypes/piedmont-edge/details.json';
 import { Builder, type P2 } from '../vignette/geom';
-import { g0, landscapeMesh, retainingEdge, type Ground } from '../landscape/primitives';
+import { clump, g0, landscapeMesh, retainingEdge, seatWall, type Ground } from '../landscape/primitives';
 
 /**
  * Piedmont Park's Active Oval: two softball fields, two soccer fields and the sand
@@ -18,6 +18,8 @@ import { g0, landscapeMesh, retainingEdge, type Ground } from '../landscape/prim
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 const oval = details.oval;
 const HUB = oval.hub.at as P2;
+const ARBOR_RADIUS = 7.2;
+const PLANTER_RADIUS = 2.8;
 const PARK = '#adbe90', MOWN = '#b5c599', CLAY = '#c69c80', SAND = '#dcd0b0', CHALK = '#eeece2';
 const STEEL = '#8a8f94', WHITE = '#f1f0ea', LINK = '#5b6168', NET = '#f4f3ee', NET_RED = '#c8463a', TAPE = '#3d5aa8';
 
@@ -56,8 +58,16 @@ function courts(ring: P2[]) {
 }
 
 /** Paints the infields, sand and chalk into the board's ground map (both tiers). */
-export function paintActiveOval(ctx: CanvasRenderingContext2D, bounds: Bounds) {
+export function paintActiveOval(ctx: CanvasRenderingContext2D, bounds: Bounds, quality: 'high' | 'low') {
   if (!contains(bounds, HUB)) return;
+  if (quality === 'high') {
+    ctx.beginPath();
+    ctx.arc(...HUB, ARBOR_RADIUS + .35, 0, 2 * Math.PI);
+    ctx.fillStyle = '#c8c0af'; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(...HUB, PLANTER_RADIUS, 0, 2 * Math.PI);
+    ctx.fillStyle = '#665844'; ctx.fill();
+  }
   const poly = (pts: P2[]) => { ctx.beginPath(); pts.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); };
   const line = (a: P2, b: P2, w = .12) => { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineWidth = w; ctx.strokeStyle = CHALK; ctx.stroke(); };
   const ring = (c: P2, r: number, w = .12) => { ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.lineWidth = w; ctx.strokeStyle = CHALK; ctx.stroke(); };
@@ -138,6 +148,40 @@ function member(b: Builder, a: number[], c: number[], w: number, color: string) 
   b.box(w, len, w, 0, 0, 0, color, m);
 }
 
+/** The aerial canopy extract reads part of the arbor as a crown. Keep trunks outside its roof. */
+export function inOvalArbor(x: number, z: number) {
+  return Math.hypot(x - HUB[0], z - HUB[1]) < ARBOR_RADIUS;
+}
+
+/** Open radial timber roof and the concentric granite seat planter under it. */
+function arbor(b: Builder, ground: Ground) {
+  const base = ground(...HUB);
+  if (base === null) return;
+  const angles = Array.from({ length: 8 }, (_, i) => (i + .5) * Math.PI / 4);
+  const at = (a: number, r: number): P2 => [HUB[0] + r * Math.cos(a), HUB[1] + r * Math.sin(a)];
+  const vertex = (a: number, r: number, rise: number) => {
+    const [x, z] = at(a, r);
+    return [x, base + rise, z];
+  };
+  const timber = '#64513d', edge = '#4f4940';
+  for (const [i, angle] of angles.entries()) {
+    const [x, z] = at(angle, ARBOR_RADIUS - .45);
+    const y = g0(ground, x, z);
+    b.box(.68, .53, .68, x, y + .215, z, '#918a7c');
+    b.box(.29, base + 3 - (y + .48), .29, x, (base + 3 + y + .48) / 2, z, timber);
+    const next = angles[(i + 1) % angles.length];
+    member(b, vertex(angle, ARBOR_RADIUS, 3), vertex(next, ARBOR_RADIUS, 3), .25, edge);
+    member(b, vertex(angle, ARBOR_RADIUS, 3), vertex(angle, 1.95, 4.1), .23, timber);
+    member(b, vertex(angle, 1.95, 4.1), vertex(next, 1.95, 4.1), .2, edge);
+  }
+  const coping = Array.from({ length: 17 }, (_, i) => at(i * Math.PI / 8, PLANTER_RADIUS));
+  seatWall(b, coping, ground, { height: .48, width: .42 });
+  for (const angle of angles) {
+    const [x, z] = at(angle, 1.55);
+    clump(b, x, g0(ground, x, z) + .14, z, .79, .52, '#58623e', angle);
+  }
+}
+
 /** A domed softball backstop, as at the Active Oval: a quarter-sphere cage of steel hoops and chain link behind the plate, open toward the field. */
 function backstop(frame: Builder, mesh: Builder, ground: Ground, home: P2, mid: P2) {
   const R = 4.6, c = add(home, mid, -1.2), back: P2 = [-mid[0], -mid[1]], side: P2 = [-mid[1], mid[0]];
@@ -188,6 +232,7 @@ function volleyNet(frame: Builder, mesh: Builder, ground: Ground, c: P2, across:
 export function activeOval(bounds: Bounds, ground: Ground, quality: 'high' | 'low') {
   if (quality === 'low' || !contains(bounds, HUB)) return null;
   const frame = new Builder(), mesh = new Builder();
+  arbor(frame, ground);
   for (const f of oval.softball) {
     const { home, mid } = diamond(f.ring as P2[]);
     backstop(frame, mesh, ground, home, mid);

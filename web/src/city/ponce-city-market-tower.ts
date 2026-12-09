@@ -131,8 +131,8 @@ export function pcmTower(shell: Shell, ground: number, foot: number, seed: numbe
     for (const t of [-1.4, SIDE / 2]) strand(tent, at(t, y(M.eave), 1.6), [cu, y(M.pole - 6), cv], normal, 0.34, '#cdbd9c');
   });
 
-  // The flagpole and an illustrative flag, flying east; it is floodlit, each colour in its own glow.
-  body.box(0.35, M.pole - M.apex, 0.35, cu, y((M.pole + M.apex) / 2), cv, '#cfd0cc');
+  // Give the pole enough width to survive the ink pass and the same light as the flag's white stripes.
+  lights.box(0.85, M.pole - M.apex, 0.85, cu, y((M.pole + M.apex) / 2), cv, '#cfd0cc');
   const fly = (into: Builder, u0: number, u1: number, y0: number, y1: number, off: number, colour: string) => {
     for (const side of [1, -1]) {
       const v = cv + side * off;
