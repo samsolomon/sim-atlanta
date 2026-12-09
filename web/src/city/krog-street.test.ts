@@ -51,9 +51,11 @@ it.each(["low", "high"] as const)("mounts S9 with both tunnel lanes open at %s",
       expect(new Raycaster(p, new Vector3(0, 1, 0)).intersectObject(mesh)[0]?.distance).toBeCloseTo(2.65, 2);
     }
   }
-  const porch = new Vector3(2568.2, -18, -377);
+  const porch = new Vector3(2559.1, -18, -374.0);
   const platform = new Raycaster(porch, new Vector3(0, -1, 0)).intersectObject(mesh);
   expect(platform.some(hit => Math.abs(hit.point.y + 24.05) < .01)).toBe(true);
+  const original = row.grid.sample(porch.x, porch.z)! - row.grid.manifest.vertical.sceneZeroNavd88M;
+  expect(original).toBeGreaterThan(-24.05);
   expect(ground.sampleScene(porch.x, porch.z)).toBeLessThan(-24.05);
   row.dispose();
   auburn.dispose();
