@@ -107,6 +107,33 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   ctx.translate(-b.minX, -b.minZ);
   ctx.fillStyle = '#b5bd97';
   ctx.fillRect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
+  // S9 only. The yard apron follows the DeKalb and Wylie embankments, with
+  // the Wylie edge returning into the south portal. Roads and paths paint over it.
+  if (b.minX === 1800 && b.maxX === 3500 && b.minZ === -520 && b.maxZ === 280) {
+    const apron: P2[] = [[2360, 115], [2460, 84], [2566, 51], [2640, 34], [2800, -1],
+      [2800, 131], [2715, 151], [2622, 178], [2611, 160], [2596, 165],
+      [2588, 186], [2470, 219], [2360, 249]];
+    const gravel = ctx.createLinearGradient(2360, 0, 2800, 0);
+    gravel.addColorStop(0, 'rgba(140,137,131,0)');
+    gravel.addColorStop(.12, '#8c8983');
+    gravel.addColorStop(.88, '#8c8983');
+    gravel.addColorStop(1, 'rgba(140,137,131,0)');
+    ctx.save();
+    ctx.beginPath();
+    trace(ctx, apron);
+    ctx.closePath();
+    ctx.fillStyle = gravel;
+    ctx.fill();
+    ctx.clip();
+    const grain = rng(907);
+    for (let i = 0; i < 2600; i++) {
+      const x = 2360 + 440 * grain(), z = -1 + 250 * grain();
+      ctx.globalAlpha = .18 * Math.min(1, (x - 2360) / 53, (2800 - x) / 53);
+      ctx.fillStyle = i % 2 ? '#696661' : '#b4b0a7';
+      ctx.fillRect(x, z, 1.2, .7);
+    }
+    ctx.restore();
+  }
   // Broad Street face of the Empire Building footprint and the mapped sidewalk
   // opposite it. Clip the sidewalk segment to the two ends of the facade.
   // Paint beneath mapped land cover so lawns still take precedence.

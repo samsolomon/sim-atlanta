@@ -142,7 +142,7 @@ function sign(b: Builder, label: string, start: number, y: number, size: number)
       const x = 18 - u - col * size;
       const a = porch.plan(x, -4.54), c = porch.plan(x - size, -4.54);
       const lo = y + (4 - row) * size, hi = lo + size;
-      b.quad([a[0], lo, a[1]], [c[0], lo, c[1]], [c[0], hi, c[1]], [a[0], hi, a[1]], '#fff2cb');
+      b.quad([a[0], lo, a[1]], [c[0], lo, c[1]], [c[0], hi, c[1]], [a[0], hi, a[1]], '#eee1bd');
     }
     u += (cols + 1) * size;
   }
