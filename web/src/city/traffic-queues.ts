@@ -48,7 +48,9 @@ export class MovingQueue {
       this.tick++;
       if (n % 16 === 0) yield 'queue replay';
     }
-    this.lastClock = now;
+    // One at() on the primed grid (no replay left): sets the drawn poses, brakes and clock exactly as
+    // a fresh seek would, so a cohort that changes before the first draw keeps its survivors' poses.
+    this.at(trips, now);
   }
 
   at(trips: readonly QueueTrip[], now: number): (number | null)[] {

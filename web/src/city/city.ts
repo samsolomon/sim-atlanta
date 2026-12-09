@@ -1159,6 +1159,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
+  // Hidden (layout kept) until City's first render: the setup below yields a painted frame
+  // (breathe), and an undrawn canvas paints black over the map or the paper plate.
+  renderer.domElement.style.visibility = 'hidden';
   perf.phase('city:renderer');
 
   const scene = new THREE.Scene();
@@ -3093,7 +3096,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     whiteModel?.after();
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
+    if (!firstFrame) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));

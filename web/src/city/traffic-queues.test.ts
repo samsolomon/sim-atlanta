@@ -124,3 +124,13 @@ it('primed in a sliced build, then shows what a fresh seek shows, without replay
   // runSync drives the same build.
   const q=make();runSync(q.prime(trips,30));expect(q.at(trips,30)).toEqual(make().at(trips,30));
 });
+it('a primed queue keeps its survivors when a trip rolls over before the first draw (review)',()=>{
+  const first=[{start:0,length:4},{start:2,length:4},{start:4,length:6}];
+  // Past 32 s the catch-up replay takes more than one call (64 grid steps each).
+  const rolled=[{start:0,length:4},{start:2,length:4},{start:40.1,length:6}];
+  const primed=make();runSync(primed.prime(first,40));
+  const seeked=make();seeked.at(first,40);
+  const shown=primed.at(rolled,40.25);
+  expect(shown.slice(0,2).every(p=>p!==null)).toBe(true);
+  expect(shown).toEqual(seeked.at(rolled,40.25));
+});
