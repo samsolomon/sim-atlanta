@@ -28,3 +28,7 @@ The outline clips a further block across Lake Avenue near **700 Lake Ave NE** (w
 | 3. Junction terraces and porch, Studioplex lofts and deck, SPX Alley storefronts | 3,000–5,000 | 0 | 0 MB |
 
 Use existing wall, roof, light and ground-paint batches. Change only existing Low face colours. Add upright detail on High. Verify paired Low heap and unchanged High programs (99) before acceptance. Only building-name signs, with calm lighting. Keep the trail and tunnel approaches clear. The Irwin rail reservation ends north of this work. Hulsey Yard and its tracks belong to the rail worker.
+
+### Krog Street at 22:00
+
+The Stove Works dining bays and passage, Gravel’s shops at the Lake steps and Butler’s street frontage have broad lower glazing. On High, groups of warm lower panes mark these occupied spaces, with dark breaks between groups. The Gravel and Butler office floors above keep their dark glass. The market entrance photograph shows warm light behind the lower windows. Its extent along the hall is estimated, as are the individual occupied shop bays at 22:00. The photographs establish the uses and openings. They do not establish a nightly schedule. [Completed district photographs](https://www.balfourbeattyus.com/portfolio/project-portfolio/project-portfolio-detail/the-krog-district-expansion) · [Market entrance at night](https://images.squarespace-cdn.com/content/v1/55cb8f39e4b0a13f76693857/05861aee-671e-47e7-a5c4-af5c0397d79c/mmq0lwgfied9x26lazcp.jpg)

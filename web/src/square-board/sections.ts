@@ -5,6 +5,7 @@ import type { RowRailRun } from '../model/types';
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
+import { districtBuilding } from "../city/krog-district";
 import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from "../city/krog-street";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
@@ -376,7 +377,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
-      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s6" ? grocerySite(city) : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings, krogTunnel] } : city;
+      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s6" ? grocerySite(city) : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings.map(districtBuilding), krogTunnel] } : city;
       const skatepark = id === 'east-s8' && quality === 'high';
       const terrainY = (x: number, z: number) => {
         const h = grid.sample(x, z);

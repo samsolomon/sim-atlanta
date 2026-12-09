@@ -19,6 +19,30 @@ export function paintMarketWalks(ctx: Paint) {
   fill(ctx, [[2530, -399], [2549, -399], [2549, -396], [2531, -396]], '#777f57');
   fill(ctx, [[2555, -384], [2569, -383], [2573, -380], [2557, -381]], '#796d57');
   fill(ctx, [[2557, -383.7], [2568, -382.9], [2570, -381.4], [2558, -382]], '#637653');
+  // Gravel's Lake gateway, east entrance walk and narrow planting terrace.
+  fill(ctx, [[2474,-400],[2517,-400],[2512,-358],[2508,-359],[2513,-395],[2474,-395]], '#bfbaad');
+  fill(ctx, [[2478,-399.6],[2500,-399.6],[2500,-397.3],[2478,-397.3]], '#828761');
+  fill(ctx, [[2468,-365],[2509,-364],[2516,-361],[2515,-355.2],[2467,-356.6]], '#c5bdad');
+  // Stove Works motor court. The mapped parking surround is painted earlier;
+  // a kerbed drop-off and a paved crossing continue underneath the roof here.
+  fill(ctx, [[2448,-252],[2509,-252],[2509,-240],[2448,-240]], '#b8aea0');
+  fill(ctx, [[2485,-233],[2491,-233],[2491,-209],[2483,-209]], '#c6bead');
+  fill(ctx, [[2491,-231],[2495,-231],[2495,-212],[2491,-212]], '#c3bcaa');
+  fill(ctx, [[2491.5,-230.5],[2494.5,-230.5],[2494.5,-212.5],[2491.5,-212.5]], '#778162');
+  fill(ctx, [[2511,-354],[2517,-354],[2515.2,-333],[2514.9,-300],[2515.5,-259],[2511,-259]], '#c3baaa');
+  // Butler's passage next to the market and the garage approach to the south.
+  fill(ctx, [[2527,-271],[2568,-274],[2568,-268],[2530,-265]], '#b9b2a6');
+  fill(ctx, [[2530,-270.5],[2541,-271.4],[2541,-269.5],[2530,-268.6]], '#748165');
+  fill(ctx, [[2522.5,-267],[2531,-267],[2536.7,-204],[2528.7,-203]], '#bdb7a9');
+  for (const z of [-258,-243,-228,-213]) {
+    const x=2522.8+(z+267)*.096;
+    fill(ctx, [[x,z],[x+2,z],[x+2.5,z+5],[x+.5,z+5]], '#747e59');
+  }
+  fill(ctx, [[2535,-204],[2550,-205],[2565,-191],[2566,-186],[2537,-188]], '#9c9990');
+  for (let i=0; i<4; i++) {
+    ctx.fillStyle = '#d9d1ba';
+    ctx.fillRect(2538+i*2.75,-195,.18,5.2);
+  }
 }
 
 // Called with the mapped market parking polygon as the current path. The

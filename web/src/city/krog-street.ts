@@ -1,4 +1,5 @@
-import { Matrix4 } from 'three';
+import { frame } from './krog-frame';
+import { districtFinishes } from './krog-district';
 import { surfaces } from '../materials';
 import type { OpenSlot } from '../terrain/openings';
 import type { Builder, P2 } from '../vignette/geom';
@@ -6,25 +7,10 @@ import type { BuildingFinish, VBuilding } from '../vignette/world';
 
 const marketId = 'osm:relation:5413435';
 const tunnelId = 'krog-street-tunnel';
-const brick = surfaces.brick({ colour: 'deepRed' }).colour;
+const brick = surfaces.brick({ colour: 'brown' }).colour;
 const concrete = surfaces.precast().colour;
 const iron = '#414044';
 const roofMetal = '#adb2b1';
-
-/** Local width across the front and depth into the building, both in metres. */
-function frame(x: number, z: number, angle: number) {
-  const matrix = new Matrix4().makeRotationY(angle).setPosition(x, 0, z);
-  const plan = (u: number, v: number): P2 =>
-    [x + u * Math.cos(angle) + v * Math.sin(angle), z - u * Math.sin(angle) + v * Math.cos(angle)];
-  function box(b: Builder, u: number, v: number, w: number, d: number, lo: number, hi: number, colour: string) {
-    b.box(w, hi - lo, d, u, (hi + lo) / 2, v, colour, matrix);
-  }
-  function pane(b: Builder, u: number, v: number, width: number, lo: number, hi: number, colour: string) {
-    const left = plan(u-width/2, v), right = plan(u+width/2, v);
-    b.quad([left[0],lo,left[1]], [right[0],lo,right[1]], [right[0],hi,right[1]], [left[0],hi,left[1]], colour);
-  }
-  return { box, plan, pane };
-}
 
 // The long straight roadway segment between the short flares in the OSM tunnel.
 const length = Math.hypot(38.19, 110.69);
@@ -164,14 +150,15 @@ function hallBays(b: Builder, lamps: Builder, ring: P2[], roof: number) {
     const span = length / count, width = Math.min(5.5, span - 1.6);
     for (let bay = 0; bay < count; bay++) {
       const u = (bay + .5) * span;
+      face.box(b, bay * span + .45, .24, .92, .62, roof-7.1, roof+.04, '#72503f');
       face.box(b, u, .12, width, .25, roof-5.45, roof-2.15, '#353b3b');
       face.box(b, u, .2, width+.36, .42, roof-5.63, roof-5.41, '#a59784');
       face.box(b, u, .26, width+.35, .65, roof-2.23, roof-2.02, '#68716e');
       for (let col = 0; col < 3; col++) {
         const pane = u + (col-1) * (width-.28)/3;
         const w = (width-.28)/3 - .13;
-        const lit = bay % 4 === 1 && col !== 2;
-        face.pane(lit ? lamps : b, pane, .28, w, roof-5.25, roof-3.25, lit ? '#8d7b67' : '#545e60');
+        const lit = bay % 6 !== 4 && (col !== 2 || bay % 3 !== 2);
+        face.pane(lit ? lamps : b, pane, .28, w, roof-5.25, roof-3.25, lit ? '#a88a68' : '#545e60');
         face.pane(b, pane, .28, w, roof-3.1, roof-2.4, '#788382');
       }
     }
@@ -180,8 +167,8 @@ function hallBays(b: Builder, lamps: Builder, ring: P2[], roof: number) {
 
 function marketFinish(high: boolean): BuildingFinish {
   return {
-    // Low uses the existing commercial wall pattern for a subdued window band.
-    wall: brick, roof: '#d5d3c9', parapet: .22, windowStyle: high ? 8 : 45,
+    // The Low storefront preset lights more ground-floor panes than upper offices.
+    wall: brick, roof: '#d5d3c9', parapet: .22, windowStyle: high ? 8 : 0,
     dressRoof(b, ring, roof, lamps, wash = b) {
       const box = porch.box, grade = porchGrade;
       box(b, 9, -.575, 16.4, 8.15, grade - 1.7, grade, concrete);
@@ -306,5 +293,6 @@ function marketFinish(high: boolean): BuildingFinish {
 
 export function krogFinishes(high: boolean) {
   const market = marketFinish(high), underpass = tunnelFinish(high);
-  return (building: VBuilding) => building.id === marketId ? market : building.id === tunnelId ? underpass : undefined;
+  const district = districtFinishes(high);
+  return (building: VBuilding) => building.id === marketId ? market : building.id === tunnelId ? underpass : district(building.id);
 }
