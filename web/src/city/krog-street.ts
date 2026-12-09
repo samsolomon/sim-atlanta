@@ -1,0 +1,114 @@
+import { Matrix4 } from 'three';
+import { surfaces } from '../materials';
+import type { Builder, P2 } from '../vignette/geom';
+import type { BuildingFinish, VBuilding } from '../vignette/world';
+
+const marketId = 'osm:relation:5413435';
+const tunnelId = 'krog-street-tunnel';
+const brick = surfaces.brick({ colour: 'deepRed' }).colour;
+const concrete = surfaces.precast().colour;
+const iron = '#414044';
+const roofMetal = '#899091';
+
+/** Local width across the front and depth into the building, both in metres. */
+function frame(x: number, z: number, angle: number) {
+  const matrix = new Matrix4().makeRotationY(angle).setPosition(x, 0, z);
+  const plan = (u: number, v: number): P2 =>
+    [x + u * Math.cos(angle) + v * Math.sin(angle), z - u * Math.sin(angle) + v * Math.cos(angle)];
+  function box(b: Builder, u: number, v: number, w: number, d: number, lo: number, hi: number, colour: string) {
+    b.box(w, hi - lo, d, u, (hi + lo) / 2, v, colour, matrix);
+  }
+  return { box, plan };
+}
+
+// The long straight roadway segment between the short flares in the OSM tunnel.
+const length = Math.hypot(38.19, 110.69);
+const tunnel = frame(2565.76, 51.79, Math.atan2(38.19, 110.69));
+const width = 14.8;
+const floor = -15.65;
+const rectangle = (side: number, start: number, end: number) =>
+  [tunnel.plan(-side, start), tunnel.plan(side, start), tunnel.plan(side, end), tunnel.plan(-side, end)];
+export const krogCut = { ring: rectangle(width / 2, -3, length + 3), floor: () => floor - .15 };
+export const krogTunnel: VBuilding = {
+  id: tunnelId, h: 5.45, floorY: floor, hTier: 'inferred', floors: null, rings: [rectangle(width / 2, 0, length)],
+};
+
+function tunnelFinish(high: boolean): BuildingFinish {
+  const box = tunnel.box;
+  return {
+    wall: concrete, roof: '#756e62', parapet: 0, replacesRoof: true,
+    dressRoof() {},
+    drawRing(b, _ring, _hole, _base, top, lamps) {
+      box(b, 0, length / 2, width, length, top - .8, top, '#756e62');
+      box(b, 0, length / 2, width, length + 1, floor - .15, floor, '#555253');
+      for (const side of [-1, 1]) {
+        box(b, side * 7.2, length / 2, .4, length, floor, top - .8, concrete);
+        box(b, side * 6.1, length / 2, 2.2, length, floor, floor + .23, concrete);
+      }
+      if (!high) return;
+      const fields = ['#9a584d', '#63969b', '#be9752', '#8482a0', '#67926b', '#b97386'];
+      for (let bay = 0; bay < 18; bay++) {
+        const step = length / 18, v = (bay + .5) * step;
+        for (const side of [-1, 1]) {
+          box(b, side * 6.99, v, .05, step - .18, floor + .35, top - 1.05, fields[(bay + side + 1) % fields.length]);
+          box(b, side * 4.85, bay * step + .35, .5, .7, floor, top - .8, fields[(bay * 3 + side + 1) % fields.length]);
+          box(lamps, side * 5.85, v, .42, 1.05, top - .95, top - .79, '#ffe4b0');
+        }
+      }
+      for (const v of [0, length]) {
+        box(b, 0, v, width + .8, .7, top - 1.05, top + .2, '#67615d');
+        for (let panel = 0; panel < 9; panel++) {
+          box(b, (panel - 4) * 1.63, v, 1.6, .73, top - .92, top - .13, fields[panel % fields.length]);
+        }
+      }
+    },
+  };
+}
+
+const glyphs: Record<string, string> = {
+  K:'101101110101101', R:'110101110101101', O:'111101101101111', G:'111100101101111',
+  S:'111100111001111', T:'111010010010010', E:'111100110100111', M:'1000111011101011000110001', A:'010101111101101',
+};
+const porch = frame(2550, -374, -.06);
+function sign(b: Builder, label: string, start: number, y: number, size: number) {
+  let u = start;
+  for (const ch of label) {
+    if (ch === ' ') { u += size * 2; continue; }
+    const bits = glyphs[ch], cols = bits.length / 5;
+    for (let row = 0; row < 5; row++) for (let col = 0; col < cols; col++) {
+      if (bits[row * cols + col] === '1') porch.box(b, u + col * size, -4.53, size * 1.04, .08,
+        y + (4 - row) * size, y + (5 - row) * size, '#fff2cb');
+    }
+    u += (cols + 1) * size;
+  }
+}
+
+function marketFinish(high: boolean): BuildingFinish {
+  return {
+    wall: brick, roof: roofMetal, parapet: .22, windowStyle: 4,
+    dressRoof(b, _ring, roof, lamps) {
+      const box = porch.box, grade = roof - 7;
+      box(b, 9, -.5, 16, 8, grade + 4.4, grade + 4.75, iron);
+      for (const u of [1.35, 16.65]) box(b, u, -4.1, .28, .28, grade, grade + 4.4, iron);
+      if (!high) return;
+      box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
+      sign(lamps, 'KROG STREET', 2.2, grade + 4.92, .32);
+      sign(lamps, 'MARKET', 10.9, grade + 4.01, .19);
+      for (const u of [3, 7, 11, 15]) {
+        box(b, u, -2.8, .09, .09, grade + 3.76, grade + 4.4, iron);
+        box(lamps, u, -2.8, .58, .58, grade + 3.62, grade + 3.8, '#ffda98');
+        box(b, u, -.2, 1.9, .82, grade + .67, grade + .82, '#95694e');
+        box(b, u, -.2, .22, .36, grade, grade + .67, iron);
+      }
+      for (const v of [24, 49, 75]) {
+        box(b, -6, v, 3.3, 5.2, roof, roof + 1.15, '#727579');
+        box(b, -6, v, 2.6, 4.4, roof + 1.15, roof + 1.29, '#515559');
+      }
+    },
+  };
+}
+
+export function krogFinishes(high: boolean) {
+  const market = marketFinish(high), underpass = tunnelFinish(high);
+  return (building: VBuilding) => building.id === marketId ? market : building.id === tunnelId ? underpass : undefined;
+}

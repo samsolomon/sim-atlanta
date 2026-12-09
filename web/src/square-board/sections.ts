@@ -1,6 +1,7 @@
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
+import { krogCut, krogFinishes, krogTunnel } from "../city/krog-street";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
@@ -361,7 +362,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
-      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : city;
+      const scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings, krogTunnel] } : city;
       const skatepark = id === 'east-s8' && quality === 'high';
       const terrainY = (x: number, z: number) => {
         const h = grid.sample(x, z);
@@ -369,7 +370,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       };
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
-        finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : undefined,
+        finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? krogFinishes(quality === "high") : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
@@ -382,7 +383,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
         yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...officeTerraceCuts(city.buildings)]
           : id === 'east-s7' && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch]
-          : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : cuts,
+          : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogCut] : cuts,
         patch: patchBytes ? decodePatch(patchBytes, cuts) : null,
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
