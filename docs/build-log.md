@@ -5771,3 +5771,15 @@ of a main-thread task ending. Making the main thread do less before the first fr
 if the Worker is waiting on that same main thread.
 
 ![Downtown at 2 PM on Low, the opening view after the fix](log/startup-1c/low-day-centennial.jpg)
+
+## 2026-12-08 — A passage between the Fourth Ward Offices
+
+The small office building between the two mapped towers turned out to be their glass bridge. Its two 23.7 m ends land on the tower walls. Raising the underside 21 m above the estimated plaza opened the view through the complex, while three office floors and a planted terrace still span the gap. The slats cast dark lines across individual lit bays at night. At the Low close camera, the change added 664 triangles and 0.1 MB of geometry. High night stayed at 112 draws and 99 programs.
+
+![The opening below the new bridge from the park](https://raw.githubusercontent.com/samsolomon/sim-atlanta/9de85afb1/docs/log/ward-offices/ward-before-after.jpg)
+
+## 2026-12-09 — The occupied rooms at Fourth Ward
+
+The first office model lit scattered windows on every face. In the architect’s blue-hour view, whole suites stay on while neighbouring floors go dark. The revision groups 166 of 702 bays into suites, with the brightest rooms at the top of Tower Two and across the bridge. In daylight the same panes are dark glass. At the plaza, round columns now stand in front of the lobby glazing. On the Low close view the three structures together changed geometry by +0.0 MB against main.
+
+![Revised offices from the park, afternoon and full night](log/ward-offices/ward-head-park.jpg)

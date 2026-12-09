@@ -52,6 +52,8 @@ export interface BuildingFinish {
   wall: string;
   roof: string;
   plainWalls?: boolean;
+  /** Dark daytime glazing with neutral warm-white interior light after dusk. */
+  officeWindows?: boolean;
   fallbackHeight?: number;
   /** Overrides the 1.1 m parapet on buildings taller than 6 m (0 for pitched roofs). */
   parapet?: number;
@@ -887,6 +889,7 @@ export class World {
     const b = new Builder();
     const shopLights = new Builder();
     const warmWash = new Builder();
+    const officeWindows = new Builder();
     const style: number[] = [];
     const base: number[] = [];
     const clutter: THREE.Matrix4[] = [];
@@ -990,7 +993,7 @@ export class World {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
         if (finish?.drawRing && dressMass) {
           const first = b.pos.length / 3;
-          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, shopLights, warmWash);
+          finish.drawRing(b, ring, ringIndex > 0, foot, roofY + parapet, finish.officeWindows ? officeWindows : shopLights, warmWash);
           for (let j = first; j < b.pos.length / 3; j++) style.push(-1);
           continue;
         }
@@ -1049,7 +1052,7 @@ export class World {
     farBox();
     // Shop glass emits light; washed surfaces reflect a weaker light scaled by
     // their finish. Both styles use the existing building draw and night uniform.
-    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3]] as const) {
+    for (const [layer, nightStyle] of [[shopLights, -2], [warmWash, -3], [officeWindows, -4]] as const) {
       for (let i = 0; i < layer.pos.length; i += 3) {
         b.pos.push(layer.pos[i], layer.pos[i+1], layer.pos[i+2]);
         b.col.push(layer.col[i], layer.col[i+1], layer.col[i+2]);
