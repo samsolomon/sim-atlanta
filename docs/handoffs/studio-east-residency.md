@@ -59,3 +59,22 @@ Suggested, not tested:
   `context.json` and paints a canvas in the browser. I did not isolate what that costs in heap.
 - Build level changes into one swap owner. The white, the far form and the built row are three owners
   of the same ground, and the one review bug in the hand-over was a late white drawing over colour.
+
+## Stopgap: recently viewed rows (#896, 2026-12-08)
+
+Throw it away with the tile tree. High keeps two built rows (`highEastRows`), a row over
+`heavyRowMB` leaves before another builds, Low keeps one, and every loaded row draws coloured
+(`city/east-far.ts`).
+
+For the plan:
+
+- The heap peak is the overlap of what stands and what is building. Budget a swap, not a resident set.
+- Row weights differ almost threefold (11 to 30 MB of geometry, S1 against S4). Count bytes, not tiles.
+- The coloured far form has no lit windows, so at night it reads unlit beside a built row.
+
+Open:
+
+- High, walking back onto R16: R16 started building while the second row was still leaving (peaks up
+  to 489 MB against 452–460 on release 37). R16 and row 1 now hold their build until it has gone.
+  Unit-tested; the timed walk is on the PR.
+- South rows S8–S11 have geometry figures (S8–S10) but no heap walk.
