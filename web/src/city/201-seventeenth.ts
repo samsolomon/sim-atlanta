@@ -60,7 +60,13 @@ export function create201Seventeenth(buildings: VBuilding[], site: VBuilding, gr
     const plan = local(part.rings[0]);
     if (part.id === slabId) slab = plan;
     else if (part.id === spineId) spine = plan;
-    else if (canopyIds.includes(part.id)) s.prism(plan, y(canopyH) - 0.6, y(canopyH), soffit, soffit);
+    else if (plan.length && canopyIds.includes(part.id)) {
+      // The mapped end canopies reach the slab's outline. Extend the inner edge 2 m
+      // to meet the recessed lobby behind that outline.
+      const innerX = plan.reduce((nearest, [x]) => Math.abs(x) < Math.abs(nearest) ? x : nearest, plan[0][0]);
+      const attached = plan.map(([x, z]): P2 => [Math.abs(x - innerX) < 0.2 ? x - Math.sign(x) * 2 : x, z]);
+      s.prism(attached, y(canopyH) - 0.6, y(canopyH), soffit, soffit);
+    }
   }
   if (!slab) return null;
 

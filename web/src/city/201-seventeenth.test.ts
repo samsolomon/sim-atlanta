@@ -30,16 +30,27 @@ it('sets the slab and raised spine at their lidar heights', () => {
     new Raycaster(new Vector3(x, 250, z), new Vector3(0, -1, 0)).intersectObject(result.group, true)[0].point.y + 300;
   expect(top(-284, -4200)).toBeCloseTo(276.2 + 72.6, 1); // slab
   expect(top(-284, -4187)).toBeCloseTo(276.2 + 77.1, 1); // central spine
+
+  const canopyY = 276.2 + 5.3 - 300;
+  for (const [x, dx] of [[-250, -1], [-318, 1]]) {
+    const hits = new Raycaster(new Vector3(x, canopyY, -4175), new Vector3(dx, 0, 0))
+      .intersectObject(result.group, true);
+    // The ray enters the canopy, crosses the recessed lobby wall, then leaves the canopy.
+    expect(hits[2].distance - hits[1].distance).toBeGreaterThan(0.1);
+    expect(hits[2].distance - hits[1].distance).toBeLessThan(0.5);
+  }
 });
 
-it('uses the same lights mesh for offices and rooftop fixtures within the triangle budget', () => {
+it('uses one High lights mesh for offices and rooftop fixtures and skips it on Low', () => {
   const result = create201Seventeenth([site], site, grid)!;
   expect(result.group.children).toHaveLength(2);
   expect(triangles(result.group)).toBeLessThan(1000);
   result.setNight(1);
   const lamps = result.group.children[1] as Mesh<BufferGeometry, MeshLambertMaterial>;
   expect(lamps.material.emissiveIntensity).toBeCloseTo(0.6);
-  expect(lamps.geometry.attributes.position.count / 6).toBeGreaterThan(5);
   lamps.geometry.computeBoundingBox();
-  expect(lamps.localToWorld(lamps.geometry.boundingBox!.max.clone()).y + 300).toBeCloseTo(276.2 + 77.1 - 0.65, 1);
+  const bounds = lamps.geometry.boundingBox!;
+  expect(lamps.localToWorld(bounds.min.clone()).y + 300).toBeLessThan(276.2 + 72.6);
+  expect(lamps.localToWorld(bounds.max.clone()).y + 300).toBeCloseTo(276.2 + 77.1 - 0.65, 1);
+  expect(create201Seventeenth([site], site, grid, 'low')!.group.children).toHaveLength(1);
 });
