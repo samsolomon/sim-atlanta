@@ -5778,12 +5778,6 @@ The small office building between the two mapped towers turned out to be their g
 
 ![The opening below the new bridge from the park](https://raw.githubusercontent.com/samsolomon/sim-atlanta/9de85afb1/docs/log/ward-offices/ward-before-after.jpg)
 
-## 2026-12-09 — The occupied rooms at Fourth Ward
-
-The first office model lit scattered windows on every face. In the architect’s blue-hour view, whole suites stay on while neighbouring floors go dark. The revision groups 166 of 702 bays into suites, with the brightest rooms at the top of Tower Two and across the bridge. In daylight the same panes are dark glass. At the plaza, round columns now stand in front of the lobby glazing. On the Low close view the three structures together changed geometry by +0.0 MB against main.
-
-![Revised offices from the park, afternoon and full night](log/ward-offices/ward-head-park.jpg)
-
 ## 2026-12-09 · Four fewer shader programs for City
 
 Centennial Park was using 99 of City's 100 High shader programs in the day and at
@@ -5798,3 +5792,9 @@ placeholder was visible. Tying each padded depth material to the lifetime of its
 source brought those temporary programs out of the cache when the placeholder
 was removed. The paired Georgia State platform and MARTA tie stills have zero
 pixel changes. [14:00](log/programs-fold/shadow-pair-14.jpg) · [22:00](log/programs-fold/shadow-pair-22.jpg)
+
+## 2026-12-09 — The occupied rooms at Fourth Ward
+
+The first office model lit scattered windows on every face. In the architect’s blue-hour view, whole suites stay on while neighbouring floors go dark. The revision groups 166 of 702 bays into suites, with the brightest rooms at the top of Tower Two and across the bridge. In daylight the same panes are dark glass. At the plaza, round columns now stand in front of the lobby glazing. On the Low close view the three structures together changed geometry by +0.0 MB against main.
+
+![Revised offices from the park, afternoon and full night](log/ward-offices/ward-head-park.jpg)
