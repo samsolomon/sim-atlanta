@@ -1,8 +1,10 @@
 # Connector and I-20 ramp landings
 
-The ramps worktree owns this change. The A/B base is main at `591b012e3`.
+The ramps worktree owns this change. The daylight landing stills use main at `591b012e3`. The current-main opener and render counts use `b64e66523`. CI and the exception decision belong to the PR.
 
-[Sam's reconstructed camera](http://localhost:5318/?view=city&q=high&cam=156,1084,61,71,319&weather=overcast&speed=0&t=2026-12-09T11:18:00-05:00) looks northeast over Summerhill. The upper cap on 68667797 stood at the south-band seam, where its own way resumed at grade. The lower cap on 181273020 had already crossed the seam and stood at the node it shares with 291953742. The third visible cap is 38964506 where it hands off to 38964489.
+[Summerhill High](../log/ui/road-kit/ramp-landings/sam-high.jpg) · [Summerhill Low](../log/ui/road-kit/ramp-landings/sam-low.jpg) · [Centennial opener difference](../log/ui/road-kit/ramp-landings/opener-diff.jpg)
+
+[Sam's reconstructed camera](https://atlanta.solomon.io/?view=city&q=high&cam=156,1084,61,71,319&weather=overcast&speed=0&t=2026-12-09T11:18:00-05:00) looks northeast over Summerhill. The upper cap on 68667797 stood at the south-band seam, where its own way resumed at grade. The lower cap on 181273020 had already crossed the seam and stood at the node it shares with 291953742. The third visible cap is 38964506 where it hands off to 38964489.
 
 The survey builds the motorway tread sections on the staged Connector and I-20 boards. It flags a terminal cross-section with more than 0.5 m of unsupported height and an aligned mapped receiving road at grade. It uses the greatest drop across the rendered width, which can occur out on the shoulder. It found 18 ends on 16 ways. The same survey samples the rebuilt treads every 0.5 m on High and Low. All 18 have a landing and the tread sample found zero missing intervals and zero ground penetration at millimetre precision. The solver gets the entry grade from up to 3 m of the existing profile and the exit grade from up to 5 m of ground on either side of the toe. It matches both heights and grades at those points. The largest sampled grade is 5.91%.
 
@@ -39,4 +41,6 @@ RAMP_SURVEY=1 VERIFY_RAMP_LANDINGS=1 pnpm --filter web exec vitest run src/terra
 
 Set `WRITE_RAMP_LANDINGS=1` to regenerate the checked-in station data. `RAMP_REPORT_PATH` saves the numeric report.
 
-Deploy with `pnpm data:bake`, `pnpm build`, then the normal Worker deployment. The existing sources and staged City data supply the geometry.
+Road lint passed at 235 m of South Band bridge lip on both tiers. The two cells beside I-20 way 39160306 straddle its graded join. Probing the actual edge separates the grade from a vertical lip, and the regression test covers both outcomes.
+
+Deploy with `pnpm data:bake` followed by `pnpm deploy`, which rebuilds `web/dist` and publishes the Worker assets. The existing sources and staged City data supply the geometry.
