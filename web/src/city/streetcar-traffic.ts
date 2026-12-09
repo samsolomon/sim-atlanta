@@ -53,6 +53,20 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
     if(cache.size>cacheSamples)cache.delete(cache.keys().next().value!);
     return poses;
   };
+  // The rail sampled every 5 m with its street height, shared by the courses one build asks about
+  // (the heights were read again for every course: most of the arterial layer's build). Dropped
+  // after the task that read it, so a later build reads the ground as it is then.
+  let rail:({x:number;z:number;dx:number;dz:number;y:number}|null)[][]|undefined;
+  const railSamples=()=>{
+    if(rail)return rail;
+    rail=[...paths.values()].map(({line})=>{
+      const out:({x:number;z:number;dx:number;dz:number;y:number}|null)[]=[];
+      for(let s=0;s<=line.length;s+=5){const p=line.at(s),y=streetHeight(p.x,p.z);out.push(y===null?null:{...p,y});}
+      return out;
+    });
+    setTimeout(()=>{rail=undefined;},0);
+    return rail;
+  };
   return (course:TrafficCourse):MovingBlocks|undefined=>{
     if(course.closed)return;
     const height=(s:number)=>{
@@ -62,11 +76,16 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
     };
     // Bind only courses with a same-level parallel overlap. Sample the rail at
     // 5 m spacing once, not every road and rail segment on every frame.
+    // A projection lands within 2.4 m of a segment, so only samples within 2.4 m of the course's
+    // bounds can project onto it (the same answer, without projecting the rest).
+    let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+    for(const [x,z] of course.line.pts){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}
+    minX-=2.4;maxX+=2.4;minZ-=2.4;maxZ+=2.4;
     let shared=false;
-    for(const {line} of paths.values()) {
-      for(let s=0;s<=line.length;s+=5) {
-        const p=line.at(s),y=streetHeight(p.x,p.z);
-        if(y!==null && streetcarProjection(course.line,{...p,y},height)!==undefined){shared=true;break;}
+    for(const samples of railSamples()) {
+      for(const p of samples) {
+        if(!p || p.x<minX || p.x>maxX || p.z<minZ || p.z>maxZ)continue;
+        if(streetcarProjection(course.line,p,height)!==undefined){shared=true;break;}
       }
       if(shared)break;
     }

@@ -1,8 +1,9 @@
 /// <reference types="vitest/config" />
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { groundBakeCodePlugin } from './ground-bake-code';
+import { groundBakeCodePlugin, transportBakeCode } from './ground-bake-code';
 
 // In dev, /api/* goes to the Cloudflare Worker running under wrangler dev.
 export default defineConfig(({ command }) => {
@@ -28,6 +29,15 @@ export default defineConfig(({ command }) => {
         closeBundle() {
           for (const file of ['buildings.bin', 'roads.bin', 'track.bin']) {
             rmSync(resolve(outDir, 'data/scene/downtown', file), { force: true });
+          }
+          // Baked downtown streets (src/city/downtown-bake.ts) ship: say so when one is missing or
+          // made by other code, since the phone then builds the streets itself (a slow start-up).
+          for (const tier of ['low', 'high']) {
+            const file = resolve(outDir, `data/scene/downtown/transport-bake-${tier}.bin.gz`);
+            if (!existsSync(file)) { console.warn(`No baked downtown streets for ${tier}: run pnpm data:bake before a release build.`); continue; }
+            const raw = gunzipSync(readFileSync(file)), length = raw.readUInt32LE(8);
+            const code = (JSON.parse(raw.subarray(12, 12 + length).toString('utf8')) as { code?: string }).code;
+            if (code !== transportBakeCode()) console.warn(`Baked downtown streets (${tier}) are stale for this code: run pnpm data:bake before a release build, or the page builds them itself.`);
           }
           // Baked ground is parked (terrain/ground-bake.ts bakeOn): pnpm data:bake still stages
           // the files for tests and ?bake=1 in dev, but visitors no longer download them.

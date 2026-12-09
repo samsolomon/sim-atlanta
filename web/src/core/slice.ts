@@ -124,6 +124,50 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
   } finally { sliceInput.building--; }
 }
 
+/** Resolves on a fresh task: a MessageChannel message (setTimeout clamps nested waits to 4 ms). */
+export function nextTask(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise(r => setTimeout(r, 0));
+  return new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+}
+
+let lastFrameAt = -Infinity;
+/**
+ * Resolves after the browser has painted a frame (a requestAnimationFrame, then a task, so the paint
+ * happens before the caller goes on). A hidden page paints nothing, so there it is a task.
+ */
+export function nextFrame(): Promise<void> {
+  const hidden = typeof document !== 'undefined' && (document as { hidden?: unknown }).hidden === true;
+  if (typeof requestAnimationFrame !== 'function' || hidden) return nextTask();
+  return new Promise(r => requestAnimationFrame(() => { lastFrameAt = performance.now(); void nextTask().then(r); }));
+}
+
+/**
+ * Hand the main thread back: a task, or a painted frame once `withoutFrameMs` have passed since the
+ * last one. Message tasks alone can run back to back without a paint between them (the A16 showed
+ * a 1.15 s frame gap made of two 0.5-0.6 s tasks), so a long build must let a frame through.
+ */
+export function breathe(withoutFrameMs = 200): Promise<void> {
+  return performance.now() - lastFrameAt > withoutFrameMs ? nextFrame() : nextTask();
+}
+
+/**
+ * Run a build as fast as it goes, but hand the main thread back between steps once `sliceMs` of
+ * work has passed: for builds before the first frame, where nothing else needs the frame but a
+ * long task still blocks input, the loading plate and the browser's own work. Same result as
+ * runSync. On abort the build is closed (its `finally` blocks run) and the abort reason thrown.
+ */
+export async function runInTasks<T>(build: Build<T>, sliceMs = 40, signal?: AbortSignal): Promise<T> {
+  let start = performance.now();
+  for (;;) {
+    const r = build.next();
+    if (r.done) return r.value;
+    if (performance.now() - start < sliceMs) continue;
+    await breathe();
+    if (signal?.aborted) { build.return(undefined as T); signal.throwIfAborted(); }
+    start = performance.now();
+  }
+}
+
 /**
  * How City builds an area on this page: spread over frames, a share of each (frameShare; the
  * sliced-build gate: no long task while an area mounts). Null builds it in one task: under

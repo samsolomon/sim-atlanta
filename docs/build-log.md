@@ -5638,6 +5638,10 @@ thing standing free into a black line, so the string lights drew as a cage and t
 barely showed. Strings now lie just clear of their surface, and the letters are struck three times
 and glow past white. [Before and after at 9 PM](log/pcm-review-r34/1-south-night.jpg).
 
+## 2026-12-08 — A flagpole and eight deck crowns after dark
+
+Ponce City Market’s flag was 17.5 m above the tower cap, but its 35 cm pole disappeared in the ink. The revised 85 cm pole uses the same soft light as the flag’s cream stripes. On Fifth Street, eight raised-bed trees now use a light reference 3 m above their average planting height, so their taller crowns catch the wash. At the north edge near Ansley, the camera stopped at z = −6500 m, then panned back in and orbited with its 800 m distance intact. [Ponce comparison](log/small-fixes/pcm-comparison.jpg) · [Fifth Street comparison](log/small-fixes/deck-comparison.jpg) · [Cameras and Ansley probes](log/small-fixes/README.md)
+
 ## 2026-12-07 — Three trees, 1,800 new colours
 
 Release 35 widened the Fifth Street park deck's tree exclusion, which dropped 6 crowns where it had
@@ -5649,6 +5653,34 @@ mapped trees on the default boards, and then a landmark edit changes only the tr
 
 ![Ansley Park before and after the one-time reshuffle](log/tree-seed/ansley-900-before-after.jpg)
 
+## 2026-12-08 — A busy Saturday on the Eastside Trail
+
+At 3 PM, the diorama's 584 m of trail in East S6 went from 23 illustrative figures to 60 on High,
+about one every 9.7 m.
+Low went from 11 to 30, one every 19.5 m. The surprise was how much more that changes the crossing
+than the park. The matched High frame at Ponce de Leon went from 8 figures to 22, while the nearby
+Fourth Ward Park frame held 60 on both versions. Wide views can still thin the crowd when they hit
+the shared figure limit. [Matched High and Low stills](log/ui/park-people/trail-density.md).
+
+![The denser Saturday crowd at Ponce de Leon on High](log/ui/park-people/trail-density-high-head.jpg)
+## 2026-12-08 — Downtown, a second and a half sooner on the phone
+
+On the Galaxy A16, downtown used to build in one 3 s main-thread task, so the page sat frozen for
+three seconds before anything showed. Now the first ground comes from a Worker. The streets and
+freight tracks come from `pnpm data:bake`: a Node run of the City's own build, 1.3 MB gzipped on
+Low. The ~80 landmarks still build on the main thread, but in pieces, and the cars wait until
+colour shows. On the phone the first frame went from 10.1 s to 8.3 s (median of three), and the
+longest task before ready from about 3 s to 0.6–0.8 s.
+
+The surprise was that the bake was never used. It only checked out if the inputs matched exactly,
+and in Chrome they never did: Node and Chrome disagree in the last bit of a few trig results in the
+rail alignments, about 1e-12 m. That was enough to tip one near tie in the ground's triangulation
+near Garnett, three vertices 4 mm apart. Now the bake checks the inputs to a tenth of a millimetre
+and never looks at derived geometry. A second, smaller one: once the build ran in pieces, the boards
+could finish in a different order, and two loads of the same view drew coincident bridge piers in a
+different order. Downtown's piers now explicitly go first, as they always did.
+
+![Show full board, Low, 2 PM: main, 1b and their difference (none)](log/startup-1b/board-low-day.png)
 
 ### 2026-12-08 — The telephone factory on Ralph McGill
 

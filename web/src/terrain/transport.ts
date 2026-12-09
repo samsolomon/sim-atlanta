@@ -11,7 +11,7 @@ import { keepColumns } from './bridge-approaches';
 import { colourDrop, orderForFar, registerFar } from './far-form';
 import * as THREE from 'three';
 import { runSync, type Build } from '../core/slice';
-import { Builder, Line, compactAttributes, segDist, type P2 } from '../vignette/geom';
+import { Builder, Line, compactAttributes, segDist, setByteFaceNormals, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
 import { PAL } from '../vignette/world';
@@ -113,8 +113,50 @@ function acceptedBox(p: THREE.BufferAttribute, i: number): [number, number, numb
 }
 
 export function createSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
-  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): SurfaceTransport {
-  return runSync(buildSurfaceTransport(city, grid, terrainGround, cut, extra));
+  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake): SurfaceTransport {
+  return runSync(buildSurfaceTransport(city, grid, terrainGround, cut, extra, bake));
+}
+
+/** One mesh of a baked transport, as assembled: final attributes (positions as drawn, and the whole
+ * deck the heights read when the slab hid some). */
+export interface BakedTransportMesh {
+  /** No normals: they are the byte face normals of `pos` (setByteFaceNormals), made again on adoption. */
+  name: string; pos: Float32Array; whole?: Float32Array; color: Uint8Array; uv?: Float32Array; farKeep?: number;
+}
+/**
+ * A transport's drawing, baked (city/downtown-bake.ts): what the draw phase leaves for assembly, with
+ * runs as indices into `data.roads`. Replayed, the draw is skipped and these are adopted; everything
+ * else (cuttings, piers, deckAt, the far form) runs as usual on them.
+ */
+export interface BakedTransport {
+  meshes: BakedTransportMesh[];
+  /** [road index, vertex offsets (remapped, as deckAt reads them), each stored as the difference from the one before]. */
+  roadTreads: [number, Int32Array][];
+  bridgeRuns: number[]; sharedDecks: number[]; junctionRuns: number[]; attached: number[];
+  junctionWidths: [number, number][];
+  /** Ballast quads, 12 numbers each, and the number of quads per run. */
+  ballast: Float64Array; ballastRuns: number[];
+  /** [ring (x, z pairs), floor y]. */
+  footbridgeYields: [number[], number][]; deckYields: [number[], number][];
+  /** Freight tread points (s, x, y, z) and the number per tread. */
+  freightTreads: Float64Array; freightTreadRuns: number[];
+}
+/** A baked mesh's geometry, as builder.geometry, the far ordering and compactAttributes left it. */
+function bakedGeometry(m: BakedTransportMesh) {
+  const g = new THREE.BufferGeometry();
+  // Normals from the whole deck, as the build made them before the slab hid any of it.
+  g.setAttribute('position', new THREE.BufferAttribute(m.whole ?? m.pos, 3));
+  setByteFaceNormals(g);
+  if (m.whole) g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(m.color, 3, true));
+  if (m.uv) g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+  return g;
+}
+/** Record a transport's drawing (the bake script), or replay one (the page, once the bake checked out). */
+export interface TransportBake {
+  record?: (baked: BakedTransport) => void; replay?: BakedTransport;
+  /** Downtown's: its bridge supports draw before every other board's (terrain/piers.ts setPiers). */
+  leadPiers?: boolean;
 }
 
 /**
@@ -298,7 +340,8 @@ export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[] 
 }
 
 export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
-  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra): Build<SurfaceTransport> {
+  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake): Build<SurfaceTransport> {
+  const replay = bake?.replay;
   // The Eastside Trail's bridges run on to the old rail grade (S6 and S7 only; eastside-trail.ts).
   city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
   const data = city.terrainTransport;
@@ -1735,6 +1778,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
 
   // A raised concrete divider occupies only the narrow, surveyed ground median.
   // Trim the strip at the board edge and restart it after any terrain hole.
+  // The draw phase, skipped by a replayed bake (which fills these from the bake instead).
+  let sharedDecks: Set<TransportRun> = new Set(), junctionRuns: TransportRun[] = [];
+  const junctionWidths = new Map<TransportRun, number>();
+  // Triangles of ways that have moved onto one of the Gulch slab's road ramps (slab.ts).
+  const rampCopies: [number, number][] = [];
+  let roadTriangles = 0;
+  // Read by draw() for roads drawn after the junction decks.
+  let sharedPositions = new THREE.Float32BufferAttribute([], 3);
+  const junctionNodes = new Map<string,TransportRun[]>();
+  const underSlab = slabApplies(grid.manifest);
+  if (!replay) {
   for (const rows of connectorMedians(city)) {
     yield 'transport medians';
     let previous: number[][] | undefined;
@@ -1754,18 +1808,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       previous=section;
     }
   }
-  const sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
+  sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawFourthWardPark(city, terrainGround, structures);
   drawEastTrail(city, terrainGround, structures);
-  const junctionWidths = new Map<TransportRun, number>();
   const landWalks = new Map<TransportRun,P2[][]>();
-  const junctionRuns = drawJunctionDecks(city, grid.manifest.vertical.sceneZeroNavd88M, structures, roadTreads, junctionWidths, landWalks);
+  junctionRuns = drawJunctionDecks(city, grid.manifest.vertical.sceneZeroNavd88M, structures, roadTreads, junctionWidths, landWalks);
   for (const run of junctionRuns) sharedDecks.add(run);
   yield 'transport junctions';
-  const sharedPositions = new THREE.Float32BufferAttribute(structures.pos,3);
-  const junctionNodes = new Map<string,TransportRun[]>();
+  sharedPositions = new THREE.Float32BufferAttribute(structures.pos,3);
   for(const run of sharedDecks) if(run.cls==='secondary' || run.cls==='tertiary') {
     for(const p of run.pts) {
       const key=p.join(',');
@@ -1822,8 +1874,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }),
         mergedAt: [...sidewalks.attached].map(r => { const l = new Line(r.pts); const p = l.at(l.length / 2); return [Math.round(p.x), Math.round(p.z), Math.round(l.length)]; }) }];
   }
-  // Triangles of ways that have moved onto one of the Gulch slab's road ramps (slab.ts).
-  const rampCopies: [number, number][] = [];
   for (const road of deckOrder) {
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
     if (road.kind !== 'bridge' || road.pts.length < 2) continue;
@@ -1853,7 +1903,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
   for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
   // The road decks' triangles end here: the ones the Gulch slab may cover (slab.ts).
-  const roadTriangles = structures.pos.length / 9, underSlab = slabApplies(grid.manifest);
+  roadTriangles = structures.pos.length / 9;
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
   for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
     (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
@@ -1911,6 +1961,37 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (import.meta.env.DEV && deckGores.size) paintedGores.set(String((city as { name?: string }).name) + '#decks', deckGores);
   }
   if (extra) { extra(structures); yield 'transport extra'; }
+  } else {
+    const run = (i: number) => { const r = data.roads[i]; if (!r) throw Error(`baked transport: no road ${i}`); return r; };
+    for (const [i, steps] of replay.roadTreads) { let at = 0; roadTreads.set(run(i), Array.from(steps, d => at = (at + d) | 0)); }
+    for (const i of replay.bridgeRuns) bridgeRuns.add(run(i));
+    for (const i of replay.sharedDecks) sharedDecks.add(run(i));
+    junctionRuns = replay.junctionRuns.map(run);
+    for (const [i, w] of replay.junctionWidths) junctionWidths.set(run(i), w);
+    for (const i of replay.attached) sidewalks.attached.add(run(i));
+    let q = 0;
+    for (const n of replay.ballastRuns) {
+      const quads: BallastQuad[] = [];
+      for (let k = 0; k < n; k++, q += 12) {
+        const b = replay.ballast;
+        quads.push([[b[q], b[q + 1], b[q + 2]], [b[q + 3], b[q + 4], b[q + 5]], [b[q + 6], b[q + 7], b[q + 8]], [b[q + 9], b[q + 10], b[q + 11]]]);
+      }
+      ballastRuns.push(quads);
+    }
+    const yieldOf = ([ring, floorY]: [number[], number]): GroundYield => {
+      const pts: [number, number][] = [];
+      for (let k = 0; k < ring.length; k += 2) pts.push([ring[k], ring[k + 1]]);
+      return { ring: pts, floor: () => floorY };
+    };
+    footbridgeYields.push(...replay.footbridgeYields.map(yieldOf));
+    deckYields.push(...replay.deckYields.map(yieldOf));
+    let f = 0;
+    for (const n of replay.freightTreadRuns) {
+      const tread: FreightTreadPoint[] = [];
+      for (let k = 0; k < n; k++, f += 4) { const t = replay.freightTreads; tread.push({ s: t[f], position: new THREE.Vector3(t[f + 1], t[f + 2], t[f + 3]) }); }
+      freightTreads.push(tread);
+    }
+  }
   // Mesh assembly (far ordering, registerFar) runs as one step from here: a build closed between
   // assemblies would otherwise leave a registered far form and this texture behind.
   yield 'transport meshes';
@@ -1918,13 +1999,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = [];
   const bridgeNight = { value: 0 };
   let farKeep = 0;
+  const bakedMeshes: BakedTransportMesh[] = [];
   for (const [builder, name] of [[structures, 'Decks and embedded rails'], [seventeenth, '17th Street Bridge'], [freight, 'Freight track']] as const) {
-    if (!builder.pos.length) continue;
-    const geometry = builder.geometry({ byteNormals: true });
+    const baked = replay?.meshes.find(m => m.name === name);
+    if (replay ? !baked : !builder.pos.length) continue;
+    const geometry = baked ? bakedGeometry(baked) : builder.geometry({ byteNormals: true });
     const isFreight = builder === freight;
     let covered: number[] = [];
     const moved = new Set<number>();
-    if (builder === structures) {
+    if (baked?.farKeep !== undefined) farKeep = baked.farKeep;
+    if (builder === structures && !baked) {
       const marking = colourDrop(geometry, [PAL.lineWhite, PAL.lineYellow]);
       const { keep, newOfOld } = orderForFar(geometry, t => farDrop.has(t) || marking(t));
       farKeep = keep;
@@ -1939,15 +2023,27 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         for (const i of moved) buriedFaces.add(i);
       }
     }
-    if (builder === seventeenth) bridgePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
-    if (builder === structures) structurePositions = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const drawnPositions = geometry.getAttribute('position') as THREE.BufferAttribute;
+    // A baked mesh the slab hid parts of: the drawn positions, and the whole deck that heights read.
+    const whole = baked?.whole ? new THREE.BufferAttribute(baked.whole, 3) : drawnPositions;
+    if (builder === seventeenth) bridgePositions = whole;
+    if (builder === structures) structurePositions = whole;
     // Drawn without them; deck heights still read the whole deck (structurePositions).
-    const whole = geometry.getAttribute('position') as THREE.BufferAttribute;
     if (covered.length) geometry.setAttribute('position', hideCovered(whole, covered, (x, z) => terrainGround(x, z), moved));
-    // Colours to bytes after the far ordering, which compares exact floats. Positions stay float:
-    // the deck heights and the slab compare them exactly.
-    compactAttributes(geometry);
-    if (isFreight) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (!baked) {
+      // Colours to bytes after the far ordering, which compares exact floats. Positions stay float:
+      // the deck heights and the slab compare them exactly.
+      compactAttributes(geometry);
+      if (isFreight) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    }
+    if (bake?.record) {
+      const array = (n: string) => geometry.getAttribute(n)?.array;
+      const pos = array('position') as Float32Array, color = array('color'), normal = array('normal');
+      // Adoption makes byte face normals again (bakedGeometry): only those can be left out.
+      if (!(color instanceof Uint8Array) || !(normal instanceof Int8Array)) throw Error(`transport bake: ${name} colours or normals are not bytes (?perf&pack=off?)`);
+      bakedMeshes.push({ name, pos, whole: covered.length ? whole.array as Float32Array : undefined, color,
+        uv: isFreight ? array('uv') as Float32Array : undefined, farKeep: builder === structures ? farKeep : undefined });
+    }
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
       map: isFreight ? map : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     if (builder === seventeenth) {
@@ -1983,7 +2079,22 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.
-  const hasBridge = seventeenth.vertices > 0;
+  const hasBridge = replay ? replay.meshes.some(m => m.name === '17th Street Bridge') : seventeenth.vertices > 0;
+  if (bake?.record) {
+    const index = new Map(data.roads.map((r, i) => [r, i]));
+    // Only runs of data.roads: deckAt and the piers never ask after a sidewalk remainder's own key.
+    const ids = (runs: Iterable<TransportRun>) => [...runs].flatMap(r => index.has(r) ? [index.get(r)!] : []);
+    const ring = (y: GroundYield): [number[], number] => [y.ring.flatMap(([x, z]) => [x, z]), y.floor(y.ring[0][0], y.ring[0][1])];
+    bake.record({
+      meshes: bakedMeshes,
+      roadTreads: [...roadTreads].flatMap(([r, list]) => index.has(r) ? [[index.get(r)!, Int32Array.from(list, (v, k) => v - (k ? list[k - 1] : 0))] as [number, Int32Array]] : []),
+      bridgeRuns: ids(bridgeRuns), sharedDecks: ids(sharedDecks), junctionRuns: ids(junctionRuns), attached: ids(sidewalks.attached),
+      junctionWidths: [...junctionWidths].flatMap(([r, w]) => index.has(r) ? [[index.get(r)!, w] as [number, number]] : []),
+      ballast: Float64Array.from(ballastRuns.flatMap(run => run.flatMap(q => q.flatMap(v => [v[0], v[1], v[2]])))), ballastRuns: ballastRuns.map(run => run.length),
+      footbridgeYields: footbridgeYields.map(ring), deckYields: deckYields.map(ring),
+      freightTreads: Float64Array.from(freightTreads.flatMap(t => t.flatMap(p => [p.s, p.position.x, p.position.y, p.position.z]))), freightTreadRuns: freightTreads.map(t => t.length),
+    });
+  }
   for (const builder of [structures, seventeenth, freight]) builder.release();
   uv.length = 0;
   let disposed = false;
@@ -2056,7 +2167,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
-      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports));
+      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), bake?.leadPiers);
     };
     const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);

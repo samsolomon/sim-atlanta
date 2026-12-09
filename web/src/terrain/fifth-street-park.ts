@@ -102,6 +102,7 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     { sign: -1, outer: -FIFTH_PARK.south, tiers: [[0, 0.8], [0.55, 1.6], [0.85, 2.75]] as const, curve: 0, lawnTo: 0.6 },
   ];
   const plantings: Planting[] = [];
+  const raisedBed: Planting[] = [];
   for (const side of sides) {
     const o = side.outer, w = FIFTH_PARK.walkOuter;
     const t = (d: number) => side.sign * d;
@@ -171,7 +172,9 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
       const start = tierStart(s), d = row.tier ? start + (o - start) * row.frac : w + (start - w) * row.frac;
       const [x, z] = parkPoint(s, t(d));
       const bed = row.tier ? side.tiers.reduce<number>((h, [f, th]) => d >= start + (o - start) * f ? th : h, 0) : 0;
-      plantings.push({ x, z, y: top(s) + height(s, bed), heightM: row.h, spreadM: row.r });
+      const tree = { x, z, y: top(s) + height(s, bed), heightM: row.h, spreadM: row.r };
+      plantings.push(tree);
+      if (row.tier) raisedBed.push(tree);
       // The uplight's pool on the lawn or bed, fading to the surface's own colour. Each point takes
       // the deck's height where it lies, 10 cm up: a level disc buried half of itself in the sloping
       // tread, and closer to it the tread's depth offset hides the pool from afar.
@@ -268,7 +271,14 @@ export function fifthStreetPark(bounds: { minX: number; maxX: number; minZ: numb
     buildings: [] as VBuilding[],
     plantings,
     /** The crowns over the deck, uplit at night (materials/night-wash.ts). */
-    crownLight: { box: bounds2(fifthOutline()), base: top(LENGTH / 2) + flat },
+    crownLight: {
+      box: bounds2(fifthOutline()), base: top(LENGTH / 2) + flat,
+      raisedBed: {
+        box: bounds2(raisedBed.flatMap(({ x, z, spreadM }) => [[x - spreadM, z - spreadM], [x + spreadM, z + spreadM]])),
+        // The north bed's trunks carry their crowns higher than the lawn trees, even above the bed.
+        base: raisedBed.reduce((sum, tree) => sum + tree.y, 0) / raisedBed.length + 3,
+      },
+    },
     yields: fifthGrades(sceneZero, ground),
     setNight(n: number) { night.value = n; },
   };
