@@ -2656,6 +2656,14 @@ The phone's slow views are the wide ones, and on the A16 hiding the terrain was 
 
 201 17th Street is a light-blue glass office slab, and the photos agree that the glass is ordinary. Under the coordinator's recognition rule, the skin does not push its colour. It is recognisable for what the photos actually show: a double-height colonnade of white round columns along 17th Street, crisp pale floor lines, and a central spine that the lidar puts 4.5 m above the slab. The lidar matched the mapped heights to within a metre. The skin costs 606 triangles. [Before and after](log/ui/201-seventeenth/compare.jpg)
 
+### 2026-12-09 · 201 17th Street on the current board
+
+The restored skin kept High night at 482 full-board draws and the default High views at 99 programs. The full board adds 240 triangles by day and 496 by night. On Low, replacing the generic shell removed 74 triangles from the close view, and measured geometry stayed at 147.4 MB. The night reference shows more lit offices than our late-night estimate, but the warm panes stay individually defined. [Original rebase views and final evidence](handoffs/201-seventeenth.md)
+
+### 2026-12-09 · Visible lights at 201 17th Street
+
+The night photo shows warm rooms across the curtain wall and a bright rooftop canopy. The model now uses separate office panes and short fixtures on the spine, both in the existing lamp mesh. The two end canopies also overlap the recessed lobby by about 0.2 m. The matched City counters and renders are in the handoff. [Day](log/ui/201-seventeenth/revival-day.jpg) · [Full night](log/ui/201-seventeenth/revival-night.jpg)
+
 ### 2026-11-24 — When emissive means "white"
 
 Sam flagged 1180 Peachtree's crown glowing like a light box in production. Three.js adds emissive light on top of the lit colour, so a near-white emissive at intensity 1.8 is white no matter what the glass looks like, and bloom then spreads it past the silhouette. The architect's own night photograph shows a soft grey-green wash with the steel lattice just a little brighter. A grey-green emissive below 1.0 gets there, and a test now refuses any crown material that could saturate a channel. [Before and after](log/ui/midtown-skyline/napkin-night-aerial-compare-high.jpg)
@@ -5732,14 +5740,6 @@ is. A row holding more than 20 MB of geometry (S2 holds 23, S4 30) now leaves be
 builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
-
-### 2026-12-09 · 201 17th Street on the current board
-
-The restored skin kept High night at 482 full-board draws and the default High views at 99 programs. The full board adds 118 triangles by day and 358 by night. On Low, replacing the generic shell removed 74 triangles from the close view, and measured geometry stayed at 147.4 MB. The night reference shows more lit offices than our late-night estimate, but the warm panes stay individually defined. [Original rebase views and final evidence](handoffs/201-seventeenth.md)
-
-### 2026-12-09 · Visible lights at 201 17th Street
-
-The night photo shows warm rooms across the curtain wall and a bright rooftop canopy. The model now uses separate office panes and short fixtures on the spine, both in the existing lamp mesh. The two end canopies also overlap the recessed lobby by about 0.2 m. The matched City counters and renders are in the handoff. [Day](log/ui/201-seventeenth/revival-day.jpg) · [Full night](log/ui/201-seventeenth/revival-night.jpg)
 
 ## 2026-12-09: How many east rows can a desktop keep built?
 
