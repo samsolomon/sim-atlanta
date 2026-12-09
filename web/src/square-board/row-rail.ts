@@ -42,9 +42,22 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
   for (const run of runs) {
     if (run.kind !== 'bridge') continue;
     const line = new Line(run.pts);
+    if (!line.length) {
+      reportBridge(run, 'zero-length clip');
+      continue;
+    }
     const first = groundAt(...run.pts[0]), last = groundAt(...run.pts.at(-1)!);
-    if (first === null || last === null || !line.length) continue;
+    if (first === null || last === null) {
+      reportBridge(run, `missing ground sample at ${(first === null ? run.pts[0] : run.pts.at(-1)!).join(', ')}`);
+      continue;
+    }
     beds.push(drawRaisedTrackBed(builder, line, (_x, _z, s) => first + (last - first) * s / line.length + .04, high, run.mode));
   }
   return cuttingYields(beds, groundAt, bounds);
+}
+
+function reportBridge(run: RowRailRun, details: string) {
+  const message = `Row rail bridge ${run.id}: ${details}`;
+  if (import.meta.env.DEV) throw Error(message);
+  console.error(message);
 }
