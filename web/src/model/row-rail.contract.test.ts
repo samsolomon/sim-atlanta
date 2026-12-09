@@ -132,4 +132,31 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
       surface.geometry.dispose();
     }
   });
+
+  it.each([
+    ['east-s1', 'osm:way:145076183', 0.5],
+    ['north-band', 'osm:way:702089816', 0.16],
+    ['south-band', 'osm:way:46225717', 0.39],
+    ['summerhill-north', 'osm:way:46225717', 0.16],
+  ] as const)('keeps the %s deck above the mapped crossing', (row, id, fraction) => {
+    const path = new URL(`${row}/`, root);
+    const manifest = JSON.parse(readFileSync(new URL('ground.json', path), 'utf8'));
+    const grid = new GroundGrid(manifest, Uint8Array.from(readFileSync(new URL('ground.i16', path))).buffer);
+    const surface = new GroundSurface(grid, 'low');
+    const ground = (x: number, z: number) => surface.sampleScene(x, z);
+    const span = splitRowRail(row, packet(row).terrainTransport.rail).visible.find(run => run.id === id)!;
+    const line = new Line(span.pts), at = line.at(line.length * fraction);
+    const builder = new Builder();
+    drawRowRailBridges(builder, [span], ground, manifest.bounds, { zero: manifest.vertical.sceneZeroNavd88M, high: false });
+    const geometry = builder.geometry(), material = new MeshBasicMaterial();
+    try {
+      const hit = new Raycaster(new Vector3(at.x, 50, at.z), new Vector3(0, -1, 0))
+        .intersectObject(new Mesh(geometry, material))[0];
+      expect(hit.point.y).toBeGreaterThan(ground(at.x, at.z)! + 3);
+    } finally {
+      geometry.dispose();
+      material.dispose();
+      surface.geometry.dispose();
+    }
+  });
 });
