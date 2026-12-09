@@ -164,6 +164,49 @@ Use one wrapper per batch. A wrapped command can start other benchmark commands 
 inside the same lease. Use `--path` or `PERF_LOCK_PATH` for isolated tests of the queue.
 Run both tools' CI checks locally with `node --test tools/*.test.mjs`.
 
+### A16 memory ceiling
+
+Run the sweep on the **MacBook Air** from this repository's root. Prepare the usual local
+data and run `pnpm build`, then copy the output to a fresh directory so the run sees a
+frozen build. Connect one authorized A16 over USB, keep it awake and in portrait, and open
+Chrome in the foreground. The Air does not use the Studio lock.
+
+```sh
+pnpm build
+memory_dist=$(mktemp -d)
+cp -R web/dist/. "$memory_dist/"
+adb devices
+node tools/a16-memory.mjs --dist "$memory_dist" --port 5306 \
+  --axes geometry,texture,pixels --steps-mib 0,32,64,96,128,160,192,224,256 \
+  --pixel-ratios 1,1.125,1.25,1.375,1.5,1.625,1.75,1.875,2 --repeats 3 \
+  --output /tmp/sim-atlanta-a16-memory.jsonl \
+  '/?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=silent&open=bofa'
+```
+
+Use a new output filename for each sweep. Budget about **60 minutes**, with about
+40–80 minutes expected depending on where the cliffs fall and how the phone settles.
+The 81-step maximum can run longer when the phone repeatedly approaches the 200 s
+timeout. Keep Chrome in the foreground and the phone at the same orientation and
+brightness across the run. The runner creates and closes only its own Chrome targets.
+It opens an adb reverse mapping to its local collector and forwards Chrome's existing
+USB debugging socket for the duration of the run.
+
+Each axis starts with a fresh baseline for each of three repeats. A step below half its
+baseline's ten-second FPS or above a 1,000 ms post-ready animation-frame gap ends that
+repeat. The raw JSONL records startup gaps separately, verified storage, the City's own
+geometry and texture counters, actual backing-store pixel count, and timestamped system
+and Chrome memory samples. Missing PID attribution appears in the raw output. If the
+starting viewport is 384×692, the pixel axis covers roughly 266,000 to 1,063,000 pixels.
+The pixels axis changes the production renderer's existing `pr` override while leaving
+quality at Low. Each axis reports its own boundary and margin. If no cliff appears,
+the highest commonly passing step is a lower bound on the cliff.
+
+The geometry and texture pressure comes from a second WebGL context in the same renderer
+and may differ from pressure from other tabs. Physical GPU residency is driver-managed,
+so these are application-level bounds. The allocation code is outside the production
+bundle and runs only on the collector's tagged experiment page. The collector accepts
+unauthenticated POSTs and binds to loopback for the Air run.
+
 ## Budgets (`pnpm test:perf`)
 
 `web/src/core/perf-budget.json` holds two levels per tier, for the default open view with all 12 areas loaded:
