@@ -78,7 +78,7 @@ export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texel
 
 // NAVD88 metres. West end follows the measured King Memorial deck; the gradual
 // descent through Krog to the mapped end of the viaduct is schematic.
-const deckProfile: P2[] = [[1800, 322.42], [2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
+const deckProfile: P2[] = [[1785, 322.20], [1800, 322.42], [2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
 
 export function drawHulseyGuideway(builder: Builder, row: Row, city: TerrainCity,
   zero: number, ground: (x: number, z: number) => number | null, detailed: boolean) {
@@ -86,8 +86,12 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: TerrainCity
     runs[row].filter(run => run.cls === 'standard_gauge'));
   for (const run of runs[row]) {
     if (run.kind !== 'bridge') continue;
-    const line = new Line(run.pts);
     const eastbound = run.pts[0][0] < run.pts.at(-1)![0];
+    // The King Memorial renderer ends at x ≈ 1785. Draw the last 15 m
+    // of these same OSM ways with S10 so the decks reach its end.
+    const pts: P2[] = row !== 'east-s10' ? run.pts
+      : eastbound ? [[1785, 325.25], ...run.pts] : [...run.pts, [1785, 320.93]];
+    const line = new Line(pts);
     const [endX, endZ, endHeight] = eastbound ? [3017.42, -42.07, 316.45] : [3016.3, -46.28, 316.8];
     const endGround = ground(endX, endZ);
     function height(x: number) {
