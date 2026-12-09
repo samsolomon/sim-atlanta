@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { neverClip } from '../core/clip-planes';
 import { POOL, type PoolSink } from './headlight-pools';
 import { makeProjector } from '../core/scene-data';
 import type { TrainState } from '../model/types';
@@ -757,10 +758,4 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
       freight.dispose();
     },
   };
-}
-
-/** Clipping planes that never clip anything in City (their distance is positive everywhere), for
- * padding a material's plane count to match a shared program. */
-export function neverClip(count: number) {
-  return Array.from({ length: count }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e7));
 }

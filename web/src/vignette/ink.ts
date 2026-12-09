@@ -18,6 +18,7 @@
  */
 import * as THREE from 'three';
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import { neverClip } from '../core/clip-planes';
 
 /** The most areas the ink pass tests for the placeholder's cream night lines. */
 export const MARK_RECTS = 16;
@@ -267,9 +268,11 @@ export class FoliageMaskPass extends Pass {
   readonly target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
   private materials = new WeakMap<THREE.Material, Map<number, THREE.MeshBasicMaterial>>();
   private res = new THREE.Vector2();
-  constructor(private scene: THREE.Scene, private camera: THREE.Camera, private ink: { uniforms: Record<string, THREE.IUniform> }) {
+  private padding?: THREE.Plane[];
+  constructor(private scene: THREE.Scene, private camera: THREE.Camera, private ink: { uniforms: Record<string, THREE.IUniform> }, foldSolidMasks = false) {
     super();
     this.needsSwap = false;
+    if (foldSolidMasks) this.padding = neverClip(4);
   }
   setSize(w: number, h: number) { this.target.setSize(w, h); this.res.set(w, h); }
   private maskMaterial(src: THREE.Material, mode: InkFoliageMode, depth: THREE.Texture) {
@@ -278,24 +281,38 @@ export class FoliageMaskPass extends Pass {
     let m = byMode.get(mode);
     if (!m) {
       const s = src as THREE.MeshBasicMaterial;
-      m = new THREE.MeshBasicMaterial({ map: s.map ?? null, alphaTest: s.alphaTest, side: s.side });
       const uniforms = { tSceneDepth: { value: depth }, uRes: { value: this.res } };
       // A source material that hides leaves in its own shader (leaf drop, per-leaf thinning) hands
       // the same patch over as userData.maskShader, so the mask hides exactly what is not drawn.
       const patch = src.userData.maskShader as ((sh: THREE.WebGLProgramParametersWithUniforms) => void) | undefined;
+      const fold = !!this.padding && mode === 1 && !patch && !s.map && s.alphaTest === 0
+        && (s.side === THREE.FrontSide || s.side === THREE.DoubleSide);
+      m = new THREE.MeshBasicMaterial({
+        map: s.map ?? null, alphaTest: s.alphaTest, side: fold ? THREE.DoubleSide : s.side,
+      });
+      m.userData.padEmptyClip = fold;
+      const frontOnly = { value: s.side === THREE.FrontSide ? 1 : 0 };
       m.onBeforeCompile = sh => {
         patch?.(sh);
         Object.assign(sh.uniforms, uniforms);
+        // Both clay foliage masks share one program. Keep the original FrontSide coverage.
+        if (fold) {
+          sh.uniforms.uMaskFrontOnly = frontOnly;
+          sh.fragmentShader = 'uniform float uMaskFrontOnly;\n' + sh.fragmentShader
+            .replace('void main() {', 'void main() {\n  if (uMaskFrontOnly > 0.5 && !gl_FrontFacing) discard;');
+        }
         sh.fragmentShader = 'uniform sampler2D tSceneDepth;\nuniform vec2 uRes;\n' + sh.fragmentShader
           .replace('void main() {', 'void main() {\n  if (gl_FragCoord.z > texture2D(tSceneDepth, gl_FragCoord.xy / uRes).r + 0.00002) discard;')
           .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor = vec4(${(mode / 5).toFixed(2)}, 0.0, 0.0, 1.0);`);
       };
-      m.customProgramCacheKey = () => 'foliageMask' + mode + (patch ? ':' + (src.userData.maskKey ?? 'patched') : '');
+      m.customProgramCacheKey = () => 'foliageMask' + mode + (fold ? ':solid' : patch ? ':' + (src.userData.maskKey ?? 'patched') : '');
       m.userData.depth = uniforms.tSceneDepth;
       byMode.set(mode, m);
     }
     (m.userData.depth as THREE.IUniform).value = depth;
-    m.clippingPlanes = src.clippingPlanes;
+    // Follow real planes even if City clips the source after the mask material was created.
+    m.clippingPlanes = m.userData.padEmptyClip && !src.clippingPlanes?.length
+      ? this.padding! : src.clippingPlanes;
     return m;
   }
   render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
