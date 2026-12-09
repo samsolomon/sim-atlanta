@@ -436,7 +436,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
           : id === 'east-s9'
-            ? mesh => { drawHulseyFurniture(mesh, area.groundAt, quality === "high"); railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
+            ? mesh => {
+                drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
+                railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high');
+              }
             : city.rowRail?.some(run => run.kind === 'bridge')
               ? mesh => { railCuts = drawRowRailBridges(mesh, city.rowRail!, area.groundAt, city.bounds, quality === 'high'); }
               : undefined;

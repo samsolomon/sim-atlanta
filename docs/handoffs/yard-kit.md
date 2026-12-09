@@ -1,8 +1,8 @@
 # Hulsey Yard kit
 
-The yard-kit worker owns the branch. The coordinator owns the merge decision. The rendering head is `7fa3a6550` on the ramps merge `b3a44794e`. The next step is the matched production capture and budget comparison. [Survey, counts, assumptions and reuse plan](../landmarks/hulsey-yard.md)
+The yard-kit worker owns the branch. The coordinator owns the merge decision. The yard integrates the merged rail rollout at `608f707d3`. The next step is the matched production capture and budget comparison. [Survey, counts, assumptions and reuse plan](../landmarks/hulsey-yard.md)
 
-The February aerial puts the 1,052 m string on spur `osm:way:9260640`. The fixture places 37 illustrative cars and 375 illustrative boxes. It also restores the roof over the mapped western truck inspection lanes, two paired-head masts and the Wylie panel fence. The separate rail rollout still uses the #921 geometry for this spur. The freight simulation and timetable keep their existing paths.
+The February aerial puts the 1,052 m string on spur `osm:way:9260640`. The fixture places 37 illustrative cars and 375 illustrative boxes. It also restores the roof over the mapped western truck inspection lanes, two paired-head masts and the Wylie panel fence. PR #924 keeps this spur in the #921 physical rail fixture; the new R16 and Brookwood row-pack path remains intact. The freight simulation and timetable keep their existing paths.
 
 | Frame | Camera and clock |
 |---|---|
