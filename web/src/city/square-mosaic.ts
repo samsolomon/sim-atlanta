@@ -231,6 +231,9 @@ export class SquareMosaic {
     if (this.fullBoard && !isWhiteRow(id) && (id !== 'r16' || (this.fullNorth && !this.northBarred()))) return true;
     const w = this.wanted;
     if (w && inside(b, w.x, w.z, 100)) return true;
+    // The point the camera was asked to look at may lie past the orbit target, which stops at the edge of what is built:
+    // R16 or row 1 built for it is needed, or streaming sends it back at once and it is built again (the R16 thrash).
+    if (this.east && (id === 'r16' || id === 'summerhill-north') && this.areas.has(id) && inside(b, this.lastTarget.x, this.lastTarget.z)) return true;
     const s = this.seeking;
     return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
@@ -384,6 +387,11 @@ export class SquareMosaic {
     }
     this.speculative = speculative;
     this.requested = requested;
+    const trace = (globalThis as { __mountTrace?: string[] }).__mountTrace;
+    if (trace && requested.includes('r16') && !this.areas.has('r16') && !this.loading.has('r16')) {
+      const f = (p?: Point) => p ? `${Math.round(p.x)},${Math.round(p.z)}` : '-';
+      trace.push(`${Math.round(performance.now())} r16 asked: x,z ${x},${z} wanted ${f(this.wanted)} seeking ${f(this.seeking)} fresh ${performance.now() - this.soughtAt < seekFreshMs} showNorth ${showNorth} barred ${this.northBarred()} inside0 ${inside(bounds.r16, target.x, target.z, 0)} fullBoard ${this.fullBoard}/${this.fullNorth} speculative ${speculative.has('r16')}`);
+    }
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;

@@ -1792,6 +1792,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     heavyMB: !low && eastClass() === 'large' ? Infinity : undefined,
     eastFree: !low && perfOverrides.eastFree,
     target: () => controls.target,
+    trace: perfEnabled ? line => { ((window as unknown as { __mountTrace?: string[] }).__mountTrace ??= []).push(line); } : undefined,
     eastSeen: mosaic.east ? t => {
       const own = controls.target;
       // A destination outranks the view until it is reached: its row is the one to build.

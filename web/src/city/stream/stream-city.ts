@@ -87,6 +87,8 @@ export interface StreamHost {
    */
   eastFree?: boolean;
   target?(): { x: number; z: number };
+  /** Measurement only: one line per change in what is mounted, and per demotion with its reason (the R16 mount trace). */
+  trace?(line: string): void;
   low: boolean;
 }
 
@@ -206,6 +208,7 @@ export class StreamCity {
   }
 
   /** Each built row's geometry, measured the first time a build asks about it. */
+  private traced = '';
   private weights = new WeakMap<object, number>();
   private heavy(id: string) {
     const group = this.host.mounted().get(id)?.group;
@@ -360,6 +363,15 @@ export class StreamCity {
     const budget = m ? { geometryMB: this.budget.geometryMB - m.base, heapMB: Infinity } : { geometryMB: Infinity, heapMB: Infinity };
     const cost = (id: string, t: Tier): Cost => ({ geometryMB: t === 'white' ? 0 : m?.boards.get(id) ?? 0, heapMB: 0 });
     const { demote, over } = this.residency.update(now, views, edge, budget, cost, this.eager);
+    if (this.host.trace) {
+      const ids = [...mounted.keys()].filter(id => id === 'r16' || id === 'summerhill-north' || this.host.eastRows?.includes(id)).sort().join(',');
+      if (ids !== this.traced) {
+        this.traced = ids;
+        const t = this.host.target?.();
+        this.host.trace(`${Math.round(now)} mounted [${ids}] cap ${this.cap()} incoming ${this.incoming?.id ?? '-'} evict [${[...evict].join(',')}] target ${Math.round(t?.x ?? 0)},${Math.round(t?.z ?? 0)} eastWanted-need r16:${this.host.needed('r16')} wanted r16:${this.host.wanted('r16')}`);
+      }
+      for (const d of demote) if (d.to === 'white') { const v = views.get(d.id)!; this.host.trace(`${Math.round(now)} demote ${d.id} evict ${v.evict} wanted ${v.wanted} needed ${v.needed} eye ${Math.round(v.eye)}`); }
+    }
     for (const d of demote) {
       if (d.to !== 'white') continue; // 1a: full → far
       const v = views.get(d.id)!;

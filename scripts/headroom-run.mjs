@@ -164,6 +164,7 @@ async function one(cap, time) {
         if (state.title === 'PERF_DONE') { done = true; break; }
       } catch (e) { if (!/context|navigat/i.test(String(e))) logs.push(`runner: ${e.message}`); }
     }
+    const trace = await evaluate('window.__mountTrace ?? []').catch(() => []);
     let result = null;
     if (done) result = await evaluate('JSON.parse(localStorage.getItem("perf-result"))');
     const missed = (result?.tour?.stops ?? []).filter(s => !s.arrived).map(s => s.stop);
@@ -182,7 +183,7 @@ async function one(cap, time) {
       rawPeakMB: result?.tour?.heapRawPeakMB ?? null, geometryPeakMB: result?.tour?.geometryPeakMB ?? null,
       contextLost: result?.tour?.contextLost ?? null, readyMs: result?.summary?.readyMs ?? null, device: result?.device ?? null,
       bake: result ? { ground: result.summary.groundBake, downtown: result.summary.downtownBake } : null,
-      eastRules: result?.summary?.eastRules ?? null, stops: result?.tour?.stops ?? [], logs: logs.slice(0, 40),
+      eastRules: result?.summary?.eastRules ?? null, trace, stops: result?.tour?.stops ?? [], logs: logs.slice(0, 40),
     };
   } finally {
     page?.close();
