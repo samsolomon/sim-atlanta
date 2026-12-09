@@ -35,17 +35,17 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
   for (const [u, v] of [[-26.63, 12.83], [-22.27, 12.24]]) {
     const grade = -33.3;
     for (const x of [-1.1, 1.1]) for (const z of [-1.1, 1.1]) {
-      box(u + x - .13, v + z - .13, .26, .26, grade - .8, grade + 3.85, '#7b807c');
+      box(u + x - .13, v + z - .13, .26, .26, grade - .8, grade + 3.85, '#555756');
     }
-    taper(u, v, grade + 1.25, grade + 3.35, .28, 1.95, 14, ['#939b96']);
-    taper(u, v, grade + 3.35, grade + 10.9, 1.95, 1.95, 14, ['#b8c2c0','#bfc7c5','#b7bfbc']);
-    for (const h of [3.35, 6, 8.6, 10.85]) taper(u, v, grade + h, grade + h + .12, 2.01, 2.01, 14, ['#99a29f']);
-    taper(u, v, grade + 10.97, grade + 11.8, 1.99, .28, 14, ['#ced4d0']);
-    taper(u, v, grade + 11.8, grade + 12.04, .32, .32, 8, ['#929992']);
+    taper(u, v, grade + 1.25, grade + 3.35, .28, 1.95, 14, ['#505358']);
+    taper(u, v, grade + 3.35, grade + 10.9, 1.95, 1.95, 14, ['#595c60','#606367','#54575b']);
+    for (const h of [3.35, 6, 8.6, 10.85]) taper(u, v, grade + h, grade + h + .12, 2.01, 2.01, 14, ['#494d50']);
+    taper(u, v, grade + 10.97, grade + 11.8, 1.99, .28, 14, ['#717477']);
+    taper(u, v, grade + 11.8, grade + 12.04, .32, .32, 8, ['#56595c']);
   }
   const lawn = roof - 6.45;
   box(-34, -12, 31, 8.8, lawn - 3.8, lawn, '#d3c9ad');
-  box(-33.6, -11.62, 30.2, 8, lawn, lawn + .07, '#8a9367');
+  box(-33.6, -11.62, 30.2, 8, lawn, lawn + .07, '#87905e', wash);
   for (const v of [-12, -3.45]) {
     for (let u = -33.9; u < -2.95; u += 3.05) box(u, v, .13, .13, lawn, lawn + 1.15, steel);
     for (const h of [.53, 1.07]) box(-34, v, 31, .15, lawn + h, lawn + h + .09, steel);
@@ -58,7 +58,7 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
     box(-3 + i * .35, -6.1, .35, 2.8, lawn - 2, lawn - .16 * (i + 1), '#c3baa5');
   }
   for (const [i, u] of [-29.6, -22.4, -15.2, -8].entries()) {
-    table(u, -8.65, lawn + .07, i % 2 ? '#ac8c91' : '#ddd7c3');
+    table(u, -8.65, lawn + .07, i % 2 ? '#424347' : '#303746');
     table(u + 1.6, -5.25, lawn + .07);
   }
 
@@ -87,7 +87,7 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
   box(2, 22.9, 2.8, 1.45, floor + 3.91, floor + 4.56, '#92958f');
   for (const u of [3.65, 10.65]) {
     table(u, 2.4, floor);
-    table(u, 7.55, floor, u < 5 ? '#c3b7a0' : '#b39787');
+    table(u, 7.55, floor, u < 5 ? '#3d4349' : '#303746');
     table(u, 12.5, floor);
   }
   for (const u of [.2, 13.8]) {
@@ -110,8 +110,8 @@ export function breweryOutdoors(body: Builder, lamps: Builder, p: Point, box: Bo
     for (let i = skipEnds ? 1 : 0; i <= (skipEnds ? steps - 1 : steps); i++) {
       const t = i / steps, u = u1 + t * (u2 - u1), v = v1 + t * (v2 - v1);
       const y = floor + 3.78 - 2.7 * t * (1 - t);
-      taper(u, v, y - .26, y, .12, .26, 6, ['#ffe3a5'], lamps);
-      taper(u, v, y, y + .18, .26, .12, 6, ['#ffe3a5'], lamps);
+      taper(u, v, y - .26, y, .12, .26, 6, ['#ffdb91'], wash);
+      taper(u, v, y, y + .18, .26, .12, 6, ['#ffdb91'], wash);
     }
   }
   for (const v of [-2, 5.7, 14.4]) strand(.65, v, 14.2, v);

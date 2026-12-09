@@ -74,13 +74,13 @@ export const breweryFinish: BuildingFinish = {
       box(u, -.2, 3.95, .18, roof - 2.75, roof - 1.02, iron);
       for (let col = 0; col < 4; col++) for (let row = 0; row < 2; row++) {
         const x = u + .11 + col * .95, y = roof - 2.63 + row * .77;
-        box(x, -.23, .83, .04, y, y + .64, '#d6b27b', lamps);
+        box(x, -.23, .83, .04, y, y + .64, '#e6ba84', wash);
       }
     }
     const nose = -2.9;
     box(-.12, nose, len + .24, 5.28, roof - 1.04, roof + .21, timber);
-    body.quad(p(-.12, roof - 1.04, nose), p(-.12, roof - 1.04, 2.38),
-      p(len + .12, roof - 1.04, 2.38), p(len + .12, roof - 1.04, nose), timber);
+    wash.quad(p(-.12, roof - 1.04, nose), p(-.12, roof - 1.04, 2.38),
+      p(len + .12, roof - 1.04, 2.38), p(len + .12, roof - 1.04, nose), '#ab8258');
     const boards = ['#98704c', '#a57a52', '#ad8059', '#936846'];
     for (let i = 0; i < 42; i++) {
       const u = -.1 + i * .36;
@@ -102,7 +102,7 @@ export const breweryFinish: BuildingFinish = {
       rows.forEach((row, j) => [...row].forEach((pixel, i) => {
         if (pixel === '1') {
           const u = x + i * .29, y = roof - .91 + (4 - j) * .16;
-          lamps.quad(p(u, y, nose - .047), p(u + .295, y, nose - .047), p(u + .295, y + .165, nose - .047), p(u, y + .165, nose - .047), '#ead8ad');
+          wash.quad(p(u, y, nose - .047), p(u + .295, y, nose - .047), p(u + .295, y + .165, nose - .047), p(u, y + .165, nose - .047), '#fff7df');
         }
       }));
       x += (rows[0].length + 1) * .29;

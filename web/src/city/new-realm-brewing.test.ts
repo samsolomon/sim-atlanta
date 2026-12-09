@@ -69,15 +69,16 @@ it.each(['low', 'high'] as const)('keeps the %s terrain below both outer doorway
 
 it('keeps the raised garden east of the mapped trail and lights the open terrace on three rows', () => {
   const building = byId(buildings, breweryId);
-  const shell = new Builder(), lights = new Builder();
-  breweryFinish.drawRing!(shell, building.rings[0], false, -34, -26, lights);
+  const shell = new Builder(), lights = new Builder(), wash = new Builder();
+  breweryFinish.drawRing!(shell, building.rings[0], false, -34, -26, lights, wash);
   const roads: { name: string; pts: P2[] }[] = JSON.parse(readFileSync(file, 'utf8')).roads;
   const trail = roads.filter(r => r.name === 'Atlanta Beltline Eastside Trail').flatMap(r =>
     r.pts.slice(1).map((b, i) => [r.pts[i], b]));
   expect(trail.length).toBeGreaterThan(0);
   // Compare the easting of each vertex with the trail segment at its northing.
-  for (let i = 0; i < shell.pos.length; i += 3) {
-    const x = shell.pos[i], z = shell.pos[i + 2];
+  const all = [...shell.pos, ...lights.pos, ...wash.pos];
+  for (let i = 0; i < all.length; i += 3) {
+    const x = all[i], z = all[i + 2];
     const crossing = trail.find(([[, a], [, b]]) => z >= Math.min(a, b) && z < Math.max(a, b));
     expect(crossing).toBeDefined();
     const [[ax, az], [bx, bz]] = crossing!;
@@ -85,10 +86,10 @@ it('keeps the raised garden east of the mapped trail and lights the open terrace
   }
   const litRows = new Set<number>();
   const len = Math.hypot(9.47, 11.53);
-  for (let i = 0; i < lights.pos.length; i += 3) {
-    const x = lights.pos[i] - 2725.23, z = lights.pos[i + 2] + 1679.23;
+  for (let i = 0; i < wash.pos.length; i += 3) {
+    const x = wash.pos[i] - 2725.23, z = wash.pos[i + 2] + 1679.23;
     const u = (9.47 * x + 11.53 * z) / len, v = (11.53 * x - 9.47 * z) / len;
-    if (u > 4 && u < 10 && lights.pos[i + 1] > -23.2) {
+    if (u > 4 && u < 10 && wash.pos[i + 1] > -23.2) {
       for (const row of [-2, 5.7, 14.4]) if (Math.abs(v - row) < .3) litRows.add(row);
     }
   }
