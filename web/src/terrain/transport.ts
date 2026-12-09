@@ -1,3 +1,4 @@
+import { TRACK_BED_WIDTH, TRACK_COLOURS, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TIE_HALF, TRACK_TIE_PERIOD, TRACK_TIE_SHARE } from './track-bed';
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
 import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_WIDTH } from './eastside-trail';
@@ -70,10 +71,10 @@ function freightTexture() {
   const bytes = new Uint8Array(w * h * 4);
   for (let row = 0; row < h; row++) {
     for (let col = 0; col < w; col++) {
-      const d = Math.abs(((col + 0.5) / w - 0.5) * 4.2);
-      const rail = Math.abs(d - 0.7175) < 0.075;
-      const sleeper = d < 1.35 && row < 5;
-      const color = rail ? [166, 155, 140] : sleeper ? [82, 63, 51] : [126, 115, 99];
+      const d = Math.abs(((col + 0.5) / w - 0.5) * TRACK_BED_WIDTH);
+      const rail = Math.abs(d - TRACK_GAUGE / 2) < TRACK_RAIL_WIDTH / 2;
+      const sleeper = d < TRACK_TIE_HALF && row < h * TRACK_TIE_SHARE;
+      const color = rail ? TRACK_COLOURS.rail : sleeper ? TRACK_COLOURS.sleeper : TRACK_COLOURS.ballast;
       bytes.set([...color, 255], (row * w + col) * 4);
     }
   }
@@ -1491,12 +1492,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               drapeTriangle(drawn, tri[0][0], tri[1][0], tri[2][0], lift, (...vs) => {
                 freight.tri(vs[0].slice(0, 3), vs[1].slice(0, 3), vs[2].slice(0, 3), color);
                 for (const v of vs) uv.push(v[3] * tri[0][1] + v[4] * tri[1][1] + v[5] * tri[2][1],
-                  (v[3] * tri[0][2] + v[4] * tri[1][2] + v[5] * tri[2][2]) / .8);
+                  (v[3] * tri[0][2] + v[4] * tri[1][2] + v[5] * tri[2][2]) / TRACK_TIE_PERIOD);
               }, .25);
             }
           } else {
             (textured ? freight : structures).quad(a, b, c, d, color);
-            if (textured) uv.push(u(0, lastS), lastS / .8, u(1, lastS), lastS / .8, u(1, s), s / .8, u(0, lastS), lastS / .8, u(1, s), s / .8, u(0, s), s / .8);
+            if (textured) uv.push(u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, s), s / TRACK_TIE_PERIOD);
           } };
           if (graded) {
             if (!ballast) { ballastRuns.push(ballast = []); pending.set(ballast, []); }

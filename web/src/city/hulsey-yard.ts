@@ -1,0 +1,127 @@
+import fixture from './fixtures/hulsey-rail.json';
+import { Line, rng, type Builder, type P2 } from '../vignette/geom';
+import { cuttingYields } from '../terrain/cutting';
+import type { GroundYield } from '../terrain/surface';
+import { pierObstacles } from '../terrain/pier-clearance';
+import type { VRoad } from '../vignette/world';
+import { drawRaisedTrackBed, paintTrackBed } from '../terrain/track-bed';
+import type { TerrainCity, TransportRun } from '../terrain/transport-data';
+
+// One clipped run per physical OSM track. Same shape as terrainTransport.rail;
+// the fixture supplies the runs until the row bake can publish them.
+type Row = keyof typeof fixture;
+const runs = fixture as Record<Row, (TransportRun & { id: string })[]>;
+export function hulseyRow({ bounds }: TerrainCity): Row | undefined {
+  if (bounds.minX !== 1800 || bounds.maxX !== 3500) return;
+  if (bounds.minZ === -520 && bounds.maxZ === 280) return 'east-s9';
+  if (bounds.minZ === 280 && bounds.maxZ === 1100) return 'east-s10';
+}
+
+const yardServiceWays = [
+  ['osm:way:871673946', [2214.29, 242.03], [3477.03, -179.79]],
+  ['osm:way:871673953', [3477.03, -179.79], [2001.65, 280]],
+  ['osm:way:871673953', [2001.65, 280], [1870.16, 337.67]],
+  ['osm:way:871673964', [3453.08, -210.46], [2265.02, 237.08]],
+  ['osm:way:871673965', [3461.82, -199.26], [2303.33, 233.73]],
+] as const;
+
+export function hulseyServiceWay(road: Pick<VRoad, 'cls' | 'id' | 'pts'>) {
+  if (road.cls !== 'service' || road.pts.length < 2) return false;
+  // Old context packs omit IDs. Match both endpoints in those packs, since
+  // unrelated driveways touch the same road junctions.
+  const [start, end] = [road.pts[0], road.pts.at(-1)!];
+  const same = (a: P2, b: readonly [number, number]) => a[0] === b[0] && a[1] === b[1];
+  return yardServiceWays.some(([id, a, b]) => road.id ? road.id === id
+    : (same(start, a) && same(end, b)) || (same(start, b) && same(end, a)));
+}
+
+// Estimated worn formation from the Feb 2026 aerial. Broad mottled aggregate in
+// the loading area and finer scrub at the edges, all on the existing ground map.
+const formation: P2[] = [
+  [2180, 238], [2270, 215], [2415, 152], [2556, 108], [2745, 57], [2990, 6],
+  [3190, -57], [3330, -133], [3487, -233], [3508, -206], [3445, -123],
+  [3340, -42], [3225, 43], [3148, 99], [3000, 100], [2860, 120], [2710, 145],
+  [2625, 166], [2520, 194], [2360, 225], [2255, 251],
+];
+
+export function paintHulseyFormation(ctx: CanvasRenderingContext2D) {
+  const random = rng(907);
+  ctx.save();
+  ctx.beginPath();
+  formation.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z));
+  ctx.closePath();
+  ctx.strokeStyle = '#aea48b';
+  ctx.lineJoin = 'round';
+  for (const width of [10, 6, 3]) {
+    ctx.globalAlpha = .22;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  ctx.clip();
+  ctx.globalAlpha = .62;
+  ctx.fillStyle = '#b6ab96';
+  ctx.fillRect(2170, -240, 1350, 500);
+  const colours = ['#a39b82', '#8b8b69', '#bfb49d', '#c5bcaa'];
+  for (let i = 0; i < 3600; i++) {
+    const x = 2170 + 1350 * random(), z = -240 + 500 * random();
+    const r = .4 + 5 * random();
+    ctx.globalAlpha = .16 + .16 * random();
+    ctx.fillStyle = colours[i % colours.length];
+    ctx.beginPath();
+    ctx.ellipse(x, z, r * 2.1, r, -.25, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texelM: number) {
+  for (const run of runs[row]) if (run.kind === 'ground') paintTrackBed(ctx, run, texelM);
+}
+
+// NAVD88 metres. West end follows the measured King Memorial deck; the gradual
+// descent through Krog to the mapped end of the viaduct is schematic.
+const deckProfile: P2[] = [[1785, 322.20], [1800, 322.42], [2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
+
+export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<TerrainCity, 'bounds' | 'roads'>,
+  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean): GroundYield[] {
+  const cuts: GroundYield[] = [];
+  const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
+    runs[row].filter(run => run.cls === 'standard_gauge'));
+  for (const run of runs[row]) {
+    if (run.kind !== 'bridge') continue;
+    const eastbound = run.pts[0][0] < run.pts.at(-1)![0];
+    // The King Memorial renderer ends at x ≈ 1785. Draw the last 15 m
+    // of these same OSM ways with S10 so the decks reach its end.
+    const pts: P2[] = row !== 'east-s10' ? run.pts
+      : eastbound ? [[1785, 325.25], ...run.pts] : [...run.pts, [1785, 320.93]];
+    const line = new Line(pts);
+    const [endX, endZ, endHeight] = eastbound ? [3017.42, -42.07, 316.45] : [3016.3, -46.28, 316.8];
+    const endGround = ground(endX, endZ);
+    function height(x: number) {
+      let i = 1;
+      while (i < deckProfile.length - 1 && x > deckProfile[i][0]) i++;
+      const [a, y0] = deckProfile[i - 1], [b, y1] = deckProfile[i];
+      const deck = y0 + (y1 - y0) * (x - a) / (b - a) - zero;
+      if (x < 2940 || endGround === null) return deck;
+      const t = Math.min(1, (x - 2940) / (endX - 2940));
+      return deck + t * t * (endGround + .03 - endHeight + zero);
+    }
+    const bed = drawRaisedTrackBed(builder, line, height, detailed);
+    // Let the abutment formation yield to the last deck panels where a
+    // terrain triangle crosses their bed, as on downtown's ballast cuts.
+    if (row === 'east-s9') {
+      const approach = bed.filter(quad => quad.some(p => p[0] > 2985));
+      if (approach.length) cuts.push(...cuttingYields([approach], ground, city.bounds));
+    }
+    // Estimate supports from the deck rhythm visible in the aerial. Keep both
+    // Krog mouths and every mapped street clear of new columns.
+    for (let s = 13; s < line.length; s += 27) {
+      const { x, z } = line.at(s);
+      if (!clear(x, z, 1, 0, .65, .625)) continue;
+      const y = ground(x, z), base = height(x) - 1.03;
+      if (y === null || base - y < .4) continue;
+      builder.box(1.25, base - y + .15, 1.3, x, (base + y - .15) / 2, z, '#9a9991');
+    }
+  }
+  return cuts;
+}
