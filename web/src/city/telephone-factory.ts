@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
@@ -6,7 +7,8 @@ import { warehouseId } from './new-realm-brewing';
 export const factoryId = 'osm:way:185605331';
 export const southWarehouseId = 'osm:way:211747265';
 export const factoryHeight = 16.8;
-const buff = surfaces.brick({ colour: 'buff' }).colour;
+// The street elevation is a low-chroma blonde, even on the sunlit side.
+const buff = '#c4bfb2';
 const brickPier = surfaces.brick({ colour: 'brown' }).colour;
 const paint = surfaces.brick({ colour: 'painted' }).colour;
 const concrete = surfaces.precast().colour;
@@ -35,13 +37,19 @@ function elevation(a: P2, b: P2) {
 }
 type Wall = ReturnType<typeof elevation>;
 
-function stairTower(w: Wall, body: Builder, lamps: Builder, base: number, top: number) {
+const recessHead = new Color('#e1ddd0');
+
+function stairTower(w: Wall, body: Builder, wash: Builder, base: number, top: number) {
   const width = 9, u = w.length - width - .5, crown = top + 2.2;
   w.box(body, u, width, base - .5, crown, -5.8, 1, buff);
   w.panel(body, u + 1.1, 6.8, base + .1, crown - 2, 1.06, concrete);
   for (let bay = 0; bay < 3; bay++) {
     const x = u + 1.55 + bay * 2.16;
-    w.panel(body, x, 1.64, base + 1, crown - 2.65, 1.12, '#829491');
+    // The three concealed downlights brighten the upper glass courses. Interpolate
+    // the reflected light across the existing glass quad, keeping its ribs distinct.
+    const start = wash.col.length;
+    w.panel(wash, x, 1.64, base + 1, crown - 2.65, 1.12, '#878e87');
+    for (const vertex of [2, 4, 5]) recessHead.toArray(wash.col, start + vertex * 3);
     for (let y = base + 2; y < crown - 3; y += 1.05)
       w.panel(body, x, 1.64, y, y + .08, 1.15, '#aebbb3');
     w.panel(body, x + .78, .09, base + 1, crown - 2.65, 1.16, sill);
@@ -49,7 +57,7 @@ function stairTower(w: Wall, body: Builder, lamps: Builder, base: number, top: n
   // Ralph McGill reaches this end of the facade one storey above the low corner.
   const landing = base + 4.5;
   w.box(body, u + 1.15, 6.7, base - .5, landing, 1, 1.95, concrete);
-  w.panel(lamps, u + 3.55, 1.9, landing, landing + 2.25, 1.2, '#918773');
+  w.panel(wash, u + 3.55, 1.9, landing, landing + 2.25, 1.2, '#c7c4b3');
   w.panel(body, u + 4.45, .12, landing, landing + 2.25, 1.24, concrete);
   for (let i = 0; i < 5; i++) w.panel(body, u + .85 + i * 1.62, .68, crown - .95, crown - .55, 1.07, '#ae997c');
 }
@@ -64,7 +72,7 @@ function ribbon(w: Wall, body: Builder, lamps: Builder, span: number, top: numbe
       if (i > 0) w.panel(body, u - .57, .34, y, y + 2.65, .05, brickPier);
       w.panel(body, u, width, y, y + 2.65, .08, frame);
       for (let k = 0; k < 3; k++) {
-        const light = (i * 7 + floor * 13 + k * 5) % 11 < 3;
+        const light = (i * 7 + floor * 13) % 11 < 3;
         w.panel(light ? lamps : body, u + .12 + k * (width - .16) / 3, (width - .16) / 3 - .1, y + .12, y + 2.53, .12, light ? '#9b9281' : glass);
       }
       w.panel(body, u, width, y + 1.64, y + 1.75, .16, frame);
@@ -74,7 +82,7 @@ function ribbon(w: Wall, body: Builder, lamps: Builder, span: number, top: numbe
 
 const factory: BuildingFinish = {
   wall: buff, roof: roofColour, parapet: 0,
-  drawRing(body, ring, _hole, base, top, lamps) {
+  drawRing(body, ring, _hole, base, top, lamps, wash = lamps) {
     ring.forEach((a, i) => {
       const w = elevation(a, ring[(i + 1) % ring.length]);
       w.panel(body, 0, w.length, base - .8, top, 0, buff);
@@ -84,7 +92,7 @@ const factory: BuildingFinish = {
       // three storeys of these party walls. Only the uppermost ribbon opens above them.
       const firstFloor = i === 1 || i === 3 ? 3 : 0;
       ribbon(w, body, lamps, front ? w.length - 10 : w.length, top, firstFloor);
-      if (front) stairTower(w, body, lamps, base, top);
+      if (front) stairTower(w, body, wash, base, top);
     });
   },
   dressRoof(body, ring, top) {
@@ -98,7 +106,7 @@ const factory: BuildingFinish = {
 function warehouse(north: boolean): BuildingFinish {
   return {
     wall: paint, roof: north ? concrete : roofColour, parapet: 0, dressParts: north,
-    drawRing(body, ring, _hole, base, top, lamps) {
+    drawRing(body, ring, _hole, base, top, lamps, wash = lamps) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length], w = elevation(a, b);
         w.panel(body, 0, w.length, base - .8, top, 0, paint);
@@ -111,7 +119,8 @@ function warehouse(north: boolean): BuildingFinish {
         const bays = Math.max(1, Math.round(w.length / 7.5)), pitch = w.length / bays;
         for (let k = 0; k < bays; k++) {
           const u = k * pitch + .65, width = pitch - 1.3;
-          w.panel(body, u, width, top - 3, top - 1.05, .1, glass);
+          const occupied = trail && k % 5 !== 2 && k % 5 !== 4;
+          w.panel(occupied ? wash : body, u, width, top - 3, top - 1.05, .1, occupied ? '#9d9c90' : glass);
           for (let j = 1; j < 5; j++) w.panel(body, u + width * j / 5, .11, top - 3, top - 1.05, .14, sill);
           w.panel(body, u, width, top - 2.15, top - 2.03, .14, sill);
           w.panel(body, u, width, base + .45, top - 3.7, .08, loading ? '#848782' : frame);
@@ -119,7 +128,7 @@ function warehouse(north: boolean): BuildingFinish {
             for (let j = 1; j <= 4; j++) w.panel(body, u, width, top - 3.8 - j * .6, top - 3.72 - j * .6, .12, '#646963');
             w.box(body, u, width, base - .4, base + .48, 0, 1.25, concrete);
           } else {
-            w.panel(k % 3 === 1 ? lamps : body, u + .25, width - .5, base + .6, top - 3.9, .12, k % 3 === 1 ? '#918775' : glass);
+            w.panel(occupied ? lamps : body, u + .25, width - .5, base + .6, top - 3.9, .12, occupied ? '#918775' : glass);
             w.panel(body, u + width / 2, .14, base + .5, top - 3.7, .16, frame);
           }
         }

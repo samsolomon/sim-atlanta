@@ -58,3 +58,31 @@ it('raises the entrance tower above the four-storey roof and lights a subset of 
     expect(Math.min(...heights)).toBeGreaterThan(12.8);
   }
 });
+
+it('lights all three glass-block recesses more strongly at their heads and lights the entrance door', () => {
+  const ring = buildings.find(b => b.id === factoryId)!.rings[0];
+  const wash = new Builder();
+  factoryFinish(factoryId)!.drawRing!(new Builder(), ring, false, 0, factoryHeight, new Builder(), wash);
+  // Three tall glazing quads and the shorter central door, all in the existing wash batch.
+  expect(wash.pos.length / 18).toBe(4);
+  for (let i = 0; i < 3; i++) {
+    const start = i * 18;
+    expect(wash.pos[start + 7] - wash.pos[start + 1]).toBeGreaterThan(15);
+    expect(wash.col[start + 6]).toBeGreaterThan(wash.col[start] * 2);
+  }
+  expect(wash.pos[3 * 18 + 7] - wash.pos[3 * 18 + 1]).toBeCloseTo(2.25);
+});
+
+it('closes all three brewery cut faces at the eight-metre deck without a generic parapet', () => {
+  const wing = breweryBuildings(buildings).find(b => b.id === warehouseId)!;
+  const ring = wing.parts![0].rings[0];
+  const finish = factoryFinish(warehouseId)!;
+  expect(finish.parapet).toBe(0);
+  const body = new Builder();
+  finish.drawRing!(body, ring, false, 0, 8, new Builder());
+  for (const i of [4, 5, 6]) {
+    const a = ring[i], b = ring[i + 1];
+    const quad = [a, b, b, a, b, a].flatMap(([x, z], j) => [x, [2, 4, 5].includes(j) ? 8 : -.8, z]);
+    expect(body.pos.some((_, start) => start % 18 === 0 && quad.every((v, j) => Math.abs(v - body.pos[start + j]) < 1e-7))).toBe(true);
+  }
+});
