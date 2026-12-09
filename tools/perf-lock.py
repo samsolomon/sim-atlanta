@@ -61,9 +61,12 @@ def owner_text(entry):
 def untimed_first(untimed, timed, now):
     shared_since = registered(owner_text(untimed))
     timed_since = registered(owner_text(timed))
-    # With old second-resolution entries, protect the timed ticket on ties.
-    return (shared_since is not None and timed_since is not None
-            and now - shared_since > UNTIMED_AGE_SECONDS and shared_since < timed_since)
+    if shared_since is None or timed_since is None or now - shared_since <= UNTIMED_AGE_SECONDS:
+        return False
+    if shared_since == timed_since:
+        # Owner files are written in admission order under the same mutex.
+        return (untimed / "owner").stat().st_mtime_ns < (timed / "owner").stat().st_mtime_ns
+    return shared_since < timed_since
 
 
 class Queue:
@@ -116,7 +119,7 @@ class Queue:
             lease = (self.staging / "lease").open("xb")
             try:
                 fcntl.flock(lease, fcntl.LOCK_EX)
-                since = datetime.fromtimestamp(time.time()).astimezone().isoformat(timespec="microseconds")
+                since = datetime.fromtimestamp(time.time()).astimezone().isoformat(timespec="seconds")
                 (self.staging / "owner").write_text(f"{name} since {since}\n")
                 (self.staging / "kind").write_text("timed" if timed else "untimed")
                 self.staging.rename(ticket)

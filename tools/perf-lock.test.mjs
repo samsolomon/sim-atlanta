@@ -271,7 +271,7 @@ test('an aged untimed ticket cannot displace an earlier timed ticket', async t =
   await mkdir(lock);
   const timed = run('earlier timed', 20);
   await until(() => list().includes('Waiting: earlier timed'));
-  await setClock(10_001);
+  // Both timestamps have second resolution, so the queue must order this tie.
   const aged = untimed('aged', 20);
   await until(() => list().includes('Waiting: aged'));
   await setClock(12_000);
