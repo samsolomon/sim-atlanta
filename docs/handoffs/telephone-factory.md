@@ -35,6 +35,21 @@ The [elevated daylight](../log/telephone-factory/elevated-day-comparison.jpg) an
 
 The lighting revision changed the vertex colours and which existing faces receive light. The merged code before and after the edit emitted 2,708 oriented triangles across the factory and both warehouse wings at each tier. Sorting the float32 position triples in triangle order, including duplicates, produced SHA-256 `ba6dfb50aa786d835fcc90d340df05479cb132a9dd5bc811861daa0c0e3f2e4d` on both revisions. The three buildings still use the same City mesh and shader.
 
+### Final tower palette and board counters
+
+Matched production builds of main `7fdfe9931` and head `b17f6d701` used the same High desktop cameras at 14:00 and 22:00 EST. The table uses the budget’s median triangle count and the renderer’s draw and program counters. The day and night board peaks also matched at 6,609,939 and 7,008,765 triangles respectively. With east enabled the peaks matched at 6,735,338 and 7,134,164.
+
+| View | Programs (base → head) | Calls (base → head) | Triangles (base → head) | Triangle delta |
+| --- | ---: | ---: | ---: | ---: |
+| High default | 99 → 99 | 193 → 193 | 3,787,708 → 3,787,708 | 0 |
+| High night | 99 → 99 | 222 → 222 | 3,797,485 → 3,797,485 | 0 |
+| High board | 94 → 94 | 431 → 431 | 6,604,775 → 6,604,775 | 0 |
+| High night board | 94 → 94 | 482 → 482 | 7,005,617 → 7,005,617 | 0 |
+| High board, east=1 | 94 → 94 | 435 → 435 | 6,730,174 → 6,730,174 | 0 |
+| High night board, east=1 | 94 → 94 | 486 → 485 | 7,131,016 → 7,131,016 | 0 |
+
+All 10 targeted factory and brewery tests passed. The final Mac `pnpm test` passed at `b17f6d701`, including all six GPU browser tests (2,291 web tests passed, one staged-data placeholder skipped). The prior and revised colour palettes generated the same 2,708 oriented triangles at Low and High with SHA-256 `ba6dfb50aa786d835fcc90d340df05479cb132a9dd5bc811861daa0c0e3f2e4d`.
+
 ### Merged main verification
 
 The merged revision tested on the Mac was `04ef5a9573f7fba034525e9866e0345e7e923346`. The data bake and `pnpm test` passed, including all six GPU browser tests. Rust passed 20 tests, the Python pipeline passed 39, the web suite passed 2,276, and the Worker passed 10. The one skipped web case is an empty placeholder for missing staged data; its real downtown foundation test ran.
