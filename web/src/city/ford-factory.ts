@@ -27,7 +27,7 @@ function frontage(a: P2, b: P2) {
     batch.quad(point(u,y,out), point(end,y,out), point(end,top,out), point(u,top,out), colour);
   }
   function shelf(batch: Builder, u: number, end: number, y: number, out: number, colour: string) {
-    batch.quad(point(u,y,0), point(end,y,0), point(end,y,out), point(u,y,out), colour);
+    batch.quad(point(u,y,0), point(u,y,out), point(end,y,out), point(end,y,0), colour);
   }
   return { length, panel, shelf, point };
 }
@@ -92,18 +92,18 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
           const left = corner(false,base,-5), right = corner(true,base,-5);
           const upperLeft = [left[0],floor,left[2]], upperRight = [right[0],floor,right[2]];
           body.quad(left, right, upperRight, upperLeft, glass);
-          body.quad(edge.point(0,floor,0), edge.point(length,floor,0), upperRight, upperLeft, slab);
+          body.quad(edge.point(0,floor,0), upperLeft, upperRight, edge.point(length,floor,0), slab);
           const end = index === 9 ? 0 : length;
           body.quad(edge.point(end,base,0), edge.point(end,base,-5),
             edge.point(end,floor,-5), edge.point(end,floor,0), slab);
           for (let u = 0; u < length; u += 7) panel(body, u, Math.min(length,u + 1), base, floor, 0, slab);
           const terrace = terraceY;
-          body.quad([left[0],terrace,left[2]], [right[0],terrace,right[2]],
-            edge.point(length,terrace,0), edge.point(0,terrace,0), stone);
+          body.quad([left[0],terrace,left[2]], edge.point(0,terrace,0),
+            edge.point(length,terrace,0), [right[0],terrace,right[2]], stone);
           for (let step = 0; step < 3; step++) {
             const level = terrace - step * .35, depth = 1.4 + step * .6;
-            body.quad(corner(false,level,0), corner(true,level,0),
-              corner(true,level,depth), corner(false,level,depth), stone);
+            body.quad(corner(false,level,0), corner(false,level,depth),
+              corner(true,level,depth), corner(true,level,0), stone);
             const bottom = step === 2 ? base - .5 : level - .35;
             body.quad(corner(false,bottom,depth), corner(true,bottom,depth),
               corner(true,level,depth), corner(false,level,depth), slab);
