@@ -5719,3 +5719,20 @@ is. A row holding more than 20 MB of geometry (S2 holds 23, S4 30) now leaves be
 builds, and the market's row (15 MB) stays.
 
 ![North over the east strip, before and after](log/east-keep-rows/north-view.jpg)
+
+## 2026-12-09: How many east rows can a desktop keep built?
+
+High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460
+turned out to be #765's number, "about 10% over the heaviest opener", not a measured limit. A tour of
+the strip (S1 to S10, R16, row 1, back, full board) at cap 2, 4, 6 and all 10 rows found nothing that
+breaks: no context loss in any run, a 649 MB heap peak against a 4192 MB V8 limit. What gets worse is
+wide-view frame time. On a 16 GB MacBook Air the full board went from 54 fps to 43.6, 41.5 and 37.9,
+and its draws from 435 to 578, 610 and 669 against a 475 ceiling. The Studio held 60 fps throughout.
+
+Two surprises. More built rows also cut the hitches: the Air's worst moving gap fell from 167 to
+100 ms and row builds in the tour from 36 to 12, because rows stopped being rebuilt. And hiding every
+built row at the full board (a stop added for this) put the draws and triangles back to today's
+431–435 and 6.6M with the memory untouched, so the cost of a built row is drawing it, not keeping it.
+The texture growth is one 29 MB terrain canvas per row. At today's cap R16 mounts and unmounts 15 times
+in 45 s whenever the camera is near the strip's north end; that is not fixed. Report:
+[desktop-headroom handoff](handoffs/desktop-headroom.md).

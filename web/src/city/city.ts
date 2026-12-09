@@ -1757,6 +1757,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     eastParent: id => square.standsFree(id) ? undefined : square.boardNeighbors[id as keyof typeof square.boardNeighbors]?.[0],
     releaseFullNorth: () => mosaic.releaseFullNorth(),
     eastCap: low ? 1 : perfOverrides.eastCap ?? square.highEastRows,
+    eastFree: !low && perfOverrides.eastFree,
     target: () => controls.target,
     eastSeen: mosaic.east ? t => {
       const own = controls.target;
@@ -2225,6 +2226,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     view: (x, z, dist, bearing, tilt) => { manualCamera(); setView(-bearing, tilt, THREE.MathUtils.clamp(dist, controls.minDistance, controls.maxDistance), x, z); },
     post: () => [sceneTarget, composer, ...composer.passes, ...(glass?.targets() ?? [])],
     areas: () => mosaic ? [...mosaic.areas.keys()] : ['downtown', ...(east ? ['king'] : []), ...(north ? ['auburn'] : [])],
+    areaGroups: () => new Map<string, THREE.Object3D>([...mosaic?.areas ?? []].map(([id, a]) => [id, a.group])),
+    eastRules: () => mosaic?.east ? stream?.eastRules ?? null : null,
     roots: () => {
       const m = new Map<THREE.Object3D, PerfCategory>();
       const set = (o: THREE.Object3D | null | undefined, c: PerfCategory) => { if (o) m.set(o, c); };
