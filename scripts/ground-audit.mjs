@@ -6,11 +6,10 @@
 //
 // Drives the system Chrome over the DevTools protocol (no extra dependency), waits
 // for every board to mount, and runs window.__groundAudit() (web/src/terrain/ground-audit.ts).
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { activePort } from './chrome-cdp.mjs';
+import { renameSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { launchChrome } from './chrome-cdp.mjs';
+import { connectAuditCdp } from './ground-audit-cdp.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf('--' + name);
@@ -20,47 +19,19 @@ const base = arg('url', 'http://localhost:5173');
 const out = arg('out', null);
 const tiers = arg('q', 'high,low').split(',');
 const step = Number(arg('step', '0.5'));
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-
-const profile = mkdtempSync(join(tmpdir(), 'ground-audit-'));
-const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-  '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-async function target() {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${await activePort(profile)}/json/list`)).json();
-      const page = list.find(t => t.type === 'page');
-      if (page) return page.webSocketDebuggerUrl;
-    } catch { /* not up yet */ }
-    await sleep(200);
-  }
-  throw Error('Chrome did not start');
+const mode = arg('mode', 'swiftshader');
+const solverMs = Number(arg('timeout-ms', '120000'));
+if (!Number.isFinite(step) || step <= 0 || !Number.isFinite(solverMs) || solverMs < 1 ||
+    solverMs > 600_000 || !['swiftshader', 'native'].includes(mode) ||
+    tiers.some(q => !['low', 'high'].includes(q))) {
+  throw Error('Use a positive --step, --timeout-ms from 1 to 600000, --mode swiftshader or native, and --q low,high.');
 }
+const gpuFlags = mode === 'swiftshader'
+  ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  : ['--ignore-gpu-blocklist'];
 
-function connect(url) {
-  const ws = new WebSocket(url);
-  let id = 0;
-  const pending = new Map();
-  ws.onmessage = ev => {
-    const msg = JSON.parse(ev.data);
-    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
-  };
-  const ready = new Promise(r => ws.onopen = r);
-  const send = async (method, params = {}) => {
-    await ready;
-    const n = ++id;
-    ws.send(JSON.stringify({ id: n, method, params }));
-    const msg = await new Promise(r => pending.set(n, r));
-    if (msg.error) throw Error(method + ': ' + msg.error.message);
-    return msg.result;
-  };
-  return { send, close: () => ws.close() };
-}
-
-async function evaluate(cdp, expression) {
-  const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+async function evaluate(cdp, expression, timeoutMs) {
+  const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeoutMs);
   if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   return r.result.value;
 }
@@ -103,38 +74,73 @@ function print(q, r) {
   for (const h of r.worst.filter(h => ground(h.layer)).slice(0, 10))
     console.log(`  ${cm(h.depth)}  ${h.board.padEnd(17)} ${h.layer.padEnd(30)} /?view=city&q=${q}&cam=${h.x.toFixed(0)},${h.z.toFixed(0)},30,55,40`);
 }
-try {
-  const cdp = connect(await target());
-  await cdp.send('Runtime.enable');
-  // Fail fast when no dev server answers, instead of polling for ten minutes.
-  try { await fetch(base, { signal: AbortSignal.timeout(5000) }); } catch { throw Error(`No dev server at ${base}; pass --url`); }
-  for (const q of tiers) {
-    await cdp.send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=2026-11-20T14:00:00-05:00&open=board` });
-    const start = Date.now();
-    // Use the same board extent as City, including future rows.
+
+async function audit(q, attempt) {
+  let phase = 'Chrome launch';
+  let browser, cdp;
+  try {
+    browser = await launchChrome('ground-audit-', ['--headless=new', '--window-size=1280,800', ...gpuFlags]);
+    phase = 'CDP connection';
+    cdp = await connectAuditCdp(browser.wsUrl);
+    await cdp.send('Inspector.enable');
+    phase = 'navigation';
+    const nav = await cdp.send('Page.navigate', { url: base + '/?view=city&q=' + q +
+      '&t=2026-11-20T14:00:00-05:00&open=board' });
+    if (nav.errorText) throw Error(nav.errorText);
+    phase = 'board readiness';
+    const deadline = Date.now() + 600_000;
+    let state;
     for (;;) {
       await sleep(2000);
-      const state = await evaluate(cdp, `({
+      state = await evaluate(cdp, `({
         auditReady: typeof window.__groundAudit === 'function',
-        loaded: window.__cityDev?.areas()?.size ?? 0,
+        boards: [...(window.__cityDev?.areas()?.keys() ?? [])],
         expected: window.__cityDev?.areaCount() ?? 0
-      })`).catch(() => ({ auditReady: false, loaded: 0, expected: 0 }));
-      if (state.auditReady && state.expected > 0 && state.loaded === state.expected) break;
-      // The default view leaves the northernmost row unloaded; the audit covers the whole board.
-      if (state.expected > 0 && state.loaded === state.expected - 1)
-        await evaluate(cdp, `[...document.querySelectorAll('#city-info button')].find(b => b.textContent.startsWith('Show full board'))?.click()`).catch(() => undefined);
-      if (Date.now() - start > 600_000)
-        throw Error(`${q}: ${state.loaded}/${state.expected} areas loaded, audit ready: ${state.auditReady}`);
+      })`);
+      if (state.auditReady && state.expected > 0 && state.boards.length === state.expected) break;
+      if (state.expected > 0 && state.boards.length === state.expected - 1) {
+        await evaluate(cdp, `[...document.querySelectorAll('#city-info button')].find(b =>
+          b.textContent.startsWith('Show full board'))?.click()`);
+      }
+      if (Date.now() > deadline) throw Error(state.boards.length + '/' + state.expected +
+        ' areas loaded (' + state.boards.join(', ') + '), audit ready: ' + state.auditReady);
     }
-    const t0 = Date.now();
-    report[q] = await evaluate(cdp, `window.__groundAudit({ step: ${step} })`);
-    report[q].ms = Date.now() - t0;
-    print(q, report[q]);
+    phase = 'solver';
+    console.error(q + ' ' + mode + ' attempt ' + attempt + '/2, ' + phase + ', step ' + step +
+      ' m, ready boards: ' + state.boards.join(', '));
+    const start = Date.now();
+    const result = await evaluate(cdp, 'window.__groundAudit({ step: ' + step + ' })', solverMs);
+    return { ...result, ms: Date.now() - start };
+  } catch (error) {
+    throw Error(q + ' ' + mode + ' attempt ' + attempt + '/2 ' + phase + ': ' + error.message, { cause: error });
+  } finally {
+    cdp?.close();
+    await browser?.close();
   }
-  cdp.close();
-} finally {
-  proc.kill();
-  await sleep(300);
-  rmSync(profile, { recursive: true, force: true });
 }
-if (out) writeFileSync(out, JSON.stringify(report, null, 1));
+
+try {
+  const response = await fetch(base, { signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw Error(String(response.status));
+  await response.body?.cancel();
+} catch {
+  throw Error('No dev server at ' + base + '; pass --url');
+}
+for (const q of tiers) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      report[q] = await audit(q, attempt);
+    } catch (error) {
+      console.error(error.message);
+      if (attempt === 2) process.exitCode = 1;
+      continue;
+    }
+    if (out) {
+      const pending = out + '.' + process.pid + '.tmp';
+      writeFileSync(pending, JSON.stringify(report, null, 1));
+      renameSync(pending, out);
+    }
+    print(q, report[q]);
+    break;
+  }
+}
