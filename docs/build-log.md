@@ -5770,7 +5770,7 @@ Hurt Plaza Garage returned as one merged mesh on Low and two on High, where the 
 
 From the trail, Krog Street Market’s name sits above a steel canopy, with the smaller Market letters hung on its fascia. Two 83 m clerestories run along the old hall. At 22:00 the shop windows, pendants and sign carry the outline of the entrance. The forecourt looked flat in photographs, but the elevation grid rose through the uphill side of the patio. The model gives it a level landing at −24.05 m and steps at the low end.
 
-Farther south, the 117 m tunnel needed two kinds of terrain opening. A full-depth cut at each portal exposes the road and raised sidewalks. A height-limited cut between them leaves the rail yard overhead. The paired 150 m captures added 0.0 MB of Low geometry at the market and 0.1 MB at the tunnel to the nearest tenth. The High board rendered 6,604,775 triangles by day and 7,005,225 at night on both builds. The night board took 482 draws on each.
+Farther south, the 117 m tunnel needed two kinds of terrain opening. A full-depth cut at each portal exposes the road and raised sidewalks. A height-limited cut between them leaves the rail yard overhead. The paired 150 m captures added 0.0 MB of Low geometry at the market and 0.1 MB at the tunnel to the nearest tenth. The High board rendered 6,605,207 triangles by day and 7,006,049 at night on both builds. The night board took 482 draws on each.
 
 ![Krog Street Market canopy from the trail at 14:00 and 22:00](log/krog-street/market-approach.jpg)
 
