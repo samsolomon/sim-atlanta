@@ -66,6 +66,15 @@ function officeColumn(body: Builder, edge: ReturnType<typeof frontage>, u: numbe
     edge.point(side,top,-1), edge.point(side,top,0), slab);
 }
 
+// Intersection of the two inset lobby faces at the parking-side corner.
+function lobbyCorner(ring: P2[], y: number) {
+  const side = frontage(ring[8], ring[9]), end = frontage(ring[9], ring[10]);
+  const a = side.point(side.length,y,-5), b = end.point(0,y,-5), [x,z] = ring[9];
+  const dx = a[0] + b[0] - 2*x, dz = a[2] + b[2] - 2*z;
+  const scale = 50 / (dx*dx + dz*dz);
+  return [x + dx*scale, y, z + dz*scale];
+}
+
 type Ground = (x: number, z: number) => number;
 
 function finish(factory: boolean, ground: Ground): BuildingFinish {
@@ -87,8 +96,14 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
             const end = index === 8 ? length - 18 : length;
             panel(body, 0, end, base, top - 30, 0, wall);
             if (index === 8) {
-              panel(body, end, length, base, top - 30, -5, officeGlass);
-              shelf(body, end, length, top - 30, -5, slab);
+              body.quad(edge.point(end,base,-5), lobbyCorner(ring,base),
+                lobbyCorner(ring,top-30), edge.point(end,top-30,-5), officeGlass);
+              for (const y of [terraceY, top - 30]) body.quad(edge.point(end,y,0),
+                edge.point(length,y,0),lobbyCorner(ring,y),edge.point(end,y,-5),slab);
+              for (let u = end; u < length; u += 3) {
+                const a = edge.point(u,terraceY,0), b = edge.point(Math.min(u+3,length),terraceY,0);
+                body.quad(a,b,[b[0],ground(b[0],b[2])-.1,b[2]],[a[0],ground(a[0],a[2])-.1,a[2]],slab);
+              }
               for (let u = end; u < length; u += 6) officeColumn(body, edge, u, base, top - 30);
               body.quad(edge.point(end,base,0),edge.point(end,base,-5),
                 edge.point(end,top-30,-5),edge.point(end,top-30,0),slab);
@@ -99,13 +114,13 @@ function finish(factory: boolean, ground: Ground): BuildingFinish {
         if (portal) {
           // The inset walls meet on the bisector of the two mapped portal edges.
           const corner = (end: boolean,y: number,out: number) => portalPoint(ring,index,end,y,out);
-          const left = corner(false,base,-5), right = corner(true,base,-5);
+          const left = index === 9 ? lobbyCorner(ring,base) : corner(false,base,-5);
+          const right = corner(true,base,-5);
           const upperLeft = [left[0],floor,left[2]], upperRight = [right[0],floor,right[2]];
           body.quad(left, right, upperRight, upperLeft, officeGlass);
           body.quad(edge.point(0,floor,0), upperLeft, upperRight, edge.point(length,floor,0), slab);
-          const end = index === 9 ? 0 : length;
-          body.quad(edge.point(end,base,0), edge.point(end,base,-5),
-            edge.point(end,floor,-5), edge.point(end,floor,0), slab);
+          if (index === 10) body.quad(edge.point(length,base,0), edge.point(length,base,-5),
+            edge.point(length,floor,-5), edge.point(length,floor,0), slab);
           for (let u = 0; u < length - 1; u += 7) officeColumn(body, edge, u, base, floor);
           const terrace = terraceY;
           body.quad([left[0],terrace,left[2]], edge.point(0,terrace,0),
