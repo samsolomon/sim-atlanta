@@ -8,6 +8,8 @@ S7 draws the four-storey factory and stair tower, the trail frontage and the loa
 
 ## Review images
 
+Tower palette revision `437190818` lowers the three recesses’ mean shader emission by 37% while keeping the warm gradient at their heads. [Matched tower still](../log/telephone-factory/tower-lighting.jpg)
+
 The [square-on entrance pair](../log/telephone-factory/tower-lighting.jpg) frames the three glass-block recesses, pale piers and doorway at 150 m. The [trail](../log/telephone-factory/trail-lighting.jpg) and [loading](../log/telephone-factory/loading-lighting.jpg) pairs show both landmarks. The [elevated night comparison](../log/telephone-factory/elevated-night-comparison.jpg) includes the warm occupied bays next to the brewery.
 
 - [tower-day still](../log/telephone-factory/tower-day.jpg) · [City camera](http://localhost:5303/?view=city&east=1&q=high&slice=0&speed=0&cam=2882,-1553,-41,58,150&t=2026-11-20T14:00:00-05:00)
@@ -38,6 +40,8 @@ The lighting revision changed the vertex colours and which existing faces receiv
 The merged revision tested on the Mac was `04ef5a9573f7fba034525e9866e0345e7e923346`. The data bake and `pnpm test` passed, including all six GPU browser tests. Rust passed 20 tests, the Python pipeline passed 39, the web suite passed 2,276, and the Worker passed 10. The one skipped web case is an empty placeholder for missing staged data; its real downtown foundation test ran.
 
 **The full performance suite failed one hard ceiling.** All 26 cases ran in the exclusive Studio ticket with zero retries. In `low-north`, the longest load task was **331 ms** against a 300 ms ceiling and 150 ms target. This route uses the default board. The other 25 cases met their hard ceilings, and neither shader sweep compiled a program after ready. The Low east walk peaked at 348 MB heap and 173 MB geometry. The default High night board measured 481 draws and 94 programs. The earlier matched east-enabled night board measured 486 draws and 94 programs.
+
+The coordinator accepted the Low north miss as the known #897 regression, reporting 304–322 ms on main and a fix in startup-1c.
 
 | Entry | Soft target, reserve or failure |
 | --- | --- |
