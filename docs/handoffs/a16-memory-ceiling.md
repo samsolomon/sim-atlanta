@@ -4,6 +4,13 @@ Owner is the `a16-memory-ceiling` worker. The coordinator owns the phone sweep a
 interprets each axis independently.
 
 - [Exact Air commands, setup and output](../perf.md#a16-memory-ceiling)
+- [Desktop proof](../log/a16-memory-ceiling/desktop-proof.json) and
+  [six-step transcript](../log/a16-memory-ceiling/desktop-transcript.jsonl)
+  verify 8 MiB each of GPU buffer and texture storage, fourfold pixel count
+  at `pr=2`, isolation from production assets and preservation of the
+  pre-existing Chrome target.
+- [Tooling unit output](../log/a16-memory-ceiling/unit-tests.txt). Local
+  `pnpm test` and `pnpm build` passed in an untimed Studio batch.
 - The tool leaves production code and existing Chrome tabs alone. It tests independent
   geometry, texture and backing-store pixel pressure on the same Low view.
 - Physical GPU residency is driver-managed. Results bound this application, and the
