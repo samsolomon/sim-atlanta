@@ -262,7 +262,7 @@ export const builtTransports = new Map<TerrainCity, {
 export const acrossJoints: { board: string; at: P2; before: number | null; after: number }[] = [];
 
 /** More structure drawn into the shared structural mesh (city/covered-span.ts): no extra draw call. */
-export type StructureExtra = (structures: Builder) => void;
+export type StructureExtra = (structures: Builder) => void | Build<void>;
 
 export type MergeMate = { run: TransportRun; half: number; node: P2; minor: boolean };
 /** Street decks merging into one (road kit, Sam's F2): for each street deck, the others ending at
@@ -2037,7 +2037,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     if (import.meta.env.DEV && deckGores.size) paintedGores.set(String((city as { name?: string }).name) + '#decks', deckGores);
   }
-  if (extra) { extra(structures); yield 'transport extra'; }
+  if (extra) {
+    const steps = extra(structures);
+    if (steps) yield* steps;
+    yield 'transport extra';
+  }
   } else {
     const run = (i: number) => { const r = data.roads[i]; if (!r) throw Error(`baked transport: no road ${i}`); return r; };
     for (const [i, steps] of replay.roadTreads) { let at = 0; roadTreads.set(run(i), Array.from(steps, d => at = (at + d) | 0)); }

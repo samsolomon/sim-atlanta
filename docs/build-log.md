@@ -5907,6 +5907,22 @@ At the west edge, the CSX deck crosses the cut between two mapped abutments. The
 
 ![Armour Yard before and after the archived tracks are drawn](log/rail-every-row-a/r16-day.jpg)
 
+## 2026-12-09 — Putting the parked cars on the rails
+
+The paved yard contains two ways that were easy to confuse in a wide view. The parked string follows spur `9260640`, beside the separate `9260538` siding. All 37 cars now sit on the height of the rendered rail at both truck centres. The container stacks and concrete stay where the yard kit put them.
+
+Low keeps two rails and every third sleeper, and joins the straight grades between mapped bends. In a synthetic yard of twenty 1.2 km tracks, the model fell from 108,000 triangles to 29,600. Joining neighbouring planes in the ballast cuts reduced the terrain work without moving the rails. The last three Low east walks peaked at 350, 351 and 350 MiB, against 350 MiB on all three main runs. [Matched views and counters](handoffs/rail-every-row-b.md#rebased-over-the-hulsey-yard-kit)
+
+![The parked string follows the physical track beside the Hulsey apron](log/rail-b-rebase/close.jpg)
+
+## 2026-12-09 — The ballast gets a shoulder
+
+At Armour Yard, the fitted mains stood above the ground while the sidings read as stripes. The row renderer now builds two steel rails, sleepers and a raised grey-brown ballast bed on each mapped way. The switch legs use their original track alignments. The 12 row packs carry 140 clips from 104 OpenStreetMap ways, including the tunnels that stay below the street.
+
+Adding the western tracks to the road deck mesh stretched its bounds far enough to draw roads outside the camera. Putting those tracks in the existing board skirt restores the original culling. Armour Yard adds 66,401 triangles on High and 47,335 on Low in the matched view. Draws stay at 106 by day, 119 at full night and 77 on Low. [All row cameras and measurements](handoffs/rail-every-row-b.md)
+
+![Armour Yard before and after the ground tracks get raised ballast, steel rails and sleepers](log/rail-every-row-b/r16-day.jpg)
+
 ## 2026-12-09 — Rail through Hulsey Yard
 
 The dark parallel lines in Cabbagetown's yard came from four mapped asphalt access ways. The two CSX main tracks were present in the regional network as a single centreline tagged for two tracks, and S9's context carried an empty rail array. The archived OpenStreetMap ways gave us the physical pair, sidings and both MARTA tracks. Across the two rows, 20 ways clipped to 27 runs. The old loading ground now reads as worn gravel and patchy scrub between the tracks.

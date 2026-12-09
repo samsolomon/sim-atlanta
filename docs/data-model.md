@@ -69,7 +69,7 @@ dropping trains into a diorama later.
 
 ### Physical track in streamed rows
 
-The pilot R16 and Brookwood Station row packets carry physical track ways in
+Streamed row packets with mapped rail carry physical track ways in
 `terrainTransport.rail`. Each clip preserves its `osm:way:<id>` and uses the
 same centimetre-rounded scene coordinates at a shared boundary. An OSM way can
 leave and re-enter a row, so its ID identifies the source way across all clips.
@@ -78,6 +78,25 @@ passenger trains. `kind` records ground, bridge or tunnel from the map tags.
 Visible rail levels are `inferred` from terrain or local fitted profiles.
 Tunnel clips stay in the inventory for seam checks, with their surface paint
 disabled. The timetable and illustrative freight simulation use their own paths.
+
+Where a span crosses a row boundary, `deckNavd88M` gives the inferred deck grade
+at each clipped vertex. Both clips sample the same grade at the seam. The East
+S1 CSX span uses the approach elevations from the pinned 3DEP tile, including
+the abutment outside the board. The Civic Center and South Line pairs share
+their respective schematic deck grades. Those grades use the pinned ground
+profiles and leave room for the road and rail crossings under the deck. [MARTA South Line alignment](https://itsmarta.com/uploadedFiles/More/About_MARTA/RTC-AA%282%29.pdf#page=113)
+
+Ground track shares the bridge renderer's rail gauge and sleeper geometry,
+with a raised ballast bed and sloped shoulders. A mounted row exposes each OSM way's modelled
+ground clips through `railTracks`. Each clip's `line.at(s)` gives position and
+heading, and `railheadAt(s)` gives its drawn rail height in scene metres for
+yard scenery. The distance `s` follows the source way direction.
+
+South Band's `railFallback` retains the five legacy freight runs for crossing
+and placement logic. Its `rail` array lists the physical ways once each.
+The runtime still accepts older packets with the five legacy runs in `rail`.
+OSM geometry supplies the new track model wherever it matches the legacy axis.
+The fitted Brookwood track and Hulsey guideway keep their existing ownership.
 
 ## Rail elevation profiles (downtown)
 

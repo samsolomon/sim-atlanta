@@ -1,4 +1,4 @@
-import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings } from "./yard-kit";
+import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings, type YardTrack } from "./yard-kit";
 import { apron, mastBases, siding, southFence, stacks } from "./fixtures/hulsey-stock";
 import fixture from './fixtures/hulsey-rail.json';
 import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
@@ -6,7 +6,8 @@ import { cuttingYields } from '../terrain/cutting';
 import type { GroundYield } from '../terrain/surface';
 import { pierObstacles } from '../terrain/pier-clearance';
 import type { VRoad } from '../vignette/world';
-import { drawRaisedTrackBed, paintTrackBed } from '../terrain/track-bed';
+import { drawRaisedTrackBed } from '../terrain/track-bed';
+import type { RowRailRun } from '../model/types';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 
 // One clipped run per physical OSM track. Same shape as terrainTransport.rail;
@@ -123,8 +124,9 @@ function spurLine(way: string) {
   return track && new Line(track.pts);
 }
 
-export function hulseyStock(ground: (x: number, z: number) => number | null, high: boolean) {
-  return parkedYard(hulseyFixture, spurLine, ground, high);
+export function hulseyStock(ground: (x: number, z: number) => number | null, high: boolean,
+  tracks: ReadonlyMap<string, readonly YardTrack[]> | undefined) {
+  return parkedYard(hulseyFixture, way => tracks?.get(way)?.find(run => run.line.length >= siding.end), ground, high);
 }
 
 export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) => number | null, high: boolean) {
@@ -136,8 +138,8 @@ export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) =
   }
 }
 
-export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texelM: number) {
-  for (const run of runs[row]) if (run.kind === 'ground') paintTrackBed(ctx, run, texelM);
+export function hulseyGroundTracks(row: Row): Pick<RowRailRun, 'id' | 'pts'>[] {
+  return runs[row].filter(run => run.kind === 'ground') as Pick<RowRailRun, 'id' | 'pts'>[];
 }
 
 // NAVD88 metres. West end follows the measured King Memorial deck; the gradual

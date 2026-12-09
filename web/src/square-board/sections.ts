@@ -1,7 +1,10 @@
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
 import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
-import { drawRowRailBridges, splitRowRail } from './row-rail';
+import { drawRowRailBridges, drawRowRailGround, groundRowTracks, modelledLegacyRail, splitRowRail, type MountedRowTrack, type RowTrackIndex } from './row-rail';
+import { Builder } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
+import { pierObstacles } from '../terrain/pier-clearance';
+import { inConnectorLanes } from '../terrain/connector-paint';
 import { fordFactoryFinishes, officeTerraceCuts } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
@@ -50,7 +53,7 @@ import { houseSliver } from '../city/residential';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
-import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
+import { addSkirtDetails, buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
 import { runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
@@ -120,6 +123,8 @@ export type Section = Direction | MidtownRow | SouthRow | EastRow;
 export type Board = Patch | MidtownRow | SouthRow | EastRow | 'downtown' | 'king' | 'auburn';
 export type Area = ReturnType<typeof createDowntownTerrain>;
 export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?: (x:number,z:number)=>number|null; northTread?: (x:number,z:number)=>number|null; northMount?: NorthRowMount;
+  /** The modelled ground tracks keyed by their stable OSM way ID. */
+  railTracks?: ReadonlyMap<RowRailRun['id'], readonly MountedRowTrack[]>;
   /** The height of one of this area's transport runs' drawn tread at (x, z), or null off it. */
   deckAt?: (x:number,z:number,run:TransportRun)=>number|null };
 export const bounds: Record<Board, GroundManifest['bounds']> = {
@@ -249,7 +254,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   turn?: () => Promise<unknown>, work?: { ms: number }) {
   const path = dataRoot + '/scene/square-board/' + id;
   type Context = Omit<TerrainCity, 'terrainTransport'> & NeighborhoodCanopy & { name: string };
-  type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[] } };
+  type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[]; railFallback?: TransportRun[] } };
   const [grid, packet]: [GroundGrid, Packed] = await Promise.all([
     gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
   ]);
@@ -257,7 +262,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   const rail = terrainTransport && splitRowRail(id, terrainTransport.rail);
   const context: TerrainCity & Context = {
     ...rest, rowRail: rail?.visible,
-    terrainTransport: terrainTransport && { ...terrainTransport, rail: rail!.legacy },
+    terrainTransport: terrainTransport && { version: 1, roads: terrainTransport.roads, rail: terrainTransport.railFallback ?? rail!.legacy },
   };
   if (context.name !== id || !Array.isArray(context.trees) || Object.entries(bounds[id]).some(([k, v]) =>
     grid.manifest.bounds[k as keyof typeof context.bounds] !== v || context.bounds?.[k as keyof typeof context.bounds] !== v) || !context.roads.length || !context.buildings.length)
@@ -363,6 +368,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const rail = northLineRail(id, brookwoodCorridorRail(railRows[id as keyof typeof railRows] as TransportRun[], grid));
         context.terrainTransport = { version: 1, roads: context.terrainTransport?.roads ?? [], rail };
       }
+      const groundRuns = groundRowTracks(id, context.rowRail);
+      const rowTracks: RowTrackIndex | undefined = groundRuns.length ? new Map() : undefined;
+      if (rowTracks && context.terrainTransport) {
+        context.terrainTransport.rail = modelledLegacyRail(context.terrainTransport.rail, groundRuns);
+      }
       const contextWithDecks = id === 'north-band' ? northConnectorTransport(context) :
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
@@ -385,13 +395,17 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       };
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
+      let skirtCuts: GroundYield[] | undefined;
       const area = yield* buildDowntownTerrain(grid, scenery, neighborhoodTrees(canopy, quality), {
         finishFor: id === 'east-s6' && quality === 'high' ? fordFactoryFinishes((x,z) => (grid.sample(x,z) ?? grid.manifest.vertical.sceneZeroNavd88M) - grid.manifest.vertical.sceneZeroNavd88M) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
         boardDetails: id === 'east-s10'
-          ? (mesh, ground) => { drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high'); }
+          ? (mesh, ground) => {
+            drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high');
+            if (rowTracks) skirtCuts = runSync(drawRowRailGround(mesh, groundRuns, ground, quality === 'high', rowTracks, city.bounds));
+          }
           : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
@@ -432,26 +446,45 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const base = separate.length || hospitalLink
           ? { ...city, terrainTransport: { ...data, roads: data.roads.filter(run => !separate.includes(run) && run !== hospitalLink?.run) } }
           : city;
-        let railCuts: GroundYield[] | undefined;
+        const railCuts: GroundYield[] = skirtCuts ?? [];
+        const bridges = city.rowRail?.filter(run => run.kind === 'bridge') ?? [];
+        // These west-side corridors sit outside the old street batches. The
+        // board skirt already spans them, so they leave street culling intact.
+        const skirtGround = id === 'north-band' || id === 'midtown-south' || id === 'south-band';
+        if (skirtGround && rowTracks) {
+          const mesh = new Builder();
+          railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', rowTracks, city.bounds)));
+          addSkirtDetails(area.board, mesh);
+        }
+        const streetGround = !skirtGround && id !== 'east-s10' ? rowTracks : undefined;
+        function* rowRailExtra(mesh: Parameters<StructureExtra>[0]) {
+          if (streetGround) {
+            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', streetGround, city.bounds)));
+          }
+          if (id === 'east-s9') {
+            drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
+            railCuts.push(...drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'));
+          }
+          if (bridges.length) {
+            const clearPier = bridges.some(run => run.deckNavd88M) ? pierObstacles(city.roads, inConnectorLanes, data.rail) : undefined;
+            railCuts.push(...drawRowRailBridges(mesh, bridges, area.groundAt, city.bounds, {
+              zero: grid.manifest.vertical.sceneZeroNavd88M, high: quality === 'high', approaches: rowTracks, clearPier,
+            }));
+          }
+        }
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
-          : id === 'east-s9'
-            ? mesh => {
-                drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
-                railCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high');
-              }
-            : city.rowRail?.some(run => run.kind === 'bridge')
-              ? mesh => { railCuts = drawRowRailBridges(mesh, city.rowRail!, area.groundAt, city.bounds, quality === 'high'); }
-              : undefined;
+          : id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
+          : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
-        if (railCuts) decks.cutting.push(...railCuts);
+        decks.cutting.push(...railCuts);
         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
         transports.push(decks);
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);
         area.group.add(decks.group);
         if (id === "east-s9") {
-          yardStock = hulseyStock(area.groundAt, quality === "high");
+          yardStock = hulseyStock(area.groundAt, quality === "high", rowTracks);
           if (yardStock) area.group.add(yardStock.group);
         }
         if (hospitalLink) area.group.add(hospitalLink.mesh);
@@ -491,7 +524,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           ? (x,z,road) => ramp.roadHeight(x,z,road.pts) ?? stockRoadHeight(x,z,road) : stockRoadHeight;
         yield 'piers and road heights';
         added.set(id, {
-          ...area, northTread, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
+          ...area, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
           setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); },
           connectorBoard: { city, roadHeight: id !== 'midtown-south' ? roadHeight : (x, z, road) => {
             if (road.name === northAvenue.roadName) {

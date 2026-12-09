@@ -40,6 +40,8 @@ export interface RowRailRun {
   kind: 'ground' | 'bridge' | 'tunnel';
   /** The rendering samples or interpolates the terrain. It has no measured railhead. */
   heightTier?: Extract<Tier, 'inferred'>;
+  /** Inferred deck grade at each vertex in NAVD88 metres, shared across row clips. */
+  deckNavd88M?: number[];
 }
 
 export interface Source {

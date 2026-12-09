@@ -18,9 +18,11 @@ AUBURN = PACK.parent / "sweet-auburn/ground"
 # South of today's board (docs/south-band-plan.md): each row's northern neighbour, which its terrain
 # must match node for node, and the buildings its context leaves out.
 SOUTH_ROWS = {"summerhill-north": "south-band"}
-# Publish physical ways in the two pilot rows. Other row packets keep their
-# existing drawing paths until their structures and seams have been checked.
-PHYSICAL_RAIL_ROWS = {"r16", "brookwood-station"}
+# Rows with active physical rail in the archived maps.
+PHYSICAL_RAIL_ROWS = {
+    "r16", "brookwood-station", "brookwood-south", "midtown-upper", "midtown-central",
+    "midtown-south", "north-band", "south-band", "summerhill-north", "east-s1", "east-s9", "east-s10",
+}
 # East of today's board (docs/east-extension-plan.md): each row's western neighbour, held to the same rules.
 # Parents are City board ids (web/src/square-board/sections.ts). S10 meets King, the south corner and the
 # south band along x 1800; it stands on King, the first the plan names.
@@ -92,6 +94,8 @@ def south_freight(raw, bounds):
 def with_physical_rail(context, raw):
     """Publish the physical rail ways in a row context without changing its other layers."""
     transport = context.setdefault("terrainTransport", dict(version=1, roads=[], rail=[]))
+    if context["name"] == "south-band":
+        transport["railFallback"] = south_freight(raw, context["bounds"])
     transport["rail"] = osm_row_rail(raw, context["bounds"])
     return context
 
@@ -228,8 +232,6 @@ def bake_patch(tile, name, north_tile=None):
         context["source"]["heights"] = heights_note(heights)
     if name in PHYSICAL_RAIL_ROWS:
         with_physical_rail(context, raw)
-    elif name == "south-band" or name in SOUTH_ROWS:
-        context["terrainTransport"] = dict(version=1, roads=[], rail=south_freight(raw, manifest["bounds"]))
     (out / "context.json").write_text(json.dumps(context, separators=(",", ":"))+"\n")
     if heights:
         (out / "inputs.json").write_text(record(name, out, raw, context, heights))

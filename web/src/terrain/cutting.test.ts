@@ -21,7 +21,7 @@ function run(z: number, y: (x: number) => number): BallastQuad[] {
 }
 const inside = { minX: 5.01, maxX: 54.99, minZ: 5.01, maxZ: 54.99 };
 
-it.each(['high', 'low'] as const)('grades a cutting under two parallel tracks on %s, with no fins', quality => {
+it.each([['high', false], ['low', false], ['low', true]] as const)('grades a cutting under parallel tracks on %s (merged %s)', (quality, merge) => {
   const surface = mound(quality);
   // Two tracks 5 m apart at different heights: the lower one's side slope reaches over
   // the upper one's bed, which must still keep its own floor.
@@ -33,7 +33,11 @@ it.each(['high', 'low'] as const)('grades a cutting under two parallel tracks on
     return false;
   }).length;
   expect(penetrating()).toBeGreaterThan(10);
-  const yields = cuttingYields(runs, ground, inside);
+  const yields = cuttingYields(runs, ground, inside, CUTTING.width, merge);
+  if (merge) {
+    expect(yields.length).toBeLessThan(cuttingYields(runs, ground, inside).length);
+    expect(yields.some(y => y.ring.length === 4)).toBe(true);
+  }
   surface.carve(yields);
   expect(penetrating()).toBe(0);
   // Under each bed the terrain sits at the formation, just under the ballast.

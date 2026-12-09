@@ -7,6 +7,7 @@ import { addSection, bounds, connect, joins, midtownRows, type Area, type Board,
 import { CITY_COLORS, cityLayer, groundAudit, type LayerResult } from './ground-audit';
 import { GroundGrid } from './grid';
 import { createDowntownTerrain } from './model';
+import { createSurfaceTransport } from './transport';
 
 // Ground contact on the committed boards, at both tiers: the drawn terrain must not
 // stand more than 3 cm above a layer meant to lie on it. Built from pipeline/prototypes,
@@ -29,6 +30,7 @@ afterEach(() => vi.unstubAllGlobals());
  * Connector work) and soft planting (shrub clumps sunk into a bank on purpose).
  */
 const HELD = ['rail ballast', 'ground cover', 'landscape primitives:tread', 'landscape primitives:stone'];
+const TRACK_BED = 'streets:track-bed';
 /** Inside a convex ring (either winding), in plan. */
 function insideConvex(ring: readonly (readonly [number, number])[], x: number, z: number) {
   let sign = 0;
@@ -74,12 +76,12 @@ it.each(['high', 'low'] as const)('keeps the drawn terrain under ground-hugging 
     const audit = groundAudit(root, [...mounted].map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })),
       { layer: cityLayer, colors: CITY_COLORS, step: 0.5, tolerance: 0.03 });
     // The low tier carves stairs but does not drape (phone memory), so it holds the treads only.
-    const tierHeld = quality === 'high' ? HELD : HELD.filter(l => l.startsWith('landscape primitives'));
+    const tierHeld = [...(quality === 'high' ? HELD : HELD.filter(l => l.startsWith('landscape primitives'))), TRACK_BED];
     const held = (l: LayerResult) => tierHeld.includes(l.layer);
     const sampled = audit.layers.filter(held);
     // The layers under test are actually present: the High's granite steps and lawn turf
-    // (midtown-upper) and the south band's ground freight ballast.
-    for (const layer of quality === 'high' ? ['rail ballast', 'ground cover', 'landscape primitives:tread'] : ['landscape primitives:tread'])
+    // (midtown-upper) and the modelled rail beds at both tiers.
+    for (const layer of quality === 'high' ? [TRACK_BED, 'ground cover', 'landscape primitives:tread'] : [TRACK_BED, 'landscape primitives:tread'])
       expect(sampled.some(l => l.layer === layer && l.samples > 100), layer).toBe(true);
     const failures = sampled.filter(l => l.penetrating).map(l =>
       `${l.board} ${l.layer}: ${l.penetrating} samples, worst ${(l.worst!.depth * 100).toFixed(1)} cm at ${l.worst!.x.toFixed(1)},${l.worst!.z.toFixed(1)}`);
@@ -98,7 +100,13 @@ it.each(['high', 'low'] as const)('keeps the drawn terrain under ground-hugging 
     expect(onTreads).toBe(0);
     // Ballast draws after its run is graded; each quad must keep its own place along the
     // sleeper texture (a shared station once stretched one texel over the whole track).
-    const freight = mounted.get('south-band')!.group.getObjectByName('Freight track') as Mesh;
+    const band = mounted.get('south-band') as TrafficArea;
+    const fallback = band.connectorBoard.city.terrainTransport!.rail;
+    const legacy = createSurfaceTransport({
+      ...band.connectorBoard.city, roads: [],
+      terrainTransport: { version: 1, roads: [], rail: fallback.map(run => ({ ...run, replaced: false })) },
+    }, band.grid, band.groundAt);
+    const freight = legacy.group.getObjectByName('Freight track') as Mesh;
     const v = freight.geometry.getAttribute('uv');
     let stretched = 0;
     for (let i = 0; i < v.count; i += 3) {
@@ -106,6 +114,7 @@ it.each(['high', 'low'] as const)('keeps the drawn terrain under ground-hugging 
       // Stations are at most 2 m apart, 2.5 texture periods; corners and curves add a little.
       if (Math.max(...ys) - Math.min(...ys) > 4) stretched++;
     }
+    legacy.dispose();
     expect(v.count).toBeGreaterThan(1000);
     expect(stretched).toBe(0);
     // Graded cuttings carve after scenery has sampled the ground. Nothing placed in a cut
