@@ -1,6 +1,6 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
-import type { BuildingFinish, VBuilding } from '../vignette/world';
+import type { BuildingFinish, VBuilding, VData } from '../vignette/world';
 import { frontage } from './ponce-frontage';
 
 export const groceryId = 'osm:way:741961704';
@@ -14,6 +14,18 @@ type Face = ReturnType<typeof frontage>;
 
 export function groceryMass(b: VBuilding): VBuilding {
   return b.id === groceryId ? { ...b, floorY: grade, h: 10.8 } : b;
+}
+
+export function grocerySite(city: VData): VData {
+  const store = city.buildings.find(b => b.id === groceryId)?.rings[0];
+  if (!store) return city;
+  // The photograph shows continuous paving between the doors and parked cars.
+  // Follow the S6 parking polygon on the north and Ford Place on the east.
+  const forecourt: P2[] = [store[4],store[3],store[2],[2635.85,-1930],[2639.02,-2009.38],
+    [2643.26,-2008.65],[2641.77,-2013.85],[2637.32,-2018.94],[2629.87,-2021.29],
+    [2607.44,-2021.92],[2603.59,-2022.91],[2598.51,-2025.63],[2595.65,-2029.48],[2590,-2028]];
+  return { ...city, buildings: city.buildings.map(groceryMass),
+    ground: [...(city.ground ?? []), { kind: 'loading_apron', sub: null, name: null, rings: [forecourt] }] };
 }
 
 // A 3.2 m descent under the store, measured into the lot-facing garage bay.
@@ -101,7 +113,7 @@ export function groceryPorch(body: Builder, lamps: Builder, face: Face, ground: 
 }
 
 export const groceryFinish: BuildingFinish = {
-  wall: concrete, roof: surfaces.asphaltRoof({colour:'weathered'}).colour, parapet: 0,
+  wall: concrete, roof: surfaces.precast({colour:'warm'}).colour, parapet: 0,
   drawSigns(signs,ring,top) {
     groceryMark(signs,frontage(ring[3],ring[4]),5.8,top-2.65,.36);
   },
