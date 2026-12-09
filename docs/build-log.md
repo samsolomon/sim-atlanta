@@ -5898,3 +5898,9 @@ Both signs use one blue oval and a broad white stroke. At a 150 m orbit the whit
 The roof beside Krog Street Market looked like planted grass because the generic renderer gave every eligible building a six-percent chance of getting the lawn color. Stove Works had no roof tag. The archived map did record grass on one building, the shipping room at Ponce City Market, where the landmark model already draws the courtyard lawn over the old room.
 
 The High board audit found 356 flat roofs with the lawn color and 2,423 pitched roofs with one of two green asphalt colors. Stove Works now gets a grey gravel tone from its building ID. The same palette rule gives industrial sheds weathered metal and other flat roofs a mix of pale membrane, gravel and bitumen. After the bake, the only changed bytes in all eleven colored east far packets were roof colors. [Krog district before and after, in daylight and at 10 p.m.](log/green-roofs/krog.jpg)
+
+## 2026-12-09 — Rail through Hulsey Yard
+
+The dark parallel lines in Cabbagetown's yard came from four mapped asphalt access ways. The two CSX main tracks were present in the regional network as a single centreline tagged for two tracks, and S9's context carried an empty rail array. The archived OpenStreetMap ways gave us the physical pair, sidings and both MARTA tracks. Across the two rows, 20 ways clipped to 27 runs. The old loading ground now reads as worn gravel and patchy scrub between the tracks.
+
+The 117 m Krog tunnel kept its open portals and original lid. At the eastern end of the MARTA viaduct the drawn ground crossed the deck by 23 cm, so the same ballast-cut code that seats the downtown track now grades that landing. Across the two rows the rail adds 13,621 High triangles and 0.39 MiB of Low geometry, most of it in the existing deck batch. [Matched Hulsey Yard stills and cameras](handoffs/hulsey-rail.md#matched-city-views)
