@@ -128,6 +128,7 @@ export class TileSpike {
   private synced: [THREE.Material, THREE.Material][] = [];
   /** 0b: base → its shared no-glow clone (kept here, not in userData, which Material.clone() serialises). */
   private noGlow = new Map<THREE.Material, THREE.Material>();
+  private placeholder?: THREE.Object3D | null;
   /** 0b: per GLSL key, a facade instance with windows and no glow; and what kinds share each key. */
   private facWindows = new Map<string, THREE.Material>();
   private facKinds = new Map<string, { plain: number; windows: number; glow: number }>();
@@ -652,6 +653,9 @@ export class TileSpike {
 
   update(dtMs: number, now: number, fogFar: number) {
     if (!this.index || !this.root) return;
+    // 0b: City's white placeholder (rows it hasn't built: with ?stream=0, R16 and the Brookwood row)
+    // stands over the tiles there, a pale band inside today's footprint. Tiles replace it.
+    (this.placeholder ??= this.host.scene.getObjectByName('white placeholder') ?? null)?.visible && (this.placeholder!.visible = false);
     // Today's board makes some forms lazily (far house blocks, landmark cells): strip those too.
     // 0b: ?restrip=0 turns the 2 s restrip off (a periodic harness cost on the walk).
     if (RESTRIP && this.stripped && now - this.lastStrip > 2000) {
