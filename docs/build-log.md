@@ -5987,3 +5987,9 @@ The glazed offices at Junction stand above a recessed restaurant porch. Across t
 ### 2026-12-09 · The Krog storefronts at ten at night
 
 At the 596 m orbit, long glowing strips on the old generic office walls gave a misleading impression of how late the district stayed open. Junction’s restaurant, lobby and street-level bays and Studioplex’s studios now carry the light at that hour. Separate residential windows read cleanly above the SPX Alley shops. The district camera renders 115 draws, 94 programs and 2,493,154 High triangles. [District comparison](log/krog-district-studioplex/district.jpg) · [Townhouse bays](log/krog-district-studioplex/shopfronts.jpg)
+
+## 2026-12-09 — 725 Ponce office glazing and north terrace
+
+From the requested 220 m camera, the grey-white beams now frame uniformly dark glass. The daylight checkerboard disappears. The recessed upper corner casts a deep shadow around the projecting two-storey room. At 22:00 the after-hours rooms read in pairs across three office rows.
+
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [349, 350, 350] MB on base and [349, 349, 349] MB on head. The medians were 350 → 349 MB (-1 MB). [Review still](log/725-ponce-windows/office.jpg) · [Full measurements](handoffs/725-ponce-windows.md)
