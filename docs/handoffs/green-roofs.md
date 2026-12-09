@@ -1,6 +1,6 @@
 # Green roofs · 2026-12-09
 
-The green-roofs worker owns the change and validation. The City coordinator owns integration. The production composites compare `0c43f9ecd` with `c617bd7ed`. A tools-only rebase preserved the compiled web assets. The implementation is now at `1abf24d92` on `green-roofs` after rebasing onto main’s program fold at `800c7eb90`. The refreshed production comparison is queued. [Program fold handoff](programs-fold.md)
+The green-roofs worker owns the change and validation. The City coordinator owns integration. The production composites compare `0c43f9ecd` with `c617bd7ed`. A tools-only rebase preserved the compiled web assets. The implementation is now at `e518505f7` on `green-roofs` after main’s program fold and the Kroger model landed. The refreshed production comparison against `591b012e3` is queued. [Program fold handoff](programs-fold.md) · [Kroger handoff](kroger-725.md)
 
 ## Source and count
 
@@ -21,7 +21,7 @@ Instrumented the actual High and Low builders through all 25 areas, collecting t
 | east-s3 | 3 / 2 / 170 / 0 | 3 / 2 / 170 / 0 | 263 / 263 | 263 / 263 |
 | east-s4 | 1 / 3 / 230 / 0 | 1 / 3 / 230 / 0 | 308 / 308 | 308 / 308 |
 | east-s5 | 10 / 3 / 196 / 0 | 10 / 3 / 196 / 0 | 414 / 414 | 414 / 414 |
-| east-s6 | 10 / 7 / 92 / 0 | 10 / 7 / 92 / 0 | 333 / 333 | 335 / 335 |
+| east-s6 | 10 / 7 / 92 / 0 | 10 / 7 / 92 / 0 | 332 / 332 | 335 / 335 |
 | east-s7 | 10 / 4 / 65 / 0 | 10 / 4 / 65 / 0 | 190 / 190 | 190 / 190 |
 | east-s8 | 11 / 3 / 142 / 0 | 11 / 3 / 142 / 0 | 332 / 333 | 332 / 333 |
 | east-s9 | 10 / 5 / 142 / 0 | 10 / 5 / 142 / 0 | 387 / 387 | 387 / 387 |
@@ -38,7 +38,7 @@ Instrumented the actual High and Low builders through all 25 areas, collecting t
 | south-corner | 1 / 0 / 0 / 0 | 1 / 0 / 0 / 0 | 7 / 7 | 7 / 7 |
 | summerhill-north | 10 / 3 / 72 / 0 | 10 / 3 / 72 / 0 | 158 / 158 | 158 / 158 |
 
-On High, 356 buildings had the default lawn color and 2,423 had one of the two default green asphalt swatches. On Low those counts were 355 and 2,423. The new palette changed 7,468 roof surfaces across 6,961 building entries on High and 7,470 across 6,963 on Low.
+On High, 356 buildings had the default lawn color and 2,423 had one of the two default green asphalt swatches. On Low those counts were 355 and 2,423. The new palette changed 7,467 roof surfaces across 6,960 building entries on High and 7,470 across 6,963 on Low. The registered Kroger model took ownership of one east-s6 roof on High after the first audit.
 
 ## Camera
 
