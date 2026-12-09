@@ -28,7 +28,7 @@ function junction(high: boolean): BuildingFinish {
         // Three long faces turn to the trail. The middle one is recessed in
         // the footprint, between the two projecting glazed end blocks.
         const trail = i === 0 || i === 2 || i === 4;
-        const porch = trail ? 3.6 : 0, terrace = i === 2;
+        const porch = trail ? 3.6 : 0, terrace = i === 2 || i === 10;
         const step = length / Math.max(1, Math.round(length / 5.4));
         face.pane(b, centre, -porch, length, base - .5, porchCeiling, steel);
         if (trail) {
@@ -42,6 +42,10 @@ function junction(high: boolean): BuildingFinish {
           const dining = trail && (bay + i) % 5 !== 3;
           face.pane(dining ? lamps : b, u, .05 - porch, step * .85, base + .4, porchCeiling - .85, dining ? warm : glazing);
           if (trail && bay % 2 === 0) face.box(b, u - step * .45, -.35, .68, .7, base - .3, porchCeiling, concrete);
+          if (trail && bay % 3 === 1) {
+            face.box(b,u,.65,2.7,1.25,base-.3,base+.55,concrete);
+            face.box(b,u,.65,2.45,1.04,base+.55,base+.89,'#62735b');
+          }
         }
         for (let floor = 0; floor < 3; floor++) {
           const sill = porchCeiling + floor * 4.5, inset = terrace ? 1.6 : 0;
@@ -55,6 +59,8 @@ function junction(high: boolean): BuildingFinish {
             face.box(b, centre, -.25, length, 3.2, sill - .22, sill + .17, '#946e52');
             face.pane(b, centre, 1.34, length - .6, sill + .17, sill + 1.05, '#798b85');
             for (const u of [.16,length-.16]) face.box(b,u,-.7,.32,1.8,sill, sill+4.5,steel);
+          } else if (length>12) {
+            for (let u=step;u<length-.5;u+=step*2) face.pane(b,u,.16,.52,sill,sill+4.5,'#464b47');
           }
         }
         if (length > 8) face.box(b, centre, .1, length, .66, top - .12, top + .14, '#a8a8a0');
