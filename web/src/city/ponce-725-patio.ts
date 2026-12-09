@@ -74,6 +74,15 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     } });
   }
   bank(sections[0].trail,northFront,[0,-5]);
+  // Wrap the filled corner back into the lower parking approach. The small
+  // triangular fan joins the two return banks at their shared high corner.
+  bank(northFront,northBack,[5,0]);
+  const [nx,nz] = northFront;
+  cuts.push({ ring:[northFront,[nx,nz-5],[nx+5,nz]], grade:true,
+    floor:(x,z,original) => {
+      const t = Math.max(0,Math.min(1,(x-nx+nz-z)/5));
+      return grade(x,z)*(1-t) + (original ?? terrain(x,z) ?? grade(x,z))*t;
+    } });
   const last = sections[sections.length-1];
   bank(last.lobby,last.facade,[0,4]);
   bank(last.facade,last.trail,[0,4]);
