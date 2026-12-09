@@ -71,7 +71,21 @@ function print(q, r) {
     console.log('  ' + b.padEnd(18) + String(sum(rows, 'penetrating')).padStart(8) + ' samples' + String(sum(rows, 'sites')).padStart(6) + ' sites  worst' + cm(w));
   }
   console.log('\nworst 10 ground-layer sites:');
-  for (const h of r.worst.filter(h => ground(h.layer)).slice(0, 10))
+  const examples = r.worst.filter(h => ground(h.layer)).slice(0, 10);
+  // Landmark hits can fill the global top sites. In that case, use the
+  // ground layers' retained worst hits to leave usable camera links.
+  if (examples.length < 10) {
+    const cell = h => Math.floor(h.x / 8) + ',' + Math.floor(h.z / 8);
+    const seen = new Set(examples.map(cell));
+    for (const row of r.layers) {
+      const h = row.worst;
+      if (!h || !ground(h.layer) || seen.has(cell(h))) continue;
+      seen.add(cell(h));
+      examples.push(h);
+      if (examples.length === 10) break;
+    }
+  }
+  for (const h of examples)
     console.log(`  ${cm(h.depth)}  ${h.board.padEnd(17)} ${h.layer.padEnd(30)} /?view=city&q=${q}&cam=${h.x.toFixed(0)},${h.z.toFixed(0)},30,55,40`);
 }
 

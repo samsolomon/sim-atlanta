@@ -58,7 +58,7 @@ class WorstSites {
   private weakest?: string;
 
   get threshold() {
-    return this.weakest === undefined ? 0 : this.sites.get(this.weakest)!.hit.depth;
+    return this.weakest === undefined ? -Infinity : this.sites.get(this.weakest)!.hit.depth;
   }
 
   add(hit: Penetration, order: number) {
