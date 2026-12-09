@@ -81,6 +81,10 @@ function lofts(high: boolean): BuildingFinish {
         // Leave the centres open all the way down to the planted court.
         if (hole) {
           face.box(b,length/2,0,length,.28,top-.29,top+.12,concrete);
+          if (i===0 && length>9) {
+            const beam=edge(ring[1],ring[2]);
+            beam.box(b,beam.length/2,length/2,.30,length,top-.33,top+.04,concrete);
+          }
           if (i === 0 || i === 2) face.pane(lamps,length/2,.04,length*.46,base+.8,base+2.7,warm);
           continue;
         }
@@ -103,6 +107,15 @@ function lofts(high: boolean): BuildingFinish {
     } : undefined,
     dressRoof(b,_ring,top) {
       if (!high) return;
+      // The architect's overhead photo shows two fields of low mechanical
+      // equipment and square roof lights outside the open central spine.
+      const wing=frame(2341,-239,-.042);
+      for (const u of [-19,19]) for (let j=-5;j<=5;j++) {
+        const v=j*12;
+        wing.box(b,u,v,2.25,1.7,top,top+.82,'#928f84');
+        wing.box(b,u+3.1,v+.5,1.55,1.38,top,top+.55,'#a8a59a');
+        wing.box(b,u-4.5,v+3.8,2.35,2,top,top+.21,'#ddd9ca');
+      }
       const entry=frame(2343.65,-317.75,-.042);
       entry.box(b,0,-1.3,14.3,8.4,top+.62,top+.94,'#6b706b');
       for (const x of [-6.3,6.3]) {
@@ -138,9 +151,10 @@ function alley(high: boolean, units: number): BuildingFinish {
             front.pane(b,u,1.47,width+.32,lo+.15,lo+.74,'#454d4d');
           }
         }
-        front.box(b,u,-4.4,width,4.8,roof,roof+1.2,'#a39e94');
-        front.box(b,u,-4.4,width+.25,5.0,roof+1.2,roof+1.38,'#cdcac2');
-        front.box(b,j*step+.16,-9.5,.32,5.2,roof,roof+.96,'#b9b5aa');
+        front.box(b,u,-2.65,step-.22,4.5,roof+.02,roof+.13,'#a99d86');
+        front.box(b,j*step+.16,-2.65,.32,4.6,roof,roof+1.12,'#b9b5aa');
+        front.box(b,u,-8.4,1.2,1.1,roof,roof+.85,'#83857f');
+        front.box(b,u+1.34,-8.4,1.1,1.1,roof,roof+.68,'#97988f');
       }
     },
   };

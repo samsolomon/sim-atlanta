@@ -28,6 +28,20 @@ export function paintMarketWalks(ctx: Paint) {
   fill(ctx, [[2309,-325],[2368,-323],[2377,-316],[2376,-308],[2309,-311]], '#c6bcac');
   fill(ctx, [[2338,-310],[2349,-309],[2342,-156],[2331,-157]], '#b6ae95');
   fill(ctx, [[2338,-309],[2341,-309],[2334,-156],[2331,-157]], '#788363');
+  // The aerial shows a double-loaded parking aisle between the lofts and
+  // townhouses. Its eastern row follows the angle of the three blocks.
+  fill(ctx, [[2378,-296],[2414,-290],[2391,-155],[2371,-155]], '#8a8880');
+  for (let i=0;i<43;i++) {
+    const z=-288+i*3, west=2376.0-(z+288)*.044, east=2413.3-(z+288)*.167;
+    if (i%9>1) {
+      ctx.fillStyle='#d8d0bb';
+      ctx.fillRect(west+2,z,5.0,.19);
+      ctx.fillRect(east-5.5,z,4.8,.19);
+    } else {
+      ctx.fillStyle='#7c8668';
+      ctx.fillRect(west+.3,z,3.8,2.7);
+    }
+  }
   fill(ctx, [[2281,-155],[2371,-154],[2370,-150],[2281,-151]], '#c4beb1');
   fill(ctx, [[2280,-151],[2284,-151],[2284,-121],[2280,-121]], '#bbb4a9');
   for (let i=0;i<7;i++) {
