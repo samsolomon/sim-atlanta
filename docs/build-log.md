@@ -5791,3 +5791,9 @@ The six corners of Ford Factory Lofts and the eleven corners of 725 Ponce give t
 At night the factory name reads at a 150 m orbit. Modeling both buildings added 6,942 triangles and 0.5 MB in the High night close view. It still took 59 draws and 95 programs. Low stayed at 165.4 MB with 37 draws and 83 programs.
 
 ![Ponce City Market across the Eastside Trail from Ford Factory Lofts and 725 Ponce, at 14:00 and 22:00](log/ford-factory/ponce-crossing.jpg)
+
+## 2026-12-09: The skatepark was already in the elevation grid
+
+City had the right 1,551 m² outline, but it painted the skatepark as a green playing field. The 5 m elevation grid already dipped into the bowls. Painting the concrete made the site recognizable, and replacing two of the coarse dips with local grades made the transitions read at a 150 m orbit. High adds 1,902 terrain triangles and 438 structure triangles across both rows, including the floodlights and the North Avenue entrance fixtures. Low uses the same painted footprint and adds zero geometry bytes. A 0.5 m contact comparison found zero new penetrations across 799 new High samples.
+
+![Skatepark from the field, daylight and full night](log/skatepark/skate-field.jpg)

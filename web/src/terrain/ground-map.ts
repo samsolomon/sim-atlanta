@@ -19,6 +19,7 @@ import { eastTrail, paintTrailJoints, paintTrailShoulders, TRAIL_WIDTH } from '.
 import { eastGroundRoad, isConnectorCity, paintConnector, surveyedRoad } from './connector-paint';
 import { paintActiveOval } from '../city/active-oval';
 import { paintWinnPark } from '../city/winn-park';
+import { paintSkatepark } from '../city/skatepark';
 
 import { golfPaint } from './golf';
 
@@ -170,6 +171,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   }
   paintActiveOval(ctx, data.bounds, quality);
   paintWinnPark(ctx, data);
+  paintSkatepark(ctx, data);
 
   if (underpass) for(const span of underpass.spans){
     if(span.finish!=='disused-ballast')continue;
