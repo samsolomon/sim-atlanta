@@ -5,3 +5,15 @@ The contemporary trail panorama looks east between the planting beds to the shad
 The aerial places the landscaped apron east of the trail and west of the north office colonnade. The five-metre S6 terrain grid comes from 2018–19 bare-earth lidar, before the finished plaza. It preserves the old bank at the north corner, and further south it rises through the colonnade. [Esri overhead image](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.3646,33.7716,-84.3633,33.7728&bboxSR=4326&imageSR=3857&size=650,720&format=jpg&f=image) · [USGS source metadata](https://prd-tnm.s3.us-west-2.amazonaws.com/StagedProducts/Elevation/1m/Projects/GA_Statewide_2018_B18_DRRA/metadata/USGS_1M_16_x74y374_GA_Statewide_2018_B18_DRRA.xml) · [Mapped office footprint](https://www.openstreetmap.org/way/741961703)
 
 The owner’s night photograph shows warm lighting under the offices and outdoor fixtures near the circulation route. The permanent plaza uses the existing lobby and trail lights. [Owner’s night photograph, printed page 43](https://s201.q4cdn.com/928444072/files/doc_presentations/2025/Jun/30/Corporate-Responsibility-Report-2024-comp.pdf#page=44)
+
+The High finish extends from the 5 m recessed lobby to the eastern edge of the 5.5 m mapped path. The plaza inherits the longitudinal trail grade with an estimated 0.6% crossfall to the path. The 4–5 m transition banks at the ends, the six 5 × 2.3 m planting beds, their 0.48 m seat walls and their spacing are estimates from the photographs. Exact construction elevations and planting species were unavailable. The continuous through-route passes between the beds. The west side of the trail is clear throughout.
+
+City splits the paving on the drawn terrain triangles with a 4.5 cm drawing offset. The High terrain cuts can fill or lower the old bank. A regression check samples twenty points across five trail-to-lobby transects and verifies the planted area and terrain cuts stay east of the trail centreline.
+
+## Review cameras
+
+The 220 m orbit matches the requested Ford Factory camera. The 58 m orbit looks across the trail toward the entrance and the side wall.
+
+Ford approach. [Day](http://localhost:5312/?view=city&east=1&q=high&speed=0&cam=2553,-2029,215,63,220&t=2026-11-20T14:00:00-05:00) · [Night](http://localhost:5312/?view=city&east=1&q=high&speed=0&cam=2553,-2029,215,63,220&t=2026-11-20T22:00:00-05:00)
+
+Trail close. [Day](http://localhost:5312/?view=city&east=1&q=high&speed=0&dev&mindist=20&cam=2545,-2023,115,67,58&t=2026-11-20T14:00:00-05:00) · [Night](http://localhost:5312/?view=city&east=1&q=high&speed=0&dev&mindist=20&cam=2545,-2023,115,67,58&t=2026-11-20T22:00:00-05:00)

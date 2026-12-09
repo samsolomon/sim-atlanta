@@ -1,0 +1,37 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import type { TerrainCity } from '../terrain/transport-data';
+import { GroundGrid } from '../terrain/grid';
+import { GroundSurface } from '../terrain/surface';
+import { officePatio } from './ponce-725-patio';
+import { eastTrail, TRAIL_WIDTH } from '../terrain/eastside-trail';
+
+it('seats the plaza on the Eastside Trail grade and keeps the site east of the path', () => {
+  const dir = new URL('../../../pipeline/prototypes/square-board/east-s6/', import.meta.url);
+  const city: TerrainCity = JSON.parse(readFileSync(new URL('context.json', dir), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('ground.json', dir), 'utf8'));
+  const grid = new GroundGrid(manifest, Uint8Array.from(readFileSync(new URL('ground.i16', dir))).buffer);
+  const terrain = (x: number, z: number) => grid.sample(x,z)! - manifest.vertical.sceneZeroNavd88M;
+  const surface = new GroundSurface(grid,'high');
+  const patio = officePatio(city, terrain)!;
+  surface.carve(patio.cuts);
+  const trail = city.roads.find(r => eastTrail(city,r) &&
+    r.pts.some(p => p[1] > -2040 && p[1] < -2000))!;
+  function centre(z: number) {
+    const i = trail.pts.findIndex((p, i) => i > 0 &&
+      (p[1]-z)*(trail.pts[i-1][1]-z) <= 0);
+    const [a,b] = trail.pts.slice(i-1,i+1);
+    return a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]);
+  }
+  for (const cut of patio.cuts) for (const [x,z] of cut.ring)
+    expect(x-centre(z)).toBeGreaterThanOrEqual(TRAIL_WIDTH/2-.01);
+  for (const z of [-2040,-2030,-2020,-2010,-2000]) {
+    const edgeX = centre(z) + 3;
+    const start = surface.sampleScene(edgeX,z)!;
+    for (const d of [1,5,10,15]) {
+      const x = edgeX+d;
+      expect(Math.abs(surface.sampleScene(x,z)!-patio.grade(x,z))).toBeLessThan(.10);
+      expect(Math.abs(surface.sampleScene(x,z)!-start)).toBeLessThan(.25);
+    }
+  }
+});
