@@ -5932,3 +5932,11 @@ The archived fence has 19 distinct vertices. Placing the ring against the Februa
 The green roof sweep found a hillside planter hiding in the optional far-detail boxes. The box fitter took the top of the planting bed as its flat lid. Taking the retaining wall’s stone cap for that lid removed 564 green square metres from the High orthographic scan and 576 from Low. The difference is a few edge pixels at the different mesh resolutions. Every other roof sample matched, including the old shipping-room lawn at Ponce City Market. The phone captures kept their draw, triangle and geometry counts.
 
 ![Downtown retaining-terrace proxy before and after](log/green-roofs-everywhere/terrace-before-after.png)
+
+## 2026-12-09 · Krog Street Market from the parking court
+
+The muted grey roof in the district view used to hide the height of the market’s two clerestories. In the architect’s photographs the pale metal has a dark glazed band underneath, and broad steel sashes divide the long brick wall. Those changes and the west awning add 972 triangles in the High market view. A few of the new bays light up at night, with the original market sign and pendant lamps still marking the entrance.
+
+On Low the lighter roof and darker brick use the existing vertices. The forecourt, kerbs, planted islands and rows of parking stalls share the ground canvas at both tiers. The Low close view held at 153.4 MB of geometry and 299 MB after collection. The night board held at 482 calls and 93 programs on both builds. [Measurements and review cameras](handoffs/krog-district-market.md)
+
+![The market from across the parking court before and after, in daylight and at night](log/krog-district-market/hall.jpg)
