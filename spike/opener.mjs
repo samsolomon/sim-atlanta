@@ -2,13 +2,13 @@
 // today's board (release 35's tree) or the tile tree, so the two can be blink-compared and pixel-diffed.
 // node spike/opener.mjs <base> <outDir> <tier low|high> <clock HH:MM> <mode base|tiles> [shots...]
 import { open, sleep, A16 } from './cdp.mjs';
-import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs';
 const [base, outDir, tier, clock, mode, ...rest] = process.argv.slice(2);
 const shots = rest.length ? rest : ['bofa', 'ansley', 'centennial', 'board'];
 mkdirSync(outDir, { recursive: true });
 for (const shot of shots) {
   const t = `2026-12-01T${clock}:00-05:00`;
-  const url = `${base}/?view=city&open=${shot}&t=${encodeURIComponent(t)}&speed=0.001&perf=silent&nopass=grade${mode === "tiles" ? "&tiles=1&stream=0" + (process.env.EXTRA ?? "") : ""}`;
+  const url = `${base}/?view=city&open=${shot}&t=${encodeURIComponent(t)}&speed=0.001&perf=silent&nopass=grade${mode === "tiles" ? "&tiles=1&stream=0" + (process.env.EXTRA ?? "") : ""}${process.env.Q ?? ""}`;
   const b = await open(tier === 'low' ? { viewport: A16 } : { desktop: true });
   const t0 = Date.now();
   try {
@@ -25,6 +25,8 @@ for (const shot of shots) {
       if (Date.now() - quietSince > (mode === 'tiles' ? 5000 : 15000)) break;
     }
     await sleep(2000);
+    // PRESHOT: a script evaluated before the still (debug views such as the facade style map), then a settle.
+    if (process.env.PRESHOT) { console.log('  preshot:', await b.evaluate(readFileSync(process.env.PRESHOT, 'utf8'))); await sleep(4000); }
     const png = await b.send('Page.captureScreenshot', { format: 'png' });
     const name = `${tier}-${clock.replace(':', '')}-${shot}-${mode}.png`;
     writeFileSync(`${outDir}/${name}`, Buffer.from(png.data, 'base64'));

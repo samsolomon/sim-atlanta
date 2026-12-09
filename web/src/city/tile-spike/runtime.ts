@@ -128,6 +128,7 @@ export class TileSpike {
   private synced: [THREE.Material, THREE.Material][] = [];
   /** 0b: base → its shared no-glow clone (kept here, not in userData, which Material.clone() serialises). */
   private noGlow = new Map<THREE.Material, THREE.Material>();
+  private plainOf = new Map<THREE.Material, THREE.Material>();
   /** 0b: per GLSL key, a facade instance with windows and no glow; and what kinds share each key. */
   private facWindows = new Map<string, THREE.Material>();
   private facKinds = new Map<string, { plain: number; windows: number; glow: number }>();
@@ -138,7 +139,7 @@ export class TileSpike {
   // Stats
   private s = {
     startMs: 0, firstColourMs: 0, firstAnyMs: 0, firstAnyLevel: -1, readyTiles: 0, loads: 0, failed: 0, wireBytes: 0, fetchMs: [] as number[], buildMs: [] as number[],
-    coarseToFineMs: [] as number[], facadeFixes: 0, facadeWindows: 0, uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
+    coarseToFineMs: [] as number[], facadeFixes: 0, facadeWindows: 0, facadePlain: 0, uploadMsMax: 0, uploadMs: [] as number[], peakReserved: 0, budgetHits: 0, evictions: 0,
     selected: 0, drawnByLevel: [] as number[], gpuMB: 0, texMB: 0, stripMs: 0, kitSize: 0, lastSettleMs: 0, wantedNotReady: 0,
     contextLost: 0, contextRestored: 0, maxQueue: 0, restripped: 0, restripMsMax: 0, unclipped: 0, resolvedLater: 0, forceUploadMs: [] as number[],
   };
@@ -413,11 +414,26 @@ export class TileSpike {
     // kit held whichever instance registered first, a landmark batch with glow, so plain draws lit whole
     // buildings at night from its ranges (increment 0's "tan boxes") and drew no windows. Now a draw
     // with window styles (aStyle) takes an instance with windows and no glow under the same key, and a
-    // draw without its own glow gets no ranges. ?facfix=0 turns this off.
+    // draw without its own glow gets no ranges. ?facfix=0 turns this off; ?facfix=3 keeps all but the plain walls below.
     let fac = base.userData.facade as { plain: boolean; glow: { count: { value: number } } } | undefined;
     if (FAC_FIX && fac && !glow && 'aStyle' in d.spec.attrs && (fac.plain || fac.glow.count.value > 0)) {
       const w = this.facWindows.get(d.spec.mat);
       if (w) { base = w; fac = w.userData.facade as typeof fac; this.s.facadeWindows++; }
+    }
+    // 0b: a facade draw without window styles is a landmark batch's walls: City draws them plain (by day
+    // with the twin cloned before the hook, landmark-batch.ts). The export ran at night under the facade
+    // program's key, which windowed generic buildings share, so such a draw could take a windowed
+    // instance and paint style 0's generic windows over the skin's own (0b part one's day difference).
+    if (FAC_FIX && FAC_MODE !== '3' && fac && !fac.plain && !('aStyle' in d.spec.attrs)) {
+      let p = this.plainOf.get(base);
+      if (!p) {
+        const b = base, c = b.clone(), obc = b.onBeforeCompile.bind(b);
+        c.userData = { ...b.userData, facade: { ...fac, plain: true } };
+        c.onBeforeCompile = (sh, r) => { obc(sh, r); sh.uniforms.uFacadePlain = { value: 1 }; };
+        c.customProgramCacheKey = b.customProgramCacheKey.bind(b);
+        this.synced.push([c, b]); this.plainOf.set(b, c); p = c;
+      }
+      base = p; fac = p.userData.facade as typeof fac; this.s.facadePlain++;
     }
     const facFix = FAC_FIX && !!fac && !glow && fac!.glow.count.value > 0;
     if (!ground && !lit && !glow && !facFix) return base;

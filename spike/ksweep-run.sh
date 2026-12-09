@@ -5,7 +5,7 @@
 set -u
 for tier in low high; do
   ks=${(P)${:-KS_$tier}}
-  for clock in ${CLOCKS:-13:00 22:00}; do for k in ${=ks}; do
+  for clock in ${=${CLOCKS:-13:00 22:00}}; do for k in ${=ks}; do
     EXTRA="&K=$k&spikefog=0${KX:-}" timeout 1500 node opener.mjs $BR $OUT/K$k $tier $clock tiles
   done; done
 done
