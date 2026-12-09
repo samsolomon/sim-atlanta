@@ -1,3 +1,4 @@
+import type { BallastQuad } from './cutting';
 import { Line } from '../vignette/geom';
 import type { TransportRun } from './transport-data';
 
@@ -78,13 +79,17 @@ export function drawRaisedTrackBed(builder: import('../vignette/geom').Builder, 
     const x = p.x - p.nx * offset, z = p.z - p.nz * offset;
     return [x, height(p.x, p.z) + rise, z];
   };
-  const top = (a: number, b: number, left: number, right: number, y: number, colour: string) =>
-    builder.quad(point(a, left, y), point(a, right, y), point(b, right, y), point(b, left, y), colour);
+  const top = (a: number, b: number, left: number, right: number, y: number, colour: string): BallastQuad => {
+    const quad = [point(a, left, y), point(a, right, y), point(b, right, y), point(b, left, y)] as const;
+    builder.quad(...quad, colour);
+    return quad;
+  };
+  const beds: BallastQuad[] = [];
   const steps = Math.ceil(line.length / 6);
   const stations = [...new Set([...line.cum, ...Array.from({ length: steps }, (_, i) => line.length * i / steps)])].sort((a, b) => a - b);
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
-    top(a, b, -deckHalf, deckHalf, 0, '#657887');
+    beds.push(top(a, b, -deckHalf, deckHalf, 0, '#657887'));
     builder.quad(point(a, -deckHalf, -1.15), point(b, -deckHalf, -1.15),
       point(b, deckHalf, -1.15), point(a, deckHalf, -1.15), '#747e85');
     for (const side of [-1, 1]) {
@@ -101,4 +106,5 @@ export function drawRaisedTrackBed(builder: import('../vignette/geom').Builder, 
       top(s - .1, Math.min(line.length, s + .1), -TRACK_TIE_HALF, TRACK_TIE_HALF, .045, '#4c5154');
     }
   }
+  return beds;
 }

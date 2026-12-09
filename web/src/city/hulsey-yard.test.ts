@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { Mesh, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import s9 from '../../../pipeline/prototypes/square-board/east-s9/context.json';
 import s10 from '../../../pipeline/prototypes/square-board/east-s10/context.json';
 import rail from './fixtures/hulsey-rail.json';
-import { hulseyServiceWay } from './hulsey-yard';
+import { drawHulseyGuideway, hulseyServiceWay } from './hulsey-yard';
+import { GroundGrid } from '../terrain/grid';
+import { GroundSurface } from '../terrain/surface';
+import type { TerrainCity } from '../terrain/transport-data';
+import { Builder } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 
 describe('Hulsey Yard source alignment', () => {
@@ -22,5 +28,26 @@ describe('Hulsey Yard source alignment', () => {
   it('retints only the yard access lanes, including the seam cut and excluding adjacent driveways', () => {
     expect((s9.roads as VRoad[]).filter(hulseyServiceWay)).toHaveLength(4);
     expect((s10.roads as VRoad[]).filter(hulseyServiceWay)).toHaveLength(1);
+  });
+
+  it.each(['low', 'high'] as const)('keeps the east deck landing above the drawn terrain at %s', quality => {
+    const source = new URL('../../../pipeline/prototypes/square-board/east-s9/', import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL('ground.json', source), 'utf8'));
+    const grid = new GroundGrid(manifest, Uint8Array.from(readFileSync(new URL('ground.i16', source))).buffer);
+    const surface = new GroundSurface(grid, quality);
+    const builder = new Builder();
+    const ground = (x: number, z: number) => surface.sampleScene(x, z);
+    const cuts = drawHulseyGuideway(builder, 'east-s9', s9 as TerrainCity, manifest.vertical.sceneZeroNavd88M, ground, quality === 'high');
+    const geometry = builder.geometry();
+    const mesh = new Mesh(geometry);
+    const [x, z] = [3017.029, -44.129];
+    const ray = new Raycaster(new Vector3(x, 0, z), new Vector3(0, -1, 0));
+    const y = ray.intersectObject(mesh)[0].point.y;
+    expect(ground(x, z)).toBeGreaterThan(y);
+    surface.carve(cuts);
+    expect(ground(x, z)).toBeLessThan(y);
+    mesh.material.dispose();
+    geometry.dispose();
+    surface.geometry.dispose();
   });
 });

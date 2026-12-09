@@ -1,5 +1,7 @@
 import fixture from './fixtures/hulsey-rail.json';
 import { Line, rng, type Builder, type P2 } from '../vignette/geom';
+import { cuttingYields } from '../terrain/cutting';
+import type { GroundYield } from '../terrain/surface';
 import { pierObstacles } from '../terrain/pier-clearance';
 import type { VRoad } from '../vignette/world';
 import { drawRaisedTrackBed, paintTrackBed } from '../terrain/track-bed';
@@ -81,7 +83,8 @@ export function paintHulseyTracks(ctx: CanvasRenderingContext2D, row: Row, texel
 const deckProfile: P2[] = [[1785, 322.20], [1800, 322.42], [2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
 
 export function drawHulseyGuideway(builder: Builder, row: Row, city: TerrainCity,
-  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean) {
+  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean): GroundYield[] {
+  const cuts: GroundYield[] = [];
   const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
     runs[row].filter(run => run.cls === 'standard_gauge'));
   for (const run of runs[row]) {
@@ -103,7 +106,13 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: TerrainCity
       const t = Math.min(1, (x - 2940) / (endX - 2940));
       return deck + t * t * (endGround + .03 - endHeight + zero);
     }
-    drawRaisedTrackBed(builder, line, height, detailed);
+    const bed = drawRaisedTrackBed(builder, line, height, detailed);
+    // Let the abutment formation yield to the last deck panels where a
+    // terrain triangle crosses their bed, as on downtown's ballast cuts.
+    if (row === 'east-s9') {
+      const approach = bed.filter(quad => quad.some(p => p[0] > 2985));
+      if (approach.length) cuts.push(...cuttingYields([approach], ground, city.bounds));
+    }
     // Estimate supports from the deck rhythm visible in the aerial. Keep both
     // Krog mouths and every mapped street clear of new columns.
     for (let s = 13; s < line.length; s += 27) {
@@ -114,4 +123,5 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: TerrainCity
       builder.box(1.25, base - y + .15, 1.3, x, (base + y - .15) / 2, z, '#9a9991');
     }
   }
+  return cuts;
 }

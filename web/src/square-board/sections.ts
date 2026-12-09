@@ -59,7 +59,7 @@ import { prebuildSurface } from '../terrain/surface-prebuild';
  * carve replaced them (fixed: takeSurface); heap after GC now matches the main-thread path.
  */
 function surfaceWorker() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('worker') === '1'; }
-import type { JoiningEdge, TerrainQuality } from '../terrain/surface';
+import type { GroundYield, JoiningEdge, TerrainQuality } from '../terrain/surface';
 import { ansleyClubhouseId, ansleyClubGround } from '../city/ansley-clubhouse';
 import { piedmontCampusMassing, piedmontNorthLink } from '../city/piedmont-campus';
 import { shepherdCampusMassing } from '../city/shepherd-center';
@@ -412,12 +412,14 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const base = separate.length || hospitalLink
           ? { ...city, terrainTransport: { ...data, roads: data.roads.filter(run => !separate.includes(run) && run !== hospitalLink?.run) } }
           : city;
+        let guidewayCuts: GroundYield[] | undefined;
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s9' || id === 'east-s10'
-            ? mesh => drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high')
+            ? mesh => { guidewayCuts = drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'); }
             : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
+        if (guidewayCuts) decks.cutting.push(...guidewayCuts);
         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
         transports.push(decks);
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);
