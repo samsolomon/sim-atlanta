@@ -8,9 +8,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { ShapeUtils, Vector2, Vector3, type Color, type Mesh, type Object3D } from 'three';
+import { Color, ShapeUtils, Vector2, Vector3, type Mesh, type Object3D } from 'three';
 import { brookwoodGrid } from './brookwood';
-import { boxesFromObject, orientedRect, tapLandmarks, type FarBox } from './far-board';
+import { boxesFromObject, orientedRect, roofFromWall, tapLandmarks, type FarBox } from './far-board';
 import { addSection, bounds, joins, midtownRows, neighbors, eastRows, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
 import { seamGate, whiteDecks, type WhiteDeck } from './placeholder-deck-bake';
 import { midtownBaseNavd88M } from './square-mosaic';
@@ -113,6 +113,7 @@ export function areaPaint(root: Object3D): number[] | undefined {
     const p = m.geometry.getAttribute('position'), colors = m.geometry.getAttribute('color'), index = m.geometry.index;
     if (!p || mat.transparent) return;
     const tint = (mat as { color?: Color }).color;
+    const cap = m.userData.farRoofColour === undefined ? undefined : new Color(m.userData.farRoofColour);
     if (!colors && !tint) return;
     for (let t = 0, count = index?.count ?? p.count; t + 2 < count; t += 3) {
       const [i, j, k] = [t, t + 1, t + 2].map(v => index ? index.getX(v) : v);
@@ -125,15 +126,18 @@ export function areaPaint(root: Object3D): number[] | undefined {
       const up = n.y / size;
       // Undersides are never seen from the camera.
       if (up < -.7) continue;
-      const into = up > .7 ? roof : wall;
-      into[0] += size * (colors?.getX(i) ?? 1) * (tint?.r ?? 1);
-      into[1] += size * (colors?.getY(i) ?? 1) * (tint?.g ?? 1);
-      into[2] += size * (colors?.getZ(i) ?? 1) * (tint?.b ?? 1);
+      const into = up > .7 ? roof : wall, top = into === roof ? cap : undefined;
+      into[0] += size * (top?.r ?? (colors?.getX(i) ?? 1) * (tint?.r ?? 1));
+      into[1] += size * (top?.g ?? (colors?.getY(i) ?? 1) * (tint?.g ?? 1));
+      into[2] += size * (top?.b ?? (colors?.getZ(i) ?? 1) * (tint?.b ?? 1));
       into[3] += size;
     }
   });
-  const w = wall[3] ? wall : roof, r = roof[3] ? roof : wall;
-  return w[3] ? bytesOf([w[0] / w[3], w[1] / w[3], w[2] / w[3], r[0] / r[3], r[1] / r[3], r[2] / r[3]]) : undefined;
+  const w = wall[3] ? wall : roof;
+  if (!w[3]) return;
+  const sides = { r: w[0] / w[3], g: w[1] / w[3], b: w[2] / w[3] };
+  const top = roof[3] ? { r: roof[0] / roof[3], g: roof[1] / roof[3], b: roof[2] / roof[3] } : roofFromWall(sides);
+  return bytesOf([sides.r, sides.g, sides.b, top.r, top.g, top.b]);
 }
 
 /**
@@ -147,7 +151,7 @@ export function massesOf(area: Pick<Area, 'farBoxes' | 'terrainAt'>, landmarks: 
   let floating = 0;
   const truncated: string[] = [];
   const place = (b: FarBox, restsOn: Mass[] | null, own?: number[]) => {
-    const roof = b.roof ?? b, paint = own ?? bytesOf([b.r, b.g, b.b, roof.r, roof.g, roof.b]);
+    const roof = b.roof ?? roofFromWall(b), paint = own ?? bytesOf([b.r, b.g, b.b, roof.r, roof.g, roof.b]);
     let ring = boxRing(b);
     if (ring.length > 4) ring = simplify(ring, SIMPLIFY_M);
     ring = capRing(ring);

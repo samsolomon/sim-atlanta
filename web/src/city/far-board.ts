@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, type Material, Mesh, MeshBasicMaterial, type Object3D, ShapeUtils, Vector2, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type Material, Mesh, MeshBasicMaterial, type Object3D, ShapeUtils, Vector2, Vector3 } from 'three';
 import { type Build, runSync } from '../core/slice';
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
 
@@ -25,6 +25,19 @@ export interface FarBox {
   /** A raised span that stands on piers of its own (mesh `userData.carried`): the white
    * placeholder keeps it, at its own height, instead of dropping it as floating. */
   carried?: boolean;
+}
+
+/** Keep the wall fallback's value while avoiding a green roof without a sampled roof colour. */
+export function roofFromWall({ r, g, b }: { r: number; g: number; b: number }) {
+  // Require a green hue distinct from cool greys and blue-green glass.
+  if (g <= 1.15 * Math.max(r, b)) return { r, g, b };
+  const grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return { r: grey, g: grey, b: grey };
+}
+
+function meanColour(sample: number[]) {
+  const [r, g, b, weight] = sample;
+  return weight ? { r: r / weight, g: g / weight, b: b / weight } : { r: 0.6, g: 0.6, b: 0.6 };
 }
 
 /**
@@ -187,11 +200,11 @@ export function boxFromVertices(pos: ArrayLike<number>, col: ArrayLike<number>, 
     for (let k = 0; k < 3; k++) acc[k] += area * (col[o + k] + col[o + 3 + k] + col[o + 6 + k]) / 3;
     acc[3] += area;
   }
-  const mean = (a: number[], k: number) => a[3] ? a[k] / a[3] : 0.6;
-  const w = wall[3] ? wall : roof, rf = roof[3] ? roof : wall;
+  const w = meanColour(wall[3] ? wall : roof);
+  const roofColour = roof[3] ? meanColour(roof) : roofFromWall(w);
   const { hull, area: _a, ...rect } = orientedRect(xs, zs);
   void _a; void hull;
-  return withRing({ ...rect, y0, y1, r: mean(w, 0) * tint, g: mean(w, 1) * tint, b: mean(w, 2) * tint, roof: { r: mean(rf, 0), g: mean(rf, 1), b: mean(rf, 2) } }, ring);
+  return withRing({ ...rect, y0, y1, r: w.r * tint, g: w.g * tint, b: w.b * tint, roof: roofColour }, ring);
 }
 
 /**
@@ -230,9 +243,10 @@ export function boxesFromObject(root: Object3D, container: Object3D, minHeight =
       else if (color) { acc[0] += color.r; acc[1] += color.g; acc[2] += color.b; acc[3]++; }
     }
     if (y1 - y0 < minHeight) return;
-    const mean = (a: number[], k: number) => a[3] ? a[k] / a[3] : 0.6;
-    const w = wall[3] ? wall : roof, rf = roof[3] ? roof : wall;
-    const colour = { r: mean(w, 0), g: mean(w, 1), b: mean(w, 2), roof: { r: mean(rf, 0), g: mean(rf, 1), b: mean(rf, 2) },
+    const w = meanColour(wall[3] ? wall : roof);
+    const cap = m.userData.farRoofColour;
+    const roofColour = cap !== undefined ? new Color(cap) : roof[3] ? meanColour(roof) : roofFromWall(w);
+    const colour = { ...w, roof: { r: roofColour.r, g: roofColour.g, b: roofColour.b },
       ...(m.userData.carried ? { carried: true } : {}) };
     const whole = orientedRect(xs, zs);
     // A wide low landmark (a stadium, an exhibition hall, the Aquarium) keeps its low profile: a
@@ -375,7 +389,7 @@ export function farBoxMesh(boxes: readonly FarBox[], noSparkle?: (x: number, z: 
       quad(c0, d0, d1, c1);
     }
     // Roof: the near form's mean including clutter and parapet shade.
-    const rf = bx.roof ?? { r: bx.r, g: bx.g, b: bx.b };
+    const rf = bx.roof ?? roofFromWall(bx);
     const roof = { r: (rf.r * 0.7 + CLUTTER.r * 0.3) * 0.86, g: (rf.g * 0.7 + CLUTTER.g * 0.3) * 0.86, b: (rf.b * 0.7 + CLUTTER.b * 0.3) * 0.86 };
     const first = v;
     for (let i = 0; i < n; i++) put(ring[i * 2], y1, ring[i * 2 + 1], 0, 1, 0, roof.r, roof.g, roof.b, ny.r * 0.7, ny.g * 0.7, ny.b * 0.7);
@@ -489,7 +503,7 @@ export function* styledBoxSteps(boxes: readonly FarBox[], material: Material): B
     }
     // The roof's own colour: the near form's roof clutter is under a pixel at the switch, and a
     // clutter-weighted mean read visibly greyer than the near roofs (2026-11-26 stills).
-    const roof = bx.roof ?? { r: bx.r, g: bx.g, b: bx.b };
+    const roof = bx.roof ?? roofFromWall(bx);
     const first = v;
     for (let i = 0; i < n; i++) put(ring[i * 2], y1, ring[i * 2 + 1], 0, 1, 0, roof.r, roof.g, roof.b, -1, 0);
     const pts = Array.from({ length: n }, (_, i) => new Vector2(ring[i * 2], ring[i * 2 + 1]));

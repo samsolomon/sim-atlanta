@@ -75,6 +75,8 @@ export function createCuratedLandscape(buildings: VBuilding[], site: VBuilding, 
   }
   const geometry = b.geometry();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  // The optional far box stands in for the stone retaining wall. The bed follows the real slope.
+  mesh.userData.farRoofColour = CAP;
   mesh.castShadow = mesh.receiveShadow = true;
   const group = new THREE.Group();
   group.name = 'curated:' + site.id;
