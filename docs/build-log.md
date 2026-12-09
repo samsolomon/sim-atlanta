@@ -5776,6 +5776,15 @@ Farther south, the 117 m tunnel needed two kinds of terrain opening. A full-dept
 
 ![The north portal beneath Hulsey Yard at 14:00 and 22:00](log/krog-street/tunnel-north.jpg)
 
+## 2026-12-09 — A ground audit that fits in memory
+
+Low’s 0.5 m full-board audit crashed at an observed 4,090 MiB of JavaScript heap.
+It was holding on to every penetration just to print the 400 deepest sites. Keeping
+only those sites, with exact counts for all 65.6 million hits, brought the observed
+peak down to 422 MiB and let the run finish in 17.6 s. High returned the same counts
+on all 208 board and layer pairs. The CLI now reports a crashed renderer and gives
+that tier one fresh attempt. [Verification](handoffs/ground-audit-bounded.md).
+
 ## 2026-12-09: How many east rows can a desktop keep built?
 
 High keeps two east rows built because three reached 483 MB of heap against a 460 ceiling, and 460

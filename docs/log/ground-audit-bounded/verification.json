@@ -1,0 +1,184 @@
+{
+  "base-low": {
+    "baselineSha": "ce0c34d4c39b0a52b4e1e3a5bce15e79f9894d39",
+    "boards": [
+      "downtown",
+      "king",
+      "north-band",
+      "north-corner",
+      "auburn",
+      "south-band",
+      "south-corner",
+      "midtown-south",
+      "midtown-central",
+      "midtown-upper",
+      "brookwood-south",
+      "brookwood-station",
+      "r16"
+    ],
+    "before": 328461772,
+    "peak": 4289044140,
+    "gcEvents": 2458,
+    "elapsedMs": 27452,
+    "peakMiB": 4090.4,
+    "crashAtMs": 27209
+  },
+  "head-low": {
+    "baselineSha": "ce0c34d4c39b0a52b4e1e3a5bce15e79f9894d39",
+    "boards": [
+      "downtown",
+      "king",
+      "north-band",
+      "north-corner",
+      "auburn",
+      "south-band",
+      "south-corner",
+      "midtown-south",
+      "midtown-central",
+      "midtown-upper",
+      "brookwood-south",
+      "brookwood-station",
+      "r16"
+    ],
+    "before": 380123372,
+    "peak": 442524036,
+    "gcEvents": 892,
+    "elapsedMs": 17396,
+    "peakMiB": 422.0,
+    "penetrating": 65639249,
+    "retainedExamples": 400,
+    "layerRows": 187
+  },
+  "base-high": {
+    "baselineSha": "ce0c34d4c39b0a52b4e1e3a5bce15e79f9894d39",
+    "boards": [
+      "downtown",
+      "king",
+      "north-band",
+      "north-corner",
+      "auburn",
+      "south-band",
+      "south-corner",
+      "midtown-south",
+      "midtown-central",
+      "midtown-upper",
+      "brookwood-south",
+      "brookwood-station",
+      "r16"
+    ],
+    "before": 341030856,
+    "peak": 451627820,
+    "gcEvents": 90,
+    "elapsedMs": 2505,
+    "peakMiB": 430.7,
+    "penetrating": 776898,
+    "retainedExamples": 400,
+    "layerRows": 208
+  },
+  "head-high": {
+    "baselineSha": "ce0c34d4c39b0a52b4e1e3a5bce15e79f9894d39",
+    "boards": [
+      "downtown",
+      "king",
+      "north-band",
+      "north-corner",
+      "auburn",
+      "south-band",
+      "south-corner",
+      "midtown-south",
+      "midtown-central",
+      "midtown-upper",
+      "brookwood-south",
+      "brookwood-station",
+      "r16"
+    ],
+    "before": 307526328,
+    "peak": 346417092,
+    "gcEvents": 87,
+    "elapsedMs": 2239,
+    "peakMiB": 330.4,
+    "penetrating": 776898,
+    "retainedExamples": 400,
+    "layerRows": 208
+  },
+  "highParity": {
+    "equalCounts": true,
+    "equalDeepestExamples": true,
+    "fields": [
+      "triangles",
+      "samples",
+      "penetrating",
+      "sites",
+      "histogram",
+      "coplanar"
+    ],
+    "boards": {
+      "downtown": {
+        "layerRows": 35,
+        "samples": 3799488,
+        "penetrating": 275357
+      },
+      "king": {
+        "layerRows": 4,
+        "samples": 845559,
+        "penetrating": 66273
+      },
+      "north-band": {
+        "layerRows": 14,
+        "samples": 500481,
+        "penetrating": 1039
+      },
+      "north-corner": {
+        "layerRows": 11,
+        "samples": 60272,
+        "penetrating": 744
+      },
+      "auburn": {
+        "layerRows": 12,
+        "samples": 371230,
+        "penetrating": 10792
+      },
+      "south-band": {
+        "layerRows": 14,
+        "samples": 583057,
+        "penetrating": 107669
+      },
+      "south-corner": {
+        "layerRows": 0,
+        "samples": 0,
+        "penetrating": 0
+      },
+      "midtown-south": {
+        "layerRows": 19,
+        "samples": 1496152,
+        "penetrating": 1496
+      },
+      "midtown-central": {
+        "layerRows": 18,
+        "samples": 1130102,
+        "penetrating": 16074
+      },
+      "midtown-upper": {
+        "layerRows": 18,
+        "samples": 1723810,
+        "penetrating": 28815
+      },
+      "brookwood-south": {
+        "layerRows": 20,
+        "samples": 1913516,
+        "penetrating": 210508
+      },
+      "brookwood-station": {
+        "layerRows": 20,
+        "samples": 1952100,
+        "penetrating": 2399
+      },
+      "r16": {
+        "layerRows": 23,
+        "samples": 1210283,
+        "penetrating": 55732
+      }
+    }
+  },
+  "boundedCliLowMs": 17568
+}
