@@ -14,6 +14,7 @@
  * --uncapped: no vsync, so frame time shows what a frame costs instead of 16.7 ms.
  * --minutes: start no further run past this, so a lock ticket ends in time. A run whose result file
  *   exists is skipped, so the same command again finishes the set.
+ * --serve [--port 4180]: no runs; serve --dist and print the URLs to open in a browser by hand.
  * Serves --dist itself; /api is absent, so City shows the timetable. Needs Node 22+ and Chrome;
  * process memory needs macOS (`footprint`).
  */
@@ -26,7 +27,7 @@ import { launchChrome } from './chrome-cdp.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const flag = name => process.argv.includes(`--${name}`);
-const dist = resolve(arg('dist', 'web/dist'));
+const dist = resolve(arg('dist', existsSync('dist/index.html') ? 'dist' : 'web/dist'));
 const out = resolve(arg('out', 'headroom-results'));
 const caps = arg('caps', 'today,all,4,6').split(',');
 const times = arg('times', 'day').split(',');
@@ -48,12 +49,18 @@ const server = createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'content-length': statSync(file).size });
   createReadStream(file).pipe(res);
 });
-await new Promise(r => server.listen(0, '127.0.0.1', r));
+await new Promise(r => server.listen(flag('serve') ? Number(arg('port', '4180')) : 0, '127.0.0.1', r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
 const clock = { day: '14:00:00', night: '22:00:00' };
 const urlFor = (cap, time) => `/?view=city&q=high&t=2026-11-20T${clock[time]}-05:00&speed=0.001&east=1`
   + `${cap === 'today' ? '' : `&eastcap=${cap}&eastfree=1`}&motion=tour:east`;
+
+if (flag('serve')) {
+  for (const time of Object.keys(clock)) for (const cap of ['today', '4', '6', 'all']) console.log(`${time.padEnd(6)}${cap.padEnd(6)}${origin}${urlFor(cap, time)}&perf=run`);
+  console.log('Serving until Ctrl-C.');
+  await new Promise(() => { });
+}
 
 const sys = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8' }).trim(); } catch { return null; } };
 const machine = () => ({
