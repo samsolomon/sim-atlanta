@@ -135,10 +135,11 @@ describe.skipIf(!rows.every(row => existsSync(staged(row))))('physical rail row 
       surface.carve(runSync(drawRowRailGround(formation, [approach], ground, quality === 'high', new Map(), manifest.bounds)));
       const approachGeometry = formation.geometry();
       try {
-        const bank = [-820.843, -5855.007] as const;
-        const hit = new Raycaster(new Vector3(bank[0], 50, bank[1]), new Vector3(0, -1, 0))
-          .intersectObject(new Mesh(approachGeometry, material))[0];
-        expect(hit?.point.y).toBeGreaterThan(ground(...bank)! - .03);
+        for (const [x, z] of [[-820.843, -5855.007], [-61.492, -6417.274], [-59.023, -6417.346]]) {
+          const hit = new Raycaster(new Vector3(x, 50, z), new Vector3(0, -1, 0))
+            .intersectObject(new Mesh(approachGeometry, material))[0];
+          expect(hit?.point.y, `${x},${z}`).toBeGreaterThan(ground(x, z)! - .03);
+        }
       } finally {
         approachGeometry.dispose();
       }

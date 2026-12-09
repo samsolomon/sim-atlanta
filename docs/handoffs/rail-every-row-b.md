@@ -48,7 +48,7 @@ The bridge renderer rejects unsupported short clips and missing heights in dev a
 
 ## Measurements
 
-Whole-scene counters from matched cameras, after the same rows settled at the PR A merge and PR B. The Low viewport is 384 × 692 at DPR 1 and the High viewport is 1440 × 900 at DPR 2. Triangles and draws describe the rendered frame; geometry is total resident geometry. Each value reads base → PR head. Across 38 matched views, draw counts stayed flat or fell and program counts stayed unchanged.
+Whole-scene counters from matched cameras, after the same rows settled at the PR A merge and PR B. The Low viewport is 384 × 692 at DPR 1 and the High viewport is 1440 × 900 at DPR 2. Triangles and draws describe the rendered frame. Geometry reports the total resident amount. Each value reads base → PR head. Across 38 matched views, draw counts stayed flat or fell and program counts stayed unchanged.
 
 The full-board Low east walk measured 350 → 354 MiB peak heap and 325 → 326 MiB after GC, with 174.0 → 178.1 MiB peak geometry. Both walks mounted the same East S1, S2 and S3 sequence. A synthetic yard of twenty 1.2 km tracks gives about 108,000 Low track triangles and 5.56 MiB of packed geometry attributes before the terrain carve. The actual R16 model is about 29,700 Low track triangles. A physical A16 still needs to clear the release 42 gate.
 

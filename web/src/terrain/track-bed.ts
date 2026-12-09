@@ -98,27 +98,34 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
   // the outer lattice cells, steep spans and the bank beside a DEM pit.
   const leavesBoard = bounds && pts.some(([x]) => (bounds.minX === -1000 && x === bounds.minX)
     || (bounds.maxX === 3500 && x === bounds.maxX));
-  const grades = stations.slice(1).map((s, i) => Math.abs(centre[i + 1] - centre[i]) / (s - stations[i]));
-  if (bounds) for (let i = 1; i < stations.length; i++) {
-    const grade = grades[i - 1];
-    const besidePit = grades.slice(Math.max(0, i - 1 - CUTTING.pitClear), i + CUTTING.pitClear)
-      .some(slope => slope > CUTTING.pit);
-    if (!leavesBoard && grade <= CUTTING.maxGrade && !besidePit) continue;
-    const a = stations[i - 1], b = stations[i];
-    let raise = 0;
-    const steps = Math.ceil((b - a) / .5);
-    for (let j = 0; j <= steps; j++) {
-      const t = j / steps, at = line.at(a + (b - a) * t);
-      const y = centre[i - 1] + (centre[i] - centre[i - 1]) * t;
-      for (const off of [-TOP_HALF, -.75, 0, .75, TOP_HALF]) {
-        const x = Math.max(bounds.minX, Math.min(bounds.maxX, at.x + off * at.nx));
-        const z = Math.max(bounds.minZ, Math.min(bounds.maxZ, at.z + off * at.nz));
-        const crest = ground(x, z);
-        if (crest !== null) raise = Math.max(raise, crest + .04 - y);
+  const fitted = new Set<number>();
+  if (bounds) for (let pass = 0; pass < (leavesBoard ? 1 : 2); pass++) {
+    const grades = stations.slice(1).map((s, i) => Math.abs(levels[i + 1] - levels[i]) / (s - stations[i]));
+    for (let i = 1; i < stations.length; i++) {
+      if (fitted.has(i)) continue;
+      // Raising the shoulder can make the next approach too steep to cut as
+      // well. Recheck its grade after the first pass before fixing that joint.
+      const steep = grades.slice(Math.max(0, i - 2), i + 1).some(slope => slope > CUTTING.maxGrade);
+      const besidePit = grades.slice(Math.max(0, i - 1 - CUTTING.pitClear), i + CUTTING.pitClear)
+        .some(slope => slope > CUTTING.pit);
+      if (!leavesBoard && !steep && !besidePit) continue;
+      fitted.add(i);
+      const a = stations[i - 1], b = stations[i];
+      let raise = 0;
+      const steps = Math.ceil((b - a) / .5);
+      for (let j = 0; j <= steps; j++) {
+        const t = j / steps, at = line.at(a + (b - a) * t);
+        const y = centre[i - 1] + (centre[i] - centre[i - 1]) * t;
+        for (const off of [-TOP_HALF, -.75, 0, .75, TOP_HALF]) {
+          const x = Math.max(bounds.minX, Math.min(bounds.maxX, at.x + off * at.nx));
+          const z = Math.max(bounds.minZ, Math.min(bounds.maxZ, at.z + off * at.nz));
+          const crest = ground(x, z);
+          if (crest !== null) raise = Math.max(raise, crest + .04 - y);
+        }
       }
+      levels[i - 1] = Math.max(levels[i - 1], centre[i - 1] + raise);
+      levels[i] = Math.max(levels[i], centre[i] + raise);
     }
-    levels[i - 1] = Math.max(levels[i - 1], centre[i - 1] + raise);
-    levels[i] = Math.max(levels[i], centre[i] + raise);
   }
   const bedAt = (s: number) => {
     let lo = 0, hi = stations.length - 1;
