@@ -80,6 +80,12 @@ function stoveWorks(high: boolean): BuildingFinish {
           b.quad(profile(start,eastA,left),profile(end,eastB,left),profile(end,eastB,right),profile(start,eastA,right),left===0 ? '#c7c5ba' : '#dedaca');
         }
       }
+      // Paired extractors and low equipment curbs on the pale industrial roof.
+      for (const [x,z] of [[2478,-333],[2474,-300],[2469,-265],[2464,-225]]) {
+        const local = frame(x,z,-.025);
+        local.box(b,0,0,4.6,2.3,top+.65,top+1.65,'#999a91');
+        for (const u of [-1.15,1.15]) local.box(b,u,0,1.25,1.3,top+1.65,top+2.55,'#aaa9a1');
+      }
     },
   };
 }
@@ -117,6 +123,16 @@ function gravelBuilding(high: boolean): BuildingFinish {
         b.tri(at(ring[0],ring[1],a,top+.1),at(ring[0],ring[1],c,top+.1),at(ring[0],ring[1],j%2?a:c,low+1.13),masonry);
         b.tri(at(ring[3],ring[2],c,top+.1),at(ring[3],ring[2],a,top+.1),at(ring[3],ring[2],j%2?a:c,low+1.13),masonry);
       }
+      // The aerial shows dark roof lights set into the standing-seam slopes.
+      // Follow those slopes with flush strips so their ends do not float.
+      for (const j of [1,3,5]) {
+        const onRoof = (t:number, depth:number) => {
+          const y=top+.23+(1-t)*1.13, along=(j+t)/6;
+          const south=at(ring[0],ring[1],along,y),north=at(ring[3],ring[2],along,y);
+          return [south[0]+(north[0]-south[0])*depth,y,south[2]+(north[2]-south[2])*depth];
+        };
+        for (const depth of [.24,.43]) b.quad(onRoof(.19,depth),onRoof(.64,depth),onRoof(.64,depth+.124),onRoof(.19,depth+.124),'#7e8989');
+      }
     },
   };
 }
@@ -136,13 +152,17 @@ function butlerBuilding(high: boolean): BuildingFinish {
             const sill=top-16.4+floor*4;
             if (garage) {
               face.pane(b,u,.11,step-.55,sill+.85,sill+3.62,'#383e40');
-              face.box(b,u,.23,step,.51,sill+.44,sill+.95,'#a39f92');
             } else {
               opening(b,lamps,face,u,step-(floor ? 1.9 : .8),sill+.43,sill+3.78,floor===0 && j%4===0);
             }
           }
         }
-        if (!garage) face.box(b,face.length/2,.55,face.length,1.12,top-12.7,top-12.28,metal);
+        if (garage) {
+          for (let floor=0; floor<4; floor++) {
+            const sill=top-16.4+floor*4;
+            face.box(b,face.length/2,.23,face.length,.51,sill+.44,sill+.95,'#a39f92');
+          }
+        } else face.box(b,face.length/2,.55,face.length,1.12,top-12.7,top-12.28,metal);
       }
       // The brick screen ends in two vehicle bays at the southern approach.
       const entry=edge(ring[0],ring[1]);
