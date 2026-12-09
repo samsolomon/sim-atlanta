@@ -1,6 +1,6 @@
 # Piedmont Park in City today
 
-Baseline on `f04f6fdeb065cbd34773effe6cbe398728f875b1` with the current staged east packs. Captured in Orca with the City UI hidden. A temporary timer drove frames for the local capture because the native animation callback stalled. The Oval and dog park day reshoots also hid the opening veil. The veil was still fading in some earlier panels, including Greystone and the bench at night, so use those panels to inspect placement and light locations. Day is 14:00 and full night is 23:00 Atlanta time. Both sides of each pair show the same baseline. The only development-distance view is marked below.
+Baseline on `f04f6fdeb065cbd34773effe6cbe398728f875b1` with the current staged east packs. Captured in Orca with the City UI hidden. A temporary timer drove frames for the local capture because the native animation callback stalled. The reshoot reused the pinned cameras and hid the opening canvas before capture. Day is 14:00 and full night is 23:00 Atlanta time. Both sides of each pair show the same baseline. The only development-distance view is marked below.
 
 ![Greystone, the pool edge and existing warm deck globes.](greystone.jpg)
 

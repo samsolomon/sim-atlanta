@@ -1,6 +1,6 @@
 # Piedmont Park small details
 
-Plan for Sam's decision, 2026-12-08. This pass starts with the existing miniature and fills gaps at its entrances and edges. The older [park plan](../piedmont-details.md) documents the work already built. Its east-edge limit predates the optional east rows. The dog park belongs to east S4 and Park Tavern to east S5, both behind `east=1` on this baseline.
+Sam approved the six implementation defaults on 2026-12-08. This pass starts with the existing miniature and fills gaps at its entrances and edges. The older [park plan](../piedmont-details.md) documents the work already built. Its east-edge limit predates the optional east rows. The dog park belongs to east S4 and Park Tavern to east S5, both behind `east=1` on this baseline.
 
 ## City today
 
@@ -44,13 +44,13 @@ These are **incremental allowances**, expressed as Low / High geometry in decima
 | Oval softball spectator edge | Check the path-side of each diamond outside foul territory, behind the existing backstops generated from ways 182313883 and 182313884. If photographs identify a bench or short player rail, retain its scale and append one chunky silhouette per side to the opaque Oval batch. No extra net meshes or sports lights. | 0 / ≤0.022 | 0 | 0 | 0 |
 | Greystone approach | On way 182313892, compare the pool-facing deck already in City with the opposite, Oval-side approach. Trace the public landing and short granite cheeks only where they can be registered from a doorway and the existing path. Check the existing ground route and mapped steps before adding any geometry. Archived ways 182398389 (16 mapped treads, (1533.4, −3565.4) to (1529.7, −3546.7)) and 182398391 (17 mapped treads, (1539.2, −3586.7) to (1540.8, −3595.6)) are survey controls for the path toward the Oval. Where the terrace photo confirms a separate landing, test one High stair/landing group with 0.15–0.18 m estimated risers. Preserve the through path and use the existing stair kit for any steps City already draws. | 0 / ≤0.064 | 0 | 0 | 0 |
 | Park Tavern edge | Register the outer patio, shelter roof edge and boundary returns against way 181972288 (about x 2039–2088, z −3173…−3109), a fresh leaf-off aerial and the park-side photos. Ground-paint the verified hardstanding. Use a single High shelter/edge silhouette in the existing row material batch, or at most one opaque addition if needed. Start with a 3–4 m shelter eave estimate, verified against doors. Render the permanent everyday edge. | 0 / ≤0.130 | 0–1 | 0 | 0 |
-| Dog park fences and entry | Project the complete ordered node rings of ways 182396488 (small dogs, mean vertex coordinate 1862.9, −3836.0) and 182396490 (all dogs, 1874.3, −3749.9) from `source-east/east-s4.json.gz`. Registration starts at these rings. Trace each double-gate opening against a dated overview, then match it to its approach path. Use simplified High top rails and posts, about 1.25 m tall, with a darker shallow panel only if it reads as open fencing rather than a wall. Price both rings here, but build the small enclosure first. Hold the large fence for the rail decision below. | 0 / ≤0.180 | 0–1 | 0 | 0 |
+| Dog park fences and entry | Project the complete ordered node rings of ways 182396488 (small dogs, mean vertex coordinate 1862.9, −3836.0) and 182396490 (all dogs, 1874.3, −3749.9) from `source-east/east-s4.json.gz`. Registration starts at these rings. Trace each double-gate opening against a dated overview, then match it to its approach path. Use simplified High top rails and posts, about 1.25 m tall, with a darker shallow panel only if it reads as open fencing rather than a wall. The estimate covers both rings. The approved work covers the small enclosure only. Hold the large fence for the rail strip. | 0 / ≤0.180 | 0–1 | 0 | 0 |
 | Dog park interior | Inside the confirmed enclosure rings, paint the photographed warm chip surface and worn entry apron into the existing ground map, clipped outside the rail strip. The 2026 renovation photos show the large enclosure. Place up to two groups of its new benches and broad low boulders only where the photos register to fence corners and paths. Use the older small-enclosure photo for surface and fence form and confirm its current furniture separately. Approximate boulders as 0.5–1.2 m silhouettes. Merge into the dog park batch. | 0 / ≤0.075 | 0 | 0 | 0 |
 | **Combined allowance** | **High-only new geometry. Ground colour changes reuse existing texture extents.** | **0 / ≤0.579** | **0–3** | **0** | **0** |
 
 ¹ A separate row draw is only for dog-park wayfinding where the existing park furniture batch is absent. Prefer sharing the dog park draw when both ship. Reuse the exact existing material variants. Budget zero additional shader programs even on the first night view.
 
-For any claimed rail clearance, project each footprint against the surveyed Eastside Trail centreline, take the west-side offset band from 4.5 to 14.5 m, and mask the whole footprint plus fence thickness and sign or furniture supports. A planar check against archived OSM trail way 182302109 puts about **231.5 m** of the large enclosure ring inside the reserved band. The small ring sits at least **21.1 m** from that archived centreline. Use the survey line for implementation. The archived trace comes from the row source rather than from selecting every path with BeltLine in its name, which also picks up interim and access ways. If the conflict persists, omit the large fence pending a joint park and rail decision. A fragmented fence would communicate the wrong enclosure shape. Preserve the trail's surfaced width and existing openings. Verify the mask on both sides of each affected row seam. See the [east strip plan](../east-extension-plan.md).
+For any claimed rail clearance, project each footprint against the surveyed Eastside Trail centreline, take the west-side offset band from 4.5 to 14.5 m, and mask the whole footprint plus fence thickness and sign or furniture supports. A planar check against archived OSM trail way 182302109 puts about **231.5 m** of the large enclosure ring inside the reserved band. The small ring sits at least **21.1 m** from that archived centreline. Use the survey line for implementation. The archived trace comes from the row source rather than from selecting every path with BeltLine in its name, which also picks up interim and access ways. Sam’s approval covers the small enclosure only. Hold the large fence until the park and rail plans agree on a continuous footprint. A fragmented fence would communicate the wrong enclosure shape. Preserve the trail's surfaced width and existing openings. Verify the mask on both sides of each affected row seam. See the [east strip plan](../east-extension-plan.md).
 
 ## Photo references and gaps
 
@@ -77,9 +77,9 @@ The regular City orbit stops at 150 m. At 22° vertical FOV, an object at the ta
 - Keep the dog park's two enclosure shapes, paired gate openings and bench/boulder clusters where the canopy permits. Skip chain-link diamonds, thin pickets, hardware, bag dispensers, bowls and dog agility props. A straight run of dark dots is a reason to simplify or remove geometry. Test a production angle from both sides of the trail.
 - Use the 28 m dev gate frame to check base contact and compare against the 150 m view. A feature that only works in the former stays out of the pass.
 
-## Small implementation PRs after approval
+## Approved implementation order
 
-1. **Entrances and Oval.** Audit mapped assets and deduplicate east-seam placements. Start with furniture orientations, existing lamp corrections, and kiosk silhouette. Then ship the Oval seating/ground update as its own PR after photo registration and confirm there are no new draws in the existing Oval batch.
+1. **Entrances and Oval.** Audit mapped assets and deduplicate east-seam placements. Start with furniture orientations, existing lamp corrections, and kiosk silhouette. Register the Oval seating and ground update in the same PR and confirm there are no new draws in the existing Oval batch.
 2. **Greystone approach.** Land the surveyed landing and retaining cheeks independently. Use `GroundYield` for hard surfaces and `drape.ts` for ground-following layers. Run the ground audit and check the pool-side and reverse views.
 3. **Dog park.** Ship the small enclosure and its verified gates before interior dressing. Hold the large fence unless the fixed rail strip and a documented enclosure trace can coexist. Share a single High batch and keep ground paint on the current texture. Include a corridor-mask diagnostic in the review stills.
 4. **Park Tavern edge.** Ship last, after stable dates for the patio references and a survey of the path connection. Keep the base mass and existing ground unless the verified shelter or hardstanding changes them. New venue light needs a separate decision and evidence.
@@ -90,7 +90,9 @@ No new server work. An implementation needs a web rebuild. Ground paint, hard-su
 
 ## Decisions for Sam
 
-| Decision | Recommendation |
+On 2026-12-08, Sam approved all six defaults as a block. The approved order is entrances and Oval, Greystone approach, small dog enclosure, then Park Tavern edge. The large enclosure remains on hold for the rail strip.
+
+| Decision | Approved default |
 | --- | --- |
 | Park representation date | Use the 2026 renovated dog park and verified current hardscape. Leave future comprehensive-plan courts and expansion concepts out. |
 | High versus Low | Keep the existing Low landmark features and share paint for verified hardstanding. Put new upright geometry on High first. Require a production-camera read before promoting any item. |
@@ -102,6 +104,6 @@ No new server work. An implementation needs a web rebuild. Ground paint, hard-su
 
 ## Plan reviews
 
-**Architect review, 2026-12-08.** Checked the prepared row packs and computed the fence overlap from archived OSM way 182302109. The large fence has a real clearance conflict, so its construction now waits on that decision. Shared batches, the row-owner rule and the existing paint hooks remain the implementation path.
+**Architect review, 2026-12-08.** Checked the prepared row packs and computed the fence overlap from archived OSM way 182302109. The large fence has a real clearance conflict, so Sam approved holding its construction for the rail strip. Shared batches, the row-owner rule and the existing paint hooks remain the implementation path.
 
 **Product design review, 2026-12-08.** Prioritised coherent enclosure shapes and fixture silhouettes. Keep wayfinding decorative at normal orbit and use the existing Key and About treatment for illustrative scenery. A fence broken along a 231.5 m edge could look like permission to walk through.
