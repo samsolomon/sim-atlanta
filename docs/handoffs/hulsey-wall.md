@@ -1,8 +1,8 @@
 # Hulsey Yard wall handoff
 
-The Hulsey wall worker owns the branch. The City coordinator owns the merge decision for release 44. The reviewed implementation is at `141e05f39`. The Krog approach clearance and joint-width corrections are at `d799d2cb5`. Paint overlaps use distinct depths at `37fdf380d`. [Wall survey and art plan](../landmarks/hulsey-wall.md)
+The layered art pass is built and awaiting refreshed Chrome stills and production counters. The Hulsey wall worker owns the branch. The City coordinator owns the merge decision for release 44. The reviewed implementation is at `141e05f39`. The Krog approach clearance and joint-width corrections are at `d799d2cb5`. Paint overlaps use distinct depths at `37fdf380d`. [Wall survey and art plan](../landmarks/hulsey-wall.md)
 
-The 535 m wall follows the Wylie path from its turn near Krog. The cap is 3.15 m above trail grade, with the measured central section extrapolated elsewhere. The new wall replaces the overlapping run of the earlier south fence. The trail keeps its four-metre width. The new polygon artwork is illustrative and shared by both quality tiers. Geometry is 2,595 High and 2,299 Low triangles before the removal of 1,104 High fence triangles.
+The 535 m wall follows the Wylie path from its turn near Krog. The cap is 3.15 m above trail grade, with the measured central section extrapolated elsewhere. The new wall replaces the overlapping run of the earlier south fence. The trail keeps its four-metre width. The new polygon artwork is illustrative and shared by both quality tiers. Geometry is 3,460 High and 3,164 Low triangles before the removal of 1,104 High fence triangles.
 
 | Matched view | Before and after | Camera |
 |---|---|---|
