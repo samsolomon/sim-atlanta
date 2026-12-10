@@ -38,3 +38,5 @@ Matched production builds against `45a3d9cf9`, on the untimed Studio queue.
 | --- | ---: | ---: | ---: | ---: |
 | High default, day | 150 → 150 | 95 → 95 | 4,736,137 → 4,735,391 | 213.9 → 213.9 |
 | High full board, night | 478 → 478 | 93 → 93 | 7,029,417 → 7,028,549 | 208.6 → 208.6 |
+
+All six Low east walks mounted East S1, S2 and S3, unmounted R16, S1 and S2, and finished with S3 resident. Peak geometry was 175.2 MiB and final collected heap was 324 MB in every run. Individual heap peaks were 351, 351, 351 MB on base and 351, 351, 355 MB on head. The median held at 351 MB. The highest head reading reached the 355 MB ceiling.
