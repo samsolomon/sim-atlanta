@@ -688,9 +688,24 @@ function* settleBelow(pos: number[], indices: number[], remap: Map<number, numbe
 }
 
 /**
+ * Make the summed normal at `n[k]` a unit vector, straight up when nothing is left of it. A skirt is
+ * drawn in both windings, so where it is a triangle on vertices of its own the two faces cancel
+ * exactly. three.js's vertex shader normalises what it is given: a (0, 0, 0) normal turns every
+ * pixel of its triangles NaN, which bloom spreads into a black block (Armour Yard at night).
+ */
+function unitNormal(n: Float32Array, k: number) {
+  const length = Math.sqrt(n[k] * n[k] + n[k + 1] * n[k + 1] + n[k + 2] * n[k + 2]);
+  if (!length) { n[k + 1] = 1; return; }
+  // Vector3.normalize: divideScalar multiplies by the reciprocal.
+  const inv = 1 / length;
+  n[k] *= inv; n[k + 1] *= inv; n[k + 2] *= inv;
+}
+
+/**
  * Smooth vertex normals of an indexed triangle list, by the same steps as three.js's
  * BufferGeometry.computeVertexNormals (face normal (c − b) × (a − b) summed per vertex, then
- * normalised), so a Worker-built mesh shades exactly like one built on the main thread.
+ * normalised), so a Worker-built mesh shades exactly like one built on the main thread. Unlike
+ * three.js, no vertex is left without a direction (unitNormal).
  */
 export function vertexNormals(pos: ArrayLike<number>, indices: ArrayLike<number>) {
   const n = new Float32Array(pos.length);
@@ -704,11 +719,7 @@ export function vertexNormals(pos: ArrayLike<number>, indices: ArrayLike<number>
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     for (const k of [a, b, c]) { n[k] += nx; n[k + 1] += ny; n[k + 2] += nz; }
   }
-  for (let k = 0; k < n.length; k += 3) {
-    // Vector3.normalize: divideScalar(length || 1) multiplies by the reciprocal.
-    const inv = 1 / (Math.sqrt(n[k] * n[k] + n[k + 1] * n[k + 1] + n[k + 2] * n[k + 2]) || 1);
-    n[k] *= inv; n[k + 1] *= inv; n[k + 2] *= inv;
-  }
+  for (let k = 0; k < n.length; k += 3) unitNormal(n, k);
   return n;
 }
 
@@ -738,8 +749,7 @@ export function* vertexNormalsSteps(pos: ArrayLike<number>, indices: ArrayLike<n
   }
   yield label;
   for (let k = 0; k < n.length; k += 3) {
-    const inv = 1 / (Math.sqrt(n[k] * n[k] + n[k + 1] * n[k + 1] + n[k + 2] * n[k + 2]) || 1);
-    n[k] *= inv; n[k + 1] *= inv; n[k + 2] *= inv;
+    unitNormal(n, k);
   }
   return n;
 }
@@ -798,9 +808,8 @@ export function localNormals(pos: ArrayLike<number>, indices: ArrayLike<number>,
     if (touched[ib]) { n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; }
     if (touched[ic]) { n[c] += nx; n[c + 1] += ny; n[c + 2] += nz; }
   }
-  for (const v of list) {
-    const k = 3 * v, inv = 1 / (Math.sqrt(n[k] * n[k] + n[k + 1] * n[k + 1] + n[k + 2] * n[k + 2]) || 1);
-    n[k] *= inv; n[k + 1] *= inv; n[k + 2] *= inv;
-  }
+  for (const v of list) unitNormal(n, 3 * v);
+  // Vertices no rebuilt block uses and the previous build never had: up, as a full build leaves them.
+  for (let k = keep; k < n.length; k += 3) if (!n[k] && !n[k + 1] && !n[k + 2]) n[k + 1] = 1;
   return n;
 }
