@@ -1,6 +1,6 @@
 /**
  * The A2c detail panel: one slot on the right (a bottom sheet on phones) holding the selected
- * train or building, the Key, or About & credits. The newer content replaces the older one, and a
+ * train or building, the Controls, the Key, or About & credits. The newer content replaces the older one, and a
  * back row ("‹ Northbound to North Springs") returns to it.
  *
  * The selection is the page's existing #card: main.ts still fills it and toggles its `hidden`
@@ -12,7 +12,7 @@ const X = SVG('<path d="M6 6l12 12M18 6L6 18"/>');
 const BACK = SVG('<path d="M15 6l-6 6 6 6"/>');
 const OUT = SVG('<path d="M7 17L17 7M9 7h8v8"/>');
 
-type Id = 'selection' | 'key' | 'about' | 'stops';
+type Id = 'selection' | 'controls' | 'key' | 'about' | 'stops';
 interface Entry { id: Id; node: HTMLElement; title(): string; full?: boolean }
 
 const head = (title: string) =>
@@ -84,6 +84,8 @@ export interface PanelHooks {
   allStops?(): string | null;
   /** Open the share panel (the card's Share button). */
   share?(): void;
+  /** The controls list for the view and input on screen, as HTML. */
+  controls?(): string;
 }
 
 export function createDetailPanel(hooks: PanelHooks = {}) {
@@ -108,11 +110,15 @@ export function createDetailPanel(hooks: PanelHooks = {}) {
   cardClose.classList.add('a2-x');
   const entries: Record<Id, Entry> = {
     selection: { id: 'selection', node: card, title: () => card.querySelector('h2')?.textContent?.trim() || 'Selection' },
+    controls: { id: 'controls', node: document.createElement('div'), title: () => 'Controls' },
     key: { id: 'key', node: keyNode(), title: () => 'Key' },
     about: { id: 'about', node: aboutNode(), title: () => 'About & credits', full: true },
     stops: { id: 'stops', node: document.createElement('div'), title: () => 'All stops' },
   };
   entries.stops.node.className = 'a2-stops-body';
+  entries.controls.node.className = 'a2-controls-body';
+  entries.controls.node.innerHTML = `${head('Controls')}<div></div>`;
+  const renderControls = () => { entries.controls.node.lastElementChild!.innerHTML = hooks.controls?.() ?? ''; };
   // Share sits beside Follow (or alone when Follow isn't offered), as on the A2c-desktop board.
   const actions = document.createElement('div');
   actions.className = 'a2-card-actions';
@@ -249,7 +255,8 @@ export function createDetailPanel(hooks: PanelHooks = {}) {
 
   return {
     host,
-    show(id: 'key' | 'about') {
+    show(id: 'controls' | 'key' | 'about') {
+      if (id === 'controls') renderControls();
       show(id);
       host.querySelector<HTMLElement>('.a2-shown [data-close]')?.focus();
     },
@@ -261,6 +268,8 @@ export function createDetailPanel(hooks: PanelHooks = {}) {
       else close();
       return true;
     },
+    /** The view changed: an open or stacked Controls list follows it. */
+    refresh: renderControls,
     get open() {
       return !host.hidden;
     },

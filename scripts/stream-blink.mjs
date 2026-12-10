@@ -114,7 +114,7 @@ const maskExpr = `(() => {
 
 async function capture(tier, time, stream, tag) {
   const frames = {};
-  const url = `${base}/?view=city&q=${tier}&dev&speed=0.001&t=2026-11-20T${time}:00-05:00&open=board&stream=${stream ? 1 : 0}`;
+  const url = `${base}/?view=city&q=${tier}&dev&speed=0.001&t=2026-11-20T${time}:00-05:00&open=board&stream=${stream ? 1 : 0}&clean`;
   await session(url, async ({ ev, send }) => {
     const t0 = Date.now();
     while (!(await ev('(window.__cityDev?.areas?.()?.size ?? 0) >= 12 && !!window.__setView'))) {
