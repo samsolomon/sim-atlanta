@@ -35,6 +35,20 @@ it.each(['high', 'low'] as const)('lands both branches of the Freedom Parkway fo
       expect(Math.abs(levels[0] - toe)).toBeLessThan(.2);
       expect(levels[4] - toe).toBeGreaterThan(1.4);
       for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeGreaterThan(levels[i - 1]);
+
+      // The deck should ease out of the shared grade over the whole approach.
+      const heightAt = (s: number) => {
+        const { x, z } = line.at(s);
+        const y = deck.deckAt(x, z, run);
+        expect(y).not.toBeNull();
+        return y!;
+      };
+      for (let s = 30; s < 64; s += 2) {
+        expect((heightAt(s + 2) - heightAt(s)) / 2, `grade at ${s} m`).toBeLessThan(.14);
+      }
+      // Centerline crossings of the mapped BeltLine at the two decks.
+      const trail = line.at(run.sub === 'link' ? 41.72 : 48.77);
+      expect(deck.deckAt(trail.x, trail.z, run)! - ground(trail.x, trail.z)!).toBeGreaterThan(3.5);
     }
   } finally {
     deck.dispose();

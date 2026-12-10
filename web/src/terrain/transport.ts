@@ -273,7 +273,8 @@ const freedomFork = ([x, z]: P2) => x === FREEDOM_FORK[0] && z === FREEDOM_FORK[
 // Estimated merge extent and deck grade. Both slabs need one surface while
 // their footprints overlap, including the first few metres past the gore.
 const FREEDOM_MERGE_M = 40;
-const FREEDOM_GRADE = .08;
+const FREEDOM_GRADE = .10;
+const FREEDOM_GRADE_BLEND_M = 32;
 
 export const MERGE_NODES: P2[] = [
   FREEDOM_FORK,
@@ -798,7 +799,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // An unsurveyed deck that meets another unsurveyed deck has no support there and
     // no meaningful bare earth (often the floor of the cut). Carry its other end's
     // height to the joint, as at a board edge, unless both ends are such joints.
-    const fork = bridge && run.cls === 'trunk' && forkTangent && freedomFork(start) ? forkTangent : undefined;
+    const fork = bridge && !run.deckNavd88M && run.cls === 'trunk' && forkTangent && freedomFork(start)
+      ? forkTangent : undefined;
     const joinStart = !fork && deckJoins(start, owner, run), joinEnd = deckJoins(end, owner, run);
     const startCut = onEdge(start) || (joinStart && !joinEnd && !onEdge(end));
     const endCut = onEdge(end) || (joinEnd && !joinStart && !onEdge(start));
@@ -1494,7 +1496,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const along = Math.max(0, dx * fork.dx + dz * fork.dz);
             const bank = groundAt(x - along * fork.dx, z - along * fork.dz);
             if (bank !== null) {
-              const t = Math.min(1, Math.max(0, (along - FREEDOM_MERGE_M) / 12));
+              const t = Math.min(1, Math.max(0, (along - FREEDOM_MERGE_M) / FREEDOM_GRADE_BLEND_M));
               // Ease from the bank into the estimated grade and back into
               // the existing independent deck profiles beyond the fork.
               const ease = Math.min(along, 12);
