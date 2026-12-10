@@ -6,7 +6,8 @@ import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, mergeRo
 import type { PlaceholderAreaData } from './placeholder-data';
 
 import { boulevardDeckNavd } from './boulevard-underpass';
-import { drawEastFarDecks, FAR_FREIGHT_RAIL } from './east-far-rail';
+import { drawEastFarDecks } from './east-far-rail';
+import { RAISED_TRACK_FINISH } from '../terrain/track-bed';
 import type { RowRailRun } from '../model/types';
 
 const { groundMapMock } = vi.hoisted(() => ({ groundMapMock: vi.fn() }));
@@ -180,7 +181,8 @@ describe('rail handover', () => {
       far.tick(500);
       const [land, masses] = far.group.children as [THREE.Mesh, THREE.Mesh];
       const plain = farRow(area, colors, area.area.bounds);
-      expect(fills).toContain(FAR_FREIGHT_RAIL);
+      expect(fills).toContain(RAISED_TRACK_FINISH.ballast);
+      expect(fills.filter(colour => colour === RAISED_TRACK_FINISH.sleeper)).toHaveLength(2);
       expect(land.geometry.index!.count).toBe(2 * plain.land.index!.count);
       expect(masses.geometry.index!.count).toBe(2 * plain.masses.index!.count + 18);
       mounted.add('east-s1');
@@ -204,8 +206,8 @@ it('keeps the far Boulevard road below its freight tread', () => {
     pts: [[1919.48, 280], [1897.53, 288.12], [1866.13, 299]] };
   const layers: number[][] = [];
   drawEastFarDecks({ quad(a, b, c, _d, colour) {
-    if (colour === FAR_FREIGHT_RAIL) layers.push(a, b, c);
+    if (colour === RAISED_TRACK_FINISH.sleeper) layers.push(a, b, c);
   } }, city, data, [run], 323.8);
   expect(layers.length).toBeGreaterThan(0);
-  for (const [, y] of layers) expect(y + 323.8).toBeCloseTo(boulevardDeckNavd + .1);
+  for (const [, y] of layers) expect(y + 323.8).toBeCloseTo(boulevardDeckNavd + .2);
 });

@@ -4,6 +4,7 @@ import { trackJoinPoint, type TrackJoins } from './track-join';
 
 // The cross section is shared by the downtown treads and the modelled track.
 export const TRACK_BED_WIDTH = 4.2;
+export const TRACK_TREAD_WIDTH = 2.96;
 export const TRACK_GAUGE = 1.435;
 export const TRACK_RAIL_WIDTH = .15;
 export const TRACK_TIE_HALF = 1.35;
@@ -29,7 +30,7 @@ export const RAISED_TRACK_FINISH = {
 export const TRACK_TIE_LIFT = .045;
 export const TRACK_BALLAST_LIFT = .13;
 const HALF = TRACK_BED_WIDTH / 2;
-const TOP_HALF = 1.48;
+const TOP_HALF = TRACK_TREAD_WIDTH / 2;
 type Level = (x: number, z: number, s: number) => number;
 type Ground = (x: number, z: number) => number | null;
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };

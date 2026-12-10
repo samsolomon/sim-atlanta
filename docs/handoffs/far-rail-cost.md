@@ -23,7 +23,7 @@ Sam’s High daylight camera held at 78 draws and 95 programs, with 1,939,590 �
 
 ## Release 44 implementation
 
-The implementation is based on `751179c3a` (#939). The original cost spike is retained above for comparison. The production decks use the same Hulsey section generator as the full renderer, including the terminal cross-section at King, the S10 alignment through x = 1800, and the shared cut at z = 280. The blended S9 deck approach uses the drawn far terrain at the abutment. The ground tread uses the mounted track's grey-brown ballast and marks freight with a muted rust centre. It uses the full track's angled seam sections where the published ground runs leave a row.
+The implementation is based on `751179c3a` (#939). The original cost spike is retained above for comparison. The production decks use the same Hulsey section generator as the full renderer, including the terminal cross-section at King, the S10 alignment through x = 1800, and the shared cut at z = 280. The blended S9 deck approach uses the drawn far terrain at the abutment. The first implementation used the mounted track's grey-brown ballast and a rust centre. The final finish below replaces the rust. It uses the full track's angled seam sections where the published ground runs leave a row.
 
 The triangle counts and row data cost are unchanged from the table. The finished shared bundle adds 2,161 minified JavaScript bytes and 957 gzip bytes across the JS chunks. The affected row contexts and far files are byte-identical in both production builds. Run `pnpm data:bake` before the release build. The release can reuse its staged pipeline inputs.
 
@@ -54,8 +54,14 @@ Review: Sonnet read the renderer at `e7785e9af` plus the loaded still and then-c
 
 ## Boulevard integration on #940
 
-The initial measurements above were taken before the Boulevard merge. On `00a26fede`, the far atlas paint clips around the same roof footprint as the full Boulevard renderer. S10 owns the far roof and the rust strips over it at the shared formation height. The restored road stays visible underneath. On mount the existing row gate removes the roof and treads with the other far geometry.
+The initial measurements above were taken before the Boulevard merge. On `00a26fede`, the far atlas paint clips around the same roof footprint as the full Boulevard renderer. S10 owns the far roof and its track at the shared formation height. The restored road stays visible underneath. On mount the existing row gate removes the roof and treads with the other far geometry.
 
-The integrated counts are 6, 228 and 77 triangles for S1, S9 and S10, respectively. The extra 35 in S10 are the roof, fascia and rust strips over the bore. The updated total is 311 triangles and 15,378 B of active merged geometry, with zero added draws, programs or row data bytes. The ground and deck seam tests passed after the rebase, including a test that pins the rust strips to the roof elevation.
+Before the finish correction, the integrated counts were 6, 228 and 77 triangles for S1, S9 and S10, respectively. The extra 35 in S10 are the roof, fascia and rust strips over the bore. The updated total is 311 triangles and 15,378 B of active merged geometry, with zero added draws, programs or row data bytes. The ground and deck seam tests passed after the rebase, including a test that pins the rust strips to the roof elevation.
 
 At the same marked camera after #940, the [day](../log/east-far-rail/boulevard-day.jpg) and [22:00](../log/east-far-rail/boulevard-night.jpg) captures show the restored Boulevard road continuing beneath the roof and the freight strips on top. They held at 78 and 92 draws, respectively, with 95 programs.
+
+## Final track finish after #941
+
+The far tread uses the loaded track's 2.96 m ballast top, with paired dark rails at 1.435 m gauge and 0.15 m per rail. The clipped Boulevard roof treads use the same outline and finish. The boundary crop shows the two materials meeting at the S9/S10 edge. The loaded still was recaptured after the Boulevard and Extra Space roof merges, with both S9 and S10 mounted and neither in the far draw. The final counts are 6, 228 and 124 triangles for S1, S9 and S10, or 358 total with 18,480 B of active merged geometry.
+
+[Boundary crop](../log/east-far-rail/boulevard-seam.jpg) · [Day, S10 far](../log/east-far-rail/boulevard-day.jpg) · [22:00, S10 far](../log/east-far-rail/boulevard-night.jpg) · [Day, S10 mounted](../log/east-far-rail/day-loaded.jpg)

@@ -1,5 +1,5 @@
 import type { RowRailRun } from '../model/types';
-import { drawFarTrackDeck, RAISED_TRACK_FINISH, TRACK_BED_WIDTH } from '../terrain/track-bed';
+import { drawFarTrackDeck, RAISED_TRACK_FINISH, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TREAD_WIDTH } from '../terrain/track-bed';
 import { trackJoinPoint } from '../terrain/track-join';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { Line, type Builder, type P2 } from '../vignette/geom';
@@ -9,31 +9,35 @@ import { hulseyGuidewaySections, hulseyRow } from './hulsey-yard';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import type { PlaceholderAreaData } from './placeholder-data';
 
-export const FAR_FREIGHT_RAIL = '#865842';
+const farTrackLayers = [
+  { offset: 0, half: TRACK_TREAD_WIDTH / 2, colour: RAISED_TRACK_FINISH.ballast, rise: .1 },
+  ...[-TRACK_GAUGE / 2, TRACK_GAUGE / 2].map(offset =>
+    ({ offset, half: TRACK_RAIL_WIDTH / 2, colour: RAISED_TRACK_FINISH.sleeper, rise: .2 })),
+];
 
 export function farRailRuns(city: { terrainTransport?: { rail: readonly (RowRailRun | TransportRun)[] } }): RowRailRun[] {
   return (city.terrainTransport?.rail ?? []).filter((run): run is RowRailRun =>
     'mode' in run && run.pts.length > 1 && run.kind !== 'tunnel');
 }
 
-function railRibbon(row: string, run: RowRailRun, halfWidth: number): P2[] {
+function railRibbon(row: string, run: RowRailRun, offset: number, halfWidth: number): P2[] {
   const { pts } = run;
-  const corners = deckCorners(pts.length, j => [pts[j][0] * 10, 0, pts[j][1] * 10], halfWidth * 10, 0, []);
+  const corners = deckCorners(pts.length, j => [pts[j][0] * 10, 0, pts[j][1] * 10], 10, 0, []);
+  const edges = corners.map(({ lt, rt }, i): [P2, P2] => {
+    const [x, z] = pts[i];
+    const dx = (lt[0] - rt[0]) / 20, dz = (lt[2] - rt[2]) / 20;
+    const at = (distance: number): P2 => [x + dx * distance, z + dz * distance];
+    return [at(offset + halfWidth), at(offset - halfWidth)];
+  });
   for (const end of [0, pts.length - 1]) {
     const join = hulseyGroundSection(row, run.id, pts[end]);
     if (!join) continue;
     const direction = end === 0 ? pts[1][join.axis] - pts[0][join.axis] : pts[end][join.axis] - pts[end - 1][join.axis];
-    const { lt, rt } = corners[end];
     const section = { ...join, bed: 0 };
-    const [lx, lz] = trackJoinPoint(section, halfWidth, direction);
-    const [rx, rz] = trackJoinPoint(section, -halfWidth, direction);
-    lt[0] = lx * 10; lt[2] = lz * 10;
-    rt[0] = rx * 10; rt[2] = rz * 10;
+    edges[end] = [trackJoinPoint(section, offset + halfWidth, direction),
+      trackJoinPoint(section, offset - halfWidth, direction)];
   }
-  return [
-    ...corners.map(({ lt }): P2 => [lt[0] / 10, lt[2] / 10]),
-    ...corners.reverse().map(({ rt }): P2 => [rt[0] / 10, rt[2] / 10]),
-  ];
+  return [...edges.map(([left]) => left), ...edges.reverse().map(([, right]) => right)];
 }
 
 function trace(ctx: CanvasRenderingContext2D, points: readonly P2[]) {
@@ -51,12 +55,12 @@ export function paintFarRail(ctx: CanvasRenderingContext2D, row: string, runs: r
     trace(ctx, boulevardDeckFootprint);
     ctx.clip('evenodd');
   }
-  for (const [halfWidth, ballast] of [[TRACK_BED_WIDTH / 2, true], [1.15, false]] as const) {
+  for (const { offset, half, colour } of farTrackLayers) {
     for (const run of runs) {
       if (run.kind !== 'ground') continue;
       ctx.beginPath();
-      trace(ctx, railRibbon(row, run, halfWidth));
-      ctx.fillStyle = ballast ? RAISED_TRACK_FINISH.ballast : run.mode === 'freight' ? FAR_FREIGHT_RAIL : RAISED_TRACK_FINISH.sleeper;
+      trace(ctx, railRibbon(row, run, offset, half));
+      ctx.fillStyle = colour;
       ctx.fill();
     }
   }
@@ -96,14 +100,16 @@ function drawFarBoulevard(batch: Pick<Builder, 'quad'>, runs: readonly RowRailRu
     const end = boulevardDeckFootprint[(i + 1) % boulevardDeckFootprint.length];
     batch.quad(at(start, boulevardSoffitNavd - zero), at(end, boulevardSoffitNavd - zero), at(end), at(start), '#a2a29a');
   }
-  for (const run of runs) {
-    if (run.kind !== 'ground' || run.mode !== 'freight') continue;
-    const points = onBoulevardRoof(railRibbon('east-s10', run, 1.15)).reverse();
-    if (points.length < 3) continue;
-    const first = at(points[0], level + .1);
-    for (let i = 1; i + 1 < points.length; i++) {
-      const last = at(points[i + 1], level + .1);
-      batch.quad(first, at(points[i], level + .1), last, last, FAR_FREIGHT_RAIL);
+  for (const { offset, half, colour, rise } of farTrackLayers) {
+    for (const run of runs) {
+      if (run.kind !== 'ground' || run.mode !== 'freight') continue;
+      const points = onBoulevardRoof(railRibbon('east-s10', run, offset, half)).reverse();
+      if (points.length < 3) continue;
+      const y = level + rise, first = at(points[0], y);
+      for (let i = 1; i + 1 < points.length; i++) {
+        const last = at(points[i + 1], y);
+        batch.quad(first, at(points[i], y), last, last, colour);
+      }
     }
   }
 }
