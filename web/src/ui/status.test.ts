@@ -35,6 +35,9 @@ describe('controls list', () => {
     expect(keys('models')).not.toContain('W'); // nor move a model
     expect(rows('models', false).map((r) => r.action)).toEqual(['Rotate', 'Zoom']);
     expect(rows('city', false).find((r) => r.action === 'Inspect')?.how).toBe('Click a train or bus');
+    // The Map's click also opens a freight line's card (main.ts: the freight-hit layer).
+    expect(rows('map', false).find((r) => r.action === 'Inspect')?.how).toBe('Click a train, bus, crossing or freight line');
+    expect(rows('map', true).find((r) => r.action === 'Inspect')?.how).toBe('Tap a train, bus, crossing or freight line');
   });
   it('matches the input', () => {
     for (const v of ['map', 'city', 'models'] as const) {

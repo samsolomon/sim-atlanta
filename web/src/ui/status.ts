@@ -88,14 +88,14 @@ export function controlRows(view: View, touch: boolean): ControlRow[] {
       row('Zoom', 'Pinch'),
       row('Rotate', 'Twist two fingers'),
       row('Tilt', 'Drag two fingers up or down'),
-      row('Inspect', city ? 'Tap a train or bus' : 'Tap a train, bus or crossing'),
+      row('Inspect', city ? 'Tap a train or bus' : 'Tap a train, bus, crossing or freight line'),
     ];
   return [
     row('Move', 'or drag', ...MOVE_KEYS),
     city ? row('Rotate', 'or right-drag', ['Q', 'E']) : row('Rotate', 'Right-drag sideways'),
     row('Zoom', city ? 'or mouse wheel or pinch' : 'or scroll', ['+', '−']),
     row('Tilt', city ? 'Two-finger scroll, or right-drag' : 'Right-drag up or down'),
-    row('Inspect', city ? 'Click a train or bus' : 'Click a train, bus or crossing'),
+    row('Inspect', city ? 'Click a train or bus' : 'Click a train, bus, crossing or freight line'),
   ];
 }
 
