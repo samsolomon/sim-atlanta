@@ -294,6 +294,6 @@ function marketFinish(high: boolean): BuildingFinish {
 
 export function krogFinishes(high: boolean, ground: (x: number, z: number) => number | null) {
   const market = marketFinish(high), underpass = tunnelFinish(high);
-  const district = districtFinishes(high), edge = edgeBeltlineFinishes(high, ground);
+  const district = districtFinishes(high, ground), edge = edgeBeltlineFinishes(high, ground);
   return (building: VBuilding) => building.id === marketId ? market : building.id === tunnelId ? underpass : edge(building) ?? district(building.id);
 }
