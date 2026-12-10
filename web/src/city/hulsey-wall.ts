@@ -3,7 +3,7 @@ import { Line, rng, type Builder, type P2 } from '../vignette/geom';
 // Wylie trail face, west to east. Aerial trace refined against the narrow top
 // returns in the USGS 3DEP cloud. See docs/landmarks/hulsey-wall.md.
 const face: P2[] = [
-  [2604, 160], [2613, 163], [2620, 171.7], [2629, 176.2],
+  [2622, 171.3], [2629, 176.2],
   [2675, 163.1], [2712, 152.5], [2764, 137.7], [2784, 133.7],
   [2802, 131.7], [2821, 131.8], [2862, 135.1], [2909, 138],
   [2970, 139.6], [3012, 140.3], [3085, 141.7], [3149, 143.2],

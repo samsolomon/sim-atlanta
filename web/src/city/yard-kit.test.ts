@@ -4,7 +4,8 @@ import { GroundSurface } from '../terrain/surface';
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { drawHulseyFurniture, hulseyGroundTracks, hulseyStock } from './hulsey-yard';
-import { Builder } from '../vignette/geom';
+import { drawHulseyWall } from './hulsey-wall';
+import { Builder, segDist, type P2 } from '../vignette/geom';
 import { siding, stacks } from './fixtures/hulsey-stock';
 import { runSync } from '../core/slice';
 import { drawRowRailGround, type RowTrackIndex } from '../square-board/row-rail';
@@ -16,6 +17,19 @@ function yardTracks(ground: (x: number, z: number) => number | null, high: boole
   runSync(drawRowRailGround(new Builder(), hulseyGroundTracks('east-s9'), ground, high, tracks, bounds));
   return tracks;
 }
+
+it('keeps the four metre Krog trail approach clear of the wall', () => {
+  const approach: P2[] = [[2597.48, 116.19], [2619.23, 174.28], [2629.50, 178.81]];
+  const wall = new Builder();
+  drawHulseyWall(wall, () => 0, false);
+  let clearance = Infinity;
+  for (let i = 0; i < wall.pos.length; i += 3) {
+    const x = wall.pos[i], z = wall.pos[i + 2];
+    clearance = Math.min(clearance, segDist(x, z, approach[0], approach[1]),
+      segDist(x, z, approach[1], approach[2]));
+  }
+  expect(clearance).toBeGreaterThan(2);
+});
 
 it('preserves the roof height, position and paint of each occupied slot on Low', () => {
   const flat = () => 0;
@@ -66,7 +80,7 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
     expect(position.getZ(vertex)).toBe(labPosition.getZ(i));
   }
   const triangles = cars.count * labPosition.count / 3 + boxes.count * boxes.geometry.getAttribute('position').count / 3 + b.vertices / 3;
-  expect(triangles).toBe(high ? 51935 : 19821);
+  expect(triangles).toBe(high ? 51797 : 19699);
   lab.dispose();
   stock.dispose();
 });

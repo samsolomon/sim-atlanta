@@ -39,13 +39,13 @@ export function paintMangumVerge(ctx: CanvasRenderingContext2D, pts: P2[]) {
   ctx.stroke();
 }
 
-export function paintPathPanels(ctx: CanvasRenderingContext2D, pts: P2[], texelM: number) {
+export function paintPathPanels(ctx: CanvasRenderingContext2D, pts: P2[], texelM: number, width = pathWidth) {
   const line = new Line(pts);
   ctx.beginPath();
   for (let s = 3.2; s < line.length - .5; s += 3.2) {
     const p = line.at(s);
-    ctx.moveTo(p.x - p.nx * pathWidth / 2, p.z - p.nz * pathWidth / 2);
-    ctx.lineTo(p.x + p.nx * pathWidth / 2, p.z + p.nz * pathWidth / 2);
+    ctx.moveTo(p.x - p.nx * width / 2, p.z - p.nz * width / 2);
+    ctx.lineTo(p.x + p.nx * width / 2, p.z + p.nz * width / 2);
   }
   // Soften these thin control joints as the board texture coarsens.
   ctx.lineWidth = .16;

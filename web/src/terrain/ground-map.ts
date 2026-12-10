@@ -316,7 +316,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
       const width = roadWidth(r);
       stroke(r, width + .7, '#89976c', wylie);
       stroke(r, width, pathConcrete, wylie);
-      paintPathPanels(ctx, wylie, texelM);
+      paintPathPanels(ctx, wylie, texelM, width);
       continue;
     }
     if (sidepaths.has(r)) {
