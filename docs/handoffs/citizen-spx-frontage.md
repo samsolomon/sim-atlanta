@@ -14,3 +14,7 @@ EDGE and Citizen/SPX both change the Krog finish selector. A trial merge produce
 ## Frontage revision
 
 After the review of `1edc9fa8`, the revised model at `6fb46c31a` gives Citizen a lighter blue-charcoal facade with wider pale cladding panels and warm masonry in the lower residential band. Citizen and SPX light roughly 30% of the apartment windows and brighten the trail storefronts. Each Citizen patio now has three umbrella tables, with stronger paving and umbrella colours across the frontage. The published day and night pairs use the same cameras on main `31298dae8` after #936. The High night board holds at 478 draws and 93 programs. The Low east-walk readings are recorded in [PR #938](https://github.com/samsolomon/sim-atlanta/pull/938).
+
+## Night lighting revision
+
+The night pass at `03b22b29d` leaves the upper-floor light pattern intact and uses the existing facade wash for the full trail-level storefronts and warm patio lamps at the canopy edges. The 328 m and 150 m comparisons against main `31298dae8` show the continuous shop band and the individual lights over the tables. The lamps use a warm tint targeting about 2.2 in the existing wash. This pass follows the review at `1edc9fa8b`. [Wide 22:00](../log/citizen-spx-frontage/wide-night.jpg) · [Close 22:00](../log/citizen-spx-frontage/close-night.jpg)
