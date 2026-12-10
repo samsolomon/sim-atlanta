@@ -23,6 +23,7 @@ import { paintActiveOval } from '../city/active-oval';
 import { paintSmallDogPark } from '../city/piedmont-dog-park';
 import { paintWinnPark } from '../city/winn-park';
 import { paintSkatepark } from '../city/skatepark';
+import { paintEdgeTerrace } from '../city/edge-beltline';
 import { paintMarketLot, paintMarketWalks } from './krog-market-ground';
 
 import { golfPaint } from './golf';
@@ -182,7 +183,10 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   paintWinnPark(ctx, data);
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
-  if (yard === 'east-s9') paintMarketWalks(ctx);
+  if (yard === 'east-s9') {
+    paintMarketWalks(ctx);
+    paintEdgeTerrace(ctx);
+  }
 
   if (underpass) for(const span of underpass.spans){
     if(span.finish!=='disused-ballast')continue;

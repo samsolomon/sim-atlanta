@@ -1,0 +1,160 @@
+import { surfaces } from '../materials';
+import type { BuildingFinish, VBuilding } from '../vignette/world';
+import { edge } from './krog-frame';
+
+const westId = 'osm:relation:11742135';
+const eastId = 'osm:way:665450797';
+const bridgeId = 'osm:way:737362873';
+const blue = '#445264', pale = surfaces.stucco().colour;
+const steel = '#c99936', canopy = '#c8ba92';
+type Ground = (x: number, z: number) => number | null;
+
+// OSM maps the floor plan as a building part without an underside height.
+const span = edge([2433.8, 54.4], [2465.2, 38.9]);
+
+export function edgeBridgeMassing(building: VBuilding): VBuilding {
+  // The staged bridge contains a single solid building:part. Its detail
+  // finish owns the complete span, including the open sides and underside.
+  return building.id === bridgeId ? { ...building, parts: undefined } : building;
+}
+
+function bridge(high: boolean, ground: Ground): BuildingFinish {
+  return {
+    wall: steel, roof: canopy, parapet: 0, replacesRoof: true,
+    drawRing() {},
+    dressRoof(b, _ring, roof) {
+      const centre = span.plan(span.length / 2, 0);
+      const soffit = (ground(...centre) ?? roof - 8) + 5.3;
+      const deck = soffit + .40, eave = deck + 2.65;
+      const mid = span.length / 2;
+      span.box(b, mid, 0, span.length, 2.9, soffit, deck, steel);
+      span.box(b, mid, 0, span.length, 3.02, eave, eave + .17, canopy);
+      const bays = high ? 12 : 6;
+      for (const side of [-1, 1]) {
+        const v = side * 1.36;
+        span.box(b, mid, v, span.length, .15, deck + 1.03, deck + 1.17, steel);
+        span.box(b, mid, v, span.length, .16, eave - .19, eave, steel);
+        for (let i = 0; i <= bays; i++) {
+          const u = i / bays * span.length;
+          span.box(b, u, v, .16, .16, deck, eave, steel);
+          if (i === bays) continue;
+          const next = (i + 1) / bays * span.length;
+          const low = i % 2 === 0 ? deck : eave - .16;
+          const top = i % 2 === 0 ? eave - .16 : deck;
+          const [x0, z0] = span.plan(u, v), [x1, z1] = span.plan(next, v);
+          b.quad([x0, low, z0], [x1, top, z1], [x1, top + .16, z1], [x0, low + .16, z0], steel);
+        }
+      }
+    },
+  };
+}
+
+// Patios are west of the main trail and north of the access fork.
+const terrace = edge([2407.59, 4.43], [2418.58, 46.39]);
+const patioDepth = -10;
+const patioStart = 3, patioEnd = 32;
+
+export function paintEdgeTerrace(ctx: CanvasRenderingContext2D) {
+  const strip = (u0: number, u1: number, v0: number, v1: number, colour: string) => {
+    const points = [terrace.plan(u0, v0), terrace.plan(u1, v0), terrace.plan(u1, v1), terrace.plan(u0, v1)];
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for (const point of points.slice(1)) ctx.lineTo(...point);
+    ctx.closePath();
+    ctx.fillStyle = colour;
+    ctx.fill();
+  };
+  strip(patioStart, patioEnd, .7, patioDepth, '#beaa93');
+  strip(5, 14, -8.7, -10, '#71805c');
+  strip(23, 30, -8.7, -10, '#71805c');
+  for (const u of [7, 16, 25]) {
+    strip(u - 1.35, u + 1.35, -4.4, -7.1, '#a87045');
+  }
+}
+
+function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
+  return {
+    wall: blue, roof: '#cbc8bd', parapet: .33,
+    drawRing(b, ring, hole, bottom, top, lamps) {
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length], face = edge(a,c);
+        // These runs face into the gap, with shop bays on the west and a
+        // smaller entry/retail run on the east. The courtyard ring is residential.
+        const retail = !hole && (west ? i >= 7 && i <= 11 : i === 1 || i === 7);
+        const [mx, mz] = face.plan(face.length / 2, .35);
+        const grade = Math.max(bottom, ground(mx, mz) ?? bottom);
+        const count = Math.max(1, Math.round(face.length / (high ? 4.2 : 5.8)));
+        const step = face.length / count;
+        const podium = Math.min(grade + 4.15, top - 1);
+        face.pane(b, face.length / 2, 0, face.length, podium, top, blue);
+        const recess = high && retail ? -.48 : 0;
+        face.pane(b, face.length / 2, recess, face.length, bottom - .5, podium, pale);
+        if (recess) {
+          face.topFace(b, face.length / 2, recess / 2, face.length, -recess, podium, pale);
+          for (const u of [.12, face.length - .12]) {
+            face.box(b, u, recess / 2, .24, -recess, bottom - .5, podium, pale);
+          }
+        }
+        if (retail) {
+          for (let j = 0; j < count; j++) {
+            const u = (j + .5) * step;
+            const [x, z] = face.plan(u, .3);
+            const sill = Math.max(bottom, ground(x, z) ?? grade) + .20;
+            if (sill > podium - .7) continue;
+            const live = west ? j % 6 !== 5 : j % 3 === 0;
+            face.pane(b, u, recess + .085, step * .87, sill, podium - .25, '#48524f');
+            for (const offset of [-.21, .21]) {
+              face.pane(live ? lamps : b, u + step * offset, recess + .14, step * .38,
+                sill + .16, podium - .48, live ? '#d6aa79' : '#697876');
+            }
+            if (high && west) {
+              face.box(b, u - step * .48, -.17, .30, .52, bottom - .4, podium, pale);
+              face.box(b, u, .60, step * .86, 1.8, podium - .25, podium - .06, j % 3 === 0 ? '#526b64' : '#535153');
+            }
+          }
+        }
+        const floors = Math.max(1, Math.round((top - podium) / 3.3));
+        const storey = (top - podium) / floors;
+        for (let level = 0; level < floors; level++) {
+          const y = podium + level * storey;
+          face.pane(b, face.length / 2, .022, face.length, y + .10, y + .42, pale);
+          for (let j = 0; j < count; j++) {
+            const u = (j + .5) * step;
+            const illuminated = (j * 7 + i * 3 + level * 5) % 31 === 3;
+            face.pane(b, u, .09, step * .63, y + .75, y + storey - .50, '#72797c');
+            face.pane(illuminated ? lamps : b, u, .13, step * .54, y + .86, y + storey - .60,
+              illuminated ? '#8f806f' : '#384950');
+            if (high && retail && j % 3 === 1) {
+              face.box(b, u, .42, step * .67, .86, y + .49, y + .62, '#889093');
+            }
+          }
+        }
+      }
+    },
+    dressRoof(b) {
+      if (!high || !west) return;
+      for (const u of [7, 16, 25]) {
+        const y = ground(...terrace.plan(u, -5.75));
+        if (y === null) continue;
+        terrace.box(b, u, -5.75, 1.40, 1.25, y + .66, y + .80, '#6c5844');
+        terrace.box(b, u, -5.75, .09, .09, y, y + 2.38, '#47463d');
+        terrace.box(b, u, -5.75, 2.7, 2.7, y + 2.22, y + 2.38, '#ac6f48');
+      }
+      for (const u of [8, 12, 24, 28]) {
+        const y = ground(...terrace.plan(u, -9.3));
+        if (y === null) continue;
+        terrace.box(b, u, -9.3, 2.4, 1.1, y - .25, y + .42, '#a09784');
+        terrace.box(b, u, -9.3, 2.2, .93, y + .33, y + .71, '#697852');
+      }
+    },
+  };
+}
+
+export function edgeBeltlineFinishes(high: boolean, ground: Ground) {
+  const finishes = new Map<string, BuildingFinish>([
+    [bridgeId, bridge(high, ground)],
+    [westId, wing(true, high, ground)],
+    [eastId, wing(false, high, ground)],
+  ]);
+  return (building: VBuilding) => finishes.get(building.id);
+}
