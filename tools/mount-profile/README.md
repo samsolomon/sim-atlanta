@@ -20,8 +20,21 @@ Keep the two apart: the profiler adds overhead, so take timings from `timed` and
 east walk must list `sample mounts east-s1,east-s2,east-s3`.
 
 - **Hitch tables:** frame gaps of 100 ms or more after ready. `median` and `worst` are per gap;
-  `share` is of all gap time. a = decode, b = row build, c = object setup, d = GPU compile and upload.
-  `main idle/<50ms` is gap time with no long task and no mark (GPU, compositor or short tasks).
+  `share` is of all gap time. Rows:
+  - `a decode`: JSON parse and grid transforms.
+  - `b build`: section build steps (rows, King Memorial, Sweet Auburn).
+  - `c setup`: adding a built section to the scene (mounted callback, connect, trees, north ghost).
+  - `unmount`: removing a board.
+  - `one-off deferred`: east rail and its MARTA alignments, once after ready.
+  - `d compile` / `d buffers` / `d textures` / `d prewarm js`: GL calls and the prewarm step around them.
+  - `other sliced`: sliced work outside section builds (traffic, far ground, house tiles, parks); see
+    the per-step table above the hitch tables. Its totals include boot work before ready.
+  - `draw+gl`, `render js`, `update js`: the ordinary frame.
+  - `unmarked busy`: inside a long task, under no mark.
+  - `no mark/longtask`: neither. **Don't read it as idle**: in the one gap checked against its CPU
+    profile the main thread was busy throughout, in unmarked tasks too short to count.
+- **Overhead:** before trusting shares, compare the marks-off run (no `mp=1`) with the marked ones on
+  fps, gap count and gap total. Every GL call is wrapped, which may cost more on the phone.
 - **Worst hitches:** the marks inside each of the longest gaps.
 - **Mounts:** per section, fetch wall time, main-thread build ms and its longest step.
 - **postWorst:** the five longest gaps after ready, comparable with the release gate's figure.

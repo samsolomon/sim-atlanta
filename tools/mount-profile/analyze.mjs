@@ -89,6 +89,16 @@ for (const run of runs) for (const [k, [ms, , max]] of Object.entries(run.data?.
 console.log(`\n== row build by step (share of ${r0(buildMs)} build ms, longest single step)`);
 for (const [label, [ms, max]] of [...labels].sort((a, b) => b[1][0] - a[1][0]).slice(0, 16)) console.log(`${String(r0(100 * ms / buildMs)).padStart(4)}%  ${String(r0(max)).padStart(5)} ms  ${label}`);
 
+// Sliced work outside section builds (traffic, far ground, house tiles, parks), by yielded label.
+const sliced = new Map();
+for (const run of runs) for (const [k, [ms, , max]] of Object.entries(run.data?.result?.mp?.totals ?? {})) {
+  if (!k.startsWith('sliced|')) continue;
+  const e = sliced.get(k.slice(7)) ?? [0, 0];
+  e[0] += ms; e[1] = Math.max(e[1], max); sliced.set(k.slice(7), e);
+}
+console.log('\n== other sliced work by driver and step (total ms, longest single step)');
+for (const [label, [ms, max]] of [...sliced].sort((a, b) => b[1][0] - a[1][0]).slice(0, 12)) console.log(`${String(r0(ms)).padStart(7)} ${String(r0(max)).padStart(5)} ms  ${label}`);
+
 function table(title, list) {
   if (!list.length) return;
   const total = list.reduce((a, h) => a + h.dur, 0);
@@ -97,7 +107,7 @@ function table(title, list) {
   const row = (name, get) => { const a = list.map(get); console.log(`${name.padEnd(16)} ${String(r0(median(a))).padStart(5)} ${String(r0(Math.max(...a))).padStart(6)} ${String(r0(100 * a.reduce((x, y) => x + y, 0) / total)).padStart(5)}%`); };
   for (const p of PHASES) row(p, h => h.parts[p] ?? 0);
   row('unmarked busy', h => h.unnamedBusy);
-  row('main idle/<50ms', h => h.idle);
+  row('no mark/longtask', h => h.idle);
 }
 table('post-ready hitches >=100 ms, all runs', hitches);
 for (const route of [...new Set(hitches.map(h => h.route))]) table(`hitches ${route}`, hitches.filter(h => h.route === route));
