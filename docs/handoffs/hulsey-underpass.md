@@ -2,7 +2,7 @@
 
 The Hulsey underpass worker owns the crossing on `hulsey-underpass`. The City coordinator owns integration after the rail kinds and seam changes.
 
-**Release 44 WIP.** Rebased onto `751179c3a` after the seam merge. The seam joins sample the same local freight formation as the deck and approaches. Combined-head stills, paired budgets and CI are pending.
+**Release 44.** Rebased onto `751179c3a` after the seam merge, with fresh stills at High and Low. The seam joins sample the same local freight formation as the deck and approaches. The final paired production measurements and hosted CI are tracked on [PR #940](https://github.com/samsolomon/sim-atlanta/pull/940).
 
 Boulevard Southeast passes under the west throat of Hulsey Yard at FRA crossing 717928R. OSM maps the road bore as `tunnel=yes`, `layer=-1` between the north and south approaches. The CSX mains and yard ways in the pinned East S9 and S10 packs cross it as ground track. The separately fitted MARTA deck stays with the existing guideway. [Bore 44062157](https://www.openstreetmap.org/way/44062157) · [North approach 569525459](https://www.openstreetmap.org/way/569525459) · [South approach 824979190](https://www.openstreetmap.org/way/824979190) · [LiDAR survey and FRA record](../king-freight-crossings.md)
 
