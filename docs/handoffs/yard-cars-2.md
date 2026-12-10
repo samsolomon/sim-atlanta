@@ -1,6 +1,6 @@
 # Hulsey and moving autoracks, release 45
 
-The yard-kit worker branched from `5bbb7afbf` after the Armour Yard lead (#935), Hulsey seam (#939) and Boulevard underpass (#940) merged. The 37 stationary cars remain illustrative. Their positions and railhead transforms come from the existing siding fixture. Downtown and Brookwood moving consists use the same revised model.
+The yard-kit worker based the changes on main `570723138`, including the Armour Yard lead (#935), Hulsey seam (#939), Boulevard underpass (#940) and far rail (#942). The 37 stationary cars remain illustrative. Their positions and railhead transforms come from the existing siding fixture. Downtown and Brookwood moving consists use the same revised model.
 
 **Paint.** The salmon came from vertex tinting in `carTemplate`: the code warmed vertices below 1.5 m, including the lower corners of a side panel. Interpolation carried that colour up the wall. City now selects brown, grey or silver for an entire autorack side, hashing the siding way and car index or the moving passage slot and consist index. The doors stay dark. The High mesh has physical uprights and screen panels. Low repeats the ribs in local metres in the existing freight shader and fades them below pixel resolution. The pattern allocates zero texture bytes and adds zero side triangles.
 

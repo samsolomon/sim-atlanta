@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { CityFreight, DOWNTOWN_ENTRY_MS, DOWNTOWN_SLOT_MS } from './freight';
-import { passageSummary } from './freight-consist';
+import { createNorcrossFreight, FREIGHT_SLOT_MS, FREIGHT_SPEED_MPS, norcrossPassage } from './brookwood-freight';
+import { COUPLER_GAP, passageSummary } from './freight-consist';
 import { CityGhosts, GHOST, GHOST_SCALE } from './ghosts';
 import { FREIGHT_LENGTH } from '../vignette/freight-stock';
-import { autorackPaint, FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
+import { FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
 import { BOX_40_SCALE } from '../vignette/intermodal';
 import { leadFirst } from './vehicle-follow';
 
@@ -104,21 +105,37 @@ it('gives every freight material the same clipping-plane count, so instanced fre
   freight.dispose();
 });
 
-it('keeps the moving autorack’s paint when another car leaves the batch', () => {
-  const batches = new FreightBatches(true), material = freightMaterial([]);
-  const car = batches.createPose(material);
-  const paint = autorackPaint(17, 4);
-  batches.begin();
-  batches.append('autorack', car, undefined, false, (paint + 1) % 3);
-  batches.append('autorack', car, undefined, false, paint);
-  const mesh = batches.group.children.find((obj): obj is THREE.InstancedMesh => obj instanceof THREE.InstancedMesh)!;
-  const loads = mesh.geometry.getAttribute('aLoad');
-  expect(loads.getY(1)).toBe(paint);
-  batches.begin();
-  batches.append('autorack', car, undefined, false, paint);
-  expect(loads.getY(0)).toBe(paint);
-  batches.dispose();
-  material.dispose();
+it.each(['downtown', 'brookwood'])('keeps a moving autorack’s paint as the preceding car leaves %s', line => {
+  // Both seeded passages have two consecutive racks: the first is brown (0), the second grey (1).
+  const downtown = line === 'downtown';
+  const train = downtown ? new CityFreight([[point(0, 0), point(220, 0)]], [])
+    : createNorcrossFreight([[0, 0], [220, 0]], () => 0, []);
+  const slot = downtown ? 14 : 6, index = downtown ? 7 : 4;
+  const passage = train instanceof CityFreight ? train.passage(slot) : norcrossPassage(slot);
+  expect(passage.units.slice(index-1, index+1).map(unit => unit.kind)).toEqual(['autorack', 'autorack']);
+  const offset = passage.units.slice(0, index).reduce((s, unit) => s + FREIGHT_LENGTH[unit.kind] + COUPLER_GAP, FREIGHT_LENGTH.autorack / 2);
+  try {
+    for (const center of [130, 225]) {
+      if (train instanceof CityFreight) train.update(slot * DOWNTOWN_SLOT_MS + at(center + offset));
+      else train.update(slot * FREIGHT_SLOT_MS + (center + offset) / FREIGHT_SPEED_MPS * 1000, false);
+      expect(train.poses.children[index-1].visible).toBe(center === 130);
+      const car = train.poses.children[index];
+      expect(car.visible).toBe(true);
+      const paint: number[] = [];
+      const matrix = new THREE.Matrix4();
+      for (const batch of train.group.children) {
+        if (!(batch instanceof THREE.InstancedMesh) || !batch.visible) continue;
+        for (let i = 0; i < batch.count; i++) {
+          batch.getMatrixAt(i, matrix);
+          if (Math.abs(matrix.elements[12] - car.position.x) < .001)
+            paint.push(batch.geometry.getAttribute('aLoad').getY(i));
+        }
+      }
+      expect(paint).toEqual([1]);
+    }
+  } finally {
+    train.dispose();
+  }
 });
 
 it('writes each well\'s containers into its instance: colour + 1, 0 for none, 40 ft as a length factor', () => {
