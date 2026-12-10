@@ -1,0 +1,24 @@
+# Freedom Parkway ramp landing
+
+Integration owner `freedom-ramp`. Base `570723138` from `origin/main`. Release 45 candidate. Wait for the performance gates and the coordinator's merge decision.
+
+## Diagnosis
+
+The elevated North Highland exit, way 9236399 (`highway=trunk_link`), and the eastbound John Lewis Freedom Parkway deck, way 29094065 (`highway=trunk`), both have `bridge=yes` and `layer=1`. Both start on OSM node 69532991 at scene (2917.97, −1142.46). Way 525617222, the shared west approach, has `covered=yes` and no `bridge` or `layer` tag. The east ends meet 156165762 (exit) and 156324722 (mainline), both without a bridge or layer tag. These tags come from the pinned [East S8 snapshot](../../pipeline/prototypes/square-board/source-east/east-s8.json.gz). [Exit deck](https://www.openstreetmap.org/way/9236399) · [Mainline deck](https://www.openstreetmap.org/way/29094065) · [Receiving approach](https://www.openstreetmap.org/way/525617222)
+
+The generic deck solver sees another unprofiled bridge at the common end and treats it as an unsupported in-air joint. It uses the far bank as both end heights. At the fork the level is 7.9 m above ground for the exit and 7.3 m for the mainline on High. The common approach instead receives both slabs on a transverse row sampled from the drawn ground. Both branches follow the same estimated 8% grade over the estimated 40 m overlap, with 12 m eases into the grade and back into their separate profiles. The link underlaps the main deck using the road kit's merge rule. Drape follows the actual ground triangles at both landings. Elevated portions reuse the existing pier, bent and parapet batches.
+
+The surrounding crossing carries the Stone Mountain Trail deck (44851092) and the other Parkway decks (156324725, 156324719 and 29094070), all `bridge=yes`, `layer=1`. Their ground connectors 156324717 and 156324722 have no bridge or layer tags. The overview and centerline probes found no second elevated fork meeting a ground road. The 0.5 m site audit found 26 hits at two locations on the unchanged northeast deck around (3042, −1288), worst 10.3 cm in both tiers. On the two repaired decks, the same audit found zero hits after draping the far toe. The audit captured 28 instanced support pieces around the interchange, including supports beneath both repaired branches.
+
+## Stills
+
+The supplied camera opens on Inman Park on current main. The site overview keeps its bearing, tilt and distance and centers on the interchange. Captures use clear weather and a pinned clock on November 21, 2026 at 10:00 and 22:00 ET. The left panel in each pair is before and the right panel is after.
+
+- [Sam's supplied camera](../log/freedom-parkway/sam-camera.jpg) · [Site overview](../log/freedom-parkway/interchange.jpg)
+- [High day](../log/freedom-parkway/close-high-day.jpg) · [High night](../log/freedom-parkway/close-high-night.jpg) · [Low day](../log/freedom-parkway/close-low-day.jpg) · [Low night](../log/freedom-parkway/close-low-night.jpg)
+- Overview camera `2955,-1175,-141.6,69.1,615`. Close camera `2918,-1140,-145,64,150`.
+- Zoomed inspection shows the road texture changing at the landing row and thin ink seams at the deck edges. The gap under the roadway is gone in both tiers.
+
+## Release
+
+No map packet changes or restaging required for this fix. Re-run `pnpm data:grade` and `pnpm data:bake` before building a release because the terrain source fingerprint changed. No textures added.
