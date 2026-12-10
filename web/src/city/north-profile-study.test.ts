@@ -56,8 +56,18 @@ it.each(['low', 'high'] as const)('clears ballast, rail edges and sleeper ends a
   const seam = grid.manifest.bounds.maxZ;
   const seamXs = Array.from({ length: 53 }, (_, i) => 722 + i * .25);
   const seamBefore = seamXs.map(x => terrainAt(x, seam));
+  const seamVertices = () => {
+    const pos = surface.geometry.getAttribute('position');
+    const vertices: number[][] = [];
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getZ(i) === seam) vertices.push([pos.getX(i), pos.getY(i)]);
+    }
+    return vertices.sort(([a], [b]) => a - b);
+  };
+  const seamBeforeCarve = seamVertices();
   const rail = runSync(studyRailsSteps({ grid, terrainAt, carveSteps: surface.carveSteps.bind(surface) }, quality));
   try {
+    expect(seamVertices()).toEqual(seamBeforeCarve);
     seamXs.forEach((x, i) => expect(terrainAt(x, seam)).toBeCloseTo(seamBefore[i]!, 4));
     for (const profile of extensions) {
       let minimum = Infinity;

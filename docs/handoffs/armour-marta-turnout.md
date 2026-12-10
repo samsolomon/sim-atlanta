@@ -12,7 +12,7 @@ Run `pnpm data:bake`, rebuild `web/dist` with `pnpm build`, then redeploy. The R
 
 ## Both fitted mains
 
-The linked camera also exposed ground contact farther south on both fitted mains. The existing formation cut now locates the affected spans from the drawn terrain across both tracks. It preserves the original Brookwood Station seam heights and both fitted grades. The updated sweep covers the full R16 length at 0.25 m intervals, including the rail edges and sleeper ends.
+The linked camera also exposed ground contact farther south on both fitted mains. The existing formation cut now locates the affected spans from the drawn terrain across both tracks. At the Brookwood Station join the footprint follows the ground grid, preserving the shared rim vertices and both fitted grades. The first production capture found that an oblique cut had split the runtime rim, so the regression now checks the seam’s vertex list as well as its height. The updated sweep covers the full R16 length at 0.25 m intervals, including the rail edges and sleeper ends.
 
 Updated captures, Low walks, and full checks are running. The comparison below is from the first turnout pass.
 

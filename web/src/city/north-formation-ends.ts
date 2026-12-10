@@ -75,19 +75,14 @@ export function formationEnvelope(profile: Profile, windows: readonly Window[],
     const south = board.maxZ;
     if (Math.min(a[2], b[2], c[2]) <= board.minZ + stepM ||
       Math.max(a[2], b[2], c[2]) >= south - stepM) {
-      // Admit the clipped footprint as a design grade, keeping it cut-only
-      // and preserving the exact seam heights at Brookwood Station.
-      const seamStart = south - .02;
-      const pieces = Math.max(a[2], b[2], c[2]) > seamStart
-        ? [{ ...board, maxZ: seamStart }, { ...board, minZ: seamStart }]
-        : [board];
-      for (const bounds of pieces) {
-        const polygon = clip([a,b,c], bounds).map(([x,y,z]) => [x,y,Math.max(bounds.minZ, Math.min(bounds.maxZ,z))]);
-        if (polygon.length >= 3 && area(polygon) > 1e-4) result.push({
-          grade: true, conformEdges: true, ring: polygon.map(p => [p[0], p[2]] as const),
-          floor: (x, z, original = Infinity) => south - z < 1e-5 ? original : Math.min(original, floor(x, z)),
-        });
-      }
+      // The free north edge can take clipped footprints. At the south end,
+      // leave the first Brookwood cell to the grid-aligned cut at the join.
+      const bounds = { ...board, maxZ: south - stepM - .02 };
+      const polygon = clip([a,b,c], bounds).map(([x,y,z]) => [x,y,Math.max(bounds.minZ, Math.min(bounds.maxZ,z))]);
+      if (polygon.length >= 3 && area(polygon) > 1e-4) result.push({
+        grade: true, conformEdges: true, ring: polygon.map(p => [p[0], p[2]] as const),
+        floor: (x, z, original = Infinity) => Math.min(original, floor(x, z)),
+      });
     } else {
       result.push({conformEdges:true,ring:[a,b,c].map(p=>[p[0],p[2]] as const),floor});
     }
@@ -101,4 +96,23 @@ export function formationEnvelope(profile: Profile, windows: readonly Window[],
     }
   }
   return result;
+}
+
+/** Lower the first cell's inland vertices where the eastern main joins
+ * Brookwood. A footprint along existing grid edges leaves the stitched rim
+ * alone, where an oblique footprint would introduce new seam vertices. */
+export function formationJoin(profile: Profile, { bounds, stepM }: Pick<GroundManifest, 'bounds' | 'stepM'>): GroundYield[] {
+  const start = profile.line.at(0);
+  const west = Math.floor(start.x / stepM) * stepM - stepM;
+  const east = west + 4 * stepM;
+  const south = bounds.maxZ;
+  const stations = [[0, 0], [.1, .075], [stepM, .17], [2 * stepM, 0]];
+  return stations.slice(1).map(([b, depthB], i) => {
+    const [a, depthA] = stations[i];
+    return {
+      grade: true,
+      ring: [[west, south - a], [west, south - b], [east, south - b], [east, south - a]],
+      floor: (_x, z, original = Infinity) => original - depthA - (depthB - depthA) * (south - z - a) / (b - a),
+    };
+  });
 }

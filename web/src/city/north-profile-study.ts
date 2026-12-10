@@ -1,5 +1,5 @@
 import type { Build } from '../core/slice';
-import { formationEnvelope, formationWindows } from './north-formation-ends';
+import { formationEnvelope, formationJoin, formationWindows } from './north-formation-ends';
 import * as THREE from 'three';
 import type { Area } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
@@ -127,6 +127,7 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
     yield 'North Line formation ' + profile.track;
   }
   yield* area.carveSteps([
+    ...formationJoin(nr, area.grid.manifest),
     ...cuts,
     ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, area.grid.manifest),
   ]);
