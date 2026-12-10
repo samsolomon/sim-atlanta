@@ -58,7 +58,21 @@ it.each(['east-s9', 'east-s10'] as const)('ends every crossing track of %s squar
   }
   expect(tips.length).toBeGreaterThanOrEqual(3);
   expect(Math.max(...tips) - Math.min(...tips)).toBeLessThan(.5);
-  expect(Math.min(...tips)).toBeGreaterThan(Math.max(...seam) + 5);
+  expect(Math.min(...tips)).toBeGreaterThan(Math.max(...seam) + 23);
+
+  // A piece shorter than the section's own slant folds back on itself and shows its underside.
+  const index = handoff!.geometry.index!;
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => drawn[index.getX(i + k)]);
+    const u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]);
+    const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    expect(normal[1] / Math.hypot(...normal)).toBeGreaterThan(-.5);
+  }
+
+  // Both MARTA decks get rails to their own square line, high above the freight.
+  const rails = drawn.filter(p => p[1] > GROUND + 5);
+  expect(rails.length).toBeGreaterThanOrEqual(16);
+  expect(Math.max(...rails.map(([x, , z]) => station([x, z])))).toBeGreaterThan(station([row === 'east-s9' ? 1906.07 : 1892.99, 280]) + 20);
 
   // The near end is the built neighbour's own section, so the two meet with no gap or overlap.
   const next = row === 'east-s9' ? 'east-s10' : 'east-s9', ground = () => GROUND;
@@ -67,7 +81,7 @@ it.each(['east-s9', 'east-s10'] as const)('ends every crossing track of %s squar
     if (!pieces.some(piece => piece.id === run.id)) continue;
     groundTrack(run.pts, ground, true, undefined, hulseyTrackJoins(next, run, ground))!.draw(built);
   }
-  const onSeam = (points: number[][]) => points.filter(p => Math.abs(p[2] - 280) < 1e-3 && p[1] > GROUND);
+  const onSeam = (points: number[][]) => points.filter(p => Math.abs(p[2] - 280) < 1e-3 && p[1] > GROUND && p[1] < GROUND + 5);
   const theirs = onSeam(vertices(built.pos)), ours = onSeam(drawn);
   const covered = (from: number[][], by: number[][]) =>
     from.every(p => by.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .01));
@@ -83,7 +97,7 @@ it.each(['east-s9', 'east-s10'] as const)('keeps the %s hand-off level where the
   const heights = vertices(handoff!.geometry.getAttribute('position').array).map(p => p[1]);
   // Ties, rails and tread all stay within a hand's breadth of the shared section.
   expect(Math.min(...heights)).toBeGreaterThan(GROUND - .1);
-  expect(Math.max(...heights)).toBeLessThan(GROUND + .5);
+  expect(Math.max(...heights.filter(y => y < GROUND + 5))).toBeLessThan(GROUND + .5);
 });
 
 it('draws the hand-off only beside a built neighbour, so two built or two far rows never double it', async () => {

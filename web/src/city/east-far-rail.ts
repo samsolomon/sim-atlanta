@@ -1,5 +1,5 @@
 import type { RowRailRun } from '../model/types';
-import { drawFarTrackDeck, groundTrack, RAISED_TRACK_FINISH, TRACK_BALLAST_LIFT, TRACK_BED_WIDTH, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TREAD_WIDTH } from '../terrain/track-bed';
+import { drawFarTrackDeck, drawRaisedTrackBed, groundTrack, RAISED_TRACK_FINISH, TRACK_BALLAST_LIFT, TRACK_BED_WIDTH, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TREAD_WIDTH } from '../terrain/track-bed';
 import { trackJoinPoint } from '../terrain/track-join';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { Line, type Builder, type P2 } from '../vignette/geom';
@@ -136,8 +136,33 @@ export function drawEastFarDecks(batch: Pick<Builder, 'quad'>, city: TerrainCity
 }
 
 const handoffRows = { 'east-s9': 'east-s10', 'east-s10': 'east-s9' } as const;
-// Past the farthest corner of a ground section, which lies along z = 280 and crosses the track at about 20°.
-const HANDOFF_CLEAR = TRACK_BED_WIDTH / 2 * 3;
+// The shared section lies along z = 280, 20° off the tracks. A piece must be at least twice the
+// 11.6 m over which track-bed.ts turns that section square, or its first panels fold over.
+const HANDOFF_CLEAR = 24;
+
+/** Cut tracks leaving the seam (their first point) on one line square across them. */
+function squareEnded<T extends { pts: readonly P2[] }>(tracks: readonly T[]): (T & { pts: P2[] })[] {
+  let dx = 0, dz = 0;
+  for (const { pts: [a, b] } of tracks) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    dx += (b[0] - a[0]) / length;
+    dz += (b[1] - a[1]) / length;
+  }
+  const length = Math.hypot(dx, dz);
+  const station = ([x, z]: P2) => (x * dx + z * dz) / length;
+  const end = Math.max(...tracks.map(({ pts }) => station(pts[0]))) + HANDOFF_CLEAR;
+  return tracks.map(track => {
+    const { pts } = track, piece: P2[] = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], s0 = station(a), s1 = station(b);
+      if (s1 < end) { piece.push(b); continue; }
+      const t = (end - s0) / (s1 - s0);
+      piece.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      break;
+    }
+    return { ...track, pts: piece };
+  });
+}
 
 /**
  * The tracks cross the z = 280 row line at about 20°, and both rows cut them along it so that two built
@@ -147,34 +172,14 @@ const HANDOFF_CLEAR = TRACK_BED_WIDTH / 2 * 3;
 export function handoffPieces(row: string, runs: readonly RowRailRun[]) {
   const next = row === 'east-s9' || row === 'east-s10' ? handoffRows[row] : undefined;
   if (!next) return;
-  // The way each track leaves the seam into this row.
   const crossing = runs.flatMap(run => {
     if (run.kind !== 'ground') return [];
     const reversed = run.pts[0][1] !== 280, pts = reversed ? [...run.pts].reverse() : run.pts;
-    const section = hulseyGroundSection(row, run.id, pts[0]);
-    return section?.axis === 1 ? [{ id: run.id, pts, reversed }] : [];
+    return hulseyGroundSection(row, run.id, pts[0])?.axis === 1 ? [{ id: run.id, pts, reversed }] : [];
   });
   if (!crossing.length) return;
-  let dx = 0, dz = 0;
-  for (const { pts: [a, b] } of crossing) {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    dx += (b[0] - a[0]) / length;
-    dz += (b[1] - a[1]) / length;
-  }
-  const length = Math.hypot(dx, dz);
-  const station = ([x, z]: P2) => (x * dx + z * dz) / length;
-  const end = Math.max(...crossing.map(({ pts }) => station(pts[0]))) + HANDOFF_CLEAR;
-  return { next, pieces: crossing.map(({ id, pts, reversed }) => {
-    const piece: P2[] = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const [a, b] = [pts[i - 1], pts[i]], s0 = station(a), s1 = station(b);
-      if (s1 < end) { piece.push(b); continue; }
-      const t = (end - s0) / (s1 - s0);
-      piece.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-      break;
-    }
-    return { id, pts: reversed ? piece.reverse() : piece };
-  }) };
+  // Back in each run's own direction, as the shared section expects.
+  return { next, pieces: squareEnded(crossing).map(({ id, pts, reversed }) => ({ id, pts: reversed ? pts.reverse() : pts })) };
 }
 
 /**
@@ -188,5 +193,23 @@ export function drawHandoffTracks(batch: Pick<Builder, 'quad'>, row: string,
     const join = joins?.find(Boolean);
     // groundTrack draws with quads alone.
     if (join) groundTrack(piece.pts, () => join.bed - TRACK_BALLAST_LIFT, high, undefined, joins)?.draw(batch as Builder);
+  }
+}
+
+/** The far MARTA decks run on already: add the built neighbour's rails and sleepers, to a square line. */
+export function drawHandoffGuideway(batch: Pick<Builder, 'quad'>, row: 'east-s9' | 'east-s10', zero: number,
+  data: PlaceholderAreaData, high: boolean) {
+  const crossing = [...hulseyGuidewaySections(row, zero, (x, z) => placeholderGroundAt(data, x, z))]
+    .flatMap(({ line, height, joins }) => {
+      const reversed = line.pts[0][1] !== 280, join = joins?.[reversed ? 1 : 0];
+      const pts: readonly P2[] = reversed ? [...line.pts].reverse() : line.pts;
+      return pts[0][1] === 280 && join ? [{ pts, reversed, height, join }] : [];
+    });
+  const rails = { quad(a, b, c, d, colour) {
+    if (colour === RAISED_TRACK_FINISH.rail || colour === RAISED_TRACK_FINISH.sleeper) batch.quad(a, b, c, d, colour);
+  } } as Pick<Builder, 'quad'> as Builder;
+  for (const { pts, reversed, height, join } of squareEnded(crossing)) {
+    const line = new Line(reversed ? pts.reverse() : pts);
+    drawRaisedTrackBed(rails, line, height, high, reversed ? [undefined, join] : [join, undefined]);
   }
 }

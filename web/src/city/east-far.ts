@@ -17,7 +17,7 @@ import type { TerrainCity } from '../terrain/transport-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners } from './placeholder';
-import { drawEastFarDecks, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
+import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
 import type { Builder } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
@@ -284,7 +284,9 @@ export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rec
   if (!join) return { land, masses };
   // World metres in floats: the rails are narrower than the masses' decimetre steps.
   const track = farBuffers();
-  drawHandoffTracks(track.quads((x, y, z) => [x, y, z]), row, join.pieces, data, !!rail.high);
+  const inWorld = track.quads((x, y, z) => [x, y, z]);
+  drawHandoffTracks(inWorld, row, join.pieces, data, !!rail.high);
+  drawHandoffGuideway(inWorld, row, rail.zero, data, !!rail.high);
   return { land, masses, handoff: { next: join.next, geometry: track.geometry(Float32Array) } };
 }
 
