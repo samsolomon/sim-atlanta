@@ -26,7 +26,7 @@ const files = {
 type Row = keyof typeof files;
 const json = (path: string) => JSON.parse(readFileSync(new URL(path, source), 'utf8'));
 const ground = (row: Row) => {
-  const dir = row === 'king' ? files[row] + '/ground' : files[row];
+  const dir = row === 'king' || row === 'auburn' ? files[row] + '/ground' : files[row];
   const bytes = readFileSync(new URL(dir + '/ground.i16', source));
   const grid = new GroundGrid(json(dir + '/ground.json'), Uint8Array.from(bytes).buffer);
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
@@ -65,24 +65,24 @@ it('renders a single whole footprint for each restored building and keeps an in-
   }
 });
 
-it('retains the original detailed buildings wherever a Hulsey neighbour can be unloaded', () => {
+it('retains the original detailed buildings at streamed joins outside the surveyed roofs', () => {
   const pieces = (row: Row): VBuilding[] => json(files[row] + '/context.json').buildings;
   const east = new Set<string>();
   for (const row of ['east-s9', 'east-s10'] as const) {
     const buildings = pieces(row);
-    expect(rowSeamBuildings(row, buildings)).toBe(buildings);
+    expect(rowSeamBuildings(row, buildings)).toEqual(buildings.filter(b => !Object.hasOwn(inventory, b.id)));
     for (const b of buildings) east.add(b.id);
   }
   for (const row of ['king', 'auburn'] as const) {
     const buildings = pieces(row);
     const retained = rowSeamBuildings(row, buildings);
-    const shared = buildings.filter(b => east.has(b.id));
+    const shared = buildings.filter(b => east.has(b.id) && !Object.hasOwn(inventory, b.id));
     expect(shared.length).toBeGreaterThan(0);
     for (const piece of shared) expect(retained.find(b => b.id === piece.id)).toBe(piece);
   }
 });
 
-it.each(['king', 'brookwood-south'] as const)('draws the whole roofs with only their first-loading row present (%s)', row => {
+it.each(['king', 'auburn', 'brookwood-south'] as const)('draws the whole roofs with only their first-loading row present (%s)', row => {
   const { grid, bounds } = ground(row);
   const original: VBuilding[] = json(files[row] + '/context.json').buildings;
   const owned = new Set(Object.entries(inventory).filter(([, entry]) => entry.owner === row).map(([id]) => id));
@@ -95,6 +95,10 @@ it.each(['king', 'brookwood-south'] as const)('draws the whole roofs with only t
       try {
         const shell = area.scenery.children.find(child => child.userData.building) as Mesh | undefined;
         expect(shell?.geometry.getAttribute('position').count ?? 0, building.id).toBeGreaterThan(0);
+        if (row === 'auburn') {
+          shell?.geometry.computeBoundingBox();
+          expect(shell?.geometry.boundingBox?.max.x).toBeCloseTo(1853.59, 2);
+        }
       } finally {
         area.dispose();
       }
