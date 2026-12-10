@@ -1,0 +1,27 @@
+# Row joins at Hulsey and Brookwood
+
+Owner is `armour-seams`. Release 43 treats joins between built rows. The separate east residency and ground-detail decision stays with the coordinator.
+
+The first marked view is Hulsey Yard, where the King Memorial and Sweet Auburn boards meet at z = 280 and the east strip starts at x = 1800. The modelled rail gap in that view is across an unloaded East S10 and its coloured far form. The independent break at the west end of S10 occurs with both King and S10 mounted. It is a break in the drawn rail and deck sections.
+
+- Rejoined 34 single-part OSM footprints from the pinned clips. The row containing the larger area owns the whole footprint. Its original clipped ring still places the foundation on its own drawn ground. The window and roof meshes use the existing batches.
+- Aligned the five continuing ground ways at King / S10 and the five at S10 / S9. The shared end section uses the two archived directions and registered DEM samples. King supplies a textured tread with a flush railhead. Hulsey tapers its raised rail to that tread at the join.
+- The MARTA decks and four rail strips share a terminal cross-section at x = 1800. The deck top there is 322.373 m NAVD88, interpolated from the two bracketing lidar samples. Both viaduct sections also share their drawn cut across z = 280. The change does not alter the simulated train path.
+- Regenerate the footprint fixture from the pinned OSM context packets with `.venv/bin/python pipeline/scripts/row_seam_buildings.py`. Run `pnpm data:bake` before building and redeploying. The bake also regenerates the placeholder masses from the new footprint ownership.
+
+## Camera checks
+
+Use `?view=city&q=high&speed=0&t=2026-11-20T14:00:00-05:00` with the following camera options. Full night uses 22:00.
+
+| Camera parameters | What to look for |
+| --- | --- |
+| `east=1&cam=1890,273,42,58,495` | Hulsey marked scene. The two roof cuts west of the tracks are gone. The detailed-to-far boundary remains visible while S10 is unloaded. |
+| `east=1&cam=1807,325,-71,65,150` | King / S10. Five joined ground tracks and the shared MARTA deck. The underpass to the east is separate work. |
+| `cam=500,-4900,19,62,370` | Brookwood Station / Brookwood South. The WSB-TV building has one continuous roof. |
+| `cam=-535,-1700,12,55,430` | North Band / Midtown South. The two large warehouse footprints are whole. |
+| `cam=-330,-3300,16,55,420` | Midtown Central / Midtown Upper. The generic parking deck has one footprint. The fitted towers and multipart masses keep their separate models. |
+| `cam=730,-5700,22,57,530` | Brookwood Station / R16. The existing fitted rail and seam building mount still cover the south edge. |
+| `east=1&cam=1750,-6170,26,58,550` | R16 / S1. With R16 loaded, S1 appears as coloured far on High and white on Low. The Armour Yard rails terminate separately at the north board perimeter, z = -6500. |
+| `cam=650,1100,165,58,520` | South Band / Summerhill North. The freeway continues in the existing geometry. Split buildings here are outside the selected ownership changes. |
+
+The side-by-side stills and measurements are collected in [the build log evidence](../log/armour-seams/).

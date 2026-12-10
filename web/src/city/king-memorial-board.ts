@@ -11,12 +11,14 @@ import kingRail from './fixtures/king-rail.json';
 import { segDist, type P2 } from '../vignette/geom';
 
 /** The board's freight track (king_memorial_rail.py); `sub` is the OSM service (yard, siding). */
-const rail: TransportRun[] = kingRail.map(run => ({ ...run, kind: run.kind as TransportRun['kind'], sub: run.sub ?? undefined, pts: run.pts as P2[] }));
+const rail: (TransportRun & { id: string })[] = kingRail.map(run => ({ ...run, kind: run.kind as TransportRun['kind'], sub: run.sub ?? undefined, pts: run.pts as P2[] }));
 /** Half the ballast width (terrain/transport.ts draws 4.2 m). */
 const BALLAST_HALF = 2.1;
 import { marchonFinishes } from './marchon-frontage';
 import { cityRoadHeight } from './road-height';
 import { PAL } from '../vignette/world';
+import { rowSeamBuildings } from './row-seam-buildings';
+import { hulseyTrackJoins } from './hulsey-track-joins';
 
 import { eastBounds, eastJoin } from './board-footprint';
 
@@ -89,7 +91,8 @@ export async function loadEast(
   const grantTunnel = context.roads.find(r => r.tunnel && r.name === 'Grant Street Southeast');
   const zero = manifest.vertical.sceneZeroNavd88M;
   yield 'canopy';
-  const area = yield* buildDowntownTerrain(grid, context, neighborhoodTrees({ ...context, trees, treeLowCount }, quality), {
+  const city = { ...context, buildings: rowSeamBuildings('king', context.buildings) };
+  const area = yield* buildDowntownTerrain(grid, city, neighborhoodTrees({ ...context, trees, treeLowCount }, quality), {
     // Trees join the City-wide batch only when the whole board is built.
     deferTrees: true,
     dayOfYear: budget ? sliceInput.dayOfYear : undefined,
@@ -138,7 +141,15 @@ function* kingFreightSteps(context: TerrainCity, grid: GroundGrid, area: ReturnT
     const y=area.groundAt(x,z);
     return run && y!==null ? grantFormation(x,y,grid.manifest.vertical.sceneZeroNavd88M) : y;
   }, {triangles:area.groundAt.triangles});
-  const transport = yield* buildSurfaceTransport({ ...context, terrainTransport: { version: 1, roads: [], rail } }, grid, freightGround);
+  const zero = grid.manifest.vertical.sceneZeroNavd88M;
+  const tracks = rail.map(run => ({
+    ...run,
+    trackJoins: hulseyTrackJoins('king', run, (x, z) => {
+      const y = grid.sample(x, z);
+      return y === null ? null : y - zero;
+    }),
+  }));
+  const transport = yield* buildSurfaceTransport({ ...context, terrainTransport: { version: 1, roads: [], rail: tracks } }, grid, freightGround);
   yield* area.carveSteps(transport.cutting);
   area.group.add(transport.group);
   return transport;

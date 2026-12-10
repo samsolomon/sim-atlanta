@@ -12,6 +12,7 @@ import { Color, ShapeUtils, Vector2, Vector3, type Mesh, type Object3D } from 't
 import { brookwoodGrid } from './brookwood';
 import { boxesFromObject, orientedRect, roofFromWall, tapLandmarks, type FarBox } from './far-board';
 import { addSection, bounds, joins, midtownRows, neighbors, eastRows, southRows, type Area, type Board, type TrafficArea } from '../square-board/sections';
+import { buildingTransferred } from './row-seam-buildings';
 import { seamGate, whiteDecks, type WhiteDeck } from './placeholder-deck-bake';
 import { midtownBaseNavd88M } from './square-mosaic';
 import { GroundGrid } from '../terrain/grid';
@@ -195,6 +196,7 @@ function uncovered(id: Board, masses: Mass[]) {
   const missing: string[] = [];
   let checked = 0;
   for (const building of context.buildings) {
+    if (buildingTransferred(id, building.id)) continue;
     const ring = building.rings?.[0];
     if (!ring || Math.abs(area2(ring)) / 2 < COVER_M2) continue;
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;

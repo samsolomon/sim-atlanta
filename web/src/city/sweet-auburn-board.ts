@@ -1,3 +1,5 @@
+import { rowSeamBuildings } from './row-seam-buildings';
+
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { neighborhoodTrees, type NeighborhoodCanopy } from './neighborhood-trees';
@@ -57,7 +59,7 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
   verifyNorth(west, south, grid);
   const ids=new Set(context.buildings.filter(b => (b.id===heritageId || b.id===bigBethelId)
     && b.rings[0]?.length >= 3 && b.rings[0].every(([x,z])=>grid.sample(x,z)!==null)).map(b=>b.id));
-  const city = auburnTransport({ ...context, buildings: context.buildings.filter(b=>!ids.has(b.id)) });
+  const city = auburnTransport({ ...context, buildings: rowSeamBuildings('auburn', context.buildings.filter(b=>!ids.has(b.id))) });
   const budget = sliceBudget();
   // One build, two drivers: a few ms per frame, or straight through under ?slice=0 and in Node.
   function* build() {

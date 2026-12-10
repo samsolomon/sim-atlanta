@@ -12,6 +12,10 @@ import { buildEastRail, ENCLOSURES, extendRail, joinedGround, STATION_BUILDING, 
 import kingRail from './fixtures/king-rail.json';
 import { grantFormation } from './grant-street';
 import { terrainAlignment } from './terrain-rail';
+import { drawHulseyGuideway } from './hulsey-yard';
+import { Builder } from '../vignette/geom';
+import { hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
+import { TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH } from '../terrain/track-bed';
 
 const data = resolve(__dirname, '../../public/data');
 const files = ['scene/downtown/scene.json', 'scene/downtown/ground.json', 'scene/downtown/ground.i16', 'ga/routes.json',
@@ -175,6 +179,42 @@ describe.skipIf(!staged)('MARTA east of the board', { timeout: 15_000 }, () => {
     rail.setNight(1);
     expect(lights.visible).toBe(true);
     rail.dispose();
+  });
+
+  it('joins the King deck edges and all four physical rails to the Hulsey deck at x = 1800', () => {
+    const pack = J<CorridorPack>('scene/king-memorial/corridor.json');
+    const king = buildEastRail(extended, rf, pack, eastGround, zero).mesh.geometry;
+    const builder = new Builder();
+    drawHulseyGuideway(builder, 'east-s10', { bounds: { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 }, roads: [] }, zero, eastGround, true);
+    const pos = king.getAttribute('position'), crown = hulseyGuidewayJoin.bed - zero;
+    const hasKing = (x: number, y: number, z: number) => {
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < .0001) return true;
+      }
+      return false;
+    };
+    const hasHulsey = (x: number, y: number, z: number) => {
+      for (let i = 0; i < builder.pos.length; i += 3) {
+        if (Math.hypot(builder.pos[i] - x, builder.pos[i + 1] - y, builder.pos[i + 2] - z) < .0001) return true;
+      }
+      return false;
+    };
+    try {
+      for (const v of [-hulseyDeckHalf, hulseyDeckHalf]) {
+        const [x, z] = hulseyGuidewayPoint(v);
+        expect(hasKing(x, crown, z) && hasHulsey(x, crown, z)).toBe(true);
+      }
+      for (const track of [-MARTA_TRACK_OFFSET, MARTA_TRACK_OFFSET]) {
+        for (const rail of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
+          for (const width of [-TRACK_RAIL_WIDTH / 2, TRACK_RAIL_WIDTH / 2]) {
+            const [x, z] = hulseyGuidewayPoint(track + rail + width);
+            expect(hasKing(x, crown + TRACK_RAIL_LIFT, z) && hasHulsey(x, crown + TRACK_RAIL_LIFT, z)).toBe(true);
+          }
+        }
+      }
+    } finally {
+      king.dispose();
+    }
   });
 
   it('keeps King Memorial guideway supports clear of the CSX mains and yard leads', () => {

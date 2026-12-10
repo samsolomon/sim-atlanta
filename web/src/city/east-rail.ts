@@ -22,6 +22,8 @@ import type { GroundGrid } from '../terrain/grid';
 import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
 import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
+import { hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
+import { TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH } from '../terrain/track-bed';
 import type { Berth } from './trains';
 
 type XZ = [number, number];
@@ -174,7 +176,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     return r.roof == null ? null : r.roof - zero;
   };
   const sSeam = sOnPath(path, project, [seamX, at(8542).z]).s;
-  const sEnd = sOnPath(path, project, [1795, 350]).s;
+  const sEnd = sOnPath(path, project, hulseyGuidewayJoin.at).s;
   const b = new Builder();
   const canopyLamps: { x: number; z: number; y: number; g: number }[] = [];
   type Stair = { x: number; z: number; flights: number; rise: number };
@@ -182,6 +184,10 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   const concrete = '#b9b4aa', deckSide = '#9c978d', track = '#5b544e', roofCol = '#cfd3d6', platformCol = '#c9c3b6', edge = '#e2bd3c';
   // A local frame point: s along, v right of travel, y up.
   const P = (s: number, v: number, y: number) => {
+    if (s === sEnd) {
+      const [x, z] = hulseyGuidewayPoint(v);
+      return [x, y, z];
+    }
     const p = at(s);
     return [p.x - p.tz * v, y, p.z + p.tx * v];
   };
@@ -198,15 +204,17 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     }
   };
   // Deck centred on City's drawn tracks (the real deck is 9.6 m wide; see DECK), 1.2 m deep (illustrative).
-  const half = (DECK[1] - DECK[0]) / 2;
-  const top = (s: number) => bed(s) + 0.25;
+  const half = hulseyDeckHalf;
+  const endBlend = (s: number) => Math.max(0, Math.min(1, 1 - (sEnd - s) / 15));
+  const top = (s: number) => (bed(s) + 0.25) * (1 - endBlend(s)) + (hulseyGuidewayJoin.bed - zero) * endBlend(s);
   strip(sSeam, sEnd, -half, half, top, concrete);
-  for (const v of [-half, half]) wall(sSeam, sEnd, v, s => top(s) - 1.2, top, deckSide);
+  for (const v of [-half, half]) wall(sSeam, sEnd, v, s => top(s) - hulseyDeckDepth, top, deckSide);
   // Soffit, so the deck reads as a solid slab from the open street level below.
-  strip(sSeam, sEnd, -half, half, s => top(s) - 1.2, deckSide);
-  for (const side of [-1, 1]) for (const r of [-0.72, 0.72]) {
+  strip(sSeam, sEnd, -half, half, s => top(s) - hulseyDeckDepth, deckSide);
+  for (const side of [-1, 1]) for (const r of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
     const v = side * MARTA_TRACK_OFFSET + r;
-    strip(sSeam, sEnd, v - 0.05, v + 0.05, s => bed(s) + 0.56, track, 2);
+    strip(sSeam, sEnd, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
+      s => top(s) + .31 * (1 - endBlend(s)) + TRACK_RAIL_LIFT * endBlend(s), track, 2);
   }
   // Piers every 26 m (illustrative), clear of the mapped crossings and under the station's own columns.
   const avoid = pack.crossings.map(c => c.s);

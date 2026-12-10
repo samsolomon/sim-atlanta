@@ -1,0 +1,92 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { GroundGrid } from '../terrain/grid';
+import { groundTrack, TRACK_RAIL_LIFT } from '../terrain/track-bed';
+import { Builder, type P2 } from '../vignette/geom';
+import type { VBuilding } from '../vignette/world';
+import kingRail from './fixtures/king-rail.json';
+import inventory from './fixtures/row-seam-buildings.json';
+import { hulseyTrackJoins } from './hulsey-track-joins';
+import { drawHulseyGuideway, hulseyGroundTracks } from './hulsey-yard';
+import { buildingFootprintForFoundation, rowSeamBuildings } from './row-seam-buildings';
+
+const source = new URL('../../../pipeline/prototypes/', import.meta.url);
+const files = {
+  king: 'king-memorial', auburn: 'sweet-auburn',
+  'east-s9': 'square-board/east-s9', 'east-s10': 'square-board/east-s10',
+  'brookwood-station': 'square-board/brookwood-station', 'brookwood-south': 'square-board/brookwood-south',
+  'north-band': 'square-board/north-band', 'midtown-south': 'square-board/midtown-south',
+  'midtown-central': 'square-board/midtown-central', 'midtown-upper': 'square-board/midtown-upper',
+} as const;
+type Row = keyof typeof files;
+const json = (path: string) => JSON.parse(readFileSync(new URL(path, source), 'utf8'));
+const ground = (row: Row) => {
+  const dir = row === 'king' ? files[row] + '/ground' : files[row];
+  const bytes = readFileSync(new URL(dir + '/ground.i16', source));
+  const grid = new GroundGrid(json(dir + '/ground.json'), Uint8Array.from(bytes).buffer);
+  const zero = grid.manifest.vertical.sceneZeroNavd88M;
+  return { zero, bounds: grid.manifest.bounds, sample(x: number, z: number) {
+    const y = grid.sample(x, z);
+    return y === null ? null : y - zero;
+  } };
+};
+
+it('renders a single whole footprint for each restored building and keeps an in-row footing', () => {
+  const rendered = new Map<string, { row: string; building: VBuilding; original: VBuilding }>();
+  for (const [row, path] of Object.entries(files)) {
+    const pieces: VBuilding[] = json(path + '/context.json').buildings;
+    for (const building of rowSeamBuildings(row, pieces)) {
+      if (!Object.hasOwn(inventory, building.id)) continue;
+      expect(rendered.has(building.id)).toBe(false);
+      rendered.set(building.id, { row, building, original: pieces.find(piece => piece.id === building.id)! });
+    }
+  }
+  expect(rendered.size).toBe(Object.keys(inventory).length);
+  for (const [id, entry] of Object.entries(inventory)) {
+    const { row, building, original } = rendered.get(id)!;
+    expect(row).toBe(entry.owner);
+    expect(building.rings).toEqual(entry.rings);
+    expect(buildingFootprintForFoundation(building)).toBe(original.rings);
+  }
+});
+
+it.each([false, true])('matches all five continued track levels at both Hulsey seams (High %s)', high => {
+  const west = ground('king'), north = ground('east-s9'), south = ground('east-s10');
+  const southRuns = hulseyGroundTracks('east-s10');
+  for (const [row, runs, host] of [
+    ['king', kingRail.map(run => ({ ...run, pts: run.pts as P2[] })), west],
+    ['east-s9', hulseyGroundTracks('east-s9'), north],
+  ] as const) {
+    let matches = 0;
+    for (const run of runs) {
+      const other = southRuns.find(piece => piece.id === run.id);
+      if (!other) continue;
+      const joins = hulseyTrackJoins(row, run, host.sample);
+      const join = joins?.find(Boolean);
+      if (!join) continue;
+      const across = hulseyTrackJoins('east-s10', other, south.sample);
+      const tip = across?.findIndex(spot => spot?.axis === join.axis) ?? -1;
+      expect(tip).toBeGreaterThanOrEqual(0);
+      expect(across?.[tip]).toEqual(join);
+      const track = groundTrack(other.pts, south.sample, high, south.bounds, across)!;
+      expect(track.railheadAt(tip ? track.line.length : 0)).toBeCloseTo(join.bed + (row === 'king' ? 0 : TRACK_RAIL_LIFT), 8);
+      matches++;
+    }
+    expect(matches).toBe(5);
+  }
+});
+
+it.each([false, true])('draws identical two-track viaduct sections at z = 280 (High %s)', high => {
+  const boundary = (row: 'east-s9' | 'east-s10') => {
+    const { bounds, sample, zero } = ground(row);
+    const builder = new Builder();
+    drawHulseyGuideway(builder, row, { bounds, roads: [] }, zero, sample, high);
+    const points = new Set<string>();
+    for (let i = 0; i < builder.pos.length; i += 3) {
+      if (builder.pos[i + 2] === 280) points.add(builder.pos.slice(i, i + 3).map(v => v.toFixed(4)).join(','));
+    }
+    expect(points.size).toBeGreaterThanOrEqual(16);
+    return points;
+  };
+  expect(boundary('east-s9')).toEqual(boundary('east-s10'));
+});

@@ -1,5 +1,6 @@
 import { CUTTING, type BallastQuad } from './cutting';
 import { Line, type Builder, type P2 } from '../vignette/geom';
+import { trackJoinPoint, type TrackJoins } from './track-join';
 
 // The cross section is shared by the downtown treads and the modelled track.
 export const TRACK_BED_WIDTH = 4.2;
@@ -19,7 +20,7 @@ export const TRACK_COLOURS = {
 const css = (rgb: readonly number[]) => `rgb(${rgb.join(',')})`;
 
 const TIE_LIFT = .045;
-const BALLAST_LIFT = .13;
+export const TRACK_BALLAST_LIFT = .13;
 const HALF = TRACK_BED_WIDTH / 2;
 const TOP_HALF = 1.48;
 type Level = (x: number, z: number, s: number) => number;
@@ -57,13 +58,44 @@ function lowGroundProfile(line: Line, stations: number[], levels: number[]) {
 }
 
 function meshTrack(builder: Builder, line: Line, height: Level, stations: number[],
-  detail: boolean, ground?: Ground) {
+  detail: boolean, ground?: Ground, joins?: TrackJoins) {
+  const joined = (s: number) => s === 0 ? joins?.[0] : s === line.length ? joins?.[1] : undefined;
+  const approaches = joins?.flatMap((edge, i) => {
+    if (!edge) return [];
+    const s = i === 0 ? 0 : line.length;
+    const p = line.at(s);
+    return [{
+      s, axis: edge.axis, scale: edge.across * Math.sign(edge.axis === 0 ? p.dx : p.dz),
+      fade: Math.min(line.length / 2, Math.max(8, 4 * Math.abs(edge.across))),
+    }];
+  });
   const point = (s: number, offset: number, rise: number) => {
     const p = line.at(s);
-    return [p.x - p.nx * offset, height(p.x, p.z, s) + rise, p.z - p.nz * offset];
+    const join = joined(s);
+    if (join) {
+      const [x, z] = trackJoinPoint(join, offset, join.axis === 0 ? p.dx : p.dz);
+      return [x, join.bed + (join.flatRails ? 0 : rise), z];
+    }
+    let x = p.x - p.nx * offset;
+    let z = p.z - p.nz * offset;
+    if (approaches) for (const { s: tip, axis, scale, fade } of approaches) {
+      const distance = Math.abs(s - tip);
+      if (distance >= fade) continue;
+      const f = 1 - distance / fade;
+      x += (p.x + (axis === 1 ? scale * offset : 0) - x) * f;
+      z += (p.z + (axis === 0 ? scale * offset : 0) - z) * f;
+    }
+    return [x, height(p.x, p.z, s) + rise, z];
   };
+  const edgeWidth = (s: number, offset: number) => {
+    const join = joined(s);
+    if (join?.slab) return offset < 0 ? -join.slab.left : join.slab.right;
+    return join?.flatRails ? Math.sign(offset) * HALF : offset;
+  };
+  const topPoint = (s: number, offset: number, y: number) => point(s, y === 0 ? edgeWidth(s, offset) : offset, y);
+  const depth = (s: number) => joined(s)?.slab?.depth ?? 1.15;
   const top = (a: number, b: number, left: number, right: number, y: number, colour: string): BallastQuad => {
-    const quad = [point(a, left, y), point(a, right, y), point(b, right, y), point(b, left, y)] as const;
+    const quad = [topPoint(a, left, y), topPoint(a, right, y), topPoint(b, right, y), topPoint(b, left, y)] as const;
     builder.quad(...quad, colour);
     return quad;
   };
@@ -73,12 +105,12 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
     beds.push(top(a, b, -deckHalf, deckHalf, 0, css(TRACK_COLOURS.ballast)));
-    if (!ground) builder.quad(point(a, -HALF, -1.15), point(b, -HALF, -1.15),
-      point(b, HALF, -1.15), point(a, HALF, -1.15), '#747e85');
+    if (!ground) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
+      point(b, edgeWidth(b, HALF), -depth(b)), point(a, edgeWidth(a, HALF), -depth(a)), '#747e85');
     for (const side of [-1, 1]) {
       const v = side * deckHalf;
       const toe = (s: number) => {
-        const p = point(s, side * HALF, ground ? -.18 : -1.15);
+        const p = point(s, ground ? side * HALF : edgeWidth(s, side * HALF), ground ? -.18 : -depth(s));
         if (ground) {
           const y = ground(p[0], p[2]);
           if (y !== null) p[1] = Math.min(point(s, v, 0)[1] - .025, y - .01);
@@ -88,7 +120,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
       // On Low the raised ballast tread carries the two rails. Drop the
       // separate shoulder faces on ground runs, including at close turnouts.
       if (!lowGround) {
-        const face = [point(a, v, 0), point(b, v, 0), toe(b), toe(a)];
+        const face = [topPoint(a, v, 0), topPoint(b, v, 0), toe(b), toe(a)];
         if (side > 0) face.reverse();
         builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : '#89939a');
       }
@@ -106,13 +138,13 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
 }
 
 /** Add one raised track to an existing vertex-coloured structure batch. */
-export function drawRaisedTrackBed(builder: Builder, line: Line, height: Level, detailed: boolean) {
-  return meshTrack(builder, line, height, stationsFor(line, 6), detailed);
+export function drawRaisedTrackBed(builder: Builder, line: Line, height: Level, detailed: boolean, joins?: TrackJoins) {
+  return meshTrack(builder, line, height, stationsFor(line, 6), detailed, undefined, joins);
 }
 
 /** The placed track and its running surface. The same samples drive the mesh
  * and props that sit on its railheads. Distances follow the OSM way direction. */
-export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: Bounds) {
+export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: Bounds, joins?: TrackJoins) {
   const line = new Line(pts);
   if (!line.length) return null;
   const stations = stationsFor(line, high ? 2.5 : 5);
@@ -123,7 +155,7 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
   const first = samples.find(y => y !== null);
   if (first === undefined || first === null) return null;
   let last = first;
-  const centre = samples.map(level => (last = level ?? last) + BALLAST_LIFT);
+  const centre = samples.map(level => (last = level ?? last) + TRACK_BALLAST_LIFT);
   const levels = centre.slice();
   // Use the fitted Norcross crest rule where the terrain cannot be cut:
   // the outer lattice cells, steep spans and the bank beside a DEM pit.
@@ -164,6 +196,8 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
       levels[i] = Math.max(levels[i], centre[i] + raise);
     }
   }
+  if (joins?.[0]) levels[0] = joins[0].bed;
+  if (joins?.[1]) levels[levels.length - 1] = joins[1].bed;
   const tread = high ? { stations, levels } : lowGroundProfile(line, stations, levels);
   const bedAt = (s: number) => {
     const { stations, levels } = tread;
@@ -175,9 +209,16 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
     }
     return levels[lo] + (levels[hi] - levels[lo]) * (s - stations[lo]) / (stations[hi] - stations[lo] || 1);
   };
+  const railheadAt = (s: number) => {
+    const at = Math.max(0, Math.min(s, line.length));
+    const last = tread.stations.length - 1;
+    const start = joins?.[0]?.flatRails ? at / tread.stations[1] : 1;
+    const end = joins?.[1]?.flatRails ? (line.length - at) / (line.length - tread.stations[last - 1]) : 1;
+    return bedAt(at) + Math.min(1, start, end) * TRACK_RAIL_LIFT;
+  };
   return {
     line,
-    railheadAt: (s: number) => bedAt(Math.max(0, Math.min(s, line.length))) + TRACK_RAIL_LIFT,
-    draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), tread.stations, high, ground),
+    railheadAt,
+    draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), tread.stations, high, ground, joins),
   };
 }

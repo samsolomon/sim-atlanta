@@ -1,3 +1,6 @@
+import { rowSeamBuildings } from '../city/row-seam-buildings';
+import { hulseyTrackJoins } from '../city/hulsey-track-joins';
+
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
 import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, drawRowRailGround, groundRowTracks, modelledLegacyRail, splitRowRail, type MountedRowTrack, type RowTrackIndex } from './row-rail';
@@ -387,8 +390,13 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       }, mapped);
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
-      const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(city.buildings)) : city.buildings;
-      let scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))} : id === "east-s6" ? grocerySite(city) : id === "east-s7" ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) } : id === "east-s9" ? { ...city, buildings: [...city.buildings.map(districtBuilding), krogTunnel] } : city;
+      const joinedBuildings = rowSeamBuildings(id, city.buildings);
+      const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(joinedBuildings)) : joinedBuildings;
+      let scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))}
+        : id === 'east-s6' ? grocerySite(city)
+        : id === 'east-s7' ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) }
+        : id === 'east-s9' ? { ...city, buildings: [...joinedBuildings.map(districtBuilding), krogTunnel] }
+        : joinedBuildings === city.buildings ? city : { ...city, buildings: joinedBuildings };
       const skatepark = id === 'east-s8' && quality === 'high';
       const terrainY = (x: number, z: number) => {
         const h = grid.sample(x, z);
@@ -402,6 +410,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         if (floorY !== null) scenery = { ...scenery, buildings: scenery.buildings.map(b =>
           b.id === patio.office.id ? { ...b, floorY } : b) };
       }
+      const trackJoins = id === 'east-s9' || id === 'east-s10' ? (run: Pick<RowRailRun, 'id' | 'pts'>) =>
+        hulseyTrackJoins(id, run, terrainY) : undefined;
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
       let skirtCuts: GroundYield[] | undefined;
@@ -416,7 +426,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         boardDetails: id === 'east-s10'
           ? (mesh, ground) => {
             drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high');
-            if (rowTracks) skirtCuts = runSync(drawRowRailGround(mesh, groundRuns, ground, quality === 'high', rowTracks, city.bounds));
+            if (rowTracks) skirtCuts = runSync(drawRowRailGround(mesh, groundRuns, ground, quality === 'high', rowTracks, city.bounds, trackJoins));
           }
           : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
@@ -471,7 +481,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const streetGround = !skirtGround && id !== 'east-s10' ? rowTracks : undefined;
         function* rowRailExtra(mesh: Parameters<StructureExtra>[0]) {
           if (streetGround) {
-            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', streetGround, city.bounds)));
+            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', streetGround, city.bounds, trackJoins)));
           }
           if (id === 'east-s9') {
             drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
