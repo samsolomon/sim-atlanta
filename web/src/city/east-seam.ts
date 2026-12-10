@@ -1,3 +1,4 @@
+import { timed } from '../core/mount-profile';
 /**
  * The road ink along an east row's western edge (behind ?east=1). Each board's pack cuts its roads
  * at the shared edge and paints only its own runs, so a road beside or across the edge loses the
@@ -40,9 +41,11 @@ export async function healEastSeam(root: string, west: Side, east: Side, quality
     // after that mustn't leave the seam unrepaired.
     const response = await fetch(`${root}/scene/${PACK_DIR[id] ?? 'square-board/' + id}/context.json`, { cache: 'force-cache' });
     if (!response.ok) throw Error(`${id} context ${response.status}`);
-    return seamRoads((await response.json() as TerrainCity).roads, x);
+    const text = await response.text();
+    return timed('decode|seam-context', () => seamRoads((JSON.parse(text) as TerrainCity).roads, x));
   }));
   if (!still()) return undefined;
+  return timed('setup|healEastSeam', () => {
   const strip = (roads: Roads) => {
     const data = { bounds: { minX: x - SEAM_REACH_M, maxX: x + SEAM_REACH_M, minZ, maxZ }, roads, ground: [], buildings: [], rail: [] };
     const texture = groundMap(data as unknown as TerrainCity, quality);
@@ -79,4 +82,5 @@ export async function healEastSeam(root: string, west: Side, east: Side, quality
     });
   }
   return () => { for (const step of undo) step(); };
+  });
 }

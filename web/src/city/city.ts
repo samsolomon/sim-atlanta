@@ -1,3 +1,4 @@
+import { timed } from '../core/mount-profile';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -417,7 +418,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const mod = await railModule;
     // Grading the ground under the rail is its own frame's work.
     await nextFrame();
-    return mod ? mod.brookwoodGrid(spec, bytes) : new GroundGrid(spec, bytes);
+    return timed('decode|brookwoodGrid', () => mod ? mod.brookwoodGrid(spec, bytes) : new GroundGrid(spec, bytes));
   }
   const replaced: {parent: THREE.Object3D; object: THREE.Object3D}[] = [];
   const requestedSquare = midtown || board === 'square';
@@ -1221,7 +1222,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // again on the drawn North Line's mouth when its row mounts, so a train crosses it without a step.
   let northGround: ((x: number, z: number) => number | null) | null = null;
   let northGhostMouth: object | null = null;
-  function mountNorthGhost() {
+  function mountNorthGhost() { timed('setup|northGhost', mountNorthGhostBody); }
+  function mountNorthGhostBody() {
     if (!northGround || !mosaic) return;
     const mouth = northLine?.mouth;
     if (northGhostMouth !== null && northGhostMouth === (mouth ?? null)) return;
@@ -1567,7 +1569,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const steps = parkRouteSteps(city, groundAt, low);
     const budget = sliceBudget();
     // A board unmounted while its paths were building adds none.
-    const done = (routes: ParkRoute[]) => { if (parkAreas.get(id) === owner) parkPeople.setBoard(id, routes); };
+    const done = (routes: ParkRoute[]) => { if (parkAreas.get(id) === owner) timed('setup|parkPeople', () => parkPeople.setBoard(id, routes)); };
     if (!budget) done(runSync(steps));
     else void runBudgeted(steps, { budgetMs: budget, stats: sliceStats }).then(done)
       .catch(error => console.warn('City: park paths failed', error));
@@ -1719,7 +1721,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           disposeArea();
         };
       }
-      for (const [id, area] of added) addArea(area, id);
+      for (const [id, area] of added) timed('setup|addArea', () => addArea(area, id));
       perf.phase(`area:${[...added.keys()].join('+')}`);
       const atl = added.get('brookwood-station');
       if (atl) {
@@ -1733,7 +1735,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       const railArea = atl ?? added.get('brookwood-south');
       if (railArea) attachBrookwood(railArea);
-      updatePlinth(mosaicBase());
+      timed('setup|updatePlinth', () => updatePlinth(mosaicBase()));
       extendConnectorTraffic();
       void extendMidtownArterials(added.keys());
       const first = added.keys().next().value!;
@@ -1777,7 +1779,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return id === 'r16' && square.looksNorth(camera.position.distanceTo(controls.target), northVisible);
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
-    unmount: (id, inView) => unmountArea(id, inView),
+    unmount: (id, inView) => timed('unmount|city', () => unmountArea(id, inView)),
     // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
     eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
     eastRows: square.eastRows,
@@ -1827,7 +1829,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!mosaic || !area) return;
     // Never a blank square: without this board's white (file missing or old), it stays mounted.
     if (!placeholder || ![...placeholder.ids].includes(id) || perfOverrides.streamHold) return;
-    const go = () => {
+    const go = () => timed('unmount|city', () => {
       if (mosaic.patches.get(id as never) !== area) return;
       // Called off: the rules no longer permit it from the camera now (it came closer, or the board
       // became needed or wanted during the dissolve). The white dissolves back out, and the driver
@@ -1854,7 +1856,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       perf.phase(`unmount:${id}`);
       // An east build held for this eviction goes ahead once the last one is gone.
       mosaic.rerun();
-    };
+    });
     // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
     // An east row hands over to its coloured far form at once, with no white between.
     if (eastFar?.cover(id)) go();
@@ -2012,7 +2014,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (eastController.signal.aborted) return;
     const extended = mod.extendRail(manifest, rf);
     const union = { ...b, maxX: eastBounds.maxX };
-    const rebuilt = martaAlignments(rf, extended, union, stationSite, mod.joinedGround(ground, area.groundAt));
+    const rebuilt = timed('oneoff|martaAlignments', () => martaAlignments(rf, extended, union, stationSite, mod.joinedGround(ground, area.groundAt)));
     if (rebuilt.station && floyd) rebuilt.station.alignment.visibleInStation = rebuilt.station.visibleInStation;
     const tracks = cut ? rebuilt.tracks.map(maskCut) : rebuilt.tracks;
     for (const t of tracks) {
@@ -2023,7 +2025,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // The alignments and the track are each a frame's work on a phone.
     if (sliceBudget()) await new Promise(resolve => requestAnimationFrame(resolve));
     if (eastController.signal.aborted) return;
-    const rail = mod.buildEastRail(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low);
+    const rail = timed('oneoff|buildEastRail', () => mod.buildEastRail(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low));
     scene.add(rail.mesh);
     scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
     trains.setTracks(tracks, union);
@@ -2836,7 +2838,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       xraySelf_.below = Math.max(xraySelf_.below, half + 0.9);
     }
   }
-  const frame = (ts: number) => {
+  const frame = (ts: number) => timed('frame|update', () => frameBody(ts));
+  const frameBody = (ts: number) => {
     raf = requestAnimationFrame(frame);
     const frameStart = performance.now();
     if (!emptyHidden) {
@@ -3108,7 +3111,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const glassRects = glass && composed && canvasGlassAllowed() && grade.enabled && !gl.isContextLost() ? glassSource(renderer.domElement) : null;
     glass?.prepare(glassRects);
     if (perfOverrides.postOff) renderer.render(scene, camera);
-    else if (composed) composer.render();
+    else if (composed) timed('render|composer', () => composer.render());
     if (glass) showGlass(!!glassRects && glass.drew());
     whiteModel?.after();
     const renderEnd = performance.now();
@@ -3124,7 +3127,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // program) and halves after a slow one (a real compile), so a phone that compiles slowly
       // never stacks several compiles into one frame.
       const t = performance.now();
-      if (prewarmer.step(prewarmBatch)) {
+      if (timed('gpu|prewarm', () => prewarmer!.step(prewarmBatch))) {
         const ms = performance.now() - t;
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;

@@ -1,3 +1,4 @@
+import { timed } from '../core/mount-profile';
 import * as THREE from 'three';
 import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
@@ -208,9 +209,9 @@ export class SquareMosaic {
   unmount(id: Board) {
     const area = this.patches.get(id) ?? this.areas.get(id);
     if (!area || id === 'downtown') return false;
-    disconnect(this.areas, id);
+    timed('unmount|disconnect', () => disconnect(this.areas, id));
     this.patches.delete(id);
-    area.dispose();
+    timed('unmount|dispose', () => area.dispose());
     return true;
   }
 
@@ -417,7 +418,7 @@ export class SquareMosaic {
         const p = this.wanted;
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
-        mounted(added, reached ? p : undefined);
+        timed('setup|mounted-callback', () => mounted(added, reached ? p : undefined));
         // A prefetched row waiting on this one asks again, though the camera may have stopped; so does
         // an east row the camera stands within reach of, whose parent this may be.
         if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() || this.awaitingEast()) this.latest?.();

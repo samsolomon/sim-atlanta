@@ -1,3 +1,4 @@
+import { mpDump } from './mount-profile';
 /**
  * Phone performance instrumentation (A16 workstream). Self-contained: no imports beyond types,
  * so the same file applies onto older commits for bisecting.
@@ -761,7 +762,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     sectionOwnWorkMs: { ...sectionOwnWorkMs },
     sectionWorkMs: { ...sectionWorkMs },
   };
-  const r = { summary, ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample, tour };
+  const r = { summary, mp: mpDump(), ...full, fps10s: f, sampleMs, shadowUpdatesInSample: summary.shadowUpdatesInSample, tour };
   lastResult = r;
   const line = 'PERF_RESULT ' + JSON.stringify(r);
   console.info(line);

@@ -1,3 +1,4 @@
+import { mark, timed, timedSteps } from '../core/mount-profile';
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
 import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardPaint, boulevardRoad, drawBoulevard } from '../city/boulevard-underpass';
@@ -237,14 +238,17 @@ export type BrookwoodGrid = (manifest: GroundManifest, bytes: ArrayBuffer) => Pr
 
 export async function gridAt(path: string, signal: AbortSignal, northBand = false, brookwood?: BrookwoodGrid) {
   const [manifest, bytes]: [GroundManifest, ArrayBuffer] = await Promise.all([
-    response(path + '/ground.json', signal).then(r => r.json()),
+    response(path + '/ground.json', signal).then(r => r.text()).then(t => timed('decode|ground.json', () => JSON.parse(t))),
     response(path + '/ground.i16', signal).then(r => r.arrayBuffer()),
   ]);
+  const digestStart = performance.now();
   if (manifest.scaleM !== 0.1 || manifest.offsetM !== 0 || manifest.noData !== -32768)
     throw Error('Incompatible elevation units or mask at ' + path);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== manifest.sha256)
     throw Error('Ground checksum mismatch at ' + path);
+  mark('wall:sha256', performance.now() - digestStart);
+  return timed('decode|grid', () => {
   let terrain = midtownConnectorGround(manifest, bytes);
   if (path.endsWith('/midtown-central')) terrain = fifthStreetGround(manifest, terrain);
   if (brookwood) return brookwood(manifest, terrain);
@@ -253,6 +257,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   if (path.endsWith('/south-band')) capitolTunnelGround(manifest, terrain);
   if (path.endsWith('/east-s9') || path.endsWith('/east-s10')) return new BoulevardGround(manifest, terrain);
   return new GroundGrid(manifest, terrain);
+  });
 }
 
 async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
@@ -261,7 +266,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   type Context = Omit<TerrainCity, 'terrainTransport'> & NeighborhoodCanopy & { name: string };
   type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[]; railFallback?: TransportRun[] } };
   const [grid, packet]: [GroundGrid, Packed] = await Promise.all([
-    gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
+    gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.text()).then(t => timed('decode|context.json', () => JSON.parse(t))),
   ]);
   const { terrainTransport, ...rest } = packet;
   const rail = terrainTransport && splitRowRail(id, terrainTransport.rail);
@@ -276,7 +281,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   const patchBytes = CUT_SITES[id] ? await readGroundPatch(path, quality, signal) : null;
   // R16's ramp study builds geometry, so it waits for the section's turn like the rest of its build.
   if (id === 'r16' && turn) { await turn(); signal.throwIfAborted(); }
-  const study = id === 'r16' ? rampStudySteps(grid, quality, joins(id)) : undefined;
+  const study = id === 'r16' ? timedSteps(rampStudySteps(grid, quality, joins(id)), 'build', id) : undefined;
   const ramp = study && (budget ? await runBudgeted(study, { budgetMs: budget, stats: sliceStats, work }) : runSync(study));
   // The orbit and the lower road still use the original exposed surface.
   const drawnGrid=ramp ? eastPortalBank(grid) : grid;
@@ -296,7 +301,7 @@ async function readBake(path: string, id: string, quality: TerrainQuality, grid:
   try { r = await fetch(`${path}/${bakeFile(quality)}`, { signal }); } catch (e) { if (signal.aborted) throw e; return miss('bake not fetched'); }
   if (!r.ok) return miss(`bake ${r.status}`);
   let baked: BakedGround | null = null;
-  try { baked = decodeBake(await bakeBytes(r)); } catch (e) { if (signal.aborted) throw e; }
+  try { const raw = await bakeBytes(r); baked = timed('decode|bake', () => decodeBake(raw)); } catch (e) { if (signal.aborted) throw e; }
   if (!baked) return miss('bake unreadable');
   if (baked.id !== id || baked.quality !== quality || baked.gridSha256 !== grid.manifest.sha256) return miss('bake for another grid');
   if (baked.code !== groundBakeCode) {
@@ -349,13 +354,16 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   const buildJoins = (id: Board) => joins(id).filter((_, i) => joinsTo(id, neighbors[id][i]));
   // This section's own sliced steps: its study, its area build and its mount (core/slice.ts).
   const own = { ms: 0 };
+  mark(`fetch-start:${direction}`);
   const [patches] = await Promise.all([
     Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood, options?.turn, own))),
     // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off).
     Promise.resolve().then(() => loadPlaces((options?.dataRoot ?? '/data') + '/ga/neighborhoods.json')).catch(() => undefined),
   ]);
   signal.throwIfAborted();
+  mark(`fetched:${direction}`);
   if (options?.turn) { await options.turn(); signal.throwIfAborted(); }
+  mark(`build-start:${direction}`);
   // ?worker=1: every patch's ground surface is built in a Worker, in parallel, before the
   // synchronous area build, which then adopts it. Same triangles (terrain/surface.test.ts).
   const surfaces = surfaceWorker() ? await Promise.all(patches.map(({ id, grid, slots }) => prebuildSurface(grid, quality,
@@ -455,7 +463,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : id === 'east-s7' && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch]
           : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogPorchCut]
           : id === 'east-s10' ? [...cuts, boulevardFloor(zero)] : cuts,
-        patch: patchBytes ? decodePatch(patchBytes, cuts) : null,
+        patch: patchBytes ? timed('decode|patch', () => decodePatch(patchBytes, cuts)) : null,
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
         surface: takeSurface(patchIndex),
@@ -603,7 +611,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // disposed: nothing half-built is registered or left behind (the area is not in the scene).
   if (direction === 'r16') performance.mark('r16:build-start');
   const workBefore = sliceStats.totalMs;
-  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, stats: sliceStats, work: own }) : runSync(buildPatches());
+  const patchSteps = timedSteps(buildPatches(), 'build', direction);
+  const built = budget ? await runBudgeted(patchSteps, { budgetMs: budget, stats: sliceStats, work: own }) : runSync(patchSteps);
+  mark(`built:${direction}`);
   if (budget) sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
   // A replayed bake that the mount left stale (fewer carves than baked) builds its ground now.
   for (const area of built.values()) area.groundSurface.endBake();
@@ -613,20 +623,21 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
     if (north && station) {
       // R16's mount work also cuts the Station, so the seam is proved first.
       verifyAddition(mounted, built);
-      const mount = mountNorthRowSteps(north, station, quality);
+      const mount = timedSteps(mountNorthRowSteps(north, station, quality), 'build', 'r16-mount');
       north.northMount = budget ? await runBudgeted(mount, { budgetMs: budget, stats: sliceStats, work: own }) : runSync(mount);
       signal.throwIfAborted();
     }
-    connect(mounted, built);
+    timed('setup|connect', () => connect(mounted, built));
   } catch (error) {
     // Aborted, or a seam failed validation: nothing of this section survives.
     north?.northMount?.disposeBuildings();
     for (const area of built.values()) area.dispose();
     throw error;
   }
-  north?.northMount?.commit();
+  timed('setup|northMount.commit', () => north?.northMount?.commit());
   if (budget) sectionOwnWorkMs[direction] = Math.round(own.ms);
-  for (const area of built.values()) area.commitTrees();
+  for (const area of built.values()) timed('setup|commitTrees', () => area.commitTrees());
+  mark(`connected:${direction}`);
   if (direction === 'r16') performance.mark('r16:built');
   return built;
 }

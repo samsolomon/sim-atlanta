@@ -1,3 +1,4 @@
+import { timedSteps } from '../core/mount-profile';
 import { rowSeamBuildings } from './row-seam-buildings';
 
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
@@ -102,7 +103,7 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
   }
   }
   // An abandoned build still runs to its end; the caller then disposes what it returns.
-  const built = budget ? await runBudgeted(build(), { budgetMs: budget, stats: sliceStats }) : runSync(build());
+  const built = budget ? await runBudgeted(timedSteps(build(), 'build', 'auburn'), { budgetMs: budget, stats: sliceStats }) : runSync(build());
   built.commitTrees();
   return built;
 }

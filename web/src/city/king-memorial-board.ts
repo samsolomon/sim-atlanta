@@ -1,3 +1,4 @@
+import { timedSteps } from '../core/mount-profile';
 import { neighborhoodTrees, type NeighborhoodCanopy } from './neighborhood-trees';
 import * as THREE from 'three';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
@@ -121,7 +122,7 @@ export async function loadEast(
   };
   }
   // An abandoned build still runs to its end; the caller then disposes what it returns.
-  const built = budget ? await runBudgeted(build(), { budgetMs: budget, stats: sliceStats }) : runSync(build());
+  const built = budget ? await runBudgeted(timedSteps(build(), 'build', 'king'), { budgetMs: budget, stats: sliceStats }) : runSync(build());
   built.commitTrees();
   return built;
 }

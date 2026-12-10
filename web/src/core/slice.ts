@@ -1,3 +1,4 @@
+import { timed } from './mount-profile';
 /**
  * Cooperative slicing for long builds. A build is written once as a generator that yields
  * between units of work; `runSync` runs it to completion (boot, tests), and `runBudgeted`
@@ -102,7 +103,7 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
   let start = now(), deadline = start + o.budgetMs(0);
   for (;;) {
     const t = now();
-    const r = build.next();
+    const r = timed<IteratorResult<string | void, T>>(r => `sliced|budget:${r.done ? 'end' : r.value ?? ''}`, () => build.next());
     const after = now();
     if (o.work) o.work.ms += after - t;
     if (st) {
@@ -159,7 +160,7 @@ export function breathe(withoutFrameMs = 200): Promise<void> {
 export async function runInTasks<T>(build: Build<T>, sliceMs = 40, signal?: AbortSignal): Promise<T> {
   let start = performance.now();
   for (;;) {
-    const r = build.next();
+    const r = timed<IteratorResult<string | void, T>>(r => `sliced|tasks:${r.done ? 'end' : r.value ?? ''}`, () => build.next());
     if (r.done) return r.value;
     if (performance.now() - start < sliceMs) continue;
     await breathe();
