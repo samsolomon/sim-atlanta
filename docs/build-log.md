@@ -6056,3 +6056,10 @@ Two clips of the same storage building put a diagonal roof edge through an other
 ### 2026-12-10 · The tracks when East S10 is far
 
 At the Hulsey view, the five continuing ground tracks stopped at the boundary where East S10 gave way to its coloured far form. The far form now paints the loaded track's grey-brown tread and two thin dark rails into the ground atlas. The two MARTA decks carry their sides through the shared end sections, and the Boulevard roof keeps its rail above the road. The new ground marks cost zero triangles. All 124 S10 deck and roof triangles fit into the existing batch, and the night view still draws 92 times. When the full row mounts, its painted land and coarse decks disappear together before the next draw. [Daylight](log/east-far-rail/boulevard-day.jpg) · [22:00](log/east-far-rail/boulevard-night.jpg) · [Measurements](handoffs/far-rail-cost.md)
+
+
+### 2026-12-10 · A grade under the Freedom Parkway split
+
+Two bridge ways share an end where the North Highland exit leaves Freedom Parkway. Because both ways were tagged as bridges, the renderer held both ends at the height of the far bank. That left a 7–8 m drop at the point where the pavement should have met its approach. The branches now climb from a common ground row at an estimated 10% grade, then separate over the BeltLine on the road kit's piers. Draping the far end of the ramp also removed a 94 cm terrain intrusion that was easy to miss from the original camera. [Before and after at the landing](log/freedom-parkway/close-high-day.jpg) · [Interchange overview](log/freedom-parkway/interchange.jpg)
+
+The first landing repair still left parapets crossing the split. We clipped the ramp, westbound and Stone Mountain Trail edges against the two rendered pavements, then kept the same bands through the landing to close the dotted seam. [Matched close view](log/freedom-parkway/close-high-day.jpg)

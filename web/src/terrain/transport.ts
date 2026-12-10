@@ -6,7 +6,7 @@ import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_WIDTH
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
-import { drapeTriangle, type DrapeGround, type TriangleSource } from './drape';
+import { cutOut, drapeTriangle, type DrapeGround, type TriangleSource } from './drape';
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
 import { keepColumns } from './bridge-approaches';
@@ -266,15 +266,23 @@ export const acrossJoints: { board: string; at: P2; before: number | null; after
 export type StructureExtra = (structures: Builder) => void | Build<void>;
 
 export type MergeMate = { run: TransportRun; half: number; node: P2; minor: boolean };
-/** Street decks merging into one (road kit, Sam's F2): for each street deck, the others ending at
- * one of its end nodes from the same side, less than MERGE_ANGLE apart. On at the listed nodes only
- * (F2): at Ellis Street the two decks part in height within the reach, and opening their parapets
- * left an open drop, so the City-wide rule needs a level check first. `minor` marks this deck as
- * the narrower of the pair (a link on a tie). */
+// OSM node 69532991: the Freedom Parkway mainline and North Highland exit
+// share a ground approach immediately west of their BeltLine crossing.
+const FREEDOM_FORK: P2 = [2917.97, -1142.46];
+const freedomFork = ([x, z]: P2) => x === FREEDOM_FORK[0] && z === FREEDOM_FORK[1];
+// Estimated merge extent and deck grade. Both slabs need one surface while
+// their footprints overlap, including the first few metres past the gore.
+const FREEDOM_MERGE_M = 40;
+const FREEDOM_GRADE = .10;
+const FREEDOM_GRADE_BLEND_M = 32;
+
 export const MERGE_NODES: P2[] = [
+  FREEDOM_FORK,
   // F2: Andrew Young International Boulevard's ramp deck joins its overpass over the Connector.
   [1147.4, -700.8],
 ];
+/** Street decks on the listed forks share one surface. The narrower deck
+ * (a link on a tie) gives up its paint where it overlaps the wider one. */
 export function streetMerges(roads: readonly TransportRun[], nodes: readonly P2[] = MERGE_NODES) {
   const out = new Map<TransportRun, MergeMate[]>();
   const streets = roads.filter(r => r.kind === 'bridge' && r.cls !== 'motorway' && r.pts.length > 1 && !r.replaced && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(r.cls));
@@ -370,6 +378,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     { byRoad: new Map(), attached: new Set(), notMerged: [], remainders: [] };
   // Sidewalk bridges beside Connector ribbon decks: bands of those decks (ribbon-sidewalks.ts).
   let ribbonWalks: ReturnType<typeof ribbonSidewalks> = { byRibbon: new Map(), absorbed: new Set() };
+  // At the Freedom Parkway split, collect the actual tread triangles and
+  // defer their edge faces until both branches have drawn their pavement.
+  const forkTreads: { owner: TransportRun; ring: [P2, P2, P2] }[] = [];
+  const forkFaces: { owner: TransportRun; quad: [number[], number[], number[], number[]]; wall: boolean; nearOnly: boolean }[] = [];
   const freightTreads: FreightTreadPoint[][] = [];
   const footbridgeYields: GroundYield[] = [];
   const deckYields: GroundYield[] = [];
@@ -556,6 +568,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // its lines inside the wider and sits MERGE_UNDER_M under it, so the overlap never z-fights.
   // Dev A/B (?nomerge, ?nobank): attribute lint counts to the street-merge and bank rules.
   const devOff = (k: string) => import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
+  const forkApproach = city.roads.find(r => r.cls === 'trunk' && !r.bridge && !r.tunnel &&
+    r.pts.length > 1 && freedomFork(r.pts.at(-1)!));
+  const forkLine = forkApproach ? new Line(forkApproach.pts) : undefined;
+  const forkTangent = forkLine?.at(forkLine.length);
+  const mergeReach = (m: MergeMate) => freedomFork(m.node) ? FREEDOM_MERGE_M : MERGE_REACH_M;
   const mergeMates = devOff('nomerge') ? new Map<TransportRun, MergeMate[]>() : streetMerges(data.roads);
   const mitres = devOff('nomitre') ? new Map<TransportRun, [P2 | null, P2 | null]>() : deckMitres(data.roads);
   // Ramp decks that meet a surveyed street deck (road kit, Fulton's ramp mouths): they pass just
@@ -571,11 +588,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   /** Whether (x, z) lies on a merge mate of this deck, at least `margin` inside its edge (only a wider
    * mate, with `minorOnly`: the narrower deck's lines give way, the wider's run through). */
   const onMate = (run: TransportRun, x: number, z: number, margin: number, minorOnly = false) =>
-    (mergeMates.get(run) ?? []).some(m => (!minorOnly || m.minor) && Math.hypot(x - m.node[0], z - m.node[1]) < MERGE_REACH_M && m.run.pts.some((b, i) => i > 0 && segDist(x, z, m.run.pts[i - 1], b) < m.half - margin));
+    (mergeMates.get(run) ?? []).some(m => (!minorOnly || m.minor) && Math.hypot(x - m.node[0], z - m.node[1]) < mergeReach(m) && m.run.pts.some((b, i) => i > 0 && segDist(x, z, m.run.pts[i - 1], b) < m.half - margin));
   /** The narrower deck of a merge sits under the wider near their node, fading out beyond. */
   const mateLift = (run: TransportRun, x: number, z: number) => {
     let w = 0;
-    for (const m of mergeMates.get(run) ?? []) if (m.minor) w = Math.max(w, Math.min(1, Math.max(0, (MERGE_REACH_M + 5 - Math.hypot(x - m.node[0], z - m.node[1])) / 5)));
+    for (const m of mergeMates.get(run) ?? []) if (m.minor) w = Math.max(w, Math.min(1, Math.max(0, (mergeReach(m) + 5 - Math.hypot(x - m.node[0], z - m.node[1])) / 5)));
     return -MERGE_UNDER_M * w;
   };
   // For each ribbon, the siblings that share one of its edges in a merge or diverge zone (their rows
@@ -786,7 +803,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // An unsurveyed deck that meets another unsurveyed deck has no support there and
     // no meaningful bare earth (often the floor of the cut). Carry its other end's
     // height to the joint, as at a board edge, unless both ends are such joints.
-    const joinStart = deckJoins(start, owner, run), joinEnd = deckJoins(end, owner, run);
+    const fork = bridge && !run.deckNavd88M && run.cls === 'trunk' && forkTangent && freedomFork(start)
+      ? forkTangent : undefined;
+    // The Stone Mountain Trail bridge (44851092) and the opposite
+    // carriageway (156324725) put edge faces inside the fork in plan.
+    const forkTrail = bridge && !!forkTangent && run.name === 'Stone Mountain Trail' &&
+      [owner.pts[0], owner.pts.at(-1)!].some(([x, z]) => x === 2916.87 && z === -1132.26);
+    const forkOpposite = bridge && !!forkTangent && run.cls === 'trunk' &&
+      [owner.pts[0], owner.pts.at(-1)!].some(([x, z]) => x === 2918.27 && z === -1157.11);
+    const forkEdge = !!fork || forkTrail || forkOpposite;
+    const joinStart = !fork && deckJoins(start, owner, run), joinEnd = deckJoins(end, owner, run);
     const startCut = onEdge(start) || (joinStart && !joinEnd && !onEdge(end));
     const endCut = onEdge(end) || (joinEnd && !joinStart && !onEdge(start));
     function support(p:P2) {
@@ -805,7 +831,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // it is not the deck. Take the joining deck's height from its own far end instead
     // (Andrew Young International Blvd over the Connector, release 18's ellis-high).
     const across = (p: P2) => {
-      if (!deckJoins(p, owner, run) || !onEdge(p === start ? end : start)) return null;
+      if ((fork && p === start) || !deckJoins(p, owner, run) || !onEdge(p === start ? end : start)) return null;
       const key = p.join(',');
       for (const other of data!.roads) {
         if (other === owner || other.kind !== 'bridge' || other.deckNavd88M || sharedDecks.has(other)) continue;
@@ -995,6 +1021,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
       if (!ribbon) {
+        // Both branches meet the same ground road on its transverse row.
+        if (fork && s === 0) return [p.x + off * fork.nx, p.z + off * fork.nz];
         // A mitred end: the section lies along the joint's bisector, as wide across the run.
         const m = s === 0 ? mitre?.[0] : s === line.length ? mitre?.[1] : null;
         if (m) { const k = off / (m[0]*p.dx + m[1]*p.dz); return [p.x + k*m[1], p.z - k*m[0]]; }
@@ -1076,6 +1104,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // Surveyed profiles keep their own ends: they often meet other structures.
     const landsOn = bridge && use === 'road' && !profile;
     const lands = [landsOn && !startCut && firstSupport === null, landsOn && !endCut && lastSupport === null];
+    const forkLanding = (s: number) => !!fork && (s < 8 || (lands[1] && line.length - s < 8));
     // 1 at a landing end, 0 a seam away: the slab thins into the road over that seam.
     const settle = (s: number) => Math.max(
       lands[0] ? Math.max(0, 1 - s / seam) : 0, lands[1] ? Math.max(0, 1 - (line.length - s) / seam) : 0);
@@ -1272,13 +1301,24 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         // Dev: every wall run with its deck, for tracing a lint site to the deck that stands it.
         if (import.meta.env.DEV) ((globalThis as { __wallRuns?: unknown[] }).__wallRuns ??= []).push({ board: String((city as { name?: string }).name), cls: owner.cls, ribbon: ribbon?.key ?? null, side, pts: run.pts.map(q => [+q[0].toFixed(1), +q[2].toFixed(1)]) });
         const merged = (pts: number[][]) => simplify3(pts, .02);
-        const inner = (k: number) => offsetFrom(run.pts[k], run.others[k], -.28);
-        const keep = slabApplies(grid.manifest) ? wallStations(run.pts, run.pts.map((_, k) => inner(k)), (x, z) => terrainGround(x, z), merged) : merged(run.pts);
+        const inner = (k: number) => offsetFrom(run.pts[k], run.others[k], fork ? .003 : -.28);
+        const keep = forkEdge ? run.pts.map((_, i) => i) : slabApplies(grid.manifest) ? wallStations(run.pts, run.pts.map((_, k) => inner(k)), (x, z) => terrainGround(x, z), merged) : merged(run.pts);
         const up = ([x,y,z]: number[]) => [x,y+.85,z];
         for (let k = 1; k < keep.length; k++) {
           const i = keep[k - 1], j = keep[k];
           const [a, b] = [run.pts[i], run.pts[j]];
           const p = inner(i), q = inner(j);
+          if (forkEdge) {
+            // The two fork parapets have their thickness outside the paved edge.
+            const overhang = fork ? .28 : 0;
+            const u = offsetFrom(a, run.others[i], overhang), v = offsetFrom(b, run.others[j], overhang);
+            forkFaces.push(
+              { owner, quad: [u, v, up(v), up(u)], wall: true, nearOnly: false },
+              { owner, quad: [q, p, up(p), up(q)], wall: true, nearOnly: true },
+              { owner, quad: [up(u), up(v), up(q), up(p)], wall: true, nearOnly: true },
+            );
+            continue;
+          }
           structures.quad(a,b,up(b),up(a),PAL.concrete);
           dropNext(2);
           structures.quad(q,p,up(p),up(q),PAL.concrete);
@@ -1318,7 +1358,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }
       }
       // A merging street deck's edge inside its mate is open: the two are one deck there (F2).
-      if (mergeMates.has(run)) {
+      if (!fork && mergeMates.has(run)) {
         const p = offsetFrom(a, otherA, .5), q = offsetFrom(b, otherB, .5);
         if (onMate(run, (p[0]+q[0])/2, (p[2]+q[2])/2, 0)) { flushWall(side); return; }
       }
@@ -1473,10 +1513,27 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           // A shared viaduct deck is already level at its approaches and clears the Connector by ~9 m;
           // its own approach tracks are not routes beneath it (Codex: a 4.7 m lift at the east switch).
           if (inferred.size && !shared && (s > 0 || startCut) && (s < line.length || endCut)) y = Math.max(y, inferred.get(s)!);
+          if (fork) {
+            const dx = x - fork.x, dz = z - fork.z;
+            const along = Math.max(0, dx * fork.dx + dz * fork.dz);
+            const bank = groundAt(x - along * fork.dx, z - along * fork.dz);
+            if (bank !== null) {
+              const t = Math.min(1, Math.max(0, (along - FREEDOM_MERGE_M) / FREEDOM_GRADE_BLEND_M));
+              // Ease from the bank into the estimated grade and back into
+              // the existing independent deck profiles beyond the fork.
+              const ease = Math.min(along, 12);
+              const rise = FREEDOM_GRADE * (along - ease + ease * ease / 24);
+              y = THREE.MathUtils.lerp(bank + rise, y, t * t * (3 - 2 * t));
+            }
+          }
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
           if (mouth) y += mouthLift(mouth, x, z, y + sceneZero);
           if (textured && !shared) y = freightGrade(x, z, y);
           let top = y + lift * toeLift(at);
+          if (forkLanding(s)) {
+            const bank = groundAt(x, z);
+            if (bank !== null) top = Math.max(top, bank + Math.max(.005, lift - DECK_LIFT));
+          }
           if (run.rampApproach) {
             const ground = groundAt(x, z);
             // At a near-flush sample, a small tessellation difference between
@@ -1511,6 +1568,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (!drawQuad) ballast = null;
         if (prev && drawQuad) {
           const [a, b] = prev, [d, c] = section;
+          if (fork && mainDeck) {
+            const plan = ([x, , z]: number[]): P2 => [x, z];
+            forkTreads.push({ owner, ring: [plan(a), plan(b), plan(c)] }, { owner, ring: [plan(a), plan(c), plan(d)] });
+          }
           // Keep the solved grade through small terrain creases. The ramp is a
           // hard surface, so lower only the cells that would break its tread.
           if (mainDeck && run.rampApproach) {
@@ -1527,7 +1588,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             footbridgeYields.push({ ring: [a, b, c, d].map(([x, , z]) => [x, z]), floor: () => floorY });
           }
           // Upward-facing top, optionally with concrete or steel fascia on both sides.
-          const toeTerrain = mainDeck && run.rampToe && Math.min(toeDistance(s), toeDistance(lastS)) < 5
+          const forkToe = forkLanding(lastS) || forkLanding(s);
+          const toeTerrain = mainDeck && (forkToe || (run.rampToe && Math.min(toeDistance(s), toeDistance(lastS)) < 5))
             ? terrainGround.footingTerrain : undefined;
           if (use === 'road' && depth > 0 && !toeTerrain) roadTop.push(structures.pos.length / 3, structures.pos.length / 3 + 3);
           const drawn = (terrainGround as DrapeGround).triangles;
@@ -1558,8 +1620,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               roadTop.push(structures.pos.length / 3);
               structures.tri(p.slice(0, 3), q.slice(0, 3), r.slice(0, 3), color);
             };
-            drapeTriangle(toeTerrain, a, b, c, 0, emit, .025);
-            drapeTriangle(toeTerrain, a, c, d, 0, emit, .025);
+            drapeTriangle(toeTerrain, a, b, c, forkToe ? .005 : 0, emit, forkToe ? Infinity : .025);
+            drapeTriangle(toeTerrain, a, c, d, forkToe ? .005 : 0, emit, forkToe ? Infinity : .025);
           } else {
             (textured ? freight : structures).quad(a, b, c, d, color);
             if (textured) uv.push(u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, s), s / TRACK_TIE_PERIOD);
@@ -1594,8 +1656,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // as a hairline through its pavement.
             // Each face by its own edge: the ramp crosses the street's edge obliquely.
             const buried = (p: number[], q: number[]) => !!mouth && onMouth(mouth, (p[0]+q[0])/2, (p[2]+q[2])/2);
-            if (leftSide && !sharedOpen[0] && !buried(a, d)) structures.quad(a, d, dd, da, PAL.concreteDark);
-            if (rightSide && !sharedOpen[1] && !buried(b, c)) structures.quad(b, db, dc, c, PAL.concreteDark);
+            const fascia = (quad: [number[], number[], number[], number[]]) => {
+              if (forkEdge) forkFaces.push({ owner, quad, wall: false, nearOnly: false });
+              else structures.quad(...quad, PAL.concreteDark);
+            };
+            if (leftSide && !sharedOpen[0] && !buried(a, d)) fascia([a, d, dd, da]);
+            if (rightSide && !sharedOpen[1] && !buried(b, c)) fascia([b, db, dc, c]);
             // Below the shortest permissible pier, the toe meets a retained bank.
             // Use the same structural batch and keep walls out of neighbouring ground lanes.
             if (run.rampToe) {
@@ -1705,9 +1771,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // more than JOINT_TOLERANCE_M across; the rest of the span stays one strip. Seam
       // stations are shared, so the bands meet the strip without T-junction gaps. An end
       // that straddles a bank keeps one band: following the fall would fold the tread.
+      const continuousBands = !!fork || forkTrail;
       const nearLanding = (s: number) => (lands[0] && s < seam) || (lands[1] && s > line.length - seam);
       let cuts = [.5, -.5];
-      if (!run.deckWeight && lands.some(Boolean)) {
+      if (!continuousBands && !run.deckWeight && lands.some(Boolean)) {
         const fine = Math.max(1, Math.ceil(width / LANDING_BAND_M));
         const candidates = Array.from({ length: fine + 1 }, (_, i) => .5 - i / fine);
         // The row the deck lands on decides; the seam behind it blends from there.
@@ -1723,8 +1790,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // A fused viaduct deck follows a measured surface with crossfall. 6 m bands
       // keep its tread within a centimetre or two of that surface, under the
       // markings drawn 3 cm above it.
-      const uniform = !!run.deckWeight || (!!run.deckSurface && !landing);
-      const bands = run.deckWeight ? 2 * Math.ceil(width / 6) : uniform ? Math.ceil(width / 6) : cuts.length - 1;
+      // Keep the same transverse bands through each fork landing. Switching to
+      // a single strip across a curved crossfall leaves a crack at the tie row.
+      const uniform = continuousBands || !!run.deckWeight || (!!run.deckSurface && !landing);
+      const bands = continuousBands || run.deckWeight ? 2 * Math.ceil(width / 6) : uniform ? Math.ceil(width / 6) : cuts.length - 1;
       mainDeck = true;
       for (let i = 0; i < bands; i++) {
         const [l, r] = uniform ? [.5 - i/bands, .5 - (i+1)/bands] : [cuts[i], cuts[i + 1]];
@@ -1987,6 +2056,33 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
   for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
+  // Clip the barriers and exposed slab sides against the full paved union.
+  // Using the drawn rows also follows the shared transverse row at the toe.
+  for (const { owner, quad: [a, b, c, d], wall, nearOnly } of forkFaces) {
+    const xs = [a[0], b[0], c[0], d[0]], zs = [a[2], b[2], c[2], d[2]];
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    let faces = [[a, b, c], [a, c, d]];
+    for (const deck of forkTreads) {
+      // The fascia sits on its own edge; only a neighbouring tread can hide it.
+      if (!wall && deck.owner === owner) continue;
+      const ring = deck.ring;
+      if (ring.every(p => p[0] < minX) || ring.every(p => p[0] > maxX) ||
+          ring.every(p => p[1] < minZ) || ring.every(p => p[1] > maxZ)) continue;
+      const outside: number[][][] = [];
+      for (const [p, q, r] of faces) cutOut(p, q, r, ring, (u, v, w) => {
+        const ux = v[0] - u[0], uy = v[1] - u[1], uz = v[2] - u[2];
+        const vx = w[0] - u[0], vy = w[1] - u[1], vz = w[2] - u[2];
+        // Adjacent clipping triangles can leave degenerate boundary slivers.
+        if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 1e-6) outside.push([u, v, w]);
+      });
+      faces = outside;
+      if (!faces.length) break;
+    }
+    for (const [p, q, r] of faces) {
+      if (nearOnly) farDrop.add(structures.pos.length / 9);
+      structures.tri(p, q, r, wall ? PAL.concrete : PAL.concreteDark);
+    }
+  }
   // The road decks' triangles end here: the ones the Gulch slab may cover (slab.ts).
   roadTriangles = structures.pos.length / 9;
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
