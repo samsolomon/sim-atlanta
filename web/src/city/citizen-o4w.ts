@@ -46,7 +46,7 @@ function dressPatios(b: Builder, lights: Builder, ground: Ground) {
       if (y === null) continue;
       patio.box(b,u,.15,1.24,.84,y+.65,y+.77,'#8f784e');
       patio.box(b,u,.15,.11,.11,y-.05,y+2.3,'#505252');
-      patio.box(lights,u,.15,.33,.32,y+1.88,y+2.08,'#fff1d2');
+      patio.box(lights,u,1.34,.33,.32,y+2.02,y+2.27,'#fff1d2');
       const peak = patio.plan(u,.15);
       const rim: P2[] = [patio.plan(u-1.31,-1.05), patio.plan(u+1.31,-1.05),
         patio.plan(u+1.31,1.35), patio.plan(u-1.31,1.35)];

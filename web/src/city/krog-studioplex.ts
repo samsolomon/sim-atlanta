@@ -190,7 +190,7 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
           if (y !== null) {
             front.box(b,u,depth,1.30,.84,y+.64,y+.77,'#8a7658');
             front.box(b,u,depth,.09,.09,y-.13,y+2.18,steel);
-            front.box(warmWash,u,depth,.32,.30,y+1.80,y+2.04,'#fff1d2');
+            front.box(warmWash,u,depth+.86,.32,.30,y+1.99,y+2.23,'#fff1d2');
             front.box(b,u,depth,2.20,1.75,y+2.05,y+2.2,j%2 ? '#ce8154' : '#c4ad72');
           }
         }
