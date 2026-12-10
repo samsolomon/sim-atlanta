@@ -38,7 +38,7 @@ export function paintCitizenPatios(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function dressPatios(b: Builder, ground: Ground) {
+function dressPatios(b: Builder, lights: Builder, ground: Ground) {
   for (const { x, z, length, depth } of patios) {
     const patio = span(x, z);
     for (const u of [-3.20, 0, 3.20]) {
@@ -46,6 +46,7 @@ function dressPatios(b: Builder, ground: Ground) {
       if (y === null) continue;
       patio.box(b,u,.15,1.24,.84,y+.65,y+.77,'#8f784e');
       patio.box(b,u,.15,.11,.11,y-.05,y+2.3,'#505252');
+      patio.box(lights,u,.15,.33,.32,y+1.88,y+2.08,'#fff1d2');
       const peak = patio.plan(u,.15);
       const rim: P2[] = [patio.plan(u-1.31,-1.05), patio.plan(u+1.31,-1.05),
         patio.plan(u+1.31,1.35), patio.plan(u-1.31,1.35)];
@@ -65,8 +66,8 @@ function dressPatios(b: Builder, ground: Ground) {
 function citizen(high: boolean, ground: Ground, retailWing: boolean): BuildingFinish {
   return {
     wall: siding, roof: '#b9b7ad', parapet: .34, fallbackHeight: 4.7,
-    drawRing(b, ring, hole, base, top, lamps) {
-      if (high && !retailWing && !hole) dressPatios(b, ground);
+    drawRing(b, ring, hole, base, top, lamps, warmWash = lamps) {
+      if (high && !retailWing && !hole) dressPatios(b, warmWash, ground);
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i+1)%ring.length], face = edge(a, c);
         const mid = face.length / 2;
@@ -90,11 +91,9 @@ function citizen(high: boolean, ground: Ground, retailWing: boolean): BuildingFi
             const u = (j+.5)*bayWidth;
             const [x,z] = face.plan(u,.3);
             const sill = Math.max(base,ground(x,z) ?? base) + .11;
-            const occupied = (i * 3 + j) % 16 !== 11;
             face.pane(b,u,recess+.04,bayWidth*.89,sill,trimTop-.22,rail);
             for (const offset of [-.21,.21]) {
-              face.pane(occupied ? lamps : b,u+offset*bayWidth,recess+.10,bayWidth*.43,sill+.09,trimTop-.31,
-                occupied ? '#e4bc91' : glass);
+              face.pane(warmWash,u+offset*bayWidth,recess+.10,bayWidth*.43,sill+.09,trimTop-.31,'#e4bc91');
             }
             if (high && (j+i)%3!==1) {
               face.box(b,u,.63,bayWidth*.84,1.8,trimTop-.2,trimTop-.03,i%2 ? '#4b5d60' : canopy);

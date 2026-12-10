@@ -167,18 +167,18 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
         }
       }
     },
-    dressRoof(b,ring,roof,lamps) {
+    dressRoof(b,ring,roof,lamps,warmWash = lamps) {
       const front=edge(ring[0],ring[1]), step=front.length/units, bottom=roof-15.3;
       // The trail-level tenants have individual recessed shop windows. The
       // three-storey townhouses stack over them behind projecting glazed bays.
       for (let j=0;j<units;j++) {
-        const u=(j+.5)*step, width=step*.76, occupied=j!==units-1 || units===5;
+        const u=(j+.5)*step, width=step*.76;
         const sill = Math.max(bottom, ground(...front.plan(u,.2)) ?? bottom) + .14;
         const head = bottom+3.65;
         front.pane(b,u,.09,step-.18,bottom+.02,head,['#819a96','#a7896e','#777c77'][j%3]);
         if (sill < head - .8) {
           for (const offset of [-.26, 0, .26]) {
-            front.pane(occupied ? lamps : b,u+offset*step,.15,step*.245,sill,head-.33,occupied ? '#e2ba94' : glazing);
+            front.pane(warmWash,u+offset*step,.15,step*.245,sill,head-.33,'#e2ba94');
           }
         }
         if (!high) continue;
@@ -190,6 +190,7 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
           if (y !== null) {
             front.box(b,u,depth,1.30,.84,y+.64,y+.77,'#8a7658');
             front.box(b,u,depth,.09,.09,y-.13,y+2.18,steel);
+            front.box(warmWash,u,depth,.32,.30,y+1.80,y+2.04,'#fff1d2');
             front.box(b,u,depth,2.20,1.75,y+2.05,y+2.2,j%2 ? '#ce8154' : '#c4ad72');
           }
         }
