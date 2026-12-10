@@ -26,4 +26,6 @@ Use `?view=city&q=high&speed=0&t=2026-11-20T14:00:00-05:00` with the following c
 
 Matched day and night stills are available for the [marked Hulsey view](../log/armour-seams/marked.jpg), the [King Memorial rail join](../log/armour-seams/west.jpg) and the [WSB-TV roof](../log/armour-seams/wsb.jpg).
 
+The [S9/S10 close-up](../log/armour-seams/s9-s10.jpg) uses the development residency override to hold both rows, moving from `cam=1820,337,-71,65,180` through S9 and ending at `cam=1918,265,53,60,210`. Both named rows were mounted when captured. The two-tier geometry tests also pin the two bridge sections and the five ground-track grades at z=280.
+
 The full-board ground-contact audit completed on High and Low at 0.5 m spacing. It found zero High King ballast penetrations. The worst Low King ballast sample was 4.8 cm at x=1585, z=415, about 215 m west of the edited join.
