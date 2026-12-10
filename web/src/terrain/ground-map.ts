@@ -1,4 +1,5 @@
 import { apronAccess, hulseyRow, hulseyServiceWay, paintHulseyFormation, paintYardApron } from '../city/hulsey-yard';
+import { hulseyTrail } from '../city/hulsey-wall';
 import { roadsidePoint } from '../../../pipeline/prototypes/paired-span-walls/walls';
 import { paintNorthboundWallShoulder } from '../../../pipeline/prototypes/paired-span-walls/shoulder';
 import { paintI85Corridor } from '../../../pipeline/prototypes/i85-cohesion/pavement';
@@ -308,6 +309,14 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     }
     if (yard && hulseyServiceWay(r)) {
       stroke(r, 3.2, '#aaa08a');
+      continue;
+    }
+    const wylie = yard === 'east-s9' ? hulseyTrail(r) : undefined;
+    if (wylie) {
+      const width = roadWidth(r);
+      stroke(r, width + .7, '#89976c', wylie);
+      stroke(r, width, pathConcrete, wylie);
+      paintPathPanels(ctx, wylie, texelM, width);
       continue;
     }
     if (sidepaths.has(r)) {

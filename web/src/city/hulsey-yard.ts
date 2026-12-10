@@ -1,5 +1,6 @@
 import { panelFence, parkedYard, yardBumpers, entranceRoof, lightMast, yardBuildings, type YardTrack } from "./yard-kit";
 import { apron, mastBases, siding, southFence, stacks } from "./fixtures/hulsey-stock";
+import { drawHulseyWall } from './hulsey-wall';
 import fixture from './fixtures/hulsey-rail.json';
 import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
 import { cuttingYields } from '../terrain/cutting';
@@ -132,6 +133,7 @@ export function hulseyStock(ground: (x: number, z: number) => number | null, hig
 export function drawHulseyFurniture(b: Builder, ground: (x: number, z: number) => number | null, high: boolean) {
   yardBumpers(b, hulseyFixture, spurLine, ground, high);
   entranceRoof(b, [2201.5,253.5], 25.1, 30.3, ground, high);
+  drawHulseyWall(b, ground, high);
   if (high) {
     for (const pts of southFence) panelFence(b, pts, ground);
     for (const at of mastBases) lightMast(b, at, 17, ground);
