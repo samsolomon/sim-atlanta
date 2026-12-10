@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { plane } from './cutting';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
@@ -55,7 +55,11 @@ function expectUnitNormals(surface: GroundSurface) {
   expect(shortest).toBeGreaterThan(0.999);
 }
 
-it('gives every drawn vertex a direction where skirt faces cancel', () => {
+afterEach(() => { GroundSurface.fullCarves = false; });
+
+// The Armour board always rebuilds in full (localCarveBlocks); most boards carve block by block.
+it.each([['a full build', true], ['a local carve', false]])('gives every drawn vertex a direction where skirt faces cancel, in %s', (_, full) => {
+  GroundSurface.fullCarves = full;
   const surface = new GroundSurface(slope(), 'high');
   surface.carve(bed());
   expect(exposed(surface)).toBeGreaterThan(0);
