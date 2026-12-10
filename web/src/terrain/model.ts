@@ -150,6 +150,8 @@ export interface DowntownTerrainOptions {
   join?: TerrainJoins;
   bottomY?: number;
   finishFor?: (building: VBuilding) => BuildingFinish | undefined;
+  /** For detailed finishes which drape paving on the carved terrain triangles. */
+  finishesOnGround?: (ground: DrapeGround) => NonNullable<DowntownTerrainOptions['finishFor']>;
   separateBuilding?: string;
   /** Hard surfaces built outside this area that its drawn ground gives way to. Carved with the
    * area's own, before streets and sidewalks sample the ground. */
@@ -679,7 +681,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (vents) landmarks.push(vents);
   // Houses: eave-height walls and pitched-roof finishes, fitted to the rendered ground.
   // Runs after the landmarks have claimed their sites.
-  const originalFinish = options.finishFor;
+  const originalFinish = options.finishesOnGround?.(groundAt) ?? options.finishFor;
   const homes = yield* buildResidential(sceneryCity, b => b.id === pradoCraftsmanId ? pradoCraftsman(groundAt) : originalFinish?.(b), groundAt, b => foundation(b.rings, groundAt, grid.manifest.stepM / 2), options.quality, undefined, city.buildings, trees,
     (x,z) => options.boardRoads && x >= 300 && x <= 425 && Math.abs(z+5700) < 70 ? mesh : undefined);
   sceneryCity = homes.city;

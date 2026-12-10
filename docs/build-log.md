@@ -5986,6 +5986,12 @@ The charcoal panes brighten toward the upper edge of each window and sit 0.32 m 
 
 Low close geometry held at 157.3 MB. Across seven east-walk captures per build the Low median was 351 MB on both. [Matched day and night](log/725-ponce-windows/office.jpg) · [Measurements and handoff](handoffs/725-ponce-windows.md)
 
+## 2026-12-09 — 725 Ponce trail-level patio
+
+The review camera previously showed treads around a fixed plinth. A jointed paved route now connects the eastern trail edge to the colonnade between six seat-wall beds. Three planted trees and three benches share the existing scenery batches. The lobby lighting and trail lamps remain visible after dark. At the parking-side corner the graded floor follows the glazing for 18 m and meets the existing ground. In the first stills, three tiny black crosses on the parking slope were holes through to the bottom of the board. Splitting long edges at their neighbours’ existing vertices sealed the bank. The same repair closed one pinhole in each 220 m view.
+
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 351, 351] MB on base and [353, 350, 350] MB on head. The medians were 351 → 350 MB (-1 MB). [Matched day and night](log/725-ponce-patio/trail-close.jpg) · [Measurements and handoff](handoffs/725-ponce-patio.md)
+
 ### 2026-12-09 · From the Junction porch to the lofts
 
 The glazed offices at Junction stand above a recessed restaurant porch. Across the parking aisle, eleven real roof openings reveal the concrete court at Studioplex. The three SPX Alley townhouse blocks share a restaurant terrace beneath their projecting bays. The aerial showed the parking aisle and the private rooftop terraces on opposite sides of the homes. At Sam’s 596 m orbit the full change adds 4,970 High night triangles, with 115 → 115 draws and 94 → 94 programs. Low district median post-GC heap was 299 → 299 MB. [District day and night](log/krog-district-studioplex/district.jpg) · [Trail frontage](log/krog-district-studioplex/shopfronts.jpg)
@@ -6005,3 +6011,13 @@ At eight on the first Saturday after MARTA’s published timetable ends, the map
 The right-hand branch beside Armour Yard belongs to MARTA. Its two rails leave the eastern North Line main at the mapped switch. The terrain had hidden parts of that main, and the branch wore the same ballast and tight sleeper spacing as the freight yard. Both now use the fitted North Line model, with shared ballast through the turnout and a local ground cut to reveal the main. The close daylight view adds 7,818 High triangles and 7,629 Low triangles. It still draws 57 times on High and 43 on Low. [Before and after](log/armour-marta-turnout/high-day.jpg) · [Measurements](handoffs/armour-marta-turnout.md)
 
 The next wide view caught the same grass clipping farther south on both mains. The new cuts follow the fitted tread at each contact. At the Brookwood join they follow the existing ground grid so the two boards still share the same rim vertices. The first full-length cut took the Low walk to 354 MiB. Longer cuts on straight reaches and a narrower Low footprint brought the three final runs to 350, 349 and 350 MiB. Sam’s linked view now adds 15,964 High triangles and sheds 12,647 Low triangles compared with the original turnout pass. Draw and program counts are unchanged. [Matched views and budgets](handoffs/armour-marta-turnout.md)
+
+### 2026-12-09 · A painted wall along Wylie Street
+
+The Wylie trail had a short grey panel fence beside the yard. Daylight photographs showed an almost continuous painted face, but the near-vertical wall was hard to separate from its aerial shadow. A thin line of USGS returns north of the path put the cap between 3.13 and 3.17 m above the pavement over the measured stretch. The City wall runs 535 m and carries original painted shapes across its bends. The four-metre trail reads as concrete beside the wall. Low keeps the same paint in 2,299 triangles, and High adds the cap lip and ribs for 2,595 triangles. At the matched overview, the wall added no draws or programs. [Day comparison](log/hulsey-wall/apron-day.jpg) · [Trail comparison](log/hulsey-wall/trail-day.jpg)
+
+The first Wylie pass looked like a sequence of framed posters at 48 m. The second paints to the coping and ground, with broad sweeps crossing irregular colour boundaries, outlined shapes at an independent spacing, and clusters of smaller marks lower down. The pattern does not use the structural bays as its layout. The full wall now uses 3,164 triangles on Low and 3,460 on High. [48 m bend crop](log/hulsey-wall/bend-close.jpg) · [158 m bend crop](log/hulsey-wall/bend-wide.jpg)
+
+## 2026-12-09 · Small pieces on the Wylie wall
+
+At 550 m the lettering shrinks to a few pixels, but a turquoise piece still separates cleanly from a pink one. The 48 m view shows what makes up those flashes of colour. Dark inward folds divide the lobes, silver throw-ups fill shorter gaps, and fragments of older paint show above the shoulders. Cutting a concave fold at a wall joint could turn a triangle away from the trail. Triangulating the clipped outline solved that on both tiers. The 535 m run takes 4,860 High or 3,117 Low triangles. [Trail](log/hulsey-wall/trail-day.jpg) · [Apron](log/hulsey-wall/apron-day.jpg)

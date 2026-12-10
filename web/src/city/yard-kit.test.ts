@@ -4,7 +4,8 @@ import { GroundSurface } from '../terrain/surface';
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { drawHulseyFurniture, hulseyGroundTracks, hulseyStock } from './hulsey-yard';
-import { Builder } from '../vignette/geom';
+import { drawHulseyWall } from './hulsey-wall';
+import { Builder, segDist, type P2 } from '../vignette/geom';
 import { siding, stacks } from './fixtures/hulsey-stock';
 import { runSync } from '../core/slice';
 import { drawRowRailGround, type RowTrackIndex } from '../square-board/row-rail';
@@ -16,6 +17,32 @@ function yardTracks(ground: (x: number, z: number) => number | null, high: boole
   runSync(drawRowRailGround(new Builder(), hulseyGroundTracks('east-s9'), ground, high, tracks, bounds));
   return tracks;
 }
+
+it('keeps the four metre Krog trail approach clear of the wall', () => {
+  const approach: P2[] = [[2597.48, 116.19], [2619.23, 174.28], [2629.50, 178.81]];
+  const wall = new Builder();
+  drawHulseyWall(wall, () => 0, false);
+  let clearance = Infinity;
+  for (let i = 0; i < wall.pos.length; i += 3) {
+    const x = wall.pos[i], z = wall.pos[i + 2];
+    clearance = Math.min(clearance, segDist(x, z, approach[0], approach[1]),
+      segDist(x, z, approach[1], approach[2]));
+  }
+  expect(clearance).toBeGreaterThan(2);
+});
+
+it.each([false, true])('keeps every clipped paint triangle facing the trail (High=%s)', high => {
+  const paint = new Builder();
+  paint.quad = () => {}; // The shell is built with quads and the paint with triangles.
+  drawHulseyWall(paint, () => 0, high);
+  let leastArea = Infinity;
+  for (let i = 0; i < paint.pos.length; i += 9) {
+    const [ax, ay, , bx, by, , cx, cy] = paint.pos.slice(i, i + 9);
+    leastArea = Math.min(leastArea, (bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+  }
+  expect(paint.vertices).toBeGreaterThan(0);
+  expect(leastArea).toBeGreaterThan(0);
+});
 
 it('preserves the roof height, position and paint of each occupied slot on Low', () => {
   const flat = () => 0;
@@ -66,7 +93,7 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
     expect(position.getZ(vertex)).toBe(labPosition.getZ(i));
   }
   const triangles = cars.count * labPosition.count / 3 + boxes.count * boxes.geometry.getAttribute('position').count / 3 + b.vertices / 3;
-  expect(triangles).toBe(high ? 50306 : 17400);
+  expect(triangles).toBe(high ? 54062 : 20517);
   lab.dispose();
   stock.dispose();
 });
