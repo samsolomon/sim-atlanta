@@ -201,16 +201,12 @@ Not yet: Street view, layers and tours (see Follow-ups).
   - Re-check the tap-versus-drag threshold in `city/pick.ts`, and Follow.
   - Phones drop the zoom buttons, because pinch covers them.
   - The City studios edit `city.ts`, so coordinate through the Control agent.
-- The first-visit hint uses wording that matches the view and the input (trackpad:
-  "Two-finger scroll to tilt and turn · pinch to zoom · drag to move"; touch: "Two
-  fingers: drag up or down to tilt, twist to turn, pinch to zoom"), so the
-  "Drag to look around · WASD to move" hint no longer appears on Map.
-- **First-visit hint** (Final 01, P1): one glass line above the dock that leads with the
-  reason to interact, covering trains and buildings alike. Desktop: "**Click anything** to
-  inspect · **drag** to move · **two-finger scroll** to tilt" (mouse: "right-drag to tilt").
-  Phone: "**Tap anything** to inspect. Pinch to zoom, two fingers to tilt." It has a
-  "Got it" and also goes
-  after the first gesture; it never returns once dismissed (per-viewer storage).
+- **Controls flash** (Sam, 2026-12-10; replaces the first-visit hint and its "Got it"): on
+  every fresh load, once the scene is ready, a glass card above the dock lists the view's
+  and input's controls (key caps on desktop). It holds 4 s, fades 600 ms, goes early on the
+  first camera input, and lets clicks through. Reduced motion: no fade. Never with `?perf`
+  or `?clean`. The menu's **Controls** row opens the same list in the detail panel. Only
+  gestures that work are listed (`controlRows` in `ui/status.ts`).
 
 ## 3D and tilt (in the camera group)
 
@@ -551,8 +547,7 @@ System UI sans throughout.
   buttons, 1 px separators. Map | Models is the standard segmented control. Search field 210×38 px, radius 10 px, **light fill** `rgba(255,255,255,.75)` (night
   `.10`) with an inset 1 px separator ring, never the grey separator tint, which reads as
   disabled; 17 px glyph and 14 px placeholder in secondary ink; focused: ink text and a
-  1.5 px ink ring. ⌘K hint 11 px / 600. First-visit hint **"Got it"** is plain 13 px / 600
-  secondary-ink text (no fill), with a padded 44 px hit area. Phone dock icons, search
+  1.5 px ink ring. ⌘K hint 11 px / 600. Phone dock icons, search
   included, are 19 px glyphs at 1.8 stroke in 44 px hit areas. The pressed button gets
   the separator tint. Popovers sit 68 px from the bottom, aligned to their button (menu to
   the dock's left edge, share to its right edge, others centred). **Phone dock:** full

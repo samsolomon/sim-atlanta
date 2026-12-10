@@ -63,6 +63,8 @@ reproducible:
   of 150 m, for close review shots of furniture, gates or a landmark's base, e.g.
   `/?view=city&dev&mindist=20&cam=1739,-3112,0,60,25` (the 10th Street park gate). Fog holds at
   its 150 m setting so nearby detail stays clear. Production builds ignore it.
+- The app flashes a controls card for 4 s after each load. Add `&clean` (or `&perf`) to any
+  URL you capture, or the card is in the picture.
 - `/?view=models&v=cq400` opens a model in the Models view (the Model lab inside the app;
   `&dev` shows the photo overlay). `/models.html` still serves the lab on its own; new lab
   controls go in `web/src/models/lab-markup.ts`.
