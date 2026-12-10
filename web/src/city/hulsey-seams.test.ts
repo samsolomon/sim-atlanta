@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { Mesh } from 'three';
 import { expect, it } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
+import { stubPage } from '../terrain/ground-bake.node';
+import { createDowntownTerrain } from '../terrain/model';
 import { groundTrack, TRACK_BED_WIDTH, TRACK_RAIL_LIFT } from '../terrain/track-bed';
 import { trackJoinPoint } from '../terrain/track-join';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -77,6 +79,28 @@ it('retains the original detailed buildings wherever a Hulsey neighbour can be u
     const shared = buildings.filter(b => east.has(b.id));
     expect(shared.length).toBeGreaterThan(0);
     for (const piece of shared) expect(retained.find(b => b.id === piece.id)).toBe(piece);
+  }
+});
+
+it.each(['king', 'brookwood-south'] as const)('draws the whole roofs with only their first-loading row present (%s)', row => {
+  const { grid, bounds } = ground(row);
+  const original: VBuilding[] = json(files[row] + '/context.json').buildings;
+  const owned = new Set(Object.entries(inventory).filter(([, entry]) => entry.owner === row).map(([id]) => id));
+  const buildings = rowSeamBuildings(row, original.filter(piece => owned.has(piece.id)));
+  expect(buildings).toHaveLength(row === 'king' ? 2 : 1);
+  const restore = stubPage();
+  try {
+    for (const building of buildings) {
+      const area = createDowntownTerrain(grid, { bounds, roads: [], rail: [], buildings: [building] }, [], { quality: 'high' });
+      try {
+        const shell = area.scenery.children.find(child => child.userData.building) as Mesh | undefined;
+        expect(shell?.geometry.getAttribute('position').count ?? 0, building.id).toBeGreaterThan(0);
+      } finally {
+        area.dispose();
+      }
+    }
+  } finally {
+    restore();
   }
 });
 

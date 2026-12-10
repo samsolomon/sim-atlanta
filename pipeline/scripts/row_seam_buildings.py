@@ -16,7 +16,13 @@ paths = {
     "brookwood-station": "square-board/brookwood-station",
     "brookwood-south": "square-board/brookwood-south",
 }
-selected = {"osm:way:270493894", "osm:way:270494280", "osm:way:39450426"}
+# Own each whole roof in the row that mounts first. This keeps the building
+# visible on the first row even when its neighbour has not loaded yet.
+owners = {
+    "osm:way:270493894": "king",
+    "osm:way:270494280": "king",
+    "osm:way:39450426": "brookwood-south",
+}
 contexts = {row: json.loads((root / path / 'context.json').read_text()) for row, path in paths.items()}
 pieces = {}
 for row, context in contexts.items():
@@ -25,7 +31,7 @@ for row, context in contexts.items():
 
 result = {}
 for ident, by_row in sorted(pieces.items()):
-    if ident not in selected or len(by_row) < 2:
+    if ident not in owners or len(by_row) < 2:
         continue
     if any(k.startswith(ident + '/') for k in pieces):
         continue
@@ -40,7 +46,7 @@ for ident, by_row in sorted(pieces.items()):
     if joined.geom_type != 'Polygon' or abs(joined.area - sum(p.area for p in polygons.values())) > 0.01:
         print('Skip disconnected or overlapping', ident, list(by_row))
         continue
-    owner = min(polygons, key=lambda row: (-polygons[row].area, row))
+    owner = owners[ident]
     joined = orient(joined.simplify(0.006, preserve_topology=True), sign=1 if polygons[owner].exterior.is_ccw else -1)
     rings = [[[round(x, 2), round(z, 2)] for x, z in ring.coords[:-1]] for ring in (joined.exterior, *joined.interiors)]
     result[ident] = dict(owner=owner, rows=sorted(polygons), rings=rings)
