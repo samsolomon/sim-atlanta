@@ -266,3 +266,84 @@ describe('shadow-depth prewarm waits', () => {
     expect(p.pending).toBe(1);
   });
 });
+
+describe('compileAhead', () => {
+  /** A renderer double that links one program per distinct material colour on the camera's layer, and
+   * records the clipping planes each program was linked with. */
+  function programRenderer() {
+    const props = new Map<THREE.Material, { currentProgram?: object }>();
+    const programs: string[] = [];
+    const drawn: { object: THREE.Object3D }[] = [];
+    const renderer = {
+      properties: { get: (m: THREE.Material) => { if (!props.has(m)) props.set(m, {}); return props.get(m)!; } },
+      shadowMap: { autoUpdate: true, needsUpdate: false },
+      info: { programs },
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      render(scene: THREE.Scene, cam: THREE.Camera) {
+        scene.traverseVisible(o => {
+          const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+          if (!m || !o.layers.test(cam.layers)) return;
+          const planes = m.clippingPlanes?.length ?? 0, key = `${m.color.getHexString()}|${planes}`;
+          if (!programs.includes(key)) programs.push(key);
+          renderer.properties.get(m).currentProgram = {};
+          drawn.push({ object: o });
+        });
+      },
+    };
+    return { renderer: renderer as unknown as THREE.WebGLRenderer, programs, drawn };
+  }
+  const coloured = (color: string) => mesh(new THREE.MeshBasicMaterial({ color }));
+  const build = () => {
+    const area = new THREE.Group();
+    const red = coloured('red'), redAgain = coloured('red'), blue = coloured('blue');
+    area.add(red, redAgain, blue);
+    return { area, red, redAgain, blue };
+  };
+
+  it('compiles a detached area one new program per step, and leaves it detached and unchanged', async () => {
+    const scene = new THREE.Scene(), r = programRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    const { area, red, redAgain, blue } = build();
+    let done = false;
+    const wait = p.compileAhead(area, () => null)!.then(() => { done = true; });
+    expect(p.pending).toBe(1);
+    p.step(8);
+    expect(r.programs).toEqual(['ff0000|0']);
+    await Promise.resolve();
+    expect(done).toBe(false);
+    p.step(8); // the second red material reuses red's program, then blue links its own
+    expect(r.programs).toEqual(['ff0000|0', '0000ff|0']);
+    await wait;
+    expect(p.pending).toBe(0);
+    expect(r.drawn.map(d => d.object)).toEqual([red, redAgain, blue]);
+    expect(area.parent).toBeNull();
+    expect(red.layers.isEnabled(31)).toBe(false);
+  });
+
+  it('compiles with the planes an object will be clipped by, and puts its own back', async () => {
+    const scene = new THREE.Scene(), r = programRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    const { area, red, blue } = build();
+    const edges = [new THREE.Plane(), new THREE.Plane()];
+    const wait = p.compileAhead(area, o => o === blue ? edges : null);
+    while (p.pending) p.step(8);
+    await wait;
+    expect(r.programs).toEqual(['ff0000|0', '0000ff|2']);
+    expect((blue.material as THREE.Material).clippingPlanes).toBeNull();
+    expect((blue.material as THREE.Material).clipShadows).toBe(false);
+    expect((red.material as THREE.Material).clippingPlanes).toBeNull();
+  });
+
+  it('has nothing to wait for when every material is compiled, and releases waiters on dispose', async () => {
+    const scene = new THREE.Scene(), r = programRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    const { area } = build();
+    const wait = p.compileAhead(area, () => null);
+    p.dispose();
+    await wait;
+    const again = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    area.children.forEach(o => { (r.renderer.properties.get((o as THREE.Mesh).material as THREE.Material) as { currentProgram?: object }).currentProgram = {}; });
+    expect(again.compileAhead(area, () => null)).toBeUndefined();
+  });
+});

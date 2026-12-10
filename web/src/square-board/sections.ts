@@ -620,6 +620,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       verifyAddition(mounted, built);
       const mount = mountNorthRowSteps(north, station, quality);
       north.northMount = budget ? await runBudgeted(mount, { budgetMs: budget, stats: sliceStats, work: own }) : runSync(mount);
+      // Those steps added structures to the row; the Station on screen is unchanged until commit.
+      const spans = options?.ready?.(built);
+      if (spans) await spans;
       signal.throwIfAborted();
     }
     connect(mounted, built);
