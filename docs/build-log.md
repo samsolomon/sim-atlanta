@@ -6022,6 +6022,14 @@ The first Wylie pass looked like a sequence of framed posters at 48 m. The secon
 
 At 550 m the lettering shrinks to a few pixels, but a turquoise piece still separates cleanly from a pink one. The 48 m view shows what makes up those flashes of colour. Dark inward folds divide the lobes, silver throw-ups fill shorter gaps, and fragments of older paint show above the shoulders. Cutting a concave fold at a wall joint could turn a triangle away from the trail. Triangulating the clipped outline solved that on both tiers. The 535 m run takes 4,860 High or 3,117 Low triangles. [Trail](log/hulsey-wall/trail-day.jpg) · [Apron](log/hulsey-wall/apron-day.jpg)
 
+## 2026-12-09 · The trail under EDGE's bridge
+
+A single mapped building part made the 35 m yellow footbridge look like a brick wall across the BeltLine. The two ends actually meet the apartment wings above the trail. Raising the geometry restored the path from both directions, and inset landings gave the truss somewhere to lead. I expected the bridge to dominate the closest view, but at 22:00 the shop windows form the stronger line. The yellow deck reads in silhouette against the path, and the upper floors carry only scattered light. The 248 m night view held at 166 draws and 95 programs. [Day comparison](log/edge-beltline/wide-day.jpg) · [Night comparison](log/edge-beltline/wide-night.jpg)
+
+## 2026-12-09 · Restaurant level on the Eastside Trail
+
+At Citizen O4W and SPX Alley, the BeltLine takes you past shop windows tucked below several floors of housing. Warm bays with dark breaks make that sequence legible at 328 m, where a tiny sign could never do the work. A low window pattern was also lighting the rim of the SPX roofs. Individual window quads now stop below the roof, leaving the lit storefronts to mark the trail. The narrowest opening was under a metre from the centre of a mapped access path, so the tables moved to the wider southern blocks. [Day comparison](log/citizen-spx-frontage/wide-day.jpg) · [Night comparison](log/citizen-spx-frontage/wide-night.jpg)
+
 ### 2026-12-09 · Where the Hulsey tracks cross the board edge
 
 The warehouse in the seam view had two roof meshes. Each row built its clipped footprint and gave the cut edge a wall, just like the exterior edges of a real building. Joining the original outlines and giving each building one owner removed those cuts from three footprints across pinned rows, including the WSB-TV roof at Brookwood.

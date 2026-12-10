@@ -1,6 +1,6 @@
 # Row joins at Hulsey and Brookwood
 
-Owner is `armour-seams`. The branch is rebased on `82d96fef6` after Armour MARTA PR #935. The release suite, staged bake and production build passed. The fix covers joins between built rows. The east residency and ground-detail decision stays with the coordinator.
+Owner is `armour-seams`. The branch was rebased on `82d96fef6` after Armour MARTA PR #935. It also includes main through `4cf4d5840` as a clean integration with the later BeltLine frontage work. The release suite, staged bake and production build passed. The fix covers joins between built rows. The east residency and ground-detail decision stays with the coordinator.
 
 The first marked view is Hulsey Yard, where the King Memorial and Sweet Auburn boards meet at z = 280 and the east strip starts at x = 1800. The modelled rail gap in that view is across an unloaded East S10 and its coloured far form. The independent break at the west end of S10 occurs with both King and S10 mounted. It is a break in the drawn rail and deck sections.
 
@@ -44,3 +44,5 @@ All six Low east walks mounted East S1, S2 and S3, unmounted R16, S1 and S2, and
 After narrowing ownership to the three verified roofs, the matched High default view still used 150 draws and 95 programs. The High night board still used 478 draws and 93 programs. The three corrected day and night pairs above preserve the finished façades and lit windows.
 
 The corrected Low east-walk pair peaked at 352 MB on base and 351 MB on head. Peak geometry held at 175.2 MiB and collected heap at 324 MB. Both runs finished with S3 resident after the same mounts and unmounts. The corrected build, clean bake, type check and targeted seam tests passed.
+
+On the Armour MARTA base `82d96fef6`, the first-loading-owner pair held at 350 MB peak heap and 174.6 MiB peak geometry on both Low east walks. Collected heap was 324 → 325 MB. High held at 478 night-board draws and 93 programs, with 95 programs on the default daytime view.

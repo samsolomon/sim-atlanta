@@ -416,7 +416,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const trackJoins = rowSeams && (id === 'east-s9' || id === 'east-s10') ? (run: Pick<RowRailRun, 'id' | 'pts'>) =>
         hulseyTrackJoins(id, run, terrainY) : undefined;
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
-      const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
+      const krogFinish = id === "east-s9" ? krogFinishes(quality === "high", terrainY) : undefined;
       let skirtCuts: GroundYield[] | undefined;
       const crowns = neighborhoodTrees(canopy, quality);
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {

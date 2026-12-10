@@ -1,6 +1,8 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
+import { citizenFinishes } from './citizen-o4w';
+import { edgeBridgeMassing } from './edge-beltline';
 import { edge, frame } from './krog-frame';
 import { studioplexFinishes, studioplexHeight } from './krog-studioplex';
 
@@ -10,7 +12,8 @@ const metal = '#474b4b', glass = '#617074', litGlass = '#ad9477';
 
 // The staged heights predate the three- and four-storey redevelopment.
 export function districtBuilding(b: VBuilding): VBuilding {
-  if (b.hTier !== 'inferred') return b;
+  const mass = edgeBridgeMassing(b);
+  if (mass !== b || b.hTier !== 'inferred') return mass;
   if (b.id === gravel) return { ...b, h: 12.7 };
   if (b.id === butler) return { ...b, h: 16.4 };
   const h = studioplexHeight(b.id);
@@ -201,10 +204,11 @@ function butlerBuilding(high: boolean): BuildingFinish {
   };
 }
 
-export function districtFinishes(high: boolean) {
-  const finishes = studioplexFinishes(high);
+export function districtFinishes(high: boolean, ground: (x: number, z: number) => number | null) {
+  const finishes = studioplexFinishes(high, ground);
+  const citizen = citizenFinishes(high, ground);
   finishes.set(stove,stoveWorks(high));
   finishes.set(gravel,gravelBuilding(high));
   finishes.set(butler,butlerBuilding(high));
-  return (id: string) => finishes.get(id);
+  return (id: string) => finishes.get(id) ?? citizen(id);
 }
