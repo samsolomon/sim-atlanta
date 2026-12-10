@@ -120,18 +120,19 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
     const height = area.grid.sample(x,z);
     return height === null ? null : height - vertical.sceneZeroNavd88M;
   });
+  const high = quality === 'high';
   const cuts = [];
   for (const profile of extensions) {
     const windows = formationWindows(profile, area.terrainAt);
-    cuts.push(...formationEnvelope(profile, windows, area.terrainAt, area.grid.manifest));
+    cuts.push(...formationEnvelope(profile, windows, area.terrainAt, area.grid.manifest, high));
     yield 'North Line formation ' + profile.track;
   }
   yield* area.carveSteps([
     ...formationJoin(nr, area.grid.manifest),
     ...cuts,
-    ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, area.grid.manifest),
+    ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, area.grid.manifest, high),
   ]);
-  drawArmourLead(body, lead, quality === 'high');
+  drawArmourLead(body, lead, high);
   yield 'Armour turnout mesh';
   const mesh = new THREE.Mesh(body.geometry(), new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   mesh.name = 'Inferred North Line extension';

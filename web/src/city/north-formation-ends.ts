@@ -9,6 +9,20 @@ type Window = readonly [number, number];
 const FADE = .75;
 type Vertex = readonly [number, number, number];
 
+function followsTread(profile: Profile, a: number, b: number) {
+  const first = profile.line.at(a), last = profile.line.at(b);
+  const y0 = profile.at(a), y1 = profile.at(b);
+  for (let s = a + 1.5; s < b; s += 1.5) {
+    const t = (s - a) / (b - a), point = profile.line.at(s);
+    if (Math.hypot(point.x - first.x - (last.x - first.x) * t,
+      point.z - first.z - (last.z - first.z) * t) > .035) return false;
+    if (Math.hypot(point.nx - first.nx - (last.nx - first.nx) * t,
+      point.nz - first.nz - (last.nz - first.nz) * t) > .02) return false;
+    if (Math.abs(profile.at(s) - y0 - (y1 - y0) * t) > .015) return false;
+  }
+  return true;
+}
+
 /** Clear only the reaches where the drawn ground comes up into the tread.
  * Give each sampled contact room for the ballast edge and the short end fades. */
 export function formationWindows(profile: Profile, bare: (x: number, z: number) => number | null) {
@@ -31,27 +45,36 @@ export function formationWindows(profile: Profile, bare: (x: number, z: number) 
 
 export function formationEnvelope(profile: Profile, windows: readonly Window[],
   bare: (x: number, z: number) => number | null,
-  { bounds: board, stepM }: Pick<GroundManifest, 'bounds' | 'stepM'>): GroundYield[] {
+  { bounds: board, stepM }: Pick<GroundManifest, 'bounds' | 'stepM'>, shoulders: boolean): GroundYield[] {
   const distance = (s: number) => Math.min(...windows.map(([a,b]) => Math.max(a-s,0,s-b)));
   const stations = new Set<number>();
   for (const [a,b] of windows) for (const [end,sign] of [[a,-1],[b,1]]) {
     for (const f of [0,.25,.5,.75,1]) stations.add(Math.max(0,Math.min(profile.line.length,end+sign*f*FADE)));
   }
-  // Open approaches use longer cuts and one span across the tread.
-  const stride = 3;
-  for (const [start,end] of windows) for (let s=start;s<end;s+=stride) stations.add(s);
-  // At the centre of an overlapping pair the nearer endpoint switches.
-  for (let i=1;i<windows.length;i++) {
-    const a=windows[i-1][1], b=windows[i][0];
-    if (b-a<2*FADE) stations.add((a+b)/2);
+  // A long straight reach only needs one cut. Keep shorter plates through
+  // horizontal curves and changes of grade, where a chord would miss the bed.
+  for (const [start, end] of windows) {
+    for (let s = start; s < end;) {
+      stations.add(s);
+      let next = Math.min(s + 3, end);
+      for (let step = 6; step <= 18 && next < end; step += 3) {
+        const candidate = Math.min(s + step, end);
+        if (!followsTread(profile, s, candidate)) break;
+        next = candidate;
+      }
+      s = next;
+    }
   }
-  const offsets = [-2.5,-1.6,1.6,2.5];
+  // Low only needs the formation under its full tread. A little extra width
+  // keeps the edge clean at the longer chords without tessellating side slopes.
+  const offsets = shoulders ? [-2.5,-1.6,1.6,2.5] : [-1.7,1.7];
   const row = (s: number) => {
     const p=profile.line.at(s), f=Math.min(1,distance(s)/FADE);
     const blend=f*f*(3-2*f);
     return offsets.map(offset => {
       const x=p.x+p.nx*offset,z=p.z+p.nz*offset;
-      const floor=profile.at(s)-.09+Math.max(0,Math.abs(offset)-1.6)/1.5;
+      const sideRise = shoulders ? Math.max(0,Math.abs(offset)-1.6)/1.5 : 0;
+      const floor=profile.at(s)-.09+sideRise;
       if (blend === 0) return [x,floor,z] as Vertex;
       const ground=bare(x,z);
       if (ground===null) {
