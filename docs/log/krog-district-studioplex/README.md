@@ -20,4 +20,4 @@ Main `8ead53979` and model `b963eb971` share cameras, clock and viewport in each
 
 The district overview and Junction porch were reshot on model `e6b3e7863` after extending the west deck link to the lofts and carrying the porch paving under its recessed glazing. [West pedestrian link, day and night](bridge.jpg) · [Bridge camera](http://localhost:5314/?view=city&east=1&q=high&cam=2315,-153,-86,18,150&t=2026-11-21T10:00:00-05:00)
 
-The [district overview](district.jpg) and [SPX storefronts](shopfronts.jpg) compare main `26ba92e23` and night revision `d342aacd9` at 10:00 and 22:00. The other cameras document the preceding revisions.
+The [district overview](district.jpg) and [SPX storefronts](shopfronts.jpg) compare main `26ba92e23` and night revision `d342aacd9` at 10:00 and 22:00. The district overview was reshot after restoring the ordinary surface material on the warehouse skylights. The other cameras document the preceding revisions.

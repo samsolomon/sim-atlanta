@@ -126,7 +126,7 @@ function lofts(high: boolean): BuildingFinish {
         }
       }
     } : undefined,
-    dressRoof(b,_ring,top,lamps,warmWash) {
+    dressRoof(b,_ring,top) {
       if (!high) return;
       // The architect's overhead photo shows two fields of low mechanical
       // equipment and square roof lights outside the open central spine.
@@ -135,8 +135,7 @@ function lofts(high: boolean): BuildingFinish {
         const v=j*12;
         wing.box(b,u,v,2.25,1.7,top,top+.82,'#928f84');
         wing.topFace(b,u+3.1,v+.5,1.55,1.38,top+.03,'#a8a59a');
-        const occupiedBelow = (j+(u>0?2:0))%3 !== 0;
-        wing.topFace(occupiedBelow ? warmWash ?? lamps : b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
+        wing.topFace(b,u-4.5,v+3.8,2.35,2,top+.03,'#ddd9ca');
       }
       const entry=frame(2343.65,-317.75,-.042);
       entry.box(b,0,-1.3,14.3,8.4,top+.62,top+.94,'#6b706b');
