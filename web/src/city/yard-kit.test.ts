@@ -31,6 +31,19 @@ it('keeps the four metre Krog trail approach clear of the wall', () => {
   expect(clearance).toBeGreaterThan(2);
 });
 
+it.each([false, true])('keeps every clipped paint triangle facing the trail (High=%s)', high => {
+  const paint = new Builder();
+  paint.quad = () => {}; // The shell is built with quads and the paint with triangles.
+  drawHulseyWall(paint, () => 0, high);
+  let leastArea = Infinity;
+  for (let i = 0; i < paint.pos.length; i += 9) {
+    const [ax, ay, , bx, by, , cx, cy] = paint.pos.slice(i, i + 9);
+    leastArea = Math.min(leastArea, (bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+  }
+  expect(paint.vertices).toBeGreaterThan(0);
+  expect(leastArea).toBeGreaterThan(0);
+});
+
 it('preserves the roof height, position and paint of each occupied slot on Low', () => {
   const flat = () => 0;
   const high = hulseyStock(flat, true, yardTracks(flat, true)), low = hulseyStock(flat, false, yardTracks(flat, false));
@@ -80,7 +93,7 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
     expect(position.getZ(vertex)).toBe(labPosition.getZ(i));
   }
   const triangles = cars.count * labPosition.count / 3 + boxes.count * boxes.geometry.getAttribute('position').count / 3 + b.vertices / 3;
-  expect(triangles).toBe(high ? 53981 : 20295);
+  expect(triangles).toBe(high ? 53885 : 20267);
   lab.dispose();
   stock.dispose();
 });

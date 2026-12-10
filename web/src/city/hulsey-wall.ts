@@ -1,3 +1,4 @@
+import { ShapeUtils, Vector2 } from 'three';
 import { Line, rng, type Builder, type P2 } from '../vignette/geom';
 
 // Wylie trail face, west to east. Aerial trace refined against the narrow top
@@ -33,8 +34,7 @@ const palettes = [
   ['#64ed97', '#05baa7', '#e9ffde'], ['#ff6241', '#ffab27', '#ffedcc'],
 ];
 const ink = '#241c35';
-// Start at the inward fold. All other corners are visible from this vertex,
-// so each silhouette can use the wall mesh's clipped triangle fan.
+// Each silhouette has an inward fold between the upper strokes.
 const bubble: P2[] = [[.53,.48],[.81,.88],[.99,.73],[.93,.23],[.70,.02],
   [.18,.06],[0,.31],[.08,.83],[.33,1],[.52,.9]];
 const spike: P2[] = [[.51,.49],[1,.76],[.78,.22],[.98,.06],[.15,.01],
@@ -47,14 +47,7 @@ function designs(length: number, high: boolean) {
   const random = rng(44171);
   const between = (lo: number, hi: number) => lo + random() * (hi - lo);
   const art: Paint[] = [];
-  const add = (points: P2[], colour: string, layer: number) => {
-    const area = points.reduce((sum, a, i) => {
-      const b = points[(i + 1) % points.length];
-      return sum + a[0] * b[1] - a[1] * b[0];
-    }, 0);
-    if (area < 0) points = [points[0], ...points.slice(1).reverse()];
-    art.push({ points, colour, layer });
-  };
+  const add = (points: P2[], colour: string, layer: number) => art.push({ points, colour, layer });
   for (let x = 3; x < length; x += between(13, 25)) {
     const end = x + between(4, 12);
     add([[x,.12],[end,.35],[end-.6,2.65],[x+.4,2.9]], '#a4a0a3', 0);
@@ -175,7 +168,12 @@ export function drawHulseyWall(builder: Builder, ground: (x: number, z: number) 
           const floor = (bottom - y) * (1 - t) + (nextBottom - ny) * t;
           return point(s, layer === 0 ? Math.max(floor, h) : h, .006 + .004 * layer);
         });
-        for (let k = 1; k + 1 < vertices.length; k++) builder.tri(vertices[0], vertices[k], vertices[k + 1], colour);
+        // A bay edge may cut through an inward fold. Triangulate the
+        // clipped outline so the fold stays open on both sides of the join.
+        const contour = withinFace.map(([s, h]) => new Vector2(s, h));
+        for (const [a, b, c] of ShapeUtils.triangulateShape(contour, [])) {
+          builder.tri(vertices[a], vertices[b], vertices[c], colour);
+        }
       }
     }
   }
