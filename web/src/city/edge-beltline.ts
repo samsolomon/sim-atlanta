@@ -35,7 +35,7 @@ function bridge(high: boolean, ground: Ground): BuildingFinish {
       span.box(b, mid, 0, span.length, 2.9, soffit, deck, steel);
       span.box(b, mid, 0, span.length, 3.02, eave, eave + .17, canopy);
       for (const side of [-1, 1]) {
-        span.pane(warmWash, mid, side * 1.452, span.length - 1.2, deck - .19, deck - .07, '#a59064');
+        span.pane(warmWash, mid, side * 1.452, span.length - 1.2, deck - .24, deck - .06, '#a59064');
       }
       const bays = high ? 12 : 6;
       for (const side of [-1, 1]) {
@@ -103,7 +103,7 @@ function drawOuterPatios(b: Builder, lights: Builder, ground: Ground, west: bool
       face.box(b,u,1.55,1.32,.85,y+.61,y+.76,'#9b7952');
       face.box(b,u,1.55,.10,.10,y-.12,y+2.28,'#58554b');
       face.box(b,u,1.55,2.22,1.92,y+2.14,y+2.36,u%2 ? '#d78c58' : '#d9bc83');
-      face.box(lights,u,1.55,.33,.30,y+1.87,y+2.11,'#fff1d2');
+      face.box(lights,u,2.52,.33,.30,y+2.08,y+2.39,'#fff1d2');
     }
     const y = ground(...face.plan(from+1.2, 2.25));
     if (y !== null) {
@@ -120,7 +120,7 @@ function drawPatio(b: Builder, lights: Builder, ground: Ground) {
     terrace.box(b, u, -5.75, 1.40, 1.25, y + .66, y + .80, '#6c5844');
     terrace.box(b, u, -5.75, .09, .09, y, y + 2.38, '#47463d');
     terrace.box(b, u, -5.75, 2.7, 2.7, y + 2.22, y + 2.38, '#c7a677');
-    terrace.box(lights, u, -5.75, .33, .30, y + 1.94, y + 2.17, '#fff1d2');
+    terrace.box(lights, u, -7.09, .33, .30, y + 2.11, y + 2.41, '#fff1d2');
   }
   for (const u of [8, 12, 24, 28]) {
     const y = ground(...terrace.plan(u, -9.3));
