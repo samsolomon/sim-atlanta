@@ -1,6 +1,6 @@
 # Freedom Parkway ramp landing
 
-Integration owner `freedom-ramp`. Base `570723138` from `origin/main`. Release 45 candidate. Wait for the performance gates and the coordinator's merge decision.
+Integration owner `freedom-ramp`. Tested implementation `d978632d1` on base `570723138`. [PR #944](https://github.com/samsolomon/sim-atlanta/pull/944) is a release 45 candidate awaiting the coordinator's merge decision.
 
 ## Diagnosis
 
@@ -8,7 +8,7 @@ The elevated North Highland exit, way 9236399 (`highway=trunk_link`), and the ea
 
 The generic deck solver sees another unprofiled bridge at the common end and treats it as an unsupported in-air joint. It uses the far bank as both end heights. At the fork the level is 7.9 m above ground for the exit and 7.3 m for the mainline on High. The common approach instead receives both slabs on a transverse row sampled from the drawn ground. Both branches follow the same estimated 10% grade over the estimated 40 m overlap, with an estimated 12 m vertical curve at the ground end and a 32 m transition into the separate profiles. The link underlaps the main deck using the road kit's merge rule. Drape follows the actual ground triangles at both landings. Elevated portions reuse the existing pier, bent and parapet batches.
 
-The surrounding crossing carries the Stone Mountain Trail deck (44851092) and the other Parkway decks (156324725, 156324719 and 29094070), all `bridge=yes`, `layer=1`. Their ground connectors 156324717 and 156324722 have no bridge or layer tags. The overview and centerline probes found no second elevated fork meeting a ground road. The 0.5 m site audit found 26 hits at two locations on the unchanged northeast deck around (3042, −1288), worst 10.3 cm in both tiers. On the two repaired decks, the same audit found zero hits after draping the far toe. The audit captured 28 instanced support pieces around the interchange, including supports beneath both repaired branches. The previously documented S7/S8 seam on 29094070 still cuts through the interior of a tagged bridge. Probes lost centerline tread just before the z = −1300 boundary on both tiers. [Existing seam still](../log/east-far/freedom-parkway-seam.jpg)
+The surrounding crossing carries the Stone Mountain Trail deck (44851092) and the other Parkway decks (156324725, 156324719 and 29094070), all `bridge=yes`, `layer=1`. Their ground connectors 156324717 and 156324722 have no bridge or layer tags. The overview and centerline probes found no second elevated fork meeting a ground road. The 0.5 m site audit found 26 hits at two locations on the unchanged northeast deck around (3042, −1288), worst 10.3 cm in both tiers. On the two repaired decks, the same audit found zero hits after draping the far toe. The audit captured 29 instanced support pieces around the interchange, including supports beneath both repaired branches. The previously documented S7/S8 seam on 29094070 still cuts through the interior of a tagged bridge. Probes lost centerline tread just before the z = −1300 boundary on both tiers. [Existing seam still](../log/east-far/freedom-parkway-seam.jpg)
 
 ## Sonnet review
 
@@ -16,12 +16,23 @@ Sonnet reviewed `7efef3bd5` before the rebase. The two implementation files were
 
 ## Stills
 
-The supplied camera opens on Inman Park on current main. The site overview keeps its bearing, tilt and distance and centers on the interchange. Captures use clear weather and a pinned clock on November 21, 2026 at 10:00 and 22:00 ET. The left panel in each pair is before and the right panel is after.
+The supplied camera opens on Inman Park on current main. The site overview restores the northeast-looking view of the marked interchange with the same tilt and distance. Captures use clear weather and a pinned clock on November 21, 2026 at 10:00 and 22:00 ET. The left panel in each pair is before and the right panel is after.
 
 - [Sam's supplied camera](../log/freedom-parkway/sam-camera.jpg) · [Site overview](../log/freedom-parkway/interchange.jpg)
 - [High day](../log/freedom-parkway/close-high-day.jpg) · [High night](../log/freedom-parkway/close-high-night.jpg) · [Low day](../log/freedom-parkway/close-low-day.jpg) · [Low night](../log/freedom-parkway/close-low-night.jpg)
-- Overview camera `2955,-1175,-141.6,69.1,615`. Close camera `2918,-1140,-145,64,150`.
+- Overview camera `2955,-1175,38.4,69.1,615`. Close camera `2918,-1140,-145,64,150`.
 - Zoomed inspection shows the road texture changing at the landing row and thin ink seams at the deck edges. The gap under the roadway is gone in both tiers.
+
+## Performance and CI
+
+| Studio run | Base `570723138` | Head `d978632d1` | Ceiling |
+| --- | ---: | ---: | ---: |
+| Low east walk peak heap | 349 MiB | 349 MiB | 351 MiB |
+| Low east walk peak geometry | 174.0 MiB | 174.0 MiB | <190 MiB |
+| High night board draws | — | 478 | 478 |
+| High night board programs | — | 93 | 93 |
+
+Both Low walks started on the full board, mounted S1/S2/S3, unmounted R16/S1/S2 and finished with S3 as the only detailed east row. The base and head used separate freshly baked builds with identical staged source packets and the same 384 × 692 viewport. High night loaded 12 areas. The wide reference case and close site views were also recaptured from this pair. [Implementation CI](https://github.com/samsolomon/sim-atlanta/actions/runs/48562731508)
 
 ## Release
 
