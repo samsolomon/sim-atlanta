@@ -32,7 +32,7 @@ The full-board ground-contact audit completed on High and Low at 0.5 m spacing. 
 
 ## Performance
 
-Matched production builds against `45a3d9cf9`, on the untimed Studio queue.
+Initial matched production builds against `45a3d9cf9`, on the untimed Studio queue.
 
 | View | Calls, base → head | Programs, base → head | Triangles, base → head | Geometry MiB, base → head |
 | --- | ---: | ---: | ---: | ---: |
@@ -40,3 +40,5 @@ Matched production builds against `45a3d9cf9`, on the untimed Studio queue.
 | High full board, night | 478 → 478 | 93 → 93 | 7,029,417 → 7,028,549 | 208.6 → 208.6 |
 
 All six Low east walks mounted East S1, S2 and S3, unmounted R16, S1 and S2, and finished with S3 resident. Peak geometry was 175.2 MiB and final collected heap was 324 MB in every run. Individual heap peaks were 351, 351, 351 MB on base and 351, 351, 355 MB on head. The median held at 351 MB. The highest head reading reached the 355 MB ceiling.
+
+After narrowing ownership to the three verified roofs, the matched High default view still used 150 draws and 95 programs. The High night board still used 478 draws and 93 programs. The three corrected day and night pairs above preserve the finished façades and lit windows.
