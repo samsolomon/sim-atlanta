@@ -6006,6 +6006,12 @@ At eight on the first Saturday after MARTA’s published timetable ends, the map
 
 ![The projected Green Line train in City at 08:00 on December 12](log/feeds43/city.jpg)
 
+### 2026-12-09 · The Armour Yard turnout
+
+The right-hand branch beside Armour Yard belongs to MARTA. Its two rails leave the eastern North Line main at the mapped switch. The terrain had hidden parts of that main, and the branch wore the same ballast and tight sleeper spacing as the freight yard. Both now use the fitted North Line model, with shared ballast through the turnout and a local ground cut to reveal the main. The close daylight view adds 7,818 High triangles and 7,629 Low triangles. It still draws 57 times on High and 43 on Low. [Before and after](log/armour-marta-turnout/high-day.jpg) · [Measurements](handoffs/armour-marta-turnout.md)
+
+The next wide view caught the same grass clipping farther south on both mains. The new cuts follow the fitted tread at each contact. At the Brookwood join they follow the existing ground grid so the two boards still share the same rim vertices. The first full-length cut took the Low walk to 354 MiB. Longer cuts on straight reaches and a narrower Low footprint brought the three final runs to 350, 349 and 350 MiB. Sam’s linked view now adds 15,964 High triangles and sheds 12,647 Low triangles compared with the original turnout pass. Draw and program counts are unchanged. [Matched views and budgets](handoffs/armour-marta-turnout.md)
+
 ### 2026-12-09 · A painted wall along Wylie Street
 
 The Wylie trail had a short grey panel fence beside the yard. Daylight photographs showed an almost continuous painted face, but the near-vertical wall was hard to separate from its aerial shadow. A thin line of USGS returns north of the path put the cap between 3.13 and 3.17 m above the pavement over the measured stretch. The City wall runs 535 m and carries original painted shapes across its bends. The four-metre trail reads as concrete beside the wall. Low keeps the same paint in 2,299 triangles, and High adds the cap lip and ribs for 2,595 triangles. At the matched overview, the wall added no draws or programs. [Day comparison](log/hulsey-wall/apron-day.jpg) · [Trail comparison](log/hulsey-wall/trail-day.jpg)

@@ -23,7 +23,7 @@ export function* mountNorthRowSteps(north: TrafficArea, station: TrafficArea, qu
   const structures = new Group();
   const sides = yield* freewaySidesSteps((x, z) => north.northTread?.(x, z) ?? station.northTread?.(x, z) ?? null);
   yield 'freeway sides';
-  const rails = yield* studyRailsSteps(north);
+  const rails = yield* studyRailsSteps(north, quality);
   const supports = maysonSupports(extensions, (x, z) => {
     const y = north.terrainAt(x, z);
     if (y === null) throw Error('Missing terrain under Mayson support');
