@@ -5987,3 +5987,9 @@ The glazed offices at Junction stand above a recessed restaurant porch. Across t
 ### 2026-12-09 · The Krog storefronts at ten at night
 
 At the 596 m orbit, long glowing strips on the old generic office walls gave a misleading impression of how late the district stayed open. Junction’s restaurant, lobby and street-level bays and Studioplex’s studios now carry the light at that hour. Separate residential windows read cleanly above the SPX Alley shops. The district camera renders 115 draws, 94 programs and 2,493,154 High triangles. [District comparison](log/krog-district-studioplex/district.jpg) · [Townhouse bays](log/krog-district-studioplex/shopfronts.jpg)
+
+## 2026-12-09 · What happens when the last timetable runs out
+
+At eight on the first Saturday after MARTA’s published timetable ends, the map still has 20 MARTA trains. They occupy the same positions as the previous Saturday’s regular service, and the scene and each selected position say Inferred. A separate nine-pattern timetable for the Crescent went from 29 trip entries to 28. The missing entry was the 10:10 northbound train 20 departure on December 6. All three published Crescent train numbers still appear.
+
+![The projected Green Line train in City at 08:00 on December 12](log/feeds43/city.jpg)
