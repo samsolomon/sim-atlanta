@@ -16,7 +16,7 @@ import {
 import { drapeTriangle, type TriangleSource } from '../terrain/drape';
 import survey from './fixtures/brookwood.json';
 import { corridor, corridorGrade, corridorGrids } from './brookwood-corridor';
-import { runSync } from '../core/slice';
+import { runSync, type Build } from '../core/slice';
 import { createNorcrossFreight } from './brookwood-freight';
 
 const project = makeProjector({ lon: -84.3916, lat: 33.7539 });
@@ -57,6 +57,11 @@ function elevation(x: number) {
 // Cap the bare-earth surface at track grade in the rail corridor. The lidar raster
 // climbs onto bridges at the depot and remains below the rail viaduct farther west.
 export function brookwoodGrid(manifest: GroundManifest, bytes: ArrayBuffer) {
+  return runSync(brookwoodGridSteps(manifest, bytes));
+}
+/** brookwoodGrid as a build that yields between grid rows: as one task it held a phone's frame for
+ * up to 200 ms at each row's mount. */
+export function* brookwoodGridSteps(manifest: GroundManifest, bytes: ArrayBuffer): Build<GroundGrid> {
   const data = new DataView(bytes.slice(0));
   const { bounds, stepM, cols, rows, scaleM, offsetM, noData } = manifest;
   const tracks = [corridor.main1.pts, corridor.main2.pts, survey.steelLead as P2[], corridor.siding.pts];
@@ -65,8 +70,11 @@ export function brookwoodGrid(manifest: GroundManifest, bytes: ArrayBuffer) {
     return { a, b, minX: Math.min(a[0], b[0]) - 16, maxX: Math.max(a[0], b[0]) + 16,
       minZ: Math.min(a[1], b[1]) - 16, maxZ: Math.max(a[1], b[1]) + 16 };
   }));
+  // The bed depends on x alone, and a segment's reach in z on the row alone: work each out once.
+  const beds = Float64Array.from({ length: cols }, (_, col) => elevation(bounds.minX + col * stepM) - 0.16);
   for (let row = 0; row < rows; row++) {
     const z = bounds.minZ + row * stepM;
+    const near = segments.filter(g => z >= g.minZ && z <= g.maxZ);
     for (let col = 0; col < cols; col++) {
       const x = bounds.minX + col * stepM;
       const surveyed = x >= brookwoodBounds.minX && x <= brookwoodBounds.maxX &&
@@ -77,14 +85,14 @@ export function brookwoodGrid(manifest: GroundManifest, bytes: ArrayBuffer) {
         sample = data.getInt16(offset, true);
       if (sample === noData) continue;
       const h = sample * scaleM + offsetM,
-        bed = elevation(x) - 0.16;
+        bed = beds[col];
       // Inside the survey, lower terrain beneath the railway bridge is retained. The
       // survey's open-track ends blend into the filled continuations.
       const fills = !surveyed || x < brookwoodBounds.minX + 20 || x > brookwoodBounds.maxX - 20;
       if (fills ? Math.abs(h - bed) < 0.01 : h <= bed) continue;
       let gap = Infinity;
-      for (const g of segments) {
-        if (x < g.minX || x > g.maxX || z < g.minZ || z > g.maxZ) continue;
+      for (const g of near) {
+        if (x < g.minX || x > g.maxX) continue;
         gap = Math.min(gap, segDist(x, z, g.a, g.b));
       }
       // Beyond the survey the mapped track is at grade: fill shallow dips under the
@@ -96,6 +104,7 @@ export function brookwoodGrid(manifest: GroundManifest, bytes: ArrayBuffer) {
       const f = Math.min(1, (reach - gap) / (reach === 16 ? 6 : 2));
       data.setInt16(offset, Math.round((h + f * (bed - h) - offsetM) / scaleM), true);
     }
+    yield 'brookwood grid';
   }
   const graded = new GroundGrid(manifest, data.buffer);
   corridorGrids.add(graded);
