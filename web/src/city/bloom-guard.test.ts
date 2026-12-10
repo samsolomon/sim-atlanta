@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { expect, it } from 'vitest';
@@ -10,4 +11,9 @@ it('drops a NaN or Inf texel before the glow blurs it', () => {
   guardBloom(bloom);
   const shader = bloom.materialHighPassFilter.fragmentShader;
   expect(shader).toMatch(/texture2D\( tDiffuse, vUv \);\s*if \( any\( isnan\( texel \) \) \|\| any\( isinf\( texel \) \) \) texel = vec4\( 0\.0 \);\s*float v = luminance/);
+});
+
+it('is applied to the bloom City draws', () => {
+  const city = readFileSync(new URL('./city.ts', import.meta.url), 'utf8');
+  expect(city).toMatch(/const bloom = new UnrealBloomPass\([^\n]*\n\s*guardBloom\(bloom\);/);
 });
