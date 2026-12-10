@@ -74,6 +74,10 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
   const stock = hulseyStock(flat, high, yardTracks(flat, high));
   const [cars, boxes] = stock.group.children as InstancedMesh[];
   expect(cars.count).toBe(37);
+  const loads = cars.geometry.getAttribute('aLoad');
+  const paints = Array.from({ length: cars.count }, (_, i) => loads.getY(i));
+  expect(new Set(paints)).toEqual(new Set([0, 1, 2]));
+  expect(cars.geometry.getAttribute('aSlot').array).toContain(high ? -2 : -1);
   expect(boxes.count).toBe(high ? 329 : 179);
   const m = new Matrix4();
   cars.getMatrixAt(0,m);
@@ -93,7 +97,7 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
     expect(position.getZ(vertex)).toBe(labPosition.getZ(i));
   }
   const triangles = cars.count * labPosition.count / 3 + boxes.count * boxes.geometry.getAttribute('position').count / 3 + b.vertices / 3;
-  expect(triangles).toBe(high ? 54062 : 20517);
+  expect(triangles).toBe(high ? 52656 : 22293);
   lab.dispose();
   stock.dispose();
 });
