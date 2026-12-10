@@ -8,23 +8,15 @@ from shapely.ops import unary_union
 
 repo = Path(__file__).resolve().parents[2]
 root = repo / 'pipeline/prototypes'
+# These are the surveyed roofs whose two fragments share the same finish.
+# Keep other footprints in their published rows so their original finishes survive.
 paths = {
-    'king': 'king-memorial',
-    'auburn': 'sweet-auburn',
+    "king": "king-memorial",
+    "auburn": "sweet-auburn",
+    "brookwood-station": "square-board/brookwood-station",
+    "brookwood-south": "square-board/brookwood-south",
 }
-# Use only pinned rows. A streamed row may stand in for its neighbour at close range,
-# so both pieces must retain their own detailed finish in those rows.
-# Outside Hulsey, limit the pass to the large generic buildings confirmed in the survey.
-other = {
-    "osm:way:39450426",  # WSB-TV, Brookwood Station / Brookwood South
-    "osm:way:40817466", "osm:way:40817463",  # North Band warehouses
-    "osm:way:128365784",  # Midtown Central / Midtown Upper parking deck
-    "osm:way:234734229", "osm:way:42872649",  # Midtown Central / Midtown South
-}
-hulsey = set(paths)
-for row in ("brookwood-station", "brookwood-south", "north-band", "midtown-south",
-            "midtown-central", "midtown-upper"):
-    paths[row] = "square-board/" + row
+selected = {"osm:way:270493894", "osm:way:270494280", "osm:way:39450426"}
 contexts = {row: json.loads((root / path / 'context.json').read_text()) for row, path in paths.items()}
 pieces = {}
 for row, context in contexts.items():
@@ -33,7 +25,7 @@ for row, context in contexts.items():
 
 result = {}
 for ident, by_row in sorted(pieces.items()):
-    if len(by_row) < 2 or (ident not in other and not set(by_row) <= hulsey):
+    if ident not in selected or len(by_row) < 2:
         continue
     if any(k.startswith(ident + '/') for k in pieces):
         continue
