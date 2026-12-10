@@ -13,6 +13,49 @@ function fill(ctx: Paint, points: P2[], colour: string) {
 // The north forecourt at Lake and the west pedestrian entrance beneath the old
 // iron link. Service lanes and public paths are painted over these surfaces.
 export function paintMarketWalks(ctx: Paint) {
+  // Junction's trail-side public porch and planted outer edge stop inside
+  // the parcel. City paints mapped paths and the Eastside Trail afterwards.
+  // Carry the paving under the stepped-back glazing between the porch wings.
+  fill(ctx, [[2438,-398],[2457,-397],[2441,-305],[2421,-305]], '#c3bdb0');
+  fill(ctx, [[2454,-385],[2456,-385],[2453,-366],[2451,-366]], '#838968');
+  fill(ctx, [[2448,-352],[2450,-352],[2447,-333],[2445,-333]], '#858b6e');
+  // The west court is inset between the office wings. Its paved service
+  // approach meets Auburn, while the northern sidewalk turns onto Irwin.
+  fill(ctx, [[2387,-327],[2409,-326],[2410,-318],[2404,-309],[2399,-310],
+    [2405,-321],[2382,-325],[2388,-363],[2394,-393],[2400,-401],
+    [2448,-402],[2448,-398],[2403,-397],[2399,-388],[2393,-388]], '#beb8ac');
+  fill(ctx, [[2388,-370],[2401,-369],[2397,-351],[2385,-353]], '#a5a096');
+  fill(ctx, [[2385,-346],[2387,-358],[2389,-358],[2387,-346]], '#858b69');
+  // SPX Alley's long dining terrace, with breaks between planting beds.
+  fill(ctx, [[2430,-290],[2440,-288],[2416,-152],[2406,-154]], '#c0b19b');
+  for (let i=0;i<6;i++) {
+    const x=2436-i*3.75, z=-278+i*21;
+    fill(ctx, [[x,z],[x+1.8,z+.3],[x-.3,z+12],[x-2,z+11.7]], '#858b68');
+  }
+  // Lofts entry court, central garden openings and the walk to the deck.
+  fill(ctx, [[2309,-325],[2368,-323],[2377,-316],[2376,-308],[2309,-311]], '#c6bcac');
+  fill(ctx, [[2338,-310],[2349,-309],[2342,-156],[2331,-157]], '#b6ae95');
+  fill(ctx, [[2338,-309],[2341,-309],[2334,-156],[2331,-157]], '#788363');
+  // The aerial shows a double-loaded parking aisle between the lofts and
+  // townhouses. Its eastern row follows the angle of the three blocks.
+  fill(ctx, [[2378,-296],[2414,-290],[2391,-155],[2371,-155]], '#8a8880');
+  for (let i=0;i<43;i++) {
+    const z=-288+i*3, west=2376.0-(z+288)*.044, east=2413.3-(z+288)*.167;
+    if (i%9>1) {
+      ctx.fillStyle='#d8d0bb';
+      ctx.fillRect(west+2,z,5.0,.19);
+      ctx.fillRect(east-5.5,z,4.8,.19);
+    } else {
+      ctx.fillStyle='#7c8668';
+      ctx.fillRect(west+.3,z,3.8,2.7);
+    }
+  }
+  fill(ctx, [[2281,-155],[2371,-154],[2370,-150],[2281,-151]], '#c4beb1');
+  fill(ctx, [[2280,-151],[2284,-151],[2284,-121],[2280,-121]], '#bbb4a9');
+  for (let i=0;i<7;i++) {
+    ctx.fillStyle='#d8d0bd';
+    ctx.fillRect(2282+i*2.8,-267,.2,5.2);
+  }
   fill(ctx, [[2529, -400], [2552, -399], [2554, -385], [2574, -379], [2578, -369],
     [2553, -368], [2530, -359], [2518, -355], [2519, -370], [2525, -372]], '#c6bcaa');
   fill(ctx, [[2518, -368], [2529, -368], [2528, -356], [2517, -356]], '#cfbca5');

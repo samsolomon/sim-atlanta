@@ -1,7 +1,8 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
-import { frame } from './krog-frame';
+import { edge, frame } from './krog-frame';
+import { studioplexFinishes, studioplexHeight } from './krog-studioplex';
 
 const stove = 'osm:way:211061297', gravel = 'osm:way:1139043893', butler = 'osm:way:218549887';
 const masonry = surfaces.brick({ colour: 'brown' }).colour;
@@ -12,13 +13,10 @@ export function districtBuilding(b: VBuilding): VBuilding {
   if (b.hTier !== 'inferred') return b;
   if (b.id === gravel) return { ...b, h: 12.7 };
   if (b.id === butler) return { ...b, h: 16.4 };
-  return b;
+  const h = studioplexHeight(b.id);
+  return h === undefined ? b : { ...b, h };
 }
 
-function edge(a: P2, c: P2) {
-  const dx = c[0]-a[0], dz = c[1]-a[1];
-  return { ...frame(a[0], a[1], Math.atan2(-dz, dx)), length: Math.hypot(dx, dz) };
-}
 type Edge = ReturnType<typeof edge>;
 
 function opening(b: Builder, lamps: Builder, face: Edge, u: number, width: number, sill: number, head: number, lit: boolean) {
@@ -89,6 +87,15 @@ function stoveWorks(high: boolean): BuildingFinish {
         const profile = (z: number, east: number, t: number) => [westWallX(z)+(east-westWallX(z))*t, top+.23+1.12*(1-Math.abs(2*t-1)), z];
         for (const [left,right] of [[0,.5],[.5,1]]) {
           b.quad(profile(start,eastA,left),profile(end,eastB,left),profile(end,eastB,right),profile(start,eastA,right),left===0 ? '#c7c5ba' : '#dedaca');
+        }
+        // Close both ends down to the flat roof beneath. The ridge steps
+        // sideways where the mapped warehouse narrows.
+        for (const [z,east,direction] of [[start,eastA,-1],[end,eastB,1]]) {
+          const inset = z - direction * .015;
+          const left = profile(inset,east,0), peak = profile(inset,east,.5), right = profile(inset,east,1);
+          const ends = direction < 0 ? [right,left] : [left,right];
+          b.tri(ends[0], ends[1], peak, '#a5a195');
+          b.quad([ends[0][0],top,inset],[ends[1][0],top,inset],ends[1],ends[0],'#a5a195');
         }
       }
       // Paired extractors and low equipment curbs on the pale industrial roof.
@@ -181,9 +188,9 @@ function butlerBuilding(high: boolean): BuildingFinish {
       // The brick screen ends in two vehicle bays at the southern approach.
       const entry=edge(ring[0],ring[1]);
       for (const u of [entry.length*.32,entry.length*.66]) {
-        entry.box(b,u,.19,5.9,.48,top-16.35,top-12.2,metal);
-        entry.pane(b,u,.46,5.3,top-16.35,top-12.65,'#303638');
-        entry.box(lamps,u,.51,2.1,.12,top-12.96,top-12.81,'#bbab86');
+        entry.box(b,u,.41,5.9,.48,top-16.35,top-12.2,metal);
+        entry.pane(b,u,.67,5.3,top-16.35,top-12.65,'#303638');
+        entry.box(lamps,u,.73,2.1,.12,top-12.96,top-12.81,'#bbab86');
       }
       const back=frame(2555,-234,-.08);
       for (const side of [-1,1]) for (let bay=0; bay<9; bay++) {
@@ -195,6 +202,9 @@ function butlerBuilding(high: boolean): BuildingFinish {
 }
 
 export function districtFinishes(high: boolean) {
-  const finishes = new Map([[stove,stoveWorks(high)],[gravel,gravelBuilding(high)],[butler,butlerBuilding(high)]]);
+  const finishes = studioplexFinishes(high);
+  finishes.set(stove,stoveWorks(high));
+  finishes.set(gravel,gravelBuilding(high));
+  finishes.set(butler,butlerBuilding(high));
   return (id: string) => finishes.get(id);
 }
