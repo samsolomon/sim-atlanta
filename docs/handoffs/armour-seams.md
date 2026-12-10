@@ -24,4 +24,6 @@ Use `?view=city&q=high&speed=0&t=2026-11-20T14:00:00-05:00` with the following c
 | `east=1&cam=1750,-6170,26,58,550` | R16 / S1. With R16 loaded, S1 appears as coloured far on High and white on Low. The Armour Yard rails terminate separately at the north board perimeter, z = -6500. |
 | `cam=650,1100,165,58,520` | South Band / Summerhill North. The freeway continues in the existing geometry. Split buildings here are outside the selected ownership changes. |
 
-The side-by-side stills and measurements are collected in [the build log evidence](../log/armour-seams/).
+Matched day and night stills are available for the [marked Hulsey view](../log/armour-seams/marked.jpg), the [King Memorial rail join](../log/armour-seams/west.jpg) and the [WSB-TV roof](../log/armour-seams/wsb.jpg).
+
+The full-board ground-contact audit completed on High and Low at 0.5 m spacing. It found zero High King ballast penetrations. The worst Low King ballast sample was 4.8 cm at x=1585, z=415, about 215 m west of the edited join.
