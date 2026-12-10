@@ -149,12 +149,26 @@ function lofts(high: boolean): BuildingFinish {
 
 function alley(high: boolean, units: number, tables: boolean, ground: (x: number, z: number) => number | null): BuildingFinish {
   return {
-    wall: '#c1b8ac', roof: '#d2cfc5', parapet: .42, windowStyle: 0,
+    wall: '#c1b8ac', roof: '#d2cfc5', parapet: .42, plainWalls: true,
+    drawRing(b,ring,hole,base,top,lamps) {
+      for (let i=0; i<ring.length; i++) {
+        const face=edge(ring[i],ring[(i+1)%ring.length]), centre=face.length/2;
+        face.pane(b,centre,0,face.length,base-.5,top,'#c1b8ac');
+        if (hole || (i===0 && high)) continue;
+        const count=Math.max(1,Math.round(face.length/5.7)), step=face.length/count;
+        const first=top-11.4;
+        for (let level=0; level<3; level++) {
+          const sill=first+level*3.43, head=sill+2.25;
+          for (let j=0; j<count; j++) {
+            const occupied=(j*5+i*3+level*7)%19===4;
+            face.pane(occupied ? lamps : b,(j+.5)*step,.10,step*.58,sill,head,
+              occupied ? occupiedGlass : glazing);
+          }
+        }
+      }
+    },
     dressRoof(b,ring,roof,lamps) {
       const front=edge(ring[0],ring[1]), step=front.length/units, bottom=roof-15.3;
-      // Mask the underlying window pattern along the trail. The other faces
-      // keep their existing residential window rhythm.
-      front.pane(b,front.length/2,.045,front.length,bottom-.5,high ? roof+.42 : bottom+3.85,'#c1b8ac');
       // The trail-level tenants have individual recessed shop windows. The
       // three-storey townhouses stack over them behind projecting glazed bays.
       for (let j=0;j<units;j++) {
