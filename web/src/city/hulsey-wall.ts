@@ -135,8 +135,8 @@ function designs(length: number) {
     }
     if (random() < .53) {
       const h = between(.8, 2.7), reach = between(.22, .93);
-      add([[station-.23,h-reach], [station-.16,h-reach+.09], [station+.02,h],
-        [station-.14,h+.09]], colour, 9);
+      add([[station-.29,h-reach], [station-.22,h-reach+.09], [station-.04,h],
+        [station-.20,h+.09]], colour, 9);
     }
   }
   return art;
