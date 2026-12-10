@@ -1,6 +1,6 @@
 # Freedom Parkway ramp landing
 
-Integration owner `freedom-ramp`. Tested implementation `d978632d1` on base `570723138`. [PR #944](https://github.com/samsolomon/sim-atlanta/pull/944) is a release 45 candidate awaiting the coordinator's merge decision.
+Integration owner `freedom-ramp`. Parapet follow-up `934238a51`; initial landing `d978632d1` on base `570723138`. [PR #944](https://github.com/samsolomon/sim-atlanta/pull/944) is a release 45 candidate awaiting the coordinator's merge decision.
 
 ## Diagnosis
 
@@ -22,7 +22,7 @@ The dotted ink line exaggerated a real gap between pavement bands. Continuous tr
 
 ## Stills
 
-The supplied camera opens on Inman Park on current main. The site overview restores the northeast-looking view of the marked interchange with the same tilt and distance. Captures use clear weather and a pinned clock on November 21, 2026 at 10:00 and 22:00 ET. The left panel in each pair is before and the right panel is after.
+The supplied camera opens on Inman Park on current main. The site overview restores the northeast-looking view of the marked interchange with the same tilt and distance. Captures use clear weather and a pinned clock on November 21, 2026 at 10:00 and 22:00 ET. The close and overview pairs show the original main on the left and the parapet follow-up on the right.
 
 - [Sam's supplied camera](../log/freedom-parkway/sam-camera.jpg) · [Site overview](../log/freedom-parkway/interchange.jpg)
 - [High day](../log/freedom-parkway/close-high-day.jpg) · [High night](../log/freedom-parkway/close-high-night.jpg) · [Low day](../log/freedom-parkway/close-low-day.jpg) · [Low night](../log/freedom-parkway/close-low-night.jpg)
