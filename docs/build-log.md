@@ -6076,3 +6076,7 @@ The first landing repair still left parapets crossing the split. We clipped the 
 The old pill said "two-finger scroll to tilt" and "scroll to zoom" depending on the view, and it showed once per browser. It is now a short card on every load that fades after four seconds. Driving each gesture with real input events trimmed the list: Q and E do nothing on the 2D map, and a two-finger scroll there zooms where City tilts. [Measurements](handoffs/controls-overlay.md)
 
 ![The controls on load and from the menu](log/controls-overlay/desktop.jpg)
+
+### 2026-12-10 · Window light on the wrong side of a parapet
+
+On Low at night, some roofs wore a bright dashed line. Walls run 1.1 m above the roof, and High covers most of that parapet with a plain cap band. Low drops the band to save triangles, so the window pattern ran to the top of the wall. Walls are two-sided, so looking down across a roof showed lit window cells on the inside of the far parapet. The fix is one line in the facade shader: on Low, a procedural wall's back face emits nothing. It adds no geometry, draws, programs or textures. At the Old Fourth Ward camera it changes 2,735 pixels by more than 32 levels, all along roof edges, and none get brighter. At 14:00 the two Low frames are pixel-identical. The surprise was that High has the same fault on buildings 6–12 m tall, which get a parapet but no cap; it is fainter at the cameras we checked and is left for a separate decision. [Sam's view](log/low-roof-dashes/sam-view-night.jpg) · [East S9](log/low-roof-dashes/s9-low-night.jpg)
