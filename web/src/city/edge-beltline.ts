@@ -1,3 +1,4 @@
+import type { Builder } from '../vignette/geom';
 import { surfaces } from '../materials';
 import type { BuildingFinish, VBuilding } from '../vignette/world';
 import { edge } from './krog-frame';
@@ -72,10 +73,27 @@ export function paintEdgeTerrace(ctx: CanvasRenderingContext2D) {
   }
 }
 
+function drawPatio(b: Builder, ground: Ground) {
+  for (const u of [7, 16, 25]) {
+    const y = ground(...terrace.plan(u, -5.75));
+    if (y === null) continue;
+    terrace.box(b, u, -5.75, 1.40, 1.25, y + .66, y + .80, '#6c5844');
+    terrace.box(b, u, -5.75, .09, .09, y, y + 2.38, '#47463d');
+    terrace.box(b, u, -5.75, 2.7, 2.7, y + 2.22, y + 2.38, '#c7a677');
+  }
+  for (const u of [8, 12, 24, 28]) {
+    const y = ground(...terrace.plan(u, -9.3));
+    if (y === null) continue;
+    terrace.box(b, u, -9.3, 2.4, 1.1, y - .25, y + .42, '#a09784');
+    terrace.box(b, u, -9.3, 2.2, .93, y + .33, y + .71, '#697852');
+  }
+}
+
 function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
   return {
     wall: blue, roof: '#cbc8bd', parapet: .33,
     drawRing(b, ring, hole, bottom, top, lamps) {
+      if (high && west && !hole) drawPatio(b, ground);
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i + 1) % ring.length], face = edge(a,c);
         // These runs face into the gap, with shop bays on the west and a
@@ -113,6 +131,12 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
             }
           }
         }
+        if (!retail && face.length > 8) {
+          for (let j = 0; j < count; j++) {
+            const u = (j + .5) * step;
+            face.pane(b, u, .09, step * .56, podium - 2.35, podium - .82, '#515d64');
+          }
+        }
         const floors = Math.max(1, Math.round((top - podium) / 3.3));
         const storey = (top - podium) / floors;
         for (let level = 0; level < floors; level++) {
@@ -129,22 +153,6 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
             }
           }
         }
-      }
-    },
-    dressRoof(b) {
-      if (!high || !west) return;
-      for (const u of [7, 16, 25]) {
-        const y = ground(...terrace.plan(u, -5.75));
-        if (y === null) continue;
-        terrace.box(b, u, -5.75, 1.40, 1.25, y + .66, y + .80, '#6c5844');
-        terrace.box(b, u, -5.75, .09, .09, y, y + 2.38, '#47463d');
-        terrace.box(b, u, -5.75, 2.7, 2.7, y + 2.22, y + 2.38, '#ac6f48');
-      }
-      for (const u of [8, 12, 24, 28]) {
-        const y = ground(...terrace.plan(u, -9.3));
-        if (y === null) continue;
-        terrace.box(b, u, -9.3, 2.4, 1.1, y - .25, y + .42, '#a09784');
-        terrace.box(b, u, -9.3, 2.2, .93, y + .33, y + .71, '#697852');
       }
     },
   };
