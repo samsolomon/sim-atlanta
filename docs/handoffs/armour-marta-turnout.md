@@ -12,9 +12,9 @@ Run `pnpm data:bake`, rebuild `web/dist` with `pnpm build`, then redeploy. The R
 
 ## Review and checks
 
-Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.
+Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The north-facing and south-facing renders show all the railheads clear of the skirt in both tiers. [Rim views](../log/armour-marta-turnout/north-rim.jpg). The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.
 
-The release-baked `pnpm build` and board-wide `pnpm audit:ground` ran in both tiers. The deepest generic track contacts on R16 were on the west CSX corridor, 3.4 cm on High and 6.6 cm on Low. The fitted MARTA layers have their own clearance regression.
+The release-baked `pnpm build`, full local `pnpm test`, and board-wide `pnpm audit:ground` passed. The local suite included 2,368 passing web tests and 10 passing Worker tests, along with Rust and pipeline tests. The deepest generic track contacts on R16 were on the west CSX corridor, 3.4 cm on High and 6.6 cm on Low. The fitted MARTA layers have their own clearance regression.
 
 ## Matched stills
 
@@ -43,4 +43,4 @@ The release-baked `pnpm build` and board-wide `pnpm audit:ground` ran in both ti
 | Turnout 2 | 351 | 324 | 173.6 |
 | Turnout 3 | 351 | 324 | 173.6 |
 
-All four runs warmed up from the full board, then used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The three turnout runs met the 351 MiB ceiling. The rim captures, refreshed full tests and PR CI are in progress. [Draft PR #935](https://github.com/samsolomon/sim-atlanta/pull/935)
+All four runs warmed up from the full board, then used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The three turnout runs met the 351 MiB ceiling. The rail fix is ready for the coordinator after [PR #935 CI](https://github.com/samsolomon/sim-atlanta/pull/935/checks). It leaves the square-board sections and terrain modules untouched so the seam and underpass work can follow.
