@@ -70,7 +70,7 @@ function citizen(high: boolean, ground: Ground, retailWing: boolean): BuildingFi
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i+1)%ring.length], face = edge(a, c);
         const mid = face.length / 2;
-        const trail = !hole && a[1] > c[1] && Math.min(a[0], c[0]) > 2390;
+        const trail = !hole && a[1] - c[1] > Math.abs(c[0] - a[0]) * .5 && Math.min(a[0], c[0]) > 2390;
         const storefront = trail && face.length > 3.5;
         const trimTop = retailWing ? top : base + 4.4;
         const wall = !retailWing && (i === 7 || i === 28) ? brick : siding;

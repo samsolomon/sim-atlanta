@@ -184,8 +184,8 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
         if (!high) continue;
         front.topFace(b,u,.67,step-.2,1.42,head,'#636662');
         front.pane(b,u,1.38,step-.2,head-.22,head,'#636662');
-        if (tables && j%3===1) {
-          const depth = 1.30;
+        if (tables && (j === 1 || j === 3)) {
+          const depth = .97;
           const y = ground(...front.plan(u,depth));
           if (y !== null) {
             front.box(b,u,depth,1.30,.84,y+.64,y+.77,'#8a7658');
@@ -271,6 +271,6 @@ export function studioplexFinishes(high: boolean, ground: (x: number, z: number)
     ['osm:relation:11742136',lofts(high)],
     ['osm:way:665457783',parkingDeck(high)],
   ]);
-  alleyIds.forEach((id,i)=>finishes.set(id,alley(high,[7,5,7][i],i > 0,ground)));
+  alleyIds.forEach((id,i)=>finishes.set(id,alley(high,[7,5,7][i],i < 2,ground)));
   return finishes;
 }
