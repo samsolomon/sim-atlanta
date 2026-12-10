@@ -5999,3 +5999,7 @@ At the 596 m orbit, long glowing strips on the old generic office walls gave a m
 At eight on the first Saturday after MARTA’s published timetable ends, the map still has 20 MARTA trains. They occupy the same positions as the previous Saturday’s regular service, and the scene and each selected position say Inferred. A separate nine-pattern timetable for the Crescent went from 29 trip entries to 28. The missing entry was the 10:10 northbound train 20 departure on December 6. All three published Crescent train numbers still appear.
 
 ![The projected Green Line train in City at 08:00 on December 12](log/feeds43/city.jpg)
+
+### 2026-12-09 · The Armour Yard turnout
+
+The right-hand branch beside Armour Yard belongs to MARTA. Its two rails leave the eastern North Line main at the mapped switch. The terrain had hidden parts of that main, and the branch wore the same ballast and tight sleeper spacing as the freight yard. Both now use the fitted North Line model, with shared ballast through the turnout and a local ground cut to reveal the main. The close daylight view adds 7,818 High triangles and 7,629 Low triangles. It still draws 57 times on High and 43 on Low. [Before and after](log/armour-marta-turnout/high-day.jpg) · [Measurements](handoffs/armour-marta-turnout.md)

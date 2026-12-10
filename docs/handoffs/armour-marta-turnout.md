@@ -9,3 +9,31 @@ The NS mains 874902949 and 144485854 carry freight and the Amtrak Crescent in th
 ## Deploy
 
 Run `pnpm data:bake`, rebuild `web/dist` with `pnpm build`, then redeploy. The R16 carve runs at mount; its source, ground input and staged row pack keep the same hashes. The downtown transport bake fingerprints all site code, so refresh its Low and High files for the release.
+
+## Review and checks
+
+Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.
+
+The release-baked `pnpm build` and board-wide `pnpm audit:ground` ran in both tiers. The deepest generic track contacts on R16 were on the west CSX corridor, 3.4 cm on High and 6.6 cm on Low. The fitted MARTA layers have their own clearance regression.
+
+## Matched stills
+
+- [High day](../log/armour-marta-turnout/high-day.jpg)
+- [High full night](../log/armour-marta-turnout/high-night.jpg)
+- [Low day](../log/armour-marta-turnout/low-day.jpg)
+- [Low full night](../log/armour-marta-turnout/low-night.jpg)
+
+## Measurements
+
+| View | Draws | Triangles | Programs | Geometry MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Sam’s camera high day | 97 → 97 | 2,749,230 → 2,757,048 | 96 → 96 | 264.8 → 265.3 |
+| Sam’s camera high night | 110 → 110 | 2,748,903 → 2,756,721 | 96 → 96 | 264.9 → 265.5 |
+| Sam’s camera low day | 78 → 78 | 1,183,605 → 1,191,234 | 81 → 81 | 169.8 → 170.3 |
+| Sam’s camera low night | 78 → 78 | 1,183,605 → 1,191,234 | 81 → 81 | 170 → 170.5 |
+| Switch high day | 57 → 57 | 2,157,006 → 2,164,824 | 96 → 96 | 264.2 → 264.7 |
+| Switch high night | 71 → 71 | 2,158,085 → 2,165,903 | 96 → 96 | 264.3 → 264.9 |
+| Switch low day | 43 → 43 | 946,165 → 953,794 | 81 → 81 | 169.4 → 169.9 |
+| Switch low night | 43 → 43 | 947,229 → 954,858 | 81 → 81 | 169.6 → 170.1 |
+
+Main’s rebaked Low east walk measured 350 MiB peak heap, 324 MiB post-GC and 173.6 MiB of geometry. The turnout branch’s three walks, rim captures, refreshed full tests and PR CI are running. [Draft PR #935](https://github.com/samsolomon/sim-atlanta/pull/935)
