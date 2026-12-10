@@ -6,4 +6,4 @@ Sam's camera is `?view=city&q=high&speed=0&east=1&cam=1890,273,42,58,495&t=2026-
 
 Packaging needs `pnpm data:bake` before rebuilding. The building fixture changes the fingerprint for the downtown transport bake, while the ground bake fingerprint stays the same.
 
-The matched stills show the roof and continuous cream façade with the former cut on the left. Both sides still have windows and lit panes. The generic roof fixtures are placed across the whole roof. The before stills use the merged source tree from #939. [S10 unloaded, day and 22:00](../log/extra-space-roof/storage-marked.jpg) · [S10 loaded, day and 22:00](../log/extra-space-roof/storage-resident.jpg)
+The matched stills show the roof and continuous cream façade with the former cut on the left. Both sides still have windows and lit panes. The generic roof fixtures are placed across the whole roof. The before stills use main at `00a26fede` after #940. [S10 unloaded, day and 22:00](../log/extra-space-roof/storage-marked.jpg) · [S10 loaded, day and 22:00](../log/extra-space-roof/storage-resident.jpg)
