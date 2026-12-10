@@ -6037,3 +6037,7 @@ The warehouse in the seam view had two roof meshes. Each row built its clipped f
 The five ground tracks at King Memorial already agreed on where their centre lines crossed x = 1800. Their ballast edges and railheads were what disagreed. Sharing one angled section made the ends meet, and a lidar section at 322.373 m NAVD88 replaced the two independent ends of the MARTA deck. [Cameras and checks](handoffs/armour-seams.md)
 
 ![The King Memorial rail join before and after, in daylight and at night](log/armour-seams/west.jpg)
+
+### 2026-12-10 · Carrying the Hulsey deck across the edge
+
+Moving the end of the King Memorial deck to the row line made a pale slab project about 15 metres farther into the yard whenever S10 was still unloaded. The two rows now meet at the original King Memorial endpoint, where the deck top is 322.204 m NAVD88. S10 carries the extension, and the ballast, sleepers and four rails carry the same finish through the join. [S10 unloaded](log/armour-seams/marked.jpg) · [Both rows loaded](log/armour-seams/resident.jpg)
