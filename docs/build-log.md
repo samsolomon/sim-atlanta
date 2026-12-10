@@ -5983,3 +5983,7 @@ At 22:00, groups of warm windows now follow the Stove Works dining bays, the Gra
 ### 2026-12-09 · From the Junction porch to the lofts
 
 The glazed offices at Junction stand above a recessed restaurant porch. Across the parking aisle, eleven real roof openings reveal the concrete court at Studioplex. The three SPX Alley townhouse blocks share a restaurant terrace beneath their projecting bays. The aerial showed the parking aisle and the private rooftop terraces on opposite sides of the homes. At Sam’s 596 m orbit the full change adds 4,970 High night triangles, with 115 → 115 draws and 94 → 94 programs. Low district median post-GC heap was 299 → 299 MB. [District day and night](log/krog-district-studioplex/district.jpg) · [Trail frontage](log/krog-district-studioplex/shopfronts.jpg)
+
+### 2026-12-09 · The Krog storefronts at ten at night
+
+At the 596 m orbit, long glowing strips on the old generic office walls gave a misleading impression of how late the district stayed open. Junction’s restaurant, lobby and street-level bays and Studioplex’s studios now carry the light at that hour. Separate residential windows read cleanly above the SPX Alley shops. The district camera renders 115 draws, 94 programs and 2,493,154 High triangles. [District comparison](log/krog-district-studioplex/district.jpg) · [Townhouse bays](log/krog-district-studioplex/shopfronts.jpg)
