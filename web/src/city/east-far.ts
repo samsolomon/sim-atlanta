@@ -17,7 +17,9 @@ import type { TerrainCity } from '../terrain/transport-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners } from './placeholder';
-import { drawEastFarDecks, farRailRuns, paintFarRail } from './east-far-rail';
+import { drawEastFarDecks, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
+import { hulseyRow } from './hulsey-yard';
+import type { Builder } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
 import type { PlaceholderAreaData } from './placeholder-data';
 import { boulevardGround, boulevardPaint, boulevardRim, boulevardRimNavd } from './boulevard-underpass';
@@ -129,14 +131,42 @@ export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): 
   return geometry;
 }
 
+/** Vertex-coloured triangles; `quad` takes the track and deck builders' points through `place`. */
+function farBuffers() {
+  const pos: number[] = [], normal: number[] = [], color: number[] = [], index: number[] = [];
+  const vertex = (x: number, y: number, z: number, nx: number, ny: number, nz: number, rgb: ArrayLike<number>) => {
+    pos.push(x, y, z); normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127)); color.push(rgb[0], rgb[1], rgb[2]);
+    return pos.length / 3 - 1;
+  };
+  const finish = new Map<THREE.ColorRepresentation, number[]>();
+  const quads = (place: (x: number, y: number, z: number) => [number, number, number]): Pick<Builder, 'quad'> => ({ quad(a, b, c, d, colour) {
+    let rgb = finish.get(colour);
+    if (!rgb) { rgb = bytes(new THREE.Color(colour)); finish.set(colour, rgb); }
+    const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+    const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const length = Math.hypot(nx, ny, nz);
+    if (!length) return;
+    const p = pos.length / 3;
+    for (const [x, y, z] of (c === d ? [a, b, c] : [a, b, c, d])) vertex(...place(x, y, z), nx / length, ny / length, nz / length, rgb);
+    index.push(p, p + 1, p + 2);
+    if (c !== d) index.push(p, p + 2, p + 3);
+  } });
+  const geometry = (Positions: Int16ArrayConstructor | Float32ArrayConstructor) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(Positions.from(pos), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(normal), 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(color), 3, true));
+    g.setIndex(index);
+    return g;
+  };
+  return { pos, index, vertex, quads, geometry };
+}
+
 /** The masses in their colours, the row's skirt and the white's decks. Decimetres from the area's origin, like the white. */
 export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: { city: TerrainCity; runs: RowRailRun[]; zero: number }): THREE.BufferGeometry {
   const { area, ground, ringN, y, xz, roof, deckN, deckWD, deckP } = data;
-  const pos: number[] = [], normal: number[] = [], color: number[] = [], index: number[] = [];
-  const vertex = (x: number, yy: number, z: number, nx: number, ny: number, nz: number, rgb: ArrayLike<number>) => {
-    pos.push(x, yy, z); normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127)); color.push(rgb[0], rgb[1], rgb[2]);
-    return pos.length / 3 - 1;
-  };
+  const { pos, index, vertex, quads, geometry } = farBuffers();
   const wall = (ax: number, az: number, bx: number, bz: number, a0: number, b0: number, a1: number, b1: number, rgb: ArrayLike<number>) => {
     const length = Math.hypot(bx - ax, bz - az);
     if (!length) return;
@@ -176,23 +206,8 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
     }
   }
   if (rail) {
-    const finish = new Map<THREE.ColorRepresentation, number[]>();
-    drawEastFarDecks({ quad(a, b, c, d, colour) {
-      let rgb = finish.get(colour);
-      if (!rgb) { rgb = bytes(new THREE.Color(colour)); finish.set(colour, rgb); }
-      const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
-      const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
-      const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      const length = Math.hypot(nx, ny, nz);
-      if (!length) return;
-      const p = pos.length / 3;
-      for (const [x, yy, z] of (c === d ? [a, b, c] : [a, b, c, d])) {
-        vertex(Math.round((x - area.ox) * 10), Math.round(yy * 10), Math.round((z - area.oz) * 10),
-          nx / length, ny / length, nz / length, rgb);
-      }
-      index.push(p, p + 1, p + 2);
-      if (c !== d) index.push(p, p + 2, p + 3);
-    } }, rail.city, data, rail.runs, rail.zero);
+    drawEastFarDecks(quads((x, y, z) => [Math.round((x - area.ox) * 10), Math.round(y * 10), Math.round((z - area.oz) * 10)]),
+      rail.city, data, rail.runs, rail.zero);
   }
   const skirt = bytes(SKIRT);
   const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
@@ -208,12 +223,7 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
       edge(c + 1, rows - 1, c, rows - 1);
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(Int16Array.from(pos), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(normal), 3, true));
-  geometry.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(color), 3, true));
-  geometry.setIndex(index);
-  return geometry;
+  return geometry(Int16Array);
 }
 
 /**
@@ -255,17 +265,27 @@ export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: 
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 /** One row's geometry, kept to merge: ground in world metres with strip coordinates, masses in world metres. */
-export type FarRow = { land: THREE.BufferGeometry; masses: THREE.BufferGeometry };
+export type FarRow = {
+  land: THREE.BufferGeometry; masses: THREE.BufferGeometry;
+  /** Track drawn only while `next`, the row it meets, is built. */
+  handoff?: { next: string; geometry: THREE.BufferGeometry };
+};
 
 /** A row's geometry in the strip's shared frame. */
-export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number, rail?: Parameters<typeof farMasses>[2]): FarRow {
+export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number,
+  rail?: NonNullable<Parameters<typeof farMasses>[2]> & { high?: boolean }): FarRow {
   const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
   const masses = farMasses(data, colors, rail), local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
-  return { land, masses };
+  const row = rail && hulseyRow(rail.city), join = row && handoffPieces(row, rail.runs);
+  if (!join) return { land, masses };
+  // World metres in floats: the rails are narrower than the masses' decimetre steps.
+  const track = farBuffers();
+  drawHandoffTracks(track.quads((x, y, z) => [x, y, z]), row, join.pieces, data, !!rail.high);
+  return { land, masses, handoff: { next: join.next, geometry: track.geometry(Float32Array) } };
 }
 
 /** Rows as one geometry, so any number of them is one draw. */
@@ -289,7 +309,7 @@ export function mergeRows(parts: readonly THREE.BufferGeometry[]): THREE.BufferG
   return merged;
 }
 
-type Held = FarRow & { shown: boolean };
+type Held = FarRow & { shown: boolean; joined?: boolean };
 
 export function createEastFar(o: {
   dataRoot: string; quality: TerrainQuality; sceneZeroM: number; signal?: AbortSignal;
@@ -334,12 +354,16 @@ export function createEastFar(o: {
     for (const mesh of [strip.land, strip.masses]) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
     strip = undefined;
   }
+  /** Whether the row beside this far one stands built. */
+  const meets = ({ handoff }: Held) => !!handoff && o.mounted(handoff.next) && !held.get(handoff.next)?.shown;
   /** Rebuild the two meshes from the rows that show. */
   function rebuild() {
     dirty = false;
     if (!strip) return;
     const shown = [...held.values()].filter(r => r.shown);
-    for (const [mesh, parts] of [[strip.land, shown.map(r => r.land)], [strip.masses, shown.map(r => r.masses)]] as const) {
+    for (const r of shown) r.joined = meets(r);
+    const masses = shown.flatMap(r => r.joined ? [r.masses, r.handoff!.geometry] : [r.masses]);
+    for (const [mesh, parts] of [[strip.land, shown.map(r => r.land)], [strip.masses, masses]] as const) {
       mesh.geometry.dispose();
       mesh.geometry = mergeRows(parts);
       mesh.visible = parts.length > 0;
@@ -366,7 +390,7 @@ export function createEastFar(o: {
     strip.texture.needsUpdate = true;
     map.dispose();
     const form = farRow(far.area, far.colors, o.strip, o.sceneZeroM,
-      rail.length ? { city, runs: rail, zero: o.sceneZeroM } : undefined);
+      rail.length ? { city, runs: rail, zero: o.sceneZeroM, high: o.quality === 'high' } : undefined);
     held.set(row, { ...form, shown: false });
   }
 
@@ -388,6 +412,7 @@ export function createEastFar(o: {
     /** Per frame. */
     tick(now: number) {
       for (const [row, entry] of held) show(row, entry, !o.mounted(row));
+      for (const entry of held.values()) if (entry.shown && !!entry.joined !== meets(entry)) dirty = true;
       if (dirty) rebuild();
       if (now < next || disposed) return;
       next = now + 250;
