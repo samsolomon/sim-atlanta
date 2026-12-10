@@ -1,0 +1,52 @@
+# Freedom Parkway interchange
+
+Where John Lewis Freedom Parkway crosses the BeltLine, splits for the North Highland exit and bridges the loop ramp (East S7 and S8). Release 46. Code: [`web/src/terrain/freedom-parkway.ts`](../web/src/terrain/freedom-parkway.ts), test: [`freedom-parkway.test.ts`](../web/src/terrain/freedom-parkway.test.ts). It replaces the 10% landing of [the release 45 repair](handoffs/freedom-parkway-ramp.md).
+
+## Causes
+
+All three come from the 5 m ground grid not matching the real road.
+
+| What showed | Why |
+|---|---|
+| The two short northern decks humped about 6 m | The lidar classed the northern bridge's deck as ground, so the grid held the bridge as earth. The generic deck solver then had to clear the loop ramp, which it saw running on top of that earth. |
+| A step in the ramp under that bridge, at the S7/S8 seam | The same false earth. The painted ramp climbed from 294.4 m to 301.2 m between z −1302 and −1287. The real ramp stays at about 294.3–294.5 m. |
+| The western decks dropped to the park and climbed back at 10–15% | The grid reads the park (295–298 m) where the real road is level at 304–305 m. Release 45 landed the fork on that ground. |
+
+West of the fork the Parkway runs under a bare concrete lid about 230 × 35 m (lidar 308–310 m; visible in USGS NAIP imagery). The road under it is at 302–304 m, and the grid again reads 295–298 m. **City does not draw the lid.**
+
+## The profile
+
+One surface for both carriageways: height along the median, plus a crossfall that holds 22 m each side. Every deck samples it, so ways, the fork and the row seam cannot disagree.
+
+**Maximum grade held: 5%.** The test holds it every 2 m on every deck on High and Low. Drawn tread, NAVD88 metres:
+
+| Deck (OSM ways) | Before: max grade | After: max grade | Before: range | After: range |
+|---|---:|---:|---|---|
+| Northern bridge westbound, S7 part (29094070) | 97.5% | 4.4% | 299.0–301.0, with a gap | 300.6–300.9 |
+| Northern bridge westbound, S8 part (29094070) | 66.1% | 3.7% | 302.3–307.5, with a gap | 300.9–302.1 |
+| Northern bridge eastbound (156324719) | 104.6% | 4.5% | 301.3–308.1 | 301.3–302.8 |
+| Eastbound deck (29094065) | 15.0% | 2.4% | 297.0–304.4 | 304.1–304.7 |
+| North Highland exit (9236399) | 13.2% | 2.5% | 297.0–304.8 | 304.4–305.0 |
+| Westbound deck (156324725, 525617221, 29094069) | 97.3% | 3.0% | 297.4–304.2 | 302.0–304.2 |
+| Eastbound approach (219329877, 525617222) | painted on the ground | 1.9% | ground, 295–302 | 302.0–304.4 |
+| Stone Mountain Trail (44851092 and on) | 13.9% | 3.5% | 296.9–304.6 | 302.5–305.3 |
+
+## Sources
+
+- Heights: USGS 3DEP lidar `GA_Statewide_B2_2018`, April 2019, NAVD88 ([point tiles](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json)). Scene height is NAVD88 − 323.8.
+- Imagery: [USGS NAIP](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer).
+- Geometry: OpenStreetMap, from the pinned row snapshots. Bridge outlines [1451196890](https://www.openstreetmap.org/way/1451196890) (northern) and [1451196891](https://www.openstreetmap.org/way/1451196891) (western).
+- The National Bridge Inventory was not used.
+
+A surface fitted to the pavement returns matches them to 1–9 cm RMS where the road is open to the sky.
+
+## Estimates
+
+- The profile from 36 to 240 m along the median, under the lid. Only the pavement edges show there.
+- The trail west of the western bridge (x < 2911).
+- The ramp floor under the northern bridge (294.35 m), its 7 m half width and 1:1 banks.
+- Piers: the road kit's spacing and clearance rules, not surveyed positions.
+
+## What changes in the ground
+
+`freedomParkwayGround` lowers 5 m grid nodes under the northern bridge, at least 6 m inside both abutments, to the ramp and its banks. Both rows apply it from world positions, so the z = −1300 nodes stay equal. The staged `ground.i16` files do not change.

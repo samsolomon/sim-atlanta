@@ -38,8 +38,6 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
   afterAll(() => rows.forEach(r => { r.transport.dispose(); r.surface.geometry.dispose(); }));
 
   it('holds one gentle, unbroken grade along every deck, clear of the ground', () => {
-    expect(s7.decks.length).toBe(1);
-    expect(s8.decks.length).toBeGreaterThanOrEqual(7);
     for (const { row, ground, transport, decks } of rows) for (const run of decks) {
       const line = new Line(run.pts);
       let previous: { s: number; y: number } | undefined;
@@ -55,6 +53,8 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
         previous = { s: at, y: y! };
       }
     }
+    // The northern bridge's S7 part; in S8 four road decks, its other two halves and the trail.
+    expect([s7.decks.length, s8.decks.length]).toEqual([1, 7]);
   });
 
   it('joins the decks level at way splits, the fork and the row seam', () => {
