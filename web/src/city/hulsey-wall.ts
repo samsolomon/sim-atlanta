@@ -40,7 +40,7 @@ function designs(length: number) {
 
   // Shared jagged edges make a continuous ground. Their stations are independent
   // of the wall mesh and the marks sprayed over them.
-  const levels = [-1, .68, 1.78, wallHeight];
+  const levels = [-2, .68, 1.78, wallHeight];
   let left = levels.map(() => 0);
   for (let station = between(13, 29), index = 0; ; station += between(13, 34), index++) {
     const end = station >= length - 6;
