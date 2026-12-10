@@ -29,3 +29,7 @@ The default-board ground audit completed on both tiers. The focused East S9 audi
 ## Frontage revision
 
 After the review of `a7119b477`, the revised model at `f0e7b25fd` brings back roughly 32% warm apartment windows, greyed blue-charcoal walls, broad pale panels and a near-continuous lit ground floor on both outside trail-facing wings. Nine umbrella tables sit on three paved pads with planted ends. Their centres clear the nearest archived footway centreline by 2.23–3.87 m. The fixture footprint and a through-path were checked in the matched views. The comparison images were reshot against main `31298dae8` after #936. High night board draws and programs remain 478 and 93. The three Low peak heap samples were 351, 351 and 351 MiB, with 175.2 MB peak geometry. The bridge and its landings use the previously reviewed geometry.
+
+## Night lighting revision
+
+The night pass at `6a326a949` keeps the upper-floor light pattern and uses the existing facade wash on the trail-level glass, the canopy-edge lamps and the faint underside strip on the bridge deck. The 248 m and 150 m comparisons against main `31298dae8` show the warm band on both wings, individual lamps at the tables and the open path below the bridge. The lamps use a warm tint targeting about 2.2 in the existing wash. This pass follows the review at `a7119b477`. [Wide 22:00](../log/edge-beltline/wide-night.jpg) · [Close 22:00](../log/edge-beltline/close-night.jpg)
