@@ -1,9 +1,8 @@
 import type { Build } from '../core/slice';
-import { formationEnvelope } from './north-formation-ends';
+import { formationEnvelope, formationWindows } from './north-formation-ends';
 import * as THREE from 'three';
 import type { Area } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
-import cutWindows from './fixtures/north-formation-windows.json';
 import profiles from './fixtures/north-profile-study.json';
 import { Builder, Line } from '../vignette/geom';
 import { orientedBox } from './midtown-marta-guideway';
@@ -121,10 +120,15 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
     const height = area.grid.sample(x,z);
     return height === null ? null : height - vertical.sceneZeroNavd88M;
   });
+  const cuts = [];
+  for (const profile of extensions) {
+    const windows = formationWindows(profile, area.terrainAt);
+    cuts.push(...formationEnvelope(profile, windows, area.terrainAt, area.grid.manifest));
+    yield 'North Line formation ' + profile.track;
+  }
   yield* area.carveSteps([
-    ...formationEnvelope(nr, cutWindows, area.terrainAt, .75),
-    ...formationEnvelope(nr, [[cutWindows.at(-1)![1], nr.line.length]], area.terrainAt, .75, area.grid.manifest),
-    ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, .75, area.grid.manifest),
+    ...cuts,
+    ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, area.grid.manifest),
   ]);
   drawArmourLead(body, lead, quality === 'high');
   yield 'Armour turnout mesh';

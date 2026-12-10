@@ -10,6 +10,12 @@ The NS mains 874902949 and 144485854 carry freight and the Amtrak Crescent in th
 
 Run `pnpm data:bake`, rebuild `web/dist` with `pnpm build`, then redeploy. The R16 carve runs at mount; its source, ground input and staged row pack keep the same hashes. The downtown transport bake fingerprints all site code, so refresh its Low and High files for the release.
 
+## Both fitted mains
+
+The linked camera also exposed ground contact farther south on both fitted mains. The existing formation cut now locates the affected spans from the drawn terrain across both tracks. It preserves the original Brookwood Station seam heights and both fitted grades. The updated sweep covers the full R16 length at 0.25 m intervals, including the rail edges and sleeper ends.
+
+Updated captures, Low walks, and full checks are running. The comparison below is from the first turnout pass.
+
 ## Review and checks
 
 Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The north-facing and south-facing renders show all the railheads clear of the skirt in both tiers. [Rim views](../log/armour-marta-turnout/north-rim.jpg). The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.

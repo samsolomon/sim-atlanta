@@ -35,7 +35,7 @@ it('mounts the mapped Armour yard lead with MARTA only, at the eastern main swit
   }
 });
 
-it.each(['low', 'high'] as const)('clears the full NR ballast and both ends of every tie at Armour Yard on %s', quality => {
+it.each(['low', 'high'] as const)('clears ballast, rail edges and sleeper ends along both fitted R16 mains on %s', quality => {
   const grid = new GroundGrid(JSON.parse(read('ground.json').toString()), Uint8Array.from(read('ground.i16')).buffer);
   const surface = new GroundSurface(grid, quality);
   const terrainAt = surface.sampleScene.bind(surface);
@@ -43,7 +43,7 @@ it.each(['low', 'high'] as const)('clears the full NR ballast and both ends of e
   const rim = grid.manifest.bounds.minZ;
   // The outer skirt keeps the uncarved surface's edge heights. Check the
   // crossing point across the width of each rail against that original rim.
-  for (const profile of [main, lead]) {
+  for (const profile of [...extensions, lead]) {
     const end = profile.line.at(profile.line.length), rail = profile.at(profile.line.length) + .07;
     for (const offset of [-.7625, -.7175, -.6725, .6725, .7175, .7625]) {
       const along = (rim - end.z - end.nz * offset) / end.dz;
@@ -53,23 +53,33 @@ it.each(['low', 'high'] as const)('clears the full NR ballast and both ends of e
       expect(rail - skirt!, `skirt at x=${x}`).toBeGreaterThan(.01);
     }
   }
+  const seam = grid.manifest.bounds.maxZ;
+  const seamXs = Array.from({ length: 53 }, (_, i) => 722 + i * .25);
+  const seamBefore = seamXs.map(x => terrainAt(x, seam));
   const rail = runSync(studyRailsSteps({ grid, terrainAt, carveSteps: surface.carveSteps.bind(surface) }, quality));
   try {
-    let minimum = Infinity, testPoint = "";
-    // Walk both rails, the sleeper ends, and the full width of the ballast.
-    // The step also catches ground poking through between sleeper centres.
-    for (let s = 970; s <= main.line.length; s += .25) {
-      const { x, z, nx, nz } = main.line.at(s);
-      for (const offset of [-1.55, -1.28, -.7175, 0, .7175, 1.28, 1.55]) {
-        const xx = x + nx * offset, zz = z + nz * offset;
-        if (zz < grid.manifest.bounds.minZ) continue;
-        const ground = terrainAt(xx, zz);
-        expect(ground, `station ${s}, offset ${offset}`).not.toBeNull();
-        const clearance = main.at(s) - ground!;
-        if (clearance < minimum) { minimum = clearance; testPoint = `${s} ${offset} at ${xx}/${zz}`; }
+    seamXs.forEach((x, i) => expect(terrainAt(x, seam)).toBeCloseTo(seamBefore[i]!, 4));
+    for (const profile of extensions) {
+      let minimum = Infinity;
+      let nearest = '';
+      const stations = Array.from({ length: Math.floor(profile.line.length * 4) + 1 }, (_, i) => i / 4);
+      stations.push(profile.line.length);
+      for (const s of stations) {
+        const { x, z, nx, nz } = profile.line.at(s);
+        for (const offset of [-1.59, -1.28, -.7625, -.6725, 0, .6725, .7625, 1.28, 1.59]) {
+          const xx = x + nx * offset, zz = z + nz * offset;
+          if (zz < rim || zz > seam) continue;
+          const ground = terrainAt(xx, zz);
+          expect(ground, `${profile.track} at station ${s}, offset ${offset}`).not.toBeNull();
+          const clearance = profile.at(s) - ground!;
+          if (clearance < minimum) {
+            minimum = clearance;
+            nearest = `${profile.track} at station ${s}, offset ${offset}`;
+          }
+        }
       }
+      expect(minimum, nearest).toBeGreaterThan(.01);
     }
-    expect(minimum, testPoint).toBeGreaterThan(.01);
     for (let s = 1.5; s <= lead.line.length; s += .5) {
       const { x, z, nx, nz } = lead.line.at(s);
       for (const offset of [-.7175, .7175]) {
