@@ -3,7 +3,7 @@
 //   node tools/mount-profile/analyze.mjs [--dist DIR] RUNS.jsonl...
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { dist: { type: 'string' }, top: { type: 'string', default: '12' } } });
@@ -27,7 +27,12 @@ function sums(record) {
 }
 
 const routeOf = url => { const q = new URL(url).searchParams; return (q.get('motion')?.replace('route:', '') ?? 'cold') + (q.get('worker') === '1' ? '+worker' : ''); };
-const runs = positionals.flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)));
+const runs = positionals.flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(l => {
+  const run = JSON.parse(l);
+  // Profiles copied from the machine that ran them sit beside the JSONL.
+  if (run.cpuprofile && !existsSync(run.cpuprofile)) run.cpuprofile = join(dirname(f), 'profiles', basename(run.cpuprofile));
+  return run;
+}));
 const hitches = [];
 const mounts = [];
 for (const [i, run] of runs.entries()) {
