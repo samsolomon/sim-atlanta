@@ -67,7 +67,7 @@ function designs(length: number) {
         add([p(.02,1.19),p(.25,.42),p(.75,.39),p(.98,1.78),p(.89,2.55),p(.37,2.32)], main, 1);
         add([p(.09,2.29),p(.29,.58),p(.58,.23),p(.76,1.04),p(.58,2.73)], cool, 2);
         add([p(.24,2.63),p(.42,1.12),p(.54,.95),p(.81,2.38),p(.63,2.85)], warm, 3);
-        add([p(.69,1.02),p(.87,.61),p(.98,1.42),p(.92,1.82)], light, 3);
+        add([p(.69,1.02),p(.87,.61),p(.98,1.42),p(.92,1.82)], light, 4);
         break;
       case 2: {
         // Two broad curving strokes cross and cover the underpainting.
@@ -91,7 +91,7 @@ function designs(length: number) {
         oval(.40,1.49,.36,1.22,.10,light,1,10);
         add([p(.17,1.41),p(.35,.39),p(.66,.26),p(.87,1.31),p(.60,2.56),p(.35,2.24)], cool, 2);
         oval(.63,1.45,.16,.64,-.25,main,3,9);
-        add([p(.17,2.36),p(.22,1.22),p(.50,1.63),p(.52,2.15)], warm, 3);
+        add([p(.17,2.36),p(.22,1.22),p(.50,1.63),p(.52,2.15)], warm, 4);
         break;
     }
     // Small spray marks and flecks weave around the larger compositions.
@@ -99,11 +99,11 @@ function designs(length: number) {
       const u = .08 + j * .19 + random() * .07;
       const h = j % 2 ? .28 + random() * .55 : 2.5 + random() * .33;
       const span = .025 + random() * .045;
-      add([p(u,h),p(u+span,h-.12),p(u+span*.7,h+.23)], j % 2 ? warm : light, 4);
+      add([p(u,h),p(u+span,h-.12),p(u+span*.7,h+.23)], j % 2 ? warm : light, 5);
     }
     if (i % 3 !== 2 && right + .7 < length) {
       // Overpaint across the edge of the next composition, as well as wall bays.
-      add([p(.82,.72),p(1.05,.66),p(1.13,1.18),p(.87,1.05)], cool, 5);
+      add([p(.82,.72),p(1.05,.66),p(1.13,1.18),p(.87,1.05)], cool, 6);
     }
     left = right;
   }
