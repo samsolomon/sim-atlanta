@@ -6021,3 +6021,11 @@ The first Wylie pass looked like a sequence of framed posters at 48 m. The secon
 ## 2026-12-09 · Small pieces on the Wylie wall
 
 At 550 m the lettering shrinks to a few pixels, but a turquoise piece still separates cleanly from a pink one. The 48 m view shows what makes up those flashes of colour. Dark inward folds divide the lobes, silver throw-ups fill shorter gaps, and fragments of older paint show above the shoulders. Cutting a concave fold at a wall joint could turn a triangle away from the trail. Triangulating the clipped outline solved that on both tiers. The 535 m run takes 4,860 High or 3,117 Low triangles. [Trail](log/hulsey-wall/trail-day.jpg) · [Apron](log/hulsey-wall/apron-day.jpg)
+
+### 2026-12-09 · Where the Hulsey tracks cross the board edge
+
+The warehouse in the seam view had two roof meshes. Each row built its clipped footprint and gave the cut edge a wall, just like the exterior edges of a real building. Joining the original outlines and giving each building one owner removed those cuts from 34 footprints, including the WSB-TV roof at Brookwood.
+
+The five ground tracks at King Memorial already agreed on where their centre lines crossed x = 1800. Their ballast edges and railheads were what disagreed. Sharing one angled section made the ends meet, and a lidar section at 322.373 m NAVD88 replaced the two independent ends of the MARTA deck. [Cameras and checks](handoffs/armour-seams.md)
+
+![The King Memorial rail join before and after, in daylight and at night](log/armour-seams/west.jpg)
