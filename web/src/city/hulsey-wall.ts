@@ -77,6 +77,11 @@ function designs(length: number, high: boolean) {
         add([point(.17,.76),point(.30,.89),point(.40,.86),point(.23,.76)], palette[2], layer+.6);
         if ((piece+j)%5===0) add([point(.28,.13),point(.30,-.14),point(.32,.13)],palette[0],layer+.6);
       }
+      // The tapered counters turn a few folds into loops. Leave the other
+      // lobes open so successive pieces have different rhythms.
+      if (j === 0 && piece % 3 !== 0) {
+        add([point(.26,.53),point(.38,.62),point(.42,.46),point(.29,.40)], ink, layer+.6);
+      }
       if ((piece===21 || piece===38) && j===1) {
         for (const u of [.29,.62]) add([point(u,.55),point(u+.09,.54),point(u+.07,.41)],ink,layer+.6);
         add([point(.28,.32),point(.56,.20),point(.77,.35)],ink,layer+.6);
