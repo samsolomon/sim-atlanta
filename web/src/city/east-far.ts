@@ -18,6 +18,7 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners } from './placeholder';
 import type { PlaceholderAreaData } from './placeholder-data';
+import { boulevardGround, boulevardPaint, boulevardRim, boulevardRimNavd } from './boulevard-underpass';
 
 export const FAR = {
   /** Past this orbit nothing new is fetched; rows already loaded stay in colour. */
@@ -68,9 +69,10 @@ const SKIRT = new THREE.Color('#b59676');
 const DECK = new THREE.Color('#3c455a'), DECK_SIDE = new THREE.Color('#bdb6a8');
 const bytes = (c: THREE.Color) => [c.r, c.g, c.b].map(v => Math.round(v * 255));
 const TREES = ['#5d7040', '#8d6a2f', '#8a4a2b', '#40603a'];
+const nearBoulevard = (x: number, step: number) => step === 40 && x >= boulevardRim.start && x + step <= boulevardRim.end;
 
 /** The white's ground grid with texture coordinates over the row. */
-export function farGround({ area, ground }: PlaceholderAreaData): THREE.BufferGeometry {
+export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): THREE.BufferGeometry {
   const { cols, rows, step } = area.ground, b = area.bounds;
   const pos = new Float32Array(cols * rows * 3), uv = new Float32Array(cols * rows * 2);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -79,14 +81,47 @@ export function farGround({ area, ground }: PlaceholderAreaData): THREE.BufferGe
     uv.set([(x - b.minX) / (b.maxX - b.minX), 1 - (z - b.minZ) / (b.maxZ - b.minZ)], i * 2);
   }
   const index: number[] = [];
+  const southRim = area.id === 'east-s9' && b.maxZ === boulevardRim.z;
+  const northRim = area.id === 'east-s10' && b.minZ === boulevardRim.z;
+  const extra: number[] = [], extraUV: number[] = [];
   for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
     const p = r * cols + c;
+    const x0 = b.minX + c * step;
+    if (((southRim && r === rows - 2) || (northRim && r === 0)) && nearBoulevard(x0, step)) {
+      const size = step / boulevardRim.step, stride = size + 1, base = pos.length / 3 + extra.length / 3;
+      // Taper the detailed rim into the existing far cell. Its other three
+      // sides share the neighbouring coarse triangles' straight edges.
+      for (let j = 0; j <= size; j++) for (let i = 0; i <= size; i++) {
+        const u = i / size, v = j / size;
+        const x = x0 + i * boulevardRim.step, z = b.minZ + r * step + j * boulevardRim.step;
+        const a = ground[p] + u * (ground[p + 1] - ground[p]);
+        const btm = ground[p + cols] + u * (ground[p + cols + 1] - ground[p + cols]);
+        const coarse = (a + v * (btm - a)) / 10 + zero;
+        const floor = boulevardGround(x, z, coarse);
+        const coarseRim = (southRim ? btm : a) / 10 + zero;
+        const rimDelta = boulevardRimNavd(x) - boulevardGround(x, boulevardRim.z, coarseRim);
+        const weight = southRim ? v : 1 - v;
+        extra.push(x, coarse + weight * (floor - coarse + rimDelta) - zero, z);
+        extraUV.push((x - b.minX) / (b.maxX - b.minX), 1 - (z - b.minZ) / (b.maxZ - b.minZ));
+        if (i < size && j < size) {
+          const k = base + j * stride + i;
+          index.push(k, k + stride, k + stride + 1, k, k + stride + 1, k + 1);
+        }
+      }
+      continue;
+    }
     // Split p00 to p11, as the white's cells are (placeholder.ts groundAt).
     index.push(p, p + cols, p + cols + 1, p, p + cols + 1, p + 1);
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const extend = (data: Float32Array, more: number[]) => {
+    if (!more.length) return data;
+    const combined = new Float32Array(data.length + more.length);
+    combined.set(data); combined.set(more, data.length);
+    return combined;
+  };
+  geometry.setAttribute('position', new THREE.BufferAttribute(extend(pos, extra), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(extend(uv, extraUV), 2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   return geometry;
@@ -143,7 +178,13 @@ export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, dec
   const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);
   const edge = (c0: number, r0: number, c1: number, r1: number) =>
     wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, ground[r0 * cols + c0], ground[r1 * cols + c1], skirt);
-  for (let c = 0; c + 1 < cols; c++) { edge(c, 0, c + 1, 0); edge(c + 1, rows - 1, c, rows - 1); }
+  for (let c = 0; c + 1 < cols; c++) {
+    const x = b.minX + c * step;
+    const bore = nearBoulevard(x, step);
+    if (!(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
+    if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore))
+      edge(c + 1, rows - 1, c, rows - 1);
+  }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(Int16Array.from(pos), 3));
@@ -157,7 +198,12 @@ export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, dec
  * What the far map paints. The ground painter leaves bridges to their decks, and most east rows'
  * white has none, so here a bridge's road is painted on the ground and stays connected from above.
  */
-export const farRoads = (city: TerrainCity): TerrainCity => ({ ...city, roads: city.roads.map(r => r.bridge ? { ...r, bridge: false } : r) });
+export const farRoads = (city: TerrainCity): TerrainCity => {
+  const { minX, minZ, maxZ } = city.bounds;
+  const roads = minX === 1800 && (minZ === boulevardRim.z || maxZ === boulevardRim.z) ?
+    boulevardPaint(city.roads) : city.roads;
+  return { ...city, roads: roads.map(r => r.bridge ? { ...r, bridge: false } : r) };
+};
 
 /** A far file and a map of different row layouts would stretch the map over the row. */
 export function sameRow(a: TerrainCity['bounds'], b: TerrainCity['bounds']) {
@@ -189,8 +235,8 @@ type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type FarRow = { land: THREE.BufferGeometry; masses: THREE.BufferGeometry };
 
 /** A row's geometry in the strip's shared frame. */
-export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect): FarRow {
-  const land = farGround(data), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
+export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number): FarRow {
+  const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
   const masses = farMasses(data, colors), local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
@@ -295,7 +341,7 @@ export function createEastFar(o: {
       (b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
     strip.texture.needsUpdate = true;
     map.dispose();
-    held.set(row, { ...farRow(far.area, far.colors, o.strip), shown: false });
+    held.set(row, { ...farRow(far.area, far.colors, o.strip, o.sceneZeroM), shown: false });
   }
 
   const show = (row: string, entry: Held, on: boolean) => {
