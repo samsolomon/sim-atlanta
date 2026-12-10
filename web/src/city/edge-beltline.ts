@@ -12,6 +12,12 @@ type Ground = (x: number, z: number) => number | null;
 
 // OSM maps the floor plan as a building part without an underside height.
 const span = edge([2433.8, 54.4], [2465.2, 38.9]);
+const spanCentre = span.plan(span.length / 2, 0);
+const deckTop = (ground: Ground) => (ground(...spanCentre) ?? -14.3) + 5.7;
+
+// Where the diagonal bridge meets the stepped walls, the entrance crosses a corner.
+const westLanding = new Map([[6, [.48, 3.03]], [7, [0, .17]]]);
+const eastLanding = new Map([[9, [.45, 2.45]], [10, [0, .66]]]);
 
 export function edgeBridgeMassing(building: VBuilding): VBuilding {
   // The staged bridge contains a single solid building:part. Its detail
@@ -23,10 +29,8 @@ function bridge(high: boolean, ground: Ground): BuildingFinish {
   return {
     wall: steel, roof: canopy, parapet: 0, replacesRoof: true,
     drawRing() {},
-    dressRoof(b, _ring, roof) {
-      const centre = span.plan(span.length / 2, 0);
-      const soffit = (ground(...centre) ?? roof - 8) + 5.3;
-      const deck = soffit + .40, eave = deck + 2.65;
+    dressRoof(b) {
+      const deck = deckTop(ground), soffit = deck - .40, eave = deck + 2.65;
       const mid = span.length / 2;
       span.box(b, mid, 0, span.length, 2.9, soffit, deck, steel);
       span.box(b, mid, 0, span.length, 3.02, eave, eave + .17, canopy);
@@ -90,6 +94,8 @@ function drawPatio(b: Builder, ground: Ground) {
 }
 
 function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
+  const landing = west ? westLanding : eastLanding;
+  const doorBottom = deckTop(ground), doorTop = doorBottom + 2.36;
   return {
     wall: blue, roof: '#cbc8bd', parapet: .33,
     drawRing(b, ring, hole, bottom, top, lamps) {
@@ -104,7 +110,21 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
         const count = Math.max(1, Math.round(face.length / (high ? 4.2 : 5.8)));
         const step = face.length / count;
         const podium = Math.min(grade + 4.15, top - 1);
-        face.pane(b, face.length / 2, 0, face.length, podium, top, blue);
+        const door = hole ? undefined : landing.get(i);
+        if (door) {
+          const left = door[0], right = Math.min(door[1], face.length);
+          const width = right - left, centre = (left + right) / 2;
+          if (left > .01) face.pane(b, left / 2, 0, left, podium, top, blue);
+          if (right < face.length - .01) {
+            face.pane(b, (right + face.length) / 2, 0, face.length - right, podium, top, blue);
+          }
+          face.pane(b, centre, 0, width, podium, doorBottom, blue);
+          face.pane(b, centre, 0, width, doorTop, top, blue);
+          face.pane(b, centre, -.85, width, doorBottom, doorTop, '#3f4c50');
+          face.box(b, centre, -.40, width, .80, doorTop - .14, doorTop, pale);
+        } else {
+          face.pane(b, face.length / 2, 0, face.length, podium, top, blue);
+        }
         const recess = high && retail ? -.48 : 0;
         face.pane(b, face.length / 2, recess, face.length, bottom - .5, podium, pale);
         if (recess) {
@@ -141,9 +161,11 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
         const storey = (top - podium) / floors;
         for (let level = 0; level < floors; level++) {
           const y = podium + level * storey;
-          face.pane(b, face.length / 2, .022, face.length, y + .10, y + .42, pale);
+          const landingLevel = door && y < doorTop && y + storey > doorBottom;
+          if (!landingLevel) face.pane(b, face.length / 2, .022, face.length, y + .10, y + .42, pale);
           for (let j = 0; j < count; j++) {
             const u = (j + .5) * step;
+            if (landingLevel && u + step * .35 > door[0] && u - step * .35 < door[1]) continue;
             const illuminated = (j * 7 + i * 3 + level * 5) % 31 === 3;
             face.pane(b, u, .09, step * .63, y + .75, y + storey - .50, '#72797c');
             face.pane(illuminated ? lamps : b, u, .13, step * .54, y + .86, y + storey - .60,
