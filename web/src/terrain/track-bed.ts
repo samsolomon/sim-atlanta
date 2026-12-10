@@ -4,6 +4,7 @@ import { trackJoinPoint, type TrackJoins } from './track-join';
 
 // The cross section is shared by the downtown treads and the modelled track.
 export const TRACK_BED_WIDTH = 4.2;
+export const TRACK_TREAD_WIDTH = 2.96;
 export const TRACK_GAUGE = 1.435;
 export const TRACK_RAIL_WIDTH = .15;
 export const TRACK_TIE_HALF = 1.35;
@@ -29,7 +30,7 @@ export const RAISED_TRACK_FINISH = {
 export const TRACK_TIE_LIFT = .045;
 export const TRACK_BALLAST_LIFT = .13;
 const HALF = TRACK_BED_WIDTH / 2;
-const TOP_HALF = 1.48;
+const TOP_HALF = TRACK_TREAD_WIDTH / 2;
 type Level = (x: number, z: number, s: number) => number;
 type Ground = (x: number, z: number) => number | null;
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -64,8 +65,8 @@ function lowGroundProfile(line: Line, stations: number[], levels: number[]) {
   return { stations: keep.map(i => stations[i]), levels: keep.map(i => levels[i]) };
 }
 
-function meshTrack(builder: Builder, line: Line, height: Level, stations: number[],
-  detail: boolean, ground?: Ground, joins?: TrackJoins) {
+function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, stations: number[],
+  detail: boolean, ground?: Ground, joins?: TrackJoins, far = false) {
   const joined = (s: number) => s === 0 ? joins?.[0] : s === line.length ? joins?.[1] : undefined;
   const approaches = joins?.flatMap((edge, i) => {
     if (!edge) return [];
@@ -113,7 +114,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
     beds.push(top(a, b, -deckHalf, deckHalf, 0, RAISED_TRACK_FINISH.ballast));
-    if (!ground) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
+    if (!ground && !far) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
       point(b, edgeWidth(b, HALF), -depth(b)), point(a, edgeWidth(a, HALF), -depth(a)), RAISED_TRACK_FINISH.soffit);
     for (const side of [-1, 1]) {
       const v = side * deckHalf;
@@ -132,6 +133,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
         if (side > 0) face.reverse();
         builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : RAISED_TRACK_FINISH.sides);
       }
+      if (far) continue;
       const rail = side * TRACK_GAUGE / 2;
       top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, TRACK_RAIL_LIFT, RAISED_TRACK_FINISH.rail);
     }
@@ -148,6 +150,11 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
 /** Add one raised track to an existing vertex-coloured structure batch. */
 export function drawRaisedTrackBed(builder: Builder, line: Line, height: Level, detailed: boolean, joins?: TrackJoins) {
   return meshTrack(builder, line, height, stationsFor(line, 6), detailed, undefined, joins);
+}
+
+/** The distant deck shares the full track's end sections and profile. */
+export function drawFarTrackDeck(builder: Pick<Builder, 'quad'>, line: Line, height: Level, joins?: TrackJoins) {
+  return meshTrack(builder, line, height, [...new Set(line.cum)], false, undefined, joins, true);
 }
 
 /** The placed track and its running surface. The same samples drive the mesh

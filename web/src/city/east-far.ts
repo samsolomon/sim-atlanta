@@ -17,6 +17,8 @@ import type { TerrainCity } from '../terrain/transport-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners } from './placeholder';
+import { drawEastFarDecks, farRailRuns, paintFarRail } from './east-far-rail';
+import type { RowRailRun } from '../model/types';
 import type { PlaceholderAreaData } from './placeholder-data';
 import { boulevardGround, boulevardPaint, boulevardRim, boulevardRimNavd } from './boulevard-underpass';
 
@@ -128,7 +130,8 @@ export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): 
 }
 
 /** The masses in their colours, the row's skirt and the white's decks. Decimetres from the area's origin, like the white. */
-export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, deckP }: PlaceholderAreaData, colors: Uint8Array): THREE.BufferGeometry {
+export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: { city: TerrainCity; runs: RowRailRun[]; zero: number }): THREE.BufferGeometry {
+  const { area, ground, ringN, y, xz, roof, deckN, deckWD, deckP } = data;
   const pos: number[] = [], normal: number[] = [], color: number[] = [], index: number[] = [];
   const vertex = (x: number, yy: number, z: number, nx: number, ny: number, nz: number, rgb: ArrayLike<number>) => {
     pos.push(x, yy, z); normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127)); color.push(rgb[0], rgb[1], rgb[2]);
@@ -172,6 +175,25 @@ export function farMasses({ area, ground, ringN, y, xz, roof, deckN, deckWD, dec
       wall(c.rt[0], c.rt[2], a.rt[0], a.rt[2], c.rb[1], a.rb[1], c.rt[1], a.rt[1], deckSide);
     }
   }
+  if (rail) {
+    const finish = new Map<THREE.ColorRepresentation, number[]>();
+    drawEastFarDecks({ quad(a, b, c, d, colour) {
+      let rgb = finish.get(colour);
+      if (!rgb) { rgb = bytes(new THREE.Color(colour)); finish.set(colour, rgb); }
+      const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+      const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const length = Math.hypot(nx, ny, nz);
+      if (!length) return;
+      const p = pos.length / 3;
+      for (const [x, yy, z] of (c === d ? [a, b, c] : [a, b, c, d])) {
+        vertex(Math.round((x - area.ox) * 10), Math.round(yy * 10), Math.round((z - area.oz) * 10),
+          nx / length, ny / length, nz / length, rgb);
+      }
+      index.push(p, p + 1, p + 2);
+      if (c !== d) index.push(p, p + 2, p + 3);
+    } }, rail.city, data, rail.runs, rail.zero);
+  }
   const skirt = bytes(SKIRT);
   const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
   const dx = (c: number) => Math.round((Math.min(b.minX + c * step, b.maxX) - area.ox) * 10);
@@ -211,7 +233,7 @@ export function sameRow(a: TerrainCity['bounds'], b: TerrainCity['bounds']) {
 }
 
 /** City's ground map at the far form's scale, with the row's trees as dots. */
-export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: number }, quality: TerrainQuality) {
+export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: number }, quality: TerrainQuality, row: string, rail: readonly RowRailRun[]) {
   const texture = groundMap(farRoads(city), quality, undefined, FAR.pxPerM[quality]);
   const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
   const sx = canvas.width / (b.maxX - b.minX), sz = canvas.height / (b.maxZ - b.minZ);
@@ -227,6 +249,7 @@ export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: 
     ctx.fillStyle = fill;
     ctx.fill();
   });
+  paintFarRail(ctx, row, rail, b);
   return texture;
 }
 
@@ -235,10 +258,10 @@ type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type FarRow = { land: THREE.BufferGeometry; masses: THREE.BufferGeometry };
 
 /** A row's geometry in the strip's shared frame. */
-export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number): FarRow {
+export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number, rail?: Parameters<typeof farMasses>[2]): FarRow {
   const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
-  const masses = farMasses(data, colors), local = masses.getAttribute('position'), { ox, oz } = data.area;
+  const masses = farMasses(data, colors, rail), local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
@@ -336,12 +359,15 @@ export function createEastFar(o: {
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
     strip ??= makeStrip();
-    const map = farMap(city, o.quality), px = FAR.pxPerM[o.quality], b = city.bounds;
+    const rail = farRailRuns(city);
+    const map = farMap(city, o.quality, row, rail), px = FAR.pxPerM[o.quality], b = city.bounds;
     strip.canvas.getContext('2d')!.drawImage(map.image as HTMLCanvasElement,
       (b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
     strip.texture.needsUpdate = true;
     map.dispose();
-    held.set(row, { ...farRow(far.area, far.colors, o.strip, o.sceneZeroM), shown: false });
+    const form = farRow(far.area, far.colors, o.strip, o.sceneZeroM,
+      rail.length ? { city, runs: rail, zero: o.sceneZeroM } : undefined);
+    held.set(row, { ...form, shown: false });
   }
 
   const show = (row: string, entry: Held, on: boolean) => {

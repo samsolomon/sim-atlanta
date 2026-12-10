@@ -1,9 +1,17 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
+import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
+
+import { boulevardDeckNavd } from './boulevard-underpass';
+import { drawEastFarDecks } from './east-far-rail';
+import { RAISED_TRACK_FINISH } from '../terrain/track-bed';
+import type { RowRailRun } from '../model/types';
+
+const { groundMapMock } = vi.hoisted(() => ({ groundMapMock: vi.fn() }));
+vi.mock('../terrain/ground-map', () => ({ groundMap: groundMapMock }));
 
 const view = (over: Partial<FarView> = {}): FarView => ({
   orbitM: 600, built: ['east-s7'], blocked: false, busy: false, visible: ['east-s7', 'east-s6', 'east-s8', 'east-s5', 'east-s4'], ...over,
@@ -141,4 +149,65 @@ describe('areaPaint', () => {
     expect(paint[5]).toBeGreaterThan(250);
     expect(paint[3]).toBeLessThan(5);
   });
+});
+
+describe('rail handover', () => {
+  it('removes the painted land and deck from the same frame while another far row still draws', async () => {
+    const mounted = new Set<string>();
+    const deck: RowRailRun = { id: 'osm:way:1', kind: 'bridge', mode: 'freight', cls: 'standard_gauge',
+      pts: [[10, 10], [30, 30]], deckNavd88M: [329, 330] };
+    const tread: RowRailRun = { id: 'osm:way:2', kind: 'ground', mode: 'freight', cls: 'standard_gauge',
+      pts: [[0, 20], [40, 20]] };
+    const railArea = { ...area, area: { ...area.area, id: 'east-s1' } };
+    const response = (id: string) => id.endsWith('.bin.gz')
+      ? new Response(encodeEastFar(id.includes('east-s1') ? railArea : area, colors).buffer as ArrayBuffer)
+      : Response.json({ bounds: area.area.bounds, roads: [], terrainTransport: { rail: id.includes('east-s1') ? [deck, tread] : [] } });
+    const fills: string[] = [];
+    const ctx = {
+      fillStyle: '', setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {},
+      fill() { fills.push(this.fillStyle); }, fillRect() {}, drawImage() {},
+    };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    vi.stubGlobal('fetch', async (url: string) => response(url));
+    groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: area.area.bounds,
+      view: () => view({ visible: ['east-s6', 'east-s1'], built: [...mounted] }),
+      mounted: id => mounted.has(id), white() {} });
+    try {
+      far.tick(0);
+      await vi.waitFor(() => expect(far.rows).toEqual(['east-s6']));
+      far.tick(250);
+      await vi.waitFor(() => expect(far.rows).toEqual(['east-s6', 'east-s1']));
+      far.tick(500);
+      const [land, masses] = far.group.children as [THREE.Mesh, THREE.Mesh];
+      const plain = farRow(area, colors, area.area.bounds);
+      expect(fills).toContain(RAISED_TRACK_FINISH.ballast);
+      expect(fills.filter(colour => colour === RAISED_TRACK_FINISH.sleeper)).toHaveLength(2);
+      expect(land.geometry.index!.count).toBe(2 * plain.land.index!.count);
+      expect(masses.geometry.index!.count).toBe(2 * plain.masses.index!.count + 18);
+      mounted.add('east-s1');
+      // City calls tick immediately before drawing, even inside the 250 ms load interval.
+      far.tick(501);
+      expect(far.shows('east-s1')).toBe(false);
+      expect(land.geometry.index!.count).toBe(plain.land.index!.count);
+      expect(masses.geometry.index!.count).toBe(plain.masses.index!.count);
+    } finally {
+      far.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+it('keeps the far Boulevard road below its freight tread', () => {
+  const bounds = { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 };
+  const city = { bounds } as Parameters<typeof drawEastFarDecks>[1];
+  const data = { ...area, area: { ...area.area, id: 'east-s10', bounds } };
+  const run: RowRailRun = { id: 'osm:way:144595771', kind: 'ground', mode: 'freight', cls: 'standard_gauge',
+    pts: [[1919.48, 280], [1897.53, 288.12], [1866.13, 299]] };
+  const layers: number[][] = [];
+  drawEastFarDecks({ quad(a, b, c, _d, colour) {
+    if (colour === RAISED_TRACK_FINISH.sleeper) layers.push(a, b, c);
+  } }, city, data, [run], 323.8);
+  expect(layers.length).toBeGreaterThan(0);
+  for (const [, y] of layers) expect(y + 323.8).toBeCloseTo(boulevardDeckNavd + .2);
 });

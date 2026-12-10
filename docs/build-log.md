@@ -6049,3 +6049,6 @@ The bare-earth grid drops about six metres from the freight yard to Boulevard So
 ### 2026-12-10 · One roof over Extra Space Storage
 
 Two clips of the same storage building put a diagonal roof edge through an otherwise continuous cream façade. Sweet Auburn now draws the whole 2,455 m² footprint across the join with East S9. The windows and lit panes still run along both sides of the former cut. [S10 unloaded](log/extra-space-roof/storage-marked.jpg) · [S10 loaded](log/extra-space-roof/storage-resident.jpg)
+### 2026-12-10 · The tracks when East S10 is far
+
+At the Hulsey view, the five continuing ground tracks stopped at the boundary where East S10 gave way to its coloured far form. The far form now paints the loaded track's grey-brown tread and two thin dark rails into the ground atlas. The two MARTA decks carry their sides through the shared end sections, and the Boulevard roof keeps its rail above the road. The new ground marks cost zero triangles. All 124 S10 deck and roof triangles fit into the existing batch, and the night view still draws 92 times. When the full row mounts, its painted land and coarse decks disappear together before the next draw. [Daylight](log/east-far-rail/boulevard-day.jpg) · [22:00](log/east-far-rail/boulevard-night.jpg) · [Measurements](handoffs/far-rail-cost.md)
