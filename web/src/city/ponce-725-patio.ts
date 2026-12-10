@@ -136,9 +136,15 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
                 return pt;
               });
               const colour = left===u || bottom===v ? '#aaa698' : stone;
-              for (let k=2;k<vertices.length;k++)
+              // At a terrain crease the raised drape pieces can expose their
+              // open sides at glancing angles. The continuous slab beneath
+              // sits 2 cm below its finish and shares the paving colour.
+              const backing = vertices.map(([x,y,z]) => [x,y-.02,z]);
+              for (let k=2;k<vertices.length;k++) {
+                body.tri(backing[0],backing[k],backing[k-1],colour);
                 drapeTriangle(source!,vertices[0],vertices[k-1],vertices[k],.045,(p,q,r) =>
                   body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),colour));
+              }
             }
           }
         }

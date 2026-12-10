@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Ray, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { frontage } from './ponce-frontage';
 import { Builder, pointInRing, type P2 } from '../vignette/geom';
@@ -21,6 +22,17 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
   patio.draw(paving, Object.assign((x: number,z: number) => surface.sampleScene(x,z), { triangles:surface }));
   expect(paving.pos.length).toBeGreaterThan(0);
   expect(paving.pos.length).toBe(paving.col.length);
+  // A 58 m oblique camera ray used to see grass between adjacent draped pieces.
+  const earth = new Vector3(2555.114981,-40.070178,-2018.815398);
+  const sight = new Vector3(2.784345,-1.073510,1.273037).normalize();
+  const ray = new Ray(earth.clone().addScaledVector(sight,-1),sight);
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3();
+  let front = Infinity;
+  for (let i=0;i<paving.pos.length;i+=9) {
+    if (ray.intersectTriangle(a.fromArray(paving.pos,i),b.fromArray(paving.pos,i+3),
+      c.fromArray(paving.pos,i+6),false,hit)) front=Math.min(front,hit.distanceTo(ray.origin));
+  }
+  expect(front).toBeLessThan(.995);
   const ring = city.buildings.find(b => b.id === "osm:way:741961703")!.rings[0];
   // The end apron and the parking-side lobby share one level at their junction;
   // the sloping floor reaches the existing parking grade 18 m along the facade.
