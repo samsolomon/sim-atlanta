@@ -1,6 +1,6 @@
 # EDGE on the BeltLine
 
-The BeltLine frontage worker owns the EDGE model, performance comparisons and PR. The City coordinator owns the merge decision. Both tiers use the open bridge. High also has pane recesses, awnings, balcony slabs, patio tables and planters. At 22:00 the storefront panes remain legible from Sam's 248 m view and the upper walls are largely dark. [Photo evidence, OSM IDs and estimates](../landmarks/edge-beltline.md)
+The BeltLine frontage worker owns the EDGE model, performance comparisons and PR. The City coordinator owns the merge decision. Both tiers use the open bridge. High also has pane recesses, awnings, balcony slabs, patio tables and planters. At 22:00 the storefront panes remain legible from Sam's 248 m view and roughly one third of the apartment bays are lit. [Photo evidence, OSM IDs and estimates](../landmarks/edge-beltline.md)
 
 Baking is required for the revised white placeholder and far packet. Run `pnpm data:bake`, rebuild `web/dist` and deploy the refreshed Worker assets.
 
@@ -24,3 +24,8 @@ Matched production builds used main `45a3d9cf9` and model `20b1ad5c6`. Both Low 
 The branch is rebased over #933. Checks against main `4b2ea0dbc` confirm the same 478 High night board draws and 93 programs. Main Low east-walk samples were 350, 351 and 351 MB. Both of the first two rebased EDGE samples were 351 MB, with the same 324 MB final post-GC heap and 175.2 MB peak geometry as main.
 
 The default-board ground audit completed on both tiers. The focused East S9 audit found zero penetrations in 7,743 High and 6,927 Low samples at 35 cm spacing. Both tiers' matched images were inspected at full size. The light strip on the inner garage roof in Low matches the control on main. [PR #937 and CI](https://github.com/samsolomon/sim-atlanta/pull/937)
+
+
+## Frontage revision
+
+After the review of `a7119b477`, the revised model at `f0e7b25fd` brings back roughly 32% warm apartment windows, greyed blue-charcoal walls, broad pale panels and a near-continuous lit ground floor on both outside trail-facing wings. Nine umbrella tables sit on three paved pads with planted ends. Their centres clear the nearest archived footway centreline by 2.23–3.87 m. The fixture footprint and a through-path were checked in the matched views. The comparison images were reshot against main `31298dae8` after #936. High night board draws and programs remain 478 and 93. The three Low peak heap samples were 351, 351 and 351 MiB, with 175.2 MB peak geometry. The bridge and its landings use the previously reviewed geometry.
