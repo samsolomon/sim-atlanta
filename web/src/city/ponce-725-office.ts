@@ -3,11 +3,13 @@ import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import { frontage } from './ponce-frontage';
 
-// Compensate for the warm daylight grade on the sun-facing concrete.
-const frame = new Color(surfaces.precast().colour).lerp(new Color('#c0cde6'), .95).getStyle();
+// The warm sun faces the southwest elevation; the north and east grid receive blue skylight.
+const concrete = new Color(surfaces.precast().colour);
+const sunConcrete = concrete.clone().lerp(new Color('#c2cfe0'), .95);
+const skyConcrete = concrete.clone().lerp(new Color('#e6e3d2'), .95);
 const silver = new Color(surfaces.curtainGlass({ tint: 'silver' }).colour);
-const charcoal = silver.clone().lerp(new Color('#77787a'), .78);
-const sky = silver.clone().lerp(new Color('#93979b'), .74);
+const charcoal = silver.clone().lerp(new Color('#636463'), .78);
+const sky = silver.clone().lerp(new Color('#6e7377'), .74);
 
 // The same six vertices already carry colours in both the body and lit-window batches.
 export function officeGlass(batch: Builder, lowerLeft: number[], lowerRight: number[], upperRight: number[], upperLeft: number[]) {
@@ -21,6 +23,9 @@ const pitch = 3.65;
 export function drawOfficeFacade(body: Builder, lights: Builder, ring: P2[], index: number, top: number) {
   const edge = frontage(ring[index], ring[(index + 1) % ring.length]);
   const { length, panel, point } = edge;
+  const [x,z] = ring[index], [endX,endZ] = ring[(index+1)%ring.length];
+  const southwest = ((endZ-z)*.5 + (endX-x)*.85)/length;
+  const frame = skyConcrete.clone().lerp(sunConcrete,Math.max(0,Math.min(1,southwest/.83))).getStyle();
   const bays = Math.max(1, Math.round(length / 6));
   const width = length / bays;
   for (let row = 0; row < 8; row++) {
