@@ -37,3 +37,17 @@ The triangle counts and row data cost are unchanged from the table. The finished
 The unit test mounts a rail row while its neighbour stays far. On the first tick after mounting, both the painted land and the deck's indices are absent from the submitted meshes, even before the 250 ms loading interval expires. That is the same tick City runs before drawing.
 
 The standard High night board held at 478 draws, 93 programs and 7,029,746 triangles on both production builds. The staged bake and Vite build passed on both builds. TypeScript and 56 targeted tests passed on the implementation.
+
+The production Low east walk held at 350 MiB peak heap, 325 MiB collected heap at the finish, and 174.6 MiB peak geometry on both builds. Both walks started on the full board, mounted S1/S2/S3, and unmounted R16/S1/S2. The finish drew 58 times with 80 programs on both builds, with six additional triangles for S1’s far deck.
+
+[Day with S10 mounted](../log/east-far-rail/day-loaded.jpg). The same camera shows the full sleepers and rails with no rust paint under them. The developer probe confirmed that the far draw contains no S10 row.
+
+## Residency diagnosis only
+
+At Sam's marker (x = 1890, z = 273, orbit 495 m), the target is on S9, seven metres north of the S10 seam. The desktop screen rays land 46.25% on S9 and 37.50% on S10. The Low phone viewport lands 53.125% on S9 and 40.625% on S10. Both rows clear the 8% entry threshold. S9 is both under the target and the larger share, so S10 never wins the view choice. Once S9 is resident, the 1.5× takeover threshold and the 150 m target hysteresis favour keeping it. The 5 km orbit ceiling is irrelevant to this frame.
+
+A local developer probe held S9, stepped into S10 to request it, and returned to Sam's camera. Adding S10 on High changed 78 → 88 draws, 1,940,140 → 2,419,635 triangles, and 239.4 → 262.0 MiB resident geometry. Programs held at 95. Time from the nearby view request to observed mount was about 1.3 s on the Studio desktop. It includes scheduling and frame observation. This estimates the extra visible High cost at the specified camera, and does not change any residency rule.
+
+With Low's one-row cap, the production probe swapped S9 out before building S10. At the marked camera, the two resident sets measured 53 → 48 draws, 615,833 → 523,463 triangles, and 149.5 → 152.3 MiB resident geometry. The measured swap took about 1.2 s from request to mount, with approximately 1.0 s from S9 unmount to S10 mount. On the same page, collected heap was 300.5 MiB before the move and 304.7 MiB after the swap, with a 316.1 MiB peak sampled during the move. The Low heap measurement after the swap is from the nearby camera that requested S10. The matching-camera draw and geometry readings use a separate held-row view. These are local Studio proxies and do not measure two Low rows held together.
+
+Review: Sonnet read the renderer at `e7785e9af` plus the loaded still and then-current handoff and reported no findings. The two initial attempts stalled in the configured advisor and were stopped. A read-only Sonnet run without user settings completed.
