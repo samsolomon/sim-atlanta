@@ -52,6 +52,13 @@ function designs(length: number, high: boolean) {
     const end = x + between(4, 12);
     add([[x,.12],[end,.35],[end-.6,2.65],[x+.4,2.9]], '#a4a0a3', 0);
   }
+  // Fragments of an older fill peek out at shoulders and between new pieces.
+  const faded = ['#8c638b', '#587c90', '#a36f77', '#597e79'];
+  for (let x = 4, i = 0; x < length; x += 22 + 4 * Math.sin(++i)) {
+    add([[x,.55],[x+1.8,2.4],[x+4.2,2.85],[x+5.7,2.33],[x+7.4,2.96],
+      [x+10.1,2.58],[x+11.5,1.87],[x+8.4,.61],[x+4.1,1.08]],
+      faded[i % faded.length], .5);
+  }
   for (let x = -.6, piece = 0; x < length; piece++) {
     const throwUp = piece % 11 === 3;
     const span = throwUp ? between(2,4) : between(5.8,10);
@@ -89,9 +96,12 @@ function designs(length: number, high: boolean) {
       }
     }
     if (high && piece%7===2) {
-      for (let j=0;j<3;j++) {
-        const s=x+span+j*.21;
-        add([[s,.6],[s+.18,1.28],[s+.26,1.16]],ink,9);
+      const signature: P2[] = [[0,.77],[.47,1.30],[.30,.70],[.83,1.21],
+        [.68,.73],[1.20,.99],[.86,.54],[1.45,.73]];
+      for (let j = 1; j < signature.length; j++) {
+        const [a, y] = signature[j - 1], [b, h] = signature[j];
+        add([[x+span+a,y],[x+span+b,h],[x+span+b+.045,h+.04],
+          [x+span+a+.045,y+.04]], ink, 9+j*.03);
       }
     }
     x += span + (piece%5===2 ? between(1,2.2) : between(-.7,.2));
