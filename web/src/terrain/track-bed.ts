@@ -64,8 +64,8 @@ function lowGroundProfile(line: Line, stations: number[], levels: number[]) {
   return { stations: keep.map(i => stations[i]), levels: keep.map(i => levels[i]) };
 }
 
-function meshTrack(builder: Builder, line: Line, height: Level, stations: number[],
-  detail: boolean, ground?: Ground, joins?: TrackJoins) {
+function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, stations: number[],
+  detail: boolean, ground?: Ground, joins?: TrackJoins, far = false) {
   const joined = (s: number) => s === 0 ? joins?.[0] : s === line.length ? joins?.[1] : undefined;
   const approaches = joins?.flatMap((edge, i) => {
     if (!edge) return [];
@@ -113,7 +113,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
     beds.push(top(a, b, -deckHalf, deckHalf, 0, RAISED_TRACK_FINISH.ballast));
-    if (!ground) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
+    if (!ground && !far) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
       point(b, edgeWidth(b, HALF), -depth(b)), point(a, edgeWidth(a, HALF), -depth(a)), RAISED_TRACK_FINISH.soffit);
     for (const side of [-1, 1]) {
       const v = side * deckHalf;
@@ -132,6 +132,7 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
         if (side > 0) face.reverse();
         builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : RAISED_TRACK_FINISH.sides);
       }
+      if (far) continue;
       const rail = side * TRACK_GAUGE / 2;
       top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, TRACK_RAIL_LIFT, RAISED_TRACK_FINISH.rail);
     }
@@ -148,6 +149,11 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
 /** Add one raised track to an existing vertex-coloured structure batch. */
 export function drawRaisedTrackBed(builder: Builder, line: Line, height: Level, detailed: boolean, joins?: TrackJoins) {
   return meshTrack(builder, line, height, stationsFor(line, 6), detailed, undefined, joins);
+}
+
+/** The distant deck shares the full track's end sections and profile. */
+export function drawFarTrackDeck(builder: Pick<Builder, 'quad'>, line: Line, height: Level, joins?: TrackJoins) {
+  return meshTrack(builder, line, height, [...new Set(line.cum)], false, undefined, joins, true);
 }
 
 /** The placed track and its running surface. The same samples drive the mesh

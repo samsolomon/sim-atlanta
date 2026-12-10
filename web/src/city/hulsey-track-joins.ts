@@ -35,14 +35,19 @@ export function hulseyMiddleDeckJoin(id: string, bed: number): TrackJoin | undef
   return edge && { ...edge, bed };
 }
 
+export function hulseyGroundSection(row: string, id: string, point: number[]) {
+  const edge = row !== 'east-s9' && point[0] === 1800 ? west.get(id) : row !== 'king' ? middle.get(id) : undefined;
+  return edge && samePoint(point, edge.at) ? edge : undefined;
+}
+
 /** The source grids share their boundary samples. Fit one level above the shared DEM across the
  * entire track section, independent of the drawn terrain or a row's rail fitting pass. */
 export function hulseyTrackJoins(row: string, run: Pick<Run, 'id' | 'pts'>,
   sample: (x: number, z: number) => number | null): TrackJoins | undefined {
   if (run.pts.length < 2) return;
   const join = (point: number[]) => {
-    const edge = row !== 'east-s9' && point[0] === 1800 ? west.get(run.id) : row !== 'king' ? middle.get(run.id) : undefined;
-    if (!edge || !samePoint(point, edge.at)) return;
+    const edge = hulseyGroundSection(row, run.id, point);
+    if (!edge) return;
     // Sample at sub-grid steps so the crown at an intervening DEM node is covered as well.
     const section = { ...edge, bed: -Infinity };
     const half = TRACK_BED_WIDTH / 2;

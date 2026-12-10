@@ -21,6 +21,20 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
 import type { FarBox } from './far-board';
 
+export function placeholderGroundAt(d: Pick<PlaceholderAreaData, 'area' | 'ground'>, x: number, z: number) {
+  const b = d.area.bounds, { cols, rows, step } = d.area.ground;
+  if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
+  // The last column and row sit on the edge, so their spacing can be shorter than `step`.
+  const c0 = Math.min(cols - 2, Math.floor((x - b.minX) / step)), r0 = Math.min(rows - 2, Math.floor((z - b.minZ) / step));
+  const xa = Math.min(b.minX + c0 * step, b.maxX), xb = Math.min(b.minX + (c0 + 1) * step, b.maxX);
+  const za = Math.min(b.minZ + r0 * step, b.maxZ), zb = Math.min(b.minZ + (r0 + 1) * step, b.maxZ);
+  const fc = xb > xa ? (x - xa) / (xb - xa) : 0, fr = zb > za ? (z - za) / (zb - za) : 0;
+  const h = (cc: number, rr: number) => d.ground[rr * cols + cc];
+  // The rendered cell is two triangles split p00 to p11 (buildArea), so read the plane under the point, not a bilinear blend.
+  const h00 = h(c0, r0), h10 = h(c0 + 1, r0), h01 = h(c0, r0 + 1), h11 = h(c0 + 1, r0 + 1);
+  return (fr >= fc ? h00 + fc * (h11 - h01) + fr * (h01 - h00) : h00 + fc * (h10 - h00) + fr * (h11 - h10)) / 10;
+}
+
 export { eastPlaceholderFile, placeholderFile, southPlaceholderFile };
 /** The most areas the ink pass tests for cream night lines (vignette/ink.ts MARK_RECTS). */
 export { MARK_RECTS } from '../vignette/ink';
@@ -453,17 +467,8 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
      */
     groundAt(x: number, z: number) {
       for (const d of grounds.values()) {
-        const b = d.area.bounds, { cols, rows, step } = d.area.ground;
-        if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
-        // The last column and row sit on the edge, so their spacing can be shorter than `step`.
-        const c0 = Math.min(cols - 2, Math.floor((x - b.minX) / step)), r0 = Math.min(rows - 2, Math.floor((z - b.minZ) / step));
-        const xa = Math.min(b.minX + c0 * step, b.maxX), xb = Math.min(b.minX + (c0 + 1) * step, b.maxX);
-        const za = Math.min(b.minZ + r0 * step, b.maxZ), zb = Math.min(b.minZ + (r0 + 1) * step, b.maxZ);
-        const fc = xb > xa ? (x - xa) / (xb - xa) : 0, fr = zb > za ? (z - za) / (zb - za) : 0;
-        const h = (cc: number, rr: number) => d.ground[rr * cols + cc];
-        // The rendered cell is two triangles split p00 to p11 (buildArea), so read the plane under the point, not a bilinear blend.
-        const h00 = h(c0, r0), h10 = h(c0 + 1, r0), h01 = h(c0, r0 + 1), h11 = h(c0 + 1, r0 + 1);
-        return (fr >= fc ? h00 + fc * (h11 - h01) + fr * (h01 - h00) : h00 + fc * (h10 - h00) + fr * (h11 - h10)) / 10;
+        const y = placeholderGroundAt(d, x, z);
+        if (y !== null) return y;
       }
       return null;
     },

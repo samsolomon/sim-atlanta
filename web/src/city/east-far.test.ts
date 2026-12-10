@@ -1,9 +1,15 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
+import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
+
+import { FAR_FREIGHT_RAIL } from './east-far-rail';
+import type { RowRailRun } from '../model/types';
+
+const { groundMapMock } = vi.hoisted(() => ({ groundMapMock: vi.fn() }));
+vi.mock('../terrain/ground-map', () => ({ groundMap: groundMapMock }));
 
 const view = (over: Partial<FarView> = {}): FarView => ({
   orbitM: 600, built: ['east-s7'], blocked: false, busy: false, visible: ['east-s7', 'east-s6', 'east-s8', 'east-s5', 'east-s4'], ...over,
@@ -140,5 +146,51 @@ describe('areaPaint', () => {
     expect(paint.slice(0, 3)).toEqual([0, 255, 0]);
     expect(paint[5]).toBeGreaterThan(250);
     expect(paint[3]).toBeLessThan(5);
+  });
+});
+
+describe('rail handover', () => {
+  it('removes the painted land and deck from the same frame while another far row still draws', async () => {
+    const mounted = new Set<string>();
+    const deck: RowRailRun = { id: 'osm:way:1', kind: 'bridge', mode: 'freight', cls: 'standard_gauge',
+      pts: [[10, 10], [30, 30]], deckNavd88M: [329, 330] };
+    const tread: RowRailRun = { id: 'osm:way:2', kind: 'ground', mode: 'freight', cls: 'standard_gauge',
+      pts: [[0, 20], [40, 20]] };
+    const railArea = { ...area, area: { ...area.area, id: 'east-s1' } };
+    const response = (id: string) => id.endsWith('.bin.gz')
+      ? new Response(encodeEastFar(id.includes('east-s1') ? railArea : area, colors).buffer as ArrayBuffer)
+      : Response.json({ bounds: area.area.bounds, roads: [], terrainTransport: { rail: id.includes('east-s1') ? [deck, tread] : [] } });
+    const fills: string[] = [];
+    const ctx = {
+      fillStyle: '', setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {},
+      fill() { fills.push(this.fillStyle); }, fillRect() {}, drawImage() {},
+    };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    vi.stubGlobal('fetch', async (url: string) => response(url));
+    groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: area.area.bounds,
+      view: () => view({ visible: ['east-s6', 'east-s1'], built: [...mounted] }),
+      mounted: id => mounted.has(id), white() {} });
+    try {
+      far.tick(0);
+      await vi.waitFor(() => expect(far.rows).toEqual(['east-s6']));
+      far.tick(250);
+      await vi.waitFor(() => expect(far.rows).toEqual(['east-s6', 'east-s1']));
+      far.tick(500);
+      const [land, masses] = far.group.children as [THREE.Mesh, THREE.Mesh];
+      const plain = farRow(area, colors, area.area.bounds);
+      expect(fills).toContain(FAR_FREIGHT_RAIL);
+      expect(land.geometry.index!.count).toBe(2 * plain.land.index!.count);
+      expect(masses.geometry.index!.count).toBe(2 * plain.masses.index!.count + 18);
+      mounted.add('east-s1');
+      // City calls tick immediately before drawing, even inside the 250 ms load interval.
+      far.tick(501);
+      expect(far.shows('east-s1')).toBe(false);
+      expect(land.geometry.index!.count).toBe(plain.land.index!.count);
+      expect(masses.geometry.index!.count).toBe(plain.masses.index!.count);
+    } finally {
+      far.dispose();
+      vi.unstubAllGlobals();
+    }
   });
 });

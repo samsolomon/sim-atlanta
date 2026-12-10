@@ -156,11 +156,8 @@ const deckProfiles: Record<'joined' | 'source', P2[]> = {
   source: [[1785, 322.20], [1800, 322.42], ...profile],
 };
 
-export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<TerrainCity, 'bounds' | 'roads'>,
-  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean, rowSeams = true): GroundYield[] {
-  const cuts: GroundYield[] = [];
-  const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
-    runs[row].filter(run => run.cls === 'standard_gauge'));
+export function* hulseyGuidewaySections(row: Row, zero: number,
+  ground: (x: number, z: number) => number | null, rowSeams = true) {
   for (const run of runs[row]) {
     if (run.kind !== 'bridge') continue;
     const eastbound = run.pts[0][0] < run.pts.at(-1)![0];
@@ -190,6 +187,16 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
     const endpoint = (point: P2) => point === king?.at ? king
       : point[1] === 280 ? hulseyMiddleDeckJoin(run.id, height(point[0])) : undefined;
     const joins: TrackJoins | undefined = rowSeams ? [endpoint(pts[0]), endpoint(pts.at(-1)!)] : undefined;
+    yield { line, height, joins };
+  }
+}
+
+export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<TerrainCity, 'bounds' | 'roads'>,
+  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean, rowSeams = true): GroundYield[] {
+  const cuts: GroundYield[] = [];
+  const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
+    runs[row].filter(run => run.cls === 'standard_gauge'));
+  for (const { line, height, joins } of hulseyGuidewaySections(row, zero, ground, rowSeams)) {
     const bed = drawRaisedTrackBed(builder, line, height, detailed, joins);
     // Let the abutment formation yield to the last deck panels where a
     // terrain triangle crosses their bed, as on downtown's ballast cuts.
