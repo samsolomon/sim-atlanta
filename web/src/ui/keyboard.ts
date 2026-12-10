@@ -19,6 +19,10 @@ export interface KeyboardOptions {
 export const typing = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
 
+/** A key press that moves the camera (not a view switch, another shortcut or typing). */
+export const cameraKey = (e: KeyboardEvent) =>
+  !(typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) && /^([wasdqen+=_-]|arrow(up|down|left|right))$/i.test(e.key);
+
 export function createKeyboard(o: KeyboardOptions) {
   const held = new Set<string>();
   const MOVE: Record<string, [number, number]> = {

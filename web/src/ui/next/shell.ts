@@ -5,7 +5,7 @@
  *   - bottom-left: the app bar (menu, Map · City · Models)
  *   - right: the detail panel (#card, positioned by next.css)
  *   - bottom-right: the camera column (compass, zoom); on phones it moves top-right
- * Plus the OpenStreetMap credit line (persistent on Map, fading in City) and a first-visit hint. See docs/ui-controls-brief.md.
+ * Plus the OpenStreetMap credit line (persistent on Map, fading in City) and a controls flash on load. See docs/ui-controls-brief.md.
  */
 import './next.css';
 import type { AtmosphereOverride } from '../../core/atmosphere';
@@ -14,11 +14,11 @@ import { findPlaces, loadPlaces, placeAt } from '../../core/places';
 import { search as searchAll, type Hit } from '../../core/search';
 import { sunPosition } from '../../vignette/time';
 import { ICON, weatherIcon } from '../icons';
-import { createKeyboard } from '../keyboard';
+import { cameraKey, createKeyboard } from '../keyboard';
 import { createRadio, type Radio } from './radio';
 import type { StationsFile } from './radio-plan';
 import { BYLINE, createDetailPanel } from './panel';
-import { atlantaDate, confidence, confidenceWords, feedNotice, frozenTrains, sameTimeOnDate, timeOfDayOn, hintText, placeLabel, SLIDER_MIN, sliderValue, skyLabel, type View } from '../status';
+import { atlantaDate, confidence, confidenceWords, feedNotice, frozenTrains, sameTimeOnDate, timeOfDayOn, controlsHTML, placeLabel, SLIDER_MIN, sliderValue, skyLabel, type View } from '../status';
 import { clock } from '../../core/clock';
 import { shareUrl, sharePlace } from '../share';
 import type { ShellApi, ShellOptions } from '../shell-api';
@@ -32,6 +32,8 @@ function atlantaHour(d: Date): number {
   const n = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
   return (n('hour') % 24) + n('minute') / 60;
 }
+const FLASH_HOLD_MS = 4000;
+const FLASH_FADE_MS = 600; // matches .a2-flash in next.css
 const SITE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 const dayTimeFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const dateFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'short', day: 'numeric' });
@@ -380,6 +382,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   menu.innerHTML = `
     <button type="button" class="a2-x a2-menu-close" aria-label="Close menu">${SVG('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
     <div class="a2-menu-rows">
+      <button type="button" class="a2-mi" data-act="controls">${SVG('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M12 10h.01M17 10h.01M8 14h8"/>')}<span>Controls<small>How to move around</small></span>${chev}</button>
       <button type="button" class="a2-mi" data-act="key">${SVG('<circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h9M11 17h9"/>')}<span>Key<small>What the colours and labels mean</small></span>${chev}</button>
       <button type="button" class="a2-mi" data-act="about">${SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>')}<span>About &amp; credits<small>How it works and where the data comes from</small></span>${chev}</button>
       <a class="a2-mi" href="https://github.com/samsolomon/sim-atlanta" target="_blank" rel="noopener">${SVG('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>')}<span>Source code<small>Open source on GitHub</small></span><span class="a2-chev">${SVG('<path d="M7 17L17 7M9 7h8v8"/>')}</span></a>
@@ -554,6 +557,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
       clearTimeout(labelTimer);
       labelTimer = window.setTimeout(() => compass.setAttribute('aria-label', `Face north (now facing ${Math.round(((shownBearing % 360) + 360) % 360)}°)`), 250);
     }
+    showFlash();
     requestAnimationFrame(watchBearing);
   };
   requestAnimationFrame(watchBearing);
@@ -580,40 +584,36 @@ export function createShellNext(o: ShellOptions): ShellApi {
   for (const ev of ['pointerdown', 'wheel'] as const)
     addEventListener(ev, (e) => scene().some((s) => s?.contains(e.target as Node)) && fadeCityCredit(), { passive: true });
 
-  // ---- first-visit hint ---------------------------------------------------------------------
-  let hint: HTMLElement | null = null;
-  const seen = (() => {
-    try {
-      return localStorage.getItem('hint-seen') === '1';
-    } catch {
-      return false;
-    }
-  })();
-  const hintWords = el('span');
-  if (!seen) {
-    hint = el('p', { class: 'a2-hint a2-g', role: 'note' });
-    const gotIt = el('button', { type: 'button', class: 'a2-got-it' }, 'Got it');
-    hintWords.textContent = hintText(view, coarse.matches);
-    hint.append(hintWords, gotIt);
-    const dismiss = () => {
-      if (!hint) return;
-      hint.classList.add('a2-gone');
-      const h = hint;
-      hint = null;
-      setTimeout(() => h.remove(), reducedMotion.matches ? 0 : 600);
-      try {
-        localStorage.setItem('hint-seen', '1');
-      } catch {
-        /* private mode: the hint just shows again next time */
-      }
-    };
-    gotIt.onclick = dismiss;
-    for (const target of scene()) for (const ev of ['pointerdown', 'wheel']) target?.addEventListener(ev, dismiss, { once: true, passive: true, capture: true });
-  }
+  // ---- controls flash: on every load, once the scene is up, then it takes itself away ----------
+  // Captures never show it (share previews and perf runs load with ?perf; ?clean is a bare view).
+  const captured = ['perf', 'clean'].some((k) => new URL(location.href).searchParams.has(k));
+  // aria-hidden: the menu's Controls panel is the same list, for anyone who wants it read.
+  let flash: HTMLElement | null = captured ? null : el('div', { class: 'a2-flash a2-g a2-long', 'aria-hidden': 'true', hidden: '' });
+  const dismissFlash = () => {
+    // Input before it shows (while City loads) doesn't count: nothing has moved yet.
+    if (!flash || flash.hidden) return;
+    const f = flash;
+    flash = null;
+    f.classList.add('a2-gone');
+    setTimeout(() => f.remove(), reducedMotion.matches ? 0 : FLASH_FADE_MS);
+  };
+  const showFlash = () => {
+    if (!flash?.hidden || !o.sceneReady?.(view)) return;
+    flash.innerHTML = `<p class="a2-h">Controls</p>${controlsHTML(view, coarse.matches)}`;
+    flash.hidden = false;
+    setTimeout(dismissFlash, FLASH_HOLD_MS);
+  };
+  // The first camera input: on a scene canvas, on a camera button, or a movement key.
+  const onCamera = (e: Event) => {
+    const t = e.target as Element;
+    if (cam.contains(t) || t.closest?.('#map, #view3d-canvas, #stage')) dismissFlash();
+  };
+  for (const ev of ['pointerdown', 'wheel', 'click']) addEventListener(ev, onCamera, { capture: true, passive: true });
+  addEventListener('keydown', (e) => { if (cameraKey(e)) dismissFlash(); }, true);
 
-  const panelHost = createDetailPanel({ allStops: () => o.allStops?.() ?? null, share: () => shareBtn.click() });
+  const panelHost = createDetailPanel({ allStops: () => o.allStops?.() ?? null, share: () => shareBtn.click(), controls: () => controlsHTML(view, coarse.matches) });
   // The panel follows the camera group in the DOM, so Tab reaches the group, then the panel beside it.
-  document.body.append(subject, notice, bar, menu, cam, panelHost.host, share, radioPanel, resultsPanel, areaPop, credit, ...(hint ? [hint] : []));
+  document.body.append(subject, notice, bar, menu, cam, panelHost.host, share, radioPanel, resultsPanel, areaPop, credit, ...(flash ? [flash] : []));
   subjectBottom();
 
   // ---- camera group beside the detail panel (Sam, 2026-11-24) ---------------------------------
@@ -762,6 +762,11 @@ export function createShellNext(o: ShellOptions): ShellApi {
     tick(clock.now());
     (phone.matches ? panel.querySelector<HTMLElement>('.a2-close') : range)?.focus();
   }));
+  menu.querySelector('[data-act=controls]')!.addEventListener('click', () => {
+    closePops();
+    dismissFlash();
+    panelHost.show('controls');
+  });
   menu.querySelector('[data-act=key]')!.addEventListener('click', () => {
     closePops();
     panelHost.show('key');
@@ -915,7 +920,6 @@ export function createShellNext(o: ShellOptions): ShellApi {
     if (v !== 'models') mapMode = v;
     threeD.setAttribute('aria-pressed', String(v === 'city'));
     viewBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === (v === 'city' ? 'map' : v))));
-    if (hint) hintWords.textContent = hintText(v, coarse.matches);
     // Models has its own card and panels; the scene chrome (place card, notes, credit) steps aside.
     document.body.classList.toggle('a2-in-models', v === 'models');
     resetBtn.hidden = v !== 'models';
@@ -925,6 +929,8 @@ export function createShellNext(o: ShellOptions): ShellApi {
     if (changed) {
       if (v === 'city' && !cityCreditDone) armCredit();
       showCredit();
+      dismissFlash(); // it lists the view being left
+      panelHost.refresh();
       o.onView(v);
     }
   }

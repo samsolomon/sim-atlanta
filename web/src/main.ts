@@ -1290,6 +1290,11 @@ const shellOptions: ShellOptions = {
     return `${note}<ol class="a2-stops">${rows}</ol>`;
   },
   loading: () => (!view3d.hidden && !cityLoading.hidden ? 'Building the city…' : null),
+  sceneReady(v) {
+    if (v === 'city') return !!diorama && !view3d.hidden && cityLoading.hidden;
+    if (v === 'models') return inModels() && !!(window as unknown as { __lab?: { framed(): boolean } }).__lab?.framed();
+    return view3d.hidden && !!map?.loaded();
+  },
   // A link's ?q= decides the tier until the viewer picks one, so the menu shows that.
   graphics: {
     get: () => (params.get('q') === 'high' || params.get('q') === 'low' ? params.get('q') as Graphics : graphics),
