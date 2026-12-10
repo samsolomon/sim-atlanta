@@ -71,6 +71,18 @@ describe.skipIf(!rows.some(row => existsSync(staged(row))))('physical rail row p
     }
   });
 
+  it('keeps freight and city rail ground vertices separate, including at row seams', () => {
+    const ground = new Map<string, RowRailRun>();
+    for (const row of rows) for (const run of packet(row).terrainTransport.rail) {
+      if (run.kind !== 'ground') continue;
+      for (const point of run.pts) {
+        const previous = ground.get(String(point));
+        if (previous) expect(previous.mode, `${previous.id} and ${run.id} at ${point}`).toBe(run.mode);
+        ground.set(String(point), run);
+      }
+    }
+  });
+
   it('hands occupied ways and tunnel clips to their existing owners', () => {
     for (const row of ['east-s9', 'east-s10'] as const) {
       const rail = packet(row).terrainTransport.rail;

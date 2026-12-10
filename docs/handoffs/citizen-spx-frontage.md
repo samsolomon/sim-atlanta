@@ -8,7 +8,7 @@ The rebased model head is `03234f8ed`. The single Claude Sonnet review confirmed
 
 [PR #938](https://github.com/samsolomon/sim-atlanta/pull/938) holds the production budget evidence and CI. [Wide day](../log/citizen-spx-frontage/wide-day.jpg) · [Wide night](../log/citizen-spx-frontage/wide-night.jpg) · [Close day](../log/citizen-spx-frontage/close-day.jpg) · [Close night](../log/citizen-spx-frontage/close-night.jpg) · [Low day and night](../log/citizen-spx-frontage/low-wide.jpg)
 
-EDGE and Citizen/SPX both change the Krog finish selector. A trial merge produced conflicts in `krog-district.ts` and `krog-street.ts`. After EDGE merges, rebase this branch and retain both finish registrations.
+The integration with main `4f1272041` retains the EDGE bridge massing and finish, then resolves the other Krog buildings through the terrain-aware district selector, including Citizen and SPX. The East S9 section still uses that shared selector.
 
 
 ## Frontage revision
