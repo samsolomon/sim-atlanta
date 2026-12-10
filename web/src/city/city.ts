@@ -3198,6 +3198,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const rescanTimer = setInterval(rescan, 10000);
     options.signal?.addEventListener('abort', () => clearInterval(rescanTimer), { once: true });
     void (whiteModel?.revealed ?? Promise.resolve()).then(() => { colourShown = true; rescan(); });
+    // A built row compiles its new shaders before it joins, one a frame (core/prewarm.ts).
+    if (mosaic) mosaic.beforeMount = built => {
+      if (!colourShown || options.signal?.aborted) return undefined;
+      const waits = [...built.values()].map(area => {
+        // addArea clips the row's scenery to the board's edge: compile those with the same plane count.
+        const clipped = new Set<THREE.Object3D>();
+        if (perimeter) area.scenery.traverse(o => { clipped.add(o); });
+        return prewarmer?.compileAhead(area.group, o => clipped.has(o) ? perimeter! : null);
+      }).filter(wait => !!wait);
+      return waits.length ? Promise.all(waits).then(() => {}) : undefined;
+    };
   }
   let firstFrame = false;
   // Low tier: generic tree limbs are a few pixels beyond ~800 m of orbit, so drop them there

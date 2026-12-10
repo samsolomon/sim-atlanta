@@ -326,8 +326,10 @@ export function seamBuildings<T extends TerrainCity>(city: T, parent: TrafficAre
 
 /** Work a page adds to a row's build, as its last steps before the row connects to the board. */
 export type PrepareRow = (id: Board, area: TrafficArea) => Build<void> | undefined;
+/** Called with a section's built areas before they join the board; a promise holds the join. */
+export type ReadyRows = (built: Map<Board, TrafficArea>) => Promise<void> | undefined;
 
-export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow;
+export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow; ready?: ReadyRows;
   /** The bake script: record this row's ground (terrain/ground-bake.ts) instead of replaying a bake. */
   record?: (id: Board) => BakeRecorder | undefined;
   /** City loads south rows (?stream=1). Only then does the south band build its z 1100 edge as a join:
@@ -609,6 +611,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   for (const area of built.values()) area.groundSurface.endBake();
   const north = built.get('r16'), station = mounted.get('brookwood-station') as TrafficArea | undefined;
   try {
+    // Before anything joins or cuts a neighbour, so a wait here never shows a half-made seam.
+    const ready = options?.ready?.(built);
+    if (ready) await ready;
     signal.throwIfAborted();
     if (north && station) {
       // R16's mount work also cuts the Station, so the seam is proved first.
