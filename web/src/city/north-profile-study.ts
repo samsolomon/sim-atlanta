@@ -127,7 +127,9 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
     ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, .75, area.grid.manifest),
   ]);
   drawArmourLead(body, lead, quality === 'high');
+  yield 'Armour turnout mesh';
   const mesh = new THREE.Mesh(body.geometry(), new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   mesh.name = 'Inferred North Line extension';
+  yield 'north rail buffers';
   return mesh;
 }
