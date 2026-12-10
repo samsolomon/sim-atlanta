@@ -1771,9 +1771,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // more than JOINT_TOLERANCE_M across; the rest of the span stays one strip. Seam
       // stations are shared, so the bands meet the strip without T-junction gaps. An end
       // that straddles a bank keeps one band: following the fall would fold the tread.
+      const continuousBands = !!fork || forkTrail;
       const nearLanding = (s: number) => (lands[0] && s < seam) || (lands[1] && s > line.length - seam);
       let cuts = [.5, -.5];
-      if (!forkEdge && !run.deckWeight && lands.some(Boolean)) {
+      if (!continuousBands && !run.deckWeight && lands.some(Boolean)) {
         const fine = Math.max(1, Math.ceil(width / LANDING_BAND_M));
         const candidates = Array.from({ length: fine + 1 }, (_, i) => .5 - i / fine);
         // The row the deck lands on decides; the seam behind it blends from there.
@@ -1791,8 +1792,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // markings drawn 3 cm above it.
       // Keep the same transverse bands through each fork landing. Switching to
       // a single strip across a curved crossfall leaves a crack at the tie row.
-      const uniform = forkEdge || !!run.deckWeight || (!!run.deckSurface && !landing);
-      const bands = forkEdge || run.deckWeight ? 2 * Math.ceil(width / 6) : uniform ? Math.ceil(width / 6) : cuts.length - 1;
+      const uniform = continuousBands || !!run.deckWeight || (!!run.deckSurface && !landing);
+      const bands = continuousBands || run.deckWeight ? 2 * Math.ceil(width / 6) : uniform ? Math.ceil(width / 6) : cuts.length - 1;
       mainDeck = true;
       for (let i = 0; i < bands; i++) {
         const [l, r] = uniform ? [.5 - i/bands, .5 - (i+1)/bands] : [cuts[i], cuts[i + 1]];
