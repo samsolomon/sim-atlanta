@@ -1,6 +1,6 @@
 # Row joins at Hulsey and Brookwood
 
-Owner is `armour-seams`. WIP is pushed to the task branch. The geometry and focused rail tests pass. The first release suite exposed a placeholder extent regression. The follow-up keeps placeholder scenery row-local, and the clean rebake, focused checks and full release suite passed. Road lint and the production build passed too. Every baked placeholder file matches main byte for byte. The matched stills, ground-contact audit and pre-rebase performance checks are complete. The task is waiting for Armour MARTA PR #935 to merge. Its latest CI run failed on a Vitest worker RPC timeout. After it lands, rebase, verify the combined head, run the one Claude Sonnet review, open the PR and wait for CI. Release 43 treats joins between built rows. The separate east residency and ground-detail decision stays with the coordinator.
+Owner is `armour-seams`. The branch is rebased on `82d96fef6` after Armour MARTA PR #935. The release suite, staged bake and production build passed. The fix covers joins between built rows. The east residency and ground-detail decision stays with the coordinator.
 
 The first marked view is Hulsey Yard, where the King Memorial and Sweet Auburn boards meet at z = 280 and the east strip starts at x = 1800. The modelled rail gap in that view is across an unloaded East S10 and its coloured far form. The independent break at the west end of S10 occurs with both King and S10 mounted. It is a break in the drawn rail and deck sections.
 
@@ -26,7 +26,7 @@ Use `?view=city&q=high&speed=0&t=2026-11-20T14:00:00-05:00` with the following c
 
 Matched day and night stills are available for the [marked Hulsey view](../log/armour-seams/marked.jpg), the [King Memorial rail join](../log/armour-seams/west.jpg) and the [WSB-TV roof](../log/armour-seams/wsb.jpg).
 
-The [S9/S10 close-up](../log/armour-seams/s9-s10.jpg) uses the development residency override to hold both rows, moving from `cam=1820,337,-71,65,180` through S9 and ending at `cam=1918,265,53,60,210`. Both named rows were mounted when captured. The two-tier geometry tests also pin the two bridge sections and the five ground-track grades at z=280.
+The [matched S9/S10 stills at Sam’s camera](../log/armour-seams/resident.jpg) use the development residency override to hold both rows, moving from `cam=1820,337,-71,65,180` through S9 and ending at `cam=1890,273,42,58,495`. Both named rows were mounted for all four captures. The view held at 93 draws in daylight and 107 at night in both builds. The two-tier geometry tests also pin the two bridge sections and the five ground-track grades at z=280.
 
 The full-board ground-contact audit completed on High and Low at 0.5 m spacing. It found zero High King ballast penetrations. The worst Low King ballast sample was 4.8 cm at x=1585, z=415, about 215 m west of the edited join.
 
