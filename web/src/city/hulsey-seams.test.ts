@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
+import type { Mesh } from 'three';
 import { expect, it } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { groundTrack, TRACK_RAIL_LIFT } from '../terrain/track-bed';
+import { groundTrack, TRACK_BED_WIDTH, TRACK_RAIL_LIFT } from '../terrain/track-bed';
+import { trackJoinPoint } from '../terrain/track-join';
+import { createSurfaceTransport } from '../terrain/transport';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import kingRail from './fixtures/king-rail.json';
@@ -25,7 +28,7 @@ const ground = (row: Row) => {
   const bytes = readFileSync(new URL(dir + '/ground.i16', source));
   const grid = new GroundGrid(json(dir + '/ground.json'), Uint8Array.from(bytes).buffer);
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
-  return { zero, bounds: grid.manifest.bounds, sample(x: number, z: number) {
+  return { grid, zero, bounds: grid.manifest.bounds, sample(x: number, z: number) {
     const y = grid.sample(x, z);
     return y === null ? null : y - zero;
   } };
@@ -47,6 +50,40 @@ it('renders a single whole footprint for each restored building and keeps an in-
     expect(row).toBe(entry.owner);
     expect(building.rings).toEqual(entry.rings);
     expect(buildingFootprintForFoundation(building)).toBe(original.rings);
+  }
+});
+
+it('draws both ballast edges at the common King and S10 section', () => {
+  const west = ground('king'), east = ground('east-s10');
+  const source = kingRail.find(run => run.id === 'osm:way:144595771')!;
+  const trackJoins = hulseyTrackJoins('king', source, west.sample)!;
+  const king = createSurfaceTransport({
+    bounds: west.bounds, buildings: [], roads: [], rail: [],
+    terrainTransport: { version: 1, roads: [], rail: [{ ...source, sub: source.sub ?? undefined, kind: 'ground',
+      pts: source.pts as P2[], trackJoins }] },
+  }, west.grid, west.sample);
+  try {
+    const mesh = king.group.getObjectByName('Freight track') as Mesh;
+    const pos = mesh.geometry.getAttribute('position');
+    const other = hulseyGroundTracks('east-s10').find(run => run.id === source.id)!;
+    const model = groundTrack(other.pts, east.sample, false, east.bounds, hulseyTrackJoins('east-s10', other, east.sample))!;
+    const builder = new Builder();
+    model.draw(builder);
+    const section = trackJoins[0]!;
+    for (const width of [-TRACK_BED_WIDTH / 2, TRACK_BED_WIDTH / 2]) {
+      const [x, z] = trackJoinPoint(section, width, 1);
+      const y = section.bed;
+      let kingEdge = false, hulseyEdge = false;
+      for (let i = 0; i < pos.count; i++) {
+        kingEdge ||= Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < .0001;
+      }
+      for (let i = 0; i < builder.pos.length; i += 3) {
+        hulseyEdge ||= Math.hypot(builder.pos[i] - x, builder.pos[i + 1] - y, builder.pos[i + 2] - z) < .0001;
+      }
+      expect(kingEdge && hulseyEdge).toBe(true);
+    }
+  } finally {
+    king.dispose();
   }
 });
 
