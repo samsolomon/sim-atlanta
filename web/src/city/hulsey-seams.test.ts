@@ -50,6 +50,26 @@ it('renders a single whole footprint for each restored building and keeps an in-
     expect(row).toBe(entry.owner);
     expect(building.rings).toEqual(entry.rings);
     expect(buildingFootprintForFoundation(building)).toBe(original.rings);
+    const { rings: _whole, ...finish } = building;
+    const { rings: _clip, ...originalFinish } = original;
+    expect(Object.fromEntries(Object.entries(finish))).toEqual(originalFinish);
+  }
+});
+
+it('retains the original detailed buildings wherever a Hulsey neighbour can be unloaded', () => {
+  const pieces = (row: Row): VBuilding[] => json(files[row] + '/context.json').buildings;
+  const east = new Set<string>();
+  for (const row of ['east-s9', 'east-s10'] as const) {
+    const buildings = pieces(row);
+    expect(rowSeamBuildings(row, buildings)).toBe(buildings);
+    for (const b of buildings) east.add(b.id);
+  }
+  for (const row of ['king', 'auburn'] as const) {
+    const buildings = pieces(row);
+    const retained = rowSeamBuildings(row, buildings);
+    const shared = buildings.filter(b => east.has(b.id));
+    expect(shared.length).toBeGreaterThan(0);
+    for (const piece of shared) expect(retained.find(b => b.id === piece.id)).toBe(piece);
   }
 });
 

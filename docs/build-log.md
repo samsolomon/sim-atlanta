@@ -6024,7 +6024,7 @@ At 550 m the lettering shrinks to a few pixels, but a turquoise piece still sepa
 
 ### 2026-12-09 · Where the Hulsey tracks cross the board edge
 
-The warehouse in the seam view had two roof meshes. Each row built its clipped footprint and gave the cut edge a wall, just like the exterior edges of a real building. Joining the original outlines and giving each building one owner removed those cuts from 34 footprints, including the WSB-TV roof at Brookwood.
+The warehouse in the seam view had two roof meshes. Each row built its clipped footprint and gave the cut edge a wall, just like the exterior edges of a real building. Joining the original outlines and giving each building one owner removed those cuts from 11 footprints across pinned rows, including the WSB-TV roof at Brookwood.
 
 The five ground tracks at King Memorial already agreed on where their centre lines crossed x = 1800. Their ballast edges and railheads were what disagreed. Sharing one angled section made the ends meet, and a lidar section at 322.373 m NAVD88 replaced the two independent ends of the MARTA deck. [Cameras and checks](handoffs/armour-seams.md)
 

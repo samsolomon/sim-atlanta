@@ -11,9 +11,9 @@ root = repo / 'pipeline/prototypes'
 paths = {
     'king': 'king-memorial',
     'auburn': 'sweet-auburn',
-    'east-s9': 'square-board/east-s9',
-    'east-s10': 'square-board/east-s10',
 }
+# Use only pinned rows. A streamed row may stand in for its neighbour at close range,
+# so both pieces must retain their own detailed finish in those rows.
 # Outside Hulsey, limit the pass to the large generic buildings confirmed in the survey.
 other = {
     "osm:way:39450426",  # WSB-TV, Brookwood Station / Brookwood South
