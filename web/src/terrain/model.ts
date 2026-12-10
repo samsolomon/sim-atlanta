@@ -1,3 +1,5 @@
+import { buildingFootprintForFoundation } from '../city/row-seam-buildings';
+
 import { golfBowlYields, golfTeeGrades } from './golf';
 import { applyRampLandings } from './ramp-landings';
 import { crownKey } from '../trees/rollout';
@@ -361,7 +363,7 @@ function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step
   let before = world.group.children.length;
   world.deferFarBoxes = !!deferFarBoxes;
   // Houses stay in the data (lamps and trees keep clear of them) but are drawn by house-lod.ts.
-  yield* world.buildingSteps(bd => bd.id === separateBuilding || drawnElsewhere?.(bd) ? null : foundation(bd.rings, sceneY, step / 2), quality === 'low' ? 3 : 8, finishFor, quality,
+  yield* world.buildingSteps(bd => bd.id === separateBuilding || drawnElsewhere?.(bd) ? null : foundation(buildingFootprintForFoundation(bd), sceneY, step / 2), quality === 'low' ? 3 : 8, finishFor, quality,
     // White as the far form needs no boxes, except downtown's (fitted later, deferFarBoxes).
     farBoard && quality === 'low' && (!isWhiteFar() || !!deferFarBoxes || !!fitFarBoxes));
   tagNew(before, 'buildings');
@@ -682,7 +684,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // Houses: eave-height walls and pitched-roof finishes, fitted to the rendered ground.
   // Runs after the landmarks have claimed their sites.
   const originalFinish = options.finishesOnGround?.(groundAt) ?? options.finishFor;
-  const homes = yield* buildResidential(sceneryCity, b => b.id === pradoCraftsmanId ? pradoCraftsman(groundAt) : originalFinish?.(b), groundAt, b => foundation(b.rings, groundAt, grid.manifest.stepM / 2), options.quality, undefined, city.buildings, trees,
+  const homes = yield* buildResidential(sceneryCity, b => b.id === pradoCraftsmanId ? pradoCraftsman(groundAt) : originalFinish?.(b), groundAt, b => foundation(buildingFootprintForFoundation(b), groundAt, grid.manifest.stepM / 2), options.quality, undefined, city.buildings, trees,
     (x,z) => options.boardRoads && x >= 300 && x <= 425 && Math.abs(z+5700) < 70 ? mesh : undefined);
   sceneryCity = homes.city;
   options = { ...options, finishFor: homes.finishFor };
@@ -748,7 +750,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
-    foundation: bd => foundation(bd.rings, groundAt, grid.manifest.stepM / 2), near: homes.finishFor, far: homes.farFinishFor,
+    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2), near: homes.finishFor, far: homes.farFinishFor,
     roofUnits: options.quality === 'low' ? 3 : 8, force: houseLodForce(),
     // Low tier: the far-far boxes past the very-far orbit.
     box: options.quality === 'low' ? b => homes.boxOf(b.id) : undefined,

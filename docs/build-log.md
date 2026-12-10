@@ -6029,3 +6029,15 @@ A single mapped building part made the 35 m yellow footbridge look like a brick 
 ## 2026-12-09 · Restaurant level on the Eastside Trail
 
 At Citizen O4W and SPX Alley, the BeltLine takes you past shop windows tucked below several floors of housing. Warm bays with dark breaks make that sequence legible at 328 m, where a tiny sign could never do the work. A low window pattern was also lighting the rim of the SPX roofs. Individual window quads now stop below the roof, leaving the lit storefronts to mark the trail. The narrowest opening was under a metre from the centre of a mapped access path, so the tables moved to the wider southern blocks. [Day comparison](log/citizen-spx-frontage/wide-day.jpg) · [Night comparison](log/citizen-spx-frontage/wide-night.jpg)
+
+### 2026-12-09 · Where the Hulsey tracks cross the board edge
+
+The warehouse in the seam view had two roof meshes. Each row built its clipped footprint and gave the cut edge a wall, just like the exterior edges of a real building. Joining the original outlines and giving each building one owner removed those cuts from three footprints across pinned rows, including the WSB-TV roof at Brookwood.
+
+The five ground tracks at King Memorial already agreed on where their centre lines crossed x = 1800. Their ballast edges and railheads were what disagreed. Sharing one angled section made the ends meet, and a lidar section at 322.373 m NAVD88 replaced the two independent ends of the MARTA deck. [Cameras and checks](handoffs/armour-seams.md)
+
+![The King Memorial rail join before and after, in daylight and at night](log/armour-seams/west.jpg)
+
+### 2026-12-10 · Carrying the Hulsey deck across the edge
+
+Moving the end of the King Memorial deck to the row line made a pale slab project about 15 metres farther into the yard whenever S10 was still unloaded. The two rows now meet at the original King Memorial endpoint, where the deck top is 322.204 m NAVD88. S10 carries the extension, and the ballast, sleepers and four rails carry the same finish through the join. [S10 unloaded](log/armour-seams/marked.jpg) · [Both rows loaded](log/armour-seams/resident.jpg)

@@ -292,12 +292,13 @@ export async function bakePlaceholder() {
   try {
     const { loadEast } = await import('./king-memorial-board');
     const { loadNorth } = await import('./sweet-auburn-board');
-    const king = await loadEast('/data', grid, quality, bottomY, signal, joins('king').slice(1));
+    // Each stand-in has its own bounds and can draw without an adjoining area.
+    const king = await loadEast('/data', grid, quality, bottomY, signal, joins('king').slice(1), false);
     mounted.set('king', king as unknown as Area);
-    const auburn = await loadNorth('/data', grid, king.grid, quality, bottomY, signal, joins('auburn').slice(2));
+    const auburn = await loadNorth('/data', grid, king.grid, quality, bottomY, signal, joins('auburn').slice(2), false);
     mounted.set('auburn', auburn as unknown as Area);
     for (const id of ['north', 'south', ...midtownRows] as const)
-      await addSection(id, mounted, quality, signal, { brookwood: async (m, b) => brookwoodGrid(m, b) });
+      await addSection(id, mounted, quality, signal, { rowSeams: false, brookwood: async (m, b) => brookwoodGrid(m, b) });
     const lines: string[] = [];
     let total = 0;
     const encode = (id: Board, area: Area, decks?: WhiteDeck[]) => {
@@ -339,7 +340,7 @@ export async function bakePlaceholder() {
     // The east rows, after both files, for the same reason.
     const east: PlaceholderAreaData[] = [];
     for (const id of eastRows) {
-      await addSection(id, mounted, quality, signal, { eastRows: true });
+      await addSection(id, mounted, quality, signal, { eastRows: true, rowSeams: false });
       const row = mounted.get(id) as TrafficArea, runs = row.connectorBoard.city.terrainTransport!.roads;
       // There is no seam gate across x yet: a row with a bridge run ending on that seam gets no decks.
       const x = bounds[id].minX;

@@ -12,6 +12,10 @@ import { buildEastRail, ENCLOSURES, extendRail, joinedGround, STATION_BUILDING, 
 import kingRail from './fixtures/king-rail.json';
 import { grantFormation } from './grant-street';
 import { terrainAlignment } from './terrain-rail';
+import { drawHulseyGuideway } from './hulsey-yard';
+import { Builder } from '../vignette/geom';
+import { hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
+import { TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH } from '../terrain/track-bed';
 
 const data = resolve(__dirname, '../../public/data');
 const files = ['scene/downtown/scene.json', 'scene/downtown/ground.json', 'scene/downtown/ground.i16', 'ga/routes.json',
@@ -175,6 +179,48 @@ describe.skipIf(!staged)('MARTA east of the board', { timeout: 15_000 }, () => {
     rail.setNight(1);
     expect(lights.visible).toBe(true);
     rail.dispose();
+  });
+
+  it('matches the Hulsey finish and four rails at the original King deck endpoint', () => {
+    const pack = J<CorridorPack>('scene/king-memorial/corridor.json');
+    const king = buildEastRail(extended, rf, pack, eastGround, zero).mesh.geometry;
+    const builder = new Builder();
+    drawHulseyGuideway(builder, 'east-s10', { bounds: { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 }, roads: [] }, zero, eastGround, true);
+    const pos = king.getAttribute('position'), colours = king.getAttribute('color');
+    const crown = hulseyGuidewayJoin.bed - zero;
+    const kingVertex = (x: number, y: number, z: number) => {
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < .0001) return i;
+      }
+      throw Error(`Missing King terminal vertex at ${x}, ${y}, ${z}`);
+    };
+    const expectMatchingFinish = (x: number, y: number, z: number) => {
+      const index = kingVertex(x, y, z);
+      const colour = [colours.getX(index), colours.getY(index), colours.getZ(index)];
+      for (let i = 0; i < builder.pos.length; i += 3) {
+        if (Math.hypot(builder.pos[i] - x, builder.pos[i + 1] - y, builder.pos[i + 2] - z) >= .0001) continue;
+        if (colour.every((value, channel) => Math.abs(value - builder.col[i + channel]) < .005)) return;
+      }
+      throw Error(`Missing matching Hulsey terminal finish at ${x}, ${y}, ${z}`);
+    };
+    try {
+      king.computeBoundingBox();
+      expect(king.boundingBox!.max.x).toBeCloseTo(1786.533, 3);
+      for (const v of [-hulseyDeckHalf, hulseyDeckHalf]) {
+        const [x, z] = hulseyGuidewayPoint(v);
+        expectMatchingFinish(x, crown, z);
+      }
+      for (const track of [-MARTA_TRACK_OFFSET, MARTA_TRACK_OFFSET]) {
+        for (const rail of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
+          for (const width of [-TRACK_RAIL_WIDTH / 2, TRACK_RAIL_WIDTH / 2]) {
+            const [x, z] = hulseyGuidewayPoint(track + rail + width);
+            expectMatchingFinish(x, crown + TRACK_RAIL_LIFT, z);
+          }
+        }
+      }
+    } finally {
+      king.dispose();
+    }
   });
 
   it('keeps King Memorial guideway supports clear of the CSX mains and yard leads', () => {

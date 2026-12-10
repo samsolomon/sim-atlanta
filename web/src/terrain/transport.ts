@@ -1,4 +1,5 @@
 import { TRACK_BED_WIDTH, TRACK_COLOURS, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TIE_HALF, TRACK_TIE_PERIOD, TRACK_TIE_SHARE } from './track-bed';
+import { trackJoinPoint } from './track-join';
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
 import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_WIDTH } from './eastside-trail';
@@ -1380,6 +1381,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
       paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
+      const railJoin = (s: number) => textured && (s === 0 ? run.trackJoins?.[0] : s === line.length ? run.trackJoins?.[1] : undefined);
       if (use === 'freight') lift += stackLift;
       lift += run.treadLift ?? 0;
       // A capped strip's first and last sections, for its end walls.
@@ -1416,6 +1418,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         if (sh === null || (offsetsAt && !own)) { prev = null; continue; }
         for (const [i, offset] of offsets.entries()) {
           const off = ((own ? own[i] : offset)+sh)*taper(s), { at, plane } = corner(s, off);
+          const join = railJoin(s);
+          if (join) {
+            const [x, z] = trackJoinPoint(join, -off, join.axis === 0 ? p.dx : p.dz);
+            section.push([x, join.bed, z]);
+            continue;
+          }
           const [px,pz]=lateral(at,off);
           const x = THREE.MathUtils.clamp(px,bounds.minX,bounds.maxX);
           const z = THREE.MathUtils.clamp(pz,bounds.minZ,bounds.maxZ);
@@ -1531,7 +1539,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           // past the texture's edge (it repeats the edge) and the rails keep their gauge.
           const wide = (at: number) => run.deckWeight && run.crossSection ? 1 : mouthWiden(at);
           const u = (side: number, at: number) => .5 + (side - .5) * wide(at);
-          const draw = (flat: boolean) => { const lastS = s0; if (!flat && graded && drawn) {
+          const draw = (flat: boolean) => { const lastS = s0; if (!flat && graded && drawn && !railJoin(s0) && !railJoin(s)) {
             // Ground ballast follows the drawn terrain between its 2 m stations, so a
             // crease in the bank can't show through it (terrain/drape.ts). The raise is
             // capped at 25 cm: a graded cut sits below its bank on purpose, and the

@@ -9,6 +9,7 @@ import { ARMOUR_LEAD_ID } from '../city/north-profile-study';
 import { CUTTING, cuttingYields, type BallastQuad } from '../terrain/cutting';
 import type { VData } from '../vignette/world';
 import type { GroundYield } from '../terrain/surface';
+import type { TrackJoins } from '../terrain/track-join';
 
 // The fitted Station model owns the two NS mains, the steel lead and siding.
 const stationTracks = new Set([
@@ -60,10 +61,10 @@ export function modelledLegacyRail(legacy: TransportRun[], tracks: readonly Trac
 
 export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSource[],
   groundAt: (x: number, z: number) => number | null, high: boolean,
-  positioned: RowTrackIndex, bounds?: VData['bounds']) {
+  positioned: RowTrackIndex, bounds?: VData['bounds'], joinsFor?: (run: TrackSource) => TrackJoins | undefined) {
   const beds: BallastQuad[][] = [];
   for (const run of tracks) {
-    const model = groundTrack(run.pts, groundAt, high, bounds);
+    const model = groundTrack(run.pts, groundAt, high, bounds, joinsFor?.(run));
     if (!model) {
       reportTrack(run, 'missing formation or zero-length run');
       continue;
