@@ -1,3 +1,4 @@
+import { paintCitizenPatios } from '../city/citizen-o4w';
 import type { P2 } from '../vignette/geom';
 
 type Paint = CanvasRenderingContext2D;
@@ -13,6 +14,7 @@ function fill(ctx: Paint, points: P2[], colour: string) {
 // The north forecourt at Lake and the west pedestrian entrance beneath the old
 // iron link. Service lanes and public paths are painted over these surfaces.
 export function paintMarketWalks(ctx: Paint) {
+  paintCitizenPatios(ctx);
   // Junction's trail-side public porch and planted outer edge stop inside
   // the parcel. City paints mapped paths and the Eastside Trail afterwards.
   // Carry the paving under the stepped-back glazing between the porch wings.

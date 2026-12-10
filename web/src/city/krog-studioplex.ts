@@ -147,24 +147,38 @@ function lofts(high: boolean): BuildingFinish {
   };
 }
 
-function alley(high: boolean, units: number): BuildingFinish {
+function alley(high: boolean, units: number, tables: boolean, ground: (x: number, z: number) => number | null): BuildingFinish {
   return {
     wall: '#c1b8ac', roof: '#d2cfc5', parapet: .42, windowStyle: 0,
     dressRoof(b,ring,roof,lamps) {
-      if (!high) return;
       const front=edge(ring[0],ring[1]), step=front.length/units, bottom=roof-15.3;
-      // An opaque front behind the authored bays masks the generic windows.
-      // The rear and end walls keep their residential window pattern.
-      front.pane(b,front.length/2,.045,front.length,bottom-.5,roof+.42,'#c1b8ac');
+      // Mask the underlying window pattern along the trail. The other faces
+      // keep their existing residential window rhythm.
+      front.pane(b,front.length/2,.045,front.length,bottom-.5,high ? roof+.42 : bottom+3.85,'#c1b8ac');
       // The trail-level tenants have individual recessed shop windows. The
       // three-storey townhouses stack over them behind projecting glazed bays.
       for (let j=0;j<units;j++) {
         const u=(j+.5)*step, width=step*.76, occupied=j%5!==3;
-        front.pane(b,u,.09,step-.18,bottom+.15,bottom+3.85,['#819a96','#a7896e','#777c77'][j%3]);
-        front.pane(occupied ? lamps : b,u,.14,step*.76,bottom+.44,bottom+3.07,occupied ? occupiedGlass : glazing);
-        front.pane(b,u+.13*step,.18,.16,bottom+.44,bottom+3.07,steel);
-        front.topFace(b,u,.48,step-.2,1.18,bottom+3.72,'#636662');
-        front.pane(b,u,1.07,step-.2,bottom+3.5,bottom+3.72,'#636662');
+        const sill = Math.max(bottom, ground(...front.plan(u,.2)) ?? bottom) + .14;
+        const head = bottom+3.65;
+        front.pane(b,u,.09,step-.18,bottom+.02,head,['#819a96','#a7896e','#777c77'][j%3]);
+        if (sill < head - .8) {
+          for (const offset of [-.26, 0, .26]) {
+            front.pane(occupied ? lamps : b,u+offset*step,.15,step*.23,sill,head-.33,occupied ? '#cda786' : glazing);
+          }
+        }
+        if (!high) continue;
+        front.topFace(b,u,.67,step-.2,1.42,head,'#636662');
+        front.pane(b,u,1.38,step-.2,head-.22,head,'#636662');
+        if (tables && j%3===1) {
+          const depth = 3.15;
+          const y = ground(...front.plan(u,depth));
+          if (y !== null) {
+            front.box(b,u,depth,1.30,.84,y+.64,y+.77,'#8a7658');
+            front.box(b,u,depth,.09,.09,y-.13,y+2.18,steel);
+            front.box(b,u,depth,2.52,2.19,y+2.05,y+2.2,j%2 ? '#ae7857' : '#b7aa84');
+          }
+        }
         front.box(b,u,.39,width+.28,1.0,bottom+6.65,roof-.86,'#8e8980');
         for (let floor=0;floor<3;floor++) {
           const lo=bottom+4.18+floor*3.46, v=floor ? .94 : .12;
@@ -237,12 +251,12 @@ function parkingDeck(high: boolean): BuildingFinish {
   };
 }
 
-export function studioplexFinishes(high: boolean) {
+export function studioplexFinishes(high: boolean, ground: (x: number, z: number) => number | null) {
   const finishes = new Map<string, BuildingFinish>([
     [junctionId,junction(high)],
     ['osm:relation:11742136',lofts(high)],
     ['osm:way:665457783',parkingDeck(high)],
   ]);
-  alleyIds.forEach((id,i)=>finishes.set(id,alley(high,[7,5,7][i])));
+  alleyIds.forEach((id,i)=>finishes.set(id,alley(high,[7,5,7][i],i > 0,ground)));
   return finishes;
 }

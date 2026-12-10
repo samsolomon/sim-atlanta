@@ -403,7 +403,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           b.id === patio.office.id ? { ...b, floorY } : b) };
       }
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
-      const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
+      const krogFinish = id === "east-s9" ? krogFinishes(quality === "high", terrainY) : undefined;
       let skirtCuts: GroundYield[] | undefined;
       const crowns = neighborhoodTrees(canopy, quality);
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {

@@ -291,8 +291,8 @@ function marketFinish(high: boolean): BuildingFinish {
   };
 }
 
-export function krogFinishes(high: boolean) {
+export function krogFinishes(high: boolean, ground: (x: number, z: number) => number | null) {
   const market = marketFinish(high), underpass = tunnelFinish(high);
-  const district = districtFinishes(high);
+  const district = districtFinishes(high, ground);
   return (building: VBuilding) => building.id === marketId ? market : building.id === tunnelId ? underpass : district(building.id);
 }
