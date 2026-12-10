@@ -6,7 +6,7 @@ import { edge } from './krog-frame';
 const westId = 'osm:relation:11742135';
 const eastId = 'osm:way:665450797';
 const bridgeId = 'osm:way:737362873';
-const blue = '#445264', pale = surfaces.stucco().colour;
+const blue = '#727c85', pale = surfaces.stucco().colour;
 const steel = '#c99936', canopy = '#c8ba92';
 type Ground = (x: number, z: number) => number | null;
 
@@ -57,11 +57,20 @@ function bridge(high: boolean, ground: Ground): BuildingFinish {
 // Patios are west of the main trail and north of the access fork.
 const terrace = edge([2407.59, 4.43], [2418.58, 46.39]);
 const patioDepth = -10;
-const patioStart = 3, patioEnd = 32;
+const patioStart = 3, patioEnd = 35;
+// The outside pads terminate before the parallel paths. The break in the
+// west pads leaves the service entrance and its crossing open.
+const westFront = edge([2361.67,86.41], [2437.34,65.12]);
+const eastFront = edge([2468.91,45.27], [2515.02,34.96]);
+const outerPads = [
+  { face: westFront, from: 6, to: 23, umbrellas: [9, 14, 19] },
+  { face: westFront, from: 49, to: 66, umbrellas: [52, 57, 62] },
+  { face: eastFront, from: 14, to: 35, umbrellas: [18, 24, 30] },
+];
 
 export function paintEdgeTerrace(ctx: CanvasRenderingContext2D) {
-  const strip = (u0: number, u1: number, v0: number, v1: number, colour: string) => {
-    const points = [terrace.plan(u0, v0), terrace.plan(u1, v0), terrace.plan(u1, v1), terrace.plan(u0, v1)];
+  const strip = (face: typeof terrace, u0: number, u1: number, v0: number, v1: number, colour: string) => {
+    const points = [face.plan(u0, v0), face.plan(u1, v0), face.plan(u1, v1), face.plan(u0, v1)];
     ctx.beginPath();
     ctx.moveTo(...points[0]);
     for (const point of points.slice(1)) ctx.lineTo(...point);
@@ -69,11 +78,34 @@ export function paintEdgeTerrace(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = colour;
     ctx.fill();
   };
-  strip(patioStart, patioEnd, .7, patioDepth, '#beaa93');
-  strip(5, 14, -8.7, -10, '#71805c');
-  strip(23, 30, -8.7, -10, '#71805c');
+  for (const {face, from, to, umbrellas} of outerPads) {
+    strip(face, from, to, -.2, 2.95, '#d2b594');
+    strip(face, from+.45, from+2.0, 1.8, 2.7, '#79875f');
+    for (const u of umbrellas) strip(face, u-1, u+1, .5, 2.5, '#b48660');
+  }
+  strip(terrace, patioStart, patioEnd, .7, patioDepth, '#d2b594');
+  strip(terrace, 5, 14, -8.7, -10, '#71805c');
+  strip(terrace, 23, 30, -8.7, -10, '#71805c');
   for (const u of [7, 16, 25]) {
-    strip(u - 1.35, u + 1.35, -4.4, -7.1, '#a87045');
+    strip(terrace, u - 1.35, u + 1.35, -4.4, -7.1, '#a87045');
+  }
+}
+
+function drawOuterPatios(b: Builder, ground: Ground, west: boolean) {
+  for (const {face, from, umbrellas} of outerPads) {
+    if ((face === westFront) !== west) continue;
+    for (const u of umbrellas) {
+      const y = ground(...face.plan(u, 1.55));
+      if (y === null) continue;
+      face.box(b,u,1.55,1.32,.85,y+.61,y+.76,'#9b7952');
+      face.box(b,u,1.55,.10,.10,y-.12,y+2.28,'#58554b');
+      face.box(b,u,1.55,2.22,1.92,y+2.14,y+2.36,u%2 ? '#d78c58' : '#d9bc83');
+    }
+    const y = ground(...face.plan(from+1.2, 2.25));
+    if (y !== null) {
+      face.box(b,from+1.2,2.25,1.5,.8,y-.16,y+.32,'#aea790');
+      face.box(b,from+1.2,2.25,1.3,.64,y+.25,y+.56,'#74805a');
+    }
   }
 }
 
@@ -99,12 +131,15 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
   return {
     wall: blue, roof: '#cbc8bd', parapet: .33,
     drawRing(b, ring, hole, bottom, top, lamps) {
-      if (high && west && !hole) drawPatio(b, ground);
+      if (high && !hole) {
+        if (west) drawPatio(b, ground);
+        drawOuterPatios(b, ground, west);
+      }
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i + 1) % ring.length], face = edge(a,c);
         // These runs face into the gap, with shop bays on the west and a
         // smaller entry/retail run on the east. The courtyard ring is residential.
-        const retail = !hole && (west ? i >= 7 && i <= 11 : i === 1 || i === 7);
+        const retail = !hole && (west ? i === 4 || (i >= 7 && i <= 11) : i === 1 || i === 7 || i === 11);
         const [mx, mz] = face.plan(face.length / 2, .35);
         const grade = Math.max(bottom, ground(mx, mz) ?? bottom);
         const count = Math.max(1, Math.round(face.length / (high ? 4.2 : 5.8)));
@@ -139,13 +174,13 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
             const [x, z] = face.plan(u, .3);
             const sill = Math.max(bottom, ground(x, z) ?? grade) + .20;
             if (sill > podium - .7) continue;
-            const live = west ? j % 6 !== 5 : j % 3 === 0;
+            const live = (j + i*3) % 17 !== 13;
             face.pane(b, u, recess + .085, step * .87, sill, podium - .25, '#48524f');
             for (const offset of [-.21, .21]) {
-              face.pane(live ? lamps : b, u + step * offset, recess + .14, step * .38,
-                sill + .16, podium - .48, live ? '#d6aa79' : '#697876');
+              face.pane(live ? lamps : b, u + step * offset, recess + .14, step * .43,
+                sill + .09, podium - .33, live ? '#e0b586' : '#697876');
             }
-            if (high && west) {
+            if (high) {
               face.box(b, u - step * .48, -.17, .30, .52, bottom - .4, podium, pale);
               face.box(b, u, .60, step * .86, 1.8, podium - .25, podium - .06, j % 3 === 0 ? '#526b64' : '#535153');
             }
@@ -162,14 +197,17 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
         for (let level = 0; level < floors; level++) {
           const y = podium + level * storey;
           const landingLevel = door && y < doorTop && y + storey > doorBottom;
-          if (!landingLevel) face.pane(b, face.length / 2, .022, face.length, y + .10, y + .42, pale);
+          if (!landingLevel) face.pane(b, face.length / 2, .022, face.length, y + .06, y + .67, pale);
           for (let j = 0; j < count; j++) {
             const u = (j + .5) * step;
             if (landingLevel && u + step * .35 > door[0] && u - step * .35 < door[1]) continue;
-            const illuminated = (j * 7 + i * 3 + level * 5) % 31 === 3;
-            face.pane(b, u, .09, step * .63, y + .75, y + storey - .50, '#72797c');
+            const illuminated = (j * 7 + i * 3 + level * 5) % 19 < 6;
+            if (!landingLevel && (Math.floor(j/2) + i) % 3 === 0) {
+              face.pane(b,u,.03,step*.96,y+.66,y+storey-.06,pale);
+            }
+            face.pane(b, u, .09, step * .63, y + .75, y + storey - .50, '#8c9598');
             face.pane(illuminated ? lamps : b, u, .13, step * .54, y + .86, y + storey - .60,
-              illuminated ? '#8f806f' : '#384950');
+              illuminated ? '#a6927c' : '#667b85');
             if (high && retail && j % 3 === 1) {
               face.box(b, u, .42, step * .67, .86, y + .49, y + .62, '#889093');
             }
