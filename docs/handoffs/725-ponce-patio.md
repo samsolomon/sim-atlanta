@@ -1,10 +1,12 @@
 # 725 Ponce trail-level patio
 
-The Ford Factory worker owns `ponce-725-patio`. The measured model is `8454d9b3b` against main `45a3d9cf9`. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pull/933) · [Estimates, sources and cameras](../landmarks/725-ponce-patio.md)
+The Ford Factory worker owns `ponce-725-patio`. The terrain and joint repair is pushed at `60fa2edd8`. Full tests and the build passed. Final 26 cm joint captures, ground audit, refreshed counters and CI are pending. The table below is from the preceding model against main `45a3d9cf9`. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pull/933) · [Estimates, sources and cameras](../landmarks/725-ponce-patio.md)
 
 The review camera previously showed treads around a fixed plinth. A jointed paved route now connects the eastern trail edge to the colonnade between six seat-wall beds. Three planted trees and three benches share the existing scenery batches. The lobby lighting and trail lamps remain visible after dark. At the parking-side corner the graded floor follows the glazing for 18 m and meets the existing ground.
 
 [58 m trail-to-lobby route](../log/725-ponce-patio/trail-close.jpg) · [Requested 220 m Ford approach](../log/725-ponce-patio/plaza.jpg) · [220 m trail-side approach](../log/725-ponce-patio/trail-orbit.jpg) · [48 m parking-side floor and lamp](../log/725-ponce-patio/parking-junction.jpg)
+
+The 48 m parking view exposed three pinholes through the graded ground. One also appeared in each 220 m view. The graded bank now shares intermediate edge vertices across adjacent DEM triangles. Three camera rays test the parking slope, and reverting the edge fix makes the first ray miss the terrain entirely. The joint width was increased for the normal orbit. With the same repaired terrain and S6 model builder, the 6.5 cm joints produced 12,490 patio triangles and the 26 cm joints produced 12,362, a reduction of 128. Both use the same existing batch.
 
 ## Budget
 
