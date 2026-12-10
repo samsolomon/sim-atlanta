@@ -18,7 +18,8 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
   const office = city.buildings.find(b => b.id === 'osm:way:741961703');
   const ring = office?.rings[0];
   if (!office || !ring || ring.length !== 11) return;
-  const side = frontage(ring[10], ring[0]), end = frontage(ring[9], ring[10]);
+  const sideEnd = ring[0];
+  const side = frontage(ring[10], sideEnd), end = frontage(ring[9], ring[10]);
   const road = city.roads.find(r => eastTrail(city,r) && r.pts.some(p =>
     p[1] > ring[10][1] && p[1] < ring[0][1]));
   if (!road) return;
@@ -114,7 +115,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const vertex = (p: P2) => [p[0],grade(...p)+.045,p[1]];
     // Cast the slabs and joints as adjoining faces at the same elevation. A
     // second set of lines above a warped surface breaks into dots near the columns.
-    const alongX = (ring[0][0]-corner[0])/side.length, alongZ = (ring[0][1]-corner[1])/side.length;
+    const alongX = (sideEnd[0]-corner[0])/side.length, alongZ = (sideEnd[1]-corner[1])/side.length;
     const slabSize = 3.4, jointWidth = .065;
     function drawPaving(quad: Quad, design = grade) {
       const local: P2[] = quad.map(([x,z]) => {
@@ -146,7 +147,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     for (const quad of paved) drawPaving(quad);
     drawPaving(parkingFloor, parkingGrade);
     const normal = side.point(0,0,1);
-    const facing = Math.atan2(normal[2]-ring[10][1],normal[0]-ring[10][0]);
+    const facing = Math.atan2(normal[2]-corner[1],normal[0]-corner[0]);
     for (const u of [13,28,43]) {
       bench(body,plan(side.point(u,0,1.7)),(x,z) => (ground(x,z) ?? grade(x,z))+.045,facing);
     }
