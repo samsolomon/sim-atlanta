@@ -20,3 +20,20 @@ A cheaper version keeps the painted ground tracks and renders just the deck tops
 One matched Low east-walk pair used the same freshly baked production artifact with far rail switched off and on. Peak heap was 350 → 350 MiB, collected heap at finish was 324 → 324 MiB, and peak geometry was 174.6 → 174.6 MiB. Both runs started on the full board, mounted S1/S2/S3, unmounted R16/S1/S2, and finished with S3 alone in the east. At finish they used 58 draws and 80 programs, with 1,196,878 → 1,196,884 triangles. This route measures S1 only. The all-three-row bound for active and held rail mesh buffers is 22,080 B, excluding short-lived construction allocations.
 
 Sam’s High daylight camera held at 78 draws and 95 programs, with 1,939,590 → 1,939,632 triangles. The rail corridor continues through far S10, with the ground strokes softer than the mounted tracks and both guideway decks readable. Matched stills and raw measurements are under `~/Developer/ref/codex-batch/far-rail/`. The spike source was reverted and the preview and Chrome sessions closed.
+
+## Release 44 implementation
+
+The implementation is based on `751179c3a` (#939). The original cost spike is retained above for comparison. The production decks use the same Hulsey section generator as the full renderer, including the terminal cross-section at King, the S10 alignment through x = 1800, and the shared cut at z = 280. The blended S9 deck approach uses the drawn far terrain at the abutment. The ground tread uses the mounted track's grey-brown ballast and marks freight with a muted rust centre. It uses the full track's angled seam sections where the published ground runs leave a row.
+
+The triangle counts and row data cost are unchanged from the table. The finished shared bundle adds 2,161 minified JavaScript bytes and 957 gzip bytes across the JS chunks. The affected row contexts and far files are byte-identical in both production builds. Run `pnpm data:bake` before the release build. The release can reuse its staged pipeline inputs.
+
+| Sam's fixed camera | Draws | Programs | Triangles |
+| --- | ---: | ---: | ---: |
+| Day, S10 far | 78 → 78 | 95 → 95 | 1,940,098 → 1,940,140 |
+| 22:00, S10 far | 92 → 92 | 95 → 95 | 1,940,115 → 1,940,157 |
+
+[Day before](../log/east-far-rail/day-before.jpg) · [Day after](../log/east-far-rail/day-after.jpg) · [22:00 before](../log/east-far-rail/night-before.jpg) · [22:00 after](../log/east-far-rail/night-after.jpg)
+
+The unit test mounts a rail row while its neighbour stays far. On the first tick after mounting, both the painted land and the deck's indices are absent from the submitted meshes, even before the 250 ms loading interval expires. That is the same tick City runs before drawing.
+
+The standard High night board held at 478 draws, 93 programs and 7,029,746 triangles on both production builds. The staged bake and Vite build passed on both builds. TypeScript and 56 targeted tests passed on the implementation.
