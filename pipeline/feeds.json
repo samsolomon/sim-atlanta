@@ -7,14 +7,14 @@
   "routes": {
    "2": 1
   },
-  "sha256": "cc645c18b6c950628399ba7e4014af0d782015fb2656d561668ac5e61b5722f2",
+  "sha256": "88c7bce39ac15ea58b8d47aa4ff3ddee963db3bcb91cebd15599b11deb2f72a3",
   "start": "20261206",
   "trains": [
    "19",
    "20",
    "220"
   ],
-  "trips": 29
+  "trips": 28
  },
  "marta": {
   "end": "20261211",
