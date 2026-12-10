@@ -1,10 +1,10 @@
 # 725 Ponce trail-level patio
 
-The Ford Factory worker owns `ponce-725-patio`. The measured model is `4482d27cd` against main `8ead53979`. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pulls?q=is%3Apr+head%3Aponce-725-patio) · [Estimates, sources and cameras](../landmarks/725-ponce-patio.md)
+The Ford Factory worker owns `ponce-725-patio`. The measured model is `8454d9b3b` against main `45a3d9cf9`. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pull/933) · [Estimates, sources and cameras](../landmarks/725-ponce-patio.md)
 
-The review camera previously showed treads around a fixed plinth. A paved route now connects the eastern trail edge to the colonnade between six seat-wall planters. The lobby lighting and trail lamps remain visible after dark. The parking-side end returns into the lower bank.
+The review camera previously showed treads around a fixed plinth. A jointed paved route now connects the eastern trail edge to the colonnade between six seat-wall beds. Three planted trees and three benches share the existing scenery batches. The lobby lighting and trail lamps remain visible after dark. At the parking-side corner the graded floor follows the glazing for 18 m and meets the existing ground.
 
-[58 m trail-to-lobby route](../log/725-ponce-patio/trail-close.jpg) · [Requested 220 m Ford approach](../log/725-ponce-patio/plaza.jpg) · [220 m trail-side approach](../log/725-ponce-patio/trail-orbit.jpg)
+[58 m trail-to-lobby route](../log/725-ponce-patio/trail-close.jpg) · [Requested 220 m Ford approach](../log/725-ponce-patio/plaza.jpg) · [220 m trail-side approach](../log/725-ponce-patio/trail-orbit.jpg) · [48 m parking-side floor and lamp](../log/725-ponce-patio/parking-junction.jpg)
 
 ## Budget
 
@@ -13,11 +13,11 @@ The review camera previously showed treads around a fixed plinth. A paved route 
 | High default | 95 → 95 | 193 → 193 | 3,851,804 → 3,851,804 | +0 | 208.8 → 208.8 |
 | High night default | 95 → 95 | 222 → 222 | 3,861,581 → 3,861,581 | +0 | 208.8 → 208.8 |
 | High board | 93 → 93 | 427 → 427 | 6,630,521 → 6,630,521 | +0 | 208.6 → 208.6 |
-| High night board | 93 → 93 | 478 → 478 | 7,032,185 → 7,032,185 | +0 | 208.6 → 208.6 |
+| High night board | 93 → 93 | 478 → 478 | 7,032,185 → 7,032,577 | +392 | 208.6 → 208.6 |
 | Low S6 close | 80 → 80 | 79 → 79 | 1,298,978 → 1,298,978 | +0 | 157.3 → 157.3 |
-| High night S6 close | 95 → 95 | 106 → 106 | 3,152,682 → 3,155,212 | +2,530 | 231.4 → 231.5 |
+| High night S6 close | 95 → 95 | 106 → 106 | 3,157,268 → 3,170,400 | +13,132 | 231.7 → 232.5 |
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [350, 351, 351] MB on base and [351, 351, 350] MB on head. The medians were 351 → 351 MB (+0 MB).
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 351, 351] MB on base and [351, 351, 351] MB on head. The medians were 351 → 351 MB (+0 MB).
 
 The controls and model used matching production builds, staged row packs and camera URLs. The two default High views used 95 programs on this main.
 
@@ -25,12 +25,12 @@ The controls and model used matching production builds, staged row packs and cam
 
 Review: Claude only (Sonnet); Grok unavailable (spending limit).
 
-Sonnet flagged possible ground showing through the lobby glass and the untracked local Python environment. On the replacement 58 m day and night captures the glass is clear across the bays and the paved route meets the columns. The 220 m parking-side view still shows a faceted grass bank where the apron returns to lower ground. The Python environment is excluded from the commit.
+The original Sonnet review flagged the ground visible through the lobby glazing and the local Python environment. The cut now continues 0.25 m behind the glass. A separate paving junction exposed four green pixels in the 58 m daylight view. A continuous face 2 cm under the joints covers them. A regression follows the reported camera ray and fails when the backing is removed. The representative pixel changed from green (135, 146, 95) to paving (207, 189, 156). The Python environment was local to verification.
 
-Full local Rust, pipeline, web and Worker tests passed. The production build generated 253 share entries. The ground audit sampled the drawn surface at 0.5 m on both tiers with S6 mounted. S6 had 667 penetrating samples at 49 sites on High and 656 at 47 sites on Low, with a worst sidewalk depth of 27 cm on both. These are section-wide findings. The original High audit timed out during board readiness. The successful retry used the same solver with a longer Chrome readiness timeout and a fixed S6 camera. The plaza-specific test passed all twenty transect points.
+Full local Rust, pipeline, web and Worker tests passed. The production build generated 253 share entries. The board audit used a 0.5 m step. Its Low S6 ground layers had 656 penetrating samples at 47 sites, with the deepest at a sidewalk (27 cm). Section-level counts include streets, paths and landscaping beyond this patio. The final plaza-specific regression passed twenty trail-to-lobby ground samples and the oblique paving-junction check on High.
 
-This PR builds independently from main. It shares the lobby in ford-factory.ts with #931. If #931 lands first, keep its glazing, columns and miter, fit its parking-side floor to the new grade at the corner and keep the first trail-side lamp clear of the miter. Recheck that junction on the combined head.
+Rebased on the merged windows PR #931 and retained the mitred glazing and structural columns in ford-factory.ts. The new graded floor continues around the corner, and the light beside the parking entrance uses the drawn floor beneath it. The rebase, plaza furniture, paving and trees are the scope approved by the coordinator. The existing Sonnet review stands. The coordinator waived another review for these additions.
 
 Run `pnpm data:bake`, rebuild `web/dist`, and redeploy the static assets. This feature uses the existing S6 data. It requires no upstream `pnpm data` run. The rail changes already on main retain their own data staging requirements.
 
-The 0.6% crossfall, 4–5 m return banks, bed sizes and seat heights are estimates. The mapped wall is 54.8 m long. Across the five transects, the regression checks the drawn ground within 10 cm of its design elevation and a cross-plaza rise under 25 cm. The light levels and planting species are illustrative.
+The 0.6% crossfall, 4–5 m return banks, bed sizes and seat heights are estimates. The mapped wall is 54.8 m long. Across the five transects, the regression checks the drawn ground within 10 cm of its design elevation and a cross-plaza rise under 25 cm. The 3.4 m paving grid, 5.2 m tree heights and 1.8 m crown radii are estimates. The bench positions and species are illustrative.
