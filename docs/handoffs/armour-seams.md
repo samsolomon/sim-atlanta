@@ -29,3 +29,12 @@ Matched day and night stills are available for the [marked Hulsey view](../log/a
 The [S9/S10 close-up](../log/armour-seams/s9-s10.jpg) uses the development residency override to hold both rows, moving from `cam=1820,337,-71,65,180` through S9 and ending at `cam=1918,265,53,60,210`. Both named rows were mounted when captured. The two-tier geometry tests also pin the two bridge sections and the five ground-track grades at z=280.
 
 The full-board ground-contact audit completed on High and Low at 0.5 m spacing. It found zero High King ballast penetrations. The worst Low King ballast sample was 4.8 cm at x=1585, z=415, about 215 m west of the edited join.
+
+## Performance
+
+Matched production builds against `45a3d9cf9`, on the untimed Studio queue.
+
+| View | Calls, base → head | Programs, base → head | Triangles, base → head | Geometry MiB, base → head |
+| --- | ---: | ---: | ---: | ---: |
+| High default, day | 150 → 150 | 95 → 95 | 4,736,137 → 4,735,391 | 213.9 → 213.9 |
+| High full board, night | 478 → 478 | 93 → 93 | 7,029,417 → 7,028,549 | 208.6 → 208.6 |
