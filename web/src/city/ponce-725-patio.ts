@@ -118,7 +118,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     // Cast the slabs and joints as adjoining faces at the same elevation. A
     // second set of lines above a warped surface breaks into dots near the columns.
     const alongX = (sideEnd[0]-corner[0])/side.length, alongZ = (sideEnd[1]-corner[1])/side.length;
-    const slabSize = 3.4, jointWidth = .18;
+    const slabSize = 3.4, jointWidth = .26;
     function drawPaving(quad: Quad, design = grade) {
       const local: P2[] = quad.map(([x,z]) => {
         const dx = x-corner[0], dz = z-corner[1];
@@ -137,7 +137,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
                 pt[1] = design(pt[0],pt[2])+.045;
                 return pt;
               });
-              const colour = left===u || bottom===v ? '#aaa698' : stone;
+              const colour = left===u || bottom===v ? '#b6b1a5' : stone;
               // At a terrain crease the raised drape pieces can expose their
               // open sides at glancing angles. The continuous slab beneath
               // sits 2 cm below its finish and shares the paving colour.
