@@ -6052,3 +6052,7 @@ Two clips of the same storage building put a diagonal roof edge through an other
 ### 2026-12-10 · The tracks when East S10 is far
 
 At the Hulsey view, the five continuing ground tracks stopped at the boundary where East S10 gave way to its coloured far form. The far form now paints the loaded track's grey-brown tread and two thin dark rails into the ground atlas. The two MARTA decks carry their sides through the shared end sections, and the Boulevard roof keeps its rail above the road. The new ground marks cost zero triangles. All 124 S10 deck and roof triangles fit into the existing batch, and the night view still draws 92 times. When the full row mounts, its painted land and coarse decks disappear together before the next draw. [Daylight](log/east-far-rail/boulevard-day.jpg) · [22:00](log/east-far-rail/boulevard-night.jpg) · [Measurements](handoffs/far-rail-cost.md)
+
+### 2026-12-10 · Light through the Boulevard SE underpass
+
+Three warm fixtures above the west footway share the King Memorial night mesh. At 250 m, the freight deck hides most of the lenses, but the wash on the west wall makes the south opening readable. From street level, three spots recede past the piers. The housing and wall spill use the same geometry at both tiers. [Crossing at 22:00](log/underpass-lights/high-crossing-after.jpg) · [Street at 22:00](log/underpass-lights/high-street-after.jpg) · [Sources and matched stills](handoffs/underpass-lights.md)

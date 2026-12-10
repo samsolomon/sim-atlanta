@@ -22,6 +22,7 @@ import type { GroundGrid } from '../terrain/grid';
 import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
 import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
+import { drawBoulevardLenses } from './boulevard-underpass';
 import { hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
 import {
   RAISED_TRACK_FINISH, TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH,
@@ -514,6 +515,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     const L = ENCLOSURES.lobby, v = L.v[0] - 0.08;
     glow.quad(P(L.s[0] + 1, v, lb.base + 0.6), P(L.s[1] - 1, v, lb.base + 0.6), P(L.s[1] - 1, v, lb.top - 0.8), P(L.s[0] + 1, v, lb.top - 0.8), '#4a3a22');
   }
+  drawBoulevardLenses(glow, zero);
   const glowGeometry = compactAttributes(glow.geometry({ byteNormals: true }));
   const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     transparent: true, depthWrite: false, forceSinglePass: true });
