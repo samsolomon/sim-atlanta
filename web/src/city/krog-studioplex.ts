@@ -149,18 +149,18 @@ function lofts(high: boolean): BuildingFinish {
 
 function alley(high: boolean, units: number, tables: boolean, ground: (x: number, z: number) => number | null): BuildingFinish {
   return {
-    wall: '#c1b8ac', roof: '#d2cfc5', parapet: .42, plainWalls: true,
+    wall: '#c9c2b8', roof: '#d2cfc5', parapet: .42, plainWalls: true,
     drawRing(b,ring,hole,base,top,lamps) {
       for (let i=0; i<ring.length; i++) {
         const face=edge(ring[i],ring[(i+1)%ring.length]), centre=face.length/2;
-        face.pane(b,centre,0,face.length,base-.5,top,'#c1b8ac');
+        face.pane(b,centre,0,face.length,base-.5,top,'#c9c2b8');
         if (hole || (i===0 && high)) continue;
         const count=Math.max(1,Math.round(face.length/5.7)), step=face.length/count;
         const first=top-11.4;
         for (let level=0; level<3; level++) {
           const sill=first+level*3.43, head=sill+2.25;
           for (let j=0; j<count; j++) {
-            const occupied=(j*5+i*3+level*7)%19===4;
+            const occupied=(j*5+i*3+level*7)%19<6;
             face.pane(occupied ? lamps : b,(j+.5)*step,.10,step*.58,sill,head,
               occupied ? occupiedGlass : glazing);
           }
@@ -172,13 +172,13 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
       // The trail-level tenants have individual recessed shop windows. The
       // three-storey townhouses stack over them behind projecting glazed bays.
       for (let j=0;j<units;j++) {
-        const u=(j+.5)*step, width=step*.76, occupied=j%5!==3;
+        const u=(j+.5)*step, width=step*.76, occupied=j!==units-1 || units===5;
         const sill = Math.max(bottom, ground(...front.plan(u,.2)) ?? bottom) + .14;
         const head = bottom+3.65;
         front.pane(b,u,.09,step-.18,bottom+.02,head,['#819a96','#a7896e','#777c77'][j%3]);
         if (sill < head - .8) {
           for (const offset of [-.26, 0, .26]) {
-            front.pane(occupied ? lamps : b,u+offset*step,.15,step*.23,sill,head-.33,occupied ? '#cda786' : glazing);
+            front.pane(occupied ? lamps : b,u+offset*step,.15,step*.245,sill,head-.33,occupied ? '#e2ba94' : glazing);
           }
         }
         if (!high) continue;
@@ -190,14 +190,14 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
           if (y !== null) {
             front.box(b,u,depth,1.30,.84,y+.64,y+.77,'#8a7658');
             front.box(b,u,depth,.09,.09,y-.13,y+2.18,steel);
-            front.box(b,u,depth,2.20,1.75,y+2.05,y+2.2,j%2 ? '#ae7857' : '#b7aa84');
+            front.box(b,u,depth,2.20,1.75,y+2.05,y+2.2,j%2 ? '#ce8154' : '#c4ad72');
           }
         }
-        front.box(b,u,.39,width+.28,1.0,bottom+6.65,roof-.86,'#8e8980');
+        front.box(b,u,.39,width+.28,1.0,bottom+6.65,roof-.86,'#b4a898');
         for (let floor=0;floor<3;floor++) {
           const lo=bottom+4.18+floor*3.46, v=floor ? .94 : .12;
-          const home=(j+floor)%7===1;
-          front.pane(home ? lamps : b,u,v,width,lo,lo+2.52,home ? occupiedGlass : '#566669');
+          const home=(j*3+floor*2)%10<3;
+          front.pane(home ? lamps : b,u,v,width,lo,lo+2.52,home ? occupiedGlass : '#6e7e83');
           front.pane(b,u,v+.035,.18,lo,lo+2.52,steel);
           if (floor) {
             front.topFace(b,u,.76,width+.34,1.44,lo,'#555956');

@@ -8,8 +8,8 @@ const connectingRetailId = 'osm:way:1396654874';
 
 const brick = surfaces.brick({ colour: 'brown' }).colour;
 const concrete = surfaces.concrete().colour;
-const siding = '#484b50', rail = '#565f62', glass = '#56666c';
-const paving = '#b5a28c', canopy = '#817264';
+const siding = '#727980', rail = '#565f62', glass = '#697c82';
+const paving = '#d2b696', canopy = '#817264';
 type Ground = (x: number, z: number) => number | null;
 
 // Trail-side seating pockets stop before the mapped access lanes and steps.
@@ -41,7 +41,7 @@ export function paintCitizenPatios(ctx: CanvasRenderingContext2D) {
 function dressPatios(b: Builder, ground: Ground) {
   for (const { x, z, length, depth } of patios) {
     const patio = span(x, z);
-    for (const u of [-2.55, 2.55]) {
+    for (const u of [-3.20, 0, 3.20]) {
       const y = ground(...patio.plan(u, .15));
       if (y === null) continue;
       patio.box(b,u,.15,1.24,.84,y+.65,y+.77,'#8f784e');
@@ -51,7 +51,7 @@ function dressPatios(b: Builder, ground: Ground) {
         patio.plan(u+1.31,1.35), patio.plan(u-1.31,1.35)];
       for (let i = 0; i < rim.length; i++) {
         const p = rim[i], q = rim[(i+1)%rim.length];
-        b.tri([peak[0],y+2.48,peak[1]], [q[0],y+2.10,q[1]], [p[0],y+2.10,p[1]], u < 0 ? '#e0ab5e' : '#505e66');
+        b.tri([peak[0],y+2.48,peak[1]], [q[0],y+2.10,q[1]], [p[0],y+2.10,p[1]], u < 0 ? '#e0ab5e' : '#c27959');
       }
     }
     const y = ground(...patio.plan(-length/2 + 1.35, depth/2 - .4));
@@ -90,11 +90,11 @@ function citizen(high: boolean, ground: Ground, retailWing: boolean): BuildingFi
             const u = (j+.5)*bayWidth;
             const [x,z] = face.plan(u,.3);
             const sill = Math.max(base,ground(x,z) ?? base) + .11;
-            const occupied = (i + j) % 7 !== 4;
+            const occupied = (i * 3 + j) % 16 !== 11;
             face.pane(b,u,recess+.04,bayWidth*.89,sill,trimTop-.22,rail);
             for (const offset of [-.21,.21]) {
-              face.pane(occupied ? lamps : b,u+offset*bayWidth,recess+.10,bayWidth*.36,sill+.14,trimTop-.43,
-                occupied ? '#ceaa87' : glass);
+              face.pane(occupied ? lamps : b,u+offset*bayWidth,recess+.10,bayWidth*.43,sill+.09,trimTop-.31,
+                occupied ? '#e4bc91' : glass);
             }
             if (high && (j+i)%3!==1) {
               face.box(b,u,.63,bayWidth*.84,1.8,trimTop-.2,trimTop-.03,i%2 ? '#4b5d60' : canopy);
@@ -107,10 +107,10 @@ function citizen(high: boolean, ground: Ground, retailWing: boolean): BuildingFi
           const y = trimTop + level * floor;
           for (let j=0; j<bayCount; j++) {
             const u = (j+.5)*bayWidth;
-            const occupied = (j*7+i*5+level*11)%29===5;
+            const occupied = (j*7+i*5+level*11)%23<7;
             const windowWidth = bayWidth * (trail ? .57 : .47);
-            face.pane(b,u,.045,windowWidth+.26,y+.50,y+floor-.40,level%3===0 ? concrete : '#737777');
-            face.pane(occupied ? lamps : b,u,.095,windowWidth,y+.63,y+floor-.54,occupied ? '#8f8577' : glass);
+            face.pane(b,u,.045,bayWidth*.96,y+.07,y+floor-.13,(i+j*3)%7<3 ? concrete : level<2 ? '#9c8b7c' : '#7e8589');
+            face.pane(occupied ? lamps : b,u,.095,windowWidth,y+.63,y+floor-.54,occupied ? '#a29381' : glass);
             if (high && trail && face.length > 6 && (j+i)%3===0) {
               face.box(b,u,.66,windowWidth+.67,1.56,y+.33,y+.55,concrete);
               face.pane(b,u,1.42,windowWidth+.56,y+.55,y+1.37,rail);

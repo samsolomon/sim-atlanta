@@ -29,7 +29,7 @@ export function paintMarketWalks(ctx: Paint) {
   fill(ctx, [[2388,-370],[2401,-369],[2397,-351],[2385,-353]], '#a5a096');
   fill(ctx, [[2385,-346],[2387,-358],[2389,-358],[2387,-346]], '#858b69');
   // SPX Alley's long dining terrace, with breaks between planting beds.
-  fill(ctx, [[2430,-290],[2440,-288],[2416,-152],[2406,-154]], '#c0b19b');
+  fill(ctx, [[2430,-290],[2440,-288],[2416,-152],[2406,-154]], '#d1b89e');
   for (let i=0;i<6;i++) {
     const x=2436-i*3.75, z=-278+i*21;
     fill(ctx, [[x,z],[x+1.8,z+.3],[x-.3,z+12],[x-2,z+11.7]], '#858b68');
