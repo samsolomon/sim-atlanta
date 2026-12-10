@@ -53,6 +53,7 @@ export async function loadEast(
   bottomY: number,
   signal: AbortSignal,
   extraJoin?: JoiningEdge | JoiningEdge[],
+  rowSeams = true,
 ) {
   async function asset(name: string) {
     const response = await fetch(`${base}/scene/king-memorial/${name}`, { signal });
@@ -91,7 +92,7 @@ export async function loadEast(
   const grantTunnel = context.roads.find(r => r.tunnel && r.name === 'Grant Street Southeast');
   const zero = manifest.vertical.sceneZeroNavd88M;
   yield 'canopy';
-  const city = { ...context, buildings: rowSeamBuildings('king', context.buildings) };
+  const city = rowSeams ? { ...context, buildings: rowSeamBuildings('king', context.buildings) } : context;
   const area = yield* buildDowntownTerrain(grid, city, neighborhoodTrees({ ...context, trees, treeLowCount }, quality), {
     // Trees join the City-wide batch only when the whole board is built.
     deferTrees: true,
@@ -106,7 +107,7 @@ export async function loadEast(
   });
   grantLighting(area.board.material, grantNight, zero);
   let freight: ReturnType<typeof kingFreight>;
-  try { freight = yield* kingFreightSteps(context, grid, area); }
+  try { freight = yield* kingFreightSteps(context, grid, area, rowSeams); }
   catch (error) { area.dispose(); throw error; }
   const streetHeight = cityRoadHeight(context, area.groundAt);
   const roadHeight: typeof streetHeight = (x,z,road) =>
@@ -136,13 +137,14 @@ export function kingFreight(context: TerrainCity, grid: GroundGrid, area: Return
   return runSync(kingFreightSteps(context, grid, area));
 }
 /** kingFreight as a build that yields while it lays the track and carves its cuttings. */
-function* kingFreightSteps(context: TerrainCity, grid: GroundGrid, area: ReturnType<typeof createDowntownTerrain>): Build<ReturnType<typeof createSurfaceTransport>> {
+function* kingFreightSteps(context: TerrainCity, grid: GroundGrid, area: ReturnType<typeof createDowntownTerrain>,
+  rowSeams = true): Build<ReturnType<typeof createSurfaceTransport>> {
   const freightGround = Object.assign((x:number,z:number,run?:TransportRun) => {
     const y=area.groundAt(x,z);
     return run && y!==null ? grantFormation(x,y,grid.manifest.vertical.sceneZeroNavd88M) : y;
   }, {triangles:area.groundAt.triangles});
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
-  const tracks = rail.map(run => ({
+  const tracks = !rowSeams ? rail : rail.map(run => ({
     ...run,
     trackJoins: hulseyTrackJoins('king', run, (x, z) => {
       const y = grid.sample(x, z);

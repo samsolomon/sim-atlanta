@@ -334,6 +334,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   southRows?: boolean;
   /** City loads east rows (?east=1). Only then does a parent build its x 1800 edge as a join. */
   eastRows?: boolean;
+  /** Placeholder assets retain row-local scenery, independently of their neighbours. */
+  rowSeams?: boolean;
   /** Awaited between the fetch and the build: the streaming scheduler starts one build at a time.
    * Calling it again returns the same turn. */
   turn?: () => Promise<unknown> }) {
@@ -390,7 +392,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       }, mapped);
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
-      const joinedBuildings = rowSeamBuildings(id, city.buildings);
+      const rowSeams = options?.rowSeams !== false;
+      const joinedBuildings = rowSeams ? rowSeamBuildings(id, city.buildings) : city.buildings;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(joinedBuildings)) : joinedBuildings;
       let scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))}
         : id === 'east-s6' ? grocerySite(city)
@@ -410,7 +413,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         if (floorY !== null) scenery = { ...scenery, buildings: scenery.buildings.map(b =>
           b.id === patio.office.id ? { ...b, floorY } : b) };
       }
-      const trackJoins = id === 'east-s9' || id === 'east-s10' ? (run: Pick<RowRailRun, 'id' | 'pts'>) =>
+      const trackJoins = rowSeams && (id === 'east-s9' || id === 'east-s10') ? (run: Pick<RowRailRun, 'id' | 'pts'>) =>
         hulseyTrackJoins(id, run, terrainY) : undefined;
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high") : undefined;
@@ -425,7 +428,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // existing skirt batch so the King Memorial seam adds no draw.
         boardDetails: id === 'east-s10'
           ? (mesh, ground) => {
-            drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high');
+            drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high', rowSeams);
             if (rowTracks) skirtCuts = runSync(drawRowRailGround(mesh, groundRuns, ground, quality === 'high', rowTracks, city.bounds, trackJoins));
           }
           : undefined,
@@ -485,7 +488,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           }
           if (id === 'east-s9') {
             drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
-            railCuts.push(...drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high'));
+            railCuts.push(...drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high', rowSeams));
           }
           if (bridges.length) {
             const clearPier = bridges.some(run => run.deckNavd88M) ? pierObstacles(city.roads, inConnectorLanes, data.rail) : undefined;

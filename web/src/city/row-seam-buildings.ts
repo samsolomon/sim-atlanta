@@ -21,9 +21,3 @@ export function rowSeamBuildings(row: string, pieces: VBuilding[]) {
     return [{ ...piece, rings: whole.rings, [footing]: piece.rings }];
   });
 }
-
-/** A published fragment that belongs to a different row's whole building. */
-export function buildingTransferred(row: string, id: string) {
-  const whole = buildings[id];
-  return !!whole?.rows.includes(row) && whole.owner !== row;
-}

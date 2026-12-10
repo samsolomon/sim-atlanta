@@ -7,7 +7,7 @@ The first marked view is Hulsey Yard, where the King Memorial and Sweet Auburn b
 - Rejoined 34 single-part OSM footprints from the pinned clips. The row containing the larger area owns the whole footprint. Its original clipped ring still places the foundation on its own drawn ground. The window and roof meshes use the existing batches.
 - Aligned the five continuing ground ways at King / S10 and the five at S10 / S9. The shared end section uses the two archived directions and registered DEM samples. King supplies a textured tread with a flush railhead. Hulsey tapers its raised rail to that tread at the join.
 - The MARTA decks and four rail strips share a terminal cross-section at x = 1800. The deck top there is 322.373 m NAVD88, interpolated from the two bracketing lidar samples. Both viaduct sections also share their drawn cut across z = 280. The change does not alter the simulated train path.
-- Regenerate the footprint fixture from the pinned OSM context packets with `.venv/bin/python pipeline/scripts/row_seam_buildings.py`. Run `pnpm data:bake` before building and redeploying. The bake also regenerates the placeholder masses from the new footprint ownership.
+- Regenerate the footprint fixture from the pinned OSM context packets with `.venv/bin/python pipeline/scripts/row_seam_buildings.py`. Run `pnpm data:bake` before building and redeploying. The placeholder bake still uses the published row-local footprints.
 
 ## Camera checks
 

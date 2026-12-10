@@ -150,10 +150,14 @@ export function hulseyGroundTracks(row: Row): Pick<RowRailRun, 'id' | 'pts'>[] {
 
 // NAVD88 metres. West end follows the measured King Memorial deck; the gradual
 // descent through Krog to the mapped end of the viaduct is schematic.
-const deckProfile: P2[] = [[1800, hulseyGuidewayJoin.bed], [2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
+const profile: P2[] = [[2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
+const deckProfiles: Record<'joined' | 'source', P2[]> = {
+  joined: [[1800, hulseyGuidewayJoin.bed], ...profile],
+  source: [[1785, 322.20], [1800, 322.42], ...profile],
+};
 
 export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<TerrainCity, 'bounds' | 'roads'>,
-  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean): GroundYield[] {
+  zero: number, ground: (x: number, z: number) => number | null, detailed: boolean, rowSeams = true): GroundYield[] {
   const cuts: GroundYield[] = [];
   const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
     runs[row].filter(run => run.cls === 'standard_gauge'));
@@ -162,16 +166,18 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
     const eastbound = run.pts[0][0] < run.pts.at(-1)![0];
     // Match each half of King Memorial's full-width terminal section. Fade back to
     // the mapped track axes at the next vertex.
-    const king: TrackJoin | undefined = row === 'east-s10' ? {
+    const king: TrackJoin | undefined = rowSeams && row === 'east-s10' ? {
       ...hulseyGuidewayJoin,
       at: hulseyGuidewayPoint(eastbound ? MARTA_TRACK_OFFSET : -MARTA_TRACK_OFFSET),
       bed: hulseyGuidewayJoin.bed - zero,
       slab: { left: MARTA_TRACK_OFFSET, right: hulseyDeckHalf - MARTA_TRACK_OFFSET, depth: hulseyDeckDepth },
     } : undefined;
-    const pts = run.pts.map(p => king && p[0] === 1800 ? king.at : p);
+    const pts: P2[] = king ? run.pts.map(p => p[0] === 1800 ? king.at : p)
+      : row === 'east-s9' ? run.pts : eastbound ? [[1785, 325.25], ...run.pts] : [...run.pts, [1785, 320.93]];
     const line = new Line(pts);
     const [endX, endZ, endHeight] = eastbound ? [3017.42, -42.07, 316.45] : [3016.3, -46.28, 316.8];
     const endGround = ground(endX, endZ);
+    const deckProfile = rowSeams ? deckProfiles.joined : deckProfiles.source;
     function height(x: number) {
       let i = 1;
       while (i < deckProfile.length - 1 && x > deckProfile[i][0]) i++;
@@ -182,7 +188,7 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
       return deck + t * t * (endGround + .03 - endHeight + zero);
     }
     const endpoint = ([x, z]: P2) => x === 1800 ? king : z === 280 ? hulseyMiddleDeckJoin(run.id, height(x)) : undefined;
-    const joins: TrackJoins = [endpoint(pts[0]), endpoint(pts.at(-1)!)];
+    const joins: TrackJoins | undefined = rowSeams ? [endpoint(pts[0]), endpoint(pts.at(-1)!)] : undefined;
     const bed = drawRaisedTrackBed(builder, line, height, detailed, joins);
     // Let the abutment formation yield to the last deck panels where a
     // terrain triangle crosses their bed, as on downtown's ballast cuts.
