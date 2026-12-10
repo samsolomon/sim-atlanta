@@ -171,12 +171,12 @@ function alley(high: boolean, units: number, tables: boolean, ground: (x: number
         front.topFace(b,u,.67,step-.2,1.42,head,'#636662');
         front.pane(b,u,1.38,step-.2,head-.22,head,'#636662');
         if (tables && j%3===1) {
-          const depth = 3.15;
+          const depth = 1.30;
           const y = ground(...front.plan(u,depth));
           if (y !== null) {
             front.box(b,u,depth,1.30,.84,y+.64,y+.77,'#8a7658');
             front.box(b,u,depth,.09,.09,y-.13,y+2.18,steel);
-            front.box(b,u,depth,2.52,2.19,y+2.05,y+2.2,j%2 ? '#ae7857' : '#b7aa84');
+            front.box(b,u,depth,2.20,1.75,y+2.05,y+2.2,j%2 ? '#ae7857' : '#b7aa84');
           }
         }
         front.box(b,u,.39,width+.28,1.0,bottom+6.65,roof-.86,'#8e8980');
