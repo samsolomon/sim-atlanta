@@ -229,6 +229,7 @@ body:has(.a2-subject.a2-open) .a2-notice, body:has(.a2-timepanel:not([hidden])) 
 .a2-flash {
   left: 50%; transform: translateX(-50%); bottom: 68px; z-index: 4;
   width: max-content; max-width: min(390px, calc(100vw - var(--a2-left) - var(--a2-right))); padding: 10px 16px 12px;
+  max-height: calc(100dvh - 68px - var(--a2-top)); overflow: hidden; /* very short screens clip it */
   pointer-events: none; transition: opacity 0.6s ease;
 }
 .a2-flash.a2-gone { opacity: 0; }

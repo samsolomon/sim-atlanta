@@ -35,13 +35,19 @@ clicked. No physical trackpad or phone was used.
 - **Inspect** says "Click a train or bus" in City, not "anything": only vehicles are picked there.
 - **Models** gets a two-row flash; the old pill was hidden there.
 - The flash is `aria-hidden`; the menu panel is the screen-reader route.
-- It never shows with `?perf` (share previews, `test:perf`) or `?clean`. Other captures taken
-  within about 5 s of ready will include it (`road-lint` and `four-side-sheet` URLs carry
-  neither). Add `&clean` for a bare view.
+- It never shows with `?perf` (share previews, `test:perf`) or `?clean`. **Any other capture
+  taken within about 5 s of ready now includes it: add `&clean`.** `four-side-sheet.mjs`,
+  `stream-blink.mjs` and AGENTS.md's URL options are updated.
 
 ## Cost
 
-High and Low City, held clock, same URL with the flash and with `?clean`, settled at 24.5 s:
-148 / 148 draws and 4,737,585 triangles both ways on High, 111 / 111 and 1,624,880 on Low.
-Programs linked: 101 and 102 on High, 87 and 87 on Low. The flash is DOM plus one rect in the
-existing glass pass. `test:perf` was not run, since `?perf` suppresses the flash.
+City on a held clock, settled for 30 s, with the card put back on screen and taken off again:
+
+| | Before | With the card | After |
+| --- | ---: | ---: | ---: |
+| High: draws / programs | 148 / 102 | 148 / 102 | 148 / 102 |
+| Low: draws / programs | 111 / 87 | 111 / 87 | 111 / 87 |
+
+Triangles were identical too (4,737,585 and 1,624,880). The card is DOM; on High its backing is
+one more rect for the existing glass pass (`glass.prepare` in `city/city.ts`). `test:perf` was
+not run, since `?perf` suppresses the card.
