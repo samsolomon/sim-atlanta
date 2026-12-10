@@ -14,11 +14,11 @@ Run `pnpm data:bake`, rebuild `web/dist` with `pnpm build`, then redeploy. The R
 
 The linked camera also exposed ground contact farther south on both fitted mains. The existing formation cut now locates the affected spans from the drawn terrain across both tracks. At the Brookwood Station join the footprint follows the ground grid, preserving the shared rim vertices and both fitted grades. The first production capture found that an oblique cut had split the runtime rim, so the regression now checks the seam’s vertex list as well as its height. The updated sweep covers the full R16 length at 0.25 m intervals, including the rail edges and sleeper ends.
 
-Updated captures, Low walks, and full checks are running. The comparison below is from the first turnout pass.
+The updated comparison below shows both cleared mains from Sam’s linked camera. The full-width sweep and the rendered seam both pass.
 
 ## Review and checks
 
-Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The north-facing and south-facing renders show all the railheads clear of the skirt in both tiers. [Rim views](../log/armour-marta-turnout/north-rim.jpg). The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.
+Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The first turnout pass’s north-facing and south-facing renders show all the railheads clear of the skirt in both tiers. [Rim views](../log/armour-marta-turnout/north-rim.jpg). The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.
 
 The release-baked `pnpm build`, full local `pnpm test`, and board-wide `pnpm audit:ground` passed. The local suite included 2,368 passing web tests and 10 passing Worker tests, along with Rust and pipeline tests. The deepest generic track contacts on R16 were on the west CSX corridor, 3.4 cm on High and 6.6 cm on Low. The fitted MARTA layers have their own clearance regression.
 
@@ -33,20 +33,20 @@ The release-baked `pnpm build`, full local `pnpm test`, and board-wide `pnpm aud
 
 | View | Draws | Triangles | Programs | Geometry MiB |
 | --- | ---: | ---: | ---: | ---: |
-| Sam’s camera high day | 97 → 97 | 2,749,230 → 2,757,048 | 96 → 96 | 264.8 → 265.3 |
-| Sam’s camera high night | 110 → 110 | 2,748,903 → 2,756,721 | 96 → 96 | 264.9 → 265.5 |
-| Sam’s camera low day | 78 → 78 | 1,183,605 → 1,191,234 | 81 → 81 | 169.8 → 170.3 |
-| Sam’s camera low night | 78 → 78 | 1,183,605 → 1,191,234 | 81 → 81 | 170 → 170.5 |
-| Switch high day | 57 → 57 | 2,157,006 → 2,164,824 | 96 → 96 | 264.2 → 264.7 |
-| Switch high night | 71 → 71 | 2,158,085 → 2,165,903 | 96 → 96 | 264.3 → 264.9 |
-| Switch low day | 43 → 43 | 946,165 → 953,794 | 81 → 81 | 169.4 → 169.9 |
-| Switch low night | 43 → 43 | 947,229 → 954,858 | 81 → 81 | 169.6 → 170.1 |
+| Sam’s camera high day | 97 → 97 | 2,749,230 → 2,791,821 | 96 → 96 | 264.8 → 267.2 |
+| Sam’s camera high night | 110 → 110 | 2,748,903 → 2,791,494 | 96 → 96 | 264.9 → 267.3 |
+| Sam’s camera low day | 78 → 78 | 1,183,605 → 1,226,221 | 81 → 81 | 169.8 → 172.2 |
+| Sam’s camera low night | 78 → 78 | 1,183,605 → 1,226,221 | 81 → 81 | 170 → 172.4 |
+| Switch high day | 57 → 57 | 2,157,006 → 2,199,597 | 96 → 96 | 264.2 → 266.6 |
+| Switch high night | 71 → 71 | 2,158,085 → 2,200,676 | 96 → 96 | 264.3 → 266.7 |
+| Switch low day | 43 → 43 | 946,165 → 988,781 | 81 → 81 | 169.4 → 171.8 |
+| Switch low night | 43 → 43 | 947,229 → 989,845 | 81 → 81 | 169.6 → 172 |
 
 | Low east walk | Peak heap MiB | Post-GC heap MiB | Geometry MiB |
 | --- | ---: | ---: | ---: |
 | Main 1 | 350 | 324 | 173.6 |
-| Turnout 1 | 351 | 324 | 173.6 |
-| Turnout 2 | 351 | 324 | 173.6 |
-| Turnout 3 | 351 | 324 | 173.6 |
+| Turnout only 1 | 351 | 324 | 173.6 |
+| Turnout only 2 | 351 | 324 | 173.6 |
+| Turnout only 3 | 351 | 324 | 173.6 |
 
-All four runs warmed up from the full board, then used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The three turnout runs met the 351 MiB ceiling. The rail fix is ready for the coordinator after [PR #935 CI](https://github.com/samsolomon/sim-atlanta/pull/935/checks). It leaves the square-board sections and terrain modules untouched so the seam and underpass work can follow.
+All four runs warmed up from the full board, then used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The three turnout-only runs met the 351 MiB ceiling. Fresh runs for the full-length cut are in progress. The rail fix is ready for the coordinator after [PR #935 CI](https://github.com/samsolomon/sim-atlanta/pull/935/checks). It leaves the square-board sections and terrain modules untouched so the seam and underpass work can follow.
