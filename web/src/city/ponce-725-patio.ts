@@ -79,8 +79,10 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
   const parkingFloor: Quad = [parkingCorner,exit,exitBack,northBack];
   // Share the entire side edge with the trail-facing apron.
   paved.push([sections[0].trail,northFront,ring[9],ring[10]], [ring[10],ring[9],northBack,joint]);
-  const cuts: GroundYield[] = paved.map(ring => ({ ring, grade:true, floor:grade }));
-  cuts.push({ ring:parkingFloor, grade:true, floor:parkingGrade });
+  // Split clipped terrain edges at neighbouring vertices so the feathered bank
+  // and plaza share one chain of heights along each original DEM triangle.
+  const cuts: GroundYield[] = paved.map(ring => ({ ring, grade:true, conformEdges:true, floor:grade }));
+  cuts.push({ ring:parkingFloor, grade:true, conformEdges:true, floor:parkingGrade });
   // Feather the ends into the old landscape. The open route from the trail to
   // the doorway lies entirely on the graded interior, clear of these banks.
   function bank(p: P2, q: P2, offset: P2, design = grade) {
@@ -89,7 +91,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const cross = (x: number,z: number) => (q[0]-p[0])*z - (q[1]-p[1])*x;
     // Clip the landscaping at the eastern path edge, including its end returns.
     for (const t of [outerP,outerQ]) t[0] = Math.max(t[0],trailEdge(t[1])[0]);
-    cuts.push({ ring:[p,q,outerQ,outerP], grade:true, floor:(x,z,original) => {
+    cuts.push({ ring:[p,q,outerQ,outerP], grade:true, conformEdges:true, floor:(x,z,original) => {
       const along = Math.max(0,Math.min(1,Math.abs(cross(x-p[0],z-p[1])/cross(...offset))));
       return design(x,z)*(1-along)+(original ?? terrain(x,z) ?? design(x,z))*along;
     } });
@@ -100,7 +102,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
   bank(northFront,parkingCorner,[5,0]);
   bank(parkingCorner,exit,[5,0],parkingGrade);
   const [nx,nz] = northFront;
-  cuts.push({ ring:[northFront,[nx,nz-5],[nx+5,nz]], grade:true,
+  cuts.push({ ring:[northFront,[nx,nz-5],[nx+5,nz]], grade:true, conformEdges:true,
     floor:(x,z,original) => {
       const t = Math.max(0,Math.min(1,(x-nx+nz-z)/5));
       return grade(x,z)*(1-t) + (original ?? terrain(x,z) ?? grade(x,z))*t;
@@ -116,7 +118,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     // Cast the slabs and joints as adjoining faces at the same elevation. A
     // second set of lines above a warped surface breaks into dots near the columns.
     const alongX = (sideEnd[0]-corner[0])/side.length, alongZ = (sideEnd[1]-corner[1])/side.length;
-    const slabSize = 3.4, jointWidth = .065;
+    const slabSize = 3.4, jointWidth = .18;
     function drawPaving(quad: Quad, design = grade) {
       const local: P2[] = quad.map(([x,z]) => {
         const dx = x-corner[0], dz = z-corner[1];

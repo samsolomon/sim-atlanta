@@ -467,10 +467,16 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     }
     const result = { pos, uv, indices, starts, blockCols, state: { detail, remap, lowered } };
     if (yieldList.some(y=>y.conformEdges)) {
-      const blocks = new Set<number>();
-      for (const [k,ys] of yieldBlocks) if (ys.some(y=>y.conformEdges)) blocks.add(k);
+      const grades = new Set<number>(), cuts = new Set<number>();
+      for (const [block, yields] of yieldBlocks) {
+        if (yields.some(y => y.conformEdges && !y.grade)) cuts.add(block);
+        else if (yields.some(y => y.conformEdges)) grades.add(block);
+      }
       yield 'ground rows';
-      yield* conformCutEdgesSteps(result, blocks, (x,z)=>{
+      // The banks of a continuous grade have one height at every edge vertex.
+      // A stepped cut keeps its upper and lower surfaces separate.
+      if (grades.size) yield* conformCutEdgesSteps(result, grades);
+      if (cuts.size) yield* conformCutEdgesSteps(result, cuts, (x,z)=>{
         let floor=Infinity;
         for (const y of nearYields(x,z)) if (y.conformEdges && footprintContains(y,x,z,1e-6)) {
           floor=Math.min(floor,y.floor(x,z));

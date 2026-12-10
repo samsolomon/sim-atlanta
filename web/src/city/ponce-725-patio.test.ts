@@ -18,6 +18,21 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
   const surface = new GroundSurface(grid,'high');
   const patio = officePatio(city, terrain)!;
   surface.carve(patio.cuts);
+  // Oblique rays through the parking edge and the two lawn pixels in the 48 m
+  // review view must strike the near ground, including at the five-metre DEM seam.
+  for (const [x,z,dx,dy,dz] of [
+    [2564.005043,-2058.250896,-.854388888,-.369297644,.365566517],
+    [2574.048559,-2058.528916,-.776065116,-.451910665,.439885993],
+    [2575.663314,-2059.052744,-.762914669,-.470518344,.443366323],
+  ]) {
+    const ray = new Ray(new Vector3(x,-38,z),new Vector3(dx,dy,dz));
+    const point = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3();
+    let nearest = Infinity;
+    surface.trianglesIn(x-15,x,z,z+8,(ax,ay,az,bx,by,bz,cx,cy,cz) => {
+      if (ray.intersectTriangle(a.set(ax,ay,az),b.set(bx,by,bz),c.set(cx,cy,cz),false,point)) nearest = Math.min(nearest,point.distanceTo(ray.origin));
+    });
+    expect(nearest, "uncovered ground ray at " + x).toBeLessThan(14);
+  }
   const paving = new Builder();
   patio.draw(paving, Object.assign((x: number,z: number) => surface.sampleScene(x,z), { triangles:surface }));
   expect(paving.pos.length).toBeGreaterThan(0);
