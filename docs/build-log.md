@@ -6052,3 +6052,9 @@ Two clips of the same storage building put a diagonal roof edge through an other
 ### 2026-12-10 · The tracks when East S10 is far
 
 At the Hulsey view, the five continuing ground tracks stopped at the boundary where East S10 gave way to its coloured far form. The far form now paints the loaded track's grey-brown tread and two thin dark rails into the ground atlas. The two MARTA decks carry their sides through the shared end sections, and the Boulevard roof keeps its rail above the road. The new ground marks cost zero triangles. All 124 S10 deck and roof triangles fit into the existing batch, and the night view still draws 92 times. When the full row mounts, its painted land and coarse decks disappear together before the next draw. [Daylight](log/east-far-rail/boulevard-day.jpg) · [22:00](log/east-far-rail/boulevard-night.jpg) · [Measurements](handoffs/far-rail-cost.md)
+
+### 2026-12-10 · A control list that only lists what works
+
+The old pill said "two-finger scroll to tilt" and "scroll to zoom" depending on the view, and it showed once per browser. It is now a short card on every load that fades after four seconds. Driving each gesture with real input events trimmed the list: Q and E do nothing on the 2D map, and a two-finger scroll there zooms where City tilts. [Measurements](handoffs/controls-overlay.md)
+
+![The controls on load and from the menu](log/controls-overlay/desktop.jpg)

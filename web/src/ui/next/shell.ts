@@ -590,8 +590,9 @@ export function createShellNext(o: ShellOptions): ShellApi {
   // aria-hidden: the menu's Controls panel is the same list, for anyone who wants it read.
   let flash: HTMLElement | null = captured ? null : el('div', { class: 'a2-flash a2-g a2-long', 'aria-hidden': 'true', hidden: '' });
   const dismissFlash = () => {
-    // Input before it shows (while City loads) doesn't count: nothing has moved yet.
-    if (!flash || flash.hidden) return;
+    // City takes no camera input while it builds. The Map and a model do before they're ready, and
+    // someone already moving them doesn't need the list.
+    if (!flash || (flash.hidden && view === 'city')) return;
     const f = flash;
     flash = null;
     f.classList.add('a2-gone');
@@ -929,7 +930,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     if (changed) {
       if (v === 'city' && !cityCreditDone) armCredit();
       showCredit();
-      dismissFlash(); // it lists the view being left
+      if (flash && !flash.hidden) dismissFlash(); // it lists the view being left
       panelHost.refresh();
       o.onView(v);
     }
