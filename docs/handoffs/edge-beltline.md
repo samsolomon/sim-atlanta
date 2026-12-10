@@ -1,5 +1,24 @@
 # EDGE on the BeltLine
 
-The BeltLine frontage worker owns the branch and validation. The City coordinator owns integration and the merge decision. The model opens the underside of the mapped connector on High and Low, adds the yellow truss and recessed landings, and gives the west trail frontage lit lower bays, awnings and a patio. The clearance and landing rays pass on both tiers. The single Codex Astra low review on `a7119b477` found two issues, both fixed in model revision `20b1ad5c6`. The release bake and web build pass on that revision. [Photo evidence and estimates](../landmarks/edge-beltline.md)
+The BeltLine frontage worker owns the EDGE model, performance comparisons and PR. The City coordinator owns the merge decision. Both tiers use the open bridge. High also has pane recesses, awnings, balcony slabs, patio tables and planters. At 22:00 the storefront panes remain legible from Sam's 248 m view and the upper walls are largely dark. [Photo evidence, OSM IDs and estimates](../landmarks/edge-beltline.md)
 
-Next, collect the final matched stills and budgets through the untimed Studio queue, check the images at full size, rebase if main changes and open the PR for CI. The branch needs `pnpm data:bake`, a web rebuild and a Worker asset deployment. [Sam's camera](http://localhost:5370/?view=city&east=1&q=high&cam=2440,53,-71,65,248&t=2026-11-20T14:00:00-05:00&speed=0)
+Baking is required for the revised white placeholder and far packet. Run `pnpm data:bake`, rebuild `web/dist` and deploy the refreshed Worker assets.
+
+| Matched camera | 14:00 | 22:00 |
+| --- | --- | --- |
+| Sam's angle, 248 m | [Day comparison](../log/edge-beltline/wide-day.jpg) | [Night comparison](../log/edge-beltline/wide-night.jpg) |
+| Bridge landing, 150 m | [Day comparison](../log/edge-beltline/close-day.jpg) | [Night comparison](../log/edge-beltline/close-night.jpg) |
+| Low, 248 m | [Day and night](../log/edge-beltline/low-wide.jpg) | — |
+
+[Sam's angle](http://localhost:5370/?view=city&east=1&q=high&cam=2440,53,-71,65,248&t=2026-11-20T14:00:00-05:00&speed=0) · [Close bridge camera](http://localhost:5370/?view=city&east=1&q=high&cam=2444,38,-20,68,150&t=2026-11-20T14:00:00-05:00&speed=0)
+
+Codex Astra low reviewed `a7119b477`. Both findings were confirmed and fixed in `20b1ad5c6`. The clearance test now uses the City finish selector and checks both open landings. The front walls have recessed openings where the deck reaches each wing.
+
+Matched production builds used main `45a3d9cf9` and model `20b1ad5c6`. Both Low walks mounted east-s3 and unloaded R16, east-s1 and east-s2. Peak Low geometry stayed at 175.2 MB and final Low geometry at 173.6 MB. This pair sampled 352 → 351 MB Low peak live heap and 324 → 324 MB after the final GC.
+
+| High view | Draws | Programs | Triangles |
+| --- | ---: | ---: | ---: |
+| Full board at 22:00 | 478 → 478 | 93 → 93 | 7,032,577 → 7,032,577 |
+| EDGE at 248 m and 22:00 | 166 → 166 | 95 → 95 | 4,755,346 → 4,763,033 |
+
+[PR #937](https://github.com/samsolomon/sim-atlanta/pull/937) is open for CI. The standard High and Low ground audit completed. The focused East S9 audit is queued separately because the standard audit does not mount that row.
