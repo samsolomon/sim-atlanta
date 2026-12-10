@@ -4,6 +4,7 @@ import { drapeTriangle, type DrapeGround } from '../terrain/drape';
 import { eastTrail, TRAIL_WIDTH } from '../terrain/eastside-trail';
 import type { GroundYield } from '../terrain/surface';
 import type { TerrainCity } from '../terrain/transport-data';
+import { clipRing } from '../vignette/world';
 import type { Builder, P2 } from '../vignette/geom';
 import { frontage } from './ponce-frontage';
 
@@ -111,32 +112,39 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const source = ground.triangles;
     if (!source) return;
     const vertex = (p: P2) => [p[0],grade(...p)+.045,p[1]];
-    function pavingPatch(quad: Quad, colour: string, lift: number, design = grade) {
-      const [a,b,c,d] = quad.map(p => [p[0],design(...p)+lift,p[1]]);
-      for (const tri of [[a,b,c],[a,c,d]]) {
-        drapeTriangle(source!,tri[0],tri[1],tri[2],lift,(p,q,r) =>
-          body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),colour));
-      }
-    }
-    for (const quad of paved) pavingPatch(quad,stone,.045);
-    pavingPatch(parkingFloor,stone,.045,parkingGrade);
-    // Expansion joints on the apron follow its bend and terminate at the path edge.
-    const between = (p: P2,q: P2,t: number): P2 => [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
-    for (const [i,p] of sections.slice(0,-1).entries()) {
-      const q = sections[i+1];
-      for (const [a,b,c,d] of [[p.trail,p.facade,q.facade,q.trail],[p.facade,p.lobby,q.lobby,q.facade]]) {
-        const at = (u: number,v: number) => between(between(a,b,u),between(d,c,u),v);
-        const transverse = (v: number) => pavingPatch([at(0,v),at(1,v),at(1,v+.011),at(0,v+.011)],'#aaa698',.068);
-        transverse(0);
-        transverse(.5);
-        const lanes = a === p.trail ? 5 : 2;
-        const width = .055 / Math.hypot(b[0]-a[0],b[1]-a[1]);
-        for (let j=1;j<=lanes;j++) {
-          const u=j/lanes;
-          pavingPatch([at(u-width,0),at(u,0),at(u,1),at(u-width,1)],'#aaa698',.068);
+    // Cast the slabs and joints as adjoining faces at the same elevation. A
+    // second set of lines above a warped surface breaks into dots near the columns.
+    const alongX = (ring[0][0]-corner[0])/side.length, alongZ = (ring[0][1]-corner[1])/side.length;
+    const slabSize = 3.4, jointWidth = .065;
+    function drawPaving(quad: Quad, design = grade) {
+      const local: P2[] = quad.map(([x,z]) => {
+        const dx = x-corner[0], dz = z-corner[1];
+        return [dx*alongX+dz*alongZ, -dx*alongZ+dz*alongX];
+      });
+      const us = local.map(p => p[0]), vs = local.map(p => p[1]);
+      for (let i=Math.floor(Math.min(...us)/slabSize);i<Math.ceil(Math.max(...us)/slabSize);i++) {
+        const u=i*slabSize, nextU=(i+1)*slabSize;
+        for (let j=Math.floor(Math.min(...vs)/slabSize);j<Math.ceil(Math.max(...vs)/slabSize);j++) {
+          const v=j*slabSize, nextV=(j+1)*slabSize;
+          for (const [left,right] of [[u,u+jointWidth],[u+jointWidth,nextU]]) {
+            for (const [bottom,top] of [[v,v+jointWidth],[v+jointWidth,nextV]]) {
+              const cell = clipRing(local,{minX:left,maxX:right,minZ:bottom,maxZ:top});
+              const vertices = cell.map(([along,out]) => {
+                const pt = side.point(along,0,out);
+                pt[1] = design(pt[0],pt[2])+.045;
+                return pt;
+              });
+              const colour = left===u || bottom===v ? '#aaa698' : stone;
+              for (let k=2;k<vertices.length;k++)
+                drapeTriangle(source!,vertices[0],vertices[k-1],vertices[k],.045,(p,q,r) =>
+                  body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),colour));
+            }
+          }
         }
       }
     }
+    for (const quad of paved) drawPaving(quad);
+    drawPaving(parkingFloor, parkingGrade);
     const normal = side.point(0,0,1);
     const facing = Math.atan2(normal[2]-ring[10][1],normal[0]-ring[10][0]);
     for (const u of [13,28,43]) {
@@ -157,7 +165,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
       body.quad(bed[3],bed[2],bed[1],bed[0],'#65754d');
     }
   }
-  const trees = [[12.5,5.15],[27.5,13.15],[42.5,5.15]].map(([u,out]): [number,number,number,number] => {
+  const trees = [[12.7,5.15],[27.5,13.15],[42.5,5.15]].map(([u,out]): [number,number,number,number] => {
     const [x,z] = plan(side.point(u,0,out));
     return [x,z,5.2,1.8];
   });

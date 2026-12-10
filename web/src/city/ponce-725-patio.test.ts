@@ -22,6 +22,14 @@ it('seats the plaza on the Eastside Trail grade and keeps the site east of the p
   expect(paving.pos.length).toBeGreaterThan(0);
   expect(paving.pos.length).toBe(paving.col.length);
   const ring = city.buildings.find(b => b.id === "osm:way:741961703")!.rings[0];
+  // The end apron and the parking-side lobby share one level at their junction;
+  // the sloping floor reaches the existing parking grade 18 m along the facade.
+  const parking = frontage(ring[8],ring[9]), corner = ring[9];
+  expect(patio.parkingGrade(...corner)).toBeCloseTo(patio.grade(...corner),5);
+  const [exitX,,exitZ] = parking.point(parking.length-18,0,0);
+  expect(patio.parkingGrade(exitX,exitZ)).toBeCloseTo(terrain(exitX,exitZ),5);
+  const [px,,pz] = parking.point(parking.length-11,0,-2.5);
+  expect(Math.abs(surface.sampleScene(px,pz)!-patio.parkingGrade(px,pz))).toBeLessThan(.15);
   const face = frontage(ring[10],ring[0]);
   const [glassX,,glassZ] = face.point(face.length/2,0,-5.12);
   expect(patio.cuts.some(c => pointInRing(glassX,glassZ,c.ring.map(([x,z]) => [x,z])))).toBe(true);
