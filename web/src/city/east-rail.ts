@@ -15,13 +15,16 @@
  * - Estimated: what is enclosed under the platforms (ENCLOSURES); the rest is an open undercroft.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { RailSpan, SceneManifest } from '../core/scene-data';
 import { makeProjector, railBedY } from '../core/scene-data';
 import type { RoutesFile } from '../model/types';
 import type { GroundGrid } from '../terrain/grid';
+import type { TriangleSource } from '../terrain/drape';
 import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
 import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
+import { drawBoulevardLights } from './boulevard-underpass';
 import { hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
 import {
   RAISED_TRACK_FINISH, TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH,
@@ -520,6 +523,19 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   const lights = new THREE.Mesh(glowGeometry, glowMaterial);
   lights.name = 'King Memorial platform lights';
   lights.visible = false;
+  let boulevardGround: TriangleSource | undefined;
+  const setBoulevardGround = (ground: TriangleSource | undefined) => {
+    if (ground === boulevardGround) return;
+    boulevardGround = ground;
+    if (lights.geometry !== glowGeometry) lights.geometry.dispose();
+    lights.geometry = glowGeometry;
+    if (!ground) return;
+    const boulevard = new Builder();
+    drawBoulevardLights(boulevard, zero, ground);
+    const spill = compactAttributes(boulevard.geometry({ byteNormals: true }));
+    lights.geometry = mergeGeometries([glowGeometry, spill]) ?? glowGeometry;
+    spill.dispose();
+  };
   const geometry = compactAttributes(b.geometry({ byteNormals: true }));
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
@@ -529,11 +545,12 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   return {
     mesh, bed, floor, sSeam, sEnd, stationS: PLATFORM_S, roofS, platforms, roofDrawn, enclosed, exterior,
     lampCount: glowGeometry.attributes.position.count,
-    setNight(dark: number) {
+    setNight(dark: number, boulevardTerrain?: TriangleSource) {
       const d = Math.min(1, Math.max(0, dark));
       lights.visible = d > 0.01;
       glowMaterial.color.setScalar(d);
+      setBoulevardGround(d > .01 ? boulevardTerrain : undefined);
     },
-    dispose() { mesh.removeFromParent(); geometry.dispose(); material.dispose(); glowGeometry.dispose(); glowMaterial.dispose(); },
+    dispose() { setBoulevardGround(undefined); mesh.removeFromParent(); geometry.dispose(); material.dispose(); glowGeometry.dispose(); glowMaterial.dispose(); },
   };
 }

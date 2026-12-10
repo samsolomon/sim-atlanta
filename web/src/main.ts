@@ -42,6 +42,8 @@ if (landing === 'city') {
 }
 let map: maplibregl.Map | null = null;
 const mapCentre: [number, number] = [-84.39, 33.76];
+/** The Map has drawn once. `loaded()` drops again on every train update, so it can't say this. */
+let mapShown = false;
 
 function openMap() {
   if (map) return map;
@@ -61,7 +63,10 @@ function openMap() {
   }
   const instance = map;
   if (import.meta.env.DEV) Object.assign(window, { __map: instance });
-  instance.once('load', () => addMapLayers(instance));
+  instance.once('load', () => {
+    mapShown = true;
+    addMapLayers(instance);
+  });
   void dioramaBaseStyle(paletteFor(atmosphere(clock.now(), null))).then(style => instance.setStyle(style));
   return instance;
 }
@@ -1290,6 +1295,11 @@ const shellOptions: ShellOptions = {
     return `${note}<ol class="a2-stops">${rows}</ol>`;
   },
   loading: () => (!view3d.hidden && !cityLoading.hidden ? 'Building the city…' : null),
+  sceneReady(v) {
+    if (v === 'city') return !!diorama && !view3d.hidden && cityLoading.hidden;
+    if (v === 'models') return inModels() && !!labView;
+    return view3d.hidden && mapShown;
+  },
   // A link's ?q= decides the tier until the viewer picks one, so the menu shows that.
   graphics: {
     get: () => (params.get('q') === 'high' || params.get('q') === 'low' ? params.get('q') as Graphics : graphics),

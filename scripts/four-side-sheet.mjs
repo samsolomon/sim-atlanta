@@ -69,7 +69,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   const frames = [];
   for (const { b, t } of bearings) {
-    const url = `${base}/?view=city&q=low&t=2026-11-20T${at}:00-05:00&cam=${x.toFixed(0)},${z.toFixed(0)},${b},${t},${dist}`;
+    const url = `${base}/?view=city&q=low&t=2026-11-20T${at}:00-05:00&cam=${x.toFixed(0)},${z.toFixed(0)},${b},${t},${dist}&clean`;
     await send('Page.navigate', { url });
     await sleep(3000);
     if (!(await evaluate('location.href')).startsWith(base)) throw new Error('page left the dev server');
