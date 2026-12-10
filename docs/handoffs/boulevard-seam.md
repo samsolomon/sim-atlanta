@@ -12,6 +12,19 @@ Branch `boulevard-seam`. Sam saw long points where the Hulsey tracks end east of
 
 **Camera.** The link's own camera faces west and leaves the hand-off out of frame. Sam's screenshot has been turned north-west; `__setView(-40,57,260,1960,300)` reproduces it. Both are in `docs/log/boulevard-seam/`.
 
-**Cost** at Sam's view, main (`a54202baa`) to branch: High night 164 draws, 95 programs, 98 textures on both; Low day 123 draws, 80 programs, 81 textures on both. Far mesh vertices rise by 3,404 on High and 704 on Low, about 80 KiB and 17 KiB of arrays. The Low east-walk heap was not re-measured.
+**Cost** at Sam's view, main (`a54202baa`) to branch: High night 164 draws, 95 programs, 98 textures on both; Low day 123 draws, 80 programs, 81 textures on both. Far mesh vertices rise by 3,404 on High and 704 on Low, about 80 KiB and 17 KiB of arrays.
+
+**Release gate** on `a23695c93`, one run each of `test:perf` under the Studio lock, after restaging and rebaking. Both passed with no retries.
+
+| Case | Measured | Limit |
+|---|---:|---:|
+| Low east walk, peak heap | 350 MiB | 351 |
+| Low east walk, heap after collection at finish | 325 MiB | 340 |
+| Low east walk, peak geometry | 174.6 MiB | 190 |
+| Low east walk, finish geometry | 173.6 MiB | 190 |
+| High night board, draws / programs | 478 / 93 | 486 |
+| High night board with `east=1`, draws / programs | 482 / 93 | 486 |
+
+Programs at the default High view: 95. The `east=1` board's 482 draws is over the 478 target and matches the figure in `yard-cars-2.md`. The Low walk mounts S1 to S3 and never S9 or S10, so it checks the shared code and not the hand-off geometry itself (about 17 KiB of arrays per far Hulsey row on Low).
 
 **Deploy.** Rebuild with `pnpm build` and deploy. No data or bake change (nothing under `web/src/terrain` changed).
