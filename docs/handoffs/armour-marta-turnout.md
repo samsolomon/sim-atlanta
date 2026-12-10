@@ -20,7 +20,7 @@ The updated comparison below shows both cleared mains from Sam’s linked camera
 
 Claude Sonnet reviewed the geometry implementation at `b60b21041`. Its one plausible finding was that the original clay skirt might cut across the rail where the new formation reaches the outer rim. Both tiers now check the original rim across the width of each rail, the full NR tread to the edge, and the lead railheads. They pass with at least 1 cm clearance. The first turnout pass’s north-facing and south-facing renders show all the railheads clear of the skirt in both tiers. [Rim views](../log/armour-marta-turnout/north-rim.jpg). The later code commit `ae42a9e52` separates the rail mesh packing and support work into distinct build steps. The geometry and ownership regressions fail when their fixes are reverted.
 
-The release-baked `pnpm build`, full local `pnpm test`, and board-wide `pnpm audit:ground` passed. The local suite included 2,368 passing web tests and 10 passing Worker tests, along with Rust and pipeline tests. The deepest generic track contacts on R16 were on the west CSX corridor, 3.4 cm on High and 6.6 cm on Low. The fitted MARTA layers have their own clearance regression.
+The first turnout pass passed the release-baked build, full local tests and both tiers of the board-wide ground audit. The full-length regression also checks the exact shared seam vertices, both rails and both sleeper ends. The PR tracks the fresh full-suite and ground-audit results. The deepest generic track contacts on R16 were on the west CSX corridor, 3.4 cm on High and 6.6 cm on Low. The fitted MARTA layers have their own clearance regression.
 
 ## Matched stills
 
@@ -33,20 +33,20 @@ The release-baked `pnpm build`, full local `pnpm test`, and board-wide `pnpm aud
 
 | View | Draws | Triangles | Programs | Geometry MiB |
 | --- | ---: | ---: | ---: | ---: |
-| Sam’s camera high day | 97 → 97 | 2,749,230 → 2,791,821 | 96 → 96 | 264.8 → 267.2 |
-| Sam’s camera high night | 110 → 110 | 2,748,903 → 2,791,494 | 96 → 96 | 264.9 → 267.3 |
-| Sam’s camera low day | 78 → 78 | 1,183,605 → 1,226,221 | 81 → 81 | 169.8 → 172.2 |
-| Sam’s camera low night | 78 → 78 | 1,183,605 → 1,226,221 | 81 → 81 | 170 → 172.4 |
-| Switch high day | 57 → 57 | 2,157,006 → 2,199,597 | 96 → 96 | 264.2 → 266.6 |
-| Switch high night | 71 → 71 | 2,158,085 → 2,200,676 | 96 → 96 | 264.3 → 266.7 |
-| Switch low day | 43 → 43 | 946,165 → 988,781 | 81 → 81 | 169.4 → 171.8 |
-| Switch low night | 43 → 43 | 947,229 → 989,845 | 81 → 81 | 169.6 → 172 |
+| Sam’s camera high day | 97 → 97 | 2,749,230 → 2,773,012 | 96 → 96 | 264.8 → 265.9 |
+| Sam’s camera high night | 110 → 110 | 2,748,903 → 2,772,685 | 96 → 96 | 264.9 → 266.1 |
+| Sam’s camera low day | 78 → 78 | 1,183,605 → 1,178,587 | 81 → 81 | 169.8 → 169.2 |
+| Sam’s camera low night | 78 → 78 | 1,183,605 → 1,178,587 | 81 → 81 | 170 → 169.4 |
+| Switch high day | 57 → 57 | 2,157,006 → 2,180,788 | 96 → 96 | 264.2 → 265.3 |
+| Switch high night | 71 → 71 | 2,158,085 → 2,181,867 | 96 → 96 | 264.3 → 265.4 |
+| Switch low day | 43 → 43 | 946,165 → 941,147 | 81 → 81 | 169.4 → 168.8 |
+| Switch low night | 43 → 43 | 947,229 → 942,211 | 81 → 81 | 169.6 → 169 |
 
 | Low east walk | Peak heap MiB | Post-GC heap MiB | Geometry MiB |
 | --- | ---: | ---: | ---: |
 | Main 1 | 350 | 324 | 173.6 |
-| Turnout only 1 | 351 | 324 | 173.6 |
-| Turnout only 2 | 351 | 324 | 173.6 |
-| Turnout only 3 | 351 | 324 | 173.6 |
+| Full-length cut 1 | 350 | 324 | 173.6 |
+| Full-length cut 2 | 349 | 324 | 173.6 |
+| Full-length cut 3 | 350 | 324 | 173.6 |
 
-All four runs warmed up from the full board, then used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The three turnout-only runs met the 351 MiB ceiling. The first full-length cut measured 354 MiB peak on the first two runs. The revision replaces repeated short cuts on straight sections with longer plates and keeps Low to the ballast formation, without tessellating the side slopes. Its clearance regression passes. Fresh production measurements and matched stills remain pending. The rail fix is ready for the coordinator after [PR #935 CI](https://github.com/samsolomon/sim-atlanta/pull/935/checks). It leaves the square-board sections and terrain modules untouched so the seam and underpass work can follow.
+All four runs warmed up from the full board and used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The first full-length cut peaked at 354 MiB with frequent short cuts and two side slopes per tread. The measured version joins the cuts on straight reaches and keeps the Low footprint to the ballast. Draws and programs match main in all eight stills. The code avoids the square-board sections and terrain modules. [PR #935 checks](https://github.com/samsolomon/sim-atlanta/pull/935/checks)
