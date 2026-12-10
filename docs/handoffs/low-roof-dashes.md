@@ -21,6 +21,13 @@ x,z, courtyards positive), now checked by `city/scene.contract.test.ts`.
 
 Stills: `docs/log/low-roof-dashes/`.
 
+**Gates** (on `7e5536c86`, main with #948 merged in): `pnpm test:release`, tsc and `pnpm build`
+pass; `pnpm test:perf` passes with 0 retries. Low east walk: heap peak 349 MiB (limit 351),
+geometry peak 174.6 MiB; highest Low geometry 185.5 (`low-r16`, under 190). High night board 478
+draws; High programs 95 default, 93 board (unchanged, already inside the reserve). The first
+`test:release` run failed once because Chrome did not report its DevTools port in
+`camera-input.test.ts`; it passed alone and in the full rerun.
+
 **Release.** No pipeline or data change. A web rebuild and the usual `data:bake` (the downtown
 streets bake fingerprints all of `web/src`).
 
