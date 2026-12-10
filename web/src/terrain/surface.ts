@@ -4,7 +4,7 @@ import { GroundGrid } from './grid';
 import { runSync, type Build } from '../core/slice';
 import { type OpenSlot } from './openings';
 import { bakeStats, heightsPrint, Read, yieldPrint, type BakedArrays, type GroundBake } from './ground-bake';
-import { farSurface, farSurfaceSteps, localCarveBlocks, localNormals, typedSteps, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type GroundPatch, type PatchCapture, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
+import { farSurface, farSurfaceSteps, localCarveBlocks, localNormals, typedSteps, vertexNormals, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type GroundPatch, type PatchCapture, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
 
 export { joinList, type GroundYield, type JoiningEdge, type TerrainJoins, type TerrainQuality } from './surface-build';
 
@@ -261,7 +261,7 @@ export class GroundSurface {
     const { pos, uv, indices, starts, blockCols, state } = yield* tessellateSteps(spec, this.heights, this.quality, this.openings, this.join, this.yields, local, this.patch || this.capture ? { take: this.patch, capture: this.capture } : undefined);
     yield 'ground rows';
     // The normals read the positions as float32, as computeVertexNormals reads the attribute,
-    // and sum in a float32 array as it does: the same bytes, a chunk per step.
+    // and sum in a float32 array as it does, a chunk per step.
     const position = new THREE.Float32BufferAttribute(pos, 3);
     // A local carve sums normals again only around the blocks it rebuilt (the same float32 values).
     const normal = local ? localNormals(position.array, indices, starts, blockCols, local.blocks, local.prevNormal) : yield* vertexNormalsSteps(position.array, indices, 'ground normals');
@@ -325,7 +325,7 @@ export class GroundSurface {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geometry.setIndex(indices);
-    geometry.computeVertexNormals();
+    geometry.setAttribute('normal', new THREE.BufferAttribute(vertexNormals(geometry.getAttribute('position').array, indices), 3));
     this.shadeExitBank(geometry);
     return geometry;
   }
