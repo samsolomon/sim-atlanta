@@ -186,11 +186,12 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
       const length = Math.hypot(nx, ny, nz);
       if (!length) return;
       const p = pos.length / 3;
-      for (const [x, yy, z] of [a, b, c, d]) {
+      for (const [x, yy, z] of (c === d ? [a, b, c] : [a, b, c, d])) {
         vertex(Math.round((x - area.ox) * 10), Math.round(yy * 10), Math.round((z - area.oz) * 10),
           nx / length, ny / length, nz / length, rgb);
       }
-      index.push(p, p + 1, p + 2, p, p + 2, p + 3);
+      index.push(p, p + 1, p + 2);
+      if (c !== d) index.push(p, p + 2, p + 3);
     } }, rail.city, data, rail.runs, rail.zero);
   }
   const skirt = bytes(SKIRT);
@@ -248,7 +249,7 @@ export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: 
     ctx.fillStyle = fill;
     ctx.fill();
   });
-  paintFarRail(ctx, row, rail);
+  paintFarRail(ctx, row, rail, b);
   return texture;
 }
 

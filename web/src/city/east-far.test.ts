@@ -5,7 +5,8 @@ import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
-import { FAR_FREIGHT_RAIL } from './east-far-rail';
+import { boulevardDeckNavd } from './boulevard-underpass';
+import { drawEastFarDecks, FAR_FREIGHT_RAIL } from './east-far-rail';
 import type { RowRailRun } from '../model/types';
 
 const { groundMapMock } = vi.hoisted(() => ({ groundMapMock: vi.fn() }));
@@ -193,4 +194,18 @@ describe('rail handover', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it('keeps the far Boulevard road below its freight tread', () => {
+  const bounds = { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 };
+  const city = { bounds } as Parameters<typeof drawEastFarDecks>[1];
+  const data = { ...area, area: { ...area.area, id: 'east-s10', bounds } };
+  const run: RowRailRun = { id: 'osm:way:144595771', kind: 'ground', mode: 'freight', cls: 'standard_gauge',
+    pts: [[1919.48, 280], [1897.53, 288.12], [1866.13, 299]] };
+  const layers: number[][] = [];
+  drawEastFarDecks({ quad(a, b, c, _d, colour) {
+    if (colour === FAR_FREIGHT_RAIL) layers.push(a, b, c);
+  } }, city, data, [run], 323.8);
+  expect(layers.length).toBeGreaterThan(0);
+  for (const [, y] of layers) expect(y + 323.8).toBeCloseTo(boulevardDeckNavd + .1);
 });

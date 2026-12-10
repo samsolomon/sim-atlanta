@@ -105,6 +105,10 @@ function plan(t: number, s: number): P2 {
   return [offset + slope * z, z];
 }
 
+export const boulevardDeckFootprint: P2[] = [plan(-deckHalf, front), plan(deckHalf, front), plan(deckHalf, back), plan(-deckHalf, back)];
+export const boulevardDeckNavd = formation;
+export const boulevardSoffitNavd = 312.15;
+
 /** East S10 owns the whole roof, including the corner above the seam. */
 export function drawBoulevard(builder: Builder, zero: number) {
   const point = ([x, z]: P2, y: number) => [x, y - zero, z];
@@ -113,10 +117,9 @@ export function drawBoulevard(builder: Builder, zero: number) {
   const wall = (a: P2, b: P2, low: (z: number) => number, high: number, colour: string) => {
     builder.quad(point(a, low(a[1])), point(b, low(b[1])), point(b, high), point(a, high), colour);
   };
-  const footprint = [plan(-deckHalf, front), plan(deckHalf, front), plan(deckHalf, back), plan(-deckHalf, back)];
   const bore = [plan(-half, front), plan(half, front), plan(half, back), plan(-half, back)];
-  const soffit = 312.15;
-  plate(footprint.reverse(), formation, '#878781');
+  const soffit = boulevardSoffitNavd;
+  plate(boulevardDeckFootprint.slice().reverse(), formation, '#878781');
   plate(bore, soffit, '#555c59');
   for (const end of [front, back]) {
     wall(plan(-deckHalf, end), plan(deckHalf, end), () => soffit, formation, '#a2a29a');
