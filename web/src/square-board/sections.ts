@@ -1,6 +1,6 @@
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
-
+import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardPaint, boulevardRoad, drawBoulevard } from '../city/boulevard-underpass';
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
 import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, drawRowRailGround, groundRowTracks, modelledLegacyRail, splitRowRail, type MountedRowTrack, type RowTrackIndex } from './row-rail';
@@ -251,6 +251,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   if (northBand) return northConnectorGround(manifest, bytes);
   if (path.endsWith('/midtown-south')) underpassGround(northAvenue, manifest, terrain);
   if (path.endsWith('/south-band')) capitolTunnelGround(manifest, terrain);
+  if (path.endsWith('/east-s9') || path.endsWith('/east-s10')) return new BoulevardGround(manifest, terrain);
   return new GroundGrid(manifest, terrain);
 }
 
@@ -375,6 +376,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         context.terrainTransport = { version: 1, roads: context.terrainTransport?.roads ?? [], rail };
       }
       const groundRuns = groundRowTracks(id, context.rowRail);
+      const boulevard = id === 'east-s9' || id === 'east-s10';
+      const zero = grid.manifest.vertical.sceneZeroNavd88M;
+      const railFormation = boulevard ? (way: string, x: number, z: number, ground: number) =>
+        boulevardFormation(way, x, z, ground, zero) : undefined;
       const rowTracks: RowTrackIndex | undefined = groundRuns.length ? new Map() : undefined;
       if (rowTracks && context.terrainTransport) {
         context.terrainTransport.rail = modelledLegacyRail(context.terrainTransport.rail, groundRuns);
@@ -413,8 +418,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         if (floorY !== null) scenery = { ...scenery, buildings: scenery.buildings.map(b =>
           b.id === patio.office.id ? { ...b, floorY } : b) };
       }
-      const trackJoins = rowSeams && (id === 'east-s9' || id === 'east-s10') ? (run: Pick<RowRailRun, 'id' | 'pts'>) =>
-        hulseyTrackJoins(id, run, terrainY) : undefined;
+      const trackJoins = rowSeams && boulevard ? (run: Pick<RowRailRun, 'id' | 'pts'>) =>
+        hulseyTrackJoins(id, run, (x, z) => {
+          const y = terrainY(x, z);
+          return y === null ? null : boulevardFormation(run.id, x, z, y, zero);
+        }) : undefined;
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high", terrainY) : undefined;
       let skirtCuts: GroundYield[] | undefined;
@@ -423,13 +431,15 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
         finishFor: id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
-        boardRoads: edgeRow ? joinedPaint(edgeRow, city) : undefined,
+        boardRoads: edgeRow ? joinedPaint(edgeRow, city) : boulevard ? boulevardPaint(city.roads) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
         boardDetails: id === 'east-s10'
           ? (mesh, ground) => {
-            drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, ground, quality === 'high', rowSeams);
-            if (rowTracks) skirtCuts = runSync(drawRowRailGround(mesh, groundRuns, ground, quality === 'high', rowTracks, city.bounds, trackJoins));
+            drawBoulevard(mesh, zero);
+            drawHulseyGuideway(mesh, id, city, zero, ground, quality === 'high', rowSeams);
+            if (rowTracks) skirtCuts = runSync(drawRowRailGround(mesh, groundRuns, ground, quality === 'high',
+              rowTracks, city.bounds, trackJoins, railFormation));
           }
           : undefined,
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
@@ -443,7 +453,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // The cut sites (road kit 4): their yields, and the pipeline's patch of them (ground-patch.ts).
         yields: id === 'east-s6' && quality === 'high' ? [...cuts, ...(patio?.cuts ?? []), ...groceryRampCut(city.buildings)]
           : id === 'east-s7' && city.buildings.some(b => b.id === breweryId) ? [...cuts, breweryPorch]
-          : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogPorchCut] : cuts,
+          : skatepark ? [...cuts, ...skateparkGrades(city, terrainY)] : id === "east-s9" ? [...cuts, krogPorchCut]
+          : id === 'east-s10' ? [...cuts, boulevardFloor(zero)] : cuts,
         patch: patchBytes ? decodePatch(patchBytes, cuts) : null,
         // The tree rollout on canopy-map rows: planned from the row's full crown list.
         rollout: canopy.treeLowCount !== undefined ? { row: id, lowCount: canopy.treeLowCount, allCrowns: canopy.trees, inAnsley } : undefined,
@@ -484,7 +495,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const streetGround = !skirtGround && id !== 'east-s10' ? rowTracks : undefined;
         function* rowRailExtra(mesh: Parameters<StructureExtra>[0]) {
           if (streetGround) {
-            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high', streetGround, city.bounds, trackJoins)));
+            railCuts.push(...(yield* drawRowRailGround(mesh, groundRuns, area.groundAt, quality === 'high',
+              streetGround, city.bounds, trackJoins, railFormation)));
           }
           if (id === 'east-s9') {
             drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
@@ -551,7 +563,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         added.set(id, {
           ...area, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
           setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); },
-          connectorBoard: { city, roadHeight: id !== 'midtown-south' ? roadHeight : (x, z, road) => {
+          connectorBoard: { city, roadHeight: boulevard ? (x, z, road) =>
+            boulevardRoad(road) ? area.terrainAt(x, z) : roadHeight(x, z, road)
+            : id !== 'midtown-south' ? roadHeight : (x, z, road) => {
             if (road.name === northAvenue.roadName) {
               const [s, t] = northAvenue.local(x, z);
               if (s >= northAvenue.start && s <= northAvenue.end && Math.abs(t) <= northAvenue.halfWidth)

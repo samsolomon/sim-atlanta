@@ -61,10 +61,15 @@ export function modelledLegacyRail(legacy: TransportRun[], tracks: readonly Trac
 
 export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSource[],
   groundAt: (x: number, z: number) => number | null, high: boolean,
-  positioned: RowTrackIndex, bounds?: VData['bounds'], joinsFor?: (run: TrackSource) => TrackJoins | undefined) {
+  positioned: RowTrackIndex, bounds?: VData['bounds'], joinsFor?: (run: TrackSource) => TrackJoins | undefined,
+  formation?: (id: string, x: number, z: number, ground: number) => number) {
   const beds: BallastQuad[][] = [];
   for (const run of tracks) {
-    const model = groundTrack(run.pts, groundAt, high, bounds, joinsFor?.(run));
+    const formationAt = formation ? (x: number, z: number) => {
+      const y = groundAt(x, z);
+      return y === null ? null : formation(run.id, x, z, y);
+    } : groundAt;
+    const model = groundTrack(run.pts, formationAt, high, bounds, joinsFor?.(run));
     if (!model) {
       reportTrack(run, 'missing formation or zero-length run');
       continue;

@@ -6041,3 +6041,7 @@ The five ground tracks at King Memorial already agreed on where their centre lin
 ### 2026-12-10 · Carrying the Hulsey deck across the edge
 
 Moving the end of the King Memorial deck to the row line made a pale slab project about 15 metres farther into the yard whenever S10 was still unloaded. The two rows now meet at the original King Memorial endpoint, where the deck top is 322.204 m NAVD88. S10 carries the extension, and the ballast, sleepers and four rails carry the same finish through the join. [S10 unloaded](log/armour-seams/marked.jpg) · [Both rows loaded](log/armour-seams/resident.jpg)
+
+## 2026-12-09 · Boulevard goes under Hulsey Yard
+
+The bare-earth grid drops about six metres from the freight yard to Boulevard Southeast. City had laid each track directly over that drop and omitted the asphalt for the mapped tunnel. The orange wedge had a different cause. Hiding six triangles on the neighbouring far board exposed the same wedge-shaped gap, because the coarse 40 m cell crossed the road mouth in one step. The reconstructed freight deck uses the 313.56 m LiDAR grade, and both far rows meet the detailed road at the same 5 m samples. [Terrain mesh isolation](log/hulsey-underpass/site-day-isolated.jpg) · [Source notes and clearance](handoffs/hulsey-underpass.md)
