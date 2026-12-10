@@ -1,4 +1,5 @@
 import { GroundGrid } from '../terrain/grid';
+import { drapeTriangle, type TriangleSource } from '../terrain/drape';
 import type { GroundYield } from '../terrain/surface';
 import { smoothGrade } from '../terrain/underpass';
 import type { Builder, P2 } from '../vignette/geom';
@@ -116,24 +117,63 @@ const lamps = [front + 3, front + 15, back - .6];
 const lampOffset = -7.2;
 const lampDrop = .61;
 
-/** Append the lenses and the light they cast on the west abutment to the
- * existing additive night mesh. The wash follows the abutment's own plane. */
-export function drawBoulevardLenses(builder: Builder, zero: number) {
-  const onWall = (s: number, y: number) => {
-    const [x, z] = plan(-half + .015, s);
+function washVertex(builder: Builder, point: readonly number[], strength: number) {
+  builder.pos.push(point[0], point[1], point[2]);
+  builder.col.push(strength, strength * .48, strength * .18);
+}
+
+/** Draw lenses, abutment wash and pavement spill in King Memorial's night mesh. */
+export function drawBoulevardLights(builder: Builder, zero: number, terrain: TriangleSource) {
+  const onWall = (side: number, s: number, y: number) => {
+    const [x, z] = plan(side * (half - .015), s);
     return [x, y - zero, z];
   };
   for (const s of lamps) {
     const [x, z] = plan(lampOffset, s);
     builder.box(.66, .19, .79, x, soffit - lampDrop - zero, z, '#ffd298');
-    const centre = onWall(s, soffit - 1.75);
+  }
+  for (const [side, s, radius, strength] of [
+    [-1, front + 1, 7, .32], [-1, lamps[1], 4, .15], [-1, back + .6, 6, .4],
+    [1, front + 1, 6, .16], [1, back + .6, 6, .2],
+  ]) {
+    const centre = onWall(side, s, soffit - 2.15);
     const rim = [
-      onWall(s - 4, soffit), onWall(s + 4, soffit),
-      onWall(s + 4, soffit - 4.4), onWall(s - 4, soffit - 4.4),
+      onWall(side, s - radius, soffit), onWall(side, s + radius, soffit),
+      onWall(side, s + radius, soffit - 4.4), onWall(side, s - radius, soffit - 4.4),
     ];
     for (let i = 0; i < rim.length; i++) {
-      builder.pos.push(...centre, ...rim[i], ...rim[(i + 1) % rim.length]);
-      builder.col.push(.15, .065, .022, 0, 0, 0, 0, 0, 0);
+      washVertex(builder, centre, strength);
+      washVertex(builder, rim[i], 0);
+      washVertex(builder, rim[(i + 1) % rim.length], 0);
+    }
+  }
+  // Keep both pools inside the abutments and on East S10's drawn ground.
+  // The north pool fades to zero at the row seam even when S9 is still in far form.
+  for (const [s, strength] of [[front + 2.5, .46], [back + .7, .58]]) {
+    const [x, z] = plan(-3.3, s);
+    // The source plane is below the surveyed bore, so drape adopts the exact ground heights.
+    const seedY = pavement(z) - zero - 2;
+    const centre = [x, seedY, z];
+    const rim = Array.from({ length: 16 }, (_, i) => {
+      const angle = i * Math.PI / 8;
+      const [rx, rz] = plan(-3.3 + 7 * Math.cos(angle), s + 8 * Math.sin(angle));
+      return [rx, seedY, Math.max(boulevardRim.z + .01, rz)];
+    });
+    const middle = rim.map(([rx, , rz]) => [(x + rx) / 2, seedY, (z + rz) / 2]);
+    const wash = (a: number[], b: number[], c: number[], u: number, v: number, w: number) => {
+      drapeTriangle(terrain, a, b, c, .012, (p, q, r) => {
+        if (Math.min(p[1], q[1], r[1]) <= seedY) return;
+        for (const point of [p, q, r]) {
+          const weight = Math.max(0, u * point[3] + v * point[4] + w * point[5]);
+          washVertex(builder, point, strength * weight);
+        }
+      });
+    };
+    for (let i = 0; i < rim.length; i++) {
+      const j = (i + 1) % rim.length;
+      wash(centre, middle[i], middle[j], 1, .48, .48);
+      wash(middle[i], rim[i], rim[j], .48, 0, 0);
+      wash(middle[i], rim[j], middle[j], .48, 0, .48);
     }
   }
 }

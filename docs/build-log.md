@@ -6056,3 +6056,7 @@ At the Hulsey view, the five continuing ground tracks stopped at the boundary wh
 ### 2026-12-10 · Light through the Boulevard SE underpass
 
 Three warm fixtures above the west footway share the King Memorial night mesh. At 250 m, the freight deck hides most of the lenses, but the wash on the west wall makes the south opening readable. From street level, three spots recede past the piers. The housing and wall spill use the same geometry at both tiers. [Crossing at 22:00](log/underpass-lights/high-crossing-after.jpg) · [Street at 22:00](log/underpass-lights/high-street-after.jpg) · [Sources and matched stills](handoffs/underpass-lights.md)
+
+### 2026-12-10 · Make the Boulevard tunnel light visible above the road
+
+From 250 m, the bridge hid the lens and most of the wall light. Two pools about 14 m wide now follow the pavement and footway just outside the mouths, while the abutments pick up the same amber light. Three fixture lenses remain visible from street level. The pools sample the roof opening’s drawn ground triangles at each tier, and the deck stays dark. [Crossing comparison](handoffs/underpass-lights.md)

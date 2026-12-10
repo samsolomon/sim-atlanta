@@ -59,6 +59,7 @@ import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
 import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
+import type { TriangleSource } from '../terrain/drape';
 import { GroundSurface, type BuiltSurface } from '../terrain/surface';
 import { prebuildSurface } from '../terrain/surface-prebuild';
 import { checkedTransport, fetchDowntownBake, transportPrint, type DowntownBake } from './downtown-bake';
@@ -517,7 +518,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let terrain: ReturnType<typeof createDowntownTerrain> | undefined;
   let east: (ReturnType<typeof createDowntownTerrain> & { connectorBoard: ConnectorBoard }) | undefined;
   let downtownBatches: ReturnType<typeof batchLandmarks> | undefined;
-  let eastRail: { dispose(): void; setNight(dark: number): void } | undefined;
+  let eastRail: { dispose(): void; setNight(dark: number, boulevardTerrain?: TriangleSource): void } | undefined;
   let eastRailFailed = false;
   const areaFailures = new Map<string, string>();
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
@@ -2567,7 +2568,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       world.setNight(night);
       platforms?.setNight(night);
       floyd?.setNight(night);
-      eastRail?.setNight(night);
+      eastRail?.setNight(night, mosaic?.areas.get('east-s10')?.terrainTriangles);
       hyatt?.setNight(night);
       parking260?.setNight(night);
       marquis?.setNight(night);
