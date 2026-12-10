@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { loft, type Builder } from './geom';
+import type { Builder } from './geom';
 
 /**
  * Enclosed bi-level autorack. Envelope from Greenbrier's Multi-Max: 93 ft 10 in over couplers,
@@ -9,54 +8,53 @@ import { loft, type Builder } from './geom';
  */
 export const AUTORACK_LENGTH = 28.6;
 export const AUTORACK_TRUCKS = 19.51;
-const IN_L = 27.36, W = 3.1, DECK = 1.2, EAVE = 5.25, TOP = 5.79;
+const IN_L = 27.36, W = 3.1, DECK = 1.54, EAVE = 5.25, TOP = 5.79;
+
+export interface AutorackPanelTag { start: number; end: number; slot: -1 | -2; shade: 1 }
 
 export function autorackBody(b: Builder, low: boolean) {
-  const flat = '#4a3b33', panel = '#b4b8ba', screen = '#8c9194', rib = '#9fa4a7', roof = '#a9adb0', door = '#9a9fa2';
-  // The base flatcar and its side sills.
-  b.box(W + 0.06, 0.35, IN_L + 0.4, 0, DECK - 0.17, 0, flat);
-  const h = EAVE - DECK;
-  const L = IN_L / 2, e = EAVE, t = TOP, x = W / 2 + 0.03;
-  if (low) {
-    // Roof, sides and doors meet at the same end ring. A separate gable
-    // leaves a subpixel slit between the door and roof at grazing angles.
-    const ends = [-L, L].map(z => [
-      [-x, DECK, z], [x, DECK, z], [x, e, z], [0, t, z], [-x, e, z],
-    ]);
-    loft(b, ends, [flat, panel, roof, roof, panel], true, true, door);
-    return;
+  const sill = '#514a43', panel = '#b1b3b2', screen = '#949695', rib = '#777976';
+  const roof = '#aaaead', door = '#55504d';
+  const half = IN_L / 2, x = W / 2 + 0.03;
+  b.box(W, .2, IN_L, 0, DECK - .1, 0, sill);
+  // Use the same closed end rings on both tiers, including the ridge.
+  const ends = [-half, half].map(z => [
+    [-x, DECK, z], [x, DECK, z], [x, EAVE, z], [0, TOP, z], [-x, EAVE, z],
+  ]);
+  const [rear, front] = ends;
+  // The roof and both gables reuse the same ridge and eave coordinates.
+  for (const i of [0, 2, 3]) {
+    b.quad(rear[i], rear[i + 1], front[i + 1], front[i], i === 0 ? sill : roof);
   }
-  for (const s of [-1, 1]) {
-    // Side panels: solid lower skirt, perforated screen band above, solid top rail.
-    b.box(0.06, h, IN_L, s * W / 2, DECK + h / 2, 0, panel);
-    for (const [y0, y1] of [[DECK + 0.55, DECK + 1.75], [DECK + 2.25, EAVE - 0.35]]) {
-      b.box(0.02, y1 - y0, IN_L - 0.6, s * (W / 2 + 0.035), (y0 + y1) / 2, 0, screen);
+  for (const [index, end] of ends.entries()) {
+    const z = end[0][2];
+    if (index === 0) b.tri(end[4], end[3], end[2], door);
+    else b.tri(end[2], end[3], end[4], door);
+    // Flush bands mark the centre closure and the two folding leaves.
+    // All faces end at the same plane, including the gable above the doors.
+    const edges = [-x, -1.085, -1.035, -.045, .045, 1.035, 1.085, x];
+    if (index === 0) edges.reverse();
+    for (let i = 1; i < edges.length; i++) {
+      const l = edges[i-1], r = edges[i];
+      b.quad([l, DECK, z], [r, DECK, z], [r, EAVE, z], [l, EAVE, z], i % 2 ? door : '#313030');
     }
-    const ribs = 22;
-    for (let i = 0; i <= ribs; i++) b.box(0.05, h - 0.1, 0.1, s * (W / 2 + 0.045), DECK + h / 2, -IN_L / 2 + 0.2 + (i * (IN_L - 0.4)) / ribs, rib);
   }
-  // Arched roof: a shallow prism along the car.
-  const arch = new THREE.BufferGeometry();
-  // Wound so both roof faces point up and outward (FrontSide materials).
-  const p = [
-    [-x, e, -L], [0, t, L], [0, t, -L], [-x, e, -L], [-x, e, L], [0, t, L],
-    [x, e, -L], [0, t, L], [x, e, L], [x, e, -L], [0, t, -L], [0, t, L],
-  ].flat();
-  arch.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  arch.computeVertexNormals();
-  b.addGeometry(arch, roof);
-  arch.dispose();
-  // End doors with their gable.
-  for (const end of [-1, 1]) {
-    const z = end * (L + 0.03);
-    b.box(W, h, 0.06, 0, DECK + h / 2, z, door);
-    const gable = new THREE.BufferGeometry();
-    // Wound to face outward at each end.
-    gable.setAttribute('position', new THREE.Float32BufferAttribute(end > 0 ? [-x, e, z, x, e, z, 0, t, z] : [x, e, z, -x, e, z, 0, t, z], 3));
-    gable.computeVertexNormals();
-    b.addGeometry(gable, door);
-    gable.dispose();
-    b.box(0.06, h - 0.2, 0.04, 0, DECK + h / 2, z + end * 0.05, rib); // door seam
-    b.box(W - 0.3, 0.06, 0.04, 0, DECK + h * 0.5, z + end * 0.05, rib);
+
+  const start = b.vertices;
+  b.quad(rear[1], rear[2], front[2], front[1], panel);
+  b.quad(rear[4], rear[0], front[0], front[4], panel);
+  // Negative slots reuse the freight material's existing per-vertex paint mask.
+  const finish = (): AutorackPanelTag => ({ start, end: b.vertices, slot: low ? -1 : -2, shade: 1 });
+  if (low) return finish();
+
+  for (const side of [-1, 1]) {
+    for (const [y0, y1] of [[DECK + .45, DECK + 1.55], [DECK + 2.05, EAVE - .35]]) {
+      b.box(.025, y1 - y0, IN_L - .6, side * (x + .014), (y0 + y1) / 2, 0, screen);
+    }
+    for (let i = 0; i <= 22; i++) {
+      b.box(.04, EAVE - DECK - .1, .105, side * (x + .029), (EAVE + DECK) / 2,
+        -half + .2 + i * (IN_L - .4) / 22, rib);
+    }
   }
+  return finish();
 }
