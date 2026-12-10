@@ -2,7 +2,7 @@
 
 The Hulsey underpass worker owns the crossing on `hulsey-underpass`. The City coordinator owns integration after the rail kinds and seam changes.
 
-**Release 44.** Rebased onto main at `4cf4d5840` ahead of the rail-seam PR. This branch uses its own local formation and keeps main’s existing rail mounting. Fresh stills, the release suite and both production budgets passed. [PR #940](https://github.com/samsolomon/sim-atlanta/pull/940)
+**Release 44 WIP.** Rebased onto `751179c3a` after the seam merge. The seam joins sample the same local freight formation as the deck and approaches. Combined-head stills, paired budgets and CI are pending.
 
 Boulevard Southeast passes under the west throat of Hulsey Yard at FRA crossing 717928R. OSM maps the road bore as `tunnel=yes`, `layer=-1` between the north and south approaches. The CSX mains and yard ways in the pinned East S9 and S10 packs cross it as ground track. The separately fitted MARTA deck stays with the existing guideway. [Bore 44062157](https://www.openstreetmap.org/way/44062157) · [North approach 569525459](https://www.openstreetmap.org/way/569525459) · [South approach 824979190](https://www.openstreetmap.org/way/824979190) · [LiDAR survey and FRA record](../king-freight-crossings.md)
 
@@ -34,7 +34,7 @@ The browser terrain solver at 0.5 m sampled the crossing at x 1875–1945, z 280
 
 The local CI-equivalent run passed `pnpm data:grade`, `pnpm data:bake`, `pnpm test:release` with CI's browser skips, and `pnpm --filter web build:app`. It passed 2,371 web, 20 Rust, 41 Python and 10 Worker tests. The separate device gate and lock suite passed all 33 tests.
 
-## Rebased production budgets
+## Production budgets before the seam merge
 
 High night full board measured **478 draws and 93 programs** on both main and the rebased branch. Both rendered 7,029,417 triangles and held 208.6 MiB of geometry.
 
@@ -60,4 +60,4 @@ Each settled 384 × 692, DPR 1 walk started with R16 on the full board, mounted 
 
 ## Integration
 
-The rail-seam PR will rebase after Boulevard. When adding its endpoint joins, sample the Boulevard formation for each freight way before choosing the join elevation. Keep the main terrain options and the local floor, paint and deck calls in `sections.ts`.
+Main includes the rail-seam changes from #939. The Boulevard integration retains its track joins, building ownership and MARTA deck treatment. The freight join elevations sample the local formation for each way.
