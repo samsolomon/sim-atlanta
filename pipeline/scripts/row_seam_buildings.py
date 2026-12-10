@@ -13,6 +13,7 @@ root = repo / 'pipeline/prototypes'
 paths = {
     "king": "king-memorial",
     "auburn": "sweet-auburn",
+    "east-s9": "square-board/east-s9",
     "brookwood-station": "square-board/brookwood-station",
     "brookwood-south": "square-board/brookwood-south",
 }
@@ -20,6 +21,7 @@ paths = {
 # visible on the first row even when its neighbour has not loaded yet.
 owners = {
     "osm:way:270493894": "king",
+    "osm:way:270493897": "auburn",
     "osm:way:270494280": "king",
     "osm:way:39450426": "brookwood-south",
 }
