@@ -14,3 +14,15 @@ The housings share the East S10 bridge geometry. The lenses and abutment wash sh
 | Low street | [Before](../log/underpass-lights/low-street-before.jpg) | [After](../log/underpass-lights/low-street-after.jpg) | [Day](../log/underpass-lights/low-street-day.jpg) |
 
 Stills use November 20, 2026 ET, `?view=city&east=1`, and crossing camera `1855,319,-71,65,250`. Street stills use the same 42° lens and dev pose as the bridge handoff, `__setView(-20,88,48,1913,310)` with the orbit tilt limit temporarily raised to 90°.
+
+## Paired production measurements
+
+Both runs used fresh bakes in the same exclusive Studio window. The Low walk started on the full board, mounted East S1 through S3 in order, and finished with only S3 resident from the east strip.
+
+| Measurement | Main with #942, `570723138` | Lights, `dac719f5c` |
+| --- | ---: | ---: |
+| High full-board draws at 22:00 | 478 | 478 |
+| High full-board programs at 22:00 | 93 | 93 |
+| Low east walk peak heap (MiB) | 350 | 350 |
+| Low east walk heap after GC (MiB) | 325 | 325 |
+| Low east walk peak geometry (MiB) | 174.6 | 174.6 |
