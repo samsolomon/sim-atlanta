@@ -29,11 +29,14 @@ function bridge(high: boolean, ground: Ground): BuildingFinish {
   return {
     wall: steel, roof: canopy, parapet: 0, replacesRoof: true,
     drawRing() {},
-    dressRoof(b) {
+    dressRoof(b, _ring, _roof, lamps, warmWash = lamps) {
       const deck = deckTop(ground), soffit = deck - .40, eave = deck + 2.65;
       const mid = span.length / 2;
       span.box(b, mid, 0, span.length, 2.9, soffit, deck, steel);
       span.box(b, mid, 0, span.length, 3.02, eave, eave + .17, canopy);
+      for (const side of [-1, 1]) {
+        span.pane(warmWash, mid, side * 1.452, span.length - 1.2, deck - .19, deck - .07, '#a59064');
+      }
       const bays = high ? 12 : 6;
       for (const side of [-1, 1]) {
         const v = side * 1.36;
@@ -91,7 +94,7 @@ export function paintEdgeTerrace(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function drawOuterPatios(b: Builder, ground: Ground, west: boolean) {
+function drawOuterPatios(b: Builder, lights: Builder, ground: Ground, west: boolean) {
   for (const {face, from, umbrellas} of outerPads) {
     if ((face === westFront) !== west) continue;
     for (const u of umbrellas) {
@@ -100,6 +103,7 @@ function drawOuterPatios(b: Builder, ground: Ground, west: boolean) {
       face.box(b,u,1.55,1.32,.85,y+.61,y+.76,'#9b7952');
       face.box(b,u,1.55,.10,.10,y-.12,y+2.28,'#58554b');
       face.box(b,u,1.55,2.22,1.92,y+2.14,y+2.36,u%2 ? '#d78c58' : '#d9bc83');
+      face.box(lights,u,1.55,.33,.30,y+1.87,y+2.11,'#fff1d2');
     }
     const y = ground(...face.plan(from+1.2, 2.25));
     if (y !== null) {
@@ -109,13 +113,14 @@ function drawOuterPatios(b: Builder, ground: Ground, west: boolean) {
   }
 }
 
-function drawPatio(b: Builder, ground: Ground) {
+function drawPatio(b: Builder, lights: Builder, ground: Ground) {
   for (const u of [7, 16, 25]) {
     const y = ground(...terrace.plan(u, -5.75));
     if (y === null) continue;
     terrace.box(b, u, -5.75, 1.40, 1.25, y + .66, y + .80, '#6c5844');
     terrace.box(b, u, -5.75, .09, .09, y, y + 2.38, '#47463d');
     terrace.box(b, u, -5.75, 2.7, 2.7, y + 2.22, y + 2.38, '#c7a677');
+    terrace.box(lights, u, -5.75, .33, .30, y + 1.94, y + 2.17, '#fff1d2');
   }
   for (const u of [8, 12, 24, 28]) {
     const y = ground(...terrace.plan(u, -9.3));
@@ -130,10 +135,10 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
   const doorBottom = deckTop(ground), doorTop = doorBottom + 2.36;
   return {
     wall: blue, roof: '#cbc8bd', parapet: .33,
-    drawRing(b, ring, hole, bottom, top, lamps) {
+    drawRing(b, ring, hole, bottom, top, lamps, warmWash = lamps) {
       if (high && !hole) {
-        if (west) drawPatio(b, ground);
-        drawOuterPatios(b, ground, west);
+        if (west) drawPatio(b, warmWash, ground);
+        drawOuterPatios(b, warmWash, ground, west);
       }
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i + 1) % ring.length], face = edge(a,c);
@@ -174,11 +179,10 @@ function wing(west: boolean, high: boolean, ground: Ground): BuildingFinish {
             const [x, z] = face.plan(u, .3);
             const sill = Math.max(bottom, ground(x, z) ?? grade) + .20;
             if (sill > podium - .7) continue;
-            const live = (j + i*3) % 17 !== 13;
             face.pane(b, u, recess + .085, step * .87, sill, podium - .25, '#48524f');
             for (const offset of [-.21, .21]) {
-              face.pane(live ? lamps : b, u + step * offset, recess + .14, step * .43,
-                sill + .09, podium - .33, live ? '#e0b586' : '#697876');
+              face.pane(warmWash, u + step * offset, recess + .14, step * .43,
+                sill + .09, podium - .33, '#e0b586');
             }
             if (high) {
               face.box(b, u - step * .48, -.17, .30, .52, bottom - .4, podium, pale);
