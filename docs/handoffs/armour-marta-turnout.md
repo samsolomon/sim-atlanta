@@ -1,0 +1,11 @@
+# Armour Yard MARTA turnout
+
+Open [Sam’s camera](https://atlanta.solomon.io/?view=city&q=high&speed=0&t=2026-11-20T14:00:00-05:00&cam=1190,-6160,13,58,250) and the [switch view](https://atlanta.solomon.io/?view=city&q=high&speed=0&t=2026-11-20T14:00:00-05:00&cam=1394,-6422,13,58,185). The second camera frames the portion of the tracks in Sam’s screenshot. For Low use `q=low`, and for full night pin the clock at 22:00 local.
+
+The right-hand branch is the 750 V MARTA Armour Yard Lead, OSM way 429222724. It joins the eastern MARTA North Line main 144485852 at switch node 4283507014. The western main is 319512646. The archive already classifies the lead as city rail. The generic row renderer gave it freight-style ballast and ties, while the old terrain cuts stopped short of the buried eastern main. The fitted line now draws the lead as part of the same batch, on the archived axis, with a single ballast surface where the tracks diverge. The lead height away from the switch and the ground cuts are inferred. The rail axes and switch are mapped. [OSM lead](https://www.openstreetmap.org/way/429222724) · [Switch](https://www.openstreetmap.org/node/4283507014) · [Esri aerial](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.3783,33.8104,-84.3755,33.8127&bboxSR=4326&imageSR=4326&size=1120,920&format=png32&f=image)
+
+The NS mains 874902949 and 144485854 carry freight and the Amtrak Crescent in the fitted Norcross model. The NS yard ways 874902967, 874902978, 874902979, 874902980, 874902981, 874902982, 886365920 and 144485857 keep their row-pack models. The nearest NS way stays 14.8 m from the lead. Across 22 staged rows with 140 track clips and 22 dated OSM archives, two mixed-service approaches required inspection. The [R16 plan crossing](https://atlanta.solomon.io/?view=city&q=high&cam=1289,-6206,13,58,250) is an NS yard track below a MARTA bridge. The [East S10 approach](https://atlanta.solomon.io/?view=city&q=high&east=1&cam=1844,305,70,58,250) is a CSX ground main next to elevated MARTA track.
+
+## Deploy
+
+Run `pnpm data:bake`, rebuild `web/dist` with `pnpm build`, then redeploy. The R16 carve runs at mount; its source, ground input and staged row pack keep the same hashes. The downtown transport bake fingerprints all site code, so refresh its Low and High files for the release.

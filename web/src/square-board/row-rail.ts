@@ -5,6 +5,7 @@ import { hulseyGroundTracks } from '../city/hulsey-yard';
 import type { TransportRun } from '../terrain/transport-data';
 import norcross from '../city/fixtures/norcross-north-study.json';
 import { NORTH_LINE } from '../city/midtown-marta-guideway';
+import { ARMOUR_LEAD_ID } from '../city/north-profile-study';
 import { CUTTING, cuttingYields, type BallastQuad } from '../terrain/cutting';
 import type { VData } from '../vignette/world';
 import type { GroundYield } from '../terrain/surface';
@@ -31,7 +32,7 @@ export function splitRowRail(row: string, rail: (TransportRun | RowRailRun)[]) {
     if (row === 'brookwood-station' || row === 'r16') {
       if (run.name === NORTH_LINE) continue;
       if (row === 'brookwood-station' && stationTracks.has(run.id)) continue;
-      if (row === 'r16' && northTracks.has(run.id)) continue;
+      if (row === 'r16' && (northTracks.has(run.id) || run.id === ARMOUR_LEAD_ID)) continue;
     }
     visible.push(run);
   }
