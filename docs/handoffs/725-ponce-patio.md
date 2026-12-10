@@ -1,6 +1,6 @@
 # 725 Ponce trail-level patio
 
-The Ford Factory worker owns `ponce-725-patio`. The terrain and joint repair is pushed at `60fa2edd8`. Full tests and the build passed. Final 26 cm joint captures, ground audit, refreshed counters and CI are pending. The table below is from the preceding model against main `45a3d9cf9`. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pull/933) · [Estimates, sources and cameras](../landmarks/725-ponce-patio.md)
+The Ford Factory worker owns `ponce-725-patio`. The measured model is `60fa2edd8` against main `45a3d9cf9`. Full tests, build and final counters passed. Final 26 cm joint captures, updated ground audit and CI are pending. The coordinator owns the visual decision and merge. [Branch PR](https://github.com/samsolomon/sim-atlanta/pull/933) · [Estimates, sources and cameras](../landmarks/725-ponce-patio.md)
 
 The review camera previously showed treads around a fixed plinth. A jointed paved route now connects the eastern trail edge to the colonnade between six seat-wall beds. Three planted trees and three benches share the existing scenery batches. The lobby lighting and trail lamps remain visible after dark. At the parking-side corner the graded floor follows the glazing for 18 m and meets the existing ground.
 
@@ -15,11 +15,11 @@ The 48 m parking view exposed three pinholes through the graded ground. One also
 | High default | 95 → 95 | 193 → 193 | 3,851,804 → 3,851,804 | +0 | 208.8 → 208.8 |
 | High night default | 95 → 95 | 222 → 222 | 3,861,581 → 3,861,581 | +0 | 208.8 → 208.8 |
 | High board | 93 → 93 | 427 → 427 | 6,630,521 → 6,630,521 | +0 | 208.6 → 208.6 |
-| High night board | 93 → 93 | 478 → 478 | 7,032,185 → 7,032,577 | +392 | 208.6 → 208.6 |
+| High night board | 93 → 93 | 478 → 478 | 7,032,185 → 7,032,145 | -40 | 208.6 → 208.6 |
 | Low S6 close | 80 → 80 | 79 → 79 | 1,298,978 → 1,298,978 | +0 | 157.3 → 157.3 |
-| High night S6 close | 95 → 95 | 106 → 106 | 3,157,268 → 3,170,400 | +13,132 | 231.7 → 232.5 |
+| High night S6 close | 95 → 95 | 106 → 106 | 3,157,268 → 3,171,009 | +13,741 | 231.7 → 232.5 |
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 351, 351] MB on base and [351, 351, 351] MB on head. The medians were 351 → 351 MB (+0 MB).
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 351, 351] MB on base and [353, 350, 350] MB on head. The medians were 351 → 350 MB (-1 MB).
 
 The controls and model used matching production builds, staged row packs and camera URLs. The two default High views used 95 programs on this main.
 
