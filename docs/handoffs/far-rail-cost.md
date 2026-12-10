@@ -6,18 +6,18 @@ Paint the ground runs from the existing east row context onto the far atlas. App
 
 | East row | Ground runs | Elevated spans | Added draws and programs | Added shipped row bytes | Added triangles | Added active merged geometry |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| S1 | 1 | 1 | 0 / 0 | 0 | 6 | 240 B |
-| S9 | 15 | 38 | 0 / 0 | 0 | 228 | 9,120 B |
-| S10 | 7 | 7 | 0 / 0 | 0 | 42 | 1,680 B |
-| Total | 23 | 46 | 0 / 0 | 0 | 276 | 11,040 B |
+| S1 | 1 | 1 | 0 / 0 | 0 | 6 | 288 B |
+| S9 | 15 | 38 | 0 / 0 | 0 | 228 | 10,944 B |
+| S10 | 7 | 7 | 0 / 0 | 0 | 42 | 2,016 B |
+| Total | 23 | 46 | 0 / 0 | 0 | 276 | 13,248 B |
 
-The remaining eight east rows have no rail and add zero to every column. S10 includes two extra spans to reach the existing mounted King Memorial deck at x≈1785 on main. Recount after adopting the x=1800 seam from #939. Mesh bytes use 12 vertices at 18 bytes each and 18 indices at four bytes each per span. Held row arrays add up to another 11,040 B before merging. Ground paint reuses the existing texture dimensions and adds no triangles. The shared bundle adds 1,339 minified JS bytes and 670 gzip bytes across all JS chunks in the spike, including the A/B switch. There is no bundle addendum per row. No pipeline restaging or change to the far files is needed. Run `pnpm data:bake` for a release because the existing downtown street fingerprint includes all of `web/src`; the spike build and bake passed.
+The remaining eight east rows have no rail and add zero to every column. S10 includes two extra spans to reach the existing mounted King Memorial deck at x≈1785 on main. Recount after adopting the x=1800 seam from #939. Mesh bytes use 12 vertices at 18 bytes each and 18 indices at four bytes each per span. Held row arrays add up to another 13,248 B before merging. Ground paint reuses the existing texture dimensions and adds no triangles. The shared bundle adds 1,339 minified JS bytes and 670 gzip bytes across all JS chunks in the spike, including the A/B switch. There is no bundle addendum per row. No pipeline restaging or change to the far files is needed. Run `pnpm data:bake` for a release because the existing downtown street fingerprint includes all of `web/src`; the spike build and bake passed.
 
 A row's far deck and painted land enter and leave the two meshes together via the existing `shown` gate. City runs the far tick before drawing, so it excludes mounted rows in the same frame the built area is visible. The existing synchronous cover call swaps in a held far row before unloading; cancellation uncovers it. Do not add a second layer to fade or a rail-specific residency decision. At the seam, share the mounted deck end profile and cross-section and clip the atlas paint to the row, including at oblique joins.
 
-A cheaper version keeps the painted ground tracks and renders just the deck tops, for 2 / 76 / 14 triangles (92 total) and 3,680 B active merged geometry. The top-only form loses the depth cue from the fascia at Sam's oblique camera.
+A cheaper version keeps the painted ground tracks and renders just the deck tops, for 2 / 76 / 14 triangles (92 total) and 4,416 B active merged geometry. The top-only form loses the depth cue from the fascia at Sam's oblique camera.
 
-One matched Low east-walk pair used the same freshly baked production artifact with far rail switched off and on. Peak heap was 350 → 350 MiB, collected heap at finish was 324 → 324 MiB, and peak geometry was 174.6 → 174.6 MiB. Both runs started on the full board, mounted S1/S2/S3, unmounted R16/S1/S2, and finished with S3 alone in the east. At finish they used 58 draws and 80 programs, with 1,196,878 → 1,196,884 triangles. This route measures S1 only. The all-three-row bound for active and held rail mesh buffers is 22,080 B, excluding short-lived construction allocations.
+One matched Low east-walk pair used the same freshly baked production artifact with far rail switched off and on. Peak heap was 350 → 350 MiB, collected heap at finish was 324 → 324 MiB, and peak geometry was 174.6 → 174.6 MiB. Both runs started on the full board, mounted S1/S2/S3, unmounted R16/S1/S2, and finished with S3 alone in the east. At finish they used 58 draws and 80 programs, with 1,196,878 → 1,196,884 triangles. This route measures S1 only. The all-three-row bound for active and held rail mesh buffers is 26,496 B, excluding short-lived construction allocations.
 
 Sam’s High daylight camera held at 78 draws and 95 programs, with 1,939,590 → 1,939,632 triangles. The rail corridor continues through far S10, with the ground strokes softer than the mounted tracks and both guideway decks readable. Matched stills and raw measurements are under `~/Developer/ref/codex-batch/far-rail/`. The spike source was reverted and the preview and Chrome sessions closed.
 
@@ -51,3 +51,9 @@ A local developer probe held S9, stepped into S10 to request it, and returned to
 With Low's one-row cap, the production probe swapped S9 out before building S10. At the marked camera, the two resident sets measured 53 → 48 draws, 615,833 → 523,463 triangles, and 149.5 → 152.3 MiB resident geometry. The measured swap took about 1.2 s from request to mount, with approximately 1.0 s from S9 unmount to S10 mount. On the same page, collected heap was 300.5 MiB before the move and 304.7 MiB after the swap, with a 316.1 MiB peak sampled during the move. The Low heap measurement after the swap is from the nearby camera that requested S10. The matching-camera draw and geometry readings use a separate held-row view. These are local Studio proxies and do not measure two Low rows held together.
 
 Review: Sonnet read the renderer at `e7785e9af` plus the loaded still and then-current handoff and reported no findings. The two initial attempts stalled in the configured advisor and were stopped. A read-only Sonnet run without user settings completed.
+
+## Boulevard integration on #940
+
+The initial measurements above were taken before the Boulevard merge. On `00a26fede`, the far atlas paint clips around the same roof footprint as the full Boulevard renderer. S10 owns the far roof and the rust strips over it at the shared formation height. The restored road stays visible underneath. On mount the existing row gate removes the roof and treads with the other far geometry.
+
+The integrated counts are 6, 228 and 77 triangles for S1, S9 and S10, respectively. The extra 35 in S10 are the roof, fascia and rust strips over the bore. The updated total is 311 triangles and 15,378 B of active merged geometry, with zero added draws, programs or row data bytes. The ground and deck seam tests passed after the rebase, including a test that pins the rust strips to the roof elevation.
