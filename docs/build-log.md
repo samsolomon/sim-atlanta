@@ -5990,7 +5990,7 @@ Low close geometry held at 157.3 MB. Across seven east-walk captures per build t
 
 The review camera previously showed treads around a fixed plinth. A jointed paved route now connects the eastern trail edge to the colonnade between six seat-wall beds. Three planted trees and three benches share the existing scenery batches. The lobby lighting and trail lamps remain visible after dark. At the parking-side corner the graded floor follows the glazing for 18 m and meets the existing ground. In the first stills, three tiny black crosses on the parking slope were holes through to the bottom of the board. Splitting long edges at their neighbours’ existing vertices sealed the bank. The same repair closed one pinhole in each 220 m view.
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 351, 351] MB on base and [351, 351, 351] MB on head. The medians were 351 → 351 MB (+0 MB). [Matched day and night](log/725-ponce-patio/trail-close.jpg) · [Measurements and handoff](handoffs/725-ponce-patio.md)
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 351, 351] MB on base and [353, 350, 350] MB on head. The medians were 351 → 350 MB (-1 MB). [Matched day and night](log/725-ponce-patio/trail-close.jpg) · [Measurements and handoff](handoffs/725-ponce-patio.md)
 
 ### 2026-12-09 · From the Junction porch to the lofts
 
