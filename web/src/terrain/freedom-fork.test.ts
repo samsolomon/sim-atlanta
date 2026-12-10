@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { Color, Mesh } from 'three';
 import { expect, it } from 'vitest';
 import { auburnTransport } from '../city/sweet-auburn-transport';
+import { PAL } from '../vignette/world';
 import { Line } from '../vignette/geom';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
@@ -50,6 +52,30 @@ it.each(['high', 'low'] as const)('lands both branches of the Freedom Parkway fo
       const trail = line.at(run.sub === 'link' ? 41.72 : 48.77);
       expect(deck.deckAt(trail.x, trail.z, run)! - ground(trail.x, trail.z)!).toBeGreaterThan(3.5);
     }
+    const mesh = deck.group.getObjectByName('Decks and embedded rails') as Mesh;
+    const { position, color } = mesh.geometry.attributes;
+    const concrete = new Color(PAL.concrete);
+    let nearFork = 0;
+    for (let i = 0; i < position.count; i += 3) {
+      if (Math.abs(color.getX(i) - concrete.r) > .004 || Math.abs(color.getY(i) - concrete.g) > .004 ||
+          Math.abs(color.getZ(i) - concrete.b) > .004) continue;
+      const step = 8;
+      for (let j = 0; j <= step; j++) for (let k = 0; k <= step - j; k++) {
+        const w = [1 - (j + k) / step, j / step, k / step];
+        const x = w.reduce((sum, weight, n) => sum + weight * position.getX(i + n), 0);
+        const z = w.reduce((sum, weight, n) => sum + weight * position.getZ(i + n), 0);
+        if (Math.hypot(x - fork[0], z - fork[1]) > 105) continue;
+        nearFork++;
+        for (const branch of branches) {
+          // The edge itself is valid. Demand pavement on all sides of the
+          // sample to allow for the packed mesh's boundary precision.
+          const interior = [[-.015, 0], [.015, 0], [0, -.015], [0, .015]].every(([dx, dz]) =>
+            deck.deckAt(x + dx, z + dz, branch) !== null);
+          expect(interior, `parapet at (${x.toFixed(2)}, ${z.toFixed(2)})`).toBe(false);
+        }
+      }
+    }
+    expect(nearFork).toBeGreaterThan(100);
   } finally {
     deck.dispose();
     surface.geometry.dispose();

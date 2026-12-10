@@ -14,6 +14,12 @@ The surrounding crossing carries the Stone Mountain Trail deck (44851092) and th
 
 Sonnet reviewed `7efef3bd5` before the rebase. The two implementation files were unchanged by the rebase. The suspected steep handover was confirmed by 2 m tread samples and fixed by extending the grade transition. The largest 2 m grades from 30–64 m now read 13.3% on the exit and 10.8% on the mainline in the worse tier. The trail clearance concern was checked at the mapped crossing points. Deck tops stand 5.54 m and at least 6.46 m above the BeltLine respectively, above the 3.5 m target. A fixture test holds these bounds in High and Low.
 
+## Parapet follow-up
+
+The parapets and fascia now use the two rendered tread outlines at the fork. The clip also removes the Stone Mountain Trail and westbound edge faces where they reached onto the split. The exterior barriers remain and the gore barriers begin where the roads separate. The High and Low fixture samples the drawn concrete faces across the fork and checks that they stay clear of both pavements.
+
+The dotted ink line exaggerated a real gap between pavement bands. Continuous transverse bands close that seam. The pale end is the mapped Stone Mountain Trail bridge's connection to the ground path. The trail continues alongside the exit.
+
 ## Stills
 
 The supplied camera opens on Inman Park on current main. The site overview restores the northeast-looking view of the marked interchange with the same tilt and distance. Captures use clear weather and a pinned clock on November 21, 2026 at 10:00 and 22:00 ET. The left panel in each pair is before and the right panel is after.
@@ -21,7 +27,7 @@ The supplied camera opens on Inman Park on current main. The site overview resto
 - [Sam's supplied camera](../log/freedom-parkway/sam-camera.jpg) · [Site overview](../log/freedom-parkway/interchange.jpg)
 - [High day](../log/freedom-parkway/close-high-day.jpg) · [High night](../log/freedom-parkway/close-high-night.jpg) · [Low day](../log/freedom-parkway/close-low-day.jpg) · [Low night](../log/freedom-parkway/close-low-night.jpg)
 - Overview camera `2955,-1175,38.4,69.1,615`. Close camera `2918,-1140,-145,64,150`.
-- Zoomed inspection shows the road texture changing at the landing row and thin ink seams at the deck edges. The gap under the roadway is gone in both tiers.
+- Zoomed inspection shows the pavement texture changing at the landing row and a thin ink line along the westbound deck edge. The dotted line across the fork is gone in both tiers.
 
 ## Performance and CI
 
