@@ -82,7 +82,14 @@ function designs(length: number, high: boolean) {
         if (bentStroke && j !== 0) {
           add([point(.23,.31),point(.37,.37),point(.70,.23),point(.55,.19)], palette[2], layer+.6);
         }
-        add([point(.17,.76),point(.30,.89),point(.40,.86),point(.23,.76)], palette[2], layer+.6);
+        // Follow the actual crown of the fill, including the pointed strokes.
+        const crown = form.reduce((best, p, k) => p[1] > form[best][1] ? k : best, 0);
+        const [u, v] = form[crown];
+        const edgeGlint = (du: number, dv: number): P2 => point(.08+.84*(u+du), .09+.85*(v+dv));
+        const [lu, lv] = form[(crown + form.length - 1) % form.length];
+        const [ru, rv] = form[(crown + 1) % form.length];
+        add([edgeGlint((lu-u)*.48,(lv-v)*.48),edgeGlint(0,0),
+          edgeGlint((ru-u)*.28,(rv-v)*.28)], palette[2], layer+.6);
         if ((piece+j)%5===0) add([point(.28,.13),point(.30,-.14),point(.32,.13)],palette[0],layer+.6);
       }
       // The tapered counters turn a few folds into loops. Leave the other

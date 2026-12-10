@@ -93,7 +93,7 @@ it.each([false, true])('covers the occupied siding and all six storage bands (Hi
     expect(position.getZ(vertex)).toBe(labPosition.getZ(i));
   }
   const triangles = cars.count * labPosition.count / 3 + boxes.count * boxes.geometry.getAttribute('position').count / 3 + b.vertices / 3;
-  expect(triangles).toBe(high ? 54251 : 20517);
+  expect(triangles).toBe(high ? 54062 : 20517);
   lab.dispose();
   stock.dispose();
 });
