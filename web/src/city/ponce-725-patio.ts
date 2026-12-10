@@ -59,13 +59,29 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const p = sections[i-1], q = sections[i];
     paved.push([p.trail,p.facade,q.facade,q.trail], [p.facade,p.lobby,q.lobby,q.facade]);
   }
-  const northFront = plan(end.point(0,0,1)), northBack = plan(end.point(0,0,inset));
+  const parking = frontage(ring[8],ring[9]);
+  const northFront = plan(end.point(0,0,1)), parkingCorner = ring[9];
+  const back = end.point(0,0,inset), returnBack = parking.point(parking.length,0,inset);
+  const mx = back[0]+returnBack[0]-2*parkingCorner[0], mz = back[2]+returnBack[2]-2*parkingCorner[1];
+  const miterScale = 2*inset*inset/(mx*mx+mz*mz);
+  const northBack: P2 = [parkingCorner[0]+mx*miterScale,parkingCorner[1]+mz*miterScale];
+  const exit = plan(parking.point(parking.length-18,0,0)), exitBack = plan(parking.point(parking.length-18,0,inset));
+  const exitY = terrain(...exit) ?? grade(...exit);
+  // The join follows the mitred glass. Its endpoints match the trail apron;
+  // the opposite end meets the parking-side ground after the 18 m opening.
+  const cross = (x: number,z: number) => mx*(z-parkingCorner[1])-mz*(x-parkingCorner[0]);
+  const parkingGrade = (x: number,z: number) => {
+    const t = Math.max(0,Math.min(1,cross(x,z)/cross(...exit)));
+    return grade(x,z)*(1-t)+exitY*t;
+  };
+  const parkingFloor: Quad = [parkingCorner,exit,exitBack,northBack];
   // Share the entire side edge with the trail-facing apron.
   paved.push([sections[0].trail,northFront,ring[9],ring[10]], [ring[10],ring[9],northBack,joint]);
   const cuts: GroundYield[] = paved.map(ring => ({ ring, grade:true, floor:grade }));
+  cuts.push({ ring:parkingFloor, grade:true, floor:parkingGrade });
   // Feather the ends into the old landscape. The open route from the trail to
   // the doorway lies entirely on the graded interior, clear of these banks.
-  function bank(p: P2, q: P2, offset: P2) {
+  function bank(p: P2, q: P2, offset: P2, design = grade) {
     const to = (v: P2): P2 => [v[0]+offset[0],v[1]+offset[1]];
     const outerP = to(p), outerQ = to(q);
     const cross = (x: number,z: number) => (q[0]-p[0])*z - (q[1]-p[1])*x;
@@ -73,13 +89,14 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     for (const t of [outerP,outerQ]) t[0] = Math.max(t[0],trailEdge(t[1])[0]);
     cuts.push({ ring:[p,q,outerQ,outerP], grade:true, floor:(x,z,original) => {
       const along = Math.max(0,Math.min(1,Math.abs(cross(x-p[0],z-p[1])/cross(...offset))));
-      return grade(x,z)*(1-along)+(original ?? terrain(x,z) ?? grade(x,z))*along;
+      return design(x,z)*(1-along)+(original ?? terrain(x,z) ?? design(x,z))*along;
     } });
   }
   bank(sections[0].trail,northFront,[0,-5]);
   // Wrap the filled corner back into the lower parking approach. The small
   // triangular fan joins the two return banks at their shared high corner.
-  bank(northFront,northBack,[5,0]);
+  bank(northFront,parkingCorner,[5,0]);
+  bank(parkingCorner,exit,[5,0],parkingGrade);
   const [nx,nz] = northFront;
   cuts.push({ ring:[northFront,[nx,nz-5],[nx+5,nz]], grade:true,
     floor:(x,z,original) => {
@@ -94,14 +111,15 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const source = ground.triangles;
     if (!source) return;
     const vertex = (p: P2) => [p[0],grade(...p)+.045,p[1]];
-    function pavingPatch(quad: Quad, colour: string, lift: number) {
-      const [a,b,c,d] = quad.map(p => [p[0],grade(...p)+lift,p[1]]);
+    function pavingPatch(quad: Quad, colour: string, lift: number, design = grade) {
+      const [a,b,c,d] = quad.map(p => [p[0],design(...p)+lift,p[1]]);
       for (const tri of [[a,b,c],[a,c,d]]) {
         drapeTriangle(source!,tri[0],tri[1],tri[2],lift,(p,q,r) =>
           body.tri(p.slice(0,3),r.slice(0,3),q.slice(0,3),colour));
       }
     }
     for (const quad of paved) pavingPatch(quad,stone,.045);
+    pavingPatch(parkingFloor,stone,.045,parkingGrade);
     // Expansion joints on the apron follow its bend and terminate at the path edge.
     const between = (p: P2,q: P2,t: number): P2 => [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
     for (const [i,p] of sections.slice(0,-1).entries()) {
@@ -143,6 +161,6 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
     const [x,z] = plan(side.point(u,0,out));
     return [x,z,5.2,1.8];
   });
-  return { cuts, draw, grade, office, trees };
+  return { cuts, draw, grade, parkingGrade, office, trees };
 }
 export type OfficePatio = NonNullable<ReturnType<typeof officePatio>>;

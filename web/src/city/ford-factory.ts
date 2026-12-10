@@ -86,6 +86,12 @@ function finish(factory: boolean, ground: Ground, patio?: OfficePatio, drawn?: D
                 lobbyCorner(ring,top-30), edge.point(end,top-30,-5));
               body.quad(edge.point(end,top-30,0),edge.point(length,top-30,0),
                 lobbyCorner(ring,top-30),edge.point(end,top-30,-5),slab);
+              if (patio && drawn) {
+                const u = end + 6, p = edge.point(u,0,-4.95);
+                const y = drawn(p[0],p[2]) ?? patio.parkingGrade(p[0],p[2]);
+                panel(lamps,u,u+.38,y+2.4,y+2.8,-4.95,'#f2c995');
+                panel(wash,u-.4,u+.8,y+.5,y+2.4,-4.92,'#a48a71');
+              }
               for (let u = end; u < length; u += 6) officeColumn(body, edge, u, base, top - 30);
               body.quad(edge.point(end,base,0),edge.point(end,base,-5),
                 edge.point(end,top-30,-5),edge.point(end,top-30,0),slab);
