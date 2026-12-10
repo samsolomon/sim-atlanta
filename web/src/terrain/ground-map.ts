@@ -308,11 +308,12 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   for (const r of roads) {
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
     if (yard === 'east-s9' && apronAccess(r)) {
-      stroke(r, 3.2, '#b9b5a7');
+      stroke(r, 3.2, '#c4c0b3');
       continue;
     }
     if (yard && hulseyServiceWay(r)) {
-      stroke(r, 3.2, '#aaa08a');
+      // Mapped truck lanes alongside the sidings share the worn concrete finish.
+      stroke(r, 3.2, yard === 'east-s9' ? '#c1bcaf' : '#aaa08a');
       continue;
     }
     const wylie = yard === 'east-s9' ? hulseyTrail(r) : undefined;

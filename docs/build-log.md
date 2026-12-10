@@ -6046,6 +6046,10 @@ Moving the end of the King Memorial deck to the row line made a pale slab projec
 
 The bare-earth grid drops about six metres from the freight yard to Boulevard Southeast. City had laid each track directly over that drop and omitted the asphalt for the mapped tunnel. The orange wedge had a different cause. Hiding six triangles on the neighbouring far board exposed the same wedge-shaped gap, because the coarse 40 m cell crossed the road mouth in one step. The reconstructed freight deck uses the 313.56 m LiDAR grade, and both far rows meet the detailed road at the same 5 m samples. [Terrain mesh isolation](log/hulsey-underpass/site-day-isolated.jpg) · [Source notes and clearance](handoffs/hulsey-underpass.md)
 
+## 2026-12-10 · Hulsey’s autoracks in daylight
+
+The pink lower half of each parked autorack came from tinting the bottom corners of a five-metre side panel. At 78 m the renderer blended that tint all the way up the side. Brown, grey and silver panels now follow each car through its passage. A 35 cm centre sill exposes the wheels at the trucks and leaves a gap between them. The same 37 cars still fit in one draw. Low paints the repeated ribs in the existing freight shader and spends its extra triangles on the two door leaves and coupler heads. [High and Low daylight comparison](log/yard-cars-2/day.jpg)
+
 ### 2026-12-10 · One roof over Extra Space Storage
 
 Two clips of the same storage building put a diagonal roof edge through an otherwise continuous cream façade. Sweet Auburn now draws the whole 2,455 m² footprint across the join with East S9. The windows and lit panes still run along both sides of the former cut. [S10 unloaded](log/extra-space-roof/storage-marked.jpg) · [S10 loaded](log/extra-space-roof/storage-resident.jpg)
@@ -6060,3 +6064,9 @@ Three warm fixtures above the west footway share the King Memorial night mesh. A
 ### 2026-12-10 · Make the Boulevard tunnel light visible above the road
 
 From 250 m, the bridge hid the lens and most of the wall light. Two pools about 14 m wide now follow the pavement and footway just outside the mouths, while the abutments pick up the same amber light. Three fixture lenses remain visible from street level. The pools sample the roof opening’s drawn ground triangles at each tier, and the deck stays dark. [Crossing comparison](handoffs/underpass-lights.md)
+
+### 2026-12-10 · A grade under the Freedom Parkway split
+
+Two bridge ways share an end where the North Highland exit leaves Freedom Parkway. Because both ways were tagged as bridges, the renderer held both ends at the height of the far bank. That left a 7–8 m drop at the point where the pavement should have met its approach. The branches now climb from a common ground row at an estimated 10% grade, then separate over the BeltLine on the road kit's piers. Draping the far end of the ramp also removed a 94 cm terrain intrusion that was easy to miss from the original camera. [Before and after at the landing](log/freedom-parkway/close-high-day.jpg) · [Interchange overview](log/freedom-parkway/interchange.jpg)
+
+The first landing repair still left parapets crossing the split. We clipped the ramp, westbound and Stone Mountain Trail edges against the two rendered pavements, then kept the same bands through the landing to close the dotted seam. [Matched close view](log/freedom-parkway/close-high-day.jpg)

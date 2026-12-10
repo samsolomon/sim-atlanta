@@ -14,6 +14,8 @@ export type TextureBucket = 'library' | 'building' | 'other';
 
 export interface TextureSource { bytes: number; bucket: TextureBucket; note: string }
 
+// The freight shader draws the Low autorack ribs analytically in model space (zero texture bytes).
+
 /** The library's own atlases. It has none: every material is a shader pattern. */
 export const LIBRARY_TEXTURE_BUDGET = 1 << 20;
 /** Landmark facades, lettering and signs together. */

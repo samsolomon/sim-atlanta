@@ -5,7 +5,7 @@ import { WELL_LENGTH, WELL_LOADS, WELL_TRUCKS, wellCarBody, type ContainerTag } 
 import { TANK_LENGTH, TANK_TRUCKS, tankCarBody } from './tank-car';
 import { GONDOLA_LENGTH, GONDOLA_TRUCKS, gondolaBody } from './gondola';
 import { CENTERBEAM_LENGTH, CENTERBEAM_TRUCKS, centerbeamBody } from './centerbeam';
-import { AUTORACK_LENGTH, AUTORACK_TRUCKS, autorackBody } from './autorack';
+import { AUTORACK_LENGTH, AUTORACK_TRUCKS, autorackBody, type AutorackPanelTag } from './autorack';
 import { COAL_LENGTH, COAL_TRUCKS, coalHopperBody } from './coal-hopper';
 import { Builder } from './geom';
 import { finishStockGeometry } from './crescent-stock';
@@ -43,47 +43,52 @@ export function freightGeometry(unit: FreightUnit, { leadFront = false, leadRear
     const lamps = new Builder();
     if (unit === 'sd70ace' || unit === 'gp382') emdLocomotive(b, lamps, unit, leadFront, leadRear);
     else geLocomotive(b, lamps, unit === 'locomotive' || unit === 'es44ah' ? 'csx' : 'ns', leadFront, leadRear, unit === 'es44acNs' || unit === 'es44ah' ? 'es44' : 'cm44ac');
-    return withContainerTags(finishStockGeometry(b, new Builder(), lamps));
+    return withFreightTags(finishStockGeometry(b, new Builder(), lamps));
   }
   const length = FREIGHT_LENGTH[unit];
   const frame = '#393d40', steel = '#55585a';
   const truck = FREIGHT_TRUCK_SPACING[unit] / 2;
   for (const center of [-truck, truck]) {
-    b.box(2.5, .55, 3, 0, .68, center, frame);
+    // Keep the autorack bolster between the wheel faces; a full-width block hides the rims.
+    const rack = unit === 'autorack';
+    b.box(rack ? 1.22 : 2.5, rack ? .35 : .55, 3, 0, rack ? .87 : .68, center, frame);
     for (const dz of [-.95, .95]) {
       for (const x of [-.72, .72]) {
         // Start at a quarter turn so a vertex of the polygonal wheel, not a flat, rests on the rail.
         const sides = low && unit === 'grainHopper' ? 6 : 10;
         const wheel = new THREE.CylinderGeometry(.49, .49, .16, sides, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
         wheel.translate(x, .49, center + dz);
-        b.addGeometry(wheel, steel);
+        b.addGeometry(wheel, rack ? '#797979' : steel);
         wheel.dispose();
       }
     }
   }
   // A through centre sill, except under the well car's floor and the tank car's stub sills.
-  if (!isWell(unit) && unit !== 'tank') b.box(unit === 'grainHopper' ? .35 : 2.98, .42, length - .7, 0, 1.14, 0, frame);
+  if (!isWell(unit) && unit !== 'tank') b.box(unit === 'grainHopper' || unit === 'autorack' ? .35 : 2.98, .42, length - .7, 0, 1.14, 0, frame);
   for (const end of [-1, 1]) b.box(.46, .32, .65, 0, .98, end * (length / 2 - .32), frame);
-  let tags: ContainerTag[] = [];
+  if (unit === 'autorack') {
+    for (const end of [-1, 1]) b.box(.53, .26, .35, end * .09, .98, end * (length / 2 - .18), '#57504a');
+  }
+  let tags: (ContainerTag | AutorackPanelTag)[] = [];
   if (unit === 'grainHopper') grainHopperBody(b, low);
   else if (isWell(unit)) tags = wellCarBody(b, unit, low, well);
   else if (unit === 'tank') tankCarBody(b, low);
   else if (isGondola(unit)) gondolaBody(b, unit, low);
   else if (isCenterbeam(unit)) centerbeamBody(b, unit, low);
-  else if (unit === 'autorack') autorackBody(b, low);
+  else if (unit === 'autorack') tags.push(autorackBody(b, low));
   else if (unit === 'coalLoaded' || unit === 'coalEmpty') coalHopperBody(b, unit, low);
   else boxcarBody(b, BOXCAR_PAINT[unit]);
   // A zero stockLight attribute so the lit stock material can be shared with locomotives.
   const g = b.geometry();
   g.setAttribute('stockLight', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
-  return withContainerTags(g, tags);
+  return withFreightTags(g, tags);
 }
 
 /**
- * Every freight shape carries `aSlot` (0 car, 1 bottom container, 2 top container) and `aShade`, so
+ * Every freight shape carries `aSlot` (0 base, 1/2 container, −1/−2 autorack side) and `aShade`, so
  * all of them bind the same attributes in City's one freight program. Plain materials ignore both.
  */
-function withContainerTags(g: THREE.BufferGeometry, tags: ContainerTag[] = []) {
+function withFreightTags(g: THREE.BufferGeometry, tags: (ContainerTag | AutorackPanelTag)[] = []) {
   const n = g.getAttribute('position').count;
   const slot = new Float32Array(n), shadeF = new Float32Array(n).fill(1);
   for (const t of tags) {

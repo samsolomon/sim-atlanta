@@ -123,8 +123,8 @@ The envelope follows Greenbrier's [Multi-Max](https://www.gbrx.com/?p=920): 93 f
 
 **Model details:**
 - *Estimated:* the screen bands, rib count, roof arch and end doors.
-- *Colour:* grey screened sides on a brown flat, with no lettering.
-- *Triangles:* 1,094 high and 446 low.
+- *Colour:* brown, grey or silver sides above a dark flat, with charcoal doors. The illustrative consist slot and car index determine the finish.
+- *Triangles:* 1,056 High and 456 Low, including trucks, wheels, couplers and doors. Low uses procedural upright ribs.
 - *Lab:* the entry is `freightAutorack`.
 - *Recipes:* autoracks join the manifest list and are a unit-train option (an automotive train). `CONSIST_VERSION` is 5.
 
