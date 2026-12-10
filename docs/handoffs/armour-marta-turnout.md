@@ -36,4 +36,11 @@ The release-baked `pnpm build` and board-wide `pnpm audit:ground` ran in both ti
 | Switch low day | 43 → 43 | 946,165 → 953,794 | 81 → 81 | 169.4 → 169.9 |
 | Switch low night | 43 → 43 | 947,229 → 954,858 | 81 → 81 | 169.6 → 170.1 |
 
-Main’s rebaked Low east walk measured 350 MiB peak heap, 324 MiB post-GC and 173.6 MiB of geometry. The turnout branch’s three walks, rim captures, refreshed full tests and PR CI are running. [Draft PR #935](https://github.com/samsolomon/sim-atlanta/pull/935)
+| Low east walk | Peak heap MiB | Post-GC heap MiB | Geometry MiB |
+| --- | ---: | ---: | ---: |
+| Main 1 | 350 | 324 | 173.6 |
+| Turnout 1 | 351 | 324 | 173.6 |
+| Turnout 2 | 351 | 324 | 173.6 |
+| Turnout 3 | 351 | 324 | 173.6 |
+
+All four runs warmed up from the full board, then used the same 384 × 692 Low east walk. The last frame held 58 draws and 80 programs. The three turnout runs met the 351 MiB ceiling. The rim captures, refreshed full tests and PR CI are in progress. [Draft PR #935](https://github.com/samsolomon/sim-atlanta/pull/935)
