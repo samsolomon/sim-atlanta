@@ -4,7 +4,7 @@ import { CityFreight, DOWNTOWN_ENTRY_MS, DOWNTOWN_SLOT_MS } from './freight';
 import { passageSummary } from './freight-consist';
 import { CityGhosts, GHOST, GHOST_SCALE } from './ghosts';
 import { FREIGHT_LENGTH } from '../vignette/freight-stock';
-import { FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
+import { autorackPaint, FREIGHT_CLIP_PLANES, FreightBatches, freightMaterial } from './freight-batches';
 import { BOX_40_SCALE } from '../vignette/intermodal';
 import { leadFirst } from './vehicle-follow';
 
@@ -97,11 +97,28 @@ it('gives every freight material the same clipping-plane count, so instanced fre
       expect((mesh.material as THREE.Material).clippingPlanes).toHaveLength(FREIGHT_CLIP_PLANES);
       // One container patch and cache key on every freight material, and every shape binds its attributes.
       const material = mesh.material as THREE.Material;
-      expect(material.customProgramCacheKey()).toBe('freight-containers-1');
+      expect(material.customProgramCacheKey()).toBe('freight-containers-autorack');
       for (const name of ['aSlot', 'aShade', 'aLoad']) expect(mesh.geometry.getAttribute(name), name).toBeDefined();
     }
   }
   freight.dispose();
+});
+
+it('keeps the moving autorack’s paint when another car leaves the batch', () => {
+  const batches = new FreightBatches(true), material = freightMaterial([]);
+  const car = batches.createPose(material);
+  const paint = autorackPaint(17, 4);
+  batches.begin();
+  batches.append('autorack', car, undefined, false, (paint + 1) % 3);
+  batches.append('autorack', car, undefined, false, paint);
+  const mesh = batches.group.children.find((obj): obj is THREE.InstancedMesh => obj instanceof THREE.InstancedMesh)!;
+  const loads = mesh.geometry.getAttribute('aLoad');
+  expect(loads.getY(1)).toBe(paint);
+  batches.begin();
+  batches.append('autorack', car, undefined, false, paint);
+  expect(loads.getY(0)).toBe(paint);
+  batches.dispose();
+  material.dispose();
 });
 
 it('writes each well\'s containers into its instance: colour + 1, 0 for none, 40 ft as a length factor', () => {
@@ -166,7 +183,7 @@ it('lights the drawn track ahead of the lead at night, never across a cover gap,
     expect(pools).toHaveLength(0);
     // Locomotive lamps glow through the shared freight patch; its program key is unchanged.
     const material = freightMaterial([]);
-    expect(material.customProgramCacheKey()).toBe('freight-containers-1');
+    expect(material.customProgramCacheKey()).toBe('freight-containers-autorack');
     const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' } as unknown as THREE.WebGLProgramParametersWithUniforms;
     material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('freightNight');

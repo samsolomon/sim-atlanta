@@ -4,7 +4,7 @@ import { Builder, cellRandom, compactAttributes, hashStr, Line, type P2 } from '
 import { FREIGHT_LENGTH, FREIGHT_TRUCK_SPACING, freightGeometry, type FreightUnit } from '../vignette/freight-stock';
 import { surfaces } from '../materials';
 import type { BuildingFinish } from '../vignette/world';
-import { freightMaterial } from './freight-batches';
+import { autorackPaint, freightMaterial } from './freight-batches';
 
 type Ground = (x: number, z: number) => number | null;
 export type YardTrack = { line: Line; railheadAt: (s: number) => number };
@@ -53,11 +53,11 @@ export interface YardFixture {
 
 // Static batches use the same vertex inputs and program as City's instanced
 // freight. No per-frame poses or simulation slots are allocated.
-function stockBatch(g: BufferGeometry, count: number, material: ReturnType<typeof freightMaterial>, container = false) {
+function stockBatch(g: BufferGeometry, count: number, material: ReturnType<typeof freightMaterial>, kind: 'car' | 'autorack' | 'container' = 'car') {
   const vertices = g.getAttribute('position').count;
   const field = (value: number) => new BufferAttribute(new Float32Array(vertices).fill(value), 1);
   g.setAttribute('stockLight', field(0));
-  g.setAttribute('aSlot', field(container ? 1 : 0));
+  if (kind !== 'autorack') g.setAttribute('aSlot', field(kind === 'container' ? 1 : 0));
   g.setAttribute('aShade', field(1));
   const loads = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
   g.setAttribute('aLoad', loads);
@@ -70,6 +70,7 @@ function stockBatch(g: BufferGeometry, count: number, material: ReturnType<typeo
 function carTemplate(spec: ParkedString, high: boolean, length: number, truck: number) {
   if (spec.car === 'autorack' || (high && spec.car !== 'flatcar')) {
     const g = freightGeometry(spec.car, { low: !high, well: spec.wellLoad ?? [null, null] });
+    if (spec.car === 'autorack') return high ? g : mergeVertices(compactAttributes(g));
     const pos = g.getAttribute('position'), color = g.getAttribute('color');
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 1.5)
       color.setXYZ(i, color.getX(i) * 1.45, color.getY(i) * .8, color.getZ(i) * .65);
@@ -86,7 +87,8 @@ function carTemplate(spec: ParkedString, high: boolean, length: number, truck: n
 function parkedCars({ line, railheadAt }: YardTrack, spec: ParkedString, material: ReturnType<typeof freightMaterial>, high: boolean) {
   const unit = spec.car === 'flatcar' ? 'centerbeamEmpty' : spec.car;
   const length = FREIGHT_LENGTH[unit], truck = FREIGHT_TRUCK_SPACING[unit] / 2;
-  const cars = stockBatch(carTemplate(spec, high, length, truck), spec.count, material);
+  const cars = stockBatch(carTemplate(spec, high, length, truck), spec.count, material, spec.car === 'autorack' ? 'autorack' : 'car');
+  const seed = hashStr(spec.way);
   const pitch = (spec.end - spec.start) / spec.count;
   const halfSpan = truck * (pitch - .3) / length;
   if (spec.start >= 0 && spec.end <= line.length) for (let i = 0; i < spec.count; i++) {
@@ -99,6 +101,7 @@ function parkedCars({ line, railheadAt }: YardTrack, spec: ParkedString, materia
       .multiply(new Matrix4().makeRotationY(spec.orientation === 'reverse' ? Math.PI : 0))
       .scale(new Vector3(1, 1, Math.hypot(dx, dy, dz) / (2 * truck)))
       .setPosition((a.x + c.x) / 2, (ya + yc) / 2, (a.z + c.z) / 2);
+    if (spec.car === 'autorack') cars.loads.setY(cars.mesh.count, autorackPaint(seed, i));
     cars.mesh.setMatrixAt(cars.mesh.count++, m);
   }
 
@@ -118,7 +121,7 @@ function stackedContainers(rows: ContainerRow[], material: ReturnType<typeof fre
   for (const row of rows) {
     for (const tiers of row.heights) count += high ? tiers : Math.min(tiers, 1);
   }
-  const boxes = stockBatch(box.geometry(), count, material, true);
+  const boxes = stockBatch(box.geometry(), count, material, 'container');
   const geometry = boxes.mesh.geometry;
   const shade = geometry.getAttribute('aShade'), paint = geometry.getAttribute('color');
   const position = geometry.getAttribute('position');
