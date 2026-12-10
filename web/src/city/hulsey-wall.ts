@@ -39,6 +39,10 @@ const bubble: P2[] = [[.53,.48],[.81,.88],[.99,.73],[.93,.23],[.70,.02],
   [.18,.06],[0,.31],[.08,.83],[.33,1],[.52,.9]];
 const spike: P2[] = [[.51,.49],[1,.76],[.78,.22],[.98,.06],[.15,.01],
   [.31,.42],[0,.65],[.69,1]];
+const hook: P2[] = [[.40,.57],[.89,.97],[.97,.68],[.71,.38],[.94,.28],
+  [.78,.05],[.31,.01],[.05,.25],[.11,.72],[.32,.92]];
+const bent: P2[] = [[.49,.44],[.99,.57],[.78,.28],[.93,.03],
+  [.04,.18],[.29,.50],[.06,.96],[.62,.81]];
 function designs(length: number, high: boolean) {
   const random = rng(44171);
   const between = (lo: number, hi: number) => lo + random() * (hi - lo);
@@ -63,7 +67,8 @@ function designs(length: number, high: boolean) {
     const angular = random() < .44;
     const lean = between(-.23,.27);
     for (let j = 0; j < count; j++) {
-      const silhouette = angular ? spike : bubble;
+      const bentStroke = (piece + j * 2) % 5 < 3;
+      const silhouette = angular ? (bentStroke ? bent : spike) : (bentStroke ? hook : bubble);
       const form = high ? silhouette : silhouette.filter((_, i) => i !== 3 && i !== 6);
       const width = span / count;
       const rise = throwUp ? between(1.1,1.65) : between(2.06,2.64);
@@ -74,6 +79,9 @@ function designs(length: number, high: boolean) {
       add(form.map(([u,v]) => point(u,v)), ink, layer);
       add(form.map(([u,v]) => point(.08+.84*u,.09+.85*v)), palette[j===1 ? 1 : 0], layer+.3);
       if (high) {
+        if (bentStroke && j !== 0) {
+          add([point(.23,.31),point(.37,.37),point(.70,.23),point(.55,.19)], palette[2], layer+.6);
+        }
         add([point(.17,.76),point(.30,.89),point(.40,.86),point(.23,.76)], palette[2], layer+.6);
         if ((piece+j)%5===0) add([point(.28,.13),point(.30,-.14),point(.32,.13)],palette[0],layer+.6);
       }
