@@ -38,7 +38,14 @@ it('renders a single whole footprint for each restored building and keeps an in-
   const rendered = new Map<string, { row: string; building: VBuilding; original: VBuilding }>();
   for (const [row, path] of Object.entries(files)) {
     const pieces: VBuilding[] = json(path + '/context.json').buildings;
-    for (const building of rowSeamBuildings(row, pieces)) {
+    const joined = rowSeamBuildings(row, pieces);
+    // All other buildings keep the exact published input, including finish and floor metadata.
+    const untouched = (b: VBuilding) => !Object.hasOwn(inventory, b.id);
+    const originalPieces = pieces.filter(untouched);
+    const retainedPieces = joined.filter(untouched);
+    expect(retainedPieces).toHaveLength(originalPieces.length);
+    retainedPieces.forEach((piece, i) => expect(piece).toBe(originalPieces[i]));
+    for (const building of joined) {
       if (!Object.hasOwn(inventory, building.id)) continue;
       expect(rendered.has(building.id)).toBe(false);
       rendered.set(building.id, { row, building, original: pieces.find(piece => piece.id === building.id)! });
