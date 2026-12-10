@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import decks from '../../../pipeline/prototypes/connector-footprint/sweet-auburn-decks.json';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
+import { freedomParkway } from '../terrain/freedom-parkway';
 import { deckWeightAt, laneGain, rampSpans } from '../terrain/ramp-decks';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { Builder, Line, type P2 } from '../vignette/geom';
@@ -89,7 +90,7 @@ export function auburnTransport(context: TerrainCity): TerrainCity {
     if (run.kind !== 'bridge' || run.cls !== 'motorway' || !run.deckNavd88M) continue;
     if (run.pts.some(([x, z]) => overRoof(x, z))) run.yieldsGround = overRoof;
   }
-  return { ...context, roads, terrainTransport: { version: 1, roads: runs, rail: context.terrainTransport?.rail ?? [] } };
+  return freedomParkway({ ...context, roads, terrainTransport: { version: 1, roads: runs, rail: context.terrainTransport?.rail ?? [] } });
 }
 
 

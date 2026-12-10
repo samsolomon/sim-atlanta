@@ -31,6 +31,7 @@ import { mountNorthRowSteps, type NorthRowMount } from '../city/north-row-mount'
 import { underpassFloor, underpassGround } from '../terrain/underpass';
 import { northAvenue } from '../terrain/north-ave';
 import { midtownConnectorGround } from '../terrain/midtown-connector-ground';
+import { freedomParkwayGround } from '../terrain/freedom-parkway';
 import { fifthStreetGround } from '../terrain/fifth-street-ends';
 import { midtownConnectorDecks, withoutLandBridgeTrees } from '../terrain/midtown-connector-decks';
 import { midtownConnectorPiers } from '../terrain/midtown-connector-piers';
@@ -251,6 +252,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   if (northBand) return northConnectorGround(manifest, bytes);
   if (path.endsWith('/midtown-south')) underpassGround(northAvenue, manifest, terrain);
   if (path.endsWith('/south-band')) capitolTunnelGround(manifest, terrain);
+  if (path.endsWith('/east-s7') || path.endsWith('/east-s8')) terrain = freedomParkwayGround(manifest, terrain);
   if (path.endsWith('/east-s9') || path.endsWith('/east-s10')) return new BoulevardGround(manifest, terrain);
   return new GroundGrid(manifest, terrain);
 }

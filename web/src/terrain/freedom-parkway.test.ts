@@ -1,0 +1,126 @@
+import { readFileSync } from 'node:fs';
+import { Color, Mesh } from 'three';
+import { afterAll, describe, expect, it } from 'vitest';
+import { auburnTransport } from '../city/sweet-auburn-transport';
+import { Line, type P2 } from '../vignette/geom';
+import { PAL } from '../vignette/world';
+import { FREEDOM_FORK, freedomParkwayGround } from './freedom-parkway';
+import { GroundGrid } from './grid';
+import { GroundSurface } from './surface';
+import { createSurfaceTransport } from './transport';
+import type { TerrainCity, TransportRun } from './transport-data';
+
+/** The steepest any Freedom Parkway deck may pitch over 2 m (the real road's is under 4%). */
+const MAX_GRADE = .05;
+const SEAM_Z = -1300;
+
+const load = (row: 'east-s7' | 'east-s8') => {
+  const directory = new URL(`../../../pipeline/prototypes/square-board/${row}/`, import.meta.url);
+  const read = (name: string) => readFileSync(new URL(name, directory));
+  const manifest = JSON.parse(read('ground.json').toString());
+  // As square-board/sections.ts gridAt loads these rows.
+  const grid = new GroundGrid(manifest, freedomParkwayGround(manifest, Uint8Array.from(read('ground.i16')).buffer));
+  const context: TerrainCity = JSON.parse(read('context.json').toString());
+  return { grid, city: auburnTransport(context) };
+};
+const inSite = ([x, z]: P2) => x > 2700 && x < 3060 && z > -1330 && z < -1040;
+
+describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s', quality => {
+  const rows = (['east-s7', 'east-s8'] as const).map(row => {
+    const { grid, city } = load(row);
+    const surface = new GroundSurface(grid, quality);
+    const ground = Object.assign((x: number, z: number) => surface.sampleScene(x, z), { footingTerrain: surface });
+    const transport = createSurfaceTransport(city, grid, ground);
+    const decks = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.pts.some(inSite));
+    return { row, surface, ground, transport, decks };
+  });
+  const [s7, s8] = rows;
+  afterAll(() => rows.forEach(r => { r.transport.dispose(); r.surface.geometry.dispose(); }));
+
+  it('holds one gentle, unbroken grade along every deck, clear of the ground', () => {
+    expect(s7.decks.length).toBe(1);
+    expect(s8.decks.length).toBeGreaterThanOrEqual(7);
+    for (const { row, ground, transport, decks } of rows) for (const run of decks) {
+      const line = new Line(run.pts);
+      let previous: { s: number; y: number } | undefined;
+      for (let s = 0; s < line.length + 2; s += 2) {
+        const at = Math.max(.02, Math.min(line.length - .02, s));
+        const { x, z } = line.at(at);
+        const y = transport.deckAt(x, z, run);
+        const where = `${row} ${run.cls} from ${run.pts[0]} at ${at.toFixed(0)} m`;
+        expect(y, 'tread ' + where).not.toBeNull();
+        expect(ground(x, z)! - y!, 'ground through the tread, ' + where).toBeLessThan(.03);
+        if (previous && at - previous.s > 1)
+          expect(Math.abs(y! - previous.y) / (at - previous.s), 'grade ' + where).toBeLessThanOrEqual(MAX_GRADE);
+        previous = { s: at, y: y! };
+      }
+    }
+  });
+
+  it('joins the decks level at way splits, the fork and the row seam', () => {
+    const level = (row: typeof s7, p: P2, run: TransportRun, toward: P2) => {
+      // A few centimetres inside the run's end, where its tread certainly lies.
+      const d = Math.hypot(toward[0] - p[0], toward[1] - p[1]);
+      return row.transport.deckAt(p[0] + (toward[0] - p[0]) * .03 / d, p[1] + (toward[1] - p[1]) * .03 / d, run);
+    };
+    const ends = rows.flatMap(row => row.decks.flatMap(run => [
+      { row, run, p: run.pts[0], toward: run.pts[1] },
+      { row, run, p: run.pts.at(-1)!, toward: run.pts.at(-2)! },
+    ]));
+    for (const node of [FREEDOM_FORK, [3029.64, SEAM_Z] as P2]) {
+      const levels = ends.filter(e => e.p[0] === node[0] && e.p[1] === node[1])
+        .map(e => level(e.row, e.p, e.run, e.toward));
+      expect(levels.length, 'decks meeting at ' + node).toBeGreaterThanOrEqual(2);
+      expect(levels, 'treads at ' + node).not.toContain(null);
+      expect(Math.max(...levels as number[]) - Math.min(...levels as number[]), 'step at ' + node).toBeLessThan(.06);
+    }
+  });
+
+  it('runs the loop ramp under the northern bridge with no step at the seam', () => {
+    // OSM way 9234734 between the two rows.
+    const ramp = new Line([[3018.13, -1328.41], [3017.93, -1320.45], [3017.89, -1312.64], [3018.83, -1303.05],
+      [3019.35, SEAM_Z], [3020.22, -1294.83], [3024.85, -1278.2], [3030.79, -1262.6], [3033.31, -1257.51], [3037.92, -1249.58]]);
+    let previous: number | undefined;
+    for (let s = 0; s < ramp.length; s += 2) {
+      const p = ramp.at(s);
+      // Both edges of the painted carriageway, and its middle.
+      for (const off of [-3, 0, 3]) {
+        const x = p.x + off * p.nx, z = p.z + off * p.nz;
+        expect((z < SEAM_Z ? s7 : s8).ground(x, z)! + 323.8, `ramp ${off} m off at z ${z.toFixed(0)}`).toBeLessThan(295.2);
+      }
+      const y = (p.z < SEAM_Z ? s7 : s8).ground(p.x, p.z)!;
+      if (previous !== undefined) expect(Math.abs(y - previous) / 2, `ramp grade at z ${p.z.toFixed(0)}`).toBeLessThan(MAX_GRADE);
+      previous = y;
+    }
+  });
+
+  it('stands no parapet on any of its pavement', () => {
+    const concrete = new Color(PAL.concrete);
+    for (const { row, transport, decks } of rows) {
+      const mesh = transport.group.getObjectByName('Decks and embedded rails') as Mesh;
+      const { position, color } = mesh.geometry.attributes;
+      let sampled = 0;
+      for (let i = 0; i < position.count; i += 3) {
+        if (Math.abs(color.getX(i) - concrete.r) > .004 || Math.abs(color.getY(i) - concrete.g) > .004 ||
+            Math.abs(color.getZ(i) - concrete.b) > .004) continue;
+        if (!inSite([position.getX(i), position.getZ(i)])) continue;
+        const step = 6;
+        for (let j = 0; j <= step; j++) for (let k = 0; k <= step - j; k++) {
+          const w = [1 - (j + k) / step, j / step, k / step];
+          const at = (get: (n: number) => number) => w.reduce((sum, weight, n) => sum + weight * get(i + n), 0);
+          const x = at(n => position.getX(n)), y = at(n => position.getY(n)), z = at(n => position.getZ(n));
+          sampled++;
+          for (const run of decks) {
+            // The edge itself is valid. Demand pavement on all sides of the sample
+            // to allow for the packed mesh's boundary precision, and only a wall that
+            // stands up through that pavement (not one on a lower deck's edge).
+            const under = [[-.015, 0], [.015, 0], [0, -.015], [0, .015]].map(([dx, dz]) => transport.deckAt(x + dx, z + dz, run));
+            const through = under.every(h => h !== null && y - h > .08 && y - h < 1.2);
+            expect(through, `${row}: parapet on the ${run.cls} pavement at (${x.toFixed(2)}, ${z.toFixed(2)})`).toBe(false);
+          }
+        }
+      }
+      expect(sampled, row).toBeGreaterThan(100);
+    }
+  });
+});
