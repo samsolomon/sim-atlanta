@@ -17,7 +17,9 @@ The charcoal panes brighten toward the upper edge of each window and sit 0.32 m 
 | Low S6 close | 80 → 80 | 79 → 79 | 1,298,978 → 1,298,978 | +0 | 157.3 → 157.3 |
 | High night S6 close | 95 → 95 | 106 → 106 | 3,152,682 → 3,157,268 | +4,586 | 231.4 → 231.7 |
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 350, 350] MB on base and [350, 351, 351] MB on head. The medians were 350 → 351 MB (+1 MB).
+Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 350, 350] MB on base and [350, 351, 351] MB on head. The first three medians were 350 → 351 MB (+1 MB).
+
+Four additional matched Low east-walk pairs ran in the fixed order base/head, head/base, head/base, base/head. The four base peaks were [351, 351, 351, 351] MB and head peaks were [350, 351, 351, 351] MB. Across all seven readings per build, both medians are 351 MB (+0 MB); the maximum is 351 MB.
 
 The controls and model used matching production builds, staged row packs and camera URLs. The two default High views used 95 programs on this main.
 

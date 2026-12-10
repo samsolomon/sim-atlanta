@@ -5984,7 +5984,7 @@ At 22:00, groups of warm windows now follow the Stove Works dining bays, the Gra
 
 The charcoal panes brighten toward the upper edge of each window and sit 0.32 m behind a pale concrete frame. At the requested 220 m daylight orbit the wider piers and spandrels outline the bays on the shaded north side. The 150 m view shows the projecting glass room beside the open terrace. At night the same pairs of office rooms use the board’s warm interior light.
 
-Low S6 close added +0.0 MB of geometry. Low east-walk peak heap was [351, 350, 350] MB on base and [350, 351, 351] MB on head. The medians were 350 → 351 MB (+1 MB). [Matched day and night](log/725-ponce-windows/office.jpg) · [Measurements and handoff](handoffs/725-ponce-windows.md)
+Low close geometry held at 157.3 MB. Across seven east-walk captures per build the Low median was 351 MB on both. [Matched day and night](log/725-ponce-windows/office.jpg) · [Measurements and handoff](handoffs/725-ponce-windows.md)
 
 ### 2026-12-09 · From the Junction porch to the lofts
 
