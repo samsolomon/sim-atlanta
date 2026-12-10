@@ -21,4 +21,6 @@ Matched production builds used main `45a3d9cf9` and model `20b1ad5c6`. Both Low 
 | Full board at 22:00 | 478 → 478 | 93 → 93 | 7,032,577 → 7,032,577 |
 | EDGE at 248 m and 22:00 | 166 → 166 | 95 → 95 | 4,755,346 → 4,763,033 |
 
-[PR #937](https://github.com/samsolomon/sim-atlanta/pull/937) is open for CI. The standard High and Low ground audit completed. The focused East S9 audit is queued separately because the standard audit does not mount that row.
+The branch is rebased over #933. Checks against main `4b2ea0dbc` confirm the same 478 High night board draws and 93 programs. Main Low east-walk samples were 350, 351 and 351 MB. Both of the first two rebased EDGE samples were 351 MB, with the same 324 MB final post-GC heap and 175.2 MB peak geometry as main.
+
+The default-board ground audit completed on both tiers. The focused East S9 audit found zero penetrations in 7,743 High and 6,927 Low samples at 35 cm spacing. Both tiers' matched images were inspected at full size. The light strip on the inner garage roof in Low matches the control on main. [PR #937 and CI](https://github.com/samsolomon/sim-atlanta/pull/937)
