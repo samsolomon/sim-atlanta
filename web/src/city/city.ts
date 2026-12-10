@@ -2023,7 +2023,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // The alignments and the track are each a frame's work on a phone.
     if (sliceBudget()) await new Promise(resolve => requestAnimationFrame(resolve));
     if (eastController.signal.aborted) return;
-    const rail = mod.buildEastRail(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX);
+    const rail = mod.buildEastRail(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low);
     scene.add(rail.mesh);
     scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
     trains.setTracks(tracks, union);

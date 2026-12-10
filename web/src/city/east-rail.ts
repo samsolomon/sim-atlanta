@@ -23,7 +23,10 @@ import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
 import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
 import { hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
-import { TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH } from '../terrain/track-bed';
+import {
+  RAISED_TRACK_FINISH, TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH,
+  TRACK_TIE_HALF, TRACK_TIE_LIFT, TRACK_TIE_PERIOD,
+} from '../terrain/track-bed';
 import type { Berth } from './trains';
 
 type XZ = [number, number];
@@ -155,7 +158,7 @@ export function joinedGround(downtown: GroundGrid, eastGround: (x: number, z: nu
  * path. `ground` returns scene y.
  */
 export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: CorridorPack,
-  ground: (x: number, z: number) => number | null, zero: number, seamX = 1000) {
+  ground: (x: number, z: number) => number | null, zero: number, seamX = 1000, detailed = true) {
   const pid = 'marta:path:155177';
   const path = rf.paths.find(p => p.id === pid)!;
   const via = manifest.rail!.paths[pid].find(sp => sp.ev === 'connector-viaduct')!;
@@ -176,7 +179,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     return r.roof == null ? null : r.roof - zero;
   };
   const sSeam = sOnPath(path, project, [seamX, at(8542).z]).s;
-  const sEnd = sOnPath(path, project, hulseyGuidewayJoin.at).s;
+  const sEnd = sOnPath(path, project, [1795, 350]).s;
   const b = new Builder();
   const canopyLamps: { x: number; z: number; y: number; g: number }[] = [];
   type Stair = { x: number; z: number; flights: number; rise: number };
@@ -191,30 +194,52 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     const p = at(s);
     return [p.x - p.tz * v, y, p.z + p.tx * v];
   };
-  const strip = (s0: number, s1: number, v0: number, v1: number, y: (s: number) => number, color: string, step = 4) => {
+  type Finish = string | ((s: number) => THREE.ColorRepresentation);
+  const tint = (finish: Finish, a: number, b: number) => typeof finish === 'string' ? finish : finish((a + b) / 2);
+  const strip = (s0: number, s1: number, v0: number, v1: number, y: (s: number) => number, color: Finish, step = 4) => {
     for (let s = s0; s < s1; s += step) {
       const e = Math.min(s + step, s1);
-      b.quad(P(s, v0, y(s)), P(s, v1, y(s)), P(e, v1, y(e)), P(e, v0, y(e)), color);
+      b.quad(P(s, v0, y(s)), P(s, v1, y(s)), P(e, v1, y(e)), P(e, v0, y(e)), tint(color, s, e));
     }
   };
-  const wall = (s0: number, s1: number, v: number, y0: (s: number) => number, y1: (s: number) => number, color: string, step = 4) => {
+  const wall = (s0: number, s1: number, v: number, y0: (s: number) => number, y1: (s: number) => number, color: Finish, step = 4) => {
     for (let s = s0; s < s1; s += step) {
       const e = Math.min(s + step, s1);
-      b.quad(P(s, v, y0(s)), P(e, v, y0(e)), P(e, v, y1(e)), P(s, v, y1(s)), color);
+      b.quad(P(s, v, y0(s)), P(e, v, y0(e)), P(e, v, y1(e)), P(s, v, y1(s)), tint(color, s, e));
     }
   };
   // Deck centred on City's drawn tracks (the real deck is 9.6 m wide; see DECK), 1.2 m deep (illustrative).
   const half = hulseyDeckHalf;
-  const endBlend = (s: number) => Math.max(0, Math.min(1, 1 - (sEnd - s) / 15));
-  const top = (s: number) => (bed(s) + 0.25) * (1 - endBlend(s)) + (hulseyGuidewayJoin.bed - zero) * endBlend(s);
-  strip(sSeam, sEnd, -half, half, top, concrete);
-  for (const v of [-half, half]) wall(sSeam, sEnd, v, s => top(s) - hulseyDeckDepth, top, deckSide);
+  const ballastStart = sEnd - 112;
+  const finishMix = (s: number) => Math.max(0, Math.min(1, (s - ballastStart) / 24));
+  const blend = (from: string, to: string) => {
+    const start = new THREE.Color(from), end = new THREE.Color(to), color = new THREE.Color();
+    return (s: number) => {
+      const mix = finishMix(s);
+      return mix === 0 ? from : mix === 1 ? to : color.lerpColors(start, end, mix);
+    };
+  };
+  const top = (s: number) => s === sEnd ? hulseyGuidewayJoin.bed - zero : bed(s) + 0.25;
+  const underside = (s: number) => top(s) - hulseyDeckDepth;
+  strip(sSeam, sEnd, -half, half, top, blend(concrete, RAISED_TRACK_FINISH.ballast));
+  for (const v of [-half, half]) wall(sSeam, sEnd, v, underside, top, blend(deckSide, RAISED_TRACK_FINISH.sides));
   // Soffit, so the deck reads as a solid slab from the open street level below.
-  strip(sSeam, sEnd, -half, half, s => top(s) - hulseyDeckDepth, deckSide);
-  for (const side of [-1, 1]) for (const r of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
-    const v = side * MARTA_TRACK_OFFSET + r;
-    strip(sSeam, sEnd, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
-      s => top(s) + .31 * (1 - endBlend(s)) + TRACK_RAIL_LIFT * endBlend(s), track, 2);
+  strip(sSeam, sEnd, -half, half, underside, blend(deckSide, RAISED_TRACK_FINISH.soffit));
+  const railFinish = blend(track, RAISED_TRACK_FINISH.rail);
+  for (const side of [-1, 1]) {
+    const axis = side * MARTA_TRACK_OFFSET;
+    for (const r of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
+      const v = axis + r;
+      strip(sSeam, sEnd, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
+        s => top(s) + THREE.MathUtils.lerp(.31, TRACK_RAIL_LIFT, finishMix(s)), railFinish, 2);
+    }
+    if (detailed) {
+      const tieFinish = blend(concrete, RAISED_TRACK_FINISH.sleeper);
+      for (let s = sEnd - TRACK_TIE_PERIOD / 2; s > ballastStart; s -= TRACK_TIE_PERIOD) {
+        strip(s - .1, s + .1, axis - TRACK_TIE_HALF, axis + TRACK_TIE_HALF,
+          at => top(at) + TRACK_TIE_LIFT, tieFinish);
+      }
+    }
   }
   // Piers every 26 m (illustrative), clear of the mapped crossings and under the station's own columns.
   const avoid = pack.crossings.map(c => c.s);

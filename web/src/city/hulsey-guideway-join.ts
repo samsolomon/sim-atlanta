@@ -1,12 +1,13 @@
 import { trackJoinPoint, type TrackJoin } from '../terrain/track-join';
 
-// Interpolated to x = 1800 from the measured corridor sections at x = 1795.86 and 1800.49.
-// The width and soffit depth come from the King Memorial model. Elevation is NAVD88 metres.
+// King's original endpoint on 155177 at s ≈ 9365.714, square to the guideway.
+// The lidar bed plus the deck's existing 0.25 m rise gives the top in NAVD88.
 export const hulseyGuidewayJoin: TrackJoin = {
-  at: [1800, 316.02],
+  at: [1784.96681643, 321.26676197],
   axis: 0,
-  across: Math.hypot(4.63, 1.61) / 4.63,
-  bed: 322.373,
+  across: 0.94409835,
+  skew: 0.32966393,
+  bed: 322.20425633,
 };
 export const hulseyDeckHalf = 4.75;
 export const hulseyDeckDepth = 1.2;

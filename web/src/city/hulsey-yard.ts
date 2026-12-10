@@ -152,7 +152,7 @@ export function hulseyGroundTracks(row: Row): Pick<RowRailRun, 'id' | 'pts'>[] {
 // descent through Krog to the mapped end of the viaduct is schematic.
 const profile: P2[] = [[2150, 322.12], [2550, 320.45], [2830, 319.15], [2950, 317.95], [3016.3, 316.8], [3017.42, 316.45]];
 const deckProfiles: Record<'joined' | 'source', P2[]> = {
-  joined: [[1800, hulseyGuidewayJoin.bed], ...profile],
+  joined: [[hulseyGuidewayJoin.at[0], hulseyGuidewayJoin.bed], [1800, 322.42], ...profile],
   source: [[1785, 322.20], [1800, 322.42], ...profile],
 };
 
@@ -172,7 +172,7 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
       bed: hulseyGuidewayJoin.bed - zero,
       slab: { left: MARTA_TRACK_OFFSET, right: hulseyDeckHalf - MARTA_TRACK_OFFSET, depth: hulseyDeckDepth },
     } : undefined;
-    const pts: P2[] = king ? run.pts.map(p => p[0] === 1800 ? king.at : p)
+    const pts: P2[] = king ? eastbound ? [king.at, ...run.pts] : [...run.pts, king.at]
       : row === 'east-s9' ? run.pts : eastbound ? [[1785, 325.25], ...run.pts] : [...run.pts, [1785, 320.93]];
     const line = new Line(pts);
     const [endX, endZ, endHeight] = eastbound ? [3017.42, -42.07, 316.45] : [3016.3, -46.28, 316.8];
@@ -187,7 +187,8 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
       const t = Math.min(1, (x - 2940) / (endX - 2940));
       return deck + t * t * (endGround + .03 - endHeight + zero);
     }
-    const endpoint = ([x, z]: P2) => x === 1800 ? king : z === 280 ? hulseyMiddleDeckJoin(run.id, height(x)) : undefined;
+    const endpoint = (point: P2) => point === king?.at ? king
+      : point[1] === 280 ? hulseyMiddleDeckJoin(run.id, height(point[0])) : undefined;
     const joins: TrackJoins | undefined = rowSeams ? [endpoint(pts[0]), endpoint(pts.at(-1)!)] : undefined;
     const bed = drawRaisedTrackBed(builder, line, height, detailed, joins);
     // Let the abutment formation yield to the last deck panels where a

@@ -18,8 +18,15 @@ export const TRACK_COLOURS = {
 } as const;
 
 const css = (rgb: readonly number[]) => `rgb(${rgb.join(',')})`;
+export const RAISED_TRACK_FINISH = {
+  ballast: css(TRACK_COLOURS.ballast),
+  rail: css(TRACK_COLOURS.rail),
+  sleeper: css(TRACK_COLOURS.sleeper),
+  soffit: '#747e85',
+  sides: '#89939a',
+};
 
-const TIE_LIFT = .045;
+export const TRACK_TIE_LIFT = .045;
 export const TRACK_BALLAST_LIFT = .13;
 const HALF = TRACK_BED_WIDTH / 2;
 const TOP_HALF = 1.48;
@@ -64,8 +71,9 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
     if (!edge) return [];
     const s = i === 0 ? 0 : line.length;
     const p = line.at(s);
+    const [x, z] = trackJoinPoint(edge, 1, edge.axis === 0 ? p.dx : p.dz);
     return [{
-      s, axis: edge.axis, scale: edge.across * Math.sign(edge.axis === 0 ? p.dx : p.dz),
+      s, dx: x - edge.at[0], dz: z - edge.at[1],
       fade: Math.min(line.length / 2, Math.max(8, 4 * Math.abs(edge.across))),
     }];
   });
@@ -78,12 +86,12 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
     }
     let x = p.x - p.nx * offset;
     let z = p.z - p.nz * offset;
-    if (approaches) for (const { s: tip, axis, scale, fade } of approaches) {
+    if (approaches) for (const { s: tip, dx, dz, fade } of approaches) {
       const distance = Math.abs(s - tip);
       if (distance >= fade) continue;
       const f = 1 - distance / fade;
-      x += (p.x + (axis === 1 ? scale * offset : 0) - x) * f;
-      z += (p.z + (axis === 0 ? scale * offset : 0) - z) * f;
+      x += (p.x + dx * offset - x) * f;
+      z += (p.z + dz * offset - z) * f;
     }
     return [x, height(p.x, p.z, s) + rise, z];
   };
@@ -104,9 +112,9 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
   const lowGround = ground !== undefined && !detail;
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1], b = stations[i];
-    beds.push(top(a, b, -deckHalf, deckHalf, 0, css(TRACK_COLOURS.ballast)));
+    beds.push(top(a, b, -deckHalf, deckHalf, 0, RAISED_TRACK_FINISH.ballast));
     if (!ground) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
-      point(b, edgeWidth(b, HALF), -depth(b)), point(a, edgeWidth(a, HALF), -depth(a)), '#747e85');
+      point(b, edgeWidth(b, HALF), -depth(b)), point(a, edgeWidth(a, HALF), -depth(a)), RAISED_TRACK_FINISH.soffit);
     for (const side of [-1, 1]) {
       const v = side * deckHalf;
       const toe = (s: number) => {
@@ -122,16 +130,16 @@ function meshTrack(builder: Builder, line: Line, height: Level, stations: number
       if (!lowGround) {
         const face = [topPoint(a, v, 0), topPoint(b, v, 0), toe(b), toe(a)];
         if (side > 0) face.reverse();
-        builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : '#89939a');
+        builder.quad(face[0], face[1], face[2], face[3], ground ? TRACK_COLOURS.shoulder : RAISED_TRACK_FINISH.sides);
       }
       const rail = side * TRACK_GAUGE / 2;
-      top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, TRACK_RAIL_LIFT, css(TRACK_COLOURS.rail));
+      top(a, b, rail - TRACK_RAIL_WIDTH / 2, rail + TRACK_RAIL_WIDTH / 2, TRACK_RAIL_LIFT, RAISED_TRACK_FINISH.rail);
     }
   }
   if (detail || ground) {
     const tieSpacing = lowGround ? 3 * TRACK_TIE_PERIOD : TRACK_TIE_PERIOD;
     for (let s = TRACK_TIE_PERIOD / 2; s < line.length; s += tieSpacing) {
-      top(s - .1, Math.min(s + .1, line.length), -TRACK_TIE_HALF, TRACK_TIE_HALF, TIE_LIFT, css(TRACK_COLOURS.sleeper));
+      top(s - .1, Math.min(s + .1, line.length), -TRACK_TIE_HALF, TRACK_TIE_HALF, TRACK_TIE_LIFT, RAISED_TRACK_FINISH.sleeper);
     }
   }
   return beds;
