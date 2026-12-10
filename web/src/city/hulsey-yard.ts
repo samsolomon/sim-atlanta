@@ -5,7 +5,6 @@ import fixture from './fixtures/hulsey-rail.json';
 import { Line, pointInRing, rng, type Builder, type P2 } from '../vignette/geom';
 import { cuttingYields } from '../terrain/cutting';
 import type { GroundYield } from '../terrain/surface';
-import { pierObstacles } from '../terrain/pier-clearance';
 import type { VRoad } from '../vignette/world';
 import { drawRaisedTrackBed } from '../terrain/track-bed';
 import type { RowRailRun } from '../model/types';
@@ -191,11 +190,51 @@ export function* hulseyGuidewaySections(row: Row, zero: number,
   }
 }
 
+/**
+ * One column under the pair of track decks, carrying on King Memorial's rhythm (26 m, 1.6 m square,
+ * counted from its last pier). Illustrative. Moved where the street under the deck calls for it:
+ * Boulevard and Krog take longer spans, and from x 2146 to 2343 the columns stand up to 2 m south of
+ * the centreline, off the DeKalb sidewalk. One list for both rows and for the built and far forms.
+ */
+export const hulseyPiers: readonly P2[] = [
+  [1805.5, 315.4], [1829.8, 306.3], [1854.2, 297.1], [1878.5, 287.9], [1917.8, 273.2], [1951.6, 260.7],
+  [1976, 251.7], [2000.4, 242.7], [2024.6, 233.4], [2048.9, 224.1], [2073.3, 215], [2097.6, 205.9],
+  [2122, 196.8], [2146.5, 188.2], [2171, 179.5], [2195.5, 170.8], [2220, 162.1], [2244.5, 153.4],
+  [2269, 144.7], [2293.5, 136.1], [2318, 127.4], [2342.5, 118.7], [2367.3, 110.7], [2392.1, 102.9],
+  [2416.9, 95.1], [2441.7, 87.4], [2466.7, 80.2], [2491.7, 73.2], [2516.7, 66.1], [2547.6, 57.6],
+  [2586.3, 47.5], [2617.4, 39.9], [2642.7, 34.2], [2668.1, 28.5], [2693.4, 22.7], [2718.8, 16.9],
+  [2744.2, 11.3], [2769.6, 5.8], [2795.1, .7], [2820.6, -4.5], [2846, -9.6], [2871.5, -14.9],
+  [2897, -20.2], [2922.5, -25.3], [2947.9, -30.4], [2973.4, -35.6],
+];
+const PIER_HALF = .8;
+
+/** The row's columns, by their centres, from under its own deck down into its own ground. */
+export function drawHulseyPiers(batch: Pick<Builder, 'quad'>, row: Row, zero: number,
+  ground: (x: number, z: number) => number | null) {
+  const sections = [...hulseyGuidewaySections(row, zero, ground)];
+  for (const [x, z] of hulseyPiers) {
+    if ((z < 280 ? 'east-s9' : 'east-s10') !== row) continue;
+    const decks = sections.filter(({ line }) => {
+      const a = line.pts[0][0], b = line.pts.at(-1)![0];
+      return x >= Math.min(a, b) && x <= Math.max(a, b);
+    });
+    const plan: P2[] = [[x - PIER_HALF, z - PIER_HALF], [x + PIER_HALF, z - PIER_HALF],
+      [x + PIER_HALF, z + PIER_HALF], [x - PIER_HALF, z + PIER_HALF]];
+    const levels = [[x, z], ...plan].map(([px, pz]) => ground(px, pz)).filter(y => y !== null);
+    if (!decks.length || !levels.length) continue;
+    // Just into the 1.15 m slab, under the lower of the two tracks.
+    const top = Math.min(...decks.map(({ height }) => height(x))) - 1.1, foot = Math.min(...levels) - .5;
+    if (top <= foot) continue;
+    for (const [i, a] of plan.entries()) {
+      const b = plan[(i + 1) % plan.length];
+      batch.quad([b[0], foot, b[1]], [a[0], foot, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], '#9c978d');
+    }
+  }
+}
+
 export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<TerrainCity, 'bounds' | 'roads'>,
   zero: number, ground: (x: number, z: number) => number | null, detailed: boolean, rowSeams = true): GroundYield[] {
   const cuts: GroundYield[] = [];
-  const clear = pierObstacles(city.roads, (x) => Math.abs(x - 2566) < 17,
-    runs[row].filter(run => run.cls === 'standard_gauge'));
   for (const { line, height, joins } of hulseyGuidewaySections(row, zero, ground, rowSeams)) {
     const bed = drawRaisedTrackBed(builder, line, height, detailed, joins);
     // Let the abutment formation yield to the last deck panels where a
@@ -204,16 +243,8 @@ export function drawHulseyGuideway(builder: Builder, row: Row, city: Pick<Terrai
       const approach = bed.filter(quad => quad.some(p => p[0] > 2985));
       if (approach.length) cuts.push(...cuttingYields([approach], ground, city.bounds));
     }
-    // Estimate supports from the deck rhythm visible in the aerial. Keep both
-    // Krog mouths and every mapped street clear of new columns.
-    for (let s = 13; s < line.length; s += 27) {
-      const { x, z } = line.at(s);
-      if (!clear(x, z, 1, 0, .65, .625)) continue;
-      const y = ground(x, z), base = height(x) - 1.03;
-      if (y === null || base - y < .4) continue;
-      builder.box(1.25, base - y + .15, 1.3, x, (base + y - .15) / 2, z, '#9a9991');
-    }
   }
+  drawHulseyPiers(builder, row, zero, ground);
   return cuts;
 }
 

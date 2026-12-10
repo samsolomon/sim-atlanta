@@ -5,7 +5,7 @@ import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { Line, type Builder, type P2 } from '../vignette/geom';
 import { boulevardDeckFootprint, boulevardDeckNavd, boulevardSoffitNavd } from './boulevard-underpass';
 import { hulseyGroundSection, hulseyTrackJoins } from './hulsey-track-joins';
-import { hulseyGuidewaySections, hulseyRow } from './hulsey-yard';
+import { drawHulseyPiers, hulseyGuidewaySections, hulseyRow } from './hulsey-yard';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import type { PlaceholderAreaData } from './placeholder-data';
 
@@ -122,6 +122,7 @@ export function drawEastFarDecks(batch: Pick<Builder, 'quad'>, city: TerrainCity
     for (const { line, height, joins } of hulseyGuidewaySections(row, zero, (x, z) => placeholderGroundAt(data, x, z))) {
       drawFarTrackDeck(batch, line, height, joins);
     }
+    drawHulseyPiers(batch, row, zero, (x, z) => placeholderGroundAt(data, x, z));
     return;
   }
   for (const run of runs) {
