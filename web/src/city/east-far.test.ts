@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { areaPaint } from './placeholder.node';
@@ -210,4 +211,38 @@ it('keeps the far Boulevard road below its freight tread', () => {
   } }, city, data, [run], 323.8);
   expect(layers.length).toBeGreaterThan(0);
   for (const [, y] of layers) expect(y + 323.8).toBeCloseTo(boulevardDeckNavd + .2);
+});
+
+it('draws a far East S7\'s half of the Freedom Parkway bridge, in the masses\' draw', async () => {
+  const context = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/square-board/east-s7/context.json', import.meta.url), 'utf8'));
+  const bounds = context.bounds, step = 40;
+  const cols = Math.ceil((bounds.maxX - bounds.minX) / step) + 1, count = Math.ceil((bounds.maxZ - bounds.minZ) / step) + 1;
+  // Flat ground well below the deck.
+  const s7: PlaceholderAreaData = { ...area, ground: new Int16Array(cols * count).fill(-290),
+    area: { ...area.area, id: 'east-s7', ox: 2650, oz: -1615, bounds, ground: { step, cols, rows: count } } };
+  const ctx = { fillStyle: '', setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {}, fill() {}, fillRect() {}, drawImage() {} };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('.bin.gz')
+    ? new Response(encodeEastFar(s7, colors).buffer as ArrayBuffer) : Response.json(context));
+  groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
+  const mounted = new Set<string>();
+  const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: bounds,
+    view: () => view({ visible: ['east-s7'], built: [...mounted] }), mounted: id => mounted.has(id), white() {} });
+  try {
+    far.tick(0);
+    await vi.waitFor(() => expect(far.rows).toEqual(['east-s7']));
+    far.tick(250);
+    const masses = far.group.children[1] as THREE.Mesh, position = masses.geometry.getAttribute('position');
+    let atSeam = 0;
+    for (let i = 0; i < position.count; i++)
+      if (Math.abs(position.getZ(i) + 1300) < .01 && position.getX(i) > 3020 && position.getX(i) < 3040 && position.getY(i) > -22.95 && position.getY(i) < -21.9) atSeam++;
+    expect(atSeam).toBeGreaterThan(0);
+    // Built, the far form and its deck stand down.
+    mounted.add('east-s7');
+    far.tick(251);
+    expect(masses.visible).toBe(false);
+  } finally {
+    far.dispose();
+    vi.unstubAllGlobals();
+  }
 });

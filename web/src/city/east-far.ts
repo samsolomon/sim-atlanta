@@ -10,13 +10,15 @@
  * is built, hidden under it, so it can take over the moment the row unloads.
  */
 import * as THREE from 'three';
+import { runBudgeted, runSync, sliceBudget } from '../core/slice';
 import { groundMap } from '../terrain/ground-map';
 import { groundMaterial } from '../terrain/model';
 import type { TerrainQuality } from '../terrain/surface';
 import type { TerrainCity } from '../terrain/transport-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
-import { deckCorners } from './placeholder';
+import { deckCorners, placeholderGroundAt } from './placeholder';
+import { farParkway } from './east-far-parkway';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
 import type { Builder } from '../vignette/geom';
@@ -80,6 +82,26 @@ const nearBoulevard = (x: number, step: number) => step === 40 && x >= boulevard
 const freedomCell = (area: PlaceholderAreaData['area'], side: 'north' | 'south', x0: number) =>
   area.id === (side === 'south' ? 'east-s7' : 'east-s8') && area.bounds[side === 'south' ? 'maxZ' : 'minZ'] === FREEDOM_RIM.z
   && x0 >= FREEDOM_RIM.start && x0 + area.ground.step <= FREEDOM_RIM.end;
+
+/** The far ground's height, the Freedom Parkway rim included (farGround's cells there). */
+export function farGroundAt(data: Pick<PlaceholderAreaData, 'area' | 'ground'>, x: number, z: number) {
+  const { area, ground } = data, b = area.bounds, { cols, rows, step } = area.ground;
+  const c = Math.floor((x - b.minX) / step), x0 = b.minX + c * step;
+  for (const [side, r] of [['north', 0], ['south', rows - 2]] as const) {
+    const z0 = b.minZ + r * step, z1 = Math.min(z0 + step, b.maxZ);
+    if (z < z0 || z > z1 || !freedomCell(area, side, x0)) continue;
+    const p = r * cols + c, size = step / FREEDOM_RIM.step, k = Math.min(size - 1, Math.floor((x - x0) / FREEDOM_RIM.step));
+    // One of the cell's 5 m strips, as farGround splits it: north-west to south-east.
+    const corner = (i: number, south: 0 | 1) => {
+      const q = p + south * cols, delta = (south === 1) === (side === 'south') ? freedomRimDelta(x0 + i * FREEDOM_RIM.step, x0, step) : 0;
+      return (ground[q] + i / size * (ground[q + 1] - ground[q])) / 10 + delta;
+    };
+    const u = (x - x0) / FREEDOM_RIM.step - k, v = (z - z0) / (z1 - z0);
+    const nw = corner(k, 0), ne = corner(k + 1, 0), sw = corner(k, 1), se = corner(k + 1, 1);
+    return v >= u ? nw + v * (sw - nw) + u * (se - sw) : nw + u * (ne - nw) + v * (se - ne);
+  }
+  return placeholderGroundAt(data, x, z);
+}
 
 /** The white's ground grid with texture coordinates over the row. */
 export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): THREE.BufferGeometry {
@@ -307,13 +329,15 @@ export type FarRow = {
 
 /** A row's geometry in the strip's shared frame. */
 export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number,
-  rail?: NonNullable<Parameters<typeof farMasses>[2]> & { high?: boolean }): FarRow {
+  rail?: NonNullable<Parameters<typeof farMasses>[2]> & { high?: boolean }, bridge?: THREE.BufferGeometry | null): FarRow {
   const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
-  const masses = farMasses(data, colors, rail), local = masses.getAttribute('position'), { ox, oz } = data.area;
+  let masses = farMasses(data, colors, rail);
+  const local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
+  if (bridge) masses = mergeRows([masses, bridge]);
   const row = rail && hulseyRow(rail.city), join = row && handoffPieces(row, rail.runs);
   if (!join) return { land, masses };
   // World metres in floats: the rails are narrower than the masses' decimetre steps.
@@ -418,6 +442,10 @@ export function createEastFar(o: {
     ]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
+    // Spread over frames, as a row's own build is.
+    const parkway = farParkway(city, (x, z) => farGroundAt(far.area, x, z), o.sceneZeroM), budget = sliceBudget();
+    const bridge = budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway);
+    if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);
     const map = farMap(city, o.quality, row, rail), px = FAR.pxPerM[o.quality], b = city.bounds;
@@ -426,7 +454,7 @@ export function createEastFar(o: {
     strip.texture.needsUpdate = true;
     map.dispose();
     const form = farRow(far.area, far.colors, o.strip, o.sceneZeroM,
-      rail.length ? { city, runs: rail, zero: o.sceneZeroM, high: o.quality === 'high' } : undefined);
+      rail.length ? { city, runs: rail, zero: o.sceneZeroM, high: o.quality === 'high' } : undefined, bridge);
     held.set(row, { ...form, shown: false });
   }
 

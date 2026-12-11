@@ -56,6 +56,17 @@ Two ends of the first version of this fix hung in the air: the exit's east end b
 
 The test checks all seven toes on both tiers: tread against drawn ground across the full width at the end and 1, 3 and 5 m past it, road paint across the same width, and the wall down to the ground. The largest gap at an end is 14 cm on a road and 20 cm on the trail; the test holds them to 15 and 22 cm, and to 35 cm further out. Every other deck end is a joint with another deck.
 
+## In a far row
+
+Only some east rows are built at a time, so one side of the seam is often in its far form. Until release 47 a far row drew no decks, and the built row's half of the northern bridge stopped in mid-air: Sam's two cameras load S8 built with S7 far.
+
+A far S7 or S8 now draws its own carriageway decks ([`city/east-far-parkway.ts`](../web/src/city/east-far-parkway.ts)). They come from the built rows' deck builder, over the far ground, so treads, parapets, lane lines and the cut along the seam are the built ones. The test holds the westbound treads within 5 cm across the seam, both ways round, on High and Low. They merge into the far form's one masses draw and go when the row is built.
+
+- A far S8 draws both carriageways to their western landings, not just the part over the loop ramp: past the south abutment its 40 m ground stands 1–5 m under the road.
+- The North Highland exit stays painted. Its east end stands on a 5 m-grid bank that the 40 m ground cannot hold, so a far deck there hung about 5 m in the air.
+- No piers, as with other far decks, so the far spans stand clear without columns.
+- The Stone Mountain Trail stays painted, and so does the road under each deck (as every far bridge road is).
+
 ## Sources
 
 - Heights: USGS 3DEP lidar `GA_Statewide_B2_2018`, April 2019, NAVD88 ([point tiles](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json)). Scene height is NAVD88 − 323.8.
@@ -90,7 +101,7 @@ No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebui
 - Other places along an east seam can still differ by about 1 m between a built row and a far one.
 - The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole.
 - The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
-- With S7 built and S8 in its far form, the northern bridge's 8 m in S7 runs out past its wall and stops at the seam. Far rows draw none of these decks.
+- A far row's decks have no piers ([In a far row](#in-a-far-row)).
 - At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
 - Up close, a faint short hairline shows on a few parapet faces, and a tick a few pixels long on the northern bridge's west side face at the row seam.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
