@@ -2,7 +2,7 @@
 
 The release46 worker owns integration. The City coordinator owns deployment and post-deploy verification. The candidate was built from `3c938f49e5d679d3b5107dd390917e9ba33d25d9` with #951 to #957. Release 45 (`90b19899e`, live Worker `c89cd5cf-103e-4db9-9b3c-a5a871c14168`) is the control and rollback.
 
-The frozen candidate, `RELEASE.md`, `A16.md` and smoke evidence are in `~/Developer/releases/sim-atlanta-release-3c938f49/`. The 172,594,850-byte tarball has SHA-256 `f88e9d964f60a88a3d87c2ded254399de73226721c00a0876dba1081f9206f5f`. All 711 manifest entries matched. After deploy, run `python3 smoke/verify-production.py` from the extracted release root.
+The frozen candidate, `RELEASE.md`, `A16.md` and smoke evidence are in `~/Developer/releases/sim-atlanta-release-3c938f49/`. The 172,594,853-byte tarball has SHA-256 `c6d4844e7c992180632568094b624d9a8a98c8087c2986c60293fe3733989a88`. All 711 manifest entries matched. After deploy, run `python3 smoke/verify-production.py` from the extracted release root.
 
 - CI, staging, data, grade, bake, the strict suite and the production build passed.
 - MARTA's published archive is still the pin, ending 2026-12-11. Today reads Timetable; 08:00 on December 12 reads Inferred.
