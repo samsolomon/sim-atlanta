@@ -1431,6 +1431,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           return raised[s === 0 ? 0 : 1] ?? (joined !== null ? joined - grid.manifest.vertical.sceneZeroNavd88M : null) ?? (s===0 ? firstSupport : lastSupport) ?? groundAt(THREE.MathUtils.clamp(x,bounds.minX,bounds.maxX),THREE.MathUtils.clamp(z,bounds.minZ,bounds.maxZ));
         });
       }) : [];
+      const laneLine = color === PAL.lineYellow || color === PAL.lineWhite;
       let prev: number[][] | null = null, lastS = 0;
       let tread: FreightTreadPoint[] | undefined;
       let ballast: BallastQuad[] | null = null;
@@ -1475,8 +1476,24 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const surface = run.deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
             if (fused) {
-              const bank = groundAt(x, z);
-              if (bank !== null) y += THREE.MathUtils.clamp(bank - y, 0, FLUSH_M);
+              const flush = (px: number, pz: number, from: number) => {
+                const bank = groundAt(px, pz);
+                return bank === null ? 0 : THREE.MathUtils.clamp(bank - from, 0, FLUSH_M);
+              };
+              const centre = y;
+              let rise = flush(x, z, centre);
+              // The tread runs straight between its two edges, so a lane line takes at least their
+              // rise: sampling only the ground beneath it, it could end up under the pavement.
+              if (laneLine) {
+                const half = width * taper(s) / 2;
+                const [low, high] = [-half, half].map(side => {
+                  const [ex, ez] = lateral(at, side);
+                  const level = run.deckSurface?.(ex, ez);
+                  return flush(ex, ez, level == null ? centre : level - sceneZero);
+                });
+                rise = Math.max(rise, low + (high - low) * THREE.MathUtils.clamp((off + half) / (2 * half), 0, 1));
+              }
+              y += rise;
             } else if (run.rampToe) {
               // Match crossfall at the receiving edge. Sampling the bank at
               // every station here would bend the grade back down into the cut.
@@ -1515,10 +1532,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (bridge && mergeMates.has(run)) y += mateLift(run, x, z);
           if (mouth) y += mouthLift(mouth, x, z, y + sceneZero);
           if (textured && !shared) y = freightGrade(x, z, y);
-          let top = y + lift * toeLift(at);
-          // A fused deck's tread rises edge by edge to meet the ground (above), so its lane lines,
-          // sampling mid-deck, need a little clearance over it.
-          if (fused && (color === PAL.lineYellow || color === PAL.lineWhite)) top += .012;
+          // A fused deck's lane lines keep their step over the tread where it eases down to the ground.
+          const step = fused && laneLine ? lift - DECK_LIFT - (run.treadLift ?? 0) : 0;
+          let top = y + (lift - step) * toeLift(at) + step;
           if (run.rampApproach) {
             const ground = groundAt(x, z);
             // At a near-flush sample, a small tessellation difference between
