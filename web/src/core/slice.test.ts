@@ -60,8 +60,9 @@ it('counts builds in progress for other background work to defer to', async () =
 it('gives an idle camera a share of what the rest of the frame cost, and a moving one very little', () => {
   const idle = (rest: number) => frameShare(rest, 10_000);
   expect(idle(0)).toBe(SHARE.idleMinMs);
-  expect(idle(30)).toBe(30 * SHARE.idleShare);
-  expect(idle(4000)).toBe(SHARE.idleMaxMs);
+  expect(idle(20)).toBe(20 * SHARE.idleShare);
+  // The cap itself (Sam, 2026-12-11, from the A16 table in docs/perf.md): a longer one is longer frame gaps.
+  expect(idle(4000)).toBe(25);
   try {
     sliceInput.inputAt = 10_000 - SHARE.idleAfterMs + 1;
     expect(idle(30)).toBe(SHARE.movingMs);
