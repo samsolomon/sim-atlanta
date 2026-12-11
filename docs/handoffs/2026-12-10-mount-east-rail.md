@@ -25,6 +25,11 @@ terrain change; a release bakes and builds as usual.
 - Low east walk: heap peak 350 MiB, geometry 173.6 MB (peak 174.6). High night board 478 draws;
   programs 95 default High, 93 board.
 
+- Matched stills, [before and after](../log/mount-east-rail/before-after.jpg): the two Low views are
+  pixel-identical outside the perf overlay and a toolbar icon. The two High views differ by at most 32
+  of 255 levels, as edge speckle on buildings and trees as much as on the station. Draws and triangles
+  match. Train picking was not click-tested; its code is unchanged.
+
 ## Left
 
 - **A16 before and after** is not run yet. Package and run sheet:
