@@ -54,7 +54,7 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 - Up close, a faint short hairline shows on a few parapet faces, and a tick a few pixels long on the northern bridge's west side face at the row seam.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
-- Thin ink lines trace creases in the bank under the northern bridge, and in the grass beside the eastbound seam toe and the trail's north landing.
+- Thin ink lines trace creases in the bank under the northern bridge, and in the grass beside the exit's toe (the new bank's edge), the eastbound seam toe and the trail's north landing.
 - A deck lying over painted road shows its outline as a thin ink line. Beside the seam the westbound deck's east edge stands up to 16 cm over the eastbound road.
 - Close up, a short row of dashes shows at the trail's north landing, where it lies within millimetres of the exit's shoulder (in the first version too).
 - Up close, the 4 cm between the two carriageways inks as a thin line down the middle (`cam=3025,-1298,320,76,45`); closing it would risk flicker at a distance.
@@ -62,21 +62,23 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 
 ## Checks
 
-On `50f30678e` (`origin/main` through #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2445 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes, the lane-line rise, the parapet foot and the level overlap.
+On `22d1885d5` (`origin/main` through #956 and #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2452 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. Later commits are docs and stills only.
+
+Two Claude (Sonnet) reviews. The first, at `a26bc044`, had no blocking findings. The second, over `bea8d27e8..3880cd7a8` (the deck-end pass), had one: the paint test passed with the ground-map change removed. `ground-map.test.ts` now covers it. Neither saw the commits between `a26bc044` and `bea8d27e8`: one deck per carriageway, the show-through fixes, the lane-line rise, the parapet foot and the level overlap.
 
 ## Budgets
 
-Studio, `50f30678e`, one timed window, `test:perf passed; 0 retries` on both runs. No new draws, programs or textures.
+Studio, `22d1885d5`, one timed window, `test:perf passed; 0 retries` on both runs. No new draws, programs or textures.
 
 | | Head | Asked |
 |---|---:|---:|
 | High night board draws | 478 | ≤478 |
 | High night board draws, `east=1` | 482 | ≤486 |
 | Programs, default / board | 95 / 93 | 95 / 93 |
-| Low east walk peak heap | 350 MiB | ≤351 MiB |
+| Low east walk peak heap | 351 MiB | ≤351 MiB |
 | Low east walk geometry, end / peak | 173.6 / 174.6 MiB | <190 MiB |
 
-The Low walk never builds S7 or S8. S8's ground gains about 1,600 triangles where it gives way to the pavement.
+The Low walk's heap read 350 MiB on the earlier head and has no room left under the asked figure (the suite's ceiling is 355). The walk never builds S7 or S8. S8's ground gains about 1,600 triangles where it gives way to the pavement.
 
 ## Release
 
