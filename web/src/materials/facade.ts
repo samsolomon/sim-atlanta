@@ -43,6 +43,13 @@ export interface FacadeOptions {
   plain?: boolean;
   /** Vertex ranges that glow (landmark batches). */
   glow?: FacadeGlow;
+  /**
+   * No lit windows on a wall's back face (Low's buildings). Walls run 1.1 m above the roof, and Low
+   * drops the cap band that covers that parapet, so from above the far side's inner face showed
+   * window cells as bright dashes along the roof edge. Mapped rings wind one way, so a back face is
+   * always the inside of the building.
+   */
+  darkBacks?: boolean;
 }
 
 /**
@@ -51,10 +58,12 @@ export interface FacadeOptions {
  */
 export function patchFacades(mat: THREE.Material, night: { value: number } = DAY, o: FacadeOptions = {}) {
   const plain = { value: o.plain ? 1 : 0 }, glow = o.glow ?? NO_GLOW;
+  const darkBacks = { value: o.darkBacks ? 1 : 0 };
   mat.userData.facade = { plain: !!o.plain, glow };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = night;
     sh.uniforms.uFacadePlain = plain;
+    sh.uniforms.uDarkBacks = darkBacks;
     sh.uniforms.uGlowCount = glow.count;
     sh.uniforms.uGlowRange = glow.range;
     sh.uniforms.uGlowRgb = glow.rgb;
@@ -62,7 +71,7 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
       .replace('#include <common>', `#include <common>\nattribute float aStyle;\nattribute float aBase;\nuniform float uFacadePlain;\nuniform int uGlowCount;\nuniform ivec2 uGlowRange[${FACADE_GLOW_RUNS}];\nuniform vec3 uGlowRgb[${FACADE_GLOW_RUNS}];\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vGlow;`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvStyle = uFacadePlain > 0.5 ? -1.0 : aStyle; vBase = aBase;\nvGlow = vec3(0.0);\nfor (int i = 0; i < ' + FACADE_GLOW_RUNS + '; i++) { if (i >= uGlowCount) break; if (gl_VertexID >= uGlowRange[i].x && gl_VertexID < uGlowRange[i].y) { vGlow = uGlowRgb[i]; break; } }\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -161,6 +170,8 @@ ${SIDING_GLSL}
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+        // Procedural windows only: authored night faces and glow ranges keep both sides.
+        if (uDarkBacks > 0.5 && vStyle > -0.5 && !gl_FrontFacing) litWin = 0.0;
         totalEmissiveRadiance += nightColour * litWin * uNight * litLevel + vGlow;`,
       );
   };

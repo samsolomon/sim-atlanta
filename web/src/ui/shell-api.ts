@@ -64,6 +64,8 @@ export interface ShellOptions {
   allStops?(): string | null;
   /** While City builds (A2c step 9): the notice text; the scene word waits for the reveal. */
   loading?(): string | null;
+  /** The view's scene is on screen and takes input: the controls flash waits for it. */
+  sceneReady?(view: View): boolean;
   /** The sky on screen (observed, typical or previewed), to name an illustrative condition. */
   sky?(): { cloud: number; rain: number; fog: number; snow: number } | null;
 }

@@ -231,13 +231,27 @@ export function leadFirst(cars: readonly THREE.Object3D[]) {
 }
 
 type Run = { pts: number[][] };
+const runBoxes = new WeakMap<Run, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+function runBox(run: Run) {
+  let box = runBoxes.get(run);
+  if (!box) {
+    const xs = run.pts.map(p => p[0]), zs = run.pts.map(p => p[1]);
+    runBoxes.set(run, box = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
+  }
+  return box;
+}
 const NORTH_LINE = new Set(['marta:route:RED', 'marta:route:GOLD']);
 /** True when (x, z) lies beside a way that OSM maps as North Line tunnel, within `reach`
  * metres across it. GTFS shapes and OSM ways differ by a few metres, and the two mains run
  * side by side. Past a tunnel mouth the claim stops: a point beyond a way's end counts only
  * within 3 m, where consecutive tunnel ways join. */
 export function inMappedTunnel(x: number, z: number, reach = 20, runs: readonly Run[] = tunnelRuns) {
-  for (const { pts } of runs) {
+  // No segment of a way is nearer than the way's box (with a rounding margin).
+  const pad = Math.max(reach, 3) + 1e-6;
+  for (const run of runs) {
+    const box = runBox(run);
+    if (x < box.minX - pad || x > box.maxX + pad || z < box.minZ - pad || z > box.maxZ + pad) continue;
+    const { pts } = run;
     for (let i = 1; i < pts.length; i++) {
       const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
       const dx = bx - ax, dz = bz - az;

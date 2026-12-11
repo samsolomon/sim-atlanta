@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cellRandom } from '../vignette/geom';
 import { neverClip } from '../core/clip-planes';
 import { freightGeometry, type FreightUnit } from '../vignette/freight-stock';
 import { BOX_40_SCALE, CONTAINER_PALETTE } from '../vignette/intermodal';
@@ -21,6 +22,11 @@ const TEMPLATE = (() => {
   return g;
 })();
 
+const autorackColours = ['#836b59', '#989b99', '#b9bab6'].map(hex => new THREE.Color(hex));
+export function autorackPaint(seed: number, index: number) {
+  return Math.floor(cellRandom(seed, index) * autorackColours.length);
+}
+
 /** Linear-space palette, shared by every freight material. */
 const palette = { value: CONTAINER_PALETTE.map((hex) => new THREE.Color(hex)) };
 /**
@@ -33,13 +39,25 @@ export const freightNight = { value: 0 };
 
 function patchFreight(shader: THREE.WebGLProgramParametersWithUniforms) {
   shader.uniforms.containerPalette = palette;
+  shader.uniforms.autorackPaint = { value: autorackColours };
   shader.uniforms.freightNight = freightNight;
   // stockLight 2 marks lamps (vignette/crescent-stock.ts finishStockGeometry); cars carry zeros. Only the
   // lead's lamps light: its instance carries aLoad.x = 1, which locomotives use for nothing else.
   shader.fragmentShader = 'uniform float freightNight; varying float vStockLight; varying float vLit;\n' + shader.fragmentShader.replace(
     '#include <emissivemap_fragment>',
     '#include <emissivemap_fragment>\nif (vStockLight > 1.5 && vLit > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (0.35 + 1.8 * freightNight);');
-  shader.vertexShader = `attribute float aSlot;
+  // Analytic panel ribs use model-space metres and fade below pixel resolution.
+  shader.fragmentShader = 'varying vec2 vRack;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+#include <color_fragment>
+if (vRack.y == -1.0) {
+  float phase = vRack.x / 1.225;
+  float width = max(fwidth(phase), .012);
+  float rib = 1.0 - smoothstep(.042, .042 + width, abs(fract(phase + .5) - .5));
+  diffuseColor.rgb *= 1.0 - .38 * rib * (1.0 - smoothstep(.16, .5, width));
+}`);
+  shader.vertexShader = `varying vec2 vRack;
+uniform vec3 autorackPaint[3];
+attribute float aSlot;
 attribute float stockLight;
 varying float vStockLight;
 varying float vLit;
@@ -47,6 +65,8 @@ attribute float aShade;
 attribute vec4 aLoad;
 uniform vec3 containerPalette[${CONTAINER_PALETTE.length}];
 ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vRack = vec2(position.z, aSlot);
+if (aSlot == -1.0 || aSlot == -2.0) vColor *= autorackPaint[int(aLoad.y)] / 0.45;
 vStockLight = stockLight;
 vLit = aSlot > 0.5 ? 0.0 : aLoad.x;
 if (aSlot > 0.5) {
@@ -59,7 +79,7 @@ if (aSlot > 0.5) {
   }
 }`);
 }
-const patchKey = () => 'freight-containers-1';
+const patchKey = () => 'freight-containers-autorack';
 
 /**
  * Every City freight material: vertex-coloured Lambert, padded to FREIGHT_CLIP_PLANES, with the one
@@ -153,7 +173,7 @@ export class FreightBatches {
   }
 
   /** `lit`: the train's lead unit, whose headlamps and ditch lights glow at night. */
-  append(kind: FreightUnit, pose: THREE.Object3D & { material: THREE.Material }, load?: WellLoad, lit = false) {
+  append(kind: FreightUnit, pose: THREE.Object3D & { material: THREE.Material }, load?: WellLoad, lit = false, rackPaint = 0) {
     const material = pose.material;
     if (!this.batches.has(material)) this.batches.set(material, new Map());
     const kinds = this.batches.get(material)!;
@@ -167,7 +187,8 @@ export class FreightBatches {
       kinds.set(kind, mesh);
     }
     pose.updateMatrix();
-    const [a0, b, c, d] = encode(load);
+    const [a0, top, c, d] = encode(load);
+    const b = kind === 'autorack' ? rackPaint : top;
     const a = lit && !load ? 1 : a0;
     const loads = mesh.geometry.getAttribute('aLoad') as THREE.InstancedBufferAttribute;
     if (loads.getX(mesh.count) !== a || loads.getY(mesh.count) !== b || loads.getZ(mesh.count) !== c || loads.getW(mesh.count) !== d) {

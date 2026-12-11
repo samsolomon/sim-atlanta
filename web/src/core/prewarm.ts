@@ -19,8 +19,17 @@ import * as THREE from 'three';
  * program compiles too (a caster that first enters the sun's frustum at dusk, or a night-only one,
  * used to compile then). The pass draws into a 4x4 copy of each light's shadow map swapped in for the
  * render, so the real shadows are untouched. `?perf&depthwarm=off` skips it, for A/B runs.
+ *
+ * Built areas, before they join the scene (compileAhead): otherwise a row mounting in view compiles
+ * its new programs in the frame that also uploads and first draws it. Here the same scratch draw runs
+ * first, with the area attached only for the draw, and a step stops at the first new program. One
+ * program cannot be split, and the A16 has no KHR_parallel_shader_compile to link it elsewhere.
  */
 const LAYER = 31;
+/** A compileAhead step stops after this long even if no draw needed a new program. */
+const AHEAD_STEP_MS = 8;
+/** An area stops waiting after this long (a hidden tab draws no frames); the rest compiles as shown. */
+const AHEAD_TIMEOUT_MS = 4000;
 const depthWarmOff = (() => {
   const q = new URLSearchParams(globalThis.location?.search ?? '');
   const perf = q.get('perf');
@@ -45,6 +54,13 @@ export interface Prewarmer {
    * backlog. A sliced area build calls this before it mounts (see the streaming manager).
    */
   upload(group: THREE.Object3D): Promise<void>;
+  /**
+   * Compile the programs a built area will need, before it is added to the scene, one new program
+   * per step. `planes` gives the clipping planes an object will have once mounted (null to keep its
+   * material's own), so the program linked here is the one the mounted object uses. Returns
+   * undefined when every material is already compiled.
+   */
+  compileAhead(root: THREE.Object3D, planes: (object: THREE.Object3D) => THREE.Plane[] | null): Promise<void> | undefined;
   dispose(): void;
 }
 
@@ -67,6 +83,9 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   const scratchMaps = new Map<THREE.Light, THREE.WebGLRenderTarget>();
   type Upload = { left: Drawable[]; done: () => void };
   const uploads: Upload[] = [];
+  type Ahead = { root: THREE.Object3D; todo: Drawable[]; planes: (object: THREE.Object3D) => THREE.Plane[] | null; done: () => void };
+  const aheads: Ahead[] = [];
+  const isDrawable = (o: THREE.Object3D): o is Drawable => !!((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine);
   const compiled = (m: THREE.Material) => !!props.get(m).currentProgram;
   // One attempt per object. A draw can leave a material uncompiled (three.js skips material.visible
   // false, and some objects never render on this layer); without this, every 10 s rescan would queue
@@ -82,8 +101,22 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   /** Draw a batch of objects alone on the scratch layer into the 4x4 target, then put everything
    * back. One render per batch: each render walks the whole scene, and most first draws reuse a
    * program another material already compiled, so a batch costs little more than one object. */
-  function draw(batch: Drawable[], shadows = false) {
+  function draw(batch: Drawable[], shadows = false, ahead?: Ahead) {
     const restore: (() => void)[] = [];
+    if (ahead) {
+      // Attached for this render only: no frame of City's own ever sees it.
+      if (!ahead.root.parent) { scene.add(ahead.root); restore.push(() => { scene.remove(ahead.root); }); }
+      for (const o of batch) {
+        const planes = ahead.planes(o);
+        if (!planes) continue;
+        for (const m of materials(o)) {
+          const own = m.clippingPlanes, shadows = m.clipShadows;
+          m.clippingPlanes = planes;
+          m.clipShadows = true;
+          restore.push(() => { m.clippingPlanes = own; m.clipShadows = shadows; });
+        }
+      }
+    }
     if (shadows) {
       // The shadow pass draws into each light's map: swap in the 4x4 stand-ins for this render.
       scene.traverse(l => {
@@ -133,6 +166,21 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     }
   }
   const shadowsOn = () => !depthWarmOff && renderer.shadowMap.enabled;
+  /** One compileAhead step: single-object draws until one adds a program or the time is up. */
+  function stepAhead() {
+    const a = aheads[0], start = performance.now();
+    const programs = () => renderer.info.programs?.length ?? 0;
+    const before = programs();
+    let drawn = 0;
+    while (a.todo.length && programs() === before && performance.now() - start < AHEAD_STEP_MS) {
+      const o = a.todo.shift()!;
+      if (!materials(o).some(wanted)) continue;
+      draw([o], false, a);
+      drawn++;
+    }
+    if (!a.todo.length) { aheads.shift(); a.done(); }
+    return drawn;
+  }
   /** The casting lights, found by the last scan. */
   let casters: THREE.DirectionalLight[] = [];
   /** Every casting light has a shadow map (a light whose shadows have never drawn has none yet: its
@@ -140,7 +188,7 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   const lightsReady = () => casters.every(l => !!l.shadow.map);
 
   return {
-    get pending() { return queue.length + uploads.length + (lightsReady() ? depthQueue.length : 0); },
+    get pending() { return queue.length + uploads.length + aheads.length + (lightsReady() ? depthQueue.length : 0); },
     scan() {
       const seen = new Set<THREE.Material>();
       queue = [];
@@ -170,6 +218,8 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       });
     },
     step(maxObjects = 4) {
+      // A finished area waits on these to mount: they go first, and alone.
+      if (aheads.length) return stepAhead();
       const batch: Drawable[] = [];
       // Uploads first: a finished area waits on them to mount.
       while (uploads.length && batch.length < maxObjects) {
@@ -212,7 +262,26 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       if (!left.length) return Promise.resolve();
       return new Promise<void>(done => uploads.push({ left, done }));
     },
+    compileAhead(root, planes) {
+      const todo: Drawable[] = [];
+      const seen = new Set<THREE.Material>();
+      // One object per uncompiled material.
+      root.traverse(o => {
+        if (!isDrawable(o)) return;
+        const fresh = materials(o).filter(m => wanted(m) && !seen.has(m));
+        if (!fresh.length) return;
+        for (const m of fresh) seen.add(m);
+        todo.push(o);
+      });
+      if (!todo.length) return undefined;
+      return new Promise<void>(resolve => {
+        const a: Ahead = { root, todo, planes, done: () => { clearTimeout(timer); resolve(); } };
+        const timer = setTimeout(() => { const i = aheads.indexOf(a); if (i >= 0) aheads.splice(i, 1); resolve(); }, AHEAD_TIMEOUT_MS);
+        aheads.push(a);
+      });
+    },
     dispose() {
+      for (const a of aheads.splice(0)) a.done();
       target.dispose();
       for (const m of scratchMaps.values()) m.dispose();
       scratchMaps.clear();

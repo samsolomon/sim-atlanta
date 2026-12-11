@@ -8,7 +8,7 @@ import { GroundSurface } from '../terrain/surface';
 import { Builder } from '../vignette/geom';
 import { farGround, farMasses } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
-import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardRim, boulevardRimNavd, drawBoulevard } from './boulevard-underpass';
+import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardRim, boulevardRimNavd, drawBoulevard, drawBoulevardLights } from './boulevard-underpass';
 
 function pinned(row: string, file: string) {
   return readFileSync(new URL(`../../../pipeline/prototypes/square-board/${row}/${file}`, import.meta.url));
@@ -52,7 +52,7 @@ it('matches the detailed rows and the far rim on the same pinned heights', () =>
   }
 });
 
-it.each(['low', 'high'] as const)('keeps the freight grade above an open roadway on %s', quality => {
+it.each(['low', 'high'] as const)('keeps the freight deck above the open and lit roadway on %s', quality => {
   const south = grid('east-s10'), zero = south.manifest.vertical.sceneZeroNavd88M;
   const bounds = south.manifest.bounds;
   const terrain = new GroundSurface(south, quality);
@@ -91,5 +91,18 @@ it.each(['low', 'high'] as const)('keeps the freight grade above an open roadway
   }
   bridge.geometry.dispose();
   bridge.material.dispose();
+  const lights = new Builder();
+  drawBoulevardLights(lights, zero, terrain);
+  expect(lights.col.every(channel => channel >= 0 && channel <= 1)).toBe(true);
+  const litPavement = [];
+  for (let i = 0; i < lights.pos.length; i += 3) {
+    const [x, y, z] = lights.pos.slice(i, i + 3);
+    const ground = sample(x, z);
+    if (ground !== null && Math.abs(y - ground - .012) < .001 && lights.col[i] > .03) {
+      litPavement.push(z + .38 * (x - 1907));
+    }
+  }
+  expect(litPavement.some(s => s < 281)).toBe(true);
+  expect(litPavement.some(s => s > 310)).toBe(true);
   terrain.geometry.dispose();
 });

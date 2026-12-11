@@ -15,13 +15,17 @@
  * - Estimated: what is enclosed under the platforms (ENCLOSURES); the rest is an open undercroft.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { RailSpan, SceneManifest } from '../core/scene-data';
 import { makeProjector, railBedY } from '../core/scene-data';
+import { runSync } from '../core/slice';
 import type { RoutesFile } from '../model/types';
 import type { GroundGrid } from '../terrain/grid';
+import type { TriangleSource } from '../terrain/drape';
 import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
 import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
+import { drawBoulevardLights } from './boulevard-underpass';
 import { hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
 import {
   RAISED_TRACK_FINISH, TRACK_GAUGE, TRACK_RAIL_LIFT, TRACK_RAIL_WIDTH,
@@ -157,7 +161,13 @@ export function joinedGround(downtown: GroundGrid, eastGround: (x: number, z: nu
  * The station and the guideway east of x 1000, in scene metres along the reference eastbound
  * path. `ground` returns scene y.
  */
-export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: CorridorPack,
+export function buildEastRail(...args: Parameters<typeof eastRailSteps>) {
+  return runSync(eastRailSteps(...args));
+}
+
+/** buildEastRail in steps, for City to spread over frames (core/slice.ts). A yield only hands the
+ * frame back: the geometry is the same either way. */
+export function* eastRailSteps(manifest: SceneManifest, rf: RoutesFile, pack: CorridorPack,
   ground: (x: number, z: number) => number | null, zero: number, seamX = 1000, detailed = true) {
   const pid = 'marta:path:155177';
   const path = rf.paths.find(p => p.id === pid)!;
@@ -165,8 +175,12 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   const project = makeProjector(manifest.origin);
   const pts = Array.from({ length: path.cum.length }, (_, i) => project(path.coords[2 * i], path.coords[2 * i + 1]));
   const at = (s: number) => {
-    let i = 0;
-    while (i + 2 < path.cum.length && path.cum[i + 1] < s) i++;
+    // The first segment that ends at or past s, held to the last segment.
+    let i = 0, hi = path.cum.length - 2;
+    while (i < hi) {
+      const mid = (i + hi) >> 1;
+      if (path.cum[mid + 1] < s) i = mid + 1; else hi = mid;
+    }
     const t = (s - path.cum[i]) / Math.max(1e-9, path.cum[i + 1] - path.cum[i]);
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
     const len = Math.hypot(bx - ax, bz - az) || 1;
@@ -221,10 +235,14 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   };
   const top = (s: number) => s === sEnd ? hulseyGuidewayJoin.bed - zero : bed(s) + 0.25;
   const underside = (s: number) => top(s) - hulseyDeckDepth;
+  yield 'rail frame';
   strip(sSeam, sEnd, -half, half, top, blend(concrete, RAISED_TRACK_FINISH.ballast));
+  yield 'rail deck';
   for (const v of [-half, half]) wall(sSeam, sEnd, v, underside, top, blend(deckSide, RAISED_TRACK_FINISH.sides));
+  yield 'rail deck sides';
   // Soffit, so the deck reads as a solid slab from the open street level below.
   strip(sSeam, sEnd, -half, half, underside, blend(deckSide, RAISED_TRACK_FINISH.soffit));
+  yield 'rail soffit';
   const railFinish = blend(track, RAISED_TRACK_FINISH.rail);
   for (const side of [-1, 1]) {
     const axis = side * MARTA_TRACK_OFFSET;
@@ -232,6 +250,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
       const v = axis + r;
       strip(sSeam, sEnd, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
         s => top(s) + THREE.MathUtils.lerp(.31, TRACK_RAIL_LIFT, finishMix(s)), railFinish, 2);
+      yield 'rail track';
     }
     if (detailed) {
       const tieFinish = blend(concrete, RAISED_TRACK_FINISH.sleeper);
@@ -239,6 +258,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
         strip(s - .1, s + .1, axis - TRACK_TIE_HALF, axis + TRACK_TIE_HALF,
           at => top(at) + TRACK_TIE_LIFT, tieFinish);
       }
+      yield 'rail ties';
     }
   }
   // Piers every 26 m (illustrative), clear of the mapped crossings and under the station's own columns.
@@ -253,6 +273,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     pier.translate(p.x, g - 0.5 + (h + 0.5) / 2, p.z);
     b.addGeometry(pier, deckSide);
   }
+  yield 'rail piers';
   // Station: side platforms at car-floor level on the estimated bed, under the measured roof.
   const floor = (s: number) => bed(s) + 0.55 + CAR_FLOOR;
   // North platform (left of eastbound, beside the westbound track) and south platform: from the
@@ -266,6 +287,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     strip(PLATFORM_S[0], PLATFORM_S[1], a, c, s => floor(s) - 0.8, deckSide, 3); // soffit
     const inward = Math.sign(outer - lip);
     strip(PLATFORM_S[0], PLATFORM_S[1], Math.min(lip, lip + inward * 0.6), Math.max(lip, lip + inward * 0.6), s => floor(s) + 0.012, edge, 3);
+    yield 'rail platform';
   }
   // Canopy roof slab at the measured roof heights; the raised centre section where it was measured.
   const roofS: [number, number] = [8945, 9135];
@@ -274,6 +296,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   for (let s = roofS[0]; s < roofS[1]; s += 5) roofDrawn.push({ s, y: roofY(s) });
   strip(roofS[0], roofS[1], ROOF[0], ROOF[1], roofY, roofCol, 5);
   for (const v of ROOF) wall(roofS[0], roofS[1], v, s => roofY(s) - 0.9, roofY, roofCol, 5);
+  yield 'rail roof';
   // Columns carry the station deck, and slimmer posts carry the roof above the platforms
   // (illustrative: the photos show round columns under the station; spacing is not surveyed).
   // Outside the enclosed mezzanine each column row carries a transverse crosshead under both
@@ -306,6 +329,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
       post.translate(x, (floor(s) + roofY(s) - 0.9) / 2, z);
       b.addGeometry(post, deckSide);
     }
+    yield 'rail columns';
   }
   // Station exterior from Street View (Decatur St, Dec 2025) and Sam's reference photos.
   // Positions about ±8 m; dimensions estimated (illustrative).
@@ -365,7 +389,9 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   // West: against the deck by Grant St, north of the north platform. East: the matching stair by
   // Borders Dr (Street View, Decatur St, Nov 2025 and Mar 2025), east of the upper mass.
   exterior.stair = zigzag(PLATFORM_S[0] + 12, ROOF[0] - 3.0);
+  yield 'rail stair';
   exterior.eastStair = zigzag(9108, ROOF[0] - 3.0);
+  yield 'rail stair';
   // 2. The long white entry and bus canopy on round columns along Decatur St (pano IyOLr4MeUbTilypkCjNWJg,
   //    heading 160): between the building's north face and the curb, rounded ends.
   {
@@ -401,6 +427,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
       }
     }
   }
+  yield 'rail canopy';
   // What is enclosed under the platforms (ENCLOSURES); the rest of the envelope stays open, so the
   // busway, drive and columns read beneath the lifted station.
   const groundAt = (s: number, v: number) => { const [x, , z] = P(s, v, 0); return ground(x, z); };
@@ -443,6 +470,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
       block(M.s, [half, M.v[1]], underside, mTop, beige, soffit, '#9e968a');
       enclosed.mezzanine = { underside, top: mTop };
     }
+    yield 'rail mezzanine';
     // Street-level glazed lobby behind the canopy, under the canopy's underside.
     const L = ENCLOSURES.lobby;
     const lg = samples(L.s, L.v);
@@ -454,6 +482,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
       enclosed.lobby = { base, top };
     }
   }
+  yield 'rail lobby';
   // Platform lighting. The 2015 Commons platform photo (Gman197002, CC BY-SA 4.0) shows rows of
   // round pendant downlights under the roof trusses along each platform. Their positions here are
   // illustrative: two rows per platform, every 6 m. Each light is a lamp disc under the roof and a
@@ -474,6 +503,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
         pool.translate(x, floor(s) + 0.03, z);
         glow.addGeometry(pool, '#3a2e1c');
       }
+      yield 'rail platform lights';
     }
   }
   for (const l of canopyLamps) {
@@ -486,6 +516,7 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     pool.translate(l.x, l.g + 0.05, l.z);
     glow.addGeometry(pool, '#3a2e1c');
   }
+  yield 'rail canopy lights';
   // Undercroft downlights in the mezzanine soffit and under the deck over the busway (Street View
   // pano under the Decatur canopy, Dec 2025, and the 2017 photosphere at the west end show soffit
   // lights). Positions illustrative; no night photograph of the undercroft was found.
@@ -514,12 +545,27 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
     const L = ENCLOSURES.lobby, v = L.v[0] - 0.08;
     glow.quad(P(L.s[0] + 1, v, lb.base + 0.6), P(L.s[1] - 1, v, lb.base + 0.6), P(L.s[1] - 1, v, lb.top - 0.8), P(L.s[0] + 1, v, lb.top - 0.8), '#4a3a22');
   }
+  yield 'rail undercroft lights';
   const glowGeometry = compactAttributes(glow.geometry({ byteNormals: true }));
   const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     transparent: true, depthWrite: false, forceSinglePass: true });
   const lights = new THREE.Mesh(glowGeometry, glowMaterial);
   lights.name = 'King Memorial platform lights';
   lights.visible = false;
+  let boulevardGround: TriangleSource | undefined;
+  const setBoulevardGround = (ground: TriangleSource | undefined) => {
+    if (ground === boulevardGround) return;
+    boulevardGround = ground;
+    if (lights.geometry !== glowGeometry) lights.geometry.dispose();
+    lights.geometry = glowGeometry;
+    if (!ground) return;
+    const boulevard = new Builder();
+    drawBoulevardLights(boulevard, zero, ground);
+    const spill = compactAttributes(boulevard.geometry({ byteNormals: true }));
+    lights.geometry = mergeGeometries([glowGeometry, spill]) ?? glowGeometry;
+    spill.dispose();
+  };
+  yield 'rail glow geometry';
   const geometry = compactAttributes(b.geometry({ byteNormals: true }));
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
@@ -529,11 +575,12 @@ export function buildEastRail(manifest: SceneManifest, rf: RoutesFile, pack: Cor
   return {
     mesh, bed, floor, sSeam, sEnd, stationS: PLATFORM_S, roofS, platforms, roofDrawn, enclosed, exterior,
     lampCount: glowGeometry.attributes.position.count,
-    setNight(dark: number) {
+    setNight(dark: number, boulevardTerrain?: TriangleSource) {
       const d = Math.min(1, Math.max(0, dark));
       lights.visible = d > 0.01;
       glowMaterial.color.setScalar(d);
+      setBoulevardGround(d > .01 ? boulevardTerrain : undefined);
     },
-    dispose() { mesh.removeFromParent(); geometry.dispose(); material.dispose(); glowGeometry.dispose(); glowMaterial.dispose(); },
+    dispose() { setBoulevardGround(undefined); mesh.removeFromParent(); geometry.dispose(); material.dispose(); glowGeometry.dispose(); glowMaterial.dispose(); },
   };
 }

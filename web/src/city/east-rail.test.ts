@@ -8,7 +8,8 @@ import { GroundGrid } from '../terrain/grid';
 import { alignment } from '../vignette/alignment';
 import { CAR_WIDTH } from '../vignette/cq400';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
-import { buildEastRail, ENCLOSURES, extendRail, joinedGround, STATION_BUILDING, type CorridorPack } from './east-rail';
+import { buildEastRail, eastRailSteps, ENCLOSURES, extendRail, joinedGround, STATION_BUILDING, type CorridorPack } from './east-rail';
+import { runEveryStep } from '../core/slice';
 import kingRail from './fixtures/king-rail.json';
 import { grantFormation } from './grant-street';
 import { terrainAlignment } from './terrain-rail';
@@ -179,6 +180,19 @@ describe.skipIf(!staged)('MARTA east of the board', { timeout: 15_000 }, () => {
     rail.setNight(1);
     expect(lights.visible).toBe(true);
     rail.dispose();
+  });
+
+  it('builds the same station when it is spread over frames', async () => {
+    const pack = J<CorridorPack>('scene/king-memorial/corridor.json');
+    const once = buildEastRail(extended, rf, pack, eastGround, zero);
+    let yields = 0;
+    const steps = await runEveryStep(eastRailSteps(extended, rf, pack, eastGround, zero), () => yields++);
+    try {
+      expect(yields).toBeGreaterThan(20);
+      const arrays = (rail: typeof once) => [rail.mesh, rail.mesh.children[0] as THREE.Mesh]
+        .flatMap(mesh => ['position', 'color', 'normal'].map(name => mesh.geometry.getAttribute(name).array));
+      arrays(steps).forEach((array, i) => expect(Buffer.from(array.buffer).equals(Buffer.from(arrays(once)[i].buffer))).toBe(true));
+    } finally { once.dispose(); steps.dispose(); }
   });
 
   it('matches the Hulsey finish and four rails at the original King deck endpoint', () => {

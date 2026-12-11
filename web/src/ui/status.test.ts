@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { confidence, confidenceWords, hintText } from './status';
+import { confidence, confidenceWords, controlRows } from './status';
 
 const live = { realTime: true, rail: 'live' as const };
 
@@ -26,12 +26,24 @@ describe('confidence line', () => {
   });
 });
 
-describe('first-visit hint', () => {
-  it('matches the view and the input', () => {
-    expect(hintText('map', false)).toBe('Click anything to inspect · drag to move · scroll to zoom');
-    expect(hintText('map', true)).toBe('Tap anything to inspect. Pinch to zoom.');
-    expect(hintText('city', false)).not.toMatch(/WASD/);
-    expect(hintText('map', false)).not.toMatch(/look around/);
+describe('controls list', () => {
+  const rows = (v: 'map' | 'city' | 'models', touch: boolean) => controlRows(v, touch);
+  const keys = (v: 'map' | 'city' | 'models') => rows(v, false).flatMap((r) => r.keys?.flat() ?? []);
+  it('offers only what works in the view', () => {
+    expect(keys('city')).toEqual(expect.arrayContaining(['W', '↑', 'Q', 'E', '+', '−']));
+    expect(keys('map')).not.toContain('Q'); // keys don't turn the Map
+    expect(keys('models')).not.toContain('W'); // nor move a model
+    expect(rows('models', false).map((r) => r.action)).toEqual(['Rotate', 'Zoom']);
+    expect(rows('city', false).find((r) => r.action === 'Inspect')?.how).toBe('Click a train or bus');
+    // The Map's click also opens a freight line's card (main.ts: the freight-hit layer).
+    expect(rows('map', false).find((r) => r.action === 'Inspect')?.how).toBe('Click a train, bus, crossing or freight line');
+    expect(rows('map', true).find((r) => r.action === 'Inspect')?.how).toBe('Tap a train, bus, crossing or freight line');
+  });
+  it('matches the input', () => {
+    for (const v of ['map', 'city', 'models'] as const) {
+      expect(rows(v, true).some((r) => r.keys)).toBe(false);
+      expect(rows(v, true).map((r) => r.how).join()).not.toMatch(/click|scroll|trackpad/i);
+    }
   });
 });
 

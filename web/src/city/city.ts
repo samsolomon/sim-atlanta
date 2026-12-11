@@ -1,4 +1,4 @@
-import { timed } from '../core/mount-profile';
+import { timed, timedSteps } from '../core/mount-profile';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -33,6 +33,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { guardBloom } from './bloom-guard';
 import type { Atmosphere } from '../core/atmosphere';
 import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
@@ -60,6 +61,7 @@ import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
 import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
+import type { TriangleSource } from '../terrain/drape';
 import { GroundSurface, type BuiltSurface } from '../terrain/surface';
 import { prebuildSurface } from '../terrain/surface-prebuild';
 import { checkedTransport, fetchDowntownBake, transportPrint, type DowntownBake } from './downtown-bake';
@@ -213,7 +215,7 @@ import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
-import { breathe, cameraWatch, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { breathe, cameraWatch, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -416,9 +418,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return undefined;
     });
     const mod = await railModule;
-    // Grading the ground under the rail is its own frame's work.
-    await nextFrame();
-    return timed('decode|brookwoodGrid', () => mod ? mod.brookwoodGrid(spec, bytes) : new GroundGrid(spec, bytes));
+    if (!mod) return new GroundGrid(spec, bytes);
+    // Grading the ground under the rail takes a share of each frame, as the row's build does.
+    const budget = sliceBudget();
+    return budget ? runBudgeted(timedSteps(mod.brookwoodGridSteps(spec, bytes), 'decode', 'brookwoodGrid'), { budgetMs: budget, stats: sliceStats })
+      : timed('decode|brookwoodGrid', () => mod.brookwoodGrid(spec, bytes));
   }
   const replaced: {parent: THREE.Object3D; object: THREE.Object3D}[] = [];
   const requestedSquare = midtown || board === 'square';
@@ -518,7 +522,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let terrain: ReturnType<typeof createDowntownTerrain> | undefined;
   let east: (ReturnType<typeof createDowntownTerrain> & { connectorBoard: ConnectorBoard }) | undefined;
   let downtownBatches: ReturnType<typeof batchLandmarks> | undefined;
-  let eastRail: { dispose(): void; setNight(dark: number): void } | undefined;
+  let eastRail: { dispose(): void; setNight(dark: number, boulevardTerrain?: TriangleSource): void } | undefined;
   let eastRailFailed = false;
   const areaFailures = new Map<string, string>();
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
@@ -2014,7 +2018,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (eastController.signal.aborted) return;
     const extended = mod.extendRail(manifest, rf);
     const union = { ...b, maxX: eastBounds.maxX };
-    const rebuilt = timed('oneoff|martaAlignments', () => martaAlignments(rf, extended, union, stationSite, mod.joinedGround(ground, area.groundAt)));
+    // The alignments and the track are built over several frames (core/slice.ts), then attached in one.
+    const budget = sliceBudget();
+    const inFrames = async <T>(steps: Build<T>) => budget ? runBudgeted(steps, { budgetMs: budget, stats: sliceStats }) : runSync(steps);
+    const rebuilt = await inFrames(timedSteps(martaAlignmentSteps(rf, extended, union, stationSite, mod.joinedGround(ground, area.groundAt)), 'oneoff', 'martaAlignments'));
+    if (eastController.signal.aborted) return;
     if (rebuilt.station && floyd) rebuilt.station.alignment.visibleInStation = rebuilt.station.visibleInStation;
     const tracks = cut ? rebuilt.tracks.map(maskCut) : rebuilt.tracks;
     for (const t of tracks) {
@@ -2022,18 +2030,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Cars stay visible under the open-sided King Memorial canopy, like Georgia State's.
       t.visibleInStation = s => !!inStation?.(s) || (t.coverAt?.(s) === 'roofed' && t.formAt?.(s) === 'station' && t.line.at(s).x > b.maxX);
     }
-    // The alignments and the track are each a frame's work on a phone.
-    if (sliceBudget()) await new Promise(resolve => requestAnimationFrame(resolve));
-    if (eastController.signal.aborted) return;
-    const rail = timed('oneoff|buildEastRail', () => mod.buildEastRail(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low));
-    scene.add(rail.mesh);
-    scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
-    trains.setTracks(tracks, union);
-    if (options.stopDistances) trains.setBerths(mod.kingMemorialBerths(rf, extended, pack.station?.platforms ?? [], options.stopDistances));
-    trainBounds = union;
-    trainRail = extended.rail;
-    trainEdges[1].constant = eastBounds.maxX;
-    eastRail = rail;
+    const rail = await inFrames(timedSteps(mod.eastRailSteps(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low), 'oneoff', 'buildEastRail'));
+    const berths = options.stopDistances && mod.kingMemorialBerths(rf, extended, pack.station?.platforms ?? [], options.stopDistances);
+    // Let the last build step paint first: a plain animation frame resumes before the paint.
+    if (budget) await nextPaint();
+    if (eastController.signal.aborted) { rail.dispose(); return; }
+    timed('oneoff|eastRailAttach', () => {
+      scene.add(rail.mesh);
+      scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
+      trains.setTracks(tracks, union);
+      if (berths) trains.setBerths(berths);
+      trainBounds = union;
+      trainRail = extended.rail;
+      trainEdges[1].constant = eastBounds.maxX;
+      eastRail = rail;
+    });
     renderer.shadowMap.needsUpdate = true;
   }
   function patchY(x: number, z: number) {
@@ -2169,6 +2180,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // `?perf&bloom=device` keeps the old device-px bloom, for A/B runs.
   const bloomCss = !(perfEnabled && query.get('bloom') === 'device');
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0, 0.55, 0.82);
+  guardBloom(bloom);
   composer.addPass(bloom);
   const hts = new ShaderPass(tiltShiftShader([1, 0]));
   const vts = new ShaderPass(tiltShiftShader([0, 1]));
@@ -2569,7 +2581,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       world.setNight(night);
       platforms?.setNight(night);
       floyd?.setNight(night);
-      eastRail?.setNight(night);
+      eastRail?.setNight(night, mosaic?.areas.get('east-s10')?.terrainTriangles);
       hyatt?.setNight(night);
       parking260?.setNight(night);
       marquis?.setNight(night);
@@ -3198,6 +3210,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const rescanTimer = setInterval(rescan, 10000);
     options.signal?.addEventListener('abort', () => clearInterval(rescanTimer), { once: true });
     void (whiteModel?.revealed ?? Promise.resolve()).then(() => { colourShown = true; rescan(); });
+    // A built row compiles its new shaders before it joins, one a frame (core/prewarm.ts).
+    if (mosaic) mosaic.beforeMount = built => {
+      // Not while the boot prewarm still runs: the rows that mount then would push it back, and an
+      // early "Show full board" needs it as far on as it can get.
+      if (!prewarmDone || options.signal?.aborted) return undefined;
+      const waits = [...built.values()].map(area => {
+        // addArea clips the row's scenery to the board's edge: compile those with the same plane count.
+        const clipped = new Set<THREE.Object3D>();
+        if (perimeter) area.scenery.traverse(o => { clipped.add(o); });
+        return prewarmer?.compileAhead(area.group, o => clipped.has(o) ? perimeter! : null);
+      }).filter(wait => !!wait);
+      return waits.length ? Promise.all(waits).then(() => {}) : undefined;
+    };
   }
   let firstFrame = false;
   // Low tier: generic tree limbs are a few pixels beyond ~800 m of orbit, so drop them there
@@ -3527,7 +3552,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
  * (and lines sharing track) are near-identical centrelines, so a path that runs within a few
  * metres of one already kept is skipped. Tunnels aren't drawn; buildMarta shows open track only.
  */
-function martaAlignments(rf: RoutesFile, manifest: SceneManifest, b: VData['bounds'], site: ReturnType<typeof georgiaStateScene>, grid?: GroundGrid) {
+function martaAlignments(...args: Parameters<typeof martaAlignmentSteps>) {
+  return runSync(martaAlignmentSteps(...args));
+}
+
+function* martaAlignmentSteps(rf: RoutesFile, manifest: SceneManifest, b: VData['bounds'], site: ReturnType<typeof georgiaStateScene>, grid?: GroundGrid) {
   let station: StationTrack | undefined;
   const kept: Alignment[] = [];
   // Keep through services first. A short-turn shape ending at Five Points would
@@ -3537,6 +3566,7 @@ function martaAlignments(rf: RoutesFile, manifest: SceneManifest, b: VData['boun
     return length(b) - length(a);
   });
   for (const id of ids) {
+    yield 'rail alignment';
     let al: ReturnType<typeof alignment>;
     try {
       al = alignment(rf, manifest, b, id);

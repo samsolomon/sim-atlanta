@@ -1,6 +1,6 @@
 import { timed } from '../core/mount-profile';
 import * as THREE from 'three';
-import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type Section, type TrafficArea } from '../square-board/sections';
+import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type ReadyRows, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
 import { PAL } from '../vignette/world';
@@ -128,6 +128,8 @@ export class SquareMosaic {
   private readonly turns?: BuildTurns;
   /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
   eastGate?: (id: Board | null, target: Point, record?: boolean) => boolean;
+  /** City's last word before a built section joins (it compiles the section's shaders). */
+  beforeMount?: ReadyRows;
   /** True while a second east row has still to leave; R16 and row 1 hold their build turn for it (StreamCity.rowToLeave). */
   rowLeaving?: () => boolean;
   /** The east row the camera's view calls for (StreamCity.seenEastRow): it loads like one the target reaches. */
@@ -412,7 +414,7 @@ export class SquareMosaic {
         // and the build together are over the heap ceiling. Bounded, so a row that can't go holds nothing.
         if ((direction === 'r16' || direction === 'summerhill-north') && this.rowLeaving?.()) return this.rowGone(signal);
       }));
-      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, southRows: this.south, eastRows: this.east, turn }).then(added => {
+      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, ready: built => this.beforeMount?.(built), southRows: this.south, eastRows: this.east, turn }).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;

@@ -6046,9 +6046,80 @@ Moving the end of the King Memorial deck to the row line made a pale slab projec
 
 The bare-earth grid drops about six metres from the freight yard to Boulevard Southeast. City had laid each track directly over that drop and omitted the asphalt for the mapped tunnel. The orange wedge had a different cause. Hiding six triangles on the neighbouring far board exposed the same wedge-shaped gap, because the coarse 40 m cell crossed the road mouth in one step. The reconstructed freight deck uses the 313.56 m LiDAR grade, and both far rows meet the detailed road at the same 5 m samples. [Terrain mesh isolation](log/hulsey-underpass/site-day-isolated.jpg) · [Source notes and clearance](handoffs/hulsey-underpass.md)
 
+### 2026-12-10 · Light through the Boulevard SE underpass
+
+Three warm fixtures above the west footway share the King Memorial night mesh. At 250 m, the freight deck hides most of the lenses, but the wash on the west wall makes the south opening readable. From street level, three spots recede past the piers. The housing and wall spill use the same geometry at both tiers. [Crossing at 22:00](log/underpass-lights/high-crossing-after.jpg) · [Street at 22:00](log/underpass-lights/high-street-after.jpg) · [Sources and matched stills](handoffs/underpass-lights.md)
+
+### 2026-12-10 · Make the Boulevard tunnel light visible above the road
+
+From 250 m, the bridge hid the lens and most of the wall light. Two pools about 14 m wide now follow the pavement and footway just outside the mouths, while the abutments pick up the same amber light. Three fixture lenses remain visible from street level. The pools sample the roof opening’s drawn ground triangles at each tier, and the deck stays dark. [Crossing comparison](handoffs/underpass-lights.md)
+
+## 2026-12-10 · Hulsey’s autoracks in daylight
+
+The pink lower half of each parked autorack came from tinting the bottom corners of a five-metre side panel. At 78 m the renderer blended that tint all the way up the side. Brown, grey and silver panels now follow each car through its passage. A 35 cm centre sill exposes the wheels at the trucks and leaves a gap between them. The same 37 cars still fit in one draw. Low paints the repeated ribs in the existing freight shader and spends its extra triangles on the two door leaves and coupler heads. [High and Low daylight comparison](log/yard-cars-2/day.jpg)
+
 ### 2026-12-10 · One roof over Extra Space Storage
 
 Two clips of the same storage building put a diagonal roof edge through an otherwise continuous cream façade. Sweet Auburn now draws the whole 2,455 m² footprint across the join with East S9. The windows and lit panes still run along both sides of the former cut. [S10 unloaded](log/extra-space-roof/storage-marked.jpg) · [S10 loaded](log/extra-space-roof/storage-resident.jpg)
 ### 2026-12-10 · The tracks when East S10 is far
 
 At the Hulsey view, the five continuing ground tracks stopped at the boundary where East S10 gave way to its coloured far form. The far form now paints the loaded track's grey-brown tread and two thin dark rails into the ground atlas. The two MARTA decks carry their sides through the shared end sections, and the Boulevard roof keeps its rail above the road. The new ground marks cost zero triangles. All 124 S10 deck and roof triangles fit into the existing batch, and the night view still draws 92 times. When the full row mounts, its painted land and coarse decks disappear together before the next draw. [Daylight](log/east-far-rail/boulevard-day.jpg) · [22:00](log/east-far-rail/boulevard-night.jpg) · [Measurements](handoffs/far-rail-cost.md)
+
+### 2026-12-10 · A grade under the Freedom Parkway split
+
+Two bridge ways share an end where the North Highland exit leaves Freedom Parkway. Because both ways were tagged as bridges, the renderer held both ends at the height of the far bank. That left a 7–8 m drop at the point where the pavement should have met its approach. The branches now climb from a common ground row at an estimated 10% grade, then separate over the BeltLine on the road kit's piers. Draping the far end of the ramp also removed a 94 cm terrain intrusion that was easy to miss from the original camera. [Before and after at the landing](log/freedom-parkway/close-high-day.jpg) · [Interchange overview](log/freedom-parkway/interchange.jpg)
+
+The first landing repair still left parapets crossing the split. We clipped the ramp, westbound and Stone Mountain Trail edges against the two rendered pavements, then kept the same bands through the landing to close the dotted seam. [Matched close view](log/freedom-parkway/close-high-day.jpg)
+
+### 2026-12-10 · A control list that only lists what works
+
+The old pill said "two-finger scroll to tilt" and "scroll to zoom" depending on the view, and it showed once per browser. It is now a short card on every load that fades after four seconds. Driving each gesture with real input events trimmed the list: Q and E do nothing on the 2D map, and a two-finger scroll there zooms where City tilts. [Measurements](handoffs/controls-overlay.md)
+
+![The controls on load and from the menu](log/controls-overlay/desktop.jpg)
+
+### 2026-12-10 · Square ends at the Boulevard row line
+
+Far track alone didn't remove the points. The tracks cross the line between East S9 and East S10 at about 20°, and both rows cut them along that line so that two built rows meet exactly. A 4.2 m ballast bed cut at that angle has about 11 m of slant, and beside it the far row's painted track, at 2 m a texel on High and 4 m on Low, was too soft to read as the rest of the point. The far row now carries each of the five ground tracks on from the shared section to a line 24 m on, square across the corridor, and puts rails and sleepers on both far MARTA decks to a line of their own. It all joins the existing far mesh. It costs about 80 KiB on High and 17 KiB on Low per row, with the same draws, programs and textures, and disappears when both rows are built. The first version followed the far ground and sank into Boulevard's cut, where the ground drawn near the bridge is up to 4 m below its own 40 m samples, so the pieces now hold the formation's level. A piece only 6 m long also folded into a dark wedge: the angled end section needs 11.6 m to turn square. [Before and after, day](log/boulevard-seam/sam-view-day.jpg) · [MARTA deck](log/boulevard-seam/marta-deck.jpg) · [22:00](log/boulevard-seam/sam-view-night.jpg) · [The other states](log/boulevard-seam/next-row.jpg)
+
+### 2026-12-10 · One pixel that blacked out Armour Yard
+
+At 22:00 on High, the 250 m view of Armour Yard was a black rectangle with ruler-straight edges: 793,709 of 1,024,000 pixels. Releases 43 and 44 both shipped it. The cause was a single pixel. Where a rail cutting steps the ground down by a few centimetres, the step's face is drawn in both windings so it shows from either side. When that face is a triangle, both copies use the same three vertices, their face normals cancel exactly, and the vertex is left with a normal of (0, 0, 0). The vertex shader normalises it, gets NaN, and every pixel of the sliver is NaN. By day that is a black speck nobody notices. At night, High's bloom blurs the frame at several sizes, and one NaN swells into a block.
+
+The ground code now points such a vertex straight up. No vertices, draws or programs were added. Across 92 matched frames, the only large change is the broken one, which drops to 1,199 black pixels. The rest differ by at most 107 pixels, and at the turnout on Low those are the old specks turning back into ground. The surprise was the count: one board's triangles referenced 48,630 vertices with zero normals, yet only 80 of those triangles had any area; the rest could never reach the screen. [As visitors see it](log/armour-black/graded.jpg) · [Night, both tiers](log/armour-black/night.jpg) · [Day](log/armour-black/day.jpg) (the last two with the grade pass off)
+
+### 2026-12-10 · Window light on the wrong side of a parapet
+
+On Low at night, some roofs wore a bright dashed line. Walls run 1.1 m above the roof, and High covers most of that parapet with a plain cap band. Low drops the band to save triangles, so the window pattern ran to the top of the wall. Walls are two-sided, so looking down across a roof showed lit window cells on the inside of the far parapet. The fix is one line in the facade shader: on Low, a procedural wall's back face emits nothing. It adds no geometry, draws, programs or textures. At the Old Fourth Ward camera it changes 2,735 pixels by more than 32 levels, all along roof edges, and none get brighter. At 14:00 the two Low frames are pixel-identical. The surprise was that High has the same fault on buildings 6–12 m tall, which get a parapet but no cap; it is fainter at the cameras we checked and is left for a separate decision. [Sam's view](log/low-roof-dashes/sam-view-night.jpg) · [East S9](log/low-roof-dashes/s9-low-night.jpg)
+
+### 2026-12-10 · A bad pixel should stay one pixel
+
+Fixing the Armour normals left the real hazard in place: any other NaN would black out the frame again. Bloom's first shader now treats a NaN or Inf texel as black before the blurs see it. It adds no program or draw. GPU compilers are allowed to assume NaN never happens and drop an `isnan` check, so we put the zero normals back in a test build: 814,917 black pixels without the guard, 1,197 with it, the same count as the fixed ground, and the bad pixel itself still there. [With and without](log/bloom-guard/proof.jpg)
+
+### 2026-12-10 · Three long steps, cut into frames
+
+On the Galaxy A16 the same single steps kept turning up inside frame gaps: regrading the ground under Brookwood's rails (70–199 ms), the North Line's design and guideway (about 100–160 ms) and the ghost tunnel (57–98 ms). The regrade was the surprise. It asked every track segment about every ground node and looked up the track bed afresh each time; working those out once per row and column cut it from 160 to 25 ms on a 6× throttled Studio before any slicing. It now runs a grid row at a time, so the most it takes from one frame there is 11 ms. The North Line yields as it goes (110 → 33 ms in one frame) and the tunnel test checks a bounding box first (84 → 37 ms). Every output is byte-identical. The possible price: the Brookwood station row landed 0.6–1.4 s later in the same runs, only part of which looks like sliced work waiting for its turn. Phone numbers are still to come. [Matched stills](log/mount-brookwood/matched.jpg)
+
+### 2026-12-10 · The frame wait that never painted
+
+On the A16, every load stalled for 333–422 ms about 3 s after ready, as the MARTA track east of downtown attached. The attach already waited a frame between its two halves, with `await new Promise(requestAnimationFrame)`. That resumes inside the animation callback, before the browser paints, so both halves landed in the same gap. The profile marks hid it: work done before a frame's first callback is filed under the frame before, so 58–114 ms of track alignment looked like it belonged elsewhere, and the gap seemed to have 80–213 ms with no cause.
+
+Both halves are now generators that City spreads over frames, and the finished track, trains and berths attach together after a real paint. The track builder also found each point on the line by walking the path from its start; a binary search returns the same segment. The geometry is byte-identical. In the Studio at 6× throttle (not phone numbers), three cold loads each: the worst gap in the first 6 s after ready fell from 283–300 ms to 167–183 ms, and the longest single piece of the track build from 86–90 ms to 5–6 ms. The track now takes about 1.1 s to appear once started, against 0.3 s. The phone run is still to come. [Before and after](log/mount-east-rail/before-after.jpg)
+
+### 2026-12-10 · A viaduct with nothing under it
+
+East of the Boulevard bridge the MARTA deck floated. We expected the far form, which draws decks without supports, and found the built row was no better: East S10 had no columns at all. Every one was placed on a track's own centreline and then dropped by the clearance test, for a freight track 3.7 m away where 3.8 m was required, or for a sidewalk. The surprise was that the gap between the two track decks was clear almost the whole way. One column there, continuing King Memorial's 26 m rhythm, needed moving only at Boulevard and Krog. 46 wider columns replace about 58 thin ones, built and far rows share the list, and draws, programs and textures are unchanged. Nudging six of them off the DeKalb sidewalk left the north deck standing on air again, which review caught. [Sam's view](log/marta-piers/sam-view.jpg) · [Where they meet the ground](log/marta-piers/ground.jpg) · [22:00](log/marta-piers/sam-night.jpg) · [Low](log/marta-piers/sam-low.jpg) · [Further east](log/marta-piers/east.jpg)
+
+### 2026-12-10 · The controls card and a tall gesture bar
+
+The phone controls card sat 8 px above the map credit, until the bottom safe-area inset passed
+34 px. The credit rose with the inset and the card stayed at `bottom: 110px`, so at 48 px it
+covered 6 px of "OpenStreetMap contributors". Ordinary phone emulation has no inset and showed
+nothing wrong; Chrome's `Emulation.setSafeAreaInsetsOverride` reproduced it.
+
+![Before and after](log/card-attribution/phone.jpg)
+
+### 2026-12-10 · The shader that wasn't prewarmed
+
+City has had a prewarmer for weeks, and we assumed rows went through it before they showed. Only the arterial cars did. A built row went straight into the scene, so one that mounted in view compiled its new shaders in the same frame that uploaded 8–14 MB and first drew it. On the Galaxy A16 that compile read 60–200 ms.
+
+The obvious cure was to link in the background with `KHR_parallel_shader_compile`. The A16's Chrome doesn't have it. So a built row now waits, off screen, while the prewarmer draws one object per new material into a 4×4 target, at most one new program a frame. The program set is identical, to the cache key. On the Studio at 6× throttle the Midtown upper mount gap went from 117–150 ms to under 100 ms, and rows land 1–3.5 s later. The phone hasn't run it yet, and a single program can't be split, so the phone decides whether this was worth it. [R16, base against head](log/mount-prewarm/r16.jpg)

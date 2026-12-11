@@ -130,7 +130,7 @@
   --a2-ga: var(--a2-ga-long); --a2-gb: var(--a2-gb-long); }
 .a2-subject.a2-open .a2-caret { transform: rotate(180deg); }
 .a2-subject.a2-open .a2-link { display: none; }
-body:has(.a2-subject.a2-open) .a2-notice, body:has(.a2-timepanel:not([hidden])) .a2-hint { display: none; }
+body:has(.a2-subject.a2-open) .a2-notice, body:has(.a2-timepanel:not([hidden])) .a2-flash { display: none; }
 .a2-timepanel { font-size: 13px; }
 .a2-subject > .a2-timepanel { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--a2-sep); }
 .a2-sheet-head { display: none; }
@@ -225,14 +225,25 @@ body:has(.a2-subject.a2-open) .a2-notice, body:has(.a2-timepanel:not([hidden])) 
 :root[data-theme='dark'] .a2-credit { color: #b7bfcb; text-shadow: 0 0 2px #0b1020, 0 0 6px #0b1020; }
 .a2-credit.a2-gone { opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0s 0.6s; }
 
-/* ---- first-visit hint: just above the app bar ---- */
-.a2-hint {
-  left: var(--a2-left); bottom: calc(var(--a2-app-bottom) + var(--a2-app-h) + 8px); z-index: 4;
-  padding: 8px 14px; border-radius: 999px; font-size: 13px; color: var(--a2-ink2);
-  transition: opacity 0.5s ease; pointer-events: none;
+/* ---- controls flash: centred above the app bar; clicks pass through ---- */
+.a2-flash {
+  left: 50%; transform: translateX(-50%); bottom: 68px; z-index: 4;
+  width: max-content; max-width: min(390px, calc(100vw - var(--a2-left) - var(--a2-right))); padding: 10px 16px 12px;
+  max-height: calc(100dvh - 68px - var(--a2-top)); overflow: hidden; /* very short screens clip it */
+  pointer-events: none; transition: opacity 0.6s ease;
 }
-.a2-hint.a2-gone { opacity: 0; }
-body:has(.a2-menu:not([hidden])) .a2-hint { display: none; }
+.a2-flash.a2-gone { opacity: 0; }
+.a2-flash .a2-h { margin: 0 0 6px; }
+body:has(:is(.a2-menu, .a2-dock-pop, .a2-area-pop):not([hidden])) .a2-flash { display: none; }
+
+/* ---- the controls list, in the flash and the panel ---- */
+.a2-controls { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; line-height: 20px; }
+.a2-controls dt { margin: 0; font-weight: 600; }
+.a2-controls dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--a2-ink2); }
+.a2-caps { display: inline-flex; gap: 2px; }
+.a2-controls kbd { box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 5px; background: var(--a2-sep);
+  box-shadow: inset 0 -1px 0 var(--a2-hair); color: var(--a2-ink); font: 600 11px/20px ui-sans-serif, system-ui, sans-serif; text-align: center; }
+.a2-controls-body .a2-controls { gap: 12px 16px; margin-top: 14px; font-size: 14px; }
 
 /* ---- detail panel (right): selection, Key or About; only as tall as its content ---- */
 :root[data-ui='next'] { --a2-cam-h: 186px; }
@@ -288,7 +299,7 @@ body:has(.a2-menu:not([hidden])) .a2-hint { display: none; }
 .a2-panel #train-follow .follow-status { flex: 0 0 100%; margin: 0; font-size: 13px; color: var(--a2-ink2); }
 
 /* Key */
-.a2-key-body { padding: 14px 18px 16px; }
+.a2-key-body, .a2-controls-body { padding: 14px 18px 16px; }
 .a2-key-body .a2-h { margin: 16px 0 8px; }
 .a2-k { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 14px; }
 .a2-k small { display: block; font-size: 12px; color: var(--a2-ink2); }
@@ -376,12 +387,12 @@ body:has(.a2-menu:not([hidden])) .a2-hint { display: none; }
   .a2-panel > .a2-grab { display: block; flex: none; width: 40px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--a2-sep); }
   .a2-panel .a2-x { width: 36px; height: 36px; }
   .a2-panel #train-follow button { min-height: 44px; }
-  body:has(.a2-panel:not([hidden])) :is(.a2-appbar, .a2-hint, .a2-menu) { display: none; }
+  body:has(.a2-panel:not([hidden])) :is(.a2-appbar, .a2-flash, .a2-menu) { display: none; }
   body:has(.a2-panel:not([hidden])) .a2-credit { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .a2-g, .a2-credit, .a2-credit.a2-gone, .a2-hint { transition: none; }
+  .a2-g, .a2-credit, .a2-credit.a2-gone, .a2-flash { transition: none; }
 }
 .a2-k-note { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--a2-ink2); }
 /* Other selection cards (bus, crossing, map freight) keep their markup: draw their rows the same way. */
@@ -414,7 +425,7 @@ body:has(.a2-menu:not([hidden])) .a2-hint { display: none; }
 @media (max-width: 600px) {
   .a2-share-panel { left: var(--a2-left); right: var(--a2-right); bottom: var(--a2-bottom); width: auto; z-index: 8; border-radius: 24px; padding: 16px 18px 22px; }
   .a2-share-panel .a2-btn { height: 44px; }
-  body:has(.a2-share-panel:not([hidden])) :is(.a2-appbar, .a2-hint) { display: none; }
+  body:has(.a2-share-panel:not([hidden])) :is(.a2-appbar, .a2-flash) { display: none; }
 }
 
 /* ---- menu (A2c-menu): rows, Graphics, byline, map-data credit ---- */
@@ -442,7 +453,7 @@ a.a2-mi { text-decoration: none; }
 @media (max-width: 600px) {
   /* Phones: the menu is a bottom sheet over the app bar (A2c-phone-menu). */
   .a2-menu { left: var(--a2-left); right: var(--a2-right); bottom: var(--a2-bottom); width: auto; z-index: 8; border-radius: 24px; padding: 14px 10px 18px; }
-  body:has(.a2-menu:not([hidden])) :is(.a2-appbar, .a2-hint) { display: none; }
+  body:has(.a2-menu:not([hidden])) :is(.a2-appbar, .a2-flash) { display: none; }
   .a2-menu .a2-seg2 button { height: 38px; }
   .a2-menu-close { display: grid; position: absolute; top: 10px; right: 10px; z-index: 1; width: 36px; height: 36px; }
   .a2-menu .a2-menu-rows { padding-right: 40px; }
@@ -613,14 +624,15 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-area-pop { top: var(--a2-top); right: calc(var(--a2-right) + 52px); padding: 12px; }
 .a2-area-pop p { margin: 0 0 8px; }
 .a2-outside { outline: 1px solid var(--a2-ink2); outline-offset: -4px; }
-.a2-hint { left: 50%; transform: translateX(-50%); bottom: 68px; width: max-content; max-width: 95vw; }
 @media (min-width: 601px) { .a2-search-icon,.a2-results > button { display: none; } }
 @media (max-width: 600px) {
   .a2-dock-field { display: none; }
   .a2-dock-pop { bottom: var(--a2-bottom); z-index: 8; }
   .a2-results { inset: var(--a2-top) var(--a2-right) var(--a2-bottom) var(--a2-left); width: auto; transform: none; }
   .a2-results > button { float: right; }
-  .a2-hint { bottom: 110px; }
+  /* 8px above the credit line (54px over the dock, 14px tall), however tall the home-indicator inset; short screens clip under the place card. */
+  .a2-flash { bottom: calc(max(34px, env(safe-area-inset-bottom)) + 76px);
+    max-height: calc(100dvh - max(34px, env(safe-area-inset-bottom)) - 76px - var(--a2-subject-bottom, 117px) - 8px); }
   body:has(.a2-dock-pop:not(.a2-player):not([hidden])) .a2-appbar { display: none; }
 }
 .a2-camera { position: fixed; z-index: 5; gap: 8px; padding: 0; }
@@ -631,8 +643,6 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-angle { display: none; position: absolute; right: calc(100% + 4px); bottom: 12px; background: var(--a2-ink); color: var(--a2-on-ink); border-radius: 6px; padding: 4px; }
 .a2-tilt:active + .a2-angle { display: block; }
 .a2-in-models .a2-tilt-group { display: none; }
-.a2-hint { pointer-events: auto; display: flex; align-items: center; gap: 8px; padding-block: 0; }
-.a2-hint button { min-height: 44px; white-space: nowrap; }
 @media(max-width:600px) {
   .a2-camera-piece:has(.a2-zoom) { display: none; }
   .a2-subject:not(.a2-open) { display: block; }
@@ -654,9 +664,6 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-dock-field kbd { padding: 2px 4px; border-radius: 4px; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1px var(--a2-sep); }
 .a2-search-glyph,.a2-search-glyph svg { display: block; width: 17px; height: 17px; }
 .a2-search-icon svg { width: 19px; height: 19px; stroke-width: 1.8; }
-.a2-hint { gap: 12px; padding-inline: 14px; }
-.a2-got-it { position: relative; border: 0; background: transparent; color: var(--a2-ink2); font-size: 13px !important; font-weight: 600 !important; padding: 0; min-width: 44px; cursor: pointer; }
-.a2-got-it:hover { text-decoration: underline; }
 .a2-camera > :is(.a2-compass,.a2-reset) { width: 44px; height: 44px; background: linear-gradient(160deg,var(--a2-ga),var(--a2-gb)); }
 .a2-camera .a2-needle { display: block; width: 32px; height: 32px; }
 :root[data-theme=dark] .a2-dock-field,:root[data-theme=dark] .a2-dock-field kbd { background: rgba(255,255,255,.10); }
@@ -712,12 +719,11 @@ body.city-over-map #city-loading { background: transparent !important; }
   content: ''; position: absolute; bottom: 5px; left: calc(50% - 1px);
   width: 2px; height: 2px; border-radius: 50%; background: var(--a2-focus);
 }
-body:has(.a2-player:not([hidden])) :is(.a2-hint,.a2-details-btn) { visibility: hidden; }
+body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
 @media(max-width:600px) {
   .a2-player { left: var(--a2-left); right: var(--a2-right); width: auto; transform: none;
     bottom: calc(max(34px,env(safe-area-inset-bottom)) + 64px); }
 }
-.a2-in-models .a2-hint { display: none; }
 .a2-model-details .settings button,.a2-model-row,.a2-chip,.a2-model-name { min-height: 44px; }
 .a2-model-details .settings button { min-width: 44px; }
 .a2-model-card .a2-model-head { justify-content: space-between; }

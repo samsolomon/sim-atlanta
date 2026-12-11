@@ -66,11 +66,45 @@ export function feedNotice(s: Pick<LiveState, 'realTime' | 'rail' | 'projected'>
 export const frozenTrains = (projected: Projection | null) =>
   projected ? `Trains from the timetable; ${projected.agency}’s inferred from its last published one.` : 'Trains from the timetable.';
 
-/** The first-visit hint, matched to the view and the input. */
-export function hintText(view: View, touch: boolean): string {
-  if (view === 'models') return touch ? 'Drag to turn the model · pinch to zoom' : 'Drag to turn the model · scroll to zoom';
-  if (view === 'map') return touch ? 'Tap anything to inspect. Pinch to zoom.' : 'Click anything to inspect · drag to move · scroll to zoom';
-  return touch ? 'Tap anything to inspect. Pinch to zoom, two fingers to tilt.' : 'Click anything to inspect · drag to move · two-finger scroll to tilt';
+/** One line of the controls list: key caps (in groups) and the gesture or pointer way. */
+export interface ControlRow {
+  action: 'Move' | 'Rotate' | 'Zoom' | 'Tilt' | 'Inspect';
+  keys?: string[][];
+  how: string;
+}
+
+const row = (action: ControlRow['action'], how: string, ...keys: string[][]): ControlRow => (keys.length ? { action, how, keys } : { action, how });
+const MOVE_KEYS = [['W', 'A', 'S', 'D'], ['←', '↑', '↓', '→']];
+
+/** The camera controls for a view and an input, shown on load and under the menu's Controls row.
+ * Only what works there: keys don't turn the Map, and only vehicles can be picked in City. */
+export function controlRows(view: View, touch: boolean): ControlRow[] {
+  if (view === 'models')
+    return touch ? [row('Rotate', 'Drag'), row('Zoom', 'Pinch')] : [row('Rotate', 'Drag'), row('Zoom', 'or scroll', ['+', '−'])];
+  const city = view === 'city';
+  if (touch)
+    return [
+      row('Move', 'Drag'),
+      row('Zoom', 'Pinch'),
+      row('Rotate', 'Twist two fingers'),
+      row('Tilt', 'Drag two fingers up or down'),
+      row('Inspect', city ? 'Tap a train or bus' : 'Tap a train, bus, crossing or freight line'),
+    ];
+  return [
+    row('Move', 'or drag', ...MOVE_KEYS),
+    city ? row('Rotate', 'or right-drag', ['Q', 'E']) : row('Rotate', 'Right-drag sideways'),
+    row('Zoom', city ? 'or mouse wheel or pinch' : 'or scroll', ['+', '−']),
+    row('Tilt', city ? 'Two-finger scroll, or right-drag' : 'Right-drag up or down'),
+    row('Inspect', city ? 'Click a train or bus' : 'Click a train, bus, crossing or freight line'),
+  ];
+}
+
+/** The rows as markup (fixed words only, never data). */
+export function controlsHTML(view: View, touch: boolean): string {
+  const caps = (groups: string[][]) => groups.map((g) => `<span class="a2-caps">${g.map((k) => `<kbd>${k}</kbd>`).join('')}</span>`).join('');
+  return `<dl class="a2-controls">${controlRows(view, touch)
+    .map((r) => `<dt>${r.action}</dt><dd>${r.keys ? caps(r.keys) : ''}<span>${r.how}</span></dd>`)
+    .join('')}</dl>`;
 }
 
 export interface Sky { cloud: number; rain: number; fog: number; snow: number }

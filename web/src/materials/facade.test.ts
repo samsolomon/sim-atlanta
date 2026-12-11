@@ -39,4 +39,16 @@ describe('facade program', () => {
     expect(batch.sh.vertexShader).toBe(generic.sh.vertexShader);
     expect(batch.sh.fragmentShader).toBe(generic.sh.fragmentShader);
   });
+
+  it('puts out procedural windows on a wall\'s back face only where asked', () => {
+    const low = compiled({ darkBacks: true }), high = compiled();
+    expect(low.sh.uniforms.uDarkBacks.value).toBe(1);
+    expect(high.sh.uniforms.uDarkBacks.value).toBe(0);
+    // Procedural walls alone (vStyle >= 0), before the light is added; authored night faces and
+    // glow ranges keep both sides.
+    expect(low.sh.fragmentShader).toMatch(/if \(uDarkBacks > 0\.5 && vStyle > -0\.5 && !gl_FrontFacing\) litWin = 0\.0;\s*totalEmissiveRadiance \+=[^;]*\+ vGlow;/);
+    // A uniform, not a define: both tiers' materials stay one program.
+    expect(low.mat.customProgramCacheKey()).toBe(high.mat.customProgramCacheKey());
+    expect(low.sh.fragmentShader).toBe(high.sh.fragmentShader);
+  });
 });

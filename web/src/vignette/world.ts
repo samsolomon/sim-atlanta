@@ -1090,7 +1090,7 @@ export class World {
       if (this.pack) this.packLater = g;
     } else if (this.pack) compactAttributes(g);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    patchFacades(mat, this.night);
+    patchFacades(mat, this.night, { darkBacks: quality === 'low' });
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.building = true; // City's white-model-on-map stage draws only buildings

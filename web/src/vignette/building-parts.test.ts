@@ -1,4 +1,4 @@
-import { Color, Mesh, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Color, Mesh, Raycaster, Vector3, type BufferGeometry, type Material } from 'three';
 import { expect, it } from 'vitest';
 import { genericV2 } from './generic-v2';
 import { World, type BuildingFinish, type VBuilding } from './world';
@@ -51,6 +51,26 @@ it('simplifies a low-tier v2 tower while preserving its facade style and storey 
     new Set(Array.from(geometry.attributes.aStyle.array).filter(style => style >= 20 && style < 52));
   expect(shaftStyles(high).size).toBe(1);
   expect(shaftStyles(low)).toEqual(shaftStyles(high));
+});
+
+// Low drops the cap band over the parapet, so the window-styled wall reaches 1.1 m above the roof
+// and its inner face showed lit cells as dashes along the roof edge (2026-12-10).
+it('puts out lit windows on the inner side of Low\'s walls, which face out', () => {
+  const { parts: _, ...plain } = parent;
+  // Wound as mapped footprints are (city/scene.contract.test.ts).
+  const block = { ...plain, h: 20, rings: [[[0, 0], [0, 40], [40, 40], [40, 0]] as [number, number][]] };
+  const darkBacks = (mesh: Mesh) => {
+    const sh = { vertexShader: '', fragmentShader: '', uniforms: {} as Record<string, { value: number }> };
+    (mesh.material as Material).onBeforeCompile(sh as never, null as never);
+    return sh.uniforms.uDarkBacks.value;
+  };
+  const low = shell([block], 'low', true);
+  expect(darkBacks(low)).toBe(1);
+  expect(darkBacks(shell([block], 'high', true))).toBe(0);
+  // From outside, the west wall is a front face; from the roof side of its parapet, a back face.
+  const cast = (x: number, dir: number) => new Raycaster(new Vector3(x, 20.5, 20), new Vector3(dir, 0, 0)).intersectObject(low)[0]?.face!.normal.x;
+  expect(cast(-5, 1)).toBeCloseTo(-1);
+  expect(cast(5, -1)).toBeCloseTo(-1);
 });
 
 it('uses v2 by default in City and honours the explicit legacy rollback', () => {

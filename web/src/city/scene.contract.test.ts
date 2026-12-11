@@ -1,5 +1,5 @@
 /** Checks the baked downtown scene against the routes data and its own manifest. */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RoutesFile } from '../model/types';
@@ -181,5 +181,30 @@ describe.skipIf(!has)('downtown scene data', () => {
         if (best.d < 30) expect(railSpanAt(rail, id, best.s), id).toBeNull();
       }
     });
+  });
+});
+
+const scenes = resolve(__dirname, '../../public/data/scene');
+type Ring = [number, number][];
+const winding = (r: Ring) => Math.sign(r.reduce((t, q, i) => t + r.at(i - 1)![0] * q[1] - q[0] * r.at(i - 1)![1], 0));
+
+describe.skipIf(!existsSync(scenes))('mapped footprints', () => {
+  // Low puts out lit windows on a wall's back face (materials/facade.ts darkBacks): a ring wound
+  // the other way would darken that building's windows from the street.
+  it('wind so that walls face out: outer rings negative in x,z, courtyards positive', () => {
+    const wrong: string[] = [];
+    let seen = 0;
+    for (const file of readdirSync(scenes, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.json'))) {
+      const { buildings } = JSON.parse(readFileSync(resolve(scenes, file), 'utf8')) as { buildings?: { id: string; rings?: Ring[]; parts?: { rings: Ring[] }[] }[] };
+      if (!Array.isArray(buildings)) continue;
+      for (const b of buildings) for (const rings of [b.rings, ...(b.parts ?? []).map(p => p.rings)]) {
+        rings?.forEach((ring, i) => {
+          seen++;
+          if (winding(ring) === (i ? -1 : 1)) wrong.push(`${file} ${b.id}`);
+        });
+      }
+    }
+    expect(seen).toBeGreaterThan(1000);
+    expect(wrong).toEqual([]);
   });
 });
