@@ -1,35 +1,50 @@
 # Freedom Parkway profile
 
-Integration owner `freedom-profile`. Branch `freedom-parkway-profile`, a release 46 candidate. Do not merge without the coordinator's go.
+Integration owner `freedom-profile`. Branch `freedom-parkway-profile`, PR #954, a release 46 candidate. Do not merge without the coordinator's go.
 
 Sam's two release 45 marks (the step under the bridge at the S7/S8 seam, and the humped overpass) are fixed. Causes, the profile, grades, sources and estimates: [`docs/freedom-parkway.md`](../freedom-parkway.md). Every deck holds 5% or less (measured maximum 4.5%), checked every 2 m on High and Low by `freedom-parkway.test.ts`.
 
 This replaces the 10% ground landing of [release 45's repair](freedom-parkway-ramp.md): the lidar shows the road level at 304–305 m there, so the fork no longer comes down to the park. No bridge outside this interchange changes.
 
-## Sam's cameras
+## Stills
 
-The link in the report opens at bearing 38°; both screenshots were orbited from it. Solved from landmarks:
+Before is release 45 (`8b7e17f4d`).
 
-- hump-2: `cam=3025,-1210,156,75,368`
-- hump-1: `cam=3034,-1223,268,72,357`
+- [Sam's second view](../log/freedom-parkway-profile/sam-view-2.jpg) and [first view](../log/freedom-parkway-profile/sam-view-1.jpg), High
+- [Both views on Low](../log/freedom-parkway-profile/sam-views-low.jpg)
+- [Both views at 22:00](../log/freedom-parkway-profile/night.jpg)
+- [Along the decks and joints](../log/freedom-parkway-profile/close-up.jpg)
+- [West of the fork](../log/freedom-parkway-profile/west-of-fork.jpg)
+
+The link in the report opens at bearing 38°; both screenshots were orbited from it. Cameras solved from landmarks: second view `cam=3025,-1210,156,75,368`, first view `cam=3034,-1223,268,72,357`. From a fresh load at either one, S7 stays in its far form; it builds once you look north.
 
 ## For Sam to decide
 
-- The concrete lid over the Parkway west of the fork is not drawn. That stretch reads as a viaduct on piers.
+- West of the fork the Parkway now stands on a deck on piers, where it was painted on the ground. The concrete lid over it there is not drawn.
+
+## Known limits
+
+- The eastbound deck hands over to S7's painted road with a lip under 10 cm.
+- In far form, S7 does not draw the 8 m of westbound deck north of the seam.
+- At the trail's north landing the ground is filled about 30 cm (estimate).
+
+## Checks
+
+On the merged head (`origin/main` with #952, #953, #955): `pnpm data:grade`, `data:bake`, `pnpm test` (2437 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes and the lane-line clearance.
 
 ## Budgets
 
-Studio, `d62278a6e` against `origin/main` `8b7e17f4d`, `pnpm test:perf` entries in one timed window. No new draws, programs or textures.
+Studio, merged head, one timed window, `test:perf passed; 0 retries`. No new draws, programs or textures.
 
-| | Base | Head | Asked |
-|---|---:|---:|---:|
-| High night board draws | 478 | 478 | ≤478 |
-| High night board draws, `east=1` | 482 | 482 | ≤486 |
-| Programs, default / board | 95 / 93 | 95 / 93 | 95 / 93 |
-| Low east walk peak heap | 350 MiB | 350 MiB | ≤351 MiB |
-| Low east walk geometry, end / peak | 173.6 / 174.6 MiB | 173.6 / 174.6 MiB | <190 MiB |
+| | Head | Asked |
+|---|---:|---:|
+| High night board draws | 478 | ≤478 |
+| High night board draws, `east=1` | 482 | ≤486 |
+| Programs, default / board | 95 / 93 | 95 / 93 |
+| Low east walk peak heap | 350 MiB | ≤351 MiB |
+| Low east walk geometry, end / peak | 173.6 / 174.6 MiB | <190 MiB |
 
-The Low walk never builds S7 or S8, so it checks the shared code, not the interchange's own geometry.
+The Low walk never builds S7 or S8. S8's ground gains about 1,600 triangles where it gives way to the pavement.
 
 ## Release
 
