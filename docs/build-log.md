@@ -6105,7 +6105,7 @@ On the A16, every load stalled for 333–422 ms about 3 s after ready, as the MA
 
 Both halves are now generators that City spreads over frames, and the finished track, trains and berths attach together after a real paint. The track builder also found each point on the line by walking the path from its start; a binary search returns the same segment. The geometry is byte-identical. In the Studio at 6× throttle (not phone numbers), three cold loads each: the worst gap in the first 6 s after ready fell from 283–300 ms to 167–183 ms, and the longest single piece of the track build from 86–90 ms to 5–6 ms. The track now takes about 1.1 s to appear once started, against 0.3 s. The phone run is still to come. [Before and after](log/mount-east-rail/before-after.jpg)
 
-## 2026-12-10 · The shader that wasn't prewarmed
+### 2026-12-10 · The shader that wasn't prewarmed
 
 City has had a prewarmer for weeks, and we assumed rows went through it before they showed. Only the arterial cars did. A built row went straight into the scene, so one that mounted in view compiled its new shaders in the same frame that uploaded 8–14 MB and first drew it. On the Galaxy A16 that compile read 60–200 ms.
 
