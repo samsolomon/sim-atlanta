@@ -3200,7 +3200,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     void (whiteModel?.revealed ?? Promise.resolve()).then(() => { colourShown = true; rescan(); });
     // A built row compiles its new shaders before it joins, one a frame (core/prewarm.ts).
     if (mosaic) mosaic.beforeMount = built => {
-      if (!colourShown || options.signal?.aborted) return undefined;
+      // Not while the boot prewarm still runs: the rows that mount then would push it back, and an
+      // early "Show full board" needs it as far on as it can get.
+      if (!prewarmDone || options.signal?.aborted) return undefined;
       const waits = [...built.values()].map(area => {
         // addArea clips the row's scenery to the board's edge: compile those with the same plane count.
         const clipped = new Set<THREE.Object3D>();
