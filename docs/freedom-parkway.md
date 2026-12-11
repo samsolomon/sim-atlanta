@@ -24,7 +24,7 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 
 | Deck (OSM ways) | Before: max grade | After: max grade | Before: range | After: range |
 |---|---:|---:|---|---|
-| Northern bridge westbound, S7 part (29094070) | 97.5% | 4.4% | 299.0–301.0, with a gap | 300.6–300.9 |
+| Northern bridge westbound, S7 part (29094070) and 18 m north of it | 97.5% | 3.5% | 299.0–301.0, with a gap | 300.1–300.9 |
 | Westbound, seam to western landing (29094070 on to 29094069) | 97.3% | 3.7% | 297.4–307.5, with a gap | 300.9–304.2 |
 | Eastbound, fork to seam (29094065 on to 156324719) | 104.6% | 4.5% | 297.0–308.1 | 300.9–304.7 |
 | North Highland exit (9236399) | 13.2% | 2.5% | 297.0–304.8 | 304.4–305.0 |
@@ -44,6 +44,18 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 
 **Lines and edges.** Where a deck eases up to meet the ground, its lane lines rise with the tread's edges, so they cannot end up under it. A parapet's inner face stands 3 mm outside the paved edge and reaches 5 cm below the tread: stopping level left a slit that inked as a row of dots along the trail and the exit.
 
+## Where the decks meet the road
+
+Two ends of the first version of this fix hung in the air: the exit's east end by up to 2.0 m and the northern bridge's north end by up to 4.2 m, each across half its width. The test had sampled only the centre line. The cause at both is width. City draws a `trunk` road 14 m wide, links included, and the real pavement is narrower there. The lidar shows the ground falling away about 3–5 m north of the exit's line, and a steep drop to the loop ramp about 4 m west of the westbound line.
+
+- **North Highland exit.** A bank comes up under the north side of the toe and tapers out past it. The bank is an estimate: it reaches a few metres beyond the real one.
+- **Northern bridge, north end.** A bank cannot work: the loop ramp passes about 2 m from the road's edge and 6 m below it, and a 5 m grid cannot make that face. The westbound road stays on structure for 18 m up the mapped way, to where the bank comes up under its whole width, with a retaining wall down the side and across the bridge end (`retains`). The wall stands about 3 m outside the real one.
+- **Paint.** The ground map paints no bridge way, and its blur left a strip of grass across each join. Each toe now has 2 m of paint under it. Beside the eastbound toe, which stops at the slanting row seam, both rows' paint reaches 5 m past the node into the corner the other leaves bare.
+
+**Deck edges at the row seam.** The low walk also found the northern bridge's two edges folding inwards where they cross z = −1300 about 27° off square (about 15 cm on the west, 30 cm on the east), already so in the first version. Corners short of the seam that reached past it were clamped straight to it. They now take the end's corner, which slides along the road (`slidesAtSeam`, set only on these decks). The test holds both carriageways' edges straight there on both rows.
+
+The test checks all seven toes on both tiers: tread against drawn ground across the full width at the end and 1, 3 and 5 m past it, road paint across the same width, and the wall down to the ground. Every other deck end is a joint with another deck.
+
 ## Sources
 
 - Heights: USGS 3DEP lidar `GA_Statewide_B2_2018`, April 2019, NAVD88 ([point tiles](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json)). Scene height is NAVD88 − 323.8.
@@ -59,12 +71,13 @@ A surface fitted to the pavement returns matches them to 1–9 cm RMS where the 
 - The trail west of the western bridge (x < 2911).
 - The ramp floor under the northern bridge (294.35 m), its 7 m half width and 1:1 banks.
 - Piers: the road kit's spacing and clearance rules, not surveyed positions.
+- The bank under the exit's toe and the retaining wall north of the northern bridge, both placed to the drawn road's width.
 
 ## What changes in the ground
 
 `FREEDOM_RIM` gives the far form of S7 and S8 the built ground along z = −1300 from x 3000 to 3080, every 5 m, in `city/east-far.ts`: two ground cells and their skirt, 16 triangles and 16 skirt pieces per row, in the same mesh. It tapers to the 40 m samples by the next far row line.
 
-`freedomParkwayGround` lowers 5 m grid nodes under the northern bridge, at least 6 m inside both abutments, to the ramp and its banks. Both rows apply it from world positions, so the z = −1300 nodes stay equal. The staged `ground.i16` files do not change.
+`freedomParkwayGround` lowers 5 m grid nodes under the northern bridge, at least 6 m inside both abutments, to the ramp and its banks. It raises nodes north of the exit's toe and at the trail's north landing, and trims nodes that stand just over the road beside the seam and the northern toe. Both rows apply it from world positions, so the z = −1300 nodes stay equal. The staged `ground.i16` files do not change.
 
 ## Release
 
@@ -77,8 +90,9 @@ No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebui
 - Other places along an east seam can still differ by about 1 m between a built row and a far one.
 - The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole.
 - The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
+- With S7 built and S8 in its far form, the northern bridge's 8 m in S7 runs out past its wall and stops at the seam. Far rows draw none of these decks.
 - At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
-- Up close, a faint short hairline shows on a few parapet faces.
+- Up close, a faint short hairline shows on a few parapet faces, and a tick a few pixels long on the northern bridge's west side face at the row seam.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
 - Thin ink lines trace creases in the bank under the northern bridge.

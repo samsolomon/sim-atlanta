@@ -221,25 +221,6 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     expect(bare).toEqual([]);
   });
 
-  it('keeps the retaining wall under the pavement', () => {
-    const { transport, decks } = s7;
-    const run = decks.find(r => r.retains)!;
-    const mesh = transport.group.getObjectByName('Decks and embedded rails') as Mesh;
-    const line = new Line(run.pts), ray = new Raycaster();
-    // Beside the toe, where the deck thins to nothing, no face stands up past the tread's edge.
-    for (let s = .5; s < 17; s += .5) for (const side of [-1, 1]) {
-      const p = line.at(s), x = p.x + side * 6.9 * p.nx, z = p.z + side * 6.9 * p.nz;
-      const tread = transport.deckAt(x, z, run)!;
-      const from = new Vector3(p.x + side * 8 * p.nx, tread + .03, p.z + side * 8 * p.nz);
-      ray.set(from, new Vector3(-side * p.nx, 0, -side * p.nz));
-      ray.far = 1.05;
-      // Parapets stand well above this height; a lapped wall would be a hit only just over the tread.
-      const hit = ray.intersectObject(mesh).length > 0;
-      ray.set(from.setY(tread + .4), ray.ray.direction);
-      if (!ray.intersectObject(mesh).length) expect(hit, `proud at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(false);
-    }
-  });
-
   it('walls in the retained stretch north of the bridge down to the ground', () => {
     const { ground, transport, decks } = s7;
     const run = decks.find(r => r.retains)!;
@@ -278,6 +259,34 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
         `open end at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
     }
     expect(drops).toBeGreaterThan(8);
+    // No underside inside the walls: the mesh's depth offset drew it through their top edge.
+    for (let s = 6; s < bridge - 1; s += 1) for (const off of [-4, 0, 4]) {
+      const p = line.at(s), x = p.x + off * p.nx, z = p.z + off * p.nz, tread = transport.deckAt(x, z, run)!;
+      ray.set(new Vector3(x, tread - 1.5, z), new Vector3(0, 1, 0));
+      ray.far = 1.3;
+      expect(ray.intersectObject(mesh), `underside at ${x.toFixed(1)},${z.toFixed(1)}`).toEqual([]);
+    }
+  });
+
+  it('runs each deck edge straight into the row seam it crosses askew', () => {
+    // Both carriageways cross z = -1300 about 27° off square.
+    let checked = 0;
+    for (const [node, next] of [[[3029.64, SEAM_Z], [3023.71, -1288.51]], [[3043.97, SEAM_Z], [3040.3366666666666, -1293.1066666666668]]]) {
+      const length = Math.hypot(next[0] - node[0], next[1] - node[1]);
+      const nx = -(next[1] - node[1]) / length, nz = (next[0] - node[0]) / length;
+      for (const { row, transport } of rows) {
+        const position = (transport.group.getObjectByName('Decks and embedded rails') as Mesh).geometry.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+          const x = position.getX(i), z = position.getZ(i);
+          const out = Math.abs((x - node[0]) * nx + (z - node[1]) * nz);
+          if (Math.abs(z - SEAM_Z) > .2 || out < 6.5 || out > 7.6 || Math.hypot(x - node[0], z - node[1]) > 9) continue;
+          checked++;
+          // The paved edge, or the parapet's outer face 0.28 m beyond it.
+          expect(Math.min(Math.abs(out - 7), Math.abs(out - 7.27)), `${row} edge folded at ${x.toFixed(2)},${z.toFixed(2)}`).toBeLessThan(.05);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 
   it('joins the decks level at way splits, the fork and the row seam', () => {

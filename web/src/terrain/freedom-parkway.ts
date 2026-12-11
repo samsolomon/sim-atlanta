@@ -183,7 +183,7 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
     }
     const pts = densify(way.pts);
     decks.push({ kind: 'bridge', cls: way.first.cls, sub: way.first.sub ?? undefined, name: way.first.name, pts,
-      deckNavd88M: pts.map(p => freedomSurface(...p)), deckSurface: freedomSurface, rampToe: toe, fused: true,
+      deckNavd88M: pts.map(p => freedomSurface(...p)), deckSurface: freedomSurface, rampToe: toe, fused: true, slidesAtSeam: true,
       // Where the terrain stands a few centimetres over the road, it gives way to the pavement.
       // Only at the western landing and beyond the fork: the spans between stand metres clear,
       // and a yield there would just split their ground into more triangles. Not on the retained

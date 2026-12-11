@@ -6,9 +6,15 @@ Sam's two release 45 marks (the step under the bridge at the S7/S8 seam, and the
 
 This replaces the 10% ground landing of [release 45's repair](freedom-parkway-ramp.md): the lidar shows the road level at 304–305 m there, so the fork no longer comes down to the park. No bridge outside this interchange changes.
 
+## Deck ends (second pass)
+
+The coordinator found two toes hanging at `bea8d27e8`: the exit's east end (up to 2.0 m) and the northern bridge's north end (up to 4.2 m). Both meet their roads now. Causes and fixes: [Where the decks meet the road](../freedom-parkway.md#where-the-decks-meet-the-road). All seven toes were walked in low views on High and Low. [Before and after](../log/freedom-parkway-profile/deck-ends.jpg), [Low](../log/freedom-parkway-profile/deck-ends-low.jpg); before is `bea8d27e8`.
+
+The same walk found the northern bridge's edges folding 15–30 cm inwards at the row seam, already so in the first version. They run straight now (`slidesAtSeam`, on these decks only).
+
 ## Stills
 
-Before is release 45 (`8b7e17f4d`).
+Before is release 45 (`8b7e17f4d`) unless said otherwise.
 
 - [Sam's second view](../log/freedom-parkway-profile/sam-view-2.jpg) and [first view](../log/freedom-parkway-profile/sam-view-1.jpg), High
 - [Both views on Low](../log/freedom-parkway-profile/sam-views-low.jpg)
@@ -21,16 +27,17 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 ## For Sam to decide
 
 - West of the fork the Parkway now stands on a deck on piers, where it was painted on the ground. The concrete lid over it there is not drawn.
-- As first loaded at your two cameras, S7 is in its far form, which does not draw the 8 m of westbound deck north of the seam: it appears once you look north. Drawing it means changing `city/east-far.ts` further.
+- Far rows draw none of these decks. As first loaded at your two cameras, S7 is in its far form, so the westbound deck north of the seam appears once you look north. With S7 built and S8 far, S7's 8 m of bridge runs out past its wall and stops at the seam ([wide view](../log/freedom-parkway-profile/deck-ends.jpg)). Drawing the decks in the far form means changing `city/east-far.ts` further.
 
 ## Known limits
 
 - The eastbound deck hands over to S7's painted road with a lip of 4 to 11 cm.
 - At the trail's north landing the ground is filled about 30 cm (estimate).
+- The bank under the exit's toe and the wall north of the northern bridge are estimates: both stand a few metres outside the real road, which is narrower than City's 14 m `trunk` width.
 - The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole ([close-ups](../log/freedom-parkway-profile/close-up.jpg)).
 - The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
 - At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
-- Up close, a faint short hairline shows on a few parapet faces.
+- Up close, a faint short hairline shows on a few parapet faces, and a tick a few pixels long on the northern bridge's west side face at the row seam.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
 - Thin ink lines trace creases in the bank under the northern bridge.

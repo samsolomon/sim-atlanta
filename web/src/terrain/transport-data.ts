@@ -48,6 +48,8 @@ export interface TransportRun {
   held?: boolean;
   /** Where a ramp deck stands on a retaining wall however high, closed across where that ends. */
   retains?: (x: number, z: number) => boolean;
+  /** At a board seam that crosses the deck askew, corners past it take the end's slid corner. */
+  slidesAtSeam?: true;
   /** Where a fused deck's tread keeps its surface instead of rising to meet the ground. */
   holdsLevel?: (x: number, z: number) => boolean;
   /** Which of the deck's edge segments carry a parapet (by midpoint); all, if absent. */

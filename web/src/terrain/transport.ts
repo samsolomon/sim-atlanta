@@ -1077,6 +1077,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
      * on one plane at the shared grade, easing back to their own surveys by twice that, so they
      * agree on the seam and no line sinks under its tread. */
     function corner(s: number, off: number): { at: number; plane: { height: number; share: number } | null } {
+      // A corner short of a skewed seam that already reaches past it takes the end's own, which
+      // slid along the run: clamped straight to the edge instead, it folded the parapet inwards.
+      if (profile && run.slidesAtSeam) for (const [e, tip] of [[start, 0], [end, line.length]] as const) {
+        if (s === tip || Math.abs(s - tip) > SEAM_SLIDE_M || !onEdge(e)) continue;
+        const across = e[0]===bounds.minX || e[0]===bounds.maxX, [x, z] = lateral(s, off);
+        if (across ? x < bounds.minX || x > bounds.maxX : z < bounds.minZ || z > bounds.maxZ) return { at: tip, plane: null };
+      }
       if (profile) for (const [e, tip] of [[start, 0], [end, line.length]] as const) {
         if (Math.abs(s - tip) > 2 * SEAM_PLANE_M || !onEdge(e)) continue;
         const seam = steepSeam(e);
@@ -1669,19 +1676,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Use the same structural batch and keep walls out of neighbouring ground lanes.
             if (run.rampToe) {
               const retained = (x: number, z: number) => !!run.retains?.(x, z);
-              // `side` runs along the deck, from the last station to this one; otherwise across the last.
-              const wall = (a: number[], b: number[], flip: boolean, side = true, whole = !side || retained((a[0]+b[0])/2, (a[2]+b[2])/2)) => {
+              const wall = (a: number[], b: number[], flip: boolean, whole = retained((a[0]+b[0])/2, (a[2]+b[2])/2)) => {
                 const ga = groundAt(a[0], a[2]), gb = groundAt(b[0], b[2]);
                 if (ga === null || gb === null || (!whole && Math.max(a[1] - ga, b[1] - gb) > MIN_PIER_HEIGHT_M) ||
                     Math.max(a[1] - ga, b[1] - gb) <= .05 ||
                     inConnectorLanes((a[0]+b[0])/2, (a[2]+b[2])/2, .15, ownRibbons)) return;
                 const p = [a[0], ga - .02, a[2]], q = [b[0], gb - .02, b[2]];
-                // A retained wall laps up behind the deck's face: edge to edge, the slit inked as dashes.
-                // Never as far as the tread: the deck thins to nothing at its toe.
-                const lap = (q: number[], at: number) => whole ? [q[0], q[1] + Math.min(.05, thick[at] / 2), q[2]] : q;
-                const u = lap(a, 0), v = lap(b, side ? 1 : 0);
-                if (flip) structures.quad(v, u, p, q, PAL.concreteDark);
-                else structures.quad(u, v, q, p, PAL.concreteDark);
+                if (flip) structures.quad(b, a, p, q, PAL.concreteDark);
+                else structures.quad(a, b, q, p, PAL.concreteDark);
               };
               if (leftSide && !sharedOpen[0]) wall(da, dd, false);
               if (rightSide && !sharedOpen[1]) wall(db, dc, true);
@@ -1690,16 +1692,20 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               const middle = line.at((lastS + s) / 2);
               if (before && retained(before.x, before.z) && !retained(middle.x, middle.z)) {
                 const mix = (k: number) => da.map((v, i) => v + (db[i] - v) * k / 8);
-                for (let k = 0; k < 8; k++) wall(mix(k), mix(k + 1), false, false);
+                for (let k = 0; k < 8; k++) wall(mix(k), mix(k + 1), false, true);
               }
             }
-            buriedFaces?.add(structures.pos.length / 3);
-            buriedFaces?.add(structures.pos.length / 3 + 3);
-            // A road deck's top casts the deck's shadow, so its underside is redundant far away.
-            // A freight deck's top is in the freight mesh, which doesn't cast: its underside is
-            // the viaduct's only horizontal shadow caster and must stay in the far prefix.
-            if (use !== 'freight') dropNext(1);
-            structures.quad(da, dd, dc, db, PAL.concreteDark);
+            // Boxed in by retaining walls there is nothing to see, and the mesh's depth offset drew
+            // the underside through the wall's top edge as a dashed pale line.
+            if (!run.retains?.((a[0] + c[0]) / 2, (a[2] + c[2]) / 2)) {
+              buriedFaces?.add(structures.pos.length / 3);
+              buriedFaces?.add(structures.pos.length / 3 + 3);
+              // A road deck's top casts the deck's shadow, so its underside is redundant far away.
+              // A freight deck's top is in the freight mesh, which doesn't cast: its underside is
+              // the viaduct's only horizontal shadow caster and must stay in the far prefix.
+              if (use !== 'freight') dropNext(1);
+              structures.quad(da, dd, dc, db, PAL.concreteDark);
+            }
             // A profiled deck that ends on a listed steep seam is open there: from outside the cut shows the
             // inside of its side faces (a speckled strip at 38964506's seam). Close the end; the
             // neighbouring board's half closes its own, back to back inside the joined deck.
