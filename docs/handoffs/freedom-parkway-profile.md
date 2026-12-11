@@ -25,7 +25,7 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 
 ## Known limits
 
-- The eastbound deck hands over to S7's painted road with a lip under 10 cm.
+- The eastbound deck hands over to S7's painted road with a lip of 4 to 11 cm.
 - At the trail's north landing the ground is filled about 30 cm (estimate).
 - The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole ([close-ups](../log/freedom-parkway-profile/close-up.jpg)).
 - The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
@@ -34,6 +34,8 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
 - Thin ink lines trace creases in the bank under the northern bridge.
+- Up close, the 4 cm between the two carriageways inks as a thin line down the middle (`cam=3025,-1298,320,76,45`); closing it would risk flicker at a distance.
+- From x 2905 to 2956 the trail's edge lies over the Parkway's shoulder, 10–51 cm above it (about 45 m²).
 
 ## Checks
 

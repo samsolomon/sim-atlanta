@@ -38,7 +38,7 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 **Nothing shows through the pavement.** The first close renders had grass patches through the northern bridge and its approach (ground up to 13 cm over the tread off the centre line) and the exit's tilted shoulder up to 27 cm through the trail beside it. Four changes, all checked edge to edge by the test:
 
 - The carriageway decks ask the terrain to give way (`yieldsGround`) at the western landing and beyond the fork. This adds about 1,600 ground triangles to S8 (+1.5% High, +1.9% Low) and none elsewhere.
-- A row's carve cannot move its edge cells, so the ground correction lowers the nodes under the pavement beside the seam to just below the road. The eastbound deck hands over to S7's painted road there with a lip under 10 cm.
+- A row's carve cannot move its edge cells, so the ground correction lowers the nodes under the pavement beside the seam to just below the road. The eastbound deck hands over to S7's painted road there with a lip of 4 to 11 cm across its width.
 - The trail rides at least as high as the exit surface under it.
 - At the trail's north landing the ground is filled, by about 30 cm, up to the exit's shoulder. This fill is an estimate.
 
@@ -82,3 +82,5 @@ No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebui
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
 - Thin ink lines trace creases in the bank under the northern bridge.
+- Up close, the 4 cm between the two carriageways inks as a thin line down the middle (`cam=3025,-1298,320,76,45`); closing it would risk flicker at a distance.
+- From x 2905 to 2956 the trail's edge lies over the Parkway's shoulder, 10–51 cm above it (about 45 m²).
