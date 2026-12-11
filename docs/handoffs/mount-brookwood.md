@@ -37,13 +37,17 @@ Medians; cold route n=3 per side, R16 n=2, alternating. The Studio under-reads G
 | North Line, most in one frame, ms | 110 | 33 |
 | `northGhost`, most in one frame, ms | 84 | 37 |
 | gap time from ready to the station row, s | 2.9 | 2.6 |
+| gap at the station mount that holds `northGhost`, ms | 183 | 150 |
 | ready to the station row, s | 24.4 | 25.8 |
+
+That last gap is still there; most of the rest of it is the station's mounted callback (65–75 ms).
 
 R16 route: gap time 3.5 → 2.7 s, gaps of 100 ms or more 27 → 20.5, ready to station 25.2 → 25.8 s.
 
-**The cost:** the station row lands 0.6–1.4 s later. About 0.3–0.4 s is its own build, where the
-North Line's long steps now wait their turn in the frame budget instead of overrunning one frame.
-I couldn't pin the rest to one step.
+**Possible cost:** the station row landed 0.6–1.4 s later (medians). The station and Brookwood
+south rows each took about 0.3–0.4 s longer from build start to mounted, which fits sliced work
+waiting for its turn at the frame budget instead of overrunning one frame (an inference). Midtown
+rows, whose code is unchanged, also read 0.06–0.17 s slower each, so part of it is not this change.
 
 ## Phone
 
@@ -56,7 +60,9 @@ Check the "ready to station" row there too.
 
 - Web and worker tests, type check and `pnpm build` pass. Rust and pipeline are untouched (CI).
 - `pnpm test:perf` passed, 0 retries: Low east-walk peak heap 350 MB, peak geometry 174.6 MB;
-  High programs 95 default and 93 board; High night board 478 draws.
+  High programs 95 default and 93 board; High night board 478 draws. Over target but under the
+  ceiling, not measured on base: Low R16 heap after GC 344 MB (target 340), Low R16 longest task
+  156 ms and Low north load longest task 158 ms (target 150).
 - Review (Claude Sonnet, `868a9a331`): sound; one minor deploy note (below).
 
 ## Deploy
