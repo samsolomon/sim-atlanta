@@ -6094,3 +6094,12 @@ On Low at night, some roofs wore a bright dashed line. Walls run 1.1 m above the
 ### 2026-12-10 · A bad pixel should stay one pixel
 
 Fixing the Armour normals left the real hazard in place: any other NaN would black out the frame again. Bloom's first shader now treats a NaN or Inf texel as black before the blurs see it. It adds no program or draw. GPU compilers are allowed to assume NaN never happens and drop an `isnan` check, so we put the zero normals back in a test build: 814,917 black pixels without the guard, 1,197 with it, the same count as the fixed ground, and the bad pixel itself still there. [With and without](log/bloom-guard/proof.jpg)
+
+## 2026-12-10: the controls card and a tall gesture bar
+
+The phone controls card sat 8 px above the map credit, until the bottom safe-area inset passed
+34 px. The credit rose with the inset and the card stayed at `bottom: 110px`, so at 48 px it
+covered 6 px of "OpenStreetMap contributors". Ordinary phone emulation has no inset and showed
+nothing wrong; Chrome's `Emulation.setSafeAreaInsetsOverride` reproduced it.
+
+![Before and after](log/card-attribution/phone.jpg)

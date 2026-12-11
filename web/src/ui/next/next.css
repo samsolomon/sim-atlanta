@@ -630,7 +630,9 @@ body.city-over-map #city-loading { background: transparent !important; }
   .a2-dock-pop { bottom: var(--a2-bottom); z-index: 8; }
   .a2-results { inset: var(--a2-top) var(--a2-right) var(--a2-bottom) var(--a2-left); width: auto; transform: none; }
   .a2-results > button { float: right; }
-  .a2-flash { bottom: 110px; }
+  /* 8px above the credit line (54px over the dock, 14px tall), however tall the home-indicator inset; short screens clip under the place card. */
+  .a2-flash { bottom: calc(max(34px, env(safe-area-inset-bottom)) + 76px);
+    max-height: calc(100dvh - max(34px, env(safe-area-inset-bottom)) - 76px - var(--a2-subject-bottom, 117px) - 8px); }
   body:has(.a2-dock-pop:not(.a2-player):not([hidden])) .a2-appbar { display: none; }
 }
 .a2-camera { position: fixed; z-index: 5; gap: 8px; padding: 0; }
