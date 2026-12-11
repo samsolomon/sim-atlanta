@@ -11,7 +11,7 @@ import type { TransportRun } from '../terrain/transport-data';
 import { CAR_GAP, CAR_LENGTH, cq400Geometry, cq400Material } from '../vignette/cq400';
 import { Builder, Line, type P2 } from '../vignette/geom';
 import railRows from './fixtures/midtown-rail.json';
-import { northLineDepths, northLineGuideway, northLinePiers, northLineProfile, northLineStructure, undersideFaces } from './midtown-marta-guideway';
+import { northLineDepths, northLineGuidewaySteps, northLinePiers, northLineProfileSteps, northLineStructure, undersideFaces } from './midtown-marta-guideway';
 import { inConnectorLanes } from '../terrain/connector-paint';
 import { runSync } from '../core/slice';
 
@@ -44,9 +44,14 @@ export function northLineTracks(runs: readonly Pick<TransportRun, 'name' | 'pts'
 }
 
 export function northLinePaths(rf: Pick<RoutesFile, 'paths'>, origin: Origin, tracks: Line[]) {
+  return runSync(northLinePathsSteps(rf, origin, tracks));
+}
+/** northLinePaths as a build that yields between GTFS shapes. */
+export function* northLinePathsSteps(rf: Pick<RoutesFile, 'paths'>, origin: Origin, tracks: Line[]) {
   const paths = new Map<string, Run>();
   if (tracks.length !== 2) return paths;
   for (const path of rf.paths.filter((p) => service.has(p.routeId))) {
+    yield 'north line paths';
     const geom = { coords: Float64Array.from(path.coords), cum: Float64Array.from(path.cum) };
     const project = (p: P2) => nearestOnPath(geom, ...sceneToLonLat(origin, ...p));
     const start = project(tracks[0].pts[0]),
@@ -233,23 +238,26 @@ export function* createNorthLineSteps(
   cars: THREE.Group,
 ) {
   const rows = railRows['brookwood-station'] as TransportRun[];
+  // The row's own build ends in the same step; the line starts in the next.
+  yield 'north line start';
   const lines = northLineTracks(rows, -5700);
   if (lines.length !== 2) return;
-  const stationPaths = northLinePaths(rf, origin, lines);
+  const stationPaths = yield* northLinePathsSteps(rf, origin, lines);
+  yield 'north line paths';
   let paths = stationPaths;
   const roads = area.connectorBoard?.city.roads ?? [];
   const lanes = (x: number, z: number) => inConnectorLanes(x, z, 1);
   // Piers depend only on where the spans run, so place them first, size each girder
   // to its span, then design the profile to keep the soffit clear over every road.
-  const draft = northLineProfile(lines, rows, area.groundAt, roads);
+  const draft = yield* northLineProfileSteps(lines, rows, area.groundAt, roads);
   if (!draft.height.every(Number.isFinite)) return;
   yield 'north line draft';
   const piers = northLinePiers(draft, roads, lanes, rows, area.groundAt);
   const depths = northLineDepths(draft, piers);
   yield 'north line piers';
-  const profile = northLineProfile(lines, rows, area.groundAt, roads, (i) => depths[i]);
+  const profile = yield* northLineProfileSteps(lines, rows, area.groundAt, roads, (i) => depths[i], 'north line profile');
   yield 'north line profile';
-  const guideway = northLineGuideway(lines, profile, area.groundAt);
+  const guideway = yield* northLineGuidewaySteps(lines, profile, area.groundAt);
   area.group.add(guideway);
   yield 'north line guideway';
   const walls = new THREE.Group();
