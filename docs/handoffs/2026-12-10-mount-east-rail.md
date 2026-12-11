@@ -24,11 +24,17 @@ terrain change; a release bakes and builds as usual.
 - Fill time, same runs: last area 24.0/24.3/24.4 s after ready before, 24.5/24.6/25.2 after.
 - Low east walk: heap peak 350 MiB, geometry 173.6 MB (peak 174.6). High night board 478 draws;
   programs 95 default High, 93 board.
+- `low-north` and `low-r16`, base 8b7e17f4d then fix, back to back: both pass. The over-target
+  figures are on the base too (`low-north` last area 32.1 s base, 30.9 s fix; `low-r16` heap 344 MB
+  both).
 
 - Matched stills, [before and after](../log/mount-east-rail/before-after.jpg): the two Low views are
   pixel-identical outside the perf overlay and a toolbar icon. The two High views differ by at most 32
-  of 255 levels, as edge speckle on buildings and trees as much as on the station. Draws and triangles
-  match. Train picking was not click-tested; its code is unchanged.
+  of 255 levels, no more than two captures of the unchanged build differ from each other (78,541 and
+  79,597 pixels on day High). Draws and triangles match. A click on the same train opens the same card
+  in both builds ([picking](../log/mount-east-rail/pick.jpg)).
+- Merged with main 18c7ca211 (#952) afterwards. The numbers and the phone package above are from the
+  base 8b7e17f4d.
 
 ## Left
 
