@@ -176,7 +176,10 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
             const px = x + out * past * p.dx, pz = z + out * past * p.dz;
             // The road's own grade carried on past the end.
             const road = tread + surface(px, pz) - surface(x, z);
-            const excess = Math.abs(road - earth(px, pz)) - (past > 1 ? .4 : .25);
+            // Just over what is drawn: 14 cm at a road's end, 20 at the trail's north landing,
+            // 31 where S7's ground settles a few metres past the eastbound seam toe.
+            const limit = past > 1 ? .35 : run.cls === 'cycleway' ? .22 : .15;
+            const excess = Math.abs(road - earth(px, pz)) - limit;
             if (excess > worst) { worst = excess; at = `${o.toFixed(1)} m across, ${past} m past: ${(road - earth(px, pz)).toFixed(2)} m`; }
           }
         }

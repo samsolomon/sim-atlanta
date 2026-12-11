@@ -12,6 +12,20 @@ The coordinator found two toes hanging at `bea8d27e8`: the exit's east end (up t
 
 The same walk found the northern bridge's edges folding 15–30 cm inwards at the row seam, already so in the first version. They run straight now (`slidesAtSeam`, on these decks only).
 
+Largest gap between tread and drawn ground across the full width, High and Low, cm:
+
+| Toe | At the end and 1 m past | 3 and 5 m past |
+|---|---:|---:|
+| Northern bridge, north end (S7) | 12 | 18 |
+| North Highland exit, east end | 9 | 8 |
+| Eastbound, seam | 14 | 31 |
+| Eastbound, west landing | 9 | 14 |
+| Westbound, west landing | 9 | 12 |
+| Trail, north landing | 20 | 11 |
+| Trail, west end | 14 | 13 |
+
+The test holds roads to 15 cm and the trail to 22 cm at the end, and all to 35 cm further out. `retains`, `slidesAtSeam` and `groundStubs` are set only in `freedom-parkway.ts`.
+
 ## Stills
 
 Before is release 45 (`8b7e17f4d`) unless said otherwise.

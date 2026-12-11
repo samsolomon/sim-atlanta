@@ -54,7 +54,7 @@ Two ends of the first version of this fix hung in the air: the exit's east end b
 
 **Deck edges at the row seam.** The low walk also found the northern bridge's two edges folding inwards where they cross z = −1300 about 27° off square (about 15 cm on the west, 30 cm on the east), already so in the first version. Corners short of the seam that reached past it were clamped straight to it. They now take the end's corner, which slides along the road (`slidesAtSeam`, set only on these decks). The test holds both carriageways' edges straight there on both rows.
 
-The test checks all seven toes on both tiers: tread against drawn ground across the full width at the end and 1, 3 and 5 m past it, road paint across the same width, and the wall down to the ground. Every other deck end is a joint with another deck.
+The test checks all seven toes on both tiers: tread against drawn ground across the full width at the end and 1, 3 and 5 m past it, road paint across the same width, and the wall down to the ground. The largest gap at an end is 14 cm on a road and 20 cm on the trail; the test holds them to 15 and 22 cm, and to 35 cm further out. Every other deck end is a joint with another deck.
 
 ## Sources
 
