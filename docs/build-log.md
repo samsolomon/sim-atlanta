@@ -6094,3 +6094,9 @@ On Low at night, some roofs wore a bright dashed line. Walls run 1.1 m above the
 ### 2026-12-10 · A bad pixel should stay one pixel
 
 Fixing the Armour normals left the real hazard in place: any other NaN would black out the frame again. Bloom's first shader now treats a NaN or Inf texel as black before the blurs see it. It adds no program or draw. GPU compilers are allowed to assume NaN never happens and drop an `isnan` check, so we put the zero normals back in a test build: 814,917 black pixels without the guard, 1,197 with it, the same count as the fixed ground, and the bad pixel itself still there. [With and without](log/bloom-guard/proof.jpg)
+
+### 2026-12-10 · A road that was level all along
+
+Freedom Parkway still humped after its first repair. The cause was the ground, not the bridges. Where the Parkway crosses the BeltLine, the 5 m terrain reads the park 7 m below a road the lidar shows level at 304–305 m. At the next bridge north it does the reverse: the lidar classed the deck as ground, so the terrain held the bridge as a dam across the ramp it crosses, and the deck solver then built a second bridge on top of it. We took the road's height straight from the point cloud as one surface (1–9 cm RMS), shared by every deck. The worst grade went from over 100% (a step) to 4.5%.
+
+Two things surprised us. The seam Sam circled had a second cause that no test could see with both rows built: a row in its far form samples the ground every 40 m, and stood 3–4 m over the ramp beside its built neighbour. And the first close renders showed notches and loose bits of parapet where one carriageway stopped 13–19 m short of its twin at the end of its bridge tag. Between the two bridges the terrain turned out to be right within 4 cm, so each carriageway now runs through as one deck. [Details](freedom-parkway.md)
