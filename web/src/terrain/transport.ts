@@ -1668,17 +1668,30 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // Below the shortest permissible pier, the toe meets a retained bank.
             // Use the same structural batch and keep walls out of neighbouring ground lanes.
             if (run.rampToe) {
-              const wall = (a: number[], b: number[], flip: boolean) => {
+              const retained = (x: number, z: number) => !!run.retains?.(x, z);
+              // `side` runs along the deck, from the last station to this one; otherwise across the last.
+              const wall = (a: number[], b: number[], flip: boolean, side = true, whole = !side || retained((a[0]+b[0])/2, (a[2]+b[2])/2)) => {
                 const ga = groundAt(a[0], a[2]), gb = groundAt(b[0], b[2]);
-                if (ga === null || gb === null || Math.max(a[1] - ga, b[1] - gb) > MIN_PIER_HEIGHT_M ||
+                if (ga === null || gb === null || (!whole && Math.max(a[1] - ga, b[1] - gb) > MIN_PIER_HEIGHT_M) ||
                     Math.max(a[1] - ga, b[1] - gb) <= .05 ||
                     inConnectorLanes((a[0]+b[0])/2, (a[2]+b[2])/2, .15, ownRibbons)) return;
                 const p = [a[0], ga - .02, a[2]], q = [b[0], gb - .02, b[2]];
-                if (flip) structures.quad(b, a, p, q, PAL.concreteDark);
-                else structures.quad(a, b, q, p, PAL.concreteDark);
+                // A retained wall laps up behind the deck's face: edge to edge, the slit inked as dashes.
+                // Never as far as the tread: the deck thins to nothing at its toe.
+                const lap = (q: number[], at: number) => whole ? [q[0], q[1] + Math.min(.05, thick[at] / 2), q[2]] : q;
+                const u = lap(a, 0), v = lap(b, side ? 1 : 0);
+                if (flip) structures.quad(v, u, p, q, PAL.concreteDark);
+                else structures.quad(u, v, q, p, PAL.concreteDark);
               };
               if (leftSide && !sharedOpen[0]) wall(da, dd, false);
               if (rightSide && !sharedOpen[1]) wall(db, dc, true);
+              // Where the retained stretch ends, close it across, in steps that follow the bank.
+              const before = run.retains && lastS > 0 ? line.at(lastS - .05) : null;
+              const middle = line.at((lastS + s) / 2);
+              if (before && retained(before.x, before.z) && !retained(middle.x, middle.z)) {
+                const mix = (k: number) => da.map((v, i) => v + (db[i] - v) * k / 8);
+                for (let k = 0; k < 8; k++) wall(mix(k), mix(k + 1), false, false);
+              }
             }
             buriedFaces?.add(structures.pos.length / 3);
             buriedFaces?.add(structures.pos.length / 3 + 3);

@@ -46,6 +46,8 @@ export interface TransportRun {
   fused?: true;
   /** A weighted deck that keeps its own height where the ground rises flush with its tread. */
   held?: boolean;
+  /** Where a ramp deck stands on a retaining wall however high, closed across where that ends. */
+  retains?: (x: number, z: number) => boolean;
   /** Where a fused deck's tread keeps its surface instead of rising to meet the ground. */
   holdsLevel?: (x: number, z: number) => boolean;
   /** Which of the deck's edge segments carry a parapet (by midpoint); all, if absent. */
@@ -77,6 +79,8 @@ export interface TransportRun {
 export type TerrainCity = VData & {
   golfTees?: { id: string; anchor: P2; sharedDatum: number | null; faces: [number, number, number][][] }[];
   golfBowls?: [number, number, number][][]; // x, z, inferred depth below the drawn terrain
+  /** Short stretches of road painted under a deck's toe: surface only, no markings. */
+  groundStubs?: { cls: string; sub?: string; name?: string | null; pts: P2[] }[];
   terrainTransport?: { version: 1; roads: TransportRun[]; rail: TransportRun[]; railFallback?: TransportRun[] };
   /** Physical tracks assigned to the row renderer after resolving fitted structures. */
   rowRail?: RowRailRun[];

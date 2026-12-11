@@ -9,8 +9,9 @@ import { PAL } from '../vignette/world';
 import { FREEDOM_FORK, freedomOffset, freedomParkwayGround } from './freedom-parkway';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
+import { deckWidthOf } from './piers';
 import { createSurfaceTransport } from './transport';
-import type { TerrainCity, TransportRun } from './transport-data';
+import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 
 /** The steepest any Freedom Parkway deck may pitch over 2 m (the real road's is under 4%). */
 const MAX_GRADE = .05;
@@ -36,7 +37,7 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     // As a row mounts (square-board/sections.ts).
     surface.carve(transport.cutting);
     const decks = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.pts.some(inSite));
-    return { row, surface, ground, transport, decks };
+    return { row, city, surface, ground, transport, decks };
   });
   const [s7, s8] = rows;
   afterAll(() => rows.forEach(r => { r.transport.dispose(); r.surface.geometry.dispose(); }));
@@ -146,19 +147,137 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     }
   });
 
-  it('lands every deck end on the ground', () => {
-    let ends = 0;
-    for (const { row, ground, transport, decks } of rows) for (const run of decks) {
-      const line = new Line(run.pts);
+  it('hands every deck end over to the painted road across its whole width', () => {
+    // The drawn ground of whichever row holds the point: an end beside the seam hands over to both.
+    const earth = (x: number, z: number) => (z < SEAM_Z ? s7 : s8).ground(x, z)!;
+    const nodes = rows.flatMap(r => r.decks.flatMap(run => [run.pts[0], run.pts.at(-1)!])).map(String);
+    const off: string[] = [];
+    let toes = 0;
+    for (const { row, transport, decks } of rows) for (const run of decks) {
+      const line = new Line(run.pts), half = deckWidthOf(run) / 2 - .05;
       for (const end of ['start', 'end'] as const) {
-        if (run.rampToe !== end && run.rampToe !== 'both') continue;
-        const { x, z } = line.at(end === 'start' ? .05 : line.length - .05);
-        const gap = transport.deckAt(x, z, run)! - ground(x, z)!;
-        expect(Math.abs(gap), `${row} ${run.cls} ${end} at ${x.toFixed(0)},${z.toFixed(0)}`).toBeLessThan(.25);
-        ends++;
+        const node = end === 'start' ? run.pts[0] : run.pts.at(-1)!;
+        const where = `${row} ${run.cls} ${end} ${node}`;
+        if (run.rampToe !== end && run.rampToe !== 'both') {
+          // Any other end is a joint between two decks, never a handover.
+          expect(nodes.filter(n => n === String(node)).length, where).toBeGreaterThan(1);
+          continue;
+        }
+        toes++;
+        const p = line.at(end === 'start' ? .05 : line.length - .05), out = end === 'start' ? -1 : 1;
+        const middle = transport.deckAt(p.x, p.z, run)!;
+        const surface = (x: number, z: number) => run.deckSurface!(x, z)!;
+        let worst = 0, at = '';
+        for (let i = 0; i <= 28; i++) {
+          const o = -half + 2 * half * i / 28, x = p.x + o * p.nx, z = p.z + o * p.nz;
+          // A skewed end beside the seam reaches past this row's tread: carry the surface across.
+          const tread = transport.deckAt(x, z, run) ?? middle + surface(x, z) - surface(p.x, p.z);
+          for (const past of [0, 1, 3, 5]) {
+            const px = x + out * past * p.dx, pz = z + out * past * p.dz;
+            // The road's own grade carried on past the end.
+            const road = tread + surface(px, pz) - surface(x, z);
+            const excess = Math.abs(road - earth(px, pz)) - (past > 1 ? .4 : .25);
+            if (excess > worst) { worst = excess; at = `${o.toFixed(1)} m across, ${past} m past: ${(road - earth(px, pz)).toFixed(2)} m`; }
+          }
+        }
+        if (worst > 0) off.push(`${where}: ${at}`);
       }
     }
-    expect(ends).toBe(7);
+    expect(off).toEqual([]);
+    expect(toes).toBe(7);
+  });
+
+  it('carries the road paint across every handover', () => {
+    // What a row's ground map paints (terrain/ground-map.ts): its ground ways and the toes' stubs.
+    const painted = (x: number, z: number) => {
+      const { city } = z < SEAM_Z ? s7 : s8;
+      return [...city.roads.filter(r => !r.bridge && !r.tunnel), ...city.groundStubs ?? []].some(way => {
+        const half = roadWidth(way) / 2;
+        return way.pts.some((b, i) => {
+          if (!i) return false;
+          const a = way.pts[i - 1], dx = b[0] - a[0], dz = b[1] - a[1];
+          const t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz);
+          const joined = i < way.pts.length - 1 && Math.hypot(x - b[0], z - b[1]) <= half;
+          return joined || (t >= 0 && t <= 1 && Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) <= half);
+        });
+      });
+    };
+    const decked = (x: number, z: number) => rows.some(r => r.decks.some(run => r.transport.deckAt(x, z, run) !== null));
+    const bare: string[] = [];
+    for (const { row, decks } of rows) for (const run of decks) {
+      const line = new Line(run.pts), half = deckWidthOf(run) / 2 - .3;
+      for (const end of ['start', 'end'] as const) {
+        if (run.rampToe !== end && run.rampToe !== 'both') continue;
+        const p = line.at(end === 'start' ? 0 : line.length), out = end === 'start' ? -1 : 1;
+        const holes: number[][] = [];
+        for (let o = -half; o <= half; o += half / 7) for (const past of [-4, -3, -2, -1, -.2, .2, 1, 3]) {
+          const x = p.x + o * p.nx + out * past * p.dx, z = p.z + o * p.nz + out * past * p.dz;
+          // From 1 m under the toe outward the ground is painted; further back the deck may cover it.
+          if (!painted(x, z) && (past >= -1 || !decked(x, z))) holes.push([+o.toFixed(1), past]);
+        }
+        if (holes.length) bare.push(`${row} ${run.cls} ${end}: ${holes.length} bare, e.g. ${holes[0]} (across, past)`);
+      }
+    }
+    expect(bare).toEqual([]);
+  });
+
+  it('keeps the retaining wall under the pavement', () => {
+    const { transport, decks } = s7;
+    const run = decks.find(r => r.retains)!;
+    const mesh = transport.group.getObjectByName('Decks and embedded rails') as Mesh;
+    const line = new Line(run.pts), ray = new Raycaster();
+    // Beside the toe, where the deck thins to nothing, no face stands up past the tread's edge.
+    for (let s = .5; s < 17; s += .5) for (const side of [-1, 1]) {
+      const p = line.at(s), x = p.x + side * 6.9 * p.nx, z = p.z + side * 6.9 * p.nz;
+      const tread = transport.deckAt(x, z, run)!;
+      const from = new Vector3(p.x + side * 8 * p.nx, tread + .03, p.z + side * 8 * p.nz);
+      ray.set(from, new Vector3(-side * p.nx, 0, -side * p.nz));
+      ray.far = 1.05;
+      // Parapets stand well above this height; a lapped wall would be a hit only just over the tread.
+      const hit = ray.intersectObject(mesh).length > 0;
+      ray.set(from.setY(tread + .4), ray.ray.direction);
+      if (!ray.intersectObject(mesh).length) expect(hit, `proud at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(false);
+    }
+  });
+
+  it('walls in the retained stretch north of the bridge down to the ground', () => {
+    const { ground, transport, decks } = s7;
+    const run = decks.find(r => r.retains)!;
+    const mesh = transport.group.getObjectByName('Decks and embedded rails') as Mesh;
+    const line = new Line(run.pts), ray = new Raycaster();
+    // The bridge's mapped north end, 18 m down the run from its toe.
+    const bridge = 18;
+    expect(line.at(bridge).x).toBeCloseTo(3033.54, 1);
+    /** Whether anything stands within `far` m of the ray's start, at every quarter of a drop. */
+    const solid = (x: number, z: number, from: Vector3, far: number, foot: number, top: number) => {
+      for (const k of [.2, .4, .6, .8]) {
+        ray.set(new Vector3(x, foot + (top - foot) * k, z), from);
+        ray.far = far;
+        if (!ray.intersectObject(mesh).length) return false;
+      }
+      return true;
+    };
+    let drops = 0;
+    // The west side: the run heads south, so west lies against its normal.
+    for (let s = 1; s < bridge; s += 1) {
+      const p = line.at(s), x = p.x - 6.9 * p.nx, z = p.z - 6.9 * p.nz;
+      const tread = transport.deckAt(x, z, run)!, foot = ground(x, z)!;
+      if (tread - foot < 1.2) continue;
+      drops++;
+      const outside = [p.x - 10 * p.nx, p.z - 10 * p.nz] as const;
+      expect(solid(...outside, new Vector3(p.nx, 0, p.nz), 4, foot, tread - .9), `open side at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
+    }
+    // The face at the bridge end, seen from under the span.
+    for (const off of [-6, -4, -2]) {
+      const p = line.at(bridge), x = p.x + off * p.nx, z = p.z + off * p.nz;
+      const tread = transport.deckAt(x, z, run)!, foot = ground(x, z)!;
+      if (tread - foot < 1.2) continue;
+      drops++;
+      const under = line.at(bridge + 3);
+      expect(solid(under.x + off * under.nx, under.z + off * under.nz, new Vector3(-under.dx, 0, -under.dz), 3.6, foot, tread - .9),
+        `open end at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
+    }
+    expect(drops).toBeGreaterThan(8);
   });
 
   it('joins the decks level at way splits, the fork and the row seam', () => {

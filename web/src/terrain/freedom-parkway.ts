@@ -116,6 +116,8 @@ type Structure = {
   toe: TransportRun['rampToe'];
   /** Two decks side by side overlap by a metre or two: one lies just under the other. */
   lift?: number;
+  /** The mapped ground way running into the deck's start. Its last stretch stands on a retaining wall. */
+  from?: Ends;
 };
 
 // Each carriageway is one deck from the western landing to the northern bridge, the road between
@@ -127,10 +129,20 @@ const STRUCTURES: Structure[] = [
   // The North Highland exit.
   { ways: [[FREEDOM_FORK, [2990.29, -1171.68]]], toe: 'end' },
   // Westbound: the z = -1300 seam splits the northern bridge's one way between two rows.
-  { ways: [[[3033.54, -1307.55], [3029.64, -1300]]], toe: 'start', lift: -.04 },
+  // North of the bridge the road runs along the top of the loop ramp's cut: drawn 14 m wide, its
+  // west side stands up to 5 m clear, so it stays on structure until the bank comes up under it.
+  { ways: [[[3033.54, -1307.55], [3029.64, -1300]]], toe: 'start', lift: -.04, from: [[3056.51, -1488.69], [3033.54, -1307.55]] },
   { ways: [[[3029.64, -1300], [3010.52, -1267.12]], [[3010.52, -1267.12], [2983.13, -1221.48]], [[2983.13, -1221.48], [2918.27, -1157.11]],
     [[2918.27, -1157.11], [2902.65, -1148.46]], [[2902.65, -1148.46], [2720.74, -1065.34]]], toe: 'end', lift: -.04 },
 ];
+
+/** How far north of the bridge the westbound road's whole width has ground under it again, metres. */
+const RETAINED_M = 18;
+/** How far a toe's ground paint runs under its deck, metres. */
+const STUB_M = 2;
+/** The eastbound way's node on the seam, and how far each row's paint reaches past it: half the road
+ * times the slant, and a little over. */
+const SEAM_TOE: P2 = [3043.97, -1300], SEAM_STUB_M = 5;
 
 const TRAIL_DECK: Ends[] = [[[2992.87, -1166.41], [2916.87, -1132.26]], [[2916.87, -1132.26], [2911.15, -1129.82]], [[2911.15, -1129.82], [2854.28, -1096.91]]];
 /** The long ground way that carries the trail on west: its first stretch is still up on structure. */
@@ -157,20 +169,30 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
     }
     return { first: found[0]!, pts: found.flatMap((r, i) => i ? r!.pts.slice(1) : r!.pts) };
   };
-  for (const { ways, toe, lift } of STRUCTURES) {
-    const way = take(ways);
+  for (const { ways, toe, lift, from } of STRUCTURES) {
+    const road = from && find(from);
+    const way = (!from || road) && take(ways);
     if (!way) continue;
+    let retains: TransportRun['retains'];
+    if (road) {
+      const [a, b] = road.pts.slice(-2), length = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const [ux, uz] = [(a[0] - b[0]) / length, (a[1] - b[1]) / length];
+      // The way stays painted underneath: its paint also covers the corner beside the eastbound toe.
+      way.pts.unshift([b[0] + ux * RETAINED_M, b[1] + uz * RETAINED_M]);
+      retains = (x, z) => (x - b[0]) * ux + (z - b[1]) * uz > 0;
+    }
     const pts = densify(way.pts);
     decks.push({ kind: 'bridge', cls: way.first.cls, sub: way.first.sub ?? undefined, name: way.first.name, pts,
       deckNavd88M: pts.map(p => freedomSurface(...p)), deckSurface: freedomSurface, rampToe: toe, fused: true,
       // Where the terrain stands a few centimetres over the road, it gives way to the pavement.
       // Only at the western landing and beyond the fork: the spans between stand metres clear,
-      // and a yield there would just split their ground into more triangles.
-      yieldsGround: (x: number) => x < 2760 || x > 2965,
+      // and a yield there would just split their ground into more triangles. Not on the retained
+      // stretch either: a yield cuts to the low edge, which left a slot under the high one at its toe.
+      yieldsGround: (x: number, z: number) => (x < 2760 || x > 2965) && !retains?.(x, z),
       // Beyond the fork the carriageways share pavement. Each rising on its own to meet the ground
       // left steps up to 15 cm between them; the ground gives way there instead.
-      holdsLevel: (x: number) => x > 2965,
-      ...(lift && { treadLift: lift }) });
+      holdsLevel: (x: number, z: number) => x > 2965 && !retains?.(x, z),
+      ...(lift && { treadLift: lift }), ...(retains && { retains }) });
   }
   const on = find(TRAIL_ON);
   const landing = on ? on.pts.findIndex(p => same(p, TRAIL_LANDS)) : -1;
@@ -182,8 +204,25 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
     roads.splice(roads.indexOf(on), 1, { ...on, bridge: true, pts: on.pts.slice(0, landing + 1) }, { ...on, pts: on.pts.slice(landing) });
   }
   if (!decks.length) return city;
+  // Paint a little way under each toe: the bridge way itself is unpainted, and the ground map's
+  // blur left a strip of grass across the join.
+  const groundStubs = decks.flatMap(({ cls, sub, name, pts, rampToe }) => (['start', 'end'] as const)
+    .filter(end => rampToe === end || rampToe === 'both').map(end => {
+      const [e, inner] = end === 'start' ? pts : [pts.at(-1)!, pts.at(-2)!];
+      const length = Math.hypot(e[0] - inner[0], e[1] - inner[1]);
+      const at = (m: number): P2 => [e[0] + (e[0] - inner[0]) / length * m, e[1] + (e[1] - inner[1]) / length * m];
+      return { cls, sub, name, pts: [at(-STUB_M), at(same(e, SEAM_TOE) ? SEAM_STUB_M : .5)] };
+    }));
+  // The eastbound deck stops at the row seam, which crosses the road at a slant. Each row's paint
+  // reaches past the node into the corner the other leaves bare.
+  const north = name === 'east-s7' && city.roads.find(r => same(r.pts[0], SEAM_TOE));
+  if (north) {
+    const [e, next] = north.pts, length = Math.hypot(next[0] - e[0], next[1] - e[1]);
+    const back = (m: number): P2 => [e[0] - (next[0] - e[0]) / length * m, e[1] - (next[1] - e[1]) / length * m];
+    groundStubs.push({ cls: north.cls, sub: north.sub ?? undefined, name: north.name, pts: [back(SEAM_STUB_M), back(-.5)] });
+  }
   const others = data.roads.filter(r => !replaced.some(pts => same(r.pts[0], pts[0]) && same(r.pts.at(-1)!, pts.at(-1)!)));
-  return { ...city, roads, terrainTransport: { ...data, roads: [...others, ...decks] } };
+  return { ...city, roads, groundStubs, terrainTransport: { ...data, roads: [...others, ...decks] } };
 }
 
 /**
@@ -218,6 +257,8 @@ const ABUTMENT_CLEAR_M = 6;
 /** Half the paved width about the median, and how far under the road the seam's ground lies. */
 const PAVED_M = 14, SEAM_CLEAR_M = .02;
 const TRAIL_NORTH_Z = -1166.41, LANDING_FILL_M = 6;
+/** The North Highland exit's bridge end, and the way it leaves the fork. */
+const EXIT_END: P2 = [2990.29, -1171.68], EXIT_FROM: P2 = [2974, -1164.27];
 
 /**
  * Cuts the ground under the northern bridge down to the loop ramp. The lidar classed that bridge's
@@ -247,14 +288,31 @@ export function freedomParkwayGround(manifest: GroundManifest, bytes: ArrayBuffe
       if (raw !== noData && raw < level) cells.setInt16(at, level, true);
     }
   }
+  // The exit's north side: drawn 14 m wide, it reaches past the real road's edge, where the ground
+  // falls away. A bank comes up under it where the bridge hands over to the painted road (estimated).
+  const length = Math.hypot(EXIT_END[0] - EXIT_FROM[0], EXIT_END[1] - EXIT_FROM[1]);
+  const [dx, dz] = [(EXIT_END[0] - EXIT_FROM[0]) / length, (EXIT_END[1] - EXIT_FROM[1]) / length];
+  for (let row = 0; row < rows; row++) {
+    const z = bounds.minZ + row * stepM;
+    for (let col = 0; col < cols; col++) {
+      const x = bounds.minX + col * stepM;
+      const along = (x - EXIT_END[0]) * dx + (z - EXIT_END[1]) * dz;
+      const north = (x - EXIT_END[0]) * dz - (z - EXIT_END[1]) * dx;
+      if (along < -8 || along > 24 || north <= 0 || north > 20) continue;
+      const fall = Math.max(0, north - 12) * .6 + Math.max(0, along - 12) * .1;
+      const at = 2 * (row * cols + col), raw = cells.getInt16(at, true);
+      const level = Math.floor((freedomSurface(x, z) - SEAM_CLEAR_M - fall - offsetM) / scaleM);
+      if (raw !== noData && raw < level) cells.setInt16(at, level, true);
+    }
+  }
   for (let row = 0; row < rows; row++) {
     const z = bounds.minZ + row * stepM;
     if (z < -1345 || z > -1235) continue;
     for (let col = 0; col < cols; col++) {
       const x = bounds.minX + col * stepM;
-      // Beside the seam, where a row's carve cannot reach: nodes under the pavement that stand
-      // within half a metre of the road go just below it.
-      if (z >= -1310 && z <= -1285 && x >= 3025 && x <= 3060 && Math.abs(freedomOffset(x, z)) <= PAVED_M) {
+      // Beside the seam, where a row's carve cannot reach, and north to the retained stretch's toe:
+      // nodes under the pavement that stand within half a metre of the road go just below it.
+      if (z >= -1330 && z <= -1285 && x >= 3025 && x <= 3060 && Math.abs(freedomOffset(x, z)) <= PAVED_M) {
         const at = 2 * (row * cols + col), raw = cells.getInt16(at, true), road = freedomSurface(x, z);
         const h = raw * scaleM + offsetM;
         if (raw !== noData && h > road - SEAM_CLEAR_M && h < road + .5)
