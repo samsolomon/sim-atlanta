@@ -417,9 +417,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return undefined;
     });
     const mod = await railModule;
-    // Grading the ground under the rail is its own frame's work.
-    await nextFrame();
-    return mod ? mod.brookwoodGrid(spec, bytes) : new GroundGrid(spec, bytes);
+    if (!mod) return new GroundGrid(spec, bytes);
+    // Grading the ground under the rail takes a share of each frame, as the row's build does.
+    const budget = sliceBudget();
+    return budget ? runBudgeted(mod.brookwoodGridSteps(spec, bytes), { budgetMs: budget, stats: sliceStats }) : mod.brookwoodGrid(spec, bytes);
   }
   const replaced: {parent: THREE.Object3D; object: THREE.Object3D}[] = [];
   const requestedSquare = midtown || board === 'square';

@@ -4,6 +4,7 @@ import type { TransportRun } from '../terrain/transport-data';
 import { Builder, Line, compactAttributes, type P2 } from '../vignette/geom';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { nearestOnLine } from './line-distance';
+import { runSync } from '../core/slice';
 
 type Ground = (x: number, z: number) => number | null;
 
@@ -23,6 +24,9 @@ export function girderDepthFor(span: number) {
 /** Ballast tread top above the highest ground across its width. */
 const TREAD_LIFT = 0.13;
 const STEP = 2;
+/** How much of a sliced pass runs between yields: centre stations, and metres of one track. */
+const YIELD_STATIONS = 25;
+const YIELD_METRES = 50;
 /** Metres from the tunnel mouth still inside the portal hood. */
 const MOUTH = 6;
 
@@ -54,12 +58,17 @@ function crossing(a: P2, b: P2, c: P2, d: P2): P2 | null {
 type Road = { cls: string; pts: P2[] };
 const UNDER = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service']);
 
-export function northLineProfile(
+export function northLineProfile(...args: Parameters<typeof northLineProfileSteps>) {
+  return runSync(northLineProfileSteps(...args));
+}
+/** northLineProfile as a build that yields between its passes and every few stations. */
+export function* northLineProfileSteps(
   tracks: Line[],
   runs: readonly TransportRun[],
   ground: Ground,
   roads: readonly Road[] = [],
   depthAt: (station: number) => number = () => GIRDER_DEPTH,
+  label = 'north line draft',
 ) {
   const [a, b] = tracks;
   const spans = runs.filter((r) => r.name === NORTH_LINE && r.kind === 'bridge').map((r) => new Line(r.pts));
@@ -72,13 +81,16 @@ export function northLineProfile(
     const near = spans.map((l) => ({ l, n: nearestOnLine(l, x, z) })).filter(({ n }) => n.d < 3.2);
     const bridge = near.some(({ l, n }) => n.s > 0.5 && n.s < l.length - 0.5);
     centre.push({ x, z, s, nx: -p.dz, nz: p.dx, half: q.d / 2 + 2.1, bridge, clear: null });
+    if (centre.length % YIELD_STATIONS === 0) yield label;
   }
   // Clearance applies only where a mapped road crosses under a span: stations within
   // 6 m of the crossing keep SOFFIT_CLEARANCE above that road's ground. A road running
   // alongside on the bank does not count, and a span over a creek simply joins its banks.
   const under = roads.filter((r) => UNDER.has(r.cls) && r.pts.length > 1);
   const spanRuns = runs.filter((r) => r.name === NORTH_LINE && r.kind === 'bridge');
-  for (const road of under)
+  let tried = 0;
+  for (const road of under) {
+    if (++tried % 64 === 0) yield label;
     for (let i = 1; i < road.pts.length; i++)
       for (const span of spanRuns)
         for (let j = 1; j < span.pts.length; j++) {
@@ -89,8 +101,9 @@ export function northLineProfile(
           for (const c of centre)
             if (c.bridge && Math.hypot(c.x - hit[0], c.z - hit[1]) < 6) c.clear = Math.max(c.clear ?? -Infinity, g);
         }
+  }
   const depth = centre.map((_, i) => depthAt(i));
-  const target = centre.map((c, i) => {
+  const targetAt = (c: (typeof centre)[number], i: number) => {
     if (c.clear !== null) return c.clear + SOFFIT_CLEARANCE + DECK + depth[i];
     // Inside the portal hood the grid blends in the hillside over the tunnel; the
     // mouth takes its height from the open cut beyond.
@@ -113,7 +126,13 @@ export function northLineProfile(
     const cut = samples[0].h > floor + 0.5 && samples[samples.length - 1].h > floor + 0.5;
     top = cut ? floor : Math.max(...samples.map(({ h }) => h));
     return top + TREAD_LIFT;
-  });
+  };
+  const target: number[] = [];
+  for (let i = 0; i < centre.length; i++) {
+    target.push(targetAt(centre[i], i));
+    if (i % YIELD_STATIONS === YIELD_STATIONS - 1) yield label;
+  }
+  yield label;
   // Grade-limited upper envelope, a 20 m moving average for vertical curves, then the
   // envelope again: an upper envelope of cones is itself grade-limited and never
   // drops below a target.
@@ -134,7 +153,9 @@ export function northLineProfile(
       }
       return sum / n;
     });
+  yield label;
   height = cone(height.map((h, i) => Math.max(h, target[i])));
+  yield label;
   // Each track reads the shared profile at the matching distance along track a,
   // which defines the centre stations. Projecting onto the spine instead would
   // zigzag where the two tracks' span ends are staggered.
@@ -149,6 +170,7 @@ export function northLineProfile(
     for (let u = 0; u < h.length; u++) {
       const p = line.at(Math.min(u, line.length));
       h[u] = onA(line === a ? u : nearestOnLine(a, p.x, p.z).s);
+      if (u % (4 * YIELD_STATIONS) === 4 * YIELD_STATIONS - 1) yield label;
     }
     perTrack.set(line, h);
   }
@@ -190,6 +212,10 @@ const BALLAST = '#7e7363',
 
 /** Ballasted track on bare earth, and a shared concrete deck and box girder on spans. */
 export function northLineGuideway(tracks: Line[], profile: NorthLineProfile, ground: Ground) {
+  return runSync(northLineGuidewaySteps(tracks, profile, ground));
+}
+/** northLineGuideway as a build that yields every few metres of track and between the mesh passes. */
+export function* northLineGuidewaySteps(tracks: Line[], profile: NorthLineProfile, ground: Ground) {
   const body = new Builder();
   for (const line of tracks) {
     const other = tracks.find((t) => t !== line)!;
@@ -254,8 +280,10 @@ export function northLineGuideway(tracks: Line[], profile: NorthLineProfile, gro
         }
       }
       prev = { l, r, p, nx, nz, h, bridge, innerLeft };
+      if (along % YIELD_METRES === YIELD_METRES - 1) yield 'north line guideway';
     }
   }
+  yield 'north line guideway';
   // Shared deck and box girder along the centre over each span.
   const c = profile.centre;
   let start = -1;
@@ -267,13 +295,16 @@ export function northLineGuideway(tracks: Line[], profile: NorthLineProfile, gro
       start = -1;
     }
   }
+  yield 'north line guideway';
   const mesh = new THREE.Mesh(body.geometry({ byteNormals: true }), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   mesh.name = 'North Line guideway';
   mesh.castShadow = mesh.receiveShadow = true;
   // Far form (terrain/far-form.ts): ballast, deck, girders and walls stay; sleepers, rails,
   // the third rail, its brackets and cover board are sub-pixel past the ring.
+  yield 'north line guideway';
   registerFar(mesh, orderForFar(mesh.geometry, colourDrop(mesh.geometry, [SLEEPER, RAIL, CONDUCTOR, BRACKET, COVER])).keep, { shadow: 'low' });
   // Packed after the ordering, which then compares exact floats.
+  yield 'north line guideway';
   compactAttributes(mesh.geometry);
   return mesh;
 }
