@@ -54,6 +54,19 @@ async function connect(wsUrl) {
   return { send, close: () => socket.close() };
 }
 
+// Just after Chrome starts, adb accepts the connection and drops it: ask until the socket is up.
+async function devtoolsVersion(devtoolsPort) {
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    try {
+      return await (await fetch(`http://127.0.0.1:${devtoolsPort}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await sleep(500);
+    }
+  }
+}
+
 let reversed = false, forwarded;
 const cleanup = async () => {
   server.close();
@@ -78,14 +91,14 @@ try {
     let browser, cdp, targetId;
     try {
       if (android) {
-        const info = await (await fetch(`http://127.0.0.1:${forwarded}/json/version`)).json();
+        const info = await devtoolsVersion(forwarded);
         const ws = new URL(info.webSocketDebuggerUrl ?? `ws://127.0.0.1/devtools/browser`);
         ws.host = `127.0.0.1:${forwarded}`;
         cdp = await connect(String(ws));
       } else {
         const { launchChrome } = await import('../../scripts/chrome-cdp.mjs');
         browser = await launchChrome('mount-profile-chrome-', ['--headless=new', '--enable-precise-memory-info', '--ignore-gpu-blocklist']);
-        const info = await (await fetch(`http://127.0.0.1:${browser.port}/json/version`)).json();
+        const info = await devtoolsVersion(browser.port);
         cdp = await connect(info.webSocketDebuggerUrl);
       }
       ({ targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' }));

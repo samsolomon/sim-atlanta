@@ -4,6 +4,15 @@
 The run commands for the Galaxy A16 are on the Studio: `~/Developer/ref/codex-batch/mt-mp/A16-RUN.md`.
 Studio-only results and context: `~/Developer/ref/codex-batch/reports/mount-profile.md`.
 
+## Build cap A/B (50 against 25 ms)
+
+Package and run sheet: `~/Developer/ref/codex-batch/mt-mp/mount-remeasure/`. One-page table from its
+results directory (no install needed):
+
+```sh
+node tools/mount-profile/ab.mjs RESULTS_DIR > table.md
+```
+
 ## Reading the results
 
 Analyse on the Studio, from a checkout of this branch (`pnpm install` first), against the **same
