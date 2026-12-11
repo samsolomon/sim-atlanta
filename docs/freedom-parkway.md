@@ -55,8 +55,12 @@ A surface fitted to the pavement returns matches them to 1–9 cm RMS where the 
 
 `freedomParkwayGround` lowers 5 m grid nodes under the northern bridge, at least 6 m inside both abutments, to the ramp and its banks. Both rows apply it from world positions, so the z = −1300 nodes stay equal. The staged `ground.i16` files do not change.
 
+## Release
+
+No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebuild: the bake holds the S7 and S8 far forms, which change with the ground and decks.
+
 ## Left open
 
 - **The lid west of the fork is not drawn**, so that stretch of Parkway reads as an elevated deck on piers where the real one runs under concrete.
-- In a far row the Stone Mountain Trail is missing across the interchange: far decks are road decks only.
+- In a far row the Stone Mountain Trail is painted on the ground rather than raised: far decks are road decks only.
 - Other places along an east seam can still differ by about 1 m between a built row and a far one.

@@ -59,6 +59,21 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     expect([s7.decks.length, s8.decks.length]).toEqual([1, 7]);
   });
 
+  it('lands every deck end on the ground', () => {
+    let ends = 0;
+    for (const { row, ground, transport, decks } of rows) for (const run of decks) {
+      const line = new Line(run.pts);
+      for (const end of ['start', 'end'] as const) {
+        if (run.rampToe !== end && run.rampToe !== 'both') continue;
+        const { x, z } = line.at(end === 'start' ? .05 : line.length - .05);
+        const gap = transport.deckAt(x, z, run)! - ground(x, z)!;
+        expect(Math.abs(gap), `${row} ${run.cls} ${end} at ${x.toFixed(0)},${z.toFixed(0)}`).toBeLessThan(.25);
+        ends++;
+      }
+    }
+    expect(ends).toBe(11);
+  });
+
   it('joins the decks level at way splits, the fork and the row seam', () => {
     const level = (row: typeof s7, p: P2, run: TransportRun, toward: P2) => {
       // A few centimetres inside the run's end, where its tread certainly lies.
