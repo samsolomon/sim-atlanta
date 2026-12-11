@@ -40,7 +40,9 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 - Up close, a faint short hairline shows on a few parapet faces, and a tick a few pixels long on the northern bridge's west side face at the row seam.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
-- Thin ink lines trace creases in the bank under the northern bridge.
+- Thin ink lines trace creases in the bank under the northern bridge, and in the grass beside the eastbound seam toe and the trail's north landing.
+- A deck lying over painted road shows its outline as a thin ink line. Beside the seam the westbound deck's east edge stands up to 16 cm over the eastbound road.
+- Close up, a short row of dashes shows at the trail's north landing, where it lies within millimetres of the exit's shoulder (in the first version too).
 - Up close, the 4 cm between the two carriageways inks as a thin line down the middle (`cam=3025,-1298,320,76,45`); closing it would risk flicker at a distance.
 - From x 2905 to 2956 the trail's edge lies over the Parkway's shoulder, 10–51 cm above it (about 45 m²).
 
