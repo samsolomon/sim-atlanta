@@ -33,7 +33,7 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 
 "Before" covers only the parts that were drawn as decks then. Figures are High; Low matches except the eastbound approach (1.6%).
 
-**One deck per carriageway.** Westbound, and eastbound beyond the fork, run unbroken from bridge to bridge, including the short at-grade road between them, where the ground matches the surface within 4 cm on the centre line. Decks that stopped at the bridge tags left the two carriageways 13–19 m out of step, with notches and loose parapet pieces in the median. Along the way a deck rises up to 20 cm to meet ground standing just above it, and carries no parapet where it is less than 1 m up.
+**One deck per carriageway.** Westbound, and eastbound beyond the fork, run unbroken from bridge to bridge, including the short at-grade road between them, where the ground matches the surface within 4 cm on the centre line. Decks that stopped at the bridge tags left the two carriageways 13–19 m out of step, with notches and loose parapet pieces in the median. Short of the fork a deck rises up to 20 cm to meet ground standing just above it; it carries no parapet where it is less than 1 m up. Beyond the fork the two carriageways share pavement, and each rising on its own left steps up to 15 cm between them, one inking as a black line across the northern bridge. There the treads hold the measured surface and the ground gives way. Overlapping treads now differ by the 4 cm that keeps them from flickering (8 cm at the seam itself), which the test holds.
 
 **Nothing shows through the pavement.** The first close renders had grass patches through the northern bridge and its approach (ground up to 13 cm over the tread off the centre line) and the exit's tilted shoulder up to 27 cm through the trail beside it. Four changes, all checked edge to edge by the test:
 
@@ -79,3 +79,5 @@ No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebui
 - The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
 - At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
 - Up close, a faint short hairline shows on a few parapet faces.
+- A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
+- The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.

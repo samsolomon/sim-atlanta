@@ -76,6 +76,33 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     }
   });
 
+  it('lays overlapping carriageways level with each other', () => {
+    const { transport, decks } = s8;
+    const roads = decks.filter(r => r.cls !== 'cycleway');
+    let shared = 0;
+    for (const run of roads) {
+      const line = new Line(run.pts);
+      for (let s = .2; s < line.length; s += 1) {
+        const p = line.at(s);
+        for (let off = -12; off <= 12; off += .5) {
+          const x = p.x + off * p.nx, z = p.z + off * p.nz;
+          // At the seam itself the eastbound deck eases onto S7's painted road (8 cm).
+          if (z < SEAM_Z + .5) continue;
+          const mine = transport.deckAt(x, z, run);
+          if (mine === null) continue;
+          for (const other of roads) {
+            const theirs = other === run ? null : transport.deckAt(x, z, other);
+            if (theirs === null || Math.abs(theirs - mine) > 1) continue;
+            shared++;
+            // Westbound lies 4 cm under, so the two treads do not flicker.
+            expect(Math.abs(theirs - mine), `step at ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(.055);
+          }
+        }
+      }
+    }
+    expect(shared).toBeGreaterThan(500);
+  });
+
   it('keeps the exit from rising through the trail beside it', () => {
     const { transport, decks } = s8;
     const trail = decks.find(r => r.cls === 'cycleway')!;

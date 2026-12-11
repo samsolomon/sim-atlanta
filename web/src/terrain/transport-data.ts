@@ -46,6 +46,8 @@ export interface TransportRun {
   fused?: true;
   /** A weighted deck that keeps its own height where the ground rises flush with its tread. */
   held?: boolean;
+  /** Where a fused deck's tread keeps its surface instead of rising to meet the ground. */
+  holdsLevel?: (x: number, z: number) => boolean;
   /** Which of the deck's edge segments carry a parapet (by midpoint); all, if absent. */
   parapetAt?: (x: number, z: number) => boolean;
   /** The tread's colour, where it is not what the class gives. */

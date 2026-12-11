@@ -167,6 +167,9 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
       // Only at the western landing and beyond the fork: the spans between stand metres clear,
       // and a yield there would just split their ground into more triangles.
       yieldsGround: (x: number) => x < 2760 || x > 2965,
+      // Beyond the fork the carriageways share pavement. Each rising on its own to meet the ground
+      // left steps up to 15 cm between them; the ground gives way there instead.
+      holdsLevel: (x: number) => x > 2965,
       ...(lift && { treadLift: lift }) });
   }
   const on = find(TRAIL_ON);

@@ -21,16 +21,18 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 ## For Sam to decide
 
 - West of the fork the Parkway now stands on a deck on piers, where it was painted on the ground. The concrete lid over it there is not drawn.
+- As first loaded at your two cameras, S7 is in its far form, which does not draw the 8 m of westbound deck north of the seam: it appears once you look north. Drawing it means changing `city/east-far.ts` further.
 
 ## Known limits
 
 - The eastbound deck hands over to S7's painted road with a lip under 10 cm.
-- In far form, S7 does not draw the 8 m of westbound deck north of the seam.
 - At the trail's north landing the ground is filled about 30 cm (estimate).
 - The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole ([close-ups](../log/freedom-parkway-profile/close-up.jpg)).
 - The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
 - At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
 - Up close, a faint short hairline shows on a few parapet faces.
+- A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
+- The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
 
 ## Checks
 

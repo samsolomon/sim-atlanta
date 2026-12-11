@@ -1480,7 +1480,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             if (surface != null) y = surface - sceneZero;
             if (fused) {
               const flush = (px: number, pz: number, from: number) => {
-                const bank = groundAt(px, pz);
+                const bank = run.holdsLevel?.(px, pz) ? null : groundAt(px, pz);
                 return bank === null ? 0 : THREE.MathUtils.clamp(bank - from, 0, FLUSH_M);
               };
               const centre = y;
