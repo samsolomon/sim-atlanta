@@ -27,14 +27,18 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 - The eastbound deck hands over to S7's painted road with a lip under 10 cm.
 - In far form, S7 does not draw the 8 m of westbound deck north of the seam.
 - At the trail's north landing the ground is filled about 30 cm (estimate).
+- The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole ([close-ups](../log/freedom-parkway-profile/close-up.jpg)).
+- The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
+- At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
+- Up close, a faint short hairline shows on a few parapet faces.
 
 ## Checks
 
-On the merged head (`origin/main` through #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2441 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes and the lane-line clearance.
+On `1573301fd` (`origin/main` through #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2443 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes, the lane-line rise and the parapet foot.
 
 ## Budgets
 
-Studio, `4cce80c63` (with `main` through #955, before #956 and #957 merged), one timed window, `test:perf passed; 0 retries`. No new draws, programs or textures.
+Studio, `1573301fd`, one timed window, `test:perf passed; 0 retries` on both runs. No new draws, programs or textures.
 
 | | Head | Asked |
 |---|---:|---:|

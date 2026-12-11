@@ -42,6 +42,8 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 - The trail rides at least as high as the exit surface under it.
 - At the trail's north landing the ground is filled, by about 30 cm, up to the exit's shoulder. This fill is an estimate.
 
+**Lines and edges.** Where a deck eases up to meet the ground, its lane lines rise with the tread's edges, so they cannot end up under it. A parapet's inner face stands 3 mm outside the paved edge and reaches 5 cm below the tread: stopping level left a slit that inked as a row of dots along the trail and the exit.
+
 ## Sources
 
 - Heights: USGS 3DEP lidar `GA_Statewide_B2_2018`, April 2019, NAVD88 ([point tiles](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json)). Scene height is NAVD88 − 323.8.
@@ -73,3 +75,7 @@ No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebui
 - **The lid west of the fork is not drawn**, so that stretch of Parkway reads as an elevated deck on piers where the real one runs under concrete.
 - In a far row the Stone Mountain Trail is painted on the ground rather than raised: far decks are road decks only.
 - Other places along an east seam can still differ by about 1 m between a built row and a far one.
+- The ink pass breaks thin lane lines into dashes at shallow angles; with `&perf&nopass=ink` they are whole.
+- The retaining walls under the ramp toes start with a square edge, as the road kit draws them.
+- At the western landing the deck carries no pale shoulder strips, and a thin dark sliver crosses the joint (release 45 has the sliver too).
+- Up close, a faint short hairline shows on a few parapet faces.
