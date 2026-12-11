@@ -12,6 +12,8 @@ All three come from the 5 m ground grid not matching the real road.
 | A step in the ramp under that bridge, at the S7/S8 seam | The same false earth. The painted ramp climbed from 294.4 m to 301.2 m between z −1302 and −1287. The real ramp stays at about 294.3–294.5 m. |
 | The western decks dropped to the park and climbed back at 10–15% | The grid reads the park (295–298 m) where the real road is level at 304–305 m. Release 45 landed the fork on that ground. |
 
+The step at the row seam has a second part. Only some east rows are built at a time (one on Low), and the rest draw a far ground sampled every 40 m. At x 3016–3024 that stood 3–4 m over the ramp beside it, in the far row's ground and again in its skirt.
+
 West of the fork the Parkway runs under a bare concrete lid about 230 × 35 m (lidar 308–310 m; visible in USGS NAIP imagery). The road under it is at 302–304 m, and the grid again reads 295–298 m. **City does not draw the lid.**
 
 ## The profile
@@ -49,4 +51,12 @@ A surface fitted to the pavement returns matches them to 1–9 cm RMS where the 
 
 ## What changes in the ground
 
+`FREEDOM_RIM` gives the far form of S7 and S8 the built ground along z = −1300 from x 3000 to 3080, every 5 m, in `city/east-far.ts`: two ground cells and their skirt, 16 triangles and 16 skirt pieces per row, in the same mesh. It tapers to the 40 m samples by the next far row line.
+
 `freedomParkwayGround` lowers 5 m grid nodes under the northern bridge, at least 6 m inside both abutments, to the ramp and its banks. Both rows apply it from world positions, so the z = −1300 nodes stay equal. The staged `ground.i16` files do not change.
+
+## Left open
+
+- **The lid west of the fork is not drawn**, so that stretch of Parkway reads as an elevated deck on piers where the real one runs under concrete.
+- In a far row the Stone Mountain Trail is missing across the interchange: far decks are road decks only.
+- Other places along an east seam can still differ by about 1 m between a built row and a far one.
