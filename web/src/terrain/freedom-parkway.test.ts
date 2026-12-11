@@ -98,6 +98,27 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     expect(shared).toBeGreaterThan(100);
   });
 
+  it('keeps its lane lines on top of the pavement', () => {
+    const yellow = new Color(PAL.lineYellow);
+    for (const { row, transport, decks } of rows) {
+      const { position, color } = (transport.group.getObjectByName('Decks and embedded rails') as Mesh).geometry.attributes;
+      let painted = 0;
+      for (let i = 0; i < position.count; i++) {
+        if (Math.abs(color.getX(i) - yellow.r) > .004 || Math.abs(color.getY(i) - yellow.g) > .004 ||
+            Math.abs(color.getZ(i) - yellow.b) > .004) continue;
+        const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+        if (!inSite([x, z])) continue;
+        for (const run of decks) {
+          const tread = transport.deckAt(x, z, run);
+          if (tread === null || run.cls === 'cycleway') continue;
+          painted++;
+          expect(y - tread, `${row}: line under the ${run.cls} tread at ${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThan(0);
+        }
+      }
+      expect(painted, row).toBeGreaterThan(4);
+    }
+  });
+
   it('lands every deck end on the ground', () => {
     let ends = 0;
     for (const { row, ground, transport, decks } of rows) for (const run of decks) {

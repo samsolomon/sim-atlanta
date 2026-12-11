@@ -1516,6 +1516,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (mouth) y += mouthLift(mouth, x, z, y + sceneZero);
           if (textured && !shared) y = freightGrade(x, z, y);
           let top = y + lift * toeLift(at);
+          // A fused deck's tread rises edge by edge to meet the ground (above), so its lane lines,
+          // sampling mid-deck, need a little clearance over it.
+          if (fused && (color === PAL.lineYellow || color === PAL.lineWhite)) top += .012;
           if (run.rampApproach) {
             const ground = groundAt(x, z);
             // At a near-flush sample, a small tessellation difference between
