@@ -32,7 +32,7 @@ for (const file of readdirSync(dir).sort()) {
   const buildMs = f => Object.entries(f[2]).reduce((a, [k, ms]) => a + (k.startsWith('build|') ? ms : 0), 0);
   runs.push({
     file, order, build, condition, areas: areas.length,
-    view: result.device?.viewport ?? s.drawingBuffer?.join('x'),
+    view: (result.device?.viewport ?? s.drawingBuffer)?.join('x'),
     'gaps >=100 ms': gaps.length,
     'gaps >=200 ms': gaps.filter(g => g >= 200).length,
     'gaps >=300 ms': gaps.filter(g => g >= 300).length,
@@ -49,7 +49,11 @@ const METRICS = ['gaps >=100 ms', 'gaps >=200 ms', 'gaps >=300 ms', 'gap time, s
 const show = (n, metric) => Number.isNaN(n) ? '-' : metric.endsWith(', s') ? n.toFixed(1) : String(Math.round(n * 10) / 10);
 console.log('# Build cap: A = 50 ms (today), B = 25 ms\n');
 console.log(`${runs.length} runs counted. ${bad.length ? 'Left out: ' + bad.join('; ') : 'None left out.'}`);
-console.log(`Viewports: ${[...new Set(runs.map(r => String(r.view)))].join(', ')}`);
+// A run with the browser bar showing has a shorter viewport: name it, so it can be repeated.
+const views = runs.map(r => r.view);
+const usual = [...new Set(views)].sort((a, b) => views.filter(v => v === b).length - views.filter(v => v === a).length)[0];
+const odd = runs.filter(r => r.view !== usual).map(r => `${r.file} (${r.view})`);
+console.log(`Viewport ${usual}${odd.length ? '; DIFFERENT in ' + odd.join(', ') : ' in every run'}.`);
 for (const condition of [...new Set(runs.map(r => r.condition))]) {
   const of = b => runs.filter(r => r.condition === condition && r.build === b);
   const A = of('A'), B = of('B');
