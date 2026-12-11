@@ -10,7 +10,7 @@ A far S8 draws more than its part of the northern bridge: both carriageways to t
 
 ## Stills
 
-Before is release 46's far form (`origin/main`'s `east-far.ts`). Each caption says which rows were built after the load settled. Low holds one east row, so only High has a both-built frame.
+Before is release 46's far form (`origin/main`'s `east-far.ts`). Each caption says which rows were built after the load settled. Low holds one east row, so only High has a both-built frame. The [outer-ends frames](../log/far-parkway-bridge/far-s8-ends.jpg) are the exception: they are taken 200 ms after a camera jump, before S8 builds, and in the exit pair S7 was still built on the before side. East S8's bridge supports (release 46's, unchanged) appear as it mounts, so a later frame mid-build shows columns under the deck.
 
 - [Sam's two cameras, High](../log/far-parkway-bridge/sam-views-high.jpg) and [Low](../log/far-parkway-bridge/sam-views-low.jpg)
 - [North-end camera](../log/far-parkway-bridge/north-end.jpg)
