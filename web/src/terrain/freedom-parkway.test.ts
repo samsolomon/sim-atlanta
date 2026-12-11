@@ -33,6 +33,8 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     const surface = new GroundSurface(grid, quality);
     const ground = Object.assign((x: number, z: number) => surface.sampleScene(x, z), { footingTerrain: surface });
     const transport = createSurfaceTransport(city, grid, ground);
+    // As a row mounts (square-board/sections.ts).
+    surface.carve(transport.cutting);
     const decks = city.terrainTransport!.roads.filter(r => r.kind === 'bridge' && r.pts.some(inSite));
     return { row, surface, ground, transport, decks };
   });
@@ -57,6 +59,43 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
     }
     // The northern bridge's S7 part; in S8 both carriageways (eastbound in two, at the fork), the exit and the trail.
     expect([s7.decks.length, s8.decks.length]).toEqual([1, 5]);
+  });
+
+  it('lets no ground through the pavement, edge to edge', () => {
+    for (const { row, ground, transport, decks } of rows) for (const run of decks) {
+      const line = new Line(run.pts);
+      for (let s = .2; s < line.length; s += 1) {
+        const p = line.at(s);
+        for (let off = -12; off <= 12; off += .5) {
+          const x = p.x + off * p.nx, z = p.z + off * p.nz;
+          const y = transport.deckAt(x, z, run);
+          // Level with the ground is a landing; above it would show.
+          if (y !== null) expect(ground(x, z)! - y, `${row} ${run.cls} at ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(.01);
+        }
+      }
+    }
+  });
+
+  it('keeps the exit from rising through the trail beside it', () => {
+    const { transport, decks } = s8;
+    const trail = decks.find(r => r.cls === 'cycleway')!;
+    const line = new Line(trail.pts);
+    let shared = 0;
+    for (let s = .2; s < line.length; s += .5) {
+      const p = line.at(s);
+      for (let off = -4; off <= 4; off += .25) {
+        const x = p.x + off * p.nx, z = p.z + off * p.nz;
+        const y = transport.deckAt(x, z, trail);
+        if (y === null) continue;
+        for (const run of decks) {
+          const under = run === trail ? null : transport.deckAt(x, z, run);
+          if (under === null || under - y > 1) continue;
+          shared++;
+          expect(under - y, `${run.cls} through the trail at ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(.005);
+        }
+      }
+    }
+    expect(shared).toBeGreaterThan(100);
   });
 
   it('lands every deck end on the ground', () => {

@@ -104,8 +104,9 @@ function trailHeight(x: number) {
   return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (a[0] - x) / (a[0] - b[0])));
 }
 
-/** The trail's heights as a surface, so its landings ease like the road decks'. */
-const trailSurface = (x: number) => trailHeight(x);
+/** Beside the North Highland exit the trail rides at least as high as the pavement under it, whose
+ * crossfall would otherwise rise through the trail's inner edge. */
+const trailSurface = (x: number, z: number) => x > 2917 ? Math.max(trailHeight(x), freedomSurface(x, z)) : trailHeight(x);
 
 type Ends = [P2, P2];
 type Structure = {
@@ -162,6 +163,8 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
     const pts = densify(way.pts);
     decks.push({ kind: 'bridge', cls: way.first.cls, sub: way.first.sub ?? undefined, name: way.first.name, pts,
       deckNavd88M: pts.map(p => freedomSurface(...p)), deckSurface: freedomSurface, rampToe: toe, fused: true,
+      // Where the terrain stands a few centimetres over the road, it gives way to the pavement.
+      yieldsGround: () => true,
       ...(lift && { treadLift: lift }) });
   }
   const on = find(TRAIL_ON);
@@ -184,7 +187,7 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
  * east-far.ts gives its two cells there this rim.
  */
 export const FREEDOM_RIM = { z: -1300, start: 3000, end: 3080, step: 5 };
-const RIM = [294.9, 295, 295, 294.4, 294.35, 294.4, 300.8, 300.9, 300.9, 300.9, 301.05, 300.1, 298.3, 296.6, 295.7, 295.8, 296.1];
+const RIM = [294.9, 295, 295, 294.4, 294.35, 294.4, 300.8, 300.8, 300.8, 300.8, 300.9, 300.1, 298.3, 296.6, 295.7, 295.8, 296.1];
 
 /** How far the rim at x stands off the straight line between its values at x0 and x0 + span, metres:
  * zero at both, so the far cell's other edges stay where its neighbours have them. */
@@ -207,6 +210,10 @@ const ABUTMENTS: Ends[] = [[[3033.54, -1307.55], [3038.52, -1289.66]], [[3010.52
 /** The cut stays this far inside each abutment, so the deck still lands on its own ground. */
 const ABUTMENT_CLEAR_M = 6;
 
+/** Half the paved width about the median, and how far under the road the seam's ground lies. */
+const PAVED_M = 14, SEAM_CLEAR_M = .02;
+const TRAIL_NORTH_Z = -1166.41, LANDING_FILL_M = 6;
+
 /**
  * Cuts the ground under the northern bridge down to the loop ramp. The lidar classed that bridge's
  * deck as ground, so the 5 m grid dams the ramp 7 m high. Both rows apply it from world
@@ -223,11 +230,31 @@ export function freedomParkwayGround(manifest: GroundManifest, bytes: ArrayBuffe
     const side = (px: number, pz: number) => ((px - a[0]) * dz - (pz - a[1]) * dx) / length;
     return side(x, z) * Math.sign(side(...middle));
   };
+  // The trail's north landing: the ground comes up to the exit's tilted shoulder, so the trail
+  // that rides on it meets earth instead of ending in the air.
+  for (let row = 0; row < rows; row++) {
+    const z = bounds.minZ + row * stepM;
+    for (let col = 0; col < cols; col++) {
+      const x = bounds.minX + col * stepM;
+      if (Math.hypot(x - TRAIL[0][0], z - TRAIL_NORTH_Z) > LANDING_FILL_M) continue;
+      const at = 2 * (row * cols + col), raw = cells.getInt16(at, true);
+      const level = Math.floor((freedomSurface(x, z) - SEAM_CLEAR_M - offsetM) / scaleM);
+      if (raw !== noData && raw < level) cells.setInt16(at, level, true);
+    }
+  }
   for (let row = 0; row < rows; row++) {
     const z = bounds.minZ + row * stepM;
     if (z < -1345 || z > -1235) continue;
     for (let col = 0; col < cols; col++) {
       const x = bounds.minX + col * stepM;
+      // Beside the seam, where a row's carve cannot reach: nodes under the pavement that stand
+      // within half a metre of the road go just below it.
+      if (z >= -1310 && z <= -1285 && x >= 3025 && x <= 3060 && Math.abs(freedomOffset(x, z)) <= PAVED_M) {
+        const at = 2 * (row * cols + col), raw = cells.getInt16(at, true), road = freedomSurface(x, z);
+        const h = raw * scaleM + offsetM;
+        if (raw !== noData && h > road - SEAM_CLEAR_M && h < road + .5)
+          cells.setInt16(at, Math.floor((road - SEAM_CLEAR_M - offsetM) / scaleM), true);
+      }
       if (x < 2990 || x > 3065 || ABUTMENTS.some(line => inside(line, x, z) < ABUTMENT_CLEAR_M)) continue;
       const d = Math.min(...RAMP.slice(1).map((b, i) => segDist(x, z, RAMP[i], b)));
       const limit = RAMP_FLOOR + Math.max(0, d - RAMP_HALF_M);
