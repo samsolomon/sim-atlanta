@@ -30,11 +30,11 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 
 ## Checks
 
-On the merged head (`origin/main` with #952, #953, #955): `pnpm data:grade`, `data:bake`, `pnpm test` (2437 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes and the lane-line clearance.
+On the merged head (`origin/main` through #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2441 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes and the lane-line clearance.
 
 ## Budgets
 
-Studio, merged head, one timed window, `test:perf passed; 0 retries`. No new draws, programs or textures.
+Studio, `4cce80c63` (with `main` through #955, before #956 and #957 merged), one timed window, `test:perf passed; 0 retries`. No new draws, programs or textures.
 
 | | Head | Asked |
 |---|---:|---:|
