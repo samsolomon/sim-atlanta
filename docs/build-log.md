@@ -6117,3 +6117,9 @@ covered 6 px of "OpenStreetMap contributors". Ordinary phone emulation has no in
 nothing wrong; Chrome's `Emulation.setSafeAreaInsetsOverride` reproduced it.
 
 ![Before and after](log/card-attribution/phone.jpg)
+
+### 2026-12-10 · The shader that wasn't prewarmed
+
+City has had a prewarmer for weeks, and we assumed rows went through it before they showed. Only the arterial cars did. A built row went straight into the scene, so one that mounted in view compiled its new shaders in the same frame that uploaded 8–14 MB and first drew it. On the Galaxy A16 that compile read 60–200 ms.
+
+The obvious cure was to link in the background with `KHR_parallel_shader_compile`. The A16's Chrome doesn't have it. So a built row now waits, off screen, while the prewarmer draws one object per new material into a 4×4 target, at most one new program a frame. The program set is identical, to the cache key. On the Studio at 6× throttle the Midtown upper mount gap went from 117–150 ms to under 100 ms, and rows land 1–3.5 s later. The phone hasn't run it yet, and a single program can't be split, so the phone decides whether this was worth it. [R16, base against head](log/mount-prewarm/r16.jpg)
