@@ -2,6 +2,7 @@
 
 Owner: mount-prewarm agent (Studio). Branch `mount-prewarm`, from main at `8b7e17f4d`, for
 release 46. Status: PR open, not merged. **No A16 numbers yet**; the phone run is waiting.
+Main at `5ceaf47f4` (#952, #953) is merged in; the phone builds predate it.
 
 ## What changed
 
@@ -23,15 +24,21 @@ Nothing links in the background: the A16's Chrome has no `KHR_parallel_shader_co
 - Programs: the same set by cache key as base in both probe routes; counts unchanged in `test:perf`.
 - Mount frames from Midtown south through R16 link no program (base: 1 to 5 each).
 - Studio 6x, four runs per build, "Show full board" pressed: the `midtown-upper` mount gap
-  117–150 ms → under 100, Brookwood south 0–100 → under 100, R16 133–183 → 117–133.
+  133–150 ms → under 100, Brookwood south 100 → under 100, R16 133–150 → 117–133.
 - Cost: each section waits 150–570 ms before it mounts. The last row lands about 1–3.5 s later
-  (`low-north` `lastAreaMs` 30.0–30.1 s → 30.6–31.3 s). Time to ready is unchanged.
+  (`low-north` `lastAreaMs` 30.0–30.1 s → 30.6–31.0 s). Time to ready: 6.2–6.3 s on both in the
+  `test:perf` A/B; in the mount runs it read 6.2–6.7 s before and 6.6–7.0 s after. Nothing new runs
+  before ready, so I read that as run-to-run noise; the phone run will show it.
 - Early "Show full board" (0.4 s after ready): not improved, 350–400 ms on both. Its programs are the
   boot backlog, all in view at once; spreading them would mean delaying the reframe.
 - Tap 6 s after ready: no gap over 100 ms but one, on base. It was already cheap on the Studio.
   The phone run answers this.
 - `test:perf` passed with no retries at `730d29934`: High 95 programs, board 93, High night board
   478 draws, Low east-walk peak heap 350 MiB (base 350), Low geometry at most 185.5 MiB.
+- With main merged in (`e6026d1ea`), `test:perf` passed again with no retries: programs 95 and 93,
+  High night board 478 draws, Low east-walk peak heap 351 MiB (ceiling 355), Low geometry at most
+  185.5 MiB, `low-north` `lastAreaMs` 30.9 s. `pnpm test` had one failure on a busy Studio (an R16
+  turnout mesh step, 32.2 ms against 32.0); `section-steps.test.ts` passed alone, 5 of 5.
 - Matched stills (High, settled, grade off): base against head differs no more than base against
   itself at R16, Brookwood, Midtown upper and the full board (`docs/log/mount-prewarm/`).
 
