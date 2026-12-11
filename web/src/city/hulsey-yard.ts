@@ -192,15 +192,15 @@ export function* hulseyGuidewaySections(row: Row, zero: number,
 
 /**
  * One column under the pair of track decks, carrying on King Memorial's rhythm (26 m, 1.6 m square,
- * counted from its last pier). Illustrative. Moved where the street under the deck calls for it:
- * Boulevard and Krog take longer spans, and from x 2146 to 2343 the columns stand up to 2 m south of
- * the centreline, off the DeKalb sidewalk. One list for both rows and for the built and far forms.
+ * counted from its last pier). Illustrative. Boulevard and Krog take longer spans. Along DeKalb the
+ * columns stay on the centreline, clear of the roadway, at the edge of its sidewalk: shifted off it,
+ * they would carry only the south deck. One list for both rows and for the built and far forms.
  */
 export const hulseyPiers: readonly P2[] = [
   [1805.5, 315.4], [1829.8, 306.3], [1854.2, 297.1], [1878.5, 287.9], [1917.8, 273.2], [1951.6, 260.7],
   [1976, 251.7], [2000.4, 242.7], [2024.6, 233.4], [2048.9, 224.1], [2073.3, 215], [2097.6, 205.9],
-  [2122, 196.8], [2146.5, 188.2], [2171, 179.5], [2195.5, 170.8], [2220, 162.1], [2244.5, 153.4],
-  [2269, 144.7], [2293.5, 136.1], [2318, 127.4], [2342.5, 118.7], [2367.3, 110.7], [2392.1, 102.9],
+  [2122, 196.8], [2146.3, 187.6], [2170.6, 178.4], [2195, 169.3], [2219.3, 160.2], [2243.9, 151.7],
+  [2268.5, 143.2], [2293.1, 134.9], [2317.8, 126.6], [2342.5, 118.6], [2367.3, 110.7], [2392.1, 102.9],
   [2416.9, 95.1], [2441.7, 87.4], [2466.7, 80.2], [2491.7, 73.2], [2516.7, 66.1], [2547.6, 57.6],
   [2586.3, 47.5], [2617.4, 39.9], [2642.7, 34.2], [2668.1, 28.5], [2693.4, 22.7], [2718.8, 16.9],
   [2744.2, 11.3], [2769.6, 5.8], [2795.1, .7], [2820.6, -4.5], [2846, -9.6], [2871.5, -14.9],

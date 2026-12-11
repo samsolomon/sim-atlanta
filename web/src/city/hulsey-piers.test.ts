@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { GroundSurface } from '../terrain/surface';
-import { Builder, type P2 } from '../vignette/geom';
+import { Builder, segDist, type P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import { drawEastFarDecks } from './east-far-rail';
 import fixture from './fixtures/hulsey-rail.json';
@@ -91,8 +91,23 @@ describe('the Hulsey MARTA viaduct columns', () => {
     expect(plan('far')).toEqual(plan('high'));
   });
 
-  it('stand clear of every street, path and freight track', () => {
-    const roads = rows.flatMap(row => load(row).city.roads);
+  it('stand under both track decks', () => {
+    const decks = rows.flatMap(row => fixture[row].filter(run => run.kind === 'bridge'));
+    for (const [x, z] of plan('high')) {
+      // West of the first mapped vertex the two decks are King Memorial's one slab.
+      if (x < 1920) continue;
+      for (const eastbound of [true, false]) {
+        const distances = decks.filter(({ pts }) => (pts[0][0] < pts.at(-1)![0]) === eastbound)
+          .flatMap(({ pts }) => pts.slice(1).map((b, i) => segDist(x, z, pts[i] as P2, b as P2)));
+        // A 1.6 m column reaches at least half a metre under each 4.2 m deck.
+        expect(Math.min(...distances)).toBeLessThan(2.4);
+      }
+    }
+  });
+
+  it('stand clear of every street and freight track', () => {
+    // Paths are left out: along DeKalb the columns take the sidewalk's edge.
+    const roads = rows.flatMap(row => load(row).city.roads).filter(road => road.cls !== 'footway' && road.cls !== 'steps');
     const rail = rows.flatMap(row => fixture[row].filter(run => run.cls === 'standard_gauge'));
     const clear = pierObstacles(roads, x => Math.abs(x - 2566) < 17, rail as unknown as Parameters<typeof pierObstacles>[2]);
     expect(plan('high').filter(([x, z]) => !clear(x, z, 1, 0, .8, .8))).toEqual([]);
