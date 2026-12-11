@@ -14,7 +14,9 @@ Headless Chrome, City and 2D Map, day and night, at 390×844, 360×740, 360×520
 
 - Before: no overlap with a 0 or 34 px inset (8 px gap); 6 px overlap at 48 px.
 - After: 8 px gap in every phone case; no contact with the dock or place card.
-- Desktop element rects are identical.
+- Rects at 0 and 34 px insets, and on desktop, are identical before and after: only larger insets move.
+- Not captured: a selected train's open card. The new limit clips under it, which on a very short
+  screen could leave only part of the controls.
 - At 360×400 the card loses 2 px of bottom padding to the place-card limit.
 
 No physical phone was used. If the overlap was seen on a device with a small or no inset, this
