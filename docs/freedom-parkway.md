@@ -81,3 +81,4 @@ No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebui
 - Up close, a faint short hairline shows on a few parapet faces.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
+- Thin ink lines trace creases in the bank under the northern bridge.

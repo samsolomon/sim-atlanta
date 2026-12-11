@@ -33,14 +33,15 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 - Up close, a faint short hairline shows on a few parapet faces.
 - A pale fleck or two, a few pixels long, shows on the northern bridge where the two carriageways overlap.
 - The northern bridge stands on one pier, a single column with a 13 m cap: the road kit keeps columns off the loop ramp.
+- Thin ink lines trace creases in the bank under the northern bridge.
 
 ## Checks
 
-On `1573301fd` (`origin/main` through #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2443 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes, the lane-line rise and the parapet foot.
+On `50f30678e` (`origin/main` through #957): `pnpm data:grade`, `data:bake`, `pnpm test` (2445 web, 10 worker, 20 Rust, 2 skipped) and `pnpm build` passed. The Claude (Sonnet) review ran at `a26bc044`, with no blocking findings. It did not see the later commits: one deck per carriageway, the show-through fixes, the lane-line rise, the parapet foot and the level overlap.
 
 ## Budgets
 
-Studio, `1573301fd`, one timed window, `test:perf passed; 0 retries` on both runs. No new draws, programs or textures.
+Studio, `50f30678e`, one timed window, `test:perf passed; 0 retries` on both runs. No new draws, programs or textures.
 
 | | Head | Asked |
 |---|---:|---:|
