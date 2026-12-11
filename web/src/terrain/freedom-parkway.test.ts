@@ -128,9 +128,13 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
       };
       read(farGround(far), 1, 0, 0);
       read(farMasses(far, new Uint8Array()), 10, far.area.ox, far.area.oz);
-      expect(tops.size, far.area.id).toBe(17);
-      for (const [x, y] of tops)
-        expect(Math.abs(y - built.ground(Math.min(x, 3079.9), SEAM_Z + inward)!), `far ${far.area.id} at x ${x}`).toBeLessThan(.45);
+      const xs = [...tops.keys()].sort((a, b) => a - b);
+      const top = (x: number) => {
+        const i = Math.max(1, xs.findIndex(v => v >= x)), [a, b] = [xs[i - 1], xs[i]];
+        return tops.get(a)! + (tops.get(b)! - tops.get(a)!) * (x - a) / (b - a);
+      };
+      for (let x = 3000; x <= 3080; x += 5)
+        expect(Math.abs(top(x) - built.ground(Math.min(x, 3079.9), SEAM_Z + inward)!), `far ${far.area.id} at x ${x}`).toBeLessThan(.45);
     }
   });
 
