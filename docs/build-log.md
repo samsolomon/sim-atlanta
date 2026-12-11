@@ -6108,3 +6108,12 @@ Both halves are now generators that City spreads over frames, and the finished t
 ### 2026-12-10 · A viaduct with nothing under it
 
 East of the Boulevard bridge the MARTA deck floated. We expected the far form, which draws decks without supports, and found the built row was no better: East S10 had no columns at all. Every one was placed on a track's own centreline and then dropped by the clearance test, for a freight track 3.7 m away where 3.8 m was required, or for a sidewalk. The surprise was that the gap between the two track decks was clear almost the whole way. One column there, continuing King Memorial's 26 m rhythm, needed moving only at Boulevard and Krog. 46 wider columns replace about 58 thin ones, built and far rows share the list, and draws, programs and textures are unchanged. Nudging six of them off the DeKalb sidewalk left the north deck standing on air again, which review caught. [Sam's view](log/marta-piers/sam-view.jpg) · [Where they meet the ground](log/marta-piers/ground.jpg) · [22:00](log/marta-piers/sam-night.jpg) · [Low](log/marta-piers/sam-low.jpg) · [Further east](log/marta-piers/east.jpg)
+
+### 2026-12-10 · The controls card and a tall gesture bar
+
+The phone controls card sat 8 px above the map credit, until the bottom safe-area inset passed
+34 px. The credit rose with the inset and the card stayed at `bottom: 110px`, so at 48 px it
+covered 6 px of "OpenStreetMap contributors". Ordinary phone emulation has no inset and showed
+nothing wrong; Chrome's `Emulation.setSafeAreaInsetsOverride` reproduced it.
+
+![Before and after](log/card-attribution/phone.jpg)
