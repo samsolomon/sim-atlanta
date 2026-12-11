@@ -17,6 +17,20 @@ The link in the report opens at bearing 38°; both screenshots were orbited from
 
 - The concrete lid over the Parkway west of the fork is not drawn. That stretch reads as a viaduct on piers.
 
+## Budgets
+
+Studio, `d62278a6e` against `origin/main` `8b7e17f4d`, `pnpm test:perf` entries in one timed window. No new draws, programs or textures.
+
+| | Base | Head | Asked |
+|---|---:|---:|---:|
+| High night board draws | 478 | 478 | ≤478 |
+| High night board draws, `east=1` | 482 | 482 | ≤486 |
+| Programs, default / board | 95 / 93 | 95 / 93 | 95 / 93 |
+| Low east walk peak heap | 350 MiB | 350 MiB | ≤351 MiB |
+| Low east walk geometry, end / peak | 173.6 / 174.6 MiB | 173.6 / 174.6 MiB | <190 MiB |
+
+The Low walk never builds S7 or S8, so it checks the shared code, not the interchange's own geometry.
+
 ## Release
 
 No map packet to restage. Run `pnpm data:grade` and `pnpm data:bake`, then rebuild.
