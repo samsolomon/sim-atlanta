@@ -4,11 +4,12 @@
  * built row's half stopped in mid-air beside it.
  *
  * The decks are drawn by the built rows' own builder, over the far ground, so their treads, parapets
- * and lines meet the neighbour's exactly. Only the road decks: the trail stays painted.
+ * and lines meet the neighbour's exactly. Only the two carriageways: the trail stays painted, and so
+ * does the North Highland exit, whose east end would hang 5 m over the far ground.
  */
 import * as THREE from 'three';
 import type { Build } from '../core/slice';
-import { freedomParkway } from '../terrain/freedom-parkway';
+import { EXIT_END, freedomParkway } from '../terrain/freedom-parkway';
 import type { GroundGrid } from '../terrain/grid';
 import { buildSurfaceTransport } from '../terrain/transport';
 import type { TerrainCity } from '../terrain/transport-data';
@@ -28,11 +29,16 @@ function welded(drawn: THREE.BufferGeometry) {
     index[i] = at;
   }
   const geometry = new THREE.BufferGeometry();
-  for (const [name, a] of [['position', position], ['normal', normal], ['color', color]] as const) {
-    const array = new (a.array.constructor as new (n: number) => Float32Array)(from.length * 3);
-    from.forEach((i, k) => { for (let j = 0; j < 3; j++) array[3 * k + j] = a.array[3 * i + j]; });
-    geometry.setAttribute(name, new THREE.BufferAttribute(array, 3, a.normalized));
-  }
+  // The far masses' layout (float positions, byte normals and colours) whatever the builder left:
+  // under ?perf&pack=off its normals and colours are floats, and merging them would zero them.
+  const attribute = (a: THREE.BufferAttribute, Array: Float32ArrayConstructor | Int8ArrayConstructor | Uint8ArrayConstructor, normalized: boolean) => {
+    const out = new THREE.BufferAttribute(new Array(from.length * 3), 3, normalized);
+    from.forEach((i, k) => out.setXYZ(k, a.getX(i), a.getY(i), a.getZ(i)));
+    return out;
+  };
+  geometry.setAttribute('position', attribute(position, Float32Array, false));
+  geometry.setAttribute('normal', attribute(normal, Int8Array, true));
+  geometry.setAttribute('color', attribute(color, Uint8Array, true));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   return geometry;
 }
@@ -48,7 +54,8 @@ export function* farParkway(city: TerrainCity, ground: (x: number, z: number) =>
   const bounds = { ...city.bounds, minX: Math.max(city.bounds.minX, SPAN.minX), maxX: Math.min(city.bounds.maxX, SPAN.maxX) };
   const row = { name: 'freedom parkway', bounds, roads: [], buildings: [], rail: [] };
   const mapped = freedomParkway<TerrainCity>({ ...city, terrainTransport: { version: 1, roads: [], rail: [] } });
-  const decks = mapped.terrainTransport!.roads.filter(r => r.slidesAtSeam);
+  const end = ({ pts }: { pts: readonly (readonly number[])[] }) => pts[pts.length - 1];
+  const decks = mapped.terrainTransport!.roads.filter(r => r.slidesAtSeam && !(end(r)[0] === EXIT_END[0] && end(r)[1] === EXIT_END[1]));
   if (!decks.length) return null;
   const sample = (x: number, z: number) => { const y = ground(x, z); return y === null ? null : y + zero; };
   const grid = { manifest: { bounds, stepM: 5, vertical: { sceneZeroNavd88M: zero } }, sample } as unknown as GroundGrid;

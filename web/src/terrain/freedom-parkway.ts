@@ -258,7 +258,7 @@ const ABUTMENT_CLEAR_M = 6;
 const PAVED_M = 14, SEAM_CLEAR_M = .02;
 const TRAIL_NORTH_Z = -1166.41, LANDING_FILL_M = 6;
 /** The North Highland exit's bridge end, and the way it leaves the fork. */
-const EXIT_END: P2 = [2990.29, -1171.68], EXIT_FROM: P2 = [2974, -1164.27];
+export const EXIT_END: P2 = [2990.29, -1171.68], EXIT_FROM: P2 = [2974, -1164.27];
 
 /**
  * Cuts the ground under the northern bridge down to the loop ramp. The lidar classed that bridge's

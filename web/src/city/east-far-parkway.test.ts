@@ -106,7 +106,21 @@ describe.each(['high', 'low'] as const)('Freedom Parkway in a far row beside a b
     const strip = context.bounds, colors = new Uint8Array();
     const plain = farRow(data, colors, strip), joined = farRow(data, colors, strip, ZERO, undefined, bridge);
     expect(joined.masses.index!.count).toBe(plain.masses.index!.count + bridge.index!.count);
-    expect(Object.keys(joined.masses.attributes)).toEqual(Object.keys(plain.masses.attributes));
+    const layout = (g: BufferGeometry) => Object.entries(g.attributes).map(([name, a]) => [name, a.array.constructor.name, a.normalized]);
+    expect(layout(bridge)).toEqual(layout(joined.masses));
+    expect(layout(joined.masses)).toEqual(layout(plain.masses));
+  });
+
+  it('ends no far S8 deck in the air', () => {
+    const { far, data } = rows['east-s8'];
+    // The North Highland exit's east end stood about 5 m over the far ground, so it stays painted.
+    expect(topOf(far, 2984, -1169)).toBeNull();
+    // The two western landings are near enough the ground for the builder's toe walls (2.5 m).
+    for (const [x, z] of [[2727.8, -1054.8], [2722.6, -1066.2]]) {
+      const deck = topOf(far, x, z);
+      expect(deck, `deck at ${x},${z}`).not.toBeNull();
+      expect(deck! - farGroundAt(data, x, z)!).toBeLessThan(2.5);
+    }
   });
 
   it('adds nothing to other rows', () => {

@@ -60,11 +60,12 @@ The test checks all seven toes on both tiers: tread against drawn ground across 
 
 Only some east rows are built at a time, so one side of the seam is often in its far form. Until release 47 a far row drew no decks, and the built row's half of the northern bridge stopped in mid-air: Sam's two cameras load S8 built with S7 far.
 
-A far S7 or S8 now draws its own road decks ([`city/east-far-parkway.ts`](../web/src/city/east-far-parkway.ts)). They come from the built rows' deck builder, over the far ground, so treads, parapets, lane lines and the cut along the seam are the built ones. The test holds the westbound treads within 5 cm across the seam, both ways round, on High and Low. They merge into the far form's one masses draw and go when the row is built.
+A far S7 or S8 now draws its own carriageway decks ([`city/east-far-parkway.ts`](../web/src/city/east-far-parkway.ts)). They come from the built rows' deck builder, over the far ground, so treads, parapets, lane lines and the cut along the seam are the built ones. The test holds the westbound treads within 5 cm across the seam, both ways round, on High and Low. They merge into the far form's one masses draw and go when the row is built.
 
-- A far S8 draws its carriageways and the exit to their western and eastern landings, not just the part over the loop ramp: past the south abutment its 40 m ground stands 1–5 m under the road.
+- A far S8 draws both carriageways to their western landings, not just the part over the loop ramp: past the south abutment its 40 m ground stands 1–5 m under the road.
+- The North Highland exit stays painted. Its east end stands on a 5 m-grid bank that the 40 m ground cannot hold, so a far deck there hung about 5 m in the air.
 - No piers, as with other far decks, so the far spans stand clear without columns.
-- The trail stays painted, and so does the road under each deck (as every far bridge road is).
+- The Stone Mountain Trail stays painted, and so does the road under each deck (as every far bridge road is).
 
 ## Sources
 
