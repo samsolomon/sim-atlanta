@@ -6109,6 +6109,21 @@ Both halves are now generators that City spreads over frames, and the finished t
 
 East of the Boulevard bridge the MARTA deck floated. We expected the far form, which draws decks without supports, and found the built row was no better: East S10 had no columns at all. Every one was placed on a track's own centreline and then dropped by the clearance test, for a freight track 3.7 m away where 3.8 m was required, or for a sidewalk. The surprise was that the gap between the two track decks was clear almost the whole way. One column there, continuing King Memorial's 26 m rhythm, needed moving only at Boulevard and Krog. 46 wider columns replace about 58 thin ones, built and far rows share the list, and draws, programs and textures are unchanged. Nudging six of them off the DeKalb sidewalk left the north deck standing on air again, which review caught. [Sam's view](log/marta-piers/sam-view.jpg) · [Where they meet the ground](log/marta-piers/ground.jpg) · [22:00](log/marta-piers/sam-night.jpg) · [Low](log/marta-piers/sam-low.jpg) · [Further east](log/marta-piers/east.jpg)
 
+### 2026-12-10 · The controls card and a tall gesture bar
+
+The phone controls card sat 8 px above the map credit, until the bottom safe-area inset passed
+34 px. The credit rose with the inset and the card stayed at `bottom: 110px`, so at 48 px it
+covered 6 px of "OpenStreetMap contributors". Ordinary phone emulation has no inset and showed
+nothing wrong; Chrome's `Emulation.setSafeAreaInsetsOverride` reproduced it.
+
+![Before and after](log/card-attribution/phone.jpg)
+
+### 2026-12-10 · The shader that wasn't prewarmed
+
+City has had a prewarmer for weeks, and we assumed rows went through it before they showed. Only the arterial cars did. A built row went straight into the scene, so one that mounted in view compiled its new shaders in the same frame that uploaded 8–14 MB and first drew it. On the Galaxy A16 that compile read 60–200 ms.
+
+The obvious cure was to link in the background with `KHR_parallel_shader_compile`. The A16's Chrome doesn't have it. So a built row now waits, off screen, while the prewarmer draws one object per new material into a 4×4 target, at most one new program a frame. The program set is identical, to the cache key. On the Studio at 6× throttle the Midtown upper mount gap went from 117–150 ms to under 100 ms, and rows land 1–3.5 s later. The phone hasn't run it yet, and a single program can't be split, so the phone decides whether this was worth it. [R16, base against head](log/mount-prewarm/r16.jpg)
+
 ### 2026-12-10 · A road that was level all along
 
 Freedom Parkway still humped after its first repair. The cause was the ground, not the bridges. Where the Parkway crosses the BeltLine, the 5 m terrain reads the park 7 m below a road the lidar shows level at 304–305 m. At the next bridge north it does the reverse: the lidar classed the deck as ground, so the terrain held the bridge as a dam across the ramp it crosses, and the deck solver then built a second bridge on top of it. We took the road's height straight from the point cloud as one surface (1–9 cm RMS), shared by every deck. The worst grade went from over 100% (a step) to 4.5%.
