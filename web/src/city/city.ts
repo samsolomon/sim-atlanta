@@ -214,7 +214,7 @@ import { surfaceDefaults } from '../materials';
 import { geometryBytes, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
-import { breathe, cameraWatch, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { breathe, cameraWatch, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -417,9 +417,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return undefined;
     });
     const mod = await railModule;
-    // Grading the ground under the rail is its own frame's work.
-    await nextFrame();
-    return mod ? mod.brookwoodGrid(spec, bytes) : new GroundGrid(spec, bytes);
+    if (!mod) return new GroundGrid(spec, bytes);
+    // Grading the ground under the rail takes a share of each frame, as the row's build does.
+    const budget = sliceBudget();
+    return budget ? runBudgeted(mod.brookwoodGridSteps(spec, bytes), { budgetMs: budget, stats: sliceStats }) : mod.brookwoodGrid(spec, bytes);
   }
   const replaced: {parent: THREE.Object3D; object: THREE.Object3D}[] = [];
   const requestedSquare = midtown || board === 'square';
@@ -2014,7 +2015,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (eastController.signal.aborted) return;
     const extended = mod.extendRail(manifest, rf);
     const union = { ...b, maxX: eastBounds.maxX };
-    const rebuilt = martaAlignments(rf, extended, union, stationSite, mod.joinedGround(ground, area.groundAt));
+    // The alignments and the track are built over several frames (core/slice.ts), then attached in one.
+    const budget = sliceBudget();
+    const inFrames = async <T>(steps: Build<T>) => budget ? runBudgeted(steps, { budgetMs: budget, stats: sliceStats }) : runSync(steps);
+    const rebuilt = await inFrames(martaAlignmentSteps(rf, extended, union, stationSite, mod.joinedGround(ground, area.groundAt)));
+    if (eastController.signal.aborted) return;
     if (rebuilt.station && floyd) rebuilt.station.alignment.visibleInStation = rebuilt.station.visibleInStation;
     const tracks = cut ? rebuilt.tracks.map(maskCut) : rebuilt.tracks;
     for (const t of tracks) {
@@ -2022,14 +2027,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Cars stay visible under the open-sided King Memorial canopy, like Georgia State's.
       t.visibleInStation = s => !!inStation?.(s) || (t.coverAt?.(s) === 'roofed' && t.formAt?.(s) === 'station' && t.line.at(s).x > b.maxX);
     }
-    // The alignments and the track are each a frame's work on a phone.
-    if (sliceBudget()) await new Promise(resolve => requestAnimationFrame(resolve));
-    if (eastController.signal.aborted) return;
-    const rail = mod.buildEastRail(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low);
+    const rail = await inFrames(mod.eastRailSteps(extended, rf, pack, area.groundAt, ground.manifest.vertical.sceneZeroNavd88M, b.maxX, !low));
+    const berths = options.stopDistances && mod.kingMemorialBerths(rf, extended, pack.station?.platforms ?? [], options.stopDistances);
+    // Let the last build step paint first: a plain animation frame resumes before the paint.
+    if (budget) await nextPaint();
+    if (eastController.signal.aborted) { rail.dispose(); return; }
     scene.add(rail.mesh);
     scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
     trains.setTracks(tracks, union);
-    if (options.stopDistances) trains.setBerths(mod.kingMemorialBerths(rf, extended, pack.station?.platforms ?? [], options.stopDistances));
+    if (berths) trains.setBerths(berths);
     trainBounds = union;
     trainRail = extended.rail;
     trainEdges[1].constant = eastBounds.maxX;
@@ -3540,7 +3546,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
  * (and lines sharing track) are near-identical centrelines, so a path that runs within a few
  * metres of one already kept is skipped. Tunnels aren't drawn; buildMarta shows open track only.
  */
-function martaAlignments(rf: RoutesFile, manifest: SceneManifest, b: VData['bounds'], site: ReturnType<typeof georgiaStateScene>, grid?: GroundGrid) {
+function martaAlignments(...args: Parameters<typeof martaAlignmentSteps>) {
+  return runSync(martaAlignmentSteps(...args));
+}
+
+function* martaAlignmentSteps(rf: RoutesFile, manifest: SceneManifest, b: VData['bounds'], site: ReturnType<typeof georgiaStateScene>, grid?: GroundGrid) {
   let station: StationTrack | undefined;
   const kept: Alignment[] = [];
   // Keep through services first. A short-turn shape ending at Five Points would
@@ -3550,6 +3560,7 @@ function martaAlignments(rf: RoutesFile, manifest: SceneManifest, b: VData['boun
     return length(b) - length(a);
   });
   for (const id of ids) {
+    yield 'rail alignment';
     let al: ReturnType<typeof alignment>;
     try {
       al = alignment(rf, manifest, b, id);

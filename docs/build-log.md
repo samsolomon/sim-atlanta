@@ -6095,6 +6095,16 @@ On Low at night, some roofs wore a bright dashed line. Walls run 1.1 m above the
 
 Fixing the Armour normals left the real hazard in place: any other NaN would black out the frame again. Bloom's first shader now treats a NaN or Inf texel as black before the blurs see it. It adds no program or draw. GPU compilers are allowed to assume NaN never happens and drop an `isnan` check, so we put the zero normals back in a test build: 814,917 black pixels without the guard, 1,197 with it, the same count as the fixed ground, and the bad pixel itself still there. [With and without](log/bloom-guard/proof.jpg)
 
+### 2026-12-10 · Three long steps, cut into frames
+
+On the Galaxy A16 the same single steps kept turning up inside frame gaps: regrading the ground under Brookwood's rails (70–199 ms), the North Line's design and guideway (about 100–160 ms) and the ghost tunnel (57–98 ms). The regrade was the surprise. It asked every track segment about every ground node and looked up the track bed afresh each time; working those out once per row and column cut it from 160 to 25 ms on a 6× throttled Studio before any slicing. It now runs a grid row at a time, so the most it takes from one frame there is 11 ms. The North Line yields as it goes (110 → 33 ms in one frame) and the tunnel test checks a bounding box first (84 → 37 ms). Every output is byte-identical. The possible price: the Brookwood station row landed 0.6–1.4 s later in the same runs, only part of which looks like sliced work waiting for its turn. Phone numbers are still to come. [Matched stills](log/mount-brookwood/matched.jpg)
+
+### 2026-12-10 · The frame wait that never painted
+
+On the A16, every load stalled for 333–422 ms about 3 s after ready, as the MARTA track east of downtown attached. The attach already waited a frame between its two halves, with `await new Promise(requestAnimationFrame)`. That resumes inside the animation callback, before the browser paints, so both halves landed in the same gap. The profile marks hid it: work done before a frame's first callback is filed under the frame before, so 58–114 ms of track alignment looked like it belonged elsewhere, and the gap seemed to have 80–213 ms with no cause.
+
+Both halves are now generators that City spreads over frames, and the finished track, trains and berths attach together after a real paint. The track builder also found each point on the line by walking the path from its start; a binary search returns the same segment. The geometry is byte-identical. In the Studio at 6× throttle (not phone numbers), three cold loads each: the worst gap in the first 6 s after ready fell from 283–300 ms to 167–183 ms, and the longest single piece of the track build from 86–90 ms to 5–6 ms. The track now takes about 1.1 s to appear once started, against 0.3 s. The phone run is still to come. [Before and after](log/mount-east-rail/before-after.jpg)
+
 ## 2026-12-10 · The shader that wasn't prewarmed
 
 City has had a prewarmer for weeks, and we assumed rows went through it before they showed. Only the arterial cars did. A built row went straight into the scene, so one that mounted in view compiled its new shaders in the same frame that uploaded 8–14 MB and first drew it. On the Galaxy A16 that compile read 60–200 ms.
