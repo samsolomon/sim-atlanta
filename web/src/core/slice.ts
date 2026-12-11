@@ -56,7 +56,7 @@ export const sliceInput = { dragging: false, inputAt: -Infinity, dayOfYear: 180,
  * rest of the last frame cost, from `idleMinMs` to `idleMaxMs`: a still map fills fast (measured
  * in docs/perf.md), and steps back as soon as someone touches it.
  */
-export const SHARE = { movingMs: 2, idleAfterMs: 1000, idleShare: 1, idleMinMs: 4, idleMaxMs: 50 };
+export const SHARE = { movingMs: 2, idleAfterMs: 1000, idleShare: 1, idleMinMs: 4, idleMaxMs: 25 };
 
 type Vec = { readonly x: number; readonly y: number; readonly z: number };
 

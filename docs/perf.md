@@ -381,7 +381,7 @@ draw as near. Studio, 6x, A16 canvas, Low, alternating, 4 runs each (2026-11-26;
 The boxes appear about 0.3 s after ready at 1x and 5 to 6 s at 6x.
 
 While the camera is in use (a gesture held, any movement of the view in the last second, or a followed vehicle) building takes 2 ms a frame. Otherwise each frame
-gives it what the rest of the last frame cost, from 4 to 50 ms, split between the builds under way. A run settles only
+gives it what the rest of the last frame cost, from 4 to 25 ms, split between the builds under way. A run settles only
 once no build is under way (`__perf.building`).
 
 Studio, 6x CPU on the A16 canvas, Low, two runs each (2026-11-26; not an A16 or an iPhone). Fill is all 12 areas mounted
@@ -396,8 +396,18 @@ with nothing building; frame rate is counted from ready to fill.
 | The same, twice the rest, cap 80 | 27.2 / 27.1 | 20 / 21 | 332 / 320 |
 | **Whole rest, cap 50, the follow-ups in steps too** (three runs) | 30.0 / 29.6 / 30.3 | 27 / 28 / 26 | 185 / 193 / 209 |
 
-The share does not move the longest task; splitting the work does. The whole rest, cap 50, is the share in use (the
-coordinator's choice). At 1x the same build fills in 4.6 s on Low (longest task 91 ms) and 5.7 s on High (65 ms), and R16
+The share does not move the longest task; splitting the work does. The whole rest, cap 50, shipped through release 46.
+
+The cap is 25 ms from release 47 (Sam, 2026-12-11), chosen on a Galaxy A16 (384×692, cold load, 8 runs each,
+medians). A is cap 50, B is cap 25:
+
+| A16 cold load | A (50) | B (25) |
+| --- | ---: | ---: |
+| Frame gaps of 100 ms or more | 52 | 38.5 |
+| Time in those gaps, s | 6.7 | 4.9 |
+| Ready to last area, s | 31.8 | 32.8 |
+
+The Studio figures below were taken at cap 50. At 1x the same build fills in 4.6 s on Low (longest task 91 ms) and 5.7 s on High (65 ms), and R16
 mounts at 6x with a longest task of 214 to 217 ms in 11.3 to 11.9 s.
 
 `pnpm test:perf` fails if any task between ready and the sample of `low-north` (6x) passes 300 ms (`loadLongestTaskMs`),
