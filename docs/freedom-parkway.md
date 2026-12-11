@@ -26,14 +26,21 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 |---|---:|---:|---|---|
 | Northern bridge westbound, S7 part (29094070) | 97.5% | 4.4% | 299.0–301.0, with a gap | 300.6–300.9 |
 | Westbound, seam to western landing (29094070 on to 29094069) | 97.3% | 3.7% | 297.4–307.5, with a gap | 300.9–304.2 |
-| Eastbound, fork to seam (29094065 on to 156324719) | 104.6% | 4.3% | 297.0–308.1 | 300.9–304.7 |
+| Eastbound, fork to seam (29094065 on to 156324719) | 104.6% | 4.5% | 297.0–308.1 | 300.9–304.7 |
 | North Highland exit (9236399) | 13.2% | 2.5% | 297.0–304.8 | 304.4–305.0 |
 | Eastbound approach (219329877, 525617222) | painted on the ground | 2.6% | ground, 295–302 | 302.0–304.4 |
-| Stone Mountain Trail (44851092 and on) | 13.9% | 3.5% | 296.9–304.6 | 302.5–305.3 |
+| Stone Mountain Trail (44851092 and on) | 13.9% | 3.4% | 296.9–304.6 | 302.5–305.3 |
 
 "Before" covers only the parts that were drawn as decks then. Figures are High; Low matches except the eastbound approach (1.6%).
 
 **One deck per carriageway.** Westbound, and eastbound beyond the fork, run unbroken from bridge to bridge, including the short at-grade road between them, where the ground matches the surface within 4 cm on the centre line. Decks that stopped at the bridge tags left the two carriageways 13–19 m out of step, with notches and loose parapet pieces in the median. Along the way a deck rises up to 20 cm to meet ground standing just above it, and carries no parapet where it is less than 1 m up.
+
+**Nothing shows through the pavement.** The first close renders had grass patches through the northern bridge and its approach (ground up to 13 cm over the tread off the centre line) and the exit's tilted shoulder up to 27 cm through the trail beside it. Four changes, all checked edge to edge by the test:
+
+- The carriageway decks ask the terrain to give way (`yieldsGround`) at the western landing and beyond the fork. This adds about 1,600 ground triangles to S8 (+1.5% High, +1.9% Low) and none elsewhere.
+- A row's carve cannot move its edge cells, so the ground correction lowers the nodes under the pavement beside the seam to just below the road. The eastbound deck hands over to S7's painted road there with a lip under 10 cm.
+- The trail rides at least as high as the exit surface under it.
+- At the trail's north landing the ground is filled, by about 30 cm, up to the exit's shoulder. This fill is an estimate.
 
 ## Sources
 
