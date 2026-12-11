@@ -164,7 +164,9 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
     decks.push({ kind: 'bridge', cls: way.first.cls, sub: way.first.sub ?? undefined, name: way.first.name, pts,
       deckNavd88M: pts.map(p => freedomSurface(...p)), deckSurface: freedomSurface, rampToe: toe, fused: true,
       // Where the terrain stands a few centimetres over the road, it gives way to the pavement.
-      yieldsGround: () => true,
+      // Only at the western landing and beyond the fork: the spans between stand metres clear,
+      // and a yield there would just split their ground into more triangles.
+      yieldsGround: (x: number) => x < 2760 || x > 2965,
       ...(lift && { treadLift: lift }) });
   }
   const on = find(TRAIL_ON);
