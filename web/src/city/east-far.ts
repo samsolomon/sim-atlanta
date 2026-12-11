@@ -23,6 +23,7 @@ import type { Builder } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
 import type { PlaceholderAreaData } from './placeholder-data';
 import { boulevardGround, boulevardPaint, boulevardRim, boulevardRimNavd } from './boulevard-underpass';
+import { FREEDOM_RIM, freedomRimDelta } from '../terrain/freedom-parkway';
 
 export const FAR = {
   /** Past this orbit nothing new is fetched; rows already loaded stay in colour. */
@@ -75,6 +76,11 @@ const bytes = (c: THREE.Color) => [c.r, c.g, c.b].map(v => Math.round(v * 255));
 const TREES = ['#5d7040', '#8d6a2f', '#8a4a2b', '#40603a'];
 const nearBoulevard = (x: number, step: number) => step === 40 && x >= boulevardRim.start && x + step <= boulevardRim.end;
 
+/** Whether the far cell from x0 meets the Freedom Parkway seam: S7's south edge, S8's north. */
+const freedomCell = (area: PlaceholderAreaData['area'], side: 'north' | 'south', x0: number) =>
+  area.id === (side === 'south' ? 'east-s7' : 'east-s8') && area.bounds[side === 'south' ? 'maxZ' : 'minZ'] === FREEDOM_RIM.z
+  && x0 >= FREEDOM_RIM.start && x0 + area.ground.step <= FREEDOM_RIM.end;
+
 /** The white's ground grid with texture coordinates over the row. */
 export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): THREE.BufferGeometry {
   const { cols, rows, step } = area.ground, b = area.bounds;
@@ -111,6 +117,23 @@ export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): 
           const k = base + j * stride + i;
           index.push(k, k + stride, k + stride + 1, k, k + stride + 1, k + 1);
         }
+      }
+      continue;
+    }
+    const freedomSouth = r === rows - 2 && freedomCell(area, 'south', x0);
+    if (freedomSouth || (r === 0 && freedomCell(area, 'north', x0))) {
+      const size = step / FREEDOM_RIM.step, base = pos.length / 3 + extra.length / 3;
+      const z0 = b.minZ + r * step, z1 = Math.min(z0 + step, b.maxZ);
+      for (let j = 0; j <= 1; j++) for (let i = 0; i <= size; i++) {
+        const u = i / size, x = x0 + i * FREEDOM_RIM.step, z = j ? z1 : z0;
+        const q = p + j * cols;
+        const delta = (j === 1) === freedomSouth ? freedomRimDelta(x, x0, step) : 0;
+        extra.push(x, (ground[q] + u * (ground[q + 1] - ground[q])) / 10 + delta, z);
+        extraUV.push((x - b.minX) / (b.maxX - b.minX), 1 - (z - b.minZ) / (b.maxZ - b.minZ));
+      }
+      for (let i = 0; i < size; i++) {
+        const k = base + i, down = size + 1;
+        index.push(k, k + down, k + down + 1, k, k + down + 1, k + 1);
       }
       continue;
     }
@@ -215,12 +238,23 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
   const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);
   const edge = (c0: number, r0: number, c1: number, r1: number) =>
     wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, ground[r0 * cols + c0], ground[r1 * cols + c1], skirt);
+  // The skirt along the Freedom Parkway rim follows it, or it stands across the ramp.
+  const rimEdge = (c: number, r: number, forward: boolean) => {
+    const x0 = b.minX + c * step, size = step / FREEDOM_RIM.step, p = r * cols + c;
+    const top = (i: number) => Math.round(ground[p] + i / size * (ground[p + 1] - ground[p]) + 10 * freedomRimDelta(x0 + i * FREEDOM_RIM.step, x0, step));
+    const at = (i: number) => Math.round((x0 + i * FREEDOM_RIM.step - area.ox) * 10);
+    for (let i = 0; i < size; i++) {
+      const [m, n] = forward ? [i, i + 1] : [size - i, size - i - 1];
+      wall(at(m), dz(r), at(n), dz(r), bottom, bottom, top(m), top(n), skirt);
+    }
+  };
   for (let c = 0; c + 1 < cols; c++) {
     const x = b.minX + c * step;
     const bore = nearBoulevard(x, step);
-    if (!(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
-    if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore))
-      edge(c + 1, rows - 1, c, rows - 1);
+    if (freedomCell(area, 'north', x)) rimEdge(c, 0, true);
+    else if (!(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
+    if (freedomCell(area, 'south', x)) rimEdge(c, rows - 1, false);
+    else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
   return geometry(Int16Array);

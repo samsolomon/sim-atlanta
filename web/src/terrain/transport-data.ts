@@ -37,12 +37,21 @@ export interface TransportRun {
   linesFrom?: P2;
   /** Share of the deck profile at each approach vertex. Zero meets local terrain. */
   deckWeight?: number[];
-  /** End of a freeway approach that meets the drawn ground. */
-  rampToe?: 'start' | 'end';
+  /** End (or ends) of a deck that meets the drawn ground. */
+  rampToe?: 'start' | 'end' | 'both';
   /** Generated continuation of a freeway deck across ground-tagged pavement. */
   rampApproach?: true;
+  /** A deck built against its neighbours: its parapets and side faces are clipped where they
+   * would stand on another fused deck's pavement. */
+  fused?: true;
   /** A weighted deck that keeps its own height where the ground rises flush with its tread. */
   held?: boolean;
+  /** Where a ramp deck stands on a retaining wall however high, closed across where that ends. */
+  retains?: (x: number, z: number) => boolean;
+  /** At a board seam that crosses the deck askew, corners past it take the end's slid corner. */
+  slidesAtSeam?: true;
+  /** Where a fused deck's tread keeps its surface instead of rising to meet the ground. */
+  holdsLevel?: (x: number, z: number) => boolean;
   /** Which of the deck's edge segments carry a parapet (by midpoint); all, if absent. */
   parapetAt?: (x: number, z: number) => boolean;
   /** The tread's colour, where it is not what the class gives. */
@@ -72,6 +81,8 @@ export interface TransportRun {
 export type TerrainCity = VData & {
   golfTees?: { id: string; anchor: P2; sharedDatum: number | null; faces: [number, number, number][][] }[];
   golfBowls?: [number, number, number][][]; // x, z, inferred depth below the drawn terrain
+  /** Short stretches of road painted under a deck's toe: surface only, no markings. */
+  groundStubs?: { cls: string; sub?: string; name?: string | null; pts: P2[] }[];
   terrainTransport?: { version: 1; roads: TransportRun[]; rail: TransportRun[]; railFallback?: TransportRun[] };
   /** Physical tracks assigned to the row renderer after resolving fitted structures. */
   rowRail?: RowRailRun[];

@@ -284,7 +284,8 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     if (hidden) ctx.restore();
   }
   // Sidewalks go down first so a casing can't cut across the next intersection.
-  for (const r of roads) if (streets.has(r.cls)) stroke(r, roadWidth(r) + 5, PAL.sidewalk);
+  const stubs = data.groundStubs ?? [];
+  for (const r of [...roads, ...stubs]) if (streets.has(r.cls)) stroke(r, roadWidth(r) + 5, PAL.sidewalk);
   const localStreets = roads.filter(r => r.cls === 'residential' && ansleyStreet(r));
   const pavers = localStreets.length ? paverSurface(quality === 'high') : PAL.sidewalk;
   for (const r of localStreets) {
@@ -305,6 +306,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   if (yard === 'east-s9') paintYardApron(ctx);
   const crossings = roads.filter(ansleyCrossing);
   paintTrailShoulders(ctx, roads, data);
+  for (const r of stubs) stroke(r, roadWidth(r), paths.has(r.cls) ? PAL.sidewalk : PAL.asphalt);
   for (const r of roads) {
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
     if (yard === 'east-s9' && apronAccess(r)) {

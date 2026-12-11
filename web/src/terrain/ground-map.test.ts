@@ -40,6 +40,23 @@ it('paints lot markings inside their polygon and crossing ways only once over gr
   map.dispose();
 });
 
+it('paints a ground stub as road, over its pale verge', () => {
+  const draws: { color: string; points: P2[] }[] = [];
+  let points: P2[] = [];
+  const ctx = { strokeStyle: '', lineWidth: 0, scale() {}, translate() {}, rotate() {}, fillRect() {}, closePath() {},
+    fill() {}, clip() {}, restore() {}, save() {}, setLineDash() {},
+    beginPath() { points = []; }, moveTo(x: number, z: number) { points.push([x, z]); },
+    lineTo(x: number, z: number) { points.push([x, z]); },
+    stroke() { draws.push({ color: this.strokeStyle, points }); } };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  // The paint a deck toe lays past its bridge way, which the map would otherwise leave grass.
+  const pts: P2[] = [[10, 50], [14, 50]];
+  const map = groundMap({ bounds: { minX: 0, maxX: 100, minZ: 0, maxZ: 100 }, rail: [], buildings: [], ground: [], roads: [], points: {},
+    groundStubs: [{ cls: 'secondary', pts }] }, 'low');
+  expect(draws.filter(d => String(d.points) === String(pts)).map(d => d.color)).toEqual([PAL.sidewalk, PAL.asphalt]);
+  map.dispose();
+});
+
 it('keeps the rectangle ground maps within each tier budget on the GPU', () => {
   // RGBA8 with a full mip chain, every board of the rectangle mounted (the phone default).
   // South and east rows stay white on the full board (they mount only when wanted), so they are not part of it.
