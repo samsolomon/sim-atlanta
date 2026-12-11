@@ -6,7 +6,7 @@ import type { PlaceholderAreaData } from '../city/placeholder-data';
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import { Line, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
-import { FREEDOM_FORK, freedomParkwayGround } from './freedom-parkway';
+import { FREEDOM_FORK, freedomOffset, freedomParkwayGround } from './freedom-parkway';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport } from './transport';
@@ -55,8 +55,8 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
         previous = { s: at, y: y! };
       }
     }
-    // The northern bridge's S7 part; in S8 four road decks, its other two halves and the trail.
-    expect([s7.decks.length, s8.decks.length]).toEqual([1, 7]);
+    // The northern bridge's S7 part; in S8 both carriageways (eastbound in two, at the fork), the exit and the trail.
+    expect([s7.decks.length, s8.decks.length]).toEqual([1, 5]);
   });
 
   it('lands every deck end on the ground', () => {
@@ -71,7 +71,7 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
         ends++;
       }
     }
-    expect(ends).toBe(11);
+    expect(ends).toBe(7);
   });
 
   it('joins the decks level at way splits, the fork and the row seam', () => {
@@ -150,6 +150,21 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
       };
       for (let x = 3000; x <= 3080; x += 5)
         expect(Math.abs(top(x) - built.ground(Math.min(x, 3079.9), SEAM_Z + inward)!), `far ${far.area.id} at x ${x}`).toBeLessThan(.45);
+    }
+  });
+
+  it('stands no stub of parapet in the median between the carriageways', () => {
+    const concrete = new Color(PAL.concrete);
+    for (const { row, transport } of rows) {
+      const { position, color } = (transport.group.getObjectByName('Decks and embedded rails') as Mesh).geometry.attributes;
+      for (let i = 0; i < position.count; i += 3) {
+        if (Math.abs(color.getX(i) - concrete.r) > .004 || Math.abs(color.getY(i) - concrete.g) > .004 ||
+            Math.abs(color.getZ(i) - concrete.b) > .004) continue;
+        const corners = [0, 1, 2].map(n => [position.getX(i + n), position.getZ(i + n)] as P2);
+        if (!corners.every(inSite)) continue;
+        const inMedian = corners.every(p => Math.abs(freedomOffset(...p)) < 2.5);
+        expect(inMedian, `${row}: wall in the median at ${corners[0].map(v => v.toFixed(1))}`).toBe(false);
+      }
     }
   });
 

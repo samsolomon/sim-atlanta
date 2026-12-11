@@ -200,9 +200,9 @@ export const MERGE_UNDER_M = 0.04;
 export const ZONE_FADE_M = 40;
 /** Length over which a measured deck's tread comes down to the ground it lands on, metres. */
 const TOE_EASE_M = 12;
-/** How far a deck on a measured surface rises to meet drawn ground standing above it at its end,
- * metres. It never dives: over a cut it keeps the surface, and a lower end row is a few cm of lip. */
-const TOE_SETTLE_M = .15;
+/** How far a deck on a measured surface rises to meet drawn ground standing just above it (at grade,
+ * and at its ends), metres. It never dives: over a cut it keeps the surface. */
+const FLUSH_M = .2;
 /** In a zone a branch deck follows its owner this far under it, metres (F2's merge uses 0.04). */
 export const ZONE_UNDER_M = 0.015;
 /** In a climbing zone the branch still follows where within ZONE_BLEND_LO_M of its owner, blending to its
@@ -1106,7 +1106,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const toeLift = (s: number) => {
       // A measured deck eases its tread lift out evenly over a long run (1% on its own grade);
       // over 2 m the lift alone is a 6% pitch.
-      if (run.deckSurface) return Math.min(1, toeDistance(s) / Math.min(TOE_EASE_M, line.length));
+      if (fused) return Math.min(1, toeDistance(s) / Math.min(TOE_EASE_M, line.length));
       const f = Math.min(1, toeDistance(s) / 2);
       return f * f * (3 - 2 * f);
     };
@@ -1474,24 +1474,20 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             if (plane) y = plane.height - sceneZero + plane.share * (y - (plane.height - sceneZero));
             const surface = run.deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
-            if (run.rampToe) {
+            if (fused) {
+              const bank = groundAt(x, z);
+              if (bank !== null) y += THREE.MathUtils.clamp(bank - y, 0, FLUSH_M);
+            } else if (run.rampToe) {
               // Match crossfall at the receiving edge. Sampling the bank at
               // every station here would bend the grade back down into the cut.
               const distance = toeDistance(at);
               const blendM = Math.min(12, line.length);
               if (distance < blendM) {
-                const first = run.rampToe === 'start' || (run.rampToe === 'both' && at < line.length / 2);
-                const toe = first ? 0 : line.length;
-                const foot = lateral(toe, off), bank = groundAt(...foot);
-                // A measured surface has its own crossfall at the end row, and already meets the
-                // ground there: an edge hanging over a cut keeps it rather than dive down the bank.
-                const own = run.deckSurface?.(...foot);
-                const base = (own ?? profile[first ? 0 : profile.length - 1]) - sceneZero;
+                const toe = run.rampToe === 'start' ? 0 : line.length;
+                const bank = groundAt(...lateral(toe, off));
+                const base = profile[run.rampToe === 'start' ? 0 : profile.length - 1] - sceneZero;
                 const f = 1 - distance / blendM;
-                if (bank !== null) {
-                  const off = own == null ? bank - base : THREE.MathUtils.clamp(bank - base, 0, TOE_SETTLE_M);
-                  y += off * f * f * (3 - 2 * f);
-                }
+                if (bank !== null) y += (bank - base) * f * f * (3 - 2 * f);
               }
             } else if (run.deckWeight) {
               const weights = run.deckWeight;

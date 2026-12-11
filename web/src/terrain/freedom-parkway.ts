@@ -46,8 +46,8 @@ const CROSS_M = 22;
 
 const axis = new Line(AXIS);
 
-/** The Parkway's measured surface, NAVD88 metres, at a plan position beside it. */
-export function freedomSurface(x: number, z: number) {
+/** Metres along AXIS, and metres to the right of eastbound, of a plan position beside it. */
+function place(x: number, z: number) {
   let best = Infinity, s = 0, t = 0;
   for (let i = 1; i < AXIS.length; i++) {
     const [ax, az] = AXIS[i - 1], dx = AXIS[i][0] - ax, dz = AXIS[i][1] - az, length = Math.hypot(dx, dz);
@@ -58,12 +58,21 @@ export function freedomSurface(x: number, z: number) {
     s = axis.cum[i - 1] + f * length;
     t = ((z - az) * dx - (x - ax) * dz) / length;
   }
+  return { s, t };
+}
+
+/** The Parkway's measured surface, NAVD88 metres, at a plan position beside it. */
+export function freedomSurface(x: number, z: number) {
+  const { s, t } = place(x, z);
   let k = 1;
   while (k < PROFILE.length - 1 && PROFILE[k][0] < s) k++;
   const [a, b] = [PROFILE[k - 1], PROFILE[k]];
   const f = Math.max(0, Math.min(1, (s - a[0]) / (b[0] - a[0])));
   return a[1] + (b[1] - a[1]) * f + (a[2] + (b[2] - a[2]) * f) * Math.max(-CROSS_M, Math.min(CROSS_M, t));
 }
+
+/** How far a point stands to the right of eastbound from the median between the carriageways. */
+export const freedomOffset = (x: number, z: number) => place(x, z).t;
 
 /** OSM node 69532991, where the eastbound deck and the North Highland exit part. */
 export const FREEDOM_FORK: P2 = [2917.97, -1142.46];
@@ -108,19 +117,18 @@ type Structure = {
   lift?: number;
 };
 
-const EASTBOUND: Structure[] = [
+// Each carriageway is one deck from the western landing to the northern bridge, the road between
+// the two bridges included: a deck that stopped where the bridge tag does left a stepped joint.
+const STRUCTURES: Structure[] = [
   { ways: [[[2725.98, -1053.98], [2907.73, -1137.45]], [[2907.73, -1137.45], FREEDOM_FORK]], toe: 'start' },
-  { ways: [[FREEDOM_FORK, [2984.68, -1202.24]]], toe: 'end' },
+  { ways: [[FREEDOM_FORK, [2984.68, -1202.24]], [[2984.68, -1202.24], [3014.78, -1249.73]],
+    [[3014.78, -1249.73], [3038.52, -1289.66]], [[3038.52, -1289.66], [3043.97, -1300]]], toe: 'end' },
   // The North Highland exit.
   { ways: [[FREEDOM_FORK, [2990.29, -1171.68]]], toe: 'end' },
-  // The northern bridge, over the loop ramp.
-  { ways: [[[3014.78, -1249.73], [3038.52, -1289.66]]], toe: 'both' },
-];
-const WESTBOUND: Structure[] = [
-  // The northern bridge's westbound half: the z = -1300 seam splits its one way between two rows.
+  // Westbound: the z = -1300 seam splits the northern bridge's one way between two rows.
   { ways: [[[3033.54, -1307.55], [3029.64, -1300]]], toe: 'start', lift: -.04 },
-  { ways: [[[3029.64, -1300], [3010.52, -1267.12]]], toe: 'end', lift: -.04 },
-  { ways: [[[2983.13, -1221.48], [2918.27, -1157.11]], [[2918.27, -1157.11], [2902.65, -1148.46]], [[2902.65, -1148.46], [2720.74, -1065.34]]], toe: 'both', lift: -.04 },
+  { ways: [[[3029.64, -1300], [3010.52, -1267.12]], [[3010.52, -1267.12], [2983.13, -1221.48]], [[2983.13, -1221.48], [2918.27, -1157.11]],
+    [[2918.27, -1157.11], [2902.65, -1148.46]], [[2902.65, -1148.46], [2720.74, -1065.34]]], toe: 'end', lift: -.04 },
 ];
 
 const TRAIL_DECK: Ends[] = [[[2992.87, -1166.41], [2916.87, -1132.26]], [[2916.87, -1132.26], [2911.15, -1129.82]], [[2911.15, -1129.82], [2854.28, -1096.91]]];
@@ -148,7 +156,7 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
     }
     return { first: found[0]!, pts: found.flatMap((r, i) => i ? r!.pts.slice(1) : r!.pts) };
   };
-  for (const { ways, toe, lift } of [...EASTBOUND, ...WESTBOUND]) {
+  for (const { ways, toe, lift } of STRUCTURES) {
     const way = take(ways);
     if (!way) continue;
     const pts = densify(way.pts);

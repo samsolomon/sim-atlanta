@@ -22,7 +22,7 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 
 **Maximum grade held: 5%.** The test holds it every 2 m on every deck on High and Low. Drawn tread, NAVD88 metres:
 
-| Deck (OSM ways) | Before: max grade | After: max grade | Before: range | After: range |
+| Stretch (OSM ways) | Before: max grade | After: max grade | Before: range | After: range |
 |---|---:|---:|---|---|
 | Northern bridge westbound, S7 part (29094070) | 97.5% | 4.4% | 299.0–301.0, with a gap | 300.6–300.9 |
 | Northern bridge westbound, S8 part (29094070) | 66.1% | 3.7% | 302.3–307.5, with a gap | 300.9–302.1 |
@@ -32,6 +32,8 @@ One surface for both carriageways: height along the median, plus a crossfall tha
 | Westbound deck (156324725, 525617221, 29094069) | 97.3% | 3.0% | 297.4–304.2 | 302.0–304.2 |
 | Eastbound approach (219329877, 525617222) | painted on the ground | 1.9% | ground, 295–302 | 302.0–304.4 |
 | Stone Mountain Trail (44851092 and on) | 13.9% | 3.5% | 296.9–304.6 | 302.5–305.3 |
+
+**One deck per carriageway.** Westbound, and eastbound beyond the fork, run unbroken from bridge to bridge, including the short at-grade road between them, where the ground matches the surface within 4 cm on the centre line. Decks that stopped at the bridge tags left the two carriageways 13–19 m out of step, with notches and loose parapet pieces in the median. Along the way a deck rises up to 20 cm to meet ground standing just above it, and carries no parapet where it is less than 1 m up.
 
 ## Sources
 
