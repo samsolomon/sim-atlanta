@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { Color, Mesh } from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
+import { farGround, farMasses } from '../city/east-far';
+import type { PlaceholderAreaData } from '../city/placeholder-data';
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import { Line, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
@@ -91,6 +93,44 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
       const y = (p.z < SEAM_Z ? s7 : s8).ground(p.x, p.z)!;
       if (previous !== undefined) expect(Math.abs(y - previous) / 2, `ramp grade at z ${p.z.toFixed(0)}`).toBeLessThan(MAX_GRADE);
       previous = y;
+    }
+  });
+
+  it('keeps the ramp open at the seam when one row is in its far form', () => {
+    // A far row's data as placeholder.node.ts encodes it: the built ground every 40 m, just inside the row.
+    const farRow = (row: typeof s7, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): PlaceholderAreaData => {
+      const step = 40, cols = Math.ceil((bounds.maxX - bounds.minX) / step) + 1, rowCount = Math.ceil((bounds.maxZ - bounds.minZ) / step) + 1;
+      const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+      const ground = Int16Array.from({ length: cols * rowCount }, (_, i) => {
+        const x = clamp(bounds.minX + (i % cols) * step, bounds.minX + .5, bounds.maxX - .5);
+        const z = clamp(bounds.minZ + Math.floor(i / cols) * step, bounds.minZ + .5, bounds.maxZ - .5);
+        return Math.round(row.ground(x, z)! * 10);
+      });
+      return {
+        area: { id: row.row, ox: 2650, oz: SEAM_Z, bottomY: -60, bounds, ground: { cols, rows: rowCount, step } },
+        ground, ringN: new Uint8Array(), y: new Int16Array(), xz: new Int16Array(), roof: new Uint8Array(),
+      } as unknown as PlaceholderAreaData;
+    };
+    const cases = [
+      { far: farRow(s7, { minX: 1800, maxX: 3500, minZ: -1930, maxZ: SEAM_Z }), built: s8, inward: .01 },
+      { far: farRow(s8, { minX: 1800, maxX: 3500, minZ: SEAM_Z, maxZ: -520 }), built: s7, inward: -.01 },
+    ];
+    for (const { far, built, inward } of cases) {
+      // Highest far ground or skirt on the seam at each x, against the built row's ground beside it.
+      const tops = new Map<number, number>();
+      const read = (geometry: ReturnType<typeof farGround>, scale: number, ox: number, oz: number) => {
+        const position = geometry.getAttribute('position');
+        for (let i = 0; i < position.count; i++) {
+          const x = position.getX(i) / scale + ox, z = position.getZ(i) / scale + oz, y = position.getY(i) / scale;
+          if (Math.abs(z - SEAM_Z) < .1 && x >= 3000 && x <= 3080) tops.set(x, Math.max(y, tops.get(x) ?? -Infinity));
+        }
+        geometry.dispose();
+      };
+      read(farGround(far), 1, 0, 0);
+      read(farMasses(far, new Uint8Array()), 10, far.area.ox, far.area.oz);
+      expect(tops.size, far.area.id).toBe(17);
+      for (const [x, y] of tops)
+        expect(Math.abs(y - built.ground(Math.min(x, 3079.9), SEAM_Z + inward)!), `far ${far.area.id} at x ${x}`).toBeLessThan(.45);
     }
   });
 

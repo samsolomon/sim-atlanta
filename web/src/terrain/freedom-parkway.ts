@@ -170,6 +170,22 @@ export function freedomParkway<T extends TerrainCity>(city: T): T {
   return { ...city, roads, terrainTransport: { ...data, roads: [...others, ...decks] } };
 }
 
+/**
+ * The ground along the z = -1300 row seam where the ramp passes it, every 5 m, NAVD88. A row in its
+ * far form samples the ground every 40 m, which stands 3-4 m over the ramp beside a built row, so
+ * east-far.ts gives its two cells there this rim.
+ */
+export const FREEDOM_RIM = { z: -1300, start: 3000, end: 3080, step: 5 };
+const RIM = [294.9, 295, 295, 294.4, 294.35, 294.4, 300.8, 300.9, 300.9, 300.9, 301.05, 300.1, 298.3, 296.6, 295.7, 295.8, 296.1];
+
+/** How far the rim at x stands off the straight line between its values at x0 and x0 + span, metres:
+ * zero at both, so the far cell's other edges stay where its neighbours have them. */
+export function freedomRimDelta(x: number, x0: number, span: number) {
+  const at = (v: number) => RIM[Math.round((v - FREEDOM_RIM.start) / FREEDOM_RIM.step)];
+  const u = (x - x0) / span;
+  return at(x) - (at(x0) * (1 - u) + at(x0 + span) * u);
+}
+
 /** The loop ramp where it passes under the northern bridge (OSM way 9234734). */
 const RAMP: P2[] = [[3018.83, -1336.2], [3018.13, -1328.41], [3017.93, -1320.45], [3017.89, -1312.64], [3018.83, -1303.05],
   [3019.35, -1300], [3020.22, -1294.83], [3024.85, -1278.2], [3030.79, -1262.6], [3033.31, -1257.51], [3037.92, -1249.58], [3043.05, -1242.14]];
