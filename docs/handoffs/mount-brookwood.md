@@ -23,8 +23,10 @@ reaches. All identical. `city/mount-steps.test.ts` keeps the check on synthetic 
 copies of the old grid and tunnel loops.
 
 [Matched stills](../log/mount-brookwood/matched.jpg), grade pass off, clock held. Outside the UI,
-Low differs on 0, 0 and 192 pixels (none by more than 32 levels). High differs by small amounts on
-many pixels, 1 to 26 of them by more than 32; no same-build control was taken for High.
+Low differs on 0, 0 and 192 pixels (none by more than 32 levels). High differs by the same amount
+as two captures of the base build do (1, 6 and 26 pixels over 32 levels against 1, 8 and 21).
+The view above the Midtown tunnel shows no ghosted train; the ghost alignment is covered by the
+hashes only.
 
 ## Studio numbers (6× CPU throttle, not phone numbers)
 
