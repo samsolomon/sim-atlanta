@@ -10,4 +10,8 @@ Needs `pnpm data:bake` and a rebuild of `web/dist`. No restage and no map packet
 
 ## Checks
 
-`slice.test.ts` pins the cap at 25 and fails at 50. `pnpm data:bake`, `pnpm test` and `pnpm build` on the Studio. The Studio fill figures in `docs/perf.md` were taken at cap 50 and are not re-measured; watch the Low north last area in the release's `test:perf` (30.6 s against a 30 s target on release 46), which a smaller share may move up.
+`slice.test.ts` pins the cap at 25 and fails at 50. `pnpm data:bake`, `pnpm build` and `pnpm test:release` (CI) pass.
+
+Studio `test:perf` on `0ac2e986c`, exclusive, passed with 0 retries and every ceiling held. Against release 46's run: Low north longest load task 126 ms (was 141), Low R16 heap after GC 344 MiB (was 345), High night board 478 draws, programs 95 / 93, Low east walk peak heap 350 MiB and geometry 174.6 MiB. **Low north last area 33.4 s, was 30.6 s (target 30 s)**: one run on each side, and the same direction as the A16's +1.1 s but larger. It is a target, not a ceiling.
+
+The Studio fill figures in `docs/perf.md` were taken at cap 50 and are not re-measured.
