@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Color, Mesh } from 'three';
+import { Color, Mesh, Raycaster, Vector3 } from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
 import { farGround, farMasses } from '../city/east-far';
 import type { PlaceholderAreaData } from '../city/placeholder-data';
@@ -211,6 +211,37 @@ describe.each(['high', 'low'] as const)('the Freedom Parkway interchange on %s',
       for (let x = 3000; x <= 3080; x += 5)
         expect(Math.abs(top(x) - built.ground(Math.min(x, 3079.9), SEAM_Z + inward)!), `far ${far.area.id} at x ${x}`).toBeLessThan(.45);
     }
+  });
+
+  it('leaves no slit at the foot of a parapet', () => {
+    // The trail: pale pavement, where a slit's ink dots showed.
+    const { transport, decks } = s8;
+    const trail = decks.find(r => r.cls === 'cycleway')!;
+    const mesh = transport.group.getObjectByName('Decks and embedded rails') as Mesh;
+    const color = mesh.geometry.getAttribute('color'), concrete = new Color(PAL.concrete);
+    const line = new Line(trail.pts), ray = new Raycaster();
+    let walled = 0;
+    for (let s = 2; s < line.length - 2; s += 2) for (const side of [-1, 1]) {
+      const p = line.at(s), out = new Vector3(side * p.nx, 0, side * p.nz);
+      const at = (off: number) => [p.x + off * out.x, p.z + off * out.z] as const;
+      let edge = 0, beyond = 6;
+      for (let i = 0; i < 16; i++) {
+        const mid = (edge + beyond) / 2;
+        if (transport.deckAt(...at(mid), trail) === null) beyond = mid; else edge = mid;
+      }
+      const y = transport.deckAt(...at(edge), trail)!;
+      // Whether concrete stands at the edge, looking out from over the pavement at this height.
+      const wall = (height: number) => {
+        const [x, z] = at(edge - .2);
+        ray.set(new Vector3(x, height, z), out);
+        ray.far = .25;
+        return ray.intersectObject(mesh).some(hit => Math.abs(color.getX(hit.face!.a) - concrete.r) < .004);
+      };
+      if (!wall(y + .4)) continue;
+      walled++;
+      expect(wall(y - .01), `gap under the parapet at ${at(edge).map(v => v.toFixed(1))}`).toBe(true);
+    }
+    expect(walled).toBeGreaterThan(40);
   });
 
   it('stands no stub of parapet in the median between the carriageways', () => {

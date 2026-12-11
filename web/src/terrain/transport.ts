@@ -1308,9 +1308,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             // A fused deck's parapets have their thickness outside the paved edge.
             const overhang = .28;
             const u = offsetFrom(a, run.others[i], overhang), v = offsetFrom(b, run.others[j], overhang);
+            // The inner face stands just outside the edge (the clip below would take it from inside),
+            // so it reaches down past the tread: ending level, the slit inks as a row of dots.
+            const under = ([x,y,z]: number[]) => [x,y-.05,z];
             forkFaces.push(
               { owner, quad: [u, v, up(v), up(u)], wall: true, nearOnly: false },
-              { owner, quad: [q, p, up(p), up(q)], wall: true, nearOnly: true },
+              { owner, quad: [under(q), under(p), up(p), up(q)], wall: true, nearOnly: true },
               { owner, quad: [up(u), up(v), up(q), up(p)], wall: true, nearOnly: true },
             );
             continue;
