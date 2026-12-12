@@ -6166,6 +6166,14 @@ The same day, three music files had "hash mismatches" after a deploy and matched
 
 Moving the performance checks to December put the High full board over its triangle ceiling: 7.32 million against 6.85 million, from 6.62 million in November. The bare-branch crowns are meant to appear in winter, 112 triangles a tree. The leaves they replace were meant to go, and had only shrunk: a dropped leaf clump was scaled to zero and left in the draw. At 14 December that was 1.17 million triangles nobody could see. The canopy now submits only the clumps still on the tree. Frames are identical to the old ones on both tiers and in the vignette, at three dates and across jumps between them in one session. The surprise on the way: two renders of the same build never matched until the ambient occlusion pass was off. [Matched frames](log/bare-canopy/matched.jpg)
 
+### 2026-12-12 · Two rows where they meet
+
+The phone kept one east row built. Stand near the line between two rows and half the view was houses, the other half blocks with painted dots for trees. Letting it keep two rows was not enough. The rule kept the two most recently viewed, so walking S6 into S7 you reached the S7/S8 line still holding S6, and S8 built only after you crossed. The rule now holds the two rows either side of the nearest edge, within the 300 m at which the map already asks for a row.
+
+It costs about 14 MB of geometry and 16 MB of heap over one row. The new two-seam walk peaks at 200 MB of geometry, against a ceiling raised to 210 for the strip only. The openers did not move.
+
+The surprise in testing: the first version dropped a third row as soon as the camera came near an edge, before anything had asked for the space. It now keeps that row until a build needs its place. [Freedom Parkway](log/row-seams/parkway-b.jpg) · [S4/S5](log/row-seams/s4-s5.jpg) · [S9/S10](log/row-seams/s9-s10.jpg)
+
 ### 2026-12-13 · One note fewer
 
 The only note under a segmented control was the one under Weather, explaining when the sky is observed. It is gone. The same fact was already on the card: "illustrative sky" or "weather reported" on the confidence line, and "Chosen: Rain" after a manual pick. [Desktop](log/winter-art-notes/desktop.jpg) · [Phone](log/winter-art-notes/phone.jpg)
