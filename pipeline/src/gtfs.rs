@@ -1,6 +1,7 @@
 //! GTFS → compact routes, paths and timetables (see web/src/model/types.ts).
 
 use crate::geo;
+use crate::path_ids;
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -268,6 +269,14 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
         shapes.insert(sid, (coords, cum, route));
     }
 
+    let ids = path_ids::assign(
+        feed,
+        &path_ids::pinned(feed)?,
+        shapes.iter().map(|(sid, (coords, _, _))| {
+            (sid.as_str(), coords.as_slice(), trips.values().filter(|t| t.shape == *sid).count())
+        }),
+    )?;
+
     // Patterns
     let mut patterns: Vec<PatternOut> = Vec::new();
     let mut pattern_idx: HashMap<String, usize> = HashMap::new();
@@ -318,7 +327,7 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
             patterns.push(PatternOut {
                 id: format!("{feed}:pattern:{}", patterns.len()),
                 route_id: r.id.clone(),
-                path_id: format!("{feed}:path:{}", t.shape),
+                path_id: format!("{feed}:path:{}", ids[&t.shape]),
                 headsign: t.headsign.clone(),
                 stops: stop_ids.iter().map(|s| format!("{feed}:stop:{s}")).collect(),
                 dist: dist.clone(),
@@ -373,7 +382,7 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
     let mut paths: Vec<PathOut> = shapes
         .into_iter()
         .map(|(sid, (coords, cum, route))| PathOut {
-            id: format!("{feed}:path:{sid}"),
+            id: format!("{feed}:path:{}", ids[&sid]),
             route_id: routes[&route].id.clone(),
             coords: coords.iter().flat_map(|c| [c.0, c.1]).collect(),
             cum: cum.iter().map(|c| c.round()).collect(),
