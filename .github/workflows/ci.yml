@@ -50,7 +50,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             pipeline/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('pipeline/Cargo.lock', 'pipeline/src/**') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('pipeline/Cargo.lock', 'pipeline/src/**', 'pipeline/path-ids.json') }}
           restore-keys: cargo-${{ runner.os }}-
 
       # The map data comes from live public sources (GTFS, FRA, BTS, Overture, USGS). It is cached
@@ -64,7 +64,7 @@ jobs:
           path: |
             data/raw
             web/public/data
-          key: map-data-v1-${{ hashFiles('package.json', '.github/requirements-ci.txt', 'pipeline/Cargo.lock', 'pipeline/src/**', 'pipeline/scripts/**', 'pipeline/prototypes/**', 'scripts/stage-*.mjs') }}
+          key: map-data-v1-${{ hashFiles('package.json', '.github/requirements-ci.txt', 'pipeline/Cargo.lock', 'pipeline/src/**', 'pipeline/path-ids.json', 'pipeline/scripts/**', 'pipeline/prototypes/**', 'scripts/stage-*.mjs') }}
 
       - run: pnpm install --frozen-lockfile
 

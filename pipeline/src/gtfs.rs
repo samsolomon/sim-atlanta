@@ -272,7 +272,9 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
     let ids = path_ids::assign(
         feed,
         &path_ids::pinned(feed)?,
-        shapes.iter().map(|(sid, (coords, _, _))| (sid.as_str(), coords.as_slice())),
+        shapes.iter().map(|(sid, (coords, _, _))| {
+            (sid.as_str(), coords.as_slice(), trips.values().filter(|t| t.shape == *sid).count())
+        }),
     )?;
 
     // Patterns
