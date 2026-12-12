@@ -211,7 +211,7 @@ import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar 
 import { pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
-import { geometryBytes, StreamCity } from './stream/stream-city';
+import { geometryBytes, lowEastRows, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
 import { breathe, cameraWatch, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
@@ -1803,7 +1803,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
     // Low takes &eastcap and &eastfree under ?perf too, for the phone's A/B (docs/plans/row-seams.md).
     // A spread after the fields above, so it auto-merges with the residency work on east-large.
-    ...(low ? { eastCap: perfOverrides.eastCap ?? 1, eastFree: perfOverrides.eastFree } : {}),
+    ...(low ? { eastCap: perfOverrides.eastCap ?? (mosaic.east ? lowEastRows : 1), eastFree: perfOverrides.eastFree } : {}),
     low,
   }, streaming === 'eager') : undefined;
   if (stream && mosaic?.east) {

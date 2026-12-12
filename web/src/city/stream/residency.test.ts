@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cornerCos, decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Tier } from './residency';
+import { bounds, eastRows } from '../../square-board/sections';
+import { SquareMosaic } from '../square-mosaic';
+import { cornerCos, decide, defaultConfig, eastRowUnder, eastSeamPair, fogEdge, Residency, type AreaSpec, type AreaView, type Tier } from './residency';
 
 const view = (o: Partial<AreaView>): AreaView => ({ eye: 1000, shadow: false, needed: false, wanted: false, ...o });
 const far: AreaSpec = { id: 'midtown-upper', floor: 'far' };
@@ -150,5 +152,30 @@ describe('eastRowUnder', () => {
     // And back: b stays until the target is 150 m into a.
     expect(eastRowUnder(rows, 2500, -1800, 'b')).toBe('b');
     expect(eastRowUnder(rows, 2500, -2000, 'b')).toBe('a');
+  });
+});
+
+describe('east seam pair', () => {
+  const rows = eastRows.map(id => ({ id, bounds: bounds[id] }));
+  const mosaic = new SquareMosaic('/seam-pair', true, undefined, undefined, true, true);
+
+  it('names only rows the mosaic would ask for, and pairs wherever two are in reach', () => {
+    let pairs = 0;
+    for (const x of [1400, 1600, 2500, 3700]) for (let z = -6700; z <= 1700; z += 10) {
+      const reached = eastRows.filter(id => mosaic.reaches(id, x, z));
+      const pair = eastSeamPair(rows, x, z, null);
+      expect(pair.every(id => reached.includes(id as (typeof reached)[number])), `${x},${z}`).toBe(true);
+      expect(pair.length, `${x},${z}`).toBe(reached.length >= 2 ? 2 : 0);
+      pairs += pair.length / 2;
+    }
+    expect(pairs).toBeGreaterThan(0);
+  });
+
+  it('holds the built partner while the target paces the middle of a short row', () => {
+    // S6 is 570 m: at its middle, S5 and S7 are both 285 m away.
+    const s6 = bounds['east-s6'], mid = (s6.minZ + s6.maxZ) / 2;
+    const held = ['east-s6', 'east-s5'];
+    for (const z of [mid - 60, mid, mid + 60]) expect(eastSeamPair(rows, 2500, z, 'east-s6', held)).toEqual(held);
+    expect(eastSeamPair(rows, 2500, mid + 200, 'east-s6', held)).toEqual(['east-s6', 'east-s7']);
   });
 });
