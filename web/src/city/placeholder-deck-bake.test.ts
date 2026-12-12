@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransportRun } from '../terrain/transport-data';
-import { seamGate, whiteDecks, type DeckAt } from './placeholder-deck-bake';
+import { eastDeckRuns, seamGate, whiteDecks, type DeckAt } from './placeholder-deck-bake';
 
 const run = (pts: [number, number][], more: Partial<TransportRun> = {}): TransportRun => ({ kind: 'bridge', cls: 'motorway', pts, ...more });
 /** A straight deck along z from z0 to z1: tread over x ∈ [x0, x1], height from `y`. */
@@ -57,5 +57,20 @@ describe('seam gate', () => {
   it('fails a row deck with nothing north of it, and a seam no deck crosses', () => {
     expect(seamGate(row, { runs: [], deckAt: () => null }, 1100).failures).toHaveLength(1);
     expect(seamGate({ runs: [], deckAt: () => null }, band(8), 1100)).toMatchObject({ pairs: 0, failures: ['no deck crosses z 1100'] });
+  });
+});
+
+describe('east rows', () => {
+  const run = (name: string, pts: [number, number][], extra = {}) => ({ name, kind: 'bridge', cls: 'secondary', pts, ...extra }) as unknown as TransportRun;
+
+  it('drop only the runs they can\'t gate or draw, not the whole row', () => {
+    const runs = [
+      run('inland', [[2200, 0], [2300, 0]]),
+      // A footway on the west seam used to take every deck in its row with it.
+      run('to the seam', [[1800, 10], [1840, 10]], { cls: 'footway' }),
+      run('from the seam', [[1900, 20], [1800.2, 20]]),
+      run('parkway', [[2700, 30], [2900, 30]], { slidesAtSeam: true }),
+    ];
+    expect(eastDeckRuns(runs, 1800).map(r => r.name)).toEqual(['inland']);
   });
 });
