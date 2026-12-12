@@ -48,7 +48,7 @@ function expectUncacheable(res: Response) {
 }
 
 const martaRow = {
-  TRAIN_ID: '101', LINE: 'RED', DIRECTION: 'N', DESTINATION: 'North Springs', LATITUDE: '33.75', LONGITUDE: '-84.39',
+  IS_REALTIME: 'true', TRAIN_ID: '101', LINE: 'RED', DIRECTION: 'N', DESTINATION: 'North Springs', LATITUDE: '33.75', LONGITUDE: '-84.39',
   EVENT_TIME: '11/24/2026 1:00:00 AM', NEXT_ARR: '01:01:00 AM', STATION: 'FIVE POINTS STATION', WAITING_SECONDS: '60',
 };
 
@@ -72,22 +72,34 @@ it('serves live rail as no-store with a fresh Date on a miss and on an edge hit,
   const hit = await call('/api/marta/rail');
   expect(upstream).toHaveBeenCalledTimes(1);
   expectUncacheable(hit);
+  expect((await hit.clone().json() as { trains: unknown[] }).trains).toHaveLength(1);
   for (const r of [miss, hit]) expect(await text(r.clone())).not.toContain(KEY);
   for (const url of puts) expect(url).not.toContain(KEY);
   expect(logs.join('\n')).not.toContain(KEY);
 });
 
-it('serves rail errors as no-store and never leaks the key or caches the failure', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
-  const res = await call('/api/marta/rail');
-  expect(res.status).toBe(502);
-  expectUncacheable(res);
-  expect(await text(res)).not.toContain(KEY);
-  expect(puts).toEqual([]);
-  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error(`network down for ?apiKey=${KEY}`); }));
-  const down = await call('/api/marta/rail');
-  expect(down.status).toBe(502);
-  expect(await text(down)).not.toContain(KEY);
+it.each([
+  ['an HTTP error', async () => new Response('boom', { status: 500 }), 'MARTA responded 500'],
+  ['a thrown fetch', async () => { throw new Error(`network down for ?apiKey=${KEY}`); }, 'MARTA unreachable'],
+  ['a timeout', async () => { throw new DOMException('timed out', 'TimeoutError'); }, 'MARTA unreachable'],
+  ['a body that is not a list', async () => new Response('{}'), 'unexpected MARTA response'],
+  ['a row that cannot be read', async () => new Response('[null]'), 'MARTA unreachable'],
+])('holds %s for 15 s, served no-store and without the key', async (_name, impl, error) => {
+  const upstream = vi.fn(impl);
+  vi.stubGlobal('fetch', upstream);
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  const miss = await call('/api/marta/rail');
+  const hit = await call('/api/marta/rail');
+  expect(upstream).toHaveBeenCalledTimes(1);
+  expect(timeout).toHaveBeenCalledWith(8_000);
+  expect(upstream.mock.calls[0]).toMatchObject([expect.anything(), { signal: timeout.mock.results[0].value }]);
+  expect(store.get(puts[0])!.headers.get('cache-control')).toBe('public, max-age=15');
+  for (const res of [miss, hit]) {
+    expect(res.status).toBe(502);
+    expectUncacheable(res);
+    expect(await res.clone().json()).toEqual({ error });
+    expect(await text(res)).not.toContain(KEY);
+  }
   expect(logs.join('\n')).not.toContain(KEY);
 });
 
