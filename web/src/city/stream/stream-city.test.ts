@@ -545,3 +545,111 @@ describe('StreamCity keeping east rows (High)', () => {
     }
   });
 });
+
+describe('StreamCity keeping the pair at a row seam (Low)', () => {
+  const ids = ['east-a', 'east-b', 'east-c', 'east-d'];
+  const rect = (i: number) => ({ minX: 1800, maxX: 3500, minZ: i * 800, maxZ: (i + 1) * 800 });
+  /** The east-b / east-c edge is z 1600. */
+  const inB = { x: 2500, z: 1400 }, inC = { x: 2500, z: 1800 };
+  function low(mountedIds: string[], target = inB, o: { low?: boolean } = {}) {
+    const mounted = new Map(mountedIds.map(id => [id, { group: new Group() }]));
+    const camera = new PerspectiveCamera(22, 1.6);
+    camera.position.set(2500, 300, 400);
+    const unmounts: string[] = [];
+    const view = { target, orbitM: 500, shares: new Map<string, number>(), needed: [] as string[] };
+    const boards = [{ id: 'r16', bounds: { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 }, floor: 'white' as const },
+      ...ids.map((id, i) => ({ id, bounds: rect(i), floor: 'white' as const }))];
+    const h: StreamHost = {
+      boards, mounted: () => mounted, camera, fogFar: () => 100, inShadow: () => false,
+      needed: id => view.needed.includes(id), wanted: () => false, sceneGeometryMB: () => 0,
+      unmount: id => { unmounts.push(id); mounted.delete(id); },
+      eastEvicts: ['r16', ...ids], eastRows: ids, eastCap: 2, target: () => view.target,
+      eastSeen: () => ({ orbitM: view.orbitM, shares: view.shares }),
+      standsOn: (id, p = view.target) => { const r = boards.find(b => b.id === id)?.bounds; return !!r && p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ; },
+      low: o.low ?? true,
+    };
+    const build = (id: string) => mounted.set(id, { group: new Group() });
+    return { h, view, mounted, unmounts, build, s: new StreamCity(h) };
+  }
+  const weigh = (group: Group, mb: number) => {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Uint8Array(mb * 1048576), 1));
+    group.add(new Mesh(g));
+  };
+
+  it('builds the row across the nearest edge before the target gets there', () => {
+    const { s, unmounts } = low(['east-b']);
+    s.tick(0);
+    expect(s.mayBuildEast('east-c', inB, 10)).toBe(true);
+    s.tick(300);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('sends a third row out before the partner builds, not after', () => {
+    const { s, unmounts } = low(['east-a', 'east-b']);
+    s.tick(0);
+    expect(s.mayBuildEast('east-c', inB, 10)).toBe(false);
+    s.tick(300);
+    expect(unmounts).toEqual(['east-a']);
+    expect(s.mayBuildEast('east-c', inB, 310)).toBe(true);
+  });
+
+  it('keeps the place of a partner still to build when both are asked for', () => {
+    const { s, unmounts } = low(['east-a']);
+    s.tick(0);
+    expect(s.mayBuildEast('east-b', inB, 10)).toBe(false);
+    expect(s.mayBuildEast('east-c', inB, 10)).toBe(false);
+    s.tick(300);
+    expect(unmounts).toEqual(['east-a']);
+    expect(s.mayBuildEast('east-b', inB, 310)).toBe(true);
+    expect(s.mayBuildEast('east-c', inB, 310)).toBe(true);
+  });
+
+  it('keeps a heavy partner', () => {
+    const { s, mounted, unmounts } = low(['east-b'], inC);
+    weigh(mounted.get('east-b')!.group, heavyRowMB + 1);
+    s.tick(0);
+    expect(s.mayBuildEast('east-c', inC, 10)).toBe(true);
+    s.tick(300);
+    expect(unmounts).toEqual([]);
+  });
+
+  it('refuses a third row the view picks', () => {
+    const { s, view } = low(['east-b', 'east-c']);
+    view.shares = new Map([['east-d', .7]]);
+    s.tick(0);
+    expect(s.mayBuildEast('east-d', inB, 10)).toBe(false);
+  });
+
+  it('leaves High, and a target R16 or a wide view has claimed, as they were', () => {
+    const high = low(['east-b'], inB, { low: false });
+    high.s.tick(0);
+    expect(high.s.mayBuildEast('east-c', inB, 10)).toBe(false);
+    const crowded = low(['east-b']);
+    crowded.view.needed = ['r16'];
+    crowded.s.tick(0);
+    expect(crowded.s.mayBuildEast('east-c', inB, 10)).toBe(false);
+    const wide = low(['east-b']);
+    wide.view.orbitM = 6000;
+    wide.s.tick(0);
+    expect(wide.s.mayBuildEast('east-c', inB, 10)).toBe(false);
+  });
+
+  it('holds one east row, not the pair, while row 1 is in reach', () => {
+    const { h, s, unmounts } = low(['east-a', 'east-b']);
+    h.eastEvicts = ['r16', 'summerhill-north', ...ids];
+    h.wanted = id => id === 'summerhill-north';
+    s.tick(0);
+    expect(s.mayBuildEast('east-c', inB, 10)).toBe(false);
+    s.tick(300);
+    expect(unmounts).toEqual(['east-a']);
+    expect(s.rowToLeave()).toBe(false);
+  });
+
+  it('holds no pair while a needed row outside it would make three', () => {
+    const { s, view } = low(['east-a', 'east-b']);
+    view.needed = ['east-a'];
+    s.tick(0);
+    expect(s.mayBuildEast('east-c', inB, 10)).toBe(false);
+  });
+});

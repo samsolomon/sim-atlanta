@@ -6155,3 +6155,11 @@ MARTA's new timetable arrived: 60,372 trips where there were 45,367, new numbers
 The surprise was how little had moved. All 25 old shapes came back point for point under new numbers. So the pipeline now keeps a small table of geometry fingerprints and hands each shape its old name, and it stops the build if a named track ever goes missing. Release 47's 29 paths come out with identical ids and coordinates. The two extra ones are twins of existing Red shapes, and one is used only on New Year's Eve. [A New Year's Eve train leaving the Garnett portal](log/release48/new-red-shape-garnett.jpg)
 
 The other catch: the new feed says nothing about yesterday. Tests pinned to November 20 found no trains at all, so the ones that need trains moved to Friday December 18, where the Five Points and King Memorial calls fall on the same seconds.
+
+### 2026-12-12 · Two rows where they meet
+
+The phone kept one east row built. Stand near the line between two rows and half the view was houses, the other half blocks with painted dots for trees. Letting it keep two rows was not enough. The rule kept the two most recently viewed, so walking S6 into S7 you reached the S7/S8 line still holding S6, and S8 built only after you crossed. The rule now holds the two rows either side of the nearest edge, within the 300 m at which the map already asks for a row.
+
+It costs about 14 MB of geometry and 16 MB of heap over one row. The new two-seam walk peaks at 200 MB of geometry, against a ceiling raised to 210 for the strip only. The openers did not move.
+
+The surprise in testing: the first version dropped a third row as soon as the camera came near an edge, before anything had asked for the space. It now keeps that row until a build needs its place. [Freedom Parkway](log/row-seams/parkway-b.jpg) · [S4/S5](log/row-seams/s4-s5.jpg) · [S9/S10](log/row-seams/s9-s10.jpg)

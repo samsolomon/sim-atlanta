@@ -382,10 +382,10 @@
     }
   },
   "low-east-stay": {
-    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: &streamhold=1 keeps it mounted after the visit, to record what it holds.",
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: &streamhold=1 keeps it mounted after the visit, to record what it holds. &eastcap=1 keeps it S6 alone, not S6 and its seam partner.",
     "tier": "low",
     "viewport": "a16",
-    "query": "&east=1&stream=eager&streamhold=1",
+    "query": "&east=1&stream=eager&eastcap=1&streamhold=1",
     "motion": "route:eastvisit",
     "areas": 13,
     "mounts": [
@@ -398,10 +398,10 @@
     }
   },
   "low-east-visit": {
-    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: it mounts on the way and unmounts to its white in the final hold.",
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: it mounts on the way and unmounts to its white in the final hold. &eastcap=1 keeps it S6 alone.",
     "tier": "low",
     "viewport": "a16",
-    "query": "&east=1&stream=eager",
+    "query": "&east=1&stream=eager&eastcap=1",
     "motion": "route:eastvisit",
     "areas": 13,
     "unmounts": [
@@ -452,7 +452,7 @@
     }
   },
   "low-east-walk": {
-    "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. S3 alone may be resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. Low's are 190 geometry, 340 heap at the end and 355 at the peak: R16 with the full board already peaks at 347 on this walk without ?east=1, and the east white adds 4-5 (coordinator, 2026-12-07).",
+    "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. Low keeps the two rows either side of the nearest row edge (docs/plans/row-seams.md), so S2 and S3 are resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. Low's are 210 geometry, 370 heap at the end and 400 at the peak with the pair (Sam, 2026-12-12; east-strip entries only).",
     "tier": "low",
     "viewport": "a16",
     "query": "&east=1&peak=1",
@@ -460,6 +460,7 @@
     "peak": true,
     "fullBoardStart": true,
     "eastResident": [
+      "east-s2",
       "east-s3"
     ],
     "gone": [
@@ -467,14 +468,41 @@
     ],
     "unmounts": [
       "r16",
-      "east-s1",
-      "east-s2"
+      "east-s1"
     ],
     "ceiling": {
-      "geometryMB": 190,
-      "geometryPeakMB": 190,
-      "heapAfterGcMB": 340,
-      "heapPeakMB": 355
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
+  "low-east-seams": {
+    "_doc": "The walk across two row seams (route:eastseams): from R16's side of the strip down x 2650, over the S4/S5 and S7/S8 edges. Low keeps the pair at the nearest edge, so S7 and S8 are resident at the end. Its geometry peak is the highest of the Low east runs (197.7 MB measured, 2026-12-12).",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&peak=1",
+    "motion": "route:eastseams",
+    "peak": true,
+    "mounts": [
+      "east-s4",
+      "east-s5",
+      "east-s7",
+      "east-s8"
+    ],
+    "eastResident": [
+      "east-s7",
+      "east-s8"
+    ],
+    "gone": [
+      "r16"
+    ],
+    "ceiling": {
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
     },
     "target": {}
   },

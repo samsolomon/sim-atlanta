@@ -176,3 +176,25 @@ export function eastRowUnder(rows: readonly { id: string; bounds: { minX: number
   for (const r of rows) { const d = dist(r.bounds); if (d < bestD) { best = r.id; bestD = d; } }
   return best;
 }
+
+/** How near a row's box the target must be for the mosaic to ask for it (square-mosaic.ts rowReachM), metres. */
+export const eastReachM = 300;
+
+/**
+ * The two east rows either side of the row edge nearest the target (docs/plans/row-seams.md): the one
+ * it belongs to (eastRowUnder, with `current`'s margin) and the next one within the mosaic's reach.
+ * A row already built (`held`) stays within reach, and ahead of an unbuilt one, by `marginM` more, so
+ * pacing the middle of a short row doesn't swap its partner. Empty when fewer than two are in reach.
+ */
+export function eastSeamPair(rows: Parameters<typeof eastRowUnder>[0], x: number, z: number, current: string | null,
+  held: readonly string[] = [], marginM = eastSeamMarginM): string[] {
+  const gap = ({ minX, maxX, minZ, maxZ }: (typeof rows)[number]['bounds']) => [Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ)];
+  const extra = (id: string) => (held.includes(id) ? marginM : 0);
+  // Each axis on its own, as the mosaic's reach is.
+  const near = (r: (typeof rows)[number]) => Math.max(...gap(r.bounds)) <= eastReachM + extra(r.id);
+  const rank = (r: (typeof rows)[number]) => Math.hypot(...gap(r.bounds)) - extra(r.id);
+  const under = eastRowUnder(rows, x, z, current, marginM), first = rows.find(r => r.id === under);
+  if (!first || !near(first)) return [];
+  const second = rows.filter(r => r !== first && near(r)).sort((a, b) => rank(a) - rank(b))[0];
+  return second ? [first.id, second.id] : [];
+}
