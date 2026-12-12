@@ -13,8 +13,8 @@ if (!existsSync(python)) {
   console.warn('\n⚠️  SKIPPED pipeline checks: no .venv. Create it per README to test building-part extraction.\n');
   process.exit(0);
 }
-const run = (args) => {
-  const r = spawnSync(python, args, { stdio: 'inherit', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, cwd: new URL('../pipeline/scripts/', import.meta.url).pathname });
+const run = (args, dir = '../pipeline/scripts/') => {
+  const r = spawnSync(python, args, { stdio: 'inherit', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, cwd: new URL(dir, import.meta.url).pathname });
   if (r.error) throw r.error;
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
@@ -27,5 +27,7 @@ run(['-m', 'unittest', 'test_feed_watch']);
 run(['-m', 'unittest', 'test_gate_sites']);
 // The height join of the rows south of today's board.
 run(['-m', 'unittest', 'test_south_rows']);
+// The release check: retried transfers, real mismatches and unrouted live buses.
+run(['-m', 'unittest', 'test_verify_production'], './');
 // Every committed OSM board context must match what the extractor produces now.
 run(['rebake_buildings.py', '--check']);
