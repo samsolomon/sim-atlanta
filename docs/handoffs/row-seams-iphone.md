@@ -33,13 +33,24 @@ Keep the phone unlocked, not charging from flat, and not hot; turn Low Power Mod
 | --- | --- | --- | --- |
 | 1–4 | east walk (S1 → S3) | one, two, one, two | result box appears |
 | 5–8 | row seams (S4 → S8) | one, two, one, two | result box appears |
-| 9–13 | row seams | two, five runs in a row | no page reload; no **"prev run died"** line in the overlay |
+| 9–13 | row seams | two, five runs in a row | no page reload or "A problem repeatedly occurred" page |
 
 ## Pass rule
 
 All four must hold.
 
-1. All 13 runs send a result. No reload, tab crash or "prev run died".
+1. All 13 runs send a result, and none was restarted. The overlay's "prev run died" line is **not
+   enough**: it shows only for a tab killed before `ready`, and these kills would come during the
+   walk. Check the recorded results instead. A run whose previous trail is its own was reloaded:
+
+   ```sh
+   python3 -I -c "
+   import json,sys
+   for n,l in enumerate(open(sys.argv[1]),1):
+       r=json.loads(l); prev=((r['data'] or {}).get('result') or {}).get('previousRun') or {}
+       print(n, r['status'], 'RELOADED' if r['run'] in prev.get('url','') else 'ok')
+   " "$HOME/Developer/ref/codex-batch/seams-build/iphone.jsonl"
+   ```
 2. Medians, two rows against one, on each route: FPS no more than 3 lower.
 3. Medians, two rows against one, on each route: the worst frame gap after `ready` is no more than
    100 ms longer.

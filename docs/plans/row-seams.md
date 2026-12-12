@@ -137,7 +137,8 @@ the ones A leaves. It does not make a far row look built.
    that crosses the S4/S5 and S7/S8 edges. The current walk stops at S3.
 2. **iPhone 15 Pro** (docs/perf.md, manual device gate over Tailscale, timed lock). Alternate
    `…&east=1&perf=run&motion=route:eastwalk` with and without `&eastcap=2`, twice each, then the
-   new route. Run five times in one tab and check for a reload (`?perf` reports "prev run died").
+   new route. Run five times in one tab and check for a reload (the sheet's check; "prev run died" only
+   covers a tab killed before `ready`).
    **Pass:** no reload, worst frame gaps and FPS no worse, rows mount before the edge.
    **It can't measure** heap, long tasks or process memory: Safari exposes none of them.
 3. If it passes, make the rule change. Check `test:perf` with the new ceilings, and matched stills
