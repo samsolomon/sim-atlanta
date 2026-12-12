@@ -36,7 +36,10 @@ Ceilings, east-strip entries only: geometry 210, settled heap 370, peak heap 400
 
 ## Release
 
-Rebuild `web/dist` only. No data steps.
+`pnpm data:bake`, rebuild `web/dist`, and stage the baked files (the downtown-streets bake
+fingerprint covers all of `web/src`). No `data:grade`.
+
+The rule also builds pairs no perf route measures, among them S3+S4, S8+S9 and S10+S11.
 
 ## Next
 
