@@ -24,6 +24,10 @@ export interface Env {
 }
 
 const CACHE_SECONDS = 10;
+/** A failed rail fetch is held this long, so an outage costs one upstream attempt per window. */
+const RAIL_ERROR_SECONDS = 15;
+/** MARTA answers in 1–3 s; without a limit a dead host holds each request for about 20 s. */
+const RAIL_TIMEOUT_MS = 8_000;
 
 const json = (body: unknown, status = 200, maxAge = CACHE_SECONDS) =>
   new Response(JSON.stringify(body), {
@@ -54,16 +58,19 @@ async function martaRail(req: Request, env: Env, ctx: ExecutionContext): Promise
 
   const upstream = new URL(MARTA_RAIL_URL);
   upstream.searchParams.set('apiKey', env.MARTA_API_KEY);
-  let rows: MartaRow[];
+  let res: Response;
+  const failed = (error: string) => json({ error }, 502, RAIL_ERROR_SECONDS);
   try {
-    const r = await fetch(upstream, { headers: { accept: 'application/json' } });
-    if (!r.ok) return serveSnapshot(json({ error: `MARTA responded ${r.status}` }, 502, 15));
-    rows = await r.json();
-    if (!Array.isArray(rows)) return serveSnapshot(json({ error: 'unexpected MARTA response' }, 502, 15));
+    const r = await fetch(upstream, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(RAIL_TIMEOUT_MS) });
+    if (!r.ok) res = failed(`MARTA responded ${r.status}`);
+    else {
+      const rows: MartaRow[] = await r.json();
+      res = Array.isArray(rows) ? json(normalize(rows, Date.now())) : failed('unexpected MARTA response');
+    }
   } catch {
-    return serveSnapshot(json({ error: 'MARTA unreachable' }, 502, 15));
+    // Never pass the error on: its text can contain the upstream URL, and so the key.
+    res = failed('MARTA unreachable');
   }
-  const res = json(normalize(rows, Date.now()));
   ctx.waitUntil(cache.put(cacheKey, res.clone()));
   return serveSnapshot(res);
 }

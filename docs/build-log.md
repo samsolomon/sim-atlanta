@@ -6141,3 +6141,9 @@ Release 46 fixed Freedom Parkway, and a fresh load at the same two cameras still
 The first idea was the far form's existing flyover decks: one flat width, heights in whole decimetres. The road is 13 cm higher on one side than the other at the seam, so that would have traded a gap for a step. Instead the far row now runs the built rows' own deck builder on just the Parkway's roads, standing on the far ground. Treads match across the seam to within 3 cm, with the same parapets and lane lines, in the same draw call as the far buildings. It costs 10 KB of geometry in S7 and about 150 KB in S8.
 
 The surprise: asked for a bridge in East S7, the builder also drew Fourth Ward Park. It adds whatever its city's bounds contain, 14,000 triangles of it, so it now gets only the interchange's stretch of the row. Looking at the far ends then turned up the exit ramp hanging 5 m over the coarse ground, so the exit stays painted. [Sam's views](log/far-parkway-bridge/sam-views-high.jpg) · [North end](log/far-parkway-bridge/north-end.jpg)
+
+### 2026-12-12 · The train feed had moved
+
+Live trains had been down for several releases. The page said "Live feed unavailable", the bus feed was fine, and our worker answered 502 after 20 seconds. MARTA's rail API had moved from port 18096 to a new path on the ordinary HTTPS port; the old port no longer accepts a connection at all. The key still works.
+
+The surprise was that nothing told us. The release check did ask for the rail feed, but only after the files matched, and a 502 ended it in a traceback that did not say the trains were down. The release check now says `FAIL LIVE TRAINS ARE DOWN` first and last, and exits nonzero.
