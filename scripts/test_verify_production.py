@@ -15,6 +15,7 @@ verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
 BODY = bytes(range(256)) * 800  # 204,800 bytes
+HELD_SECONDS = 30
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -24,7 +25,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         answers = self.server.answers[self.path]
         kind, body = answers.pop(0) if len(answers) > 1 else answers[0]
-        self.server.hits.append(self.path)
         self.send_response(200)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
@@ -34,10 +34,10 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == 'cut':  # The connection closes before Content-Length is met.
                 self.wfile.write(body[:len(body) // 3])
                 self.close_connection = True
-            elif kind == 'stall':  # Some bytes, then nothing for longer than curl waits.
-                self.wfile.write(body[:len(body) // 3])
+            elif kind == 'stall':  # A few bytes, then nothing, with the connection held open.
+                self.wfile.write(body[:100])
                 self.wfile.flush()
-                time.sleep(3)
+                self.server.release.wait(HELD_SECONDS)
                 self.close_connection = True
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -47,12 +47,13 @@ class VerifyTest(unittest.TestCase):
     def setUp(self):
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         self.server.daemon_threads = True
-        self.server.answers, self.server.hits = {}, []
+        self.server.answers, self.server.release = {}, threading.Event()
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.server.release.set)
         root = Path(directory.name)
         (root / 'assets').mkdir()
         (root / 'music').mkdir()
@@ -86,9 +87,13 @@ class VerifyTest(unittest.TestCase):
         self.assertIn('2 public assets match.', out)
 
     def test_stalled_transfer_is_retried_from_nothing(self):
+        started = time.monotonic()
         result, out = self.assets(('stall', BODY), ('ok', BODY))
         self.assertIsNone(result, out)
+        # In the first round: a try appended to the last one would mismatch and settle late.
         self.assertIn('2 public assets match.', out)
+        # curl gave up on the stall itself, long before the server did.
+        self.assertLess(time.monotonic() - started, HELD_SECONDS / 2)
 
     def test_a_round_past_the_deadline_is_still_retried(self):
         # Three short transfers fill round 1; RETRY_SECONDS is already spent when it ends.
