@@ -131,6 +131,10 @@ build per row on the Studio (M, S8). Only about ten way-ends touch a row edge; s
 some to need their own ground work, as Freedom Parkway did twice. This helps every seam, including
 the ones A leaves. It does not make a far row look built.
 
+**Corrected 2026-12-12 (PR 3):** most of the 83 ways are footways and paths, which far decks skip, or
+stand under 2 m and read as paving. The real gap was 8 road bridges in S1, S3 and S8, dropped by the
+bake's seam gate. No row-to-row edge gains a deck, so this does not help the seams themselves.
+
 ## What to do first, and how to measure
 
 1. **Switch only:** let `&eastcap` and `&eastfree` apply on Low under `?perf`, and add a perf route

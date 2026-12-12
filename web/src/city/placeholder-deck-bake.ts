@@ -100,6 +100,14 @@ export function whiteDecks(runs: readonly TransportRun[], deckAt: DeckAt, ground
   return decks;
 }
 
+/**
+ * The runs of an east row that can take a far deck. There is no seam gate across x, so a run ending
+ * on the row's west seam at `x` gets none; the row's other bridges do. Freedom Parkway's
+ * (`slidesAtSeam`) are drawn by the far form itself (east-far-parkway.ts).
+ */
+export const eastDeckRuns = (runs: readonly TransportRun[], x: number) =>
+  runs.filter(run => !run.slidesAtSeam && ![run.pts[0], run.pts[run.pts.length - 1]].some(p => Math.abs(p[0] - x) < 0.5));
+
 export interface SeamSide { runs: readonly TransportRun[]; deckAt: DeckAt }
 export interface SeamGate {
   /** Deck runs meeting across the seam that were compared. */
