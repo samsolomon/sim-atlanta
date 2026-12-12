@@ -6163,3 +6163,11 @@ The phone kept one east row built. Stand near the line between two rows and half
 It costs about 14 MB of geometry and 16 MB of heap over one row. The new two-seam walk peaks at 200 MB of geometry, against a ceiling raised to 210 for the strip only. The openers did not move.
 
 The surprise in testing: the first version dropped a third row as soon as the camera came near an edge, before anything had asked for the space. It now keeps that row until a build needs its place. [Freedom Parkway](log/row-seams/parkway-b.jpg) · [S4/S5](log/row-seams/s4-s5.jpg) · [S9/S10](log/row-seams/s9-s10.jpg)
+
+### 2026-12-12 · One footpath, eight missing bridges
+
+A far row draws whatever decks were baked into its file, and most east rows had none. We had assumed far rows needed new deck drawing. Scanning what the built rows raise showed something smaller: the bake dropped every deck in a row when any bridge way ended on the strip's west seam, where nothing can check that the two sides meet. In S3 and S8 the way was a footpath, which never gets a far deck anyway.
+
+Now only the runs that end on the seam are left out. S1, S3 and S8 gain eight road bridges, 305 bytes of white and no new draw. Board and south files are byte-identical.
+
+The surprise on the way to a picture: from any camera close enough to see them, the row built itself. The stills block the row's ground file to hold it far. [S8](log/row-seams/decks-far-s8.jpg) · [S3](log/row-seams/decks-far-s3.jpg) · [S1](log/row-seams/decks-far-s1.jpg)
