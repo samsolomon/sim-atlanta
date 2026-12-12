@@ -1,7 +1,7 @@
 # Release 48 candidate (2026-12-12)
 
 Package: `~/Developer/releases/sim-atlanta-release-a3f9d0d2/` and its `.tar.gz`
-(sha256 `9e6458f0e29ff40137a71588e85cc75eb51717adbf2e9d08db16d2b34d422450`). Source `main` `a3f9d0d2d`.
+(sha256 `0d2152716ee0d20f679e62a9bf5f4179b576c5e55c1832ea83ec3848aecd087b`). Source `main` `a3f9d0d2d`.
 Results, rollback and what was not run are in its `RELEASE.md`. Not deployed by the integrator.
 
 Open for the coordinator or Sam:
