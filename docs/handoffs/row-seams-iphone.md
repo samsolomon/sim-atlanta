@@ -13,7 +13,7 @@ building the partner row ahead of an edge; that is the rule PR.
 cd <a checkout with tools/device-gate.mjs>
 studio_ip=$(/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4)
 d="$HOME/Developer/ref/codex-batch/seams-build"
-base='/?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=run&open=bofa&east=1'
+base='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run&open=bofa&east=1'
 w="$base&motion=route:eastwalk"; s="$base&motion=route:eastseams"
 python3 -I ~/Developer/ref/codex-batch/perf-lock.py run --timed --name "row seams iPhone" -- \
   node tools/device-gate.mjs --mode manual --dist "$d/pr1-dist" --bind "$studio_ip" --host "$studio_ip" \
@@ -62,11 +62,12 @@ One failure in 1 is a stop. For 2–4, rerun that pair once before deciding.
 
 Safari gives no JS heap, long tasks, forced GC or process memory, so this says nothing about how
 close the phone is to its tab limit; only that 13 runs survived. FPS is the last 30 s or so of each
-run. The same routes on the Studio (384×692, untimed, one run each) ended with these rows built:
+run. The same routes on the Studio at the sheet's clock (384×692, untimed, one run each, 2026-12-12)
+ended with these rows built:
 
 | Route | Rows | Built at the end | Peak heap | Peak geometry |
 | --- | --- | --- | ---: | ---: |
-| east walk | one | S3 | 348 | 173 |
-| east walk | two | S2, S3 | 346 | 184 |
-| row seams | one | S8 | 329 | 181 |
-| row seams | two | S7, S8 | 343 | 198 |
+| east walk | one | S3 | 351 | 175 |
+| east walk | two | S2, S3 | 350 | 188 |
+| row seams | one | S8 | 334 | 183 |
+| row seams | two | S7, S8 | 343 | 200 |

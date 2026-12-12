@@ -165,6 +165,8 @@ export class StreamCity {
    * costs draws the night board hasn't got.
    */
   private cap() {
+    // Low: with row 1 in reach it stays built, so one east row beside it, not the pair (three boards).
+    if (this.host.low && !this.host.eastFree && this.host.eastEvicts?.some(b => b !== 'r16' && !this.host.eastRows?.includes(b) && this.host.wanted(b))) return 1;
     if (this.host.eastFree) return this.host.eastCap ?? 1;
     const east = this.host.eastRows ?? [];
     const crowded = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && (this.host.needed(b) || !!this.host.standsOn?.(b)));
