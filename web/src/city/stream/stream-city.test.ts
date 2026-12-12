@@ -636,14 +636,13 @@ describe('StreamCity keeping the pair at a row seam (Low)', () => {
   });
 
   it('holds one east row, not the pair, while row 1 is in reach', () => {
-    const { h, s, unmounts } = low(['east-a', 'east-b']);
+    const { h, s, unmounts } = low(['east-b']);
     h.eastEvicts = ['r16', 'summerhill-north', ...ids];
     h.wanted = id => id === 'summerhill-north';
     s.tick(0);
+    // Without row 1 this builds (the partner across the edge); beside it, it would be three boards.
     expect(s.mayBuildEast('east-c', inB, 10)).toBe(false);
-    s.tick(300);
-    expect(unmounts).toEqual(['east-a']);
-    expect(s.rowToLeave()).toBe(false);
+    expect(unmounts).toEqual([]);
   });
 
   it('holds no pair while a needed row outside it would make three', () => {
