@@ -3,25 +3,28 @@
  *
  * The REST API returns one row per (train, upcoming station) prediction. Each row
  * repeats the train's current GPS position, so we group by TRAIN_ID and keep the
- * soonest realtime prediction as "next stop".
+ * soonest prediction as "next stop". Only rows marked realtime are used: the client shows every
+ * train in this feed as live, so anything else is dropped here.
  */
 
 export const MARTA_RAIL_URL =
-  'https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals/developerservices/traindata';
+  'https://developerservices.itsmarta.com/mcsmrail/itsmarta/railrealtimearrivals/developerservices/traindata';
 
 export interface MartaRow {
   DESTINATION: string;
   DIRECTION: string;
   EVENT_TIME: string; // "11/20/2026 2:59:25 PM" (Eastern)
-  IS_REALTIME: string; // "true" | "false"
+  IS_REALTIME: string | boolean; // "true" | "false"
   LINE: string; // RED | GOLD | BLUE | GREEN
   NEXT_ARR: string;
   STATION: string;
   TRAIN_ID: string;
   WAITING_SECONDS: string;
-  DELAY: string;
-  LATITUDE: string;
-  LONGITUDE: string;
+  WAITING_TIME?: string; // "1 min"; unused
+  // The next three are absent on non-realtime rows, which also carry TRAIN_ID "".
+  DELAY?: string;
+  LATITUDE?: string;
+  LONGITUDE?: string;
 }
 
 export interface LiveTrain {
@@ -64,10 +67,14 @@ export function parseEastern(s: string): number | null {
   return wall - offsetMin(guess) * 60_000;
 }
 
+/** Fails closed: a missing or unrecognised value is not realtime. */
+const isRealtime = (v: unknown) => v === true || v === 'true' || v === 'True';
+
 export function normalize(rows: MartaRow[], fetched: number): LiveFeed {
   const byTrain = new Map<string, MartaRow[]>();
   for (const r of rows) {
-    if (!r.TRAIN_ID || !r.LATITUDE || !r.LONGITUDE) continue;
+    // Before grouping, so no position, timestamp or destination comes from a non-realtime row.
+    if (!isRealtime(r.IS_REALTIME) || !r.TRAIN_ID || !r.LATITUDE || !r.LONGITUDE) continue;
     const list = byTrain.get(r.TRAIN_ID) ?? [];
     list.push(r);
     byTrain.set(r.TRAIN_ID, list);
@@ -78,9 +85,7 @@ export function normalize(rows: MartaRow[], fetched: number): LiveFeed {
     const lon = Number(list[0].LONGITUDE);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat === 0) continue;
     const times = list.map((r) => parseEastern(r.EVENT_TIME)).filter((x): x is number => x != null);
-    const next = list
-      .filter((r) => r.IS_REALTIME === 'true')
-      .sort((a, b) => Number(a.WAITING_SECONDS) - Number(b.WAITING_SECONDS))[0];
+    const next = [...list].sort((a, b) => Number(a.WAITING_SECONDS) - Number(b.WAITING_SECONDS))[0];
     trains.push({
       id: `marta:train:${id}`,
       line: list[0].LINE.toUpperCase(),
@@ -90,8 +95,8 @@ export function normalize(rows: MartaRow[], fetched: number): LiveFeed {
       lon,
       // Never substitute fetch time: that would make stale positions look fresh.
       at: times.length ? Math.max(...times) : null,
-      nextStation: next?.STATION,
-      nextInSec: next ? Number(next.WAITING_SECONDS) : undefined,
+      nextStation: next.STATION,
+      nextInSec: Number(next.WAITING_SECONDS),
     });
   }
   trains.sort((a, b) => a.id.localeCompare(b.id));

@@ -6142,6 +6142,12 @@ The first idea was the far form's existing flyover decks: one flat width, height
 
 The surprise: asked for a bridge in East S7, the builder also drew Fourth Ward Park. It adds whatever its city's bounds contain, 14,000 triangles of it, so it now gets only the interchange's stretch of the row. Looking at the far ends then turned up the exit ramp hanging 5 m over the coarse ground, so the exit stays painted. [Sam's views](log/far-parkway-bridge/sam-views-high.jpg) · [North end](log/far-parkway-bridge/north-end.jpg)
 
+### 2026-12-12 · The train feed had moved
+
+Live trains had been down for several releases. The page said "Live feed unavailable", the bus feed was fine, and our worker answered 502 after 20 seconds. MARTA's rail API had moved from port 18096 to a new path on the ordinary HTTPS port; the old port no longer accepts a connection at all. The key still works.
+
+The surprise was that nothing told us. The release check did ask for the rail feed, but only after the files matched, and a 502 ended it in a traceback that did not say the trains were down. The release check now says `FAIL LIVE TRAINS ARE DOWN` first and last, and exits nonzero.
+
 ### 2026-12-12 · Every track got a new number
 
 MARTA's new timetable arrived: 60,372 trips where there were 45,367, new numbers for all 86 routes, and service from today to April 16. Route and stop ids held, because we name routes ourselves. Track shapes did not. Their ids came straight from the feed, all of them changed, and City names a few of them in code. The East Line station builder would have asked for track 155177 and got nothing.
