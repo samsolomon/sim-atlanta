@@ -24,7 +24,7 @@ stand under 2 m over the ground and read as paving. S4, S5, S9 and S11 already h
 ## Row edges
 
 No road deck added here crosses a row-to-row edge. The road ways that do touch one are S1's Northeast
-Expressway (the built row draws no deck for it either), S7's 26 m of Freedom Parkway (on the ground)
+Expressway (the bake's sample found no deck height for it; not checked in a built S1), S7's 26 m of Freedom Parkway (on the ground)
 and S8's Parkway decks (`east-far-parkway.ts`).
 
 ## Cost
@@ -36,7 +36,8 @@ Board and south files are byte-identical.
 ## Release
 
 Needs `pnpm data:bake`, a rebuild of `web/dist`, and a restage: `scene/placeholder/east.bin.gz` and
-`scene/placeholder/far/east-s1`, `-s3`, `-s8.bin.gz` change. No `data:grade`.
+`scene/placeholder/far/east-s1`, `-s3`, `-s8.bin.gz` change, and `data:bake` also refreshes the
+downtown-streets bake. No `data:grade`: it only writes ground patches, and no code it runs changed.
 
 ## Known limits
 
