@@ -55,7 +55,7 @@ describe.skipIf(!has)('generated Georgia data', () => {
 
   it('schedules a plausible number of MARTA trains on a Friday afternoon', () => {
     const sched = new Schedule(rf, tf, vts);
-    const trains = sched.trainsAt(new Date('2026-11-20T19:00:00Z')); // 14:00 ET
+    const trains = sched.trainsAt(new Date('2026-12-18T19:00:00Z')); // 14:00 ET
     const count = (prefix: string) => trains.filter((t) => t.routeId.startsWith(prefix)).length;
     const rail = ['RED', 'GOLD', 'BLUE', 'GREEN'].reduce((n, l) => n + count(`marta:route:${l}`), 0);
     expect(rail).toBeGreaterThan(15); // ~24 at 2pm: ~15-min headways, 9–46 min runs

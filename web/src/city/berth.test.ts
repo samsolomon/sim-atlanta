@@ -93,7 +93,7 @@ describe.skipIf(!staged || !more)('King Memorial berthing in the real renderer',
     const sched = new Schedule(rf, J('ga/timetable.json'), J('ga/vehicle-types.json'));
     const berths = kingMemorialBerths(rf, extended, pack.station.platforms, (p, st) => sched.stopDistances(p, st));
     const project = makeProjector(manifest.origin);
-    for (const [when, pathId] of [['2026-11-20T14:02:00-05:00', 'marta:path:155177'], ['2026-11-20T14:08:00-05:00', 'marta:path:155188']] as const) {
+    for (const [when, pathId] of [['2026-12-18T14:02:00-05:00', 'marta:path:155177'], ['2026-12-18T14:08:00-05:00', 'marta:path:155188']] as const) {
       const train = sched.trainsAt(new Date(when)).find(t => t.pathId === pathId && Math.abs(project(t.lon, t.lat)[0] - 1480) < 120)!;
       expect(train, `${pathId} at ${when}`).toBeDefined();
       const base = alignment(rf, extended, union, pathId);

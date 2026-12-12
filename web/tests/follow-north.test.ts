@@ -15,8 +15,8 @@ const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
 const staged = existsSync('public/data/scene/square-board/r16/context.json') && existsSync('public/data/ga/timetable.json');
 
-// Gold line, northbound, 2026-11-20: 730 m short of R16 at :25, 490 m at :33, 80 m inside at :55.
-const at = (seconds: number) => `2026-11-20T14:01:${seconds}-05:00`;
+// Gold line, northbound, 2026-12-18: 730 m short of R16 at :25, 490 m at :33, 80 m inside at :55.
+const at = (seconds: number) => `2026-12-18T13:49:${seconds}-05:00`;
 
 const page = `
   const until = async (what, test, ms) => {

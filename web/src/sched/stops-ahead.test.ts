@@ -9,7 +9,7 @@ const json = (f: string) => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
 describe.skipIf(!have)('All stops (needs pnpm data)', () => {
   it('lists a timetable train’s stops ahead, starting at its next stop, in time order', () => {
     const sched = new Schedule(json('routes.json'), json('timetable.json'), json('vehicle-types.json'));
-    const at = new Date('2026-11-20T14:00:00-05:00');
+    const at = new Date('2026-12-18T14:00:00-05:00');
     const t = sched.trainsAt(at).find((x) => x.nextStop)!;
     const stops = sched.stopsAhead(t, at);
     expect(stops.length).toBeGreaterThan(0);
@@ -19,7 +19,7 @@ describe.skipIf(!have)('All stops (needs pnpm data)', () => {
   });
   it('gives a live train names without times', () => {
     const sched = new Schedule(json('routes.json'), json('timetable.json'), json('vehicle-types.json'));
-    const at = new Date('2026-11-20T14:00:00-05:00');
+    const at = new Date('2026-12-18T14:00:00-05:00');
     const t = sched.trainsAt(at).find((x) => x.nextStop)!;
     // Live MARTA trains name their next stop and carry no stop id.
     const stops = sched.stopsAhead({ id: 'marta:live:123', pathId: t.pathId, nextStopName: `${sched.stops.get(t.nextStop!)!.name.toUpperCase()} STATION` }, at);

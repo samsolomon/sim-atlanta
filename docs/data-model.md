@@ -54,6 +54,14 @@ Feed-generated numeric ids (MARTA route `29226`) are mapped to stable names once
 in the pipeline, so the rest of the system never depends on them. Namespacing by
 feed is what lets this grow to every US agency.
 
+Path ids carry the feed's `shape_id` as their name, and MARTA renumbers every shape when it
+publishes. `pipeline/path-ids.json` pins each MARTA path's name to a fingerprint of its thinned
+geometry, so a republished shape keeps its old id (`marta:path:155177` is feed shape 157932
+since 2026-12). Among shapes with identical geometry,
+the one with the most trips takes the first name listed, so a name stays on the everyday shape. A shape the
+table lacks keeps its feed id and is printed by the build. **The build fails if a pinned path
+matches no shape**: the track geometry changed, and the code that names that path needs review.
+
 ## Geometry: where a train can be
 
 Positions are **distance along a path** (`s`, metres), not lat/lon. That gives
