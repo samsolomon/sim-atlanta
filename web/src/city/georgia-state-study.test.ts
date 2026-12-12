@@ -39,7 +39,7 @@ describe.skipIf(!staged)('Georgia State station study', () => {
       ['14:12:00', EAST, 'marta:stop:908696', 8025, 'ER'],
       ['14:10:00', WEST, 'marta:stop:908618', 16066.3, 'EL'],
     ] as const) {
-      const time = new Date(`2026-11-20T${clock}-05:00`);
+      const time = new Date(`2026-12-18T${clock}-05:00`);
       const train = schedule.trainsAt(time).find(t => t.pathId === path && t.scheduledStop === stopId)!;
       expect(train.s).toMatchObject({ value: s, tier: 'scheduled' });
       expect(scheduledBoardingChoices(site, bearing, train, GEORGIA_STATE_PLATFORMS_BY_STOP))
@@ -101,7 +101,7 @@ describe.skipIf(!staged)('Georgia State station study', () => {
   it('runs right-handed on the approach: City draws the 17:41 westbound on the north track', () => {
     const sched = new Schedule(rf, J('ga/timetable.json'), J('ga/vehicle-types.json'));
     const project = makeProjector(manifest.origin);
-    const train = sched.trainsAt(new Date('2026-11-20T17:41:20-05:00')).find((t) => {
+    const train = sched.trainsAt(new Date('2026-12-18T17:41:20-05:00')).find((t) => {
       const [x, z] = project(t.lon, t.lat);
       return t.pathId === WEST && x > 600 && x < 800 && z > 400 && z < 650;
     })!;

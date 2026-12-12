@@ -6141,3 +6141,11 @@ Release 46 fixed Freedom Parkway, and a fresh load at the same two cameras still
 The first idea was the far form's existing flyover decks: one flat width, heights in whole decimetres. The road is 13 cm higher on one side than the other at the seam, so that would have traded a gap for a step. Instead the far row now runs the built rows' own deck builder on just the Parkway's roads, standing on the far ground. Treads match across the seam to within 3 cm, with the same parapets and lane lines, in the same draw call as the far buildings. It costs 10 KB of geometry in S7 and about 150 KB in S8.
 
 The surprise: asked for a bridge in East S7, the builder also drew Fourth Ward Park. It adds whatever its city's bounds contain, 14,000 triangles of it, so it now gets only the interchange's stretch of the row. Looking at the far ends then turned up the exit ramp hanging 5 m over the coarse ground, so the exit stays painted. [Sam's views](log/far-parkway-bridge/sam-views-high.jpg) · [North end](log/far-parkway-bridge/north-end.jpg)
+
+### 2026-12-12 · Every track got a new number
+
+MARTA's new timetable arrived: 60,372 trips where there were 45,367, new numbers for all 86 routes, and service from today to April 16. Route and stop ids held, because we name routes ourselves. Track shapes did not. Their ids came straight from the feed, all of them changed, and City names a few of them in code. The East Line station builder would have asked for track 155177 and got nothing.
+
+The surprise was how little had moved. All 25 old shapes came back point for point under new numbers. So the pipeline now keeps a small table of geometry fingerprints and hands each shape its old name, and it stops the build if a named track ever goes missing. Release 47's 29 paths come out with identical ids and coordinates. The two extra ones are twins of existing Red shapes, and one is used only on New Year's Eve. [A New Year's Eve train leaving the Garnett portal](log/release48/new-red-shape-garnett.jpg)
+
+The other catch: the new feed says nothing about yesterday. Tests pinned to November 20 found no trains at all, so the ones that need trains moved to Friday December 18, where the Five Points and King Memorial calls fall on the same seconds.

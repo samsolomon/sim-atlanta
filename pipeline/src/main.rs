@@ -8,6 +8,7 @@
 mod freight;
 mod geo;
 mod gtfs;
+mod path_ids;
 mod scene;
 
 use anyhow::{Context, Result};
