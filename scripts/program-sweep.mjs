@@ -17,7 +17,7 @@ const base = opt('--url', null);
 const q = opt('--q', 'low');
 const out = opt('--out', null);
 const stepMin = Number(opt('--step', 30));
-const start = opt('--t', '2026-11-20T14:00:00-05:00');
+const start = opt('--t', '2026-12-14T14:00:00-05:00');
 // --quick: the clock states and weathers that switch things on (dusk, night, late night, dawn), for test:perf.
 const quick = args.includes('--quick');
 const jsonOut = opt('--json', null);

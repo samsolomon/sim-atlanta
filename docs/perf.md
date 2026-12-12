@@ -63,10 +63,13 @@ vehicle layers, and downtown landmarks (buildings). An object's `userData.perf` 
    Chrome opened by intent shows its URL bar, so the A16's canvas is **384x692**. That size is the baseline,
    and every result's `summary.drawingBuffer` should match it. Run each URL **twice** and report the median.
    Rerun any result with `summary.areas` below 12.
-3. Keep the clock pinned (`t=2026-11-20T14:00:00-05:00`), which also means timetable data and clear weather.
+3. Keep the clock pinned (`t=2026-12-14T14:00:00-05:00`), which also means timetable data and clear weather.
+   It was `2026-11-20` until 2026-12-12: MARTA's new feed starts that day, so earlier clocks draw no MARTA
+   trains. `test:perf` uses the same date. City draws winter from 12-01, so compare with a control run on
+   the same clock, never with a November result.
    Use `q=low` and the default UI (no `ui=next`). Use the same four cameras every time:
 
-| # | View | Query, after `?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=run` |
+| # | View | Query, after `?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run` |
 | --- | --- | --- |
 | 1 | Default open | (none): a `?perf` run opens on the first landmark shot, BofA Plaza. Add `&open=centennial` or `&open=ansley` for the others, or `&open=board` for the full-board frame |
 | 2 | Downtown skyline | `&cam=150,500,0,66,1900` |
@@ -81,7 +84,7 @@ From the repository root, prepare the build and the test URLs. Repeat or alterna
 pnpm build
 device_dist=$(mktemp -d)
 cp -R web/dist/. "$device_dist/"
-phone_run='/?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=run&open=bofa'
+phone_run='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run&open=bofa'
 phone_pan="$phone_run&motion=pan"
 ```
 
@@ -180,7 +183,7 @@ node tools/a16-memory.mjs --dist "$memory_dist" --port 5306 \
   --axes geometry,texture,pixels --steps-mib 0,32,64,96,128,160,192,224,256 \
   --pixel-ratios 1,1.125,1.25,1.375,1.5,1.625,1.75,1.875,2 --repeats 3 \
   --output /tmp/sim-atlanta-a16-memory.jsonl \
-  '/?view=city&q=low&t=2026-11-20T14:00:00-05:00&perf=silent&open=bofa'
+  '/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=silent&open=bofa'
 ```
 
 Use a new output filename for each sweep. Budget about **60 minutes**, with about
