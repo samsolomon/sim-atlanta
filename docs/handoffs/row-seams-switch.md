@@ -9,5 +9,7 @@ Owner: the seams worker (branch `seams-switch`).
 - The hunk in `city.ts` is a spread after the fields it overrides, so that
   `samsolomon/east-large` still auto-merges there. It conflicts with this branch only where it
   already conflicts with main (`east-far.ts`, `east-far.test.ts`, `square-mosaic.ts`).
-- Release: rebuild `web/dist` only. No data steps.
+- Release: `pnpm data:bake`, rebuild `web/dist`, and stage the baked files. The downtown-streets
+  bake fingerprint covers all of `web/src`; a stale bake only means the page builds those streets itself.
+  No `data:grade`.
 - Next: the partner-row rule (PR 2), then far bridge decks (PR 3).
