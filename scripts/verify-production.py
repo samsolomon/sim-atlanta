@@ -44,7 +44,9 @@ def rail_problem():
         return f'HTTP {status}, not JSON', None
     if status != '200':
         error = str(feed.get('error', 'no error text') if isinstance(feed, dict) else 'no error text')
-        return f"HTTP {status}: {re.sub(r'(?i)apikey=[^&\s\"]+', 'apiKey=REDACTED', error)[:200]}", None
+        # Outside the f-string: Python before 3.12 cannot parse backslashes inside its braces.
+        error = re.sub(r'(?i)apikey=[^&\s"]+', 'apiKey=REDACTED', error)[:200]
+        return f'HTTP {status}: {error}', None
     if not (isinstance(feed, dict) and feed.get('source') == 'marta-rail-rt' and isinstance(feed.get('trains'), list)
             and isinstance(feed.get('fetched'), (float, int))):
         return 'HTTP 200, unexpected response shape', None
