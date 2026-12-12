@@ -40,7 +40,7 @@ try {
   // First bus poll returns a selectable vehicle. Hold the second poll until City has opened.
   await call('Page.enable', {});
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
-    const start = Date.parse('2026-11-20T13:49:00-05:00');
+    const start = Date.parse('2026-12-18T13:49:00-05:00');
     const elapsed = performance.now();
     const NativeDate = Date;
     window.Date = class extends NativeDate {
@@ -65,7 +65,7 @@ try {
     const linked = kind === 'route' ? 'marta:route:RED' : 'marta:bus:delayed';
     const url = new URL(base);
     url.search = new URLSearchParams({ view, q: 'low', dev: '', follow: linked });
-    if (kind === 'route') url.searchParams.set('t', '2026-11-20T13:49:00-05:00');
+    if (kind === 'route') url.searchParams.set('t', '2026-12-18T13:49:00-05:00');
     await call('Page.navigate', { url: url.href });
     await until("!!window.__shell && window.__trains().some(t => t.routeId === 'marta:route:STREETCAR')");
     return linked;

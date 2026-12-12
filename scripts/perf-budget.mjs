@@ -50,7 +50,7 @@ try {
     // PERF_QUERY appends A/B switches to every run (e.g. PERF_QUERY='&placeholder=off'), for a
     // same-build A/B; such a run is a measurement, not the budget check.
     // An entry may add its own query (e.g. '&open=board' for the full-board frame; city/opening-shots.ts).
-    const url = `http://127.0.0.1:${port}/?view=city&q=${b.tier ?? tier}&t=2026-11-20T${b.time ?? '14:00:00'}-05:00&perf=run${b.motion ? `&motion=${b.motion}` : ''}${b.query ?? ''}${process.env.PERF_QUERY ?? ''}`;
+    const url = `http://127.0.0.1:${port}/?view=city&q=${b.tier ?? tier}&t=2026-12-14T${b.time ?? '14:00:00'}-05:00&perf=run${b.motion ? `&motion=${b.motion}` : ''}${b.query ?? ''}${process.env.PERF_QUERY ?? ''}`;
     // One retry on a run that failed or was invalid (another agent's load can stall a headless GPU),
     // with the reason printed either way; a second failure fails the check.
     let s = null;
