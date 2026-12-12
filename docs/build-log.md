@@ -6156,6 +6156,12 @@ The surprise was how little had moved. All 25 old shapes came back point for poi
 
 The other catch: the new feed says nothing about yesterday. Tests pinned to November 20 found no trains at all, so the ones that need trains moved to Friday December 18, where the Five Points and King Memorial calls fall on the same seconds.
 
+### 2026-12-12 · The picture that depended on how fast the laptop was
+
+A fresh set of share previews sometimes lost a few trees and a house in one corner of Piedmont Heights, from identical code. The cause was not the winter clock. The pictures open the full board with `open=board`, which leaves out R16, the northernmost row. R16 then mounted only if an earlier camera happened to look north, and showed up only if its build finished before Piedmont Heights was taken. The live pictures had caught it half-dissolved: a ragged white patch with trees poking through, on Piedmont Heights and worse on Collier Hills. The script now asks for the full board, as the button does, and waits for all 13 areas; three renders in a row differ by 0.17% of pixels at most. The pictures also moved to the 14 December clock, so the trees are bare.
+
+The same day, three music files had "hash mismatches" after a deploy and matched on refetch. `curl --retry` writing to stdout cannot take back what it already wrote: in a local test, a stalled first try plus its retry exited 0 with 273,066 bytes of a 204,800-byte file. The release check now downloads to a file and refetches short transfers itself. [Before and after](log/release49-previews/previews-3.jpg)
+
 ### 2026-12-12 · A million triangles of fallen leaves
 
 Moving the performance checks to December put the High full board over its triangle ceiling: 7.32 million against 6.85 million, from 6.62 million in November. The bare-branch crowns are meant to appear in winter, 112 triangles a tree. The leaves they replace were meant to go, and had only shrunk: a dropped leaf clump was scaled to zero and left in the draw. At 14 December that was 1.17 million triangles nobody could see. The canopy now submits only the clumps still on the tree. Frames are identical to the old ones on both tiers and in the vignette, at three dates and across jumps between them in one session. The surprise on the way: two renders of the same build never matched until the ambient occlusion pass was off. [Matched frames](log/bare-canopy/matched.jpg)

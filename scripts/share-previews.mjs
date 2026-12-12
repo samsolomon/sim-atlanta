@@ -51,12 +51,22 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{width:1200,height:630,mobile:false,deviceScaleFactor:1});
     // stream=0: each picture is taken two frames after the camera moves, too soon for a streamed row to
     // load, so with streaming a southern camera would catch it half white.
-    await send('Page.navigate',{url:server.resolvedUrls.local[0]+'?view=city&q=high&perf=1&slice=0&stream=0&t=2026-11-20T14:00:00-05:00&speed=0&open=board'});
+    await send('Page.navigate',{url:server.resolvedUrls.local[0]+'?view=city&q=high&perf=1&slice=0&stream=0&t=2026-12-14T14:00:00-05:00&speed=0&open=board'});
     const deadline = Date.now()+300000;
-    while (!await evaluate('window.__cityDev?.areas()?.size === 12 && window.__perf?.phases.some(p=>p.name==="ready")')) {
-      if (Date.now()>deadline) throw Error('City failed to load all twelve areas for previews');
-      await wait(400);
-    }
+    const until = async (expression, what) => {
+      while (!await evaluate(expression)) {
+        if (Date.now()>deadline) throw Error('City failed to ' + what + ' for previews');
+        await wait(400);
+      }
+    };
+    await until('!!window.__cityDev?.areas()?.size && window.__perf?.phases.some(p=>p.name==="ready")', 'open');
+    // open=board frames the board without R16, the northern row, which then mounts only if an earlier
+    // picture happened to look north and the build finished in time: Piedmont Heights lost its trees
+    // and a house that way. Ask for it, as the Show full board button does, and wait for every area.
+    await evaluate(`[...document.querySelectorAll('#city-info button')].find(b=>/full board/i.test(b.textContent)).click()`);
+    await until('window.__cityDev.areas().size === window.__cityDev.areaCount() && window.__perf.phases.some(p=>p.name==="city:prewarmed")', 'load every area');
+    // Ground paint and shadows follow the last mount.
+    await wait(3000);
     function addPreviewCard() {
       const style = document.createElement('style');
       style.textContent = `

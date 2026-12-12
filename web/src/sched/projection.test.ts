@@ -1,8 +1,8 @@
 /**
  * Past a GTFS feed's last published date the timetable repeats its last full published week by
  * weekday, calendar_dates exceptions dropped, and every repeated trip is `inferred`, never
- * `scheduled` (Sam, 2026-11-26). Synthetic calendars pin the rules; MARTA's real feed (which
- * ends 2026-12-11) pins the boundary when the data is built.
+ * `scheduled` (Sam, 2026-11-26). Synthetic calendars pin the rules; MARTA's real feed
+ * f6a02f3b32a1 (2026-12-12 to 2027-04-16) pins the boundary when the data is built.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -125,43 +125,50 @@ describe('the words a projection shows', () => {
 const dir = resolve(__dirname, '../../public/data/ga');
 const has = existsSync(resolve(dir, 'timetable.json'));
 const load = <T>(f: string): T => (has ? JSON.parse(readFileSync(resolve(dir, f), 'utf8')) : undefined) as T;
-const realEnds = has && load<TimetableFile>('timetable.json').timetables.some((t) => t.feed === 'marta' && feedEnd(t.services) === 20261211);
+const realEnds = has && load<TimetableFile>('timetable.json').timetables.some((t) => t.feed === 'marta' && feedEnd(t.services) === 20270416);
 
-// Only the feed that ends Dec 11; a newer MARTA feed moves these dates, and the synthetic tests still hold.
-describe.skipIf(!realEnds)('MARTA feed ending 2026-12-11', () => {
+// Only the feed that ends Apr 16; a newer MARTA feed moves these dates, and the synthetic tests still hold.
+// The end falls in daylight time, hence -04:00.
+describe.skipIf(!realEnds)('MARTA feed f6a02f3b32a1, ending 2027-04-16', () => {
   // Built on first use: a skipped suite's body still runs at collection, without the data.
   let built: Schedule | undefined;
   const sched = () => (built ??= new Schedule(load<RoutesFile>('routes.json'), load<TimetableFile>('timetable.json'), load<VehicleType[]>('vehicle-types.json')));
   const real = { trainsAt: (d: Date) => sched().trainsAt(d), projectionsAt: (d: Date) => sched().projectionsAt(d) };
   const marta = (iso: string) => real.trainsAt(new Date(iso)).filter((t) => t.routeId.startsWith('marta:'));
 
-  it('runs real trips until 02:11 on Dec 12, then reads Inferred', () => {
+  it('runs real trips until 02:11 on Apr 17, then reads Inferred', () => {
     const lastEnd = (sched() as unknown as { tables: { feed: string; lastEndSecs: number }[] }).tables.find((t) => t.feed === 'marta')!.lastEndSecs;
     expect(lastEnd).toBe(26 * H + 11 * 60);
-    expect(marta('2026-12-12T02:10:00-05:00').every((t) => t.s.tier === 'scheduled')).toBe(true);
-    expect(real.projectionsAt(new Date('2026-12-12T02:10:00-05:00'))).toEqual([]);
-    expect(real.projectionsAt(new Date('2026-12-12T02:12:00-05:00')).map((p) => p.agency)).toEqual(['MARTA']);
+    expect(marta('2027-04-17T02:10:00-04:00').length).toBeGreaterThan(0);
+    expect(marta('2027-04-17T02:10:00-04:00').every((t) => t.s.tier === 'scheduled')).toBe(true);
+    expect(real.projectionsAt(new Date('2027-04-17T02:10:00-04:00'))).toEqual([]);
+    expect(real.projectionsAt(new Date('2027-04-17T02:12:00-04:00')).map((p) => p.agency)).toEqual(['MARTA']);
   });
 
-  it('fills Dec 15 with inferred rail and streetcar trips', () => {
+  it('fills Apr 20 with inferred rail and streetcar trips', () => {
     // The streetcar starts after 08:00 on published Tuesdays too, so it is checked at 10:00.
-    const t = [...marta('2026-12-15T08:00:00-05:00'), ...marta('2026-12-15T10:00:00-05:00')];
+    const t = [...marta('2027-04-20T08:00:00-04:00'), ...marta('2027-04-20T10:00:00-04:00')];
     expect(t.filter((x) => x.routeId === 'marta:route:STREETCAR').length).toBeGreaterThan(0);
-    expect(marta('2026-12-15T08:00:00-05:00').length).toBeGreaterThan(15);
-    for (const x of t) expect(x).toMatchObject({ s: { tier: 'inferred' }, projectedFrom: { agency: 'MARTA', ended: 20261211 } });
+    expect(marta('2027-04-20T08:00:00-04:00').length).toBeGreaterThan(15);
+    for (const x of t) expect(x).toMatchObject({ s: { tier: 'inferred' }, projectedFrom: { agency: 'MARTA', ended: 20270416 } });
   });
 
   it('never shows an inferred trip while the corner could read Timetable', () => {
     // Minute by minute across the boundary night.
-    for (let ms = Date.parse('2026-12-11T20:00:00-05:00'); ms <= Date.parse('2026-12-12T08:00:00-05:00'); ms += 60_000) {
+    let inferred = 0;
+    for (let ms = Date.parse('2027-04-16T20:00:00-04:00'); ms <= Date.parse('2027-04-17T08:00:00-04:00'); ms += 60_000) {
       const d = new Date(ms);
-      if (marta(d.toISOString()).some((t) => t.s.tier === 'inferred')) expect(real.projectionsAt(d)).not.toEqual([]);
+      if (!marta(d.toISOString()).some((t) => t.s.tier === 'inferred')) continue;
+      inferred++;
+      expect(real.projectionsAt(d)).not.toEqual([]);
     }
+    expect(inferred).toBeGreaterThan(0);
   });
 
   it('changes nothing inside the feed', () => {
-    for (const iso of ['2026-11-20T14:00:00-05:00', '2026-11-26T12:00:00-05:00', '2026-11-21T00:30:00-05:00', '2026-12-11T23:30:00-05:00']) {
+    for (const iso of ['2026-12-14T14:00:00-05:00', '2026-12-24T12:00:00-05:00', '2026-12-19T00:30:00-05:00', '2027-04-16T23:30:00-04:00']) {
       expect(real.projectionsAt(new Date(iso))).toEqual([]);
+      expect(marta(iso).length).toBeGreaterThan(0);
       for (const t of real.trainsAt(new Date(iso))) {
         expect(t.s.tier).toBe('scheduled');
         expect('projectedFrom' in t).toBe(false);
