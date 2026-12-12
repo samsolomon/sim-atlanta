@@ -382,10 +382,10 @@
     }
   },
   "low-east-stay": {
-    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: &streamhold=1 keeps it mounted after the visit, to record what it holds.",
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: &streamhold=1 keeps it mounted after the visit, to record what it holds. &eastcap=1 keeps it S6 alone, not S6 and its seam partner.",
     "tier": "low",
     "viewport": "a16",
-    "query": "&east=1&stream=eager&streamhold=1",
+    "query": "&east=1&stream=eager&eastcap=1&streamhold=1",
     "motion": "route:eastvisit",
     "areas": 13,
     "mounts": [
@@ -398,10 +398,10 @@
     }
   },
   "low-east-visit": {
-    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: it mounts on the way and unmounts to its white in the final hold.",
+    "_doc": "East row S6's growth pair (docs/east-extension-plan.md \u00a74), report only: it mounts on the way and unmounts to its white in the final hold. &eastcap=1 keeps it S6 alone.",
     "tier": "low",
     "viewport": "a16",
-    "query": "&east=1&stream=eager",
+    "query": "&east=1&stream=eager&eastcap=1",
     "motion": "route:eastvisit",
     "areas": 13,
     "unmounts": [

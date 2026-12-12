@@ -565,7 +565,7 @@ describe('StreamCity keeping the pair at a row seam (Low)', () => {
       unmount: id => { unmounts.push(id); mounted.delete(id); },
       eastEvicts: ['r16', ...ids], eastRows: ids, eastCap: 2, target: () => view.target,
       eastSeen: () => ({ orbitM: view.orbitM, shares: view.shares }),
-      standsOn: (id, p = view.target) => { const r = boards.find(b => b.id === id)!.bounds; return p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ; },
+      standsOn: (id, p = view.target) => { const r = boards.find(b => b.id === id)?.bounds; return !!r && p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ; },
       low: o.low ?? true,
     };
     const build = (id: string) => mounted.set(id, { group: new Group() });
@@ -633,6 +633,17 @@ describe('StreamCity keeping the pair at a row seam (Low)', () => {
     wide.view.orbitM = 6000;
     wide.s.tick(0);
     expect(wide.s.mayBuildEast('east-c', inB, 10)).toBe(false);
+  });
+
+  it('holds one east row, not the pair, while row 1 is in reach', () => {
+    const { h, s, unmounts } = low(['east-a', 'east-b']);
+    h.eastEvicts = ['r16', 'summerhill-north', ...ids];
+    h.wanted = id => id === 'summerhill-north';
+    s.tick(0);
+    expect(s.mayBuildEast('east-c', inB, 10)).toBe(false);
+    s.tick(300);
+    expect(unmounts).toEqual(['east-a']);
+    expect(s.rowToLeave()).toBe(false);
   });
 
   it('holds no pair while a needed row outside it would make three', () => {

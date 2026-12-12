@@ -13,7 +13,8 @@ mosaic's 300 m reach (`eastSeamPair`, `residency.ts`).
   builds.
 - A built partner is held 150 m past the reach, so pacing the middle of S6 (570 m) doesn't swap it.
 - No pair, and so the old rules, when the view is past 5 km out, when R16 or row 1 is needed or stood
-  on, or when a needed row outside the pair would make three.
+  on, when row 1 is within reach, or when a needed row outside the pair would make three.
+- `low-east-stay` and `low-east-visit` now pass `&eastcap=1`, so they still measure S6 alone.
 - High is unchanged. Without `?east=1` Low's cap is still 1 and no east row loads.
 
 What is not fixed: the outer edges of the pair, x = 1800 past the pair, S1/R16, S11/row 1, and High's
