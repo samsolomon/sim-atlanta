@@ -1,14 +1,14 @@
 {
  "amtrak": {
-  "end": "20271206",
+  "end": "20271213",
   "routeIds": [
    "36923"
   ],
   "routes": {
    "2": 1
   },
-  "sha256": "22b11ef790fe7210fe44fa54f83dfe81ba24abde67cb5414e110cab21d78a1bd",
-  "start": "20261206",
+  "sha256": "0833f8edeabffd6ce1cda0847705f654f32a4c89ea134a34ef9e772ee06d5655",
+  "start": "20261213",
   "trains": [
    "19",
    "20",
