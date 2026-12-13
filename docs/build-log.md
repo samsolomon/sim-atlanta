@@ -6165,3 +6165,9 @@ The same day, three music files had "hash mismatches" after a deploy and matched
 ### 2026-12-12 · A million triangles of fallen leaves
 
 Moving the performance checks to December put the High full board over its triangle ceiling: 7.32 million against 6.85 million, from 6.62 million in November. The bare-branch crowns are meant to appear in winter, 112 triangles a tree. The leaves they replace were meant to go, and had only shrunk: a dropped leaf clump was scaled to zero and left in the draw. At 14 December that was 1.17 million triangles nobody could see. The canopy now submits only the clumps still on the tree. Frames are identical to the old ones on both tiers and in the vignette, at three dates and across jumps between them in one session. The surprise on the way: two renders of the same build never matched until the ambient occlusion pass was off. [Matched frames](log/bare-canopy/matched.jpg)
+
+### 2026-12-13 · Winter lawns go straw
+
+Release 49's December pictures had bare trees standing on summer-green grass. Atlanta's Bermuda and zoysia are straw from late November to March, so lawns and verges now fade to a muted tan-olive, from 1 November to 10 December, and green up from March to May. Pitches, golf, The Meadow and the Active Oval fields keep a muted green. It is one uniform in the ground shaders: no board is repainted, no shader program is added.
+
+The surprise was that colour could not tell the two apart. The park polygon paints over The Meadow, a golf fringe sits 7 levels from a park lawn, and the Active Oval fields are deliberately the park's own green. The ground map's alpha channel was unused, so managed turf is painted with alpha 0.8 and the shader reads it. The first straw looked like sand once the colour grade had saturated it. [Brookwood, Collier Hills and Old Fourth Ward](log/winter-lawns/previews-worst.jpg)

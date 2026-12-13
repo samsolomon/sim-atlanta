@@ -20,6 +20,13 @@ Ideas to use when we get to the detailed modelling. They're not scheduled yet.
   resolution, upscale with nearest-neighbour, limit the palette.
 - Time of day from the real sun ("blue hour"). Weather from the NWS API.
 
+## Winter (2026-12-13)
+- **Lawns go dormant.** Ordinary lawns and verges turn muted tan-olive from 1 November to 10 December and
+  green up from 1 March to 1 May. Pitches, golf, The Meadow and the Active Oval fields only mute. Manicured
+  `GroundCover` mutes too. The dates are estimates (`web/src/landscape/dormancy.ts`).
+- **Not done:** lawns a landmark builds as its own geometry (Fourth Ward Park's terraces, the Fed's lawn and
+  a few roof gardens) stay green all year.
+
 ## Cutaway (decided 2026-11-20)
 - Underground trains drawing over buildings is fine for now. Revisit it in the polished
   version: fade buildings near the selected train, use a ground-cut stencil, or use a
