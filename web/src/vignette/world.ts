@@ -4,6 +4,7 @@
  * sidewalks, the MARTA line (tunnel portal, open cut, viaduct), freight tracks,
  * detailed buildings and trees.
  */
+import { AZALEA_COLOURS, BLOOM_COLOURS, BLOOM_SHARE, seasonLooks } from '../landscape/season-looks';
 import { crownWash, type CrownWash } from '../materials/night-wash';
 import { boxFromVertices, dominantWallStyle, type FarBox } from '../city/far-board';
 import * as THREE from 'three';
@@ -1182,26 +1183,38 @@ export class World {
     const n = this.trees.length;
     const leafMat = crownWash(new THREE.MeshLambertMaterial({ flatShading: true }), this.crownLight, this.night);
     // Canopies are clusters of small faceted leaf clumps (after the reference style), not one blob.
-    this.canopy = new THREE.InstancedMesh(leafGeometry, leafMat, n * this.opts.clumps);
+    this.canopy = new THREE.InstancedMesh(leafGeometry, leafMat, n * (this.opts.clumps + (seasonLooks.bloom ? 1 : 0)));
     // Pines: two stacked five-sided cones.
     const pine = new THREE.ConeGeometry(1, 1.6, 7);
     pine.translate(0, 0.8, 0);
     this.pines = new THREE.InstancedMesh(pine, leafMat, n * PINE_TIERS);
-    this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1, 5).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#6b4f3a' }), n);
+    this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1, 5).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: seasonLooks.trees ? '#8b7a6b' : '#6b4f3a' }), n);
     // Bare-branch crowns, hidden inside the canopy until the leaves drop.
     const br = new Builder();
     const rb = rng(5);
+    // Design round: a lighter grey-brown, thicker bare tree (open-ended, so it costs less).
+    const bare = !!seasonLooks.trees, thick = bare ? 1.7 : 1, wood = bare ? '#a39587' : '#6b5444';
     for (let i = 0; i < 6; i++) {
-      const g = new THREE.CylinderGeometry(0.05, 0.1, 1.6, 4).translate(0, 0.8, 0);
+      const g = new THREE.CylinderGeometry(0.05 * thick, 0.1 * thick, 1.6, 4, 1, bare).translate(0, 0.8, 0);
       g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5 + rb() * 0.5, (i / 6) * Math.PI * 2, 0, 'YXZ')));
-      br.addGeometry(g, '#6b5444');
+      br.addGeometry(g, wood);
     }
-    br.addGeometry(new THREE.CylinderGeometry(0.06, 0.14, 1.8, 4).translate(0, 0.9, 0), '#6b5444');
+    br.addGeometry(new THREE.CylinderGeometry(0.06 * thick, 0.14 * thick, 1.8, 4, 1, bare).translate(0, 0.9, 0), wood);
     this.branches = new THREE.InstancedMesh(br.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
     for (const im of [this.canopy, this.pines, this.trunks, this.branches]) {
       im.castShadow = true;
       im.receiveShadow = true;
       this.group.add(im);
+    }
+    if (seasonLooks.trees === 'c') {
+      // Design round: a see-through crown over the limbs, drawn from their own instance matrices
+      // (no extra instance memory). It keeps the frame's alpha, which the ink reads as ghost codes.
+      const crown = new THREE.SphereGeometry(1.4, 6, 2).scale(1, 0.62, 1).translate(0, 1.25, 0);
+      this.veil = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({ color: '#8c7a6e', flatShading: true,
+        transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.CustomBlending,
+        blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), n);
+      this.veil.instanceMatrix = this.branches.instanceMatrix;
+      this.group.add(this.veil);
     }
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -1225,6 +1238,7 @@ export class World {
   private pines?: THREE.InstancedMesh;
   private trunks?: THREE.InstancedMesh;
   private branches?: THREE.InstancedMesh;
+  private veil?: THREE.InstancedMesh;
   /** True while some broadleaf crown is thin enough to show the limbs inside it. */
   private branchesShow = true;
   /** Each tree's bare-branch crown; setSeason draws only those of thinning broadleaves. */
@@ -1241,6 +1255,8 @@ export class World {
     this.applyLamps();
   }
   private applyBranchVisibility() {
+    // The design round's crown stays at any distance: it is what a far bare tree reads as.
+    if (this.veil) this.veil.visible = this.branchesShow;
     if (!this.branches) return;
     this.branches.visible = this.branchesShow && !this.detail.farTrees;
     this.branches.castShadow = this.detail.branchShadows;
@@ -1300,6 +1316,7 @@ export class World {
         continue;
       }
       let canopyLeft = 1;
+      let inBloom = false, leafless = false;
       if (kind === 'magnolia') c.set('#2f5c3a');
       else {
         const offset = (t.c * 997) % 1 * 28 - 14;
@@ -1311,6 +1328,18 @@ export class World {
         else if (st.stage === 'turning') c.set(green).lerp(new THREE.Color(species), Math.min(1, st.t * 1.3));
         else if (st.stage === 'dropping') c.set(species).lerp(brown, st.t * 0.6);
         canopyLeft = st.canopy;
+        // Design round: fuller, deeper summer greens; fresh spring greens and flowering crowns.
+        if (seasonLooks.canopy && seasonLooks.canopy !== 'a' && st.stage === 'summer') c.set(DEEP_GREENS[summer.indexOf(green)]);
+        if (seasonLooks.bloom && st.stage === 'spring') {
+          c.set('#b6d872').lerp(new THREE.Color(green), st.t * 0.35);
+          if ((t.c * 131.7) % 1 < BLOOM_SHARE[seasonLooks.bloom]) {
+            const mix = BLOOM_COLOURS[seasonLooks.colour ?? 'b'];
+            c.set(mix[Math.floor(((t.c * 37.1) % 1) * mix.length)]);
+            inBloom = true;
+            canopyLeft = Math.max(canopyLeft, 0.9);
+          }
+        }
+        leafless = canopyLeft < 0.05;
         if (canopyLeft < 0.97 && branches && this.branchMatrices[ti]) branches.setMatrixAt(kb++, this.branchMatrices[ti]);
       }
       // A rounded crown of clumps: top clumps catch the sun, lower ones sit in shade.
@@ -1330,18 +1359,39 @@ export class World {
         const oz = Math.sin(phi) * Math.sin(th) * rad * R;
         // A dropped clump takes no instance: a zero-scaled one still costs its triangles.
         if (i >= showing) continue;
-        const size = R * (i === 0 ? 0.7 : 0.5 + r() * 0.14) * (this.opts.clumpScale ?? 1);
+        const size = R * (i === 0 ? 0.7 : 0.5 + r() * 0.14) * (this.opts.clumpScale ?? 1) * (seasonLooks.canopy === 'c' && kind === 'deciduous' ? 1.2 : 1);
         q.setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
         m.compose(v.set(cx + ox, cy + oy - (1 - canopyLeft) * R * 0.3, cz + oz), q, sc3.set(size, size * 0.85, size));
         canopy.setMatrixAt(k, m);
         const height = oy / R; // −0.5 (underside) … +0.75 (top)
-        tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * 0.09 + (r() - 0.5) * 0.06);
+        tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * (inBloom ? 0.04 : seasonLooks.canopy && seasonLooks.canopy !== 'a' ? 0.14 : 0.09) + (r() - 0.5) * 0.06);
         canopy.setColorAt(k, tint);
+        k++;
+      }
+      // Design round: a pale solid crown on a leafless tree, from the clumps it has dropped.
+      if (leafless && seasonLooks.trees === 'b') {
+        tint.set('#a9998b').offsetHSL(0, 0, ((t.c * 17) % 1 - 0.5) * 0.08);
+        for (let i = 0; i < Math.min(3, clumps); i++) {
+          const a = t.c * 40 + i * 2.094, d = R * 0.42, size = R * 0.55;
+          q.setFromEuler(new THREE.Euler(t.c * 9 + i, a, i * 1.3));
+          m.compose(v.set(cx + Math.cos(a) * d, cy + (i - 1) * R * 0.16, cz + Math.sin(a) * d), q, sc3.set(size, size * 0.85, size));
+          canopy.setMatrixAt(k, m);
+          canopy.setColorAt(k, tint);
+          k++;
+        }
+      }
+      // Design round: azaleas at the foot of some trees while the crowns flower.
+      if (seasonLooks.bloom && doy >= 75 && doy < 125 && (t.c * 53.3) % 1 < BLOOM_SHARE[seasonLooks.bloom]) {
+        const s = 0.75 * Math.min(1.3, t.s);
+        m.compose(v.set(t.x + 1.6, t.y + s * 0.5, t.z + 0.9), q.identity(), sc3.set(s * 1.3, s * 0.7, s * 1.3));
+        canopy.setMatrixAt(k, m);
+        canopy.setColorAt(k, tint.set(AZALEA_COLOURS[Math.floor(((t.c * 19.7) % 1) * AZALEA_COLOURS.length)]));
         k++;
       }
     }
     canopy.count = k;
     pines.count = kp;
+    if (this.veil) { this.veil.count = kb; this.veil.boundingSphere = this.veil.boundingBox = null; }
     if (branches) {
       branches.count = kb;
       branches.instanceMatrix.needsUpdate = true;
@@ -1637,6 +1687,7 @@ export const CUT_E = -0.4;
 export const CUT_HALF = 5.2;
 const CUT_CELL = 10;
 const cutKey = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096);
+const DEEP_GREENS = ['#457a39', '#558743', '#386a33', '#63914a', '#417743'];
 const PINE_TIERS = 4; // track elevation where the cut is covered over (train roof ≈ 4 m)
 
 /** Clip a ring to the board rectangle (Sutherland–Hodgman). */

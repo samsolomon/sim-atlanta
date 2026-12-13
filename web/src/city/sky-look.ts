@@ -6,9 +6,10 @@
  */
 import * as THREE from 'three';
 import { afterBlueHour, sm } from './twilight';
+import { COOL_LIGHT, seasonLooks } from '../landscape/season-looks';
 
 const C = (x: string) => new THREE.Color(x);
-const SNOW_SKY = C('#eef0f2'), AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff');
+const SNOW_SKY = C('#eef0f2'), AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff'), WINTER_KEY = C('#d6e4ff');
 
 /** Backdrop colour stops by sun elevation (degrees). `am`/`pm` differ only near the horizon. Calm
  * on purpose: far out the table fills the screen (Sam, 2026-11-30: tone it down). */
@@ -88,4 +89,12 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   l.bg.lerp(sky, on);
   // A clear high sun fills from a bluer sky.
   l.hemi.color.lerp(NOON_FILL, 0.5 * on * sm(14, 32, sunElev) * (1 - grey));
+  // Design round: a cooler, flatter winter key. The sun stays where it really is.
+  const cool = seasonLooks.light ? COOL_LIGHT[seasonLooks.light] * on : 0;
+  if (cool) {
+    l.sun.color.lerp(WINTER_KEY, 0.6 * cool);
+    l.sun.intensity *= 1 - 0.14 * cool;
+    l.hemi.color.lerp(COOL_FILL, 0.45 * cool);
+    l.hemi.groundColor.lerp(COOL_FILL, 0.2 * cool);
+  }
 }

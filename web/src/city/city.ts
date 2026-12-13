@@ -1,4 +1,5 @@
-import { dormancy, dormancyAt } from '../landscape/dormancy';
+import { HAZE, seasonLooks } from '../landscape/season-looks';
+import { dormancy, dormancyAt, lawnStrength } from '../landscape/dormancy';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -1603,7 +1604,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       freezeStatic(area.board);
       freezeStatic(area.scenery);
     }
-    dormancy.value = dormancyAt(local(new Date(options.clockMs())).doy);
+    dormancy.value = dormancyAt(local(new Date(options.clockMs())).doy) * lawnStrength;
     area.setSeason(local(new Date(options.clockMs())).doy);
     if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
       ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
@@ -2717,11 +2718,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (mosaic) for (const a of mosaic.patches.values()) a.setWet(wx.rain);
     // A dev close orbit (?dev&mindist) keeps the fog of the normal 150 m limit, so nearby detail stays clear.
     const dist = Math.max(camera.position.distanceTo(controls.target), controls.minDistance < ORBIT_MIN ? ORBIT_MIN : 0);
+    // Design round: summer haze is a warm distance grade only; the weather state never changes.
+    const haze = seasonLooks.haze ? HAZE[seasonLooks.haze] * gradeLift(el) : 0;
     const f = Math.max(wx.fog, wx.rain * 0.5);
     const fog = scene.fog as THREE.Fog;
+    if (haze) { bg.lerp(HAZE_WARM, .75 * haze); sun.color.lerp(HAZE_SUN, .6 * haze); }
     fog.color.copy(bg);
-    fog.near = dist * (1.5 - 0.65 * f);
-    fog.far = dist * (3.0 - 1.25 * f);
+    // Haze starts nearer than weather fog, so it shows in a close view without closing the far one.
+    fog.near = dist * Math.min(1.5 - 0.65 * f, 1.5 - 1.3 * haze);
+    fog.far = dist * Math.min(3.0 - 1.25 * f, 3.0 - 1.6 * haze);
     rain.update(reduceMotion ? 0 : performance.now() / 1000, controls.target, reduceMotion ? 0 : wx.rain);
     snow.update(performance.now() / 1000, controls.target, reduceMotion ? 0 : wx.snow, renderer.getPixelRatio());
     // Keep the centre readable while fog softens the edges, matching the Map atmosphere.
@@ -2732,6 +2737,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
 
   // ---- loop -----------------------------------------------------------------------------
+  const HAZE_WARM = new THREE.Color('#e9dcbb');
+const HAZE_SUN = new THREE.Color('#ffd9a0');
   let raf = 0;
   let frames = 0;
   let speciesTs = performance.now();
@@ -3467,7 +3474,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atm = a;
       const day = local(now).doy;
       sliceInput.dayOfYear = day;
-      dormancy.value = dormancyAt(day);
+      dormancy.value = dormancyAt(day) * lawnStrength;
       (terrain ?? world).setSeason(day);
       east?.setSeason(day);
       north?.setSeason(day);

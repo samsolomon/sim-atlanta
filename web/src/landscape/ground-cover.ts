@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { packOff, setByteFaceNormals, type P2 } from '../vignette/geom';
-import { DORMANT_GLSL, dormancy } from './dormancy';
+import { DORMANT_GLSL, dormancy, strawUniform } from './dormancy';
 import { drapeRingSteps, g0, type Ground, type Quality } from './primitives';
 import { runSync } from '../core/slice';
 import { cutOut, drapeTriangle, type DrapeGround } from '../terrain/drape';
@@ -61,6 +61,7 @@ export class GroundCover {
     material.onBeforeCompile = shader => {
       shader.uniforms.uDetail = { value: o.quality === 'low' ? .5 : 1 };
       shader.uniforms.uDormant = dormancy;
+      shader.uniforms.uStraw = strawUniform;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aCover;\nvarying float vCover;\nvarying vec3 vGround;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCover = aCover;\nvGround = (modelMatrix * vec4(transformed, 1.0)).xyz;');
