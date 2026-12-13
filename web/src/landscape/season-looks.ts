@@ -33,5 +33,5 @@ export const BLOOM_COLOURS = {
   c: ['#eaa3bd', '#eaa3bd', '#c65d93', '#f0cbd3', '#f6f3e8'],
 } as const;
 export const AZALEA_COLOURS = ['#d9467c', '#e8789f', '#c8324f', '#f3efe6'] as const;
-export const HAZE = { a: 0, b: .35, c: .65 } as const;
+export const HAZE = { a: 0, b: .45, c: .58 } as const;
 export const COOL_LIGHT = { a: 0, b: .5, c: 1 } as const;
