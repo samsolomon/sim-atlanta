@@ -107,7 +107,7 @@ export const perfOverrides = (() => {
     sampleWeightOff: params.get('sampleweight') === '1',
     /** &streamhold=1: streaming never unmounts a board (the growth checks' "stay" runs, with streaming otherwise as in the visit). */
     streamHold: params.get('streamhold') === '1',
-    /** &eastcap=4 or all: how many east rows High keeps built, to measure the cap (stream-city.ts highEastRows). */
+    /** &eastcap=4 or all: how many east rows stay built, to measure the cap (stream-city.ts highEastRows). */
     eastCap: parseEastCap(params.get('eastcap')),
     /** &eastfree=1: only the cap sends an east row away, and R16 and row 1 stay built (StreamHost.eastFree). */
     eastFree: params.get('eastfree') === '1',
@@ -563,7 +563,7 @@ if (perfEnabled && typeof PerformanceObserver !== 'undefined') {
 /** Camera routes for ?perf=run&motion=route:<name>, flown out and back over a 20 s sample. `north`
  * runs Five Points to Brookwood at 700 m (areas and rings change under it); `zoomout` eases from a
  * 3 km to a 25 km orbit over Midtown, crossing the 10 km build distance early (far-level builds and swaps). */
-const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number; travelMs?: number;
+export const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path: [number, number][]; dists?: [number, number]; sampleMs?: number; travelMs?: number;
   /** Travel the path once and hold at its end. */ oneWay?: boolean; /** Press Show full board before settling. */ fullBoard?: boolean }> = {
   north: { dist: 700, bearing: 0, tilt: 50, path: [[400, -650], [400, -5300]] },
   zoomout: { dist: 3000, bearing: 0, tilt: 35, path: [[400, -2300], [400, -2300]], dists: [3000, 25000] },
@@ -583,6 +583,9 @@ const ROUTES: Record<string, { dist: number; bearing: number; tilt: number; path
   // The east strip's walk (?east=1), after Show full board: from R16 east into S1, then south through
   // S2 into S3, and a hold there. Only S3 may be resident at the end, and R16 not at all.
   eastwalk: { dist: 700, bearing: 90, tilt: 50, path: [[400, -6100], [2300, -6100], [2300, -4500]], sampleMs: 100000, travelMs: 75000, oneWay: true, fullBoard: true },
+  // The row seams (?east=1, docs/plans/row-seams.md): from Midtown east into S4, then south across
+  // the S4/S5 edge (z -3300) and on across the S7/S8 edge (z -1300) into S8, and a hold there.
+  eastseams: { dist: 700, bearing: 90, tilt: 50, path: [[400, -3700], [2650, -3700], [2650, -910]], sampleMs: 100000, travelMs: 75000, oneWay: true },
   // Streaming's moving check (?stream=1): from the board view north of downtown, dolly in and pan south to
   // the street at row 1, and back, so row 1's mount lands in the sample while the camera moves.
   dollystream: { dist: 12000, bearing: 0, tilt: 50, path: [[400, -2300], [400, 1300]], dists: [12000, 150], sampleMs: 40000 },

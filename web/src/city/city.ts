@@ -1801,6 +1801,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000) };
     } : undefined,
     canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
+    // Low takes &eastcap and &eastfree under ?perf too, for the phone's A/B (docs/plans/row-seams.md).
+    // A spread after the fields above, so it auto-merges with the residency work on east-large.
+    ...(low ? { eastCap: perfOverrides.eastCap ?? 1, eastFree: perfOverrides.eastFree } : {}),
     low,
   }, streaming === 'eager') : undefined;
   if (stream && mosaic?.east) {

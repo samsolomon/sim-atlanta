@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { parseEastCap, perf, targetBytes, textureBytes } from './perf';
+import { parseEastCap, perf, ROUTES, targetBytes, textureBytes } from './perf';
+import { bounds } from '../square-board/sections';
 
 describe('perf', () => {
   it('reads &eastcap= as a row count or all, and nothing else', () => {
@@ -44,6 +45,21 @@ describe('perf', () => {
     expect(textureBytes(t).gpu).toBe(256 * 128 * 4);
     const rt = new THREE.WebGLRenderTarget(100, 50, { type: THREE.HalfFloatType });
     expect(targetBytes(rt)).toBe(100 * 50 * 8 + 100 * 50 * 4);
+  });
+});
+
+describe('route:eastseams', () => {
+  it('crosses the S4/S5 and S7/S8 row edges on its way south, inside the strip', () => {
+    const { path } = ROUTES.eastseams, [from, to] = path.slice(-2);
+    expect(from[0]).toBe(to[0]);
+    for (const [north, south] of [['east-s4', 'east-s5'], ['east-s7', 'east-s8']] as const) {
+      const edge = bounds[north].maxZ;
+      expect(edge).toBe(bounds[south].minZ);
+      expect(from[1]).toBeLessThan(edge);
+      expect(to[1]).toBeGreaterThan(edge);
+      expect(from[0]).toBeGreaterThan(bounds[north].minX);
+      expect(from[0]).toBeLessThan(bounds[north].maxX);
+    }
   });
 });
 
