@@ -136,7 +136,7 @@
   "high-board": {
     "viewport": "desktop",
     "ceiling": {
-      "triangles": 6850000,
+      "triangles": 6500000,
       "calls": 475,
       "programs": 100,
       "textureMB": 890,
