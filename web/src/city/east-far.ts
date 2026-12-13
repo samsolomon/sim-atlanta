@@ -449,6 +449,8 @@ export function createEastFar(o: {
     strip ??= makeStrip();
     const rail = farRailRuns(city);
     const map = farMap(city, o.quality, row, rail), px = FAR.pxPerM[o.quality], b = city.bounds;
+    // Cleared first, so the row's alpha (ground-map.ts keepGreen) lands as painted.
+    strip.canvas.getContext('2d')!.clearRect((b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
     strip.canvas.getContext('2d')!.drawImage(map.image as HTMLCanvasElement,
       (b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
     strip.texture.needsUpdate = true;
