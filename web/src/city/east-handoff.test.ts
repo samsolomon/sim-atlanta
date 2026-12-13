@@ -12,7 +12,7 @@ import type { PlaceholderAreaData } from './placeholder-data';
 
 vi.mock('../terrain/ground-map', () => ({ groundMap: () => new THREE.CanvasTexture({ getContext: () => ctx } as unknown as HTMLCanvasElement) }));
 const ctx = { fillStyle: '', save() {}, restore() {}, clip() {}, rect() {}, setTransform() {}, beginPath() {}, moveTo() {},
-  lineTo() {}, closePath() {}, arc() {}, fill() {}, fillRect() {}, drawImage() {} };
+  lineTo() {}, closePath() {}, arc() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
 
 const bounds = {
   'east-s9': { minX: 1800, maxX: 3500, minZ: -520, maxZ: 280 },
