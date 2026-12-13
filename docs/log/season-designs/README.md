@@ -1,6 +1,6 @@
 # Season designs: pick before anything ships
 
-Design round, 13 December. Nothing here is applied, and no PR is open. Every picture is a real City frame
+Design round, 13 December. Nothing here is applied, and no PR is open. Every scene picture is a real City frame
 from the branch `design/season-looks`, at High, 14:00, from the same pose, clock and warm-up.
 **main** is what `origin/main` draws on the same date.
 
@@ -28,10 +28,13 @@ http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=<DATE>&cam=<CAM>&sea
 | Summer | `2027-07-14T14:00:00-04:00` |
 | Autumn | `2026-11-08T14:00:00-05:00` |
 
-- The park is behind `?east=1` and is not on the public board yet. Its rows load as you move, so drag a
-  little north and south once before comparing.
-- Without `seasonlook=` this branch draws what main draws: with film grain off, fewer pixels differed by
-  more than 8 levels between the two than between two runs of main.
+- **The park view needs three steps.** It is behind `?east=1`, not on the public board yet, and its rows
+  load only when the camera visits them. Open the park URL, then run these in the browser console, waiting a
+  few seconds after each: `__setView(-70,50,400,1880,-3210)`, `__setView(-70,50,400,1880,-3390)`,
+  `__setView(-70,48,400,1880,-3285)`.
+- Without `seasonlook=` this branch draws what main draws: every change is behind one of its keys. With
+  film grain off, 0.15% to 0.47% of pixels differed from main by more than 8 levels (Brookwood Hills and
+  Downtown, winter and summer), against 0.14% to 0.44% between two runs of main.
 - Production builds ignore the parameter. The built bundle does not contain the word `seasonlook`. The
   unused variant constants are still in it, and the pick would replace them.
 - A few things in the park frames are on main too and are not part of this: the dotted seam across the
@@ -56,6 +59,17 @@ The Meadow, pitches, golf and the Active Oval fields only mute in every variant,
 difference is mostly around the meadow. A few landmark lawns built as their own geometry stay green. C is
 loud for a ground that should stay calm and low-contrast. I would pick B.
 
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.c
+```
+
 ### 2. Bare trees
 
 ![Bare tree variants](winter-trees.jpg)
@@ -73,34 +87,62 @@ the thin limbs, which is why a colour change alone did nothing. These sheets use
 All measured at Brookwood Hills. No bake. JS heap and buffers on Low matched main for B and C
 (112 MB and 242 MB at this pose).
 
-- **Low:** A is safe. B is safe on heap here. C reaches 83 of the 86-program budget (98 of 100 on High).
+- **All three add a pass:** the brown outline turns on the ink's foliage mask, which draws the limbs a
+  second time (the +1 program, and five more draw calls). Triangle totals include it. Frame time was not
+  measured on either tier.
+- **Low:** A is the cheapest. B's heap matched main here. C reaches 83 of the 86-program budget (98 of 100 on High).
 - B reads as boulders close up. C keeps the winter silhouette best at middle distance.
+
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.c
+```
 
 ### 3. Evergreen share
 
 ![Evergreen share](winter-evergreen.jpg)
 
-Today 26% of generic trees stay green: about 18% pine and 8% magnolia, set by each tree's position seed.
+Today each generic tree draws a kind from a seed set by its position: 18% pine and 8% magnolia, so
+nominally 26% evergreen. That is the rule, not a count of drawn trees. Trees that a named species or a model
+replaces shift the real share a little.
 
 | Source | Loblolly and other pines | Southern magnolia |
 |---|---|---|
-| Sim Atlanta today | 18% | 8% |
-| USFS i-Tree, Atlanta, 2013 plots | loblolly 18.0% | 2.1% |
+| Sim Atlanta today (nominal) | 18% | 8% |
+| USFS i-Tree Eco, Atlanta, July 2016 report | loblolly 18.0% | 2.1% |
 | Georgia Tech campus inventory | loblolly 7.4, slash 3.1, Virginia 2.1 | 3.3% |
 
 Figures and how they were read: [tree-species sources](../../tree-species.md#sources). These are the named
 species in each source's top list, so smaller evergreens are not counted. No live oak is drawn, and
-neither top list includes one.
+neither top list includes one. The i-Tree study has 443 plots
+([project page](https://urbanforestrysouth.org/resources/library/2014-2015-atlanta-i-tree-eco-project-results),
+which dates them 2014 to 2015; `tree-species.md` says 2013). I took its figures from that file and did not
+reread the report.
 
 | | One line | `seasonlook=` |
 |---|---|---|
-| A | As today, 26% evergreen | `lawn.b,trees.a,ever.a` |
-| B | Magnolia 3%, 21% evergreen | `lawn.b,trees.a,ever.b` |
+| A | As today, nominally 26% evergreen | `lawn.b,trees.a,ever.a` |
+| B | Magnolia 3%, nominally 21% evergreen | `lawn.b,trees.a,ever.b` |
 
 **Cost of B:** about +0.04M triangles High and +0.03M Low (measured). No bake, no program.
 
 The pines already match. Magnolia is two to four times the inventories, so B is closer to the sources.
 The visible difference is small.
+
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.a,ever.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.a,ever.b
+```
 
 ### 4. Winter light
 
@@ -123,6 +165,17 @@ to December through February.
 [UGA Extension, readying warm-season lawns for winter](https://site.extension.uga.edu/forsyth/fall-chores-to-ready-warm-season-lawns-for-winter)
 (the lawn dates themselves are estimates).
 
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.a,light.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.a,light.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-01-15T14:00:00-05:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,trees.a,light.c
+```
+
 ## Spring
 
 ### 5. Bloom density
@@ -134,6 +187,17 @@ to December through February.
 | A | Sparse: about 7% of broadleaves flower | `lawn.b,bloom.a,colour.b` | +0.02M |
 | B | Medium: about 18% | `lawn.b,bloom.b,colour.b` | +0.04M |
 | C | Full: about 34% | `lawn.b,bloom.c,colour.b` | +0.08M |
+
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-04-03T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,bloom.a,colour.b
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-04-03T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,bloom.b,colour.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-04-03T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,bloom.c,colour.b
+```
 
 ### 6. Bloom colour
 
@@ -158,6 +222,17 @@ colour, and do not claim where any of them grow. Flowering dates are not modelle
 [Piedmont Park, 6 April 2008](https://commons.wikimedia.org/wiki/File:Piedmont_Park_in_the_Spring.jpg),
 [Dogwood Festival, 8 April 2017](https://commons.wikimedia.org/wiki/File:Yo-Yo_swing_tower_at_the_Dogwood_Festival_in_Piedmont_Park,_Atlanta.jpg).
 
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-04-03T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,bloom.b,colour.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-04-03T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,bloom.b,colour.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-04-03T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=lawn.b,bloom.b,colour.c
+```
+
 ## Summer
 
 ### 7. Canopy depth
@@ -171,6 +246,17 @@ colour, and do not claim where any of them grow. Flowering dates are not modelle
 | C | B with fuller crowns | `canopy.c` |
 
 **Cost, all three:** no extra triangles or programs (measured). No bake. Low can afford them.
+
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-07-14T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=canopy.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-07-14T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=canopy.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-07-14T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=canopy.c
+```
 
 ### 8. Haze
 
@@ -193,6 +279,17 @@ weather claim. B is the safer pick.
 [Midtown from Piedmont Park, June 2012](https://commons.wikimedia.org/wiki/File:Atlanta_Skyline_-_Piedmont_Park.png).
 I found no good Atlanta photo of summer haze, so the haze amounts are my estimate.
 
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+A
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-07-14T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=canopy.b,haze.a
+B
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-07-14T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=canopy.b,haze.b
+C
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2027-07-14T14:00:00-04:00&cam=127,-5452,176,48,640&seasonlook=canopy.b,haze.c
+```
+
 ## Autumn (control)
 
 ![Autumn as it is today](autumn-control.jpg)
@@ -201,6 +298,13 @@ Today's look, with no variants.
 **References:**
 [Clara Meer gazebo, 25 November 2019](https://commons.wikimedia.org/wiki/File:Piedmont_Park%27s_Lake_Clara_Meer_gazebo_in_fall_colors.jpg),
 [Clara Meer, 20 November 2019](https://commons.wikimedia.org/wiki/File:Lake_Clara_Meer_fall_scene_with_Gazebo_and_Bank_of_America_Plaza.jpg).
+
+Brookwood Hills URLs. For another camera, swap `cam=` from the table above (the park also needs `&east=1` and its three steps).
+
+```
+today
+http://localhost:5173/?view=city&q=high&clean&dev&speed=0&t=2026-11-08T14:00:00-05:00&cam=127,-5452,176,48,640
+```
 
 ## A season row under the weather row
 
