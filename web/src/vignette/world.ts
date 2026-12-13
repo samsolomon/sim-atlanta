@@ -4,7 +4,7 @@
  * sidewalks, the MARTA line (tunnel portal, open cut, viaduct), freight tracks,
  * detailed buildings and trees.
  */
-import { AZALEA_COLOURS, BLOOM_COLOURS, BLOOM_SHARE, seasonLooks } from '../landscape/season-looks';
+import { MAGNOLIA_TOP, AZALEA_COLOURS, BLOOM_COLOURS, BLOOM_SHARE, seasonLooks } from '../landscape/season-looks';
 import { inkFoliageMesh } from './ink';
 import { crownWash, type CrownWash } from '../materials/night-wash';
 import { boxFromVertices, dominantWallStyle, type FarBox } from '../city/far-board';
@@ -1302,7 +1302,7 @@ export class World {
     for (const [ti, t] of this.trees.entries()) {
       if (ti % 64 === 63) yield 'tree season';
       const trunkH = t.th ?? 2 + t.s * 0.6;
-      const kind = t.c < 0.18 ? 'pine' : t.c < 0.26 ? 'magnolia' : 'deciduous';
+      const kind = t.c < 0.18 ? 'pine' : t.c < (seasonLooks.ever ? MAGNOLIA_TOP[seasonLooks.ever] : 0.26) ? 'magnolia' : 'deciduous';
       const r = rng(Math.floor(t.c * 1e9) + 7);
       if (kind === 'pine') {
         // Loblolly pine: tall bare trunk, a crown of stacked tiers narrowing to the top.

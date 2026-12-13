@@ -4,7 +4,7 @@
  * draws. Production builds ignore the parameter.
  */
 export type Pick = 'a' | 'b' | 'c';
-export const LOOK_KEYS = ['lawn', 'trees', 'light', 'bloom', 'colour', 'canopy', 'haze'] as const;
+export const LOOK_KEYS = ['lawn', 'trees', 'light', 'bloom', 'colour', 'canopy', 'haze', 'ever'] as const;
 export type SeasonLooks = Partial<Record<typeof LOOK_KEYS[number], Pick>>;
 
 export function parseSeasonLooks(query: URLSearchParams, dev: boolean): SeasonLooks {
@@ -35,3 +35,5 @@ export const BLOOM_COLOURS = {
 export const AZALEA_COLOURS = ['#d9467c', '#e8789f', '#c8324f', '#f3efe6'] as const;
 export const HAZE = { a: 0, b: .45, c: .58 } as const;
 export const COOL_LIGHT = { a: 0, b: .5, c: 1 } as const;
+/** Evergreen share: the seed below which a broadleaf draws as magnolia (pines are below 0.18). */
+export const MAGNOLIA_TOP = { a: .26, b: .21, c: .21 } as const;
