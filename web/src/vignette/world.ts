@@ -5,6 +5,7 @@
  * detailed buildings and trees.
  */
 import { AZALEA_COLOURS, BLOOM_COLOURS, BLOOM_SHARE, seasonLooks } from '../landscape/season-looks';
+import { inkFoliageMesh } from './ink';
 import { crownWash, type CrownWash } from '../materials/night-wash';
 import { boxFromVertices, dominantWallStyle, type FarBox } from '../city/far-board';
 import * as THREE from 'three';
@@ -1206,6 +1207,8 @@ export class World {
       im.receiveShadow = true;
       this.group.add(im);
     }
+    // Design round: the ink pass turns thin limbs black, so they take the warm, silhouette-only ink.
+    if (bare) inkFoliageMesh(this.branches, 2);
     if (seasonLooks.trees === 'c') {
       // Design round: a see-through crown over the limbs, drawn from their own instance matrices
       // (no extra instance memory). It keeps the frame's alpha, which the ink reads as ghost codes.
