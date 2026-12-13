@@ -1,3 +1,4 @@
+import { dormancy, dormancyAt } from '../landscape/dormancy';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -1602,6 +1603,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       freezeStatic(area.board);
       freezeStatic(area.scenery);
     }
+    dormancy.value = dormancyAt(local(new Date(options.clockMs())).doy);
     area.setSeason(local(new Date(options.clockMs())).doy);
     if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
       ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
@@ -3465,6 +3467,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atm = a;
       const day = local(now).doy;
       sliceInput.dayOfYear = day;
+      dormancy.value = dormancyAt(day);
       (terrain ?? world).setSeason(day);
       east?.setSeason(day);
       north?.setSeason(day);

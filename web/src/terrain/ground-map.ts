@@ -27,6 +27,11 @@ import { paintEdgeTerrace } from '../city/edge-beltline';
 import { paintMarketLot, paintMarketWalks } from './krog-market-ground';
 
 import { golfPaint } from './golf';
+import { keepGreen } from '../landscape/dormancy';
+
+/** Turf that stays muted green through winter (landscape/dormancy.ts), with the named lawns. */
+const keptGreen = (g: { kind: string; name?: string | null }) =>
+  g.kind === 'pitch' || g.kind.startsWith('golf_') || g.name === 'The Meadow';
 
 // Downtown blocks map their landuse but not the paving between the kerb casing and the
 // building line, which otherwise shows the board's sage. Commercial and retail landuse
@@ -178,6 +183,12 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     }
     if (g.kind === 'swimming_pool') { ctx.lineWidth = .45; ctx.strokeStyle = '#dbd9c9'; ctx.stroke(); }
     if (g.kind === 'pitch') { ctx.lineWidth = .45; ctx.strokeStyle = '#e9e7db'; ctx.stroke(); }
+  }
+  // After every cover: the park polygon paints over The Meadow's own outline.
+  for (const g of covers) if (keptGreen(g)) {
+    ctx.beginPath();
+    for (const ring of g.rings) { trace(ctx, ring); ctx.closePath(); }
+    keepGreen(ctx, 'evenodd');
   }
   paintActiveOval(ctx, data.bounds, quality);
   paintWinnPark(ctx, data);
