@@ -41,17 +41,16 @@ export function genericTriangles(quality: TreeQuality) {
   const known = counted.get(quality);
   if (known) return known;
   const g = createGenericTrees([{ x: 0, z: 0, size: 'mature' }], quality);
-  // Count the worst case: bare-branch crowns draw only while a crown is thin (winter).
-  g.setSeason(15);
   let total = 0;
   let draws = 0;
   g.group.traverse(o => {
+    // Capacity, not count: a season draws only the clumps and crowns it shows, and the budget is the most.
     if (!(o instanceof THREE.InstancedMesh)) return;
     const geom = o.geometry;
     const tri = (geom.index ? geom.index.count : geom.attributes.position.count) / 3;
     // Pine tiers are a different kind; a broadleaf draws canopy, trunk and bare branches.
-    if (o.count === 0 || o.geometry instanceof THREE.ConeGeometry) return;
-    total += tri * o.count;
+    if (o.geometry instanceof THREE.ConeGeometry) return;
+    total += tri * o.instanceMatrix.count;
     draws++;
   });
   g.dispose();

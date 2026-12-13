@@ -1266,7 +1266,6 @@ export class World {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const c = new THREE.Color();
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     const summer = ['#5f8f4e', '#6e9d55', '#4f7f45', '#7ea65f', '#5a8a58'];
     const spring = '#a9cf6a';
     // Fall colour by species: maple red, sweetgum burgundy, oak russet, poplar gold.
@@ -1298,7 +1297,6 @@ export class World {
           pines.setColorAt(kp, c.set('#355f3c').offsetHSL((r() - 0.5) * 0.02, 0, (f - 0.5) * 0.12 + (t.c - 0.1) * 0.2));
           kp++;
         }
-        for (let i = 0; i < clumps; i++) canopy.setMatrixAt(k++, zero);
         continue;
       }
       let canopyLeft = 1;
@@ -1330,10 +1328,8 @@ export class World {
         const ox = Math.sin(phi) * Math.cos(th) * rad * R;
         const oy = (Math.cos(phi) * 0.75 - 0.05) * rad * R;
         const oz = Math.sin(phi) * Math.sin(th) * rad * R;
-        if (i >= showing) {
-          canopy.setMatrixAt(k++, zero);
-          continue;
-        }
+        // A dropped clump takes no instance: a zero-scaled one still costs its triangles.
+        if (i >= showing) continue;
         const size = R * (i === 0 ? 0.7 : 0.5 + r() * 0.14) * (this.opts.clumpScale ?? 1);
         q.setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
         m.compose(v.set(cx + ox, cy + oy - (1 - canopyLeft) * R * 0.3, cz + oz), q, sc3.set(size, size * 0.85, size));
@@ -1344,6 +1340,7 @@ export class World {
         k++;
       }
     }
+    canopy.count = k;
     pines.count = kp;
     if (branches) {
       branches.count = kb;
@@ -1355,6 +1352,9 @@ export class World {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
+    // three.js keeps an instanced mesh's bounds from the first time it needs them; the season has
+    // just changed which instances draw, so a bound from before could cull a tree that came back.
+    for (const im of [canopy, pines, branches]) if (im) im.boundingSphere = im.boundingBox = null;
   }
 
   /** Street lights: posts with glowing heads and soft pools of light on the pavement at night.

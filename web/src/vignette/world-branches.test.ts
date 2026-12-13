@@ -86,3 +86,51 @@ describe('named crown sizes', () => {
     for (const t of w.trees) expect(t.c).toBeGreaterThanOrEqual(0.26);
   });
 });
+
+describe('canopy instances', () => {
+  const meshes = (w: World) => w.group.children.filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
+  const canopyOf = (w: World) => meshes(w).find(o => o.geometry.type === 'OctahedronGeometry')!;
+  /** The instances the canopy draws: matrix and colour, in order. */
+  const drawn = (w: World) => {
+    const c = canopyOf(w);
+    return [...c.instanceMatrix.array.slice(0, c.count * 16), ...(c.count ? c.instanceColor!.array.slice(0, c.count * 3) : [])];
+  };
+
+  it('submit only the clumps still on the tree, in every season and in either order', () => {
+    const { w } = grove();
+    // A third evergreen: pines take no canopy instances, magnolias never drop.
+    w.trees.forEach((t, i) => { if (i % 4 === 0) t.c = 0.1; else if (i % 4 === 1) t.c = 0.2; });
+    // Summer, autumn, winter, early spring, summer again, and backwards.
+    for (const doy of [180, 335, 348, 91, 180, 91, 348, 335]) {
+      w.setSeason(doy);
+      const canopy = canopyOf(w);
+      for (let i = 0; i < canopy.count; i++) expect(canopy.instanceMatrix.array[i * 16 + 15]).toBe(1);
+      for (let i = 0; i < canopy.count; i++) {
+        const m = new THREE.Matrix4();
+        canopy.getMatrixAt(i, m);
+        expect(m.determinant()).toBeGreaterThan(0);
+      }
+      // The same instances as a grove that only ever saw this day: dropped ones come back.
+      const fresh = grove().w;
+      fresh.trees.forEach((t, i) => { t.c = w.trees[i].c; });
+      fresh.setSeason(doy);
+      expect(canopy.count).toBe(canopyOf(fresh).count);
+      expect(drawn(w)).toEqual(drawn(fresh));
+    }
+    w.setSeason(180);
+    const full = canopyOf(w).count;
+    w.setSeason(348);
+    expect(canopyOf(w).count).toBeLessThan(full);
+    expect(canopyOf(w).count).toBeGreaterThan(0); // magnolias
+    w.setSeason(180);
+    expect(canopyOf(w).count).toBe(full);
+  });
+
+  it('bound the instances drawn now, not the ones drawn last season', () => {
+    const { w } = grove();
+    w.setSeason(348);
+    for (const mesh of meshes(w)) mesh.computeBoundingSphere();
+    w.setSeason(180);
+    for (const mesh of meshes(w).filter(o => o === canopyOf(w) || (o.material as THREE.MeshLambertMaterial).vertexColors)) expect(mesh.boundingSphere).toBeNull();
+  });
+});
