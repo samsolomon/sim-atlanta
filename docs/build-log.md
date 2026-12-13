@@ -6171,3 +6171,10 @@ Moving the performance checks to December put the High full board over its trian
 Release 49's December pictures had bare trees standing on summer-green grass. Atlanta's Bermuda and zoysia are straw from late November to March, so lawns and verges now fade to a muted tan-olive, from 1 November to 10 December, and green up from March to May. Pitches, golf, The Meadow and the Active Oval fields keep a muted green. It is one uniform in the ground shaders: no board is repainted, no shader program is added.
 
 The surprise was that colour could not tell the two apart. The park polygon paints over The Meadow, a golf fringe sits 7 levels from a park lawn, and the Active Oval fields are deliberately the park's own green. The ground map's alpha channel was unused, so managed turf is painted with alpha 0.8 and the shader reads it. The first straw looked like sand once the colour grade had saturated it. [Brookwood, Collier Hills and Old Fourth Ward](log/winter-lawns/previews-worst.jpg)
+
+### 2026-12-13 · Seasons as a choice, not a change
+
+Winter, spring and summer are each drawn two or three ways behind a dev-only parameter, from the same three
+cameras, so Sam can pick before anything ships. The surprise: lighter branch colour did nothing, because the
+ink outline swallowed limbs that thin. A warm, silhouette-only outline made them grey-brown for one extra
+shader program. [Every sheet](log/season-designs/index.jpg)
