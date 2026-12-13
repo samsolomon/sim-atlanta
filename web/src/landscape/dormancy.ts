@@ -12,8 +12,8 @@ export const dormancy = { value: 0 };
 
 const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 
-/** Day of year of each turn: browning 25 Oct to 5 Dec, green-up 1 Mar to 1 May. */
-const BROWN_FROM = 298, BROWN_BY = 339, GREEN_FROM = 60, GREEN_BY = 121;
+/** Day of year of each turn: browning 1 Nov to 10 Dec, green-up 1 Mar to 1 May. */
+const BROWN_FROM = 305, BROWN_BY = 344, GREEN_FROM = 60, GREEN_BY = 121;
 
 export function dormancyAt(doy: number): number {
   return doy > 200
