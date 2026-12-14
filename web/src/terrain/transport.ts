@@ -257,6 +257,13 @@ export function smoothDeckProfile(req: [number, number][]): [number, number][] {
   });
 }
 
+/**
+ * Nodes where unsurveyed decks meet and take one height. Each deck otherwise carries its own far
+ * end's height to the joint, and they step there: at Mitchell Street over the rail cut three
+ * arrived 1.5 to 3 m apart. The height is the highest bank any of them starts from. Listed nodes
+ * only (as MERGE_NODES).
+ */
+export const LEVEL_NODES: P2[] = [[-483.7, 99]];
 /** Which code path drew a road deck (bridge inventory, road-kit part 2). */
 export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted' | 'profiled' | 'inferred';
 /** Dev: every built board transport, for the bridge inventory (terrain/bridge-inventory.ts). */
@@ -485,12 +492,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // Nearby mapped surface routes constrain the inferred underside of an
   // unsurveyed deck. Parallel ways and continuations at its abutments do not.
   /** `bed`: a covered run's illustrative bed, which a deck over it clears (not the ground above it). */
-  type Crossing = { a: P2; b: P2; radius: number; clearance: number; bed?: (x: number, z: number) => number };
+  type Crossing = { a: P2; b: P2; radius: number; clearance: number; bed?: (x: number, z: number) => number; rail?: boolean };
   const crossings = new PlacementIndex<Crossing>();
-  function indexCrossing(pts: P2[], radius: number, clearance: number, bed?: (x: number, z: number) => number) {
+  function indexCrossing(pts: P2[], radius: number, clearance: number, bed?: (x: number, z: number) => number, rail?: boolean) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
-      crossings.add({ a, b, radius, clearance, bed }, [a, b], radius);
+      crossings.add({ a, b, radius, clearance, bed, rail }, [a, b], radius);
     }
   }
   const surfaceJunctions = new Set<string>();
@@ -504,7 +511,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       ['path','footway','steps','pedestrian','cycleway'].includes(road.cls) ? 2.5 : 5);
   }
   // A covered run lies under its lid: a deck over it clears its bed, not the ground over it.
-  for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7, rail.bedAt);
+  for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7, rail.bedAt, true);
 
   // Connector ribbons drawn as decks on this board, as station intervals (for shared edges).
   const deckIntervals = new Map<Ribbon, [number, number][]>(), deckRuns = new Map<Ribbon, TransportRun[]>();
@@ -848,8 +855,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const endHeight = bridge && !endCut ? acrossEnd ?? elevation(end,lastSupport) : null;
     const profile = run.deckNavd88M;
     if (bridge && !profile && ((startCut && endCut) || (!startCut && startHeight === null) || (!endCut && endHeight === null))) return;
+    // A level node (LEVEL_NODES): every unsurveyed deck meeting there takes the highest bank any starts from.
+    const levelAt = (p: P2) => {
+      if (!bridge || profile || !LEVEL_NODES.some(n => Math.hypot(p[0] - n[0], p[1] - n[1]) < .05)) return null;
+      const banks = data.roads.flatMap(o => o.kind !== 'bridge' || o.deckNavd88M ? [] : [o.pts[0], o.pts.at(-1)!].some(q => q.join(',') === p.join(','))
+        ? [grid.sample(...o.pts[0]), grid.sample(...o.pts.at(-1)!)] : []).filter(v => v !== null);
+      return banks.length ? Math.max(...banks) : null;
+    };
     // A board cut can pass through mid-air. Carry the in-board support to that edge.
-    const h0 = startHeight ?? endHeight, h1 = endHeight ?? startHeight;
+    const h0 = levelAt(start) ?? startHeight ?? endHeight, h1 = levelAt(end) ?? endHeight ?? startHeight;
     const sidepath = sidepaths.has(run);
     const ribbon = use === 'road' && run.cls === 'motorway'
       ? matchRibbon(run.pts[0],run.pts[1],run.sub==='link') : undefined;
@@ -1180,9 +1194,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // Bridge kit (road kit, bridges): an inferred deck is one smooth structure, never a copy of
       // the ground's bumps. Its profile is the upper concave hull of what it must clear (straight
       // grades, a crest or one grade, no sag), with each grade break rounded into a vertical curve.
-      // Bridges over the freeways (beside or across Connector lanes); a street deck elsewhere keeps
-      // its sidewalk decks' level beside it.
-      if (bridge && use === 'road' && !profile && nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls) && h0 != null && h1 != null && stations.length > 2)
+      // Bridges over the freeways (beside or across Connector lanes), and every deck over the
+      // railway, its footways with it so they stay level with the street's (without this each track
+      // raised its own tooth: MLK Jr Drive rose and fell 5 m). A street deck elsewhere keeps its
+      // sidewalk decks' level beside it.
+      const overRail = [...below.keys()].some(route => route.rail);
+      if (bridge && use === 'road' && !profile && (overRail || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number])))
           inferred.set(st, y);
     }
