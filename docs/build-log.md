@@ -6225,3 +6225,28 @@ A pair of black ticks under the rail bridge came from a second ridge already in 
 Straightening the stripe exposed a [row of folds](log/connector-ground-edges/folded-edge.jpg) above it. We had squeezed the rise into 2 m on a 5 m grid, and a single triangle edge could stretch from the foot of the bank to its crest. We gave the bank room to climb and turned the diagonals in 72 cells to follow the road. Halfway up the slope, the worst ripple over a 6 m span shrank from 5.30 m to 46 cm.
 
 [Spring before](log/connector-ground-edges/before-edge.jpg) · [Spring after](log/connector-ground-edges/after-edge.jpg) · [Civic Center before](log/connector-ground-edges/before-ticks.jpg) · [Civic Center after](log/connector-ground-edges/after-ticks.jpg)
+
+### 2026-12-14 · Three levels at Civic Center
+
+From above the Connector, West Peachtree seemed to turn into a pair of railway tracks.
+The surprise was a third alignment. The trains were passing *under* the freeway while
+an empty rail deck ran through the asphalt. The street now follows the lidar profile
+from the downtown approach across the bridge, dropping from 308.17 to 307.13 m NAVD88
+between the portals. The train wheels meet the same rails you can see from the road.
+
+Lidar couldn't see through the street. We estimated a 301 m bed (roughly ±1.5 m)
+from the room on either side of it. The estimated 3.5% tunnel ramps and one car length
+of level track beyond each portal are design choices. Even the street supports needed
+another look. Two 3.2 m cars on 4.2 m centres leave only a metre between them, too
+little for our usual 1.2 m column.
+
+At 14:01 a northbound Red train reaches the platform. The southbound Red follows a
+minute later, then Gold at 14:07 and 14:08. Each slows to a stop and leaves immediately.
+MARTA gives arrival and departure the same second here. [Both portals and the original view](handoffs/civic-center-heights.md)
+
+One minute made a bigger difference to the picture than we expected. From the
+west, the street hides most of the 14:01 train on the far track. At 14:02 the
+[southbound train](log/civic-center/near.jpg) fills the opening. In the first
+comparison the trees also vanished. Copying the raw board file had bypassed the
+step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
+and raised the High opening view from 2,655,428 triangles to 2,808,980.

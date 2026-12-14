@@ -3,10 +3,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RoutesFile } from '../model/types';
-import { railSpanAt, type SceneManifest } from '../core/scene-data';
+import { northGhostAlignment } from './north-ghost';
+import { makeProjector, railSpanAt, type SceneManifest } from '../core/scene-data';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { alignment } from '../vignette/alignment';
-import { Line } from '../vignette/geom';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { civicApproach, civicTrainEdge } from './civic-center';
+import { drawRowRailBridges } from '../square-board/row-rail';
+import { northConnectorTransport } from '../square-board/connector-ground';
+import { TRACK_GAUGE } from '../terrain/track-bed';
+import { MARTA_TRACK_OFFSET, trackVisible } from '../vignette/world';
+import { Builder, Line } from '../vignette/geom';
 import { portalEnds, trackInDaylight, PORTAL_E, type Alignment } from '../vignette/world';
 import { terrainAlignment, terrainOpenings } from './terrain-rail';
 
@@ -41,6 +48,61 @@ describe.skipIf(!has)('terrain rail adapter', () => {
   };
   const spans = (id: string) => manifest.rail!.paths[id];
   const span = (id: string, ev: string) => spans(id).find((sp) => sp.ev === ev)!;
+
+  it('joins West Peachtree across the board edge and closes train clipping on eviction', () => {
+    const city = JSON.parse(readFileSync(resolve(data, 'scene/downtown/vignette.json'), 'utf8'));
+    civicApproach(city);
+    const north = northConnectorTransport(JSON.parse(readFileSync(resolve(data, 'scene/square-board/north-band/context.json'), 'utf8')));
+    const road = (x: number) => north.terrainTransport!.roads.find(r => r.pts[0][0] === x)!.deckNavd88M!;
+    expect(city.terrainTransport.roads.find((r: { pts: number[][] }) => r.pts[0][0] === 377.53 && r.pts.length === 5).deckNavd88M.slice(-3))
+      .toEqual([308.6, 308.6, road(378.74)[0]]);
+    expect(road(378.74)).toEqual([308.4, 308.27, 308.17]);
+    expect(road(379.2)).toEqual([308.17, 307.65, 307.13]);
+    expect(road(380.95)[0]).toBe(307.13);
+    expect(north.terrainTransport!.roads.find(r => r.pts[0][0] === 379.2)!.ownSupports).toBe(true);
+    const bounds = { ...BOARD }, clip = { constant: 1300 };
+    civicTrainEdge(bounds, clip, BOARD.minZ, north.bounds.minZ);
+    expect([bounds.minZ, clip.constant]).toEqual([-1700, 1700]);
+    civicTrainEdge(bounds, clip, BOARD.minZ);
+    expect([bounds.minZ, clip.constant]).toEqual([-1300, 1300]);
+  });
+
+  it('puts both wheels on the actual Civic Center rails for both services in both directions', () => {
+    const north = JSON.parse(readFileSync(resolve(data, 'scene/square-board/north-band/context.json'), 'utf8'));
+    const runs = north.terrainTransport.rail.filter((r: { id: string }) => ['osm:way:702089816', 'osm:way:702089817'].includes(r.id));
+    const builder = new Builder();
+    drawRowRailBridges(builder, runs, () => null, north.bounds, { high: true, zero: gm.vertical.sceneZeroNavd88M });
+    const mesh = new Mesh(builder.geometry(), new MeshBasicMaterial());
+    const found = new Set<string>();
+    for (const path of routes.paths) {
+      if (!spans(path.id)?.some(sp => sp.ev === 'civic-center')) continue;
+      const { al } = build(path.id);
+      const end = al.line.at(0).z < -1464 ? 0 : al.line.length;
+      const join = al.line.at(end);
+      const ghost = northGhostAlignment(routes, makeProjector(manifest.origin), () => -16, join.z, undefined, al.elev(end))!;
+      expect(ghost.line.at(0).x).toBeCloseTo(join.x, 2);
+      expect(ghost.elev(0)).toBeCloseTo(al.elev(end), 2);
+      expect(al.elev(end) + gm.vertical.sceneZeroNavd88M).toBeCloseTo(301 + .035 * (join.z + 1492), 1);
+      for (const z of [-1320, -1340, -1400, -1455, -1480]) {
+        const i = al.line.pts.findIndex(p => Math.abs(p[1] - z) <= 1.01);
+        const s = al.line.cum[i], p = al.line.at(s);
+        const visible = z < -1333 && z > -1464;
+        expect(trackVisible(al, s)).toBe(visible);
+        expect(al.openToSky!(s)).toBe(false);
+        if (!visible) continue;
+        found.add(path.routeId + Math.sign(p.dz));
+        for (const side of [-1, 1]) {
+          const off = MARTA_TRACK_OFFSET + side * TRACK_GAUGE / 2;
+          const origin = new Vector3(p.x - p.nx * off, 0, p.z - p.nz * off);
+          const hit = new Raycaster(origin, new Vector3(0, -1, 0)).intersectObject(mesh)[0];
+          expect(hit.point.y).toBeCloseTo(al.elev(s) + .55, 2);
+        }
+      }
+    }
+    expect(found).toEqual(new Set(['marta:route:RED1', 'marta:route:RED-1', 'marta:route:GOLD1', 'marta:route:GOLD-1']));
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  });
 
   it('exposes exactly the observed spans, both directions', () => {
     for (const id of [EAST, WEST, GREEN_EAST]) {
