@@ -17,11 +17,12 @@ const edge = PALETTE.precast.light, steel = '#47545a', reveal = '#343e42';
 // batch's vertex colours and model the panel reveals in relief.
 function wing(mesh: Builder, zero: number, side: number) {
   const point = (u: number, y: number, z: number) => [civicAxis(z) + side * u, y - zero, z];
-  function block(a: number, b: number, lo: number, hi: number, from: number, to: number,
+  function block(a: number | ((z: number) => number), b: number, lo: number, hi: number, from: number, to: number,
     colour: string, sloped = false) {
     const section = (z: number) => {
       const rise = sloped ? .008 * (z + 1400) : 0;
-      return [point(a, lo + rise, z), point(b, lo + rise, z), point(b, hi + rise, z), point(a, hi + rise, z)];
+      const inner = typeof a === 'number' ? a : a(z);
+      return [point(inner, lo + rise, z), point(b, lo + rise, z), point(b, hi + rise, z), point(inner, hi + rise, z)];
     };
     const p = section(from), q = section(to);
     mesh.quad(p[0], p[1], p[2], p[3], colour);
@@ -82,16 +83,24 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
       block(u - .67, u + .67, 300.3, 300.61, start, end, slab);
     }
     for (let z = start + 2; z < end; z += 8) block(7, outer, 300.55, 301.4, z, z + .65, slab);
+    // West Peachtree bends west of the rail axis. Follow both legs of its
+    // 9 m carriageway to the kerb, including the intermediate vertex.
+    const bend = -1401.1;
+    const curb = (z: number) => {
+      const street = 379.72 - (z - bend) * (z < bend ? 1.23 / 63.32 : .52 / 67.94);
+      return 4.5 + side * (street - civicAxis(z));
+    };
     // Open platform ends, with a parapet looking into each portal.
     for (const [a, b] of [[-1462, start], [end, -1335]]) {
       block(7.6, 8, 302.5, 303.75, a, b, concrete);
-      block(3.5, 8, 307, 308, a, b, slab, true);
+      block(curb, 8, 307, 308, a, b, slab, true);
       block(7.6, 8, 307.9, 308.95, a, b, concrete, true);
       for (let z = a + 2; z < b; z += 8) block(7.35, 7.95, 302.5, 307.4, z, z + .55, slab);
     }
 
     // Two deeply recessed ribbons. Leave real openings between the mullions.
-    block(3.5, outer, 306.76, 308, start, end, slab, true);
+    block(curb, outer, 306.76, 308, start, bend, slab, true);
+    block(curb, outer, 306.76, 308, bend, end, slab, true);
     block(outer - .64, outer, 302.5, 303.47, start, end, concrete);
     block(outer - .8, outer, 305.95, 308.52, start, end, concrete, true);
     block(outer - .9, outer, 310.67, 312.28, start, end, concrete);
