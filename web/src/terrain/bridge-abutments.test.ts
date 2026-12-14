@@ -52,7 +52,7 @@ const src = new URL('../../../pipeline/prototypes/', import.meta.url);
 const staged = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const json = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
 
-for (const name of ['downtown', 'north-band', 'south-band']) {
+for (const name of ['downtown', 'north-band', 'south-band'] as const) {
   it.skipIf(name === 'downtown' && !existsSync(staged))('stands no abutment across a Connector lane or a track on ' + name, () => {
     const dir = new URL(name === 'downtown' ? 'downtown-ground/' : 'square-board/' + name + '/', src);
     const grid = new GroundGrid(json(new URL('ground.json', dir)), Uint8Array.from(readFileSync(new URL('ground.i16', dir))).buffer);
@@ -63,21 +63,28 @@ for (const name of ['downtown', 'north-band', 'south-band']) {
     const tracks = (city.terrainTransport?.rail ?? []).filter((r) => r.kind === 'ground');
     const blocked: string[] = [];
     let ends = 0;
+    // The portals as surveyed, flags and all: unflagged they would close nothing.
     for (const portal of [...streetPortals(city), ...junctionPortals(city)]) {
-      // Each portal on its own, without the flag and with it: the difference is its abutment.
-      const walls = (abutment: boolean) => points(bridgeApproaches([{ ...portal, abutment }], zero, bare, city.bounds).walls);
-      const [a] = portal.edge, [dx, dz] = portal.direction;
-      const face = walls(true).filter((p) => Math.abs((p[0] - a[0]) * dx + (p[2] - a[1]) * dz) < 0.5);
-      if (face.length <= walls(false).filter((p) => Math.abs((p[0] - a[0]) * dx + (p[2] - a[1]) * dz) < 0.5).length) continue;
+      const [a, b] = portal.edge, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // Distance from the deck end's own line, which a skewed deck turns off the approach.
+      const off = (p: number[]) => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[2] - a[1]) * (b[0] - a[0])) / length;
+      const all = points(bridgeApproaches([portal], zero, bare, city.bounds).walls);
+      const face = [];
+      for (let i = 0; i + 2 < all.length; i += 3)
+        if (all.slice(i, i + 3).every((p) => off(p) < 0.6)) face.push(all.slice(i, i + 3));
+      if (!face.length) continue;
       ends++;
-      for (let i = 0; i + 2 < face.length; i += 3)
-        for (const [u, v, w] of [[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8]]) {
-          const [x, , z] = [0, 1, 2].map((k) => face[i][k] * u + face[i + 1][k] * v + face[i + 2][k] * w);
-          const onTrack = tracks.some((r) => r.pts.slice(1).some((q, j) => segDist(x, z, r.pts[j], q) < 1.5));
-          if (inConnectorLanes(x, z) || onTrack) blocked.push(x.toFixed(1) + ',' + z.toFixed(1));
-        }
+      for (const triangle of face)
+        // A grid over the whole triangle, at most about 0.5 m apart along a face panel.
+        for (let u = 0; u <= 8; u++)
+          for (let v = 0; u + v <= 8; v++) {
+            const [x, , z] = [0, 1, 2].map((k) => (triangle[0][k] * u + triangle[1][k] * v + triangle[2][k] * (8 - u - v)) / 8);
+            const onTrack = tracks.some((r) => r.pts.slice(1).some((q, j) => segDist(x, z, r.pts[j], q) < 1.5));
+            if (inConnectorLanes(x, z) || onTrack) blocked.push(x.toFixed(1) + ',' + z.toFixed(1));
+          }
     }
-    expect(ends).toBeGreaterThan(0);
+    // Every high surveyed end on this board gets its abutment.
+    expect(ends).toBe({ downtown: 13, 'north-band': 3, 'south-band': 1 }[name]);
     expect([...new Set(blocked)]).toEqual([]);
   });
 }
