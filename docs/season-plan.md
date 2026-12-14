@@ -16,7 +16,7 @@ The scenery changes with the date. Nothing switches on a single day.
 | Azaleas | Low white and blush clumps | 19 to 31 Mar openings, same length |
 | New leaves | Fresh light green | From leaf-out, gone by 9 June |
 | Summer canopy | Deeper greens | In 15 May to 24 Jun, out 7 Sep to 17 Oct |
-| Haze | Light warm grade on sky, backdrop, sun and distance, in clear and overcast weather only | In 25 May to 24 Jun, out 2 Sep to 2 Oct |
+| Haze | Warm tint on the sun and the city's distance, in clear and overcast weather only; the backdrop stays blue | In 25 May to 24 Jun, out 2 Sep to 2 Oct |
 | Autumn | Unchanged | |
 
 All dates are estimates (illustrative). They live in `web/src/landscape/season.ts`, as pure day-of-year
@@ -27,7 +27,8 @@ Haze never changes the weather state or the weather card. Which trees blossom is
 data has no species.
 
 Two things seen while building. Azaleas are small, and crowns hide most of them at City's usual distances.
-In wide views the haze turns the blue-grey backdrop cream; the design round showed only close views.
+In wide views the first build turned the blue-grey backdrop cream, which the design round's close views never
+showed. Sam chose to keep the backdrop blue (14 December).
 
 ## Twelve months from one camera
 
@@ -59,7 +60,8 @@ High full board and the Low east walk. Ceilings: 6,500,000 triangles, 100 progra
 - **Programs** are the tight one. The table's High board figure opens straight on the full board, which is
   not the highest a visit holds. Opened on the default view, then the full board loaded, High holds 96 on
   `main` and 98 of 100 with the seasons (measured 14 December). The see-through crown adds two there, its own
-  program and its ink mask. Releasing the reserve is Sam's call and is pending.
+  program and its ink mask. Sam released the reserve for that figure
+  on 14 December; the ceiling stays 100.
 - **Bake:** winter only (the lawns change terrain code): `pnpm data:bake` and a rebuild at release.
 - **Download and server cost:** no new data, textures or requests.
 
