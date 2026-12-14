@@ -3481,6 +3481,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     setAtmosphere(a, now) {
       atm = a;
       const day = sceneryDay(local(now).doy);
+      // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
+      if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
       sliceInput.dayOfYear = skyDay = day;
       dormancy.value = dormancyAt(day);
       (terrain ?? world).setSeason(day);

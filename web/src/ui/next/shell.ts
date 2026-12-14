@@ -214,10 +214,18 @@ export function createShellNext(o: ShellOptions): ShellApi {
       o.onSceneConditions({ ...weatherSettings[weatherChoice] });
       clockChanged();
     });
+  /** A pick replaces the season a link arrived with, so a reload cannot bring that one back. */
+  function chooseSeason(season: typeof seasonChoice.value) {
+    seasonChoice.value = season;
+    const url = new URL(location.href);
+    if (!url.searchParams.has('season')) return;
+    url.searchParams.delete('season');
+    history.replaceState(null, '', url);
+  }
   // A new season redresses the scenery through the same pass a change of weather takes.
   for (const b of seasonBtns)
     b.addEventListener('click', () => {
-      seasonChoice.value = parseSeason(b.dataset.season!);
+      chooseSeason(parseSeason(b.dataset.season!));
       o.onSceneConditions({ ...weatherSettings[weatherChoice] });
       clockChanged();
     });
@@ -226,7 +234,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     o.onNow?.();
     if (resetWeather && (weatherChoice !== 'Auto' || seasonChoice.value)) {
       weatherChoice = 'Auto';
-      seasonChoice.value = null;
+      chooseSeason(null);
       o.onSceneConditions({});
     }
     clockChanged();
