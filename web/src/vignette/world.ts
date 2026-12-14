@@ -1421,7 +1421,9 @@ export class World {
     const m = new THREE.Matrix4(), v = new THREE.Vector3(), size = new THREE.Vector3(), q = new THREE.Quaternion(), c = new THREE.Color();
     for (const [i, { tree: t, open: o }] of open.entries()) {
       const s = 0.75 * Math.min(1.3, t.s) * o;
-      mesh.setMatrixAt(i, m.compose(v.set(t.x + 1.6, t.y + s * 0.5, t.z + 0.9), q, size.set(s * 1.3, s * 0.7, s * 1.3)));
+      // Seated on the ground under the clump, not the trunk's: on a slope those differ by a metre.
+      const x = t.x + 1.6, z = t.z + 0.9;
+      mesh.setMatrixAt(i, m.compose(v.set(x, this.ground(x, z) + s * 0.5, z), q, size.set(s * 1.3, s * 0.7, s * 1.3)));
       mesh.setColorAt(i, c.set(AZALEA_COLOURS[Math.floor(((t.c * 19.7) % 1) * AZALEA_COLOURS.length)]));
     }
     mesh.count = open.length;
