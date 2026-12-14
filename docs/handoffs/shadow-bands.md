@@ -1,6 +1,6 @@
 # Midtown shadow bands · 2026-12-14
 
-Shadow-bands worker owns implementation 5b3e35849. The coordinator owns merge approval. Rebuild and deploy the web app. Data and worker stay unchanged.
+Shadow-bands worker owns implementation 5b3e35849. The coordinator owns merge approval. Run `pnpm data:bake` before rebuilding and deploying the web app. The downtown street cache key includes all site code. Source data and worker stay unchanged.
 
 ## Matched High views
 
