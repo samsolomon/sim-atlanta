@@ -67,6 +67,8 @@ it('lands the concourse at both edges of West Peachtree without covering the roa
         const street = top(4.45);
         expect(street).toBeGreaterThan(307);
         expect(top(4.55) - street, [p.z, side].join()).toBeCloseTo(.15, 1);
+        expect(top(4.8) - street).toBeCloseTo(.6, 1);
+        expect(top(6) - street).toBeCloseTo(.15, 1);
       }
     }
   } finally { decks.dispose(); }

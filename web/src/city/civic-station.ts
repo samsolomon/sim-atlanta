@@ -1,5 +1,6 @@
 import { DoubleSide, Mesh, MeshLambertMaterial } from 'three';
 import { PALETTE } from '../materials/library';
+import { PAL } from '../vignette/world';
 import { Builder } from '../vignette/geom';
 import { civicAxis } from './civic-center';
 
@@ -17,14 +18,16 @@ const edge = PALETTE.precast.light, steel = '#47545a', reveal = '#343e42';
 // batch's vertex colours and model the panel reveals in relief.
 function wing(mesh: Builder, zero: number, side: number) {
   const point = (u: number, y: number, z: number) => [civicAxis(z) + side * u, y - zero, z];
-  function block(a: number | ((z: number) => number), b: number, lo: number, hi: number, from: number, to: number,
+  type Offset = number | ((z: number) => number);
+  function block(a: Offset, b: Offset, lo: number, hi: number, from: number, to: number,
     colour: string, sloped = false) {
     const section = (z: number) => {
       // 308 on this local section is a 15 cm kerb over the drawn tread
       // (307.65 + .12 at the bend), following each leg's measured slope.
       const rise = sloped ? -.08 + .52 * (z + 1401.1) / (z < -1401.1 ? 63.32 : 67.94) : 0;
       const inner = typeof a === 'number' ? a : a(z);
-      return [point(inner, lo + rise, z), point(b, lo + rise, z), point(b, hi + rise, z), point(inner, hi + rise, z)];
+      const outer = typeof b === 'number' ? b : b(z);
+      return [point(inner, lo + rise, z), point(outer, lo + rise, z), point(outer, hi + rise, z), point(inner, hi + rise, z)];
     };
     const p = section(from), q = section(to);
     mesh.quad(p[0], p[1], p[2], p[3], colour);
@@ -92,13 +95,18 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
       const street = 379.72 - (z - bend) * (z < bend ? 1.23 / 63.32 : .52 / 67.94);
       return 4.5 + side * (street - civicAxis(z));
     };
+    // A low protective wall on the walk, set back from the kerb. The
+    // entrances face the clear walk between this wall and the colonnade.
+    for (const [a, b] of [[-1464.42, bend], [bend, -1333.16]]) {
+      block(z => curb(z) + .12, z => curb(z) + .5, 307.98, 308.45, a, b, PAL.concrete, true);
+    }
     // Return the platform parapets into the portal cheeks.
     for (const z of [-1462, -1335.5]) block(4.12, 8, 302.5, 303.75, z, z + .5, concrete);
-    for (const [a, b] of [[-1462, start], [end, -1335]]) {
-      block(7.6, 8, 302.5, 303.75, a, b, concrete);
+    for (const [a, b] of [[-1464.42, start], [end, -1333.16]]) {
+      block(7.6, 8, 302.5, 303.75, Math.max(a, -1462), Math.min(b, -1335), concrete);
       block(curb, 8, 307, 308, a, b, slab, true);
       block(7.6, 8, 307.9, 308.95, a, b, concrete, true);
-      for (let z = a + 2; z < b; z += 8) block(7.35, 7.95, 302.5, 307.4, z, z + .55, slab);
+      for (let z = Math.max(a, -1462) + 2; z < Math.min(b, -1335); z += 8) block(7.35, 7.95, 302.5, 307.4, z, z + .55, slab);
     }
 
     // Two deeply recessed ribbons. Leave real openings between the mullions.
