@@ -264,6 +264,13 @@ export function smoothDeckProfile(req: [number, number][]): [number, number][] {
  * only (as MERGE_NODES).
  */
 export const LEVEL_NODES: P2[] = [[-483.7, 99]];
+/**
+ * The block of the rail cut with the MLK Jr Drive and Mitchell Street viaducts. A deck lying wholly
+ * in it that crosses the railway is smoothed as a freeway bridge is (smoothDeckProfile). Other decks
+ * over the railway have the same fault and keep their shape for now: the Gulch slab's ramps are
+ * built to meet one of them.
+ */
+export const VIADUCT_BLOCK = { minX: -650, maxX: -290, minZ: -90, maxZ: 170 };
 /** Which code path drew a road deck (bridge inventory, road-kit part 2). */
 export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted' | 'profiled' | 'inferred';
 /** Dev: every built board transport, for the bridge inventory (terrain/bridge-inventory.ts). */
@@ -858,7 +865,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // A level node (LEVEL_NODES): every unsurveyed deck meeting there takes the highest bank any starts from.
     const levelAt = (p: P2) => {
       if (!bridge || profile || !LEVEL_NODES.some(n => Math.hypot(p[0] - n[0], p[1] - n[1]) < .05)) return null;
-      const banks = data.roads.flatMap(o => o.kind !== 'bridge' || o.deckNavd88M ? [] : [o.pts[0], o.pts.at(-1)!].some(q => q.join(',') === p.join(','))
+      const banks = data!.roads.flatMap(o => o.kind !== 'bridge' || o.deckNavd88M ? [] : [o.pts[0], o.pts.at(-1)!].some(q => q.join(',') === p.join(','))
         ? [grid.sample(...o.pts[0]), grid.sample(...o.pts.at(-1)!)] : []).filter(v => v !== null);
       return banks.length ? Math.max(...banks) : null;
     };
@@ -1194,12 +1201,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // Bridge kit (road kit, bridges): an inferred deck is one smooth structure, never a copy of
       // the ground's bumps. Its profile is the upper concave hull of what it must clear (straight
       // grades, a crest or one grade, no sag), with each grade break rounded into a vertical curve.
-      // Bridges over the freeways (beside or across Connector lanes), and every deck over the
-      // railway, its footways with it so they stay level with the street's (without this each track
-      // raised its own tooth: MLK Jr Drive rose and fell 5 m). A street deck elsewhere keeps its
-      // sidewalk decks' level beside it.
-      const overRail = [...below.keys()].some(route => route.rail);
-      if (bridge && use === 'road' && !profile && (overRail || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
+      // Bridges over the freeways (beside or across Connector lanes), and the listed viaducts over the
+      // railway (VIADUCT_BLOCK), their footways with them so they stay level with the street's
+      // (without this each track raised its own tooth: MLK Jr Drive rose and fell 5 m). A street deck
+      // elsewhere keeps its sidewalk decks' level beside it.
+      const b = VIADUCT_BLOCK, viaduct = [...below.keys()].some(route => route.rail) &&
+        run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
+      if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number])))
           inferred.set(st, y);
     }
