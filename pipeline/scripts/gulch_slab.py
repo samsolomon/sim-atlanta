@@ -89,6 +89,40 @@ def ramp_chain(line, width, foot):
     left, right = ([[round(float(v), 1) for v in p + side * s * width / 2] for p, side in zip(pts, sides)] for s in (1, -1))
     return [((left[i], left[i + 1], right[i + 1], right[i]), heights[i:i + 2]) for i in range(len(line) - 1)]
 
+def state_farm_ramp(slabs):
+    """OSM 1545451832 and 562444412, down to the north edge of the arena approach.
+    Estimated 6 m across (4 m service road with 1 m margins), starting on the
+    bridge about 48 m before the junction. Match each corner to its own grade.
+    """
+    (a, b, c, d), foot = RAMPS[0]
+
+    def join(x, a, b, lap):
+        t = (x - a[0]) / (b[0] - a[0])
+        # Lap the receiving ramp by 20 cm against rounding cracks.
+        return [x, round(a[1] + t * (b[1] - a[1]) + lap, 1)], round(DECK_Y + t * (foot - DECK_Y), 2)
+
+    west, yw = join(-534.0, a, b, 0.2)
+    east, ye = join(-528.0, a, b, 0.2)
+    ring = [[-533.0, -286.0], west, east, [-527.0, -286.0]]
+    slot = Polygon([[-533.0, -285.8], west, east, [-527.0, -285.8]])
+    for level in slabs:
+        if level.get('street'):
+            continue
+        outer, *holes = level['rings']
+        deck = Polygon(outer, holes)
+        if deck.intersects(slot):
+            cut, = rings_of(deck.difference(slot), DECK_Y)
+            level['rings'] = cut['rings']
+    slabs.append({'y': DECK_Y, 'ys': [DECK_Y, yw, ye, DECK_Y], 'street': True, 'road': True, 'rings': [ring]})
+
+    # OSM 586620630 continues south across the junction. Taper to the 4 m
+    # service bridge at z = -140, whose release 50 tread is -9.48 on both tiers.
+    west, yw = join(-533.5, d, c, -0.2)
+    east, ye = join(-527.5, d, c, -0.2)
+    ring = [west, [-530.2, -140.0], [-526.2, -140.0], east]
+    slabs.append({'y': yw, 'ys': [yw, -9.51, -9.51, ye], 'street': True, 'road': True, 'rings': [ring]})
+
+
 def lonlat(x, z, m):
     h = m['horizontal']; k = math.cos(math.radians(h['originLat']))
     return h['originLon'] + math.degrees(x / (h['radiusM'] * k)), h['originLat'] - math.degrees(z / h['radiusM'])
@@ -199,17 +233,32 @@ def main():
         a, c = np.array(line[0]), np.array(line[1]); u = (c - a) / math.dist(a, c); n = np.array((-u[1], u[0]))
         lip = Polygon([a + n * width, a - n * width, a - n * width + u * 0.2, a + n * width + u * 0.2])
         cuts += [Polygon(r).difference(lip) for r, _ in chain]
-    deck = shape.union(Polygon(WELL).buffer(0.3, join_style='mitre')).difference(unary_union([Polygon(SOUTH)] + [Polygon(r) for r, _ in RAMPS] + cuts))
+    # Close the scan notch through the lawn beside the south boulevard ramp.
+    # Bring the arena apron to the ramp edge before cutting State Farm Drive
+    # through it. Otherwise the drive ends up on an island at the junction.
+    lawn_corner = Polygon([(-684, -286), (-677.5, -259.8), (-658, -256.5), (-625, -298), (-675, -309)])
+    (top_edge, foot_edge, _, _), _ = RAMPS[0]
+    apron = Polygon([top_edge, foot_edge, (-556.8, -230.3), (-549, -251), (-518, -280), (-500, -265)])
+    deck = shape.union(Polygon(WELL).buffer(0.3, join_style='mitre')).difference(Polygon(SOUTH))
+    deck = deck.union(lawn_corner).union(apron).difference(unary_union([Polygon(r) for r, _ in RAMPS] + cuts))
     arena = Polygon(next(b for b in v['buildings'] if b.get('id') == ARENA_ID)['rings'][0]).buffer(-0.1)
     slabs = rings_of(deck.difference(arena), DECK_Y) + rings_of(Polygon(STREET).difference(arena), DECK_Y, True)
     pieces = [(ring, [DECK_Y, foot, foot, DECK_Y], False) for ring, foot in RAMPS]
     # A road ramp's corner is never under the ground it comes down to (the ground tilts across it).
     def ground(x, z): return float(ndimage.map_coordinates(dem, [[(z - b['minZ']) / 5], [(x - b['minX']) / 5]], order=1)[0])
-    pieces += [(ring, [round(max(h, ground(*p) + GROUND_CLEAR_M), 2) for p, h in zip(ring, (top, foot, foot, top))], True)
+    # Andrew Young's east landing crosses a shallow crown between the two
+    # corners. At the south shoulder the drawn triangles rose 5 cm through
+    # the straight chord on both tiers. Ease that corner into the last span.
+    def corner(p, h):
+        crown = 0.10 if tuple(p) == (-392.5, -453.9) else 0
+        return round(max(h, ground(*p) + GROUND_CLEAR_M) + crown, 2)
+
+    pieces += [(ring, [corner(p, h) for p, h in zip(ring, (top, foot, foot, top))], True)
                for chain in chains for ring, (top, foot) in chain]
     for ring, ys, road in pieces:
         # `road`: the way itself has moved up here, so r28's copy below goes (slab.ts).
         slabs.append({'y': ys[0], 'ys': ys, 'street': True, **({'road': True} if road else {}), 'rings': [[list(p) for p in ring]]})
+    state_farm_ramp(slabs)
     red, nir = naip(m)
     veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
     # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.

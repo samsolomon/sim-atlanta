@@ -1,16 +1,17 @@
 /**
- * The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md): a flat deck and two ramps standing over the
+ * The Gulch deck as a built slab (docs/plans/gulch-deck-slab.md): a flat deck and ramps standing over the
  * drawn ground, which stays as it is. The top is drawn with the board's own ground material and map,
  * so its lawns, paths and street paint come up with it; the edges are concrete. Footprint, heights
  * and lawns: city/fixtures/gulch-slab.json (pipeline/scripts/gulch_slab.py).
  *
- * Off in production. Increment 1: the slab, its paint, trees and small buildings. Cars, figures,
- * lamps and picking still read the ground (increment 2); the other ramps and the portals are
- * increment 3.
+ * The street and its approaches carry their own traffic. Garage entrances
+ * and Elliott Street remain on their original levels below the deck.
  */
 import * as THREE from 'three';
 import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
+import { parallelPath } from './street-profile';
+import { roadWidth } from './transport-data';
 import fixture from '../city/fixtures/gulch-slab.json';
 
 /** The switch. Only a dev server turns it on (`&slab=on`); tests set it. */
@@ -78,34 +79,57 @@ export function roadOnSlab<R extends object>(manifest: { sha256: string }, base:
   if (!slabApplies(manifest)) return base;
   return (x, z, road) => {
     const h = base(x, z, road);
-    if ((road as { tunnel?: boolean }).tunnel) return h;
+    const way = road as Partial<Way> & { name?: string | null };
+    if (way.tunnel || way.name === 'Elliott Street') return h;
     const top = slabAt(x, z);
+    if (top !== null && lowerService(way)) return h;
     return h !== null && top !== null && h < top ? top : h;
   };
 }
 
 type Way = { cls: string; pts: P2[]; bridge?: boolean; tunnel?: boolean; kind?: string };
 
+// The bridge tag alone cannot distinguish State Farm Drive from the lower
+// garage entrances. These six runs end under the arena street, at least 6 m
+// below it in both release 50 bakes. Use the shared end node in the source
+// road and split transport run (the latter has neither a name nor a way id).
+const GARAGE_ENDS: P2[] = [[-453.63, -264.22], [-226.32, -401.85], [-363.90, -300.52],
+  [-369.51, -297.96], [-280.27, -353.41], [-276.02, -356.64]];
+
+export function lowerService(way: Partial<Way>): boolean {
+  if (way.cls !== 'service' || !way.pts?.length) return false;
+  const end = ([x, z]: P2) => GARAGE_ENDS.some(([a, b]) => Math.abs(a - x) < 0.1 && Math.abs(b - z) < 0.1);
+  return end(way.pts[0]) || end(way.pts[way.pts.length - 1]);
+}
+
 const WALKS = ['footway', 'steps', 'path', 'cycleway', 'pedestrian'];
 
 /** The stretches of a way that keep `keep`'s points, cut at steps of 2 m. */
-function runsWhere(pts: readonly P2[], keep: (x: number, z: number) => boolean): P2[][] {
+function runsWhere(pts: readonly P2[], keep: (x: number, z: number) => boolean, lap = false): P2[][] {
   const runs: P2[][] = [];
-  let run: P2[] = [];
+  let run: P2[] = [], previous: P2 | undefined;
   const flush = () => { if (run.length > 1) runs.push(run); run = []; };
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
     for (let k = i === 1 ? 0 : 1; k <= n; k++) {
       const p: P2 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
-      if (!keep(...p)) flush(); else run.push(p);
+      if (keep(...p)) {
+        if (lap && !run.length && previous) run.push(previous);
+        run.push(p);
+      } else {
+        if (lap && run.length) run.push(p);
+        flush();
+      }
+      previous = p;
     }
   }
   flush();
   return runs;
 }
 
-/** The stretches of a way that lie on the slab. */
-const onTop = (pts: readonly P2[]) => pts.some((p, i) => i > 0 && reaches(pts[i - 1], p, ALL, 0)) ? runsWhere(pts, (x, z) => slabAt(x, z) !== null) : [];
+/** Paint through the boundary to the next sample. The slab clips it exactly
+ * at the edge, without a strip of concrete across the end of the road. */
+const onTop = (pts: readonly P2[]) => pts.some((p, i) => i > 0 && reaches(pts[i - 1], p, ALL, 0)) ? runsWhere(pts, (x, z) => slabAt(x, z) !== null, true) : [];
 
 /** A street's paint, without any stretch passing far under a road ramp: it is not on the ramp. Walks
  * stay: the one beside the east ramp is the boulevard's own sidewalk, mapped on the low ground. */
@@ -126,7 +150,7 @@ function notUnderRamp<W extends Way>(road: W, ground: (x: number, z: number) => 
  */
 export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]; roads: Way[]; terrainTransport?: { roads: Way[] } }>(city: C, ground?: (x: number, z: number) => number | null): C {
   const cover = (kind: string, rings: P2[][]) => ({ kind, sub: null, name: null, rings });
-  const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge').flatMap(r => onTop(r.pts).map(pts => ({ ...r, kind: 'ground', bridge: false, pts })));
+  const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge' && !lowerService(r)).flatMap(r => onTop(r.pts).map(pts => ({ ...r, kind: 'ground', bridge: false, pts })));
   return { ...city,
     roads: ground ? city.roads.flatMap(r => notUnderRamp(r, ground)) : city.roads,
     ground: [...(city.ground ?? []), ...DATA.slabs.map(l => cover('slab_paving', l.rings)), ...DATA.lawn.map(rings => cover('slab_lawn', rings))],
@@ -164,13 +188,26 @@ function clearSlices(level: Level, ground: (x: number, z: number) => number | nu
  * `ground`. A ramp piece down at the ground keeps the ground's paint; a road ramp, only where it
  * comes down to it. */
 export function paintBelow(canvas: { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null }, bounds: Bounds,
-  ground: (x: number, z: number) => number | null) {
+  ground: (x: number, z: number) => number | null, roads: readonly (Way & { name?: string | null })[] = []) {
   const ctx = canvas.getContext('2d')!, sx = canvas.width / (bounds.maxX - bounds.minX), sz = canvas.height / (bounds.maxZ - bounds.minZ);
   ctx.setTransform(sx, 0, 0, sz, -bounds.minX * sx, -bounds.minZ * sz);
   ctx.fillStyle = BELOW;
   const path = (rings: readonly P2[][]) => {
     for (const ring of rings) { ring.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)); ctx.closePath(); }
   };
+  // Keep the board painter's asphalt and 2.5 m sidewalk casing where Elliott
+  // passes beneath Andrew Young. Intersect successive clips so joins stay protected.
+  if (roads.length) {
+    ctx.save();
+    for (const road of roads) {
+      if (road.name !== 'Elliott Street' || road.pts.length < 2) continue;
+      const half = roadWidth(road) / 2 + 2.5;
+      ctx.beginPath();
+      ctx.rect(bounds.minX, bounds.minZ, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+      path([[...parallelPath(road.pts, half), ...parallelPath(road.pts, -half).reverse()]]);
+      ctx.clip('evenodd');
+    }
+  }
   for (const level of DATA.slabs) {
     if (level.road) {
       const slices = clearSlices(level, ground);
@@ -185,6 +222,7 @@ export function paintBelow(canvas: { width: number; height: number; getContext(i
     path(level.rings);
     ctx.fill('evenodd');
   }
+  if (roads.length) ctx.restore();
 }
 
 /** The deck's and the ramps' tops: wound up, with map coordinates over `bounds`. */
@@ -219,10 +257,22 @@ const COVERED_M = 0.1, ELEVATED_M = 1.5;
 /** The released street's own sidewalks run up to this far outside the new street's edge; they go with it. */
 const SIDEWALK_REACH_M = 4;
 
+// The old sidewalks alongside the flat street go with it. Beyond either end
+// the separate footway decks must reach the street, beside the narrower ramp.
+// The ramp tops overlap the flat street by 20 cm, so use their transverse lines.
+const arenaEnds = DATA.slabs.filter(l => l.ys && !l.road).map(({ rings: [[a, b, , d]] }) => {
+  const side = (x: number, z: number) => (x - a[0]) * (d[1] - a[1]) - (z - a[1]) * (d[0] - a[0]);
+  const outward = Math.sign(side(...b));
+  return {
+    beyond: (x: number, z: number) => outward * side(x, z) > 0,
+    near: (x: number, z: number) => Math.abs(x - (a[0] + d[0]) / 2) < 18 && Math.abs(z - (a[1] + d[1]) / 2) < 18,
+  };
+});
+
 /** The street's height if this point is just outside it, else null. */
 function besideStreet(x: number, z: number): number | null {
   const found = DATA.slabs.find(l => l.street && !l.ys && within(x, z, BOXES.get(l)!, SIDEWALK_REACH_M) && l.rings[0].some((p, i, r) => segDist(x, z, p, r[(i + 1) % r.length]) <= SIDEWALK_REACH_M));
-  return found?.y ?? null;
+  return found && !arenaEnds.some(end => end.beyond(x, z)) ? found.y : null;
 }
 
 /** A road ramp's copy below reaches this far past the ramp's sides: its walls. */
@@ -328,6 +378,18 @@ export function hideCovered(position: THREE.BufferAttribute, triangles: Iterable
     const mid = (k: number) => b === null ? sum(a, k, 0) / 3 : sum(b, k, sum(a, k, 0)) / 6;
     const x = mid(0), z = mid(2);
     if (!within(x, z, ALL, SIDEWALK_REACH_M) || !slabCovers(x, mid(1), z, ground, moved.has(a))) continue;
+    // Keep the last tread if a corner still projects beyond the street end.
+    // Testing only the centre of a 2 m quad can leave a metre of open air.
+    if (arenaEnds.some(end => end.near(x, z))) {
+      const projects = (t: number) => {
+        for (let k = 9 * t; k < 9 * t + 9; k += 3) {
+          const px = from[k], pz = from[k + 2];
+          if (slabAt(px, pz) === null && arenaEnds.some(end => end.beyond(px, pz))) return true;
+        }
+        return false;
+      };
+      if (projects(a) || (b !== null && projects(b))) continue;
+    }
     collapse(a);
     if (b !== null) collapse(b);
   }
@@ -401,6 +463,20 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const from = along;
         along += len / n;
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
+        // At grade, finish the shoulder with a narrow sloping kerb. A vertical
+        // face this shallow breaks up into dots in the depth outline.
+        if (level.road && beside === null && (yp + yq) / 2 - below < 0.3 && (i === 0 || i === 2)) {
+          const toe = ([x, z]: P2, y: number) => {
+            const tx = x + nx * 0.55, tz = z + nz * 0.55;
+            return [tx, Math.min(y, ground(tx, tz) ?? y) - 0.04, tz];
+          };
+          const u = [p[0], yp, p[1]], v = [q[0], yq, q[1]];
+          const r = toe(p, yp), s = toe(q, yq);
+          if ((q[1] - p[1]) * nx > (q[0] - p[0]) * nz) b.quad(u, v, s, r, edge.face);
+          else b.quad(v, u, r, s, edge.face);
+          open = null;
+          continue;
+        }
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
         if ((yp + yq) / 2 - below >= PARAPET_DROP_M)
           parapet(p, q, yp, yq, nx, nz);

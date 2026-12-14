@@ -135,3 +135,24 @@ is cheap and could reshape the rest. Each code step is its own PR.
 | A16 runs (coordinator, when Sam has the phone), switch PR, review | 1 |
 
 The Low audit hang (#817) is fixed on the way if it is quick, as its own PR.
+
+### Architect review · 2026-12-14
+
+Use release 50 for the +3% load comparison and current Low geometry and heap ceilings.
+High starts at 98 programs. Any increase needs Sam's approval. Keep both approved lint rules.
+Rebase on #981 and keep the slab's own piers separate from generic road supports.
+PR #916 bounded the audit and completed Low in native Chrome. Recheck both tiers with
+`--mode native` and confirm the full board mounted. Reproduce any remaining hang separately.
+
+Bake with the slab enabled. Production `?slab=off` must bypass the incompatible downtown
+draw replay, including on reload. Measure that extra client work separately from the
+matched-bake comparison. Keep the rejected ground experiment disabled in production.
+Run `pnpm data:bake`, rebuild and compare share previews for release.
+
+### Product design review · 2026-12-14
+
+Fix all five items. Check both sides of each arena approach, and follow Elliott Street
+traffic beneath Andrew Young. Check State Farm Drive across the full width of the turn.
+Use an isolated test train for portal clearance. Keep the empty bed out of freight service.
+Inspect each matched still at full size after the board, trees and trains settle, and
+caption the off/on pairs for Sam before the switch merges.

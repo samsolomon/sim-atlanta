@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop, wallStations } from './slab';
+import { hideCovered, lowerService, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop, wallStations } from './slab';
 import { createSurfaceTransport } from './transport';
-import { segDist } from '../vignette/geom';
+import { pointInRing, segDist, type P2 } from '../vignette/geom';
 
 const shipped = slab.on;
 const dir = resolve(__dirname, '../../public/data/scene/downtown');
@@ -62,14 +62,50 @@ describe('the Gulch deck as a built slab', () => {
     }
     // A piece's foot is the deck, the next piece's top, or the street r28 draws.
     const ends = ramps.filter(r => !ramps.some(o => Math.hypot(mid(o.rings[0], 0, 3)[0] - mid(r.rings[0], 1, 2)[0], mid(o.rings[0], 0, 3)[1] - mid(r.rings[0], 1, 2)[1]) < 0.5));
-    expect(ends.length).toBe(4);
+    // State Farm Drive joins the side of the arena ramp, checked separately below.
+    expect(ends.length).toBe(6);
     for (const { rings: [ring] } of ends) {
       const [top, foot] = [mid(ring, 0, 3), mid(ring, 1, 2)];
       const [x, z] = [foot[0] + (top[0] - foot[0]) * 0.02, foot[1] + (top[1] - foot[1]) * 0.02];
-      const under = city.terrainTransport.roads.filter((r: { cls: string }) => r.cls === 'tertiary')
+      if (Math.abs(x + 531) < 1 && Math.abs(z + 238) < 1) continue;
+      const cls = Math.abs(x + 528.2) < 1 && Math.abs(z + 142) < 1 ? 'service' : 'tertiary';
+      const under = city.terrainTransport.roads.filter((r: { cls: string }) => r.cls === cls)
         .map((r: { kind: string }) => r.kind === 'bridge' ? transport.deckAt(x, z, r as never) : null).filter((y: number | null) => y !== null) as number[];
       expect(Math.min(...[...under, ground(x, z)].map(y => Math.abs(y - slabAt(x, z)!)))).toBeLessThan(0.35);
     }
+  });
+
+  it.skipIf(!staged)('keeps the east landing above the crown of the rising ground', () => {
+    const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    for (const [x, z] of [[-392, -455.5], [-391.5, -456], [-390.5, -457]]) {
+      expect(slabAt(x, z)).toBeGreaterThan(grid.sample(x, z)! - m.vertical.sceneZeroNavd88M);
+    }
+  });
+
+  it('closes the lawn notch and the apron beside both edges of State Farm Drive', () => {
+    for (const [x, z] of [[-656, -270], [-659, -277], [-643, -286], [-538, -242], [-519, -248], [-510, -251]])
+      expect(slabAt(x, z)).toBe(-1.6);
+    expect(slabAt(-530, -244)).toBeLessThan(-3);
+  });
+
+  it('descends State Farm Drive to the arena approach without a step or barrier', () => {
+    const edges = new Mesh(slabEdges(() => -18, []), new MeshBasicMaterial());
+    for (const dx of [-1.5, 0, 1.5]) {
+      let last = -1.6;
+      for (let i = 0; i <= 293; i++) {
+        const z = -287 + i / 2;
+        const x = (z < -237 ? -530 - i / 100 : -531 + (z + 237) * 2.8 / 97) + dx;
+        const y = slabAt(x, z)!;
+        expect(y).not.toBeNull();
+        expect(Math.abs(y - last)).toBeLessThan(0.08);
+        const hits = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(edges);
+        expect(hits.some(h => h.point.y > y + 0.1)).toBe(false);
+        last = y;
+      }
+      expect(last).toBeCloseTo(-9.48, 1);
+    }
+    edges.geometry.dispose();
+    edges.material.dispose();
   });
 
   it.skipIf(!staged)('draws no bridge deck under itself, and still reads that deck\'s height', () => {
@@ -139,6 +175,41 @@ describe('the Gulch deck as a built slab', () => {
     expect(Math.max(...reached)).toBeLessThan(0.999);
   });
 
+  it('keeps Elliott Street paint and traffic on the ground under Andrew Young', () => {
+    const road = { name: 'Elliott Street', cls: 'unclassified', pts: [[-634.3, -202.5], [-629.1, -199.1], [-624.1, -195], [-622, -191]] as P2[] };
+    const crossing: P2 = [-626, -197];
+    const ground = () => -16;
+    expect(slabAt(...crossing)).toBeGreaterThan(-12);
+    slab.on = true;
+    const drive = roadOnSlab({ sha256: fixture.gridSha256 }, (_x, _z, _road: typeof road) => ground());
+    expect(drive(...crossing, road)).toBe(-16);
+    expect(drive(...crossing, { ...road, name: 'Andrew Young International Boulevard' })).toBe(slabAt(...crossing));
+
+    let ring: P2[] = [], protectedRoad = false;
+    const ctx = { setTransform() {}, save() {}, restore() {}, rect() {}, closePath() {}, fill() {},
+      beginPath() { ring = []; }, moveTo(x: number, z: number) { ring.push([x, z]); },
+      lineTo(x: number, z: number) { ring.push([x, z]); },
+      clip(rule: string) { protectedRoad = rule === 'evenodd' && pointInRing(...crossing, ring); } };
+    paintBelow({ width: 1, height: 1, getContext: () => ctx as unknown as CanvasRenderingContext2D }, slabBounds(), ground, [road]);
+    expect(protectedRoad).toBe(true);
+  });
+
+  it.skipIf(!staged)('keeps the six low garage approaches out of the arena street paint and traffic', () => {
+    const city = json('vignette.json');
+    const lower = city.terrainTransport.roads.filter(lowerService);
+    expect(lower).toHaveLength(6);
+    expect(city.roads.filter(lowerService)).toHaveLength(6);
+    const painted = slabPaint({ roads: [], terrainTransport: { roads: lower } });
+    expect(painted.terrainTransport.roads).toEqual(lower);
+    slab.on = true;
+    const drive = roadOnSlab({ sha256: fixture.gridSha256 }, (_x, _z, _road: object) => -10);
+    for (const run of lower) {
+      const point = run.pts.find(([x, z]: P2) => slabAt(x, z) !== null);
+      expect(point).toBeDefined();
+      expect(drive(point[0], point[1], run)).toBe(-10);
+    }
+  });
+
   // Elliott Street passes under the south ramp: its paint belongs to the ground, not the ramp.
   it.skipIf(!staged)('leaves a street passing under a road ramp off the ramp', () => {
     const m = json('ground.json'), grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
@@ -165,10 +236,41 @@ describe('the Gulch deck as a built slab', () => {
     const across = (x: number) => hits(new Vector3(x, -6.8, -212), new Vector3(0, 0, -1), 28);
     expect(across(-564)).toBe(0);
     expect(across(-577)).toBeGreaterThan(0);
+    // Sweep a 3.4 m wide, 6 m tall test train along the through track, in
+    // either direction. Nothing in City is scheduled on this bed.
+    const track: P2[] = city.terrainTransport.rail.find((r: { pts: P2[] }) =>
+      r.pts.some(([x, z]) => x === -562.93 && z === -229.06) && r.pts[0][1] > 0).pts;
+    edges.material.side = DoubleSide;
+    for (let i = 1; i < track.length; i++) {
+      const [x, z] = track[i - 1], [xx, zz] = track[i];
+      if (zz > -210 || z < -250) continue;
+      const len = Math.hypot(xx - x, zz - z);
+      const dir = new Vector3((xx - x) / len, 0, (zz - z) / len);
+      for (const side of [-1.7, 0, 1.7]) for (const y of [-9.5, -6.5, -3.5]) {
+        const from = new Vector3(x - side * dir.z, y, z + side * dir.x);
+        expect(hits(from, dir, len)).toBe(0);
+      }
+    }
     // Along the face, 2 m behind it under the deck: a side wall each way.
     for (const way of [-1, 1]) expect(hits(new Vector3(-565.3, -6.8, -225.9), new Vector3(0.772 * way, 0, -0.635 * way), 16)).toBeGreaterThan(0);
     // The east wall stops short of the track that runs aslant across its way.
     expect(hits(new Vector3(-562, -6.8, -239.5), new Vector3(1, 0, 0), 5)).toBe(0);
+  });
+
+  it('keeps both approach footways right up to each end of the arena street', () => {
+    const ends = fixture.slabs.filter(l => 'ys' in l && !('road' in l));
+    expect(ends).toHaveLength(2);
+    for (const { rings: [[a, b, , d]] } of ends) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (const side of [-0.25, 1.25]) {
+        const at = (m: number): P2 => [0, 1].map(i => a[i] + side * (d[i] - a[i]) + m * (b[i] - a[i]) / len) as P2;
+        expect(slabCovers(at(-1)[0], -4.66, at(-1)[1], () => -12)).toBe(true);
+        // The west ramp's north walk now enters the solid arena apron.
+        const apron = a[0] < -400 && side < 0;
+        expect(slabAt(...at(2))).toBe(apron ? -1.6 : null);
+        expect(slabCovers(at(2)[0], -4.66, at(2)[1], () => -12)).toBe(apron);
+      }
+    }
   });
 
   // A footway just outside the street's reach: its quads go or stay whole.
@@ -227,7 +329,7 @@ describe('the Gulch deck as a built slab', () => {
 
   // Only the way that moved up loses its low deck: a road passing under the ramp keeps its own.
   it('takes only a way running along a road ramp as having moved onto it', () => {
-    const road = (fixture.slabs as { road?: boolean; rings: number[][][] }[]).filter(s => s.road);
+    const road = (fixture.slabs as { road?: boolean; rings: number[][][] }[]).filter(s => s.road && s.rings[0][0][0] < -600);
     const { rings: [r] } = road[road.length - 4];
     const a: [number, number] = [(r[0][0] + r[3][0]) / 2, (r[0][1] + r[3][1]) / 2], b: [number, number] = [(r[1][0] + r[2][0]) / 2, (r[1][1] + r[2][1]) / 2];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
