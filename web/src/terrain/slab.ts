@@ -14,8 +14,8 @@ import { parallelPath } from './street-profile';
 import { roadWidth } from './transport-data';
 import fixture from '../city/fixtures/gulch-slab.json';
 
-/** The switch. Only a dev server turns it on (`&slab=on`); tests set it. */
-export const slab = { on: false };
+/** Default for both the Node street bake and City. A comparison visit can opt out. */
+export const slab = { on: true };
 
 /** `street`: the street past the arena, with a lighter edge. `ys`: a ramp, its height at each of
  * its four corners (top, bottom, bottom, top). `road`: a ramp that a way has moved up onto. */
@@ -158,6 +158,18 @@ export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]
 }
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** Only the deck's second paint pass. Keep each way whole for dashed lines
+ * and junctions. The margin includes the widest road casing and its joins.
+ * Keep the transport network intact for bridge approaches. */
+export function slabMapArea<C extends { ground?: { rings: P2[][] }[]; roads: Way[] }>(city: C): C {
+  const near = (points: P2[]) => {
+    const [x0, x1, z0, z1] = boxOf(points);
+    return x0 <= ALL[1] + 40 && x1 >= ALL[0] - 40 && z0 <= ALL[3] + 40 && z1 >= ALL[2] - 40;
+  };
+  return { ...city, roads: city.roads.filter(r => near(r.pts)),
+    ground: city.ground?.filter(g => g.rings.length && near(g.rings[0])) };
+}
 
 /** The ground the deck's own map covers: the slab's extent. */
 export function slabBounds(): Bounds {
@@ -477,7 +489,10 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
           open = null;
           continue;
         }
-        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
+        // A deck wall against a ramp must run all the way to their shared
+        // corner. The ground cutoff left a 3 m slit at State Farm Drive.
+        const lip = beside !== null && !level.ys ? 0.001 : 0.15;
+        if (!Number.isFinite(below) || (yp + yq) / 2 - below < lip) { open = null; continue; }
         if ((yp + yq) / 2 - below >= PARAPET_DROP_M)
           parapet(p, q, yp, yq, nx, nz);
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);

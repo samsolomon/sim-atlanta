@@ -30,3 +30,42 @@ Production remains off. Release requires data:bake, a rebuild and a share-previe
 comparison. Next check bus and freight tracking, then switch and measure against
 release 50. Store the original positions once with indices for hidden triangles,
 then check replay parity and compressed size against the 0.8 MB duplicate array.
+
+### Bus and rail checks · after #985
+
+The full release suite passed on geometry head 56941856e after a fresh bake.
+Both audits returned the same Low ballast results with the slab off and on
+(62 samples, 15 sites). Street penetrations fell by 2,004 samples per tier.
+
+The bus probe uses synthetic fixes in a private browser. Elliott Street is
+an unclassified ground road. Its northwest lane passes under the boulevard,
+but the bus sampler had no street argument and would pick the higher road.
+Passing the snapped run keeps the test bus at -15.16 m below the -9.28 m
+ramp at (-625.92, -197.80). Its selected and followed ghost is teal. A bus
+picked on the plaza stands at -1.6 m. Another followed the east approach
+from -1.62 to -2.47 m. The mock never enters app code or the public feed.
+
+A selected westbound Blue Line trip at (-602, -270) supplied 12 x-ray
+points and remained in underground follow leaving the plaza. Picking,
+arena search, traffic and the 2,400 m view worked. Illustrative freight
+follow still crosses the break from (-274, -345) to (-368, -592) without
+a ghost. The break has no mapped covered run. Keep the existing no-ghost
+rule for gaps and leave the separate south portal bed empty.
+
+### Default switch · based on 93faab0b1
+
+Geometry merged in #985. Bus changes are included in the switch. OSM places
+State Farm Drive and Centennial Olympic Park Drive at the same node
+(-530.55, -232.83). Their junction sits at -3.95 m. The drive now has a
+4 m carriageway on an estimated 8.4 m deck, narrowing to the original 4 m
+bridge over the last 24 m. The north wall runs to the shared corner even
+where the remaining drop falls below 15 cm.
+
+The separate junction at (-593, -175) already has an elevated end in
+release-style geometry with the slab off. It is visible from both sides
+of the comparison at cam=-589,-176,125,40,150. The slab leaves that
+junction on its original bridge heights.
+
+Follow the [switch instructions](../plans/gulch-slab-production.md#production-switch--2026-12-14)
+to release. Sam's still review, the coordinator's A16 check and an explicit
+merge go remain separate gates.

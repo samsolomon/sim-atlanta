@@ -2371,7 +2371,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const mesh = new THREE.Mesh(geometry, material);
     if (builder === structures && buriedFaces) mesh.userData.groundAuditBuriedFaces = buriedFaces;
     // For the road lint (road-lint.ts): the positions of the triangles the slab shrank to a point.
-    if (import.meta.env.DEV && covered.length) mesh.userData.drawnFrom = whole;
+    if (import.meta.env.DEV && (covered.length || baked?.whole)) mesh.userData.drawnFrom = whole;
     mesh.name = name;
     mesh.castShadow = !isFreight; // The structural batch also contains the freight deck undersides.
     mesh.receiveShadow = true;

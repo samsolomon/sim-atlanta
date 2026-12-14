@@ -23,6 +23,7 @@ function snapshot({ terrain, transport, roads }: BuiltDowntown) {
   for (let x = b.minX + 3; x < b.maxX; x += 23) for (let z = b.minZ + 3; z < b.maxZ; z += 23) ground.push(terrain.groundAt(x, z), terrain.terrainAt(x, z));
   return {
     meshes, decks, ground,
+    hiddenSource: transport.group.children.find(o => o.name === 'Decks and embedded rails')?.userData.drawnFrom?.count,
     cutting: transport.cutting.map(y => [y.ring.flat(), y.floor(y.ring[0][0], y.ring[0][1])]),
     freightTreads: transport.freightTreads.map(t => t.map(p => [p.s, p.position.x, p.position.y, p.position.z])),
     clear: roads.flatMap(r => r.pts.map(p => transport.clearOfFreight(p[0], p[1]))),
@@ -34,7 +35,19 @@ describe.skipIf(!staged)('baked downtown streets', () => {
   for (const quality of ['low', 'high'] as const) it(`replays exactly what the browser build draws (${quality})`, async () => {
     const { bake, file, path } = await bakeDowntown(quality);
     // A file round trip, as shipped.
-    expect(decodeDowntownBake(encodeDowntownBake(bake).slice().buffer)!.print).toBe(bake.print);
+    const encoded = encodeDowntownBake(bake);
+    const decoded = decodeDowntownBake(encoded.slice().buffer)!;
+    expect(decoded.print).toBe(bake.print);
+    const i = bake.transport.meshes.findIndex(m => m.whole);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const mesh = bake.transport.meshes[i];
+    expect(decoded.transport.meshes[i].whole).toEqual(mesh.whole);
+    expect(decoded.transport.meshes[i].pos).toEqual(mesh.pos);
+    expect(mesh.whole).not.toEqual(mesh.pos);
+    // It should cost triangle indices, never a second copy of the full deck.
+    const single = encodeDowntownBake({ ...bake, transport: { ...bake.transport,
+      meshes: bake.transport.meshes.map(({ whole, ...m }) => m) } });
+    expect(encoded.length - single.length).toBeLessThan(mesh.pos.byteLength / 8);
     const live = await buildDowntown(quality, snapshot);
     Object.assign(downtownBakeStats, { fetched: false, adopted: false, fallbacks: 0, reason: '' });
     const replayed = await buildDowntown(quality, snapshot, { files: new Map([[path, file]]) });
@@ -46,6 +59,8 @@ describe.skipIf(!staged)('baked downtown streets', () => {
     expect(replayed.surface).toEqual(live.surface);
     expect(replayed.ground).toEqual(live.ground);
     expect(live.decks.flat().filter(h => h !== null).length, 'deck heights sampled').toBeGreaterThan(100);
+    expect(live.hiddenSource).toBeGreaterThan(0);
+    expect(replayed.hiddenSource).toBe(live.hiddenSource);
     expect(replayed.decks).toEqual(live.decks);
     expect(replayed.clear).toEqual(live.clear);
   }, 300_000);
@@ -62,6 +77,8 @@ describe.skipIf(!staged)('baked downtown streets', () => {
 
 it('is off for ?bake=0 and for unpacked or unreleased perf variants', () => {
   expect(downtownBakeOff('')).toBe(false);
+  expect(downtownBakeOff('?slab=on')).toBe(false);
+  expect(downtownBakeOff('?slab=off')).toBe(true);
   expect(downtownBakeOff('?bake=0')).toBe(true);
   expect(downtownBakeOff('?perf=run&pack=off')).toBe(true);
   expect(downtownBakeOff('?perf=run&release=off')).toBe(true);

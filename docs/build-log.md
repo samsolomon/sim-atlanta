@@ -6303,6 +6303,22 @@ descending. The two corners of the junction need different heights. We
 checked the turn along three lines every half metre through to the 4 m
 service bridge. The new slab is still behind the development switch.
 
+### 2026-12-14 · Where the ramps meet
+
+From one angle the road across [the first ramp](log/gulch-slab/state.jpg)
+looked like a stripe of paint. The two mapped streets actually meet at
+(-530.55, -232.83). Keeping a concrete margin outside the 4 m carriageway
+makes the [junction and its separate approaches](log/gulch-slab/drive.jpg)
+read clearly. A small dark tail at the end of the wall was a 3 m slit.
+The rule that stops a wall when it gets within 15 cm of the ground had
+also stopped it where two deck surfaces meet.
+
+We also found a second copy of every vertex of the downtown bridge mesh
+in the street download. Drawn geometry hides faces under the plaza, while
+vehicles still need all of them. Sending the full deck once and a list of
+the triangles to hide cut the Low download increase from about 800 KB to
+26,795 bytes over release 50.
+
 ### 2026-12-14 · Abutments for the Connector
 
 Sam's screenshot of the Ted Turner Drive overpass showed flat brown wedges under both ends. They were the side walls of the fill that carries the street up to the deck. The surveyed deck ends where the ground is still at freeway level, up to 14 m down, so the fill was two triangles with nothing between them.

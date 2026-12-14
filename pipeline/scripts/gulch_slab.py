@@ -91,8 +91,9 @@ def ramp_chain(line, width, foot):
 
 def state_farm_ramp(slabs):
     """OSM 1545451832 and 562444412, down to the north edge of the arena approach.
-    Estimated 6 m across (4 m service road with 1 m margins), starting on the
-    bridge about 48 m before the junction. Match each corner to its own grade.
+    The two ways share a node at (-530.55, -232.83), so the drive must meet
+    Centennial Olympic Park Drive at grade. Give the 4 m service road its own
+    deck with estimated 2.2 m shoulders. Match each corner to its own grade.
     """
     (a, b, c, d), foot = RAMPS[0]
 
@@ -101,10 +102,10 @@ def state_farm_ramp(slabs):
         # Lap the receiving ramp by 20 cm against rounding cracks.
         return [x, round(a[1] + t * (b[1] - a[1]) + lap, 1)], round(DECK_Y + t * (foot - DECK_Y), 2)
 
-    west, yw = join(-534.0, a, b, 0.2)
-    east, ye = join(-528.0, a, b, 0.2)
-    ring = [[-533.0, -286.0], west, east, [-527.0, -286.0]]
-    slot = Polygon([[-533.0, -285.8], west, east, [-527.0, -285.8]])
+    west, yw = join(-535.2, a, b, 0.2)
+    east, ye = join(-526.8, a, b, 0.2)
+    ring = [[-534.2, -286.0], west, east, [-525.8, -286.0]]
+    slot = Polygon([[-534.2, -285.8], west, east, [-525.8, -285.8]])
     for level in slabs:
         if level.get('street'):
             continue
@@ -117,10 +118,15 @@ def state_farm_ramp(slabs):
 
     # OSM 586620630 continues south across the junction. Taper to the 4 m
     # service bridge at z = -140, whose release 50 tread is -9.48 on both tiers.
-    west, yw = join(-533.5, d, c, -0.2)
-    east, ye = join(-527.5, d, c, -0.2)
-    ring = [west, [-530.2, -140.0], [-526.2, -140.0], east]
-    slabs.append({'y': yw, 'ys': [yw, -9.51, -9.51, ye], 'street': True, 'road': True, 'rings': [ring]})
+    west, yw = join(-534.7, d, c, -0.2)
+    east, ye = join(-526.3, d, c, -0.2)
+    # Keep the concrete margins and parapets past the junction. Narrow
+    # over the last 24 m only, as the approach meets the old bridge.
+    left, right = [-532.7, -164.0], [-525.1, -164.0]
+    slabs.append({'y': yw, 'ys': [yw, -8.01, -8.01, ye], 'street': True, 'road': True,
+                  'rings': [[west, left, right, east]]})
+    slabs.append({'y': -8.01, 'ys': [-8.01, -9.51, -9.51, -8.01], 'street': True, 'road': True,
+                  'rings': [[left, [-530.2, -140.0], [-526.2, -140.0], right]]})
 
 
 def lonlat(x, z, m):

@@ -373,15 +373,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
-      // The built Gulch deck (terrain/slab.ts), off in production. It and the raised ground are two
-      // answers to one thing: never both.
-      if (import.meta.env.DEV && new URLSearchParams(location.search).get('slab') === 'on') slab.on = true;
-      // Switched off in production; a dev server can show it for review, on the grid it was made for.
-      if (import.meta.env.DEV && new URLSearchParams(location.search).get('deck') === 'on') {
-        lostDeck.on = true;
-        lostDeck.on = lostDeckApplies(spec);
-      }
-      if (slab.on) lostDeck.on = false;
+      // The comparison visit skips the slab bake too (downtownBakeOff).
+      // Only a dev server can opt into the older raised-ground experiment.
+      const deckQuery = new URLSearchParams(location.search);
+      slab.on = deckQuery.get('slab') !== 'off';
+      lostDeck.on = import.meta.env.DEV && !slab.on && deckQuery.get('deck') === 'on';
+      if (lostDeck.on) lostDeck.on = lostDeckApplies(spec);
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
@@ -1103,7 +1100,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         await pause('streets and freight/transport');
         // With the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on far
         // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
-        if (slab.on) transport.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.polygonOffset) m.polygonOffsetFactor = 0; });
+        if (slabApplies(ground.manifest)) transport.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.polygonOffset) m.polygonOffsetFactor = 0; });
         coveredSpans = coveredSpanData(plans);
         coveredFreight = coveredRuns(plans, surface.terrainTransport?.rail ?? []);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
@@ -1306,7 +1303,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
   const buses = new CityBuses({
     runs: busStreets,
-    groundAt: terrain ? onSlab(grid!.manifest, terrain.groundAt) : flatY,
+    // Use the snapped street for the body and both ends of the headlight
+    // pool. Elliott Street stays on the ground below the boulevard ramp.
+    groundAt: terrain ? roadOnSlab(grid!.manifest, (x, z) => terrain!.groundAt(x, z)) : flatY,
     deckAt: transport ? roadOnSlab(grid!.manifest, transport.deckAt) : (x, z) => Math.max(0.2, flatY(x, z)),
     origin: manifest.origin,
     bounds: b,

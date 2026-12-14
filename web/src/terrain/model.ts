@@ -131,7 +131,7 @@ import { streetPortals } from './street-bridges';
 import { junctionPortals, onJunction } from './junction-decks';
 import { groundMap } from './ground-map';
 import { dormantMap } from '../landscape/dormancy';
-import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabPaint, slabTop } from './slab';
+import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabMapArea, slabPaint, slabTop } from './slab';
 import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
 import { replacedBy, treeSitesIn } from '../trees/sites';
@@ -482,7 +482,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const roadCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
   // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets. Painted before
   // the board's: the painter records what it painted by board name (road lint), and the board's stands.
-  const deckMap = decked ? groundMap({ ...slabPaint(roadCity, bare), bounds: slabBounds() }, options.quality) : null;
+  const deckMap = decked ? groundMap({ ...slabPaint(slabMapArea(roadCity), bare), bounds: slabBounds() }, options.quality) : null;
   const board = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
   // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
   let deckMaterial: THREE.MeshLambertMaterial | null = null;

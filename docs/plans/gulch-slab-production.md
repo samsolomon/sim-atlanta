@@ -156,3 +156,24 @@ traffic beneath Andrew Young. Check State Farm Drive across the full width of th
 Use an isolated test train for portal clearance. Keep the empty bed out of freight service.
 Inspect each matched still at full size after the board, trees and trains settle, and
 caption the off/on pairs for Sam before the switch merges.
+
+### Production switch · 2026-12-14
+
+#985 fixed the approaches behind the flag. The switch uses the pinned slab by default
+in City and in the Node bake. A different grid hash disables the slab. Keep both road
+lint rules from section 2. The original raised terrain remains available for historical
+comparisons and tests only, with `?slab=off&deck=on` in development.
+
+In production `?slab=off` restores the ordinary ground, old bridge faces, paint and
+heights. It skips fetching the incompatible downtown street bake and builds those
+streets in the browser on each visit. A release uses the regular URL. Run
+`pnpm data:bake` after staging, `pnpm test:release` against that data, rebuild,
+compare the share previews with live and redeploy. Recheck the hand-fitted ramps
+and regenerate the fixture against a new DEM before shipping any grid change.
+
+The street bake stores full positions once and the indices of collapsed triangles.
+This keeps the complete tread for vehicle heights and dev road lint. On release 50
+data with #981 the Low file is 1,410,714 bytes against 1,383,919 in release 50.
+High is 2,275,407 against 2,247,592. The earlier duplicate position array added
+about 0.8 MB per visit. We keep the ground painter's full bridge network, but only
+pass it roads and land cover near the deck for its second paint pass.
