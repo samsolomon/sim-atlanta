@@ -4,7 +4,7 @@ import { Box3, Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { decodeEastFar } from './east-far-data';
 import { claimed, farBuffers, farGroundAt, farRow } from './east-far';
-import { ponceShippingRoomId } from './ponce-city-market';
+import { ponceCityMarketAxis, ponceCityMarketOrigin, ponceShippingRoomId } from './ponce-city-market';
 import { pcmFarCovers, pcmFarForm } from './ponce-city-market-far';
 
 const far = 'public/data/scene/placeholder/far/east-s6.bin.gz', context = 'public/data/scene/square-board/east-s6/context.json';
@@ -58,6 +58,22 @@ describe.skipIf(!existsSync(far) || !existsSync(context))('Ponce City Market far
       if (Math.abs(colour.getX(i) - deck.r) < 0.004 && Math.abs(colour.getY(i) - deck.g) < 0.004) heights.push(p.getY(i));
     expect(heights.length).toBeGreaterThan(0);
     for (const y of heights) expect(y).toBeCloseTo(yard + 4.6, 1);
+  });
+
+  it('puts the ramp\'s open levels proud of its east face', () => {
+    const { buildings, ground } = load();
+    const pcm = pcmFarForm(buildings, ground, farBuffers)!;
+    const p = pcm.body.getAttribute('position'), colour = pcm.body.getAttribute('color');
+    const slot = new Color('#434547'), [c, s] = ponceCityMarketAxis, [ox, oz] = ponceCityMarketOrigin;
+    let found = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(colour.getX(i) - slot.r) > 0.004 || Math.abs(colour.getY(i) - slot.g) > 0.004) continue;
+      const u = (p.getX(i) - ox) * c + (p.getZ(i) - oz) * s;
+      if (u < 72) continue;
+      found++;
+      expect(u).toBeGreaterThan(72.45);
+    }
+    expect(found).toBe(20);
   });
 
   it('is what the row draws', () => {

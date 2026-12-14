@@ -310,3 +310,23 @@ Both with `?view=city&east=1`, at 14:00 and 21:00 (stills in `docs/log/pcm-revie
 
 The night photograph is taken from the east to north-east: Ponce de Leon is on its right and the
 Midtown skyline behind it.
+
+## Far form in the east strip (2026-12-14)
+
+While row S6 isn't built, City draws it from the baked far file (`city/east-far.ts`), where every
+landmark mass is an extruded outline in one mean colour. For this building that was one 183 × 177 m
+box over the courtyard and a tower block. `web/src/city/ponce-city-market-far.ts` now draws its own
+form in place of those 13 masses, from the same footprint, heights, colours and pane hash as the near
+model. The white placeholder is unchanged.
+
+- Kept: the open courtyard with the shipping room and terrace, the ramp, the raised Ponce ends, the
+  south bays, stair heads, screens, pavilions, the drop tower, and the tower with its belts, cornice,
+  hipped roof, pole and flag.
+- Flat cells, not relief: brick and pane quads in one plane. No piers, sills, mullions, slide, domes,
+  lawns or holiday tent.
+- The roof sign is one slab where each letter stands, and the PONCE blade is a plain red plate. No
+  lettering. The water tank is inside the tower (NRHP), so there is no separate tank on the roof.
+- Night: the same lit windows as the near model, and its lamp, sign, flood, wash and red colours.
+  Still illustrative.
+- Cost while held: 13.4k vertices, 6.6k triangles, 281 KB of geometry, and five draws while it shows.
+  No new shader program or texture.

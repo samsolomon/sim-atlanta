@@ -258,7 +258,7 @@ export function pcmFarForm(buildings: readonly { id: string; rings: Ring[] }[], 
   prism(ramp, ground + FLOOR, rampTop, concrete, '#a9a59c');
   for (let k = 0; k < 5; k++) {
     const y = ground + FLOOR + 1.4 + k * ((rampTop - ground - FLOOR - 1.4) / 5);
-    panel(body, [72.4, 64.4], [72.4, 156.4], 0.03, 0.97, y, y + 1.8, '#434547', -0.15);
+    panel(body, [72.4, 64.4], [72.4, 156.4], 0.03, 0.97, y, y + 1.8, '#434547', 0.15);
   }
 
   // ---- the courtyard: the shipping room under its lawn, the red band, the terrace --------------
