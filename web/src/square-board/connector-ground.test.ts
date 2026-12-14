@@ -160,3 +160,24 @@ it.each(['low', 'high'] as const)('keeps the Spring branch and Civic Center toe 
     }
   } finally { ground.geometry.dispose(); }
 });
+
+it.each(['low', 'high'] as const)('grades the middle of the Spring bank continuously on %s', quality => {
+  const ground = new GroundSurface(grid, quality);
+  try {
+    // Walk the face about halfway up the bank, parallel to the outside stripe.
+    // The old vertical step folded by up to 5.3 m between adjacent grid cells.
+    const heights: number[] = [];
+    for (let z = -1550; z < -1510; z++) {
+      const x = 270 + (z + 1535) * (z < -1535 ? 23 / 30 : 20 / 30);
+      const y = ground.sampleScene(x + 8, z)!;
+      const rise = y - ground.sampleScene(x, z)!;
+      expect(rise).toBeGreaterThan(4);
+      expect(rise).toBeLessThan(6.5);
+      heights.push(y);
+    }
+    for (let i = 3; i < heights.length - 3; i++) {
+      const chord = (heights[i - 3] + heights[i + 3]) / 2;
+      expect(Math.abs(heights[i] - chord)).toBeLessThan(.6);
+    }
+  } finally { ground.geometry.dispose(); }
+});
