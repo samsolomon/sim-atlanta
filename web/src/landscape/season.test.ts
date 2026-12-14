@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { doyOf } from '../trees/species';
 import { dormancyAt } from './dormancy';
-import { azaleaBloom, crownBloom, freshness, winterLight, winterWood } from './season';
+import { azaleaBloom, crownBloom, freshness, summerDepth, summerHaze, winterLight, winterWood } from './season';
 
 const CURVES = { winterLight, winterWood, dormancyAt };
 
@@ -31,5 +31,13 @@ describe('season curves', () => {
     expect(freshness(doyOf(4, 30))).toBe(.65);
     for (const [m, d] of [[7, 14], [11, 8]]) expect(freshness(doyOf(m, d))).toBe(0);
     for (let d = 1; d < 365; d++) if (d > 100) expect(Math.abs(freshness(d + 1) - freshness(d))).toBeLessThan(.05);
+  });
+
+  it('deepens and hazes in summer only', () => {
+    for (const f of [summerDepth, summerHaze]) {
+      for (const [m, d] of [[1, 15], [4, 3], [11, 8]]) expect(f(doyOf(m, d))).toBe(0);
+      expect(f(doyOf(7, 14))).toBeGreaterThan(.4);
+      for (let d = 1; d <= 365; d++) expect(Math.abs(f(d % 365 + 1) - f(d))).toBeLessThan(.06);
+    }
   });
 });

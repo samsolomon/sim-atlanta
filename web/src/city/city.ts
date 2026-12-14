@@ -1,4 +1,5 @@
 import { dormancy, dormancyAt } from '../landscape/dormancy';
+import { summerHaze } from '../landscape/season';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -202,6 +203,8 @@ import type { Placeholder } from './placeholder';
 /** Ink strength while City is a white model (as in colour; dev: ?whiteink= to tune). */
 /** View depth (m) past which ink is fully faded (keep in step with vignette/ink.ts), plus a margin. */
 const INK_FADE_END_M = 4300;
+/** Summer haze: the warm it takes the distance and the sun to. */
+const HAZE_WARM = new THREE.Color('#e9dcbb'), HAZE_SUN = new THREE.Color('#ffd9a0');
 /** OrbitControls' default damping, and City's glide-to step, as fractions per 60 Hz frame. */
 const DAMPING_PER_60HZ_FRAME = 0.05;
 const GLIDE_PER_60HZ_FRAME = 0.12;
@@ -2720,9 +2723,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const dist = Math.max(camera.position.distanceTo(controls.target), controls.minDistance < ORBIT_MIN ? ORBIT_MIN : 0);
     const f = Math.max(wx.fog, wx.rain * 0.5);
     const fog = scene.fog as THREE.Fog;
+    // Summer's warm haze grades the sky, sun and distance. It is not weather: no card reads it.
+    const haze = summerHaze(skyDay) * gradeLift(el);
+    if (haze) { bg.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
     fog.color.copy(bg);
-    fog.near = dist * (1.5 - 0.65 * f);
-    fog.far = dist * (3.0 - 1.25 * f);
+    // Haze starts nearer than weather fog, so it shows in a close view without closing the far one.
+    fog.near = dist * Math.min(1.5 - 0.65 * f, 1.5 - 1.3 * haze);
+    fog.far = dist * Math.min(3.0 - 1.25 * f, 3.0 - 1.6 * haze);
     rain.update(reduceMotion ? 0 : performance.now() / 1000, controls.target, reduceMotion ? 0 : wx.rain);
     snow.update(performance.now() / 1000, controls.target, reduceMotion ? 0 : wx.snow, renderer.getPixelRatio());
     // Keep the centre readable while fog softens the edges, matching the Map atmosphere.
