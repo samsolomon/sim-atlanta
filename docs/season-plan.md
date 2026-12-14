@@ -53,21 +53,25 @@ Each is retargeted to `main` before the one below it merges.
 A segmented row under Weather: **Auto, Spring, Summer, Autumn, Winter**, with no note under it.
 
 - **What a pick does.** It dresses the scenery as on 3 April, 14 July, 8 November or 15 January. The clock,
-  sun, weather and trains do not move. Auto follows the clock's date.
-- **State.** Auto is pressed on a first visit. A pick lasts until another pick or "Back to now", which
-  returns both weather and season to Auto and is enabled whenever either is not Auto. A reload without
-  `?season=` is Auto again.
+  sun, weather and trains do not move. The pressed button changes at once; areas redress over the next
+  frames, with no spinner. A pick made while City is still loading applies when it mounts.
+- **State.** Auto is pressed on a first visit and follows the clock's date, including a date from the slider
+  or date picker. A pick holds through those until another pick or "Back to now", which returns both weather
+  and season to Auto and is enabled whenever either is not Auto. A reload without `?season=` is Auto again.
 - **`?season=spring|summer|autumn|winter`.** Any other value is Auto. It works with `?t=`: `t` sets the
   clock, `season` sets only the scenery. City share links carry a chosen season; Auto adds nothing. Map and
-  Models links ignore it.
+  Models links ignore it. "Back to now" leaves the address bar alone, as it does for `?t=`.
 - **Share previews stay Auto.** A `/s/...?season=` link opens in that season, and its preview picture
   still shows the season of the day it was rendered.
-- **No season text on screen.** The confidence line does not change. Key and About carry one sentence:
-  trees, lawns and light follow the date or the pick, and which trees blossom is illustrative.
-- **Map view.** The row stays visible in Time & weather and changes nothing on the flat map, like the
-  weather's effect there being limited to sky and ground. TOGGLEMAP
-- **Phone.** It sits in the Time & weather bottom sheet below Weather, above "Back to now". Buttons use the
-  same size as the Weather row, each about 70 px wide at 390 px. TOUCH
+- **No season text on screen.** The confidence line does not change. Key and About carry: "In City view,
+  trees, lawns and light follow the season of the date on the clock, or the one picked in Time & weather,
+  which leaves the clock, weather and trains alone. Season dates are estimates." The sentence "Which trees
+  blossom in spring is illustrative" ships with the spring PR, not with the row.
+- **City view only.** The row does nothing on the flat map, so the Season heading and row are hidden in Map
+  view (Weather stays). The pick is kept and applies on return to City.
+- **Phone.** It sits in the Time & weather bottom sheet below Weather, above "Back to now". Buttons are the
+  Weather row's size: 38 px tall, about 70 px wide at 390 px. That is under 44 px, the same as every
+  segmented row in the sheet; changing that size is a panel-wide job, not part of this one.
 - **Accessibility.** A `group` named "Season" of buttons with `aria-pressed`, like Weather.
 - **What a switch rebuilds.** SWITCH
 
@@ -78,3 +82,13 @@ board triangles and programs and the Low east-walk heap at one date in its seaso
 `scripts/perf-run.mjs`, on base and head. After it ships, the same entries can be run for any season with
 `PERF_QUERY='&season=summer' PERF_ONLY=high-board,low-east-walk pnpm test:perf`. Adding permanent entries
 to `perf-budget.json` would be a ceiling decision, so this plan does not add any.
+
+## Product design review, 13 December
+
+Folded in: the row is hidden in Map view, where it would do nothing; the bloom "illustrative" line moves to
+the spring PR, so blossom never ships without it; state rules for the slider, date picker, loading and the
+address bar.
+
+Left as is: a picked or linked season can show winter trees in July under a "Live" line, because trains and
+weather are still live and only scenery changed. The one on-screen sign is inside Time & weather (the pressed
+button, and "Back to now"). Sam chose no season text on screen; this records the trade.
