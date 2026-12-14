@@ -9,6 +9,7 @@
  */
 import './next.css';
 import type { AtmosphereOverride } from '../../core/atmosphere';
+import { parseSeason, seasonChoice } from '../../landscape/season';
 import { fetchLive, weatherFresh, type Weather } from '../../core/weather';
 import { findPlaces, loadPlaces, placeAt } from '../../core/places';
 import { search as searchAll, type Hit } from '../../core/search';
@@ -108,6 +109,10 @@ export function createShellNext(o: ShellOptions): ShellApi {
       <button type="button" class="a2-speed-custom" aria-pressed="true" hidden></button></div>
     <p class="a2-h">Weather</p>
     <div class="a2-seg2" role="group" aria-label="Weather">${['Auto', 'Clear', 'Rain', 'Fog', 'Storm'].map((w) => `<button type="button" data-wx="${w}">${w}</button>`).join('')}</div>
+    <div class="a2-season">
+      <p class="a2-h">Season</p>
+      <div class="a2-seg2" role="group" aria-label="Season">${['Auto', 'Spring', 'Summer', 'Autumn', 'Winter'].map((v) => `<button type="button" data-season="${v.toLowerCase()}">${v}</button>`).join('')}</div>
+    </div>
     <button type="button" class="a2-back">${SVG('<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/>')}Back to now</button>`;
   const range = panel.querySelector<HTMLInputElement>('.a2-range')!;
   const dateInput = panel.querySelector<HTMLInputElement>('.a2-date-input')!;
@@ -124,6 +129,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     Storm: { cloud: 1, rain: 1, fog: .4, snow: 0 },
   };
   let weatherChoice = 'Auto';
+  const seasonBtns = [...panel.querySelectorAll<HTMLButtonElement>('[data-season]')];
   // The slider spans ±12 h around an anchor: the real present, or the moment a link or the date
   // picker chose. Moving it shifts the clock, which then reads Timetable.
   let anchorLive = clock.isRealTime();
@@ -208,11 +214,27 @@ export function createShellNext(o: ShellOptions): ShellApi {
       o.onSceneConditions({ ...weatherSettings[weatherChoice] });
       clockChanged();
     });
+  /** A pick replaces the season a link arrived with, so a reload cannot bring that one back. */
+  function chooseSeason(season: typeof seasonChoice.value) {
+    seasonChoice.value = season;
+    const url = new URL(location.href);
+    if (!url.searchParams.has('season')) return;
+    url.searchParams.delete('season');
+    history.replaceState(null, '', url);
+  }
+  // A new season redresses the scenery through the same pass a change of weather takes.
+  for (const b of seasonBtns)
+    b.addEventListener('click', () => {
+      chooseSeason(parseSeason(b.dataset.season!));
+      o.onSceneConditions({ ...weatherSettings[weatherChoice] });
+      clockChanged();
+    });
   function backToNow(resetWeather = true) {
     anchorLive = true;
     o.onNow?.();
-    if (resetWeather && weatherChoice !== 'Auto') {
+    if (resetWeather && (weatherChoice !== 'Auto' || seasonChoice.value)) {
       weatherChoice = 'Auto';
+      chooseSeason(null);
       o.onSceneConditions({});
     }
     clockChanged();
@@ -248,6 +270,9 @@ export function createShellNext(o: ShellOptions): ShellApi {
   const menuBtn = el('button', { type: 'button', class: 'a2-ib', 'aria-label': 'Menu', 'aria-expanded': 'false', 'aria-controls': 'a2-menu' }, `<span class="a2-ic">${ICON.list}</span>`);
   const seg = el('div', { class: 'a2-seg', role: 'group', 'aria-label': 'View' });
   const LABEL: Record<View, string> = { map: 'Map', city: 'City', models: 'Models' };
+  // A season redresses City only, so the flat map has no row for it.
+  const seasonRow = panel.querySelector<HTMLElement>('.a2-season')!;
+  seasonRow.hidden = view === 'map';
   const viewBtns = (['map', 'models'] as View[]).map((v) => {
     const b = el('button', { type: 'button', class: 'a2-vs', 'data-view': v, title: v === 'models' ? 'Models' : `${LABEL[v]} (${LABEL[v][0]})` }, LABEL[v]);
     b.addEventListener('click', () => setView(v === 'map' ? mapMode : v, true));
@@ -484,7 +509,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     const target = o.shareTarget?.();
     if (!target) return null;
     const { path, title } = sharePlace(target, o.center());
-    return { title, url: shareUrl(location.href, target, shareMode, frozenAt, path) };
+    return { title, url: shareUrl(location.href, target, shareMode, frozenAt, path, seasonChoice.value) };
   };
   const renderShare = () => {
     const target = o.shareTarget?.();
@@ -893,7 +918,8 @@ export function createShellNext(o: ShellOptions): ShellApi {
     custom.textContent = `${clock.speed}×`;
     wxBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wx === weatherChoice)));
     const back = panel.querySelector<HTMLButtonElement>('.a2-back')!;
-    back.disabled = s.realTime && weatherChoice === 'Auto';
+    seasonBtns.forEach((b) => b.setAttribute('aria-pressed', String(parseSeason(b.dataset.season!) === seasonChoice.value)));
+    back.disabled = s.realTime && weatherChoice === 'Auto' && !seasonChoice.value;
   }
   const fmtSpan = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 
@@ -919,6 +945,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     searchBtn.setAttribute('aria-label', search.placeholder);
     if (v !== 'models') mapMode = v;
     threeD.setAttribute('aria-pressed', String(v === 'city'));
+    seasonRow.hidden = v === 'map';
     viewBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === (v === 'city' ? 'map' : v))));
     // Models has its own card and panels; the scene chrome (place card, notes, credit) steps aside.
     document.body.classList.toggle('a2-in-models', v === 'models');

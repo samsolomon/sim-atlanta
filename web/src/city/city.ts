@@ -1,5 +1,5 @@
 import { dormancy, dormancyAt } from '../landscape/dormancy';
-import { hazeSky, summerHaze } from '../landscape/season';
+import { hazeSky, sceneryDay, summerHaze } from '../landscape/season';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -1611,8 +1611,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       freezeStatic(area.board);
       freezeStatic(area.scenery);
     }
-    dormancy.value = dormancyAt(local(new Date(options.clockMs())).doy);
-    area.setSeason(local(new Date(options.clockMs())).doy);
+    const day = sceneryDay(local(new Date(options.clockMs())).doy);
+    dormancy.value = dormancyAt(day);
+    area.setSeason(day);
     if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
       ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
     renderer.shadowMap.needsUpdate = true;
@@ -3479,7 +3480,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     setAtmosphere(a, now) {
       atm = a;
-      const day = local(now).doy;
+      const day = sceneryDay(local(now).doy);
+      // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
+      if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
       sliceInput.dayOfYear = skyDay = day;
       dormancy.value = dormancyAt(day);
       (terrain ?? world).setSeason(day);

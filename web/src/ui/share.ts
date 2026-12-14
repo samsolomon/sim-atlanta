@@ -24,7 +24,7 @@ export function sharePlace(target: ShareView, center: [number, number] | null) {
     : { path: '/', title: 'Sim Atlanta' };
 }
 
-export function shareUrl(page: string, target: ShareView, mode: 'live' | 'freeze', at: Date, path = '/'): string {
+export function shareUrl(page: string, target: ShareView, mode: 'live' | 'freeze', at: Date, path = '/', season: string | null = null): string {
   const from = new URL(page);
   const u = new URL(from.origin + path);
   for (const k of KEEP) {
@@ -34,6 +34,8 @@ export function shareUrl(page: string, target: ShareView, mode: 'live' | 'freeze
   if (target.selection) u.searchParams.set(target.selection.kind, target.selection.id);
   u.searchParams.set('view', target.view);
   if (target.view === 'city') u.searchParams.set('cam', target.cam);
+  // A chosen season travels with a City link; Auto adds nothing.
+  if (target.view === 'city' && season) u.searchParams.set('season', season);
   // A model link names the model; there is no clock to freeze in Models.
   if (target.view === 'models') {
     u.searchParams.set('model', target.model);

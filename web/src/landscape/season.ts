@@ -54,3 +54,17 @@ export const summerHaze = (doy: number) => .45 * ramp(doy, 145, 175) * (1 - ramp
  * fog 0.6 at most (core/weather.ts); fog weather starts at 0.8. */
 export const hazeSky = (rain: number, snow: number, fog: number) =>
   (1 - ramp(Math.max(rain, snow), 0, .1)) * (1 - ramp(fog, .6, .8));
+
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
+export type Season = typeof SEASONS[number];
+/** The day each chosen season is drawn at: 3 April, 14 July, 8 November, 15 January. */
+export const SEASON_DAYS: Record<Season, number> = { spring: 93, summer: 195, autumn: 312, winter: 15 };
+export const parseSeason = (v: string | null): Season | null => SEASONS.find(s => s === v) ?? null;
+
+/** The visitor's pick (the season row, or ?season= on a link). null is Auto: the clock's date. */
+export const seasonChoice: { value: Season | null } = {
+  value: typeof location === 'undefined' ? null : parseSeason(new URLSearchParams(location.search).get('season')),
+};
+
+/** The day the scenery is dressed for. Only the scenery: the clock, sun and trains keep their own. */
+export const sceneryDay = (clockDoy: number) => seasonChoice.value ? SEASON_DAYS[seasonChoice.value] : clockDoy;
