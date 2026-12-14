@@ -118,7 +118,7 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
       if ((z - start) % 8 !== 0) continue;
       block(outer - 1.65, outer - .86, 302.51, 311.65, z, z + .7, slab);
       block(8.75, 9.38, 302.51, 311.65, z, z + .62, concrete);
-      block(outer, outer + .035, 306.02, 308.46, z, z + .065, '#827d75', true);
+      block(outer - .03, outer + .045, 306.02, 308.46, z, z + .065, '#827d75', true);
       block(8.45, 9.7, 311.14, 311.55, z, z + .34, edge);
     }
     // Stair enclosures and recessed entrance portals under the street canopy.
@@ -141,9 +141,9 @@ export function civicLights(zero: number) {
   for (const { side, start, end, outer } of halls) {
     const { block } = wing(mesh, zero, side);
     for (let z = start + 1; z < end - 3; z += 4) {
-      block(8.34, 8.58, 311.1, 311.22, z, z + 3.6, '#effaff');
-      block(outer - 2.5, outer - 2.22, 305.58, 305.72, z, z + 3, '#effaff', true);
-      block(outer - 2.5, outer - 2.22, 310.4, 310.54, z, z + 3, '#effaff');
+      block(8.14, 8.53, 310.98, 311.18, z, z + 3.6, '#effaff');
+      block(outer - 1.25, outer - 1, 305.06, 305.27, z, z + 3, '#effaff', true);
+      block(outer - 1.25, outer - 1, 309.85, 310.06, z, z + 3, '#effaff');
     }
   }
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
