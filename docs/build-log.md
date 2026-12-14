@@ -6251,6 +6251,24 @@ comparison the trees also vanished. Copying the raw board file had bypassed the
 step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
 and raised the High opening view from 2,655,428 triangles to 2,808,980.
 
+### 2026-12-14 · The train behind the windows
+
+We finally got the Civic Center trains above the freeway. Then we had to hide
+most of them. The [view from the Connector](https://commons.wikimedia.org/wiki/File:MARTACivicCenterStation.JPG)
+shows how little of the railway the street leaves in sight. Two narrow window
+bands run between concrete beams. Look down from [Sam’s angle](log/civic-center-station/afterhigh14.jpg)
+and the upper floor gets in the way. Come down to the [lower band](log/civic-center-station/bands14.jpg)
+and the Red train fills it.
+
+The 2018 USGS laser returns put the roofs near 312 m NAVD88. We estimated the
+two halls at 100 and 92 m, with nine square shafts straddling the lanes and
+the same estimated 301 m rail bed as before. One surprise came at the curb.
+A slab centred on the tracks covered 1.46 m of the road on the west. We
+followed the bend of West Peachtree instead and checked the last 5 cm of
+pavement on each side. The [entrance at night](https://s3-media0.fl.yelpcdn.com/bphoto/G5n72xqITKWFKS7yUjMYWg/l.jpg)
+shows cool white light under the canopy. We estimated the [platform lights](log/civic-center-station/bands22.jpg)
+and their spacing. [Sources and matched views](handoffs/civic-center-station.md).
+
 ## 2026-12-14 · Three street levels at the arena
 
 [Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),

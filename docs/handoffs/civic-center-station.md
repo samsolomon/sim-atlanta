@@ -22,3 +22,27 @@ stair enclosures, 302.54 m platform tops, girders and nine 1.6 m square shafts
 are estimates. The [estimated 301 m track bed and tunnel ramps](../data-model.md#physical-track-in-streamed-rows)
 are unchanged. The structure uses the shared transport batch and library
 palette. Night strips use the existing double-sided Lambert program.
+
+## Matched views
+
+Geometry at `59f08cc1a750215f6ab334f2a00ab70911ce7554`. Use
+`/?view=city&dev&mindist=20&clean&q=high&speed=0&t=2026-12-14T14:02:00-05:00&cam=407,-1422,68,56,657`.
+Before is the [#981](https://github.com/samsolomon/sim-atlanta/pull/981)
+result on main b5d697833. The same timetable puts southbound Red on the
+near track at 14:02 and southbound Gold there at 22:04.
+
+| City | Day | Night |
+|---|---|---|
+| High | [Before](../log/civic-center/afterhigh14.jpg) · [After](../log/civic-center-station/afterhigh14.jpg) | [Before](../log/civic-center/afterhigh22.jpg) · [After](../log/civic-center-station/afterhigh22.jpg) |
+| Low | [Before](../log/civic-center/afterlow14.jpg) · [After](../log/civic-center-station/afterlow14.jpg) | [Before](../log/civic-center/afterlow22.jpg) · [After](../log/civic-center-station/afterlow22.jpg) |
+| Through the west windows | [Red](../log/civic-center-station/bands14.jpg) | [Gold](../log/civic-center-station/bands22.jpg) |
+| West platform | [Red](../log/civic-center-station/platform14.jpg) | [Gold](../log/civic-center-station/platform22.jpg) |
+| West Peachtree | [Day](../log/civic-center-station/street14.jpg) | [Night](../log/civic-center-station/street22.jpg) |
+| Portal looking north | [Day](../log/civic-center-station/north14.jpg) | [Night](../log/civic-center-station/north22.jpg) |
+| Portal looking south | [Day](../log/civic-center-station/south14.jpg) | [Night](../log/civic-center-station/south22.jpg) |
+
+From Sam’s camera the upper floor hides the train. For the window view
+the review camera is at (324, 305, −1400) looking toward (380, 304.4, −1400),
+in x, NAVD88 metres and z. The close-ups move the dev camera independently
+of the ground-following orbit. [Girders and median shafts](../log/civic-center-station/girder14.jpg)
+are visible from the freeway.
