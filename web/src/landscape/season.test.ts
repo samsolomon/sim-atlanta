@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { doyOf } from '../trees/species';
 import { dormancyAt } from './dormancy';
-import { azaleaBloom, crownBloom, freshness, summerDepth, summerHaze, winterLight, winterWood } from './season';
+import { azaleaBloom, crownBloom, freshness, summerDepth, summerHaze, hazeSky, winterLight, winterWood } from './season';
 
 const CURVES = { winterLight, winterWood, dormancyAt };
 
@@ -39,5 +39,12 @@ describe('season curves', () => {
       expect(f(doyOf(7, 14))).toBeGreaterThan(.4);
       for (let d = 1; d <= 365; d++) expect(Math.abs(f(d % 365 + 1) - f(d))).toBeLessThan(.06);
     }
+  });
+
+  it('keeps the haze for clear and overcast skies, picked or reported', () => {
+    // Picked Clear, then reported clear in thin visibility, partly cloudy and overcast.
+    for (const [rain, snow, fog] of [[0, 0, 0], [0, 0, .6], [0, 0, .3], [0, 0, .15]]) expect(hazeSky(rain, snow, fog)).toBe(1);
+    // Picked Rain, Storm and Fog; reported drizzle, fog and snow.
+    for (const [rain, snow, fog] of [[.75, 0, .25], [1, 0, .4], [0, 0, .9], [.4, 0, .25], [0, 0, .8], [0, .7, .4]]) expect(hazeSky(rain, snow, fog)).toBe(0);
   });
 });

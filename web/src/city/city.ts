@@ -1,5 +1,5 @@
 import { dormancy, dormancyAt } from '../landscape/dormancy';
-import { summerHaze } from '../landscape/season';
+import { hazeSky, summerHaze } from '../landscape/season';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -2723,8 +2723,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const dist = Math.max(camera.position.distanceTo(controls.target), controls.minDistance < ORBIT_MIN ? ORBIT_MIN : 0);
     const f = Math.max(wx.fog, wx.rain * 0.5);
     const fog = scene.fog as THREE.Fog;
-    // Summer's warm haze grades the sky, sun and distance. It is not weather: no card reads it.
-    const haze = summerHaze(skyDay) * gradeLift(el);
+    // Summer's warm haze grades the sky, sun and distance, under clear and overcast skies only. It is
+    // not weather: no card reads it.
+    const haze = summerHaze(skyDay) * gradeLift(el) * hazeSky(wx.rain, wx.snow, wx.fog);
     // The studio table shows the backdrop's colour as emission, so it takes the same haze.
     if (haze) { bg.lerp(HAZE_WARM, 0.75 * haze); tableMat.emissive.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
     fog.color.copy(bg);

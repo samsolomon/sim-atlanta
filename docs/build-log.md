@@ -6190,6 +6190,8 @@ The surprise was how little an azalea shows. There are about 2,800 of them, and 
 
 July looked like May with more leaves. Summer now takes the broadleaves to deeper greens and adds a light warm haze from June into September. The haze is a grade on the sky, sun and distance. The weather state does not change, so no card ever says it is hazy.
 
+The first version stayed on in any weather, and a rainy July sky read tan. It now comes only with a clear or overcast sky, picked or reported, and fades out as rain, snow or fog ease in. [Clear and Rain](log/summer/summer-rain.jpg)
+
 The haze starts nearer than weather fog. Started at the fog's distance, it did not show in a close view at all.
 
 [Close-ups](log/summer/close.jpg) · [Into summer](log/summer/dates-1.jpg) · [Out of summer](log/summer/dates-2.jpg)

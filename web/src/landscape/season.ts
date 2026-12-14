@@ -48,3 +48,9 @@ export const DEEP_LEAVES = ['#457a39', '#558743', '#386a33', '#63914a', '#417743
 /** The warm summer haze grade: June to September, at its strength. A grade only: the weather state
  * and its wording never change. */
 export const summerHaze = (doy: number) => .45 * ramp(doy, 145, 175) * (1 - ramp(doy, 245, 275));
+
+/** How much of the haze the weather in effect leaves, 0 to 1: all of it under a clear or overcast
+ * sky, none in rain, snow or fog, picked or reported. Thin visibility under those two skies reaches
+ * fog 0.6 at most (core/weather.ts); fog weather starts at 0.8. */
+export const hazeSky = (rain: number, snow: number, fog: number) =>
+  (1 - ramp(Math.max(rain, snow), 0, .1)) * (1 - ramp(fog, .6, .8));
