@@ -6201,3 +6201,9 @@ The haze starts nearer than weather fog. Started at the fog's distance, it did n
 The city dressed only for the clock's date, so seeing April in December meant faking the date, which also moved the sun and the trains. Time & weather now has a Season row (Auto, Spring, Summer, Autumn, Winter) that changes the scenery and nothing else, and a City link carries the pick as `?season=`. Share previews stay on Auto. No note sits under the row; Key and About say what follows the season.
 
 [Desktop](log/season-row/desktop.jpg) · [Phone](log/season-row/phone.jpg) · [One camera, each season](log/season-row/strip.jpg)
+
+### 2026-12-14 · The budget measured the wrong visit
+
+High's shader programs have a ceiling of 100 and a reserve of 10. The entry that carried the reserve opens straight on the full board and read 93. A visitor starts on the default view and then loads the board, and reads 96, already inside the reserve.
+
+The surprise was that opening farther out is the cheaper visit. The default view compiles outline masks for foliage that the board view never draws, and they stay loaded. A new `high-visit` entry presses Show full board after opening and judges that figure.

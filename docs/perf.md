@@ -263,6 +263,7 @@ empty and frozen (a late write throws, and so does a second `geometry()`); `vert
 - **Ceiling:** about 10% above the 2026-11-23 measurement (heap: about 10% above 2026-11-30's heaviest opener), enforced as a regression guard.
 - **Target:** the goal, reported but not enforced. When a cut reaches a target, lower the ceiling.
 - **Reserve** (some entries): headroom under the ceiling that features may not spend (Low geometry 25 MB, High programs 10, High night calls 40; Sam, 2026-11-26). A figure above ceiling − reserve prints `IN RESERVE`. It doesn't fail the check; while a budget is inside its reserve, a PR that adds to it must offset that in the same PR (`docs/review-charter.md`, Budget reserves).
+- **`high-visit`** (2026-12-14): opens on the default view, presses Show full board (`&motion=fullboard`) and judges High's programs, with the reserve. `high-board` opens straight on the full board and reads lower, because it never compiles what the opening view does.
 
 `scripts/perf-budget.mjs` builds `web/`, serves it, runs both tiers in headless Chrome, and fails if any ceiling is exceeded.
 The JS heap is read after a forced GC (`HeapProfiler.collectGarbage`). Fps and the A16's ready time come only from the device runs.
