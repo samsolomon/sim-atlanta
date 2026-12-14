@@ -160,7 +160,7 @@
     "_doc": "The full-board frame on High (?open=board), with the original 10-program reserve."
   },
   "high-board-april": {
-    "_doc": "high-board on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as high-board.",
+    "_doc": "high-board on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as high-board.",
     "at": "2026-04-03T14:00:00-04:00",
     "viewport": "desktop",
     "ceiling": {
@@ -187,7 +187,7 @@
     "query": "&open=board"
   },
   "high-board-july": {
-    "_doc": "high-board on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as high-board.",
+    "_doc": "high-board on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as high-board.",
     "at": "2026-07-14T14:00:00-04:00",
     "viewport": "desktop",
     "ceiling": {
@@ -533,7 +533,7 @@
     "target": {}
   },
   "low-east-walk-april": {
-    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as low-east-walk.",
+    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
     "at": "2026-04-03T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
@@ -561,7 +561,7 @@
     "target": {}
   },
   "low-east-walk-july": {
-    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as low-east-walk.",
+    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
     "at": "2026-07-14T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
