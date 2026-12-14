@@ -1,11 +1,13 @@
 # iPhone 15 Pro check: two east rows on Low
 
 For route A ([plan](../plans/row-seams.md)). Manual device gate, [docs/perf.md](../perf.md#device-gate-commands).
-The build is the frozen `web/dist` of the switch PR: `~/Developer/ref/codex-batch/seams-build/pr1-dist`
-on the Studio. **Serve it only when the coordinator says the phone is ready.** It is a timed run.
+The build is the frozen `web/dist` of the rule PR (#968, rebased onto `main` with the season work):
+`~/Developer/ref/codex-batch/seams-build/pr1-dist` on the Studio. The head it was built from is in
+`pr1-dist.sha` beside it. **Serve it only when the coordinator says the phone is ready.** It is a timed run.
 
-This tests holding two rows under today's rules (the most recently viewed pair). It does not test
-building the partner row ahead of an edge; that is the rule PR.
+This tests #968's rule, which is the default under `?east=1` on Low: keep the two rows either side of
+the nearest row edge, asking for the partner within 300 m. So a URL with no `&eastcap` is the
+**two-row** arm, and the one-row arm needs `&eastcap=1`.
 
 ## Serve
 
@@ -18,16 +20,16 @@ w="$base&motion=route:eastwalk"; s="$base&motion=route:eastseams"
 python3 -I ~/Developer/ref/codex-batch/perf-lock.py run --timed --name "row seams iPhone" -- \
   node tools/device-gate.mjs --mode manual --dist "$d/pr1-dist" --bind "$studio_ip" --host "$studio_ip" \
   --port 5406 --output "$d/iphone.jsonl" \
-  "$w" "$w&eastcap=2" "$w" "$w&eastcap=2" \
-  "$s" "$s&eastcap=2" "$s" "$s&eastcap=2" \
-  "$s&eastcap=2" "$s&eastcap=2" "$s&eastcap=2" "$s&eastcap=2" "$s&eastcap=2"
+  "$w&eastcap=1" "$w" "$w&eastcap=1" "$w" \
+  "$s&eastcap=1" "$s" "$s&eastcap=1" "$s" \
+  "$s" "$s" "$s" "$s" "$s"
 ```
 
 ## On the phone
 
 The tool prints one URL at a time. Paste it into Safari, in **the same tab** every time, and keep
 the tab in front until the green result box appears (about 2½ to 4 minutes). Then paste the next.
-Keep the phone unlocked, not charging from flat, and not hot; turn Low Power Mode off.
+The tool waits 10 minutes for each run, then moves to the next URL. Keep the phone unlocked, not charging from flat, and not hot; turn Low Power Mode off.
 
 | # | Route | Rows | What to watch |
 | --- | --- | --- | --- |
@@ -62,12 +64,13 @@ One failure in 1 is a stop. For 2–4, rerun that pair once before deciding.
 
 Safari gives no JS heap, long tasks, forced GC or process memory, so this says nothing about how
 close the phone is to its tab limit; only that 13 runs survived. FPS is the last 30 s or so of each
-run. The same routes on the Studio at the sheet's clock (384×692, untimed, one run each, 2026-12-12)
-ended with these rows built:
+run. The same routes and URLs on the Studio (384×692, untimed, one run each, all four at once,
+2026-12-14, from the frozen build at `a5cc8db7c`, with `&peak=1` added to sample the peaks) ended
+with these rows built:
 
 | Route | Rows | Built at the end | Peak heap | Peak geometry |
 | --- | --- | --- | ---: | ---: |
-| east walk | one | S3 | 351 | 175 |
-| east walk | two | S2, S3 | 350 | 188 |
-| row seams | one | S8 | 334 | 183 |
-| row seams | two | S7, S8 | 343 | 200 |
+| east walk | one (`&eastcap=1`) | S3 | 351 | 175 |
+| east walk | two | S2, S3 | 369 | 188 |
+| row seams | one (`&eastcap=1`) | S8 | 330 | 183 |
+| row seams | two | S7, S8 | 351 | 200 |
