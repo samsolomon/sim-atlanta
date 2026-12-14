@@ -16,7 +16,7 @@ The scenery changes with the date. Nothing switches on a single day.
 | Azaleas | Low white and blush clumps | 19 to 31 Mar openings, same length |
 | New leaves | Fresh light green | From leaf-out, gone by 9 June |
 | Summer canopy | Deeper greens | In 15 May to 24 Jun, out 7 Sep to 17 Oct |
-| Haze | Light warm grade on sky, backdrop, sun and distance | In 25 May to 24 Jun, out 2 Sep to 2 Oct |
+| Haze | Light warm grade on sky, backdrop, sun and distance, in clear and overcast weather only | In 25 May to 24 Jun, out 2 Sep to 2 Oct |
 | Autumn | Unchanged | |
 
 All dates are estimates (illustrative). They live in `web/src/landscape/season.ts`, as pure day-of-year
@@ -97,7 +97,7 @@ A segmented row under Weather: **Auto, Spring, Summer, Autumn, Winter**, with no
 - **City view only.** The row does nothing on the flat map, so the Season heading and row are hidden in Map
   view (Weather stays). The pick is kept and applies on return to City.
 - **Phone.** It sits in the Time & weather bottom sheet below Weather, above "Back to now". Buttons are the
-  Weather row's size: 38 px tall, about 70 px wide at 390 px. That is under 44 px, the same as every
+  Weather row's size: 38 px tall, about 65 px wide at 390 px. That is under 44 px, the same as every
   segmented row in the sheet; changing that size is a panel-wide job, not part of this one.
 - **Accessibility.** A `group` named "Season" of buttons with `aria-pressed`, like Weather.
 - **What a switch rebuilds.** The trees' instance buffers, the ground's season uniform and the sky light,
