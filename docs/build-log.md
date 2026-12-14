@@ -6177,3 +6177,11 @@ The December board had summer lawns and black, hand-shaped trees. Now lawns go s
 What surprised us: the ink pass was what made the old limbs black. Anything a few pixels thin gets outlined on both sides until no colour is left. Registering the limbs with the foliage mask fixed it. The other surprise was cost. Dropping the hidden end caps from the limb cylinders freed about 620,000 triangles on the High full board, more than the new crowns use. The tight number was shader programs: one more, on a view already inside its reserve. Sam released it on 14 December: a normal High visit may hold 98 of 100.
 
 [Close-ups](log/winter/close.jpg) · [Into winter](log/winter/dates-in.jpg) · [Out of winter](log/winter/dates-out.jpg)
+
+### 2026-12-14 · Spring blooms white
+
+April looked like a paler summer. Now about one broadleaf in six flowers white, with an occasional pale blush, between mid-March and late April. Other greens come out fresh and deepen by early June, and low azalea clumps sit beside some trunks. Nothing in the canopy data says which tree is a dogwood, so Key and About call the bloom illustrative.
+
+The surprise was how little an azalea shows. There are about 2,800 of them, and from the usual distance the crowns hide nearly all. Up close, each was placed at its trunk's height, though it stands 1.8 m away, so some hovered on slopes. They now sit on their own ground.
+
+[Close-ups](log/spring/close.jpg) · [Into spring](log/spring/dates-1.jpg) · [Out of spring](log/spring/dates-2.jpg)
