@@ -6195,3 +6195,9 @@ The first version stayed on in any weather, and a rainy July sky read tan. It no
 The haze starts nearer than weather fog. Started at the fog's distance, it did not show in a close view at all.
 
 [Close-ups](log/summer/close.jpg) · [Into summer](log/summer/dates-1.jpg) · [Out of summer](log/summer/dates-2.jpg)
+
+### 2026-12-14 · Pick a season
+
+The city dressed only for the clock's date, so seeing April in December meant faking the date, which also moved the sun and the trains. Time & weather now has a Season row (Auto, Spring, Summer, Autumn, Winter) that changes the scenery and nothing else, and a City link carries the pick as `?season=`. Share previews stay on Auto. No note sits under the row; Key and About say what follows the season.
+
+[Desktop](log/season-row/desktop.jpg) · [Phone](log/season-row/phone.jpg) · [One camera, each season](log/season-row/strip.jpg)
