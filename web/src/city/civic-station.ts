@@ -20,7 +20,9 @@ function wing(mesh: Builder, zero: number, side: number) {
   function block(a: number | ((z: number) => number), b: number, lo: number, hi: number, from: number, to: number,
     colour: string, sloped = false) {
     const section = (z: number) => {
-      const rise = sloped ? .008 * (z + 1400) : 0;
+      // 308 on this local section is a 15 cm kerb over the drawn tread
+      // (307.65 + .12 at the bend), following each leg's measured slope.
+      const rise = sloped ? -.08 + .52 * (z + 1401.1) / (z < -1401.1 ? 63.32 : 67.94) : 0;
       const inner = typeof a === 'number' ? a : a(z);
       return [point(inner, lo + rise, z), point(b, lo + rise, z), point(b, hi + rise, z), point(inner, hi + rise, z)];
     };

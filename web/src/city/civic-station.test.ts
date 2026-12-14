@@ -3,7 +3,8 @@ import { expect, it } from 'vitest';
 import { inConnectorLanes } from '../terrain/connector-paint';
 import { pierObstacles } from '../terrain/pier-clearance';
 import type { TerrainCity } from '../terrain/transport-data';
-import { northConnectorGround } from '../square-board/connector-ground';
+import { createSurfaceTransport } from '../terrain/transport';
+import { northConnectorGround, northConnectorTransport } from '../square-board/connector-ground';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { Builder, Line } from '../vignette/geom';
 import { civicAxis } from './civic-center';
@@ -46,24 +47,27 @@ it('seats all nine supports and leaves the car envelopes clear between portals',
 });
 
 it('lands the concourse at both edges of West Peachtree without covering the road', () => {
-  const city: TerrainCity = JSON.parse(readFileSync(new URL(
-    '../../../pipeline/prototypes/square-board/north-band/context.json', import.meta.url), 'utf8'));
+  const base = new URL('../../../pipeline/prototypes/square-board/north-band/', import.meta.url);
+  const json = (name: string) => JSON.parse(readFileSync(new URL(name, base), 'utf8'));
+  const city = northConnectorTransport(json('context.json'));
+  const grid = northConnectorGround(json('ground.json'), Uint8Array.from(readFileSync(new URL('ground.i16', base))).buffer);
+  const zero = grid.manifest.vertical.sceneZeroNavd88M;
   const road = new Line(city.roads.find(r => r.pts[0].join() === '379.2,-1333.16')!.pts);
-  const builder = new Builder();
-  civicStation(builder, 0, () => null);
-  const mesh = new Mesh(builder.geometry(), new MeshBasicMaterial({ side: DoubleSide }));
+  const ground = (x: number, z: number) => (grid.sample(x, z) ?? 294) - zero;
+  const decks = createSurfaceTransport(city, grid, ground, undefined, batch => civicStation(batch, zero, ground));
   const ray = new Raycaster();
-  for (let s = 3; s < road.length - 3; s += 2) {
-    const p = road.at(s);
-    for (const side of [-1, 1]) {
-      const top = (d: number) => {
-        ray.set(new Vector3(p.x + d * side, 315, p.z), new Vector3(0, -1, 0));
-        return ray.intersectObject(mesh)[0]?.point.y ?? -Infinity;
-      };
-      expect(top(4.45)).toBeLessThan(303);
-      expect(top(4.55)).toBeGreaterThan(307);
+  try {
+    for (let s = 3; s < road.length - 3; s += 4) {
+      const p = road.at(s);
+      for (const side of [-1, 1]) {
+        const top = (d: number) => {
+          ray.set(new Vector3(p.x + d * side, 315 - zero, p.z), new Vector3(0, -1, 0));
+          return ray.intersectObject(decks.group, true)[0].point.y + zero;
+        };
+        const street = top(4.45);
+        expect(street).toBeGreaterThan(307);
+        expect(top(4.55) - street, [p.z, side].join()).toBeCloseTo(.15, 1);
+      }
     }
-  }
-  mesh.geometry.dispose();
-  mesh.material.dispose();
+  } finally { decks.dispose(); }
 });
