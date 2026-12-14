@@ -108,7 +108,6 @@ export function createShellNext(o: ShellOptions): ShellApi {
       <button type="button" class="a2-speed-custom" aria-pressed="true" hidden></button></div>
     <p class="a2-h">Weather</p>
     <div class="a2-seg2" role="group" aria-label="Weather">${['Auto', 'Clear', 'Rain', 'Fog', 'Storm'].map((w) => `<button type="button" data-wx="${w}">${w}</button>`).join('')}</div>
-    <p class="a2-caption">Auto shows the observed weather at the present time and an illustrative sky otherwise.</p>
     <button type="button" class="a2-back">${SVG('<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/>')}Back to now</button>`;
   const range = panel.querySelector<HTMLInputElement>('.a2-range')!;
   const dateInput = panel.querySelector<HTMLInputElement>('.a2-date-input')!;
