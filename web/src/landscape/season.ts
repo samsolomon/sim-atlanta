@@ -20,3 +20,5 @@ export const winterWood = (doy: number) => overNewYear(doy, 308, 345, 75, 119);
 /** A tree's kind comes from its colour seed: pine below PINE_TOP, magnolia below MAGNOLIA_TOP. About
  * 21% evergreen; the Atlanta inventories put magnolia at 2–3% (docs/tree-species.md). */
 export const PINE_TOP = .18, MAGNOLIA_TOP = .21;
+/** A generic tree's kind from its colour seed (0 to 1). */
+export const treeKind = (c: number) => (c < PINE_TOP ? 'pine' : c < MAGNOLIA_TOP ? 'magnolia' : 'deciduous');

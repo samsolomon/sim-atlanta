@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { treeKind } from '../landscape/season';
 import { cellRandom } from './geom';
 import { World } from './world';
 
@@ -32,13 +33,13 @@ describe('mapped tree seeds', () => {
     expect(cellRandom(-998.05, -3298.95)).toBe(cellRandom(-998.5, -3298.5));
   });
 
-  it('spreads kinds as an even draw does: 18% pine, 8% magnolia', () => {
+  it('spreads kinds as an even draw does: 18% pine, 3% magnolia', () => {
     let pine = 0, magnolia = 0, n = 0;
     for (let x = -1000.5; x < 1000; x += 7) for (let z = -3000.5; z < -1000; z += 7) {
-      const c = cellRandom(x, z);
-      n++; if (c < 0.18) pine++; else if (c < 0.26) magnolia++;
+      const kind = treeKind(cellRandom(x, z));
+      n++; if (kind === 'pine') pine++; else if (kind === 'magnolia') magnolia++;
     }
     expect(Math.abs(pine / n - 0.18)).toBeLessThan(0.01);
-    expect(Math.abs(magnolia / n - 0.08)).toBeLessThan(0.006);
+    expect(Math.abs(magnolia / n - 0.03)).toBeLessThan(0.006);
   });
 });

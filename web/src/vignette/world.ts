@@ -15,7 +15,7 @@ import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
 import { inkFoliageMesh } from './ink';
-import { MAGNOLIA_TOP, PINE_TOP, winterWood } from '../landscape/season';
+import { MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
 import { PlacementIndex } from './spatial';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import { patchFacades } from '../materials/facade';
@@ -1305,7 +1305,7 @@ export class World {
     for (const [ti, t] of this.trees.entries()) {
       if (ti % 64 === 63) yield 'tree season';
       const trunkH = t.th ?? 2 + t.s * 0.6;
-      const kind = t.c < PINE_TOP ? 'pine' : t.c < MAGNOLIA_TOP ? 'magnolia' : 'deciduous';
+      const kind = treeKind(t.c);
       const r = rng(Math.floor(t.c * 1e9) + 7);
       if (kind === 'pine') {
         // Loblolly pine: tall bare trunk, a crown of stacked tiers narrowing to the top.
