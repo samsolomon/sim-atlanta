@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { SEAM_REACH_M, eastRowNormals, healEastSeam, seamRoads } from './east-seam';
+import { SEAM_REACH_M, eastRowNormals, healEastSeam, restoreOwn, seamRoads } from './east-seam';
 import { spanClip } from './square-mosaic';
 
 const run = (xs: number[]) => ({ cls: 'service', sub: null, name: null, bridge: false, tunnel: false, pts: xs.map(x => [x, 0] as [number, number]) });
@@ -136,5 +136,15 @@ describe('eastRowNormals', () => {
     sync([north, undefined]);
     expect(normalAt(north, 0)).toEqual(before);
     expect(normalAt(south, 0)).toEqual(flat);
+  });
+});
+
+describe('restoreOwn', () => {
+  it('takes back its own paint and leaves what was painted over it', () => {
+    const px = (...v: number[]) => Uint8ClampedArray.from(v.flatMap(n => [n, n, n, 255]));
+    // Pixels: painted and untouched since; painted then painted over; never painted but changed since.
+    const now = px(2, 9, 7);
+    restoreOwn(now, px(1, 1, 5), px(2, 2, 5));
+    expect(now).toEqual(px(1, 9, 7));
   });
 });

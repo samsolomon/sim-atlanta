@@ -36,6 +36,15 @@ const groundCanvas = (side: Side) => {
   return map && map.image instanceof HTMLCanvasElement ? { map, canvas: map.image } : undefined;
 };
 
+/** Put `before` back wherever `now` still shows what a repair painted (`after`) over it. */
+export function restoreOwn(now: Uint8ClampedArray, before: Uint8ClampedArray, after: Uint8ClampedArray) {
+  for (let i = 0; i < now.length; i += 4) {
+    const mine = (before[i] !== after[i] || before[i + 1] !== after[i + 1] || before[i + 2] !== after[i + 2])
+      && now[i] === after[i] && now[i + 1] === after[i + 1] && now[i + 2] === after[i + 2];
+    if (mine) for (let k = 0; k < 4; k++) now[i + k] = before[i + k];
+  }
+}
+
 /**
  * `first` and `second` share a stretch of an edge: `second` lies east of `first`, or south of it.
  * Returns the undo. It paints a strip per task, so a repair never holds a frame for all of them.
@@ -93,9 +102,13 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(both.canvas, left, top, width, height);
     ctx.restore();
+    const after = ctx.getImageData(x0, z0, x1 - x0, z1 - z0);
     map.needsUpdate = true;
+    // At a row's corner two repairs cross, so take back only the pixels this one still shows.
     undo.push(() => {
-      ctx.putImageData(before, x0, z0);
+      const now = ctx.getImageData(x0, z0, x1 - x0, z1 - z0);
+      restoreOwn(now.data, before.data, after.data);
+      ctx.putImageData(now, x0, z0);
       map.needsUpdate = true;
     });
   }

@@ -20,13 +20,15 @@ function rim(geometry: BufferGeometry, edgeZ: number) {
     // A second vertex at the same point shares its light; one above or below it keeps its own.
     else if (Math.abs(node.y - pos.getY(i)) <= .001) node.at.push(own);
   }
+  // A vertex above or below its point (a cut wall on the edge) takes no part in the shared light.
+  const shared = new Set([...nodes.values()].flatMap(v => v.at.map(a => a.i)));
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2);
     if (pos.getZ(a) !== edgeZ && pos.getZ(b) !== edgeZ && pos.getZ(c) !== edgeZ) continue;
     const ux = pos.getX(b)-pos.getX(a), uy = pos.getY(b)-pos.getY(a), uz = pos.getZ(b)-pos.getZ(a);
     const vx = pos.getX(c)-pos.getX(a), vy = pos.getY(c)-pos.getY(a), vz = pos.getZ(c)-pos.getZ(a);
     for (const id of [a,b,c]) {
-      if (pos.getZ(id) !== edgeZ) continue;
+      if (!shared.has(id)) continue;
       const sum = nodes.get(pos.getX(id))!.faceSum;
       sum[0] += uy*vz-uz*vy;
       sum[1] += uz*vx-ux*vz;
