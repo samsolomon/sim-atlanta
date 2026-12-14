@@ -1,3 +1,4 @@
+import { gradeNorthBanks, springBankCells } from './north-banks';
 import { isLandingFloor, seatLandingEdges } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { gradeSouthboundSteps } from '../../../pipeline/prototypes/highway-four-ground/grade';
 import { runSync, type Build } from '../core/slice';
@@ -120,6 +121,7 @@ export function nodeHeights(spec: SurfaceSpec, node: (row: number, col: number) 
   // Apply the exposed-pavement interpolation before tessellation at either quality.
   const patches: Record<string, number[][]> = underpassFloors;
   for (const [i, navd] of patches[spec.sha256] ?? []) heights[i] = navd - sceneZeroNavd88M;
+  gradeNorthBanks(spec, heights);
   if (!Number.isFinite(minY)) throw new Error('Ground grid is empty');
   return { heights, minY };
 }
@@ -202,6 +204,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
   openings: readonly OpenSlot[] = [], join?: TerrainJoins, yieldList: readonly GroundYield[] = [], local?: LocalCarve,
   patch?: { take?: GroundPatch; capture?: { blocks: Set<number>; into: PatchCapture } }) {
     const { rows, cols, stepM, bounds } = spec;
+    const bankCells = springBankCells(spec);
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
     // A local carve keeps the previous build's block detail (it depends on heights and joins only).
@@ -421,9 +424,10 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
             const a = r * cols + c, b = a + cols;
             // Never bridge a void with a coarse face. Omit the entire invalid source cell.
             if (!Number.isFinite(heights[a] + heights[a + 1] + heights[b] + heights[b + 1])) continue;
-            const first = tri(a, b, a + 1);
+            const alongBank = bankCells?.has(a);
+            const first = tri(a, b, alongBank ? b + 1 : a + 1);
             if (first) yield* first;
-            const second = tri(b, b + 1, a + 1);
+            const second = tri(alongBank ? a : b, b + 1, a + 1);
             if (second) yield* second;
           }
         }
