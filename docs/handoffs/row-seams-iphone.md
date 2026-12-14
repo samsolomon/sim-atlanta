@@ -78,7 +78,10 @@ with these rows built:
 ## Seen on the phone
 
 - 2026-12-14, east walk, run 3 (one row) or run 4 (two rows): Sam saw a seam between the existing
-  map and the east extension while areas were loading. Not yet diagnosed.
+  map and the east extension while areas were loading. Most likely
+  (Studio captures of the same URLs): the rows east of x = 1800 still stand white when the camera
+  crosses over, until S1 builds. Low makes no coloured far form while R16 is mounted. Both arms show
+  it, so #968 does not remove it; it needs its own fix.
 
 ## Phone run notes (2026-12-14)
 
