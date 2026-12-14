@@ -1206,8 +1206,9 @@ export class World {
       im.receiveShadow = true;
       this.group.add(im);
     }
-    // The ink pass turns limbs this thin black, so they take the warm, silhouette-only ink.
-    this.unink = inkFoliageMesh(this.branches, 2);
+    // Unmasked, the ink pass turns limbs this thin black, so they are inked as a silhouette only.
+    // Mode 1 shares a mask program with the other foliage; the warm ink (mode 2) costs one more.
+    this.unink = inkFoliageMesh(this.branches, 1);
     // A see-through crown over each bare tree, drawn from the limbs' own instance matrices (the bare
     // trees come first among them). It keeps the frame's alpha, which the ink reads as ghost codes.
     this.veil = new THREE.InstancedMesh(new THREE.SphereGeometry(1.4, 6, 2).scale(1, 0.62, 1).translate(0, 1.25, 0),
