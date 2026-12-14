@@ -1,3 +1,4 @@
+import { gradeNorthBanks } from './north-banks';
 import { isLandingFloor, seatLandingEdges } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { gradeSouthboundSteps } from '../../../pipeline/prototypes/highway-four-ground/grade';
 import { runSync, type Build } from '../core/slice';
@@ -120,6 +121,7 @@ export function nodeHeights(spec: SurfaceSpec, node: (row: number, col: number) 
   // Apply the exposed-pavement interpolation before tessellation at either quality.
   const patches: Record<string, number[][]> = underpassFloors;
   for (const [i, navd] of patches[spec.sha256] ?? []) heights[i] = navd - sceneZeroNavd88M;
+  gradeNorthBanks(spec, heights);
   if (!Number.isFinite(minY)) throw new Error('Ground grid is empty');
   return { heights, minY };
 }

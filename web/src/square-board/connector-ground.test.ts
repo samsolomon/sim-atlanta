@@ -127,3 +127,36 @@ it.each(['low','high'] as const)('keeps a height for every car position along th
     expect(Math.max(...steps), 'no step where the car changes deck').toBeLessThan(.08);
   } finally { decks.dispose(); ground.geometry.dispose(); }
 });
+
+it.each(['low', 'high'] as const)('keeps the Spring branch and Civic Center toe below the bank on %s', quality => {
+  const ground = new GroundSurface(grid, quality);
+  const navd = (x: number, z: number) => ground.sampleScene(x, z)! + m.vertical.sceneZeroNavd88M;
+  try {
+    // Sample the actual outside stripe and the 0.8 m link shoulder between grid nodes.
+    const branch = ribbons.find(r => r.id === 9235901)!;
+    let checked = 0;
+    for (const row of branch.rows) {
+      const [x, z] = row.outer;
+      if (z < -1575 || z > -1505) continue;
+      const width = Math.hypot(x - row.inner[0], z - row.inner[1]);
+      const lane = navd(...stripePoint(row, 1 - 1.75 / width));
+      for (const offset of [0, .8]) {
+        const edge = navd(...stripePoint(row, 1 + offset / width));
+        expect(Math.abs(edge - lane)).toBeLessThan(.35);
+      }
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(5);
+    // Keep the upper sidewalk on the measured bank. A wider correction
+    // for the freeway dragged these nodes down with the stripe.
+    for (const [x, z] of [[260, -1565], [270, -1550], [280, -1540]]) {
+      expect(navd(x, z)).toBeCloseTo(grid.sample(x, z)!, 3);
+    }
+    // This ridge used to crest at 301.3 m, then drop 2.7 m in a single cell.
+    for (const x of [365, 370, 375]) {
+      const toe = navd(x, -1365);
+      expect(toe).toBeGreaterThanOrEqual(navd(x, -1370) - .2);
+      expect(toe).toBeLessThan(navd(x, -1360) + .4);
+    }
+  } finally { ground.geometry.dispose(); }
+});
