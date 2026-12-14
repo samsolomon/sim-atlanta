@@ -309,11 +309,11 @@ export function downtownCoverAt(routeId: string, x: number, z: number, reach = 2
 export function trainHidden(rail: SceneManifest['rail'], routeId: string, pathId: string, s: number, x: number, z: number): Hidden {
   // A baked span gives cover for this exact position: it decides, open included.
   const span = railSpanAt(rail, pathId, s);
-  if (span?.form === 'tunnel') return 'underground';
-  if (span) return span.cover === 'covered' || span.cover === 'roofed' ? 'covered' : null;
+  // An estimated ramp alone cannot support the follow card's mapped-tunnel claim.
+  if (span && !(span.form === 'tunnel' && span.height === 'estimated')) return span.cover === 'covered' || span.cover === 'roofed' ? 'covered' : null;
   const mapped = downtownCoverAt(routeId, x, z);
   if (mapped === 'tunnel') return 'underground';
   if (mapped === 'covered') return 'covered';
   // Only North Line services run in that tunnel; the Crescent and freight pass beside its portal.
-  return NORTH_LINE.has(routeId) && inMappedTunnel(x, z) ? 'underground' : null;
+  return NORTH_LINE.has(routeId) && inMappedTunnel(x, z) ? 'underground' : span ? 'covered' : null;
 }

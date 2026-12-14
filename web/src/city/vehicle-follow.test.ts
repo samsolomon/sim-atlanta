@@ -12,7 +12,7 @@ const car = (x: number) => ({x,z:36});
 const fix = (x: number, cars: {x:number;z:number}[] = [], hidden: Fix['hidden'] = null, over: Partial<Fix> = {}): Fix =>
   ({id:train.id,pathId:train.pathId,tier:train.tier,x,z:35,cars,hidden,...over});
 const rail: RailData = {version:1,datum:'track-bed',evidence:{},paths:{'blue-east':[
-  {s0:0,s1:40,cover:'covered',form:'station',base:'ground',rel:0,height:'schematic',ev:'fixture'}]}};
+  {s0:0,s1:40,cover:'covered',form:'tunnel',base:'ground',rel:0,height:'schematic',ev:'fixture'}]}};
 
 describe('vehicle follow', () => {
   it('follows the same trip through the last car, full cover and first car of the next opening', () => {
@@ -147,6 +147,9 @@ describe('mapped North Line tunnel', () => {
 
   it('prefers downtown rail cover, then the mapped tunnel, then makes no claim', () => {
     const red = 'marta:route:RED';
+    const estimated: RailData = { ...rail, paths: { civic: [{ ...rail.paths['blue-east'][0], height: 'estimated' }] } };
+    expect(trainHidden(estimated, red, 'civic', 20, 379.4, -1210)).toBe('covered');
+    expect(trainHidden(estimated, red, 'civic', 20, 482, -3063)).toBe('underground');
     expect(trainHidden(rail,red,'blue-east',20,482,-3063)).toBe('covered');
     expect(trainHidden(rail,red,'blue-east',60,482,-3063)).toBe('underground');
     // Away from any mapped MARTA way (Five Points itself is now a mapped tunnel downtown).

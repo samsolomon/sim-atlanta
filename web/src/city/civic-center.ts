@@ -24,16 +24,17 @@ export function civicAxis(z: number) {
 // Estimated cut-and-cover boxes inside the mouths. Cars remain drawn until
 // their last end clears, so the cheeks must hide at least one complete car.
 export function civicPortals(mesh: Builder, zero: number) {
-  for (const [z, sign, top] of [[-1334, 1, 308.1], [-1463, -1, 307.05]]) {
+  // Seat the lintels just into the street soffit (0.95 m slab, 0.12 m lift).
+  for (const [z, sign, top] of [[-1334, 1, 307.4], [-1463, -1, 306.4]]) {
     const x = civicAxis(z), base = 300.3, h = top - base;
     const mid = (base + top) / 2 - zero;
     for (const side of [-1, 1]) {
       mesh.box(.8, h, 27, civicAxis(z + sign * 13.5) + side * 4.75, mid, z + sign * 13.5, '#898984');
       mesh.box(1.2, h, 1, x + side * 4.85, mid, z, '#b2b0a6');
     }
-    mesh.box(10.9, 1.2, 1, x, top - .6 - zero, z, '#b2b0a6');
+    mesh.box(10.9, .7, 1, x, top - .35 - zero, z, '#b2b0a6');
     mesh.box(9, .65, 27, x, top - .4 - zero, z + sign * 13.5, '#797974');
-    mesh.box(9, h - 1, .2, x, mid - .5, z + sign, '#252529');
+    mesh.box(9, h - .6, .2, x, mid - .3, z + sign, '#252529');
   }
 }
 
