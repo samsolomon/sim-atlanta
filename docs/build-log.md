@@ -6188,9 +6188,9 @@ The surprise was how little an azalea shows. There are about 2,800 of them, and 
 
 ### 2026-12-14 · A heavier July
 
-July looked like May with more leaves. Summer now takes the broadleaves to deeper greens and adds a light warm haze from June into September. The haze is a grade on the sky, sun and distance. The weather state does not change, so no card ever says it is hazy.
+July looked like May with more leaves. Summer now takes the broadleaves to deeper greens and adds a light warm haze from June into September. The haze is a warm grade on the sun and the city's distance. The weather state does not change, so no card ever says it is hazy.
 
-The first version stayed on in any weather, and a rainy July sky read tan. It now comes only with a clear or overcast sky, picked or reported, and fades out as rain, snow or fog ease in. [Clear and Rain](log/summer/summer-rain.jpg)
+The first version stayed on in any weather, and a rainy July sky read tan. It now comes only with a clear or overcast sky, picked or reported, and fades out as rain, snow or fog ease in. It also turned wide views cream, so it now stops at the board: the sky and the studio table keep their blue. [Clear and Rain](log/summer/summer-rain.jpg) · [Wide views](log/summer/wide.jpg)
 
 The haze starts nearer than weather fog. Started at the fog's distance, it did not show in a close view at all.
 

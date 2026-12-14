@@ -1468,6 +1468,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   table.name = 'Studio table';
   // The plinth ends the model. Keep distant city shadows off the studio backdrop.
   table.receiveShadow = false;
+  // Summer haze warms the fog over the city and stops there: the table takes the backdrop's own
+  // colour as its fog, so the two still match (Sam, 2026-12-14). A uniform swap, so no new program.
+  const cityFog = new THREE.Color();
+  table.onBeforeRender = () => { const f = scene.fog as THREE.Fog | null; if (f) { cityFog.copy(f.color); f.color.copy(bg); } };
+  table.onAfterRender = () => { (scene.fog as THREE.Fog | null)?.color.copy(cityFog); };
   scene.add(table);
 
   const hemi = new THREE.HemisphereLight('#e4ecf7', '#a48d72', 1.5);
@@ -2723,12 +2728,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const dist = Math.max(camera.position.distanceTo(controls.target), controls.minDistance < ORBIT_MIN ? ORBIT_MIN : 0);
     const f = Math.max(wx.fog, wx.rain * 0.5);
     const fog = scene.fog as THREE.Fog;
-    // Summer's warm haze grades the sky, sun and distance, under clear and overcast skies only. It is
-    // not weather: no card reads it.
+    // Summer's warm haze grades the sun and the city's distance, under clear and overcast skies only.
+    // The backdrop keeps its colour. It is not weather: no card reads it.
     const haze = summerHaze(skyDay) * gradeLift(el) * hazeSky(wx.rain, wx.snow, wx.fog);
-    // The studio table shows the backdrop's colour as emission, so it takes the same haze.
-    if (haze) { bg.lerp(HAZE_WARM, 0.75 * haze); tableMat.emissive.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
     fog.color.copy(bg);
+    if (haze) { fog.color.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
     // Haze starts nearer than weather fog, so it shows in a close view without closing the far one.
     fog.near = dist * Math.min(1.5 - 0.65 * f, 1.5 - 1.3 * haze);
     fog.far = dist * Math.min(3.0 - 1.25 * f, 3.0 - 1.6 * haze);
