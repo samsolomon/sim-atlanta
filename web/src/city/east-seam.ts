@@ -55,9 +55,12 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
   }));
   const reach = SEAM_REACH_M;
   const area = axis ? { minX: from, maxX: to, minZ: at - reach, maxZ: at + reach } : { minX: at - reach, maxX: at + reach, minZ: from, maxZ: to };
-  const strip = (roads: Roads) => {
+  const strip = (roads: Roads, from: Side) => {
     const data = { bounds: area, roads, ground: [], buildings: [], rail: [] };
-    const texture = groundMap(data as unknown as TerrainCity, quality);
+    // Some roads are styled by their row (the Eastside Trail, the Hulsey yard's lanes), so the strip
+    // paints as the neighbour whose runs it brings over.
+    const board = { name: from.id, bounds: from.area.bounds };
+    const texture = groundMap(data as unknown as TerrainCity, quality, undefined, undefined, board as unknown as TerrainCity);
     const canvas = texture.image as HTMLCanvasElement;
     texture.dispose();
     return { canvas, pixels: canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height) };
@@ -66,13 +69,13 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
   const revert = () => { for (const step of undo) step(); };
   /** Whether both boards still stand after giving the thread back. */
   const resume = async () => { await nextTask(); return still(); };
-  for (const [side, own, other] of [[first, firstRoads, secondRoads], [second, secondRoads, firstRoads]] as const) {
+  for (const [side, own, other, neighbour] of [[first, firstRoads, secondRoads, second], [second, secondRoads, firstRoads, first]] as const) {
     if (!await resume()) { revert(); return undefined; }
     const target = groundCanvas(side);
     if (!target) continue;
-    const alone = strip(own);
+    const alone = strip(own, neighbour);
     if (!await resume()) { revert(); return undefined; }
-    const both = strip([...own, ...other]);
+    const both = strip([...own, ...other], neighbour);
     if (!await resume()) { revert(); return undefined; }
     // Keep only what the neighbour's runs changed; the rest of the board's paint stays.
     const p = alone.pixels.data, q = both.pixels.data;
