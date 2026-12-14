@@ -6207,3 +6207,9 @@ The city dressed only for the clock's date, so seeing April in December meant fa
 High's shader programs have a ceiling of 100 and a reserve of 10. The entry that carried the reserve opens straight on the full board and read 93. A visitor starts on the default view and then loads the board, and reads 96, already inside the reserve.
 
 The surprise was that opening farther out is the cheaper visit. The default view compiles outline masks for foliage that the board view never draws, and they stay loaded. A new `high-visit` entry presses Show full board after opening and judges that figure.
+
+### 2026-12-14 · Release 50: winter arrives
+
+The candidate carries winter, spring, summer and the Season row, with Amtrak's newer timetable (the same Atlanta times every day; one train reaches Baltimore 2 minutes later). Low north's last area read 33.0 s, over the release's 32.7 s limit. Three alternating runs of each build put release 49 at a median of 33.1 s and release 50 at 31.4 s, so one reading of that figure says little.
+
+[Share pictures, live against release 50](log/release-50/previews.jpg)
