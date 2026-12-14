@@ -30,7 +30,7 @@ import { createPlatformScene, type PlatformKind } from './platform-scene';
 import { createTrees, treeDims, treeTriangles, type TreePlacement } from '../trees/render';
 import { SIZE_CLASSES, calendarDoy, doyOf, type SizeClass, type Species, type TreeQuality } from '../trees/species';
 import { SPECIES as SPECIES_LIST } from '../trees/index';
-import { GENERIC_SIZES, createGenericTrees, genericTriangles } from '../trees/generic';
+import { GENERIC_SIZES, SPECIES_BUDGET, createGenericTrees, genericTriangles } from '../trees/generic';
 import { C_FAMILY, TIP_CAP, TIP_RANGE_M, VARIANTS, createGinkgoVariant, variantTriangles, type GinkgoVariant } from '../trees/ginkgo-variants';
 import { LOOKS } from '../trees/looks-index';
 import { createLook, lookTriangles, type Look } from '../trees/looks';
@@ -429,7 +429,7 @@ function buildTrees() {
   const drawsOf = (trees as LabTrees | null)?.draws;
   const draws = typeof drawsOf === 'function' ? drawsOf() : drawsOf ?? budget.draws;
   treeReport.textContent = `${treeQuality === 'high' ? 'High' : 'Low'} detail. Triangles per tree: ${per(treeQuality)}`
-    + ` (budget ${budget.total}). ${draws} instanced draws. Person ${personM.toFixed(2)} m.`;
+    + ` (budget ${SPECIES_BUDGET[treeQuality]}). ${draws} instanced draws. Person ${personM.toFixed(2)} m.`;
   const dims = species ? sizes.map(size => {
     const dd = treeDims({ species, size, x: 0, z: 0, seed: 0, heightM: species.sizes[size].heightM, spreadM: species.sizes[size].spreadM });
     return `${size}: ${dd.heightM} m tall, ${dd.spreadM} m spread, ${Math.round(dd.calliperM * 100)} cm trunk`;

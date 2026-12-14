@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { genericTriangles } from './generic';
+import { genericTriangles, SPECIES_BUDGET } from './generic';
 import { ginkgo, ginkgoState } from './ginkgo';
 import { SPECIES } from './index';
 import { createTrees, skeletonGeometry, treeTriangles, type TreePlacement } from './render';
@@ -10,9 +10,9 @@ const offsets = (days: number) => Array.from({ length: 200 }, (_, seed) => (hash
 
 describe('generic baseline', () => {
   it('counts the Midtown leaf-clump tree from the meshes World builds', () => {
-    // 8 or 3 octahedron clumps, a capped five-sided trunk and seven capped four-sided branches.
-    expect(genericTriangles('high')).toEqual({ total: 196, draws: 3 });
-    expect(genericTriangles('low')).toEqual({ total: 156, draws: 3 });
+    // 8 or 3 octahedron clumps, a capped five-sided trunk, seven open four-sided limbs and the soft crown.
+    expect(genericTriangles('high')).toEqual({ total: 152, draws: 4 });
+    expect(genericTriangles('low')).toEqual({ total: 112, draws: 4 });
   });
 });
 
@@ -26,8 +26,8 @@ describe.each(SPECIES.map(s => [s.id, s] as const))('%s', (_, species) => {
       }
     });
     for (const q of ['high', 'low'] as const) {
-      it(`${size} ${q}: within the generic tree's triangles, one pad per clump, true calliper`, () => {
-        expect(treeTriangles(species, size, q).total).toBeLessThanOrEqual(genericTriangles(q).total);
+      it(`${size} ${q}: within the species budget, one pad per clump, true calliper`, () => {
+        expect(treeTriangles(species, size, q).total).toBeLessThanOrEqual(SPECIES_BUDGET[q]);
         const form = species.form(size, q, species.sizes[size]);
         expect(form.pads).toHaveLength(species.clumps[q]);
         // The trunk's unit radius times the crown radius is half the calliper.
