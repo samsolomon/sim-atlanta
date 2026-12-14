@@ -79,6 +79,7 @@ export function parseEastCap(value: string | null): number | null {
  *                 path but poses off-screen cars too (to compare drawn cars with legacy)
  *   &people=off   no park people, for their A/B
  *   &motion=orbit ?perf=run turns the camera 12°/s through the sample
+ *   &motion=fullboard ?perf=run presses Show full board before it settles
  *   &motion=pan   ?perf=run pans back and forth (±150 CSS px, 4 s period), which moves the orbit
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
@@ -611,7 +612,9 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   while (!phases.some(p => p.name === 'ready') && performance.now() - t0 < 180000) await sleep(250);
   const motion = params.get('motion');
   const route = motion?.startsWith('route:') ? ROUTES[motion.slice(6)] : undefined;
-  const fullButton = route?.fullBoard ? [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => b.textContent?.startsWith('Show full board')) : undefined;
+  // motion=fullboard is a visit: the default view, then Show full board, and a still sample of it.
+  const pressBoard = !!route?.fullBoard || motion === 'fullboard';
+  const fullButton = pressBoard ? [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => b.textContent?.startsWith('Show full board')) : undefined;
   fullButton?.click();
   // Areas mount as the camera approaches, the shader prewarm runs after colour, and house and ground
   // LOD swaps log a phase: wait for the prewarm to finish, then until no phase has landed for quietMs.
@@ -626,8 +629,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     if (prewarmed && sliceInput.building === 0 && performance.now() - last > quietMs) { settled = true; break; }
     await sleep(250);
   }
-  // A full-board route is only valid if the button was there and R16 was in before the walk began.
-  const fullBoardStart = route?.fullBoard ? !!fullButton && phases.some(p => p.name === 'area:r16') : null;
+  // A full-board run is only valid if the button was there and R16 was in before the sample began.
+  const fullBoardStart = pressBoard ? !!fullButton && phases.some(p => p.name === 'area:r16') : null;
   const shadowBefore = shadowUpdates;
   const sampleStart = performance.now();
   if (route) sampleMs = route.sampleMs ?? 20000;

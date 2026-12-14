@@ -133,6 +133,24 @@
     },
     "target": {}
   },
+  "high-visit": {
+    "_doc": "A real High visit: the default view (the first opening shot), then Show full board. What the opening view compiled stays loaded, so this holds more programs than high-board, which opens straight on the full board (96 against 93 on main, 14 December). High's programs ceiling and its 10-program reserve apply to this figure.",
+    "tier": "high",
+    "viewport": "desktop",
+    "query": "&open=centennial",
+    "motion": "fullboard",
+    "fullBoardStart": true,
+    "areas": 13,
+    "ceiling": {
+      "programs": 100
+    },
+    "reserve": {
+      "programs": 10
+    },
+    "target": {
+      "programs": 140
+    }
+  },
   "high-board": {
     "viewport": "desktop",
     "ceiling": {
