@@ -87,3 +87,6 @@ with these rows built:
   7 minutes into the window, which closed mid-walk. Run 5 records it as the tab's previous run,
   completed, at 250 s: it finished on the phone without a crash, but its numbers were not collected.
 - Both are served again after the 13, run 2 first, with a 30-minute window.
+- An Orca restart stopped the server while run 7 was waiting (`interrupted` in the results; not a
+  phone failure). Runs 7–13 were served again, then 2 and 4, with 30 minutes each, so
+  `iphone.jsonl` is not in table order: match each line to its row by its requested URL.
