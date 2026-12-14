@@ -16,7 +16,7 @@ The scenery changes with the date. Nothing switches on a single day.
 | Azaleas | Low white and blush clumps | 19 to 31 Mar openings, same length |
 | New leaves | Fresh light green | From leaf-out, gone by 9 June |
 | Summer canopy | Deeper greens | In 15 May to 24 Jun, out 7 Sep to 17 Oct |
-| Haze | Light warm grade on sky, sun and distance | In 25 May to 24 Jun, out 2 Sep to 2 Oct |
+| Haze | Light warm grade on sky, backdrop, sun and distance | In 25 May to 24 Jun, out 2 Sep to 2 Oct |
 | Autumn | Unchanged | |
 
 All dates are estimates (illustrative). They live in `web/src/landscape/season.ts`, as pure day-of-year
@@ -25,6 +25,9 @@ sheets, so the 8 November autumn view draws as it did. On 8 November autumn diff
 
 Haze never changes the weather state or the weather card. Which trees blossom is illustrative: the canopy
 data has no species.
+
+Two things seen while building. Azaleas are small, and crowns hide most of them at City's usual distances.
+In wide views the haze turns the blue-grey backdrop cream; the design round showed only close views.
 
 ## Twelve months from one camera
 
@@ -45,11 +48,11 @@ High full board and the Low east walk. Ceilings: 6,500,000 triangles, 100 progra
 
 | Date | High board triangles, main → picks | High board programs | Low east-walk heap peak | Low programs |
 | --- | --- | --- | --- | --- |
-| 3 April (spring) | 6,617,221 → 6,028,377 | 92 → 93 | 347 → 348 MB | 79 → 80 |
-| 14 July (summer) | 5,549,993 → 5,549,993 | 92 → 93 | 349 → 348 MB | 79 → 80 |
+| 3 April (spring) | 6,617,221 → 6,028,377 | 92 → 93 | 347 → 347 MB | 79 → 80 |
+| 14 July (summer) | 5,549,993 → 5,549,993 | 92 → 93 | 349 → 347 MB | 79 → 80 |
 | 8 November (autumn) | 5,744,633 → 5,656,449 | 92 → 93 | 347 → 347 MB | 79 → 80 |
 | 20 November (autumn) | 6,169,133 → 5,770,901 | 92 → 93 | 347 → 347 MB | 79 → 80 |
-| 14 December (winter) | 6,153,185 → 5,532,881 | 93 → 94 | 351 → 351 MB | 80 → 81 |
+| 14 December (winter) | 6,153,185 → 5,532,521 | 93 → 94 | 351 → 350 MB | 80 → 81 |
 
 - **Triangles go down** wherever trees are bare, because the limbs lost their end caps. Spring blossom and
   azaleas fit inside that. `main` itself is over the High board ceiling on 3 April.
@@ -81,7 +84,8 @@ A segmented row under Weather: **Auto, Spring, Summer, Autumn, Winter**, with no
   and season to Auto and is enabled whenever either is not Auto. A reload without `?season=` is Auto again.
 - **`?season=spring|summer|autumn|winter`.** Any other value is Auto. It works with `?t=`: `t` sets the
   clock, `season` sets only the scenery. City share links carry a chosen season; Auto adds nothing. Map and
-  Models links ignore it. "Back to now" leaves the address bar alone, as it does for `?t=`.
+  Models links ignore it. A new pick, or "Back to now", drops a linked `season` from the address bar, so a
+  reload does not bring it back.
 - **Share previews stay Auto.** A `/s/...?season=` link opens in that season, and its preview picture
   still shows the season of the day it was rendered.
 - **No season text on screen.** The confidence line does not change. Key and About carry: "In City view,
@@ -95,17 +99,15 @@ A segmented row under Weather: **Auto, Spring, Summer, Autumn, Winter**, with no
   segmented row in the sheet; changing that size is a panel-wide job, not part of this one.
 - **Accessibility.** A `group` named "Season" of buttons with `aria-pressed`, like Weather.
 - **What a switch rebuilds.** The trees' instance buffers, the ground's season uniform and the sky light,
-  in place. Measured on the Studio (headless Chrome, 12 areas, two full cycles through every season, both
-  tiers): the click takes 5 to 43 ms, no frame runs over 34 ms, and programs (High 97, Low 81), geometries
+  in place, and one shadow redraw. Measured on the Studio (headless Chrome, 12 areas, two full cycles through every season, both
+  tiers): the click takes 5 to 44 ms, no frame runs over 34 ms, and programs (High 97, Low 81), geometries
   and heap do not grow. This is a desktop GPU; a phone has not been timed.
 
 ## How budgets cover every season
 
-`pnpm test:perf` pins 14 December, so it sees winter only. Until the row ships, each season PR reads High
-board triangles and programs and the Low east-walk heap at one date in its season with
-`scripts/perf-run.mjs`, on base and head. After it ships, the same entries can be run for any season with
-`PERF_QUERY='&season=summer' PERF_ONLY=high-board,low-east-walk pnpm test:perf`. Adding permanent entries
-to `perf-budget.json` would be a ceiling decision, so this plan does not add any.
+`pnpm test:perf` pins 14 December. The winter PR adds `high-board` and `low-east-walk` entries for 3 April
+and 14 July, with the existing ceilings. Autumn has no entry; it can be read with
+`PERF_QUERY='&season=autumn' PERF_ONLY=high-board,low-east-walk pnpm test:perf` once the row ships.
 
 ## Product design review, 13 December
 
