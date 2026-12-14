@@ -159,6 +159,60 @@
     "query": "&open=board",
     "_doc": "The full-board frame on High (?open=board), with the original 10-program reserve."
   },
+  "high-board-april": {
+    "_doc": "high-board on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as high-board.",
+    "at": "2026-04-03T14:00:00-04:00",
+    "viewport": "desktop",
+    "ceiling": {
+      "triangles": 6500000,
+      "calls": 475,
+      "programs": 100,
+      "textureMB": 890,
+      "geometryMB": 300,
+      "heapAfterGcMB": 460
+    },
+    "reserve": {
+      "programs": 10
+    },
+    "target": {
+      "triangles": 6500000,
+      "calls": 550,
+      "programs": 140,
+      "textureMB": 500,
+      "geometryMB": 250,
+      "heapAfterGcMB": 500,
+      "readyMs": 3000
+    },
+    "tier": "high",
+    "query": "&open=board"
+  },
+  "high-board-july": {
+    "_doc": "high-board on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as high-board.",
+    "at": "2026-07-14T14:00:00-04:00",
+    "viewport": "desktop",
+    "ceiling": {
+      "triangles": 6500000,
+      "calls": 475,
+      "programs": 100,
+      "textureMB": 890,
+      "geometryMB": 300,
+      "heapAfterGcMB": 460
+    },
+    "reserve": {
+      "programs": 10
+    },
+    "target": {
+      "triangles": 6500000,
+      "calls": 550,
+      "programs": 140,
+      "textureMB": 500,
+      "geometryMB": 250,
+      "heapAfterGcMB": 500,
+      "readyMs": 3000
+    },
+    "tier": "high",
+    "query": "&open=board"
+  },
   "high-night": {
     "tier": "high",
     "time": "22:00:00",
@@ -453,6 +507,62 @@
   },
   "low-east-walk": {
     "_doc": "The east strip's walk (?east=1, docs/east-extension-plan.md §3), after Show full board: R16 mounts, then the camera walks into S1 and south through S2 to S3. S3 alone may be resident at the end and R16 not at all. The peaks are sampled all through the walk (live heap after a forced collection each second), so a row held while the next one allocates shows. Low's are 190 geometry, 340 heap at the end and 355 at the peak: R16 with the full board already peaks at 347 on this walk without ?east=1, and the east white adds 4-5 (coordinator, 2026-12-07).",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&peak=1",
+    "motion": "route:eastwalk",
+    "peak": true,
+    "fullBoardStart": true,
+    "eastResident": [
+      "east-s3"
+    ],
+    "gone": [
+      "r16"
+    ],
+    "unmounts": [
+      "r16",
+      "east-s1",
+      "east-s2"
+    ],
+    "ceiling": {
+      "geometryMB": 190,
+      "geometryPeakMB": 190,
+      "heapAfterGcMB": 340,
+      "heapPeakMB": 355
+    },
+    "target": {}
+  },
+  "low-east-walk-april": {
+    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as low-east-walk.",
+    "at": "2026-04-03T14:00:00-04:00",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&peak=1",
+    "motion": "route:eastwalk",
+    "peak": true,
+    "fullBoardStart": true,
+    "eastResident": [
+      "east-s3"
+    ],
+    "gone": [
+      "r16"
+    ],
+    "unmounts": [
+      "r16",
+      "east-s1",
+      "east-s2"
+    ],
+    "ceiling": {
+      "geometryMB": 190,
+      "geometryPeakMB": 190,
+      "heapAfterGcMB": 340,
+      "heapPeakMB": 355
+    },
+    "target": {}
+  },
+  "low-east-walk-july": {
+    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (Sam, 2026-12-13). Same ceilings as low-east-walk.",
+    "at": "2026-07-14T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
     "query": "&east=1&peak=1",
