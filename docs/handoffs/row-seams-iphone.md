@@ -79,3 +79,10 @@ with these rows built:
 
 - 2026-12-14, east walk, run 3 (one row) or run 4 (two rows): Sam saw a seam between the existing
   map and the east extension while areas were loading. Not yet diagnosed.
+
+## Phone run notes (2026-12-14)
+
+- Run 2 (east walk, two rows) sent nothing: it was not opened within the 10 minutes.
+- Run 4 (east walk, two rows) did load (ready at 20.7 s, last report at 193.8 s) but was opened about
+  7 minutes into the window, which closed mid-walk. It is not a crash or a failure of the pass rule.
+- Both are served again after the 13, run 2 first, with a 30-minute window.
