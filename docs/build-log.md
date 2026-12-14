@@ -6225,3 +6225,19 @@ A pair of black ticks under the rail bridge came from a second ridge already in 
 Straightening the stripe exposed a [row of folds](log/connector-ground-edges/folded-edge.jpg) above it. We had squeezed the rise into 2 m on a 5 m grid, and a single triangle edge could stretch from the foot of the bank to its crest. We gave the bank room to climb and turned the diagonals in 72 cells to follow the road. Halfway up the slope, the worst ripple over a 6 m span shrank from 5.30 m to 46 cm.
 
 [Spring before](log/connector-ground-edges/before-edge.jpg) · [Spring after](log/connector-ground-edges/after-edge.jpg) · [Civic Center before](log/connector-ground-edges/before-ticks.jpg) · [Civic Center after](log/connector-ground-edges/after-ticks.jpg)
+
+### 2026-12-14 · The landmark that turned back into a box
+
+Ponce City Market showed up as a flat brown box with a tower block stuck on it. The detailed model
+was fine. It just wasn't the thing on screen: City keeps only two rows of the east side built, and
+draws the rest from a small baked file where each landmark part is an outline with one average
+colour. The building's body is a single mesh, so its outline was a 183 by 177 m box that filled the
+courtyard.
+
+It now has a far form of its own: 6,633 triangles from the real footprint, with the near model's
+window grid as flat coloured cells. The surprise was how cheap the night match was. The same hash
+that decides which windows are lit up close decides it here, so the building keeps its pattern when
+the row loads. No new shader program and no texture: High stays at 97 programs, and geometry grows
+by 0.3 MB.
+
+![Before and after from a target in Poncey-Highland](log/pcm-far-form/1-sam-day.jpg)
