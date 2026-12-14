@@ -2725,7 +2725,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const fog = scene.fog as THREE.Fog;
     // Summer's warm haze grades the sky, sun and distance. It is not weather: no card reads it.
     const haze = summerHaze(skyDay) * gradeLift(el);
-    if (haze) { bg.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
+    // The studio table shows the backdrop's colour as emission, so it takes the same haze.
+    if (haze) { bg.lerp(HAZE_WARM, 0.75 * haze); tableMat.emissive.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
     fog.color.copy(bg);
     // Haze starts nearer than weather fog, so it shows in a close view without closing the far one.
     fog.near = dist * Math.min(1.5 - 0.65 * f, 1.5 - 1.3 * haze);
