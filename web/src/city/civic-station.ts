@@ -90,7 +90,8 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
       const street = 379.72 - (z - bend) * (z < bend ? 1.23 / 63.32 : .52 / 67.94);
       return 4.5 + side * (street - civicAxis(z));
     };
-    // Open platform ends, with a parapet looking into each portal.
+    // Return the platform parapets into the portal cheeks.
+    for (const z of [-1462, -1335.5]) block(4.12, 8, 302.5, 303.75, z, z + .5, concrete);
     for (const [a, b] of [[-1462, start], [end, -1335]]) {
       block(7.6, 8, 302.5, 303.75, a, b, concrete);
       block(curb, 8, 307, 308, a, b, slab, true);
@@ -99,13 +100,13 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
     }
 
     // Two deeply recessed ribbons. Leave real openings between the mullions.
-    block(curb, outer, 306.76, 308, start, bend, slab, true);
-    block(curb, outer, 306.76, 308, bend, end, slab, true);
+    block(curb, outer - .25, 306.76, 308, start, bend, slab, true);
+    block(curb, outer - .25, 306.76, 308, bend, end, slab, true);
     block(outer - .64, outer, 302.5, 303.47, start, end, concrete);
     block(outer - .8, outer, 305.95, 308.52, start, end, concrete, true);
     block(outer - .9, outer, 310.67, 312.28, start, end, concrete);
     block(outer - .98, outer + .15, 312.18, 312.4, start, end, edge);
-    block(8.2, outer - .45, 311.48, 312.04, start, end, slab);
+    block(8.4, outer - .45, 311.48, 312.04, start, end, slab);
     block(8.2, 8.55, 311.18, 312.32, start, end, concrete);
     for (let u = 8.66; u < 9.65; u += .18) block(u, u + .07, 311.43, 311.5, start, end, steel);
     block(9.65, 10, 307.56, 311.54, start, end, PALETTE.glass.blue);
@@ -142,8 +143,9 @@ export function civicLights(zero: number) {
     const { block } = wing(mesh, zero, side);
     for (let z = start + 1; z < end - 3; z += 4) {
       block(8.14, 8.53, 310.98, 311.18, z, z + 3.6, '#effaff');
-      block(outer - 1.25, outer - 1, 305.06, 305.27, z, z + 3, '#effaff', true);
-      block(outer - 1.25, outer - 1, 309.85, 310.06, z, z + 3, '#effaff');
+      block(6, 6.33, 306.59, 306.76, z, z + 2.8, '#effaff', true);
+      block(outer - 1.25, outer - 1, 305, 305.32, z, z + 3, '#effaff', true);
+      block(outer - 1.25, outer - 1, 309.77, 310.09, z, z + 3, '#effaff');
     }
   }
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
