@@ -10,4 +10,6 @@ The winter-art worker owns `season/winter`. The coordinator owns the merge. Spri
 
 **Evidence** in `docs/log/winter/`: the 29 share-preview cameras before and after (`previews-1.jpg` to `previews-5.jpg`), close-ups by day and night, the light change on its own (`light.jpg`), and date series into and out of winter.
 
+**Budgets:** `test:perf` now runs `high-board` and `low-east-walk` on 3 April and 14 July too.
+
 **Test change:** species trees keep their 196 and 156 triangle limit as a constant (`SPECIES_BUDGET`). It used to be counted from the generic tree, which lost its limb caps.
