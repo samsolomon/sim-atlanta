@@ -58,6 +58,8 @@ describe.skipIf(!has)('terrain rail adapter', () => {
       .toEqual([308.6, 308.6, road(378.74)[0]]);
     expect(road(378.74)).toEqual([308.4, 308.27, 308.17]);
     expect(road(379.2)).toEqual([308.17, 307.65, 307.13]);
+    expect(road(380.95)[0]).toBe(307.13);
+    expect(north.terrainTransport!.roads.find(r => r.pts[0][0] === 379.2)!.ownSupports).toBe(true);
     const bounds = { ...BOARD }, clip = { constant: 1300 };
     civicTrainEdge(bounds, clip, BOARD.minZ, north.bounds.minZ);
     expect([bounds.minZ, clip.constant]).toEqual([-1700, 1700]);

@@ -24,6 +24,12 @@ export function civicAxis(z: number) {
 // Estimated cut-and-cover boxes inside the mouths. Cars remain drawn until
 // their last end clears, so the cheeks must hide at least one complete car.
 export function civicPortals(mesh: Builder, zero: number) {
+  // The generic 1.2 m street piers would foul a 1 m gap between cars.
+  // Carry the street on estimated narrow posts on the shared rail deck.
+  for (let z = -1348; z > -1463; z -= 24) {
+    const top = 307.4 + (z + 1334) / 129;
+    mesh.box(.55, top - 301.46, .95, civicAxis(z), (top + 301.46) / 2 - zero, z, '#96958e');
+  }
   // Seat the lintels just into the street soffit (0.95 m slab, 0.12 m lift).
   for (const [z, sign, top] of [[-1334, 1, 307.4], [-1463, -1, 306.4]]) {
     const x = civicAxis(z), base = 300.3, h = top - base;
@@ -34,7 +40,7 @@ export function civicPortals(mesh: Builder, zero: number) {
     }
     mesh.box(10.9, .7, 1, x, top - .35 - zero, z, '#b2b0a6');
     mesh.box(9, .65, 27, x, top - .4 - zero, z + sign * 13.5, '#797974');
-    mesh.box(9, h - .6, .2, x, mid - .3, z + sign, '#252529');
+    mesh.box(9, h - .6, .2, x, mid - .3, z + sign * .1, '#252529');
   }
 }
 

@@ -2315,7 +2315,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbonOf = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 ? matchRibbon(r.pts[0], r.pts[1], r.sub === 'link') : undefined;
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
-      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
+      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);

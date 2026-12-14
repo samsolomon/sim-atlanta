@@ -72,10 +72,12 @@ type Road = TerrainCity['roads'][number];
 // bank pulled it into a sag.
 // `tieStart` is the same blend at the first row. `joins`: TransportRun's sharedEdges, coveredBeyond
 // and linesFrom.
-type Deck = { first: number; heights: number[]; split?: number; tie?: number; tieStart?: number; joins?: Pick<TransportRun, 'sharedEdges' | 'coveredBeyond' | 'linesFrom'> };
+type Deck = { first: number; heights: number[]; split?: number; tie?: number; tieStart?: number; joins?: Pick<TransportRun, 'sharedEdges' | 'coveredBeyond' | 'linesFrom' | 'ownSupports'> };
 const decks: Record<string, Deck> = {
-  '378.74,-1300/379.2,-1333.16': { first: 0, heights: [CIVIC_SEAM,308.27,308.17] },
-  '379.2,-1333.16/380.95,-1464.42': { first: 0, heights: [308.17,307.65,307.13] },
+  // Stay on the tunnel roof over the carved north bank before landing at grade.
+  '380.95,-1464.42/383.03,-1495.33': { first: 0, heights: [307.13,307.0], tie: 8, joins: { ownSupports: true } },
+  '378.74,-1300/379.2,-1333.16': { first: 0, heights: [CIVIC_SEAM,308.27,308.17], joins: { ownSupports: true } },
+  '379.2,-1333.16/380.95,-1464.42': { first: 0, heights: [308.17,307.65,307.13], joins: { ownSupports: true } },
   '250.44,-1700/248.57,-1620.48': { split: 1.88, first: 2, heights: [302.70,302.87] },
   '248.57,-1620.48/245.92,-1572.02': { first: 0, heights: [302.87,303.19,303.61] },
   '245.92,-1572.02/246.03,-1566.67': { first: 0, heights: [303.61,303.64] },
