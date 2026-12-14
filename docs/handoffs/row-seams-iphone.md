@@ -84,5 +84,6 @@ with these rows built:
 
 - Run 2 (east walk, two rows) sent nothing: it was not opened within the 10 minutes.
 - Run 4 (east walk, two rows) did load (ready at 20.7 s, last report at 193.8 s) but was opened about
-  7 minutes into the window, which closed mid-walk. It is not a crash or a failure of the pass rule.
+  7 minutes into the window, which closed mid-walk. Run 5 records it as the tab's previous run,
+  completed, at 250 s: it finished on the phone without a crash, but its numbers were not collected.
 - Both are served again after the 13, run 2 first, with a 30-minute window.
