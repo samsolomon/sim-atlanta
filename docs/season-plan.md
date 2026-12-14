@@ -21,7 +21,7 @@ The scenery changes with the date. Nothing switches on a single day.
 
 All dates are estimates (illustrative). They live in `web/src/landscape/season.ts`, as pure day-of-year
 curves with tests that no day-to-day step jumps. Lawns start on 10 November, not 1 November as in the
-sheets, so the 8 November autumn view draws as it did. The one change autumn sees is the evergreen share.
+sheets, so the 8 November autumn view draws as it did. On 8 November autumn differs in the evergreen share; trunks have barely begun to grey.
 
 Haze never changes the weather state or the weather card. Which trees blossom is illustrative: the canopy
 data has no species.
@@ -31,7 +31,12 @@ data has no species.
 Brookwood Hills (`cam=127,-5452,176,48,640`), High, 14:00 on the 15th of each month. Top: main today.
 Bottom: the picks.
 
-STRIP
+![January to June](log/season-plan/strip-1.jpg)
+
+![July to December](log/season-plan/strip-2.jpg)
+
+Today's build draws summer's yellow-green lawns in January and near-black bare trees. Month to month the picks
+change gradually; the tests in `season.test.ts` hold every curve to small day-to-day steps.
 
 ## Cost
 
@@ -73,7 +78,10 @@ A segmented row under Weather: **Auto, Spring, Summer, Autumn, Winter**, with no
   Weather row's size: 38 px tall, about 70 px wide at 390 px. That is under 44 px, the same as every
   segmented row in the sheet; changing that size is a panel-wide job, not part of this one.
 - **Accessibility.** A `group` named "Season" of buttons with `aria-pressed`, like Weather.
-- **What a switch rebuilds.** SWITCH
+- **What a switch rebuilds.** The trees' instance buffers, the ground's season uniform and the sky light,
+  in place. Measured on the Studio (headless Chrome, 12 areas, two full cycles through every season, both
+  tiers): the click takes 5 to 43 ms, no frame runs over 34 ms, and programs (High 97, Low 81), geometries
+  and heap do not grow. This is a desktop GPU; a phone has not been timed.
 
 ## How budgets cover every season
 
