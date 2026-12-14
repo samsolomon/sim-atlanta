@@ -14,9 +14,9 @@ import { ABUTMENT_DROP_M, bridgeApproaches, type Portal } from './bridge-approac
 const bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
 // A 12 m deck end at z = 0, 10 m above scene zero, approached toward +z. The ground starts
 // `drop` metres under the deck and climbs to meet it 20 m back.
-const build = (drop: number, abutment?: boolean) => {
+const build = (drop: number, abutment?: boolean, roads: TerrainCity['roads'] = []) => {
   const portal: Portal = { edge: [[-6, 0, 10], [6, 0, 10]], direction: [0, 1], curbs: [0.2, 0.8], abutment };
-  return bridgeApproaches([portal], 0, (_x, z) => 10 - drop * Math.max(0, 1 - Math.max(0, z) / 20), bounds);
+  return bridgeApproaches([portal], 0, (_x, z) => 10 - drop * Math.max(0, 1 - Math.max(0, z) / 20), bounds, roads);
 };
 const points = (walls: ReturnType<typeof build>['walls']) => {
   const p = walls.getAttribute('position');
@@ -46,6 +46,17 @@ it('closes a high surveyed deck end from the deck to the ground', () => {
 it('leaves low ends and inferred landings open', () => {
   expect(faceArea(build(ABUTMENT_DROP_M - 1, true).walls)).toBeLessThan(1);
   expect(faceArea(build(11).walls)).toBeLessThan(1);
+});
+
+it('breaks the coping where a street joins across the edge', () => {
+  // The coping alone stands proud of the side walls at x = ±6.
+  const proud = (walls: ReturnType<typeof build>['walls'], side: number) =>
+    points(walls).filter((p) => p[0] * side > 6.1 && p[2] > 7.9 && p[2] < 12.1).length;
+  const street = { cls: 'residential', pts: [[-20, 10], [0, 10]] } as TerrainCity['roads'][number];
+  const { walls } = build(11, true, [street]);
+  expect(proud(build(11, true).walls, -1)).toBeGreaterThan(0);
+  expect(proud(walls, -1)).toBe(0);
+  expect(proud(walls, 1)).toBeGreaterThan(0);
 });
 
 const src = new URL('../../../pipeline/prototypes/', import.meta.url);
