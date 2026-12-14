@@ -1,8 +1,8 @@
 /**
  * Ghost-only North Line tunnel (PR B of ghost platforms, 2026-11-28). City draws the North Line
  * only where it's open, by its portal near Brookwood (city/midtown-marta-rail.ts), and drops cars
- * past the mouth. Between downtown's edge and that portal the line runs in tunnel under Midtown,
- * past Civic Center, North Avenue, Midtown and Arts Center. This module gives CityTrains an
+ * past the mouth. From the far side of Civic Center to that portal the line runs in tunnel
+ * past North Avenue, Midtown and Arts Center. This module gives CityTrains an
  * alignment for that stretch, so its trains draw as #737's ghosts with their track window and their
  * stations' ghost platforms (city/ghost-stations.ts). It is never drawn as track.
  *
@@ -12,6 +12,7 @@
  * schematic layer −2 depth (16 m) under the ground, easing up to 6 m at each end of the tunnel so a
  * train meets the drawn track (and downtown's tunnel) without a step.
  */
+import { civicAxis } from './civic-center';
 import type { RoutesFile } from '../model/types';
 import { Line } from '../vignette/geom';
 import type { Alignment } from '../vignette/world';
@@ -117,6 +118,15 @@ export function northGhostAlignment(rf: Pick<RoutesFile, 'paths'>, project: (lon
     while (end + 1 < pts.length && beyond < 250) { beyond += Math.hypot(pts[end + 1][0] - pts[end][0], pts[end + 1][1] - pts[end][1]); end++; }
     run = pts.slice(first, end + 1);
     for (let i = first; i < last; i++) portal += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  }
+  // Both registered shapes hand off to this single Red shape. Ease back
+  // from their common centre, including for cars straddling the seam.
+  if (southZ < -1464 && southZ >= -1560) {
+    for (const p of run) {
+      const t = Math.min(1, Math.max(0, (southZ - p[1] - NORTH_HOLD) / NORTH_EASE));
+      if (t === 1) break;
+      p[0] += (civicAxis(p[1]) - p[0]) * (1 - t * t * (3 - 2 * t));
+    }
   }
   const line = new Line(run);
   // Ground every 10 m, smoothed, with the last known value carried over gaps.

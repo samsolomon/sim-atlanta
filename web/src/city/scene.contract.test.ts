@@ -126,8 +126,8 @@ describe.skipIf(!has)('downtown scene data', () => {
           expect(sp.s1, id).toBeLessThanOrEqual(hi + 0.1);
           if (i) expect(sp.s0, id).toBeGreaterThanOrEqual(spans[i - 1].s1);
           expect(rail!.evidence[sp.ev], sp.ev).toBeDefined();
-          // Only the Connector viaduct is measured (lidar anchors carry absolute beds); the rest is schematic.
-          expect(sp.height, sp.ev).toBe(sp.ev === 'connector-viaduct' ? 'measured' : 'schematic');
+          // Only the Connector viaduct is measured (lidar anchors carry absolute beds).
+          expect(sp.height, sp.ev).toBe(sp.ev === 'connector-viaduct' ? 'measured' : sp.ev === 'civic-center' ? 'estimated' : 'schematic');
           if (sp.height === 'measured') expect(sp.anchors!.some((a) => a.navd88 !== undefined), id).toBe(true);
           // Viaducts never follow the ground under them; open cuts sit on the DEM floor.
           if (sp.form === 'viaduct') expect(sp.base, id).toBe('anchors');

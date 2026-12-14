@@ -35,7 +35,7 @@ export interface RailAnchor {
   at: string;
   /** Bed height above the ground here (m); overrides the span's `rel`. A fallback when `navd88` is set. */
   rel?: number;
-  /** Measured absolute bed height (NAVD88 m). Preferred whenever the consumer knows scene zero. */
+  /** Absolute bed height (NAVD88 m). Preferred whenever the consumer knows scene zero. */
   navd88?: number;
 }
 
@@ -62,8 +62,8 @@ export interface RailSpan {
   rel: number;
   anchors?: RailAnchor[];
   grade?: number;
-  /** Every height here is schematic until a measured source exists. */
-  height: 'schematic' | 'measured';
+  /** Provenance of the bed, independent of cover. */
+  height: 'schematic' | 'estimated' | 'measured';
   /** Key into RailData.evidence. */
   ev: string;
 }

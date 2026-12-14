@@ -1,3 +1,4 @@
+import { CIVIC_SEAM } from '../city/civic-center';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
@@ -73,6 +74,8 @@ type Road = TerrainCity['roads'][number];
 // and linesFrom.
 type Deck = { first: number; heights: number[]; split?: number; tie?: number; tieStart?: number; joins?: Pick<TransportRun, 'sharedEdges' | 'coveredBeyond' | 'linesFrom'> };
 const decks: Record<string, Deck> = {
+  '378.74,-1300/379.2,-1333.16': { first: 0, heights: [CIVIC_SEAM,308.27,308.17] },
+  '379.2,-1333.16/380.95,-1464.42': { first: 0, heights: [308.17,307.65,307.13] },
   '250.44,-1700/248.57,-1620.48': { split: 1.88, first: 2, heights: [302.70,302.87] },
   '248.57,-1620.48/245.92,-1572.02': { first: 0, heights: [302.87,303.19,303.61] },
   '245.92,-1572.02/246.03,-1566.67': { first: 0, heights: [303.61,303.64] },

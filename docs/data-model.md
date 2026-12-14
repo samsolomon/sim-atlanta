@@ -90,9 +90,14 @@ disabled. The timetable and illustrative freight simulation use their own paths.
 Where a span crosses a row boundary, `deckNavd88M` gives the inferred deck grade
 at each clipped vertex. Both clips sample the same grade at the seam. The East
 S1 CSX span uses the approach elevations from the pinned 3DEP tile, including
-the abutment outside the board. The Civic Center and South Line pairs share
-their respective schematic deck grades. Those grades use the pinned ground
-profiles and leave room for the road and rail crossings under the deck. [MARTA South Line alignment](https://itsmarta.com/uploadedFiles/More/About_MARTA/RTC-AA%282%29.pdf#page=113)
+the abutment outside the board. At Civic Center the [North Line pair](https://www.openstreetmap.org/way/702089816)
+runs under [West Peachtree](https://www.openstreetmap.org/way/38976074).
+USGS 3DEP GA_Statewide_B2_2018 sees the street (308.17 to 307.13 m NAVD88)
+and freeway, but cannot see the rails. The estimated 301 m bed (roughly ±1.5 m)
+allows room above and below. The row deck at 301.46 m plus 9 cm of rail matches
+the train lift of 55 cm. The estimated 3.5% ramps and 28 m level holds are design
+choices. The scene marks height as estimated and cover as roofed through the station.
+The South Line pair shares a schematic grade based on the pinned ground profiles. [MARTA South Line alignment](https://itsmarta.com/uploadedFiles/More/About_MARTA/RTC-AA%282%29.pdf#page=113)
 
 Ground track shares the bridge renderer's rail gauge and sleeper geometry,
 with a raised ballast bed and sloped shoulders. A mounted row exposes each OSM way's modelled
