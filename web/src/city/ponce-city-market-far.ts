@@ -196,7 +196,8 @@ export function pcmFarForm(buildings: readonly { id: string; rings: Ring[] }[], 
   let along = PCM_SIGN.u0;
   for (const w of widths) {
     const span = ((w || 0.3) / units) * PCM_SIGN.width;
-    if (w) prism(box(along, along + Math.max(span, 0.9), PCM_SIGN.v - 0.6, PCM_SIGN.v), signFoot, signFoot + PCM_SIGN.height, '#cf5a2c', '#cf5a2c', glow.sign);
+    // Six tenths of its place, so the gaps still break up the glow from across the city.
+    if (w) prism(box(along + span * 0.2, along + span * 0.8, PCM_SIGN.v - 0.6, PCM_SIGN.v), signFoot, signFoot + PCM_SIGN.height, '#cf5a2c', '#cf5a2c', glow.sign);
     along += span + (0.11 / units) * PCM_SIGN.width;
   }
   prism(box(PCM_SIGN.u0, PCM_SIGN.u0 + PCM_SIGN.width, PCM_SIGN.v - 1.4, PCM_SIGN.v - 0.8), signFoot - 0.6, signFoot, '#4a4642', '#4a4642');
