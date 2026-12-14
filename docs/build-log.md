@@ -6210,8 +6210,10 @@ The surprise was that opening farther out is the cheaper visit. The default view
 
 ### 2026-12-14 · A crooked stripe on a straight road
 
-The white paint at Spring Street was straight on the map. Seen from the side it climbed the wall of the cut every few metres. The surprise was which road did it. The northbound through lanes held their grade while the narrow branch beside them rose and fell with the 5 m elevation grid. Sampled every 2 m, the stripe strayed as much as 1.66 m from a straight line between points 4 m either side. Giving the shoulder room at the foot of the bank brought that down to 12 cm. The first pass took the sidewalk above it along for the ride, so we now test that the upper bank stays put.
+The white paint at Spring Street was straight on the map. Seen from the side it climbed the wall of the cut every few metres. The surprise was which road did it. The northbound through lanes held their grade while the narrow branch beside them rose and fell with the 5 m elevation grid. Sampled every 2 m, the stripe strayed as much as 1.66 m from a straight line between points 4 m either side. Giving the shoulder room at the foot of the bank brought that down to 10 cm. The first pass took the sidewalk above it along for the ride, so we now test that the upper bank stays put.
 
-A pair of black ticks under the rail bridge came from a second ridge already in the elevation data. Lowering its crest by 2.55 m removed both marks. The two repairs change 68 grid nodes. High keeps the same triangle count and Low saves four.
+A pair of black ticks under the rail bridge came from a second ridge already in the elevation data. Lowering its crest by 2.55 m removed both marks. The two repairs change 60 grid nodes. High keeps the same triangle count and Low saves four.
+
+Straightening the stripe exposed a [row of folds](log/connector-ground-edges/folded-edge.jpg) above it. We had squeezed the rise into 2 m on a 5 m grid, and a single triangle edge could stretch from the foot of the bank to its crest. We gave the bank room to climb and turned the diagonals in 72 cells to follow the road. Halfway up the slope, the worst ripple over a 6 m span shrank from 5.30 m to 46 cm.
 
 [Spring before](log/connector-ground-edges/before-edge.jpg) · [Spring after](log/connector-ground-edges/after-edge.jpg) · [Civic Center before](log/connector-ground-edges/before-ticks.jpg) · [Civic Center after](log/connector-ground-edges/after-ticks.jpg)
