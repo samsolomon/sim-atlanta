@@ -6207,3 +6207,11 @@ The city dressed only for the clock's date, so seeing April in December meant fa
 High's shader programs have a ceiling of 100 and a reserve of 10. The entry that carried the reserve opens straight on the full board and read 93. A visitor starts on the default view and then loads the board, and reads 96, already inside the reserve.
 
 The surprise was that opening farther out is the cheaper visit. The default view compiles outline masks for foliage that the board view never draws, and they stay loaded. A new `high-visit` entry presses Show full board after opening and judges that figure.
+
+### 2026-12-14 · A crooked stripe on a straight road
+
+The white paint at Spring Street was straight on the map. Seen from the side it climbed the wall of the cut every few metres. The surprise was which road did it. The northbound through lanes held their grade while the narrow branch beside them rose and fell with the 5 m elevation grid. Sampled every 2 m, the stripe strayed as much as 1.66 m from a straight line between points 4 m either side. Giving the shoulder room at the foot of the bank brought that down to 12 cm. The first pass took the sidewalk above it along for the ride, so we now test that the upper bank stays put.
+
+A pair of black ticks under the rail bridge came from a second ridge already in the elevation data. Lowering its crest by 2.55 m removed both marks. The two repairs change 68 grid nodes. High keeps the same triangle count and Low saves four.
+
+[Spring before](log/connector-ground-edges/before-edge.jpg) · [Spring after](log/connector-ground-edges/after-edge.jpg) · [Civic Center before](log/connector-ground-edges/before-ticks.jpg) · [Civic Center after](log/connector-ground-edges/after-ticks.jpg)
