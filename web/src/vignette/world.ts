@@ -1340,6 +1340,7 @@ export class World {
         else if (st.stage === 'spring') c.copy(fresh).lerp(new THREE.Color(green), st.t * 0.35);
         else if (st.stage === 'turning') c.set(green).lerp(new THREE.Color(species), Math.min(1, st.t * 1.3));
         else if (st.stage === 'dropping') c.set(species).lerp(brown, st.t * 0.6);
+        else c.copy(fresh); // Bare: only an early blossom shows, and it opens from its own new leaf.
         canopyLeft = st.canopy;
         if ((t.c * 131.7) % 1 < BLOOM_SHARE) {
           bloom = crownBloom(doy, (t.c * 61.7) % 1);
@@ -1422,8 +1423,9 @@ export class World {
     for (const [i, { tree: t, open: o }] of open.entries()) {
       const s = 0.75 * Math.min(1.3, t.s) * o;
       // Seated on the ground under the clump, not the trunk's: on a slope those differ by a metre.
+      // City has no ground past its terrain's edge, so there the trunk's height stands.
       const x = t.x + 1.6, z = t.z + 0.9;
-      mesh.setMatrixAt(i, m.compose(v.set(x, this.ground(x, z) + s * 0.5, z), q, size.set(s * 1.3, s * 0.7, s * 1.3)));
+      mesh.setMatrixAt(i, m.compose(v.set(x, (this.ground(x, z) ?? t.y) + s * 0.5, z), q, size.set(s * 1.3, s * 0.7, s * 1.3)));
       mesh.setColorAt(i, c.set(AZALEA_COLOURS[Math.floor(((t.c * 19.7) % 1) * AZALEA_COLOURS.length)]));
     }
     mesh.count = open.length;
