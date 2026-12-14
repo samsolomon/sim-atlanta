@@ -63,7 +63,8 @@ Not yet: Street view, layers and tours (see Follow-ups).
     Now to the chosen time.
   - **Speed:** Pause, 1× and 30×. Show only speeds the app supports.
   - **Weather:** Auto, Clear, Rain, Fog and Storm. Auto uses the observed weather at the
-    present time and an illustrative sky otherwise.
+    present time and an illustrative sky otherwise. There is no note under the row (Sam,
+    13 December 2026): the card's confidence line says which sky you are seeing.
   - **Back to now:** a quiet button with a return arrow. It has no green dot, because it
     is an action, not a status.
 - **Phones:** while the slider is being dragged, the sheet shrinks to just the slider and
@@ -591,7 +592,6 @@ System UI sans throughout.
 
 | Where | Text |
 |---|---|
-| Weather caption | "Auto shows the observed weather at the present time and an illustrative sky otherwise." |
 | Key, section headings | "Colour means the kind of service", "Confidence" |
 | Menu items | "Key: What the colours and labels mean", "About & credits: How it works and where the data comes from" |
 | Credit line | "© OpenStreetMap contributors · OpenMapTiles" ("OpenStreetMap" links to openstreetmap.org/copyright) |
