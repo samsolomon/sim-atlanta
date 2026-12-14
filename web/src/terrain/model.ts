@@ -986,7 +986,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (deckMaterial) {
     // The board material's shader with the deck's map: no new program.
     const top = new THREE.Mesh(slabTop(slabBounds()), deckMaterial);
-    const edges = new THREE.Mesh(slabEdges(bare, city.terrainTransport?.rail ?? [], city.terrainTransport?.roads ?? []), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const edges = new THREE.Mesh(slabEdges(bare, city.terrainTransport?.rail ?? [], city.terrainTransport?.roads ?? [], top.geometry), new THREE.MeshLambertMaterial({ vertexColors: true }));
     top.name = 'Gulch deck top';
     edges.name = 'Gulch deck edges';
     top.receiveShadow = edges.receiveShadow = edges.castShadow = true;

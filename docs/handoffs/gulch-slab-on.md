@@ -69,3 +69,9 @@ junction on its original bridge heights.
 Follow the [switch instructions](../plans/gulch-slab-production.md#production-switch--2026-12-14)
 to release. Sam's still review, the coordinator's A16 check and an explicit
 merge go remain separate gates.
+
+The release suite found 16 Low and 17 High bridge samples where the slab
+hid the horizontal shadow caster. The underside now follows the top
+triangles 10 cm below the surface, facing down in the existing edge mesh.
+That mesh casts in the far pass. The shadow test checks its triangles
+wherever the transport mesh alone lacks a caster.

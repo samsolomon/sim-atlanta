@@ -10,6 +10,7 @@ import { RailTops } from '../city/north-running-gear';
 import { GroundGrid } from './grid';
 import { junctionPortals } from './junction-decks';
 import { streetPortals } from './street-bridges';
+import { slabApplies, slabEdges } from './slab';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport } from './transport';
 import type { TerrainCity } from './transport-data';
@@ -153,6 +154,11 @@ for (const quality of ['low', 'high'] as const)
       expect(form.shadow).toBe('always'); // drawn as the prefix in every shadow redraw
       const pos = decks.geometry.getAttribute('position') as THREE.BufferAttribute;
       const index = triangleIndex(pos);
+      // The replacement deck is a separate, always-drawn caster. Check its
+      // actual triangles wherever the transport prefix no longer covers a way.
+      const shell = slabApplies(grid.manifest) ? slabEdges(bare, city.terrainTransport!.rail, city.terrainTransport!.roads) : null;
+      const roof = shell?.getAttribute('position') as THREE.BufferAttribute | undefined;
+      const roofIndex = roof && triangleIndex(roof);
       let samples = 0, missing = 0, viaduct = false;
       for (const run of [...city.terrainTransport!.roads, ...city.terrainTransport!.rail]) {
         if (run.kind !== 'bridge' || run.cls === 'tram' || run.pts.length < 2) continue;
@@ -163,11 +169,14 @@ for (const quality of ['low', 'high'] as const)
           if (!triangleHeights(pos, index, x, z, 0, pos.count / 3).length) continue; // not drawn on this board
           samples++;
           if (Math.hypot(x - 757, z - 519) < 60) viaduct = true;
-          if (!triangleHeights(pos, index, x, z, 0, form.keep / 3).length) missing++;
+          if (triangleHeights(pos, index, x, z, 0, form.keep / 3).length) continue;
+          if (roof && roofIndex && triangleHeights(roof, roofIndex, x, z, 0, roof.count / 3).length) continue;
+          missing++;
         }
       }
       if (name === 'downtown') expect(viaduct).toBe(true);
       expect(samples).toBeGreaterThan(50);
+      shell?.dispose();
       expect(missing).toBe(0);
       transport.dispose(); surface.geometry.dispose();
     }, 120_000);

@@ -428,8 +428,15 @@ const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#
 /** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
  * tracks in `rails` and the streets in `roads`. An edge with a drop has a parapet. Where a track runs in under a deck edge the face is
  * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
-export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
+export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = [],
+  top = slabTop(slabBounds())): THREE.BufferGeometry {
   const b = new Builder();
+  // The slab replaces road faces in the transport shadow pass. Wind its
+  // underside down so the edge mesh casts from above with its existing
+  // depth shader. Reuse the exact top triangulation, including the holes.
+  const pos = top.getAttribute('position');
+  const cornerAt = (i: number) => [pos.getX(i), pos.getY(i) - 0.1, pos.getZ(i)];
+  for (let i = 0; i < pos.count; i += 3) b.tri(cornerAt(i), cornerAt(i + 2), cornerAt(i + 1), FACE);
   // Only segments near the slab can answer: every question is asked within a metre of its edges
   // (a portal's walls run inwards), and reaches 4.5 m at most.
   const segments = (ways: readonly Way[]) => ways.flatMap(r => r.pts.slice(1).map((p, i): [P2, P2] => [r.pts[i], p]))
