@@ -6250,3 +6250,17 @@ west, the street hides most of the 14:01 train on the far track. At 14:02 the
 comparison the trees also vanished. Copying the raw board file had bypassed the
 step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
 and raised the High opening view from 2,655,428 triangles to 2,808,980.
+
+## 2026-12-14 · Three street levels at the arena
+
+[Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),
+looking across the lawn at 2 pm. Six short service bridges end at least 6 m
+below the street outside the arena. Painting every bridge onto the new slab
+had given the plaza six phantom driveways. We kept their decks down below,
+along with the asphalt on Elliott Street where Andrew Young passes overhead.
+
+[State Farm Drive](log/gulch-slab/state.jpg) needs the opposite treatment.
+It comes down through a slot in the plaza and meets a ramp that is itself
+descending. The two corners of the junction need different heights. We
+checked the turn along three lines every half metre through to the 4 m
+service bridge. The new slab is still behind the development switch.
