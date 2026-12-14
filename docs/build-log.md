@@ -6185,3 +6185,11 @@ April looked like a paler summer. Now about one broadleaf in six flowers white, 
 The surprise was how little an azalea shows. There are about 2,800 of them, and from the usual distance the crowns hide nearly all. Up close, each was placed at its trunk's height, though it stands 1.8 m away, so some hovered on slopes. They now sit on their own ground.
 
 [Close-ups](log/spring/close.jpg) · [Into spring](log/spring/dates-1.jpg) · [Out of spring](log/spring/dates-2.jpg)
+
+### 2026-12-14 · A heavier July
+
+July looked like May with more leaves. Summer now takes the broadleaves to deeper greens and adds a light warm haze from June into September. The haze is a grade on the sky, sun and distance. The weather state does not change, so no card ever says it is hazy.
+
+The haze starts nearer than weather fog. Started at the fog's distance, it did not show in a close view at all.
+
+[Close-ups](log/summer/close.jpg) · [Into summer](log/summer/dates-1.jpg) · [Out of summer](log/summer/dates-2.jpg)
