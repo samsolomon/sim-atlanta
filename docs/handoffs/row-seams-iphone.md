@@ -74,3 +74,8 @@ with these rows built:
 | east walk | two | S2, S3 | 369 | 188 |
 | row seams | one (`&eastcap=1`) | S8 | 330 | 183 |
 | row seams | two | S7, S8 | 351 | 200 |
+
+## Seen on the phone
+
+- 2026-12-14, east walk, run 3 (one row) or run 4 (two rows): Sam saw a seam between the existing
+  map and the east extension while areas were loading. Not yet diagnosed.
