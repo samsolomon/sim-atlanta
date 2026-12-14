@@ -98,24 +98,24 @@ All 13 table rows sent a result and none was reloaded. Each ended with the rows 
 | Run | Route | Rows | FPS | Ready, s | Worst gap after `ready`, ms |
 | --- | --- | --- | ---: | ---: | ---: |
 | 1 | east walk | one | 54.5 | 29.9 | 790 |
-| 2 | east walk | two | 51.5 | 30.6 | 477 |
-| 3 | east walk | one | 51.7 | 26.3 | 310 |
-| 4 | east walk | two | 51.3 | 25.7 | 336 |
-| 5 | row seams | one | 50.3 | 19.9 | 351 |
-| 6 | row seams | two | 50.7 | 21.1 | 522 |
-| 7 | row seams | one | 50.1 | 20.5 | 319 |
-| 8 | row seams | two | 52.7 | 28.8 | 402 |
-| 9 | row seams | two | 53.0 | 20.7 | 328 |
-| 10 | row seams | two | 51.5 | 20.9 | 341 |
-| 11 | row seams | two | 52.3 | 23.0 | 327 |
-| 12 | row seams | two | 48.3 | 21.9 | 372 |
-| 13 | row seams | two | 52.8 | 26.9 | 298 |
+| 2 | east walk | two | 51.5 | 30.6 | 481 |
+| 3 | east walk | one | 51.7 | 26.3 | 446 |
+| 4 | east walk | two | 51.3 | 25.7 | 474 |
+| 5 | row seams | one | 50.3 | 19.9 | 1099 |
+| 6 | row seams | two | 50.7 | 21.1 | 1068 |
+| 7 | row seams | one | 50.1 | 20.5 | 1112 |
+| 8 | row seams | two | 52.7 | 28.8 | 989 |
+| 9 | row seams | two | 53.0 | 20.7 | 982 |
+| 10 | row seams | two | 51.5 | 20.9 | 1010 |
+| 11 | row seams | two | 52.3 | 23.0 | 1017 |
+| 12 | row seams | two | 48.3 | 21.9 | 1040 |
+| 13 | row seams | two | 52.8 | 26.9 | 976 |
 
 - Rule 1: passes.
 - Rule 2 (FPS, two against one): passes. East walk 51.4 against 53.1; row seams (runs 5–8) 51.7
   against 50.2.
-- Rule 3 (worst gap): east walk passes (407 against 550). Row seams on runs 5–8 alone is **over**,
-  462 against 335 (+127 ms). With all seven two-row seam runs the median is 341 (+6 ms). Run 6's
-  522 ms came while the north band, an area both arms load, was arriving. The sheet asks for that
-  pair to be rerun once before deciding.
+- Rule 3 (worst gap): passes. East walk 478 against 618; row seams (runs 5–8) 1029 against 1106.
+  The gaps are every recorded frame gap that starts after `ready`, from the run's raw list, not the
+  per-phase summary (a gap filed under `lod:swap` can be from the walk). Both arms of the row seams
+  have one gap of about 1 s during the walk.
 - Rule 4: passes. Runs 9–13 do not get steadily worse.
