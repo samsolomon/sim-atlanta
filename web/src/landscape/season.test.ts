@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { doyOf } from '../trees/species';
 import { dormancyAt } from './dormancy';
-import { azaleaBloom, crownBloom, freshness, summerDepth, summerHaze, hazeSky, winterLight, winterWood } from './season';
+import { azaleaBloom, crownBloom, freshness, hazeSky, parseSeason, SEASON_DAYS, sceneryDay, seasonChoice, summerDepth, summerHaze, winterLight, winterWood } from './season';
 
 const CURVES = { winterLight, winterWood, dormancyAt };
 
@@ -46,5 +46,13 @@ describe('season curves', () => {
     for (const [rain, snow, fog] of [[0, 0, 0], [0, 0, .6], [0, 0, .3], [0, 0, .15]]) expect(hazeSky(rain, snow, fog)).toBe(1);
     // Picked Rain, Storm and Fog; reported drizzle, fog and snow.
     for (const [rain, snow, fog] of [[.75, 0, .25], [1, 0, .4], [0, 0, .9], [.4, 0, .25], [0, 0, .8], [0, .7, .4]]) expect(hazeSky(rain, snow, fog)).toBe(0);
+  });
+
+  it('lets a chosen season dress the scenery whatever the date, and Auto follows it', () => {
+    expect(sceneryDay(200)).toBe(200);
+    seasonChoice.value = 'winter';
+    expect(sceneryDay(200)).toBe(SEASON_DAYS.winter);
+    seasonChoice.value = null;
+    expect([parseSeason('spring'), parseSeason('auto'), parseSeason(null)]).toEqual(['spring', null, null]);
   });
 });
