@@ -22,3 +22,21 @@ export const winterWood = (doy: number) => overNewYear(doy, 308, 345, 75, 119);
 export const PINE_TOP = .18, MAGNOLIA_TOP = .21;
 /** A generic tree's kind from its colour seed (0 to 1). */
 export const treeKind = (c: number) => (c < PINE_TOP ? 'pine' : c < MAGNOLIA_TOP ? 'magnolia' : 'deciduous');
+
+/** Broadleaves that flower, and trees with an azalea at their foot. Which ones is illustrative
+ * scatter: the canopy data has heights and crowns but no species. */
+export const BLOOM_SHARE = .18;
+/** White first, one pale blush: no hot pink (Sam, 13 December). */
+export const BLOOM_COLOURS = ['#f6f3e8', '#f6f3e8', '#f6f3e8', '#efe9d2', '#ebd3d6'];
+export const AZALEA_COLOURS = ['#f3efe6', '#f3efe6', '#efe9d2', '#e9cfd1'];
+export const FRESH_LEAF = '#b6d872';
+
+/** One flowering's strength, 0 to 1: opens over a week and fades over eight days. */
+const flowering = (doy: number, opens: number) => ramp(doy, opens - 4, opens + 3) * (1 - ramp(doy, opens + 24, opens + 32));
+/** `spread` 0 to 1 staggers trees: crowns open 16 to 31 March, azaleas 19 to 31 March. */
+export const crownBloom = (doy: number, spread: number) => flowering(doy, 75 + 16 * spread);
+export const azaleaBloom = (doy: number, spread: number) => flowering(doy, 78 + 12 * spread);
+
+/** How much of the fresh new-leaf green a full crown still has: gone by early June. Held at the
+ * value the leaf-out ends on, so no tree changes colour as it fills. */
+export const freshness = (doy: number) => .65 * (1 - ramp(doy, 120, 160));

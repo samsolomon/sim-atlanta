@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { doyOf } from '../trees/species';
 import { dormancyAt } from './dormancy';
-import { winterLight, winterWood } from './season';
+import { azaleaBloom, crownBloom, freshness, winterLight, winterWood } from './season';
 
 const CURVES = { winterLight, winterWood, dormancyAt };
 
@@ -17,5 +17,19 @@ describe('season curves', () => {
 
   it('never jumps between two days, New Year included', () => {
     for (const f of Object.values(CURVES)) for (let d = 1; d <= 365; d++) expect(Math.abs(f(d % 365 + 1) - f(d))).toBeLessThan(.07);
+  });
+
+  it('has every flower open on 3 April, none outside spring, and no jump', () => {
+    for (const bloom of [crownBloom, azaleaBloom]) for (const spread of [0, .5, 1]) {
+      expect(bloom(doyOf(4, 3), spread)).toBeGreaterThan(.9);
+      for (const [m, d] of [[1, 15], [2, 28], [6, 1], [11, 8]]) expect(bloom(doyOf(m, d), spread)).toBe(0);
+      for (let d = 1; d <= 365; d++) expect(Math.abs(bloom(d % 365 + 1, spread) - bloom(d, spread))).toBeLessThan(.3);
+    }
+  });
+
+  it('greens fade from fresh to summer without a step', () => {
+    expect(freshness(doyOf(4, 30))).toBe(.65);
+    for (const [m, d] of [[7, 14], [11, 8]]) expect(freshness(doyOf(m, d))).toBe(0);
+    for (let d = 1; d < 365; d++) if (d > 100) expect(Math.abs(freshness(d + 1) - freshness(d))).toBeLessThan(.05);
   });
 });

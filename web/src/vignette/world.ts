@@ -15,7 +15,7 @@ import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
 import { inkFoliageMesh } from './ink';
-import { MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
+import { AZALEA_COLOURS, azaleaBloom, BLOOM_COLOURS, BLOOM_SHARE, crownBloom, FRESH_LEAF, freshness, MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
 import { PlacementIndex } from './spatial';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import { patchFacades } from '../materials/facade';
@@ -1288,7 +1288,9 @@ export class World {
     const q = new THREE.Quaternion();
     const c = new THREE.Color();
     const summer = ['#5f8f4e', '#6e9d55', '#4f7f45', '#7ea65f', '#5a8a58'];
-    const spring = '#a9cf6a';
+    const fresh = new THREE.Color(FRESH_LEAF);
+    const flower = new THREE.Color();
+    const azaleas: { tree: World['trees'][number]; open: number }[] = [];
     // Fall colour by species: maple red, sweetgum burgundy, oak russet, poplar gold.
     const fall = ['#c43a26', '#8e2f3a', '#a8662f', '#e0b04a', '#d0782f'];
     const brown = new THREE.Color('#8a6a48');
@@ -1323,18 +1325,29 @@ export class World {
         }
         continue;
       }
-      let canopyLeft = 1;
+      let canopyLeft = 1, bloom = 0;
+      if ((t.c * 53.3) % 1 < BLOOM_SHARE) {
+        const open = azaleaBloom(doy, (t.c * 29.3) % 1);
+        if (open > 0) azaleas.push({ tree: t, open });
+      }
       if (kind === 'magnolia') c.set('#2f5c3a');
       else {
         const offset = (t.c * 997) % 1 * 28 - 14;
         const st = leafState(doy, offset);
         const species = fall[Math.floor(((t.c * 7.3) % 1) * fall.length)];
         const green = summer[Math.floor(((t.c * 3.1) % 1) * summer.length)];
-        if (st.stage === 'summer') c.set(green);
-        else if (st.stage === 'spring') c.set(spring).lerp(new THREE.Color(green), st.t);
+        if (st.stage === 'summer') c.set(green).lerp(fresh, freshness(doy));
+        else if (st.stage === 'spring') c.copy(fresh).lerp(new THREE.Color(green), st.t * 0.35);
         else if (st.stage === 'turning') c.set(green).lerp(new THREE.Color(species), Math.min(1, st.t * 1.3));
         else if (st.stage === 'dropping') c.set(species).lerp(brown, st.t * 0.6);
         canopyLeft = st.canopy;
+        if ((t.c * 131.7) % 1 < BLOOM_SHARE) {
+          bloom = crownBloom(doy, (t.c * 61.7) % 1);
+          if (bloom > 0) {
+            c.lerp(flower.set(BLOOM_COLOURS[Math.floor(((t.c * 37.1) % 1) * BLOOM_COLOURS.length)]), bloom);
+            canopyLeft = Math.max(canopyLeft, 0.9 * bloom);
+          }
+        }
         if (canopyLeft < 0.97 && branches && this.branchMatrices[ti]) {
           if (canopyLeft < CROWN_VEIL_UNDER) branches.setMatrixAt(kb++, this.branchMatrices[ti]);
           else thinning.push(this.branchMatrices[ti]);
@@ -1362,13 +1375,14 @@ export class World {
         m.compose(v.set(cx + ox, cy + oy - (1 - canopyLeft) * R * 0.3, cz + oz), q, sc3.set(size, size * 0.85, size));
         canopy.setMatrixAt(k, m);
         const height = oy / R; // −0.5 (underside) … +0.75 (top)
-        tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * 0.09 + (r() - 0.5) * 0.06);
+        tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * (0.09 - 0.05 * bloom) + (r() - 0.5) * 0.06);
         canopy.setColorAt(k, tint);
         k++;
       }
     }
     canopy.count = k;
     pines.count = kp;
+    this.dressAzaleas(azaleas);
     if (this.veil) { this.veil.count = kb; this.veil.boundingSphere = this.veil.boundingBox = null; }
     if (branches) for (const limbs of thinning) branches.setMatrixAt(kb++, limbs);
     if (branches) {
@@ -1384,6 +1398,35 @@ export class World {
     // three.js keeps an instanced mesh's bounds from the first time it needs them; the season has
     // just changed which instances draw, so a bound from before could cull a tree that came back.
     for (const im of [canopy, pines, branches]) if (im) im.boundingSphere = im.boundingBox = null;
+  }
+
+  private azaleas?: THREE.InstancedMesh;
+  /** Low clumps beside some trees while they flower. Built only then, so the rest of the year holds
+   * no instance memory for them; it shares the crowns' geometry and material (no new program). */
+  private dressAzaleas(open: { tree: { x: number; y: number; z: number; s: number; c: number }; open: number }[]) {
+    let mesh = this.azaleas;
+    if (mesh && (!open.length || mesh.instanceMatrix.count < open.length)) {
+      this.group.remove(mesh);
+      mesh.dispose();
+      mesh = this.azaleas = undefined;
+    }
+    if (!open.length) return;
+    if (!mesh) {
+      // One per tree that can ever carry one, so the count never outgrows it while they open.
+      const room = this.trees.filter(t => (t.c * 53.3) % 1 < BLOOM_SHARE).length;
+      mesh = this.azaleas = new THREE.InstancedMesh(this.canopy!.geometry, this.canopy!.material, room);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+    const m = new THREE.Matrix4(), v = new THREE.Vector3(), size = new THREE.Vector3(), q = new THREE.Quaternion(), c = new THREE.Color();
+    for (const [i, { tree: t, open: o }] of open.entries()) {
+      const s = 0.75 * Math.min(1.3, t.s) * o;
+      mesh.setMatrixAt(i, m.compose(v.set(t.x + 1.6, t.y + s * 0.5, t.z + 0.9), q, size.set(s * 1.3, s * 0.7, s * 1.3)));
+      mesh.setColorAt(i, c.set(AZALEA_COLOURS[Math.floor(((t.c * 19.7) % 1) * AZALEA_COLOURS.length)]));
+    }
+    mesh.count = open.length;
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+    mesh.boundingSphere = mesh.boundingBox = null;
   }
 
   /** Street lights: posts with glowing heads and soft pools of light on the pavement at night.
