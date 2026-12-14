@@ -6169,3 +6169,11 @@ Moving the performance checks to December put the High full board over its trian
 ### 2026-12-13 · One note fewer
 
 The only note under a segmented control was the one under Weather, explaining when the sky is observed. It is gone. The same fact was already on the card: "illustrative sky" or "weather reported" on the confidence line, and "Chosen: Rain" after a manual pick. [Desktop](log/winter-art-notes/desktop.jpg) · [Phone](log/winter-art-notes/phone.jpg)
+
+### 2026-12-13 · Winter gets straw lawns and soft bare trees
+
+The December board had summer lawns and black, hand-shaped trees. Now lawns go straw between 10 November and 11 December, bare trees get a see-through crown over lighter limbs, fewer magnolias stay green, and the light cools a little.
+
+What surprised us: the ink pass was what made the old limbs black. Anything a few pixels thin gets outlined on both sides until no colour is left. Registering the limbs with the foliage mask fixed it. The other surprise was cost. Dropping the hidden end caps from the limb cylinders freed about 620,000 triangles on the High full board, more than the new crowns use. The tight number was shader programs: one more, on a view already inside its reserve. Sam released it on 14 December: a normal High visit may hold 98 of 100.
+
+[Close-ups](log/winter/close.jpg) · [Into winter](log/winter/dates-in.jpg) · [Out of winter](log/winter/dates-out.jpg)

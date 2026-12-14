@@ -1,7 +1,6 @@
 /**
  * The generic leaf-clump tree that fills City's canopy today, built exactly as a Midtown row
- * builds it (World.buildTrees with octahedron clumps). The lab shows it as the baseline, and
- * its triangles per tree are the budget a species must stay within.
+ * builds it (World.buildTrees with octahedron clumps). The lab shows it as the baseline.
  */
 import * as THREE from 'three';
 import { CITY_LOW_CLUMP_SCALE, World } from '../vignette/world';
@@ -34,6 +33,12 @@ export function createGenericTrees(trees: { x: number; z: number; size: SizeClas
     dispose: () => { world.group.removeFromParent(); world.dispose(); },
   };
 }
+
+/**
+ * Triangles per tree a species must stay within: what the generic tree held, capacity for every
+ * season, when the species were drawn. The generic tree has since shed its limb caps.
+ */
+export const SPECIES_BUDGET: Record<TreeQuality, number> = { high: 196, low: 156 };
 
 const counted = new Map<TreeQuality, { total: number; draws: number }>();
 /** Triangles per generic broadleaf at a tier, counted (once) from the meshes World builds. */

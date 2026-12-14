@@ -217,6 +217,10 @@ unauthenticated POSTs and binds to loopback for the Air run.
 
 `web/src/core/perf-budget.json` holds two levels per tier, for the default open view with all 12 areas loaded:
 
+Most entries are pinned to 14 December. `high-board` and `low-east-walk` also run on 3 April and 14 July (`-april`, `-july`, with the same ceilings), so a spring or summer change is measured too.
+
+**Programs released, 2026-12-14.** Sam released the High program reserve for the see-through winter crowns: a normal High visit (default view, then Show full board) may hold 98 of 100. The release is for that figure only, and the ceiling stays 100. The `high-board` entries still print `IN RESERVE`.
+
 **The opener changed on 2026-11-28.** City now opens on a curated landmark shot (`web/src/city/opening-shots.ts`). The three shots are BofA Plaza, Ansley Park and Centennial Park. Each fresh visit picks one at random. On a phone held upright, a shot backs off to about 3.7 km so its landmark stays framed. **Since 2026-11-29 phones rotate between BofA and Centennial only.** Ansley is wide-window only (`wideOnly`), and `?open=ansley` still pins it on any device. High opens Ansley at 1287 m, which fits with 2c's packing and near-house freeing (283 MB, ceiling 300). Low keeps a 2400 m minimum for it (`minDist.low`). Sam approved re-basing the default-view budget on the opener. The `low`, `high` and `high-night` entries run the heaviest shot (`query: '&open=centennial'`); `high-bofa` and `high-ansley` check the other two shots (Ansley is High's geometry maximum since #753). The `*-board` entries (`&open=board`) keep the full-board frame measured under its original ceilings and reserves.
 
 | At open (frozen 2695332f) | BofA | Ansley | Centennial | Full board |

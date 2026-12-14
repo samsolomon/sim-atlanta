@@ -130,6 +130,7 @@ import { bridgeApproaches } from './bridge-approaches';
 import { streetPortals } from './street-bridges';
 import { junctionPortals, onJunction } from './junction-decks';
 import { groundMap } from './ground-map';
+import { dormantMap } from '../landscape/dormancy';
 import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabPaint, slabTop } from './slab';
 import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
@@ -195,6 +196,7 @@ export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZero
   const material = new THREE.MeshLambertMaterial({ map });
   // Draw true 2 m contours on the interpolated triangle surface, antialiased in screen space.
   material.onBeforeCompile = shader => {
+    dormantMap(shader);
     shader.uniforms.uContours = contours;
     shader.vertexShader = 'varying float vGroundM;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>\n vGroundM = position.y + ${sceneZeroM.toFixed(4)};`);

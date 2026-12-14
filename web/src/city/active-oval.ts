@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import details from '../../../pipeline/prototypes/piedmont-edge/details.json';
 import { Builder, type P2 } from '../vignette/geom';
+import { keepGreen } from '../landscape/dormancy';
 import { clump, g0, landscapeMesh, retainingEdge, seatWall, type Ground } from '../landscape/primitives';
 
 /**
@@ -126,6 +127,8 @@ export function paintActiveOval(ctx: CanvasRenderingContext2D, bounds: Bounds, q
       ctx.fillStyle = CHALK; ctx.fillRect(spot[0] - .2, spot[1] - .2, .4, .4);
     }
   }
+  // The fields are sports turf: muted green in winter, not straw.
+  for (const f of [...oval.softball, ...oval.soccer]) { poly(f.ring as P2[]); keepGreen(ctx); }
   for (const f of oval.volleyball) {
     poly(f.ring as P2[]);
     ctx.fillStyle = SAND; ctx.fill();

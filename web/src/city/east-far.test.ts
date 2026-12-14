@@ -166,7 +166,7 @@ describe('rail handover', () => {
     const fills: string[] = [];
     const ctx = {
       fillStyle: '', setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {},
-      fill() { fills.push(this.fillStyle); }, fillRect() {}, drawImage() {},
+      fill() { fills.push(this.fillStyle); }, fillRect() {}, drawImage() {}, clearRect() {},
     };
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
     vi.stubGlobal('fetch', async (url: string) => response(url));
@@ -220,7 +220,7 @@ it('draws a far East S7\'s half of the Freedom Parkway bridge, in the masses\' d
   // Flat ground well below the deck.
   const s7: PlaceholderAreaData = { ...area, ground: new Int16Array(cols * count).fill(-290),
     area: { ...area.area, id: 'east-s7', ox: 2650, oz: -1615, bounds, ground: { step, cols, rows: count } } };
-  const ctx = { fillStyle: '', setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {}, fill() {}, fillRect() {}, drawImage() {} };
+  const ctx = { fillStyle: '', setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => url.endsWith('.bin.gz')
     ? new Response(encodeEastFar(s7, colors).buffer as ArrayBuffer) : Response.json(context));

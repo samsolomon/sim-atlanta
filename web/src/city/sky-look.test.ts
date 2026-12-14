@@ -188,7 +188,7 @@ describe('applySkyLook', () => {
 
   it('is applied by City, with the grade lift', () => {
     const src = readFileSync(new URL('./city.ts', import.meta.url), 'utf8');
-    expect(src).toContain('applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit)');
+    expect(src).toContain('applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit, skyDay)');
     expect(src).toContain('const orbit = camera.position.distanceTo(t);');
     expect(src).toContain('grade.uniforms.uLift.value = gradeLift(el)');
   });

@@ -53,6 +53,17 @@ The three baseline frames use high tier and a paused Atlanta clock of 14:12:45 o
   [Georgia Tech Facilities' plant history](https://facilities.gatech.edu/index.php/2016-04/hidden-georgia-tech-holland-plant).
 - When the board grows east past x = 1905, build the CSX rail-over at Boulevard SE (FRA 717928R), including its separated pedestrian passage. [Crossing evidence, lidar and Street View](king-freight-crossings.md).
 
+## Winter art (picked 2026-12-13)
+
+Straw lawns, a see-through crown over bare trees, fewer magnolias and a cooler light, from the
+[design sheets](https://github.com/samsolomon/sim-atlanta/tree/design/season-looks/docs/log/season-designs).
+Curves are in `web/src/landscape/season.ts`; the plan for the other seasons is `docs/season-plan.md`.
+
+Not done, and worth a look later:
+
+- Oaks and beeches that hold tan leaves all winter.
+- Warm ink on the bare limbs (costs one more shader program; see the build log).
+
 ## Road joins still to smooth (from PR #418, 2026-11-24)
 
 PR #418 closed the approach and landing joints that a probe could measure. These three remain for Sam to prioritise. Open each in the dev build with the camera below, at 14:00 on 20 November (`/?view=city&q=high&dev&speed=0&t=2026-11-20T14:00:00-05:00&cam=…`).

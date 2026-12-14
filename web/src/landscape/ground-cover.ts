@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { packOff, setByteFaceNormals, type P2 } from '../vignette/geom';
+import { DORMANT_GLSL, dormancy } from './dormancy';
 import { drapeRingSteps, g0, type Ground, type Quality } from './primitives';
 import { runSync } from '../core/slice';
 import { cutOut, drapeTriangle, type DrapeGround } from '../terrain/drape';
@@ -59,12 +60,14 @@ export class GroundCover {
     const material = new THREE.MeshLambertMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     material.onBeforeCompile = shader => {
       shader.uniforms.uDetail = { value: o.quality === 'low' ? .5 : 1 };
+      shader.uniforms.uDormant = dormancy;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aCover;\nvarying float vCover;\nvarying vec3 vGround;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCover = aCover;\nvGround = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform float uDetail;
+${DORMANT_GLSL}
 varying float vCover;
 varying vec3 vGround;
 float gh(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -92,7 +95,8 @@ float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
                      c *= 1. + .025 * near * (step(.5, fract(p.x / 2.4 + p.y * .05)) - .5) * 2.; }
   c *= 1. + a * near * soft * 2. + f * fine * grain * 2.;
   // The constants are sRGB, like the hex colours elsewhere; the lighting works in linear.
-  diffuseColor.rgb = pow(c, vec3(2.2));
+  // Manicured turf only mutes in winter; lawns and meadow go straw.
+  diffuseColor.rgb = dormantLawn(pow(c, vec3(2.2)), step(5.5, k));
 }`);
     };
     const mesh = new THREE.Mesh(geometry, material);
