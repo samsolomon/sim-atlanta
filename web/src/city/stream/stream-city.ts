@@ -9,7 +9,7 @@
 import { geometryBytes } from '../../core/geometry-bytes';
 import type * as THREE from 'three';
 import { eastRowSeen, eastView, type Seen } from './east-view';
-import { decide, defaultConfig, eastRowUnder, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
+import { decide, defaultConfig, eastRowUnder, eastSeamPair, fogEdge, Residency, type AreaSpec, type AreaView, type Budget, type Cost, type Tier } from './residency';
 
 export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
 
@@ -21,6 +21,11 @@ export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
  * geometry. Heap stays gated by test:perf until boards carry measured heap costs (increment 4).
  */
 export const streamBudget = (low: boolean): Budget => ({ geometryMB: low ? 190 - 25 : 300 - 25, heapMB: Infinity });
+/**
+ * East rows Low keeps built with the strip on (Sam, 2026-12-12): the two either side of the nearest
+ * row edge (seamPair), so the seam you stand at is never a built row beside a far one.
+ */
+export const lowEastRows = 2;
 
 export { geometryBytes };
 
@@ -93,7 +98,7 @@ export class StreamCity {
   /** Ids unmounting now (a dissolve under way) and since when; dropped once gone, or retried after `leaveMs`. */
   private readonly leaving = new Map<string, number>();
   /** The east row the mosaic last asked to build, and when (the gate below), and the row the target belongs to. */
-  private incoming: { id: string; at: number } | null = null;
+  private incoming: { id: string; at: number; target: { x: number; z: number } } | null = null;
   private eastCurrent: string | null = null;
   /** When each mounted east row was last on screen or under the target, and how much of it showed. */
   private readonly viewed = new Map<string, { at: number; share: number }>();
@@ -160,6 +165,8 @@ export class StreamCity {
    * costs draws the night board hasn't got.
    */
   private cap() {
+    // Low: with row 1 in reach it stays built, so one east row beside it, not the pair (three boards).
+    if (this.host.low && !this.host.eastFree && this.host.eastEvicts?.some(b => b !== 'r16' && !this.host.eastRows?.includes(b) && this.host.wanted(b))) return 1;
     if (this.host.eastFree) return this.host.eastCap ?? 1;
     const east = this.host.eastRows ?? [];
     const crowded = (this.host.eastEvicts ?? []).some(b => !east.includes(b) && (this.host.needed(b) || !!this.host.standsOn?.(b)));
@@ -216,6 +223,18 @@ export class StreamCity {
     return rows.length > 1 && rows.some(id => (this.host.canUnmount?.(id) ?? true) && !this.host.needed(id));
   }
 
+  /**
+   * Low's pair at the seam nearest `target` (eastSeamPair), empty when the rule is off: High, one row
+   * allowed (R16 or row 1 in the way, or zoomed out), or a built row outside the pair that can't go,
+   * which would make three.
+   */
+  private seamPair(target: { x: number; z: number } | undefined) {
+    if (!this.host.low || this.host.eastFree || !target || this.cap() < 2) return [];
+    const rows = this.host.boards.filter(b => this.host.eastRows?.includes(b.id)), mounted = this.mountedRows();
+    const pair = eastSeamPair(rows, target.x, target.z, this.resident() ?? this.eastCurrent, mounted);
+    return mounted.some(id => !pair.includes(id) && this.host.needed(id)) ? [] : pair;
+  }
+
   /** Boards that must go before an east row builds: mounted, unmounting possible, and nothing needs or wants them. */
   private evictions(incoming: string) {
     const mounted = this.host.mounted();
@@ -227,8 +246,13 @@ export class StreamCity {
     // East rows go past the cap, the least recently viewed first, and a heavy one goes before any build
     // beside it. A row that is already up asks for no build, so looking back at one drops nothing.
     const others = this.mountedRows().filter(id => id !== incoming);
-    const old = others.filter(goes).sort((a, b) => this.recency(a, b));
-    const past = Math.max(0, others.length + 1 - this.cap()), building = !mounted.has(incoming);
+    // Low's seam pair: neither half goes for the other, however heavy, and while one is building the
+    // other's place is kept, so a third row leaves before either build rather than after one.
+    const pair = this.seamPair(this.incoming?.id === incoming ? this.incoming.target : this.host.target?.());
+    const partner = pair.includes(incoming) ? pair.find(id => id !== incoming) : undefined;
+    const old = others.filter(id => goes(id) && !pair.includes(id)).sort((a, b) => this.recency(a, b));
+    const building = !mounted.has(incoming), kept = building && partner && !others.includes(partner) ? 1 : 0;
+    const past = Math.max(0, others.length + kept + 1 - this.cap());
     const heavy = building && !this.host.eastFree ? old.filter(id => this.heavy(id)) : [];
     // A heavy row that goes counts toward the cap, so a light one is not lost with it.
     const rows = [...heavy, ...old.filter(id => !heavy.includes(id)).slice(0, Math.max(0, past - heavy.length))];
@@ -268,13 +292,16 @@ export class StreamCity {
     // A mounted row is the current one until the target leaves its margin.
     const resident = this.resident() ?? this.eastCurrent;
     const chosen = this.seenEastRow(target) ?? eastRowUnder(rows, target.x, target.z, resident ?? null);
+    // At a seam on Low, both rows of the pair may build, and no third one the view picks.
+    const pair = this.seamPair(target), allowed = (row: string) => (pair.length ? pair.includes(row) : row === chosen);
     // A swap the camera has since given up stops evicting for it, though its row is still in reach.
-    if (record && this.incoming && this.incoming.id !== chosen) { this.incoming = null; this.incomingUnseen = false; }
-    if (chosen !== id) return false;
-    this.eastCurrent = id;
+    if (record && this.incoming && !allowed(this.incoming.id)) { this.incoming = null; this.incomingUnseen = false; }
+    if (!allowed(id)) return false;
+    // The target's row stays the current one, not its partner.
+    this.eastCurrent = pair[0] ?? id;
     if (record) this.host.releaseFullNorth?.();
     // A recheck from a queued build (record false) never revives a request the camera has dropped.
-    if (record) { this.incoming = { id, at: now }; this.incomingUnseen = true; }
+    if (record) { this.incoming = { id, at: now, target: { x: target.x, z: target.z } }; this.incomingUnseen = true; }
     // A board mid-dissolve is still mounted, so it still counts here until City has unmounted it.
     // While the camera is headed for a point on R16 or row 1, the row waits, whether or not that board is
     // in yet (a link near the seam can ask for the row first): the two together are what the one-row rule
