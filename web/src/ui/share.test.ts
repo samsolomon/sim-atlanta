@@ -20,6 +20,13 @@ describe('share links', () => {
     expect(new URL(freeze).searchParams.get('speed')).toBe('0');
     expect(parseCityCamera(new URL(freeze).searchParams.get('cam'))).not.toBeNull();
   });
+  it('a City link carries a chosen season and nothing on Auto', () => {
+    const view = { view: 'city', cam: '565,-3965,-101,55,421' } as const;
+    const url = (season: string | null) => new URL(shareUrl('https://sim.example/?season=winter', view, 'live', new Date(0), '/', season));
+    expect(url('spring').searchParams.get('season')).toBe('spring');
+    expect(url(null).searchParams.has('season')).toBe(false);
+  });
+
   it('a Map link carries the MapLibre hash and no cam', () => {
     const url = shareUrl('https://sim.example/?view=city&cam=1,2,3,4,5', { view: 'map', hash: '#14/33.757/-84.392/30' }, 'live', at);
     expect(url).toBe('https://sim.example/?view=map#14/33.757/-84.392/30');
