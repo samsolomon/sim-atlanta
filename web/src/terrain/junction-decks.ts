@@ -89,7 +89,7 @@ export function junctionPortals(city: TerrainCity) {
         [dx, dz] = p.direction;
       const width = Math.abs((b[0] - a[0]) * dz - (b[1] - a[1]) * dx);
       const side = (1 - p.pavedWidth / width) / 2;
-      return { ...p, slope: dx * site.plane[0] + dz * site.plane[1], curbs: [side, 1 - side] };
+      return { ...p, abutment: true, slope: dx * site.plane[0] + dz * site.plane[1], curbs: [side, 1 - side] };
     }),
   );
 }

@@ -232,7 +232,7 @@ export function streetPortals(city: TerrainCity) {
     const [a, b] = approach.centre;
     const len = distance(a, b);
     // The ground painter's approach fill ends on this row: sample the paint from just inside it.
-    return { slope, edge: [row.slice(0, 3), row.slice(3, 6)], curbs: [row[6], row[8]],
+    return { slope, abutment: true, edge: [row.slice(0, 3), row.slice(3, 6)], curbs: [row[6], row[8]],
       direction: [(b[0]-a[0])/len, (b[1]-a[1])/len], paintInsetM: PAINT_INSET_M };
   }));
 }
