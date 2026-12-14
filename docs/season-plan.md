@@ -40,7 +40,23 @@ change gradually; the tests in `season.test.ts` hold every curve to small day-to
 
 ## Cost
 
-COSTS
+Measured on the whole stack against `main` (`80f641da`), both built and run with `scripts/perf-run.mjs`,
+High full board and the Low east walk. Ceilings: 6,500,000 triangles, 100 programs, 355 MB heap peak.
+
+| Date | High board triangles, main → picks | High board programs | Low east-walk heap peak | Low programs |
+| --- | --- | --- | --- | --- |
+| 3 April (spring) | 6,617,221 → 6,028,377 | 92 → 93 | 347 → 348 MB | 79 → 80 |
+| 14 July (summer) | 5,549,993 → 5,549,993 | 92 → 93 | 349 → 348 MB | 79 → 80 |
+| 8 November (autumn) | 5,744,633 → 5,656,449 | 92 → 93 | 347 → 347 MB | 79 → 80 |
+| 20 November (autumn) | 6,169,133 → 5,770,901 | 92 → 93 | 347 → 347 MB | 79 → 80 |
+| 14 December (winter) | 6,153,185 → 5,532,881 | 93 → 94 | 351 → 351 MB | 80 → 81 |
+
+- **Triangles go down** wherever trees are bare, because the limbs lost their end caps. Spring blossom and
+  azaleas fit inside that. `main` itself is over the High board ceiling on 3 April.
+- **Programs** are the tight one. High board was already inside its 10-program reserve (93 on `main` in
+  December); the see-through crown adds one in winter. Releasing it is Sam's call and is pending.
+- **Bake:** winter only (the lawns change terrain code): `pnpm data:bake` and a rebuild at release.
+- **Download and server cost:** no new data, textures or requests.
 
 ## PR sequence
 
