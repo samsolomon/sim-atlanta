@@ -17,8 +17,9 @@ export const ponceShippingRoomId = 'osm:way:619595557';
 // east, and every other edge is square to it. The frame below is that rotation, with the origin at
 // the tower's base. Plan numbers are metres in it (u along the facade, v toward the BeltLine's south).
 // Sources, the part-by-part reading and the estimates are in docs/landmarks/ponce-city-market.md.
-const ORIGIN: P2 = [2409, -2142];
-const AXIS: P2 = [Math.cos((4.1067 * Math.PI) / 180), Math.sin((4.1067 * Math.PI) / 180)];
+export const ponceCityMarketOrigin: P2 = [2409, -2142];
+export const ponceCityMarketAxis: P2 = [Math.cos((4.1067 * Math.PI) / 180), Math.sin((4.1067 * Math.PI) / 180)];
+const ORIGIN = ponceCityMarketOrigin, AXIS = ponceCityMarketAxis;
 
 /** Floors are 4.6 m apart (nine on the 1926 block, a photographed row count); everything below is above the Ponce entrance. */
 export const ponceCityMarketFloorM = 4.6;
@@ -27,9 +28,24 @@ export const ponceCityMarketRoofAboveM = 42;
 /** Tower apex above the same grade: the NRHP's 227 ft is 69.2 m, and the photographed floor count agrees. */
 export const ponceCityMarketTowerAboveM = 69.5;
 
-const brick = '#8c6b5c', trim = '#d6cdb9', roofTone = '#8f8d88', concrete = '#d2cdc2';
-const panes = ['#5c6c75', '#66767f', '#51626b'];
-const storefront = ['#3a4248', '#444d53'];
+/** The far form (ponce-city-market-far.ts) draws in these too. */
+export const ponceCityMarketColours = {
+  brick: '#8c6b5c', trim: '#d6cdb9', roofTone: '#8f8d88', concrete: '#d2cdc2',
+  panes: ['#5c6c75', '#66767f', '#51626b'], storefront: ['#3a4248', '#444d53'],
+};
+const { brick, trim, roofTone, concrete, panes, storefront } = ponceCityMarketColours;
+
+/** The mapped ring (in the model's frame) without its east ramp strip, or null if it no longer splices. */
+export function ponceCityMarketCore(ring: readonly P2[]): P2[] | null {
+  // The ramp strip's corners are found by position, not index, so a ring that starts elsewhere still splices.
+  const near = (p: P2, u: number, v: number) => Math.abs(p[0] - u) < 0.15 && Math.abs(p[1] - v) < 0.15;
+  const core: P2[] = [];
+  for (const p of ring) {
+    if (p[0] > 68 && p[0] < 72.6 && p[1] > 64 && p[1] < 157) continue;
+    core.push(near(p, 63, 156.4) ? [62.7, 156.4] : near(p, 62.4, 64.4) ? [62.7, 64.4] : p);
+  }
+  return core.length === ring.length - 3 ? core : null;
+}
 
 export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, grid: GroundGrid) {
   if (site.id !== ponceCityMarketId) return null;
@@ -51,14 +67,8 @@ export function createPonceCityMarket(buildings: VBuilding[], site: VBuilding, g
 
   // ---- the body: the mapped ring without the east ramp, one roof level ---------------------
   const ring = shell.ring;
-  // The ramp strip's corners are found by position, not index, so a ring that starts elsewhere still splices.
-  const near = (p: P2, u: number, v: number) => Math.abs(p[0] - u) < 0.15 && Math.abs(p[1] - v) < 0.15;
-  const core: P2[] = [];
-  for (const p of ring) {
-    if (p[0] > 68 && p[0] < 72.6 && p[1] > 64 && p[1] < 157) continue;
-    core.push(near(p, 63, 156.4) ? [62.7, 156.4] : near(p, 62.4, 64.4) ? [62.7, 64.4] : p);
-  }
-  if (core.length !== ring.length - 3) return null;
+  const core = ponceCityMarketCore(ring);
+  if (!core) return null;
   const plan = wound(core, 1);
   prism(plan, foot, roof, brick, roofTone, { wall: brickSurface });
 

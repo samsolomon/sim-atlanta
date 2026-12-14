@@ -2592,6 +2592,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       platforms?.setNight(night);
       floyd?.setNight(night);
       eastRail?.setNight(night, mosaic?.areas.get('east-s10')?.terrainTriangles);
+      eastFar?.setNight(night);
       hyatt?.setNight(night);
       parking260?.setNight(night);
       marquis?.setNight(night);
