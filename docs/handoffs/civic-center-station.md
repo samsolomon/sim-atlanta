@@ -25,7 +25,7 @@ palette. Night strips use the existing double-sided Lambert program.
 
 ## Matched views
 
-Geometry at `59f08cc1a750215f6ab334f2a00ab70911ce7554`. Use
+Geometry at `05bb4e79c9a97b4793be66d78cfdb691b5b6e377`. Use
 `/?view=city&dev&mindist=20&clean&q=high&speed=0&t=2026-12-14T14:02:00-05:00&cam=407,-1422,68,56,657`.
 Before is the [#981](https://github.com/samsolomon/sim-atlanta/pull/981)
 result on main b5d697833. The same timetable puts southbound Red on the
@@ -46,3 +46,13 @@ the review camera is at (324, 305, −1400) looking toward (380, 304.4, −1400)
 in x, NAVD88 metres and z. The close-ups move the dev camera independently
 of the ground-following orbit. [Girders and median shafts](../log/civic-center-station/girder14.jpg)
 are visible from the freeway.
+
+## Verification
+
+The old automatic parapets stood on the traffic side of the curb. Removing
+them alone left an extra 262 m of open bridge edge in road lint. The estimated
+45 cm protective wall sits on the walk, 12 cm behind the curb. The test now
+rays both the station and the drawn bridge on each side. It checks the road,
+15 cm curb, wall and clear walk at four-metre intervals. The nine shafts are
+checked against the Connector lane index. Captures waited for six car meshes
+and stable tree counts (74,321 High and 29,156 Low).
