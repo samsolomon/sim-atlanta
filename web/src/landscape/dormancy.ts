@@ -6,19 +6,16 @@
  * UGA Extension has bermudagrass going dormant with the first frost and greening up in spring.
  */
 import type { WebGLProgramParametersWithUniforms } from 'three';
+import { ramp } from './season';
 
 /** How dormant lawns are today, 0 (summer) to 1. City sets it from the clock's date. */
 export const dormancy = { value: 0 };
 
-const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
-
-/** Day of year of each turn: browning 1 Nov to 10 Dec, green-up 1 Mar to 1 May. */
-const BROWN_FROM = 305, BROWN_BY = 344, GREEN_FROM = 60, GREEN_BY = 121;
+/** Day of year of each turn: browning 10 November to 11 December, green-up 1 March to 1 May. */
+const BROWN_FROM = 314, BROWN_BY = 345, GREEN_FROM = 60, GREEN_BY = 121;
 
 export function dormancyAt(doy: number): number {
-  return doy > 200
-    ? smooth((doy - BROWN_FROM) / (BROWN_BY - BROWN_FROM))
-    : 1 - smooth((doy - GREEN_FROM) / (GREEN_BY - GREEN_FROM));
+  return doy > 200 ? ramp(doy, BROWN_FROM, BROWN_BY) : 1 - ramp(doy, GREEN_FROM, GREEN_BY);
 }
 
 /**

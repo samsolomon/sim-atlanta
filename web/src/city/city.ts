@@ -2444,6 +2444,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return k * k * (3 - 2 * k);
   };
   let atm: Atmosphere = { sunElev: 40, sunAz: 180, dark: 0, cloud: 0, rain: 0, snow: 0, fog: 0 };
+  let skyDay = 180;
   const wx = { cloud: 0, rain: 0, snow: 0, fog: 0 }; // eased toward the atmosphere's weather
   const reduceMotion = motionPreference.matches;
   const shadowTarget = new THREE.Vector3(Infinity, 0, Infinity);
@@ -2708,7 +2709,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bg.lerp(pal.afterglow, 0.48 * twilight * sm(-7, -1, el));
     bg.lerp(pal.snowBg, wx.snow * day * 0.4);
     // Amber low sun, cool shade, the weather-tinted backdrop and the daylight grade (sky-look.ts).
-    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit);
+    applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit, skyDay);
     grade.uniforms.uLift.value = gradeLift(el);
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
@@ -3466,7 +3467,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     setAtmosphere(a, now) {
       atm = a;
       const day = local(now).doy;
-      sliceInput.dayOfYear = day;
+      sliceInput.dayOfYear = skyDay = day;
       dormancy.value = dormancyAt(day);
       (terrain ?? world).setSeason(day);
       east?.setSeason(day);

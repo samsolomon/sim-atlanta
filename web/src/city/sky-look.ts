@@ -5,10 +5,11 @@
  * shader program is added.
  */
 import * as THREE from 'three';
+import { winterLight } from '../landscape/season';
 import { afterBlueHour, sm } from './twilight';
 
 const C = (x: string) => new THREE.Color(x);
-const SNOW_SKY = C('#eef0f2'), AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff');
+const SNOW_SKY = C('#eef0f2'), AMBER = C('#ff9a4a'), WARM_SKY = C('#ffc4a2'), WARM_GROUND = C('#b98262'), COOL_FILL = C('#bfd4ff'), NOON_FILL = C('#bcd6ff'), WINTER_KEY = C('#d6e4ff');
 
 /** Backdrop colour stops by sun elevation (degrees). `am`/`pm` differ only near the horizon. Calm
  * on purpose: far out the table fills the screen (Sam, 2026-11-30: tone it down). */
@@ -48,7 +49,7 @@ const sky = new THREE.Color(), dull = new THREE.Color();
  * so nothing accumulates. `sunElev` and `sunAz` are degrees (azimuth clockwise from north);
  * `orbitM` is the camera's distance to its target.
  */
-export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz: number, orbitM = 0): void {
+export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz: number, orbitM = 0, doy = 180): void {
   const on = afterBlueHour(sunElev);
   /** The backdrop alone starts earlier, so it keeps a tint through blue hour; none at night. */
   const dusk = sm(-9, -5, sunElev);
@@ -88,4 +89,12 @@ export function applySkyLook(l: SkyLights, w: SkyWeather, sunElev: number, sunAz
   l.bg.lerp(sky, on);
   // A clear high sun fills from a bluer sky.
   l.hemi.color.lerp(NOON_FILL, 0.5 * on * sm(14, 32, sunElev) * (1 - grey));
+  // Winter: a little cooler and flatter. The sun stays where it really is (landscape/season.ts).
+  const cool = 0.5 * winterLight(doy) * on;
+  if (cool) {
+    l.sun.color.lerp(WINTER_KEY, 0.6 * cool);
+    l.sun.intensity *= 1 - 0.14 * cool;
+    l.hemi.color.lerp(COOL_FILL, 0.45 * cool);
+    l.hemi.groundColor.lerp(COOL_FILL, 0.2 * cool);
+  }
 }
