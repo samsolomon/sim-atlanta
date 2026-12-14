@@ -56,8 +56,8 @@ say; the clearance measurement below does (the PCM property take is consistent w
 one constant (`RAIL_SIDE`, `RAIL_OFFSET_M`) in the code that builds the reserve, and the other choice (the
 trail shifts east and rail takes the old bed) changes that constant, not the scenery. The strip:
 
-- Width 10 m, from 4.5 m to 14.5 m west of the trail's centreline (the trail is 18 ft, about 5.5 m,
-  with soft shoulders; two S70 cars are 2.65 m wide each on about 4 m centres, per
+- Width 10 m, from 4.5 m to 14.5 m west of the trail's centreline (the trail is 14 ft, about 4.3 m,
+  of concrete and 18 ft, 5.5 m, with its soft shoulders; two S70 cars are 2.65 m wide each on about 4 m centres, per
   [atlanta-streetcar.md](../atlanta-streetcar.md)), running from the Ponce de Leon bridge to the Ralph McGill Boulevard bridge.
 - Kept clear in every item: no trees, benches, plazas, lights, signs, murals or landmark geometry.
   The strip is cut from the crown list, and items 1 to 4 test against it.
@@ -193,8 +193,9 @@ normal level ships first; the rain level is a follow-up if you want it.
 
 ### 2. The Eastside Trail
 
-Correct width and paving: concrete with a sandblasted finish, 14 ft originally, now 18 ft with soft
-shoulders (the shoulder is 2 or 3 ft by source), per
+Correct width and paving: sandblasted concrete 14 ft (4.3 m) wide, 18 ft (5.5 m) with its two soft
+shoulders (2 ft each; one source says 3 ft). The City drew the 18 ft as concrete until 2026-12-14 (see
+"Width, measured" below). Sources:
 [Urbanize](https://atlanta.urbanize.city/post/wildly-popular-atlanta-beltline-segment-about-get-wider)
 and [BeltLine](https://beltline.org/blog/atlanta-beltline-design-and-construction-updates-may-2021/).
 Bridges: Ponce de Leon, North Avenue and Ralph McGill Boulevard. I found no published bridge width or deck
@@ -219,9 +220,13 @@ Cost (estimate): paving and width +0.1 MB (they re-skin the existing trail ink),
 **Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7 only.** It replaces
 the estimates above where they differ.
 
-- **Paving:** 5.5 m of pale concrete with control joints and 0.7 m soft shoulders, painted into the
+- **Paving:** 4.3 m of pale concrete with control joints and 0.6 m soft shoulders, painted into the
   ground map. Only the ways named Eastside Trail; access lines and other cycleways keep their width.
-- **Bridges:** drawn by the road kit at 5.5 m, with a profile at the old rail grade (USGS 1 m DEM on
+- **Width, measured (2026-12-14):** cross-sections every 1.5 m along the OSM centreline on Esri World
+  Imagery (Vantor, dated 2026-02-02, 0.5 m source), taking the steepest luminance edges. Medians: S6
+  4.4 m (250 sections), S7 4.2 m (336), S8 4.2 m (65); the middle half spans about 3.9 to 5.3 m, so read
+  it as 4.3 m ± 0.4. The same width on all three rows.
+- **Bridges:** drawn by the road kit at 5.5 m (unchanged; a deck carries the trail and its shoulders), with a profile at the old rail grade (USGS 1 m DEM on
   the trail beyond each end, seated to the drawn ground). The bare-earth ground reaches that grade only
   7 to 14 m past each mapped bridge end, so each deck runs on to meet it over a solid abutment. Clearance over the street comes out at
   about 6 m (Ponce, North Avenue) and 7 m (Ralph McGill). North Avenue really has two trail decks.
