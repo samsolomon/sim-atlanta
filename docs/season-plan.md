@@ -56,8 +56,10 @@ High full board and the Low east walk. Ceilings: 6,500,000 triangles, 100 progra
 
 - **Triangles go down** wherever trees are bare, because the limbs lost their end caps. Spring blossom and
   azaleas fit inside that. `main` itself is over the High board ceiling on 3 April.
-- **Programs** are the tight one. High board was already inside its 10-program reserve (93 on `main` in
-  December); the see-through crown adds one in winter. Releasing it is Sam's call and is pending.
+- **Programs** are the tight one. The table's High board figure opens straight on the full board, which is
+  not the highest a visit holds. Opened on the default view, then the full board loaded, High holds 96 on
+  `main` and 98 of 100 with the seasons (measured 14 December). The see-through crown adds two there, its own
+  program and its ink mask. Releasing the reserve is Sam's call and is pending.
 - **Bake:** winter only (the lawns change terrain code): `pnpm data:bake` and a rebuild at release.
 - **Download and server cost:** no new data, textures or requests.
 
