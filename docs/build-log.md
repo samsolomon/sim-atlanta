@@ -6174,6 +6174,6 @@ The only note under a segmented control was the one under Weather, explaining wh
 
 The December board had summer lawns and black, hand-shaped trees. Now lawns go straw between 10 November and 11 December, bare trees get a see-through crown over lighter limbs, fewer magnolias stay green, and the light cools a little.
 
-What surprised us: the ink pass was what made the old limbs black. Anything a few pixels thin gets outlined on both sides until no colour is left. Registering the limbs with the foliage mask fixed it. The other surprise was cost. Dropping the hidden end caps from the limb cylinders freed about 620,000 triangles on the High full board, more than the new crowns use. The tight number was shader programs: one more, on a view already inside its reserve.
+What surprised us: the ink pass was what made the old limbs black. Anything a few pixels thin gets outlined on both sides until no colour is left. Registering the limbs with the foliage mask fixed it. The other surprise was cost. Dropping the hidden end caps from the limb cylinders freed about 620,000 triangles on the High full board, more than the new crowns use. The tight number was shader programs: one more, on a view already inside its reserve. Sam released it on 14 December: a normal High visit may hold 98 of 100.
 
 [Close-ups](log/winter/close.jpg) · [Into winter](log/winter/dates-in.jpg) · [Out of winter](log/winter/dates-out.jpg)

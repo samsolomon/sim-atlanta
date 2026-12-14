@@ -4,7 +4,7 @@ The winter-art worker owns `season/winter`. The coordinator owns the merge. Spri
 
 **Release:** run `pnpm data:bake`, then rebuild. The lawns change `web/src/terrain`.
 
-**Pending:** the High board programs figure is inside its 10-program reserve. The see-through crown adds one. Only Sam releases a reserve.
+**Released:** on 14 December Sam released the High program reserve for the see-through crown: a normal High visit may hold 98 of 100 programs. That figure only; the ceiling stays 100.
 
 **What changes outside winter:** magnolias drop from 8% to 3% of trees, all year. The [difference sheets](../log/winter/unchanged-diff.jpg) show nothing else moving on 14 July or 8 November.
 
