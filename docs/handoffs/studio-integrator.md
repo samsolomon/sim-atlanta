@@ -67,3 +67,8 @@ coordinator's go. Sam asked for a stopping point after release 19: nothing below
 - Before a timed run, have every other agent stop builds, test suites and headless browsers,
   and wait for their replies. Lightweight work, such as editing or a Grok review, continues.
 - Stop only processes you started, by process ID.
+- Codex is installed under one fnm Node version only (v24.22.3 on 2026-12-14), and
+  `/opt/homebrew/bin/codex` must point at that version's `bin/codex`, not at
+  `~/.local/share/fnm/aliases/default`. A Node bump moves the default and Orca then reports
+  "Codex wasn't found" for every Codex worker (it did on 2026-12-14). After a bump, leave the link
+  on the old version, or install `@openai/codex` under the new one and repoint the link.
