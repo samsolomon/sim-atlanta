@@ -273,7 +273,8 @@ export function pcmFarForm(buildings: readonly { id: string; rings: Ring[] }[], 
       .sort((a, b) => a[0] - b[0]);
     panel(glow.red, [west[0] + 3, west[1] + 0.3], [east[0] - 3, east[1] + 0.3], 0, 1, top - 4.4, top - 1, '#b8272d');
     const us = ring.map(p => p[0]), vs = ring.map(p => p[1]);
-    prism(box(Math.min(...us), Math.max(...us), 46, Math.min(...vs)), ground - 1, ground + 4.6, '#a9a299', '#b9b1a4');
+    // Its deck stands one floor over the courtyard's grade, not the Ponce one.
+    prism(box(Math.min(...us), Math.max(...us), 46, Math.min(...vs)), yard - 1, yard + 4.6, '#a9a299', '#b9b1a4');
   }
 
   return {

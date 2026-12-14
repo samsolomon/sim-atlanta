@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Box3 } from 'three';
+import { Box3, Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { decodeEastFar } from './east-far-data';
 import { claimed, farBuffers, farGroundAt, farRow } from './east-far';
+import { ponceShippingRoomId } from './ponce-city-market';
 import { pcmFarCovers, pcmFarForm } from './ponce-city-market-far';
 
 const far = 'public/data/scene/placeholder/far/east-s6.bin.gz', context = 'public/data/scene/square-board/east-s6/context.json';
@@ -43,6 +44,20 @@ describe.skipIf(!existsSync(far) || !existsSync(context))('Ponce City Market far
     expect(courtyard).toBeLessThan(grade + 20);
     expect(box.max.y).toBeGreaterThan(grade + 85);
     expect(box.max.y).toBeLessThan(grade + 90);
+  });
+
+  it('stands the courtyard terrace on the courtyard\'s grade', () => {
+    const { buildings, ground } = load();
+    const ring = buildings.find((b: { id: string }) => b.id === ponceShippingRoomId).rings[0] as [number, number][];
+    const yard = ring.reduce((sum, [x, z]) => sum + ground(x, z), 0) / ring.length;
+    const pcm = pcmFarForm(buildings, ground, farBuffers)!;
+    const p = pcm.body.getAttribute('position'), colour = pcm.body.getAttribute('color');
+    const deck = new Color('#b9b1a4');
+    const heights = [];
+    for (let i = 0; i < p.count; i++)
+      if (Math.abs(colour.getX(i) - deck.r) < 0.004 && Math.abs(colour.getY(i) - deck.g) < 0.004) heights.push(p.getY(i));
+    expect(heights.length).toBeGreaterThan(0);
+    for (const y of heights) expect(y).toBeCloseTo(yard + 4.6, 1);
   });
 
   it('is what the row draws', () => {
