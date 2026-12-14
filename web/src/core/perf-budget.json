@@ -578,6 +578,21 @@
     },
     "target": {}
   },
+  "low-east-far": {
+    "_doc": "The most the east far forms can hold (docs/plans/row-seams.md): the full board on Low, R16 and row 1 built, and all ten east rows in colour (&eastfar=all), with their one map. Low makes them beside R16, so this is under the east strip's ceilings.",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&peak=1&eastfar=all",
+    "motion": "fullboard",
+    "farRows": 10,
+    "ceiling": {
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
   "low-east-walk-april": {
     "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
     "at": "2026-04-03T14:00:00-04:00",

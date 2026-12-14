@@ -41,19 +41,17 @@ export type FarView = {
   visible: string[];
   /** East rows built now. */
   built: string[];
-  /** R16 is mounted on Low, which has no heap for both. */
-  blocked: boolean;
   /** A board is building: new far forms wait for it. */
   busy: boolean;
 };
 
 /**
  * The rows to hold a far form for, in the order to load them: those on screen and not built, then the
- * built ones (hidden, ready to take over), then every row already held. A loaded row is never given up
- * except to R16 on Low.
+ * built ones (hidden, ready to take over), then every row already held. A loaded row is never given up,
+ * beside R16 on Low too: all ten are about 5 MB of geometry, and without them the east strip is white
+ * while R16 is up (the low-east-far perf entry holds that case).
  */
 export function farRows(view: FarView, held: ReadonlySet<string>, c = FAR): string[] {
-  if (view.blocked) return [];
   const near = view.orbitM <= c.orbitM;
   const onScreen = near ? view.visible.filter(id => !view.built.includes(id)) : [];
   return [...new Set([...onScreen, ...(near ? view.built : []), ...held])];

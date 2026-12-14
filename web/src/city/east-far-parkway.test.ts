@@ -43,6 +43,16 @@ const topOf = (mesh: Mesh, x: number, z: number) => {
   return ray.intersectObject(mesh)[0]?.point.y ?? null;
 };
 
+// East S8's forks are 2,193 faces against 1,624 treads: in one step, about a second on a phone.
+it('clips the bridge forks over many steps, for the far form and the built row alike', () => {
+  const { grid, context } = load('east-s8');
+  const surface = new GroundSurface(grid, 'low');
+  const build = farParkway(context, (x, z) => surface.sampleScene(x, z), ZERO);
+  let forks = 0;
+  for (let r = build.next(); !r.done; r = build.next()) if (r.value === 'transport forks') forks++;
+  expect(forks).toBeGreaterThan(20);
+});
+
 describe.each(['high', 'low'] as const)('Freedom Parkway in a far row beside a built one, %s', quality => {
   const rows = Object.fromEntries((['east-s7', 'east-s8'] as const).map(row => {
     const { grid, context } = load(row);
