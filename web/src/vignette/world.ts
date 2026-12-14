@@ -15,7 +15,7 @@ import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
 import { inkFoliageMesh } from './ink';
-import { AZALEA_COLOURS, azaleaBloom, BLOOM_COLOURS, BLOOM_SHARE, crownBloom, FRESH_LEAF, freshness, MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
+import { AZALEA_COLOURS, azaleaBloom, BLOOM_COLOURS, BLOOM_SHARE, crownBloom, DEEP_LEAVES, FRESH_LEAF, summerDepth, freshness, MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
 import { PlacementIndex } from './spatial';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import { patchFacades } from '../materials/facade';
@@ -1289,6 +1289,8 @@ export class World {
     const c = new THREE.Color();
     const summer = ['#5f8f4e', '#6e9d55', '#4f7f45', '#7ea65f', '#5a8a58'];
     const fresh = new THREE.Color(FRESH_LEAF);
+    const depth = summerDepth(doy);
+    const deep = new THREE.Color();
     const flower = new THREE.Color();
     const azaleas: { tree: World['trees'][number]; open: number }[] = [];
     // Fall colour by species: maple red, sweetgum burgundy, oak russet, poplar gold.
@@ -1335,7 +1337,8 @@ export class World {
         const offset = (t.c * 997) % 1 * 28 - 14;
         const st = leafState(doy, offset);
         const species = fall[Math.floor(((t.c * 7.3) % 1) * fall.length)];
-        const green = summer[Math.floor(((t.c * 3.1) % 1) * summer.length)];
+        const shade = Math.floor(((t.c * 3.1) % 1) * summer.length);
+        const green = `#${new THREE.Color(summer[shade]).lerp(deep.set(DEEP_LEAVES[shade]), depth).getHexString()}`;
         if (st.stage === 'summer') c.set(green).lerp(fresh, freshness(doy));
         else if (st.stage === 'spring') c.copy(fresh).lerp(new THREE.Color(green), st.t * 0.35);
         else if (st.stage === 'turning') c.set(green).lerp(new THREE.Color(species), Math.min(1, st.t * 1.3));
@@ -1376,7 +1379,7 @@ export class World {
         m.compose(v.set(cx + ox, cy + oy - (1 - canopyLeft) * R * 0.3, cz + oz), q, sc3.set(size, size * 0.85, size));
         canopy.setMatrixAt(k, m);
         const height = oy / R; // −0.5 (underside) … +0.75 (top)
-        tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * (0.09 - 0.05 * bloom) + (r() - 0.5) * 0.06);
+        tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * (0.09 - 0.05 * bloom + (kind === 'deciduous' ? 0.05 * depth : 0)) + (r() - 0.5) * 0.06);
         canopy.setColorAt(k, tint);
         k++;
       }

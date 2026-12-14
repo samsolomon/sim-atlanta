@@ -1,4 +1,5 @@
 import { dormancy, dormancyAt } from '../landscape/dormancy';
+import { hazeSky, summerHaze } from '../landscape/season';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -202,6 +203,8 @@ import type { Placeholder } from './placeholder';
 /** Ink strength while City is a white model (as in colour; dev: ?whiteink= to tune). */
 /** View depth (m) past which ink is fully faded (keep in step with vignette/ink.ts), plus a margin. */
 const INK_FADE_END_M = 4300;
+/** Summer haze: the warm it takes the distance and the sun to. */
+const HAZE_WARM = new THREE.Color('#e9dcbb'), HAZE_SUN = new THREE.Color('#ffd9a0');
 /** OrbitControls' default damping, and City's glide-to step, as fractions per 60 Hz frame. */
 const DAMPING_PER_60HZ_FRAME = 0.05;
 const GLIDE_PER_60HZ_FRAME = 0.12;
@@ -1465,6 +1468,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   table.name = 'Studio table';
   // The plinth ends the model. Keep distant city shadows off the studio backdrop.
   table.receiveShadow = false;
+  // Summer haze warms the fog over the city and stops there: the table takes the backdrop's own
+  // colour as its fog, so the two still match (Sam, 2026-12-14). A uniform swap, so no new program.
+  const cityFog = new THREE.Color();
+  table.onBeforeRender = () => { const f = scene.fog as THREE.Fog | null; if (f) { cityFog.copy(f.color); f.color.copy(bg); } };
+  table.onAfterRender = () => { (scene.fog as THREE.Fog | null)?.color.copy(cityFog); };
   scene.add(table);
 
   const hemi = new THREE.HemisphereLight('#e4ecf7', '#a48d72', 1.5);
@@ -2720,9 +2728,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const dist = Math.max(camera.position.distanceTo(controls.target), controls.minDistance < ORBIT_MIN ? ORBIT_MIN : 0);
     const f = Math.max(wx.fog, wx.rain * 0.5);
     const fog = scene.fog as THREE.Fog;
+    // Summer's warm haze grades the sun and the city's distance, under clear and overcast skies only.
+    // The backdrop keeps its colour. It is not weather: no card reads it.
+    const haze = summerHaze(skyDay) * gradeLift(el) * hazeSky(wx.rain, wx.snow, wx.fog);
     fog.color.copy(bg);
-    fog.near = dist * (1.5 - 0.65 * f);
-    fog.far = dist * (3.0 - 1.25 * f);
+    if (haze) { fog.color.lerp(HAZE_WARM, 0.75 * haze); sun.color.lerp(HAZE_SUN, 0.6 * haze); }
+    // Haze starts nearer than weather fog, so it shows in a close view without closing the far one.
+    fog.near = dist * Math.min(1.5 - 0.65 * f, 1.5 - 1.3 * haze);
+    fog.far = dist * Math.min(3.0 - 1.25 * f, 3.0 - 1.6 * haze);
     rain.update(reduceMotion ? 0 : performance.now() / 1000, controls.target, reduceMotion ? 0 : wx.rain);
     snow.update(performance.now() / 1000, controls.target, reduceMotion ? 0 : wx.snow, renderer.getPixelRatio());
     // Keep the centre readable while fog softens the edges, matching the Map atmosphere.
