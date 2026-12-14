@@ -6165,3 +6165,7 @@ The same day, three music files had "hash mismatches" after a deploy and matched
 ### 2026-12-12 · A million triangles of fallen leaves
 
 Moving the performance checks to December put the High full board over its triangle ceiling: 7.32 million against 6.85 million, from 6.62 million in November. The bare-branch crowns are meant to appear in winter, 112 triangles a tree. The leaves they replace were meant to go, and had only shrunk: a dropped leaf clump was scaled to zero and left in the draw. At 14 December that was 1.17 million triangles nobody could see. The canopy now submits only the clumps still on the tree. Frames are identical to the old ones on both tiers and in the vignette, at three dates and across jumps between them in one session. The surprise on the way: two renders of the same build never matched until the ambient occlusion pass was off. [Matched frames](log/bare-canopy/matched.jpg)
+
+### 2026-12-13 · One note fewer
+
+The only note under a segmented control was the one under Weather, explaining when the sky is observed. It is gone. The same fact was already on the card: "illustrative sky" or "weather reported" on the confidence line, and "Chosen: Rain" after a manual pick. [Desktop](log/winter-art-notes/desktop.jpg) · [Phone](log/winter-art-notes/phone.jpg)
