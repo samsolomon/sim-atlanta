@@ -61,6 +61,9 @@ export interface TransportRun {
   /** Original directed centerline before resampling a measured deck or its approach. */
   sourceAxis?: P2[];
   crossSection?: { width: number; lanes: number; opposing: number };
+  /** A ramp's end that the street's approach fill or deck already paves (ramp-decks.ts): a ground
+   * run, so nothing is meshed for it, and a car on it rides that surface. */
+  atStreetGrade?: true;
   /** Drawn by a landmark model. Kept for placement clearance and road crossings. */
   replaced?: boolean;
   /** An illustrative bed (scene metres) for track under a deck (city/undercroft.ts). The run

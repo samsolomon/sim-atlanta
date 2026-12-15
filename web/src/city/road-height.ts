@@ -139,6 +139,9 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
       }
       const near = nearest([onRoad.x,onRoad.z],part.pts);
       if (near.distance > .08 || near.ux*onRoad.ux + near.uz*onRoad.uz < .98) continue;
+      // On the street's approach or deck: an unconnected motorway samples bare ground, so ask
+      // without the road, and take the deck's tread past the approach's end.
+      if (part.atStreetGrade) return noseTread(x,z,part) ?? groundAt(x,z);
       if (part.kind === 'ground') return groundAt(x,z,road);
       return deckAt?.(x,z,part) ?? noseTread(x,z,part) ?? ownerTread(x,z,part) ?? coverTread(x,z,part);
     }

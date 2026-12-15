@@ -17,8 +17,10 @@ freeway level, up to 14 m below, and nothing was drawn across that end.
 
 Surveyed street and junction deck ends more than 3 m over the ground now get a concrete face
 under the deck with pilasters, pale side walls, and a coping. A lane running under the
-approach keeps its opening (MLK near 563,597 and Piedmont near 887,-870), and the coping
-stops where a street joins across the edge (Capitol Avenue).
+approach keeps its opening, and the coping stops where a street joins across the edge (Capitol
+Avenue). Correction (December 14): the two openings this left, at MLK near 563,597 and
+Piedmont near 887,-870, were wrong. Both ramps arrive on the approach, not under it
+([mlk-link-ramp](mlk-link-ramp.md)).
 
 17 ends change: Ted Turner Drive, Peachtree Street, Ralph McGill Boulevard, Piedmont Avenue,
 Courtland Street, Baker Street, Decatur Street and Martin Luther King Jr. Drive (two each),
@@ -41,7 +43,7 @@ Stills (November 20, 2026 ET): [High](../log/connector-bridges/camera-high.jpg),
 [2](../log/connector-bridges/sites-2.jpg). The "before" frames off the reported camera come
 from this code with `ABUTMENT_DROP_M` raised to 999, which draws the old geometry.
 
-Lane openings at MLK and Piedmont: [under the deck](../log/connector-bridges/lane-openings.jpg).
+The two openings, since closed: [under the deck](../log/connector-bridges/lane-openings.jpg).
 City's orbit does not show them, so these use a dev camera. A dark slab hangs through the MLK
 opening. It is not in the approach geometry, the only geometry this branch changes: rays down
 its length, against all four portal sources on head and main, hit no approach triangle there
