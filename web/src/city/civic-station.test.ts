@@ -8,7 +8,8 @@ import { northConnectorGround, northConnectorTransport } from '../square-board/c
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { Builder, Line } from '../vignette/geom';
 import { civicAxis } from './civic-center';
-import { civicPiers, civicStation } from './civic-station';
+import type { FacadeGlow } from '../materials/facade';
+import { civicLights, civicPiers, civicStation } from './civic-station';
 
 it('keeps the Civic Center shafts off the freeway', () => {
   const base = new URL('../../../pipeline/prototypes/square-board/north-band/', import.meta.url);
@@ -72,4 +73,35 @@ it('lands the concourse at both edges of West Peachtree without covering the roa
       }
     }
   } finally { decks.dispose(); }
+});
+
+it('lights the two floors behind each window wall and keeps the train sightline open', () => {
+  const { lamps, setNight } = civicLights(0);
+  const glow: FacadeGlow = lamps.material.userData.facade.glow;
+  const ray = new Raycaster();
+  try {
+    setNight(1);
+    for (const side of [-1, 1]) {
+      // The oblique view sees the floors. At eye level we see through to the cars.
+      const z = -1399, axis = civicAxis(z);
+      for (const y of [304, 310]) {
+        ray.set(new Vector3(axis + side * 18, y, z), new Vector3(0, -1, 0));
+        const hit = ray.intersectObject(lamps)[0], vertex = hit.face!.a;
+        expect(hit.point.y).toBeCloseTo(y === 304 ? 302.54 : 307.94, 1);
+        const run = Array.from({ length: glow.count.value }, (_, i) => i)
+          .find(i => vertex >= glow.range.value[i * 2] && vertex < glow.range.value[i * 2 + 1])!;
+        const [r, g, b] = glow.rgb.value.slice(run * 3, run * 3 + 3);
+        expect(r).toBeGreaterThan(g);
+        expect(g).toBeGreaterThan(b);
+        expect(b).toBeGreaterThan(0);
+      }
+      ray.set(new Vector3(axis + side * 24, 304, z), new Vector3(-side, 0, 0));
+      expect(ray.intersectObject(lamps)).toHaveLength(0);
+    }
+    setNight(0);
+    expect(glow.rgb.value.every(v => v === 0)).toBe(true);
+  } finally {
+    lamps.geometry.dispose();
+    lamps.material.dispose();
+  }
 });
