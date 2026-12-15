@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { inConnectorLanes } from './connector-paint';
+import { ribbons } from './connector-corridor';
+import { ONTO_STREET } from './ramp-decks';
 import { roadWidth, type TerrainCity } from './transport-data';
 import { triangleHeight } from './tread-height';
 
@@ -16,6 +18,9 @@ export const ABUTMENT_DROP_M = 3;
 const FACE_BACK_M = 0.15, FACE_COLUMN_M = 2.5, PILASTER_EVERY_M = 6, PILASTER_M = 0.8,
   PILASTER_OUT_M = 0.35, SOFFIT_M = 0.9, COPING_DEEP_M = 0.45, COPING_OUT_M = 0.25;
 const WALL = '#bab4a7', PILASTER = '#c6c0b2', COPING = '#d9d3c5';
+/** Lanes that arrive on the approach, not under it: no opening is left in the face for them. */
+let arriving: ReadonlySet<(typeof ribbons)[number]> | undefined;
+const arrivingRibbons = () => (arriving ??= new Set(ribbons.filter((r) => ONTO_STREET.includes(r.id))));
 
 /** Keep only the candidate columns needed to hold every row within tolerance of a
  * straight line between kept columns (Douglas-Peucker across all rows at once). */
@@ -113,7 +118,7 @@ export function bridgeApproaches(
     // A lane running on under the approach keeps its opening.
     const clear = (f0: number, f1: number, s: number) => {
       const steps = Math.max(1, Math.ceil(((f1 - f0) * width) / 0.5));
-      return Array.from({ length: steps + 1 }, (_, i) => xy(f0 + ((f1 - f0) * i) / steps, s)).every(([x, z]) => !inConnectorLanes(x, z));
+      return Array.from({ length: steps + 1 }, (_, i) => xy(f0 + ((f1 - f0) * i) / steps, s)).every(([x, z]) => !inConnectorLanes(x, z, 0, arrivingRibbons()));
     };
     const n = Math.max(1, Math.ceil(width / FACE_COLUMN_M));
     for (let i = 0; i < n; i++)
