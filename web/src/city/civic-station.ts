@@ -1,4 +1,5 @@
 import { DoubleSide, Mesh, MeshLambertMaterial } from 'three';
+import { facadeGlow, patchFacades } from '../materials/facade';
 import { PALETTE } from '../materials/library';
 import { PAL } from '../vignette/world';
 import { Builder } from '../vignette/geom';
@@ -7,6 +8,7 @@ import { civicAxis } from './civic-center';
 // Estimated from 2018 3DEP roof returns and the freeway and entrance photographs
 // linked in docs/handoffs/civic-center-station.md. The two halls are staggered
 // along the diagonal cut. Dimensions in metres from the track axis, NAVD88.
+const bend = -1401.1;
 const halls = [
   { side: -1, start: -1446, end: -1346, outer: 21 },
   { side: 1, start: -1430, end: -1338, outer: 20 },
@@ -20,11 +22,11 @@ function wing(mesh: Builder, zero: number, side: number) {
   const point = (u: number, y: number, z: number) => [civicAxis(z) + side * u, y - zero, z];
   type Offset = number | ((z: number) => number);
   function block(a: Offset, b: Offset, lo: number, hi: number, from: number, to: number,
-    colour: string, sloped = false) {
+    colour: string, sloped = false, lightTop?: (first: number) => void) {
     const section = (z: number) => {
       // 308 on this local section is a 15 cm kerb over the drawn tread
       // (307.65 + .12 at the bend), following each leg's measured slope.
-      const rise = sloped ? -.08 + .52 * (z + 1401.1) / (z < -1401.1 ? 63.32 : 67.94) : 0;
+      const rise = sloped ? -.08 + .52 * (z - bend) / (z < bend ? 63.32 : 67.94) : 0;
       const inner = typeof a === 'number' ? a : a(z);
       const outer = typeof b === 'number' ? b : b(z);
       return [point(inner, lo + rise, z), point(outer, lo + rise, z), point(outer, hi + rise, z), point(inner, hi + rise, z)];
@@ -34,7 +36,9 @@ function wing(mesh: Builder, zero: number, side: number) {
     mesh.quad(q[3], q[2], q[1], q[0], colour);
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
+      const first = mesh.vertices;
       mesh.quad(p[i], q[i], q[j], p[j], colour);
+      if (i === 2) lightTop?.(first);
     }
   }
   return { point, block };
@@ -82,7 +86,6 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
     // Estimated 301 m bed. Keep the edge clear of the 3.2 m cars on 4.2 m centres.
     block(3.98, 8, 300.32, 302.54, -1462, -1335, slab);
     block(3.98, 4.45, 302.54, 302.59, -1462, -1335, '#e2b654');
-    block(8, outer, 301.32, 302.54, start, end, slab);
     for (const u of [9, 14, outer - 1]) {
       block(u - .34, u + .34, 300.38, 301.33, start, end, '#837e75');
       block(u - .67, u + .67, 300.3, 300.61, start, end, slab);
@@ -90,7 +93,6 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
     for (let z = start + 2; z < end; z += 8) block(7, outer, 300.55, 301.4, z, z + .65, slab);
     // West Peachtree bends west of the rail axis. Follow both legs of its
     // 9 m carriageway to the kerb, including the intermediate vertex.
-    const bend = -1401.1;
     const curb = (z: number) => {
       const street = 379.72 - (z - bend) * (z < bend ? 1.23 / 63.32 : .52 / 67.94);
       return 4.5 + side * (street - civicAxis(z));
@@ -110,26 +112,30 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
     }
 
     // Two deeply recessed ribbons. Leave real openings between the mullions.
-    block(curb, outer - .25, 306.76, 308, start, bend, slab, true);
-    block(curb, outer - .25, 306.76, 308, bend, end, slab, true);
-    block(outer - .64, outer, 302.5, 303.47, start, end, concrete);
-    block(outer - .8, outer, 305.95, 308.52, start, end, concrete, true);
+    block(curb, 8, 306.76, 308, start, bend, slab, true);
+    block(curb, 8, 306.76, 308, bend, end, slab, true);
+    block(outer - .64, outer, 302.54, 303.47, start, end, concrete);
+    // Keep a continuous level spandrel in front of the sloping concourse.
+    block(outer - .8, outer, 305.85, 308.65, start, end, concrete);
     block(outer - .9, outer, 310.67, 312.28, start, end, concrete);
     block(outer - .98, outer + .15, 312.18, 312.4, start, end, edge);
     block(8.4, outer - .45, 311.48, 312.04, start, end, slab);
     block(8.2, 8.55, 311.18, 312.32, start, end, concrete);
     for (let u = 8.66; u < 9.65; u += .18) block(u, u + .07, 311.43, 311.5, start, end, steel);
-    block(9.65, 10, 307.56, 311.54, start, end, PALETTE.glass.blue);
     for (const z of [start, end - .6]) {
       block(8, outer, 302.52, 312.25, z, z + .6, concrete);
       block(9, outer - 1, 308.8, 310.65, z - .03, z + .63, reveal);
     }
+    // The face is one straight chord. Its joints must follow the same
+    // chord, or the bend in the rail axis buries some and lifts others.
+    const joint = (v: number) => outer + side * (civicAxis(start) +
+      (civicAxis(end) - civicAxis(start)) * (v - start) / (end - start) - civicAxis(v));
     for (let z = start + 2; z < end; z += 2) {
       block(outer - .78, outer - .56, 303.44, 311, z, z + .12, steel);
       if ((z - start) % 8 !== 0) continue;
       block(outer - 1.65, outer - .86, 302.51, 311.65, z, z + .7, slab);
       block(8.75, 9.38, 302.51, 311.65, z, z + .62, concrete);
-      block(outer - .03, outer + .045, 306.02, 308.46, z, z + .065, '#827d75', true);
+      block(v => joint(v) - .04, v => joint(v) + .04, 305.91, 308.59, z, z + .065, '#827d75');
       block(8.45, 9.7, 311.14, 311.55, z, z + .34, edge);
     }
     // Stair enclosures and recessed entrance portals under the street canopy.
@@ -145,10 +151,30 @@ export function civicStation(mesh: Builder, zero: number, ground: (x: number, z:
   }
 }
 
-// Cool white at the entrance. The platform fixtures behind the ribbon are
-// estimated. One local batch using the same Lambert variant as the structure.
+// Estimated warm spill on the floors and inner glass, seen through open
+// ribbons. Use the existing facade program on the single station light draw.
 export function civicLights(zero: number) {
-  const mesh = new Builder();
+  const mesh = new Builder(), glow = facadeGlow();
+  const radiance: number[] = [];
+  function light(first: number, r: number, g: number, b: number) {
+    glow.range.value.set([first, mesh.vertices], 2 * glow.count.value++);
+    radiance.push(r, g, b);
+  }
+  const floor = (first: number) => light(first, .20, .13, .055);
+  for (const { side, start, end, outer } of halls) {
+    const { block } = wing(mesh, zero, side);
+    // Only the top faces glow. Keeping these interior floors off the road
+    // material also prevents its depth bias pulling their edges through
+    // the concrete band at grazing angles.
+    block(8, outer, 301.32, 302.54, start, end, slab, false, floor);
+    for (const [a, b] of [[start, bend], [bend, end]]) {
+      block(8, outer - .35, 306.76, 308, a, b, slab, true, floor);
+    }
+    const glass = mesh.vertices;
+    block(9.65, 10, 307.56, 311.54, start, end, PALETTE.glass.blue);
+    light(glass, .16, .094, .038);
+  }
+  const fixtures = mesh.vertices;
   for (const { side, start, end, outer } of halls) {
     const { block } = wing(mesh, zero, side);
     for (let z = start + 1; z < end - 3; z += 4) {
@@ -158,10 +184,15 @@ export function civicLights(zero: number) {
       block(outer - 1.25, outer - 1, 309.77, 310.09, z, z + 3, '#effaff');
     }
   }
+  light(fixtures, .86, .95, 1);
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  patchFacades(material, undefined, { plain: true, glow });
   const lamps = new Mesh(mesh.geometry(), material);
+  lamps.castShadow = lamps.receiveShadow = true;
   return {
     lamps,
-    setNight(factor: number) { material.emissive.setRGB(.86 * factor, .95 * factor, factor); },
+    setNight(factor: number) {
+      for (let i = 0; i < radiance.length; i++) glow.rgb.value[i] = radiance[i] * factor;
+    },
   };
 }

@@ -1589,7 +1589,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Downtown is not mounted through addArea: its parks follow the same ground as its walkers.
   if (terrain && grid) addParkRoutes('downtown', terrain, vd, onSlab(grid.manifest, terrain.groundAt));
-  function addArea(area: NonNullable<typeof east>, id: string) {
+  // Compile the elevated station windows with the same planes used at mount.
+  function clippedRoots(area: SeamArea) {
+    return area.stationWindows ? [area.scenery, area.stationWindows] : [area.scenery];
+  }
+  function addArea(area: SeamArea, id: string) {
     // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
     // switch, settles as its far form: the area's first update decides).
     placeholder?.reveal(id);
@@ -1601,7 +1605,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // The same four planes' worth of shader either way; only the values differ.
       const planes = streamEast ? edgePlanes(square!.spanClip(area.bounds, Array.from(mosaic!.areas.values(), a => a.bounds))) : perimeter;
       if (streamEast) ownClips.set(area, planes);
-      clipScenery(area.scenery, planes);
+      for (const root of clippedRoots(area)) clipScenery(root, planes);
     }
     scene.add(area.group);
     addParkRoutes(id, area, area.connectorBoard.city, area.groundAt);
@@ -3268,7 +3272,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const waits = [...built.values()].map(area => {
         // addArea clips the row's scenery to the board's edge: compile those with the same plane count.
         const clipped = new Set<THREE.Object3D>();
-        if (perimeter) area.scenery.traverse(o => { clipped.add(o); });
+        if (perimeter) for (const root of clippedRoots(area)) root.traverse(o => { clipped.add(o); });
         return prewarmer?.compileAhead(area.group, o => clipped.has(o) ? perimeter! : null);
       }).filter(wait => !!wait);
       return waits.length ? Promise.all(waits).then(() => {}) : undefined;
