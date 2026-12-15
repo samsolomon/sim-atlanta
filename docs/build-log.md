@@ -6273,6 +6273,22 @@ pavement on each side. The [entrance at night](https://s3-media0.fl.yelpcdn.com/
 shows cool white light under the canopy. We estimated the [platform lights](log/civic-center-station/bands22.jpg)
 and their spacing. [Sources and matched views](handoffs/civic-center-station.md).
 
+### 2026-12-15 · Two rows of light over the Connector
+
+At 22:04 you could pick out every floor of the garages and barely see the
+station between them. From up here the view through the windows ends on
+the floor. Giving those floor surfaces an estimated warm glow brought both
+levels back into view. At train height you can still look straight through
+the lower openings. The cool lamps come from a street photo. We had no
+freeway-side night photo to set the light level, so we used the garages.
+
+The little ink dashes on the concrete came from a sloping floor behind it
+sharing the road’s depth bias. Moving the floor into the existing lamp draw
+left a clear face with 23 vertical joints. Sharing the buildings’ four
+clipping planes also saved a shader variant in the first preview.
+
+[Before](log/civic-center-glow/beforehigh22.jpg) · [After](log/civic-center-glow/afterhigh22.jpg) · [Garages](log/civic-center-glow/afterhigh22-garage.jpg) · [West windows](log/civic-center-glow/afterhigh14-bands.jpg)
+
 ## 2026-12-14 · Three street levels at the arena
 
 [Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),
