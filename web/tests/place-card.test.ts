@@ -77,10 +77,16 @@ const at = (sel: string, dx = 0.5, dy = 0.5) => `(() => { const r = document.que
 const SHIFTED = 'view=map&clean&speed=0&t=2026-11-20T14:00:00-05:00';
 
 it.skipIf(!chrome || !staged)('opens from anywhere on the closed card, and Now does not open it', async () => {
-  await withPage(SHIFTED, async ({ read, click, until }) => {
+  await withPage(SHIFTED, async ({ read, click, until, send }) => {
     // The empty right-hand part of the card, which only the stretched button covers.
     const [rx, ry] = await read<number[]>(at('.a2-subject', 0.97, 0.15));
     expect(await read<boolean>(isOpen)).toBe(false);
+    // Hover anywhere on the card tints the whole card's background, not just the time.
+    const bg = () => read<string>(`getComputedStyle(document.querySelector('.a2-subject')).backgroundImage`);
+    const idle = await bg();
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rx, y: ry });
+    await until('the card tint', async () => (await bg()) !== idle);
+    expect(await read<string>(`getComputedStyle(document.querySelector('.a2-time')).backgroundColor`), 'the time pill has no hover of its own').toBe('rgba(0, 0, 0, 0)');
     await click(rx, ry);
     expect(await read<boolean>(isOpen), 'background tap opens').toBe(true);
     await read<boolean>(`document.querySelector('.a2-subject-open').click(), true`);

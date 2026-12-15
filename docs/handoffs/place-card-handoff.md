@@ -2,6 +2,8 @@
 
 ![The card in the real app](../log/place-card/place-card-real-app.png)
 
+![Hover and City view](../log/place-card/place-card-city-hover.png)
+
 **Deploy:** web rebuild only. The worker is unchanged (no new route, no new upstream call). No `pnpm data`.
 
 ## What changed
@@ -9,7 +11,7 @@
   `<button class="a2-subject-open">` is stretched over the card (`::after`, `inset:0`), so role, name,
   `aria-expanded`, Enter and Space are unchanged. "Now" is a sibling lifted above the overlay: its
   own target, no double fire. The overlay is off while the panel is open (it would cover the slider).
-  Hover tint only under `(hover:hover) and (pointer:fine)`; press scales to .99 (not with reduced
+  Hover tints the whole card (`--a2-hover`; the time pill has no hover of its own while the card is closed), only under `(hover:hover) and (pointer:fine)`; press scales to .99 (not with reduced
   motion); keyboard focus draws one ring round the whole card; `touch-action: manipulation`.
 - **Temperature** is its own span between the time and the sky: `38°F`. It comes from the **same
   Open-Meteo reading as the sky word** and shows and hides with it. Existing gate, unchanged:
