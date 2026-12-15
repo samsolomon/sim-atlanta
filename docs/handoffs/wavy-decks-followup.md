@@ -15,9 +15,10 @@ the list (a listed deck dips 2.3 m between two tracks) and passes with it.
 Pictures, main against branch, High and Low, matched cameras (bearing 45, tilt 55, 140 m), one sheet per deck
 in [`docs/log/wavy-decks-followup/`](../log/wavy-decks-followup/).
 
-Road lint (browser, both tiers, same ceilings): passes. High, main to branch: stacked road 1899 to 1898 m²,
-stacked walk 1061 to 1043 m² (sites 40 to 39), step 394 to 395 m, open edges unchanged at 3974 m; Low moves the same way.
-Elevated area +~500 m² (floor). Terrain and road-height tests (`src/terrain src/city/road`): see the PR.
+Road lint (browser, both tiers, same ceilings): passes at the head. High, main to branch: stacked road 1899 to
+1901 m², stacked walk and open edges unchanged, step 394 to 395 m; Low moves the same way; elevated area +~270 m²
+(a floor). `?slab=on` stills of MLK and Mitchell are unchanged. `tsc` and `src/terrain src/city/road` tests pass
+(371 passed, 1 skipped). The (12, -149) sheet shows little: buildings hide most of that deck.
 
 ## Left out, and why
 
