@@ -2,7 +2,7 @@ import { Line, pointInRing, segDist, type Builder, type P2 } from '../vignette/g
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 
 /**
- * The Eastside Trail through Old Fourth Ward, on the S6 and S7 rows only (they load under ?east=1).
+ * The Eastside Trail through Old Fourth Ward and Inman Park, on the S6, S7 and S8 rows (they load under ?east=1).
  * Plan positions are OSM. The paving is 14 ft (4.3 m) of concrete, 18 ft (5.5 m) with its soft
  * shoulders, checked on aerial imagery (docs/landmarks/old-fourth-ward.md); the
  * bridge decks stand at the old rail grade, read from the USGS 1 m DEM about 10 m beyond each mapped
@@ -29,7 +29,7 @@ const PANEL_M = 3.2;
 type Ground = (x: number, z: number) => number | null;
 type Road = { cls: string; name?: string | null; bridge?: boolean; tunnel?: boolean; pts: P2[] };
 
-export const eastTrailCity = (city: TerrainCity) => 'name' in city && (city.name === 'east-s6' || city.name === 'east-s7');
+export const eastTrailCity = (city: TerrainCity) => 'name' in city && ['east-s6', 'east-s7', 'east-s8'].includes(city.name as string);
 
 export const eastTrail = (city: TerrainCity, road: { cls: string; name?: string | null }) =>
   eastTrailCity(city) && road.cls === 'cycleway' && /eastside trail/i.test(road.name ?? '');
@@ -154,11 +154,12 @@ export function paintTrailJoints(ctx: CanvasRenderingContext2D, pts: P2[], texel
   ctx.stroke();
 }
 
-/** The row's night light map holds a warm pool under each trail lamp, and no street lamps of its own. */
-export function eastTrailLights(city: TerrainCity) {
+/** The row's night light map holds a warm pool under each trail lamp (and any `extra` pools the row
+ * already had, such as S8's skatepark lamps), and no street lamps of its own. */
+export function eastTrailLights(city: TerrainCity, extra: { at: P2; r: number }[] = []) {
   if (!eastTrailCity(city)) return undefined;
   return { include: () => false, paths: [], lamps: [],
-    pools: eastTrailLamps(city).map(({ at, toward }) => ({ at: [at[0] + toward[0] * 1.5, at[1] + toward[1] * 1.5] as P2, r: 9 })) };
+    pools: [...extra, ...eastTrailLamps(city).map(({ at, toward }) => ({ at: [at[0] + toward[0] * 1.5, at[1] + toward[1] * 1.5] as P2, r: 9 }))] };
 }
 
 const STEEL = '#33415a', CONCRETE = '#d9d2c0', WALL = '#b3aea1', POST = '#2f3236', HEAD = '#d8d4c8';
@@ -249,6 +250,9 @@ export function eastTrailLamps(city: TerrainCity): { at: P2; toward: P2 }[] {
   });
   const others = roads.filter(r => !r.bridge && !r.tunnel && !eastTrail(city, r));
   const onPaving = ([x, z]: P2) => others.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < roadWidth(r) / 2 + .2));
+  // Nor under another way's deck (Highland Avenue and Freedom Parkway cross over the trail on S8).
+  const over = (city as { name?: string }).name === 'east-s8' ? roads.filter(r => r.bridge && !eastTrail(city, r)) : [];
+  const underDeck = ([x, z]: P2) => over.some(r => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1], p) < roadWidth(r) / 2 + 2));
   const found: { at: P2; toward: P2 }[] = [];
   for (const r of roads) {
     if (r.bridge || r.tunnel || !eastTrail(city, r)) continue;
@@ -266,7 +270,7 @@ export function eastTrailLamps(city: TerrainCity): { at: P2; toward: P2 }[] {
         if (found.some(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) < 14)) continue;
         if (city.buildings.some(bd => pointInRing(at[0], at[1], bd.rings[0] as P2[]))) continue;
         // Nor on another way's paving: a street, or a path joining the trail.
-        if (onPaving(at)) continue;
+        if (onPaving(at) || underDeck(at)) continue;
         found.push({ at, toward: [-nx, -nz] });
       }
     }
