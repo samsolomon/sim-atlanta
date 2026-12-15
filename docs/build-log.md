@@ -6264,3 +6264,15 @@ It comes down through a slot in the plaza and meets a ramp that is itself
 descending. The two corners of the junction need different heights. We
 checked the turn along three lines every half metre through to the 4 m
 service bridge. The new slab is still behind the development switch.
+
+### 2026-12-14 · A bridge with a tooth for every track
+
+Two viaducts over the rail cut had wavy decks and parapets. No survey covers them, so each
+station of the deck took the highest ground beneath it plus clearance over rail. Every track
+pushed the deck up, and it sagged back between them, by as much as 5 m. Stretching a taut line
+over those points (the same upper hull the freeway bridges use) flattened it.
+
+The surprise was Mitchell Street, where the waves hid a second fault: three decks met at one
+point at three heights, 3 m apart. Levelling them then laid the square end of one road on top of
+another, so that arm now ends on a slant. Rounding the grade breaks, which reads better on a
+freeway, made the road checker count more steps here, so these grades stay straight.
