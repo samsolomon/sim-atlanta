@@ -149,6 +149,39 @@ describe('areaPaint', () => {
   });
 });
 
+describe('R16 handover', () => {
+  it('shares the preload with a quick crossing and swaps both meshes together', async () => {
+    const r16 = { ...area, area: { ...area.area, id: 'r16' } };
+    const ctx = { setTransform() {}, beginPath() {}, fill() {} };
+    groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
+    const fetch = vi.fn(async (url: string) => url.endsWith('.bin.gz')
+      ? new Response(encodeEastFar(r16, colors).buffer as ArrayBuffer)
+      : Response.json({ bounds: area.area.bounds, roads: [] }));
+    vi.stubGlobal('fetch', fetch);
+    const white = vi.fn();
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8,
+      strip: { minX: 40, maxX: 80, minZ: 0, maxZ: 400 },
+      view: () => view({ visible: [], built: ['r16'] }), mounted: () => true, white });
+    try {
+      far.tick(0);
+      await new Promise<void>(resolve => expect(far.prepareR16(resolve)).toBe(true));
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(far.prepareR16(vi.fn())).toBe(false);
+      const [land, masses] = far.group.children as THREE.Mesh[];
+      expect(land.geometry.getAttribute('uv').getX(1)).toBe(1);
+      expect([land.visible, masses.visible]).toEqual([false, false]);
+      expect(far.cover('r16')).toBe(true);
+      expect([land.visible, masses.visible]).toEqual([true, true]);
+      expect(white).toHaveBeenCalledWith('r16', false);
+      far.uncover('r16');
+      expect([land.visible, masses.visible]).toEqual([false, false]);
+    } finally {
+      far.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('rail handover', () => {
   it('removes the painted land and deck from the same frame while another far row still draws', async () => {
     const mounted = new Set<string>();
