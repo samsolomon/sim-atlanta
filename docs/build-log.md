@@ -6473,3 +6473,19 @@ We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
 ### 2026-12-15 · Two season ceilings, set by the numbers
 
 The April and July Low east-walk rows (#995) were new, so they started with the December ceiling of 355 MiB for the heap peak and failed on main from the first run, at 366 to 376 MiB. Every other entry stayed inside its limits, so the rows said something the December-only entries could not: the A16-sized east walk holds more in spring and summer than in winter. We have not attributed that to a cause yet. Sam set the ceilings from the readings: 370 MiB for April and 400 MiB for July. The after-GC and geometry ceilings did not move, and neither did December's.
+
+## 2026-12-15 · The abutment was brick
+
+We had called the stone wall under Highland Avenue stone, then drew it in brown
+with a regular running bond, which reads as brick. The 2017 photo shows rough
+tan sandstone in large, uneven blocks, with courses of different heights, on a
+sloped concrete apron. It is now six close tan and grey-brown tones, courses
+0.45 to 0.75 m and blocks 0.8 to 1.9 m, with each course starting at a
+different place. [Close, full size](log/abutment-stone/stone-crop.jpg), [High](log/abutment-stone/stone-high.jpg),
+[Low](log/abutment-stone/stone-low.jpg).
+
+Two things surprised us. The material library was no use: any library surface
+on that mesh adds a shader program, so the stone stayed vertex colour and cost
+nothing (816 quads against 824). And a block at the wall's end came out 4 cm
+wide, which turned its stone quad inside out until the review caught it. The
+wall still stands in the deck's shadow, so the grey reads darker than the photo.
