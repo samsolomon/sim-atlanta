@@ -19,6 +19,12 @@ describe('the Highland Avenue underpass', () => {
     drawHighlandUnderpass(() => -26, mesh);
     expect(mesh.pos.length).toBeGreaterThan(0);
     for (let i = 0; i < mesh.pos.length; i++) expect(Number.isFinite(mesh.pos[i])).toBe(true);
+    // The wall reaches the ground even where it is lower than any pier foot.
+    const deep = new Builder();
+    drawHighlandUnderpass(() => -28, deep);
+    let low = Infinity;
+    for (let i = 1; i < deep.pos.length; i += 3) low = Math.min(low, deep.pos[i]);
+    expect(low).toBeLessThanOrEqual(-28);
   });
 
   it.skipIf(!existsSync(new URL('ground.i16', row)))('paints the columns the City actually stands there', async () => {

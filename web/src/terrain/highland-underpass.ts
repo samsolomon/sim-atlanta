@@ -69,7 +69,8 @@ export function drawHighlandUnderpass(ground: (x: number, z: number) => number |
     mesh.quad([a[0], fa, a[1]], [b[0], fb, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], colour);
   };
   const top = (s: number) => underside(at(s)[0]);
-  for (let course = 0; course < 10; course++) {
+  // Enough courses to pass the lowest ground under the wall; panel() lifts each to the ground.
+  for (let course = 0; course < 16; course++) {
     for (let s = course % 2 ? -BLOCK / 2 : 0, n = 0; s < length; s += BLOCK, n++) {
       const s0 = Math.max(0, s), s1 = Math.min(length, s + BLOCK);
       const y1 = Math.min(top(s0), top(s1)) - course * COURSE;
