@@ -1,6 +1,6 @@
 # Connector bridges: abutments at cam 407,-1422
 
-Branch `connector-bridges`, from `1198beb2b`. Source view:
+Branch `connector-bridges`, rebased onto current main. Source view:
 `?view=city&cam=407,-1422,68,56,657`. The coordinator owns the merge. Not a release 50 blocker.
 
 ## Scope
@@ -41,7 +41,23 @@ Stills (November 20, 2026 ET): [High](../log/connector-bridges/camera-high.jpg),
 [2](../log/connector-bridges/sites-2.jpg). The "before" frames off the reported camera come
 from this code with `ABUTMENT_DROP_M` raised to 999, which draws the old geometry.
 
+Lane openings at MLK and Piedmont: [under the deck](../log/connector-bridges/lane-openings.jpg).
+City's orbit does not show them, so these use a dev camera. A dark slab hangs through the MLK
+opening. A ray test along it hits nothing in the approach geometry this branch changes, so it
+was there before; which mesh it belongs to is not established.
+
 Deploy: `pnpm data:bake` and a rebuild. No `pnpm data`.
+
+## Crossing gate (439abf84)
+
+Run December 14 on `c9e953b0e` and on main `b5d697833`. The face exports are byte-identical at
+all three sites on both tiers, so this branch changes no result. 17th Street and North
+Peachtree pass on both. The 439abf84 checker cannot evaluate Capitol on either, since the
+Connector D repair replaced the street deck it reads with a lid; the re-baselined checker
+(`samsolomon/crossing-check-lid`, `daaa6bbd`, `--expect repaired`) passes on both.
+Two export fixes were needed: the probe's label filter matched "tree" inside "Street" and
+"Peachtree", and two colors exported one unit off (`#55565d`, `#d9b256`), snapped back before
+checking.
 
 ## For the other model (not fixed)
 
