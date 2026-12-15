@@ -20,6 +20,8 @@ const pale = surfaces.stucco().colour;
 const stone = surfaces.graniteAshlar().colour;
 const rail = '#a9aca9', mustard = '#c9a55a', accent = '#d3b45f', roofColour = '#bdbab2', iron = '#35393a';
 const PARAPET = .7;
+/** Share of window panes lit at night. Estimated: no night photo of IPV exists; set above the 1-in-3 rooms the shader lights on its neighbours because IPV's panes cover fewer wall cells. */
+const LIT = .5;
 
 type Face = 'highland' | 'entry' | 'parkway' | 'pond' | 'end';
 function faceOf(a: P2, b: P2): Face {
@@ -110,6 +112,9 @@ function pylon(mesh: Builder, roof: number, ground: Ground, signs?: Builder) {
   if (signs) {
     const probe = wall(at(.65, .3), at(-.65, .3), 1), [px, pz] = probe.at(0, 1), [qx, qz] = probe.at(0);
     const face = wall(at(.65, .3), at(-.65, .3), (px - qx) * out[0] + (pz - qz) * out[1] > 0 ? 1 : -1);
+    // A pale panel behind the letters: the sign layer glows in its own colour at night, so the
+    // panel lights up behind dark lettering. By day it is the pylon's own colour, unchanged.
+    face.panel(signs, .1, 1.2, roof - 11.3, roof + .2, .03, pale);
     // u runs to the viewer's right from the street.
     lettering('IPV LOFTS', .2, true, (x0, x1, y0, y1) =>
       face.panel(signs, .35 + x0, .35 + x1, roof - .2 + y0, roof - .2 + y1, .06, '#4b5459'));
@@ -164,7 +169,7 @@ export function loftsFinish(building: VBuilding, high: boolean, ground: Ground):
     dressRoof(mesh, ring, roof, lamps) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length], w = wall(a, b, sign), kind = faceOf(a, b);
-        const k: Pane = { mesh, lamps, high, seed, face: i };
+        const k: Pane = { mesh, lamps, high, seed, face: i, share: LIT };
         // The N Highland edge runs south-west from the far end; the Parkway edge runs away from the entry.
         if (kind === 'highland') street(w, k, roof, ground, [['brick', 13], ['balcony', 7], ['windows', 9],
           ['balcony', 7], ['windows', 8], ['balcony', 7], ['column', 2], ['brick', 6]]);

@@ -41,13 +41,14 @@ export function wall(a: P2, b: P2, sign: number) {
 }
 export type Wall = ReturnType<typeof wall>;
 
-export interface Pane { mesh: Builder; lamps: Builder; high: boolean; seed: number; face: number }
+export interface Pane { mesh: Builder; lamps: Builder; high: boolean; seed: number; face: number; share?: number }
 
 /** A framed window, lit at night by the shared pane hash. Low keeps the pane alone. */
-export function window(w: Wall, k: Pane, u: number, width: number, sill: number, head: number, floor: number, bay: number, out = .08, share = .3) {
-  const on = litHash(k.seed, k.face, floor, bay) < share;
+export function window(w: Wall, k: Pane, u: number, width: number, sill: number, head: number, floor: number, bay: number, out = .08, share?: number) {
+  const h = litHash(k.seed, k.face, floor, bay), dayShare = share ?? .3, on = h < (share ?? k.share ?? .3);
   if (k.high) w.panel(k.mesh, u - width / 2 - .1, u + width / 2 + .1, sill - .14, head + .1, out, trim);
-  w.panel(on ? k.lamps : k.mesh, u - width / 2, u + width / 2, sill, head, out + .04, on ? lit : glass);
+  // Night emission ignores the pane colour, so a pane lit only by the building's raised share keeps its glass colour by day.
+  w.panel(on ? k.lamps : k.mesh, u - width / 2, u + width / 2, sill, head, out + .04, on && h < dayShare ? lit : glass);
   if (k.high) w.panel(k.mesh, u - .04, u + .04, sill, head, out + .07, trim);
 }
 
