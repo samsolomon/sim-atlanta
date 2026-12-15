@@ -100,10 +100,10 @@ function entryFace(w: Wall, k: Pane, roof: number, ground: Ground, bay: number) 
 }
 
 /** The corner of the recess, and the way out from it, between the two wings. */
-const notch = { a: [2934.5, -882.7] as P2, b: [2928, -868.3] as P2, sign: [2933.4, -876.4] as P2 };
+const notch = { a: [2934.5, -882.7] as P2, b: [2928, -868.3] as P2, sign: [2931.44, -877.39] as P2 };
 const out: P2 = [-.89, -.45];
 
-/** The white name pylon stands in front of the recess; its letters face the corner. */
+/** The white name pylon stands in front of the recess and its bridge; its letters face the corner. */
 function pylon(mesh: Builder, roof: number, ground: Ground, signs?: Builder) {
   const [x, z] = notch.sign, side: P2 = [-out[1], out[0]];
   const at = (u: number, v: number): P2 => [x + side[0] * u + out[0] * v, z + side[1] * u + out[1] * v];
