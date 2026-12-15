@@ -29,7 +29,7 @@ fourth frame above splits. Its re-run and a full `test:perf` on this branch are 
 ## A16 run sheet
 
 Do not serve until the coordinator asks. Frozen builds, each with its head in a `.sha` file beside
-it: `~/Developer/ref/codex-batch/seams-build/a16/base-dist` (`main` at `6a32be8e6`) and
+it: `~/Developer/ref/codex-batch/seams-build/a16/base2-dist` (`main` at `1c180690d`) and
 `pr2-dist`. Run as in [the far forms sheet](row-seams-farform.md) (from #990) with `pr2` in place
 of `pr1` and port 5306:
 
@@ -37,7 +37,7 @@ of `pr1` and port 5306:
 d="$HOME/Developer/ref/codex-batch/seams-build/a16"
 base='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run&open=bofa&east=1'
 w="$base&motion=route:eastwalk"; s="$base&motion=route:eastseams"
-for pass in 1 2; do for arm in base pr2; do
+for pass in 1 2; do for arm in base2 pr2; do
   python3 tools/perf-lock.py run --timed --name "A16 row edge $arm $pass" -- \
     node tools/device-gate.mjs --mode android --dist "$d/$arm-dist" --port 5306 \
     --output "$d/a16-edge-$arm.jsonl" "$w" "$s"
