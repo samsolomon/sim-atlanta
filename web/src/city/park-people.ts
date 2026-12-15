@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { Atmosphere } from '../core/atmosphere';
 import type { Build } from '../core/slice';
-import { bridgeOf, eastTrailCity, TRAIL_WIDTH, trailDeck } from '../terrain/eastside-trail';
+import { bridgeOf, eastTrailCity, TRAIL_DECK_WIDTH, trailDeck } from '../terrain/eastside-trail';
 import { roadWidth, type TerrainCity } from '../terrain/transport-data';
 import { hashStr, pointInRing, rng, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
@@ -194,7 +194,7 @@ export function* parkRouteSteps(city: TerrainCity, ground: GroundAt, low: boolea
   /** The deck's height under a trail walker, or null off every deck. The nearest deck wins: two stand
    * side by side at North Avenue and meet at their ends. */
   function deckAt(x: number, z: number) {
-    let y: number | null = null, best = TRAIL_WIDTH / 2;
+    let y: number | null = null, best = TRAIL_DECK_WIDTH / 2;
     for (const { pts, sceneY } of decks) {
       for (let i = 1; i < pts.length; i++) {
         const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az;

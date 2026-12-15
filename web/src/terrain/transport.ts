@@ -2,7 +2,7 @@ import { TRACK_BED_WIDTH, TRACK_COLOURS, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TI
 import { trackJoinPoint } from './track-join';
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
-import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_WIDTH } from './eastside-trail';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_DECK_WIDTH } from './eastside-trail';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
 import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
@@ -888,7 +888,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbon = use === 'road' && run.cls === 'motorway'
       ? matchRibbon(run.pts[0],run.pts[1],run.sub==='link') : undefined;
     const travelWidth = ribbon ? ribbon.lanes*3.55 : 0;
-    const mapped = ribbon ? travelWidth + (ribbon.link ? 1.4 : 3.6) : sidepath ? pathWidth : eastTrail(city, run) ? TRAIL_WIDTH : use === 'road' ? roadWidth(run) : 4.2;
+    const mapped = ribbon ? travelWidth + (ribbon.link ? 1.4 : 3.6) : sidepath ? pathWidth : eastTrail(city, run) ? TRAIL_DECK_WIDTH : use === 'road' ? roadWidth(run) : 4.2;
     // A ramp deck ending where OSM adds a lane (ramp-decks.ts laneGain) widens
     // across its length to the next ribbon's section at the joint, so the wider
     // deck's slab end does not stand over open air. Shoulders keep their width.

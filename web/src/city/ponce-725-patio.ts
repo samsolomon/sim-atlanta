@@ -28,7 +28,7 @@ export function officePatio(city: TerrainCity, terrain: Grade) {
   if (Math.min(...zs) > ring[9][1]-8 || Math.max(...zs) < ring[0][1]+8) return;
   const trailDatum = terrain(...path[Math.floor(path.length/2)]);
   if (trailDatum === null) return;
-  // Intersect the eastern edge of the 5.5 m mapped path with a line of constant z.
+  // Intersect the eastern edge of the mapped path's concrete with a line of constant z.
   function trailEdge(z: number): P2 {
     for (let i = 1; i < path.length; i++) {
       const [x0,z0] = path[i-1], [x1,z1] = path[i];
