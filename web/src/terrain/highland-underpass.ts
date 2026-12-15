@@ -31,15 +31,19 @@ const TRAIL: [P2, P2] = [[2817.71, -869.51], [2751.9, -806.73]];
 const underside = (x: number) => -17.45 - 1.08 * (x - 2728) / 83.5 - .97;
 export const abutmentX = (z: number) => TRAIL[0][0] + (TRAIL[1][0] - TRAIL[0][0]) * (z - TRAIL[0][1]) / (TRAIL[1][1] - TRAIL[0][1]) + ABUTMENT.east;
 
-/** Weathered tan and grey-brown sandstone ashlar with tight, dark joints, from the daylight photos in
- * docs/landmarks/old-fourth-ward.md. Block colours are close in value, as in the photos. */
-export const STONE = ['#b3a58c', '#a59880', '#bfb299', '#9d927c', '#ada08a', '#b9ab91'], MORTAR = '#6a6357';
-/** Courses 0.45 to 0.75 m high, blocks 0.8 to 1.9 m long (means 0.6 and 1.35, as before), both varied by a
- * fixed hash so the wall is irregular but identical on every load. */
-const COURSE = .6, BLOCK = 1.35, JOINT = .06;
+/** Weathered tan sandstone ashlar from the daylight photos in docs/landmarks/old-fourth-ward.md, light
+ * enough to read in the deck's shadow. The joints are a darker tan, not black: the ink pass inks a
+ * depth step (a jump of more than about 0.15% of the distance), so the stones stand only SET_BACK
+ * proud of the joint plane, which at the closest orbit is below that. Each stone's lower part is a
+ * shade darker, as the faces weather in the photos. */
+export const STONE = ['#d1c2a2', '#c5b595', '#d8caa9', '#bdad8d', '#cbbb9a', '#d4c5a4'], MORTAR = '#8d7e63';
+const SHADE = .9;
+/** Courses 0.5 to 1.0 m high and blocks 1.0 to 2.8 m long, varied by a fixed hash so the wall is
+ * irregular but identical on every load. */
+const COURSE = .75, BLOCK = 1.9, JOINT = .03, SET_BACK = .012;
 const hash = (a: number, b: number) => { const t = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return t - Math.floor(t); };
-const courseHeight = (c: number) => .45 + .3 * hash(c, 3.1);
-const blockLength = (c: number, n: number) => .8 + 1.1 * hash(c + 7.3, n);
+const courseHeight = (c: number) => .5 + .5 * hash(c, 3.1);
+const blockLength = (c: number, n: number) => 1 + 1.8 * hash(c + 7.3, n);
 
 export function drawHighlandUnderpass(ground: (x: number, z: number) => number | null, mesh: Builder) {
   HIGHLAND_PIERS.forEach(([x, z, foot, top, yaw], k) => {
@@ -78,7 +82,7 @@ export function drawHighlandUnderpass(ground: (x: number, z: number) => number |
   const top = (s: number) => underside(at(s)[0]);
   // Enough courses to pass the lowest ground under the wall; panel() lifts each to the ground.
   let drop = 0;
-  for (let course = 0; drop < 16 * COURSE; course++) {
+  for (let course = 0; drop < 16 * .6; course++) {
     const y1 = (s: number) => top(s) - drop, h = courseHeight(course);
     // Each course starts at a different place along the wall, so the joints never line up.
     let s = -hash(course, 1.7) * BLOCK;
@@ -86,13 +90,20 @@ export function drawHighlandUnderpass(ground: (x: number, z: number) => number |
       const end = s + blockLength(course, n);
       const s0 = Math.max(0, s), s1 = Math.min(length, end);
       if (s1 > s0) {
-        const top1 = Math.min(y1(s0), y1(s1));
-        panel(s0, s1, top1 - h, top1, 0, MORTAR);
+        const top1 = Math.min(y1(s0), y1(s1)), bottom = top1 - h;
+        panel(s0, s1, bottom, top1, 0, MORTAR);
         // A sliver where the wall ends is left as joint, so the stone quad is never drawn reversed.
-        if (s1 - s0 > JOINT + .1) panel(s0 + JOINT / 2, s1 - JOINT / 2, top1 - h + JOINT, top1, .06, STONE[Math.floor(hash(course * 5 + 1, n) * STONE.length)]);
+        if (s1 - s0 > JOINT + .1) {
+          const colour = STONE[Math.floor(hash(course * 5 + 1, n) * STONE.length)];
+          const split = bottom + h * (.35 + .25 * hash(n, course)), a0 = s0 + JOINT / 2, a1 = s1 - JOINT / 2;
+          panel(a0, a1, split, top1 - JOINT / 2, SET_BACK, colour);
+          panel(a0, a1, bottom + JOINT / 2, split, SET_BACK, shade(colour));
+        }
       }
       s = end;
     }
     drop += h;
   }
 }
+
+const shade = (hex: string) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * SHADE).toString(16).padStart(2, '0')).join('');

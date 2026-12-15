@@ -28,9 +28,10 @@ describe('the Highland Avenue underpass', () => {
     drawHighlandUnderpass(() => -26, spy);
     expect(quads.length).toBeGreaterThan(50);
     for (const [a, b] of quads) expect((b[0] - a[0]) * tx + (b[2] - a[2]) * tz).toBeGreaterThan(0);
-    // The irregular coursing costs what the regular one did (824 quads at this ground on 2026-12-15).
-    expect(mesh.pos.length / 9).toBeGreaterThan(824 * .95);
-    expect(mesh.pos.length / 9).toBeLessThan(824 * 1.05);
+    // Fewer, bigger blocks cost no more than the first regular coursing (824 quads at this ground on 2026-12-15;
+    // 756 now), and the wall does not thin out to nothing.
+    expect(mesh.pos.length / 9).toBeLessThanOrEqual(824);
+    expect(mesh.pos.length / 9).toBeGreaterThan(756 * .9);
     // The wall reaches the ground even where it is lower than any pier foot.
     const deep = new Builder();
     drawHighlandUnderpass(() => -28, deep);
