@@ -6479,21 +6479,22 @@ The April and July Low east-walk rows (#995) were new, so they started with the 
 We had called the stone wall under Highland Avenue stone, then drew it in brown
 with a regular running bond, which reads as brick. The 2017 photo shows rough
 tan sandstone in large, uneven blocks, with courses of different heights, on a
-sloped concrete apron. It is now six close tan and grey-brown tones, courses
-0.45 to 0.75 m and blocks 0.8 to 1.9 m, with each course starting at a
-different place. [Close, full size](log/abutment-stone/stone-crop.jpg), [High](log/abutment-stone/stone-high.jpg),
+sloped concrete apron. The first redraw (grey-brown, 0.6 to 0.75 m courses)
+still read as brick in review: thick black joints and a wall that went dark in
+the deck's shadow.
+
+The black joints were the ink pass, not the joint colour. It draws a line
+wherever depth steps by more than about 0.15% of the distance, and the stones
+stood 6 cm proud of the joint plane, so every block got an outline. At 1.2 cm
+the step is below that threshold and the joints are plain darker tan. The blocks
+are now bigger (courses 0.5 to 1.0 m, blocks 1.0 to 2.8 m), the stone is a
+lighter sandy tan, and each block's lower part is a shade darker. At 2 PM the
+wall reads as tan stone. At 10 PM nothing lights it and it stays dark.
+[Close, full size](log/abutment-stone/stone-crop.jpg), [High](log/abutment-stone/stone-high.jpg),
 [Low](log/abutment-stone/stone-low.jpg).
 
-Two things surprised us. The material library was no use: any library surface
-on that mesh adds a shader program, so the stone stayed vertex colour and cost
-nothing (816 quads against 824). And a block at the wall's end came out 4 cm
-wide, which turned its stone quad inside out until the review caught it. The
-wall still stands in the deck's shadow, so the grey reads darker than the photo.
-
-### 2026-12-15 · IPV Lofts after dark: a pylon that glows and a fairer share of lit windows
-
-At night IPV Lofts read dimmer than the generic block it replaced, and its name pylon was a blue strip. Two causes. The pylon's letters were dark grey on the sign layer, and that layer glows in its own colour, so dark letters on a pale post lit nothing. And the building's panes are a subset of its wall cells, so a 30% share lit fewer windows than the shader's one-room-in-three on its neighbours. The fix is a pale panel behind the letters on the same sign layer (it glows, the dark letters stand out, and by day it is the pylon's own colour) and a pane share of 50%, an estimate because no night photo of IPV exists. One trap on the way: the lit-pane colour is also what you see by day, so raising the share would have turned more panes beige in daylight. Night emission ignores that colour, so panes lit by the raise keep their glass colour. No new mesh or program; programs read 96 High and 81 Low before and after. [150 m night, before and after](log/ipv-night/ipv-night.jpg), [Low](log/ipv-night/ipv-night-low.jpg), [day unchanged](log/ipv-night/ipv-day.jpg).
-
-### 2026-12-15 · The seasonal ceilings, final
-
-After release 51 the April and July Low east-walk rows read inside a few MiB of their lines and moved up to 9 MiB from run to run (April peak 366 to 375, after-GC 340 to 341). Sam set the final ceilings: April peak 380 MiB, and 345 MiB after GC for both April and July. July's peak stays at 400. The geometry ceilings did not move, and neither did December's.
+It is vertex colour on a mesh that already had its program, so it costs no
+program and no texture. Quads at the surveyed ground: 824 for the first regular
+wall, 816 for the first redraw, 756 now. At 160 m the wall is hidden under the
+deck and the change is invisible. A 4 cm block at the wall's end once turned its
+stone quad inside out; the test now fails without the guard.

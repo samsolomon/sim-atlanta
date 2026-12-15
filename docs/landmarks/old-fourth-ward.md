@@ -239,10 +239,13 @@ the estimates above where they differ.
   The colours are generic bands, not the murals. **Abutment stone (2026-12-15):** the Commons photo
   (daylight, 2017) shows rough tan to grey-brown sandstone ashlar in large irregular blocks and
   courses of uneven height, with tight dark joints, standing on a sloped concrete apron: stone, not
-  brick. The City draws it in six close tan and grey-brown tones with dark joints, courses 0.45 to
-  0.75 m high and blocks 0.8 to 1.9 m long, from a fixed hash. It is vertex colour on the structures
-  mesh: a library surface (`graniteAshlar`, `limestone`) would add a shader program to that mesh.
-  Estimated: the band heights, the block and course sizes, the stone's colours and the wall's line.
+  brick. The City draws it in six close sandy-tan tones (the lower part of each block a shade darker) with
+  joints of a darker tan, courses 0.5 to 1.0 m high and blocks 1.0 to 2.8 m long, from a fixed hash. It
+  is vertex colour on the structures mesh: a library surface (`graniteAshlar`, `limestone`) would add a
+  shader program to that mesh. The ink pass draws a line wherever depth steps by more than about 0.15%
+  of the distance, so the stones stand only 1.2 cm proud of the joint plane; at 6 cm each block was
+  outlined in black and read as brick. The wall is in the deck's shadow, so it was lightened to read
+  there. Estimated: the band heights, the block and course sizes, the stone's colours and shading and the wall's line.
   The concrete apron below the stone is not drawn. Differences left in place: the real supports are two-column bents with
   cap beams, the City draws single columns; the face sculpture is not modelled. Two painted columns
   stand in the rail strip, because the real ones do. **Gap:** I found no night photograph (only the
