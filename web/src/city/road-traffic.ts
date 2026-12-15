@@ -28,6 +28,12 @@ const CHECKS = [.5, .25, .75, .125, .375, .625, .875];
 const CULL_MARGIN = 30;
 /** Scene heights a car can occupy, for culling before its height is known. */
 const CULL_Y = [-80, 150] as const;
+/** A car shorter on screen than this, in CSS px, is not drawn. Trucks always are (Sam, 2026-12-14). */
+const MIN_CAR_PX = 1;
+const isTruck = (kind: Kind) => kind === 'box' || kind === 'semi';
+/** The longest body MIN_CAR_PX can hide: past its distance a whole lane holds no visible car. */
+const LONGEST_CAR = Math.max(...Object.entries(LENGTH).filter(([k]) => k === 'sedan' || k === 'hatch' ||
+  k === 'suv' || k === 'pickup' || k === 'van').map(([, m]) => m));
 
 /** For each profile step of a line: the single vertex strictly inside it, -1, or -2 for several. */
 function corners(line: Line, steps: number) {
@@ -115,6 +121,11 @@ function offstage(lane: TrafficCourse) {
 function activeSlots(lane: LaneState, share: number) {
   lane.active.length = 0;
   for (const slot of lane.slots) if (slot.threshold < share) lane.active.push(slot);
+}
+
+function hasTruck(slots: Slot[]) {
+  for (const slot of slots) if (isTruck(slot.kind)) return true;
+  return false;
 }
 
 /** Each active slot's current trip (its start and car length), into `lane.trips`, reused in place. */
@@ -390,6 +401,20 @@ export class RoadTraffic {
     });
   }
 
+  /** The hour's share of peak demand, worked out once per clock second: building the local date
+   * costs more than a frame's signal work, and the share drifts about 0.03% a second. A seek or
+   * speed change lands on another second and recomputes. */
+  private shareAt(clockMs: number) {
+    const second = Math.floor(clockMs / 1000);
+    if (second !== this.shareSecond) {
+      this.shareSecond = second;
+      this.shareCached = hourShare(this.opts.hourly, clockMs) / this.peak;
+    }
+    return this.shareCached;
+  }
+  private shareSecond = NaN;
+  private shareCached = 0;
+
   /** Forget cached road heights, for when the ground under existing courses changes. */
   refreshHeights() {
     for (const lane of this.lanes) { lane.heights.fill(NaN); lane.vertexHeights.fill(NaN); lane.smooth.fill(0); }
@@ -486,11 +511,14 @@ export class RoadTraffic {
     }
   }
 
-  update(clockMs: number, darkness: number, view?: THREE.Frustum) {
+  /** `eye` and `pxPerMetre` (CSS px one metre spans at one metre away) drop cars under
+   * MIN_CAR_PX; without them every car in view is placed. */
+  update(clockMs: number, darkness: number, view?: THREE.Frustum, eye?: THREE.Vector3, pxPerMetre = 0) {
     const started = performance.now();
     this.samples = this.lanesStepped = 0;
     if (perfOverrides.trafficLegacy) this.stepLegacy(clockMs, darkness);
-    else this.step(clockMs, darkness, perfOverrides.trafficNoCull ? undefined : view);
+    else this.step(clockMs, darkness, perfOverrides.trafficNoCull ? undefined : view,
+      perfOverrides.trafficAllSizes ? undefined : eye, pxPerMetre);
     const ms = performance.now() - started;
     perf.traffic(ms, this.visibleCars, this.samples, this.lanesStepped);
     if (perf.trafficTiming) perf.trafficLayer(this.group.name, { ms, queueMs: this.queueMs, heightMs: this.heightMs, planeMs: this.planeMs,
@@ -512,7 +540,9 @@ export class RoadTraffic {
     return this.opts.roadHeight(x, z, road);
   }
 
-  private step(clockMs: number, darkness: number, view?: THREE.Frustum) {
+  private step(clockMs: number, darkness: number, view?: THREE.Frustum, eye?: THREE.Vector3, pxPerMetre = 0) {
+    // Metres of camera distance per metre of car length, at MIN_CAR_PX.
+    const reach = eye && pxPerMetre > 0 ? pxPerMetre / MIN_CAR_PX : Infinity;
     const timing = perf.trafficTiming;
     this.night.value = darkness;
     const counts = this.meshCounts;
@@ -521,7 +551,7 @@ export class RoadTraffic {
     this.visibleCars = 0;
     this.signalOverlaps = 0;
     if (!this.slots.length || !Number.isFinite(clockMs)) return this.finish(counts, false);
-    this.share = hourShare(this.opts.hourly, clockMs) / this.peak;
+    this.share = this.shareAt(clockMs);
     const localTime = local(new Date(clockMs));
     const rushHour = localTime.weekend ? -24 : localTime.hour + (clockMs % 60000) / 3600000;
     const seconds = (clockMs - Date.UTC(2026, 0, 1)) / 1000;
@@ -547,6 +577,9 @@ export class RoadTraffic {
       this.lanesStepped++;
       activeSlots(lane, this.share);
       if (!active.length) continue;
+      // Beyond every car's reach only trucks draw. A lane with none needs no pass at all, except a
+      // moving queue: that replays frame to frame, and a skipped stretch would replay in one go.
+      if (eye && !lane.queue && lane.bounds.distanceToPoint(eye) > LONGEST_CAR * reach && !hasTruck(active)) continue;
       const v = course.speedMps, period = lane.period;
       let positions: readonly (number | null)[] | null = null;
       if (lane.timed) {
@@ -565,11 +598,13 @@ export class RoadTraffic {
         const s = timed ?? rushDistance(free, course, rushHour);
         const length = LENGTH[slot.kind], half = length / 2;
         if (!course.closed && (s < half || s > line.length - half)) continue;
-        if (view) {
+        if (view || eye) {
           const c = pointAt(line, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
+          // Road heights are tens of metres, the reach kilometres: measured to y = 0.
+          if (eye && !isTruck(slot.kind) && (c.x - eye.x) ** 2 + eye.y ** 2 + (c.z - eye.z) ** 2 > (length * reach) ** 2) continue;
           this.frustumBox.min.set(c.x - CULL_MARGIN, CULL_Y[0], c.z - CULL_MARGIN);
           this.frustumBox.max.set(c.x + CULL_MARGIN, CULL_Y[1], c.z + CULL_MARGIN);
-          if (!view.intersectsBox(this.frustumBox)) continue;
+          if (view && !view.intersectsBox(this.frustumBox)) continue;
         }
         const [front, rear, centre] = this.axles;
         const h0 = timing ? performance.now() : 0;

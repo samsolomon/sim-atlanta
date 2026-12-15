@@ -76,6 +76,7 @@ export function parseEastCap(value: string | null): number | null {
  *                 bounds per category). `trees` means every instanced mesh in area scenery.
  *   &fartrees=800 orbit distance (m) beyond which tree limbs drop (0 = never)
  *   &shadowstep=80 grid step (m) the shadow camera moves in (0 = follow the target)
+ *   &traffic=allsizes  road cars drawn however small on screen (no 1 px rule)
  *   &traffic=legacy  road traffic's pre-2026-11-24 update path (every car posed and height-sampled
  *                 every frame), for A/B update-ms runs on a device; &traffic=nocull keeps the new
  *                 path but poses off-screen cars too (to compare drawn cars with legacy)
@@ -86,7 +87,7 @@ export function parseEastCap(value: string | null): number | null {
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
 export const perfOverrides = (() => {
-  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false, eastCap: null, eastFree: false, eastFarAll: false };
+  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, trafficAllSizes: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false, eastCap: null, eastFree: false, eastFarAll: false };
   const pr = Number(params.get('pr'));
   const sh = params.get('shadow');
   return {
@@ -104,6 +105,8 @@ export const perfOverrides = (() => {
     shadowStepM: params.has('shadowstep') ? Math.max(0, Number(params.get('shadowstep')) || 0) : null,
     trafficLegacy: params.get('traffic') === 'legacy',
     trafficNoCull: params.get('traffic') === 'nocull',
+    /** &traffic=allsizes: draw road cars however small they are on screen (before 2026-12-14). */
+    trafficAllSizes: params.get('traffic') === 'allsizes',
     /** &wheelplane=0: no fitted wheel plane on any traffic layer (A/B for its per-car height samples). */
     wheelPlaneOff: params.get('wheelplane') === '0',
     /** &sampleweight=1: northern US 19 courses keep the fleet share of their flow (no 2x weight). */

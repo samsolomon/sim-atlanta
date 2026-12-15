@@ -13,6 +13,17 @@ import type { TerrainCity, TransportRun } from './transport-data';
  */
 type Way = (typeof survey.ways)[number];
 
+/**
+ * Ramp ways whose last stretch runs onto a street at its own level: the MLK SB ramp past its
+ * deck (755543583, and 1278959969 on the MLK deck itself) and the Baker exit into the Piedmont
+ * junction (38974051). Lidar holds them at street grade, 312.9-313.4 and 300.3-300.6 m, over a
+ * trench floor 9 m lower. The street's approach fill or deck paves them: their unprofiled runs
+ * are not meshed (an inferred deck for 1278959969 climbed 8.5 m in 4.5 m from the trench), a
+ * car rides the street's surface (city/road-height.ts), and the abutment face under the deck
+ * end stays closed across them (bridge-approaches.ts).
+ */
+export const ONTO_STREET: readonly number[] = [755543583, 1278959969, 38974051];
+
 function along(pts: number[][], p: P2) {
   let best = Infinity, station = 0, run = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -38,6 +49,9 @@ export const deckWeightAt = (span: number[][], s: number) => span.some(r => r[2]
 
 type OsmWay = { lanes: number; link: boolean; pts: number[][] };
 const allWays = Object.values(osmWays as unknown as Record<string, OsmWay>);
+const ontoStreet = ONTO_STREET.map(id => (osmWays as unknown as Record<string, OsmWay>)[String(id)].pts);
+const onStreet = (run: TransportRun) => run.cls === 'motorway' && !run.deckNavd88M && run.pts.length > 1 &&
+  ontoStreet.some(pts => run.pts.every(p => along(pts, p).distance <= .05));
 
 /** Where a deck piece ends at the end of its way and the one way leaving there
  * carries more lanes (1450884836 into 38974038), a point 1 m into that way. The
@@ -151,7 +165,8 @@ export function applyRampDecks<T extends TerrainCity>(city: T): T {
   const roads: TransportRun[] = [];
   for (const run of data.roads) {
     const spans = run.cls === 'motorway' && !run.deckNavd88M && run.pts.length > 1 ? rampSpans(run.pts) : null;
-    roads.push(...(spans ? sliceRun(run, spans) : [run]));
+    for (const piece of spans ? sliceRun(run, spans) : [run])
+      roads.push(onStreet(piece) ? { ...piece, kind: 'ground', atStreetGrade: true } : piece);
   }
   city.roads = city.roads.flatMap(road => {
     if (road.cls !== 'motorway' || road.bridge || road.tunnel || road.pts.length < 2) return [road];
