@@ -16,3 +16,5 @@ The last column shows 235 minus six times the grayscale difference between a mat
 Three reconstructs a sample at a fractional screen position using the nearest depth texel. With too few pixels along a ray, those positions disagree enough to make flat surfaces occlude themselves. Similar view depths cross the same sampling thresholds together. The effect was clearest at 2×, where High runs GTAO at CSS resolution over device-resolution depth. A 3,000 m orbit at 1,000 px height showed the same pattern. The sun map already snaps to texels and fades at its edges.
 
 The existing GTAO output now fades per surface before denoising. The 7–14 CSS pixel interval trades distant contact detail for stable shading. Close surfaces above 14 px retain the original strength. Sun shadows stay on. Low skips GTAO and was checked at both cameras.
+
+CI-mode release tests, the bake and the web build passed. The full timed run at 7a0586241 passed without retries. High visit used 98 of 100 programs. The sweeps stayed at 81 on Low and 97 on High with no late compiles.
