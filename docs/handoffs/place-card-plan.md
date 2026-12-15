@@ -1,10 +1,12 @@
 # Place card: whole-card tap and observed temperature (PLAN, no production code yet)
 
+> **Superseded in part (2026-12-15):** Sam kept Open-Meteo and dropped the NWS/KATL work, the airport wording and the provenance note. See [place-card-handoff.md](place-card-handoff.md) for what shipped. This plan is kept for the whole-card tap design and the reasoning.
+
 Branch `samsolomon/place-card`. There is no `docs/plans/`, so this lives in `docs/handoffs/`.
-Mockup: [`docs/log/place-card/place-card-mockup.png`](../log/place-card/place-card-mockup.png). The
+Mockup: [`docs/log/place-card/place-card-mockup.png`](../log/place-card/mockup/place-card-mockup.png). The
 individual stills are beside it, and the real `next.css`/`tokens.css` render them.
 
-![Mockup](../log/place-card/place-card-mockup.png)
+![Mockup](../log/place-card/mockup/place-card-mockup.png)
 
 ## What I found first (changes the shape of job 2)
 

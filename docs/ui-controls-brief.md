@@ -231,10 +231,9 @@ Not yet: Street view, layers and tours (see Follow-ups).
 
 From the impeccable critique of the Final section (26/40):
 
-- **Truth:** the subject card names its tiers separately ("Live trains · weather
-  reported"); a shifted clock reads "Timetable · illustrative sky" with a **neutral grey
+- **Truth:** the subject card names its tiers separately ("Live trains"; the modelled sky is named in Key and About, not on the card); a shifted clock reads "Timetable · illustrative sky" with a **neutral grey
   dot** (`#8a8478`), never blue, because blue means city rail. Night boards are a shifted
-  clock, never "Live". Weather is "reported" when observed. The train panel splits Next
+  clock, never "Live". Weather is modelled (Open-Meteo), so never "reported" (2026-12-15). The train panel splits Next
   arrival (Live) from Position (Inferred).
 - **One search field:** results rise from the dock field, which shows the query and a
   focus ring; popovers never repeat the field. In Models, the browser keeps its own search
