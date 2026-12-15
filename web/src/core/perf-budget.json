@@ -597,7 +597,7 @@
     "target": {}
   },
   "low-east-walk-april": {
-    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
+    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk, except the heap peak: 370 MiB for April (Sam, 2026-12-15).",
     "at": "2026-04-03T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
@@ -620,12 +620,12 @@
       "geometryMB": 190,
       "geometryPeakMB": 190,
       "heapAfterGcMB": 340,
-      "heapPeakMB": 355
+      "heapPeakMB": 370
     },
     "target": {}
   },
   "low-east-walk-july": {
-    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
+    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk, except the heap peak: 400 MiB for July (Sam, 2026-12-15).",
     "at": "2026-07-14T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
@@ -648,7 +648,7 @@
       "geometryMB": 190,
       "geometryPeakMB": 190,
       "heapAfterGcMB": 340,
-      "heapPeakMB": 355
+      "heapPeakMB": 400
     },
     "target": {}
   },

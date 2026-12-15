@@ -6411,3 +6411,7 @@ On the Studio at 4× CPU slowdown, the hitch was over by 415 ms after ready
 in the extended run. The map began at 33,135 ms. Five starts per build gave
 the same 300 ms median gap, with most samples in Three.js program setup.
 We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
+
+### 2026-12-15 · Two season ceilings, set by the numbers
+
+The April and July Low east-walk rows (#995) were new, so they started with the December ceiling of 355 MiB for the heap peak and failed on main from day one, at 366 to 376. Nothing was leaking: summer and spring canopies hold more geometry than a December board, and the rows were measuring that for the first time. Sam set the ceilings from the readings: 370 MiB for April and 400 MiB for July. The after-GC and geometry ceilings did not move, and neither did December's.
