@@ -160,7 +160,7 @@ export function civicLights(zero: number) {
     glow.range.value.set([first, mesh.vertices], 2 * glow.count.value++);
     radiance.push(r, g, b);
   }
-  const floor = (first: number) => light(first, .68, .43, .18);
+  const floor = (first: number) => light(first, .20, .13, .055);
   for (const { side, start, end, outer } of halls) {
     const { block } = wing(mesh, zero, side);
     // Only the top faces glow. Keeping these interior floors off the road
@@ -172,7 +172,7 @@ export function civicLights(zero: number) {
     }
     const glass = mesh.vertices;
     block(9.65, 10, 307.56, 311.54, start, end, PALETTE.glass.blue);
-    light(glass, .44, .25, .09);
+    light(glass, .16, .094, .038);
   }
   const fixtures = mesh.vertices;
   for (const { side, start, end, outer } of halls) {

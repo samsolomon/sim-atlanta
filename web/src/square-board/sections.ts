@@ -129,6 +129,8 @@ export type Section = Direction | MidtownRow | SouthRow | EastRow;
 export type Board = Patch | MidtownRow | SouthRow | EastRow | 'downtown' | 'king' | 'auburn';
 export type Area = ReturnType<typeof createDowntownTerrain>;
 export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?: (x:number,z:number)=>number|null; northTread?: (x:number,z:number)=>number|null; northMount?: NorthRowMount;
+  /** Elevated station windows share the scenery clip but stand on the bridge. */
+  stationWindows?: ReturnType<typeof civicLights>['lamps'];
   /** The modelled ground tracks keyed by their stable OSM way ID. */
   railTracks?: ReadonlyMap<RowRailRun['id'], readonly MountedRowTrack[]>;
   /** The height of one of this area's transport runs' drawn tread at (x, z), or null off it. */
@@ -570,7 +572,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const lights = civic ? civicLights(zero) : undefined;
         if (lights) area.group.add(lights.lamps);
         added.set(id, {
-          ...area, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
+          ...area, stationWindows: lights?.lamps, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
           setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); lights?.setNight(factor); },
           connectorBoard: { city, roadHeight: boulevard ? (x, z, road) =>
             boulevardRoad(road) ? area.terrainAt(x, z) : roadHeight(x, z, road)

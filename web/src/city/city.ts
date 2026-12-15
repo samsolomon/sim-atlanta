@@ -1589,7 +1589,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Downtown is not mounted through addArea: its parks follow the same ground as its walkers.
   if (terrain && grid) addParkRoutes('downtown', terrain, vd, onSlab(grid.manifest, terrain.groundAt));
-  function addArea(area: NonNullable<typeof east>, id: string) {
+  function addArea(area: SeamArea, id: string) {
     // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
     // switch, settles as its far form: the area's first update decides).
     placeholder?.reveal(id);
@@ -1602,6 +1602,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const planes = streamEast ? edgePlanes(square!.spanClip(area.bounds, Array.from(mosaic!.areas.values(), a => a.bounds))) : perimeter;
       if (streamEast) ownClips.set(area, planes);
       clipScenery(area.scenery, planes);
+      if (area.stationWindows) clipScenery(area.stationWindows, planes);
     }
     scene.add(area.group);
     addParkRoutes(id, area, area.connectorBoard.city, area.groundAt);
