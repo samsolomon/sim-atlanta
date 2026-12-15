@@ -6482,3 +6482,7 @@ At night IPV Lofts read dimmer than the generic block it replaced, and its name 
 ### 2026-12-15 · The temperature on the card was never "reported"
 
 The place card already showed a number (`38° Overcast`), and its tier line called it "weather reported". Both words came from Open-Meteo's `current` block, which is a weather model's analysis for a latitude and longitude, not a station reading. We checked NWS's KATL feed as a replacement: it works with no key, but it reports hourly and sits at the airport, so Sam kept Open-Meteo. The fix is in the words instead. The temperature and sky are now tagged `inferred` in the data, the card says just `Live trains`, and Key and About name the source. The surprise was how little code the honesty took: one tier field, one string, and a test that no card state contains "reported". The same change makes the whole closed card a button by [stretching the existing one](handoffs/place-card-handoff.md) over it, so Now stays its own target. [Stills](log/place-card/place-card-real-app.png).
+
+### 2026-12-15 · The seasonal ceilings, final
+
+After release 51 the April and July Low east-walk rows read inside a few MiB of their lines and moved up to 9 MiB from run to run (April peak 366 to 375, after-GC 340 to 341). Sam set the final ceilings: April peak 380 MiB, and 345 MiB after GC for both April and July. July's peak stays at 400. The geometry ceilings did not move, and neither did December's.
