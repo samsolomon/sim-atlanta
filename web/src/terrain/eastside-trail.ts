@@ -3,7 +3,8 @@ import { roadWidth, type TerrainCity, type TransportRun } from './transport-data
 
 /**
  * The Eastside Trail through Old Fourth Ward, on the S6 and S7 rows only (they load under ?east=1).
- * Plan positions are OSM. The paving is the published 18 ft (5.5 m) concrete with soft shoulders; the
+ * Plan positions are OSM. The paving is 14 ft (4.3 m) of concrete, 18 ft (5.5 m) with its soft
+ * shoulders, checked on aerial imagery (docs/landmarks/old-fourth-ward.md); the
  * bridge decks stand at the old rail grade, read from the USGS 1 m DEM about 10 m beyond each mapped
  * end (the mapped bridge ways stop short of where the ground reaches that grade, so each deck is run
  * on to meet it, over a solid abutment). Girder depth and colour, the abutments, the North Avenue pier
@@ -11,11 +12,13 @@ import { roadWidth, type TerrainCity, type TransportRun } from './transport-data
  * any artwork (docs/landmarks/old-fourth-ward.md). Nothing here reaches the rail strip, 4.5 to 14.5 m
  * west of the centreline.
  */
-export const TRAIL_WIDTH = 5.5;
-export const TRAIL_SHOULDER = .7;
+export const TRAIL_WIDTH = 4.3;
+export const TRAIL_SHOULDER = .6;
+/** A bridge deck carries the concrete and both shoulders' width, as one slab. */
+export const TRAIL_DECK_WIDTH = TRAIL_WIDTH + 2 * TRAIL_SHOULDER;
 export const SHOULDER = '#c9bd9f';
 /** Lamps stand this far west of the centreline, between the shoulder and the rail strip. */
-export const LAMP_OFFSET = 3.7;
+export const LAMP_OFFSET = 3;
 /** Reported spacing is about 90 ft. Stationed on z, half a step off the rows' round-numbered seams: each
  *  row bakes only its own light map, so a pool must not cross one. */
 const LAMP_STEP_Z = 25;
@@ -179,7 +182,7 @@ function deckParts(deck: ReturnType<typeof trailDeck>, bridge: TrailBridge, grou
     const n = Math.max(1, Math.ceil((s1 - s0) / step));
     return Array.from({ length: n + 1 }, (_, k) => s0 + (s1 - s0) * k / n);
   };
-  const half = TRAIL_WIDTH / 2, depth = bridge.style === 'steel' ? 1.7 : 1.2, face = bridge.style === 'steel' ? STEEL : CONCRETE;
+  const half = TRAIL_DECK_WIDTH / 2, depth = bridge.style === 'steel' ? 1.7 : 1.2, face = bridge.style === 'steel' ? STEEL : CONCRETE;
 
   // ---- the girders over the street: an outer and inner face and a soffit on each edge ----
   const over = stations(span[0], span[1], 3.2);
@@ -218,7 +221,7 @@ function deckParts(deck: ReturnType<typeof trailDeck>, bridge: TrailBridge, grou
     // Painted panels on the face people see from the street.
     const toward = street === span[0] ? .05 : -.05, wall = top - depth - floor;
     if (wall > 1) for (let k = 0; k < 4; k++) {
-      const l = at(street + toward, -half + k * TRAIL_WIDTH / 4), r = at(street + toward, -half + (k + 1) * TRAIL_WIDTH / 4);
+      const l = at(street + toward, -half + k * TRAIL_DECK_WIDTH / 4), r = at(street + toward, -half + (k + 1) * TRAIL_DECK_WIDTH / 4);
       quad(l, floor + .8, floor + wall - .2, r, floor + .8, floor + wall - .2, PAINT[(k * 2 + (toward > 0 ? 0 : 1)) % PAINT.length]);
     }
   }
