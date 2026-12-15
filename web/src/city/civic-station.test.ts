@@ -105,3 +105,23 @@ it('lights the two floors behind each window wall and keeps the train sightline 
     lamps.material.dispose();
   }
 });
+
+it('sets each vertical joint 4 cm proud of the straight concrete face across the rail bend', () => {
+  const builder = new Builder();
+  civicStation(builder, 0, () => 294);
+  const mesh = new Mesh(builder.geometry(), new MeshBasicMaterial({ side: DoubleSide }));
+  const ray = new Raycaster();
+  try {
+    for (const [side, start, end] of [[-1, -1446, -1346], [1, -1430, -1338]]) {
+      for (let z = start + 8; z < end; z += 8) {
+        ray.set(new Vector3(civicAxis(z) + side * 25, 307, z + .03), new Vector3(-side, 0, 0));
+        const [outer, face, inner] = ray.intersectObject(mesh);
+        expect(face.distance - outer.distance).toBeCloseTo(.04, 3);
+        expect(inner.distance - face.distance).toBeCloseTo(.04, 3);
+      }
+    }
+  } finally {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+});
