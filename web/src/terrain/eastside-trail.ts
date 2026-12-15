@@ -1,4 +1,5 @@
 import { Line, pointInRing, segDist, type Builder, type P2 } from '../vignette/geom';
+import { drawHighlandUnderpass } from './highland-underpass';
 import { roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 
 /**
@@ -280,6 +281,7 @@ export function eastTrailLamps(city: TerrainCity): { at: P2; toward: P2 }[] {
 
 export function drawEastTrail(city: TerrainCity, ground: Ground, mesh: Builder) {
   if (!eastTrailCity(city)) return;
+  if ((city as { name?: string }).name === 'east-s8') drawHighlandUnderpass(ground, mesh);
   for (const road of city.roads as Road[]) {
     const bridge = road.bridge && eastTrail(city, road) ? bridgeOf(road) : undefined;
     if (bridge) deckParts(trailDeck(city, road, bridge), bridge, ground, mesh, city.bounds);
