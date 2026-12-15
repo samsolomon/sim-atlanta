@@ -278,6 +278,10 @@ export const LEVEL_ARM: { from: P2; node: P2; back: number; skew: number } = { f
  * built to meet one of them.
  */
 export const VIADUCT_BLOCK = { minX: -650, maxX: -290, minZ: -90, maxZ: 170 };
+/** Joints where a side deck that is not smoothed meets a smoothed one part way along it. The smoothed
+ * deck keeps its unsmoothed height there, and its profile is smoothed on each side of the joint:
+ * without this the MLK footway passed 0.9 m over the sidewalk that joins it. */
+export const PINNED_JOINTS: P2[] = [[-298.42, 26.59]];
 /** Which code path drew a road deck (bridge inventory, road-kit part 2). */
 export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted' | 'profiled' | 'inferred';
 /** Dev: every built board transport, for the bridge inventory (terrain/bridge-inventory.ts). */
@@ -1227,8 +1231,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
       if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         // The viaducts keep straight grades: a rounded break widens the lint's steps and open edges.
-        for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number]), !viaduct))
-          inferred.set(st, y);
+      {
+        const i = run.pts.findIndex(p => PINNED_JOINTS.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .05));
+        const pin = i > 0 ? line.cum[i] : undefined;
+        const need = stations.map(st => [st, st === pin ? inferred.get(st)! :
+          Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number]);
+        const spans = pin === undefined ? [need] : [need.filter(([st]) => st <= pin), need.filter(([st]) => st >= pin)];
+        for (const span of spans) for (const [st, y] of smoothDeckProfile(span, !viaduct)) inferred.set(st, y);
+      }
     }
     const roadTop: number[] = [];
     // An elevated shoulder carries a low concrete parapet except where the

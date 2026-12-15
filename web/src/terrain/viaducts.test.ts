@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { GroundGrid } from './grid';
-import { createSurfaceTransport, LEVEL_ARM, LEVEL_NODES } from './transport';
+import { createSurfaceTransport, LEVEL_ARM, LEVEL_NODES, PINNED_JOINTS } from './transport';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const folder = new URL('../../../pipeline/prototypes/downtown-ground/', import.meta.url);
@@ -61,5 +61,20 @@ it('ends the arm along the deck it joins: no two treads in one place, and none m
     const x = node[0] + (fx - node[0]) * back / length, z = node[1] + (fz - node[1]) * back / length;
     expect(t.deckAt(x, z, arm) ?? through(x, z), `${back} m back`).not.toBeNull();
   }
+  t.dispose();
+});
+
+it('passes a pinned joint at the height of the sidewalk that joins there', () => {
+  const [x, z] = PINNED_JOINTS[0];
+  // A crest over a track on each side of the joint: an unpinned profile runs straight between them.
+  const deck: TransportRun = { cls: 'footway', kind: 'bridge', pts: [[-420, z], [x, z], [x, 120]] };
+  const stub: TransportRun = { cls: 'footway', kind: 'bridge', pts: [[x, z], [-296.9, 26.14], [-294.74, 24.65]] };
+  const rail: TransportRun[] = [
+    { cls: 'standard_gauge', kind: 'ground', pts: [[-380, -30], [-380, 70]] },
+    { cls: 'standard_gauge', kind: 'ground', pts: [[-340, 105], [-291, 105]] },
+  ];
+  const t = build([deck, stub], rail);
+  const px = x + (-296.9 - x) * .03, pz = z + (26.14 - z) * .03;
+  expect(Math.abs(t.deckAt(px, pz, deck)! - t.deckAt(px, pz, stub)!)).toBeLessThan(.2);
   t.dispose();
 });
