@@ -6322,3 +6322,12 @@ and [night](log/trail-width/width-night.jpg). At overview distance the change is
 almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
+### 2026-12-15 · Cars you cannot see
+
+At the full board a car is a fifth of a pixel long, and the road layers were still placing 207 of them every frame on High (83 on Low) and sampling the ground under each one. An audit across five views said so, and Sam approved the first fix: stop posing a car once it is under 1 CSS pixel from end to end, and keep trucks, whose box and semi are long enough to read as a dot.
+
+The rule is distance, not zoom: a sedan stops drawing about 10.4 km from the camera on a 900 px window, a hatchback or SUV a little later. A lane with no truck and nothing in reach is skipped outright. Moving-queue lanes (the streetcar's) still replay every frame, because replaying a skipped stretch later is the 0.5 to 0.65 s task the A16 would feel; the cars on them are only hidden after the queue has stepped. A test runs 900 frames with the cars hidden and checks they come back exactly where a run that never hid them has them.
+
+At 6x CPU the full board's traffic dropped from 6.07 to 1.12 ms on High and from 2.48 to 0.71 ms on Low, and the frame's update time from 8.6 to 3.3 ms on High. Every nearer view stayed within noise. The surprise was how little the picture changed: two matched 2 PM and 10 PM full-board stills and a 12 km orbit differ by a few dozen pixels, and the night streets still glow because the amber is street lamps, not headlights. Headlight pools already fade out at 1.4 km.
+
+[Full board, 2 PM](log/traffic-under-a-pixel/board-day.jpg) · [12 km orbit, 10 PM](log/traffic-under-a-pixel/orbit-12km-night.jpg) · [Following a Red Line train](log/traffic-under-a-pixel/follow-red.jpg)
