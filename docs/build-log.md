@@ -6323,3 +6323,15 @@ The night sheet is the one to look at. Before, Inman Park's trail disappeared
 after dark; after, it is a line of lights through the neighbourhood. It cost no
 new shader program. Low geometry read the same before and after in the four east
 walks; the seam walk drew 392 more triangles.
+
+## 2026-12-14 · Colour under Highland Avenue
+
+The City already drew the Highland Avenue decks over the Eastside Trail, on bare
+grey columns. The real ones are painted, and there is a stone abutment beside the
+trail. Seven columns now carry generic colour bands (no mural is copied) and a
+coursed stone wall stands southeast of the trail.
+[Day](log/highland-underpass/under-day.jpg), [night](log/highland-underpass/under-night.jpg).
+
+It is a small change: no new shader program, and Low geometry in the four
+east walks did not move at the 0.1 MB resolution of the report. Finding a camera
+that sees under a bridge in a city of roofs was harder than painting it.
