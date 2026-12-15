@@ -6369,3 +6369,11 @@ The proposal named a 2012 photo of grey corrugated upper floors over an old bric
 [Day](log/inman-buildings/nhs-day.jpg) · [Full night](log/inman-buildings/nhs-night.jpg) · [Close, full size](log/inman-buildings/nhs-close.jpg)
 
 The new bays, shops, balconies, lettering and lit panes all go into the row's existing building mesh, so the High program count stays at 97 and the Low timed runs moved by 0.1 MB (seams 170.5 to 170.6); the vertex count says about 0.23 MB Low. The only night photo is a dusk listing shot, so the night lighting is a guess from it: warm sign and shopfronts, dark brick, a third of the windows lit. A reviewer's worry that the blade-sign letters read backwards was wrong. A render check settled it, but a different render check caught a real problem: the orange entry tower had no back above the roof, and from the north it looked like an open bracket.
+
+## 2026-12-15 · IPV Lofts, a pond kerb and a hidden V
+
+IPV Lofts was a box of red brick. It now has the pale stucco frames with stacked balconies from the photos, a stone plinth, a mustard parking base on the pond side, and a bridge terrace across the corner recess with a tall white pylon reading IPV LOFTS. The pond gets a low stone kerb, and a black rail on the west walk where people stand.
+
+[Day](log/inman-buildings/ipv-day.jpg) · [Full night](log/inman-buildings/ipv-night.jpg)
+
+A software render of the pylon showed the lettering the right way round, but the first real still showed the corner bridge cutting straight across the V. The pylon stood a metre behind the bridge; moving it out front fixed that and put the full name in the picture. No night or dusk photo of IPV exists, so the night is a guess (about half the windows on the entry face lit, the letters unlit), and the three Low runs moved 0.1 MB each. Vertex counts put IPV at about 0.25 MB Low.
