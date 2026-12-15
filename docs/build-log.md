@@ -6474,6 +6474,19 @@ We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
 
 The April and July Low east-walk rows (#995) were new, so they started with the December ceiling of 355 MiB for the heap peak and failed on main from the first run, at 366 to 376 MiB. Every other entry stayed inside its limits, so the rows said something the December-only entries could not: the A16-sized east walk holds more in spring and summer than in winter. We have not attributed that to a cause yet. Sam set the ceilings from the readings: 370 MiB for April and 400 MiB for July. The after-GC and geometry ceilings did not move, and neither did December's.
 
+### 2026-12-15 · IPV Lofts after dark: a pylon that glows and a fairer share of lit windows
+
+At night IPV Lofts read dimmer than the generic block it replaced, and its name pylon was a blue strip. Two causes. The pylon's letters were dark grey on the sign layer, and that layer glows in its own colour, so dark letters on a pale post lit nothing. And the building's panes are a subset of its wall cells, so a 30% share lit fewer windows than the shader's one-room-in-three on its neighbours. The fix is a pale panel behind the letters on the same sign layer (it glows, the dark letters stand out, and by day it is the pylon's own colour) and a pane share of 50%, an estimate because no night photo of IPV exists. One trap on the way: the lit-pane colour is also what you see by day, so raising the share would have turned more panes beige in daylight. Night emission ignores that colour, so panes lit by the raise keep their glass colour. No new mesh or program; programs read 96 High and 81 Low before and after. [150 m night, before and after](log/ipv-night/ipv-night.jpg), [Low](log/ipv-night/ipv-night-low.jpg), [day unchanged](log/ipv-night/ipv-day.jpg).
+
+
+### 2026-12-15 · The temperature on the card was never "reported"
+
+The place card already showed a number (`38° Overcast`), and its tier line called it "weather reported". Both words came from Open-Meteo's `current` block, which is a weather model's analysis for a latitude and longitude, not a station reading. We checked NWS's KATL feed as a replacement: it works with no key, but it reports hourly and sits at the airport, so Sam kept Open-Meteo. The fix is in the words instead. The temperature and sky are now tagged `inferred` in the data, the card says just `Live trains`, and Key and About name the source. The surprise was how little code the honesty took: one tier field, one string, and a test that no card state contains "reported". The same change makes the whole closed card a button by [stretching the existing one](handoffs/place-card-handoff.md) over it, so Now stays its own target. [Stills](log/place-card/place-card-real-app.png).
+
+### 2026-12-15 · The seasonal ceilings, final
+
+After release 51 the April and July Low east-walk rows read inside a few MiB of their lines and moved up to 9 MiB from run to run (April peak 366 to 375, after-GC 340 to 341). Sam set the final ceilings: April peak 380 MiB, and 345 MiB after GC for both April and July. July's peak stays at 400. The geometry ceilings did not move, and neither did December's.
+
 ## 2026-12-15 · The abutment was brick
 
 We had called the stone wall under Highland Avenue stone, then drew it in brown

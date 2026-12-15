@@ -5,13 +5,13 @@ const live = { realTime: true, rail: 'live' as const };
 
 describe('confidence line', () => {
   it('reads Live only at the real present with the live feed up', () => {
-    expect(confidence(live, true)).toEqual({ tier: 'live', skyObserved: true, shifted: false });
-    expect(confidenceWords(confidence(live, true))).toEqual(['Live trains', 'weather reported']);
+    expect(confidence(live, true)).toEqual({ tier: 'live', skyModelled: true, shifted: false });
+    expect(confidenceWords(confidence(live, true))).toEqual(['Live trains']);
   });
   it('never reads Live on a shifted clock, even if the feed is up', () => {
     const c = confidence({ realTime: false, rail: 'live' }, true);
     expect(c.tier).toBe('timetable');
-    expect(c.skyObserved).toBe(false);
+    expect(c.skyModelled).toBe(false);
     expect(c.shifted).toBe(true);
     expect(confidenceWords(c)).toEqual(['Timetable', 'illustrative sky']);
   });
@@ -22,7 +22,14 @@ describe('confidence line', () => {
   it('separates live trains from an unobserved sky', () => {
     expect(confidenceWords(confidence(live, false))).toEqual(['Live trains', 'illustrative sky']);
     expect(confidenceWords(confidence(live, true, true))).toEqual(['Live trains', 'illustrative sky']);
-    expect(confidence(live, false).skyObserved).toBe(false);
+    expect(confidence(live, false).skyModelled).toBe(false);
+  });
+});
+
+describe('weather words on the card', () => {
+  it('never says "reported": the modelled sky of the present adds no word', () => {
+    for (const c of [confidence(live, true), confidence({ realTime: true, rail: 'down' }, true), confidence({ realTime: false, rail: 'live' }, false)])
+      expect(confidenceWords(c).join(' ')).not.toMatch(/reported/);
   });
 });
 

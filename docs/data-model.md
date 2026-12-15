@@ -31,10 +31,15 @@ shows the tier only where someone might take a value as fact:
   present with the feed up, on `Timetable` while a published timetable covers the moment, or
   `Inferred` once an expired timetable is repeated (see "Past a feed's end"). A shifted clock
   never reads as live.
-- **Not ambient scenery.** The Final subject card names weather confidence alongside train status (Sam, 2026-11-24). No on-screen tier labels for trees and species,
+- **Not ambient scenery.** The Final subject card names train status, and says `illustrative sky` when the sky is not the present's (Sam, 2026-11-24; 2026-12-15). No on-screen tier labels for trees and species,
   building heights, landscaping, crowds or area notes. The Key and About explain these.
-- **Weather.** At the real present, show the observed condition. If the fetch fails, show no
-  condition rather than a guess. With a shifted clock, weather is a scene setting: show its
+- **Weather.** At the real present, show the current conditions. They come from Open-Meteo, a
+  weather model, not an instrument, so the sky word and the temperature are `inferred`
+  (modelled), never `reported` (Sam, 2026-12-15). The card says no tier for them: the tier
+  line reads `Live trains`, and `illustrative sky` only when the sky on screen is not the
+  present's. Key and About name the source. A reading older than 60 min (15-minute model
+  steps, edge cache up to 10 min) is dropped, and the temperature goes with the sky. If the
+  fetch fails, show no condition rather than a guess. With a shifted clock, weather is a scene setting: show its
   control or icon, and name the sky illustrative.
 
 ### Estimated building heights
