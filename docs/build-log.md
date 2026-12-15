@@ -6341,6 +6341,20 @@ almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
 
+### 2026-12-14 · A bridge with a tooth for every track
+
+Two viaducts over the rail cut had wavy decks and parapets. No survey covers them, so each
+station of the deck took the highest ground beneath it plus clearance over rail. Every track
+pushed the deck up, and it sagged back between them, by as much as 5 m. Stretching a taut line
+over those points (the same upper hull the freeway bridges use) flattened it.
+
+The surprise was Mitchell Street, where the waves hid a second fault: three decks met at one
+point at three heights, 3 m apart. Levelling them then laid the square end of one road on top of
+another, so that arm now ends on a slant. Rounding the grade breaks, which reads better on a
+freeway, made the road checker count more steps here, so these grades stay straight.
+
+![Main against the branch: both viaducts, High and Low](log/wavy-viaducts/viaducts.jpg)
+
 ### 2026-12-14 · The line between two east rows
 
 Where two east rows meet, a [thin line](log/seams-edge/walk.jpg) crossed roads and grass. It looked
