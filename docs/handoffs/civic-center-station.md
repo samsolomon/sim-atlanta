@@ -56,3 +56,21 @@ rays both the station and the drawn bridge on each side. It checks the road,
 15 cm curb, wall and clear walk at four-metre intervals. The nine shafts are
 checked against the Connector lane index. Captures waited for six car meshes
 and stable tree counts (74,321 High and 29,156 Low).
+
+The final bake, release tests (2,507 web tests passed, two skipped), type
+check, web build and road lint passed. Timed `pnpm test:perf` on 86771b7ac
+held High visit at 98/100 programs and High board at 94. The April and July
+High boards stayed at 93. High night-board calls went from 490 to 491/495
+against the #981 run. Neither sweep compiled a shader after ready. The full
+command failed on the known main failures `low-east-walk-april` and
+`low-east-walk-july`. On the tested base, after #968 those checks
+still expected east-s2 to unmount even though two east rows remain. #995
+has since corrected that expectation on main. No budgets or streaming code
+changed on this branch.
+
+The frozen 439abf84 crossing checker stopped on both tiers at Capitol Gateway.
+Its street deck was replaced by a lid. The updated daaa6bbd checker passed
+all three sites on High and Low with `--expect repaired`. The local exporter
+kept Street and Peachtree labels, restored the two rounded road and marking
+colors and reapplied the Low camera after mounting to get near terrain at
+17th Street. No checker, threshold or exported geometry was edited.
