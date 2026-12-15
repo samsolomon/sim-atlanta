@@ -6362,3 +6362,17 @@ like a gap in the ground, but the heights at the edge matched exactly. Two small
 each row painted only its own half of a road, and each lit its own half of the ground, because a
 mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
 while both are built. [Handoff](handoffs/row-seams-edge.md)
+
+### 2026-12-15 — Looking back at R16
+
+Crossing east into S1 left a strip of white at the bottom of the phone screen.
+The building colours were already in the bake. Saving them with R16's coarse
+ground and footprints cost 24,064 bytes compressed. We gave the row its own
+map so the eleven rows to the east could keep sharing theirs. Now the switch
+takes two visibility changes. The highway is paint on the ground at this scale.
+
+The [first glimpse of white](log/r16-far/before-028.jpg) and
+[the same part of the walk in colour](log/r16-far/after-028.jpg) are only
+one capture away from the [last white edge](log/r16-far/before-029.jpg).
+[Here it is after the change](log/r16-far/after-029.jpg). The captures are
+1.5 seconds apart, so even a short pause can hide the problem during review.
