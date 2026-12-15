@@ -74,7 +74,7 @@ export function drawHighlandUnderpass(ground: (x: number, z: number) => number |
       const s0 = Math.max(0, s), s1 = Math.min(length, s + BLOCK);
       const y1 = Math.min(top(s0), top(s1)) - course * COURSE;
       panel(s0, s1, y1 - COURSE, y1, 0, MORTAR);
-      panel(s0 + JOINT / 2, s1 - JOINT / 2, y1 - COURSE + JOINT, y1, .02, STONE[(n * 3 + course) % STONE.length]);
+      panel(s0 + JOINT / 2, s1 - JOINT / 2, y1 - COURSE + JOINT, y1, .06, STONE[(n * 3 + course) % STONE.length]);
     }
   }
 }
