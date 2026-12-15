@@ -6341,6 +6341,19 @@ almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
 
+## 2026-12-14 · The trail reaches Inman Park
+
+East S8 had the Eastside Trail as a plain path. It now has the same paving,
+control joints and lamps as the two rows north of it: 28 lamps, with their warm
+pools at night. Lamps skip any spot under a road bridge deck.
+[Day](log/s8-trail/s8-day.jpg), [night](log/s8-trail/s8-night.jpg),
+[close](log/s8-trail/s8-close.jpg).
+
+The night sheet is the one to look at. Before, Inman Park's trail disappeared
+after dark; after, it is a line of lights through the neighbourhood. It cost no
+new shader program. Low geometry read the same before and after in the four east
+walks; the seam walk drew 392 more triangles.
+
 ### 2026-12-15 · Walkers nobody can see
 
 The street walkers and riders downtown had no distance rule at all: every one in the vignette was posed and had the ground sampled under it, even when the whole board was a few hundred pixels tall. The park people already hide under 1.5 px, so the street figures now use the same reach (about 2.6 km on a 900 px window, exported from `park-people.ts` as `figureReach`). The hour-of-day traffic share, which each lane recomputed every frame, is now worked out once per clock second.

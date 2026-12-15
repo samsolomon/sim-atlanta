@@ -141,6 +141,16 @@ describe('the Eastside Trail', () => {
     }
   });
 
+  it('stands no lamp under a deck that crosses S8, and keeps the other pools on the row', () => {
+    const plain = eastTrailLamps(city('east-s8'));
+    const crossed = city('east-s8'), [x, z] = plain[3].at;
+    (crossed.roads as { cls: string; bridge?: boolean; pts: P2[] }[]).push({ cls: 'trunk', bridge: true, pts: [[x - 10, z], [x + 10, z]] });
+    expect(eastTrailLamps(crossed).map(l => l.at)).toEqual(plain.map(l => l.at).filter((_, i) => i !== 3));
+    const extra = [{ at: [2851, -1219] as P2, r: 14 }];
+    expect(eastTrailLights(city('east-s8'), extra)!.pools.slice(0, 1)).toEqual(extra);
+    expect(eastTrailLights(city('east-s8'), extra)!.pools).toHaveLength(plain.length + 1);
+  });
+
   it('gives two rows that share a way the same lamps, each only its own side of the seam', () => {
     const whole = eastTrailLamps(city('east-s6'));
     const a = eastTrailLamps(city('east-s6', { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -2300 }));
