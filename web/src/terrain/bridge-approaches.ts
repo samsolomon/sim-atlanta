@@ -88,16 +88,28 @@ export function bridgeApproaches(
   }
   /** The pale lip along the top of an abutment's side wall, standing just proud of it. None where
    * a street joins across the edge: it would draw a kerb over the carriageway. */
-  const streets = roads.filter((r) => !r.bridge && !r.tunnel && VEHICLE.has(r.cls));
+  // Only surveyed ends with an exposed side need this index. Pad each
+  // street by half its width so a carriageway across a cell edge still joins.
+  type Street = { pts: P2[]; half: number };
+  let streets: PlacementIndex<Street> | undefined;
   function coping(u: number[], v: number[], [ox, oz]: number[]) {
+    if (!streets) {
+      streets = new PlacementIndex<Street>();
+      for (const road of roads) {
+        if (road.bridge || road.tunnel || !VEHICLE.has(road.cls)) continue;
+        const half = roadWidth(road) / 2;
+        streets.add({ pts: road.pts, half }, road.pts, half);
+      }
+    }
     const along = Math.hypot(v[0] - u[0], v[2] - u[2]) || 1;
     // A street across this stretch: its carriageway reaches the edge, more than 30° off it.
-    const joins = streets.some((r) => r.pts.some((q, i) => {
+    const crosses = (x: number, z: number) => streets!.at(x, z).some(({ pts, half }) => pts.some((q, i) => {
       if (!i) return false;
-      const p = r.pts[i - 1], dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz) || 1;
+      const p = pts[i - 1], dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz) || 1;
       if (Math.abs(dx * (v[2] - u[2]) - dz * (v[0] - u[0])) < 0.5 * length * along) return false;
-      return [u, v, [(u[0] + v[0]) / 2, 0, (u[2] + v[2]) / 2]].some((e) => segDist(e[0], e[2], p, q) < roadWidth(r) / 2);
+      return segDist(x, z, p, q) < half;
     }));
+    const joins = crosses(u[0], u[2]) || crosses(v[0], v[2]) || crosses((u[0] + v[0]) / 2, (u[2] + v[2]) / 2);
     if (joins) return;
     const proud = (p: number[], dy: number) => [p[0] + ox * COPING_OUT_M, p[1] + dy, p[2] + oz * COPING_OUT_M];
     walls.quad(proud(u, 0.05), proud(v, 0.05), proud(v, -COPING_DEEP_M), proud(u, -COPING_DEEP_M), COPING);

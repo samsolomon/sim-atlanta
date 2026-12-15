@@ -61,6 +61,19 @@ it('breaks the coping where a street joins across the edge', () => {
   expect(proud(walls, 1)).toBeGreaterThan(0);
 });
 
+it('checks the full street width across an index cell boundary', () => {
+  // The left edge is at x = 1, the street ends in the next cell at x = -1.
+  const portal: Portal = { edge: [[1, 0, 10], [13, 0, 10]], direction: [0, 1], curbs: [0.2, 0.8], abutment: true };
+  const leftLip = (roads: TerrainCity['roads']) => {
+    const bare = (_x: number, z: number) => 10 - 11 * Math.max(0, 1 - Math.max(0, z) / 20);
+    const { walls } = bridgeApproaches([portal], 0, bare, bounds, roads);
+    return points(walls).filter(([x, , z]) => x < 0.9 && z > 7.9 && z < 12.1);
+  };
+  const street = { cls: 'residential', pts: [[-20, 10], [-1, 10]] } as TerrainCity['roads'][number];
+  expect(leftLip([]).length).toBeGreaterThan(0);
+  expect(leftLip([street])).toHaveLength(0);
+});
+
 const src = new URL('../../../pipeline/prototypes/', import.meta.url);
 const staged = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const json = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
