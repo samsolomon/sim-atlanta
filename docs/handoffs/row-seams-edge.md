@@ -23,8 +23,20 @@ S8/S9 is gone too. The S6/S7 trail view and the S9/S10 lane view look the same a
 lane view shows no line on either, and at the trail two deck ends and a faint step in the ground
 stop at the row edge on both.
 
-Browser profile of `route:eastseams` at 4x: one 51 ms task in the repair (none on `main`), which the
-fourth frame above splits. Its re-run and a full `test:perf` on this branch are queued.
+Browser profile of `route:eastseams` at 4x (unminified build of this head): the repair still adds one
+50 ms task (`healEastSeam`, 100% self, between `area:east-s4` and `area:east-s5`). Splitting the paint
+step into its own frame moved it from 51 to 50 ms, so the cost is in the compare loop or in the
+read-draw-read of the board canvas, which are still one step. It is no longer than the 58 ms
+`healEastSeam` task the existing x=1800 repair already adds on `main` at R16. The other long tasks
+(170 ms S8 build, 52 ms S7 build) are the same on `main`; the S8 one is #990's.
+
+Full `test:perf` on this head (on `main` 1c180690d): every entry within its ceiling except
+`low-east-walk-april` and `low-east-walk-july`, which expect unmounts `r16, east-s1, east-s2` and got
+`r16, east-s1`: the old residency this branch's budget file still holds, fixed on `main` by #995.
+Low east walk geometry 188.4 / peak 188.8 (210), heap 344 / peak 371 (370 / 400); low east seams
+171.5 / 200.9, 324 / 356; high east walk 275.8 / 277.6 (300), heap 452 / peak 454 (460 / 460, so
+little room). No late compiles (Low 81 programs, High 97). Log: `farform/perf-pr2.log` in the build
+scratch folder.
 
 ## A16 run sheet
 
