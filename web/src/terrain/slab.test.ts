@@ -106,6 +106,10 @@ describe('the Gulch deck as a built slab', () => {
     const edges = new Mesh(slabEdges(() => -15, []), new MeshBasicMaterial({ side: DoubleSide }));
     const across = new Raycaster(new Vector3(-501.7, -1.64, -251), new Vector3(0, 0, -1), 0, 1.3);
     expect(across.intersectObject(edges).length).toBeGreaterThan(0);
+    // Look along the carriageway just under the flat street where it
+    // overlaps the top of the ramp. No concrete face crosses the lane.
+    const along = new Raycaster(new Vector3(-499, -1.61, -248), new Vector3(1, 0, 0), 0, 1.5);
+    expect(along.intersectObject(edges)).toHaveLength(0);
     edges.geometry.dispose();
     edges.material.dispose();
   });

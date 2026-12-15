@@ -52,7 +52,7 @@ follow still crosses the break from (-274, -345) to (-368, -592) without
 a ghost. The break has no mapped covered run. Keep the existing no-ghost
 rule for gaps and leave the separate south portal bed empty.
 
-### Default switch · based on 93faab0b1
+### Default switch · rebased on 946052fb0
 
 Geometry merged in #985. Bus changes are included in the switch. OSM places
 State Farm Drive and Centennial Olympic Park Drive at the same node

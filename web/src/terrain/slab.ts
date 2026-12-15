@@ -496,9 +496,9 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
           open = null;
           continue;
         }
-        // A deck wall against a ramp must run all the way to their shared
-        // corner. The ground cutoff left a 3 m slit at State Farm Drive.
-        const lip = beside !== null && !level.ys ? 0.001 : 0.15;
+        // Close the last 3 m of apron against the ramp. Street ends overlap
+        // the ramp tops, where even a shallow wall draws across the lanes.
+        const lip = beside !== null && !level.street ? 0.001 : 0.15;
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < lip) { open = null; continue; }
         if ((yp + yq) / 2 - below >= PARAPET_DROP_M)
           parapet(p, q, yp, yq, nx, nz);
