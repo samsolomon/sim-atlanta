@@ -3063,9 +3063,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     camera.updateMatrixWorld();
     trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    traffic?.update(sceneTime, atm.dark, trafficView);
-    arterials?.update(sceneTime, atm.dark, trafficView);
-    midtownArterials?.update(sceneTime, atm.dark, trafficView);
+    const pxPerMetre = container.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    traffic?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
+    arterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
+    midtownArterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
     lightPools?.end();
     if (import.meta.env.DEV && lightPools?.overflowed) console.warn('Headlight pools over capacity this frame');
     const speciesDt = Math.min(0.1, Math.max(0, (ts - speciesTs) / 1000));
