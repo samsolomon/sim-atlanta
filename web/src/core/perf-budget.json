@@ -588,6 +588,7 @@
     "peak": true,
     "fullBoardStart": true,
     "eastResident": [
+      "east-s2",
       "east-s3"
     ],
     "gone": [
@@ -595,8 +596,7 @@
     ],
     "unmounts": [
       "r16",
-      "east-s1",
-      "east-s2"
+      "east-s1"
     ],
     "ceiling": {
       "geometryMB": 190,
@@ -616,6 +616,7 @@
     "peak": true,
     "fullBoardStart": true,
     "eastResident": [
+      "east-s2",
       "east-s3"
     ],
     "gone": [
@@ -623,8 +624,7 @@
     ],
     "unmounts": [
       "r16",
-      "east-s1",
-      "east-s2"
+      "east-s1"
     ],
     "ceiling": {
       "geometryMB": 190,
