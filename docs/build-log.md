@@ -6489,3 +6489,11 @@ on that mesh adds a shader program, so the stone stayed vertex colour and cost
 nothing (816 quads against 824). And a block at the wall's end came out 4 cm
 wide, which turned its stone quad inside out until the review caught it. The
 wall still stands in the deck's shadow, so the grey reads darker than the photo.
+
+### 2026-12-15 · IPV Lofts after dark: a pylon that glows and a fairer share of lit windows
+
+At night IPV Lofts read dimmer than the generic block it replaced, and its name pylon was a blue strip. Two causes. The pylon's letters were dark grey on the sign layer, and that layer glows in its own colour, so dark letters on a pale post lit nothing. And the building's panes are a subset of its wall cells, so a 30% share lit fewer windows than the shader's one-room-in-three on its neighbours. The fix is a pale panel behind the letters on the same sign layer (it glows, the dark letters stand out, and by day it is the pylon's own colour) and a pane share of 50%, an estimate because no night photo of IPV exists. One trap on the way: the lit-pane colour is also what you see by day, so raising the share would have turned more panes beige in daylight. Night emission ignores that colour, so panes lit by the raise keep their glass colour. No new mesh or program; programs read 96 High and 81 Low before and after. [150 m night, before and after](log/ipv-night/ipv-night.jpg), [Low](log/ipv-night/ipv-night-low.jpg), [day unchanged](log/ipv-night/ipv-day.jpg).
+
+### 2026-12-15 · The seasonal ceilings, final
+
+After release 51 the April and July Low east-walk rows read inside a few MiB of their lines and moved up to 9 MiB from run to run (April peak 366 to 375, after-GC 340 to 341). Sam set the final ceilings: April peak 380 MiB, and 345 MiB after GC for both April and July. July's peak stays at 400. The geometry ceilings did not move, and neither did December's.
