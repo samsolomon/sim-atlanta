@@ -30,8 +30,10 @@ In the extended D run the gap ended at +415 ms. The detailed R16 board
 mounted at +26,634 ms. The far file request started at +33,089 ms,
 triangulation ran at +33,110–33,125 ms, and the separate map and mesh
 setup ran at +33,135–33,152 ms. Deferring either would miss the hitch by
-over 32 seconds. [S1 mounted at +64,682 ms](../log/r16-far/ready-profile-s1.jpg)
-with R16 still in colour in the foreground.
+over 32 seconds. The capture script read `area:east-s1` at 69,380 ms and
+`ready` at 4,698 ms from the phase log (`run.log`, D run 1). It then took
+[this still](../log/r16-far/ready-profile-s1.jpg). R16 remains in colour in
+the foreground. The overlay still shows the preceding LOD swap.
 
 ### Reproduction and evidence
 
