@@ -1,7 +1,8 @@
+import { Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
 import { LENGTH, vehicleGeometry, VAN_PAINT, vanPaintIndex } from '../vignette/vehicles';
-import { slotsFor, type TrafficCourse } from './road-traffic';
+import { RoadTraffic, slotsFor, type TrafficCourse } from './road-traffic';
 
 const course = (speedMps: number, truckShare: number, semiShare?: number): TrafficCourse => ({
   line: new Line([[0, 0], [2000, 0]]), roads: [], speedMps, dailyFlow: 60000, truckShare, semiShare,
@@ -62,5 +63,42 @@ describe('road vehicle mix', () => {
       expect(v % 2).toBe(lamp);
       expect(Math.floor(v * .5 + .25)).toBe(k);
     }
+  });
+});
+
+describe('road cars under a pixel', () => {
+  const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
+  const roads = [{ pts: [[0, 0], [2000, 0]] } as never];
+  const city = { bounds: { minX: -10, maxX: 2010, minZ: -10, maxZ: 10 } } as never;
+  const layer = (truckShare: number) => new RoadTraffic({ city, hourly, roadHeight: () => 0, quality: 'high' },
+    [{ ...course(13, truckShare), roads }], 60, 1, 'test');
+  const drawn = (t: RoadTraffic) => t.group.children.flatMap(o => {
+    const m = o as InstancedMesh;
+    return Array(m.count).fill(m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!))
+      .map(b => b!.max.z - b!.min.z);
+  });
+  const ms = Date.parse('2026-12-14T17:00:00-05:00');
+  // 2315 px at 1 m: City's 22° lens in a 900 px window.
+  const at = (t: RoadTraffic, height: number) => t.update(ms, 0, undefined, new Vector3(1000, height, 0), 2315);
+  it('draws every car near, and only trucks past a car length per pixel', () => {
+    const t = layer(0.2);
+    t.update(ms, 0);
+    const all = drawn(t);
+    at(t, 1500);
+    expect(drawn(t)).toEqual(all);
+    at(t, 19000);
+    const far = drawn(t);
+    expect(far.length).toBeGreaterThan(0);
+    expect(far.length).toBeLessThan(all.length);
+    for (const length of far) expect(length).toBeGreaterThan(8);
+    at(t, 1500);
+    expect(drawn(t)).toEqual(all);
+  });
+  it('steps no lane that could only hold hidden cars', () => {
+    const t = layer(0);
+    at(t, 19000);
+    expect(t.visibleCars).toBe(0);
+    at(t, 1500);
+    expect(t.visibleCars).toBeGreaterThan(0);
   });
 });

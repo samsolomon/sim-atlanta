@@ -6255,6 +6255,40 @@ comparison the trees also vanished. Copying the raw board file had bypassed the
 step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
 and raised the High opening view from 2,655,428 triangles to 2,808,980.
 
+### 2026-12-14 · The train behind the windows
+
+We finally got the Civic Center trains above the freeway. Then we had to hide
+most of them. The [view from the Connector](https://commons.wikimedia.org/wiki/File:MARTACivicCenterStation.JPG)
+shows how little of the railway the street leaves in sight. Two narrow window
+bands run between concrete beams. Look down from [Sam’s angle](log/civic-center-station/afterhigh14.jpg)
+and the upper floor gets in the way. Come down to the [lower band](log/civic-center-station/bands14.jpg)
+and the Red train fills it.
+
+The 2018 USGS laser returns put the roofs near 312 m NAVD88. We estimated the
+two halls at 100 and 92 m, with nine square shafts straddling the lanes and
+the same estimated 301 m rail bed as before. One surprise came at the curb.
+A slab centred on the tracks covered 1.46 m of the road on the west. We
+followed the bend of West Peachtree instead and checked the last 5 cm of
+pavement on each side. The [entrance at night](https://s3-media0.fl.yelpcdn.com/bphoto/G5n72xqITKWFKS7yUjMYWg/l.jpg)
+shows cool white light under the canopy. We estimated the [platform lights](log/civic-center-station/bands22.jpg)
+and their spacing. [Sources and matched views](handoffs/civic-center-station.md).
+
+### 2026-12-15 · Two rows of light over the Connector
+
+At 22:04 you could pick out every floor of the garages and barely see the
+station between them. From up here the view through the windows ends on
+the floor. Giving those floor surfaces an estimated warm glow brought both
+levels back into view. At train height you can still look straight through
+the lower openings. The cool lamps come from a street photo. We had no
+freeway-side night photo to set the light level, so we used the garages.
+
+The little ink dashes on the concrete came from a sloping floor behind it
+sharing the road’s depth bias. Moving the floor into the existing lamp draw
+left a clear face with 23 vertical joints. Sharing the buildings’ four
+clipping planes also saved a shader variant in the first preview.
+
+[Before](log/civic-center-glow/beforehigh22.jpg) · [After](log/civic-center-glow/afterhigh22.jpg) · [Garages](log/civic-center-glow/afterhigh22-garage.jpg) · [West windows](log/civic-center-glow/afterhigh14-bands.jpg)
+
 ## 2026-12-14 · Three street levels at the arena
 
 [Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),
@@ -6292,6 +6326,18 @@ the row loads. No new shader program and no texture: High stays at 97 programs, 
 by 0.3 MB.
 
 ![Before and after from a target in Poncey-Highland](log/pcm-far-form/1-sam-day.jpg)
+
+### 2026-12-14 · A white city that was only waiting
+
+Walking east from R16 on the phone tier, the whole east side stood [white](log/seams-farform/before.jpg)
+until the first row built. The coloured stand-in forms existed; Low just refused to make them while
+R16 was up, to save memory. Measured, all eleven rows of them cost a few megabytes, and the walk's
+heap peak did not move (370 MB of a 400 MB ceiling). Now [they show](log/seams-farform/after.jpg).
+
+The surprise was the one-second freeze found on the way. It was not the upload or the shaders: East
+S8's freeway forks test 2,193 wall faces against 1,624 road triangles in one unbroken loop. Yielding
+every 64 faces took the longest step from 62 ms to 7 ms in Node with byte-identical geometry.
+[Handoff](handoffs/row-seams-farform.md)
 
 ## 2026-12-14 · The BeltLine was 1.2 m too wide
 
@@ -6335,3 +6381,95 @@ coursed stone wall stands southeast of the trail.
 It is a small change: no new shader program, and Low geometry in the four
 east walks did not move at the 0.1 MB resolution of the report. Finding a camera
 that sees under a bridge in a city of roofs was harder than painting it.
+
+### 2026-12-15 · Walkers nobody can see
+
+The street walkers and riders downtown had no distance rule at all: every one in the vignette was posed and had the ground sampled under it, even when the whole board was a few hundred pixels tall. The park people already hide under 1.5 px, so the street figures now use the same reach (about 2.6 km on a 900 px window, exported from `park-people.ts` as `figureReach`). The hour-of-day traffic share, which each lane recomputed every frame, is now worked out once per clock second.
+
+At 6x CPU the figures' cost at the full board fell from 0.56 to 0.18 ms on High and 0.20 to 0.09 ms on Low; the downtown 3 km orbit went from 0.57 to 0.42 ms. The hour share is worth about a tenth to a fifth of a millisecond. The surprise was where the walkers are: they exist only downtown, so my first Midtown stills showed no difference at all and had to be retaken. At 3 km, 36 pixels differ by more than 40 levels in a 2880 by 1800 frame.
+
+[Downtown, 3 km orbit, before and after](log/walkers-and-hour-share/downtown-3km-before-after.jpg)
+
+### 2026-12-15 · Cars you cannot see
+
+At the full board a car is a fifth of a pixel long, and the road layers were still placing 207 of them every frame on High (83 on Low) and sampling the ground under each one. An audit across five views said so, and Sam approved the first fix: stop posing a car once it is under 1 CSS pixel from end to end, and keep trucks, whose box and semi are long enough to read as a dot.
+
+The rule is distance, not zoom: a sedan stops drawing about 10.4 km from the camera on a 900 px window, a hatchback or SUV a little later. A lane with no truck and nothing in reach is skipped outright. Moving-queue lanes (the streetcar's) still replay every frame, because replaying a skipped stretch later is the 0.5 to 0.65 s task the A16 would feel; the cars on them are only hidden after the queue has stepped. A test runs 900 frames with the cars hidden and checks they come back exactly where a run that never hid them has them.
+
+At 6x CPU the full board's traffic dropped from 6.07 to 1.12 ms on High and from 2.48 to 0.71 ms on Low, and the frame's update time from 8.6 to 3.3 ms on High. Every nearer view stayed within noise. The surprise was how little the picture changed: two matched 2 PM and 10 PM full-board stills and a 12 km orbit differ by a few dozen pixels, and the night streets still glow because the amber is street lamps, not headlights. Headlight pools already fade out at 1.4 km.
+
+[Full board, 2 PM](log/traffic-under-a-pixel/board-day.jpg) · [12 km orbit, 10 PM](log/traffic-under-a-pixel/orbit-12km-night.jpg) · [Following a Red Line train](log/traffic-under-a-pixel/follow-red.jpg)
+
+### 2026-12-14 · A bridge with a tooth for every track
+
+Two viaducts over the rail cut had wavy decks and parapets. No survey covers them, so each
+station of the deck took the highest ground beneath it plus clearance over rail. Every track
+pushed the deck up, and it sagged back between them, by as much as 5 m. Stretching a taut line
+over those points (the same upper hull the freeway bridges use) flattened it.
+
+The surprise was Mitchell Street, where the waves hid a second fault: three decks met at one
+point at three heights, 3 m apart. Levelling them then laid the square end of one road on top of
+another, so that arm now ends on a slant. Rounding the grade breaks, which reads better on a
+freeway, made the road checker count more steps here, so these grades stay straight.
+
+![Main against the branch: both viaducts, High and Low](log/wavy-viaducts/viaducts.jpg)
+
+### 2026-12-14 · The line between two east rows
+
+Where two east rows meet, a [thin line](log/seams-edge/walk.jpg) crossed roads and grass. It looked
+like a gap in the ground, but the heights at the edge matched exactly. Two smaller things added up:
+each row painted only its own half of a road, and each lit its own half of the ground, because a
+mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
+while both are built. [Handoff](handoffs/row-seams-edge.md)
+## 2026-12-15 · North Highland Steel, and the photo that was a different building
+
+The proposal named a 2012 photo of grey corrugated upper floors over an old brick base as North Highland Steel. Street View showed it is 200 N Highland, the little block by the bridge, and that 240 N Highland is something else: red brick over a white ground floor, grey corrugated balcony bays, an orange entry tower, and mustard walls on the trail side. We built what Street View shows and left the other block alone.
+
+[Day](log/inman-buildings/nhs-day.jpg) · [Full night](log/inman-buildings/nhs-night.jpg) · [Close, full size](log/inman-buildings/nhs-close.jpg)
+
+The new bays, shops, balconies, lettering and lit panes all go into the row's existing building mesh, so the High program count stays at 97 and the Low timed runs moved by 0.1 MB (seams 170.5 to 170.6); the vertex count says about 0.23 MB Low. The only night photo is a dusk listing shot, so the night lighting is a guess from it: warm sign and shopfronts, dark brick, a third of the windows lit. A reviewer's worry that the blade-sign letters read backwards was wrong. A render check settled it, but a different render check caught a real problem: the orange entry tower had no back above the roof, and from the north it looked like an open bracket.
+
+## 2026-12-15 · IPV Lofts, a pond kerb and a hidden V
+
+IPV Lofts was a box of red brick. It now has the pale stucco frames with stacked balconies from the photos, a stone plinth, a mustard parking base on the pond side, and a bridge terrace across the corner recess with a tall white pylon reading IPV LOFTS. The pond gets a low stone kerb, and a black rail on the west walk where people stand.
+
+[Day](log/inman-buildings/ipv-day.jpg) · [Full night](log/inman-buildings/ipv-night.jpg)
+
+A software render of the pylon showed the lettering the right way round, but the first real still showed the corner bridge cutting straight across the V. The pylon stood about two metres behind the bridge; moving it out front fixed that and put the full name in the picture. No night or dusk photo of IPV exists, so the night is a guess (about half the windows on the entry face lit, the letters unlit), and the Low seams run moved 0.1 MB. Vertex counts put IPV at about 0.25 MB Low.
+
+
+
+### 2026-12-15 — Looking back at R16
+
+Crossing east into S1 left a strip of white at the bottom of the phone screen.
+The building colours were already in the bake. Saving them with R16's coarse
+ground and footprints cost 24,064 bytes compressed. We gave the row its own
+map so the eleven rows to the east could keep sharing theirs. Now the switch
+takes two visibility changes. The highway is paint on the ground at this scale.
+
+The [first glimpse of white](log/r16-far/before-028.jpg) and
+[the same part of the walk in colour](log/r16-far/after-028.jpg) are only
+one capture away from the [last white edge](log/r16-far/before-029.jpg).
+[Here it is after the change](log/r16-far/after-029.jpg). The captures are
+1.5 seconds apart, so even a short pause can hide the problem during review.
+
+### 2026-12-14 · The ramp that wasn't going under anything
+
+The dark slab in the MLK lane opening was 4.5 m of southbound ramp that OpenStreetMap tags as a bridge, because it sits on the MLK deck. We had inferred a deck for it that started on the trench floor and climbed 8.5 m to the street. Lidar says the ramp is at street level there all along.
+
+The surprise was the opening itself. "Abutments for the Connector" above says two ends have a lane running under the approach; neither does. Both ramps arrive on top, at MLK and at Piedmont, and cars were diving 8 to 9 m to the floor to follow them "through". The faces are closed now, the stub is paved by the street above it, and the cars stay at street level.
+
+[The southbound ride](log/mlk-link-ramp/1-mlk-southbound-ride.jpg), [a low orbit](log/mlk-link-ramp/3-low-orbit.jpg), and the abutments from the trench floor at [MLK](log/mlk-link-ramp/6-under-mlk.jpg) and [Piedmont](log/mlk-link-ramp/7-under-piedmont.jpg). The road lint then said no: 4 m more open edge on the MLK deck. Three cells of a flush deck-to-fill edge that the lint could not see the fill beside (it reads bare terrain) had been hidden by the slab we removed, and the same edge was open in main already. We exempted exactly those three cells with a test that pins them, rather than raise a ceiling.
+
+### 2026-12-15 — A hitch 33 seconds before the map
+
+The A16 paused longer just after opening the city on both runs with R16 in
+colour. We timed the new map on the [east walk](handoffs/r16-far.md#first-hitch-after-ready--2026-12-15).
+On the Studio at 4× CPU slowdown, the hitch was over by 415 ms after ready
+in the extended run. The map began at 33,135 ms. Five starts per build gave
+the same 300 ms median gap, with most samples in Three.js program setup.
+We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
+
+### 2026-12-15 · Two season ceilings, set by the numbers
+
+The April and July Low east-walk rows (#995) were new, so they started with the December ceiling of 355 MiB for the heap peak and failed on main from the first run, at 366 to 376 MiB. Every other entry stayed inside its limits, so the rows said something the December-only entries could not: the A16-sized east walk holds more in spring and summer than in winter. We have not attributed that to a cause yet. Sam set the ceilings from the readings: 370 MiB for April and 400 MiB for July. The after-GC and geometry ceilings did not move, and neither did December's.

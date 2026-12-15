@@ -68,6 +68,9 @@ it('keeps distant figures cheap and reveals articulated figures when a paused ca
   };
   const active = () => figures.group.children.filter(m => m instanceof InstancedMesh && m.count > 0);
   aim(3000);
+  // Under 1.5 px tall (about 1.25 km at this lens and height) nothing is drawn.
+  expect(active()).toHaveLength(0);
+  aim(700);
   // Distant walkers and riders share one mesh (figure-kit.ts).
   expect(active()).toHaveLength(1);
   aim(170);

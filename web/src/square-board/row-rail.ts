@@ -150,7 +150,7 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
     beds.push(drawRaisedTrackBed(builder, line, (_x, _z, s) => height(s), options.high));
     // Estimated supports on the longer spans. Keep them in the same deck batch
     // and away from the mapped roads, Connector lanes and legacy freight beds.
-    if (deck && options.clearPier) for (let s = 16; s < line.length - 8; s += 32) {
+    if (!side && deck && options.clearPier) for (let s = 16; s < line.length - 8; s += 32) {
       const p = line.at(s), ground = groundAt(p.x, p.z), top = height(s) - 1;
       if (ground === null || top - ground < 1 || !options.clearPier(p.x, p.z, p.dx, p.dz, .65, .75)) continue;
       builder.box(1.3, top - ground + .15, 1.45, p.x, (top + ground - .15) / 2, p.z, '#93958f');

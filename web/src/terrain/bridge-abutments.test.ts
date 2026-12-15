@@ -4,6 +4,8 @@ import { segDist } from '../vignette/geom';
 import { northConnectorTransport } from '../square-board/connector-ground';
 import { southConnectorTransport } from '../square-board/south-connector-decks';
 import { inConnectorLanes } from './connector-paint';
+import { ribbons } from './connector-corridor';
+import { applyRampDecks, ONTO_STREET } from './ramp-decks';
 import { GroundGrid } from './grid';
 import { junctionPortals } from './junction-decks';
 import { streetPortals } from './street-bridges';
@@ -59,9 +61,25 @@ it('breaks the coping where a street joins across the edge', () => {
   expect(proud(walls, 1)).toBeGreaterThan(0);
 });
 
+it('checks the full street width across an index cell boundary', () => {
+  // The left edge is at x = 1, the street ends in the next cell at x = -1.
+  const portal: Portal = { edge: [[1, 0, 10], [13, 0, 10]], direction: [0, 1], curbs: [0.2, 0.8], abutment: true };
+  const leftLip = (roads: TerrainCity['roads']) => {
+    const bare = (_x: number, z: number) => 10 - 11 * Math.max(0, 1 - Math.max(0, z) / 20);
+    const { walls } = bridgeApproaches([portal], 0, bare, bounds, roads);
+    return points(walls).filter(([x, , z]) => x < 0.9 && z > 7.9 && z < 12.1);
+  };
+  const street = { cls: 'residential', pts: [[-20, 10], [-1, 10]] } as TerrainCity['roads'][number];
+  expect(leftLip([]).length).toBeGreaterThan(0);
+  expect(leftLip([street])).toHaveLength(0);
+});
+
 const src = new URL('../../../pipeline/prototypes/', import.meta.url);
 const staged = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const json = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
+
+// Ramps that arrive on an approach pass over its face, not under it.
+const arriving = new Set(ribbons.filter((r) => ONTO_STREET.includes(r.id)));
 
 for (const name of ['downtown', 'north-band', 'south-band'] as const) {
   it.skipIf(name === 'downtown' && !existsSync(staged))('stands no abutment across a Connector lane or a track on ' + name, () => {
@@ -91,7 +109,7 @@ for (const name of ['downtown', 'north-band', 'south-band'] as const) {
           for (let v = 0; u + v <= 8; v++) {
             const [x, , z] = [0, 1, 2].map((k) => (triangle[0][k] * u + triangle[1][k] * v + triangle[2][k] * (8 - u - v)) / 8);
             const onTrack = tracks.some((r) => r.pts.slice(1).some((q, j) => segDist(x, z, r.pts[j], q) < 1.5));
-            if (inConnectorLanes(x, z) || onTrack) blocked.push(x.toFixed(1) + ',' + z.toFixed(1));
+            if (inConnectorLanes(x, z, 0, arriving) || onTrack) blocked.push(x.toFixed(1) + ',' + z.toFixed(1));
           }
     }
     // Every high surveyed end on this board gets its abutment.
