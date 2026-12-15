@@ -1,7 +1,8 @@
 # Road cars under 1 px (2026-12-15)
 
-Branch `perf/traffic-under-a-pixel`, from main `946052fb0`. Code head `1318bc403` (Grok read `734540c84`;
-the later commit only adds a test). Item 1 of the zoomed-out audit (`~/Developer/ref/codex-batch/small-things-audit/answer.md`).
+Branch `perf/traffic-under-a-pixel`, rebased onto main `7149ae8d1` (#990). Code was measured and
+`test:perf`-ed at `1318bc403` on main `946052fb0`; the rebase only merged `eastFarAll` beside
+`trafficAllSizes` in `core/perf.ts`. Grok read the same change at `734540c84`. Item 1 of the zoomed-out audit (`~/Developer/ref/codex-batch/small-things-audit/answer.md`).
 
 ## What changed
 

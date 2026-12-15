@@ -6322,6 +6322,7 @@ and [night](log/trail-width/width-night.jpg). At overview distance the change is
 almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
+
 ### 2026-12-15 · Cars you cannot see
 
 At the full board a car is a fifth of a pixel long, and the road layers were still placing 207 of them every frame on High (83 on Low) and sampling the ground under each one. An audit across five views said so, and Sam approved the first fix: stop posing a car once it is under 1 CSS pixel from end to end, and keep trucks, whose box and semi are long enough to read as a dot.
