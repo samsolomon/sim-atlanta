@@ -584,6 +584,7 @@
     "viewport": "a16",
     "query": "&east=1&peak=1&eastfar=all",
     "motion": "fullboard",
+    "peak": true,
     "farRows": 11,
     "ceiling": {
       "geometryMB": 210,
