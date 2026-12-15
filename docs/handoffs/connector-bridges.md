@@ -43,8 +43,10 @@ from this code with `ABUTMENT_DROP_M` raised to 999, which draws the old geometr
 
 Lane openings at MLK and Piedmont: [under the deck](../log/connector-bridges/lane-openings.jpg).
 City's orbit does not show them, so these use a dev camera. A dark slab hangs through the MLK
-opening. A ray test along it hits nothing in the approach geometry this branch changes, so it
-was there before; which mesh it belongs to is not established.
+opening. It is not in the approach geometry, the only geometry this branch changes: rays down
+its length, against all four portal sources on head and main, hit no approach triangle there
+(higher up they pass through it to the new face behind). No main-side picture was taken, and
+which mesh it belongs to is not established.
 
 Deploy: `pnpm data:bake` and a rebuild. No `pnpm data`.
 
@@ -57,7 +59,10 @@ Connector D repair replaced the street deck it reads with a lid; the re-baseline
 (`samsolomon/crossing-check-lid`, `daaa6bbd`, `--expect repaired`) passes on both.
 Two export fixes were needed: the probe's label filter matched "tree" inside "Street" and
 "Peachtree", and two colors exported one unit off (`#55565d`, `#d9b256`), snapped back before
-checking.
+checking. The 17th Street and Capitol export bounds and camera poses are mine (the originals
+were not found); the Peachtree bounds come from the checker's README. Capitol's result matches
+the recorded Connector D result exactly. 17th and Peachtree pass, with lower-road clearance
+figures that differ from the November reference on main and head alike.
 
 ## For the other model (not fixed)
 
