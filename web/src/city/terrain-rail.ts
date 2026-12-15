@@ -14,6 +14,8 @@
  * Heights are scene metres (the board's vertical zero is the DEM at Five Points), track bed;
  * rails and cars add +0.55 m.
  */
+import { civicAxis } from './civic-center';
+import { Line } from '../vignette/geom';
 import type { GroundGrid } from '../terrain/grid';
 import type { OpenSlot } from '../terrain/openings';
 import { railBedY, railSpanAt, type RailCover, type RailForm, type SceneManifest } from '../core/scene-data';
@@ -36,10 +38,22 @@ export function terrainAlignment(legacy: Legacy, pathId: string, manifest: Scene
     const h = grid.sample(x, z);
     return h == null ? null : h - zero;
   };
-  const line = legacy.line;
+  const civic = manifest.rail?.paths[pathId]?.some(sp => sp.ev === 'civic-center');
+  // Ease the two GTFS shapes onto one track pair through the
+  // North ghost join. Preserve the source distance at every vertex.
+  const line = civic ? new Line(legacy.line.pts.map(([x, z]) => {
+    const t = Math.max(0, Math.min(1, (-z - 1190) / 115));
+    return [x + (civicAxis(z) - x) * t * t * (3 - 2 * t), z];
+  })) : legacy.line;
+  const source = (s: number) => {
+    if (!civic) return s;
+    const v = line.vertexAt(s), i = Math.min(Math.floor(v), line.pts.length - 2);
+    const a = legacy.line.cum;
+    return a[i] + (v - i) * (a[i + 1] - a[i]);
+  };
   const n = Math.ceil(line.length / STEP) + 1;
   const at = (i: number) => Math.min(i * STEP, line.length);
-  const spanAt = (s: number) => railSpanAt(manifest.rail, pathId, legacy.pathMetresAt(s));
+  const spanAt = (s: number) => railSpanAt(manifest.rail, pathId, legacy.pathMetresAt(source(s)));
 
   // Ground under the track, with holes (no data, off the grid) filled from the nearest sample.
   const under = new Float64Array(n);
@@ -61,10 +75,10 @@ export function terrainAlignment(legacy: Legacy, pathId: string, manifest: Scene
   for (let i = 0; i < n; i++) {
     const s = at(i);
     const span = spanAt(s);
-    if (span && valid[i]) {
+    if (span && (valid[i] || (span.anchors?.length && span.anchors.every(a => a.navd88 !== undefined)))) {
       const p = line.at(s);
       const here = under[i];
-      bed[i] = railBedY(span, legacy.pathMetresAt(s), here, (x, z) => ground(x, z) ?? here, zero);
+      bed[i] = railBedY(span, legacy.pathMetresAt(source(s)), here, (x, z) => ground(x, z) ?? here, zero);
       if (span.form === 'viaduct') rim[i] = here;
       else {
         // The street level around the track: the higher bank, or the ground itself.
@@ -79,7 +93,7 @@ export function terrainAlignment(legacy: Legacy, pathId: string, manifest: Scene
     } else {
       // No observation (or no ground): the legacy relative profile on the smoothed ground.
       rim[i] = ref[i];
-      bed[i] = ref[i] + legacy.elev(s);
+      bed[i] = ref[i] + legacy.elev(source(s));
     }
   }
   blendIntoKnown(bed, known, BLEND / STEP);
@@ -101,8 +115,9 @@ export function terrainAlignment(legacy: Legacy, pathId: string, manifest: Scene
     // for continuity only and must not expose a schematic tunnel early.
     openToSky: (s) => {
       const c = coverAt(s);
-      return c === undefined ? legacy.elev(s) >= PORTAL_E : c === 'open';
+      return c === undefined ? legacy.elev(source(s)) >= PORTAL_E : c === 'open';
     },
+    visibleInStation: civic ? s => spanAt(s)?.cover === 'roofed' : undefined,
     coverAt,
     formAt,
   };

@@ -14,6 +14,8 @@ export interface TransportRun {
   pts: P2[];
   /** Road pavement NAVD88 metres at each vertex of a lidar-profiled structural run. */
   deckNavd88M?: number[];
+  /** Another structure carries the span, so omit generic road piers. */
+  ownSupports?: boolean;
   /** One measured surface for every run on the same physical viaduct, in NAVD88
    * metres at a plan position. Both slab edges sample it, so neighbouring ways
    * meet at the same height and the deck keeps its measured crossfall. Null

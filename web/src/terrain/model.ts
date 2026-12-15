@@ -487,7 +487,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
   let deckMaterial: THREE.MeshLambertMaterial | null = null;
   if (deckMap) {
-    paintBelow(board.material.map!.image, city.bounds, bare);
+    paintBelow(board.material.map!.image, city.bounds, bare, roadCity.roads);
     deckMaterial = board.material.clone();
     deckMaterial.onBeforeCompile = board.material.onBeforeCompile;
     deckMaterial.map = deckMap;

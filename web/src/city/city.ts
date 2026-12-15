@@ -66,6 +66,7 @@ import type { TriangleSource } from '../terrain/drape';
 import { GroundSurface, type BuiltSurface } from '../terrain/surface';
 import { prebuildSurface } from '../terrain/surface-prebuild';
 import { checkedTransport, fetchDowntownBake, transportPrint, type DowntownBake } from './downtown-bake';
+import { civicApproach, civicTrainEdge } from './civic-center';
 import downtownBakeCode from './downtown-bake-code';
 import { inConnectorLanes } from '../terrain/connector-paint';
 import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, takeGroundLodChange, type FarForm } from '../terrain/model';
@@ -359,6 +360,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   perf.phase('city:data');
   // Downtown halves of the stacked Connector ramps take their measured spans too.
   applyRampDecks(vd);
+  civicApproach(vd);
   // The downtown edge of the Capitol Gateway lid draws its streets on the lid.
   applyLids(vd);
   let grid: GroundGrid | undefined, groundBytes: ArrayBuffer | undefined, cutPatchBytes: Uint8Array | null = null;
@@ -561,7 +563,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   if (mosaic) mosaic.onForget = d => areaResult(d, null);
   // Where trains are drawn and followed, and the rail cover they follow: downtown until the east area joins.
-  let trainBounds = b;
+  const trainBounds = { ...b };
   let trainRail = manifest.rail;
   let north: typeof east;
   let eastPlinth: THREE.Mesh<THREE.ExtrudeGeometry, THREE.MeshLambertMaterial> | undefined;
@@ -1246,7 +1248,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const reach = mosaic.bounds;
     trains.addGhostAlignments([al], reach, edgePlanes(reach));
   }
-  const trains = new CityTrains(marta, manifest, b, colors, trainEdges, cut);
+  const trains = new CityTrains(marta, manifest, trainBounds, colors, trainEdges, cut);
   // A ghosted train shows its line's whole tunnel: the alignments its route's shapes run on.
   trains.setRoutePaths(rf.paths);
   // Atlanta Streetcar: Siemens S70s on the published schedule, drawn where a board is mounted.
@@ -1549,6 +1551,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** Behind ?east=1 each area clips to its own span of the mounted ground (square-mosaic spanClip). */
   const ownClips = new WeakMap<object, THREE.Plane[]>();
   function mosaicBase() {
+    civicTrainEdge(trainBounds, trainEdges[2], b.minZ, mosaic!.areas.get('north-band')?.bounds.minZ);
     const rects = Array.from(mosaic!.areas.values(), a => a.bounds);
     if (streamEast) for (const area of mosaic!.areas.values()) {
       const planes = ownClips.get(area);
@@ -2048,9 +2051,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (eastController.signal.aborted) { rail.dispose(); return; }
     scene.add(rail.mesh);
     scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
-    trains.setTracks(tracks, union);
+    trainBounds.maxX = union.maxX;
+    trains.setTracks(tracks, trainBounds);
     if (berths) trains.setBerths(berths);
-    trainBounds = union;
     trainRail = extended.rail;
     trainEdges[1].constant = eastBounds.maxX;
     eastRail = rail;

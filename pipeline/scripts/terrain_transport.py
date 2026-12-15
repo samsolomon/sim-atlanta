@@ -52,12 +52,12 @@ OSM_RAIL_CLASSES = {
 
 # Scene axis and limits of the inferred deck grade (NAVD88 metres). Fit the
 # CSX ends to 3DEP embankments including the abutment 1.5 m outside East S1.
-# Share one grade per MARTA pair. Civic Center's cut lies below the cross
-# streets. The South Line climbs from Garnett over I-20 toward West End;
+# Share one grade per MARTA pair. Civic Center: estimated bed 301 + 0.55
+# wheel lift minus 0.09 row rail lift. The South Line climbs from Garnett over I-20 toward West End;
 # use the open approaches and span clearances, avoiding the road-floor pixels.
 OSM_ROW_RAIL_GRADES = {
     145076183: (0, (3401.59, 254.9), (3501.46, 255.2)),
-    **dict.fromkeys((702089816, 702089817), (1, (-1464, 303.5), (-1333, 302.8))),
+    **dict.fromkeys((702089816, 702089817), (1, (-1464, 301.46), (-1333, 301.46))),
     **dict.fromkeys((46225710, 46225717, 319512604, 319512609), (1, (635, 306.65), (1228, 316.45))),
 }
 

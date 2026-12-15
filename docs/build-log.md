@@ -6226,6 +6226,53 @@ Straightening the stripe exposed a [row of folds](log/connector-ground-edges/fol
 
 [Spring before](log/connector-ground-edges/before-edge.jpg) · [Spring after](log/connector-ground-edges/after-edge.jpg) · [Civic Center before](log/connector-ground-edges/before-ticks.jpg) · [Civic Center after](log/connector-ground-edges/after-ticks.jpg)
 
+### 2026-12-14 · Three levels at Civic Center
+
+From above the Connector, West Peachtree seemed to turn into a pair of railway tracks.
+The surprise was a third alignment. The trains were passing *under* the freeway while
+an empty rail deck ran through the asphalt. The street now follows the lidar profile
+from the downtown approach across the bridge, dropping from 308.17 to 307.13 m NAVD88
+between the portals. The train wheels meet the same rails you can see from the road.
+
+Lidar couldn't see through the street. We estimated a 301 m bed (roughly ±1.5 m)
+from the room on either side of it. The estimated 3.5% tunnel ramps and one car length
+of level track beyond each portal are design choices. Even the street supports needed
+another look. Two 3.2 m cars on 4.2 m centres leave only a metre between them, too
+little for our usual 1.2 m column.
+
+At 14:01 a northbound Red train reaches the platform. The southbound Red follows a
+minute later, then Gold at 14:07 and 14:08. Each slows to a stop and leaves immediately.
+MARTA gives arrival and departure the same second here. [Both portals and the original view](handoffs/civic-center-heights.md)
+
+One minute made a bigger difference to the picture than we expected. From the
+west, the street hides most of the 14:01 train on the far track. At 14:02 the
+[southbound train](log/civic-center/near.jpg) fills the opening. In the first
+comparison the trees also vanished. Copying the raw board file had bypassed the
+step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
+and raised the High opening view from 2,655,428 triangles to 2,808,980.
+
+## 2026-12-14 · Three street levels at the arena
+
+[Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),
+looking across the lawn at 2 pm. Six short service bridges end at least 6 m
+below the street outside the arena. Painting every bridge onto the new slab
+had given the plaza six phantom driveways. We kept their decks down below,
+along with the asphalt on Elliott Street where Andrew Young passes overhead.
+
+[State Farm Drive](log/gulch-slab/state.jpg) needs the opposite treatment.
+It comes down through a slot in the plaza and meets a ramp that is itself
+descending. The two corners of the junction need different heights. We
+checked the turn along three lines every half metre through to the 4 m
+service bridge. The new slab is still behind the development switch.
+
+### 2026-12-14 · Abutments for the Connector
+
+Sam's screenshot of the Ted Turner Drive overpass showed flat brown wedges under both ends. They were the side walls of the fill that carries the street up to the deck. The surveyed deck ends where the ground is still at freeway level, up to 14 m down, so the fill was two triangles with nothing between them.
+
+17 deck ends now close with a concrete face, pilasters and pale coped walls, after Street View under the bridge. The surprise was that two of those ends have a Connector lane running under the approach: a face across the full width would have walled it off, one of them 12 m back from the deck. The face leaves those lanes open, and a test builds each end and checks no wall triangle lands in a lane or on a track.
+
+[Ted Turner Drive](log/connector-bridges/turner.jpg) · [The reported camera](log/connector-bridges/camera-high.jpg)
+
 ### 2026-12-14 · The landmark that turned back into a box
 
 Ponce City Market showed up as a flat brown box with a tower block stuck on it. The detailed model

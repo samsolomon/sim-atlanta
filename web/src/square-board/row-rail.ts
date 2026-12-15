@@ -1,3 +1,5 @@
+import { civicAxis, civicPortals } from '../city/civic-center';
+import { MARTA_TRACK_OFFSET } from '../vignette/world';
 import type { RowRailRun } from '../model/types';
 import { Line, type Builder, type P2 } from '../vignette/geom';
 import { drawRaisedTrackBed, groundTrack, TRACK_RAIL_LIFT } from '../terrain/track-bed';
@@ -112,7 +114,9 @@ export function drawRowRailBridges(builder: Builder, runs: RowRailRun[],
   const edge = ([x, z]: P2) => x === bounds.minX || x === bounds.maxX || z === bounds.minZ || z === bounds.maxZ;
   for (const run of runs) {
     if (run.kind !== 'bridge') continue;
-    const line = new Line(run.pts);
+    const side = run.id === 'osm:way:702089816' ? 1 : run.id === 'osm:way:702089817' ? -1 : 0;
+    if (side === 1) civicPortals(builder, options.zero);
+    const line = new Line(side ? run.pts.map(([, z]) => [civicAxis(z) + side * MARTA_TRACK_OFFSET, z]) : run.pts);
     if (!line.length) {
       reportTrack(run, 'zero-length clip');
       continue;

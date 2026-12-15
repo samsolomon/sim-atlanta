@@ -147,6 +147,9 @@ describe('mapped North Line tunnel', () => {
 
   it('prefers downtown rail cover, then the mapped tunnel, then makes no claim', () => {
     const red = 'marta:route:RED';
+    const estimated: RailData = { ...rail, paths: { civic: [{ ...rail.paths['blue-east'][0], height: 'estimated' }] } };
+    expect(trainHidden(estimated, red, 'civic', 20, 379.4, -1210)).toBe('covered');
+    expect(trainHidden(estimated, red, 'civic', 20, 482, -3063)).toBe('underground');
     expect(trainHidden(rail,red,'blue-east',20,482,-3063)).toBe('covered');
     expect(trainHidden(rail,red,'blue-east',60,482,-3063)).toBe('underground');
     // Away from any mapped MARTA way (Five Points itself is now a mapped tunnel downtown).

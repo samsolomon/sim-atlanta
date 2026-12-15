@@ -410,12 +410,12 @@ pub struct RailFix {
     pub rel: f64,
     /// Identified locations along the stretch, shared by every path through it.
     pub anchors: &'static [Anchor],
-    /// schematic | measured: whether the stretch's heights come from a measurement.
+    /// schematic | estimated | measured: whether the stretch's heights come from a measurement.
     pub height: &'static str,
 }
 
 /// A located track-bed height. `rel` is the bed above the ground there. `navd88`, when present,
-/// is a measured absolute bed (NAVD88 m), and consumers with a ground grid prefer it. Its `rel`
+/// is an absolute bed (NAVD88 m), and consumers with a ground grid prefer it. Its `rel`
 /// is then only a fallback, computed against the same 1 m DEM nodes.
 pub struct Anchor {
     pub lon: f64,
@@ -466,7 +466,20 @@ const GSU_CHAIN: &[Anchor] = &[
     measured(-84.372225, 33.751030, 322.48, 7.65, "guideway top beyond the King Memorial Crossover (lidar)"),
 ];
 
+
+// Estimated bed, not a lidar return. Hold a car length inside both mouths, then
+// design 3.5% ramps into the tunnels. Relative offsets are schematic fallbacks.
+const CIVIC: &[Anchor] = &[
+    Anchor { lon: -84.387527, lat: 33.762632, navd88: Some(289.3), rel: -20.0, at: "estimated south ramp foot" },
+    Anchor { lon: -84.387505, lat: 33.765636, navd88: Some(301.0), rel: -7.4, at: "estimated south hold" },
+    Anchor { lon: -84.387480, lat: 33.767318, navd88: Some(301.0), rel: -6.0, at: "estimated north hold" },
+    Anchor { lon: -84.387470, lat: 33.767930, navd88: Some(298.62), rel: -9.0, at: "estimated north ramp" },
+];
+
 pub const RAIL_FIXES: &[RailFix] = &[
+    RailFix { ev: "civic-center", cover: "covered", form: "tunnel", from: (-84.387527, 33.762632), to: (-84.387502, 33.765888), to_open: false, base: "anchors", rel: 0.0, anchors: CIVIC, height: "estimated" },
+    RailFix { ev: "civic-center", cover: "roofed", form: "station", from: (-84.387502, 33.765888), to: (-84.387481, 33.767066), to_open: false, base: "anchors", rel: 0.0, anchors: CIVIC, height: "estimated" },
+    RailFix { ev: "civic-center", cover: "covered", form: "tunnel", from: (-84.387481, 33.767066), to: (-84.387470, 33.767930), to_open: false, base: "anchors", rel: 0.0, anchors: CIVIC, height: "estimated" },
     RailFix { ev: "gulch-trench", cover: "open", form: "cut", from: (-84.39365, 33.75510), to: (-84.39250, 33.75443), to_open: false, base: "ground", rel: 0.0, anchors: &[], height: "schematic" },
     RailFix { ev: "five-points-east-cut", cover: "open", form: "cut", from: (-84.38980, 33.75274), to: (-84.38897, 33.75212), to_open: false, base: "ground", rel: 0.0, anchors: &[], height: "schematic" },
     RailFix { ev: "gsu-west-open", cover: "open", form: "grade", from: (-84.38746, 33.75124), to: (-84.386895, 33.750839), to_open: false, base: "ground", rel: 0.0, anchors: &[], height: "schematic" },
@@ -476,6 +489,7 @@ pub const RAIL_FIXES: &[RailFix] = &[
 ];
 
 pub const RAIL_EVIDENCE: &[RailEv] = &[
+    RailEv { id: "civic-center", name: "Civic Center and North Line tunnel approaches", checked: "2026-12-14", sources: &["osm:way/702089816", "osm:way/702089817", "osm:way/38976074", "usgs-3dep-ept:GA_Statewide_B2_2018"], precision_m: 5.0, note: "OSM bridge limits under West Peachtree. Lidar sees the street and freeway, not rail. Bed estimated at 301 m NAVD88 (roughly ±1.5 m) from clearance. Estimated ramp grades are design choices." },
     RailEv { id: "gulch-trench", name: "Gulch trench, west of Five Points", checked: "2026-11-21", sources: &["osm:way/702258823", "osm:way/702258824", "usgs-naip:m_3308413_se_16_060_20231008", "esri-world-imagery:vantor-wv02-2026-02-02"], precision_m: 15.0, note: "Walled open trench with a footbridge. Centennial Yards plans to deck the Gulch: re-check." },
     RailEv { id: "five-points-east-cut", name: "Open cut east of Five Points (Pryor St SW to Shirley Clarke Franklin Blvd SW)", checked: "2026-11-21", sources: &["osm:way/702258817", "osm:way/702258818", "osm:way/1453238814", "usgs-naip:m_3308413_se_16_060_20231008", "esri-world-imagery:vantor-wv02-2026-02-02", "fhwa-nbi-2025:121-5175", "fhwa-nbi-2025:121-0417"], precision_m: 15.0, note: "Rails visible; Pryor St SW and Shirley Clarke Franklin Blvd SW (Central Ave in bridge records) cross its ends." },
     RailEv { id: "gsu-west-open", name: "Georgia State west approach, open at grade", checked: "2026-11-21", sources: &["osm:way/702258813", "osm:way/78090747", "osm:way/78090742", "esri-world-imagery:vantor-2022-09-27-15cm", "esri-world-imagery:vantor-wv02-2026-02-02"], precision_m: 10.0, note: "From the tunnel mouth at the Washington St bridge to the platform canopies, beside the CSX/NS tracks." },
@@ -905,6 +919,20 @@ mod tests {
         assert_eq!(spans.iter().find(|s| s["ev"] == "gsu-floyd").unwrap()["height"], "schematic");
         assert_eq!(chain("gsu-canopy"), chain("gsu-floyd"));
         assert_eq!(chain("gsu-floyd"), chain("connector-viaduct"));
+    }
+
+    #[test]
+    fn civic_center_estimates_in_both_directions() {
+        for (start, end) in [(900., 1600.), (1600., 900.)] {
+            let spans = rail_spans(&[(380., start), (380., end)], &[0., 700.], 0., 700.);
+            assert_eq!(spans.len(), 3);
+            assert_eq!(spans[1]["cover"], "roofed");
+            assert_eq!(spans[1]["form"], "station");
+            for span in spans {
+                assert_eq!(span["height"], "estimated");
+                assert_eq!(span["anchors"].as_array().unwrap().len(), 4);
+            }
+        }
     }
 
     #[test]

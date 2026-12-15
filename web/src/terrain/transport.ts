@@ -20,7 +20,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
-import { hideCovered, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
+import { hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -1956,6 +1956,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const junctionWidths = new Map<TransportRun, number>();
   // Triangles of ways that have moved onto one of the Gulch slab's road ramps (slab.ts).
   const rampCopies: [number, number][] = [];
+  // Garage decks stay visible under the street, right up to their endpoints.
+  const garageFaces = new Set<number>();
   let roadTriangles = 0;
   // Read by draw() for roads drawn after the junction decks.
   let sharedPositions = new THREE.Float32BufferAttribute([], 3);
@@ -2070,7 +2072,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       }
     }
     draw(from ? {...road,pts:road.pts.slice(from),deckNavd88M:road.deckNavd88M?.slice(from),deckWeight:road.deckWeight?.slice(from)} : road,'road',road);
-    if (slabApplies(grid.manifest) && movedToRamp(road.pts)) rampCopies.push([first, structures.pos.length / 9]);
+    if (underSlab && lowerService(road)) {
+      for (let t = first; t < structures.pos.length / 9; t++) garageFaces.add(t);
+    } else if (underSlab && movedToRamp(road.pts)) rampCopies.push([first, structures.pos.length / 9]);
     yield 'transport bridge ' + road.cls;
   }
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
@@ -2216,7 +2220,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const marking = colourDrop(geometry, [PAL.lineWhite, PAL.lineYellow]);
       const { keep, newOfOld } = orderForFar(geometry, t => farDrop.has(t) || marking(t));
       farKeep = keep;
-      if (underSlab) covered = Array.from({ length: roadTriangles }, (_, t) => newOfOld[t]);
+      if (underSlab) for (let t = 0; t < roadTriangles; t++) {
+        if (!garageFaces.has(t)) covered.push(newOfOld[t]);
+      }
       for (const [from, to] of rampCopies) for (let t = from; t < to; t++) moved.add(newOfOld[t]);
       // deckAt and the ground audit index triangles by their first vertex.
       const remap = (i: number) => 3 * newOfOld[i / 3];
@@ -2315,7 +2321,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbonOf = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 ? matchRibbon(r.pts[0], r.pts[1], r.sub === 'link') : undefined;
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
-      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
+      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);
