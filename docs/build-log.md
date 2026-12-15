@@ -6255,6 +6255,24 @@ comparison the trees also vanished. Copying the raw board file had bypassed the
 step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
 and raised the High opening view from 2,655,428 triangles to 2,808,980.
 
+### 2026-12-14 · The train behind the windows
+
+We finally got the Civic Center trains above the freeway. Then we had to hide
+most of them. The [view from the Connector](https://commons.wikimedia.org/wiki/File:MARTACivicCenterStation.JPG)
+shows how little of the railway the street leaves in sight. Two narrow window
+bands run between concrete beams. Look down from [Sam’s angle](log/civic-center-station/afterhigh14.jpg)
+and the upper floor gets in the way. Come down to the [lower band](log/civic-center-station/bands14.jpg)
+and the Red train fills it.
+
+The 2018 USGS laser returns put the roofs near 312 m NAVD88. We estimated the
+two halls at 100 and 92 m, with nine square shafts straddling the lanes and
+the same estimated 301 m rail bed as before. One surprise came at the curb.
+A slab centred on the tracks covered 1.46 m of the road on the west. We
+followed the bend of West Peachtree instead and checked the last 5 cm of
+pavement on each side. The [entrance at night](https://s3-media0.fl.yelpcdn.com/bphoto/G5n72xqITKWFKS7yUjMYWg/l.jpg)
+shows cool white light under the canopy. We estimated the [platform lights](log/civic-center-station/bands22.jpg)
+and their spacing. [Sources and matched views](handoffs/civic-center-station.md).
+
 ## 2026-12-14 · Three street levels at the arena
 
 [Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),
@@ -6293,6 +6311,18 @@ by 0.3 MB.
 
 ![Before and after from a target in Poncey-Highland](log/pcm-far-form/1-sam-day.jpg)
 
+### 2026-12-14 · A white city that was only waiting
+
+Walking east from R16 on the phone tier, the whole east side stood [white](log/seams-farform/before.jpg)
+until the first row built. The coloured stand-in forms existed; Low just refused to make them while
+R16 was up, to save memory. Measured, all eleven rows of them cost a few megabytes, and the walk's
+heap peak did not move (370 MB of a 400 MB ceiling). Now [they show](log/seams-farform/after.jpg).
+
+The surprise was the one-second freeze found on the way. It was not the upload or the shaders: East
+S8's freeway forks test 2,193 wall faces against 1,624 road triangles in one unbroken loop. Yielding
+every 64 faces took the longest step from 62 ms to 7 ms in Node with byte-identical geometry.
+[Handoff](handoffs/row-seams-farform.md)
+
 ## 2026-12-14 · The BeltLine was 1.2 m too wide
 
 We had drawn the Eastside Trail as 5.5 m of concrete with a 0.7 m shoulder on
@@ -6324,3 +6354,11 @@ another, so that arm now ends on a slant. Rounding the grade breaks, which reads
 freeway, made the road checker count more steps here, so these grades stay straight.
 
 ![Main against the branch: both viaducts, High and Low](log/wavy-viaducts/viaducts.jpg)
+
+### 2026-12-14 · The line between two east rows
+
+Where two east rows meet, a [thin line](log/seams-edge/walk.jpg) crossed roads and grass. It looked
+like a gap in the ground, but the heights at the edge matched exactly. Two smaller things added up:
+each row painted only its own half of a road, and each lit its own half of the ground, because a
+mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
+while both are built. [Handoff](handoffs/row-seams-edge.md)

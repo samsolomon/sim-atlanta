@@ -2135,16 +2135,22 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
   // Clip the barriers and exposed slab sides against the full paved union.
   // Using the drawn rows also follows the shared transverse row at the toe.
+  // Each tread's plan box, taken once: East S8 puts 2,193 faces against 1,624 treads, which in one
+  // step held a phone's frame for about a second (docs/plans/row-seams.md).
+  const forkBoxes = forkTreads.map(({ ring: [p, q, r] }) => [Math.min(p[0], q[0], r[0]), Math.max(p[0], q[0], r[0]),
+    Math.min(p[1], q[1], r[1]), Math.max(p[1], q[1], r[1])]);
+  let clipped = 0;
   for (const { owner, quad: [a, b, c, d], wall, nearOnly } of forkFaces) {
+    if (++clipped % 64 === 0) yield 'transport forks';
     const xs = [a[0], b[0], c[0], d[0]], zs = [a[2], b[2], c[2], d[2]];
     const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
     let faces = [[a, b, c], [a, c, d]];
-    for (const deck of forkTreads) {
+    for (let i = 0; i < forkTreads.length; i++) {
+      const box = forkBoxes[i];
+      if (box[1] < minX || box[0] > maxX || box[3] < minZ || box[2] > maxZ) continue;
+      const deck = forkTreads[i], ring = deck.ring;
       // The fascia sits on its own edge; only a neighbouring tread can hide it.
       if (!wall && deck.owner === owner) continue;
-      const ring = deck.ring;
-      if (ring.every(p => p[0] < minX) || ring.every(p => p[0] > maxX) ||
-          ring.every(p => p[1] < minZ) || ring.every(p => p[1] > maxZ)) continue;
       const outside: number[][][] = [];
       for (const [p, q, r] of faces) cutOut(p, q, r, ring, (u, v, w) => {
         const ux = v[0] - u[0], uy = v[1] - u[1], uz = v[2] - u[2];

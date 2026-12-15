@@ -15,7 +15,7 @@ const { groundMapMock } = vi.hoisted(() => ({ groundMapMock: vi.fn() }));
 vi.mock('../terrain/ground-map', () => ({ groundMap: groundMapMock }));
 
 const view = (over: Partial<FarView> = {}): FarView => ({
-  orbitM: 600, built: ['east-s7'], blocked: false, busy: false, visible: ['east-s7', 'east-s6', 'east-s8', 'east-s5', 'east-s4'], ...over,
+  orbitM: 600, built: ['east-s7'], busy: false, visible: ['east-s7', 'east-s6', 'east-s8', 'east-s5', 'east-s4'], ...over,
 });
 
 describe('farRows', () => {
@@ -29,9 +29,6 @@ describe('farRows', () => {
     // Past the orbit limit nothing new is fetched.
     expect(farRows(view({ orbitM: 5001 }), new Set(['east-s2']))).toEqual(['east-s2']);
     expect(farRows(view({ orbitM: 5001 }), new Set())).toEqual([]);
-  });
-  it('holds none beside R16 on Low', () => {
-    expect(farRows(view({ blocked: true }), new Set(['east-s6']))).toEqual([]);
   });
 });
 

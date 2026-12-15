@@ -108,7 +108,8 @@ export function groundMapSize(bounds: TerrainCity['bounds'], quality: TerrainQua
 }
 
 /** The board carries ground detail, so slopes, voids and rail openings share its geometry. */
-export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, pxPerM?: number) {
+/** `board` is whose styles the roads wear: `data` itself, or the board a seam strip's roads came from. */
+export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, pxPerM?: number, board: TerrainCity = data) {
   const canvas = document.createElement('canvas');
   Object.assign(canvas, groundMapSize(data.bounds, quality, pxPerM));
   const ctx = canvas.getContext('2d')!;
@@ -117,7 +118,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   ctx.translate(-b.minX, -b.minZ);
   ctx.fillStyle = '#b5bd97';
   ctx.fillRect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
-  const yard = hulseyRow(data);
+  const yard = hulseyRow(board);
   if (yard === 'east-s9') paintHulseyFormation(ctx);
   // Broad Street face of the Empire Building footprint and the mapped sidewalk
   // opposite it. Clip the sidewalk segment to the two ends of the facade.
@@ -316,7 +317,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   };
   if (yard === 'east-s9') paintYardApron(ctx);
   const crossings = roads.filter(ansleyCrossing);
-  paintTrailShoulders(ctx, roads, data);
+  paintTrailShoulders(ctx, roads, board);
   for (const r of stubs) stroke(r, roadWidth(r), paths.has(r.cls) ? PAL.sidewalk : PAL.asphalt);
   for (const r of roads) {
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
@@ -342,7 +343,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
       paintPathPanels(ctx, r.pts, texelM);
       continue;
     }
-    if (eastTrail(data, r)) {
+    if (eastTrail(board, r)) {
       stroke(r, TRAIL_WIDTH, pathConcrete);
       paintTrailJoints(ctx, r.pts, texelM);
       continue;

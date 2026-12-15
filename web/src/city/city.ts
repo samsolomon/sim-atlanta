@@ -7,7 +7,7 @@ import { createPierMesh } from '../terrain/piers';
 import { capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { clipAtWalls, cutGround, deckCutWalls, joinWalls, lostDeck, lostDeckApplies, lostDeckGround, lostDeckNodeSet, lostDeckWalls, nearDecks } from '../terrain/lost-deck';
 import { joinGroundMaps } from './north-seam-texture';
-import { healEastSeam } from './east-seam';
+import { eastRowNormals, healEastSeam } from './east-seam';
 /** Ground map rows (about 0.49 m each) blended each side of a south row's seam: about 8 m. */
 const SOUTH_SEAM_BLEND_PX = 16;
 /** The longest an unmount's traffic rebuild waits for the camera to be still. */
@@ -436,7 +436,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }) : undefined;
   options.signal?.throwIfAborted();
   if (requestedSquare && !square) options.areaNote?.('Showing the available downtown board.');
-  const seamNormals = rowJoinNormals();
+  const seamNormals = rowJoinNormals(), eastNormals = eastRowNormals();
   /** Where a page builds in steps, wait a frame between two pieces of main-thread work. */
   const nextFrame = () => sliceBudget() ? new Promise<unknown>(resolve => requestAnimationFrame(resolve)) : Promise.resolve();
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
@@ -1707,6 +1707,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
             .catch(error => console.warn('City: east seam roads failed', error));
         }
       }
+      // Two east rows that touch get each other's road ink too. Either may unload first.
+      square?.eastRows.forEach((id, i) => {
+        const nextId = square!.eastRows[i + 1], north = mosaic!.areas.get(id), south = nextId ? mosaic!.areas.get(nextId) : undefined;
+        if (!north || !south || !(added.has(id) || added.has(nextId))) return;
+        let undo: (() => void) | undefined, gone = false;
+        for (const row of [north, south]) {
+          const dispose = row.dispose.bind(row);
+          row.dispose = () => { gone = true; undo?.(); undo = undefined; dispose(); };
+        }
+        void healEastSeam(DATA, { id, area: north }, { id: nextId, area: south }, quality, () => !gone && !eastController.signal.aborted)
+          .then(restore => { undo = restore; })
+          .catch(error => console.warn('City: east row seam roads failed', error));
+      });
       const northernRow = added.get('r16');
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
@@ -1829,8 +1842,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!placeholder || !square || !mosaic) return null;
     const own = controls.target, orbitM = camera.position.distanceTo(own);
     const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
-    return { orbitM, visible: square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
-      built: square.eastRows.filter(id => mosaic.areas.has(id)), blocked: low && mosaic.areas.has('r16'), busy: mosaic.building };
+    const all = perfOverrides.eastFarAll;
+    return { orbitM: all ? 0 : orbitM, visible: all ? square.eastRows : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
+      built: square.eastRows.filter(id => mosaic.areas.has(id)), busy: mosaic.building };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
@@ -2290,6 +2304,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     areas: () => mosaic ? [...mosaic.areas.keys()] : ['downtown', ...(east ? ['king'] : []), ...(north ? ['auburn'] : [])],
     areaGroups: () => new Map<string, THREE.Object3D>([...mosaic?.areas ?? []].map(([id, a]) => [id, a.group])),
     eastRules: () => mosaic?.east ? stream?.eastRules ?? null : null,
+    farRows: () => eastFar?.rows.length ?? 0,
     roots: () => {
       const m = new Map<THREE.Object3D, PerfCategory>();
       const set = (o: THREE.Object3D | null | undefined, c: PerfCategory) => { if (o) m.set(o, c); };
@@ -3052,6 +3067,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     for (const a of [terrain, east, north, ...(mosaic ? mosaic.patches.values() : [])]) (a as { update?: (dt: number, c: THREE.Camera) => void } | undefined)?.update?.(speciesDt, camera);
     const northEdge = mosaic?.areas.get('r16'), southEdge = mosaic?.areas.get('brookwood-station');
     if (northEdge && southEdge) seamNormals.sync(northEdge.board.geometry, southEdge.board.geometry);
+    if (square && mosaic?.east) eastNormals(square.eastRows.map(id => {
+      const board = mosaic.areas.get(id)?.board as THREE.Mesh | undefined;
+      return board && { bounds: square.boardBounds[id], board };
+    }));
     rolloutBatch.update(speciesDt, camera, camera.position.distanceTo(controls.target));
     if (!drive) {
       // Tighten the depth range with the orbit distance (city/depth-range.ts).
