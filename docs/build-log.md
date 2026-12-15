@@ -6376,3 +6376,12 @@ The [first glimpse of white](log/r16-far/before-028.jpg) and
 one capture away from the [last white edge](log/r16-far/before-029.jpg).
 [Here it is after the change](log/r16-far/after-029.jpg). The captures are
 1.5 seconds apart, so even a short pause can hide the problem during review.
+
+### 2026-12-15 — A hitch 33 seconds before the map
+
+The A16 paused longer just after opening the city on both runs with R16 in
+colour. We timed the new map on the [east walk](handoffs/r16-far.md#first-hitch-after-ready--2026-12-15).
+On the Studio at 4× CPU slowdown, the hitch was over by 415 ms after ready
+in the extended run. The map began at 33,135 ms. Five starts per build gave
+the same 300 ms median gap, with most samples in Three.js program setup.
+We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
