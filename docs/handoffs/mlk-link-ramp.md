@@ -36,22 +36,46 @@ Three tests fail on this Studio with release50's data on main too: `ground-bake.
 
 `pnpm data:bake` and a rebuild. No `pnpm data`.
 
-## Pending before merge (December 14, late evening)
+## Lint
 
-[PR #989](https://github.com/samsolomon/sim-atlanta/pull/989): CI passed; Grok round 1 on
-`fd1bbaec9` was MERGEABLE (now `d569a35c7` after a rebase onto `6a32be8e6`; later commits are docs
-only). The pictures have not been taken or
-looked at, so nothing here has been checked on screen.
+`pnpm lint:roads` (browser, downtown board, from the `--json` runs; head `0b06e66de`, base
+`58f47b640`):
 
-The first stills run gave 16 blank frames (the city was still building after a fixed 18 s), so
-none of them is evidence. The script now waits until the city is ready. Two untimed jobs are
-queued on the Studio lock:
+| | openM | bridgeOpenM |
+|---|---|---|
+| main 58f47b640, Low | 640 | 1632 |
+| this PR without the exemption (`&lintraw`), Low | 644 | 1636 |
+| this PR with the exemption, Low | 640 | 1632 |
+| this PR with the exemption, High | 640 | 1632 |
 
-- Stills retake: script `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/job.sh`, log `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/job2.log`, pictures in `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/shots/`. "Before" is
-  the temporary main worktree at `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/base` (at `6a32be8e6`); remove it with
-  `git worktree remove --force` once the pictures are composed.
-- `pnpm lint:roads` on the rebased head: log `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/lint2.log`. The first run left no result.
+The 4 m was three cells (547, 604), (548, 603), (549, 603) at y -10.46 on the MLK deck's
+south-west edge. That edge meets the approach fill flush and the lint reads bare terrain, so
+it is open in main already (two sites of 11 and 9 cells); the old slab hid the middle three
+and paving the ramp with the street unmasked them. `terrain/open-exemptions.ts` exempts exactly
+those cells (a test pins the list, so it cannot grow quietly) and no budget moves. Seeing the
+approach fill in the lint would be the real fix: it is a board-wide change (offline openM 699
+to 487) and is in the coordinator's backlog. The edit to `city.ts` is one dev-hook line
+(`?lintraw` measures without the exemption).
 
-Then: look at each pair, commit captioned BEFORE | AFTER composites to
-`docs/log/mlk-link-ramp/`, link them from the PR body and the build log, and record the lint
-result. The scratch folder does not survive a reboot; if it is gone, queue the stills again.
+## Pictures
+
+Seven captioned BEFORE | AFTER composites in `docs/log/mlk-link-ramp/` (before = main
+`58f47b640`, after = this branch; Chrome headless, Metal, clock pinned, `speed=0.001`, cameras
+named on each):
+
+- the MLK southbound ride, two offsets: the lane opening in the abutment face is closed;
+- a low orbit (`cam=550,603,20,72,150`): the dark rectangle under the deck is gone;
+- two more orbits (`250` bearing, and a steep one): unchanged apart from two tiny ticks on the
+  deck line. The steep one shows a dark notch under the deck's corner (trench lanes seen past
+  the corner) in both frames: not from this change, not fixed here;
+- the MLK and Piedmont abutments from the trench floor with the dev camera: the openings are
+  closed, and the pale wedge seen through Piedmont's opening is gone.
+
+The Piedmont orbit frame (`cam=876,-875,45,50,150`) landed inside a tower and shows nothing; it
+is not used, so Piedmont's evidence is the trench-floor pair.
+
+## Not checked
+
+Nothing was driven in the browser beyond the stills: no live traffic view of cars on the ramp
+(heights were measured on the routes instead). Chrome frames include the app chrome; `&clean`
+only hides the controls card.
