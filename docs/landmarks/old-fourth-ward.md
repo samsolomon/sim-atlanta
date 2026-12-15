@@ -236,7 +236,7 @@ the estimates above where they differ.
 - **Lamps:** reported on the west side
   ([Rough Draft](https://roughdraftatlanta.com/2019/10/04/lighting-security-cameras-to-be-installed-along-two-mile-stretch-of-atlanta-beltlines-eastside-trail/))
   about every 90 ft (a search summary of AJC coverage; I did not read the article). Drawn every 25 m of
-  northing, 3.7 m west of the centreline, inside the rail strip's 4.5 m line. Pole style (dark, single
+  northing, 3 m west of the centreline, inside the rail strip's 4.5 m line. Pole style (dark, single
   arm) from October 2026 photos
   ([04](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_04.jpg),
   [02](https://commons.wikimedia.org/wiki/File:Eastside_Trail_of_the_Atlanta_BeltLine_in_October_2026_02.jpg),
