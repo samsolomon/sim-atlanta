@@ -203,7 +203,7 @@ export function steelFinish(building: VBuilding, high: boolean, ground: Ground):
       }
       if (!high) return;
       // Plant and stair heads on the flat roof (estimated).
-      for (const [x, z] of [[2899, -920], [2912, -953], [2926, -982], [2963, -951], [2988, -962], [2968, -993], [2952, -1012]] as P2[])
+      for (const [x, z] of [[2899, -920], [2912, -953], [2929, -982], [2963, -951], [2988, -962], [2968, -993], [2952, -1012]] as P2[])
         mesh.box(3.4, 1.1, 2.6, x, roof + .55, z, '#9a9c97');
     },
   };
