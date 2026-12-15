@@ -236,10 +236,17 @@ the estimates above where they differ.
   33.76118, -84.36177, and Commons photos of the
   [abutment](https://commons.wikimedia.org/wiki/File:Street_sculpture_on_the_Beltline.jpg) and
   [piers](https://commons.wikimedia.org/wiki/File:Unique_street_art_found_on_the_beltline.jpg) (2017).
-  The colours are generic bands, not the murals. Estimated: the band heights, the 0.6 by 1.35 m
-  blocks and the wall's line. Differences left in place: the real supports are two-column bents with
+  The colours are generic bands, not the murals. **Abutment stone (2026-12-15):** the Commons photo
+  (daylight, 2017) shows rough tan to grey-brown sandstone ashlar in large irregular blocks and
+  courses of uneven height, with tight dark joints, standing on a sloped concrete apron: stone, not
+  brick. The City draws it in six close tan and grey-brown tones with dark joints, courses 0.45 to
+  0.75 m high and blocks 0.8 to 1.9 m long, from a fixed hash. It is vertex colour on the structures
+  mesh: a library surface (`graniteAshlar`, `limestone`) would add a shader program to that mesh.
+  Estimated: the band heights, the block and course sizes, the stone's colours and the wall's line.
+  The concrete apron below the stone is not drawn. Differences left in place: the real supports are two-column bents with
   cap beams, the City draws single columns; the face sculpture is not modelled. Two painted columns
-  stand in the rail strip, because the real ones do. **Gap:** no night photograph; nothing here lights up.
+  stand in the rail strip, because the real ones do. **Gap:** I found no night photograph (only the
+  daylight ones above); nothing here lights up, and the abutment is nearly black at night.
 - **Bridges:** drawn by the road kit at 5.5 m (unchanged; a deck carries the trail and its shoulders), with a profile at the old rail grade (USGS 1 m DEM on
   the trail beyond each end, seated to the drawn ground). The bare-earth ground reaches that grade only
   7 to 14 m past each mapped bridge end, so each deck runs on to meet it over a solid abutment. Clearance over the street comes out at
