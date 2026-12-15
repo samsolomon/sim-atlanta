@@ -6310,3 +6310,11 @@ and [night](log/trail-width/width-night.jpg). At overview distance the change is
 almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
+
+### 2026-12-14 · The line between two east rows
+
+Where two east rows meet, a [thin line](log/seams-edge/walk.jpg) crossed roads and grass. It looked
+like a gap in the ground, but the heights at the edge matched exactly. Two smaller things added up:
+each row painted only its own half of a road, and each lit its own half of the ground, because a
+mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
+while both are built. [Handoff](handoffs/row-seams-edge.md)

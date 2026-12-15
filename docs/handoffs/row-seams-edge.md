@@ -12,15 +12,24 @@
 
 It is not a height step (shared-edge heights are identical) and not the skirt walls.
 
-## Not measured yet
+Each side of a road repair now takes three frames: its own roads, both rows' roads, then the
+compare, with the paint onto the board's canvas in a fourth.
 
-Long tasks in a browser. The rim pass on a row pair showed as 72 to 88 ms at 4x throttle in the
-R16 profiles before the flag change. Read `area:east-*` neighbours in an A16 or profile run.
+## Seen and measured
+
+[S1/S2, walking](../log/seams-edge/walk.jpg) and [close](../log/seams-edge/top.jpg): the long line
+is gone. Close up, short breaks remain where a pale kerb and a path cross the edge. The line at
+S8/S9 is gone too. The S6/S7 trail view and the S9/S10 lane view look the same as `main`: the
+lane view shows no line on either, and at the trail two deck ends and a faint step in the ground
+stop at the row edge on both.
+
+Browser profile of `route:eastseams` at 4x: one 51 ms task in the repair (none on `main`), which the
+fourth frame above splits. Its re-run and a full `test:perf` on this branch are queued.
 
 ## A16 run sheet
 
 Do not serve until the coordinator asks. Frozen builds, each with its head in a `.sha` file beside
-it: `~/Developer/ref/codex-batch/seams-build/a16/base-dist` (`main` at `26a82eb80`) and
+it: `~/Developer/ref/codex-batch/seams-build/a16/base-dist` (`main` at `6a32be8e6`) and
 `pr2-dist`. Run as in [the far forms sheet](row-seams-farform.md) (from #990) with `pr2` in place
 of `pr1` and port 5306:
 
