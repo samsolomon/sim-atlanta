@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Builder, Line, type P2 } from '../vignette/geom';
+import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
+import { inConnectorLanes } from './connector-paint';
 import { roadWidth, type TerrainCity } from './transport-data';
 import { triangleHeight } from './tread-height';
 
@@ -8,6 +9,13 @@ type Ground = (x: number, z: number) => number | null;
 /** Finest column of an approach cross-section, and how far the drawn surface may
  * stray from the board's own height before another column is kept. */
 export const JOINT_COLUMN_M = 1.25, JOINT_TOLERANCE_M = 0.12;
+/** A surveyed deck end standing this far over the ground is built as an abutment: a concrete
+ * face under the deck with pilasters, and pale coped side walls. The Connector's are full-height
+ * concrete walls (Street View under Ted Turner Drive). Sizes and tones are estimated. */
+export const ABUTMENT_DROP_M = 3;
+const FACE_BACK_M = 0.15, FACE_COLUMN_M = 2.5, PILASTER_EVERY_M = 6, PILASTER_M = 0.8,
+  PILASTER_OUT_M = 0.35, SOFFIT_M = 0.9, COPING_DEEP_M = 0.45, COPING_OUT_M = 0.25;
+const WALL = '#bab4a7', PILASTER = '#c6c0b2', COPING = '#d9d3c5';
 
 /** Keep only the candidate columns needed to hold every row within tolerance of a
  * straight line between kept columns (Douglas-Peucker across all rows at once). */
@@ -30,6 +38,7 @@ export function keepColumns(xs: readonly number[], rows: readonly (readonly numb
   split(0, xs.length - 1);
   return [...keep].sort((a, b) => a - b);
 }
+const VEHICLE = new Set(['motorway', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service']);
 export interface Portal {
   /** Left and right outside corners, as x, z, absolute NAVD88 metres. */
   edge: number[][];
@@ -39,6 +48,8 @@ export interface Portal {
   /** An inferred landing (transport.ts landingPortals): no link ramp starts on it. */
   landing?: boolean;
   landingPoint?: P2;
+  /** A surveyed deck's end: built as an abutment where it stands high enough (ABUTMENT_DROP_M). */
+  abutment?: boolean;
   /** The edge row samples the ground paint this far along the approach instead (UVs only). */
   paintInsetM?: number;
 }
@@ -64,16 +75,62 @@ export function bridgeApproaches(
   const joints: { name: string; length: number; point(u: number, d: number): P2 }[] = [];
   /** A side wall from the approach edge down to the board. Where the board rises to
    * the edge, the wall stops there rather than folding inside out (a dark notch). */
-  function skirt(u: number[], v: number[]) {
+  function skirt(u: number[], v: number[], color = '#9c9384') {
     const foot = (p: number[]) => Math.min(p[1], bare(p[0], p[2]) ?? p[1]);
     const [fu, fv] = [foot(u), foot(v)];
     if (u[1] - fu < 0.03 && v[1] - fv < 0.03) return;
-    walls.quad(u, v, [v[0], fv, v[2]], [u[0], fu, u[2]], '#9c9384');
+    walls.quad(u, v, [v[0], fv, v[2]], [u[0], fu, u[2]], color);
+  }
+  /** The pale lip along the top of an abutment's side wall, standing just proud of it. None where
+   * a street joins across the edge: it would draw a kerb over the carriageway. */
+  const streets = roads.filter((r) => !r.bridge && !r.tunnel && VEHICLE.has(r.cls));
+  function coping(u: number[], v: number[], [ox, oz]: number[]) {
+    const along = Math.hypot(v[0] - u[0], v[2] - u[2]) || 1;
+    // A street across this stretch: its carriageway reaches the edge, more than 30° off it.
+    const joins = streets.some((r) => r.pts.some((q, i) => {
+      if (!i) return false;
+      const p = r.pts[i - 1], dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz) || 1;
+      if (Math.abs(dx * (v[2] - u[2]) - dz * (v[0] - u[0])) < 0.5 * length * along) return false;
+      return [u, v, [(u[0] + v[0]) / 2, 0, (u[2] + v[2]) / 2]].some((e) => segDist(e[0], e[2], p, q) < roadWidth(r) / 2);
+    }));
+    if (joins) return;
+    const proud = (p: number[], dy: number) => [p[0] + ox * COPING_OUT_M, p[1] + dy, p[2] + oz * COPING_OUT_M];
+    walls.quad(proud(u, 0.05), proud(v, 0.05), proud(v, -COPING_DEEP_M), proud(u, -COPING_DEEP_M), COPING);
+    walls.quad([u[0], u[1] + 0.05, u[2]], [v[0], v[1] + 0.05, v[2]], proud(v, 0.05), proud(u, 0.05), COPING);
   }
   // Outer side walls wait until every approach top exists: where a neighbouring
   // approach already covers the ground beside a wall, the wall would only show as a
   // dark slot between the two surfaces from above.
   const sideWalls: { u: number[]; v: number[]; out: number[]; owner: number }[] = [];
+  const abutments = new Set<number>();
+  /** The face under a deck end, `s` metres landward of the row, and its pilasters. */
+  function abutment(xy: (f: number, s: number) => P2, deck: (f: number) => number, width: number) {
+    const at = (f: number, s: number, top: number): [number[], number[]] => {
+      const [x, z] = xy(f, s);
+      return [[x, top, z], [x, Math.min(top, bare(x, z) ?? top) - 0.3, z]];
+    };
+    const panel = ([a, fa]: number[][], [b, fb]: number[][], color: string) => walls.quad(a, b, fb, fa, color);
+    // A lane running on under the approach keeps its opening.
+    const clear = (f0: number, f1: number, s: number) => {
+      const steps = Math.max(1, Math.ceil(((f1 - f0) * width) / 0.5));
+      return Array.from({ length: steps + 1 }, (_, i) => xy(f0 + ((f1 - f0) * i) / steps, s)).every(([x, z]) => !inConnectorLanes(x, z));
+    };
+    const n = Math.max(1, Math.ceil(width / FACE_COLUMN_M));
+    for (let i = 0; i < n; i++)
+      if (clear(i / n, (i + 1) / n, FACE_BACK_M)) panel(at(i / n, FACE_BACK_M, deck(i / n) + 0.1), at((i + 1) / n, FACE_BACK_M, deck((i + 1) / n) + 0.1), WALL);
+    const count = Math.max(2, Math.round(width / PILASTER_EVERY_M)), half = PILASTER_M / 2 / width;
+    for (let i = 0; i < count; i++) {
+      const f = (i + 0.5) / count, top = deck(f) - SOFFIT_M;
+      const [l, r] = [f - half, f + half];
+      if (!clear(l, r, FACE_BACK_M) || !clear(l, r, -PILASTER_OUT_M)) continue;
+      const front = [at(l, -PILASTER_OUT_M, top), at(r, -PILASTER_OUT_M, top)];
+      const back = [at(l, FACE_BACK_M, top), at(r, FACE_BACK_M, top)];
+      panel(front[0], front[1], PILASTER);
+      panel(back[0], front[0], PILASTER);
+      panel(front[1], back[1], PILASTER);
+      walls.quad(back[0][0], back[1][0], front[1][0], front[0][0], COPING);
+    }
+  }
   const owners: number[] = [];
   let portalIndex = -1;
   const raisedEnds = new WeakMap<P2, number>();
@@ -99,7 +156,7 @@ export function bridgeApproaches(
     direction: [dx, dz],
     curbs,
     slope,
-    landing, landingPoint, paintInsetM,
+    landing, landingPoint, paintInsetM, abutment: surveyed,
   } of portals) {
     portalIndex++;
     const xy = (f: number, s: number): P2 => [
@@ -125,6 +182,10 @@ export function bridgeApproaches(
     // Columns are at most JOINT_COLUMN_M apart; the board's own faces are 5 m.
     const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (landingPoint) raisedEnds.set(landingPoint, deck(.5));
+    if (surveyed && bands.some((f) => deck(f) - bare(...xy(f, 0))! > ABUTMENT_DROP_M)) {
+      abutments.add(portalIndex);
+      abutment(xy, deck, width);
+    }
     const toeAt = (f: number) => bare(...xy(f, length));
     // Hermite vertical curves meet the deck tangent and the land-side street
     // tangent. Estimate the latter over several DEM cells to suppress quantization.
@@ -221,7 +282,11 @@ export function bridgeApproaches(
       const mx = (u[0] + v[0]) / 2 + out[0] * 0.6, mz = (u[2] + v[2]) / 2 + out[1] * 0.6;
       const beside = other(mx, mz, owner);
       if (beside !== null && beside >= Math.min(u[1], v[1]) - 0.3) continue;
-      skirt(u, v);
+      if (!abutments.has(owner)) skirt(u, v);
+      else {
+        skirt(u, v, WALL);
+        if ([u, v].some((p) => p[1] - (bare(p[0], p[2]) ?? p[1]) > COPING_DEEP_M)) coping(u, v, out);
+      }
     }
   }
   portalIndex = -1;

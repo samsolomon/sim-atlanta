@@ -6210,6 +6210,10 @@ The city dressed only for the clock's date, so seeing April in December meant fa
 
 [Desktop](log/season-row/desktop.jpg) · [Phone](log/season-row/phone.jpg) · [One camera, each season](log/season-row/strip.jpg)
 
+### 2026-12-14 · The camera carried a shadow across Piedmont Park
+
+The giveaway was that the ballfields still had horizontal stripes with the sun's shadow map switched off. High estimates contact shading from nearby depths. At a 1,500 m orbit in a 500 px tall window, its 6 m search radius covers only 5.1 pixels at the target. The first of six samples can land back on the same surface, and whole rows of flat ground darken together. We now fade contact shading between 14 and 7 projected pixels. Across two strips of the ballfields the difference in shading fell from 7 levels out of 255 to less than 0.1. [Matched Midtown views and isolated shading](handoffs/shadow-bands.md)
+
 ### 2026-12-14 · The budget measured the wrong visit
 
 High's shader programs have a ceiling of 100 and a reserve of 10. The entry that carried the reserve opens straight on the full board and read 93. A visitor starts on the default view and then loads the board, and reads 96, already inside the reserve.
@@ -6264,6 +6268,30 @@ It comes down through a slot in the plaza and meets a ramp that is itself
 descending. The two corners of the junction need different heights. We
 checked the turn along three lines every half metre through to the 4 m
 service bridge. The new slab is still behind the development switch.
+
+### 2026-12-14 · Abutments for the Connector
+
+Sam's screenshot of the Ted Turner Drive overpass showed flat brown wedges under both ends. They were the side walls of the fill that carries the street up to the deck. The surveyed deck ends where the ground is still at freeway level, up to 14 m down, so the fill was two triangles with nothing between them.
+
+17 deck ends now close with a concrete face, pilasters and pale coped walls, after Street View under the bridge. The surprise was that two of those ends have a Connector lane running under the approach: a face across the full width would have walled it off, one of them 12 m back from the deck. The face leaves those lanes open, and a test builds each end and checks no wall triangle lands in a lane or on a track.
+
+[Ted Turner Drive](log/connector-bridges/turner.jpg) · [The reported camera](log/connector-bridges/camera-high.jpg)
+
+### 2026-12-14 · The landmark that turned back into a box
+
+Ponce City Market showed up as a flat brown box with a tower block stuck on it. The detailed model
+was fine. It just wasn't the thing on screen: City keeps only two rows of the east side built, and
+draws the rest from a small baked file where each landmark part is an outline with one average
+colour. The building's body is a single mesh, so its outline was a 183 by 177 m box that filled the
+courtyard.
+
+It now has a far form of its own: 6,633 triangles from the real footprint, with the near model's
+window grid as flat coloured cells. The surprise was how cheap the night match was. The same hash
+that decides which windows are lit up close decides it here, so the building keeps its pattern when
+the row loads. No new shader program and no texture: High stays at 97 programs, and geometry grows
+by 0.3 MB.
+
+![Before and after from a target in Poncey-Highland](log/pcm-far-form/1-sam-day.jpg)
 
 ### 2026-12-14 · A bridge with a tooth for every track
 
