@@ -36,7 +36,7 @@ export const abutmentX = (z: number) => TRAIL[0][0] + (TRAIL[1][0] - TRAIL[0][0]
  * depth step (a jump of more than about 0.15% of the distance), so the stones stand only SET_BACK
  * proud of the joint plane, which at the closest orbit is below that. Each stone's lower part is a
  * shade darker, as the faces weather in the photos. */
-export const STONE = ['#d1c2a2', '#c5b595', '#d8caa9', '#bdad8d', '#cbbb9a', '#d4c5a4'], MORTAR = '#8d7e63';
+export const STONE = ['#e9d8b0', '#decba2', '#efe0b9', '#d5c298', '#e4d2a8', '#ebdab3'], MORTAR = '#a89470';
 const SHADE = .9;
 /** Courses 0.5 to 1.0 m high and blocks 1.0 to 2.8 m long, varied by a fixed hash so the wall is
  * irregular but identical on every load. */
