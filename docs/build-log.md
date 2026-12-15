@@ -6210,6 +6210,10 @@ The city dressed only for the clock's date, so seeing April in December meant fa
 
 [Desktop](log/season-row/desktop.jpg) · [Phone](log/season-row/phone.jpg) · [One camera, each season](log/season-row/strip.jpg)
 
+### 2026-12-14 · The camera carried a shadow across Piedmont Park
+
+The giveaway was that the ballfields still had horizontal stripes with the sun's shadow map switched off. High estimates contact shading from nearby depths. At a 1,500 m orbit in a 500 px tall window, its 6 m search radius covers only 5.1 pixels at the target. The first of six samples can land back on the same surface, and whole rows of flat ground darken together. We now fade contact shading between 14 and 7 projected pixels. Across two strips of the ballfields the difference in shading fell from 7 levels out of 255 to less than 0.1. [Matched Midtown views and isolated shading](handoffs/shadow-bands.md)
+
 ### 2026-12-14 · The budget measured the wrong visit
 
 High's shader programs have a ceiling of 100 and a reserve of 10. The entry that carried the reserve opens straight on the full board and read 93. A visitor starts on the default view and then loads the board, and reads 96, already inside the reserve.

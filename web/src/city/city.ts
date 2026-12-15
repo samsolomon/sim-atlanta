@@ -2177,6 +2177,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       gtao.setSceneClipBox(new THREE.Box3());
     }
     gtao.updateGtaoMaterial({ radius: 6, distanceExponent: 1.5, thickness: 4, scale: 1.2 });
+    // Six steps along a 6 m ray need several pixels. Once the first samples round
+    // to the receiver's own depth texel, flat faces can shadow themselves in bands
+    // as the projected radius changes down the screen. Fade per receiver before
+    // denoising. Use the AO pass's CSS pixels so 1x and 2x keep the same look.
+    gtao.gtaoMaterial.defines.FRAGMENT_OUTPUT =
+      'vec4(vec3(mix(1.0, ao, smoothstep(7.0, 14.0, radiusToUse * cameraProjectionMatrix[1][1] * resolution.y * 0.5 / -viewPos.z))), 1.0)';
     gtao.blendIntensity = 0.9;
     composer.addPass(gtao);
     if (aoBlend) {
