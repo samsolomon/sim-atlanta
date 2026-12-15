@@ -6341,6 +6341,24 @@ almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
 
+### 2026-12-15 · Walkers nobody can see
+
+The street walkers and riders downtown had no distance rule at all: every one in the vignette was posed and had the ground sampled under it, even when the whole board was a few hundred pixels tall. The park people already hide under 1.5 px, so the street figures now use the same reach (about 2.6 km on a 900 px window, exported from `park-people.ts` as `figureReach`). The hour-of-day traffic share, which each lane recomputed every frame, is now worked out once per clock second.
+
+At 6x CPU the figures' cost at the full board fell from 0.56 to 0.18 ms on High and 0.20 to 0.09 ms on Low; the downtown 3 km orbit went from 0.57 to 0.42 ms. The hour share is worth about a tenth to a fifth of a millisecond. The surprise was where the walkers are: they exist only downtown, so my first Midtown stills showed no difference at all and had to be retaken. At 3 km, 36 pixels differ by more than 40 levels in a 2880 by 1800 frame.
+
+[Downtown, 3 km orbit, before and after](log/walkers-and-hour-share/downtown-3km-before-after.jpg)
+
+### 2026-12-15 · Cars you cannot see
+
+At the full board a car is a fifth of a pixel long, and the road layers were still placing 207 of them every frame on High (83 on Low) and sampling the ground under each one. An audit across five views said so, and Sam approved the first fix: stop posing a car once it is under 1 CSS pixel from end to end, and keep trucks, whose box and semi are long enough to read as a dot.
+
+The rule is distance, not zoom: a sedan stops drawing about 10.4 km from the camera on a 900 px window, a hatchback or SUV a little later. A lane with no truck and nothing in reach is skipped outright. Moving-queue lanes (the streetcar's) still replay every frame, because replaying a skipped stretch later is the 0.5 to 0.65 s task the A16 would feel; the cars on them are only hidden after the queue has stepped. A test runs 900 frames with the cars hidden and checks they come back exactly where a run that never hid them has them.
+
+At 6x CPU the full board's traffic dropped from 6.07 to 1.12 ms on High and from 2.48 to 0.71 ms on Low, and the frame's update time from 8.6 to 3.3 ms on High. Every nearer view stayed within noise. The surprise was how little the picture changed: two matched 2 PM and 10 PM full-board stills and a 12 km orbit differ by a few dozen pixels, and the night streets still glow because the amber is street lamps, not headlights. Headlight pools already fade out at 1.4 km.
+
+[Full board, 2 PM](log/traffic-under-a-pixel/board-day.jpg) · [12 km orbit, 10 PM](log/traffic-under-a-pixel/orbit-12km-night.jpg) · [Following a Red Line train](log/traffic-under-a-pixel/follow-red.jpg)
+
 ### 2026-12-14 · A bridge with a tooth for every track
 
 Two viaducts over the rail cut had wavy decks and parapets. No survey covers them, so each
@@ -6377,3 +6395,39 @@ IPV Lofts was a box of red brick. It now has the pale stucco frames with stacked
 [Day](log/inman-buildings/ipv-day.jpg) · [Full night](log/inman-buildings/ipv-night.jpg)
 
 A software render of the pylon showed the lettering the right way round, but the first real still showed the corner bridge cutting straight across the V. The pylon stood about two metres behind the bridge; moving it out front fixed that and put the full name in the picture. No night or dusk photo of IPV exists, so the night is a guess (about half the windows on the entry face lit, the letters unlit), and the Low seams run moved 0.1 MB. Vertex counts put IPV at about 0.25 MB Low.
+
+
+### 2026-12-15 — Looking back at R16
+
+Crossing east into S1 left a strip of white at the bottom of the phone screen.
+The building colours were already in the bake. Saving them with R16's coarse
+ground and footprints cost 24,064 bytes compressed. We gave the row its own
+map so the eleven rows to the east could keep sharing theirs. Now the switch
+takes two visibility changes. The highway is paint on the ground at this scale.
+
+The [first glimpse of white](log/r16-far/before-028.jpg) and
+[the same part of the walk in colour](log/r16-far/after-028.jpg) are only
+one capture away from the [last white edge](log/r16-far/before-029.jpg).
+[Here it is after the change](log/r16-far/after-029.jpg). The captures are
+1.5 seconds apart, so even a short pause can hide the problem during review.
+
+### 2026-12-14 · The ramp that wasn't going under anything
+
+The dark slab in the MLK lane opening was 4.5 m of southbound ramp that OpenStreetMap tags as a bridge, because it sits on the MLK deck. We had inferred a deck for it that started on the trench floor and climbed 8.5 m to the street. Lidar says the ramp is at street level there all along.
+
+The surprise was the opening itself. "Abutments for the Connector" above says two ends have a lane running under the approach; neither does. Both ramps arrive on top, at MLK and at Piedmont, and cars were diving 8 to 9 m to the floor to follow them "through". The faces are closed now, the stub is paved by the street above it, and the cars stay at street level.
+
+[The southbound ride](log/mlk-link-ramp/1-mlk-southbound-ride.jpg), [a low orbit](log/mlk-link-ramp/3-low-orbit.jpg), and the abutments from the trench floor at [MLK](log/mlk-link-ramp/6-under-mlk.jpg) and [Piedmont](log/mlk-link-ramp/7-under-piedmont.jpg). The road lint then said no: 4 m more open edge on the MLK deck. Three cells of a flush deck-to-fill edge that the lint could not see the fill beside (it reads bare terrain) had been hidden by the slab we removed, and the same edge was open in main already. We exempted exactly those three cells with a test that pins them, rather than raise a ceiling.
+
+### 2026-12-15 — A hitch 33 seconds before the map
+
+The A16 paused longer just after opening the city on both runs with R16 in
+colour. We timed the new map on the [east walk](handoffs/r16-far.md#first-hitch-after-ready--2026-12-15).
+On the Studio at 4× CPU slowdown, the hitch was over by 415 ms after ready
+in the extended run. The map began at 33,135 ms. Five starts per build gave
+the same 300 ms median gap, with most samples in Three.js program setup.
+We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
+
+### 2026-12-15 · Two season ceilings, set by the numbers
+
+The April and July Low east-walk rows (#995) were new, so they started with the December ceiling of 355 MiB for the heap peak and failed on main from the first run, at 366 to 376 MiB. Every other entry stayed inside its limits, so the rows said something the December-only entries could not: the A16-sized east walk holds more in spring and summer than in winter. We have not attributed that to a cause yet. Sam set the ceilings from the readings: 370 MiB for April and 400 MiB for July. The after-GC and geometry ceilings did not move, and neither did December's.
