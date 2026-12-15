@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import register from '../../../pipeline/prototypes/connector-footprint/ramp-register.json';
 import survey from '../../../pipeline/prototypes/connector-footprint/ramp-decks.json';
+import { cityRoadHeight } from '../city/road-height';
 import { auburnGround, auburnTransport } from '../city/sweet-auburn-transport';
 import type { P2 } from '../vignette/geom';
 import { GroundGrid } from './grid';
@@ -250,6 +252,65 @@ it('keeps the MLK ramp under the MLK west approach across its whole width', () =
     }
     expect(covered).toBeGreaterThan(40);
   } finally { decks.dispose(); ground.geometry.dispose(); }
+});
+
+it('paves the MLK ramp\'s last metres with the street: no climbing slab, no opening, cars at grade', () => {
+  // OSM 1278959969 is the 4.5 m of the link on the MLK deck. As an inferred deck it started on
+  // the trench floor (304.9 m) and climbed to 313.4 m, seen through an opening in the abutment.
+  const downtown = new URL('../../../pipeline/prototypes/downtown-ground/', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('ground.json', downtown), 'utf8'));
+  const grid = new GroundGrid(manifest, Uint8Array.from(readFileSync(new URL('ground.i16', downtown))).buffer);
+  const ways = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/connector-footprint/ways.json', import.meta.url), 'utf8'));
+  const bridges = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/connector-footprint/street-bridges.json', import.meta.url), 'utf8'));
+  const mlk = bridges.find((d: { outline: number }) => d.outline === 1278959968);
+  const pts = (...ids: number[]) => ids.flatMap((id, k) => (k ? ways[id].pts.slice(1) : ways[id].pts)) as P2[];
+  const { minX, maxX, minZ, maxZ } = manifest.bounds;
+  const link = (kind: string, p: P2[]) => ({ kind, cls: 'motorway', sub: 'link', pts: p });
+  const city = applyRampDecks({
+    bounds: { minX, maxX, minZ, maxZ }, buildings: [],
+    roads: [{ cls: 'motorway', sub: 'link', bridge: true, pts: [...pts(755543580, 755543583), [549.77, 605.77]] }],
+    terrainTransport: { version: 1, rail: [], roads: [
+      link('ground', pts(755543580, 755543583)),
+      link('bridge', pts(1278959969)),
+      ...mlk.roads.map((r: P2[]) => ({ kind: 'bridge', cls: 'secondary', name: mlk.name, pts: r })),
+    ] },
+  } as unknown as TerrainCity);
+  const ground = new GroundSurface(grid, 'high'), zero = manifest.vertical.sceneZeroNavd88M;
+  const bare = (x: number, z: number) => ground.sampleScene(x, z);
+  const approaches = bridgeApproaches(streetPortals(city), zero, bare, city.bounds, city.roads)!;
+  const groundAt = (x: number, z: number, r?: unknown) => approaches.groundAt(x, z, r as never);
+  const decks = createSurfaceTransport(city, grid, groundAt);
+  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const meshes = decks.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh)
+    .map(o => new THREE.Mesh(o.geometry, material));
+  const ray = new THREE.Raycaster();
+  try {
+    // Straight down the link's last piece: nothing between the trench floor and the MLK deck.
+    for (let f = .05; f < 1; f += .1) {
+      const x = 551.31 - 1.54 * f, z = 601.54 + 4.23 * f;
+      ray.set(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0));
+      const heights = ray.intersectObjects(meshes).map(h => h.point.y + zero);
+      expect(heights.filter(y => y > 305.5 && y < 311), `slab at ${x.toFixed(1)}, ${z.toFixed(1)}`).toEqual([]);
+    }
+    // The abutment face stands across the link, 1 m over the floor and 1 m under the deck.
+    const face = new THREE.Mesh(approaches.walls, material);
+    const into = new THREE.Vector3(-.944, 0, -.331).normalize();
+    for (const [x, z] of [[551.3, 601.6], [550.6, 601.9]]) for (const y of [306, 309, 312]) {
+      ray.set(new THREE.Vector3(x, y - zero, z).addScaledVector(into, -3), into);
+      expect(ray.intersectObject(face)[0]?.distance, `face at ${x}, ${z}, ${y}`).toBeLessThan(4);
+    }
+    // A car rides the street's level all the way onto MLK, never the floor under it.
+    const height = cityRoadHeight(city, groundAt, decks.deckAt);
+    for (const id of [755543583, 1278959969]) {
+      const road = { cls: 'motorway', sub: 'link', name: null, bridge: id === 1278959969, tunnel: false, pts: pts(id) };
+      for (let i = 1; i < road.pts.length; i++) for (let f = 0; f <= 1; f += .1) {
+        const [a, b] = [road.pts[i - 1], road.pts[i]], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+        const y = height(x, z, road)! + zero;
+        expect(y, `car at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeGreaterThan(312.7);
+        expect(y, `car at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(313.8);
+      }
+    }
+  } finally { decks.dispose(); ground.geometry.dispose(); material.dispose(); }
 });
 
 it('keeps the unspanned part of a sliced board ramp on the board (release 18 ellis-high)', () => {

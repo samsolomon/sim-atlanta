@@ -42,7 +42,8 @@ it('meets the joining deck at an unsurveyed joint whose other end is a board edg
 it('leaves no ramp floating: slicing a board ramp adds no motorway ground run, on any row', () => {
   const ids = readdirSync(rows).filter(id => existsSync(new URL(`${id}/context.json`, rows)));
   expect(ids.length).toBeGreaterThan(8);
-  const groundRuns = (runs: readonly TransportRun[]) => runs.filter(r => r.kind === 'ground' && r.cls === 'motorway').length;
+  // Runs the street already paves (atStreetGrade) are ground runs on purpose: nothing is meshed.
+  const groundRuns = (runs: readonly TransportRun[]) => runs.filter(r => r.kind === 'ground' && r.cls === 'motorway' && !r.atStreetGrade).length;
   for (const id of ids) {
     const context = JSON.parse(read(new URL(`${id}/`, rows), 'context.json').toString()) as TerrainCity;
     const before = groundRuns(context.terrainTransport?.roads ?? []);
