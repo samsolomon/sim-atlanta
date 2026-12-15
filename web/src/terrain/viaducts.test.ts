@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { GroundGrid } from './grid';
-import { createSurfaceTransport, LEVEL_NODES } from './transport';
+import { createSurfaceTransport, LEVEL_ARM, LEVEL_NODES } from './transport';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const folder = new URL('../../../pipeline/prototypes/downtown-ground/', import.meta.url);
@@ -39,5 +39,27 @@ it('brings the decks meeting at a level node to one height', () => {
     return t.deckAt(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, run)!;
   });
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(.1);
+  t.dispose();
+});
+
+it('ends the arm along the deck it joins: no two treads in one place, and none missing', () => {
+  const node = LEVEL_NODES[0];
+  const roads = [
+    [[-571.53, 42.57], [-571.52, 42.58], [-494.76, 91.75], node],
+    [node, [-390.16, 159.07]],
+    [[-447.29, 3.97], [-468.45, 52.36], LEVEL_ARM.from, node],
+  ].map((pts): TransportRun => ({ cls: 'secondary', kind: 'bridge', pts: pts as [number, number][] }));
+  const t = build(roads), [west, east, arm] = roads;
+  const through = (x: number, z: number) => t.deckAt(x, z, west) ?? t.deckAt(x, z, east);
+  let doubled = 0;
+  for (let z = 85; z <= 100; z += .5) for (let x = -492; x <= -474; x += .5)
+    if (through(x, z) !== null && t.deckAt(x, z, arm) !== null) doubled++;
+  expect(doubled).toBe(0);
+  // A car on the arm's last metres rides whichever deck is there.
+  const [fx, fz] = LEVEL_ARM.from, length = Math.hypot(node[0] - fx, node[1] - fz);
+  for (let back = .25; back < length; back += .25) {
+    const x = node[0] + (fx - node[0]) * back / length, z = node[1] + (fz - node[1]) * back / length;
+    expect(t.deckAt(x, z, arm) ?? through(x, z), `${back} m back`).not.toBeNull();
+  }
   t.dispose();
 });

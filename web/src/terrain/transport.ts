@@ -225,9 +225,10 @@ export const VERTICAL_CURVE_M = 20;
 /**
  * A deck profile with no sag (bridge kit): the upper concave hull of the required heights
  * (s, y), then a moving average over VERTICAL_CURVE_M that rounds each break. Ends keep their
- * heights. Input sorted by s; returns the same stations.
+ * heights. Input sorted by s; returns the same stations. Without `curve`, the hull's straight
+ * grades are left unrounded.
  */
-export function smoothDeckProfile(req: [number, number][]): [number, number][] {
+export function smoothDeckProfile(req: [number, number][], curve = true): [number, number][] {
   const pts = req.filter((p, i) => i === 0 || p[0] > req[i - 1][0]);
   if (pts.length < 3) return req;
   const hull: [number, number][] = [];
@@ -246,6 +247,7 @@ export function smoothDeckProfile(req: [number, number][]): [number, number][] {
     return a[1] + (b[1] - a[1]) * (s - a[0]) / ((b[0] - a[0]) || 1);
   };
   const s0 = pts[0][0], s1 = pts.at(-1)![0];
+  if (!curve) return req.map(([s, need]) => [s, Math.max(need, at(s))]);
   // The average of a concave hull lies under it near each break: clearance wins there, so the
   // profile never drops below what the deck must clear.
   return req.map(([s, need]) => {
@@ -264,6 +266,11 @@ export function smoothDeckProfile(req: [number, number][]): [number, number][] {
  * only (as MERGE_NODES).
  */
 export const LEVEL_NODES: P2[] = [[-483.7, 99]];
+/** Ted Turner Drive's arm into the Mitchell level node ends along the edge of Mitchell's deck: level
+ * with that deck, a square end would lie on it (or stop short of it at one corner). The end row
+ * stands `back` metres up the arm from the node at its centre, `skew` more per metre toward the
+ * west. `from` is the arm's last point before the node. */
+export const LEVEL_ARM: { from: P2; node: P2; back: number; skew: number } = { from: [-480.78, 90.36], node: [-483.7, 99], back: 5.7, skew: .26 };
 /**
  * The block of the rail cut with the MLK Jr Drive and Mitchell Street viaducts. A deck lying wholly
  * in it that crosses the railway is smoothed as a freeway bridge is (smoothDeckProfile). Other decks
@@ -793,6 +800,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const drawEnds = run.drawEnds === undefined ? undefined : typeof run.drawEnds === 'number' ? [run.drawEnds, run.drawEnds] as const : run.drawEnds;
     const trimAt = (p: P2) => run.trimOthers ? 0 : trims.find(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)?.m ?? 0;
     const trimEnds = [trimAt(run.pts[0]), trimAt(run.pts[run.pts.length - 1])] as const;
+    const near = (p: P2 | undefined, q: P2) => !!p && Math.hypot(p[0] - q[0], p[1] - q[1]) < .05;
+    const levelArm = run.kind === 'bridge' && near(run.pts.at(-2), LEVEL_ARM.from) && near(run.pts.at(-1), LEVEL_ARM.node);
     // Open tracks that leave a mouth overlap at its switch, and at a crossover between mouths, on one
     // floor: each stands 15 mm over the last (the shared-deck rule below), or their sleepers flicker.
     const stackLift = Math.max(0, mouthRuns.indexOf(run)) * 0.015;
@@ -929,6 +938,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       stations.push(seam, line.length - seam);
       stations.sort((a, b) => a - b);
     }
+    // No row may stand past a skewed end (LEVEL_ARM).
+    if (levelArm) {
+      const last = line.length - LEVEL_ARM.back - LEVEL_ARM.skew * width / 2 - .3;
+      stations.splice(0, stations.length, ...stations.filter(s => s <= last || s === line.length));
+    }
     // Stations only the lane dashes need (a dash every 12 m, 3 m long): the tread, fascia,
     // parapets and solid lines follow the profile and the ribbon's rows, and skip them.
     const dashOnly = new Set<number>(), base = new Set(stations);
@@ -1036,6 +1050,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     function lateral(s:number,off:number): P2 {
       const p=line.at(s);
       if (!ribbon) {
+        if (levelArm && s === line.length) {
+          const q = line.at(s - LEVEL_ARM.back + LEVEL_ARM.skew * off * p.nx);
+          return [q.x + off * q.nx, q.z + off * q.nz];
+        }
         if (fork && s === 0) return [p.x + off * fork.nx, p.z + off * fork.nz];
         // A mitred end: the section lies along the joint's bisector, as wide across the run.
         const m = s === 0 ? mitre?.[0] : s === line.length ? mitre?.[1] : null;
@@ -1208,7 +1226,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const b = VIADUCT_BLOCK, viaduct = [...below.keys()].some(route => route.rail) &&
         run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
       if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
-        for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number])))
+        // The viaducts keep straight grades: a rounded break widens the lint's steps and open edges.
+        for (const [st, y] of smoothDeckProfile(stations.map(st => [st, Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number]), !viaduct))
           inferred.set(st, y);
     }
     const roadTop: number[] = [];
