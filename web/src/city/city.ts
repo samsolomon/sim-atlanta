@@ -3429,7 +3429,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const bridges = lintBridges([...builtTransports.values()]).map(b => ({ ...b, board: named[b.board] ?? b.board }));
       // The Gulch slab's top stands in for the decks it hides (terrain/slab.ts).
       const surfaceAt = grid && slabApplies(grid.manifest) ? slabAt : undefined;
-      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, surfaceAt, ...o });
+      // The one flush deck edge the lint cannot see the approach fill beside (terrain/open-exemptions.ts); ?lintraw measures without it.
+      const { allowOpenOnApproachFill } = await import('../terrain/open-exemptions');
+      const allowOpen = new URLSearchParams(location.search).has('lintraw') ? undefined : allowOpenOnApproachFill;
+      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, surfaceAt, allowOpen, ...o });
     };
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);

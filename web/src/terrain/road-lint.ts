@@ -42,6 +42,8 @@ export interface RoadLintOptions {
   structure?: (path: string) => boolean;
   /** Surveyed overlays drawn on purpose (docs/road-kit.md, overlap rule), by plan point. */
   allowStacked?: (x: number, z: number) => boolean;
+  /** Tread cells whose open edge is a blind spot of the lint (open-exemptions.ts), by plan point and tread height. */
+  allowOpen?: (x: number, z: number, y: number) => boolean;
   /** Connector strips painted per board, from connector-paint. */
   painted?: ReadonlyMap<string, readonly { r: Ribbon; rows: Section[] }[]>;
   /** Joints ("x,z" of the shared node) that have a generated gore. */
@@ -424,6 +426,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
       if (other?.some(q => q.y < top - 0.3 && q.y > top - 1.5) || (beside !== null && beside < top - 0.3 && beside > top - 1.5)) { s.stepM += cell; flag('step', bd.id, k, top); continue; }
       // At the foot of the built surface's face: no drop to wall.
       if (beside !== null && beside > top + 0.3 && beside < top + FASCIA_M) continue;
+      if (o.allowOpen?.(x, z, top)) continue;
       s.openM += cell;
       flag('open', bd.id, k, top);
     }
@@ -690,6 +693,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         const gn = ground(kn);
         if (gn !== null && Math.abs(gn - y) < 0.5) continue;
         if (other?.some(q => q.y < y - 0.3 && q.y > y - 1.5) || (beside !== null && beside < y - 0.3 && beside > y - 1.5)) { c.stepM += cell; continue; }
+        if (o.allowOpen?.(x, z, y)) continue;
         c.openM += cell;
       }
     }
