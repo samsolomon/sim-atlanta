@@ -1,8 +1,13 @@
 # Wavy viaducts over the rail cut · 2026-12-14
 
 Owner: the wavy-viaducts worker. [PR 986](https://github.com/samsolomon/sim-atlanta/pull/986),
-code at b823f294b. Next: the coordinator decides on the side decks below. Recommended: fix the
-sidewalk at (-298, 27) before merge and leave the other three.
+code at 3bb181ab2, CI green. Next: the coordinator reads the diff and gives the merge go.
+
+The sidewalk join at (-298, 27) that the first version broke is fixed (`PINNED_JOINTS`). One job
+is still queued on the Studio lock: it shows the new test failing without the fix, prints the join
+heights and takes the before/after shot. It logs to `fix.log` and writes `sidewalk-fixed.jpg`, both
+in the worker's scratchpad `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-wavy-viaducts/fed52a35-eeb3-45b9-b830-fab3d19bb825/scratchpad`.
+It swaps `web/src/terrain/transport.ts` in this worktree while it runs, and restores it.
 
 Stills, main against branch: [viaducts](../log/wavy-viaducts/viaducts.jpg),
 [close](../log/wavy-viaducts/close.jpg), [full size](../log/wavy-viaducts/mlk-close-full.jpg),
@@ -24,9 +29,10 @@ Shared file: `web/src/terrain/transport.ts`. Deploy needs `pnpm data:bake` and a
 
 - **Side decks that join a raised deck stay at their own height.** Step at the join, main to
   branch: the service bridge at (-468, 52) 5.3 to 6.4 m; the service bridge at (-526, -71) 5.6
-  to 7.8 m; the footway at (-488, 84) 6.6 to 8.0 m; a short sidewalk at (-298, 27) 0.0 to 0.9 m.
-  Only the last one looks different: [its connection is now broken](../log/wavy-viaducts/sidewalk-crop.jpg),
-  and this branch causes that. The other three look the same as main in the stills.
+  to 7.8 m; the footway at (-488, 84) 6.6 to 8.0 m; a short sidewalk at (-298, 27) 0.0 to 0.9 m before its fix.
+  The sidewalk is fixed in 3bb181ab2 ([the break before the fix](../log/wavy-viaducts/sidewalk-crop.jpg)).
+  The other three are left: they look the same as main in the stills, and joining them would change
+  their other ends and grades.
 - A sidewalk with its parapets crosses Mitchell's roadway at the level node. Main has it too.
 - Both ends of the MLK viaduct still ramp steeply. That is the lost deck, older than this change.
 - The same teeth are still on other decks over rail downtown, outside the block: (-658, 447),
