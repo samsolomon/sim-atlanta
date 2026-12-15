@@ -6341,6 +6341,14 @@ almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
 
+### 2026-12-15 · Walkers nobody can see
+
+The street walkers and riders downtown had no distance rule at all: every one in the vignette was posed and had the ground sampled under it, even when the whole board was a few hundred pixels tall. The park people already hide under 1.5 px, so the street figures now use the same reach (about 2.6 km on a 900 px window, exported from `park-people.ts` as `figureReach`). The hour-of-day traffic share, which each lane recomputed every frame, is now worked out once per clock second.
+
+At 6x CPU the figures' cost at the full board fell from 0.56 to 0.18 ms on High and 0.20 to 0.09 ms on Low; the downtown 3 km orbit went from 0.57 to 0.42 ms. The hour share is worth about a tenth to a fifth of a millisecond. The surprise was where the walkers are: they exist only downtown, so my first Midtown stills showed no difference at all and had to be retaken. At 3 km, 36 pixels differ by more than 40 levels in a 2880 by 1800 frame.
+
+[Downtown, 3 km orbit, before and after](log/walkers-and-hour-share/downtown-3km-before-after.jpg)
+
 ### 2026-12-15 · Cars you cannot see
 
 At the full board a car is a fifth of a pixel long, and the road layers were still placing 207 of them every frame on High (83 on Low) and sampling the ground under each one. An audit across five views said so, and Sam approved the first fix: stop posing a car once it is under 1 CSS pixel from end to end, and keep trucks, whose box and semi are long enough to read as a dot.

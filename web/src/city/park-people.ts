@@ -52,6 +52,8 @@ const MIN_ROUTE = 24;
 const BINS = 64;
 /** A figure under this height on screen, in CSS px, is not drawn. */
 const MIN_PIXELS = 1.5;
+/** How far a figure still stands that tall: every walker and rider in City stops there. */
+export const figureReach = (focalPixels: number) => 1.7 * focalPixels / MIN_PIXELS;
 
 const walkable = new Set(['footway', 'path', 'pedestrian', 'cycleway']);
 const streetside = new Set(['sidewalk', 'crosswalk', 'crossing']);
@@ -358,7 +360,7 @@ export class ParkPeople {
   /** Offers each figure in view. Over the cap, everywhere in view thins alike. */
   emit(seconds: number, camera: THREE.Vector3, frustum: THREE.Frustum, focalPixels: number,
     draw: (person: ParkPerson, pose: ParkPose) => void) {
-    const reach = 1.7 * focalPixels / MIN_PIXELS;
+    const reach = figureReach(focalPixels);
     this.visible.length = 0;
     this.counts.fill(0);
     // Mount order must not matter, so boards are read in a fixed order.
