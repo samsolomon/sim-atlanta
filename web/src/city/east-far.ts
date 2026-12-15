@@ -5,8 +5,8 @@
  * the row's map at a few metres a texel, and each mass in its building's colour. Both materials are
  * ones the built boards already compile, so it adds no shader program.
  *
- * Past FAR.orbitM (the full board) nothing new is fetched, so a row never seen stays white there. Low
- * holds none while R16 is mounted (its memory peak). A row's far form is also made while the row itself
+ * Past FAR.orbitM (the full board) nothing new is fetched, so a row never seen stays white there.
+ * A row's far form is also made while the row itself
  * is built, hidden under it, so it can take over the moment the row unloads.
  */
 import * as THREE from 'three';
@@ -48,7 +48,7 @@ export type FarView = {
 /**
  * The rows to hold a far form for, in the order to load them: those on screen and not built, then the
  * built ones (hidden, ready to take over), then every row already held. A loaded row is never given up,
- * beside R16 on Low too: all eleven are a few MB of geometry, and without them the east strip is white
+ * beside R16 on Low too: all twelve are a few MB of geometry, and without them the east strip is white
  * while R16 is up (the low-east-far perf entry holds that case).
  */
 export function farRows(view: FarView, held: ReadonlySet<string>, c = FAR): string[] {
@@ -417,6 +417,11 @@ export function createEastFar(o: {
   /** The strip's map and its two meshes, made with the first row. */
   let strip: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; land: THREE.Mesh; masses: THREE.Mesh } | undefined;
 
+  // R16 lies west of the strip. Keep its own map and two meshes so the strip's
+  // canvas needn't cover the empty rectangle south of R16.
+  let r16: ReturnType<typeof meshes> | undefined;
+  let preparing: Promise<void> | undefined;
+
   function makeStrip() {
     const canvas = document.createElement('canvas'), px = FAR.pxPerM[o.quality];
     Object.assign(canvas, { width: Math.ceil((o.strip.maxX - o.strip.minX) * px), height: Math.ceil((o.strip.maxZ - o.strip.minZ) * px) });
@@ -425,6 +430,9 @@ export function createEastFar(o: {
     ctx.fillStyle = '#b5bd97';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const texture = new THREE.CanvasTexture(canvas);
+    return { canvas, ...meshes(texture) };
+  }
+  function meshes(texture: THREE.CanvasTexture) {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     const land = new THREE.Mesh(new THREE.BufferGeometry(), groundMaterial(texture, { value: 0 }, o.sceneZeroM));
@@ -434,16 +442,18 @@ export function createEastFar(o: {
     land.raycast = masses.raycast = () => {};
     land.visible = masses.visible = false;
     group.add(land, masses);
-    return { canvas, texture, land, masses };
+    return { texture, land, masses };
   }
   function dropLamps(entry: Held) {
     for (const { mesh } of entry.lamps ?? []) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); }
   }
   function dropStrip() {
-    if (!strip) return;
-    strip.texture.dispose();
-    for (const mesh of [strip.land, strip.masses]) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
-    strip = undefined;
+    for (const part of [strip, r16]) {
+      if (!part) continue;
+      part.texture.dispose();
+      for (const mesh of [part.land, part.masses]) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+    }
+    strip = r16 = undefined;
   }
   /** Whether the row beside this far one stands built. */
   const meets = ({ handoff }: Held) => !!handoff && o.mounted(handoff.next) && !held.get(handoff.next)?.shown;
@@ -451,7 +461,8 @@ export function createEastFar(o: {
   function rebuild() {
     dirty = false;
     if (!strip) return;
-    const shown = [...held.values()].filter(r => r.shown);
+    const west = held.get('r16');
+    const shown = [...held.values()].filter(r => r.shown && r !== west);
     for (const r of shown) r.joined = meets(r);
     const masses = shown.flatMap(r => r.joined ? [r.masses, r.handoff!.geometry] : [r.masses]);
     for (const [mesh, parts] of [[strip.land, shown.map(r => r.land)], [strip.masses, masses]] as const) {
@@ -462,8 +473,9 @@ export function createEastFar(o: {
   }
 
   async function load(row: string) {
+    const signal = row === 'r16' ? AbortSignal.any([...(o.signal ? [o.signal] : []), AbortSignal.timeout(5000)]) : o.signal;
     const get = async (file: string) => {
-      const response = await fetch(`${o.dataRoot}/${file}`, { signal: o.signal });
+      const response = await fetch(`${o.dataRoot}/${file}`, { signal });
       if (!response.ok) throw Error(`${file} (${response.status})`);
       return response;
     };
@@ -473,6 +485,19 @@ export function createEastFar(o: {
     ]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
+    if (row === 'r16') {
+      // The highway is flat paint. Keep the geometry directly, even while
+      // hidden, so eviction only has to flip visibility.
+      const form = farRow(far.area, far.colors, city.bounds, o.sceneZeroM);
+      // Yield between triangulation and canvas painting on the streaming path.
+      if (sliceBudget()) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (disposed || o.signal?.aborted) return;
+      r16 = meshes(farMap(city, o.quality, row, farRailRuns(city)));
+      r16.land.geometry = form.land;
+      r16.masses.geometry = form.masses;
+      held.set(row, { ...form, shown: false });
+      return;
+    }
     // Spread over frames, as a row's own build is.
     const parkway = farParkway(city, (x, z) => farGroundAt(far.area, x, z), o.sceneZeroM), budget = sliceBudget();
     const bridge = budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway);
@@ -500,11 +525,18 @@ export function createEastFar(o: {
     held.set(row, { ...form, lamps, shown: false });
   }
 
+  function request(row: string) {
+    return load(row).catch(error => {
+      failed.add(row);
+      if (!o.signal?.aborted) console.warn(`City: ${row} far form failed`, error);
+    });
+  }
   const show = (row: string, entry: Held, on: boolean) => {
     if (entry.shown === on) return;
     entry.shown = on;
     for (const { mesh } of entry.lamps ?? []) mesh.visible = on;
-    dirty = true;
+    if (row === 'r16' && r16) r16.land.visible = r16.masses.visible = on;
+    else dirty = true;
     if (on) o.white(row, false);
   };
   const drop = (row: string) => {
@@ -532,15 +564,27 @@ export function createEastFar(o: {
       const view = o.view();
       if (!view) return;
       wanted = farRows(view, new Set(held.keys()));
+      if (preparing && !wanted.includes('r16')) wanted.push('r16');
       for (const row of [...held.keys()]) if (!wanted.includes(row)) drop(row);
       if (!held.size) dropStrip();
       for (const row of failed) if (!wanted.includes(row)) failed.delete(row);
-      const row = wanted.find(id => !held.has(id) && !failed.has(id));
+      const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));
       if (!row || loading || view.busy) return;
       loading = row;
       // A row whose files fail stays white, and is tried again only once it has left the view.
-      load(row).catch(error => { failed.add(row); if (!o.signal?.aborted) console.warn(`City: ${row} far form failed`, error); })
-        .finally(() => { loading = undefined; });
+      const pending = request(row).finally(() => { loading = undefined; });
+      if (row === 'r16') preparing = pending.finally(() => { preparing = undefined; });
+    },
+    /** A quick crossing can beat the preload. Keep the built board until
+     * the colour arrives or the request fails, then recheck permission. */
+    prepareR16(resume: () => void) {
+      if (disposed || held.has('r16') || failed.has('r16')) return false;
+      if (!preparing) {
+        wanted.push('r16');
+        preparing = request('r16').finally(() => { preparing = undefined; });
+      }
+      void preparing.then(() => { if (!disposed && !o.signal?.aborted) resume(); });
+      return true;
     },
     /** Stand in for a row about to unload. False without one: the caller shows the white. */
     cover(row: string) {

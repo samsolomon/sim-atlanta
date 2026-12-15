@@ -6255,6 +6255,24 @@ comparison the trees also vanished. Copying the raw board file had bypassed the
 step that adds 1,169 crowns. Restaging them brought back the conifers on the banks
 and raised the High opening view from 2,655,428 triangles to 2,808,980.
 
+### 2026-12-14 · The train behind the windows
+
+We finally got the Civic Center trains above the freeway. Then we had to hide
+most of them. The [view from the Connector](https://commons.wikimedia.org/wiki/File:MARTACivicCenterStation.JPG)
+shows how little of the railway the street leaves in sight. Two narrow window
+bands run between concrete beams. Look down from [Sam’s angle](log/civic-center-station/afterhigh14.jpg)
+and the upper floor gets in the way. Come down to the [lower band](log/civic-center-station/bands14.jpg)
+and the Red train fills it.
+
+The 2018 USGS laser returns put the roofs near 312 m NAVD88. We estimated the
+two halls at 100 and 92 m, with nine square shafts straddling the lanes and
+the same estimated 301 m rail bed as before. One surprise came at the curb.
+A slab centred on the tracks covered 1.46 m of the road on the west. We
+followed the bend of West Peachtree instead and checked the last 5 cm of
+pavement on each side. The [entrance at night](https://s3-media0.fl.yelpcdn.com/bphoto/G5n72xqITKWFKS7yUjMYWg/l.jpg)
+shows cool white light under the canopy. We estimated the [platform lights](log/civic-center-station/bands22.jpg)
+and their spacing. [Sources and matched views](handoffs/civic-center-station.md).
+
 ## 2026-12-14 · Three street levels at the arena
 
 [Before](log/gulch-slab/off.jpg) and [with the deck](log/gulch-slab/sam.jpg),
@@ -6332,3 +6350,48 @@ The rule is distance, not zoom: a sedan stops drawing about 10.4 km from the cam
 At 6x CPU the full board's traffic dropped from 6.07 to 1.12 ms on High and from 2.48 to 0.71 ms on Low, and the frame's update time from 8.6 to 3.3 ms on High. Every nearer view stayed within noise. The surprise was how little the picture changed: two matched 2 PM and 10 PM full-board stills and a 12 km orbit differ by a few dozen pixels, and the night streets still glow because the amber is street lamps, not headlights. Headlight pools already fade out at 1.4 km.
 
 [Full board, 2 PM](log/traffic-under-a-pixel/board-day.jpg) · [12 km orbit, 10 PM](log/traffic-under-a-pixel/orbit-12km-night.jpg) · [Following a Red Line train](log/traffic-under-a-pixel/follow-red.jpg)
+
+### 2026-12-14 · A bridge with a tooth for every track
+
+Two viaducts over the rail cut had wavy decks and parapets. No survey covers them, so each
+station of the deck took the highest ground beneath it plus clearance over rail. Every track
+pushed the deck up, and it sagged back between them, by as much as 5 m. Stretching a taut line
+over those points (the same upper hull the freeway bridges use) flattened it.
+
+The surprise was Mitchell Street, where the waves hid a second fault: three decks met at one
+point at three heights, 3 m apart. Levelling them then laid the square end of one road on top of
+another, so that arm now ends on a slant. Rounding the grade breaks, which reads better on a
+freeway, made the road checker count more steps here, so these grades stay straight.
+
+![Main against the branch: both viaducts, High and Low](log/wavy-viaducts/viaducts.jpg)
+
+### 2026-12-14 · The line between two east rows
+
+Where two east rows meet, a [thin line](log/seams-edge/walk.jpg) crossed roads and grass. It looked
+like a gap in the ground, but the heights at the edge matched exactly. Two smaller things added up:
+each row painted only its own half of a road, and each lit its own half of the ground, because a
+mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
+while both are built. [Handoff](handoffs/row-seams-edge.md)
+
+### 2026-12-15 — Looking back at R16
+
+Crossing east into S1 left a strip of white at the bottom of the phone screen.
+The building colours were already in the bake. Saving them with R16's coarse
+ground and footprints cost 24,064 bytes compressed. We gave the row its own
+map so the eleven rows to the east could keep sharing theirs. Now the switch
+takes two visibility changes. The highway is paint on the ground at this scale.
+
+The [first glimpse of white](log/r16-far/before-028.jpg) and
+[the same part of the walk in colour](log/r16-far/after-028.jpg) are only
+one capture away from the [last white edge](log/r16-far/before-029.jpg).
+[Here it is after the change](log/r16-far/after-029.jpg). The captures are
+1.5 seconds apart, so even a short pause can hide the problem during review.
+
+### 2026-12-15 — A hitch 33 seconds before the map
+
+The A16 paused longer just after opening the city on both runs with R16 in
+colour. We timed the new map on the [east walk](handoffs/r16-far.md#first-hitch-after-ready--2026-12-15).
+On the Studio at 4× CPU slowdown, the hitch was over by 415 ms after ready
+in the extended run. The map began at 33,135 ms. Five starts per build gave
+the same 300 ms median gap, with most samples in Three.js program setup.
+We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
