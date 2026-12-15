@@ -25,8 +25,8 @@ export interface Confidence {
   /** `live`: real present and the MARTA feed is up. Otherwise trains come from the timetable,
    * or `inferred` from a repeat of an expired one. */
   tier: 'live' | 'timetable' | 'inferred' | 'loading';
-  /** The sky on screen was observed (live weather, no preview override). */
-  skyObserved: boolean;
+  /** The modelled current sky (Open-Meteo) is on screen: the present, Auto sky, a fresh reading. */
+  skyModelled: boolean;
   /** The clock is shifted, paused or sped up: offer a way back to now. */
   shifted: boolean;
 }
@@ -35,7 +35,7 @@ export function confidence(s: Pick<LiveState, 'realTime' | 'rail'> & Partial<Pic
   return {
     // While City builds the scene isn't on screen yet: no word, a grey dot, never Live.
     tier: loading ? 'loading' : s.realTime && s.rail === 'live' ? 'live' : s.projected ? 'inferred' : 'timetable',
-    skyObserved: s.realTime && observedWeather && !preview,
+    skyModelled: s.realTime && observedWeather && !preview,
     shifted: !s.realTime,
   };
 }
@@ -49,7 +49,9 @@ export function railStatus(liveActive: boolean, error: string | null): LiveState
 export function confidenceWords(c: Confidence): string[] {
   if (c.tier === 'loading') return [];
   const rail = c.tier === 'live' ? 'Live trains' : c.tier === 'inferred' ? 'Inferred' : 'Timetable';
-  return [rail, c.skyObserved ? 'weather reported' : 'illustrative sky'];
+  // Modelled conditions are named in Key and About, not on the card: only the sky that is NOT
+  // the present's says so here.
+  return c.skyModelled ? [rail] : [rail, 'illustrative sky'];
 }
 
 /** A projected trip's source, as its card reads it. */

@@ -6370,6 +6370,18 @@ after dark; after, it is a line of lights through the neighbourhood. It cost no
 new shader program. Low geometry read the same before and after in the four east
 walks; the seam walk drew 392 more triangles.
 
+## 2026-12-14 · Colour under Highland Avenue
+
+The City already drew the Highland Avenue decks over the Eastside Trail, on bare
+grey columns. The real ones are painted, and there is a stone abutment beside the
+trail. Seven columns now carry generic colour bands (no mural is copied) and a
+coursed stone wall stands southeast of the trail.
+[Day](log/highland-underpass/under-day.jpg), [night](log/highland-underpass/under-night.jpg).
+
+It is a small change: no new shader program, and Low geometry in the four
+east walks did not move at the 0.1 MB resolution of the report. Finding a camera
+that sees under a bridge in a city of roofs was harder than painting it.
+
 ### 2026-12-15 · Walkers nobody can see
 
 The street walkers and riders downtown had no distance rule at all: every one in the vignette was posed and had the ground sampled under it, even when the whole board was a few hundred pixels tall. The park people already hide under 1.5 px, so the street figures now use the same reach (about 2.6 km on a 900 px window, exported from `park-people.ts` as `figureReach`). The hour-of-day traffic share, which each lane recomputed every frame, is now worked out once per clock second.
@@ -6461,6 +6473,44 @@ We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
 ### 2026-12-15 · Two season ceilings, set by the numbers
 
 The April and July Low east-walk rows (#995) were new, so they started with the December ceiling of 355 MiB for the heap peak and failed on main from the first run, at 366 to 376 MiB. Every other entry stayed inside its limits, so the rows said something the December-only entries could not: the A16-sized east walk holds more in spring and summer than in winter. We have not attributed that to a cause yet. Sam set the ceilings from the readings: 370 MiB for April and 400 MiB for July. The after-GC and geometry ceilings did not move, and neither did December's.
+
+### 2026-12-15 · IPV Lofts after dark: a pylon that glows and a fairer share of lit windows
+
+At night IPV Lofts read dimmer than the generic block it replaced, and its name pylon was a blue strip. Two causes. The pylon's letters were dark grey on the sign layer, and that layer glows in its own colour, so dark letters on a pale post lit nothing. And the building's panes are a subset of its wall cells, so a 30% share lit fewer windows than the shader's one-room-in-three on its neighbours. The fix is a pale panel behind the letters on the same sign layer (it glows, the dark letters stand out, and by day it is the pylon's own colour) and a pane share of 50%, an estimate because no night photo of IPV exists. One trap on the way: the lit-pane colour is also what you see by day, so raising the share would have turned more panes beige in daylight. Night emission ignores that colour, so panes lit by the raise keep their glass colour. No new mesh or program; programs read 96 High and 81 Low before and after. [150 m night, before and after](log/ipv-night/ipv-night.jpg), [Low](log/ipv-night/ipv-night-low.jpg), [day unchanged](log/ipv-night/ipv-day.jpg).
+
+
+### 2026-12-15 · The temperature on the card was never "reported"
+
+The place card already showed a number (`38° Overcast`), and its tier line called it "weather reported". Both words came from Open-Meteo's `current` block, which is a weather model's analysis for a latitude and longitude, not a station reading. We checked NWS's KATL feed as a replacement: it works with no key, but it reports hourly and sits at the airport, so Sam kept Open-Meteo. The fix is in the words instead. The temperature and sky are now tagged `inferred` in the data, the card says just `Live trains`, and Key and About name the source. The surprise was how little code the honesty took: one tier field, one string, and a test that no card state contains "reported". The same change makes the whole closed card a button by [stretching the existing one](handoffs/place-card-handoff.md) over it, so Now stays its own target. [Stills](log/place-card/place-card-real-app.png).
+
+### 2026-12-15 · The seasonal ceilings, final
+
+After release 51 the April and July Low east-walk rows read inside a few MiB of their lines and moved up to 9 MiB from run to run (April peak 366 to 375, after-GC 340 to 341). Sam set the final ceilings: April peak 380 MiB, and 345 MiB after GC for both April and July. July's peak stays at 400. The geometry ceilings did not move, and neither did December's.
+
+## 2026-12-15 · The abutment was brick
+
+We had called the stone wall under Highland Avenue stone, then drew it in brown
+with a regular running bond, which reads as brick. The 2017 photo shows rough
+tan sandstone in large, uneven blocks, with courses of different heights, on a
+sloped concrete apron. The first redraw (grey-brown, 0.6 to 0.75 m courses)
+still read as brick in review: thick black joints and a wall that went dark in
+the deck's shadow.
+
+The black joints were the ink pass, not the joint colour. It draws a line
+wherever depth steps by more than about 0.15% of the distance, and the stones
+stood 6 cm proud of the joint plane, so every block got an outline. At 1.2 cm
+the step is below that threshold and the joints are plain darker tan. The blocks
+are now bigger (courses 0.5 to 1.0 m, blocks 1.0 to 2.8 m), the stone is a
+lighter sandy tan, and each block's lower part is a shade darker. At 2 PM the
+wall reads as tan stone. At 10 PM nothing lights it and it stays dark.
+[Close, full size](log/abutment-stone/stone-crop.jpg), [High](log/abutment-stone/stone-high.jpg),
+[Low](log/abutment-stone/stone-low.jpg).
+
+It is vertex colour on a mesh that already had its program, so it costs no
+program and no texture. Quads at the surveyed ground: 824 for the first regular
+wall, 816 for the first redraw, 756 now. At 160 m the wall is hidden under the
+deck and the change is invisible. A 4 cm block at the wall's end once turned its
+stone quad inside out; the test now fails without the guard.
 
 ### 2026-12-15 · Eight more bridges with a tooth for every track
 
