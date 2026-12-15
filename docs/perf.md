@@ -347,6 +347,11 @@ about 3.5 samples per car is the phone-equivalent bound.
 A/B switches: `&wheelplane=0` (no fitted wheel plane), `&sampleweight=1` (no 2× northern US 19 weight) and
 `&traffic=legacy` (the pre-2026-11-24 path).
 
+Since 2026-12-14 a road car shorter than 1 CSS px on screen is not posed or drawn (past about 10 km on a
+phone or a 900 px desktop window); box trucks and semis always are. A lane with no truck beyond that range
+is skipped whole. Moving queues still step every frame, so zooming back in replays nothing.
+`&traffic=allsizes` turns the rule off.
+
 ### Long tasks while moving (`low-north`, `low-zoomout`)
 
 These two entries run the low tier on the A16 canvas (384x692 at DPR 1) with 6x CPU throttle while the camera flies a route
