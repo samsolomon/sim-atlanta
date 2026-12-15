@@ -2512,12 +2512,23 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
   if (!data) return [];
   const { bounds } = city;
   const ends = new Map<string, number>();
-  for (const r of data.roads) if (r.kind === 'bridge') for (const p of r.pts) ends.set(p.join(','), (ends.get(p.join(',')) ?? 0) + 1);
-  const routes: { a: P2; b: P2; radius: number; clearance: number }[] = [];
+  // A crossing can raise an end only within one seam plus the route's
+  // radius along the bridge. Its straight-line distance is no greater.
+  // Index whole ways in source order to preserve the ground sample order.
+  let maxSeam = 0;
+  for (const r of data.roads) if (r.kind === 'bridge') {
+    for (const p of r.pts) {
+      const key = p.join(',');
+      ends.set(key, (ends.get(key) ?? 0) + 1);
+    }
+    maxSeam = Math.max(maxSeam, r.crossSection?.width ?? roadWidth(r));
+  }
+  if (!maxSeam) return [];
+  const routes = new PlacementIndex<{ pts: P2[]; radius: number; clearance: number }>();
   for (const road of city.roads) {
     if (road.bridge || road.tunnel || road.pts.length < 2) continue;
     const radius = roadWidth(road) / 2, clearance = ['path','footway','steps','pedestrian','cycleway'].includes(road.cls) ? 2.5 : 5;
-    for (let i = 1; i < road.pts.length; i++) routes.push({ a: road.pts[i - 1], b: road.pts[i], radius, clearance });
+    routes.add({ pts: road.pts, radius, clearance }, road.pts, maxSeam + radius + 1e-6);
   }
   const portals: { edge: number[][]; direction: number[]; curbs: number[]; slope: number; landing: true; landingPoint: P2 }[] = [];
   for (const run of data.roads) {
@@ -2532,7 +2543,8 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
       const bank = bare(...p);
       if (bank === null) continue;
       let need = -Infinity;
-      for (const { a, b, radius, clearance } of routes) {
+      for (const { pts, radius, clearance } of routes.at(...p)) for (let j = 1; j < pts.length; j++) {
+        const a = pts[j - 1], b = pts[j];
         for (let i = 1; i < run.pts.length; i++) {
           const hit = segmentHit(run.pts[i - 1], run.pts[i], a, b);
           if (!hit) continue;
@@ -2548,11 +2560,10 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
       const at = line.at(last ? line.length : 0), out = last ? 1 : -1;
       // Follow the street that continues the deck, as streetPortals does; a deck whose
       // street turns away at the abutment keeps its own end.
-      const key = p.join(',');
       let direction: number[] | null = null;
       for (const road of city.roads) {
         if (road.bridge || road.tunnel || road.pts.length < 2) continue;
-        const i = road.pts.findIndex(q => q.join(',') === key);
+        const i = road.pts.findIndex(q => q[0] === p[0] && q[1] === p[1]);
         if (i !== 0 && i !== road.pts.length - 1) continue;
         const next = i === 0 ? road.pts[1] : road.pts.at(-2)!;
         const len = Math.hypot(next[0] - p[0], next[1] - p[1]);

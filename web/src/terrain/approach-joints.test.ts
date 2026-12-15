@@ -29,6 +29,26 @@ import { turn } from '../testing/turn';
 const root = new URL('../../../pipeline/prototypes/', import.meta.url);
 const staged = new URL('../../public/data/scene/downtown/vignette.json', import.meta.url);
 const read = (u: URL) => readFileSync(u);
+
+it('finds a crossing in the next cell up to one seam plus the road radius from a landing', () => {
+  const crossing = (x: number) => {
+    const city = {
+      bounds: { minX: -100, maxX: 100, minZ: -100, maxZ: 100 },
+      terrainTransport: { version: 1, rail: [], roads: [
+        { kind: 'bridge', cls: 'residential', pts: [[-1, 0], [35, 0]] },
+      ] },
+      roads: [
+        { cls: 'residential', pts: [[-15, 0], [-1, 0]] },
+        { cls: 'residential', pts: [[x, -5], [x, 5]] },
+      ],
+    } as unknown as TerrainCity;
+    return landingPortals(city, px => px > 0 ? -5 : 0, 0);
+  };
+  // 7 m of seam and a 3.5 m half-width, with a 1 m rise for clearance.
+  expect(crossing(9.5)).toMatchObject([{ landingPoint: [-1, 0], edge: [[-1, -3.5, 1], [-1, 3.5, 1]] }]);
+  expect(crossing(9.6)).toEqual([]);
+});
+
 function board(id: string) {
   if (id === 'downtown') {
     const d = new URL('downtown-ground/', root);

@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
 import { parallelPath } from './street-profile';
 import { roadWidth } from './transport-data';
@@ -34,6 +35,8 @@ const boxOf = (pts: readonly P2[]): Box => {
   return box;
 };
 const BOXES = new Map<Level, Box>(DATA.slabs.map(l => [l, boxOf(l.rings[0])]));
+const levels = new PlacementIndex<Level>();
+for (const level of DATA.slabs) levels.add(level, level.rings[0]);
 const ALL = boxOf(DATA.slabs.flatMap(l => l.rings[0])), ROAD_BOX = boxOf(DATA.slabs.filter(l => l.road).flatMap(l => l.rings[0]));
 const within = (x: number, z: number, b: Box, by: number) => !reject.on || (x >= b[0] - by && x <= b[1] + by && z >= b[2] - by && z <= b[3] + by);
 /** Whether the segment's own box comes within `by` of `b`. */
@@ -41,7 +44,7 @@ const reaches = (a: P2, c: P2, b: Box, by: number) => !reject.on ||
   (Math.max(a[0], c[0]) >= b[0] - by && Math.min(a[0], c[0]) <= b[1] + by && Math.max(a[1], c[1]) >= b[2] - by && Math.min(a[1], c[1]) <= b[3] + by);
 
 const inside = (x: number, z: number, level: Level) => within(x, z, BOXES.get(level)!, 0) &&
-  pointInRing(x, z, level.rings[0]) && !level.rings.slice(1).some(r => pointInRing(x, z, r));
+  pointInRing(x, z, level.rings[0]) && !level.rings.some((r, i) => i > 0 && pointInRing(x, z, r));
 
 /** A level's height at a point inside it: flat, or the ramp's two triangles. */
 function heightIn(level: Level, x: number, z: number): number {
@@ -60,7 +63,7 @@ function heightIn(level: Level, x: number, z: number): number {
 export function slabAt(x: number, z: number): number | null {
   let y: number | null = null;
   if (!within(x, z, ALL, 0)) return y;
-  for (const level of DATA.slabs) if (inside(x, z, level)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
+  for (const level of reject.on ? levels.at(x, z) : DATA.slabs) if (inside(x, z, level)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
   return y;
 }
 
@@ -68,8 +71,8 @@ type Height<A extends unknown[]> = (x: number, z: number, ...rest: A) => number 
 
 /** A ground lookup for things that stand on the deck (figures, lamps, buses): the slab's top over its
  * footprint, else `base`. `base` itself when the slab does not apply. */
-export function onSlab<A extends unknown[]>(manifest: { sha256: string }, base: Height<A>): Height<A> {
-  return slabApplies(manifest) ? (x, z, ...rest) => slabAt(x, z) ?? base(x, z, ...rest) : base;
+export function onSlab(manifest: { sha256: string }, base: Height<[]>): Height<[]> {
+  return slabApplies(manifest) ? (x, z) => slabAt(x, z) ?? base(x, z) : base;
 }
 
 /** A road or deck height for what drives on it: raised to the slab where it lies under it. A way
@@ -439,11 +442,19 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
   for (let i = 0; i < pos.count; i += 3) b.tri(cornerAt(i), cornerAt(i + 2), cornerAt(i + 1), FACE);
   // Only segments near the slab can answer: every question is asked within a metre of its edges
   // (a portal's walls run inwards), and reaches 4.5 m at most.
-  const segments = (ways: readonly Way[]) => ways.flatMap(r => r.pts.slice(1).map((p, i): [P2, P2] => [r.pts[i], p]))
-    .filter(([a, c]) => reaches(a, c, ALL, SEGMENT_REACH_M));
-  const tracks = segments(rails.filter(r => r.kind === 'ground')), streets = segments(roads.filter(r => !WALKS.includes(r.cls)));
-  const nearTrack = (x: number, z: number, by = 4.5) => tracks.some(([a, c]) => segDist(x, z, a, c) < by);
-  const onStreet = (x: number, z: number) => streets.some(([a, c]) => segDist(x, z, a, c) < 4);
+  const nearby = (ways: readonly Way[], radius: number) => {
+    const index = new PlacementIndex<[P2, P2]>(32);
+    const all: [P2, P2][] = [];
+    for (const way of ways) for (let i = 1; i < way.pts.length; i++) {
+      const pair: [P2, P2] = [way.pts[i - 1], way.pts[i]];
+      if (!reject.on) all.push(pair);
+      else if (reaches(...pair, ALL, SEGMENT_REACH_M)) index.add(pair, pair, radius);
+    }
+    return (x: number, z: number, by = radius) =>
+      (reject.on ? index.at(x, z) : all).some(([a, c]) => segDist(x, z, a, c) < by);
+  };
+  const nearTrack = nearby(rails.filter(r => r.kind === 'ground'), 4.5);
+  const onStreet = nearby(roads.filter(r => !WALKS.includes(r.cls)), 4);
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
     b.quad(f[0], f[1], f[2], f[3], color);
