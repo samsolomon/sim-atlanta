@@ -79,6 +79,26 @@ describe.skipIf(!staged)('road traffic’s frame path matches the legacy path', 
     expect(compared).toBeGreaterThan(200);
   });
 
+  it('keeps moving queues replaying while cars under a pixel are hidden', () => {
+    const movingBlocks = () => (t: number) => { const front = (t * 9) % 900; return [{ rear: front - 24, front }]; };
+    const make = () => new ArterialTraffic({ city: vd, arterials: loadArterials(J('arterials.json'), vd).corridors, hourly, roadHeight, quality: 'high', movingBlocks });
+    const never = make(), hidden = make();
+    const far = new THREE.Vector3(0, 25_000, 0);
+    const start = Date.parse('2026-11-20T17:00:00-05:00');
+    for (let f = 0; f < 900; f++) {
+      const ms = start + f * 1000 / 30;
+      paths(never).step(ms, 0);
+      (hidden as unknown as { step(ms: number, dark: number, view: undefined, eye: THREE.Vector3, px: number): void })
+        .step(ms, 0, undefined, far, 2315);
+    }
+    expect(cars(hidden).length).toBeLessThan(cars(never).length);
+    // Cars come back where a run that never hid them has them: nothing is left to replay.
+    const back = start + 900 * 1000 / 30;
+    paths(never).step(back, 0);
+    paths(hidden).step(back, 0);
+    expectSame(cars(hidden), cars(never));
+  });
+
   it('culls only cars outside the view, posing the rest exactly as without culling', () => {
     const layer = layers.connector!;
     const camera = new THREE.PerspectiveCamera(40, 411 / 891, 1, 6000);

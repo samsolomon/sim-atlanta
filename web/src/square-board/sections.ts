@@ -1,3 +1,4 @@
+import { civicLights, civicStation } from '../city/civic-station';
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
 import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardPaint, boulevardRoad, drawBoulevard } from '../city/boulevard-underpass';
@@ -488,6 +489,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : city;
         const railCuts: GroundYield[] = skirtCuts ?? [];
         const bridges = city.rowRail?.filter(run => run.kind === 'bridge') ?? [];
+        const civic = id === 'north-band' && bridges.some(run => run.id === 'osm:way:702089816');
         // These west-side corridors sit outside the old street batches. The
         // board skirt already spans them, so they leave street culling intact.
         const skirtGround = id === 'north-band' || id === 'midtown-south' || id === 'south-band';
@@ -506,6 +508,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
             railCuts.push(...drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high', rowSeams));
           }
+          if (civic) civicStation(mesh, zero, area.groundAt);
           if (bridges.length) {
             const clearPier = bridges.some(run => run.deckNavd88M) ? pierObstacles(city.roads, inConnectorLanes, data.rail) : undefined;
             railCuts.push(...drawRowRailBridges(mesh, bridges, area.groundAt, city.bounds, {
@@ -564,9 +567,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const roadHeight: typeof stockRoadHeight = ramp
           ? (x,z,road) => ramp.roadHeight(x,z,road.pts) ?? stockRoadHeight(x,z,road) : stockRoadHeight;
         yield 'piers and road heights';
+        const lights = civic ? civicLights(zero) : undefined;
+        if (lights) area.group.add(lights.lamps);
         added.set(id, {
           ...area, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
-          setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); },
+          setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); lights?.setNight(factor); },
           connectorBoard: { city, roadHeight: boulevard ? (x, z, road) =>
             boulevardRoad(road) ? area.terrainAt(x, z) : roadHeight(x, z, road)
             : id !== 'midtown-south' ? roadHeight : (x, z, road) => {
@@ -578,7 +583,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             return roadHeight(x, z, road);
           } },
           dispose() {
-            for (const detail of [flags]) {
+            for (const detail of [flags, lights?.lamps]) {
               detail?.geometry.dispose();
               detail?.material.dispose();
             }

@@ -81,6 +81,8 @@ try {
     // A moving check that must build a board while it moves.
     if (b.mounts && !b.mounts.every(id => s.mounts?.includes(id))) { console.error(`${tier}: expected mounts ${b.mounts.join(', ')} inside the sample; got ${JSON.stringify(s.mounts ?? null)}`); failed = true; continue; }
     if (b.fullBoardStart && !s.fullBoardStart) { console.error(`${tier}: the sample did not start on the full board (button missing, or R16 not in before it)`); failed = true; continue; }
+    // A memory check of the far forms says nothing unless it held them all.
+    if (b.farRows !== undefined && s.farRows !== b.farRows) { console.error(`${tier}: expected ${b.farRows} east rows' far forms; got ${s.farRows}`); failed = true; continue; }
     // East strip walks: exactly these east rows are resident at the end, and none of `gone`.
     if (b.eastResident) {
       const east = s.areaIds.filter(id => id.startsWith('east-')).sort();

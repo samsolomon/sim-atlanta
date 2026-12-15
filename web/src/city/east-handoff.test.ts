@@ -109,7 +109,7 @@ it('draws the hand-off only beside a built neighbour, so two built or two far ro
     : Response.json({ bounds: bounds[row(url)], roads: [], terrainTransport: { rail: runs(row(url)) } }));
   const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8,
     strip: { minX: 1800, maxX: 3500, minZ: -520, maxZ: 1100 },
-    view: () => ({ orbitM: 600, built: [...mounted], blocked: false, busy: false, visible: ['east-s9', 'east-s10'] }),
+    view: () => ({ orbitM: 600, built: [...mounted], busy: false, visible: ['east-s9', 'east-s10'] }),
     mounted: id => mounted.has(id), white() {} });
   try {
     far.tick(0);

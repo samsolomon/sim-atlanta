@@ -58,6 +58,30 @@ it.each(['walker', 'cyclist'] as const)('previews the detailed City %s in place 
   preview.dispose();
 });
 
+it('draws no walker or rider under 1.5 px, and does not sample the ground for one', () => {
+  const walkers: Traveller[] = [false, true].map(rider => ({ way: { line: new Line([[0, 0], [0, 25]]), from: 0, to: 25, trail: rider },
+    rider, size: 1, look: 0, phase: 0, speed: travelSpeed(rider, .5) }));
+  let sampled = 0;
+  const city = new StreetFigures(walkers, () => (sampled++, 0), false);
+  // 45° and 800 px: a 1.7 m figure is 1.5 px at about 1094 m.
+  const camera = new PerspectiveCamera(45, 1, .1, 5000);
+  const drawn = () => city.group.children.reduce((n, m) => n + (m as InstancedMesh).count, 0);
+  const from = (z: number) => {
+    camera.position.set(0, 2, z);
+    camera.lookAt(0, 1, 0);
+    city.update(0, camera, 800);
+  };
+  from(1000);
+  expect(drawn()).toBe(2);
+  sampled = 0;
+  from(1300);
+  expect(drawn()).toBe(0);
+  expect(sampled).toBe(0);
+  from(1000);
+  expect(drawn()).toBe(2);
+  city.dispose();
+});
+
 it('uses multiple wardrobes, bag choices and frame paints within each skin tone', () => {
   const skins = new Set(figureLooks.map(look => look.skin));
   expect(skins.size).toBe(6);
@@ -107,10 +131,11 @@ it.each([true, false])('reuses City batches for museum visitors and empties them
   camera.lookAt(560, 0, -3990);
   const meshes = figures.group.children as InstancedMesh[];
   expect(new Set(meshes.map(m => m.material)).size).toBe(1);
-  figures.update(Date.parse('2026-11-20T13:00:00-05:00'), camera, 100);
+  // 400 px: all far enough for the one-draw kit, none under 1.5 px.
+  figures.update(Date.parse('2026-11-20T13:00:00-05:00'), camera, 400);
   const count = () => meshes.reduce((sum, mesh) => sum + mesh.count, 0);
   expect(count()).toBe(low ? 8 : 18);
-  figures.update(Date.parse('2026-11-20T23:00:00-05:00'), camera, 100);
+  figures.update(Date.parse('2026-11-20T23:00:00-05:00'), camera, 400);
   expect(count()).toBe(0);
   figures.dispose();
 });

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { inConnectorLanes } from './connector-paint';
+import { ribbons } from './connector-corridor';
+import { ONTO_STREET } from './ramp-decks';
 import { roadWidth, type TerrainCity } from './transport-data';
 import { triangleHeight } from './tread-height';
 
@@ -16,6 +18,9 @@ export const ABUTMENT_DROP_M = 3;
 const FACE_BACK_M = 0.15, FACE_COLUMN_M = 2.5, PILASTER_EVERY_M = 6, PILASTER_M = 0.8,
   PILASTER_OUT_M = 0.35, SOFFIT_M = 0.9, COPING_DEEP_M = 0.45, COPING_OUT_M = 0.25;
 const WALL = '#bab4a7', PILASTER = '#c6c0b2', COPING = '#d9d3c5';
+/** Lanes that arrive on the approach, not under it: no opening is left in the face for them. */
+let arriving: ReadonlySet<(typeof ribbons)[number]> | undefined;
+const arrivingRibbons = () => (arriving ??= new Set(ribbons.filter((r) => ONTO_STREET.includes(r.id))));
 
 /** Keep only the candidate columns needed to hold every row within tolerance of a
  * straight line between kept columns (Douglas-Peucker across all rows at once). */
@@ -83,16 +88,28 @@ export function bridgeApproaches(
   }
   /** The pale lip along the top of an abutment's side wall, standing just proud of it. None where
    * a street joins across the edge: it would draw a kerb over the carriageway. */
-  const streets = roads.filter((r) => !r.bridge && !r.tunnel && VEHICLE.has(r.cls));
+  // Only surveyed ends with an exposed side need this index. Pad each
+  // street by half its width so a carriageway across a cell edge still joins.
+  type Street = { pts: P2[]; half: number };
+  let streets: PlacementIndex<Street> | undefined;
   function coping(u: number[], v: number[], [ox, oz]: number[]) {
+    if (!streets) {
+      streets = new PlacementIndex<Street>();
+      for (const road of roads) {
+        if (road.bridge || road.tunnel || !VEHICLE.has(road.cls)) continue;
+        const half = roadWidth(road) / 2;
+        streets.add({ pts: road.pts, half }, road.pts, half);
+      }
+    }
     const along = Math.hypot(v[0] - u[0], v[2] - u[2]) || 1;
     // A street across this stretch: its carriageway reaches the edge, more than 30° off it.
-    const joins = streets.some((r) => r.pts.some((q, i) => {
+    const crosses = (x: number, z: number) => streets!.at(x, z).some(({ pts, half }) => pts.some((q, i) => {
       if (!i) return false;
-      const p = r.pts[i - 1], dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz) || 1;
+      const p = pts[i - 1], dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz) || 1;
       if (Math.abs(dx * (v[2] - u[2]) - dz * (v[0] - u[0])) < 0.5 * length * along) return false;
-      return [u, v, [(u[0] + v[0]) / 2, 0, (u[2] + v[2]) / 2]].some((e) => segDist(e[0], e[2], p, q) < roadWidth(r) / 2);
+      return segDist(x, z, p, q) < half;
     }));
+    const joins = crosses(u[0], u[2]) || crosses(v[0], v[2]) || crosses((u[0] + v[0]) / 2, (u[2] + v[2]) / 2);
     if (joins) return;
     const proud = (p: number[], dy: number) => [p[0] + ox * COPING_OUT_M, p[1] + dy, p[2] + oz * COPING_OUT_M];
     walls.quad(proud(u, 0.05), proud(v, 0.05), proud(v, -COPING_DEEP_M), proud(u, -COPING_DEEP_M), COPING);
@@ -113,7 +130,7 @@ export function bridgeApproaches(
     // A lane running on under the approach keeps its opening.
     const clear = (f0: number, f1: number, s: number) => {
       const steps = Math.max(1, Math.ceil(((f1 - f0) * width) / 0.5));
-      return Array.from({ length: steps + 1 }, (_, i) => xy(f0 + ((f1 - f0) * i) / steps, s)).every(([x, z]) => !inConnectorLanes(x, z));
+      return Array.from({ length: steps + 1 }, (_, i) => xy(f0 + ((f1 - f0) * i) / steps, s)).every(([x, z]) => !inConnectorLanes(x, z, 0, arrivingRibbons()));
     };
     const n = Math.max(1, Math.ceil(width / FACE_COLUMN_M));
     for (let i = 0; i < n; i++)

@@ -578,8 +578,26 @@
     },
     "target": {}
   },
+  "low-east-far": {
+    "_doc": "The most the east far forms can hold (docs/plans/row-seams.md): the full board on Low with R16 built, and all eleven east rows in colour (&eastfar=all), plus R16’s hidden far form and its separate map. Low makes them beside R16, so this is under the east strip's ceilings.",
+    "tier": "low",
+    "viewport": "a16",
+    "query": "&east=1&peak=1&eastfar=all",
+    "motion": "fullboard",
+    "areas": 13,
+    "fullBoardStart": true,
+    "peak": true,
+    "farRows": 12,
+    "ceiling": {
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
   "low-east-walk-april": {
-    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
+    "_doc": "low-east-walk on 3 April (spring). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk, except the heap peak: 370 MiB for April (Sam, 2026-12-15).",
     "at": "2026-04-03T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
@@ -588,6 +606,7 @@
     "peak": true,
     "fullBoardStart": true,
     "eastResident": [
+      "east-s2",
       "east-s3"
     ],
     "gone": [
@@ -595,19 +614,18 @@
     ],
     "unmounts": [
       "r16",
-      "east-s1",
-      "east-s2"
+      "east-s1"
     ],
     "ceiling": {
       "geometryMB": 190,
       "geometryPeakMB": 190,
       "heapAfterGcMB": 340,
-      "heapPeakMB": 355
+      "heapPeakMB": 370
     },
     "target": {}
   },
   "low-east-walk-july": {
-    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk.",
+    "_doc": "low-east-walk on 14 July (summer). The other entries are pinned to December, so without this a spring or summer change goes unmeasured (coordinator, 2026-12-13). Same ceilings as low-east-walk, except the heap peak: 400 MiB for July (Sam, 2026-12-15).",
     "at": "2026-07-14T14:00:00-04:00",
     "tier": "low",
     "viewport": "a16",
@@ -616,6 +634,7 @@
     "peak": true,
     "fullBoardStart": true,
     "eastResident": [
+      "east-s2",
       "east-s3"
     ],
     "gone": [
@@ -623,14 +642,13 @@
     ],
     "unmounts": [
       "r16",
-      "east-s1",
-      "east-s2"
+      "east-s1"
     ],
     "ceiling": {
       "geometryMB": 190,
       "geometryPeakMB": 190,
       "heapAfterGcMB": 340,
-      "heapPeakMB": 355
+      "heapPeakMB": 400
     },
     "target": {}
   },
