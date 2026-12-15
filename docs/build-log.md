@@ -6357,6 +6357,19 @@ almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
 
+## 2026-12-14 · The trail reaches Inman Park
+
+East S8 had the Eastside Trail as a plain path. It now has the same paving,
+control joints and lamps as the two rows north of it: 28 lamps, with their warm
+pools at night. Lamps skip any spot under a road bridge deck.
+[Day](log/s8-trail/s8-day.jpg), [night](log/s8-trail/s8-night.jpg),
+[close](log/s8-trail/s8-close.jpg).
+
+The night sheet is the one to look at. Before, Inman Park's trail disappeared
+after dark; after, it is a line of lights through the neighbourhood. It cost no
+new shader program. Low geometry read the same before and after in the four east
+walks; the seam walk drew 392 more triangles.
+
 ### 2026-12-15 · Walkers nobody can see
 
 The street walkers and riders downtown had no distance rule at all: every one in the vignette was posed and had the ground sampled under it, even when the whole board was a few hundred pixels tall. The park people already hide under 1.5 px, so the street figures now use the same reach (about 2.6 km on a 900 px window, exported from `park-people.ts` as `figureReach`). The hour-of-day traffic share, which each lane recomputed every frame, is now worked out once per clock second.
@@ -6396,6 +6409,23 @@ like a gap in the ground, but the heights at the edge matched exactly. Two small
 each row painted only its own half of a road, and each lit its own half of the ground, because a
 mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
 while both are built. [Handoff](handoffs/row-seams-edge.md)
+## 2026-12-15 · North Highland Steel, and the photo that was a different building
+
+The proposal named a 2012 photo of grey corrugated upper floors over an old brick base as North Highland Steel. Street View showed it is 200 N Highland, the little block by the bridge, and that 240 N Highland is something else: red brick over a white ground floor, grey corrugated balcony bays, an orange entry tower, and mustard walls on the trail side. We built what Street View shows and left the other block alone.
+
+[Day](log/inman-buildings/nhs-day.jpg) · [Full night](log/inman-buildings/nhs-night.jpg) · [Close, full size](log/inman-buildings/nhs-close.jpg)
+
+The new bays, shops, balconies, lettering and lit panes all go into the row's existing building mesh, so the High program count stays at 97 and the Low timed runs moved by 0.1 MB (seams 170.5 to 170.6); the vertex count says about 0.23 MB Low. The only night photo is a dusk listing shot, so the night lighting is a guess from it: warm sign and shopfronts, dark brick, a third of the windows lit. A reviewer's worry that the blade-sign letters read backwards was wrong. A render check settled it, but a different render check caught a real problem: the orange entry tower had no back above the roof, and from the north it looked like an open bracket.
+
+## 2026-12-15 · IPV Lofts, a pond kerb and a hidden V
+
+IPV Lofts was a box of red brick. It now has the pale stucco frames with stacked balconies from the photos, a stone plinth, a mustard parking base on the pond side, and a bridge terrace across the corner recess with a tall white pylon reading IPV LOFTS. The pond gets a low stone kerb, and a black rail on the west walk where people stand.
+
+[Day](log/inman-buildings/ipv-day.jpg) · [Full night](log/inman-buildings/ipv-night.jpg)
+
+A software render of the pylon showed the lettering the right way round, but the first real still showed the corner bridge cutting straight across the V. The pylon stood about two metres behind the bridge; moving it out front fixed that and put the full name in the picture. No night or dusk photo of IPV exists, so the night is a guess (about half the windows on the entry face lit, the letters unlit), and the Low seams run moved 0.1 MB. Vertex counts put IPV at about 0.25 MB Low.
+
+
 
 ### 2026-12-15 — Looking back at R16
 

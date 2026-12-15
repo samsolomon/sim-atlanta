@@ -217,7 +217,7 @@ Cost (estimate): paving and width +0.1 MB (they re-skin the existing trail ink),
 +0.3 to 0.5 MB, lighting 0 to 1 draw (emissive texels in the building night map), people 1 draw
 (instanced) and about +0.3 MB at 40 figures. Keeps the rail strip clear.
 
-**Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7 only.** It replaces
+**Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7, and on east-s8 since 2026-12-14.** It replaces
 the estimates above where they differ.
 
 - **Paving:** 4.3 m of pale concrete with control joints and 0.6 m soft shoulders, painted into the
@@ -226,6 +226,10 @@ the estimates above where they differ.
   Imagery (Vantor, dated 2026-02-02, 0.5 m source), taking the steepest luminance edges. Medians: S6
   4.4 m (250 sections), S7 4.2 m (336), S8 4.2 m (65); the middle half spans about 3.9 to 5.3 m, so read
   it as 4.3 m ± 0.4. The same width on all three rows.
+- **Inman Park (S8, 2026-12-14):** the same paving, lamps and night pools run on to the row's south edge.
+  No lamp stands under the Highland Avenue decks or the Freedom Parkway interchange. S8's High night map
+  keeps the skatepark pools beside the trail's; S8 Low gets a night map for the first time (lamps are
+  estimated; no night photo of this stretch was found).
 - **Bridges:** drawn by the road kit at 5.5 m (unchanged; a deck carries the trail and its shoulders), with a profile at the old rail grade (USGS 1 m DEM on
   the trail beyond each end, seated to the drawn ground). The bare-earth ground reaches that grade only
   7 to 14 m past each mapped bridge end, so each deck runs on to meet it over a solid abutment. Clearance over the street comes out at

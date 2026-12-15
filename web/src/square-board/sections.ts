@@ -14,6 +14,7 @@ import { fordFactoryFinishes } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
 import { districtBuilding } from "../city/krog-district";
+import { inmanBuildings, inmanFinish } from '../city/inman-village';
 import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from "../city/krog-street";
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
@@ -410,6 +411,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       let scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))}
         : id === 'east-s6' ? grocerySite(city)
         : id === 'east-s7' ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) }
+        : id === 'east-s8' ? { ...city, buildings: inmanBuildings(joinedBuildings) }
         : id === 'east-s9' ? { ...city, buildings: [...joinedBuildings.map(districtBuilding), krogTunnel] }
         : joinedBuildings === city.buildings ? city : { ...city, buildings: joinedBuildings };
       const skatepark = id === 'east-s8' && quality === 'high';
@@ -437,7 +439,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
-        finishFor: id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
+        finishFor: id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : boulevard ? boulevardPaint(city.roads) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
@@ -452,7 +454,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         quality, simpleLeafClumps: context.treeLowCount !== undefined,
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
         separateBuilding: id === 'brookwood-station' ? 'osm:way:265350477' : id === 'north-band' ? options?.northBuilding : undefined,
-        lights: id in rowBounds ? midtownLights : skatepark ? skateparkLights(city) : eastTrailLights(city),
+        lights: id in rowBounds ? midtownLights : eastTrailLights(city, skatepark ? skateparkLights(city)?.pools : undefined),
         underpass: id === 'midtown-south' ? northAvenue : undefined,
         openings: id === 'brookwood-station' ? northLinePortalSlots(grid) : id === 'south-band' ? capitolTunnelSlots() : undefined,
         extraSlots: slots,
