@@ -279,13 +279,14 @@ export const LEVEL_ARM: { from: P2; node: P2; back: number; skew: number } = { f
  */
 export const VIADUCT_BLOCK = { minX: -650, maxX: -290, minZ: -90, maxZ: 170 };
 /** More decks over the railway smoothed the same way, each named by the first point of its run:
- * downtown decks with the same tooth per track (the follow-up to the viaducts of VIADUCT_BLOCK),
- * and the footways beside them. The decks at (-293, 40) and (-191, -433) are not in it: the Gulch
- * slab's ramps are built to meet them as they are (slab.test.ts fails by 2.6 m if they move). */
+ * downtown decks with the same tooth per track (the follow-up to the viaducts of VIADUCT_BLOCK), a
+ * street and its footways together so the footways stay level with it. The decks at (-293, 40) and
+ * (-191, -433) are not in it: the Gulch slab's ramps are built to meet them as they are (slab.test.ts
+ * fails by 2.6 m if they move), and their footways, (-195, -132), (-210, -137) and (-353, -297),
+ * stay with them. */
 export const VIADUCT_DECKS: P2[] = [
   [-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
-  [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79],
-  [-194.57, -132.27], [-209.62, -137.07], [-352.86, -296.99],
+  [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71],
 ];
 /** Joints where a side deck that is not smoothed meets a smoothed one part way along it. The smoothed
  * deck keeps its unsmoothed height there, and its profile is smoothed on each side of the joint:
