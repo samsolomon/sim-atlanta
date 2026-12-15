@@ -1829,8 +1829,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!placeholder || !square || !mosaic) return null;
     const own = controls.target, orbitM = camera.position.distanceTo(own);
     const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
-    return { orbitM, visible: square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
-      built: square.eastRows.filter(id => mosaic.areas.has(id)), blocked: low && mosaic.areas.has('r16'), busy: mosaic.building };
+    const all = perfOverrides.eastFarAll;
+    return { orbitM: all ? 0 : orbitM, visible: all ? square.eastRows : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
+      built: square.eastRows.filter(id => mosaic.areas.has(id)), busy: mosaic.building };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
@@ -2290,6 +2291,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     areas: () => mosaic ? [...mosaic.areas.keys()] : ['downtown', ...(east ? ['king'] : []), ...(north ? ['auburn'] : [])],
     areaGroups: () => new Map<string, THREE.Object3D>([...mosaic?.areas ?? []].map(([id, a]) => [id, a.group])),
     eastRules: () => mosaic?.east ? stream?.eastRules ?? null : null,
+    farRows: () => eastFar?.rows.length ?? 0,
     roots: () => {
       const m = new Map<THREE.Object3D, PerfCategory>();
       const set = (o: THREE.Object3D | null | undefined, c: PerfCategory) => { if (o) m.set(o, c); };

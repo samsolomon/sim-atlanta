@@ -46,6 +46,8 @@ export interface PerfContext {
   areaGroups?(): Map<string, THREE.Object3D>;
   /** The east residency rules City is running (&eastcap, &eastfree), echoed in the result. */
   eastRules?(): { cap: number | 'all'; free: boolean } | null;
+  /** East rows holding a far form (city/east-far.ts). */
+  farRows?(): number;
   quality: string;
 }
 
@@ -84,7 +86,7 @@ export function parseEastCap(value: string | null): number | null {
  *                 target as a dragging visitor does. In metres that scales with orbit distance, so
  *                 shadow redraws on low depend on the camera (summary.shadowUpdatesInSample). */
 export const perfOverrides = (() => {
-  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false, eastCap: null, eastFree: false };
+  if (!perfEnabled) return { pixelRatio: null, shadow: null, nopass: new Set<string>(), postOff: false, hide: new Set<string>(), farTreesM: null, shadowStepM: null, prewarmOff: false, trafficLegacy: false, trafficNoCull: false, wheelPlaneOff: false, sampleWeightOff: false, shadowGapOld: false, farShadowM: null, streamHold: false, parksOff: false, eastCap: null, eastFree: false, eastFarAll: false };
   const pr = Number(params.get('pr'));
   const sh = params.get('shadow');
   return {
@@ -112,6 +114,8 @@ export const perfOverrides = (() => {
     eastCap: parseEastCap(params.get('eastcap')),
     /** &eastfree=1: only the cap sends an east row away, and R16 and row 1 stay built (StreamHost.eastFree). */
     eastFree: params.get('eastfree') === '1',
+    /** &eastfar=all: ask for every east row's far form, on screen or not: the most they can hold. */
+    eastFarAll: params.get('eastfar') === 'all',
     /** &people=off: no park people (the A/B for their cost; downtown's walkers stay). */
     parksOff: params.get('people') === 'off',
   };
@@ -731,6 +735,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     // Which are mounted at the end (the perf gate counts a board streaming took back once).
     areaIds: full.areas,
     eastRules: ctx?.eastRules?.() ?? null,
+    farRows: ctx?.farRows?.() ?? null,
     motion: params.get('motion') ?? 'static',
     settled,
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.

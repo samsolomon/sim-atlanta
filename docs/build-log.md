@@ -6293,6 +6293,18 @@ by 0.3 MB.
 
 ![Before and after from a target in Poncey-Highland](log/pcm-far-form/1-sam-day.jpg)
 
+### 2026-12-14 · A white city that was only waiting
+
+Walking east from R16 on the phone tier, the whole east side stood [white](log/seams-farform/before.jpg)
+until the first row built. The coloured stand-in forms existed; Low just refused to make them while
+R16 was up, to save memory. Measured, all eleven rows of them cost a few megabytes, and the walk's
+heap peak did not move (370 MB of a 400 MB ceiling). Now [they show](log/seams-farform/after.jpg).
+
+The surprise was the one-second freeze found on the way. It was not the upload or the shaders: East
+S8's freeway forks test 2,193 wall faces against 1,624 road triangles in one unbroken loop. Yielding
+every 64 faces took the longest step from 62 ms to 7 ms in Node with byte-identical geometry.
+[Handoff](handoffs/row-seams-farform.md)
+
 ## 2026-12-14 · The BeltLine was 1.2 m too wide
 
 We had drawn the Eastside Trail as 5.5 m of concrete with a 0.7 m shoulder on
