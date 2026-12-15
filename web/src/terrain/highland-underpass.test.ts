@@ -19,6 +19,9 @@ describe('the Highland Avenue underpass', () => {
     drawHighlandUnderpass(() => -26, mesh);
     expect(mesh.pos.length).toBeGreaterThan(0);
     for (let i = 0; i < mesh.pos.length; i++) expect(Number.isFinite(mesh.pos[i])).toBe(true);
+    // The irregular coursing costs what the regular one did (824 quads at this ground on 2026-12-15).
+    expect(mesh.pos.length / 9).toBeGreaterThan(824 * .95);
+    expect(mesh.pos.length / 9).toBeLessThan(824 * 1.05);
     // The wall reaches the ground even where it is lower than any pier foot.
     const deep = new Builder();
     drawHighlandUnderpass(() => -28, deep);

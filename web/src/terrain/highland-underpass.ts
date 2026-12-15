@@ -31,8 +31,15 @@ const TRAIL: [P2, P2] = [[2817.71, -869.51], [2751.9, -806.73]];
 const underside = (x: number) => -17.45 - 1.08 * (x - 2728) / 83.5 - .97;
 export const abutmentX = (z: number) => TRAIL[0][0] + (TRAIL[1][0] - TRAIL[0][0]) * (z - TRAIL[0][1]) / (TRAIL[1][1] - TRAIL[0][1]) + ABUTMENT.east;
 
-const STONE = ['#a58c6b', '#8f7758', '#b39a78', '#9a8262'], MORTAR = '#6c5e4b';
+/** Weathered tan and grey-brown sandstone ashlar with tight, dark joints, from the daylight photos in
+ * docs/landmarks/old-fourth-ward.md. Block colours are close in value, as in the photos. */
+const STONE = ['#b3a58c', '#a59880', '#bfb299', '#9d927c', '#ada08a', '#b9ab91'], MORTAR = '#6a6357';
+/** Courses 0.45 to 0.75 m high, blocks 0.8 to 1.9 m long (means 0.6 and 1.35, as before), both varied by a
+ * fixed hash so the wall is irregular but identical on every load. */
 const COURSE = .6, BLOCK = 1.35, JOINT = .06;
+const hash = (a: number, b: number) => { const t = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return t - Math.floor(t); };
+const courseHeight = (c: number) => .45 + .3 * hash(c, 3.1);
+const blockLength = (c: number, n: number) => .8 + 1.1 * hash(c + 7.3, n);
 
 export function drawHighlandUnderpass(ground: (x: number, z: number) => number | null, mesh: Builder) {
   HIGHLAND_PIERS.forEach(([x, z, foot, top, yaw], k) => {
@@ -70,12 +77,21 @@ export function drawHighlandUnderpass(ground: (x: number, z: number) => number |
   };
   const top = (s: number) => underside(at(s)[0]);
   // Enough courses to pass the lowest ground under the wall; panel() lifts each to the ground.
-  for (let course = 0; course < 16; course++) {
-    for (let s = course % 2 ? -BLOCK / 2 : 0, n = 0; s < length; s += BLOCK, n++) {
-      const s0 = Math.max(0, s), s1 = Math.min(length, s + BLOCK);
-      const y1 = Math.min(top(s0), top(s1)) - course * COURSE;
-      panel(s0, s1, y1 - COURSE, y1, 0, MORTAR);
-      panel(s0 + JOINT / 2, s1 - JOINT / 2, y1 - COURSE + JOINT, y1, .06, STONE[(n * 3 + course) % STONE.length]);
+  let drop = 0;
+  for (let course = 0; drop < 16 * COURSE; course++) {
+    const y1 = (s: number) => top(s) - drop, h = courseHeight(course);
+    // Each course starts at a different place along the wall, so the joints never line up.
+    let s = -hash(course, 1.7) * BLOCK;
+    for (let n = 0; s < length; n++) {
+      const end = s + blockLength(course, n);
+      const s0 = Math.max(0, s), s1 = Math.min(length, end);
+      if (s1 > s0) {
+        const top1 = Math.min(y1(s0), y1(s1));
+        panel(s0, s1, top1 - h, top1, 0, MORTAR);
+        panel(s0 + JOINT / 2, s1 - JOINT / 2, top1 - h + JOINT, top1, .06, STONE[Math.floor(hash(course * 5 + 1, n) * STONE.length)]);
+      }
+      s = end;
     }
+    drop += h;
   }
 }
