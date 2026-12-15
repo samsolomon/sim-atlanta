@@ -6321,5 +6321,5 @@ pools at night. Lamps skip any spot under a road bridge deck.
 
 The night sheet is the one to look at. Before, Inman Park's trail disappeared
 after dark; after, it is a line of lights through the neighbourhood. It cost no
-new shader program, and Low geometry moved by 0.1 MB in the seam walk
-(170.9 to 171.0 MB).
+new shader program. Low geometry read the same before and after in the four east
+walks; the seam walk drew 392 more triangles.
