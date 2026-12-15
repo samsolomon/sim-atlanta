@@ -6304,3 +6304,21 @@ The surprise was the one-second freeze found on the way. It was not the upload o
 S8's freeway forks test 2,193 wall faces against 1,624 road triangles in one unbroken loop. Yielding
 every 64 faces took the longest step from 62 ms to 7 ms in Node with byte-identical geometry.
 [Handoff](handoffs/row-seams-farform.md)
+
+## 2026-12-14 · The BeltLine was 1.2 m too wide
+
+We had drawn the Eastside Trail as 5.5 m of concrete with a 0.7 m shoulder on
+each side. Before paving the next row we measured it. Cross-sections every 1.5 m
+along the OSM centreline, on Esri World Imagery (Vantor, 2026-02-02, 0.5 m
+source), gave median concrete widths of 4.4 m on S6 (250 sections), 4.2 m on S7
+(336) and 4.2 m on S8 (65). The middle half of the readings ran from 3.9 to
+5.3 m, so call it 4.3 m, give or take 0.4. The mistake was ours. The published figures are 14 ft (4.3 m) of concrete and
+18 ft (5.5 m) with its two shoulders, and we had drawn the 18 ft as concrete.
+The concrete is now 4.3 m with 0.6 m shoulders, and the lamps moved in from
+3.7 m to 3 m off the centreline. Bridge decks stay 5.5 m.
+
+[Close at 70 m](log/trail-width/width-close.jpg), [day](log/trail-width/width-day.jpg)
+and [night](log/trail-width/width-night.jpg). At overview distance the change is
+almost invisible, which is probably why nobody caught it: we only believed it
+after counting pixels on a full-size crop (187 to 137 across one cross-section).
+Low geometry is unchanged.
