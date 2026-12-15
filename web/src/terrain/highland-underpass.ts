@@ -33,7 +33,7 @@ export const abutmentX = (z: number) => TRAIL[0][0] + (TRAIL[1][0] - TRAIL[0][0]
 
 /** Weathered tan and grey-brown sandstone ashlar with tight, dark joints, from the daylight photos in
  * docs/landmarks/old-fourth-ward.md. Block colours are close in value, as in the photos. */
-const STONE = ['#b3a58c', '#a59880', '#bfb299', '#9d927c', '#ada08a', '#b9ab91'], MORTAR = '#6a6357';
+export const STONE = ['#b3a58c', '#a59880', '#bfb299', '#9d927c', '#ada08a', '#b9ab91'], MORTAR = '#6a6357';
 /** Courses 0.45 to 0.75 m high, blocks 0.8 to 1.9 m long (means 0.6 and 1.35, as before), both varied by a
  * fixed hash so the wall is irregular but identical on every load. */
 const COURSE = .6, BLOCK = 1.35, JOINT = .06;
@@ -88,7 +88,8 @@ export function drawHighlandUnderpass(ground: (x: number, z: number) => number |
       if (s1 > s0) {
         const top1 = Math.min(y1(s0), y1(s1));
         panel(s0, s1, top1 - h, top1, 0, MORTAR);
-        panel(s0 + JOINT / 2, s1 - JOINT / 2, top1 - h + JOINT, top1, .06, STONE[Math.floor(hash(course * 5 + 1, n) * STONE.length)]);
+        // A sliver where the wall ends is left as joint, so the stone quad is never drawn reversed.
+        if (s1 - s0 > JOINT + .1) panel(s0 + JOINT / 2, s1 - JOINT / 2, top1 - h + JOINT, top1, .06, STONE[Math.floor(hash(course * 5 + 1, n) * STONE.length)]);
       }
       s = end;
     }

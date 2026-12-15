@@ -5,7 +5,7 @@ import { auburnTransport } from '../city/sweet-auburn-transport';
 import { Builder, type P2 } from '../vignette/geom';
 import { GroundGrid } from './grid';
 import { freedomParkwayGround } from './freedom-parkway';
-import { abutmentX, ABUTMENT, drawHighlandUnderpass, HIGHLAND_PIERS } from './highland-underpass';
+import { abutmentX, ABUTMENT, drawHighlandUnderpass, HIGHLAND_PIERS, STONE } from './highland-underpass';
 import * as piers from './piers';
 import { createSurfaceTransport } from './transport';
 
@@ -19,6 +19,15 @@ describe('the Highland Avenue underpass', () => {
     drawHighlandUnderpass(() => -26, mesh);
     expect(mesh.pos.length).toBeGreaterThan(0);
     for (let i = 0; i < mesh.pos.length; i++) expect(Number.isFinite(mesh.pos[i])).toBe(true);
+    // No stone quad is drawn reversed: each runs along the wall from north to south.
+    const tx = abutmentX(z1) - abutmentX(z0), tz = z1 - z0;
+    const quads: number[][][] = [];
+    const spy = new Builder();
+    const quad = spy.quad.bind(spy);
+    spy.quad = ((a: number[], b: number[], c: number[], d: number[], colour: string) => { if (STONE.includes(colour)) quads.push([a, b]); return quad(a, b, c, d, colour); }) as typeof spy.quad;
+    drawHighlandUnderpass(() => -26, spy);
+    expect(quads.length).toBeGreaterThan(50);
+    for (const [a, b] of quads) expect((b[0] - a[0]) * tx + (b[2] - a[2]) * tz).toBeGreaterThan(0);
     // The irregular coursing costs what the regular one did (824 quads at this ground on 2026-12-15).
     expect(mesh.pos.length / 9).toBeGreaterThan(824 * .95);
     expect(mesh.pos.length / 9).toBeLessThan(824 * 1.05);
