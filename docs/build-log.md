@@ -6341,6 +6341,16 @@ almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
 
+### 2026-12-15 · Cars you cannot see
+
+At the full board a car is a fifth of a pixel long, and the road layers were still placing 207 of them every frame on High (83 on Low) and sampling the ground under each one. An audit across five views said so, and Sam approved the first fix: stop posing a car once it is under 1 CSS pixel from end to end, and keep trucks, whose box and semi are long enough to read as a dot.
+
+The rule is distance, not zoom: a sedan stops drawing about 10.4 km from the camera on a 900 px window, a hatchback or SUV a little later. A lane with no truck and nothing in reach is skipped outright. Moving-queue lanes (the streetcar's) still replay every frame, because replaying a skipped stretch later is the 0.5 to 0.65 s task the A16 would feel; the cars on them are only hidden after the queue has stepped. A test runs 900 frames with the cars hidden and checks they come back exactly where a run that never hid them has them.
+
+At 6x CPU the full board's traffic dropped from 6.07 to 1.12 ms on High and from 2.48 to 0.71 ms on Low, and the frame's update time from 8.6 to 3.3 ms on High. Every nearer view stayed within noise. The surprise was how little the picture changed: two matched 2 PM and 10 PM full-board stills and a 12 km orbit differ by a few dozen pixels, and the night streets still glow because the amber is street lamps, not headlights. Headlight pools already fade out at 1.4 km.
+
+[Full board, 2 PM](log/traffic-under-a-pixel/board-day.jpg) · [12 km orbit, 10 PM](log/traffic-under-a-pixel/orbit-12km-night.jpg) · [Following a Red Line train](log/traffic-under-a-pixel/follow-red.jpg)
+
 ### 2026-12-14 · A bridge with a tooth for every track
 
 Two viaducts over the rail cut had wavy decks and parapets. No survey covers them, so each
@@ -6384,3 +6394,12 @@ The dark slab in the MLK lane opening was 4.5 m of southbound ramp that OpenStre
 The surprise was the opening itself. "Abutments for the Connector" above says two ends have a lane running under the approach; neither does. Both ramps arrive on top, at MLK and at Piedmont, and cars were diving 8 to 9 m to the floor to follow them "through". The faces are closed now, the stub is paved by the street above it, and the cars stay at street level.
 
 [The southbound ride](log/mlk-link-ramp/1-mlk-southbound-ride.jpg), [a low orbit](log/mlk-link-ramp/3-low-orbit.jpg), and the abutments from the trench floor at [MLK](log/mlk-link-ramp/6-under-mlk.jpg) and [Piedmont](log/mlk-link-ramp/7-under-piedmont.jpg). The road lint then said no: 4 m more open edge on the MLK deck. Three cells of a flush deck-to-fill edge that the lint could not see the fill beside (it reads bare terrain) had been hidden by the slab we removed, and the same edge was open in main already. We exempted exactly those three cells with a test that pins them, rather than raise a ceiling.
+
+### 2026-12-15 — A hitch 33 seconds before the map
+
+The A16 paused longer just after opening the city on both runs with R16 in
+colour. We timed the new map on the [east walk](handoffs/r16-far.md#first-hitch-after-ready--2026-12-15).
+On the Studio at 4× CPU slowdown, the hitch was over by 415 ms after ready
+in the extended run. The map began at 33,135 ms. Five starts per build gave
+the same 300 ms median gap, with most samples in Three.js program setup.
+We kept the timing of the [handover at S1](log/r16-far/ready-profile-s1.jpg).
