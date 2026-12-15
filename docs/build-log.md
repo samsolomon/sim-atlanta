@@ -6264,3 +6264,11 @@ It comes down through a slot in the plaza and meets a ramp that is itself
 descending. The two corners of the junction need different heights. We
 checked the turn along three lines every half metre through to the 4 m
 service bridge. The new slab is still behind the development switch.
+
+### 2026-12-14 · Abutments for the Connector
+
+Sam's screenshot of the Ted Turner Drive overpass showed flat brown wedges under both ends. They were the side walls of the fill that carries the street up to the deck. The surveyed deck ends where the ground is still at freeway level, up to 14 m down, so the fill was two triangles with nothing between them.
+
+17 deck ends now close with a concrete face, pilasters and pale coped walls, after Street View under the bridge. The surprise was that two of those ends have a Connector lane running under the approach: a face across the full width would have walled it off, one of them 12 m back from the deck. The face leaves those lanes open, and a test builds each end and checks no wall triangle lands in a lane or on a track.
+
+[Ted Turner Drive](log/connector-bridges/turner.jpg) · [The reported camera](log/connector-bridges/camera-high.jpg)
