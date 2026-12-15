@@ -230,6 +230,16 @@ the estimates above where they differ.
   No lamp stands under the Highland Avenue decks or the Freedom Parkway interchange. S8's High night map
   keeps the skatepark pools beside the trail's; S8 Low gets a night map for the first time (lamps are
   estimated; no night photo of this stretch was found).
+- **Highland Avenue underpass (2026-12-14), `web/src/terrain/highland-underpass.ts`:** paint on the
+  seven columns the City already stands under the road and footway decks, and a coursed stone abutment
+  southeast of the trail. Sources, viewed and not copied: a Street View panorama of August 2019 near
+  33.76118, -84.36177, and Commons photos of the
+  [abutment](https://commons.wikimedia.org/wiki/File:Street_sculpture_on_the_Beltline.jpg) and
+  [piers](https://commons.wikimedia.org/wiki/File:Unique_street_art_found_on_the_beltline.jpg) (2017).
+  The colours are generic bands, not the murals. Estimated: the band heights, the 0.6 by 1.35 m
+  blocks and the wall's line. Differences left in place: the real supports are two-column bents with
+  cap beams, the City draws single columns; the face sculpture is not modelled. Two painted columns
+  stand in the rail strip, because the real ones do. **Gap:** no night photograph; nothing here lights up.
 - **Bridges:** drawn by the road kit at 5.5 m (unchanged; a deck carries the trail and its shoulders), with a profile at the old rail grade (USGS 1 m DEM on
   the trail beyond each end, seated to the drawn ground). The bare-earth ground reaches that grade only
   7 to 14 m past each mapped bridge end, so each deck runs on to meet it over a solid abutment. Clearance over the street comes out at
