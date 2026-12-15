@@ -57,6 +57,8 @@ function shops(w: Wall, k: Pane, u0: number, u1: number, roof: number, ground: G
 function entry(w: Wall, k: Pane, u0: number, u1: number, roof: number, ground: Ground) {
   const low = w.low(ground, u0, u1, roof - steelHeight), floors = floorsAt(roof, low), foot = roof - floors * STOREY;
   w.box(k.mesh, u0, u1, foot, roof + 2.6, -3.5, .45, orange);
+  // The part standing above the roof is seen from behind too (u1 before u0 turns the panel round).
+  w.panel(k.mesh, u1, u0, roof, roof + 2.6, -3.5, orange);
   for (let f = -1; f < floors; f++) {
     const sill = roof - (f + 1) * STOREY + .5;
     for (const [c, u] of [u0 + (u1 - u0) * .3, u0 + (u1 - u0) * .7].entries())
