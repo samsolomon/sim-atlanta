@@ -139,6 +139,25 @@ describe('eastRowNormals', () => {
   });
 });
 
+describe('eastRowNormals where one side has more points', () => {
+  it('lights the extra point as the other side draws it there', () => {
+    const geometry = (p: number[], index: number[]) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      return g;
+    };
+    // North has only the edge's two ends; south has its middle too, and falls away unevenly.
+    const north = { bounds: { minX: 0, maxX: 10, minZ: -10, maxZ: 0 }, board: { geometry: geometry([0, 0, 0, 10, 0, 0, 0, 4, -10, 10, 0, -10], [2, 0, 1, 2, 1, 3]) } };
+    const south = { bounds: { minX: 0, maxX: 10, minZ: 0, maxZ: 10 }, board: { geometry: geometry([0, 0, 0, 10, 0, 0, 5, 0, 0, 5, 3, 10], [0, 3, 2, 2, 3, 1]) } };
+    const at = (g: THREE.BufferGeometry, i: number) => new THREE.Vector3().fromBufferAttribute(g.getAttribute('normal') as THREE.BufferAttribute, i);
+    eastRowNormals()([north, south]);
+    const between = at(north.board.geometry, 0).add(at(north.board.geometry, 1)).normalize();
+    expect(at(south.board.geometry, 2).distanceTo(between)).toBeLessThan(1e-6);
+  });
+});
+
 describe('restoreOwn', () => {
   it('takes back its own paint and leaves what was painted over it', () => {
     const px = (...v: number[]) => Uint8ClampedArray.from(v.flatMap(n => [n, n, n, 255]));

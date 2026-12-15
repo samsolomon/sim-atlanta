@@ -70,6 +70,7 @@ export function rowJoinNormals(z = edgeZ) {
       reset();
       previousA = a;
       previousB = b;
+      const paired = new Map<number, Vec>();
       for (const [x, p] of a.nodes) {
         const q = b.nodes.get(x);
         if (!q || Math.abs(p.y - q.y) > .001) continue;
@@ -78,6 +79,19 @@ export function rowJoinNormals(z = edgeZ) {
         if (!len) continue;
         for (const { i } of p.at) a.normal.setXYZ(i,nx/len,ny/len,nz/len);
         for (const { i } of q.at) b.normal.setXYZ(i,nx/len,ny/len,nz/len);
+        paired.set(x, [nx/len,ny/len,nz/len]);
+      }
+      // Each near level simplifies its own edge, so some points stand on one side only. The other
+      // side draws the light between its two neighbours there, so this one takes the same.
+      const xs = [...paired.keys()].sort((l, r) => l - r);
+      for (const side of [a, b]) for (const [x, p] of side.nodes) {
+        if (paired.has(x)) continue;
+        let lo = 0, hi = xs.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (xs[mid] < x) lo = mid + 1; else hi = mid; }
+        if (!lo || lo === xs.length) continue;
+        const t = (x - xs[lo-1]) / (xs[lo] - xs[lo-1]), u = paired.get(xs[lo-1])!, v = paired.get(xs[lo])!;
+        const n = [0, 1, 2].map(k => u[k] + (v[k] - u[k]) * t), len = Math.hypot(n[0], n[1], n[2]);
+        if (len) for (const { i } of p.at) side.normal.setXYZ(i, n[0]/len, n[1]/len, n[2]/len);
       }
       a.normal.needsUpdate = b.normal.needsUpdate = true;
     },
