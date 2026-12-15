@@ -6317,7 +6317,7 @@ We also found a second copy of every vertex of the downtown bridge mesh
 in the street download. Drawn geometry hides faces under the plaza, while
 vehicles still need all of them. Sending the full deck once and a list of
 the triangles to hide cut the Low download increase from about 800 KB to
-26,791 bytes over release 50.
+26,792 bytes over release 50.
 
 ### 2026-12-14 · Abutments for the Connector
 
