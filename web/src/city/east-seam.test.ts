@@ -109,8 +109,8 @@ describe('healEastSeam', () => {
   it('takes back what it painted if a row leaves between strips', async () => {
     const { drawn, north, south } = rowPair();
     let asked = 0;
-    // The first board is done after three turns; the second finds the pair gone.
-    expect(await healEastSeam('/data', north, south, 'low', () => ++asked <= 3)).toBeUndefined();
+    // The first board is done after four turns; the second finds the pair gone.
+    expect(await healEastSeam('/data', north, south, 'low', () => ++asked <= 4)).toBeUndefined();
     vi.unstubAllGlobals();
     expect(drawn).toHaveLength(1);
   });

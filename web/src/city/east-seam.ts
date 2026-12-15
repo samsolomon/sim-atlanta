@@ -90,6 +90,8 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
     const p = alone.pixels.data, q = both.pixels.data;
     for (let i = 0; i < q.length; i += 4) if (p[i] === q[i] && p[i + 1] === q[i + 1] && p[i + 2] === q[i + 2]) q[i + 3] = 0;
     both.canvas.getContext('2d')!.putImageData(both.pixels, 0, 0);
+    // Reading and painting the board's canvas is its own step: with the compare above it ran 51 ms at 4x.
+    if (!await resume()) { revert(); return undefined; }
     const { bounds } = side.area, { canvas, map } = target;
     const perX = canvas.width / (bounds.maxX - bounds.minX), perZ = canvas.height / (bounds.maxZ - bounds.minZ);
     const left = (area.minX - bounds.minX) * perX, width = (area.maxX - area.minX) * perX;
