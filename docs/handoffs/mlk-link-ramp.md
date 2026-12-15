@@ -35,3 +35,20 @@ Three tests fail on this Studio with release50's data on main too: `ground-bake.
 ## Deploy
 
 `pnpm data:bake` and a rebuild. No `pnpm data`.
+
+## Pending before merge (December 14, late evening)
+
+[PR #989](https://github.com/samsolomon/sim-atlanta/pull/989): CI passed; Grok round 1 on
+`fd1bbaec9` was MERGEABLE (later commits are docs only). The pictures have not been taken or
+looked at, so nothing here has been checked on screen.
+
+Two untimed jobs are queued on the Studio lock and will run without an agent:
+
+- Before/after stills: script `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/job.sh`, log `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/job.log`, pictures in `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/shots/`. "Before"
+  is the temporary main worktree at `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/base`; remove it with `git worktree remove --force`
+  once the pictures are composed. The job stops its own two dev servers.
+- `pnpm lint:roads`: log `/private/tmp/claude-501/-Users-samsolomon-orca-workspaces-sim-atlanta-mlk-link-ramp/0efd8723-a1c5-4dde-8b25-6dc1606267ae/scratchpad/lint.log`.
+
+Then: look at each pair, commit captioned BEFORE | AFTER composites to
+`docs/log/mlk-link-ramp/`, link them from the PR body and the build log, and record the lint
+result. The scratch folder does not survive a reboot; if it is gone, queue the stills again.
