@@ -6486,3 +6486,28 @@ The place card already showed a number (`38° Overcast`), and its tier line call
 ### 2026-12-15 · The seasonal ceilings, final
 
 After release 51 the April and July Low east-walk rows read inside a few MiB of their lines and moved up to 9 MiB from run to run (April peak 366 to 375, after-GC 340 to 341). Sam set the final ceilings: April peak 380 MiB, and 345 MiB after GC for both April and July. July's peak stays at 400. The geometry ceilings did not move, and neither did December's.
+
+## 2026-12-15 · The abutment was brick
+
+We had called the stone wall under Highland Avenue stone, then drew it in brown
+with a regular running bond, which reads as brick. The 2017 photo shows rough
+tan sandstone in large, uneven blocks, with courses of different heights, on a
+sloped concrete apron. The first redraw (grey-brown, 0.6 to 0.75 m courses)
+still read as brick in review: thick black joints and a wall that went dark in
+the deck's shadow.
+
+The black joints were the ink pass, not the joint colour. It draws a line
+wherever depth steps by more than about 0.15% of the distance, and the stones
+stood 6 cm proud of the joint plane, so every block got an outline. At 1.2 cm
+the step is below that threshold and the joints are plain darker tan. The blocks
+are now bigger (courses 0.5 to 1.0 m, blocks 1.0 to 2.8 m), the stone is a
+lighter sandy tan, and each block's lower part is a shade darker. At 2 PM the
+wall reads as tan stone. At 10 PM nothing lights it and it stays dark.
+[Close, full size](log/abutment-stone/stone-crop.jpg), [High](log/abutment-stone/stone-high.jpg),
+[Low](log/abutment-stone/stone-low.jpg).
+
+It is vertex colour on a mesh that already had its program, so it costs no
+program and no texture. Quads at the surveyed ground: 824 for the first regular
+wall, 816 for the first redraw, 756 now. At 160 m the wall is hidden under the
+deck and the change is invisible. A 4 cm block at the wall's end once turned its
+stone quad inside out; the test now fails without the guard.
