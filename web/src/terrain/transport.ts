@@ -278,6 +278,16 @@ export const LEVEL_ARM: { from: P2; node: P2; back: number; skew: number } = { f
  * built to meet one of them.
  */
 export const VIADUCT_BLOCK = { minX: -650, maxX: -290, minZ: -90, maxZ: 170 };
+/** More decks over the railway smoothed the same way, each named by the first point of its run:
+ * downtown decks with the same tooth per track (the follow-up to the viaducts of VIADUCT_BLOCK), a
+ * street and its footways together so the footways stay level with it. The decks at (-293, 40) and
+ * (-191, -433) are not in it: the Gulch slab's ramps are built to meet them as they are (slab.test.ts
+ * fails by 2.6 m if they move), and their footways, (-195, -132), (-210, -137) and (-353, -297),
+ * stay with them. */
+export const VIADUCT_DECKS: P2[] = [
+  [-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
+  [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71],
+];
 /** Joints where a side deck that is not smoothed meets a smoothed one part way along it. The smoothed
  * deck keeps its unsmoothed height there, and its profile is smoothed on each side of the joint:
  * without this the MLK footway passed 0.9 m over the sidewalk that joins it. */
@@ -1224,11 +1234,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // the ground's bumps. Its profile is the upper concave hull of what it must clear (straight
       // grades, a crest or one grade, no sag), with each grade break rounded into a vertical curve.
       // Bridges over the freeways (beside or across Connector lanes), and the listed viaducts over the
-      // railway (VIADUCT_BLOCK), their footways with them so they stay level with the street's
+      // railway (VIADUCT_BLOCK, VIADUCT_DECKS), their footways with them so they stay level with the street's
       // (without this each track raised its own tooth: MLK Jr Drive rose and fell 5 m). A street deck
       // elsewhere keeps its sidewalk decks' level beside it.
       const b = VIADUCT_BLOCK, viaduct = [...below.keys()].some(route => route.rail) &&
-        run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
+        (run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) ||
+          VIADUCT_DECKS.some(q => Math.hypot(run.pts[0][0] - q[0], run.pts[0][1] - q[1]) < .05));
       if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         // The viaducts keep straight grades: a rounded break widens the lint's steps and open edges.
       {

@@ -6511,3 +6511,7 @@ program and no texture. Quads at the surveyed ground: 824 for the first regular
 wall, 816 for the first redraw, 756 now. At 160 m the wall is hidden under the
 deck and the change is invisible. A 4 cm block at the wall's end once turned its
 stone quad inside out; the test now fails without the guard.
+
+### 2026-12-15 · Eight more bridges with a tooth for every track
+
+The fix for the MLK and Mitchell viaducts (#986) was a list, because the same fault was on other decks over the railway and one of them held up the Gulch slab's ramps. This follow-up adds eight of the thirteen decks we had noted (the street at (12, -149) with both its footways), with straight grades, [one sheet per deck](log/wavy-decks-followup/deck-658_447.jpg) at High and Low. The two we left are the ones the slab's ramps meet, with their three footways: smoothing either street fails the slab's ramp test by 2.6 m. Review caught that smoothing those footways alone would lift them off streets that keep their teeth. A second try, taking the parapets off a footway that crosses Mitchell's roadway, looked right ([picture](log/wavy-decks-followup/parapet-crossing-tried.jpg)) and pushed the lint's downtown step count one site over its ceiling, so it stayed out.

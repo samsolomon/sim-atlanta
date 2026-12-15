@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { GroundGrid } from './grid';
-import { createSurfaceTransport, LEVEL_ARM, LEVEL_NODES, PINNED_JOINTS } from './transport';
+import { createSurfaceTransport, LEVEL_ARM, LEVEL_NODES, PINNED_JOINTS, VIADUCT_DECKS } from './transport';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const folder = new URL('../../../pipeline/prototypes/downtown-ground/', import.meta.url);
@@ -77,4 +77,23 @@ it('passes a pinned joint at the height of the sidewalk that joins there', () =>
   const px = x + (-296.9 - x) * .03, pz = z + (26.14 - z) * .03;
   expect(Math.abs(t.deckAt(px, pz, deck)! - t.deckAt(px, pz, stub)!)).toBeLessThan(.2);
   t.dispose();
+});
+
+it('smooths every listed deck over the railway, and leaves the slab\'s decks as they are', () => {
+  // Each deck runs 120 m from its listed first point with two tracks under it. The listed decks keep
+  // no tooth between the tracks; a deck from a point not listed (the slab's) still does.
+  const listed: [number, number][] = [[-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
+    [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71]];
+  expect(VIADUCT_DECKS).toEqual(listed);
+  for (const first of [...listed, [-293.38, 39.77] as [number, number], [-191.31, -433.3] as [number, number], [-194.57, -132.27] as [number, number], [-209.62, -137.07] as [number, number], [-352.86, -296.99] as [number, number]]) {
+    const [x, z] = first;
+    const road: TransportRun = { cls: 'secondary', kind: 'bridge', pts: [[x, z], [x + 60, z], [x + 120, z]] };
+    const rail = [30, 80].map((d): TransportRun => ({ cls: 'standard_gauge', kind: 'ground', pts: [[x + d, z - 60], [x + d, z + 60]] }));
+    const t = build([road], rail);
+    const at = (d: number) => t.deckAt(x + d, z, road)!;
+    const dip = Math.min(at(30), at(80)) - at(55);
+    if (listed.includes(first)) expect(dip, `deck at ${first}`).toBeLessThan(.05);
+    else expect(dip, 'the slab deck').toBeGreaterThan(.5);
+    t.dispose();
+  }
 });
