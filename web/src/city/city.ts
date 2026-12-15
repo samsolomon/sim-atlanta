@@ -1841,10 +1841,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const eastFarView = () => {
     if (!placeholder || !square || !mosaic) return null;
     const own = controls.target, orbitM = camera.position.distanceTo(own);
-    const boards = square.eastRows.map(id => ({ id, bounds: square.boardBounds[id] }));
+    const rows = ['r16', ...square.eastRows] as const;
+    const boards = rows.map(id => ({ id, bounds: square.boardBounds[id] }));
     const all = perfOverrides.eastFarAll;
-    return { orbitM: all ? 0 : orbitM, visible: all ? square.eastRows : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
-      built: square.eastRows.filter(id => mosaic.areas.has(id)), busy: mosaic.building };
+    return { orbitM: all ? 0 : orbitM, visible: all ? [...rows] : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
+      built: rows.filter(id => mosaic.areas.has(id)), busy: mosaic.building };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
@@ -1891,9 +1892,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     };
     // In view (D5, Sam 2026-11-29), the white dissolves in over the area, which goes once covered.
     // An east row hands over to its coloured far form at once, with no white between.
-    if (eastFar?.cover(id)) go();
-    else if (inView && placeholder) placeholder.appear(id, go);
-    else { placeholder?.show(id); go(); }
+    const handOver = () => {
+      if (cityDisposed || mosaic.patches.get(id as never) !== area) return;
+      if (eastFar?.cover(id)) go();
+      else if (inView && placeholder) placeholder.appear(id, go);
+      else { placeholder?.show(id); go(); }
+    };
+    if (id === 'r16' && eastFar?.prepareR16(handOver)) return;
+    handOver();
   }
   function approachNorth(x: number, z: number) {
     if (holdAreas) return;
