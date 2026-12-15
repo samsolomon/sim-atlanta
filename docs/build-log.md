@@ -6276,3 +6276,5 @@ The surprise was Mitchell Street, where the waves hid a second fault: three deck
 point at three heights, 3 m apart. Levelling them then laid the square end of one road on top of
 another, so that arm now ends on a slant. Rounding the grade breaks, which reads better on a
 freeway, made the road checker count more steps here, so these grades stay straight.
+
+![Main against the branch: both viaducts, High and Low](log/wavy-viaducts/viaducts.jpg)

@@ -1,8 +1,13 @@
 # Wavy viaducts over the rail cut · 2026-12-14
 
 Owner: the wavy-viaducts worker. [PR 986](https://github.com/samsolomon/sim-atlanta/pull/986),
-code at b823f294b. Next: the coordinator decides on the blocking review finding below, then the
-queued stills, the `?slab=on` check and the browser road lint go into the PR.
+code at b823f294b. Next: the coordinator decides on the side decks below. Recommended: fix the
+sidewalk at (-298, 27) before merge and leave the other three.
+
+Stills, main against branch: [viaducts](../log/wavy-viaducts/viaducts.jpg),
+[close](../log/wavy-viaducts/close.jpg), [full size](../log/wavy-viaducts/mlk-close-full.jpg),
+[side-deck joins](../log/wavy-viaducts/joins.jpg), [`?slab=on`](../log/wavy-viaducts/slab.jpg).
+The browser road lint passes; no budget is raised.
 
 ## Cause and fix
 
@@ -20,6 +25,9 @@ Shared file: `web/src/terrain/transport.ts`. Deploy needs `pnpm data:bake` and a
 - **Side decks that join a raised deck stay at their own height.** Step at the join, main to
   branch: the service bridge at (-468, 52) 5.3 to 6.4 m; the service bridge at (-526, -71) 5.6
   to 7.8 m; the footway at (-488, 84) 6.6 to 8.0 m; a short sidewalk at (-298, 27) 0.0 to 0.9 m.
+  Only the last one looks different: [its connection is now broken](../log/wavy-viaducts/sidewalk-crop.jpg),
+  and this branch causes that. The other three look the same as main in the stills.
+- A sidewalk with its parapets crosses Mitchell's roadway at the level node. Main has it too.
 - Both ends of the MLK viaduct still ramp steeply. That is the lost deck, older than this change.
 - The same teeth are still on other decks over rail downtown, outside the block: (-658, 447),
   (-670, 434), (-566, 178), (-574, -1144), (-648, -1106), (-572, -1132), (-293, 40),
