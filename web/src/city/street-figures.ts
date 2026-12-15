@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { figureKit, KIND } from './figure-kit';
 import { FigureBuilder, figureLooks, figureMaterial } from './figure-looks';
 import { highSeated, highSeats, highWalkers, highWalkerPose, museumCrowd } from './high-visitors';
-import type { ParkPeople, ParkPerson, ParkPose } from './park-people';
+import { figureReach, type ParkPeople, type ParkPerson, type ParkPose } from './park-people';
 import { strideAngle, travelSpeed, travellerAt, type Traveller } from './walkways';
 
 type XYZ = [number, number, number];
@@ -255,11 +255,13 @@ export class StreetFigures {
     this.frustum.setFromProjectionMatrix(this.projection);
     const focalPixels = viewportHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const detailRangeSq = (1.7 * focalPixels / (this.low ? 6 : 4)) ** 2;
+    // Under 1.5 CSS px tall nothing is drawn: the park people's rule.
+    const reach = figureReach(focalPixels), reachSq = reach * reach;
     this.tick = tick;
     let walker = 0, rider = 0, far = 0, farRider = 0;
     const draw = (person: Traveller, p: ReturnType<typeof travellerAt>, y: number) => {
       this.bounds.center.set(p.x, y + .85, p.z);
-      if (!this.frustum.intersectsSphere(this.bounds)) return;
+      if (this.bounds.center.distanceToSquared(camera.position) > reachSq || !this.frustum.intersectsSphere(this.bounds)) return;
       this.root.position.set(p.x, y, p.z);
       this.root.rotation.y = p.angle;
       this.root.scale.setScalar(person.size);
@@ -289,7 +291,10 @@ export class StreetFigures {
       }
     }
     for (const person of this.people) {
-      const p = travellerAt(person,tick*step/1000), y = this.ground(p.x,p.z);
+      const p = travellerAt(person,tick*step/1000);
+      // Too far across the ground is too far at any height: no ground sample needed.
+      if ((p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2 > reachSq) continue;
+      const y = this.ground(p.x,p.z);
       if (y !== null) draw(person,p,y);
     }
     if (this.seated) this.seated.count = 0;
@@ -306,7 +311,7 @@ export class StreetFigures {
         const g = this.museumGround(...seat.table);
         if (g === null) continue;
         this.bounds.center.set(seat.x,g+1,seat.z);
-        if (!this.frustum.intersectsSphere(this.bounds)) continue;
+        if (this.bounds.center.distanceToSquared(camera.position) > reachSq || !this.frustum.intersectsSphere(this.bounds)) continue;
         this.root.position.set(seat.x,g+.575,seat.z);
         this.root.rotation.y = seat.angle;
         this.root.scale.setScalar(1);
