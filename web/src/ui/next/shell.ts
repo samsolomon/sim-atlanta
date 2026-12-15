@@ -75,11 +75,13 @@ export function createShellNext(o: ShellOptions): ShellApi {
   const time = el('span', { class: 'a2-time' });
   const timeText = el('span');
   time.append(timeText, el('span', { class: 'a2-caret', 'aria-hidden': 'true' }, CARET));
+  // The current temperature: the same Open-Meteo reading as the sky beside it, so it shows and hides with it.
+  const temp = el('span', { class: 'a2-temp', hidden: '' });
   const wx = el('span', { class: 'a2-wx' });
   const wxIcon = el('span', { class: 'a2-wx-icon', 'aria-hidden': 'true' });
   const wxText = el('span');
   wx.append(wxIcon, wxText);
-  line.append(time, wx);
+  line.append(time, temp, wx);
   open.append(el('span', { class: 'a2-eyebrow' }, 'Atlanta'), place, line);
   const tier = el('span', { class: 'a2-tier' });
   const tierDot = el('span', { class: 'a2-dot', 'aria-hidden': 'true' });
@@ -848,7 +850,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     let svg: string;
     if (wxNow) {
       svg = weatherIcon(wxNow, night);
-      setText(wxText, `${wxNow.tempF != null ? `${Math.round(wxNow.tempF)}° ` : ''}${cap(wxNow.label)}`);
+      setText(wxText, cap(wxNow.label));
     } else if (s.realTime && !preview) {
       // At the present with no observation yet (or the fetch failed): show no condition at all,
       // never a guessed one in the observed-weather slot.
@@ -864,6 +866,10 @@ export function createShellNext(o: ShellOptions): ShellApi {
       if (wx.title !== `Scene sky: ${sk.label.toLowerCase()}`) wx.title = `Scene sky: ${sk.label.toLowerCase()}`;
     }
     if (wx.hidden !== !svg) wx.hidden = !svg;
+    // Temperature only with the present's fresh reading (never at a shifted clock, a chosen sky, or after a failed or stale fetch).
+    const tempText = wxNow?.tempF != null ? `${Math.round(wxNow.tempF)}°F` : '';
+    setText(temp, tempText);
+    if (temp.hidden !== !tempText) temp.hidden = !tempText;
     if (wxText.textContent && wx.hasAttribute('title')) wx.removeAttribute('title');
     if (wxIcon.dataset.svg !== svg) {
       wxIcon.innerHTML = svg;
@@ -878,7 +884,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     setText(tierDate, dateFmt.format(now));
     if (tierDate.hidden !== !conf.shifted) tierDate.hidden = !conf.shifted;
     if (nowBtn.hidden !== !conf.shifted) nowBtn.hidden = !conf.shifted;
-    const label = `${place.textContent}, ${timeText.textContent}${wxText.textContent ? `, ${wxText.textContent}` : ''}, ${tierText.textContent || 'loading'}. Time and weather`;
+    const label = `${place.textContent}, ${timeText.textContent}${tempText ? `, ${tempText.replace('°F', ' degrees Fahrenheit')}` : ''}${wxText.textContent ? `, ${wxText.textContent}` : ''}, ${tierText.textContent || 'loading'}. Time and weather`;
     if (open.getAttribute('aria-label') !== label) open.setAttribute('aria-label', label);
     // Feed status is a notice too, but the host's area note wins the single slot.
     const feedNote = feedNotice(s);

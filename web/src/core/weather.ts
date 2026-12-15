@@ -14,6 +14,11 @@ export interface Weather {
   fog: number; // 0..1
   label: string;
   tempF?: number;
+  /**
+   * Open-Meteo's current conditions are a weather model, not an instrument reading: the sky word
+   * and the temperature are `inferred`. A preset (a chosen sky) is `illustrative`.
+   */
+  tier?: 'inferred' | 'illustrative';
   live: boolean;
   /** When the observation was valid (ms), for live weather. */
   observedAt?: number;
@@ -24,14 +29,15 @@ export interface Weather {
 }
 
 /**
- * How old an observation may be and still read "weather reported". Open-Meteo's current
- * conditions are 15-minute model intervals, and the edge caches them for up to 10 minutes, so a
- * normal reading is at most about 25 minutes old; an hour allows for a late model run.
+ * How old a reading may be and still show on the card. Open-Meteo's current conditions are
+ * 15-minute model steps, and the edge caches them for up to 10 minutes, so a normal reading is at
+ * most about 25 minutes old; an hour allows for a late model run. Past it the card shows no
+ * weather at all.
  */
 export const WEATHER_MAX_AGE_MS = 60 * 60_000;
 
 /**
- * A live observation that is still current enough to show as reported. It ages from its
+ * A current-conditions reading that is still fresh enough to show. It ages from its
  * server-relative age at fetch by monotonic time, so a client clock that runs behind or ahead
  * neither hides fresh weather nor keeps old weather.
  */
@@ -41,19 +47,19 @@ export function weatherFresh(w: Weather | null, perfNow = performance.now()): We
 }
 
 export const PRESETS: Record<WeatherKind, Weather> = {
-  clear: { kind: 'clear', cloud: 0, rain: 0, fog: 0, label: 'clear', live: false },
-  cloudy: { kind: 'cloudy', cloud: 0.5, rain: 0, fog: 0, label: 'partly cloudy', live: false },
-  overcast: { kind: 'overcast', cloud: 1, rain: 0, fog: 0.15, label: 'overcast', live: false },
-  rain: { kind: 'rain', cloud: 1, rain: 0.7, fog: 0.3, label: 'rain', live: false },
-  storm: { kind: 'storm', cloud: 1, rain: 1, fog: 0.4, label: 'thunderstorm', live: false },
-  fog: { kind: 'fog', cloud: 0.8, rain: 0, fog: 1, label: 'fog', live: false },
+  clear: { kind: 'clear', cloud: 0, rain: 0, fog: 0, label: 'clear', live: false, tier: 'illustrative' },
+  cloudy: { kind: 'cloudy', cloud: 0.5, rain: 0, fog: 0, label: 'partly cloudy', live: false, tier: 'illustrative' },
+  overcast: { kind: 'overcast', cloud: 1, rain: 0, fog: 0.15, label: 'overcast', live: false, tier: 'illustrative' },
+  rain: { kind: 'rain', cloud: 1, rain: 0.7, fog: 0.3, label: 'rain', live: false, tier: 'illustrative' },
+  storm: { kind: 'storm', cloud: 1, rain: 1, fog: 0.4, label: 'thunderstorm', live: false, tier: 'illustrative' },
+  fog: { kind: 'fog', cloud: 0.8, rain: 0, fog: 1, label: 'fog', live: false, tier: 'illustrative' },
 };
 
 /** WMO weather code (as used by Open-Meteo) → our weather. */
 export function fromWmo(code: number, cloudPct: number, precipMm: number, visM: number | undefined, tempF?: number): Weather {
   const cloud = Math.min(1, Math.max(0, cloudPct / 100));
   const visFog = visM != null ? 1 - Math.min(1, Math.max(0, (visM - 300) / 9700)) : 0;
-  const base = { cloud, tempF, live: true };
+  const base = { cloud, tempF, live: true, tier: 'inferred' as const };
   if (code >= 95) return { ...base, kind: 'storm', cloud: 1, rain: 1, fog: Math.max(0.4, visFog), label: 'thunderstorm' };
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
     const heavy = code === 65 || code === 67 || code === 82 || precipMm > 4;
