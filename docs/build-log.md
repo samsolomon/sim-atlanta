@@ -6376,3 +6376,9 @@ The [first glimpse of white](log/r16-far/before-028.jpg) and
 one capture away from the [last white edge](log/r16-far/before-029.jpg).
 [Here it is after the change](log/r16-far/after-029.jpg). The captures are
 1.5 seconds apart, so even a short pause can hide the problem during review.
+
+### 2026-12-14 · The ramp that wasn't going under anything
+
+The dark slab in the MLK lane opening was 4.5 m of southbound ramp that OpenStreetMap tags as a bridge, because it sits on the MLK deck. We had inferred a deck for it that started on the trench floor and climbed 8.5 m to the street. Lidar says the ramp is at street level there all along.
+
+The surprise was the opening itself. The entry above says two ends have a lane running under the approach; neither does. Both ramps arrive on top, at MLK and at Piedmont, and cars were diving 8 to 9 m to the floor to follow them "through". The faces are closed now, the stub is paved by the street above it, and the cars stay at street level.
