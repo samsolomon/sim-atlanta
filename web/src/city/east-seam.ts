@@ -7,7 +7,7 @@
  * and the packs stay as they are.
  */
 import type { BufferGeometry, CanvasTexture } from 'three';
-import { nextTask } from '../core/slice';
+import { nextFrame } from '../core/slice';
 import { groundMap } from '../terrain/ground-map';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { TerrainQuality } from '../terrain/surface';
@@ -47,7 +47,7 @@ export function restoreOwn(now: Uint8ClampedArray, before: Uint8ClampedArray, af
 
 /**
  * `first` and `second` share a stretch of an edge: `second` lies east of `first`, or south of it.
- * Returns the undo. It paints a strip per task, so a repair never holds a frame for all of them.
+ * Returns the undo. It paints a strip per frame, so a repair never holds one frame for all of them.
  */
 export async function healEastSeam(root: string, first: Side, second: Side, quality: TerrainQuality, still: () => boolean) {
   const a = first.area.bounds, b = second.area.bounds;
@@ -77,7 +77,7 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
   const undo: (() => void)[] = [];
   const revert = () => { for (const step of undo) step(); };
   /** Whether both boards still stand after giving the thread back. */
-  const resume = async () => { await nextTask(); return still(); };
+  const resume = async () => { await nextFrame(); return still(); };
   for (const [side, own, other, neighbour] of [[first, firstRoads, secondRoads, second], [second, secondRoads, firstRoads, first]] as const) {
     if (!await resume()) { revert(); return undefined; }
     const target = groundCanvas(side);
