@@ -6381,4 +6381,4 @@ one capture away from the [last white edge](log/r16-far/before-029.jpg).
 
 The dark slab in the MLK lane opening was 4.5 m of southbound ramp that OpenStreetMap tags as a bridge, because it sits on the MLK deck. We had inferred a deck for it that started on the trench floor and climbed 8.5 m to the street. Lidar says the ramp is at street level there all along.
 
-The surprise was the opening itself. The entry above says two ends have a lane running under the approach; neither does. Both ramps arrive on top, at MLK and at Piedmont, and cars were diving 8 to 9 m to the floor to follow them "through". The faces are closed now, the stub is paved by the street above it, and the cars stay at street level.
+The surprise was the opening itself. "Abutments for the Connector" above says two ends have a lane running under the approach; neither does. Both ramps arrive on top, at MLK and at Piedmont, and cars were diving 8 to 9 m to the floor to follow them "through". The faces are closed now, the stub is paved by the street above it, and the cars stay at street level.
