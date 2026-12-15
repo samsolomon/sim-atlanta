@@ -6393,6 +6393,14 @@ like a gap in the ground, but the heights at the edge matched exactly. Two small
 each row painted only its own half of a road, and each lit its own half of the ground, because a
 mesh computes normals from its own triangles. Both rows now share the road ink and the edge normals
 while both are built. [Handoff](handoffs/row-seams-edge.md)
+## 2026-12-15 · North Highland Steel, and the photo that was a different building
+
+The proposal named a 2012 photo of grey corrugated upper floors over an old brick base as North Highland Steel. Street View showed it is 200 N Highland, the little block by the bridge, and that 240 N Highland is something else: red brick over a white ground floor, grey corrugated balcony bays, an orange entry tower, and mustard walls on the trail side. We built what Street View shows and left the other block alone.
+
+[Day](log/inman-buildings/nhs-day.jpg) · [Full night](log/inman-buildings/nhs-night.jpg) · [Close, full size](log/inman-buildings/nhs-close.jpg)
+
+The new bays, shops, balconies, lettering and lit panes all go into the row's existing building mesh, so the High program count stays at 97 and the Low timed runs moved by 0.1 MB (seams 170.5 to 170.6); the vertex count says about 0.23 MB Low. The only night photo is a dusk listing shot, so the night lighting is a guess from it: warm sign and shopfronts, dark brick, a third of the windows lit. A reviewer's worry that the blade-sign letters read backwards was wrong. A render check settled it, but a different render check caught a real problem: the orange entry tower had no back above the roof, and from the north it looked like an open bracket.
+
 
 ### 2026-12-15 — Looking back at R16
 
