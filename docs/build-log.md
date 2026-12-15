@@ -6310,3 +6310,16 @@ and [night](log/trail-width/width-night.jpg). At overview distance the change is
 almost invisible, which is probably why nobody caught it: we only believed it
 after counting pixels on a full-size crop (187 to 137 across one cross-section).
 Low geometry is unchanged.
+
+## 2026-12-14 · The trail reaches Inman Park
+
+East S8 had the Eastside Trail as a plain path. It now has the same paving,
+control joints and lamps as the two rows north of it: 28 lamps, with their warm
+pools at night. Lamps skip any spot under a road bridge deck.
+[Day](log/s8-trail/s8-day.jpg), [night](log/s8-trail/s8-night.jpg),
+[close](log/s8-trail/s8-close.jpg).
+
+The night sheet is the one to look at. Before, Inman Park's trail disappeared
+after dark; after, it is a line of lights through the neighbourhood. It cost no
+new shader program, and Low geometry moved by 0.1 MB in the seam walk
+(170.9 to 171.0 MB).

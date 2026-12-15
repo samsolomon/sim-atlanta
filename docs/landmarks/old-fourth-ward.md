@@ -217,7 +217,7 @@ Cost (estimate): paving and width +0.1 MB (they re-skin the existing trail ink),
 +0.3 to 0.5 MB, lighting 0 to 1 draw (emissive texels in the building night map), people 1 draw
 (instanced) and about +0.3 MB at 40 figures. Keeps the rail strip clear.
 
-**Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7 only.** It replaces
+**Built (2026-12-06), `web/src/terrain/eastside-trail.ts`, on east-s6 and east-s7, and on east-s8 since 2026-12-14.** It replaces
 the estimates above where they differ.
 
 - **Paving:** 4.3 m of pale concrete with control joints and 0.6 m soft shoulders, painted into the
