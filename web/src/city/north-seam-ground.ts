@@ -1,29 +1,36 @@
 // Private mount helper. Call sync after both area.update calls and before render.
 import type { BufferGeometry } from 'three';
 
+/** R16's edge with Brookwood Station, the seam this was written for. */
 const edgeZ = -5700;
 type Vec = [number, number, number];
-type Vertex = { i: number; y: number; faceSum: Vec; original: Vec };
+/** One point of a board's rim; `at` lists every vertex drawn there, with its own normal before. */
+type Vertex = { y: number; faceSum: Vec; at: { i: number; original: Vec }[] };
 
-function rim(geometry: BufferGeometry) {
+function rim(geometry: BufferGeometry, edgeZ: number) {
   const pos = geometry.getAttribute('position'), normal = geometry.getAttribute('normal');
   const index = geometry.getIndex();
   if (!index) throw new Error('Expected indexed row terrain');
   const nodes = new Map<number, Vertex>();
   for (let i = 0; i < pos.count; i++) {
     if (pos.getZ(i) !== edgeZ) continue;
-    const x = pos.getX(i);
-    if (nodes.has(x)) throw new Error('Duplicate terrain rim vertex at ' + x);
-    nodes.set(x, { i, y: pos.getY(i), faceSum: [0, 0, 0],
-      original: [normal.getX(i), normal.getY(i), normal.getZ(i)] });
+    const x = pos.getX(i), own = { i, original: [normal.getX(i), normal.getY(i), normal.getZ(i)] as Vec };
+    const node = nodes.get(x);
+    if (!node) nodes.set(x, { y: pos.getY(i), faceSum: [0, 0, 0], at: [own] });
+    // A second vertex at the same point shares its light; one above or below it keeps its own.
+    else if (Math.abs(node.y - pos.getY(i)) <= .001) node.at.push(own);
   }
+  // A vertex above or below its point (a cut wall on the edge) takes no part in the shared light.
+  // Flags and the raw index: a row has about 90,000 triangles, and this runs inside a frame.
+  const shared = new Uint8Array(pos.count), indices = index.array;
+  for (const v of nodes.values()) for (const { i } of v.at) shared[i] = 1;
   for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2);
-    if (pos.getZ(a) !== edgeZ && pos.getZ(b) !== edgeZ && pos.getZ(c) !== edgeZ) continue;
+    const a = indices[i], b = indices[i+1], c = indices[i+2];
+    if (!(shared[a] | shared[b] | shared[c])) continue;
     const ux = pos.getX(b)-pos.getX(a), uy = pos.getY(b)-pos.getY(a), uz = pos.getZ(b)-pos.getZ(a);
     const vx = pos.getX(c)-pos.getX(a), vy = pos.getY(c)-pos.getY(a), vz = pos.getZ(c)-pos.getZ(a);
     for (const id of [a,b,c]) {
-      if (pos.getZ(id) !== edgeZ) continue;
+      if (!shared[id]) continue;
       const sum = nodes.get(pos.getX(id))!.faceSum;
       sum[0] += uy*vz-uz*vy;
       sum[1] += uz*vx-ux*vz;
@@ -33,7 +40,7 @@ function rim(geometry: BufferGeometry) {
   return { pos, normal, index, nodes };
 }
 
-export function rowJoinNormals() {
+export function rowJoinNormals(z = edgeZ) {
   // Carving replaces attributes in-place on the existing geometry. LOD replaces
   // the geometry. Cache by position identity so a newly tessellated rim is read.
   const cache = new WeakMap<object, ReturnType<typeof rim>>();
@@ -42,7 +49,7 @@ export function rowJoinNormals() {
     const pos = g.getAttribute('position');
     let r = cache.get(pos);
     if (!r || r.normal !== g.getAttribute('normal') || r.index !== g.getIndex()) {
-      r = rim(g);
+      r = rim(g, z);
       cache.set(pos, r);
     }
     return r;
@@ -50,7 +57,7 @@ export function rowJoinNormals() {
   function reset() {
     for (const r of [previousA, previousB]) {
       if (!r) continue;
-      for (const v of r.nodes.values()) r.normal.setXYZ(v.i, ...v.original);
+      for (const v of r.nodes.values()) for (const { i, original } of v.at) r.normal.setXYZ(i, ...original);
       r.normal.needsUpdate = true;
     }
     previousA = previousB = undefined;
@@ -63,14 +70,28 @@ export function rowJoinNormals() {
       reset();
       previousA = a;
       previousB = b;
+      const paired = new Map<number, Vec>();
       for (const [x, p] of a.nodes) {
         const q = b.nodes.get(x);
         if (!q || Math.abs(p.y - q.y) > .001) continue;
         const u = p.faceSum, v = q.faceSum;
         const nx = u[0]+v[0], ny = u[1]+v[1], nz = u[2]+v[2], len = Math.hypot(nx,ny,nz);
         if (!len) continue;
-        a.normal.setXYZ(p.i,nx/len,ny/len,nz/len);
-        b.normal.setXYZ(q.i,nx/len,ny/len,nz/len);
+        for (const { i } of p.at) a.normal.setXYZ(i,nx/len,ny/len,nz/len);
+        for (const { i } of q.at) b.normal.setXYZ(i,nx/len,ny/len,nz/len);
+        paired.set(x, [nx/len,ny/len,nz/len]);
+      }
+      // Each near level simplifies its own edge, so some points stand on one side only. The other
+      // side draws the light between its two neighbours there, so this one takes the same.
+      const xs = [...paired.keys()].sort((l, r) => l - r);
+      for (const side of [a, b]) for (const [x, p] of side.nodes) {
+        if (paired.has(x)) continue;
+        let lo = 0, hi = xs.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (xs[mid] < x) lo = mid + 1; else hi = mid; }
+        if (!lo || lo === xs.length) continue;
+        const t = (x - xs[lo-1]) / (xs[lo] - xs[lo-1]), u = paired.get(xs[lo-1])!, v = paired.get(xs[lo])!;
+        const n = [0, 1, 2].map(k => u[k] + (v[k] - u[k]) * t), len = Math.hypot(n[0], n[1], n[2]);
+        if (len) for (const { i } of p.at) side.normal.setXYZ(i, n[0]/len, n[1]/len, n[2]/len);
       }
       a.normal.needsUpdate = b.normal.needsUpdate = true;
     },
