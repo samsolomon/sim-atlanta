@@ -6569,3 +6569,12 @@ height. The difference is the scene zero, 323.8 m. R51 and R52 both ship it. The
 in `paperGroundY` (city/placeholder.node.ts), and a rebake changes exactly those two values
 ([High](log/white-tower/high.jpg), [Low](log/white-tower/low.jpg)). The lesson: a fallback that only runs in
 a hole needs its own test, because no ordinary node ever reaches it.
+
+## 2026-12-16: the Krog Street sign reaches phones
+
+Low returned early in both Krog finishes, so a phone saw no market sign and a grey tunnel. Drawing just the
+sign and the paint costs 1,252 triangles: no new draw call, program or texture, because the night-glow faces
+already merge into the building mesh. The surprise: it still needs a data bake. S9's far form is fitted from
+Low's vertices, so new paint changes the far colour.
+
+![Market on Low, before and after](log/2026-12-16-krog-low/market.jpg)
