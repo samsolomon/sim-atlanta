@@ -2580,8 +2580,8 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
       // Follow the street that continues the deck, as streetPortals does; a deck whose
       // street turns away at the abutment keeps its own end.
       let direction: number[] | null = null;
-      for (const road of city.roads) {
-        if (road.bridge || road.tunnel || road.pts.length < 2) continue;
+      // A continuation shares the endpoint, so it is in the same cell.
+      for (const road of routes.at(...p)) {
         const i = road.pts.findIndex(q => q[0] === p[0] && q[1] === p[1]);
         if (i !== 0 && i !== road.pts.length - 1) continue;
         const next = i === 0 ? road.pts[1] : road.pts.at(-2)!;
