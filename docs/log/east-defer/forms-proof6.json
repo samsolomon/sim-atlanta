@@ -1,0 +1,73 @@
+{
+    "ready": 6299.199999809265,
+    "batches": [
+        [
+            5483.799999952316,
+            [
+                [
+                    "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+                    53987
+                ]
+            ]
+        ],
+        [
+            6423.399999856949,
+            [
+                [
+                    "placeholder batch east-s1+east-s2+east-s3+east-s4+east-s5+east-s6",
+                    71396
+                ]
+            ]
+        ],
+        [
+            32498.199999809265,
+            "east-s10",
+            [
+                2184,
+                13913,
+                360
+            ]
+        ],
+        [
+            32772,
+            "east-s11",
+            [
+                860,
+                4749,
+                0
+            ]
+        ]
+    ],
+    "resources": [
+        [
+            "http://127.0.0.1:5374/data/scene/placeholder/east.bin.gz",
+            1045.6999998092651,
+            1047.8999998569489
+        ],
+        [
+            "http://127.0.0.1:5374/assets/east-rail-LavaGnK6.js",
+            7789.199999809265,
+            7790.899999856949
+        ],
+        [
+            "http://127.0.0.1:5374/data/scene/placeholder/far/east-s10.bin.gz",
+            32243.199999809265,
+            32244.599999904633
+        ],
+        [
+            "http://127.0.0.1:5374/data/scene/square-board/east-s10/context.json",
+            32244.199999809265,
+            32246.099999904633
+        ],
+        [
+            "http://127.0.0.1:5374/data/scene/placeholder/far/east-s11.bin.gz",
+            32591.699999809265,
+            32593.299999952316
+        ],
+        [
+            "http://127.0.0.1:5374/data/scene/square-board/east-s11/context.json",
+            32591.799999952316,
+            32593.699999809265
+        ]
+    ]
+}

@@ -6546,6 +6546,19 @@ plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch i
 ([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
 The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.
 
+### 2026-12-16 · Half the white strip could wait
+
+From Centennial Olympic Park, the phone-sized view needed only 53,987 of the east
+strip's 125,383 white triangles to open. Both halves come in the same file.
+We kept the download and moved the northern mesh to the first frame after ready.
+An [immediate pan](log/east-defer/early-low-pan.jpg) still lands on white streets
+and buildings while [colour catches up](log/east-defer/low-after.jpg).
+
+The surprise was how long colour could wait. The far view of S10 now queues behind
+the rest of the board. It finished 4.1 seconds after ready on the Studio and 26.2 seconds
+after ready with 6× CPU slowdown. The [opening checks](handoffs/east-default.md)
+measure that tradeoff. The Galaxy A16 was unplugged, so the phone result is still open.
+
 # The white tower was two nodes of paper ground · 2026-12-16
 
 At load, a north view over downtown showed a thin tapered tower at the far west edge that was gone once
