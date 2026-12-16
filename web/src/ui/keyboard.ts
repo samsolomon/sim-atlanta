@@ -56,7 +56,8 @@ export function createKeyboard(o: KeyboardOptions) {
   // Escape closes only the topmost surface: a consumed Escape stops before the page's own
   // listeners (which close the detail card) see it.
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && o.escape()) e.stopImmediatePropagation();
+    // preventDefault too: a search field's own Escape would clear it and reopen its results.
+    if (e.key === 'Escape' && o.escape()) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return;
