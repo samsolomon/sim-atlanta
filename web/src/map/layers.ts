@@ -149,7 +149,7 @@ export function addStaticLayers(map: MlMap, rf: RoutesFile, freightUrl: string, 
       'circle-color': [
         'case',
         ['==', ['get', 'position'], 'At Grade'],
-        ['step', ['+', ['get', 'dayTrains'], ['get', 'nightTrains']], '#adb5bd', 5, FREIGHT],
+        ['step', ['+', ['coalesce', ['get', 'dayTrains'], 0], ['coalesce', ['get', 'nightTrains'], 0]], '#adb5bd', 5, FREIGHT],
         '#868e96',
       ] as unknown as string,
       'circle-stroke-color': ['case', ['==', ['get', 'position'], 'At Grade'], '#495057', '#ffffff'] as unknown as string,

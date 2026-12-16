@@ -56,7 +56,7 @@ function keyNode(): HTMLElement {
     <p class="a2-h">Confidence</p>
     ${tier('Live', 'Real-time feed, moments ago')}
     ${tier('Scheduled', 'From a published timetable')}
-    ${tier('Reported', 'An operator’s reported average')}
+    ${tier('Reported', 'Filed by an operator or agency, such as a crossing’s daily trains')}
     ${tier('Inferred', 'Filled in from nearby reports, modelled current conditions, or an expired timetable repeated')}
     ${tier('Illustrative', 'Typical, not observed')}
     <p class="a2-k-note">Labels appear on what you select and in the corner (Live, Timetable, or Inferred once a timetable has expired). The sky and temperature at the present are modelled current conditions from Open-Meteo, not a station reading; they show only at the real present and vanish if the feed is down or old. Scenery carries none: the sky away from the present, trees, building heights, crowds and road traffic are drawn to look right, not measured. Under ground, the depth of a train's tunnel and the layout of its station platforms are estimated.</p>

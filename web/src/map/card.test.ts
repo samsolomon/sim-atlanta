@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cityFreightCard, destination, trainCard } from './card';
-import type { Route, TrainState } from '../model/types';
+import { busCard, cityFreightCard, crossingCard, destination, freightCard, trainCard } from './card';
+import type { CrossingProps, LiveBus, Route, TrackArcProps, TrainState } from '../model/types';
 
 const route = { id: 'marta:route:RED', mode: 'heavy_rail', shortName: 'RED', longName: 'Red Line', operator: 'MARTA', color: 'd22030' } as unknown as Route;
 const train = (tier: 'live' | 'scheduled') => ({
@@ -69,4 +69,34 @@ describe('a trip inferred from an expired timetable', () => {
       expect(html).not.toMatch(/Scheduled|chip scheduled|Timetable;/);
     });
   }
+});
+
+describe('crossing, freight and bus cards', () => {
+  // Deliberately mixed tiers: each chip must follow its own field, not the card or a view default.
+  const chips = (html: string) => Object.fromEntries(
+    [...html.matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map(([, k, v]) => [k, v!.match(/chip (\w+)">(\w+)</)?.slice(1).join(' ') ?? null]));
+
+  it('tiers each crossing fact from its data', () => {
+    const p = { id: 'fra:crossing:1', railroad: 'NS', street: 'A ST', city: 'ATLANTA', position: 'At Grade', dayTrains: 3, nightTrains: 2,
+      passengerTrains: 1, trainsTier: 'reported', passengerTier: 'illustrative', maxSpeedMph: 40, maxSpeedTier: 'inferred', railroadTier: 'scheduled' } as unknown as CrossingProps;
+    expect(chips(crossingCard(p))).toEqual({ 'Trains / day': 'reported Reported', 'Day · night': 'reported Reported', Passenger: 'illustrative Illustrative',
+      'Track speed': 'inferred Inferred', Railroad: 'scheduled Scheduled', 'FRA ID': null });
+    // No count on file: from the deep link (null) and from a map click (MapLibre drops the keys).
+    for (const none of [null, undefined]) {
+      const html = crossingCard({ ...p, dayTrains: none, nightTrains: none, trainsTier: none } as unknown as CrossingProps);
+      expect(html).toContain('<dt>Trains / day</dt><dd>Not reported</dd>');
+      expect(html).not.toMatch(/~0|Day · night|reported daily average/);
+    }
+  });
+  it('tiers each freight fact from its data', () => {
+    const p = { owner: 'NS', rights: ['CSXT'], net: 'M', tpd: 12, tpdTier: 'inferred', tracks: 2, tracksTier: 'reported', rightsTier: 'illustrative' } as unknown as TrackArcProps;
+    expect(chips(freightCard(p))).toEqual({ 'Trains / day': 'inferred Inferred', Tracks: 'reported Reported', 'Also runs here': 'illustrative Illustrative' });
+    expect(chips(freightCard({ ...p, tpd: null, tpdTier: null }))['Trains / day']).toBeNull();
+  });
+  it('tiers a bus route from the route, and leaves an unavailable one bare', () => {
+    const bus = { id: 'marta:bus:1', at: 0, position: { tier: 'live' }, routeId: { value: 'marta:route:1', tier: 'inferred' } } as unknown as LiveBus;
+    expect(busCard(bus, 1000)).toMatch(/class="sub">Route 1 <span class="chip inferred">Inferred</);
+    expect(chips(busCard(bus, 1000))).toEqual({ Position: 'live Live' });
+    expect(busCard({ ...bus, routeId: undefined }, 1000)).toContain('class="sub">Route unavailable</p>');
+  });
 });

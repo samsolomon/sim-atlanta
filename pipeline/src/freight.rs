@@ -27,6 +27,8 @@ pub struct Crossing {
     pub street: String,
     pub city: String,
     pub position: String,
+    /// Whether FRA holds a day or night count at all; without one, `day` and `night` are 0.
+    pub counted: bool,
     pub day: u32,
     pub night: u32,
     pub passenger: u32,
@@ -133,6 +135,7 @@ pub fn parse_crossings(rows: &Value) -> Vec<Crossing> {
             street: s("street"),
             city: s("cityname"),
             position: s("crossingposition"),
+            counted: num(&r["totaldaylightthrutrains"]).is_some() || num(&r["totalnighttimethrutrains"]).is_some(),
             day: num(&r["totaldaylightthrutrains"]).unwrap_or(0),
             night: num(&r["totalnighttimethrutrains"]).unwrap_or(0),
             passenger: num(&r["numberpassengertrainperday"]).unwrap_or(0),
@@ -266,6 +269,8 @@ pub fn to_geojson(arcs: &[Arc], tpd: &[Option<(u32, bool)>]) -> Value {
                     "rights": a.rights,
                     "subdiv": a.subdiv,
                     "tracks": a.tracks,
+                    "tracksTier": a.tracks.map(|_| "reported"),
+                    "rightsTier": (!a.rights.is_empty()).then_some("reported"),
                     "passenger": a.passenger,
                     "net": a.net,
                     "tpd": t.map(|x| x.0),
@@ -288,13 +293,17 @@ pub fn crossings_geojson(arcs: &[Arc], xs: &[Crossing], att: &[Option<usize>]) -
                 "properties": {
                     "id": format!("fra:crossing:{}", x.id),
                     "railroad": x.railroad,
+                    "railroadTier": "reported",
                     "street": x.street,
                     "city": x.city,
                     "position": x.position,
-                    "dayTrains": x.day,
-                    "nightTrains": x.night,
+                    "dayTrains": x.counted.then_some(x.day),
+                    "nightTrains": x.counted.then_some(x.night),
                     "passengerTrains": x.passenger,
+                    "trainsTier": x.counted.then_some("reported"),
+                    "passengerTier": (x.passenger > 0).then_some("reported"),
                     "maxSpeedMph": x.max_speed,
+                    "maxSpeedTier": x.max_speed.map(|_| "reported"),
                     "arcId": a.map(|i| format!("narn:arc:{}", arcs[i].id)),
                 }
             })
@@ -345,6 +354,7 @@ mod tests {
             street: "".into(),
             city: "".into(),
             position: "At Grade".into(),
+            counted: true,
             day: total / 2,
             night: total - total / 2,
             passenger: 0,
@@ -352,6 +362,22 @@ mod tests {
             lon,
             lat,
         }
+    }
+
+    #[test]
+    fn geojson_tiers_each_attribute_and_leaves_absent_values_untiered() {
+        let mut a = arc(1, 1, 2, "NS", vec![(-84.4, 33.7), (-84.39, 33.7)]);
+        a.tracks = None;
+        let p = &to_geojson(&[a], &[None])["features"][0]["properties"];
+        assert!(p["tracksTier"].is_null() && p["rightsTier"].is_null());
+        let x = xing("NS", -84.4, 33.7, 10);
+        let p = &crossings_geojson(&[], &[x], &[None])["features"][0]["properties"];
+        assert_eq!(p["trainsTier"], "reported");
+        assert_eq!(p["railroadTier"], "reported");
+        assert!(p["maxSpeedTier"].is_null());
+        let unfiled = Crossing { counted: false, ..xing("NS", -84.4, 33.7, 0) };
+        let p = &crossings_geojson(&[], &[unfiled], &[None])["features"][0]["properties"];
+        assert!(p["dayTrains"].is_null() && p["nightTrains"].is_null() && p["trainsTier"].is_null());
     }
 
     #[test]

@@ -70,11 +70,22 @@ describe.skipIf(!has)('generated Georgia data', () => {
   it('freight and crossings carry the verified FRA numbers', () => {
     const xs = load<{ features: { properties: CrossingProps }[] }>('crossings.geojson').features;
     const sawtell = xs.find((f) => f.properties.id === 'fra:crossing:718065F')!.properties;
-    expect(sawtell.dayTrains + sawtell.nightTrains).toBe(51);
+    expect(sawtell.dayTrains! + sawtell.nightTrains!).toBe(51);
     expect(sawtell.arcId).toMatch(/^narn:arc:/);
     const arcs = load<{ features: { properties: TrackArcProps }[] }>('freight.geojson').features;
     const arc = arcs.find((f) => f.properties.id === sawtell.arcId)!.properties;
     expect(arc.owner).toBe('NS');
     expect(arc.tpdTier).toBe('reported');
+    for (const { properties: p } of xs) {
+      expect(p.railroadTier).toBe('reported');
+      expect(p.trainsTier).toBe(p.dayTrains == null ? null : 'reported');
+      expect(p.nightTrains == null).toBe(p.dayTrains == null);
+      expect(p.passengerTier).toBe(p.passengerTrains ? 'reported' : null);
+      expect(p.maxSpeedTier).toBe(p.maxSpeedMph == null ? null : 'reported');
+    }
+    for (const { properties: p } of arcs) {
+      expect(p.tracksTier).toBe(p.tracks == null ? null : 'reported');
+      expect(p.rightsTier).toBe(p.rights.length ? 'reported' : null);
+    }
   });
 });

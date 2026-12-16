@@ -144,6 +144,8 @@ export interface TrackArcProps {
   rights: string[]; // other railroads with trackage rights
   subdiv: string | null;
   tracks: number | null;
+  tracksTier: Tier | null; // null with no track count
+  rightsTier: Tier | null; // null with no other railroad
   passenger: boolean;
   /** NARN network class: M main, S siding, I/O industrial, Y yard, F ferry. */
   net: string;
@@ -156,13 +158,17 @@ export interface TrackArcProps {
 export interface CrossingProps {
   id: Id; // "fra:crossing:<crossingid>"
   railroad: string;
+  railroadTier: Tier;
   street: string;
   city: string;
   position: string; // "At Grade" | "RR Under" | "RR Over"
-  dayTrains: number;
-  nightTrains: number;
+  dayTrains: number | null; // null when FRA holds no count
+  nightTrains: number | null;
   passengerTrains: number;
+  trainsTier: Tier | null; // day and night counts; null with none
+  passengerTier: Tier | null; // null with no passenger trains
   maxSpeedMph: number | null;
+  maxSpeedTier: Tier | null; // null with no speed
   arcId: Id | null;
 }
 
