@@ -280,13 +280,17 @@ export const LEVEL_ARM: { from: P2; node: P2; back: number; skew: number } = { f
 export const VIADUCT_BLOCK = { minX: -650, maxX: -290, minZ: -90, maxZ: 170 };
 /** More decks over the railway smoothed the same way, each named by the first point of its run:
  * downtown decks with the same tooth per track (the follow-up to the viaducts of VIADUCT_BLOCK), a
- * street and its footways together so the footways stay level with it. The decks at (-293, 40) and
- * (-191, -433) are not in it: the Gulch slab's ramps are built to meet them as they are (slab.test.ts
- * fails by 2.6 m if they move), and their footways, (-195, -132), (-210, -137) and (-353, -297),
- * stay with them. */
-export const VIADUCT_DECKS: P2[] = [
+ * street and its footways together so the footways stay level with it. The last five are paired with
+ * the Gulch slab ramps. Check their far ends too, since three start at shared nodes.
+ * For the arena street and walk smooth only the railway span beyond the final garage
+ * connection (from), preserving all six service decks' original separations. */
+export const VIADUCT_DECKS: [number, number, { end: P2; from?: P2 }?][] = [
   [-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
   [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71],
+  [-293.38, 39.77, { end: [-138.3, -312.93] }],
+  [-191.31, -433.3, { end: [-593.48, -175.44], from: [-453.63, -264.22] }],
+  [-194.57, -132.27, { end: [-149.51, -290.07] }], [-209.62, -137.07, { end: [-158.74, -301.66] }],
+  [-352.86, -296.99, { end: [-580.72, -179.16], from: [-447.53, -257.02] }],
 ];
 /** Joints where a side deck that is not smoothed meets a smoothed one part way along it. The smoothed
  * deck keeps its unsmoothed height there, and its profile is smoothed on each side of the joint:
@@ -1259,15 +1263,20 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // railway (VIADUCT_BLOCK, VIADUCT_DECKS), their footways with them so they stay level with the street's
       // (without this each track raised its own tooth: MLK Jr Drive rose and fell 5 m). A street deck
       // elsewhere keeps its sidewalk decks' level beside it.
-      const b = VIADUCT_BLOCK, viaduct = [...below.keys()].some(route => route.rail) &&
-        (run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) ||
-          VIADUCT_DECKS.some(q => Math.hypot(run.pts[0][0] - q[0], run.pts[0][1] - q[1]) < .05));
+      const b = VIADUCT_BLOCK, overRail = [...below.keys()].some(route => route.rail);
+      const listed = overRail ? VIADUCT_DECKS.find(([x, z, gulch]) => Math.hypot(start[0] - x, start[1] - z) < .05 &&
+        (!gulch || slabApplies(grid.manifest) && Math.hypot(end[0] - gulch.end[0], end[1] - gulch.end[1]) < .05)) : undefined;
+      const viaduct = !!listed || overRail && run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
       if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         // The viaducts keep straight grades: a rounded break widens the lint's steps and open edges.
       {
         const i = run.pts.findIndex(p => PINNED_JOINTS.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .05));
         const pin = i > 0 ? line.cum[i] : undefined;
-        const need = stations.map(st => [st, st === pin ? inferred.get(st)! :
+        const joint = listed?.[2]?.from;
+        const garage = joint ? run.pts.findIndex(p => Math.hypot(p[0] - joint[0], p[1] - joint[1]) < .05) : -1;
+        const from = garage > 0 ? line.cum[garage] : undefined;
+        const spanStations = from === undefined ? stations : stations.filter(st => st >= from);
+        const need = spanStations.map(st => [st, st === pin || st === from ? inferred.get(st)! :
           Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number]);
         const spans = pin === undefined ? [need] : [need.filter(([st]) => st <= pin), need.filter(([st]) => st >= pin)];
         for (const span of spans) for (const [st, y] of smoothDeckProfile(span, !viaduct)) inferred.set(st, y);

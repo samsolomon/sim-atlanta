@@ -495,10 +495,14 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
         // At grade, finish the shoulder with a narrow sloping kerb. A vertical
         // face this shallow breaks up into dots in the depth outline.
-        if (level.road && beside === null && (yp + yq) / 2 - below < 0.3 && (i === 0 || i === 2)) {
+        // Where the arena apron borders a ramp, bevel the exposed concrete
+        // into its shoulder too. The ramp and apron meet at a shallow angle.
+        const apron = !level.street && beside !== null && yp > beside && yp - beside < PARAPET_DROP_M;
+        if (apron || level.road && beside === null && (yp + yq) / 2 - below < 0.3 && (i === 0 || i === 2)) {
           const toe = ([x, z]: P2, y: number) => {
             const tx = x + nx * 0.55, tz = z + nz * 0.55;
-            return [tx, Math.min(y, ground(tx, tz) ?? y) - 0.04, tz];
+            const base = apron ? slabAt(tx, tz) ?? beside : ground(tx, tz);
+            return [tx, Math.min(y, base ?? y) - 0.04, tz];
           };
           const u = [p[0], yp, p[1]], v = [q[0], yq, q[1]];
           const r = toe(p, yp), s = toe(q, yq);

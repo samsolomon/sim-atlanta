@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
+import { GroundSurface } from './surface';
+import type { TransportRun } from './transport-data';
 import { hideCovered, lowerService, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabMapArea, slabPaint, slabTop, wallStations } from './slab';
 import { createSurfaceTransport } from './transport';
 import { pointInRing, segDist, type P2 } from '../vignette/geom';
@@ -84,11 +86,44 @@ describe('the Gulch deck as a built slab', () => {
       const [top, foot] = [mid(ring, 0, 3), mid(ring, 1, 2)];
       const [x, z] = [foot[0] + (top[0] - foot[0]) * 0.02, foot[1] + (top[1] - foot[1]) * 0.02];
       if (Math.abs(x + 531) < 1 && Math.abs(z + 238) < 1) continue;
-      const cls = Math.abs(x + 528.2) < 1 && Math.abs(z + 142) < 1 ? 'service' : 'tertiary';
+      const cls = Math.abs(x + 527.8) < 1 && Math.abs(z + 124) < 1 ? 'service' : 'tertiary';
       const under = city.terrainTransport.roads.filter((r: { cls: string }) => r.cls === cls)
         .map((r: { kind: string }) => r.kind === 'bridge' ? transport.deckAt(x, z, r as never) : null).filter((y: number | null) => y !== null) as number[];
       expect(Math.min(...[...under, ground(x, z)].map(y => Math.abs(y - slabAt(x, z)!)))).toBeLessThan(0.35);
     }
+  });
+
+  it.skipIf(!staged).each(['low', 'high'] as const)('fits both ramp feet without moving the six lower garage joins on %s', quality => {
+    const m = json('ground.json'), city = json('vignette.json');
+    const grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const surface = new GroundSurface(grid, quality);
+    const roads: TransportRun[] = city.terrainTransport.roads;
+    const garages = roads.filter(r => r.kind === 'bridge' && lowerService(r));
+    expect(garages).toHaveLength(6);
+    const shared = roads.filter(r => r.kind === 'bridge' && ['tertiary', 'footway'].includes(r.cls))
+      .flatMap(r => r.pts.filter(([x, z]) => garages.some(g => g.pts.some(([a, b]) => x === a && z === b)))
+        .map(p => ({ r, p })));
+    expect(shared.filter(({ r }) => r.cls === 'tertiary')).toHaveLength(6);
+    const sample = (on: boolean) => {
+      slab.on = on;
+      const t = createSurfaceTransport(city, grid, (x, z) => surface.sampleScene(x, z));
+      if (on) {
+        for (const [x, z, cls, foot] of [[-542, -226.4, 'tertiary', -2.56], [-527.8, -124, 'service', -9.44]] as const) {
+          const under = roads.filter(r => r.kind === 'bridge' && r.cls === cls)
+            .map(r => t.deckAt(x, z, r)).filter(y => y !== null);
+          expect(under).toHaveLength(1);
+          expect(Math.abs(under[0]! - foot)).toBeLessThan(0.1);
+          expect(slabAt(x, z - 0.01)).toBeCloseTo(foot, 2);
+        }
+      }
+      const heights = [...shared, ...garages.flatMap(r => r.pts.map(p => ({ r, p })))]
+        .map(({ r, p }) => t.deckAt(...p, r));
+      t.dispose();
+      return heights;
+    };
+    const before = sample(false);
+    expect(before.slice(0, shared.length)).not.toContain(null);
+    expect(sample(true)).toEqual(before);
   });
 
   it.skipIf(!staged)('keeps the east landing above the crown of the rising ground', () => {
@@ -101,7 +136,7 @@ describe('the Gulch deck as a built slab', () => {
   it('closes the lawn notch and the apron beside both edges of State Farm Drive', () => {
     for (const [x, z] of [[-656, -270], [-659, -277], [-643, -286], [-538, -242], [-519, -248], [-510, -251]])
       expect(slabAt(x, z)).toBe(-1.6);
-    expect(slabAt(-530, -244)).toBeLessThan(-3);
+    expect(slabAt(-530, -244)).toBeLessThan(-2);
   });
 
   it('closes the last shallow stretch of the arena apron against the ramp', () => {
@@ -121,7 +156,7 @@ describe('the Gulch deck as a built slab', () => {
     const node: P2 = [-530.55, -232.83];
     for (const name of ['State Farm Drive', 'Centennial Olympic Park Drive Northwest'])
       expect(roads.some(r => r.name === name && r.pts.some(([x, z]) => x === node[0] && z === node[1]))).toBe(true);
-    expect(slabAt(...node)).toBeCloseTo(-3.95, 1);
+    expect(slabAt(...node)).toBeCloseTo(-2.30, 1);
     for (const [x, z] of [[-531, -245], [-530.4, -217], [-529.1, -173]]) {
       for (const side of [-3.5, 3.5]) {
         const shoulder = slabAt(x + side, z);
@@ -135,9 +170,9 @@ describe('the Gulch deck as a built slab', () => {
     const edges = new Mesh(slabEdges(() => -18, []), new MeshBasicMaterial());
     for (const dx of [-1.5, 0, 1.5]) {
       let last = -1.6;
-      for (let i = 0; i <= 293; i++) {
+      for (let i = 0; i <= 325; i++) {
         const z = -287 + i / 2;
-        const x = (z < -237 ? -530 - i / 100 : -531 + (z + 237) * 2.8 / 97) + dx;
+        const x = (z < -237 ? -530 - i / 100 : -531 + (z + 237) * 3.2 / 113) + dx;
         const y = slabAt(x, z)!;
         expect(y).not.toBeNull();
         expect(Math.abs(y - last)).toBeLessThan(0.08);
@@ -145,7 +180,7 @@ describe('the Gulch deck as a built slab', () => {
         expect(hits.some(h => h.point.y > y + 0.1)).toBe(false);
         last = y;
       }
-      expect(last).toBeCloseTo(-9.48, 1);
+      expect(last).toBeCloseTo(-9.4, 1);
     }
     edges.geometry.dispose();
     edges.material.dispose();

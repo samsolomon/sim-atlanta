@@ -373,10 +373,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
-      // The comparison visit skips the slab bake too (downtownBakeOff).
+      // Node builds use the module default or an explicit bake parity test setting.
       // Only a dev server can opt into the older raised-ground experiment.
       const deckQuery = new URLSearchParams(location.search);
-      slab.on = import.meta.env.DEV && deckQuery.get('slab') === 'on';
+      if (!options.boardHook) slab.on = import.meta.env.DEV && deckQuery.get('slab') === 'on';
       lostDeck.on = import.meta.env.DEV && !slab.on && deckQuery.get('deck') === 'on';
       if (lostDeck.on) lostDeck.on = lostDeckApplies(spec);
       groundBytes = lostDeckGround(spec, bytes);

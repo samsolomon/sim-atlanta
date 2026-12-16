@@ -52,11 +52,11 @@ follow still crosses the break from (-274, -345) to (-368, -592) without
 a ghost. The break has no mapped covered run. Keep the existing no-ghost
 rule for gaps and leave the separate south portal bed empty.
 
-### Default switch · rebased on 946052fb0
+### Switch preparation · rebased on 652089bd0, 2026-12-15
 
 Geometry merged in #985. Bus changes are included in the switch. OSM places
 State Farm Drive and Centennial Olympic Park Drive at the same node
-(-530.55, -232.83). Their junction sits at -3.95 m. The drive now has a
+(-530.55, -232.83). Their junction now sits at -2.30 m. The drive now has a
 4 m carriageway on an estimated 8.4 m deck, narrowing to the original 4 m
 bridge over the last 24 m. The north wall runs to the shared corner even
 where the remaining drop falls below 15 cm.
@@ -65,6 +65,20 @@ The separate junction at (-593, -175) already has an elevated end in
 release-style geometry with the slab off. It is visible from both sides
 of the comparison at cam=-589,-176,125,40,150. The slab leaves that
 junction on its original bridge heights.
+
+The production default remains off. In development, `?slab=on` smooths the
+two road decks and three footways left by #1010. Three starts are shared
+with other spans, so match both ends. On the arena street and footway,
+smooth west of the last garage connection only. Smoothing the entire
+street raised it almost 2 m at that connection. The regression tests
+compare all six service decks and their shared nodes on both tiers.
+
+The west foot at (-542, -226.4) is -2.56 m, within 7 cm of both tiers.
+The higher junction needed a longer descent, so State Farm Drive now runs
+16 m farther to (-527.8, -124) at -9.44 m. This keeps both sides under 8%
+and the end within 6 cm of the original service bridge. On both tiers
+the 13-area road lint passes with 395 m of steps and 3,974 m of open edge.
+High compiled 98 programs on the full-board review visit.
 
 Follow the [switch instructions](../plans/gulch-slab-production.md#production-switch--2026-12-14)
 to release. Sam's still review, the coordinator's A16 check and an explicit
