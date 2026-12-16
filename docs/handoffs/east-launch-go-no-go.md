@@ -6,7 +6,7 @@ For Sam, who decides. Written 2026-12-16. Measured on main `7c549ddc2`; main has
 
 ## Short answer
 
-**Not yet.** Memory and download size do not block it. Two checks and one decision do: a phone run
+**Not yet.** Memory and download size do not block it. One check and one decision do: a phone run
 with and without the strip, and your view of how the strip looks on Show full board (mostly white).
 Details are in section 4.
 
@@ -36,7 +36,8 @@ Geometry is the highest seen during the walk. **All pass.** April and July have 
 about 4 MiB, settled heap 4 MiB), and desktop peak heap has 14. April and July limits are the ones you set
 on 12-15. April peak has read between 366 and 375 on different runs.
 
-Never measured: the row pairs S3+S4, S8+S9 and S10+S11, and a memory walk of rows S8 to S11.
+The walks above cover six of the ten neighbouring row pairs. Never measured: the pairs S3+S4, S8+S9,
+S9+S10 (the rail yard) and S10+S11, and a memory walk of rows S9 to S11.
 
 ### Opening views with the strip on (new)
 
@@ -64,16 +65,19 @@ moving stall checks, the north board (R16) checks and the desktop night opening.
 Stills are phone-sized (phone tier), on `7c549ddc2`, in [faults.jpg](../log/east-launch/faults.jpg).
 The numbers in the table match the captions. One view each, so "fixed" means fixed in that view.
 
-| Fault | Now | Stills |
+| Fault | Now | Stills (rows built in full) |
 | --- | --- | --- |
-| Rows stay white while you look at the north board (R16) or the south row (#885) | **Fixed** in the views I shot. Far rows now draw in colour | 1, 2, 3 |
-| Show full board leaves rows white (#885 reported it for R16) | **Still true for the strip.** A row you never went near stays white, so most of it is white. This is how it was designed, but it is the most visible thing | 4, opening |
-| S11 sits beside a hole if the south white file fails to load (#885) | **Not seen, not fixed.** My frame shows no hole, but may not have set it up. The fix is on an unmerged branch (`east-three-items`) | 5 |
-| Edges of the two built rows against the simpler rows around them | **Still true by design** (simpler rows are blurrier, and mostly unlit at night). Hard to see from far off | 6, 8, 9 |
-| Short breaks in a pale kerb or path where two rows meet (12-14) | **Not seen** in this one frame; not checked elsewhere | 7 |
-| Step in the MARTA deck where S9 meets S10 (12-12) | **Not seen** in this one frame | 8 |
-| Far rows have no lit windows (except Ponce City Market), so they read unlit at night | **Still true** | 9 |
-| Ground of a simpler row looks soft up close | **Still true** | 8 |
+| Rows stay white while you look at the north board (R16) or the south row (#885) | **Fixed** by #990 and #1001 (their own stills). No white in my views, but they show little of the strip | 1 (none; S1 simple), 2 (none; S1, S2 simple), 3 (none; S10, S11 simple) |
+| Show full board leaves the north board (R16) white (#885) | **Fixed**: it is in colour | 4 |
+| Show full board leaves strip rows white | **Still true.** A row you never went near stays white, so most of the strip is white. Designed this way, but it is the most visible thing | 4 (S4), opening |
+| S11 sits beside a hole if the south white file fails to load (#885) | **Not seen, not fixed.** My frame may not have set it up. The fix is on an unmerged branch (`east-three-items`) | 5 (S10, S11) |
+| Edges of the two built rows against the simpler rows around them | **Still true by design** (simpler rows are blurrier, and mostly unlit at night). Hard to see from far off | 6 (S4, S5), 9 (S5) |
+| Short breaks in a pale kerb or path where two rows meet (12-14) | **Not seen** in this one frame; not checked elsewhere | 7 (S1, S2) |
+| Step in the MARTA deck where S9 meets S10 (12-12) | **Not seen** in this one frame | 8 (S9, S10) |
+| Far rows have no lit windows (except Ponce City Market), so they read unlit at night | **Still true** | 9 (S5) |
+| Painted ground looks soft up close on a phone | **Still true**, in built rows too | 7, 8 |
+
+"Built in full" is read from which height files each view asked for.
 
 Not shown in a still:
 
@@ -109,7 +113,8 @@ Today the view cannot travel east, so "today" on the walks is the same as not wa
   far form 17 to 24 KB), plus the north board's far form (25 KB). S2 and S3 are built at the end.
 - The page also asks again for some map files it already has. The server makes the browser check
   each time, so this should cost a short round trip, not a second download. I did not test that
-  with the cache on.
+  with the cache on. With the cache off the walks were 10.79 MB and 9.35 MB, which is the most
+  they could cost.
 - **Cost to you:** static files only. No new server work for each visitor.
 
 **Ready time:** 2.3 s without and 2.1 s with, one run each on the Studio. That only shows no large
@@ -117,13 +122,13 @@ desktop difference. **Phone ready time with and without is missing.** To get it,
 A16 plugged in, using the release 52 build:
 
 ```sh
-phone='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run'
+phone='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run&open=centennial'
 node tools/device-gate.mjs --mode android --dist <release 52 web/dist> --port 5334 \
   --output /tmp/east-open.jsonl "$phone" "$phone&east=1" "$phone" "$phone&east=1"
 ```
 
-With no `open=`, this measures the Bank of America shot. To check another opening, add
-`&open=<shot>` to all four.
+This uses the Centennial Park opening, where the strip is in view. Without `open=` it would measure
+the Bank of America shot, where it is not. A phone visitor gets one of those two at random.
 
 Opening views: [opening.jpg](../log/east-launch/opening.jpg). The phone opens on a different shot
 from visit to visit, so the first two frames are not the same camera. The white strip can show in the
@@ -148,6 +153,7 @@ opening shot itself, as it does in the second frame.
 | Download size | **Go** (+0.21 MB at opening) |
 | Phone ready time and frame rate at opening, strip on | **Missing** |
 | Show full board looks finished | **Your call.** Most of the strip is white |
+| White strip visible in the opening view itself | **Accepted before**: you agreed to a white band beside the board (decision 1, `docs/east-extension-plan.md`) |
 | Far rows at night | **Your call.** Dark: no lit windows except Ponce City Market |
 | South white file missing (S11) | Minor. Only if a file fails to load. Fix exists, not merged |
 | Key and About explain the strip | **Done**: PR #1014 merged 12-16, after the commit measured here. Not yet released |
