@@ -9,8 +9,10 @@ import { createSurfaceTransport } from '../terrain/transport';
 import { coveredPlans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { withoutTram } from './streetcar';
 import { lostDeck } from '../terrain/lost-deck';
+import { slab } from '../terrain/slab';
 
-// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+// Match the historical comparison in City (?slab=off&deck=on).
+slab.on = false;
 lostDeck.on = true;
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');

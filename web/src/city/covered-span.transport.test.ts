@@ -9,8 +9,10 @@ import { coveredPlans, fitRecesses, mouthHeight, withCoveredRail } from './cover
 import { visibleSections } from './freight';
 import type { FreightTreadPoint } from '../terrain/transport';
 import { lostDeck } from '../terrain/lost-deck';
+import { slab } from '../terrain/slab';
 
-// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+// Match the historical comparison in City (?slab=off&deck=on).
+slab.on = false;
 lostDeck.on = true;
 
 // What City hands CityFreight: the downtown transport built with the covered runs added, as
