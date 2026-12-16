@@ -145,3 +145,26 @@ High missed the gate. Logs are in the Studio switch folder under
 the whole bake through its leadPiers flag. The callback now captures
 just the flag. Verify retention and rerun the gates after integrating
 the R52.1 Connector fix and receiving timed clearance.
+
+### R52.1 integration · 2026-12-16
+
+The Gulch worker rebased onto e77a2923d. Both Connector files match
+#1026 exactly. The 150 m junction looks the same with the full and
+filtered road lists on Low and High, although the full texture hashes
+differ. Rechecked the step at the T against main. The April snapshot
+lost the uncut 3,260,628-byte array and after-GC heap went from 347 to
+343 MiB. On eebb7c119 the Low 6× gate missed at +3.07%.
+
+Code head 13d3e42a8 queries nearby lanes in 20 m cells and checks
+obstacles before sampling a shoulder. All four downtown comparisons
+returned the same walkers, with 1,112 fewer height calls each. The
+release suite passed with 2,590 web tests and two skips after refreshing
+the Georgia crossings and freight files for main’s new fields.
+
+Twelve clean alternating pairs per view against e77a2923d gave +0.36%
+Low, +1.19% High, +2.82% Low 6× and +2.55% Low north 6×. The 6×
+difference of separate medians is +3.13%. The gate uses the median
+of paired differences. Studio evidence and the A16 web build are in
+`~/Developer/ref/codex-batch/gulch-slab-on/switch/13d3e42a8/`.
+The full performance suite waits for R52.2 to release the window.
+The coordinator runs A16 before merge.
