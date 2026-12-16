@@ -39,6 +39,25 @@ interface Entry { id: Id; node: HTMLElement; title(): string; full?: boolean }
 const head = (title: string) =>
   `<div class="a2-panel-head"><h2>${title}</h2><button type="button" class="a2-x" data-close aria-label="Close">${X}</button></div>`;
 
+// The Map's train capsule (map/trains.ts), turned to point right.
+const CAPSULE = 'M12 1Q22 6 22 16V55Q22 62 15 62H9Q2 62 2 55V16Q2 6 12 1Z';
+const trainSwatch = (body: string) =>
+  `<svg class="a2-train" viewBox="-2 -2 68 28" aria-hidden="true"><g transform="translate(64 0) rotate(90)">${body}</g></svg>`;
+
+/** What solid and outlined trains mean on the 2D Map. Only MARTA rail has a live train feed
+ * (core/trains.ts); the City view draws outlines for something else, so the rows name the Map. */
+export function trainRows(): string {
+  const row = (swatch: string, name: string, small: string) =>
+    `<div class="a2-k">${swatch}<span>${name}<small>${small}</small></span></div>`;
+  const solid = trainSwatch(`<path d="${CAPSULE}" fill="var(--city-rail)"/>`);
+  const outlined = trainSwatch(`<clipPath id="a2-capsule"><path d="${CAPSULE}"/></clipPath>
+    <path d="${CAPSULE}" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+    <path d="${CAPSULE}" fill="none" stroke="var(--city-rail)" stroke-width="10" stroke-linejoin="round" clip-path="url(#a2-capsule)"/>`);
+  return `<p class="a2-h">Trains on the Map</p>
+    ${row(solid, 'Solid: live feed', 'MARTA rail only, at the present time, drawn from its recent reports')}
+    ${row(outlined, 'Outlined: timetable', 'The streetcar and Crescent always, and MARTA rail without the live feed. Past a timetable’s last date, its last week repeats (inferred)')}`;
+}
+
 function keyNode(): HTMLElement {
   const east = eastCopy(new URLSearchParams(location.search));
   const n = document.createElement('div');
@@ -52,6 +71,8 @@ function keyNode(): HTMLElement {
     ${swatch('--intercity', 'Intercity', 'Amtrak’s Crescent')}
     ${swatch('--freight', 'Freight', 'Freight railroads, simulated')}
     ${swatch('--bus', 'Bus', 'MARTA buses, at the present time only')}
+    <div class="a2-sep a2-k-sep"></div>
+    ${trainRows()}
     <div class="a2-sep a2-k-sep"></div>
     <p class="a2-h">Confidence</p>
     ${tier('Live', 'Real-time feed, moments ago')}

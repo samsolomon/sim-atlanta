@@ -277,9 +277,10 @@ lon/lat, lengthM, vehicleType, headsign, nextStop`):
 Colour means the kind of service, the same in every city: city rail is blue, intercity
 passenger is violet, and freight is rust, with width and glow scaling with trains per day.
 Agency line colours (MARTA Red/Gold/Blue/Green) are an accent. They appear in train
-cards, and as a tint on city rail above zoom 12.5. Train style shows the truth tier:
-a solid train is live, an outlined one (white, with a rim in its service colour) comes from a
-timetable (scheduled or inferred).
+cards, and as a tint on city rail above zoom 12.5. On the 2D Map, train style shows the source:
+a solid train comes from the live feed (MARTA rail only, at the real present; where it is drawn
+between reports is inferred), an outlined one (white, with a rim in its service colour) comes
+from a timetable (scheduled or inferred). The Key says the same.
 
 ## Vehicles and art
 
