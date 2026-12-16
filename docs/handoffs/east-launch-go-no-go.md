@@ -92,19 +92,22 @@ Not shown in a still:
 ## 3. What a phone would download
 
 Measured 12-16 on the live site (release 51, `c7d9b42ed`) with a phone-sized browser that picked the
-phone tier by itself. Sizes are bytes as sent, each file counted once. The measuring runs open on one
-fixed shot (Bank of America Plaza); a visitor gets a random one, so their opening may differ.
+phone tier by itself. Sizes are bytes as sent, each file counted once. The two walks start on the Bank
+of America shot.
 
 | Visit | Today | Flag dropped | Extra |
 | --- | ---: | ---: | ---: |
-| Opening view | 6.88 MB | 7.09 MB | **+0.21 MB** (1 file) |
+| Opening view, Bank of America shot | 6.88 MB | 7.09 MB | **+0.21 MB** (1 file) |
+| Opening view, Centennial Park shot | 6.88 MB | 7.27 MB | **+0.40 MB** (5 files) |
 | Walk east across two row edges | 6.88 MB | 8.16 MB | +1.28 MB (21 data files) |
 | Show full board, then walk east from the north | 7.19 MB | 8.07 MB | +0.89 MB (14 data files) |
 
 Today the view cannot travel east, so "today" on the walks is the same as not walking.
 
-- **Opening:** the only new data is `scene/placeholder/east.bin.gz` (208 KB), the white strip. No
-  east row is built.
+- **Opening:** a phone visitor gets one of two shots at random. Both load
+  `scene/placeholder/east.bin.gz` (208 KB), the white strip. On the Bank of America shot that is all.
+  On the Centennial Park shot the strip is in view, so rows S10 and S11 also load their far forms
+  (30 and 12 KB) and map files (105 and 42 KB). No east row is built at opening on either.
 - **First walk (rows S4 to S8):** that file; five height files `east-sN/ground.i16` (79 to 110 KB
   each); five map files `east-sN/context.json` (72 to 116 KB each); five far-form files
   `placeholder/far/east-sN.bin.gz` (16 to 30 KB each); five small `ground.json` (1.5 KB each).
@@ -117,7 +120,8 @@ Today the view cannot travel east, so "today" on the walks is the same as not wa
   they could cost.
 - **Cost to you:** static files only. No new server work for each visitor.
 
-**Ready time:** 2.3 s without and 2.1 s with, one run each on the Studio. That only shows no large
+**Ready time:** on the Studio, one run each, without and with: 2.3 and 2.1 s on the Bank of America
+shot, 2.5 and 2.2 s on the Centennial shot. That only shows no large
 desktop difference. **Phone ready time with and without is missing.** To get it, on the Air with the
 A16 plugged in, using the release 52 build:
 
@@ -130,9 +134,9 @@ node tools/device-gate.mjs --mode android --dist <release 52 web/dist> --port 53
 This uses the Centennial Park opening, where the strip is in view. Without `open=` it would measure
 the Bank of America shot, where it is not. A phone visitor gets one of those two at random.
 
-Opening views: [opening.jpg](../log/east-launch/opening.jpg). The phone opens on a different shot
-from visit to visit, so the first two frames are not the same camera. The white strip can show in the
-opening shot itself, as it does in the second frame.
+Opening views: [opening.jpg](../log/east-launch/opening.jpg). The first two frames are the same
+Centennial Park camera, without and with the strip: the difference is a little white at the top edge,
+partly behind the title card. The third is Show full board with the strip on.
 
 ### What else the flag turns on
 
@@ -150,7 +154,7 @@ opening shot itself, as it does in the second frame.
 | Phone memory within your strip limits | **Go** (`7c549ddc2`) |
 | Desktop memory within its limits | **Go**, little room (peak 446 of 460) |
 | Opening views with the strip on | **Go** (measured 12-16) |
-| Download size | **Go** (+0.21 MB at opening) |
+| Download size | **Go** (+0.21 or +0.40 MB at opening, by shot) |
 | Phone ready time and frame rate at opening, strip on | **Missing** |
 | Show full board looks finished | **Your call.** Most of the strip is white |
 | White strip visible in the opening view itself | **Accepted before**: you agreed to a white band beside the board (decision 1, `docs/east-extension-plan.md`) |
