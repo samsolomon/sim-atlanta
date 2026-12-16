@@ -6629,3 +6629,16 @@ The first [junction](log/gulch-slab/fitted.jpg) check looked like a stripe
 across the road. It was the old bridge parapet poking through by 45 cm.
 The new shoulders now take over at the crossing, and a test casts rays
 onto both approaches on Low and High. The deck remains off by default.
+
+### 2026-12-16 · The last line across Andrew Young Boulevard
+
+At 150 m a thin line crossed the [east ramp](log/gulch-slab/east-join.jpg).
+The pavement already overlapped the apron by 20 cm. We had bevelled that
+edge as if it were an exposed kerb. Leaving the bevel off the overlapping
+road ends keeps the asphalt continuous, including at night.
+
+The slab now comes on with the city. Hiding the old street triangles
+while keeping them for the buses first cost an extra 0.8 MB per visit.
+The street file now lists which triangles to hide alongside one copy of
+the positions. The extra download fell to 15,422 bytes on Low and 14,334
+on High against the same data baked without the deck on 7c549ddc2.

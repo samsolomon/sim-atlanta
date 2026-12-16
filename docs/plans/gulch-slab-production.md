@@ -172,8 +172,8 @@ compare the share previews with live and redeploy. Recheck the hand-fitted ramps
 and regenerate the fixture against a new DEM before shipping any grid change.
 
 The street bake stores full positions once and the indices of collapsed triangles.
-This keeps the complete tread for vehicle heights and dev road lint. On release 50
-data with #981 the Low file is 1,410,711 bytes against 1,383,919 in release 50.
-High is 2,275,407 against 2,247,592. The earlier duplicate position array added
+This keeps the complete tread for vehicle heights and dev road lint. On the same staged
+data as main 7c549ddc2 the Low file is 1,388,338 bytes against 1,372,916 on main.
+High is 2,252,332 against 2,237,998. The earlier duplicate position array added
 about 0.8 MB per visit. We keep the ground painter's full bridge network, but only
 pass it roads and land cover near the deck for its second paint pass.

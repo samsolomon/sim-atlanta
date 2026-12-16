@@ -26,10 +26,7 @@ Owner is the gulch-slab-on worker. Base b5d697833, including #981. See the
   The isolated 3.4 × 6 m envelope clears the south portal on the through
   track. No City train has been added to that bed.
 
-Production remains off. Release requires data:bake, a rebuild and a share-preview
-comparison. Next check bus and freight tracking, then switch and measure against
-release 50. Store the original positions once with indices for hidden triangles,
-then check replay parity and compressed size against the 0.8 MB duplicate array.
+At #985 the release still had the slab off. See the switch results below.
 
 ### Bus and rail checks · after #985
 
@@ -66,7 +63,7 @@ release-style geometry with the slab off. It is visible from both sides
 of the comparison at cam=-589,-176,125,40,150. The slab leaves that
 junction on its original bridge heights.
 
-The production default remains off. In development, `?slab=on` smooths the
+With the slab enabled, the transport builder smooths the
 two road decks and three footways left by #1010. Three starts are shared
 with other spans, so match both ends. On the arena street and footway,
 smooth west of the last garage connection only. Smoothing the entire
@@ -81,8 +78,8 @@ the 13-area road lint passes with 395 m of steps and 3,974 m of open edge.
 High compiled 98 programs on the full-board review visit.
 
 Follow the [switch instructions](../plans/gulch-slab-production.md#production-switch--2026-12-14)
-to release. Sam's still review, the coordinator's A16 check and an explicit
-merge go remain separate gates.
+to release. Sam approved the day and night sheet on December 16. The coordinator
+handles the A16 check and the merge decision.
 
 The release suite found 16 Low and 17 High bridge samples where the slab
 hid the horizontal shadow caster. The underside now follows the top
@@ -98,3 +95,27 @@ at 89 High and 81 Low samples. Neither ground grid changed.
 The node test server now serves only the transport bakes supplied by
 the test, so the live comparison cannot reuse a staged street bake.
 Type checking, test:release and the default-off app build passed.
+
+### Production switch · 2026-12-16
+
+The switch includes main 7c549ddc2. Code head c7c559705 uses the slab on
+its pinned grid by default in both the bake and the app. The east road
+ramp overlaps the apron, so the transverse bevel is gone. See the
+[150 m view](../log/gulch-slab/east-join.jpg). Rechecked 28 stills at
+full size after the merge and bevel change, including Low and rain.
+The Studio copy is in `~/Developer/ref/codex-batch/gulch-slab-on/switch/`
+with the original day and night comparisons one directory above.
+
+Both tiers passed native road lint across 13 areas. At 0.5 m the ground
+audit found zero intrusions in 19,996 deck-top samples per tier. Use
+`?slab=on&bake=0` against `?slab=off` for comparable street counts.
+The browser draw marks buried undersides for the development audit.
+The production bake omits those tags, so comparing baked on with live
+off adds 1,390 underside samples per tier. Live against live the downtown
+streets layer stayed at 23 High and zero Low. The kerb contacts remain
+89 High and 81 Low.
+
+After staging the release data and art map, run `pnpm data:bake`,
+`pnpm test:release` and `pnpm build`. Compare the new share images with
+live before deployment. All 29 JPEGs differed at the byte level, including
+grain. The clearest change is the plaza in the upper left of `view-gulch`.
