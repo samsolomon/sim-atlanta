@@ -6558,3 +6558,14 @@ The surprise was how long colour could wait. The far view of S10 now queues behi
 the rest of the board. It finished 4.1 seconds after ready on the Studio and 26.2 seconds
 after ready with 6× CPU slowdown. The [opening checks](handoffs/east-default.md)
 measure that tradeoff. The Galaxy A16 was unplugged, so the phone result is still open.
+
+# The white tower was two nodes of paper ground · 2026-12-16
+
+At load, a north view over downtown showed a thin tapered tower at the far west edge that was gone once
+colour arrived. It was not a building. Two nodes of the midtown-south placeholder ground, at (−920, −1820)
+and (−880, −1820), stood at +302 and +304 m among neighbours at −19 m. North Avenue's tunnel cuts a hole in
+the drawn ground there, so the bake fell back to `grid.sample`, which reads metres above sea level, not scene
+height. The difference is the scene zero, 323.8 m. R51 and R52 both ship it. The fix takes the scene zero off
+in `paperGroundY` (city/placeholder.node.ts), and a rebake changes exactly those two values
+([High](log/white-tower/high.jpg), [Low](log/white-tower/low.jpg)). The lesson: a fallback that only runs in
+a hole needs its own test, because no ordinary node ever reaches it.
