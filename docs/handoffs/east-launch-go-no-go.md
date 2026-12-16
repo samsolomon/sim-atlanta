@@ -1,8 +1,153 @@
-# East strip launch: go / no-go (for Sam)
+# East strip launch: go / no-go
 
-Draft in progress. Nothing here changes the flag.
+For Sam, who decides. Written 2026-12-16 against main `7c549ddc2`. Nothing here changes the flag.
+
+"Dropping `?east=1`" here means the strip is on for everyone by default.
+
+## Short answer
+
+**Not yet.** Memory and download size do not block it. Two checks and one decision do: a phone run
+with and without the strip, and your view of how the strip looks on Show full board (mostly white).
+Details are in section 4.
 
 ## 1. Memory budgets
+
+The three numbers you set for the strip (geometry 210, peak heap 400, settled heap 370 MiB,
+2026-12-12) are **the phone's (Low)**. Desktop (High) has its own older limits of 300, 460 and 460,
+and does not meet the phone's numbers. It was never meant to.
+
+Geometry is the memory held by shapes. Heap is the page's JavaScript memory, "settled" after
+clean-up and "peak" at its highest. Every figure is from a headless browser on the Studio, not a
+phone.
+
+### Walking the strip, flag on
+
+| Run | Geometry | Peak heap | Settled heap |
+| --- | --- | --- | --- |
+| Phone walk, December | 189.6 / 210 | 372 / 400 | 345 / 370 |
+| Phone walk, April | 185.6 / 190 | 368 / 380 | 341 / 345 |
+| Phone walk, July | 185.9 / 190 | 368 / 400 | 341 / 345 |
+| Phone, across two row edges | 201.2 / 210 | 358 / 400 | 326 / 370 |
+| Phone, all far rows at once | 142.1 / 210 | 348 / 400 | 348 / 370 |
+| Desktop walk | 278.4 / 300 | 446 / 460 | 426 / 460 |
+
+All from release 52's full budget run on today's main (`7c549ddc2`), 2026-12-16, one run each.
+Geometry is the highest seen during the walk. **All pass.** April and July have little room (geometry
+4 MiB, settled heap 4 MiB), and desktop peak heap has 14. April and July limits are the ones you set
+on 12-15. April peak has read between 368 and 375 on different runs.
+
+Never measured: the row pairs S3+S4, S8+S9 and S10+S11, and a memory walk of rows S8 to S11.
+
+### Opening views with the strip on (new)
+
+Until now, no check ran an ordinary opening view with the strip on. I ran them once each way on
+`7c549ddc2`, 12-16. These are counts and memory only, on a shared machine, so read no timings from
+them.
+
+| View | Geometry off → on (limit) | Settled heap off → on (limit) |
+| --- | --- | --- |
+| Phone opening | 139.1 → 143.4 (190) | 278 → 286 (340) |
+| Phone, Ansley | 127.5 → 131.4 (190) | 278 → 285 (340) |
+| Phone, full board | 116.9 → 120.3 (190) | 279 → 285 (340) |
+| Desktop opening | 209.6 → 213.6 (300) | 345 → 352 (460) |
+| Desktop, full board | 209.4 → 212.7 (300) | 344 → 349 (460) |
+| Desktop night, full board | — | 344 → 349 (460) |
+
+The strip costs about 4 MiB of geometry and 5 to 8 MiB of heap at opening, and 4 more draw calls
+(desktop night full board: 475 → 479 of 495). Every limit holds. Not run with the strip on: the
+moving stall checks, the north board (R16) checks and the desktop night opening.
+
 ## 2. Known small faults
+
+Stills are phone-sized (phone tier), on today's main, in [faults.jpg](../log/east-launch/faults.jpg).
+The numbers in the table match the captions. One view each, so "fixed" means fixed in that view.
+
+| Fault | Now | Stills |
+| --- | --- | --- |
+| Rows stay white while you look at the north board (R16) or the south row (#885) | **Fixed** in the views I shot. Far rows now draw in colour | 1, 2, 3 |
+| Show full board leaves rows white (#885 reported it for R16) | **Still true for the strip.** A row you never went near stays white, so most of it is white. This is how it was designed, but it is the most visible thing | 4, opening |
+| S11 sits beside a hole if the south white file fails to load (#885) | **Not seen, not fixed.** My frame shows no hole, but may not have set it up. The fix is on an unmerged branch (`east-three-items`) | 5 |
+| Edges of the two built rows against the simpler rows around them | **Still true by design** (simpler rows are blurrier with no lit windows). Hard to see from far off | 6, 8, 9 |
+| Short breaks in a pale kerb or path where two rows meet (12-14) | **Not seen** in this one frame; not checked elsewhere | 7 |
+| Step in the MARTA deck where S9 meets S10 (12-12) | **Not seen** in this one frame | 8 |
+| Far rows have no lit windows, so they read unlit at night | **Still true** | 9 |
+| Ground of a simpler row looks soft up close | **Still true** | 8 |
+
+Not shown in a still:
+
+- **Pinch on a touch screen** was never tried on a real device (owed since #885).
+- **Phone speed on the walk.** The A16 read 3 to 6% fewer frames a second on the east walk in
+  release 51 than in release 50. No one has tied that to the strip.
+- **Stalls when rows swap.** On the iPhone 15 Pro (12-14) the worst freeze on the walk across row
+  edges was about 1 second, with one row or two built. The A16 tends to do worse; not measured here.
+- **Road bridges in far rows** are still painted flat in S1, S3 and S8. PR #970 (draft) adds them.
+
 ## 3. What a phone would download
-## 4. Go / no-go and recommendation
+
+Measured 12-16 on the live site (release 51, `c7d9b42ed`) with a phone-sized browser that picked the
+phone tier by itself. Sizes are bytes as sent, each file counted once.
+
+| Visit | Today | Flag dropped | Extra |
+| --- | ---: | ---: | ---: |
+| Opening view | 6.88 MB | 7.09 MB | **+0.21 MB** (2 files) |
+| Walk east across two row edges | 6.88 MB | 8.16 MB | +1.28 MB (22 data files) |
+| Show full board, then walk east from the north | 7.19 MB | 8.07 MB | +0.89 MB (15 data files) |
+
+Today the view cannot travel east, so "today" on the walks is the same as not walking.
+
+- **Opening:** the only new data is `scene/placeholder/east.bin.gz` (208 KB), the white strip. No
+  east row is built.
+- **First walk (rows S4 to S8):** that file; five height files `east-sN/ground.i16` (79 to 110 KB
+  each); five map files `east-sN/context.json` (72 to 116 KB each); five far-form files
+  `placeholder/far/east-sN.bin.gz` (16 to 30 KB each); five small `ground.json` (1.5 KB each).
+  Rows S7 and S8 are built at the end.
+- **Second walk (S1 to S3):** the same kinds for three rows (context 73 to 94 KB, ground 110 KB,
+  far form 17 to 24 KB), plus the north board's far form (25 KB). S2 and S3 are built at the end.
+- The page also asks again for some map files it already has. The server makes the browser check
+  each time, so this should cost a short round trip, not a second download. I did not test that
+  with the cache on.
+- **Cost to you:** static files only. No new server work for each visitor.
+
+**Ready time:** 2.3 s without and 2.1 s with, one run each on the Studio. That only shows no large
+desktop difference. **Phone ready time with and without is missing.** To get it, on the Air with the
+A16 plugged in, using the release 52 build:
+
+```sh
+phone='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run'
+node tools/device-gate.mjs --mode android --dist <release 52 web/dist> --port 5334 \
+  --output /tmp/east-open.jsonl "$phone" "$phone&east=1" "$phone" "$phone&east=1"
+```
+
+Opening views: [opening.jpg](../log/east-launch/opening.jpg). The phone opens on a different shot
+from visit to visit, so the first two frames are not the same camera. The white strip can show in the
+opening shot itself, as it does in the second frame.
+
+### What else the flag turns on
+
+- Shared links to east places open there. Without the flag an Inman Park link opens on the downtown
+  freeways (found by the share picture work, PR #1015).
+- The camera can travel east of the present board, and trains there can be followed in 3D.
+- A phone keeps at most two east rows built. Walking east can send the north board (R16) and the
+  south row back to their plain or far forms until you return.
+- Turning streaming off (`?stream=0`) also turns the strip off.
+
+## 4. Go / no-go
+
+| Question | Answer |
+| --- | --- |
+| Phone memory within your strip limits | **Go** (today's main) |
+| Desktop memory within its limits | **Go**, little room (peak 446 of 460) |
+| Opening views with the strip on | **Go** (measured 12-16) |
+| Download size | **Go** (+0.21 MB at opening) |
+| Phone ready time and frame rate at opening, strip on | **Missing** |
+| Show full board looks finished | **Your call.** Most of the strip is white |
+| Far rows at night | **Your call.** Dark, no lit windows |
+| South white file missing (S11) | Minor. Only if a file fails to load. Fix exists, not merged |
+| Key and About explain the strip | **Waiting**: PR #1014 open |
+| Share pictures for east places | **Waiting**: PR #1015 open |
+| Touch pinch | **Owed**: A16 or iPhone by hand |
+
+**Recommendation.** Keep the flag for now. Drop it once (1) the A16 run above shows no worse ready
+time, frame rate or reloads with the strip on, (2) you have looked at the white strip and the dark
+night rows and accept them or ask for work first, and (3) #1014 is merged, so people can learn what
+the white areas are. Share pictures and the pinch check can follow.
