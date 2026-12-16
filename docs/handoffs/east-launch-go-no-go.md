@@ -1,6 +1,6 @@
 # East strip launch: go / no-go
 
-For Sam, who decides. Written 2026-12-16 against main `7c549ddc2`. Nothing here changes the flag.
+For Sam, who decides. Written 2026-12-16. Measured on main `7c549ddc2`; main has moved on since. Nothing here changes the flag.
 
 "Dropping `?east=1`" here means the strip is on for everyone by default.
 
@@ -31,14 +31,16 @@ phone.
 | Phone, all far rows at once | 142.1 / 210 | 348 / 400 | 348 / 370 |
 | Desktop walk | 278.4 / 300 | 446 / 460 | 426 / 460 |
 
-All from release 52's full budget run on today's main (`7c549ddc2`), 2026-12-16, one run each.
+All from release 52's full budget run on `7c549ddc2`, 2026-12-16, one run each.
 Geometry is the highest seen during the walk. **All pass.** April and July have little room (geometry
-4 MiB, settled heap 4 MiB), and desktop peak heap has 14. April and July limits are the ones you set
-on 12-15. April peak has read between 368 and 375 on different runs.
+about 4 MiB, settled heap 4 MiB), and desktop peak heap has 14. April and July limits are the ones you set
+on 12-15. April peak has read between 366 and 375 on different runs.
 
 Never measured: the row pairs S3+S4, S8+S9 and S10+S11, and a memory walk of rows S8 to S11.
 
 ### Opening views with the strip on (new)
+
+These use fixed test cameras, not the random shot a visitor gets.
 
 Until now, no check ran an ordinary opening view with the strip on. I ran them once each way on
 `7c549ddc2`, 12-16. These are counts and memory only, on a shared machine, so read no timings from
@@ -59,7 +61,7 @@ moving stall checks, the north board (R16) checks and the desktop night opening.
 
 ## 2. Known small faults
 
-Stills are phone-sized (phone tier), on today's main, in [faults.jpg](../log/east-launch/faults.jpg).
+Stills are phone-sized (phone tier), on `7c549ddc2`, in [faults.jpg](../log/east-launch/faults.jpg).
 The numbers in the table match the captions. One view each, so "fixed" means fixed in that view.
 
 | Fault | Now | Stills |
@@ -80,18 +82,20 @@ Not shown in a still:
   release 51 than in release 50. No one has tied that to the strip.
 - **Stalls when rows swap.** On the iPhone 15 Pro (12-14) the worst freeze on the walk across row
   edges was about 1 second, with one row or two built. The A16 tends to do worse; not measured here.
-- **Road bridges in far rows** are still painted flat in S1, S3 and S8. PR #970 (draft) adds them.
+- **Some road bridges in far rows** are still painted flat in S1, S3 and S8 (Freedom Parkway's
+  are drawn). PR #970 (draft) adds the others.
 
 ## 3. What a phone would download
 
 Measured 12-16 on the live site (release 51, `c7d9b42ed`) with a phone-sized browser that picked the
-phone tier by itself. Sizes are bytes as sent, each file counted once.
+phone tier by itself. Sizes are bytes as sent, each file counted once. The measuring runs open on one
+fixed shot (Bank of America Plaza); a visitor gets a random one, so their opening may differ.
 
 | Visit | Today | Flag dropped | Extra |
 | --- | ---: | ---: | ---: |
-| Opening view | 6.88 MB | 7.09 MB | **+0.21 MB** (2 files) |
-| Walk east across two row edges | 6.88 MB | 8.16 MB | +1.28 MB (22 data files) |
-| Show full board, then walk east from the north | 7.19 MB | 8.07 MB | +0.89 MB (15 data files) |
+| Opening view | 6.88 MB | 7.09 MB | **+0.21 MB** (1 file) |
+| Walk east across two row edges | 6.88 MB | 8.16 MB | +1.28 MB (21 data files) |
+| Show full board, then walk east from the north | 7.19 MB | 8.07 MB | +0.89 MB (14 data files) |
 
 Today the view cannot travel east, so "today" on the walks is the same as not walking.
 
@@ -118,6 +122,9 @@ node tools/device-gate.mjs --mode android --dist <release 52 web/dist> --port 53
   --output /tmp/east-open.jsonl "$phone" "$phone&east=1" "$phone" "$phone&east=1"
 ```
 
+With no `open=`, this measures the Bank of America shot. To check another opening, add
+`&open=<shot>` to all four.
+
 Opening views: [opening.jpg](../log/east-launch/opening.jpg). The phone opens on a different shot
 from visit to visit, so the first two frames are not the same camera. The white strip can show in the
 opening shot itself, as it does in the second frame.
@@ -135,7 +142,7 @@ opening shot itself, as it does in the second frame.
 
 | Question | Answer |
 | --- | --- |
-| Phone memory within your strip limits | **Go** (today's main) |
+| Phone memory within your strip limits | **Go** (`7c549ddc2`) |
 | Desktop memory within its limits | **Go**, little room (peak 446 of 460) |
 | Opening views with the strip on | **Go** (measured 12-16) |
 | Download size | **Go** (+0.21 MB at opening) |
