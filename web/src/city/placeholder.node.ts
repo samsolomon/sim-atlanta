@@ -215,6 +215,16 @@ function shuffle<T>(list: T[], seed: number) {
   return list;
 }
 
+/** The paper ground's scene height: the drawn ground, or the bare-earth grid where it has a hole
+ * (a tunnel or cutting). `grid.sample` reads absolute NAVD88 metres, so scene zero comes off it. */
+export function paperGroundY(area: Pick<Area, 'terrainAt' | 'grid'>, b: Area['bounds'], x: number, z: number) {
+  // Just inside the edge, where the drawn ground is defined.
+  const y = area.terrainAt(Math.min(Math.max(x, b.minX + 0.5), b.maxX - 0.5), Math.min(Math.max(z, b.minZ + 0.5), b.maxZ - 0.5));
+  if (y !== null) return y;
+  const h = area.grid.sample(x, z);
+  return h === null ? 0 : h - area.grid.manifest.vertical.sceneZeroNavd88M;
+}
+
 /** `generic` masses (far boxes of generic buildings and houses) come first, then the landmark
  * parts, each shuffled on its own, so a draw range can stop before the landmarks: the white far
  * form of a loaded area (city/far-board.ts setWhiteFar) leaves landmarks in colour. */
@@ -225,9 +235,7 @@ function encodeArea(id: Board, area: Area, masses: Mass[], bottomY: number, gene
   const ground = new Int16Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = Math.min(b.minX + c * GROUND_STEP, b.maxX), z = Math.min(b.minZ + r * GROUND_STEP, b.maxZ);
-    // Just inside the edge, where the drawn ground is defined.
-    const y = area.terrainAt(Math.min(Math.max(x, b.minX + 0.5), b.maxX - 0.5), Math.min(Math.max(z, b.minZ + 0.5), b.maxZ - 0.5)) ?? area.grid.sample(x, z) ?? 0;
-    ground[r * cols + c] = Math.round(y * 10);
+    ground[r * cols + c] = Math.round(paperGroundY(area, b, x, z) * 10);
   }
   const seed = id.split('').reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261);
   masses = [...shuffle(masses.slice(0, generic), seed), ...shuffle(masses.slice(generic), seed ^ 0x5bd1e995)];
