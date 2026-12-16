@@ -98,7 +98,7 @@ Type checking, test:release and the default-off app build passed.
 
 ### Production switch · 2026-12-16
 
-The switch includes main 7c549ddc2. Code head 5892179ef uses the slab on
+The switch includes main 7c549ddc2. Code head 5c7dd4323 uses the slab on
 its pinned grid by default in both the bake and the app. The east road
 ramp overlaps the apron, so the transverse bevel is gone. See the
 [150 m view](../log/gulch-slab/east-join.jpg). Rechecked 28 stills at
@@ -129,3 +129,9 @@ uncompressed downtown street payloads matched on both tiers, excluding
 the build header. Six new alternating pairs per view gave +1.38% Low,
 +1.37% High, +1.30% Low at 6× and +1.92% Low north at 6×. Rejected one
 disturbed north pair and repeated it in the same order.
+
+On 6fb14793c the April and July Low walks both retained 346 MiB after
+collection against 345. On 5c7dd4323 replay draws from the original
+buffer and retains only the road triangles for heights. The 40 slab
+and bake tests passed, including replay parity on both tiers. The
+uncompressed street payloads still match after the header.
