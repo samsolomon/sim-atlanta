@@ -299,15 +299,17 @@ export const PINNED_JOINTS: P2[] = [[-298.42, 26.59]];
  * centreline of the roadway it crosses (Mitchell Street at the level node).
  */
 export const ROAD_CROSSINGS: { first: P2; road: P2[]; half: number }[] = [
-  { first: [-490.94, 85.89], road: [[-571.53, 42.57], [-494.76, 91.75], [-483.7, 99]], half: 6.2 },
+  { first: [-490.94, 85.89], road: [[-571.53, 42.57], [-494.76, 91.75], [-483.7, 99]], half: 5.5 },
 ];
-function onCrossedRoad(run: TransportRun, x: number, z: number): boolean {
+/** Parapets also stop this far past the deck's clip: with stations 2 m apart a parapet end left right at the edge stood as two posts on Mitchell's far parapet. */
+const CROSSING_PARAPET_MARGIN_M = .7;
+function onCrossedRoad(run: TransportRun, x: number, z: number, margin = 0): boolean {
   for (const c of ROAD_CROSSINGS) {
     if (Math.hypot(run.pts[0][0] - c.first[0], run.pts[0][1] - c.first[1]) > .05) continue;
     for (let i = 1; i < c.road.length; i++) {
       const [a, b] = [c.road[i - 1], c.road[i]], dx = b[0] - a[0], dz = b[1] - a[1];
       const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(a[0] + dx * u - x, a[1] + dz * u - z) < c.half) return true;
+      if (Math.hypot(a[0] + dx * u - x, a[1] + dz * u - z) < c.half + margin) return true;
     }
   }
   return false;
@@ -1737,7 +1739,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           if (depth) {
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
-            const walled = (p: number[], q: number[]) => !run.parapetAt || run.parapetAt((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
+            const walled = (p: number[], q: number[]) => (!run.parapetAt || run.parapetAt((p[0] + q[0]) / 2, (p[2] + q[2]) / 2)) &&
+              !(bridge && use === 'road' && onCrossedRoad(run, (p[0] + q[0]) / 2, (p[2] + q[2]) / 2, CROSSING_PARAPET_MARGIN_M));
             if (bridge && use === 'road') {
               // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
               if (leftSide && walled(a, d) && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, run, a, d)) parapet(a, d, b, c, 0);
