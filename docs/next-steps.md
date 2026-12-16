@@ -19,7 +19,7 @@ Where the project stands and what comes next, in priority order. Written at the 
 - **Release train.** Ship whenever main reaches a stopping point and the release is no worse than live. The coordinator deploys without asking, and Sam reviews afterwards in Orca tabs.
 - **Checks sized to risk** (`docs/review-charter.md`):
   - CI (`.github/workflows/ci.yml`) runs tests and the build on every PR.
-  - Agents self-review with Grok on the Studio before a PR. The coordinator does a final check and gives the merge go.
+  - The other model reviews each PR with `pnpm review`. The coordinator does a final check and gives the merge go.
   - `pnpm test:perf` runs only for new meshes, materials, programs or per-frame code.
   - The full packaging pass and the device A/B run once per release.
 - **Budget reserves:** Low geometry 25 MB, High programs 10, High night calls 40. Until a reserve is restored, a PR that adds to a budget already inside its reserve must offset its own cost in the same PR. #708 encodes this.
@@ -40,7 +40,7 @@ Where the project stands and what comes next, in priority order. Written at the 
 The branch `samsolomon/live-marta-motion` (8 commits, 2026-11-24) was never opened as a PR. It smooths live trains between position fixes: cruise speed carries through known moving fixes, braking has a bounded tail, and a late fix holds the train. Its Codex agent was closed in the 2026-11-26 Studio cleanup, and the branch is on origin.
 - Rebase it onto main. Main has changed a lot since: follow, sliced builds, light pools, Connector traffic.
 - Check it against the live feed and the replay fixtures.
-- Grok, then a device check.
+- A review (`pnpm review`), then a device check.
 
 ### 1c. PR backlog triage
 About 75 older PRs are still open, mostly building skins from 2026-11-24.
@@ -102,7 +102,7 @@ Draft #710 is part 1 (overlaps, merge and diverge with one surface owner). Its n
 - **Next expansion:** not before road kit parts 1–3 and area unload, or its roads and rail structures will need rework. Realistically release 22 or 23.
 
 ### 6. Vehicles (`docs/handoffs/studio-vehicles.md`)
-1. **#706, the F-150 in traffic:** a draft. It was reworked to one mesh (0 draws and 0 programs). It needs tests, a City still, Grok and `test:perf`.
+1. **#706, the F-150 in traffic:** a draft. It was reworked to one mesh (0 draws and 0 programs). It needs tests, a City still, a review and `test:perf`.
 2. **Next models,** each in the Model Lab first for Sam's approval: Model Y, Rivian R2, and a Waymo-style robotaxi (an I-Pace-like crossover with a roof dome, no branding). No logos or lettering.
 
 ## Open PRs at the stopping point

@@ -1,7 +1,7 @@
 # Review charter
 
 This is how a change gets checked and reviewed in this repo, whoever reviews it: a person, an
-agent reviewing its own work, Grok, or the cross-model reviewer that `pnpm review` runs. A reviewer asked to find gaps
+agent reviewing its own work, or the cross-model reviewer that `pnpm review` runs. A reviewer asked to find gaps
 will always find some. This charter limits what gets reported, so that review time goes to
 the failures this project can actually ship.
 
@@ -12,7 +12,8 @@ automatically. Edit them there.
 ## Before a pull request merges
 
 1. Run the checks for the change's risk (below).
-2. Review it yourself with Grok, then triage the findings.
+2. Have the other model review it with `pnpm review` (Claude reviews Codex's work, Codex reviews
+   Claude's), then triage the findings.
 3. Put the verdicts in the PR body, one line per round with the head it read.
 4. Send the coordinator the head. The coordinator runs one final check and gives the merge go.
    **Nothing merges without that go.**
@@ -60,30 +61,10 @@ the rule compares a PR with its base:
 - A reviewer reports an addition without an offset as a finding (cost skew, Significant).
 - Once a budget is back above its reserve, a PR may spend down to the reserve, but not into it.
 
-## Reviewing with Grok
-
-Run it read-only, from your worktree, with the diff in a file **inside the worktree** (its plan
-agent cannot read outside it). Don't commit that file, and delete it afterwards.
-
-```sh
-git diff origin/main...HEAD > review-diff.tmp   # three dots: this branch's changes only
-OUT=$(mktemp "${TMPDIR:-/tmp}/grok-review.XXXXXX")
-opencode run --agent plan -m xai/grok-4.7 "You are a read-only code reviewer. Do not edit, create
-or delete files, and do not run builds, tests, servers or browsers. Review this branch's changes
-against origin/main under docs/review-charter.md and the finding list in the Review section of
-AGENTS.md. The diff is in ./review-diff.tmp. Report each finding with severity, file and line,
-and the concrete input that makes it fire. End with exactly MERGEABLE or NEEDS FIXES." < /dev/null > "$OUT"
-rm review-diff.tmp; cat "$OUT"
-```
-
-It takes a few minutes. Redirecting stdin from `/dev/null` keeps it from waiting for input.
-A run that ends without a verdict **did not happen**. Review before opening a pull request and
-again before updating one. Don't change opencode's configuration or sign-in, and don't install
-it: if it isn't available, send the coordinator the branch head and range instead.
-
 ## How `pnpm review` works
 
-`pnpm review` gets a second opinion from Codex or Claude. Use it when asked for one.
+`pnpm review` is how every pull request is reviewed (Sam, 2026-12-16; it replaced Grok). Commit,
+then review before opening a pull request and again before updating one.
 
 1. It diffs the branch, including uncommitted changes, against the merge base with
    `origin/main` (or a base ref you pass in) and lists any untracked files.
@@ -92,8 +73,11 @@ it: if it isn't available, send the coordinator the branch head and range instea
    limited to Read, Grep and Glob). You can force one with `--reviewer codex|claude`.
 3. It prints the review and saves it to `<git-common-dir>/train-review/<head-sha>-<time>.md`.
 
-A review that finds nothing is a pass. A review that did not run is a failure: the script
-exits with an error and saves nothing. Never treat those two as the same.
+A review that finds nothing is a pass. Every review ends with MERGEABLE or NEEDS FIXES. One that
+did not run, or ends without a verdict, is a failure: the script exits with an error and saves
+nothing. Never treat those two as the same. If the reviewer isn't
+available, send the coordinator the branch head and range instead, and don't change any
+account or sign-in.
 
 ## Triage (the authoring agent)
 

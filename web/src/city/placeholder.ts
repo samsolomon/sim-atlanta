@@ -360,6 +360,17 @@ export function areaFromBoxes(id: string, boxes: readonly FarBox[], bounds: Plac
   };
 }
 
+/** North to south, keeping packed decimetre coordinates in range. */
+export function placeholderGroups(ds: PlaceholderAreaData[], spanM = 4000) {
+  const sorted = [...ds].sort((a, b) => a.area.oz - b.area.oz);
+  const groups: PlaceholderAreaData[][] = [];
+  for (const d of sorted) {
+    const g = groups.at(-1);
+    if (g && d.area.oz - g[0].area.oz <= spanM) g.push(d); else groups.push([d]);
+  }
+  return groups;
+}
+
 export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMotion: boolean; flat?: boolean;
   /** Called when an area's placeholder appears or disappears (shadow maps that cache it). */
   changed?: () => void;
@@ -520,12 +531,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
      * own state and dissolve. Hidden, like addArea. Returns the meshes.
      */
     addBatch(ds: PlaceholderAreaData[], spanM = 4000) {
-      const sorted = [...ds].sort((a, b) => a.area.oz - b.area.oz);
-      const groups: PlaceholderAreaData[][] = [];
-      for (const d of sorted) {
-        const g = groups.at(-1);
-        if (g && d.area.oz - g[0].area.oz <= spanM) g.push(d); else groups.push([d]);
-      }
+      const groups = placeholderGroups(ds, spanM);
       const made: THREE.Mesh[] = [];
       for (const g of groups) {
         const ox = Math.round(g.reduce((t, d) => t + d.area.ox, 0) / g.length), oz = Math.round((g[0].area.oz + g.at(-1)!.area.oz) / 2);

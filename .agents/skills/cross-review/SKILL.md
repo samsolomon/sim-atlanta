@@ -1,21 +1,18 @@
 ---
 name: cross-review
-description: Have another model review this branch's diff read-only before a PR (Grok through opencode; Codex or Claude through pnpm review when asked), then triage its findings under docs/review-charter.md. Use when the user says "review", "cross review", "get a second opinion", "have Grok/Codex/Claude look at this", or before opening, updating or merging a PR in this repo.
+description: Have another model review this branch's diff read-only before a PR (Claude reviews Codex's work and Codex reviews Claude's, through pnpm review), then triage its findings under docs/review-charter.md. Use when the user says "review", "cross review", "get a second opinion", "have Codex/Claude look at this", or before opening, updating or merging a PR in this repo.
 ---
 
 # Cross-model review
 
 1. Run the checks for the change's risk (`docs/review-charter.md`, "Checks by risk"), and make
    sure any visual change has been checked in a browser.
-2. Commit, then review with Grok using the command in the charter's "Reviewing with Grok": the
-   diff in a file inside the worktree, read-only, stdin from `/dev/null`, output to your scratch
-   folder. Delete the diff file afterwards. Run it in the background if your harness allows that.
-   If the user asked for Codex or Claude instead, run `pnpm review`
-   (`pnpm review -- --reviewer codex|claude`, `--base <ref>` for another base).
-3. A review that did not run is not a clean review: report the reason. For Grok that means a
-   non-zero exit, or output that ends without MERGEABLE or NEEDS FIXES. For `pnpm review` it
-   means a non-zero exit (it gives no verdict line, and says `nothing to review` for a branch
-   with no changes).
+2. Commit, then run `pnpm review`. It picks the other model (Claude for Codex's work, Codex for
+   Claude's); `--reviewer codex|claude` forces one and `--base <ref>` changes the base. Run it in
+   the background if your harness allows that.
+3. A review that did not run is not a clean review: a non-zero exit (including a reply without
+   MERGEABLE or NEEDS FIXES) means report the reason. It says `nothing to review` for a branch
+   with no changes.
 4. Triage each finding against the charter:
    - CONFIRMED and in your diff: fix it.
    - PLAUSIBLE: record it for the PR body, and don't edit for it.
@@ -24,4 +21,4 @@ description: Have another model review this branch's diff read-only before a PR 
    body.
 6. Put the verdicts in the PR body, send the coordinator the head, and wait for the merge go.
    Report the result in one line, e.g.
-   `Review (Grok, abc1234): MERGEABLE; 1 confirmed (fixed), 2 plausible, 0 dismissed`.
+   `Review (Claude, abc1234): MERGEABLE; 1 confirmed (fixed), 2 plausible, 0 dismissed`.

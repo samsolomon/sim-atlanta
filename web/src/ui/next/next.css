@@ -322,6 +322,7 @@ body:has(:is(.a2-menu, .a2-dock-pop, .a2-area-pop):not([hidden])) .a2-flash { di
 .a2-k { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 14px; }
 .a2-k small { display: block; font-size: 12px; color: var(--a2-ink2); }
 .a2-sw { width: 28px; height: 5px; border-radius: 3px; flex: none; }
+.a2-train { width: 28px; height: 12px; flex: none; }
 .a2-k-sep { margin: 8px 0 0; }
 .a2-tier-label { display: inline-flex; justify-content: center; box-sizing: border-box; min-width: 76px; padding: 2px 8px; border-radius: 999px;
   border: 1px solid var(--a2-sep); font-size: 11px; font-weight: 600; color: var(--a2-ink2); white-space: nowrap; }
@@ -790,6 +791,8 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
   .a2-selection .a2-x { width: 44px; height: 44px; }
   .a2-selection:not(.a2-expanded) #card .a2-facts { margin-bottom: 0; }
   .a2-selection:not(.a2-expanded) .a2-row-fact { padding: 6px 0; }
+  /* Crossing, freight and bus rows: tight enough that their tier chips still fit the half sheet. */
+  .a2-panel.a2-selection:not(.a2-expanded) #card dl:not(.a2-facts) :is(dt, dd) { padding: 7px 0; }
 }
 @media(max-width:600px) {
   .a2-panel.a2-selection.a2-expanded { top: auto; bottom: var(--a2-bottom); height: auto; max-height: calc(100dvh - var(--a2-top) - 56px); }
@@ -902,12 +905,15 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
 
 /* ---- search groups (brief c2008ecd): small headings, a 3D tag on Views, "Map only" in City ---- */
 .a2-results .a2-results-h { margin: 10px 12px 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
-.a2-results .a2-results-h:first-child { margin-top: 2px; }
+.a2-results [role=group]:first-child .a2-results-h { margin-top: 2px; }
+/* The row the arrow keys are on: focus stays in the field (search-keys.ts). */
+.a2-results .a2-hit[aria-selected=true] { background: var(--a2-sep); box-shadow: inset 0 0 0 2px var(--a2-focus); }
 .a2-hit > span:first-child { flex: 1; min-width: 0; text-align: left; }
 .a2-mi > span.a2-tag { flex: none; margin-left: auto; }
 a.a2-mi { text-decoration: none; color: inherit; }
 .a2-tag { flex: none; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; color: var(--a2-ink2); box-shadow: inset 0 0 0 1px var(--a2-sep); }
 .a2-tag-map { font-weight: 600; }
 .a2-results .a2-empty { margin: 8px 12px; }
+.a2-results .a2-empty:empty { margin: 0; }
 .a2-results { max-height: calc(100dvh - var(--a2-top) - 76px); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 600px) { .a2-results { max-height: none; } }

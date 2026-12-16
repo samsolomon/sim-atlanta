@@ -17,6 +17,7 @@ import { sunPosition } from '../../vignette/time';
 import { ICON, weatherIcon } from '../icons';
 import { cameraKey, createKeyboard } from '../keyboard';
 import { createRadio, type Radio } from './radio';
+import { createSearchKeys } from './search-keys';
 import type { StationsFile } from './radio-plan';
 import { BYLINE, createDetailPanel } from './panel';
 import { atlantaDate, confidence, confidenceWords, feedNotice, frozenTrains, sameTimeOnDate, timeOfDayOn, controlsHTML, placeLabel, SLIDER_MIN, sliderValue, skyLabel, type View } from '../status';
@@ -355,8 +356,10 @@ export function createShellNext(o: ShellOptions): ShellApi {
   bar.insertBefore(searchBtn, radioBtn);
   const resultsPanel = el('section', { class: 'a2-dock-pop a2-results a2-g', hidden: '', 'aria-label': 'Search results' });
   const cancel = el('button', { type: 'button', class: 'a2-btn' }, 'Cancel');
-  const results = el('div');
-  resultsPanel.append(cancel, results);
+  const results = el('div', { id: 'a2-search-list', role: 'listbox', 'aria-label': 'Search results' });
+  // Outside the listbox, and always there so the message is announced when it fills.
+  const noMatches = el('p', { class: 'a2-empty', role: 'status' });
+  resultsPanel.append(cancel, results, noMatches);
   function placeSearch() {
     if (phone.matches) resultsPanel.prepend(search);
     else searchGlyph.after(search);
@@ -386,21 +389,29 @@ export function createShellNext(o: ShellOptions): ShellApi {
       viewAt: (v) => o.search?.viewAt(v.cam) ?? { lon: 0, lat: 0 },
     });
     let group = '';
-    for (const hit of hits) {
+    let section = results;
+    for (const [i, hit] of hits.entries()) {
       if (hit.group !== group) {
         group = hit.group;
-        results.append(el('p', { class: 'a2-h a2-results-h', role: 'presentation' }, group));
+        section = el('div', { role: 'group', 'aria-labelledby': `a2-search-h-${group}` });
+        section.append(el('p', { class: 'a2-h a2-results-h', id: `a2-search-h-${group}`, role: 'presentation' }, group));
+        results.append(section);
       }
-      const row = el('button', { type: 'button', class: 'a2-mi a2-hit' });
+      const row = el('button', { type: 'button', class: 'a2-mi a2-hit', id: `a2-search-hit-${i}`, role: 'option', 'aria-selected': 'false' });
       const name = el('span');
       name.textContent = hit.name; // place and station names come from data: text, never markup
       row.append(name);
       if (hit.view) row.append(el('span', { class: 'a2-tag', 'aria-label': 'opens in 3D' }, '3D'));
       else if (view === 'city' && o.search && !o.search.inCity(hit.lon, hit.lat)) row.append(el('span', { class: 'a2-tag a2-tag-map' }, 'Map only'));
-      row.onclick = () => pick(hit);
-      results.append(row);
+      row.onclick = (e) => {
+        pick(hit);
+        // Picked with the keyboard from the row itself (no click count): the row is gone now.
+        if (!e.detail && document.activeElement === row) searchKeys.restoreFocus();
+      };
+      section.append(row);
     }
-    if (!hits.length) results.append(el('p', { class: 'a2-empty' }, 'No matches'));
+    noMatches.textContent = hits.length ? '' : 'No matches';
+    searchKeys.sync();
   }
   const menu = el('section', { class: 'a2-menu a2-g a2-long', id: 'a2-menu', hidden: '', 'aria-label': 'Menu' });
   // No title block (A2c-menu): rows, Graphics, then the byline and the map-data credit.
@@ -707,6 +718,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
         b.setAttribute('aria-expanded', 'false');
         if (p === panel) subject.classList.remove('a2-open');
         if (p === menu) menuIcon(false);
+        if (p === resultsPanel) searchKeys.sync();
       }
   };
   // The menu button shows × while the menu is open (A2c-menu).
@@ -730,8 +742,13 @@ export function createShellNext(o: ShellOptions): ShellApi {
     renderResults();
     search.focus();
   };
+  const searchKeys = createSearchKeys({
+    field: search, panel: resultsPanel, list: results, keep: [searchWrap, searchBtn],
+    sheet: () => phone.matches, after: radioBtn, opener: searchBtn,
+    open: startSearch, close: () => closePops(),
+  });
   searchBtn.onclick = startSearch;
-  search.addEventListener('focus', startSearch);
+  search.addEventListener('focus', () => { if (!searchKeys.quiet()) startSearch(); });
   search.addEventListener('click', startSearch);
   search.addEventListener('input', startSearch);
   cancel.onclick = () => { closePops(); searchBtn.focus(); };
@@ -946,6 +963,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   // ---- views --------------------------------------------------------------------------------
   function setView(v: View, fromUser = false) {
     closePops();
+    searchKeys.enable(v !== 'models');
     search.placeholder = v === 'models' ? 'Search models' : 'Search Atlanta';
     search.setAttribute('aria-label', search.placeholder);
     searchBtn.setAttribute('aria-label', search.placeholder);
@@ -978,7 +996,8 @@ export function createShellNext(o: ShellOptions): ShellApi {
       for (const [p, b] of pops)
         if (!p.hidden) {
           closePops();
-          b.focus();
+          if (p === resultsPanel) searchKeys.restoreFocus();
+          else b.focus();
           return true;
         }
       return panelHost.escape() || (o.viewEscape?.() ?? false);

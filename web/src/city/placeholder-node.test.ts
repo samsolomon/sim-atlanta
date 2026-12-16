@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, MeshLambertMaterial } from 'three';
 import { Builder } from '../vignette/geom';
 import { boxesFromObject, roofFromWall } from './far-board';
-import { areaPaint, capRing } from './placeholder.node';
+import { areaPaint, capRing, paperGroundY } from './placeholder.node';
 
 it('uses a neutral roof when only a green wall was sampled and keeps an authored green roof', () => {
   const wall = (builder: Builder) => builder.quad([0, 0, 0], [0, 8, 0], [6, 8, 0], [6, 0, 0], '#638841');
@@ -51,4 +51,14 @@ describe('placeholder bake rings', () => {
     const square: [number, number][] = [[0, 0], [10, 0], [10, -10], [0, -10]];
     expect(capRing(square)).toEqual(square);
   });
+});
+
+it('keeps the paper ground at scene height over a hole in the drawn ground', () => {
+  const area = {
+    terrainAt: () => null,
+    grid: { sample: () => 304.8, manifest: { vertical: { sceneZeroNavd88M: 323.8 } } },
+  } as unknown as Parameters<typeof paperGroundY>[0];
+  const bounds = { minX: -1000, maxX: 1800, minZ: -2500, maxZ: -1700 } as Parameters<typeof paperGroundY>[1];
+  // The grid reads absolute metres: 304.8 m above sea level is 19 m below scene zero, not a 305 m spike.
+  expect(paperGroundY(area, bounds, -880, -1820)).toBeCloseTo(-19);
 });
