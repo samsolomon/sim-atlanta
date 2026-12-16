@@ -292,6 +292,28 @@ export const VIADUCT_DECKS: P2[] = [
  * deck keeps its unsmoothed height there, and its profile is smoothed on each side of the joint:
  * without this the MLK footway passed 0.9 m over the sidewalk that joins it. */
 export const PINNED_JOINTS: P2[] = [[-298.42, 26.59]];
+/**
+ * A footway deck that crosses a roadway at the roadway's own level (a mapped crossing): it is
+ * left undrawn (deck, edges, parapets) where it lies within `half` metres of the road's centreline,
+ * where it lay across the carriageway. `first` is the footway's first point, `road` the
+ * centreline of the roadway it crosses (Mitchell Street at the level node).
+ */
+export const ROAD_CROSSINGS: { first: P2; road: P2[]; half: number }[] = [
+  { first: [-490.94, 85.89], road: [[-571.53, 42.57], [-494.76, 91.75], [-483.7, 99]], half: 5.5 },
+];
+/** Parapets also stop this far past the deck's clip: with stations 2 m apart a parapet end left right at the edge stood as two posts on Mitchell's far parapet. */
+const CROSSING_PARAPET_MARGIN_M = .7;
+function onCrossedRoad(run: TransportRun, x: number, z: number, margin = 0): boolean {
+  for (const c of ROAD_CROSSINGS) {
+    if (Math.hypot(run.pts[0][0] - c.first[0], run.pts[0][1] - c.first[1]) > .05) continue;
+    for (let i = 1; i < c.road.length; i++) {
+      const [a, b] = [c.road[i - 1], c.road[i]], dx = b[0] - a[0], dz = b[1] - a[1];
+      const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(a[0] + dx * u - x, a[1] + dz * u - z) < c.half + margin) return true;
+    }
+  }
+  return false;
+}
 /** Which code path drew a road deck (bridge inventory, road-kit part 2). */
 export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted' | 'profiled' | 'inferred';
 /** Dev: every built board transport, for the bridge inventory (terrain/bridge-inventory.ts). */
@@ -1639,7 +1661,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           && (lastS + s) / 2 >= trimEnds[0] && line.length - (lastS + s) / 2 >= trimEnds[1];
         // Whole dashes only: one the run's end would cut short is left out (no orphan fragments
         // where a ribbon ends at a joint).
-        const drawQuad = prev && seen && (!dashed || ((lastS+s)/2 % 12 < 3 && Math.floor((lastS+s)/24)*12 + 3 <= line.length + 1e-6)) && (!paint || paint((lastS+s)/2));
+        const drawQuad = prev && seen && !(bridge && use === 'road' && onCrossedRoad(run, line.at((lastS + s) / 2).x, line.at((lastS + s) / 2).z)) && (!dashed || ((lastS+s)/2 % 12 < 3 && Math.floor((lastS+s)/24)*12 + 3 <= line.length + 1e-6)) && (!paint || paint((lastS+s)/2));
         // A skipped quad breaks the ballast run, so quads either side aren't neighbours.
         if (!drawQuad) ballast = null;
         if (prev && drawQuad) {
@@ -1717,7 +1739,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           }
           if (depth) {
             // Bridge kit: every elevated road deck carries continuous parapets (walks included).
-            const walled = (p: number[], q: number[]) => !run.parapetAt || run.parapetAt((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
+            const walled = (p: number[], q: number[]) => (!run.parapetAt || run.parapetAt((p[0] + q[0]) / 2, (p[2] + q[2]) / 2)) &&
+              !(bridge && use === 'road' && onCrossedRoad(run, (p[0] + q[0]) / 2, (p[2] + q[2]) / 2, CROSSING_PARAPET_MARGIN_M));
             if (bridge && use === 'road') {
               // Where an attached sidewalk band runs beside the deck, its outer parapet stands instead.
               if (leftSide && walled(a, d) && !sidewalkOpen(1, lastS, s) && !eastTrailOpening(city, run, a, d)) parapet(a, d, b, c, 0);
