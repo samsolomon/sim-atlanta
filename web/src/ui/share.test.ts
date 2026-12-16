@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sharePlace, shareUrl } from './share';
+import { eastShareCamera, sharePlace, shareUrl } from './share';
 import { formatCityCamera, parseCityCamera } from '../core/camera';
 
 const at = new Date('2026-11-21T02:30:00Z');
@@ -27,10 +27,14 @@ describe('share links', () => {
     expect(url(null).searchParams.has('season')).toBe(false);
   });
 
-  it('a link from the east strip keeps ?east=1, without which City cannot show the place', () => {
+  it('east links drop the legacy switch', () => {
     const url = new URL(shareUrl('https://sim.example/?east=1', { view: 'city', cam: '3016,-800,0,48,640' }, 'live', at, '/s/inman-park/'));
     expect(url.pathname).toBe('/s/inman-park/');
-    expect(url.searchParams.get('east')).toBe('1');
+    expect(url.searchParams.has('east')).toBe(false);
+    expect(eastShareCamera(url.pathname)).toBe('3016,-800,0,48,640');
+    expect(eastShareCamera('/s/morningside-lenox-park')).toBe('2800,-4400,0,48,640');
+    expect(eastShareCamera('/s/downtown/')).toBeNull();
+    expect(eastShareCamera('/')).toBeNull();
   });
   it('a Map link carries the MapLibre hash and no cam', () => {
     const url = shareUrl('https://sim.example/?view=city&cam=1,2,3,4,5', { view: 'map', hash: '#14/33.757/-84.392/30' }, 'live', at);

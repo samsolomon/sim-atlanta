@@ -2,6 +2,7 @@ import { perf } from './core/perf';
 import { prefetchCity } from './core/prefetch';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { eastShareCamera } from './ui/share';
 import { initialView } from './core/initial-view';
 import { showRailOverview } from './map/overview';
 import { DEFAULT_PALETTE, PALETTES, applyPalette, dioramaBaseStyle, paletteFor, paletteIsDark, type Palette } from './map/basestyle';
@@ -742,7 +743,7 @@ async function openCity() {
   let offBoard = false;
   // Arriving from Map keeps its camera within the loaded City board.
   // A Graphics change rebuilds City where it was; otherwise a link's camera opens it.
-  const cameraLink = keepPose ?? (opening && parseCityCamera(params.get('cam')));
+  const cameraLink = keepPose ?? (opening && parseCityCamera(params.get('cam') ?? eastShareCamera(location.pathname)));
   keepPose = null;
   if (cameraLink) {
     diorama.lookAt(cameraLink.x, cameraLink.z, cameraLink);

@@ -124,7 +124,7 @@ try {
       const {data} = await send('Page.captureScreenshot',{format:'jpeg',quality:90});
       await writeFile(join(output,id+'.jpg'),Buffer.from(data,'base64'));
     };
-    // The east strip (x > 1800) is behind ?east=1 and streams its rows, so its places come after, in
+    // The east strip (x > 1800) streams its rows, so its places come after, in
     // their own load: the pictures of today's board don't change for them.
     const isEast = cam => Number(cam?.split(',')[0]) > 1800;
     const cover = ['default', { name: '', cam: '160,-380,32,55,1700' }];
@@ -140,9 +140,9 @@ try {
     const east = [...pages].filter(([, p]) => isEast(p.cam));
     if (east.length) {
       deadline = Date.now()+300000;
-      await send('Page.navigate',{url:city+'&east=1&cam='+east[0][1].cam});
+      await send('Page.navigate',{url:city+'&cam='+east[0][1].cam});
       // The old page answers until the new one commits.
-      await until(`location.search.includes('east=1') && !!window.__cityDev?.areas()?.size && window.__perf?.phases.some(p=>p.name==="city:prewarmed")`, 'open the east strip');
+      await until(`new URLSearchParams(location.search).get('cam') === '${east[0][1].cam}' && !!window.__cityDev?.areas()?.size && window.__perf?.phases.some(p=>p.name==="city:prewarmed")`, 'open the east strip');
       await evaluate(`(${addPreviewCard.toString()})()`);
       for (const [id, place] of east) {
         await evaluate(`(${framePreview.toString()})(${JSON.stringify(place)})`);
