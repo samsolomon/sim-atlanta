@@ -135,3 +135,13 @@ collection against 345. On 5c7dd4323 replay draws from the original
 buffer and retains only the road triangles for heights. The 40 slab
 and bake tests passed, including replay parity on both tiers. The
 uncompressed street payloads still match after the header.
+
+The coordinator stopped the 5c7dd4323 suite during Low east seams for
+R52.1. Low east walk reached 351 MiB after collection. The seasonal
+walks had yet to run. Six alternating pairs against 7c549ddc2 gave
++0.81% Low, +3.47% High, +2.26% Low 6× and +2.33% Low north 6×.
+High missed the gate. Logs are in the Studio switch folder under
+`5c7dd4323/`. Sonnet found that the idle pier callback still captured
+the whole bake through its leadPiers flag. The callback now captures
+just the flag. Verify retention and rerun the gates after integrating
+the R52.1 Connector fix and receiving timed clearance.

@@ -2509,13 +2509,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     };
     // Supports are scenery (no traffic or terrain reads them), so they are placed when the main
     // thread is idle, off the City's critical path to ready.
+    // Capture only the flag. Capturing bake here would keep the uncut replay
+    // mesh in the closure scope shared with deckAt for the life of the board.
+    const leadPiers = bake?.leadPiers;
     const place = () => {
       if (disposed) return;
       const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
-      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), bake?.leadPiers);
+      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), leadPiers);
     };
     const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);
