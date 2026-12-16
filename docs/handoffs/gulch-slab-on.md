@@ -98,7 +98,7 @@ Type checking, test:release and the default-off app build passed.
 
 ### Production switch · 2026-12-16
 
-The switch includes main 7c549ddc2. Code head c7c559705 uses the slab on
+The switch includes main 7c549ddc2. Code head 5892179ef uses the slab on
 its pinned grid by default in both the bake and the app. The east road
 ramp overlaps the apron, so the transverse bevel is gone. See the
 [150 m view](../log/gulch-slab/east-join.jpg). Rechecked 28 stills at
@@ -119,3 +119,13 @@ After staging the release data and art map, run `pnpm data:bake`,
 `pnpm test:release` and `pnpm build`. Compare the new share images with
 live before deployment. All 29 JPEGs differed at the byte level, including
 grain. The clearest change is the plaza in the upper left of `view-gulch`.
+
+Against 7c549ddc2 the Low north route first cost 3.09% more. The
+Connector painter tested every strip row against every street deck,
+including during the second paint pass. It now considers nearby segments
+with the same half-width and fill. Bridge continuations reuse the landing
+index. All 42 approach geometry buffers matched the earlier hashes. The
+uncompressed downtown street payloads matched on both tiers, excluding
+the build header. Six new alternating pairs per view gave +1.38% Low,
++1.37% High, +1.30% Low at 6× and +1.92% Low north at 6×. Rejected one
+disturbed north pair and repeated it in the same order.

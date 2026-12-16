@@ -6640,5 +6640,11 @@ road ends keeps the asphalt continuous, including at night.
 The slab now comes on with the city. Hiding the old street triangles
 while keeping them for the buses first cost an extra 0.8 MB per visit.
 The street file now lists which triangles to hide alongside one copy of
-the positions. The extra download fell to 15,422 bytes on Low and 14,334
+the positions. The extra download fell to 15,421 bytes on Low and 14,340
 on High against the same data baked without the deck on 7c549ddc2.
+
+A slow phone simulation still took 3.09% longer to open heading north.
+Each painted row of highway was checking street decks across the city
+for overlap. Looking up nearby segments and reusing the landing index
+for connecting streets brought that to 1.92% in six alternating pairs.
+The 42 approach buffers matched byte for byte.
