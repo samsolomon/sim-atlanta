@@ -6545,3 +6545,15 @@ plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch i
 [close](log/mlk-notch-paint/close-high.png)); the cut floor under the deck is unchanged
 ([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
 The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.
+
+# Share pictures for the east strip · 2026-12-16
+
+Six neighbourhoods on the east strip had a share page (`/s/<name>/`) but no camera, so they all showed the
+default picture: Cabbagetown, Inman Park, Morningside/Lenox Park, Poncey-Highland, Reynoldstown and Virginia
+Highland. `share-previews.mjs` now renders them in a second load with `?east=1`, after today's board, and waits
+for the row under each camera and then 5 s with nothing changing.
+
+The surprise was in the link, not the picture. Share links are rebuilt from the origin and kept only `board` and
+`site`, so a link copied from an `?east=1` page dropped the flag. Without it City clamps the camera back onto
+today's board: an Inman Park camera opened on the downtown freeways. Links now keep `east`.
+[The six pictures](log/2026-12-16-east-share-previews.jpg)

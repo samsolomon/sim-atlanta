@@ -51,8 +51,9 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{width:1200,height:630,mobile:false,deviceScaleFactor:1});
     // stream=0: each picture is taken two frames after the camera moves, too soon for a streamed row to
     // load, so with streaming a southern camera would catch it half white.
-    await send('Page.navigate',{url:server.resolvedUrls.local[0]+'?view=city&q=high&perf=1&slice=0&stream=0&t=2026-12-14T14:00:00-05:00&speed=0&open=board'});
-    const deadline = Date.now()+300000;
+    const city = server.resolvedUrls.local[0]+'?view=city&q=high&perf=1&slice=0&t=2026-12-14T14:00:00-05:00&speed=0';
+    await send('Page.navigate',{url:city+'&stream=0&open=board'});
+    let deadline = Date.now()+300000;
     const until = async (expression, what) => {
       while (!await evaluate(expression)) {
         if (Date.now()>deadline) throw Error('City failed to ' + what + ' for previews');
@@ -60,6 +61,26 @@ try {
       }
     };
     await until('!!window.__cityDev?.areas()?.size && window.__perf?.phases.some(p=>p.name==="ready")', 'open');
+    // A row loads after the camera reaches it, dissolves in over 1 s and fills in its lazy content:
+    // wait for the row under the camera, then for 5 s in which nothing drawn changes.
+    const settle = async ({ name, cam }) => {
+      const [x, z] = cam.split(',').map(Number);
+      const state = `(() => {
+        const d = window.__cityDev, t = d.controls.target;
+        const row = [...d.areas()].some(([id, a]) => id.startsWith('east-') && ${x} >= a.bounds.minX && ${x} <= a.bounds.maxX && ${z} >= a.bounds.minZ && ${z} <= a.bounds.maxZ);
+        if (!row || Math.hypot(t.x - ${x}, t.z - ${z}) > 1) return '';
+        let drawn = 0; d.scene.traverseVisible(() => drawn++);
+        return [[...d.areas().keys()].join(), drawn, d.renderer.info.memory.geometries, d.renderer.info.programs.length].join();
+      })()`;
+      let last = '', since = 0;
+      for (;;) {
+        const now = await evaluate(state);
+        if (now !== last) { last = now; since = Date.now(); }
+        else if (now && Date.now()-since > 5000) return;
+        if (Date.now()>deadline) throw Error('City failed to settle for the ' + name + ' preview');
+        await wait(400);
+      }
+    };
     // open=board frames the board without R16, the northern row, which then mounts only if an earlier
     // picture happened to look north and the build finished in time: Piedmont Heights lost its trees
     // and a house that way. Ask for it, as the Show full board button does, and wait for every area.
@@ -99,16 +120,35 @@ try {
       return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }
     await evaluate(`(${addPreviewCard.toString()})()`);
+    const capture = async id => {
+      const {data} = await send('Page.captureScreenshot',{format:'jpeg',quality:90});
+      await writeFile(join(output,id+'.jpg'),Buffer.from(data,'base64'));
+    };
+    // The east strip (x > 1800) is behind ?east=1 and streams its rows, so its places come after, in
+    // their own load: the pictures of today's board don't change for them.
+    const isEast = cam => Number(cam?.split(',')[0]) > 1800;
     const cover = ['default', { name: '', cam: '160,-380,32,55,1700' }];
     for (const [id, page] of [cover, ...pages]) {
-      if (!page.cam) continue;
+      if (!page.cam || isEast(page.cam)) continue;
       await evaluate(`(${framePreview.toString()})(${JSON.stringify(page)})`);
       if (id === 'view-connector-dusk') {
         await evaluate('__scene({offsetMin:200})');
         await wait(400);
       }
-      const {data} = await send('Page.captureScreenshot',{format:'jpeg',quality:90});
-      await writeFile(join(output,id+'.jpg'),Buffer.from(data,'base64'));
+      await capture(id);
+    }
+    const east = [...pages].filter(([, p]) => isEast(p.cam));
+    if (east.length) {
+      deadline = Date.now()+300000;
+      await send('Page.navigate',{url:city+'&east=1&cam='+east[0][1].cam});
+      // The old page answers until the new one commits.
+      await until(`location.search.includes('east=1') && !!window.__cityDev?.areas()?.size && window.__perf?.phases.some(p=>p.name==="city:prewarmed")`, 'open the east strip');
+      await evaluate(`(${addPreviewCard.toString()})()`);
+      for (const [id, place] of east) {
+        await evaluate(`(${framePreview.toString()})(${JSON.stringify(place)})`);
+        await settle(place);
+        await capture(id);
+      }
     }
     ws.close();
   } finally { await browser.close(); }

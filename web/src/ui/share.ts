@@ -14,7 +14,7 @@ export type ShareView = (
 ) & { selection?: { kind: string; id: string } };
 
 /** Query keys a shared link keeps from the current page; everything else (dev tools, follow) drops. */
-const KEEP = ['board', 'site'];
+const KEEP = ['board', 'site', 'east'];
 
 export function sharePlace(target: ShareView, center: [number, number] | null) {
   const staged = target.view === 'city' && cameras.views.find(v => v.cam === target.cam);

@@ -27,6 +27,11 @@ describe('share links', () => {
     expect(url(null).searchParams.has('season')).toBe(false);
   });
 
+  it('a link from the east strip keeps ?east=1, without which City cannot show the place', () => {
+    const url = new URL(shareUrl('https://sim.example/?east=1', { view: 'city', cam: '3016,-800,0,48,640' }, 'live', at, '/s/inman-park/'));
+    expect(url.pathname).toBe('/s/inman-park/');
+    expect(url.searchParams.get('east')).toBe('1');
+  });
   it('a Map link carries the MapLibre hash and no cam', () => {
     const url = shareUrl('https://sim.example/?view=city&cam=1,2,3,4,5', { view: 'map', hash: '#14/33.757/-84.392/30' }, 'live', at);
     expect(url).toBe('https://sim.example/?view=map#14/33.757/-84.392/30');
