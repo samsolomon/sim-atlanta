@@ -73,8 +73,9 @@ then review before opening a pull request and again before updating one.
    limited to Read, Grep and Glob). You can force one with `--reviewer codex|claude`.
 3. It prints the review and saves it to `<git-common-dir>/train-review/<head-sha>-<time>.md`.
 
-A review that finds nothing is a pass. A review that did not run is a failure: the script
-exits with an error and saves nothing. Never treat those two as the same. If the reviewer isn't
+A review that finds nothing is a pass. Every review ends with MERGEABLE or NEEDS FIXES. One that
+did not run, or ends without a verdict, is a failure: the script exits with an error and saves
+nothing. Never treat those two as the same. If the reviewer isn't
 available, send the coordinator the branch head and range instead, and don't change any
 account or sign-in.
 

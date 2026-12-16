@@ -10,8 +10,9 @@ description: Have another model review this branch's diff read-only before a PR 
 2. Commit, then run `pnpm review`. It picks the other model (Claude for Codex's work, Codex for
    Claude's); `--reviewer codex|claude` forces one and `--base <ref>` changes the base. Run it in
    the background if your harness allows that.
-3. A review that did not run is not a clean review: a non-zero exit means report the reason. It
-   gives no verdict line, and says `nothing to review` for a branch with no changes.
+3. A review that did not run is not a clean review: a non-zero exit (including a reply without
+   MERGEABLE or NEEDS FIXES) means report the reason. It says `nothing to review` for a branch
+   with no changes.
 4. Triage each finding against the charter:
    - CONFIRMED and in your diff: fix it.
    - PLAUSIBLE: record it for the PR body, and don't edit for it.
