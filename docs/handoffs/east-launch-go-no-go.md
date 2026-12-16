@@ -182,7 +182,7 @@ partly behind the title card. The third is Show full board with the strip on.
 | Desktop memory within its limits | **Go**, little room (peak 446 of 460) |
 | Opening memory with the strip on | **Go** (measured 12-16) |
 | Download size | **Go** (+0.21 or +0.40 MB at opening, by shot) |
-| Galaxy A16 opening | **Hold** for Centennial ready time. Reloads still need confirmation. |
+| Galaxy A16 opening | **No-go as it stands**: the strip added 1.5 to 2.2 s to Centennial ready time. Reloads still need confirmation. |
 | Show full board looks finished | **Your call.** Most of the strip is white |
 | White strip visible in the opening view itself | **Accepted before**: you agreed to a white band beside the board (decision 1, `docs/east-extension-plan.md`) |
 | Far rows at night | **Your call.** Dark: no lit windows except Ponce City Market |
@@ -191,7 +191,7 @@ partly behind the title card. The third is Show full board with the strip on.
 | Share pictures for east places | **Waiting**: PR #1015 open |
 | Touch pinch | **Owed**: A16 or iPhone by hand |
 
-**Recommendation.** Keep the flag for now. Drop it once (1) the A16 run above shows no worse ready
-time, frame rate or reloads with the strip on, (2) you have looked at the white strip and the dark
+**Recommendation.** Keep the flag for now. Drop it once (1) a new A16 run shows the Centennial delay
+gone, with no worse frame rate or reloads with the strip on, (2) you have looked at the white strip and the dark
 night rows and accept them or ask for work first, and (3) the release that drops the flag includes #1014's
 Key and About lines. Share pictures and the pinch check can follow.
