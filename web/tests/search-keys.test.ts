@@ -73,7 +73,7 @@ const state = `(() => {
   return { open: !document.querySelector('.a2-results').hidden, expanded: field.getAttribute('aria-expanded'),
     value: field.value, active: active?.querySelector('span').textContent ?? null,
     rows: document.querySelectorAll('.a2-results [role=option]').length,
-    status: document.querySelector('.a2-results [role=status]').textContent,
+    status: document.querySelector('.a2-results [role=status]')?.textContent,
     focus: focus === field ? 'field' : focus.getAttribute('role') === 'option' ? 'option:' + focus.id : focus.getAttribute('aria-label') ?? focus.tagName };
 })()`;
 interface State { open: boolean; expanded: string; value: string; active: string | null; rows: number; status: string; focus: string }
