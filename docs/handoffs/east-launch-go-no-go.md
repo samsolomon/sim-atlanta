@@ -143,11 +143,11 @@ opening shot itself, as it does in the second frame.
 | Show full board looks finished | **Your call.** Most of the strip is white |
 | Far rows at night | **Your call.** Dark, no lit windows |
 | South white file missing (S11) | Minor. Only if a file fails to load. Fix exists, not merged |
-| Key and About explain the strip | **Waiting**: PR #1014 open |
+| Key and About explain the strip | **Done**: PR #1014 merged 12-16, after the commit measured here. Not yet released |
 | Share pictures for east places | **Waiting**: PR #1015 open |
 | Touch pinch | **Owed**: A16 or iPhone by hand |
 
 **Recommendation.** Keep the flag for now. Drop it once (1) the A16 run above shows no worse ready
 time, frame rate or reloads with the strip on, (2) you have looked at the white strip and the dark
-night rows and accept them or ask for work first, and (3) #1014 is merged, so people can learn what
-the white areas are. Share pictures and the pinch check can follow.
+night rows and accept them or ask for work first, and (3) the release that drops the flag includes #1014's
+Key and About lines. Share pictures and the pinch check can follow.
