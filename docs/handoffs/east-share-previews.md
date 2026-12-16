@@ -1,15 +1,11 @@
-# East strip share previews (R53)
+# East strip share previews · R53
 
-Branch `samsolomon/east-share`.
+East-default owns the update to #1015 on `samsolomon/east-share`, stacked on the default switch.
+The coordinator owns merge approval. Re-bake with `pnpm data:bake` and rebuild with `pnpm build`
+to render previews. CI skips rendering. There was no Galaxy A16 run.
 
-- Six cameras added to `web/src/ui/share-cameras.json`; a camera with x > 1800 is rendered in the `?east=1` load.
-- `web/src/ui/share.ts` keeps `east` in shared links. The flag and its default are unchanged.
-- Without `?east=1`, an east camera is clamped onto today's board (Inman Park opens downtown; Morningside opens
-  in Old Fourth Ward). A bare `/s/<name>/` page opens a random opening shot, for every place, as before.
-- So until the flag is dropped, only a link carrying `east=1` shows an east place. A Map link from any page to
-  one of the six now previews its City picture.
-- Existing pictures: main's renderer and this one agree within 0.05% of pixels on the same data. Against live,
-  atlantic-station, castleberry-hill, default, downtown, summerhill and three views differ by 0.1-0.9%, the same
-  under main's renderer. Nothing picture-related is committed except the composite in `docs/log/`.
-- Needs a rebuild of `web/dist` (`pnpm build`); the build has one more City load. CI does not render previews.
-- Not included: Ormewood Park and Lindridge/Martin Manor (under 10% on the strip), landmark "views" for the east.
+The six east neighbourhoods use their preview cameras for bare share paths. Explicit City cameras
+win and Map links keep their hash. The share builder drops the legacy east switch. For the six new
+pictures the renderer opens City with normal streaming and waits for the target row to settle.
+The other 29 keep the existing non-streaming render. Ormewood Park and Lindridge/Martin Manor
+remain outside this set because each has under 10% on the strip.
