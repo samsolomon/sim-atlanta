@@ -481,6 +481,13 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
       const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (len < 0.1) continue;
+      // A road ramp starts 20 cm inside the plaza. Across its crest the
+      // two tops already overlap. A bevel here stripes the carriageway.
+      if (!level.ys && DATA.slabs.some(r => {
+        if (!r.road || r.y !== level.y) return false;
+        const [u, , , v] = r.rings[0];
+        return segDist(...a, u, v) < 0.3 && segDist(...c, u, v) < 0.3;
+      })) { open = null; along += len; continue; }
       let nx = -(c[1] - a[1]) / len, nz = (c[0] - a[0]) / len;
       // Outward: away from this terrace.
       if (inside((a[0] + c[0]) / 2 + nx * 0.4, (a[1] + c[1]) / 2 + nz * 0.4, level)) { nx = -nx; nz = -nz; }

@@ -155,6 +155,10 @@ describe('the Gulch deck as a built slab', () => {
     // overlaps the top of the ramp. No concrete face crosses the lane.
     const along = new Raycaster(new Vector3(-499, -1.61, -248), new Vector3(1, 0, 0), 0, 1.5);
     expect(along.intersectObject(edges)).toHaveLength(0);
+    // Andrew Young's east crest overlaps the flat deck by 20 cm.
+    // No sloping concrete kerb should run across the asphalt there.
+    const east = new Raycaster(new Vector3(-446.5, -1.61, -452.4), new Vector3(1, 0, 0), 0, 1.5);
+    expect(east.intersectObject(edges)).toHaveLength(0);
     edges.geometry.dispose();
     edges.material.dispose();
   });
