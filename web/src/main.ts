@@ -13,6 +13,7 @@ import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
 import { place as stationName, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard } from './map/card';
+import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
 import type { LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
@@ -117,11 +118,10 @@ function updateFollowPanel() {
     outside: `Follow ended · ${noun} left the board`,
   }[follow.phase];
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
-  // The position's own tier stays beside the status while following, also in the compact card.
-  // The chip is the position's tier, labelled as such: it does not vouch for the tunnel or cover note.
-  const matched = follow.active && follow.matched
-    ? ` · matched to the nearest ${follow.tier === 'live' ? 'live' : 'timetable'} train ${chip('inferred')}` : '';
-  const html = text ? `${text}${matched}${follow.active && follow.tier ? ' · position ' + chip(follow.tier) : ''}` : '';
+  const html = followStatusHTML(text, follow, {
+    train: id => source.find(id),
+    bus: id => clock.isRealTime() ? buses.current().find(b => b.id === id) : undefined,
+  });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
   followAction.hidden = follow.phase === 'lost' || follow.phase === 'outside';
