@@ -6616,3 +6616,16 @@ already merge into the building mesh. The surprise: it still needs a data bake. 
 Low's vertices, so new paint changes the far colour.
 
 ![Market on Low, before and after](log/2026-12-16-krog-low/market.jpg)
+
+### 2026-12-16 · Opening State Farm Drive
+
+The last two bumpy streets and their three footways meet the Gulch deck.
+Straightening the whole arena street would have lifted it almost two metres
+at a garage entrance. We kept the six garage connections at their original
+heights and started the straight grade at the last one. State Farm Drive
+now runs 16 m farther south to keep its descent below 8%.
+
+The first [junction](log/gulch-slab/fitted.jpg) check looked like a stripe
+across the road. It was the old bridge parapet poking through by 45 cm.
+The new shoulders now take over at the crossing, and a test casts rays
+onto both approaches on Low and High. The deck remains off by default.

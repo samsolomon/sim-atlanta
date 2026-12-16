@@ -3,6 +3,7 @@ import { Raycaster, Vector3, type Mesh } from 'three';
 import type { VBuilding } from '../vignette/world';
 import { irwinHouseFinish } from './irwin-houses';
 import { afterEach, expect, it, vi } from 'vitest';
+import { slab } from '../terrain/slab';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
 import type { JoiningEdge } from '../terrain/surface';
@@ -15,9 +16,11 @@ function baked(folder: string) {
   return new GroundGrid(JSON.parse(readFileSync(new URL('ground.json', base), 'utf8')), bytes);
 }
 
-afterEach(() => vi.unstubAllGlobals());
+const shipped = slab.on;
+afterEach(() => { slab.on = shipped; vi.unstubAllGlobals(); });
 
 it.each(['high', 'low'] as const)('joins the rendered ground, skirts and triple corner on %s', quality => {
+  slab.on = true;
   const west = baked('downtown-ground'), south = baked('king-memorial/ground'), north = baked('sweet-auburn/ground');
   verifyNorth(west, south, north);
   vi.stubGlobal('document', { createElement: () => ({ getContext: () =>

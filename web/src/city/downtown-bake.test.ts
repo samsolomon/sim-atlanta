@@ -52,7 +52,10 @@ describe.skipIf(!staged)('baked downtown streets', () => {
     const single = encodeDowntownBake({ ...bake, transport: { ...bake.transport,
       meshes: bake.transport.meshes.map(({ whole, ...m }) => m) } });
     expect(encoded.length - single.length).toBeLessThan(mesh.pos.byteLength / 8);
+    // A staged street bake must never turn this into a replay-vs-replay comparison.
+    Object.assign(downtownBakeStats, { fetched: false, adopted: false });
     const live = await buildDowntown(quality, snapshot);
+    expect(downtownBakeStats).toMatchObject({ fetched: false, adopted: false });
     Object.assign(downtownBakeStats, { fetched: false, adopted: false, fallbacks: 0, reason: '' });
     const replayed = await buildDowntown(quality, snapshot, { files: new Map([[path, file]]) });
     expect(downtownBakeStats, 'the bake was not adopted').toMatchObject({ adopted: true, fallbacks: 0 });

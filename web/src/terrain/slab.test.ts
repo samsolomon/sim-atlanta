@@ -93,7 +93,7 @@ describe('the Gulch deck as a built slab', () => {
     }
   });
 
-  it.skipIf(!staged).each(['low', 'high'] as const)('fits both ramp feet without moving the six lower garage joins on %s', quality => {
+  it.skipIf(!staged).each(['low', 'high'] as const)('fits the ramps, opens State Farm Drive and keeps the six garage joins on %s', quality => {
     const m = json('ground.json'), city = json('vignette.json');
     const grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
     const surface = new GroundSurface(grid, quality);
@@ -108,6 +108,15 @@ describe('the Gulch deck as a built slab', () => {
       slab.on = on;
       const t = createSurfaceTransport(city, grid, (x, z) => surface.sampleScene(x, z));
       if (on) {
+        // Both edges of the original arena bridge used to leave their
+        // parapets through State Farm Drive, even with the slab edges clear.
+        const bridge = t.group.getObjectByName('Decks and embedded rails') as Mesh;
+        const across = [[-532.5, -236.7], [-531, -237.4], [-529.5, -238.1],
+          [-532.5, -226.8], [-531, -227.6], [-529.5, -228.4], [-525, -230.6], [-523, -231.5]];
+        for (const [x, z] of across) {
+          const ray = new Raycaster(new Vector3(x, 0, z), new Vector3(0, -1, 0), 0, -slabAt(x, z)!);
+          expect(ray.intersectObject(bridge), `parapet at ${x},${z}`).toHaveLength(0);
+        }
         for (const [x, z, cls, foot] of [[-542, -226.4, 'tertiary', -2.56], [-527.8, -124, 'service', -9.44]] as const) {
           const under = roads.filter(r => r.kind === 'bridge' && r.cls === cls)
             .map(r => t.deckAt(x, z, r)).filter(y => y !== null);

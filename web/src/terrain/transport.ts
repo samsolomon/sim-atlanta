@@ -841,6 +841,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const trimAt = (p: P2) => run.trimOthers ? 0 : trims.find(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)?.m ?? 0;
     const trimEnds = [trimAt(run.pts[0]), trimAt(run.pts[run.pts.length - 1])] as const;
     const near = (p: P2 | undefined, q: P2) => !!p && Math.hypot(p[0] - q[0], p[1] - q[1]) < .05;
+    // State Farm Drive joins the smoothed arena street here. Its original
+    // parapets would otherwise stick through the new surface on both sides.
+    const stateFarm = run.cls === 'tertiary' && slabApplies(grid.manifest)
+      ? run.pts.find(p => near(p, [-530.55, -232.83])) : undefined;
     const levelArm = run.kind === 'bridge' && near(run.pts.at(-2), LEVEL_ARM.from) && near(run.pts.at(-1), LEVEL_ARM.node);
     // Open tracks that leave a mouth overlap at its switch, and at a crossover between mouths, on one
     // floor: each stands 15 mm over the last (the shared-deck rule below), or their sleepers flicker.
@@ -1434,6 +1438,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const sharedOpen = [false, false];
     function parapet(a: number[], b: number[], otherA: number[], otherB: number[], side: 0 | 1) {
       sharedOpen[side] = false;
+      // Stop the old rails at the west shoulder of the 8.4 m crossing.
+      // From there to the flat apron (x = -496.1) the ramp has its own edges.
+      if (stateFarm) {
+        const x = (a[0] + b[0]) / 2;
+        if (x > stateFarm[0] - 4.2 - CROSSING_PARAPET_MARGIN_M && x < -496.1) { flushWall(side); return; }
+      }
       const run_ = wallRuns[side];
       const last = run_.pts.at(-1);
       if (last && (Math.abs(last[0]-a[0]) > 1e-6 || Math.abs(last[1]-a[1]) > 1e-6 || Math.abs(last[2]-a[2]) > 1e-6)) flushWall(side);

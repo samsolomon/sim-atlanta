@@ -52,7 +52,7 @@ follow still crosses the break from (-274, -345) to (-368, -592) without
 a ghost. The break has no mapped covered run. Keep the existing no-ghost
 rule for gaps and leave the separate south portal bed empty.
 
-### Switch preparation · rebased on 652089bd0, 2026-12-15
+### Switch preparation · rebased on fcac448fb, 2026-12-16
 
 Geometry merged in #985. Bus changes are included in the switch. OSM places
 State Farm Drive and Centennial Olympic Park Drive at the same node
@@ -89,3 +89,12 @@ hid the horizontal shadow caster. The underside now follows the top
 triangles 10 cm below the surface, facing down in the existing edge mesh.
 That mesh casts in the far pass. The shadow test checks its triangles
 wherever the transport mesh alone lacks a caster.
+
+The old parapets now end where State Farm Drive takes over. The final
+13-area ground audit found no penetrations in 19,996 top samples on
+either tier. Downtown street penetrations fell from 2,023 to 23 on
+High and from 2,000 to zero on Low. The kerb overlaps rising terrain
+at 89 High and 81 Low samples. Neither ground grid changed.
+The node test server now serves only the transport bakes supplied by
+the test, so the live comparison cannot reuse a staged street bake.
+Type checking, test:release and the default-off app build passed.
