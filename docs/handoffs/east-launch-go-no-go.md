@@ -129,6 +129,10 @@ At Centennial, ready went from **9,090 → 10,574 ms** and **10,391 → 12,617 m
 on (+1.48 and +2.23 s). Geometry rose about 5 MB and heap 8 MB. Show full board added only
 80 and 430 ms. Two runs per setting show a delay here but cannot assign it to individual files.
 
+Frame rate at Centennial read 39.2 and 39.4 a second without the strip and 39.4 and 36.5 with it,
+and one run with the strip had a 95th-percentile frame as slow as 66.7 ms. On the full board the
+strip cost 1.5 to 2.2 frames a second and about 4 MB of geometry. No run had a long task.
+
 Two separate Studio traces at the A16 viewport (384 × 692, Low, once at normal speed and once
 at 6× CPU slowdown) showed **white strip and S10 before ready, S11 afterward**. Below are
 R52 file bytes before HTTP compression and normal-speed main-thread CPU in marked steps.
@@ -178,7 +182,7 @@ partly behind the title card. The third is Show full board with the strip on.
 | Desktop memory within its limits | **Go**, little room (peak 446 of 460) |
 | Opening memory with the strip on | **Go** (measured 12-16) |
 | Download size | **Go** (+0.21 or +0.40 MB at opening, by shot) |
-| Galaxy A16 opening | **Hold** for Centennial ready time. Frame rate and reloads still need confirmation. |
+| Galaxy A16 opening | **Hold** for Centennial ready time. Reloads still need confirmation. |
 | Show full board looks finished | **Your call.** Most of the strip is white |
 | White strip visible in the opening view itself | **Accepted before**: you agreed to a white band beside the board (decision 1, `docs/east-extension-plan.md`) |
 | Far rows at night | **Your call.** Dark: no lit windows except Ponce City Market |
