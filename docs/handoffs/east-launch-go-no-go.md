@@ -69,10 +69,10 @@ The numbers in the table match the captions. One view each, so "fixed" means fix
 | Rows stay white while you look at the north board (R16) or the south row (#885) | **Fixed** in the views I shot. Far rows now draw in colour | 1, 2, 3 |
 | Show full board leaves rows white (#885 reported it for R16) | **Still true for the strip.** A row you never went near stays white, so most of it is white. This is how it was designed, but it is the most visible thing | 4, opening |
 | S11 sits beside a hole if the south white file fails to load (#885) | **Not seen, not fixed.** My frame shows no hole, but may not have set it up. The fix is on an unmerged branch (`east-three-items`) | 5 |
-| Edges of the two built rows against the simpler rows around them | **Still true by design** (simpler rows are blurrier with no lit windows). Hard to see from far off | 6, 8, 9 |
+| Edges of the two built rows against the simpler rows around them | **Still true by design** (simpler rows are blurrier, and mostly unlit at night). Hard to see from far off | 6, 8, 9 |
 | Short breaks in a pale kerb or path where two rows meet (12-14) | **Not seen** in this one frame; not checked elsewhere | 7 |
 | Step in the MARTA deck where S9 meets S10 (12-12) | **Not seen** in this one frame | 8 |
-| Far rows have no lit windows, so they read unlit at night | **Still true** | 9 |
+| Far rows have no lit windows (except Ponce City Market), so they read unlit at night | **Still true** | 9 |
 | Ground of a simpler row looks soft up close | **Still true** | 8 |
 
 Not shown in a still:
@@ -148,7 +148,7 @@ opening shot itself, as it does in the second frame.
 | Download size | **Go** (+0.21 MB at opening) |
 | Phone ready time and frame rate at opening, strip on | **Missing** |
 | Show full board looks finished | **Your call.** Most of the strip is white |
-| Far rows at night | **Your call.** Dark, no lit windows |
+| Far rows at night | **Your call.** Dark: no lit windows except Ponce City Market |
 | South white file missing (S11) | Minor. Only if a file fails to load. Fix exists, not merged |
 | Key and About explain the strip | **Done**: PR #1014 merged 12-16, after the commit measured here. Not yet released |
 | Share pictures for east places | **Waiting**: PR #1015 open |
