@@ -14,7 +14,7 @@ import path from "node:path";
 
 // Pinned reviewer models. Pinned so a review never inherits an expensive global default.
 // Override per run with REVIEW_CODEX_MODEL / REVIEW_CODEX_EFFORT / REVIEW_CLAUDE_MODEL.
-const CODEX_MODEL = process.env.REVIEW_CODEX_MODEL || "gpt-6.3-astra";
+const CODEX_MODEL = process.env.REVIEW_CODEX_MODEL || "gpt-6.2-sol";
 const CODEX_EFFORT = process.env.REVIEW_CODEX_EFFORT || "medium";
 const CLAUDE_MODEL = process.env.REVIEW_CLAUDE_MODEL || "sonnet";
 

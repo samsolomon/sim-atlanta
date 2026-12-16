@@ -137,7 +137,7 @@ uses the timetable.
   there when you change City's camera, follow or board edges). It doesn't render the share
   previews or run `test:perf`, and it checks nothing visual. Its map data is cached until the
   pipeline changes, so it doesn't catch a new upstream feed; releases stage fresh data.
-- Before a PR: run the checks for your change's risk and review it with Grok, both in
+- Before a PR: run the checks for your change's risk and review it with `pnpm review`, both in
   [`docs/review-charter.md`](docs/review-charter.md). Nothing merges without the coordinator's
   go. When a `pnpm test:perf` cut reaches its target, lower that ceiling.
 - When a task is done, leave a short handoff in `docs/handoffs/`.
@@ -162,12 +162,12 @@ uses the timetable.
 
 ## Review
 
-Agents review their own branch with Grok, read-only, before a pull request: a different model
+Before a pull request, the other model reviews the branch read-only with `pnpm review` (Claude
+reviews Codex's work, Codex reviews Claude's): a different model
 misses different bugs. The authoring agent triages the result under
-[`docs/review-charter.md`](docs/review-charter.md), which has the command: fix the confirmed
+[`docs/review-charter.md`](docs/review-charter.md): fix the confirmed
 findings in at most two rounds, list the plausible ones in the PR body, and send the coordinator
 the head for the final check and merge go. The repo skill `cross-review` walks through it.
-`pnpm review` still gets a second opinion from Codex or Claude when asked.
 
 These global review skills are also installed for both agents. Use them by name:
 `architect-plan-review` before a multi-file plan, `product-design-plan-review` for plans
