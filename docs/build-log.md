@@ -6529,3 +6529,19 @@ median heap after collection dropped from 453 to 426 MiB, and peak heap
 from 456 to 448 MiB. Peak geometry stayed at 278.4 MiB. All 512 geometry
 buffers we hashed at mount matched, down to the last byte.
 [Snapshot path and measurements](handoffs/east-seam-retention.md)
+
+# The dark notch beside the MLK link ramp was lane paint on the wrong layer · 2026-12-16
+
+A dark navy patch with white dashes sat in the approach fill along the north edge of the MLK deck near
+(553, 595). The first guess was the zebra crossing on footway 3975; it was not. `paintStreetBridgeApproaches`,
+`paintJunctionApproaches`, `paintJunctionBoxes` and `paintI85Corridor` each left it untouched, and
+`paintConnector` alone removed it. The link ramp's ground strip runs under the deck at the cut floor, and the
+approach fill above samples the same ground texture straight down, so the ramp's asphalt and lane dashes
+showed on fill that has no deck tread.
+
+`connector-paint.ts` now cuts ground strips where a strip row's centre lies within a street deck's half width
+plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch is gone at High and Low
+([High](log/mlk-notch-paint/notch-high.png), [Low](log/mlk-notch-paint/notch-low.png),
+[close](log/mlk-notch-paint/close-high.png)); the cut floor under the deck is unchanged
+([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
+The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.

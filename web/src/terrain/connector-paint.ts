@@ -2,7 +2,7 @@ import { deeringEdgeStart, deeringThrough, exitMain, exitRamp } from '../../../p
 import { pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
-import type { TerrainCity } from './transport-data';
+import { roadWidth, type TerrainCity } from './transport-data';
 import {
   alongOn,
   gores,
@@ -128,6 +128,32 @@ export function eastGroundRoad(city: TerrainCity, road: Road) {
     eastGround.has(matchRibbon(road.pts[0], road.pts[1], road.sub==='link')?.id ?? -1);
 }
 
+/** How far past a street deck's edge its approach fill lies on the ground texture. */
+export const DECK_APPROACH_REACH_M = 3;
+/**
+ * Ground strips cut where their centre lies on a street deck or its approach fill. The fill beside
+ * a deck has no tread, so a ramp lane painted on the ground below shows through it as a darker
+ * patch (the MLK link ramp). Motorway decks keep their own strips.
+ */
+export function offStreetDecks(city: TerrainCity, strips: { r: Ribbon; rows: Section[] }[]) {
+  const decks = (city.terrainTransport?.roads ?? []).filter(r => r.kind === 'bridge' && r.cls !== 'motorway' && !['footway', 'path', 'steps', 'pedestrian', 'cycleway'].includes(r.cls) && r.pts.length > 1)
+    .map(r => ({ pts: r.pts, reach: roadWidth(r) / 2 + DECK_APPROACH_REACH_M }));
+  if (!decks.length) return strips;
+  const on = (row: Section) => {
+    const x = (row.inner[0] + row.outer[0]) / 2, z = (row.inner[1] + row.outer[1]) / 2;
+    return decks.some(({ pts, reach }) => pts.some((q, i) => i > 0 && segDist(x, z, pts[i - 1], q) < reach));
+  };
+  return strips.flatMap(({ r, rows }) => {
+    const out: { r: Ribbon; rows: Section[] }[] = [];
+    let run: Section[] = [];
+    for (const row of rows) {
+      if (on(row)) { if (run.length > 1) out.push({ r, rows: run }); run = []; } else run.push(row);
+    }
+    if (run.length > 1) out.push({ r, rows: run });
+    return out;
+  });
+}
+
 function groundStrips(city: TerrainCity) {
   const covered = new Map<Ribbon, [number, number][]>();
   for (const part of city.terrainTransport?.roads ?? []) {
@@ -175,7 +201,7 @@ function groundStrips(city: TerrainCity) {
     }
     add(end, r.line.length);
   }
-  return strips;
+  return offStreetDecks(city, strips);
 }
 
 // The narrow concrete median follows both inside stripes. Where the carriageways
