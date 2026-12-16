@@ -19,9 +19,8 @@ const flat = fixture.slabs.filter(s => !('ys' in s));
 afterEach(() => { reject.on = true; slab.on = shipped; vi.unstubAllGlobals(); });
 
 describe('the Gulch deck as a built slab', () => {
-  it('ships switched off and can be enabled for the pinned grid only', () => {
-    expect(shipped).toBe(false);
-    slab.on = true;
+  it('ships on for the pinned grid only and can be switched off', () => {
+    expect(shipped).toBe(true);
     expect(slabApplies({ sha256: fixture.gridSha256 })).toBe(true);
     expect(slabApplies({ sha256: 'rebuilt terrain' })).toBe(false);
     slab.on = false;

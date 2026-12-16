@@ -41,9 +41,9 @@ export const DEV_DRAW_FLAGS = ['nomerge', 'nomitre', 'nomouth', 'nozl', 'nogore'
 export function downtownBakeOff(search = globalThis.location?.search ?? '') {
   const q = new URLSearchParams(search);
   // Variants that change what the draw phase leaves: unpacked attributes and unreleased builders.
-  // A development visit with the slab needs to build the altered streets.
-  const devDraw = import.meta.env?.DEV && (DEV_DRAW_FLAGS.some(k => q.has(k)) || q.get('slab') === 'on');
-  return q.get('bake') === '0' || !!devDraw || (q.has('perf') && (q.get('pack') === 'off' || q.get('release') === 'off'));
+  // A comparison visit needs the original streets, including all the faces under the slab.
+  const devDraw = import.meta.env?.DEV && DEV_DRAW_FLAGS.some(k => q.has(k));
+  return q.get('bake') === '0' || q.get('slab') === 'off' || !!devDraw || (q.has('perf') && (q.get('pack') === 'off' || q.get('release') === 'off'));
 }
 
 /** FNV-1a, fed numbers (as float64 bits), float32 arrays (as bits) and strings. */
