@@ -36,11 +36,14 @@ describe.skipIf(!staged)('baked downtown streets', () => {
     const { bake, file, path } = await bakeDowntown(quality);
     // A file round trip, as shipped.
     const encoded = encodeDowntownBake(bake);
-    const decoded = decodeDowntownBake(encoded.slice().buffer)!;
+    const bundle = encoded.slice().buffer;
+    const decoded = decodeDowntownBake(bundle)!;
     expect(decoded.print).toBe(bake.print);
     const i = bake.transport.meshes.findIndex(m => m.whole);
     expect(i).toBeGreaterThanOrEqual(0);
     const mesh = bake.transport.meshes[i];
+    expect(decoded.transport.meshes[i].pos.buffer).toBe(bundle);
+    expect(decoded.transport.meshes[i].whole!.buffer).not.toBe(bundle);
     expect(decoded.transport.meshes[i].whole).toEqual(mesh.whole);
     expect(decoded.transport.meshes[i].pos).toEqual(mesh.pos);
     expect(mesh.whole).not.toEqual(mesh.pos);

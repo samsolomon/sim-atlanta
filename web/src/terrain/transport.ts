@@ -2350,7 +2350,26 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // A baked mesh the slab hid parts of: the drawn positions, and the whole deck that heights read.
     const whole = baked?.whole ? new THREE.BufferAttribute(baked.whole, 3) : drawnPositions;
     if (builder === seventeenth) bridgePositions = whole;
-    if (builder === structures) structurePositions = whole;
+    if (builder === structures) {
+      structurePositions = whole;
+      if (baked?.whole) {
+        // Only the road treads still need the uncut positions after normals
+        // are built. Keep those triangles in source order, including hidden
+        // ones. The separate 17th Street mesh keeps its own offsets.
+        let count = 0;
+        for (const [run, list] of roadTreads) if (!bridgeRuns.has(run)) count += list.length;
+        const treads = new Float32Array(count * 9);
+        let at = 0;
+        for (const [run, list] of roadTreads) if (!bridgeRuns.has(run)) {
+          for (let j = 0; j < list.length; j++) {
+            const start = list[j] * 3;
+            list[j] = at / 3;
+            for (let k = 0; k < 9; k++) treads[at++] = baked.whole[start + k];
+          }
+        }
+        structurePositions = new THREE.BufferAttribute(treads, 3);
+      }
+    }
     // Drawn without them; deck heights still read the whole deck (structurePositions).
     if (covered.length) geometry.setAttribute('position', hideCovered(whole, covered, (x, z) => terrainGround(x, z), moved));
     if (!baked) {

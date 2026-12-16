@@ -131,7 +131,9 @@ export function decodeDowntownBake(buffer: ArrayBuffer): DowntownBake | null {
   const meshes: BakedTransport['meshes'] = [];
   for (const { hidden, ...mesh } of bake.transport.meshes) {
     if (!hidden) { meshes.push(mesh); continue; }
-    const whole = mesh.pos, pos = whole.slice();
+    // The colours and other meshes already keep the bundle alive. Draw
+    // from that buffer and let the separate uncut copy go after assembly.
+    const pos = mesh.pos, whole = pos.slice();
     for (const t of hidden) {
       const i = t * 9;
       if (i + 9 > pos.length) return null;
