@@ -6545,3 +6545,14 @@ plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch i
 [close](log/mlk-notch-paint/close-high.png)); the cut floor under the deck is unchanged
 ([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
 The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.
+
+# The white tower was two nodes of paper ground · 2026-12-16
+
+At load, a north view over downtown showed a thin tapered tower at the far west edge that was gone once
+colour arrived. It was not a building. Two nodes of the midtown-south placeholder ground, at (−920, −1820)
+and (−880, −1820), stood at +302 and +304 m among neighbours at −19 m. North Avenue's tunnel cuts a hole in
+the drawn ground there, so the bake fell back to `grid.sample`, which reads metres above sea level, not scene
+height. The difference is the scene zero, 323.8 m. R51 and R52 both ship it. The fix takes the scene zero off
+in `paperGroundY` (city/placeholder.node.ts), and a rebake changes exactly those two values
+([High](log/white-tower/high.jpg), [Low](log/white-tower/low.jpg)). The lesson: a fallback that only runs in
+a hole needs its own test, because no ordinary node ever reaches it.
