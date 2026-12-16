@@ -2420,6 +2420,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }) : undefined;
   let holdEast = false;
   let attachNorthWhite: (() => void) | undefined;
+  function releaseEast() {
+    holdEast = false;
+    attachNorthWhite?.();
+    attachNorthWhite = undefined;
+  }
   if (squareButton && mosaic) {
     squareButton.type = 'button';
     squareButton.textContent = 'Show full board';
@@ -2908,10 +2913,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const frameStart = performance.now();
     // The reveal can finish during a frame. Release on the next frame, before a pan or
     // follow draws, with complete white cover even if colour takes another round trip.
-    if (!holdEast && attachNorthWhite) {
-      attachNorthWhite();
-      attachNorthWhite = undefined;
-    }
+    if (!holdEast && attachNorthWhite) releaseEast();
     if (!emptyHidden) {
       // Downtown is all built by the first frame; areas are checked as they mount (addArea).
       emptyHidden = true;
@@ -3483,6 +3485,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bounds: b,
     quality,
     lookAt(x, z, view) {
+      // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
+      // white stands before mosaic.point decides whether to clamp that pose.
+      releaseEast();
       glideTo = null;
       pendingEastTarget = previewEast && !east && x > b.maxX && x <= eastBounds.maxX &&
         z >= eastBounds.minZ && z <= eastBounds.maxZ ? { x, z } : undefined;
