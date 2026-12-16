@@ -126,6 +126,17 @@ export function cityFreightCard(hit: { line?: string; railroad?: 'csx' | 'ns'; c
     </dl>${seeModel(LEAD_MODEL[hit.lead ?? ''] ?? (hit.railroad === 'ns' ? 'cm44acNs' : 'cm44ac'))}`;
 }
 
+/** The tier of a train's position: the card's Position row and the follow line both show this
+ * chip, so they cannot disagree. It is not the source's tier: a live train on track is drawn
+ * between reports, which is inferred. */
+export function positionChip(t: TrainState): string {
+  if (t.s.tier === 'live') {
+    if (t.pathId) return chip('inferred', 'Inferred');
+    return t.observedAt == null ? chip('reported', 'Reported') : chip('live', 'Live');
+  }
+  return t.projectedFrom ? chip('inferred', 'Inferred') : chip(t.s.tier, TIER_WORD[t.s.tier]);
+}
+
 /** The A2c detail panel's train card: service and line, destination, then one row per fact,
  * each with its own truth tier. */
 export function trainCard(t: TrainState, route: Route | undefined, next: Stop | undefined, vt: VehicleType | undefined, city = false, drawn: DrawnAt = {}) {
@@ -151,11 +162,11 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
       ${live
         ? row('Position', t.pathId
           // Playback runs RESERVE_DELAY_MS behind the newest fix (live/motion.ts): the report age is the newest one's.
-          ? `Placed between reports, about ${Math.round(RESERVE_DELAY_MS / 1000)} s behind the latest · ${esc(report)} ${chip('inferred', 'Inferred')}`
-          : `Last reported location · ${esc(report)} ${t.observedAt == null ? chip('reported', 'Reported') : chip('live', 'Live')}`)
+          ? `Placed between reports, about ${Math.round(RESERVE_DELAY_MS / 1000)} s behind the latest · ${esc(report)} ${positionChip(t)}`
+          : `Last reported location · ${esc(report)} ${positionChip(t)}`)
         : t.projectedFrom
-          ? row('Position', `${esc(projectionText(t.projectedFrom))} ${chip('inferred', 'Inferred')}`)
-          : row('Position', `Timetable; delays not shown ${chip(t.s.tier, TIER_WORD[t.s.tier])}`)}
+          ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
+          : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}
     </dl>
     ${t.nextStop || t.nextStopName ? `<button type="button" class="a2-allstops" data-all-stops>All stops<span aria-hidden="true">›</span></button>` : ''}
     ${model ? seeModel(model) : ''}`;
