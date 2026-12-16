@@ -12,7 +12,7 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard } from './map/card';
+import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
@@ -1282,17 +1282,7 @@ const shellOptions: ShellOptions = {
     if (!t) return null;
     const stops = schedule.stopsAhead(t, clock.now());
     if (!stops.length) return null;
-    const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const name = (x: string) => esc(stationName(x));
-    const timed = stops.some((s) => s.inSec != null);
-    // Times come from the timetable (scheduled); a live train's later stops have no prediction.
-    const note = timed && t.projectedFrom
-      ? '<p class="a2-stops-note"><span class="chip inferred">Inferred</span> Times repeat the last published timetable; service may have changed since.</p>'
-      : timed
-      ? '<p class="a2-stops-note"><span class="chip scheduled">Scheduled</span> Times from the published timetable; a delayed train will be later.</p>'
-      : '<p class="a2-stops-note">The live feed predicts only the next stop; the rest follow in timetable order, without times.</p>';
-    const rows = stops.map((s) => `<li><span>${name(s.name)}</span>${s.inSec == null ? '' : `<span>${s.inSec < 60 ? 'arriving' : `${Math.round(s.inSec / 60)} min`}</span>`}</li>`).join('');
-    return `${note}<ol class="a2-stops">${rows}</ol>`;
+    return allStopsHTML(t, stops.map((st) => ({ ...st, name: stationName(st.name) })));
   },
   loading: () => (!view3d.hidden && !cityLoading.hidden ? 'Building the city…' : null),
   sceneReady(v) {
