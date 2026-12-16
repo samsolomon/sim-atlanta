@@ -74,7 +74,7 @@ describe('a trip inferred from an expired timetable', () => {
 describe('crossing, freight and bus cards', () => {
   // Deliberately mixed tiers: each chip must follow its own field, not the card or a view default.
   const chips = (html: string) => Object.fromEntries(
-    [...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(([, k, v]) => [k, v!.match(/chip (\w+)">(\w+)</)?.slice(1).join(' ') ?? null]));
+    [...html.matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map(([, k, v]) => [k, v!.match(/chip (\w+)">(\w+)</)?.slice(1).join(' ') ?? null]));
 
   it('tiers each crossing fact from its data', () => {
     const p = { id: 'fra:crossing:1', railroad: 'NS', street: 'A ST', city: 'ATLANTA', position: 'At Grade', dayTrains: 3, nightTrains: 2,
@@ -89,7 +89,8 @@ describe('crossing, freight and bus cards', () => {
   });
   it('tiers a bus route from the route, and leaves an unavailable one bare', () => {
     const bus = { id: 'marta:bus:1', at: 0, position: { tier: 'live' }, routeId: { value: 'marta:route:1', tier: 'inferred' } } as unknown as LiveBus;
-    expect(chips(busCard(bus, 1000))).toEqual({ Route: 'inferred Inferred', Position: 'live Live' });
-    expect(chips(busCard({ ...bus, routeId: undefined }, 1000)).Route).toBeNull();
+    expect(busCard(bus, 1000)).toMatch(/class="sub">Route 1 <span class="chip inferred">Inferred</);
+    expect(chips(busCard(bus, 1000))).toEqual({ Position: 'live Live' });
+    expect(busCard({ ...bus, routeId: undefined }, 1000)).toContain('class="sub">Route unavailable</p>');
   });
 });

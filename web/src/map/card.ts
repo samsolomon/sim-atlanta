@@ -46,10 +46,14 @@ const drawnRows = (city: boolean, drawn: DrawnAt, row: (k: string, v: string) =>
   (city && drawn.inferredBerth ? row('Brookwood berth', `Main 1 beside the island ${chip('inferred', 'inferred berth')}`) : '') +
   (city && drawn.inferredTrack ? row('Track', `North Line open cut ${chip('inferred', 'inferred track')}`) : '');
 
-/** A crossing, freight or bus fact with the tier its data carries, styled as on train cards.
- * No tier, no chip: the view never guesses one. */
-const fact = (k: string, v: string, tier?: Tier | null, cls = '') =>
-  `<div class="a2-row-fact${cls && ` ${cls}`}"><dt>${esc(k)}</dt><dd>${v}${tier ? ` ${chip(tier, TIER_WORD[tier])}` : ''}</dd></div>`;
+/** The chip for a crossing, freight or bus fact, worded as on train cards.
+ * No tier in the data, no chip: the view never guesses one. */
+const tierChip = (t: Tier | null | undefined) => (t ? ` ${chip(t, TIER_WORD[t])}` : '');
+/** A row in those cards' two-column list, which a phone's half sheet shows in full. */
+const fact = (k: string, v: string, tier?: Tier | null, cls = '') => {
+  const c = cls && ` class="${cls}"`;
+  return `<dt${c}>${esc(k)}</dt><dd${c}>${v}${tierChip(tier)}</dd>`;
+};
 
 export function crossingCard(p: CrossingProps) {
   const total = p.dayTrains + p.nightTrains;
@@ -57,7 +61,7 @@ export function crossingCard(p: CrossingProps) {
   return `
     <h2>${esc(titleCase(p.street || 'Crossing'))}</h2>
     <p class="sub">${esc(titleCase(p.city))} · ${esc(kind)}</p>
-    <dl class="a2-facts">
+    <dl>
       ${fact('Trains / day', `<b>~${total}</b>`, p.trainsTier)}
       ${fact('Day · night', `${p.dayTrains} · ${p.nightTrains}`, p.trainsTier)}
       ${p.passengerTrains ? fact('Passenger', `${p.passengerTrains} / day`, p.trainsTier) : ''}
@@ -87,7 +91,7 @@ export function freightCard(p: TrackArcProps) {
   return `
     <h2>${esc(owner)}</h2>
     <p class="sub">${esc([NET[p.net] ?? 'Freight track', p.subdiv && titleCase(p.subdiv)].filter(Boolean).join(' · '))}</p>
-    <dl class="a2-facts">
+    <dl>
       ${tpd}
       ${p.tracks ? fact('Tracks', String(p.tracks), p.tracksTier) : ''}
       ${rights ? fact('Also runs here', esc(rights), p.rightsTier) : ''}
@@ -102,8 +106,8 @@ function seeModel(id: string) {
 export function busCard(bus: LiveBus, now: number, model?: string) {
   const name = bus.routeId?.value.slice('marta:route:'.length);
   return `<h2><span class="dot" style="background:${MODE_COLOR.bus}"></span>MARTA bus ${esc(bus.id.slice('marta:bus:'.length))}</h2>
-    <dl class="a2-facts">
-      ${fact('Route', name ? esc(name) : 'Unavailable', name ? bus.routeId?.tier : undefined, 'position-report')}
+    <p class="sub">${name ? 'Route ' + esc(name) + tierChip(bus.routeId?.tier) : 'Route unavailable'}</p>
+    <dl>
       ${fact('Position', bus.at === null ? 'report time unknown' : 'reported ' + ago(bus.at, now), bus.position.tier, 'position-report')}
       ${model ? fact('City model', esc(model), 'illustrative') : ''}</dl>${model ? seeModel('xn40') : ''}`;
 }

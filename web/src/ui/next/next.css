@@ -790,6 +790,8 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
   .a2-selection .a2-x { width: 44px; height: 44px; }
   .a2-selection:not(.a2-expanded) #card .a2-facts { margin-bottom: 0; }
   .a2-selection:not(.a2-expanded) .a2-row-fact { padding: 6px 0; }
+  /* Crossing, freight and bus rows: tight enough that their tier chips still fit the half sheet. */
+  .a2-panel.a2-selection:not(.a2-expanded) #card dl:not(.a2-facts) :is(dt, dd) { padding: 7px 0; }
 }
 @media(max-width:600px) {
   .a2-panel.a2-selection.a2-expanded { top: auto; bottom: var(--a2-bottom); height: auto; max-height: calc(100dvh - var(--a2-top) - 56px); }
