@@ -135,7 +135,7 @@ This uses the Centennial Park opening, where the strip is in view. Without `open
 the Bank of America shot, where it is not. A phone visitor gets one of those two at random.
 
 Opening views: [opening.jpg](../log/east-launch/opening.jpg). The first two frames are the same
-Centennial Park camera, without and with the strip: the difference is a little white at the top edge,
+Centennial Park camera, without and with the strip: the difference is small and hard to see, a little white near the top edge,
 partly behind the title card. The third is Show full board with the strip on.
 
 ### What else the flag turns on
