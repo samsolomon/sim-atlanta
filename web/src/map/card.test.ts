@@ -42,6 +42,8 @@ describe('Brookwood and North Line tiers on cards', () => {
   it('names the inferred berth and track only where City drew the car', () => {
     const crescent = trainCard(trip('amtrak:route:Crescent'), undefined, undefined, undefined, true, { inferredBerth: true });
     expect(crescent).toMatch(/chip inferred">inferred berth/);
+    // Under Position, and worded as City's drawing: it doesn't dispute the timetabled position.
+    expect(crescent).toMatch(/<dt>Position<\/dt>[\s\S]*<dt>Drawn berth<\/dt>/);
     expect(crescent).toMatch(/chip illustrative/);
     expect(trainCard(trip('amtrak:route:Crescent'), undefined, undefined, undefined, true)).not.toContain('inferred berth');
     expect(trainCard(trip('amtrak:route:Crescent'), undefined, undefined, undefined, false, { inferredBerth: true })).not.toContain('inferred berth');

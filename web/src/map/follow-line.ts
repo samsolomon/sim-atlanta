@@ -14,7 +14,7 @@ export function followStatusHTML(
   if (!text) return '';
   if (!follow.active) return text;
   const matched = follow.matched
-    ? ` · matched to the nearest ${follow.tier === 'live' ? 'live' : 'timetable'} train ${chip('inferred')}` : '';
+    ? ` · matched to the nearest train in the ${follow.tier === 'live' ? 'live feed' : 'timetable'} ${chip('inferred')}` : '';
   const v = follow.vehicle;
   let position = '';
   if (v?.kind === 'freight') position = chip('illustrative');

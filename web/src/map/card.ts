@@ -42,9 +42,11 @@ export const destination = (headsign: string) => {
  * or on the Brookwood model, whose berth is inferred. Tier words live on cards, never as
  * ambient scene notes (#231). */
 export interface DrawnAt { inferredTrack?: boolean; inferredBerth?: boolean }
+// These rows sit under Position and describe City's drawing, not where the train was reported or
+// timetabled to be, so their inferred chips don't contradict a Scheduled Position.
 const drawnRows = (city: boolean, drawn: DrawnAt, row: (k: string, v: string) => string) =>
-  (city && drawn.inferredBerth ? row('Brookwood berth', `Main 1 beside the island ${chip('inferred', 'inferred berth')}`) : '') +
-  (city && drawn.inferredTrack ? row('Track', `North Line open cut ${chip('inferred', 'inferred track')}`) : '');
+  (city && drawn.inferredBerth ? row('Drawn berth', `Brookwood Main 1 beside the island; the timetable names no track ${chip('inferred', 'inferred berth')}`) : '') +
+  (city && drawn.inferredTrack ? row('Drawn track', `North Line open cut, on an estimated alignment ${chip('inferred', 'inferred track')}`) : '');
 
 export function crossingCard(p: CrossingProps) {
   const total = p.dayTrains + p.nightTrains;
@@ -158,7 +160,6 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
     <dl class="a2-facts">
       ${name ? row(live && t.nextInSec != null ? 'Next arrival' : 'Next stop', `<strong>${esc(place(name))}${eta}</strong> ${chip(t.s.tier, TIER_WORD[t.s.tier])}`) : ''}
       ${units ? row(route?.mode === 'heavy_rail' ? 'Cars' : 'Consist', `${esc(units)} ${chip('illustrative')}`) : ''}
-      ${drawnRows(city, drawn, row)}
       ${live
         ? row('Position', t.pathId
           // Playback runs RESERVE_DELAY_MS behind the newest fix (live/motion.ts): the report age is the newest one's.
@@ -167,7 +168,22 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
         : t.projectedFrom
           ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
           : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}
+      ${drawnRows(city, drawn, row)}
     </dl>
     ${t.nextStop || t.nextStopName ? `<button type="button" class="a2-allstops" data-all-stops>All stops<span aria-hidden="true">›</span></button>` : ''}
     ${model ? seeModel(model) : ''}`;
+}
+
+/** The A2c "All stops" list. Its times come from the same source as the Next stop row they
+ * repeat, so the note's chip is that row's. A live train's later stops have no prediction: the
+ * list is timetable order only, untimed and unchipped. */
+export function allStopsHTML(t: TrainState, stops: readonly { name: string; inSec: number | null }[]): string {
+  const timed = stops.some((s) => s.inSec != null);
+  const note = timed
+    ? `${chip(t.s.tier, TIER_WORD[t.s.tier])} ${t.s.tier === 'inferred'
+      ? 'Times repeat the last published timetable; service may have changed since.'
+      : 'Times from the published timetable; a delayed train will be later.'}`
+    : 'The live feed predicts only the next stop; the rest follow in timetable order, without times.';
+  const rows = stops.map((s) => `<li><span>${esc(s.name)}</span>${s.inSec == null ? '' : `<span>${s.inSec < 60 ? 'arriving' : `${Math.round(s.inSec / 60)} min`}</span>`}</li>`).join('');
+  return `<p class="a2-stops-note">${note}</p><ol class="a2-stops">${rows}</ol>`;
 }

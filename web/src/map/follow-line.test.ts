@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trainCard } from './card';
+import { allStopsHTML, trainCard } from './card';
 import { followStatusHTML } from './follow-line';
 import type { LiveBus, Projection, TrainState } from '../model/types';
 
@@ -50,5 +50,33 @@ describe('follow line position tier', () => {
     const find = { train: () => undefined, bus: () => bus };
     expect(followStatusHTML('Following bus', follow('bus'), find)).toContain('chip reported');
     expect(followStatusHTML('Following train', follow('freight'), find)).toContain('chip illustrative');
+  });
+});
+
+describe('matched line', () => {
+  it.each([['live', 'live feed'], ['scheduled', 'timetable'], ['inferred', 'timetable']] as const)(
+    'names where a %s match came from, without calling its position that', (tier, from) => {
+      const t = train(tier);
+      const line = followStatusHTML('Following train', following(t, true), finding(t));
+      expect(line).toContain(`matched to the nearest train in the ${from} <span class="chip inferred">`);
+      expect(line).not.toContain('live train');
+    });
+});
+
+describe('All stops note', () => {
+  const stops = [{ name: 'Five & Points', inSec: 30 }, { name: 'Garnett', inSec: 120 }];
+  const nextChip = (t: TrainState) =>
+    trainCard({ ...t, nextStopName: 'Garnett' }, undefined, undefined, undefined).match(/<dt>Next stop<\/dt><dd>.*?(<span class="chip [^<]*<\/span>)/)![1];
+  it.each([train('scheduled'), train('inferred', { projectedFrom }), train('inferred')])(
+    'chips timed stops as the Next stop row does', (t) => {
+      const html = allStopsHTML(t, stops);
+      expect(html).toContain(`<p class="a2-stops-note">${nextChip(t)} `);
+      expect(html).toContain(t.s.tier === 'inferred' ? 'repeat the last published' : 'from the published timetable');
+      expect(html).toContain('<span>Five &amp; Points</span><span>arriving</span>');
+    });
+  it('claims no tier for a live train’s untimed stops', () => {
+    const html = allStopsHTML(train('live'), [{ name: 'Garnett', inSec: null }]);
+    expect(html).not.toContain('chip');
+    expect(html).toContain('without times');
   });
 });
