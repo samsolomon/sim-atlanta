@@ -2418,6 +2418,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Over the east strip (?east=1) a zoom out doesn't drag the target back west toward the board.
     holdOnZoomOut: mosaic?.east ? () => square!.eastRows.some(id => { const r = square!.boardBounds[id], t = controls.target; return t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; }) : undefined,
   }) : undefined;
+  let holdEast = false;
+  let attachNorthWhite: (() => void) | undefined;
+  function releaseEast() {
+    holdEast = false;
+    attachNorthWhite?.();
+    attachNorthWhite = undefined;
+  }
   if (squareButton && mosaic) {
     squareButton.type = 'button';
     squareButton.textContent = 'Show full board';
@@ -2444,6 +2451,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
     const shot = rectangle && !ownCamera ? pickOpeningShot(query, undefined, undefined, camera.aspect) : null;
     if (shot) {
+      holdEast = !!eastFar && shot.id === 'centennial' && !!options.whiteModel;
       const [x, z, bearing, tilt] = shot.cam;
       // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
       // which dissolves into colour when the row arrives (requested first, ahead of the opening's
@@ -2903,6 +2911,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const frame = (ts: number) => {
     raf = requestAnimationFrame(frame);
     const frameStart = performance.now();
+    // The reveal can finish during a frame. Release on the next frame, before a pan or
+    // follow draws, with complete white cover even if colour takes another round trip.
+    if (!holdEast && attachNorthWhite) releaseEast();
     if (!emptyHidden) {
       // Downtown is all built by the first frame; areas are checked as they mount (addArea).
       emptyHidden = true;
@@ -3132,7 +3143,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (placeholder) {
       placeholder.update(ts);
       stream?.tick(ts);
-      eastFar?.tick(ts);
+      if (!holdEast) eastFar?.tick(ts);
       // Night blue with cream ink after dark; white while the opening's white model holds.
       const dark = whiteModel?.phase === 'white' ? 0 : atm.dark;
       placeholder.setNight(dark);
@@ -3221,6 +3232,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     mode: options.whiteModel,
   }) : undefined;
   if (whiteModel) controls.addEventListener('start', () => whiteModel.cancel());
+  if (holdEast) void whiteModel!.revealed.then(() => { holdEast = false; });
   if (areasHeld) {
     const release = () => {
       if (!areasHeld) return;
@@ -3346,18 +3358,28 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     placeholderSettled();
     for (const file of [southPlaceholder, eastPlaceholder]) void file.then(rows => {
       if (!rows || options.signal?.aborted || cityDisposed) return;
-      // The east strip's rows share one or two meshes (one draw, not one per row).
-      const batched = file === eastPlaceholder ? p.addBatch(rows) : null;
-      if (freezeOn) for (const m of batched ?? []) freezeStatic(m);
-      for (const d of rows) {
-        const id = d.area.id, mesh = batched ? null : p.addArea(d), area = mosaic!.areas.get(id as never);
-        if (freezeOn && mesh) freezeStatic(mesh);
-        // The orbit target may stand on an east row's white before the row loads.
-        if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
-        // Added hidden: a row still unloaded dissolves in (unless its coloured far form already stands
-        // there); a mounted one takes it as its far form.
-        if (!area) { if (!eastFar?.shows(id)) p.appear(id); } else (area as FarFormArea).setFarForm?.(farFormOf(id));
-      }
+      const attach = (rows: NonNullable<Awaited<typeof file>>, whole = false) => {
+        // The east strip's rows share one or two meshes (one draw, not one per row).
+        const batched = file === eastPlaceholder ? p.addBatch(rows) : null;
+        if (freezeOn) for (const m of batched ?? []) freezeStatic(m);
+        for (const d of rows) {
+          const id = d.area.id, mesh = batched ? null : p.addArea(d), area = mosaic!.areas.get(id as never);
+          if (freezeOn && mesh) freezeStatic(mesh);
+          // The orbit target may stand on an east row's white before the row loads.
+          if (square?.isEastRow(id) && mosaic!.east) mosaic!.whiteStands.add(id as never);
+          // Added hidden: a row still unloaded dissolves in (unless its coloured far form already stands
+          // there); a mounted one takes it as its far form.
+          if (!area) { if (!eastFar?.shows(id)) whole ? p.show(id) : p.appear(id); } else (area as FarFormArea).setFarForm?.(farFormOf(id));
+        }
+      };
+      if (file === eastPlaceholder && holdEast) {
+        // Centennial sees only the southern batch (S7–11). Keep the original batch
+        // boundary so the packed coordinates and the final draw count stay unchanged.
+        const groups = loaded.m.placeholderGroups(rows);
+        attach(groups.pop() ?? [], true);
+        const north = groups.flat();
+        attachNorthWhite = () => attach(north, true);
+      } else attach(rows);
       // The file's promise outlives this closure (it is compared above): empty its array, so the decoded rings, roofs and decks aren't held for the page's life.
       rows.length = 0;
     });
@@ -3463,6 +3485,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     bounds: b,
     quality,
     lookAt(x, z, view) {
+      // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
+      // white stands before mosaic.point decides whether to clamp that pose.
+      releaseEast();
       glideTo = null;
       pendingEastTarget = previewEast && !east && x > b.maxX && x <= eastBounds.maxX &&
         z >= eastBounds.minZ && z <= eastBounds.maxZ ? { x, z } : undefined;
