@@ -6,8 +6,8 @@ For Sam, who decides. Written 2026-12-16. Measured on main `7c549ddc2`; main has
 
 ## Short answer
 
-**Not yet.** Memory and download size do not block it. One check and one decision do: a phone run
-with and without the strip, and your view of how the strip looks on Show full board (mostly white).
+**Not yet.** The strip delayed the Centennial opening on the Galaxy A16. The mostly white strip
+on Show full board also needs your call.
 Details are in section 4.
 
 ## 1. Memory budgets
@@ -17,8 +17,7 @@ The three numbers you set for the strip (geometry 210, peak heap 400, settled he
 and does not meet the phone's numbers. It was never meant to.
 
 Geometry is the memory held by shapes. Heap is the page's JavaScript memory, "settled" after
-clean-up and "peak" at its highest. Every figure is from a headless browser on the Studio, not a
-phone.
+clean-up and "peak" at its highest. The memory tables in this section come from a headless browser on the Studio.
 
 ### Walking the strip, flag on
 
@@ -122,8 +121,36 @@ Today the view cannot travel east, so "today" on the walks is the same as not wa
 
 **Ready time:** on the Studio, one run each, without and with: 2.3 and 2.1 s on the Bank of America
 shot, 2.5 and 2.2 s on the Centennial shot. That only shows no large
-desktop difference. **Phone ready time with and without is missing.** To get it, on the Air with the
-A16 plugged in, using the release 52 build:
+desktop difference.
+
+### Galaxy A16 opening check · release 52
+
+At Centennial, ready went from **9,090 → 10,574 ms** and **10,391 → 12,617 ms** with the strip
+on (+1.48 and +2.23 s). Geometry rose about 5 MB and heap 8 MB. Show full board added only
+80 and 430 ms. Two runs per setting show a delay here but cannot assign it to individual files.
+
+Frame rate at Centennial read 39.2 and 39.4 a second without the strip and 39.4 and 36.5 with it,
+and one run with the strip had a 95th-percentile frame as slow as 66.7 ms. On the full board the
+strip cost 1.5 to 2.2 frames a second and about 4 MB of geometry. No run had a long task.
+
+Two separate Studio traces at the A16 viewport (384 × 692, Low, once at normal speed and once
+at 6× CPU slowdown) showed **white strip and S10 before ready, S11 afterward**. Below are
+R52 file bytes before HTTP compression and normal-speed main-thread CPU in marked steps.
+These exclude network, decompression and GPU time. Context and far data build each row together.
+
+| Item | Bytes | CPU ms | Triangles built | Can wait past ready at Centennial? |
+| --- | ---: | ---: | ---: | --- |
+| White strip, east.bin.gz | 207,335 | 15.0 decode and batch | 125,383 | Keep visible coverage. The 71,396-triangle northern batch never drew before ready and could build later. Both batches share one file. |
+| S10 far file | 29,542 | 6.3 decode and build | 16,097 drawn plus 360 held for the seam | Yes, keep white underneath until colour arrives. |
+| S10 context | 457,071 | 4.1 parse and paint | Included above | With S10 |
+| Shared texture setup and first merge | 0 | 0.8 | Reuses S10 | With S10 |
+| S11 far file | 11,027 | 2.1 decode and build | 5,609 | Already waited |
+| S11 context | 172,237 | 1.5 parse and paint | Included above | Already waited |
+
+No east height files loaded before ready. The east rail script also arrived later. Deferring
+S10 would leave white visible longer. Only a phone retest can show how much time that saves.
+
+To repeat on the Air with the A16 plugged in and the release 52 build:
 
 ```sh
 phone='/?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run&open=centennial'
@@ -153,9 +180,9 @@ partly behind the title card. The third is Show full board with the strip on.
 | --- | --- |
 | Phone memory within your strip limits | **Go** (`7c549ddc2`) |
 | Desktop memory within its limits | **Go**, little room (peak 446 of 460) |
-| Opening views with the strip on | **Go** (measured 12-16) |
+| Opening memory with the strip on | **Go** (measured 12-16) |
 | Download size | **Go** (+0.21 or +0.40 MB at opening, by shot) |
-| Phone ready time and frame rate at opening, strip on | **Missing** |
+| Galaxy A16 opening | **No-go as it stands**: the strip added 1.5 to 2.2 s to Centennial ready time. Reloads still need confirmation. |
 | Show full board looks finished | **Your call.** Most of the strip is white |
 | White strip visible in the opening view itself | **Accepted before**: you agreed to a white band beside the board (decision 1, `docs/east-extension-plan.md`) |
 | Far rows at night | **Your call.** Dark: no lit windows except Ponce City Market |
@@ -164,7 +191,7 @@ partly behind the title card. The third is Show full board with the strip on.
 | Share pictures for east places | **Waiting**: PR #1015 open |
 | Touch pinch | **Owed**: A16 or iPhone by hand |
 
-**Recommendation.** Keep the flag for now. Drop it once (1) the A16 run above shows no worse ready
-time, frame rate or reloads with the strip on, (2) you have looked at the white strip and the dark
+**Recommendation.** Keep the flag for now. Drop it once (1) a new A16 run shows the Centennial delay
+gone, with no worse frame rate or reloads with the strip on, (2) you have looked at the white strip and the dark
 night rows and accept them or ask for work first, and (3) the release that drops the flag includes #1014's
 Key and About lines. Share pictures and the pinch check can follow.
