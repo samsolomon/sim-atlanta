@@ -17,8 +17,9 @@ const flat = fixture.slabs.filter(s => !('ys' in s));
 afterEach(() => { reject.on = true; slab.on = shipped; vi.unstubAllGlobals(); });
 
 describe('the Gulch deck as a built slab', () => {
-  it('ships on for the pinned grid only and can be switched off', () => {
-    expect(shipped).toBe(true);
+  it('ships switched off and can be enabled for the pinned grid only', () => {
+    expect(shipped).toBe(false);
+    slab.on = true;
     expect(slabApplies({ sha256: fixture.gridSha256 })).toBe(true);
     expect(slabApplies({ sha256: 'rebuilt terrain' })).toBe(false);
     slab.on = false;
@@ -64,6 +65,7 @@ describe('the Gulch deck as a built slab', () => {
 
   // Where a street leaves that level it ramps down to what r28 draws there: no step at any foot.
   it.skipIf(!staged)('ramps gently onto r28\'s streets, from the arena street and Andrew Young Blvd', () => {
+    slab.on = true;
     const m = json('ground.json'), city = json('vignette.json');
     const grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
     const ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;

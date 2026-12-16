@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { slab } from '../terrain/slab';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { dataRoot } from '../terrain/ground-bake.node';
@@ -32,7 +33,10 @@ function snapshot({ terrain, transport, roads }: BuiltDowntown) {
 }
 
 describe.skipIf(!staged)('baked downtown streets', () => {
-  for (const quality of ['low', 'high'] as const) it(`replays exactly what the browser build draws (${quality})`, async () => {
+  for (const quality of ['low', 'high'] as const) it(`replays exactly what the browser build draws (${quality})`, async ({ onTestFinished }) => {
+    const shipped = slab.on;
+    slab.on = true;
+    onTestFinished(() => { slab.on = shipped; });
     const { bake, file, path } = await bakeDowntown(quality);
     // A file round trip, as shipped.
     const encoded = encodeDowntownBake(bake);
@@ -77,8 +81,8 @@ describe.skipIf(!staged)('baked downtown streets', () => {
 
 it('is off for ?bake=0 and for unpacked or unreleased perf variants', () => {
   expect(downtownBakeOff('')).toBe(false);
-  expect(downtownBakeOff('?slab=on')).toBe(false);
-  expect(downtownBakeOff('?slab=off')).toBe(true);
+  expect(downtownBakeOff('?slab=on')).toBe(true);
+  expect(downtownBakeOff('?slab=off')).toBe(false);
   expect(downtownBakeOff('?bake=0')).toBe(true);
   expect(downtownBakeOff('?perf=run&pack=off')).toBe(true);
   expect(downtownBakeOff('?perf=run&release=off')).toBe(true);

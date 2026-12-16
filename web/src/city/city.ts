@@ -376,7 +376,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // The comparison visit skips the slab bake too (downtownBakeOff).
       // Only a dev server can opt into the older raised-ground experiment.
       const deckQuery = new URLSearchParams(location.search);
-      slab.on = deckQuery.get('slab') !== 'off';
+      slab.on = import.meta.env.DEV && deckQuery.get('slab') === 'on';
       lostDeck.on = import.meta.env.DEV && !slab.on && deckQuery.get('deck') === 'on';
       if (lostDeck.on) lostDeck.on = lostDeckApplies(spec);
       groundBytes = lostDeckGround(spec, bytes);

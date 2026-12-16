@@ -15,8 +15,8 @@ import { parallelPath } from './street-profile';
 import { roadWidth } from './transport-data';
 import fixture from '../city/fixtures/gulch-slab.json';
 
-/** Default for both the Node street bake and City. A comparison visit can opt out. */
-export const slab = { on: true };
+/** Review only. The production build and the Node street bake keep the original streets. */
+export const slab = { on: false };
 
 /** `street`: the street past the arena, with a lighter edge. `ys`: a ramp, its height at each of
  * its four corners (top, bottom, bottom, top). `road`: a ramp that a way has moved up onto. */
