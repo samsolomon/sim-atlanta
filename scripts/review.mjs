@@ -124,7 +124,7 @@ if (r.status !== 0) die(`${cmd} exited ${r.status}\n${tail()}`);
 
 const review = (reviewer === "codex" ? (existsSync(outFile) ? readFileSync(outFile, "utf8") : "") : r.stdout).trim();
 if (!review) die(`${reviewer} produced no review output\n${tail()}`);
-if (!/(^|\n)[*_` ]*(MERGEABLE|NEEDS FIXES)[*_`. ]*$/.test(review)) die(`${reviewer} gave no verdict, so the review did not run:\n${review.slice(-2000)}`);
+if (!/(^|\n)(\*\*|`)?(MERGEABLE|NEEDS FIXES)(\*\*|`)?\.?$/.test(review)) die(`${reviewer} gave no verdict, so the review did not run:\n${review.slice(-2000)}`);
 
 const commonDir = path.resolve(root, git(["rev-parse", "--git-common-dir"]));
 const saveDir = path.join(commonDir, "train-review");
