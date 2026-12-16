@@ -6515,3 +6515,17 @@ stone quad inside out; the test now fails without the guard.
 ### 2026-12-15 · Eight more bridges with a tooth for every track
 
 The fix for the MLK and Mitchell viaducts (#986) was a list, because the same fault was on other decks over the railway and one of them held up the Gulch slab's ramps. This follow-up adds eight of the thirteen decks we had noted (the street at (12, -149) with both its footways), with straight grades, [one sheet per deck](log/wavy-decks-followup/deck-658_447.jpg) at High and Low. The two we left are the ones the slab's ramps meet, with their three footways: smoothing either street fails the slab's ramp test by 2.6 m. Review caught that smoothing those footways alone would lift them off streets that keep their teeth. A second try, taking the parapets off a footway that crosses Mitchell's roadway, looked right ([picture](log/wavy-decks-followup/parapet-crossing-tried.jpg)) and pushed the lint's downtown step count one site over its ceiling, so it stayed out.
+
+### 2026-12-15 · A board that left the screen and stayed in memory
+
+The High east walk reported that it had unloaded S2. Chrome still had
+the whole row. A heap snapshot led from the neighbouring S1 board's
+cleanup function through two enclosing scopes to the map of rows added
+that turn. S2 was the map's only entry. Reading that map in a nested
+`forEach` had extended its lifetime to match S1's.
+
+A direct loop let Chrome collect S2. Across four alternating pairs,
+median heap after collection dropped from 453 to 426 MiB, and peak heap
+from 456 to 448 MiB. Peak geometry stayed at 278.4 MiB. All 512 geometry
+buffers we hashed at mount matched, down to the last byte.
+[Snapshot path and measurements](handoffs/east-seam-retention.md)
