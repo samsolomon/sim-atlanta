@@ -78,9 +78,15 @@ describe('crossing, freight and bus cards', () => {
 
   it('tiers each crossing fact from its data', () => {
     const p = { id: 'fra:crossing:1', railroad: 'NS', street: 'A ST', city: 'ATLANTA', position: 'At Grade', dayTrains: 3, nightTrains: 2,
-      passengerTrains: 1, trainsTier: 'reported', maxSpeedMph: 40, maxSpeedTier: 'inferred', railroadTier: 'scheduled' } as unknown as CrossingProps;
-    expect(chips(crossingCard(p))).toEqual({ 'Trains / day': 'reported Reported', 'Day · night': 'reported Reported', Passenger: 'reported Reported',
+      passengerTrains: 1, trainsTier: 'reported', passengerTier: 'illustrative', maxSpeedMph: 40, maxSpeedTier: 'inferred', railroadTier: 'scheduled' } as unknown as CrossingProps;
+    expect(chips(crossingCard(p))).toEqual({ 'Trains / day': 'reported Reported', 'Day · night': 'reported Reported', Passenger: 'illustrative Illustrative',
       'Track speed': 'inferred Inferred', Railroad: 'scheduled Scheduled', 'FRA ID': null });
+    // No count on file: from the deep link (null) and from a map click (MapLibre drops the keys).
+    for (const none of [null, undefined]) {
+      const html = crossingCard({ ...p, dayTrains: none, nightTrains: none, trainsTier: none } as unknown as CrossingProps);
+      expect(html).toContain('<dt>Trains / day</dt><dd>Not reported</dd>');
+      expect(html).not.toMatch(/~0|Day · night|reported daily average/);
+    }
   });
   it('tiers each freight fact from its data', () => {
     const p = { owner: 'NS', rights: ['CSXT'], net: 'M', tpd: 12, tpdTier: 'inferred', tracks: 2, tracksTier: 'reported', rightsTier: 'illustrative' } as unknown as TrackArcProps;

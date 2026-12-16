@@ -56,20 +56,22 @@ const fact = (k: string, v: string, tier?: Tier | null, cls = '') => {
 };
 
 export function crossingCard(p: CrossingProps) {
-  const total = p.dayTrains + p.nightTrains;
+  // MapLibre drops null properties from a clicked feature, so test for absent as well as null.
+  const counts = p.dayTrains == null || p.nightTrains == null
+    ? fact('Trains / day', 'Not reported')
+    : fact('Trains / day', `<b>~${p.dayTrains + p.nightTrains}</b>`, p.trainsTier) + fact('Day · night', `${p.dayTrains} · ${p.nightTrains}`, p.trainsTier);
   const kind = p.position === 'At Grade' ? 'Street-level crossing' : p.position === 'RR Under' ? 'Rail passes under the road' : 'Rail passes over the road';
   return `
     <h2>${esc(titleCase(p.street || 'Crossing'))}</h2>
     <p class="sub">${esc(titleCase(p.city))} · ${esc(kind)}</p>
     <dl>
-      ${fact('Trains / day', `<b>~${total}</b>`, p.trainsTier)}
-      ${fact('Day · night', `${p.dayTrains} · ${p.nightTrains}`, p.trainsTier)}
-      ${p.passengerTrains ? fact('Passenger', `${p.passengerTrains} / day`, p.trainsTier) : ''}
+      ${counts}
+      ${p.passengerTrains ? fact('Passenger', `${p.passengerTrains} / day`, p.passengerTier) : ''}
       ${p.maxSpeedMph ? fact('Track speed', `up to ${p.maxSpeedMph} mph`, p.maxSpeedTier) : ''}
       ${fact('Railroad', esc(p.railroad), p.railroadTier)}
       ${fact('FRA ID', esc(p.id.split(':').pop()))}
     </dl>
-    <p class="tip">A railroad-reported daily average, not a live count. Watch from a safe public spot, well back from the tracks.</p>`;
+    <p class="tip">${p.dayTrains == null ? 'No daily train count is on file.' : 'A railroad-reported daily average, not a live count.'} Watch from a safe public spot, well back from the tracks.</p>`;
 }
 
 const NET: Record<string, string> = {

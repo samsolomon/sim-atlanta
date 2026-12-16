@@ -162,10 +162,11 @@ export interface CrossingProps {
   street: string;
   city: string;
   position: string; // "At Grade" | "RR Under" | "RR Over"
-  dayTrains: number;
-  nightTrains: number;
+  dayTrains: number | null; // null when FRA holds no count
+  nightTrains: number | null;
   passengerTrains: number;
-  trainsTier: Tier; // day, night and passenger counts
+  trainsTier: Tier | null; // day and night counts; null with none
+  passengerTier: Tier | null; // null with no passenger trains
   maxSpeedMph: number | null;
   maxSpeedTier: Tier | null; // null with no speed
   arcId: Id | null;
