@@ -6,6 +6,27 @@
  * The selection is the page's existing #card: main.ts still fills it and toggles its `hidden`
  * attribute, and the panel adopts it, so the Follow wiring stays where it is.
  */
+import { eastRowsOn } from '../../city/stream/mode';
+/**
+ * The east strip's Key and About text, only when the strip is on (the same condition City loads it
+ * under), so a default visitor isn't told about places they can't see. Sources: docs/data-model.md,
+ * the east rows' inputs.json and ground.json, and the landmark notes in docs/landmarks/.
+ */
+export function eastCopy(query: URLSearchParams) {
+  if (!eastRowsOn(query)) return { key: '', about: '', credits: '' };
+  const credit = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
+  return {
+    key: `<p class="a2-k-note">On the eastern strip, in City view: outlines of streets and buildings are from OpenStreetMap. The ground and most building heights are inferred. Trail lamps, parked rail cars, containers and most night windows are illustrative. Parts not built in full draw as a coarser coloured version, or stay white until loaded.</p>`,
+    about: `<p class="a2-h">The eastern strip</p>
+      <p>In City view, the eastern strip takes its building outlines, streets, the Eastside Trail, rail lines and park water from OpenStreetMap. The ground, the height of the drawn track, and tree crowns’ places and sizes are inferred. Where OpenStreetMap gives a building’s height we use it; where it gives only a floor count, the height is inferred from that. Most others take an Overture Maps estimate from USGS lidar or Microsoft ML Buildings (inferred), and the rest a default height (illustrative).</p>
+      <p>Places such as Ponce City Market and the Inman Park Village blocks are modelled from mapped outlines and photographs, so sizes not mapped or documented are estimates and most night lighting is illustrative. The trail’s lamps and painted panels, and the parked rail cars and containers in Hulsey yard, are illustrative. Parts not built in full draw as a coarser coloured version of the same data, or stay white until loaded.</p>`,
+    credits: `${credit('OpenStreetMap, eastern strip', '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>: building outlines, streets, the trail, rail lines and water')}
+        ${credit('Overture Maps, eastern strip', 'Building height estimates, release 2026-11-18.0')}
+        ${credit('USGS', '3DEP 1 m elevation, the eastern strip’s ground (tiles <a href="https://prd-tnm.s3.us-west-2.amazonaws.com/StagedProducts/Elevation/1m/Projects/GA_Statewide_2018_B18_DRRA/metadata/USGS_1M_16_x74y374_GA_Statewide_2018_B18_DRRA.xml">x74y374</a> and <a href="https://prd-tnm.s3.us-west-2.amazonaws.com/StagedProducts/Elevation/1m/Projects/GA_Statewide_2018_B18_DRRA/metadata/USGS_1M_16_x74y375_GA_Statewide_2018_B18_DRRA.xml">x74y375</a>)')}
+        ${credit('National Park Service', 'The <a href="https://npgallery.nps.gov/GetAsset/e6ea8468-be89-4793-905c-317118b0e59e">National Register nomination</a> for Ponce City Market')}`,
+  };
+}
+
 const SVG = (body: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const X = SVG('<path d="M6 6l12 12M18 6L6 18"/>');
@@ -19,6 +40,7 @@ const head = (title: string) =>
   `<div class="a2-panel-head"><h2>${title}</h2><button type="button" class="a2-x" data-close aria-label="Close">${X}</button></div>`;
 
 function keyNode(): HTMLElement {
+  const east = eastCopy(new URLSearchParams(location.search));
   const n = document.createElement('div');
   n.className = 'a2-key-body';
   const swatch = (c: string, name: string, small: string) =>
@@ -38,7 +60,7 @@ function keyNode(): HTMLElement {
     ${tier('Inferred', 'Filled in from nearby reports, modelled current conditions, or an expired timetable repeated')}
     ${tier('Illustrative', 'Typical, not observed')}
     <p class="a2-k-note">Labels appear on what you select and in the corner (Live, Timetable, or Inferred once a timetable has expired). The sky and temperature at the present are modelled current conditions from Open-Meteo, not a station reading; they show only at the real present and vanish if the feed is down or old. Scenery carries none: the sky away from the present, trees, building heights, crowds and road traffic are drawn to look right, not measured. Under ground, the depth of a train's tunnel and the layout of its station platforms are estimated.</p>
-    <p class="a2-k-note">In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative.</p>`;
+    <p class="a2-k-note">In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative.</p>${east.key}`;
   return n;
 }
 
@@ -48,6 +70,7 @@ export const BYLINE = `<a class="a2-by" href="https://solomon.io">Built by Sam S
       <a class="a2-social" href="https://www.instagram.com/samuelrsolomon" aria-label="Sam Solomon on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/><circle cx="16.8" cy="7.2" r=".6" fill="currentColor"/></svg></a>`;
 
 function aboutNode(): HTMLElement {
+  const east = eastCopy(new URLSearchParams(location.search));
   const n = document.createElement('div');
   n.className = 'a2-about';
   const credit = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
@@ -60,7 +83,8 @@ function aboutNode(): HTMLElement {
       <p class="a2-h">How true is it?</p>
       <p>Select a train, bus or freight train and every fact on its card carries a label for how much we know: live, scheduled, reported, inferred or illustrative. The corner says Live only when the clock shows the real present and MARTA’s feed is up. Otherwise it says Timetable while a published timetable covers the moment, and Inferred past a timetable’s last date, when we repeat its last published week.</p>
       <p>The sky and temperature at the present are modelled current conditions from Open-Meteo, not a station reading (inferred); they show only at the real present and vanish if the feed is down or an hour old. Scenery carries no label. The sky away from the present, trees and their species, building heights, landscaping and park lamps, walkers and road traffic are illustrative or inferred: drawn to look right, not measured. People in parks come and go on an invented pattern by hour, day, season and the sky on screen. Freight train movements are simulated. A train out of sight under ground draws as an outline from its live or timetable position; while it calls at a station, a timetable train is drawn along that station's platform. How deep its tunnel runs and how the platforms lie are estimated from MARTA and OpenStreetMap sources.</p>
-      <p>In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative.</p>
+      <p>In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative.</p>${east.about && `
+      ${east.about}`}
       <p class="a2-h">Credits</p>
       <dl class="a2-credits">
         ${credit('MARTA', 'Live rail and bus positions, and the rail timetable (GTFS)')}
@@ -73,7 +97,8 @@ function aboutNode(): HTMLElement {
         ${credit('City of Atlanta &amp; Georgia Tech', 'The <a href="https://geospatial.gatech.edu/AtlantaUTC/">2023 urban tree canopy study</a>')}
         ${credit('Meta &amp; WRI', 'The <a href="https://registry.opendata.aws/dataforgood-fb-forests/">1 m canopy height map</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>')}
         ${credit('FHWA', 'HPMS road volumes and TMAS hourly counts')}
-        ${credit('City of Atlanta', 'Neighbourhood boundaries, for the place name in the corner')}
+        ${credit('City of Atlanta', 'Neighbourhood boundaries, for the place name in the corner')}${east.credits && `
+        ${east.credits}`}
       </dl>
       <p class="a2-quiet">An unofficial project, not affiliated with MARTA, Amtrak or the City of Atlanta. Vehicles use real livery colours but no operator logos. Free to use, no ads, no tracking.</p>
     </div>
