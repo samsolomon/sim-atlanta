@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { decodePlaceholder, encodePlaceholder, type PlaceholderAreaData } from './placeholder-data';
-import { areaFromBoxes, buildArea, createPlaceholder, placeholderMaterial } from './placeholder';
+import { areaFromBoxes, buildArea, createPlaceholder, placeholderGroups, placeholderMaterial } from './placeholder';
 import { WHITE_ALBEDO, WHITE_MODEL, easeInOut } from './white-model';
 
 /** One 100 × 60 m area at 40 m steps with two masses: a 10 m box and an L-shaped 30 m block. */
@@ -357,6 +357,9 @@ describe('staged east placeholder', async () => {
   it.skipIf(!existsSync(file))('covers each east row with masses inside its bounds', () => {
     const areas = decodePlaceholder(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
     expect(areas.map(a => a.area.id)).toEqual([...eastRows]);
+    // Centennial starts with S7–11 alone. A different packing needs a new opening check.
+    expect(placeholderGroups(areas).map(group => group.map(a => a.area.id)))
+      .toEqual([eastRows.slice(0, 6), eastRows.slice(6)]);
     for (const a of areas) {
       expect(a.area.bounds).toEqual(bounds[a.area.id as keyof typeof bounds]);
       // S7 (400 m deep) has 269 buildings in its pack, the smallest row.
