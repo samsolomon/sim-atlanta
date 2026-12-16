@@ -76,5 +76,13 @@ describe.skipIf(!has)('generated Georgia data', () => {
     const arc = arcs.find((f) => f.properties.id === sawtell.arcId)!.properties;
     expect(arc.owner).toBe('NS');
     expect(arc.tpdTier).toBe('reported');
+    for (const { properties: p } of xs) {
+      expect([p.trainsTier, p.railroadTier]).toEqual(['reported', 'reported']);
+      expect(p.maxSpeedTier).toBe(p.maxSpeedMph == null ? null : 'reported');
+    }
+    for (const { properties: p } of arcs) {
+      expect(p.tracksTier).toBe(p.tracks == null ? null : 'reported');
+      expect(p.rightsTier).toBe(p.rights.length ? 'reported' : null);
+    }
   });
 });

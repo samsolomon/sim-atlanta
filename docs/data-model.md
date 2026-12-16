@@ -13,7 +13,7 @@ position can be `live` while its car count is `illustrative`.
 |---|---|---|
 | `live` | A real-time feed reported it moments ago | MARTA rail (GPS fixes every 30–60 s) |
 | `scheduled` | Derived from a published timetable | MARTA rail/streetcar, Amtrak Crescent |
-| `reported` | An average an operator reported to a regulator | FRA crossing train counts |
+| `reported` | A figure or record an operator or agency filed, not observed by us | FRA crossing train counts, track speed and railroad; NARN track count and trackage rights |
 | `inferred` | We filled it in from nearby `reported` values, or repeated an expired timetable | Freight arcs with no crossing; MARTA trips past its feed's last date |
 | `illustrative` | A typical example, not a real observation | Freight trains in the future diorama |
 
