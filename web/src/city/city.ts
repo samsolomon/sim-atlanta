@@ -1712,9 +1712,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         }
       }
       // Two east rows that touch get each other's road ink too. Either may unload first.
-      square?.eastRows.forEach((id, i) => {
+      for (const [i, id] of (square?.eastRows ?? []).entries()) {
         const nextId = square!.eastRows[i + 1], north = mosaic!.areas.get(id), south = nextId ? mosaic!.areas.get(nextId) : undefined;
-        if (!north || !south || !(added.has(id) || added.has(nextId))) return;
+        if (!north || !south || !(added.has(id) || added.has(nextId))) continue;
         let undo: (() => void) | undefined, gone = false;
         for (const row of [north, south]) {
           const dispose = row.dispose.bind(row);
@@ -1723,7 +1723,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         void healEastSeam(DATA, { id, area: north }, { id: nextId, area: south }, quality, () => !gone && !eastController.signal.aborted)
           .then(restore => { undo = restore; })
           .catch(error => console.warn('City: east row seam roads failed', error));
-      });
+      }
       const northernRow = added.get('r16');
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
