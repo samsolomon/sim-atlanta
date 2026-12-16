@@ -55,7 +55,7 @@ export function trainRows(): string {
     <path d="${CAPSULE}" fill="none" stroke="var(--city-rail)" stroke-width="10" stroke-linejoin="round" clip-path="url(#a2-capsule)"/>`);
   return `<p class="a2-h">Trains on the Map</p>
     ${row(solid, 'Solid: live feed', 'MARTA rail only, at the present time, drawn from its recent reports')}
-    ${row(outlined, 'Outlined: timetable', 'The streetcar and Crescent always, and MARTA rail without the live feed. Past a timetable’s last date, its last week repeats (inferred)')}`;
+    ${row(outlined, 'Outlined: timetable', 'The streetcar and Crescent always, and MARTA rail on a changed clock or without the live feed. Past a timetable’s last date, its last week repeats (inferred)')}`;
 }
 
 function keyNode(): HTMLElement {

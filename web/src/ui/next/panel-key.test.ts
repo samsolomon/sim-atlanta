@@ -7,5 +7,5 @@ it('explains solid and outlined trains without claiming more than the Map shows'
   expect(rows).toContain('Solid: live feed');
   expect(rows).not.toContain('live position'); // a live train is placed between reports
   expect(rows).toContain('MARTA rail only');
-  for (const text of ['Outlined: timetable', 'streetcar', 'Crescent', 'inferred']) expect(rows).toContain(text);
+  for (const text of ['Outlined: timetable', 'streetcar', 'Crescent', 'changed clock', 'inferred']) expect(rows).toContain(text);
 });
