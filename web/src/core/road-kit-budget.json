@@ -1,6 +1,5 @@
 {
  "_doc": "Road-kit lint ratchet (docs/road-kit.md, pnpm lint:roads). Per tier and board: violation counts are ceilings that only come down; treadM2 and elevatedM2 are coverage floors (2% slack). Regenerate with `pnpm lint:roads --write` and lower only.",
- "_stepNote": "Downtown stepM 273 to 275 and stepSites 12 to 13 (both tiers), 2026-12-15, mitchell-parapet PR: the footway that crosses Mitchell Street's roadway at (-495, 92) lost its parapets where they stood on the carriageway. Removing a wall run leaves one more step in the lint's wall measure; nothing else moved. Own budget, not a perf ceiling.",
  "high": {
   "areas": 13,
   "boards": {
@@ -11,8 +10,8 @@
     "stackedRoadSites": 25,
     "stackedWalkM2": 357,
     "stackedWalkSites": 24,
-    "stepM": 275,
-    "stepSites": 13,
+    "stepM": 273,
+    "stepSites": 12,
     "openM": 640,
     "openSites": 29,
     "paintOverlapM2": 46,
@@ -367,8 +366,8 @@
     "stackedRoadSites": 25,
     "stackedWalkM2": 357,
     "stackedWalkSites": 24,
-    "stepM": 275,
-    "stepSites": 13,
+    "stepM": 273,
+    "stepSites": 12,
     "openM": 640,
     "openSites": 29,
     "paintOverlapM2": 46,
