@@ -30,7 +30,9 @@ export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean
     for (const [x, z] of rings[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     buildings.add({ rings, x0, x1, z0, z1 }, rings[0]);
   }
-  const lanes = new PlacementIndex<{ a: P2; b: P2; half: number }>();
+  // Each three-metre step checks the centre and both shoulders. Keep
+  // the lane candidates close to the sidewalk.
+  const lanes = new PlacementIndex<{ a: P2; b: P2; half: number }>(20);
   const roads = city.roads.filter(r => !r.bridge && !r.tunnel);
   const groundRuns = city.terrainTransport?.roads.filter(r => r.kind === 'ground') ?? [];
   for (const r of [...roads, ...groundRuns]) {
@@ -42,12 +44,13 @@ export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean
     }
   }
   const { minX, maxX, minZ, maxZ } = city.bounds;
-  function usable(x: number, z: number, y = ground(x, z)) {
+  function usable(x: number, z: number, y?: number | null) {
     return x > minX + 1 && x < maxX - 1 && z > minZ + 1 && z < maxZ - 1
-      && y !== null
       && !buildings.at(x, z).some(({ rings: r, x0, x1, z0, z1 }) => x >= x0 && x <= x1 && z >= z0 && z <= z1
         && pointInRing(x, z, r[0]) && !r.some((h, i) => i > 0 && pointInRing(x, z, h)))
-      && !lanes.at(x, z).some(l => segDist(x, z, l.a, l.b) < l.half + .3);
+      && !lanes.at(x, z).some(l => segDist(x, z, l.a, l.b) < l.half + .3)
+      // Only sample the deck under a shoulder if it cleared the obstacles.
+      && (y === undefined ? ground(x, z) : y) !== null;
   }
 
   const selected = new Map<string, Walkway>();
