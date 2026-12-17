@@ -11,7 +11,11 @@
   running pinned clock it does, on wall time; only `speed=0` counts as paused (`speed=0.001` does not).
 - Checked on 45 s captures: no brightness rise with reduced motion or at `speed=0`; at `speed=600` the
   flashes still came 14-18 s apart.
-- From far out (the full board) a bolt can strike the bare studio table beside the map.
+- A bolt strikes only the board, never the studio table beside it; with no board in the far part of the
+  view, that flash has no bolt. Branches end in the air and can sit over the table on screen.
+  Open edges: while `south.bin.gz` or `east.bin.gz` is late or missing, an unbuilt row there still counts
+  as board; at about 32 km and a flat tilt, a rare bolt's upper trunk could cross the far plane.
+  Stills: `docs/log/ui/lightning-on-board/`.
 - Deploy: web rebuild only. No data step or bake.
 - Stills and clips: `docs/log/ui/lightning/`. Repro:
   `/?view=city&q=high&weather=storm&t=2026-11-20T22:00:00-05:00` (add `&speed=0` and `__strike(1)` for a still).
