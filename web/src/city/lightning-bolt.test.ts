@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Rain } from '../vignette/weather';
 import { Bolt } from './lightning-bolt';
 
+const everywhere = () => true;
+
 describe('bolt', () => {
   const rain = new Rain(10).mesh.material as THREE.ShaderMaterial;
   it('stands on ground below scene zero: no stored height is negative, and the foot lands there', () => {
@@ -12,7 +14,7 @@ describe('bolt', () => {
     camera.updateMatrixWorld();
     const bolt = new Bolt(rain);
     for (let i = 0; i < 200; i++) {
-      bolt.strike(camera, -30, 900);
+      bolt.strike(camera, -30, 900, everywhere);
       const at = bolt.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let v = 0; v < at.count; v++) expect(at.getY(v)).toBeGreaterThanOrEqual(0);
       const center = (bolt.mesh.material as THREE.ShaderMaterial).uniforms.uCenter.value as THREE.Vector3;
@@ -31,7 +33,7 @@ describe('bolt', () => {
         camera.updateMatrixWorld();
         let n = 0;
         const bolt = new Bolt(rain, () => ((n++ % 7) + 0.5) / 7);
-        bolt.strike(camera, 0, 900);
+        bolt.strike(camera, 0, 900, everywhere);
         // The trunk's first vertex is its foot.
         const foot = new THREE.Vector3().fromBufferAttribute(bolt.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, 0);
         const seen = foot.project(camera);
@@ -41,5 +43,27 @@ describe('bolt', () => {
         const v = new THREE.Vector3();
         for (let i = 0; i < at.count; i++) expect(v.fromBufferAttribute(at, i).project(camera).z, `past the far plane at ${orbit} m, ${tilt}°`).toBeLessThan(1);
       }
+  });
+  it('strikes only the board from the full-board view, and not at all with the board out of view', () => {
+    const camera = new THREE.PerspectiveCamera(22, 1.6, 20, 36000);
+    const t = THREE.MathUtils.degToRad(55);
+    camera.position.set(0, 32000 * Math.cos(t), 32000 * Math.sin(t));
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const board = (x: number, z: number) => Math.abs(x) < 2000 && Math.abs(z) < 4000;
+    let seed = 1;
+    const bolt = new Bolt(rain, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    let struck = 0;
+    for (let i = 0; i < 200; i++) {
+      const foot = bolt.strike(camera, 0, 900, board);
+      if (!foot) continue;
+      struck++;
+      expect(board(foot.x, foot.z), `foot at ${Math.round(foot.x)}, ${Math.round(foot.z)}`).toBe(true);
+      // The middle strand's first vertex is the foot itself.
+      const at = bolt.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      expect(board(at.getX(at.count / 3), at.getZ(at.count / 3))).toBe(true);
+    }
+    expect(struck).toBeGreaterThan(190);
+    expect(bolt.strike(camera, 0, 900, () => false)).toBeNull();
   });
 });
