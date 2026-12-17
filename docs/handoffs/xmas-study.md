@@ -18,3 +18,13 @@ Waiting on Sam to pick a style, density and rule. **Do not merge this branch as 
 - Checks: web `tsc` clean; 84 tests (residential, house-lod, vignette world, materials) and `vite build` passed
   before the last lab-only edits. No full `pnpm test`, `test:perf` or `pnpm review`. A release from this code
   would need `pnpm data:bake`.
+
+## Round 2 (2026-12-17)
+
+- Picks applied: one amber-white (`?amber=` tunes it), `roof=mix`, per-item shares `deer=` `snow=` `ytree=` `wreath=`,
+  `wsize=`, lights that hug conifer cone tiers, simpler deer, bigger yard tree, `__xmas.farPoints(size)`.
+- The far points use a basic material, which adds one shader program. Do not build it that way. Borrowing a
+  building material drew nothing at distance; cause not found.
+- Stills in the sheet folder under `stills2/`; sheet: `python3 -I scripts/xmas-study-sheet2.py <dir> <head> <notes.json>`
+  (needs `round1.html`). Shots: `WEB=<checkout>/web PORT=<n>` renders another checkout without the lab.
+- House floors: separate report in `~/Developer/ref/codex-batch/reports/house-sunk/`.

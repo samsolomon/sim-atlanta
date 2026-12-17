@@ -5,8 +5,8 @@
  * × 0.78 × night): house lights and yard items are added into each near house tile's own draw, and
  * tree lights are one extra mesh per scene that borrows a building material. No new program.
  *
- * URL: roof=warm|c9|icicle|outline  yard=wreath,deer,inflatable,tree  rule=random|street|res
- * share=0.2 (share of houses). Trees: call window.__xmas.trees({...}) after load.
+ * URL: roof=warm|c9|icicle|mix|outline  yard=wreath,deer,inflatable,tree  rule=random|street|res
+ * share=0.35 (share of houses)  deer=|snow=|ytree=|wreath=<share of all houses>  wsize=<metres>  amber=<hex>. Trees: call window.__xmas.trees({...}) after load.
  * Every choice is seeded from the building or tree position, so it is the same on every visit.
  */
 import * as THREE from 'three';
@@ -21,7 +21,9 @@ type Homes = {
   rawPlan: (id: string) => Plan | undefined;
 };
 
-const WARM = '#ffe6b0';
+// Round 2: one warm amber-white for every string (no cool or daylight white). `?amber=` tunes it in review.
+const amberParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('amber') : null;
+const WARM = amberParam ? '#' + amberParam : '#ffc56e';
 const C9 = ['#ff2418', '#18c83c', '#2064ff', '#ffb414', '#ff5ac8'];
 const unit = (s: string) => rng(hashStr(s))();
 
@@ -69,20 +71,21 @@ function roofLines(p: Plan, outer: P2[], eave: number) {
 
 function roofLights(kind: string, p: Plan, b: Builder, outer: P2[], eave: number) {
   const r = rng(hashStr(p.id + '/xmas-roof'));
-  let n = 0;
+  // The mix: seven houses in ten take C9 bulbs, three take icicles.
+  if (kind === 'mix') kind = unit(p.id + '/xmas-mix') < .7 ? 'c9' : 'icicle';
   for (const { a, d, rake } of roofLines(p, outer, eave)) {
     if (kind === 'warm') strand(b, a, d, WARM, .14);
     else if (kind === 'c9') {
       const count = Math.max(1, Math.round(dist(a, d) / .6)), m = [(a[0] + d[0]) / 2 - p.centre[0], (a[2] + d[2]) / 2 - p.centre[1]], l = Math.hypot(m[0], m[1]) || 1;
-      for (let i = 0; i <= count; i++) diamond(b, mix(a, d, i / count), [m[0] / l, m[1] / l], C9[n++ % C9.length], .17);
+      for (let i = 0; i <= count; i++) diamond(b, mix(a, d, i / count), [m[0] / l, m[1] / l], WARM, .17);
     }
     else if (kind === 'icicle') {
-      strand(b, a, d, '#e8f0ff', .09);
+      strand(b, a, d, WARM, .09);
       if (rake) continue;
       const len = dist(a, d), count = Math.floor(len / .3);
       for (let i = 0; i < count; i++) {
         const top = mix(a, d, (i + .5) / count), drop = .2 + r() * .55, t: V3 = [(d[0] - a[0]) / len * .045, 0, (d[2] - a[2]) / len * .045];
-        b.quad([top[0] - t[0], top[1] - drop, top[2] - t[2]], [top[0] + t[0], top[1] - drop, top[2] + t[2]], [top[0] + t[0], top[1], top[2] + t[2]], [top[0] - t[0], top[1], top[2] - t[2]], '#e8f0ff');
+        b.quad([top[0] - t[0], top[1] - drop, top[2] - t[2]], [top[0] + t[0], top[1] - drop, top[2] + t[2]], [top[0] + t[0], top[1], top[2] + t[2]], [top[0] - t[0], top[1], top[2] - t[2]], WARM);
       }
     }
   }
@@ -114,29 +117,24 @@ function localBox(b: Builder, o: V3, e: P2, n: P2, s: number, f: number, y: numb
 }
 
 /** Yard and door items: `lit` glows, `solid` doesn't. */
-function yardItems(items: string[], p: Plan, lit: Builder, solid: Builder, base: number, ground: (x: number, z: number) => number | null) {
+function yardItems(items: string[], p: Plan, lit: Builder, solid: Builder, base: number, ground: (x: number, z: number) => number | null, size: number) {
   if (!p.front) return;
   const { at, e, n, len } = frontFrame(p), r = rng(hashStr(p.id + '/xmas-yard'));
   const reach = p.porch ? 5 : 3.4;
   const spot = (s: number, o: number): V3 => { const q = at(s, o, 0); q[1] = ground(q[0], q[2]) ?? base; return q; };
   const side = r() < .5 ? -1 : 1, off = Math.min(len * .3, 3.2);
-  if (items.includes('wreath')) {
-    const c = at(p.doorS, .14, base + (p.porch ? .55 : 0) + 1.6), ring = (i: number, rr: number) =>
-      [c[0] + e[0] * Math.cos(i * Math.PI / 5) * rr, c[1] + Math.sin(i * Math.PI / 5) * rr, c[2] + e[1] * Math.cos(i * Math.PI / 5) * rr];
-    for (let i = 0; i < 10; i++) {
-      solid.quad(ring(i, .28), ring(i, .52), ring(i + 1, .52), ring(i + 1, .28), '#2f6b34');
-      bulb(lit, ring(i, .42).map((v, k) => v + (k === 0 ? n[0] : k === 2 ? n[1] : 0) * .08), i % 2 ? WARM : '#ff2418', .08);
-    }
-    strand(lit, [c[0] - e[0] * .2 + n[0] * .1, c[1] - .46, c[2] - e[1] * .2 + n[1] * .1], [c[0] + e[0] * .2 + n[0] * .1, c[1] - .46, c[2] + e[1] * .2 + n[1] * .1], '#ff2418', .2);
-  }
+  if (items.includes('wreath')) wreath(p, lit, solid, base, size);
   if (items.includes('deer')) {
-    for (const [k, s] of [[0, side * off], [1, side * off + side * 1.7]] as const) {
-      const o = spot(s, reach + k * .6), h = k ? .85 : 1;
-      const box = (x: number, y: number, z: number, w: number, hh: number, d: number) => localBox(lit, o, e, n, x * h, z * h, y * h, w * h, hh * h, d * h, WARM);
-      box(0, .85, 0, 1.0, .36, .34);
-      for (const lx of [-.4, .4]) for (const lz of [-.1, .1]) box(lx, .34, lz, .09, .68, .09);
-      box(.5, 1.2, 0, .16, .55, .18); box(.66, 1.48, 0, .38, .2, .2);
-      for (const lz of [-.14, .14]) { box(.52, 1.82, lz, .06, .46, .06); box(.66, 1.9, lz, .26, .06, .06); }
+    // Simplified: a body box and flat two-sided legs, neck, head and antlers (32 triangles a deer).
+    for (const [k, s] of [[0, side * off], [1, side * off + side * 2]] as const) {
+      const o = spot(s, reach + k * .6), h = (k ? 1 : 1.2);
+      const P = (x: number, y: number, z = 0): V3 => [o[0] + e[0] * x * h + n[0] * z * h, o[1] + y * h, o[2] + e[1] * x * h + n[1] * z * h];
+      const card = (q: V3[]) => { lit.quad(q[0], q[1], q[2], q[3], WARM); lit.quad(q[3], q[2], q[1], q[0], WARM); };
+      localBox(lit, o, e, n, 0, 0, .85 * h, 1.0 * h, .38 * h, .36 * h, WARM);
+      for (const x of [-.4, .4]) card([P(x - .08, 0), P(x + .08, 0), P(x + .08, .7), P(x - .08, .7)]);
+      card([P(.34, .95), P(.54, .95), P(.72, 1.5), P(.54, 1.5)]);
+      card([P(.52, 1.42), P(.9, 1.36), P(.9, 1.56), P(.52, 1.66)]);
+      for (const dx of [-.22, .2]) { lit.tri(P(.6, 1.62), P(.68, 1.62), P(.62 + dx, 2.15), WARM); lit.tri(P(.68, 1.62), P(.6, 1.62), P(.62 + dx, 2.15), WARM); }
     }
   }
   if (items.includes('inflatable')) {
@@ -150,16 +148,33 @@ function yardItems(items: string[], p: Plan, lit: Builder, solid: Builder, base:
     localBox(lit, o, e, n, 0, .42, 2.3, .09, .09, .3, '#ff7a14'); localBox(lit, o, e, n, 0, .2, 1.98, .72, .16, .72, '#e0241c');
   }
   if (items.includes('tree')) {
-    const o = spot(-side * (off + (items.includes('inflatable') ? 1.8 : 0)), reach - .4);
-    const g = new THREE.ConeGeometry(.75, 1.9, 7).translate(o[0], o[1] + 1.15, o[2]);
+    const o = spot(-side * (off + (items.includes('inflatable') ? 2.2 : 0)), reach - .4);
+    const g = new THREE.ConeGeometry(1.2, 3.1, 7).translate(o[0], o[1] + 1.85, o[2]);
     solid.addGeometry(g, '#2c5a38'); g.dispose();
-    localBox(solid, o, e, n, 0, 0, .12, .16, .25, .16, '#5b4330');
-    for (let i = 0; i < 26; i++) {
-      const t = i / 26, a = i * 2.4, rr = .78 * (1 - t) + .04;
-      bulb(lit, [o[0] + Math.cos(a) * rr, o[1] + .3 + t * 1.8, o[2] + Math.sin(a) * rr], C9[i % C9.length], .09);
+    localBox(solid, o, e, n, 0, 0, .18, .24, .36, .24, '#5b4330');
+    for (let i = 0; i < 42; i++) {
+      const t = i / 42, a = i * 2.4, rr = 1.24 * (1 - t) + .04;
+      bulb(lit, [o[0] + Math.cos(a) * rr, o[1] + .4 + t * 2.95, o[2] + Math.sin(a) * rr], WARM, .11);
     }
-    bulb(lit, [o[0], o[1] + 2.25, o[2]], WARM, .2);
+    bulb(lit, [o[0], o[1] + 3.55, o[2]], WARM, .3);
   }
+}
+
+/** A wreath `size` metres across, where it can be seen: on the porch fascia, else over the door. */
+function wreath(p: Plan, lit: Builder, solid: Builder, base: number, size: number) {
+  const { at, e, n } = frontFrame(p), R = size / 2;
+  const fascia = Math.min(base + 3.35, p.eave + base - p.overhang * p.rise / p.half - .25) - .4;
+  const c = p.porch ? at(p.doorS, 2.85, fascia) : at(p.doorS, .14, base + Math.max(1.6, Math.min(2.5, p.eave - R - .2)));
+  const P = (i: number, rr: number, out = 0): V3 => {
+    const a = i * Math.PI / 6;
+    return [c[0] + e[0] * Math.cos(a) * rr + n[0] * out, c[1] + Math.sin(a) * rr, c[2] + e[1] * Math.cos(a) * rr + n[1] * out];
+  };
+  for (let i = 0; i < 12; i++) {
+    solid.quad(P(i, R * .55), P(i, R), P(i + 1, R), P(i + 1, R * .55), '#2f6b34');
+    solid.quad(P(i + 1, R * .55), P(i + 1, R), P(i, R), P(i, R * .55), '#2f6b34');
+    bulb(lit, P(i, R * .78, .12), WARM, size * .075);
+  }
+  strand(lit, [c[0] - e[0] * R * .45 + n[0] * .2, c[1] - R * .85, c[2] - e[1] * R * .45 + n[1] * .2], [c[0] + e[0] * R * .45 + n[0] * .2, c[1] - R * .85, c[2] + e[1] * R * .45 + n[1] * .2], '#ff2418', size * .2);
 }
 
 // ---- which houses --------------------------------------------------------------------------------
@@ -203,7 +218,10 @@ export interface Tally { houses: number; lit: number; verts: number; flats: numb
 function study() {
   const q = new URLSearchParams(location.search);
   const roof = q.get('roof') ?? '', yard = (q.get('yard') ?? '').split(',').filter(Boolean);
-  const rule = q.get('rule') ?? 'random', share = Number(q.get('share') ?? 0);
+  const rule = q.get('rule') ?? 'random', share = Number(q.get('share') ?? 0), wsize = Number(q.get('wsize') ?? 1.8);
+  // `yard=` puts an item on every lit house (isolation rows). These put it on that share of ALL houses, drawn from the lit ones.
+  const quota = ([['wreath', 'wreath'], ['deer', 'deer'], ['snow', 'inflatable'], ['ytree', 'tree']] as const).map(([k, item]) => [item, Number(q.get(k) ?? 0)] as const);
+  const farHouses = new Map<string, { x: number; z: number; y: number }>();
   const houseLog = new Map<string, Tally>();
   const roadsSeen: VRoad[] = [];
   // Where trees may be lit: mapped parks, gardens and plazas, and yards (near a planned house).
@@ -212,7 +230,7 @@ function study() {
     roadsSeen.push(...roads);
     open.push(...areas.filter(a => ['park', 'garden', 'plaza', 'pedestrian'].includes(a.kind)).map(a => a.rings[0]));
     for (const b of buildings) if (homes.isHouse(b.id)) homesSeen.push(b.rings[0][0]);
-    if (!roof && !yard.length) return homes.finishFor;
+    if (!roof && !yard.length && !quota.some(([, n]) => n)) return homes.finishFor;
     const street = nearestStreet(roads);
     const list = buildings.filter(b => homes.isHouse(b.id)).map(b => {
       const x = b.rings[0].reduce((s, p) => s + p[0], 0) / b.rings[0].length, z = b.rings[0].reduce((s, p) => s + p[1], 0) / b.rings[0].length;
@@ -221,6 +239,11 @@ function study() {
     });
     const lit = pickHouses(rule, share, list);
     const where = new Map(list.map(h => [h.id, [h.x, h.z] as P2]));
+    for (const b of buildings) if (lit.has(b.id)) {
+      const [x, z] = where.get(b.id)!, y = ground(x, z);
+      const p = homes.rawPlan(b.id)!;
+      if (y !== null) farHouses.set(b.id, { x, z, y: y + p.eave + p.rise });
+    }
     return (b: VBuilding): BuildingFinish | undefined => {
       const f = homes.finishFor(b), p = homes.rawPlan(b.id);
       if (!f || !p || !homes.isHouse(b.id)) return f;
@@ -237,7 +260,8 @@ function study() {
           // Run the house's own dressing into a scratch pair first, to record its window units.
           if (roof === 'outline') { p.record = true; p.units = []; f.dressRoof!(new Builder(), outer, top, new Builder()); p.record = false; outlineLights(p, signs, top - p.eave); }
           else if (roof) roofLights(roof, p, signs, outer, top);
-          if (yard.length) yardItems(yard, p, signs, solid, top - p.eave, ground);
+          const items = [...yard, ...quota.filter(([item, n]) => unit(`${p.id}/xmas-${item}`) * share < n).map(([item]) => item)];
+          if (items.length) yardItems(items, p, signs, solid, top - p.eave, ground, wsize);
           tally.verts = (signs.pos.length - before + solid.pos.length) / 3;
         },
         dressRoof(builder, outer, eave, litGlass, warm) {
@@ -253,9 +277,11 @@ function study() {
   let overlay: THREE.Mesh | null = null;
   const scene = () => (window as unknown as { __cityDev: { scene: THREE.Scene; camera: THREE.Camera } }).__cityDev;
 
+  type Cone = { y: number; R: number; H: number };
+
   /** Generic trees (trunk instances) and species trees' trunks within `radius` of (x, z). */
   function treesNear(x: number, z: number, radius: number) {
-    const found = new Map<string, { x: number; y: number; z: number; s: number; trunk: number; R: number; crownY: number; pine: boolean }>();
+    const found = new Map<string, { x: number; y: number; z: number; s: number; trunk: number; R: number; crownY: number; cones: Cone[] }>();
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), rot = new THREE.Quaternion(), sc = new THREE.Vector3();
     scene().scene.traverse(o => {
       const mesh = o as THREE.InstancedMesh;
@@ -270,7 +296,16 @@ function study() {
         const s = generic ? sc.x / .8 : sc.x / 2.3;
         const trunk = generic ? 2 + s * .6 : sc.y * .35;
         const R = generic ? 2.2 * s : sc.x * .9;
-        found.set(`${p.x.toFixed(1)},${p.z.toFixed(1)}`, { x: p.x, y: p.y, z: p.z, s, trunk, R, crownY: p.y + (generic ? trunk + .85 * R : sc.y * .65), pine: false });
+        found.set(`${p.x.toFixed(1)},${p.z.toFixed(1)}`, { x: p.x, y: p.y, z: p.z, s, trunk, R, crownY: p.y + (generic ? trunk + .85 * R : sc.y * .65), cones: [] });
+      }
+    });
+    // City's conifers are stacked cone tiers (radius 1, height 1.6, seven sides) over a generic trunk.
+    scene().scene.traverse(o => {
+      const mesh = o as THREE.InstancedMesh, g = mesh.geometry as THREE.ConeGeometry | undefined;
+      if (!mesh.isInstancedMesh || g?.type !== 'ConeGeometry' || g.parameters.radius !== 1 || g.parameters.radialSegments !== 7) return;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m); m.premultiply(mesh.matrixWorld); m.decompose(p, rot, sc);
+        if (sc.x > 0) found.get(`${p.x.toFixed(1)},${p.z.toFixed(1)}`)?.cones.push({ y: p.y, R: sc.x, H: 1.6 * sc.y });
       }
     });
     return [...found.values()];
@@ -280,7 +315,18 @@ function study() {
 
   function treeGeometry(b: Builder, t: ReturnType<typeof treesNear>[number], mode: string, low: boolean) {
     const r = rng(hashStr(`${t.x.toFixed(1)},${t.z.toFixed(1)}/xmas`)), k = low ? .5 : 1, size = low ? .19 : .15;
-    if (mode === 'sparkle') {
+    if (t.cones.length) {
+      // Conifers: the lights lie just outside the drawn tiers. No trunk lights on them.
+      const bottom = Math.min(...t.cones.map(c => c.y)), top = Math.max(...t.cones.map(c => c.y + c.H));
+      const radius = (y: number) => Math.max(0, ...t.cones.map(c => y >= c.y && y <= c.y + c.H ? c.R * (1 - (y - c.y) / c.H) : 0)) + .12;
+      if (mode === 'trunk') return;
+      const n = Math.round((mode === 'spiral' ? 45 : 36) * (top - bottom) * k / 2);
+      for (let i = 0; i < n; i++) {
+        const f = (i + .5) / n, y = mode === 'spiral' ? bottom + f * (top - bottom) : bottom + (1 - Math.sqrt(1 - r())) * (top - bottom);
+        const a = mode === 'spiral' ? f * 6 * Math.PI * 2 : r() * Math.PI * 2, rr = radius(y);
+        bulb(b, [t.x + Math.cos(a) * rr, y, t.z + Math.sin(a) * rr], WARM, size);
+      }
+    } else if (mode === 'sparkle') {
       const n = Math.round(Math.min(160, 45 * t.R) * k);
       for (let i = 0; i < n; i++) {
         const u = r() * 2 - 1, a = r() * Math.PI * 2, rr = t.R * Math.cbrt(.35 + .65 * r()), h = Math.sqrt(1 - u * u);
@@ -313,7 +359,7 @@ function study() {
       const g = new THREE.ConeGeometry(R * (1 - k * .2), H * .38, 9).translate(x, y + 1 + H * .19 + k * H * .2, z);
       solid.addGeometry(g, '#23512f'); g.dispose();
     }
-    const n = low ? 150 : 320, coloured = ['#ff2418', '#ffb414', WARM, '#2064ff'];
+    const n = low ? 150 : 320, coloured = [WARM];
     for (let i = 0; i < n; i++) {
       const f = i / n, a = f * 9 * Math.PI * 2, yy = 1.2 + f * (H * .9);
       // Ride just outside the cone tier at this height.
@@ -393,6 +439,24 @@ function study() {
     return { found, eligible, on, triangles: count / 3, bytes };
   }
 
+  let farMeshes: THREE.Mesh[] = [];
+  /** Far sketch: one warm point over each lit house, in one unlit mesh. The far form is its own thing in
+   *  production; here a basic material stands in (no near-tile material: those only draw their own tile). */
+  function farPoints(size: number) {
+    for (const f of farMeshes) { f.removeFromParent(); f.geometry.dispose(); (f.material as THREE.Material).dispose(); }
+    farMeshes = [];
+    const b = new Builder();
+    for (const h of farHouses.values()) bulb(b, [h.x, h.y + size, h.z], WARM, size);
+    const g = b.geometry();
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(WARM).multiplyScalar(1.6), toneMapped: false }));
+    mesh.name = 'xmas study far points';
+    scene().scene.add(mesh);
+    farMeshes.push(mesh);
+    const bytes = Object.values(g.attributes).reduce((s, a) => s + (a as THREE.BufferAttribute).array.byteLength, 0);
+    return { points: farHouses.size, draws: 1, triangles: farHouses.size * 4, bytes };
+  }
+
   /** House totals for the tiles built so far, within `radius` of (x, z). */
   function tally(x: number, z: number, radius: number) {
     const out = { houses: 0, lit: 0, verts: 0, flats: 0, litFlats: 0 };
@@ -411,7 +475,7 @@ function study() {
     return [...cells].sort((a, b) => b[1] - a[1]).slice(0, 5);
   }
 
-  const api = { houses, trees, treesNear, clear, tally, flatSpots };
+  const api = { houses, trees, treesNear, clear, tally, flatSpots, farPoints };
   (window as unknown as Record<string, unknown>).__xmas = api;
   return api;
 }

@@ -4,16 +4,17 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { launchChrome } from './chrome-cdp.mjs';
 
-const web = resolve(import.meta.dirname, '../web');
+// WEB=<another checkout's web/> renders that code without the lab (PORT sets the port).
+const web = process.env.WEB ?? resolve(import.meta.dirname, '../web');
 process.chdir(web);
 const { createServer } = await import(createRequire(join(web, 'package.json')).resolve('vite'));
 const [jobsFile, out] = process.argv.slice(2);
 const jobs = JSON.parse(await readFile(jobsFile, 'utf8'));
 await mkdir(out, { recursive: true });
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const server = await createServer({ root: web, server: { host: '127.0.0.1', port: 5420, strictPort: true }, logLevel: 'error' });
+const server = await createServer({ root: web, server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 5420), strictPort: true }, logLevel: 'error' });
 await server.listen();
-const results = {};
+const results = await readFile(join(out, 'results.json'), 'utf8').then(JSON.parse, () => ({}));
 try {
   const browser = await launchChrome('xmas-study-', ['--headless=new', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
   try {
@@ -38,11 +39,13 @@ try {
       return r.result.value;
     };
     await send('Runtime.enable'); await send('Page.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 880, mobile: false, deviceScaleFactor: 1 });
     for (const job of jobs) {
       const started = Date.now();
       errors = [];
-      const url = `http://127.0.0.1:5420/?view=city&clean&dev&mindist=60&perf=1&slice=0&xmas=study&speed=0.001&t=2026-12-15T14:00:00-05:00&q=${job.tier}&cam=${job.cam}&${job.params ?? ''}`;
+      // job.viewport [width, height, dpr] is a phone; job.cam omitted is City's own opening view.
+      const [width, height, dpr] = job.viewport ?? [1400, 880, 1];
+      await send('Emulation.setDeviceMetricsOverride', { width, height, mobile: !!job.viewport, deviceScaleFactor: dpr });
+      const url = `http://127.0.0.1:${process.env.PORT ?? 5420}/?view=city&clean&dev&mindist=60&perf=1&slice=0&xmas=study&speed=0.001&t=2026-12-15T14:00:00-05:00&q=${job.tier}${job.cam ? `&cam=${job.cam}` : ''}&${job.params ?? ''}`;
       await send('Page.navigate', { url });
       const until = async (expression, what) => {
         const deadline = Date.now() + 240000;
@@ -52,7 +55,7 @@ try {
         }
       };
       await wait(1000);
-      await until('!!window.__cityDev?.areas()?.size && !!window.__perf?.phases.some(p=>p.name==="ready") && !!window.__xmas', 'open');
+      await until(`!!window.__cityDev?.areas()?.size && !!window.__perf?.phases.some(p=>p.name==="ready") && (${!!process.env.WEB} || !!window.__xmas)`, 'open');
       await until('!!window.__perf.phases.some(p=>p.name==="city:prewarmed")', 'prewarm');
       // Wait for streamed rows and near house tiles: the triangle count holds still.
       let last = -1, same = 0;
@@ -68,6 +71,8 @@ try {
         await evaluate(`__scene({offsetMin:${time === 'night' ? 480 : 0}})`);
         await wait(1500);
         if (job.trees) r.trees = await evaluate(`window.__xmas.trees(${JSON.stringify({ ...job.trees, day: time === 'day' })})`);
+        // The far sketch: points over lit houses, night only.
+        if (job.far && time === 'night') r.far = await evaluate(`window.__xmas.farPoints(${job.far})`);
         await wait(1200);
         r[time] = await evaluate(`(()=>{const R=window.__cityDev.renderer,i=R.info;return {programs:i.programs.length,geometries:i.memory.geometries,textures:i.memory.textures}})()`);
         if (job.centre) r.tally = await evaluate(`window.__xmas.tally(${job.centre.join(',')})`);
@@ -79,7 +84,7 @@ try {
       r.bytesPerVertex = await evaluate(`(()=>{let n=0;window.__cityDev.scene.traverse(m=>{let h=false;for(let o=m;o;o=o.parent)if(o.name==='houses')h=true;const g=m.geometry;if(!n&&h&&m.isMesh&&g?.getAttribute('aStyle')&&m.visible){n=Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)/g.getAttribute('position').count}});return n})()`);
       if (job.after) console.log('AFTER', job.id, await evaluate(job.after));
       r.errors = errors;
-      console.log(job.id, job.tier, JSON.stringify({ s: Math.round((Date.now() - started) / 1000), day: r.day, night: r.night, tally: r.tally, trees: r.trees, errors: errors.slice(0, 2) }));
+      console.log(job.id, job.tier, JSON.stringify({ s: Math.round((Date.now() - started) / 1000), day: r.day, night: r.night, tally: r.tally, trees: r.trees, far: r.far, errors: errors.slice(0, 2) }));
       await writeFile(join(out, 'results.json'), JSON.stringify(results, null, 1));
     }
     ws.close();
