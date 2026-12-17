@@ -1,0 +1,62 @@
+{
+    "ready": 5606,
+    "batches": [
+        [
+            4868.799999952316,
+            4949.299999952316,
+            [
+                [
+                    "placeholder batch east-s1+east-s2+east-s3+east-s4+east-s5+east-s6",
+                    71396
+                ],
+                [
+                    "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+                    53987
+                ]
+            ]
+        ],
+        [
+            "draw",
+            5301.099999904633,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            7446
+        ],
+        [
+            "draw",
+            5345.799999952316,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            13255
+        ],
+        [
+            "draw",
+            5375.700000047684,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            17484
+        ],
+        [
+            "draw",
+            5436.200000047684,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            22137
+        ],
+        [
+            "draw",
+            5462.5,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            25368
+        ],
+        [
+            "draw",
+            5595,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            28633
+        ]
+    ],
+    "resources": [
+        [
+            "http://127.0.0.1:5374/data/scene/placeholder/east.bin.gz",
+            951,
+            952.2000000476837
+        ]
+    ]
+}

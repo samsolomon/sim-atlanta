@@ -1,0 +1,67 @@
+{
+    "ready": 1146.2000000476837,
+    "batches": [
+        [
+            906.9000000953674,
+            920.9000000953674,
+            [
+                [
+                    "placeholder batch east-s1+east-s2+east-s3+east-s4+east-s5+east-s6",
+                    71396
+                ],
+                [
+                    "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+                    53987
+                ]
+            ]
+        ],
+        [
+            "draw",
+            993.7999999523163,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            414
+        ],
+        [
+            "draw",
+            1005.2999999523163,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            654
+        ],
+        [
+            "draw",
+            1020,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            951
+        ],
+        [
+            "draw",
+            1036.2999999523163,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            1308
+        ],
+        [
+            "draw",
+            1061.1000001430511,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            1725
+        ],
+        [
+            "draw",
+            1141.5,
+            "placeholder batch east-s7+east-s8+east-s9+east-s10+east-s11",
+            2206
+        ]
+    ],
+    "resources": [
+        [
+            "http://127.0.0.1:5374/data/scene/placeholder/east.bin.gz",
+            220.79999995231628,
+            222.79999995231628
+        ],
+        [
+            "http://127.0.0.1:5374/assets/east-rail-DV0pO4TY.js",
+            1323.6000001430511,
+            1324.7999999523163
+        ]
+    ]
+}
