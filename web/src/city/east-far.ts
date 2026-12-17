@@ -9,6 +9,7 @@
  * A row's far form is also made while the row itself
  * is built, hidden under it, so it can take over the moment the row unloads.
  */
+import { HOUSE_BOX, OFFICE_BOX, patchFacades } from '../materials/facade';
 import * as THREE from 'three';
 import { runBudgeted, runSync, sliceBudget } from '../core/slice';
 import { groundMap } from '../terrain/ground-map';
@@ -248,6 +249,7 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
     for (let k = 0; k < (n - 2) * 3; k++) index.push(first + roof[tri++]);
     at += n;
   }
+  const buildingEnd = pos.length / 3;
   // The white's bridge decks: a road-coloured top and two fascias per segment.
   const deckTop = bytes(DECK), deckSide = bytes(DECK_SIDE);
   const { bounds } = area, edgesDm = [bounds.minZ, bounds.maxZ].map(v => Math.round((v - area.oz) * 10));
@@ -294,7 +296,9 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
     else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
-  return geometry(Int16Array);
+  const result = geometry(Int16Array);
+  result.userData.buildingEnd = buildingEnd;
+  return result;
 }
 
 /**
@@ -359,12 +363,14 @@ export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rec
     pcm = null;
   }
   let masses = farMasses(data, colors, rail, pcm ? omit : undefined);
+  const buildingEnd = masses.userData.buildingEnd;
   const local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
   if (bridge) masses = mergeRows([masses, bridge]);
   if (pcm) masses = mergeRows([masses, pcm.body]);
+  masses.userData.buildingEnd = buildingEnd;
   const glows = pcm?.glows;
   const row = rail && hulseyRow(rail.city), join = row && handoffPieces(row, rail.runs);
   if (!join) return { land, masses, glows };
@@ -397,6 +403,29 @@ export function mergeRows(parts: readonly THREE.BufferGeometry[]): THREE.BufferG
   return merged;
 }
 
+/** Only the final draw carries attributes. Each baked ring emits wall quads then roof vertices.
+ * R54 stores colours and heights but no use, so low buildings get the quieter house pattern. */
+export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.BufferGeometry[]) {
+  const pos = draw.getAttribute('position'), normal = draw.getAttribute('normal');
+  const styles = new Int8Array(pos.count).fill(-1), bases = new Int16Array(pos.count).fill(1);
+  let start = 0;
+  for (const part of parts) {
+    const end = start + (part.userData.buildingEnd ?? 0);
+    for (let i = start; i < end;) {
+      if (normal.getY(i) !== 0) { i++; continue; }
+      const y = pos.getY(i), height = pos.getY(i + 2) - y;
+      if (height >= 3) {
+        styles.fill(height < 10 ? HOUSE_BOX : OFFICE_BOX, i, i + 4);
+        bases.fill(Math.round(y), i, i + 4);
+      }
+      i += 4;
+    }
+    start += part.getAttribute('position').count;
+  }
+  draw.setAttribute('aStyle', new THREE.BufferAttribute(styles, 1));
+  draw.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
+}
+
 type Held = FarRow & { shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
 
 export function createEastFar(o: {
@@ -413,7 +442,8 @@ export function createEastFar(o: {
   group.name = 'east far form';
   const held = new Map<string, Held>();
   const failed = new Set<string>();
-  let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false, dirty = false, night = 0;
+  let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false, dirty = false;
+  const night = { value: 0 };
   /** The strip's map and its two meshes, made with the first row. */
   let strip: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; land: THREE.Mesh; masses: THREE.Mesh } | undefined;
 
@@ -438,6 +468,10 @@ export function createEastFar(o: {
     const land = new THREE.Mesh(new THREE.BufferGeometry(), groundMaterial(texture, { value: 0 }, o.sceneZeroM));
     land.receiveShadow = true;
     const masses = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    patchFacades(masses.material, night, { darkBacks: true });
+    // Match the four-plane City program without clipping retained rows to mounted neighbours.
+    masses.material.clippingPlanes = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(
+      ([x, z]) => new THREE.Plane(new THREE.Vector3(x, 0, z), 50000));
     // Not the board: taps and the camera's ground go on reading the white and the built rows.
     land.raycast = masses.raycast = () => {};
     land.visible = masses.visible = false;
@@ -468,6 +502,7 @@ export function createEastFar(o: {
     for (const [mesh, parts] of [[strip.land, shown.map(r => r.land)], [strip.masses, masses]] as const) {
       mesh.geometry.dispose();
       mesh.geometry = mergeRows(parts);
+      if (mesh === strip.masses && parts.length) farWindows(mesh.geometry, parts);
       mesh.visible = parts.length > 0;
     }
   }
@@ -494,6 +529,7 @@ export function createEastFar(o: {
       if (disposed || o.signal?.aborted) return;
       r16 = meshes(farMap(city, o.quality, row, farRailRuns(city)));
       r16.land.geometry = form.land;
+      farWindows(form.masses, [form.masses]);
       r16.masses.geometry = form.masses;
       held.set(row, { ...form, shown: false });
       return;
@@ -516,7 +552,7 @@ export function createEastFar(o: {
       (city as TerrainCity & { buildings?: Parameters<typeof pcmFarForm>[0] }).buildings);
     const lamps = form.glows?.map(({ geometry, emissive, peak }) => {
       // The masses' material with a lamp colour: the same program, so night adds no shader.
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive, emissiveIntensity: night * peak }));
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive, emissiveIntensity: night.value * peak }));
       mesh.raycast = () => {};
       mesh.visible = false;
       group.add(mesh);
@@ -551,7 +587,7 @@ export function createEastFar(o: {
     group,
     /** City's darkness, for the far forms that have lamps. */
     setNight(value: number) {
-      night = value;
+      night.value = value;
       for (const entry of held.values()) for (const { mesh, peak } of entry.lamps ?? []) mesh.material.emissiveIntensity = value * peak;
     },
     /** Per frame. */

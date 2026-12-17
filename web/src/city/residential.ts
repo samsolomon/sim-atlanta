@@ -1,3 +1,4 @@
+import { FAR_SIDING_OFFSET } from '../materials/facade';
 import { drapeTriangle, type TriangleSource } from '../terrain/drape';
 import { runSync } from '../core/slice';
 import landuse from '../../../pipeline/prototypes/residential/landuse.json';
@@ -892,13 +893,13 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
     };
   };
   /** The far version of every house (house-lod.ts): the same walls and colours under a bare roof, no windows,
-   * porch, chimney or trim. Siding styles 7–10 keep the shader's windows off, so day colour matches the near version. */
+   * porch, chimney or trim. Only the far siding emits procedural windows at night. */
   const farFinishFor = (b: VBuilding): BuildingFinish | undefined => {
     const own = existing?.(b);
     if (own) return own;
     const p = plans.get(b.id);
     if (!p) return undefined;
-    return { wall: p.wall, roof: p.roof, parapet: 0, windowStyle: STYLE[p.siding], dressRoof(builder, outer, eave) { roofFor(p, builder, outer, eave, true); } };
+    return { wall: p.wall, roof: p.roof, parapet: 0, windowStyle: STYLE[p.siding] + FAR_SIDING_OFFSET, dressRoof(builder, outer, eave) { roofFor(p, builder, outer, eave, true); } };
   };
   return {
     city: { ...city, buildings }, finishFor, farFinishFor, count: plans.size,
