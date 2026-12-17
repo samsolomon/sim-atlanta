@@ -55,18 +55,19 @@ function tunnelFinish(high: boolean): BuildingFinish {
         box(b, side * 7.2, length / 2, .4, length, floor, top - .8, concrete);
         box(b, side * 6.1, length / 2, 2.2, length, floor, floor + .23, concrete);
       }
-      if (!high) return;
+      // Low draws the painted walls and portals; the lamps, spill and columns stay High only.
       const fields = ['#9a584d', '#63969b', '#be9752', '#8482a0', '#67926b', '#b97386'];
       for (let bay = 0; bay < 18; bay++) {
         const step = length / 18, v = (bay + .5) * step;
         for (const side of [-1, 1]) {
           box(b, side * 6.99, v, .05, step - .18, floor + .35, top - 1.05, fields[(bay + side + 1) % fields.length]);
+          if (!high) continue;
           box(lamps, side * 5.85, v, .42, 1.05, top - .95, top - .79, '#ffe4b0');
           // Local spill on the sidewalk immediately under each ceiling fixture.
           box(wash, side * 5.97, v, 1.48, 3.18, floor + .229, floor + .242, '#958771');
         }
         // Flared capitals cast the scalloped silhouette seen from the road.
-        for (const u of [-4.85, 0, 4.85]) {
+        for (const u of high ? [-4.85, 0, 4.85] : []) {
           const at = bay * (length - .9) / 17 + .45;
           const colour = fields[(bay + Math.round(u) + 6) % fields.length];
           box(b, u, at, .86, 1.04, floor, floor + .45, concrete);
@@ -98,10 +99,12 @@ function tunnelFinish(high: boolean): BuildingFinish {
         // Painted wing walls return into the banks on either side of the headbeam.
         for (const side of [-1, 1]) {
           const face = v === 0 ? -.43 : length + .43;
-          box(b, side * 5.9, face, 1.05, .38, top - 1.36, top - .95, iron);
-          box(wash, side * 5.9, face, .85, .48, top - 1.34, top - 1.12, '#ffedc5');
-          const pier = side * 4.85;
-          box(wash, pier, v === 0 ? .09 : length - .09, .5, .14, floor + .5, top - 1.72, '#ae815f');
+          if (high) {
+            box(b, side * 5.9, face, 1.05, .38, top - 1.36, top - .95, iron);
+            box(wash, side * 5.9, face, .85, .48, top - 1.34, top - 1.12, '#ffedc5');
+            const pier = side * 4.85;
+            box(wash, pier, v === 0 ? .09 : length - .09, .5, .14, floor + .5, top - 1.72, '#ae815f');
+          }
           for (let n = 0; n < 5; n++) {
             const u = side * (width / 2 + n + .46);
             const outer = v === 0 ? -.42 : length + .42;
@@ -214,7 +217,14 @@ function marketFinish(high: boolean): BuildingFinish {
           b.tri(face[0], face[1], face[2], roofMetal);
         }
       }
-      if (!high) return;
+      // The sign stands on the porch canopy, which both tiers draw.
+      const signboard = () => {
+        box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
+        box(b, 4.85, -4.39, 5.1, .18, grade + 3.97, grade + 4.94, iron);
+        sign(wash, 'KROG STREET', 2.2, grade + 4.92, .32);
+        sign(wash, 'MARKET', 10.9, grade + 4.01, .19);
+      };
+      if (!high) { signboard(); return; }
       for (let step = 0; step < 6; step++) {
         box(b, 17.36 + step * .32, -.6, .32, 2.6, grade - 1.7, grade - (step + 1) * .18, concrete);
       }
@@ -226,10 +236,7 @@ function marketFinish(high: boolean): BuildingFinish {
       for (const u of [2, 5.5, 9, 12.5, 16]) {
         box(b, u, -.5, .16, 7.9, grade + 4.18, grade + 4.4, iron);
       }
-      box(b, 9, -4.39, 15.8, .16, grade + 4.52, grade + 6.49, iron);
-      box(b, 4.85, -4.39, 5.1, .18, grade + 3.97, grade + 4.94, iron);
-      sign(wash, 'KROG STREET', 2.2, grade + 4.92, .32);
-      sign(wash, 'MARKET', 10.9, grade + 4.01, .19);
+      signboard();
       for (const u of [3, 7, 11, 15]) {
         box(b, u, 3.2, 3.56, .22, grade + .05, grade + 3.82, iron);
         for (const dx of [-.86, .86]) box(lamps, u + dx, 3.04, 1.52, .12, grade + .29, grade + 3.45, '#a47d56');
