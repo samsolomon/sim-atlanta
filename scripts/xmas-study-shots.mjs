@@ -56,16 +56,16 @@ try {
       await until('!!window.__perf.phases.some(p=>p.name==="city:prewarmed")', 'prewarm');
       // Wait for streamed rows and near house tiles: the triangle count holds still.
       let last = -1, same = 0;
-      await until('true', 'start');
       for (let i = 0; i < 80 && same < 4; i++) {
         const n = await evaluate('window.__cityDev.renderer.info.memory.geometries');
         same = n === last ? same + 1 : 0; last = n; await wait(600);
       }
-      const r = results[job.id] = { job };
+      const r = results[`${job.id}|${job.tier}`] = { job };
+      if (job.eval) console.log('EVAL', await evaluate(job.eval));
       for (const time of job.times ?? ['day', 'night']) {
         await evaluate(`__scene({offsetMin:${time === 'night' ? 480 : 0}})`);
         await wait(1500);
-        if (job.trees) r.trees = await evaluate(`window.__xmas.trees(${JSON.stringify(job.trees)})`);
+        if (job.trees) r.trees = await evaluate(`window.__xmas.trees(${JSON.stringify({ ...job.trees, day: time === 'day' })})`);
         await wait(1200);
         r[time] = await evaluate(`(()=>{const R=window.__cityDev.renderer,i=R.info;return {programs:i.programs.length,geometries:i.memory.geometries,textures:i.memory.textures}})()`);
         if (job.centre) r.tally = await evaluate(`window.__xmas.tally(${job.centre.join(',')})`);
@@ -73,6 +73,8 @@ try {
         const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
         await writeFile(join(out, `${job.id}-${job.tier}-${time}.jpg`), Buffer.from(data, 'base64'));
       }
+      // Bytes per vertex of a near house tile's one mesh (what every added light vertex costs).
+      r.bytesPerVertex = await evaluate(`(()=>{let n=0;window.__cityDev.scene.traverse(m=>{let h=false;for(let o=m;o;o=o.parent)if(o.name==='houses')h=true;const g=m.geometry;if(!n&&h&&m.isMesh&&g?.getAttribute('aStyle')&&m.visible){n=Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)/g.getAttribute('position').count}});return n})()`);
       r.errors = errors;
       console.log(job.id, job.tier, JSON.stringify({ s: Math.round((Date.now() - started) / 1000), day: r.day, night: r.night, tally: r.tally, trees: r.trees, errors: errors.slice(0, 2) }));
       await writeFile(join(out, 'results.json'), JSON.stringify(results, null, 1));

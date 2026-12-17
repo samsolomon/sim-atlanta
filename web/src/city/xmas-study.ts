@@ -272,7 +272,7 @@ function study() {
     return [...found.values()];
   }
 
-  type TreeAsk = { at: [number, number, number][]; mode: 'spiral' | 'sparkle' | 'trunk'; share?: number; parkOnly?: boolean; low?: boolean; big?: [number, number] };
+  type TreeAsk = { at: [number, number, number][]; mode: 'spiral' | 'sparkle' | 'trunk'; share?: number; parkOnly?: boolean; low?: boolean; big?: [number, number]; day?: boolean };
 
   function treeGeometry(b: Builder, t: ReturnType<typeof treesNear>[number], mode: string, low: boolean) {
     const r = rng(hashStr(`${t.x.toFixed(1)},${t.z.toFixed(1)}/xmas`)), k = low ? .5 : 1, size = low ? .19 : .15;
@@ -350,7 +350,8 @@ function study() {
       if (ask.parkOnly && roadDist(t.x, t.z) < 11) continue;
       if (unit(`${t.x.toFixed(1)},${t.z.toFixed(1)}/pick`) >= (ask.share ?? 1)) continue;
       on++;
-      treeGeometry(lit, t, ask.mode, low);
+      // By day the lights mesh is left out: unlit sub-metre bulbs ink as black dots.
+      if (!ask.day) treeGeometry(lit, t, ask.mode, low);
     }
     if (ask.big) {
       const [x, z] = ask.big;
@@ -361,10 +362,12 @@ function study() {
       bigTree(lit, solid, [x, y, z], low);
     }
     if (!lit.pos.length && !solid.pos.length) return { found, on, triangles: 0, bytes: 0 };
+    // Each area's material is clipped to its own board (vertical planes), so borrow one that keeps this spot.
+    const [cx, cz] = ask.big ?? ask.at[0], spot = new THREE.Vector3(cx, 0, cz);
     let material: THREE.Material | undefined;
     scene().scene.traverse(o => {
       const mesh = o as THREE.Mesh;
-      if (!material && mesh.isMesh && !(mesh as unknown as THREE.InstancedMesh).isInstancedMesh && mesh.visible && (mesh.material as THREE.Material).userData?.facade && !(mesh.material as THREE.Material).userData.facade.plain && mesh.geometry.getAttribute('aStyle')) material = mesh.material as THREE.Material;
+      if (!material && mesh.isMesh && !(mesh as unknown as THREE.InstancedMesh).isInstancedMesh && mesh.visible && (mesh.material as THREE.Material).userData?.facade && !(mesh.material as THREE.Material).userData.facade.plain && mesh.geometry.getAttribute('aStyle') && !((mesh.material as THREE.Material).clippingPlanes ?? []).some(p => p.distanceToPoint(spot) < 0)) material = mesh.material as THREE.Material;
     });
     if (!material) throw new Error('no facade material in the scene');
     const count = (solid.pos.length + lit.pos.length) / 3, style = new Int8Array(count).fill(-1);
