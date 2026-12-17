@@ -165,6 +165,14 @@ describe('areaPaint', () => {
   });
 });
 
+function expectLitBlock(mesh: THREE.Mesh) {
+  const { geometry, material } = mesh;
+  expect((material as THREE.Material).userData.facade.plain).toBe(false);
+  expect(geometry.getAttribute('aStyle').getX(0)).toBe(19);
+  expect(geometry.getAttribute('aStyle').getX(16)).toBe(-1);
+  expect(geometry.getAttribute('aBase').getX(0)).toBe(0);
+}
+
 describe('R16 handover', () => {
   it('shares the preload with a quick crossing and swaps both meshes together', async () => {
     const r16 = { ...area, area: { ...area.area, id: 'r16' } };
@@ -187,6 +195,7 @@ describe('R16 handover', () => {
       expect(land.geometry.getAttribute('uv').getX(1)).toBe(1);
       expect([land.visible, masses.visible]).toEqual([false, false]);
       expect(far.cover('r16')).toBe(true);
+      expectLitBlock(masses);
       expect([land.visible, masses.visible]).toEqual([true, true]);
       expect(white).toHaveBeenCalledWith('r16', false);
       far.uncover('r16');
@@ -227,6 +236,7 @@ describe('rail handover', () => {
       await vi.waitFor(() => expect(far.rows).toEqual(['east-s6', 'east-s1']));
       far.tick(500);
       const [land, masses] = far.group.children as [THREE.Mesh, THREE.Mesh];
+      expectLitBlock(masses);
       const plain = farRow(area, colors, area.area.bounds);
       expect(fills).toContain(RAISED_TRACK_FINISH.ballast);
       expect(fills.filter(colour => colour === RAISED_TRACK_FINISH.sleeper)).toHaveLength(2);
@@ -236,6 +246,7 @@ describe('rail handover', () => {
       // City calls tick immediately before drawing, even inside the 250 ms load interval.
       far.tick(501);
       expect(far.shows('east-s1')).toBe(false);
+      expectLitBlock(masses);
       expect(land.geometry.index!.count).toBe(plain.land.index!.count);
       expect(masses.geometry.index!.count).toBe(plain.masses.index!.count);
     } finally {
