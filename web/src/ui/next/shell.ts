@@ -796,14 +796,19 @@ export function createShellNext(o: ShellOptions): ShellApi {
     deferInitialPrefetch: true,
   });
   radio.onChange(showRadio);
-  radio.ready.catch(() => {
+  const focusStation = () => presets.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
+  radio.ready.then(() => {
+    // Opened before the stations arrived: focus is still on the artwork, so move it in now.
+    showRadio();
+    if (!radioPanel.hidden && document.activeElement === radioBtn) focusStation();
+  }, () => {
     radioFailed = true;
     showRadio();
   });
   showRadio();
   radioBtn.onclick = () => toggle(radioPanel, radioBtn, () => {
     showRadio();
-    presets.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
+    focusStation();
   });
   menuBtn.addEventListener('click', () => showGraphics());
   menuBtn.addEventListener('click', () => toggle(menu, menuBtn, () => menu.querySelector<HTMLElement>('.a2-mi')?.focus()));

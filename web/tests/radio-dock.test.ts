@@ -18,7 +18,7 @@ async function withPage(run: (p: {
   size(width: number): Promise<void>;
   read<T>(expression: string): Promise<T>;
   key(key: 'Tab' | 'Enter' | 'Escape', shift?: boolean): Promise<void>;
-}) => Promise<void>) {
+}) => Promise<void>, { holdStations = false } = {}) {
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
@@ -51,9 +51,14 @@ async function withPage(run: (p: {
       await sleep(100);
     };
     await send('Page.enable');
+    // Holds stations.json back until the test calls releaseStations().
+    if (holdStations) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{const f = window.fetch;
+      const held = new Promise(r => { window.releaseStations = r; });
+      window.fetch = (url, ...rest) => String(url).endsWith('stations.json') ? held.then(() => f(url, ...rest)) : f(url, ...rest);}` });
     await send('Page.navigate', { url: server.resolvedUrls!.local[0] + '?view=map&clean' });
     // Until the radio has loaded, skip is disabled and would drop out of the Tab order.
-    const loaded = `!!document.querySelector('.a2-player [aria-label="Next track"]:not(:disabled)')`;
+    const loaded = holdStations ? `!!document.querySelector('.a2-radio') && !!window.releaseStations`
+      : `!!document.querySelector('.a2-player [aria-label="Next track"]:not(:disabled)')`;
     for (const end = Date.now() + 30_000; !(await read<boolean>(loaded)); await sleep(100)) {
       if (Date.now() > end) throw Error('Timed out waiting for the radio');
     }
@@ -132,4 +137,15 @@ it.skipIf(!chrome || !staged)('on a phone, Tab runs through the dock and off eit
     await key('Tab');
     expect(await read(focus)).toBe('Play');
   });
+}, 90_000);
+
+it.skipIf(!chrome || !staged)('a player opened before the stations arrive takes focus when they do', async () => {
+  await withPage(async ({ read, key }) => {
+    await read(`document.querySelector('.a2-radio').focus()`);
+    await key('Enter');
+    expect(await read(focus)).toBe('artwork');
+    await read(`window.releaseStations()`);
+    for (let i = 0; i < 50 && (await read(focus)) !== 'preset'; i++) await sleep(100);
+    expect(await read(focus)).toBe('preset');
+  }, { holdStations: true });
 }, 90_000);
