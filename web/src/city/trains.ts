@@ -723,7 +723,7 @@ export class CityTrains {
         const p = al.line.at(sc);
         const off = dir * (al.trackOffset ?? MARTA_TRACK_OFFSET);
         const cx = p.x - p.nx * off, cz = p.z - p.nz * off;
-        const edge = cx > 1784 ? this.eastClip?.(cx, cz) : undefined;
+        const edge = al.trackOffset === 0 ? this.eastClip?.(cx, cz) : undefined;
         if (edge === null) continue;
         if (cx < b.minX - CAR_LENGTH / 2 || cx > b.maxX + CAR_LENGTH / 2 ||
             cz < b.minZ - CAR_LENGTH / 2 || cz > b.maxZ + CAR_LENGTH / 2) continue;

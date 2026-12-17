@@ -1,7 +1,7 @@
 # Train edge · 2026-12-17 · Refs #1047
 
 Codex train-edge owns MARTA on `samsolomon/train-edge-marta`, implementation
-`74ba7ad33`. [Low at the King join](../log/train-edge/king-eastbound.png)
+`41343d785`. [Low at the King join](../log/train-edge/king-eastbound.png)
 uses `?view=city&q=low&cam=1788,320,16,55,305&t=2026-12-18T19:02:54Z&speed=0&clean`.
 The web build needs refreshing. No new data, worker or material is required.
 Keep the King deck centreline in king-viaduct. Preserve the Hulsey end section,
@@ -18,3 +18,10 @@ position label. Reproduce with `?view=city&cam=3495,-310,16,55,305&t=2026-12-18T
 Type checking and 85 focused tests passed. The web suite passed 2,643 tests
 before one port conflict. That test passed alone on port 5522. Rust passed
 26 and the worker passed 17. Pipeline checks skipped without the Python venv.
+
+Review follow-up on Low at 1,500 m used the same rim camera and clock.
+The four visible cars kept their horizontal poses through S9 handover.
+Vertical placement followed the new surface by up to 0.98 m. With S10
+absent, the slanted King deck end now clips the cab at x ≈ 1785.
+TypeScript and all 86 focused checks passed after the fix, including
+the real City browser regression in web/tests/train-edge.test.ts.

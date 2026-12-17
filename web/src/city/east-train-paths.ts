@@ -4,7 +4,7 @@ import { TRACK_BALLAST_LIFT, TRACK_RAIL_LIFT } from '../terrain/track-bed';
 import { Line, type P2 } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET, type Alignment } from '../vignette/world';
 import yard from './fixtures/hulsey-rail.json';
-import { hulseyGuidewayPoint } from './hulsey-guideway-join';
+import { hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
 import { hulseyDeckHeight } from './hulsey-yard';
 
 type Ground = (x: number, z: number) => number | null;
@@ -91,12 +91,16 @@ export function eastPassengerTracks(ground: Ground, zero: number, fitted: Railhe
 
 // Reuse the single local clipping plane used by portal cars. A missing row
 // exposes one straight edge at a time, over 90 m apart along the way.
-const kingEdge = new Plane(new Vector3(-1, 0, 0), 1800);
+// S10 owns the first 15 metres west of its map boundary too. End cars
+// at the skewed deck section when that row has no drawn replacement.
+const { at: [joinX, joinZ], across, skew = 0 } = hulseyGuidewayJoin;
+const kingEdge = new Plane().setFromNormalAndCoplanarPoint(
+  new Vector3(-across, 0, skew).normalize(), new Vector3(joinX, 0, joinZ));
 const northEdge = new Plane(new Vector3(0, 0, -1), 280);
 const southEdge = new Plane(new Vector3(0, 0, 1), -280);
 export function eastCarClip(southShown: boolean, northShown: boolean, x: number, z: number) {
-  if (x < 1785 || (southShown && northShown)) return undefined;
-  if (!southShown && x < 1850) return x > 1815 ? null : kingEdge;
+  if (x < joinX - 15 || (southShown && northShown)) return undefined;
+  if (!southShown && x < 1850) return x > joinX + 15 ? null : kingEdge;
   if (Math.abs(z - 280) <= 15 && southShown !== northShown) return southShown ? southEdge : northEdge;
   return (z > 280 ? southShown : northShown) ? undefined : null;
 }

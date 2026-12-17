@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { SceneManifest } from '../core/scene-data';
 import type { TrainState } from '../model/types';
 import { eastCarClip, eastPassengerTracks } from './east-train-paths';
+import { hulseyGuidewayPoint } from './hulsey-guideway-join';
 import { CityTrains } from './trains';
 
 const bounds = { minX: -1000, maxX: 3500, minZ: -1300, maxZ: 700 };
@@ -44,7 +45,13 @@ for (const heading of [90, 270]) {
 }
 
 it('clips only the unavailable side of a row seam while a consist straddles it', () => {
-  expect(eastCarClip(false, true, 1801, 319)?.distanceToPoint(new Vector3(1802, 0, 319))).toBe(-2);
+  for (const side of [-2.1, 2.1]) {
+    const [x, z] = hulseyGuidewayPoint(side);
+    const clip = eastCarClip(false, true, x - 5, z)!;
+    expect(clip.distanceToPoint(new Vector3(x, 0, z))).toBeCloseTo(0);
+    expect(clip.distanceToPoint(new Vector3(x + 1, 0, z))).toBeLessThan(0);
+  }
+  expect(eastCarClip(false, true, 1808, 312)).toBeNull();
   expect(eastCarClip(false, true, 1850, 303)).toBeNull();
   expect(eastCarClip(false, true, 1900, 281)?.distanceToPoint(new Vector3(1900, 0, 281))).toBe(-1);
   expect(eastCarClip(true, false, 1900, 279)?.distanceToPoint(new Vector3(1900, 0, 279))).toBe(-1);
