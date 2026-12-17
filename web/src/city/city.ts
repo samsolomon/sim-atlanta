@@ -58,7 +58,7 @@ import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
 import { bindDirectDrag } from './direct-drag';
 import { CityGlass } from './glass';
-import { canvasGlassAllowed, glassSource, setCanvasGlass } from '../ui/glass';
+import { canvasGlassAllowed, GLASS_STRIDE, glassSource, setCanvasGlass } from '../ui/glass';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
 import { foldShadowClipPrograms } from './shadow-clip';
 import { local } from '../vignette/time';
@@ -3352,7 +3352,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // In this task, while the drawing buffer still holds the frame.
     if (seasonFade.pending || seasonFade.active) {
       const p = camera.position, q = camera.quaternion, m = camera.projectionMatrix.elements;
-      seasonFade.frame({ dt: frameDt, drawn: composed && !gl.isContextLost(), flash: flashing3d, following: !!options.follow?.vehicle,
+      const pr = renderer.getPixelRatio(), d = glassRects?.data;
+      const backings = d ? Array.from({ length: glassRects!.count }, (_, i) => {
+        const o = i * GLASS_STRIDE;
+        return [d[o] * pr, d[o + 1] * pr, d[o + 2] * pr, d[o + 3] * pr, d[o + 6]] as const;
+      }) : [];
+      seasonFade.frame({ dt: frameDt, drawn: composed && !gl.isContextLost(), flash: flashing3d, following: !!options.follow?.vehicle, glass: backings,
         view: { x: p.x, y: p.y, z: p.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, sx: m[0], sy: m[5], dist: p.distanceTo(controls.target) } });
     }
     onScreen = composed;
