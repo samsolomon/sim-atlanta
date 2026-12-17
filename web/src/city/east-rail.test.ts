@@ -8,7 +8,7 @@ import { GroundGrid } from '../terrain/grid';
 import { alignment } from '../vignette/alignment';
 import { CAR_WIDTH } from '../vignette/cq400';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
-import { buildEastRail, eastRailSteps, ENCLOSURES, extendRail, joinedGround, STATION_BUILDING, type CorridorPack } from './east-rail';
+import { buildEastRail, eastRailSteps, ENCLOSURES, extendRail, joinedGround, STATION_BUILDING, trainFrame, type CorridorPack } from './east-rail';
 import { runEveryStep } from '../core/slice';
 import kingRail from './fixtures/king-rail.json';
 import { grantFormation } from './grant-street';
@@ -125,6 +125,34 @@ describe.skipIf(!staged)('MARTA east of the board', { timeout: 15_000 }, () => {
     expect(maxD).toBeLessThan(0.01);
     expect(checked).toBeGreaterThan(100);
   });
+
+  it('draws the guideway centred on the trains, without the raw points\' zigzag', () => {
+    const id = 'marta:path:155177';
+    // City's trains: the joined board's alignment (same west, north and south edges as downtown).
+    const line = alignment(rf, extended, { minX: -1000, maxX: 1800, minZ: -1300, maxZ: 700 }, id).line;
+    const frame = trainFrame(rf, extended, id);
+    const nearest = (x: number, z: number) => {
+      let best = Infinity, at = 0;
+      for (let d = 0; d <= line.length; d += .25) {
+        const p = line.at(d), q = Math.hypot(p.x - x, p.z - z);
+        if (q < best) { best = q; at = d; }
+      }
+      return { d: best, at };
+    };
+    let previous: number | undefined, maxTurn = 0, maxOff = 0;
+    for (let s = 8545; s <= 9340; s += 4) {
+      const [x, z] = frame(s, 0), [rx, rz] = frame(s, hulseyDeckHalf);
+      maxOff = Math.max(maxOff, nearest(x, z).d);
+      expect(Math.hypot(rx - x, rz - z)).toBeCloseTo(hulseyDeckHalf, 6);
+      // The edge's own direction from one section to the next: the raw points turned it up to 9 degrees
+      // back and forth; a smoothed one bends gently.
+      const [nx, nz] = frame(s + 4, hulseyDeckHalf), heading = Math.atan2(nz - rz, nx - rx);
+      if (previous !== undefined) maxTurn = Math.max(maxTurn, Math.abs(heading - previous) * 180 / Math.PI);
+      previous = heading;
+    }
+    expect(maxOff).toBeLessThan(.02);
+    expect(maxTurn).toBeLessThan(1.5);
+  }, 30_000);
 
   it('builds a station whose platforms clear City\'s cars and whose roof is the measured roof', () => {
     const pack = J<CorridorPack>('scene/king-memorial/corridor.json');

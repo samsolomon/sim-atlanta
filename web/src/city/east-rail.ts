@@ -22,6 +22,7 @@ import { runSync } from '../core/slice';
 import type { RoutesFile } from '../model/types';
 import type { GroundGrid } from '../terrain/grid';
 import type { TriangleSource } from '../terrain/drape';
+import { alignment } from '../vignette/alignment';
 import { CAR_FLOOR, CAR_WIDTH } from '../vignette/cq400';
 import { Builder, compactAttributes } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
@@ -82,6 +83,35 @@ function sOnPath(path: RoutesFile['paths'][number], project: (lon: number, lat: 
     if (d < best.d) best = { d, s: path.cum[i] + t * (path.cum[i + 1] - path.cum[i]) };
   }
   return best;
+}
+
+/** City's downtown board edges (vignette.json) with its east edge pushed past the guideway's end, so
+ * `alignment()` here samples the same line City's trains run on. */
+const TRAIN_BOUNDS = { minX: -1000, maxX: 2100, minZ: -1300, maxZ: 700 };
+
+/**
+ * The frame the guideway (deck, walls, soffit, rails, ties) is drawn on: a point `v` metres right of
+ * eastbound travel at path distance `s`, on the line the trains run on. The raw GTFS points zigzag
+ * from rounding (about 8 m apart, turning up to 9 degrees, s 8572–8906), and a segment's own heading
+ * steps the deck's edges at every bend. The station, roof and piers stay on the raw frame.
+ */
+export function trainFrame(rf: RoutesFile, manifest: SceneManifest, pid: string) {
+  const train = alignment(rf, manifest, TRAIN_BOUNDS, pid);
+  const metres = train.line.cum.map(d => train.pathMetresAt(d));
+  return (s: number, v: number): [number, number] => {
+    let lo = 0, hi = metres.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (metres[mid] <= s) lo = mid; else hi = mid;
+    }
+    const t = Math.min(1, Math.max(0, (s - metres[lo]) / Math.max(1e-9, metres[hi] - metres[lo])));
+    const d = train.line.cum[lo] + t * (train.line.cum[hi] - train.line.cum[lo]);
+    const p = train.line.at(d);
+    // Headings averaged over ±4 m, so offset edges don't step at a vertex.
+    const a = train.line.at(d - 4), c = train.line.at(d + 4);
+    const len = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+    return [p.x - (c.z - a.z) / len * v, p.z + (c.x - a.x) / len * v];
+  };
 }
 
 /**
@@ -194,6 +224,8 @@ export function* eastRailSteps(manifest: SceneManifest, rf: RoutesFile, pack: Co
   };
   const sSeam = sOnPath(path, project, [seamX, at(8542).z]).s;
   const sEnd = sOnPath(path, project, [1795, 350]).s;
+  // Released once the guideway is drawn: the returned closures share this scope.
+  let frame: ((s: number, v: number) => number[]) | undefined = trainFrame(rf, manifest, pid);
   const b = new Builder();
   const canopyLamps: { x: number; z: number; y: number; g: number }[] = [];
   type Stair = { x: number; z: number; flights: number; rise: number };
@@ -208,59 +240,69 @@ export function* eastRailSteps(manifest: SceneManifest, rf: RoutesFile, pack: Co
     const p = at(s);
     return [p.x - p.tz * v, y, p.z + p.tx * v];
   };
+  // The guideway's frame. Its last 24 m ease into the fitted Hulsey end.
+  const D = (s: number, v: number, y: number) => {
+    if (s === sEnd) return P(s, v, y);
+    const [x, z] = frame!(s, v);
+    const t = Math.max(0, (s - (sEnd - 24)) / 24);
+    if (!t) return [x, y, z];
+    const [hx, hz] = hulseyGuidewayPoint(v), [ex, ez] = frame!(sEnd, v), w = t * t * (3 - 2 * t);
+    return [x + (hx - ex) * w, y, z + (hz - ez) * w];
+  };
   type Finish = string | ((s: number) => THREE.ColorRepresentation);
   const tint = (finish: Finish, a: number, b: number) => typeof finish === 'string' ? finish : finish((a + b) / 2);
-  const strip = (s0: number, s1: number, v0: number, v1: number, y: (s: number) => number, color: Finish, step = 4) => {
+  const strip = (s0: number, s1: number, v0: number, v1: number, y: (s: number) => number, color: Finish, step = 4, F = P) => {
     for (let s = s0; s < s1; s += step) {
       const e = Math.min(s + step, s1);
-      b.quad(P(s, v0, y(s)), P(s, v1, y(s)), P(e, v1, y(e)), P(e, v0, y(e)), tint(color, s, e));
+      b.quad(F(s, v0, y(s)), F(s, v1, y(s)), F(e, v1, y(e)), F(e, v0, y(e)), tint(color, s, e));
     }
   };
-  const wall = (s0: number, s1: number, v: number, y0: (s: number) => number, y1: (s: number) => number, color: Finish, step = 4) => {
+  const wall = (s0: number, s1: number, v: number, y0: (s: number) => number, y1: (s: number) => number, color: Finish, step = 4, F = P) => {
     for (let s = s0; s < s1; s += step) {
       const e = Math.min(s + step, s1);
-      b.quad(P(s, v, y0(s)), P(e, v, y0(e)), P(e, v, y1(e)), P(s, v, y1(s)), tint(color, s, e));
+      b.quad(F(s, v, y0(s)), F(e, v, y0(e)), F(e, v, y1(e)), F(s, v, y1(s)), tint(color, s, e));
     }
   };
   // Deck centred on City's drawn tracks (the real deck is 9.6 m wide; see DECK), 1.2 m deep (illustrative).
   const half = hulseyDeckHalf;
+  // The real structure is direct-fixation track on an aerial deck (no ties) all the way to the board's
+  // edge and beyond. The ties and ballast colours from here east match the Hulsey board's finish at
+  // the join. The joint is a clean one: no fade.
   const ballastStart = sEnd - 112;
+  const blend = (from: string, to: string) => (s: number) => (s < ballastStart ? from : to);
+  // The rail head drops onto the ties over 24 m (a height ramp only).
   const finishMix = (s: number) => Math.max(0, Math.min(1, (s - ballastStart) / 24));
-  const blend = (from: string, to: string) => {
-    const start = new THREE.Color(from), end = new THREE.Color(to), color = new THREE.Color();
-    return (s: number) => {
-      const mix = finishMix(s);
-      return mix === 0 ? from : mix === 1 ? to : color.lerpColors(start, end, mix);
-    };
-  };
+  /** A finish change never falls inside a quad. */
+  const jointed = (draw: (s0: number, s1: number) => void) => { draw(sSeam, ballastStart); draw(ballastStart, sEnd); };
   const top = (s: number) => s === sEnd ? hulseyGuidewayJoin.bed - zero : bed(s) + 0.25;
   const underside = (s: number) => top(s) - hulseyDeckDepth;
   yield 'rail frame';
-  strip(sSeam, sEnd, -half, half, top, blend(concrete, RAISED_TRACK_FINISH.ballast));
+  jointed((s0, s1) => strip(s0, s1, -half, half, top, blend(concrete, RAISED_TRACK_FINISH.ballast), 4, D));
   yield 'rail deck';
-  for (const v of [-half, half]) wall(sSeam, sEnd, v, underside, top, blend(deckSide, RAISED_TRACK_FINISH.sides));
+  for (const v of [-half, half]) jointed((s0, s1) => wall(s0, s1, v, underside, top, blend(deckSide, RAISED_TRACK_FINISH.sides), 4, D));
   yield 'rail deck sides';
   // Soffit, so the deck reads as a solid slab from the open street level below.
-  strip(sSeam, sEnd, -half, half, underside, blend(deckSide, RAISED_TRACK_FINISH.soffit));
+  jointed((s0, s1) => strip(s0, s1, -half, half, underside, blend(deckSide, RAISED_TRACK_FINISH.soffit), 4, D));
   yield 'rail soffit';
   const railFinish = blend(track, RAISED_TRACK_FINISH.rail);
   for (const side of [-1, 1]) {
     const axis = side * MARTA_TRACK_OFFSET;
     for (const r of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
       const v = axis + r;
-      strip(sSeam, sEnd, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
-        s => top(s) + THREE.MathUtils.lerp(.31, TRACK_RAIL_LIFT, finishMix(s)), railFinish, 2);
+      jointed((s0, s1) => strip(s0, s1, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
+        s => top(s) + THREE.MathUtils.lerp(.31, TRACK_RAIL_LIFT, finishMix(s)), railFinish, 2, D));
       yield 'rail track';
     }
     if (detailed) {
       const tieFinish = blend(concrete, RAISED_TRACK_FINISH.sleeper);
       for (let s = sEnd - TRACK_TIE_PERIOD / 2; s > ballastStart; s -= TRACK_TIE_PERIOD) {
         strip(s - .1, s + .1, axis - TRACK_TIE_HALF, axis + TRACK_TIE_HALF,
-          at => top(at) + TRACK_TIE_LIFT, tieFinish);
+          at => top(at) + TRACK_TIE_LIFT, tieFinish, 4, D);
       }
       yield 'rail ties';
     }
   }
+  frame = undefined;
   // Piers every 26 m (illustrative), clear of the mapped crossings and under the station's own columns.
   const avoid = pack.crossings.map(c => c.s);
   for (let s = Math.ceil(sSeam / 26) * 26; s < sEnd; s += 26) {
