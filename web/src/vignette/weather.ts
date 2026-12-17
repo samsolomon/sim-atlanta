@@ -4,6 +4,7 @@
  * surfaces), fog (distance haze) and storms (lightning).
  */
 import * as THREE from 'three';
+import { BOX_GLSL, boxUniforms, HEIGHT_MIN, HEIGHT_PER_WIDTH, setBox } from './weather-box';
 
 export { PRESETS, fetchLive, fromWmo, type Weather, type WeatherKind } from '../core/weather';
 
@@ -29,18 +30,23 @@ export class Rain {
     this.mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uH: { value: height }, uAmount: { value: 0 }, uColor: { value: new THREE.Color('#c9d3e2') } },
+      uniforms: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uH: { value: height }, uAmount: { value: 0 }, uColor: { value: new THREE.Color('#c9d3e2') }, uAnchorY: { value: 1 }, ...boxUniforms(box) },
       vertexShader: /* glsl */ `
         attribute float aEnd;
-        uniform float uTime; uniform vec3 uCenter; uniform float uH; uniform float uAmount;
+        uniform float uTime; uniform vec3 uCenter; uniform float uH; uniform float uAmount; uniform float uAnchorY;
         varying float vA;
+        ${BOX_GLSL}
         void main() {
           float id = position.x * 12.9898 + position.z * 78.233;
           float keep = step(fract(sin(id) * 43758.5453), uAmount);
-          float y = mod(position.y - uTime * 55.0, uH);
-          vec3 p = vec3(position.x + uCenter.x, y + uCenter.y - 10.0, position.z + uCenter.z);
+          vec2 scale = weatherScale(fract(sin(position.x * 39.346 + position.z * 11.135) * 24634.6345));
+          float width = uBox * scale.x, height = min(uH, max(${HEIGHT_MIN}.0, ${HEIGHT_PER_WIDTH} * width)), floorY = uCenter.y - 10.0;
+          vec3 p;
+          p.xz = weatherWrap(position.xz * scale.x, uCenter.xz, width);
+          p.y = floorY + mod(position.y * (height / uH) - uTime * 55.0 - floorY * uAnchorY, height);
+          float fade = scale.y * weatherRim(p.xz, uCenter.xz, width);
           p += vec3(0.6, 2.4, 0.3) * aEnd; // streak length and a little wind
-          vA = keep * (0.35 + 0.65 * aEnd);
+          vA = keep * fade * (0.35 + 0.65 * aEnd);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: /* glsl */ `
@@ -51,7 +57,9 @@ export class Rain {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 20;
   }
-  update(t: number, center: THREE.Vector3, amount: number) {
+  /** `distance`: City's orbit distance, which sizes the box (weather-box.ts); 0 keeps it as built. */
+  update(t: number, center: THREE.Vector3, amount: number, distance = 0) {
+    setBox(this.mat.uniforms, distance);
     this.mat.uniforms.uTime.value = t;
     this.mat.uniforms.uCenter.value.copy(center);
     this.mat.uniforms.uAmount.value = amount;
