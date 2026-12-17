@@ -24,11 +24,17 @@ camera (13 areas High, 14 Low, S5 mounted):
 | Low day | 2,295,039 → 2,295,680 (+641) | 107 → 107 | 81 → 81 | 190.8 → 190.8 |
 | Low night | 2,297,919 → 2,298,560 (+641) | 108 → 108 | 81 → 81 | 190.8 → 190.8 |
 
+After merging main (`25ebc4197`, with snow), a head-only render at `bc6d3e56c` gave the same triangles,
+draws and programs in all eight views, and a High snow view drew cleanly (76 draws, 96 programs).
+
 These are desktop-viewport close-ups, not budget entries.
 
 `test:perf`, timed lock, both exit 0. No entry moves in draws, programs or geometry at 0.1 MB. The three
 walk and seam entries are base `c3c328702` against `7133a4f03`; `high-night-board` was rerun with
-`PERF_QUERY='&east=1'` (without it the run never loaded S5) against the build at `2f1e2618d`:
+`PERF_QUERY='&east=1'` against the build at `2f1e2618d`. That is a board-distance row (12 areas, +36
+triangles): it does not cover the near build, which the close-up table and `high-east-walk` do. The High
+sweep's worst step frame read 50 ms on base and 66.7 ms on head in a passing run with 0 retries; another
+worker ran other jobs on the machine around 22:57, during the run.
 
 | Entry | Triangles | Draws | Programs | Geometry / peak MB |
 | --- | --- | --- | --- | --- |
@@ -50,7 +56,7 @@ S5's far form is fitted from Low's vertices. No `pnpm data` run.
 
 ## Place card (report only, nothing changed)
 
-Checked against `origin/main` at `449ff3491` (the place-card toggle merged there changes how the card
+Checked against `origin/main` at `25ebc4197` (the place-card toggle merged there changes how the card
 opens, not what it names). Over Piedmont Park the card reads "Metro Atlanta" because `placeAt`
 (web/src/core/places.ts) finds no polygon: the City's neighbourhood layer leaves the park out (checked
 the Tavern, Oval, Lake Clara Meer, dog park, 12th Street meadow and the 10th Street gate against
