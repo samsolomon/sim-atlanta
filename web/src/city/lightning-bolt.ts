@@ -8,6 +8,7 @@ const TRUNK = 14, BRANCH = 5, STRANDS = 3;
 const SEGMENTS = (TRUNK + 2 * BRANCH) * STRANDS;
 /** Screen points (NDC) a bolt may strike: the far, upper part of the view. */
 const LOW_Y = -0.05, HIGH_Y = 0.25, HALF_X = 0.7;
+/** Along a ray to the horizon, the furthest a bolt strikes: this, or 4 camera heights from high up. */
 const MAX_FAR_M = 6000;
 
 export class Bolt {
@@ -40,11 +41,12 @@ export class Bolt {
     // Along that ray to the ground, or out to the limit where the ray runs to the horizon.
     const flat = Math.hypot(foot.x, foot.z);
     const toGround = foot.y < 0 ? (groundY - camera.position.y) / foot.y : Infinity;
-    foot.multiplyScalar(Math.min(toGround, MAX_FAR_M / Math.max(flat, 1e-6))).add(camera.position);
+    const limit = Math.max(MAX_FAR_M, 4 * (camera.position.y - groundY));
+    foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6))).add(camera.position);
     foot.y = groundY;
     const dist = camera.position.distanceTo(foot);
     /** Tall enough to come in from the top of the view, short enough that its zigzag shows. */
-    const height = Math.min(1500, 0.3 * dist);
+    const height = 0.3 * dist;
     /** One screen pixel at the bolt, m. */
     const px = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, viewHeightPx);
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);

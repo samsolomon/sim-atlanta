@@ -35,8 +35,16 @@ describe('lightning', () => {
     expect(Math.max(...gaps)).toBeLessThan(20.1);
   });
   it('cannot be hurried by switching the storm off and on', () => {
-    const at = pulses(600, 60, 5, (t) => Math.floor(t * 2) % 2 === 0);
-    const flashes = at.filter((t, i) => i === 0 || t - at[i - 1] > 1);
+    const step = createLightning(seeded(5));
+    const flashes: number[] = [];
+    let strike = 0;
+    for (let i = 0; i < 600 * 60; i++) {
+      // On half a second, off half a second.
+      const flash = step(1 / 60, Math.floor(i / 30) % 2 === 0);
+      if (flash.strike !== strike) flashes.push(i / 60);
+      strike = flash.strike;
+    }
+    expect(flashes.length).toBeGreaterThan(10);
     expect(Math.min(...flashes.slice(1).map((t, i) => t - flashes[i]))).toBeGreaterThan(MIN_GAP_S);
   });
   it('is dark without a storm, and takes a long frame as a short one', () => {
