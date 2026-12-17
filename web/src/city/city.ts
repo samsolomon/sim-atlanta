@@ -2796,7 +2796,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (showBolt && (heldFlash === null ? flash.strike !== boltStrike : boltStrike === -1)) {
       boltStrike = heldFlash === null ? flash.strike : 0;
       boltStruck = !!bolt.strike(camera, controls.target.y, renderer.domElement.clientHeight,
-        (x, z) => mosaic ? mosaic.covers(x, z) : Math.hypot(pointOnBoard(x, z).x - x, pointOnBoard(x, z).z - z) < 1);
+        // The whole footprint only while the white file draws what isn't built; without it, built ground.
+        (x, z) => mosaic && placeholder ? mosaic.covers(x, z) : Math.hypot(pointOnBoard(x, z).x - x, pointOnBoard(x, z).z - z) < 1);
     }
     bolt.mesh.visible = showBolt && boltStruck;
     world.setWet(wx.rain);

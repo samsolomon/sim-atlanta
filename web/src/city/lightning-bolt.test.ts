@@ -66,4 +66,17 @@ describe('bolt', () => {
     expect(struck).toBeGreaterThan(190);
     expect(bolt.strike(camera, 0, 900, () => false)).toBeNull();
   });
+  it('still finds a small board from 32 km at a flat tilt, where the far plane is near', () => {
+    // City's midtown camera: far is the orbit limit and 4 km.
+    const camera = new THREE.PerspectiveCamera(22, 1.6, 20, 36000);
+    const t = THREE.MathUtils.degToRad(70);
+    camera.position.set(0, 32000 * Math.cos(t), 32000 * Math.sin(t));
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    let seed = 1;
+    const bolt = new Bolt(rain, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    let struck = 0;
+    for (let i = 0; i < 100; i++) if (bolt.strike(camera, 0, 900, (x, z) => Math.abs(x) < 3000 && Math.abs(z) < 3000)) struck++;
+    expect(struck).toBeGreaterThan(90);
+  });
 });

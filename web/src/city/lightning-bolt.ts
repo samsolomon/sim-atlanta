@@ -51,10 +51,10 @@ export class Bolt {
       const flat = Math.hypot(foot.x, foot.z);
       const toGround = foot.y < 0 ? (groundY - camera.position.y) / foot.y : Infinity;
       const limit = Math.max(MAX_FAR_M, 4 * (camera.position.y - groundY));
-      // And short of the far plane, the bolt above its foot included.
-      foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6), (0.8 * camera.far) / foot.length())).add(camera.position);
+      foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6))).add(camera.position);
       foot.y = groundY;
-      found = onBoard(foot.x, foot.z);
+      // A point by the far plane is passed over, not pulled in: a pulled-in one lands off its screen point.
+      found = camera.position.distanceTo(foot) < 0.95 * camera.far && onBoard(foot.x, foot.z);
     }
     if (!found) return null;
     const dist = camera.position.distanceTo(foot);
