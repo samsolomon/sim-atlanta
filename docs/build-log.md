@@ -6713,3 +6713,21 @@ its own flag: live heavy rain has the same rain number as a storm.
 ![Storm at night, mid-flash](log/ui/lightning/storm-night-flash.jpg)
 
 [Night clip](log/ui/lightning/storm-night.mp4) · [day clip](log/ui/lightning/storm-day.mp4)
+
+## 2026-12-17: Seasons dissolve instead of snapping
+
+Picking a season used to swap thousands of trees in one frame. Now City copies its last old frame into a
+2D canvas laid over the WebGL one, runs the season pass underneath, and fades the copy on the same
+ease the weather uses (gone in about 1.5 s). No shader, no extra draws. The renderer keeps no drawing
+buffer, so the copy has to be taken inside City's frame, right after the render, and the pass waits for
+it. Any camera move, resize or followed vehicle drops the copy rather than show a double image.
+
+The surprise was a shader that only a season switch could compile. A board booted in summer draws no
+bare limbs, so the ink pass's mask program for instanced foliage (one program, 96 to 97 on High)
+linked in the middle of the first switch to winter. It now compiles one frame after the boot prewarm,
+about 1 s after ready, and the program sweep boots in summer and switches seasons, so it can't come back
+unnoticed. Rain streaks and snow frozen in the copy just fade out; they needed no special handling.
+
+![Piedmont Park before, about halfway and after, summer to winter](log/2026-12-17-season-fade/park.jpg)
+
+[Clear](log/2026-12-17-season-fade/park.mp4) · [rain](log/2026-12-17-season-fade/park-rain.mp4) · [snow](log/2026-12-17-season-fade/park-snow.mp4)
