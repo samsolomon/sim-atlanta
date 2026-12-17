@@ -21,7 +21,7 @@ const carriageways = new Set(['service', 'residential', 'unclassified', 'tertiar
 
 // Some mapped sidewalks disappear under a building or into asphalt at this board's
 // resolution. Keep only the walkable portions of the lines actually painted on it.
-export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean): Traveller[] {
+function selectWalkways(city: TerrainCity, ground: GroundAt, low: boolean): Walkway[] {
   // Each footprint carries its outer box, so most candidates are rejected without a ring test.
   const buildings = new PlacementIndex<{ rings: P2[][]; x0: number; x1: number; z0: number; z1: number }>();
   for (const { rings } of city.buildings) {
@@ -30,7 +30,9 @@ export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean
     for (const [x, z] of rings[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     buildings.add({ rings, x0, x1, z0, z1 }, rings[0]);
   }
-  const lanes = new PlacementIndex<{ a: P2; b: P2; half: number }>();
+  // Each three-metre step checks the centre and both shoulders. Keep
+  // the lane candidates close to the sidewalk.
+  const lanes = new PlacementIndex<{ a: P2; b: P2; half: number }>(20);
   const roads = city.roads.filter(r => !r.bridge && !r.tunnel);
   const groundRuns = city.terrainTransport?.roads.filter(r => r.kind === 'ground') ?? [];
   for (const r of [...roads, ...groundRuns]) {
@@ -42,12 +44,13 @@ export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean
     }
   }
   const { minX, maxX, minZ, maxZ } = city.bounds;
-  function usable(x: number, z: number, y = ground(x, z)) {
+  function usable(x: number, z: number, y?: number | null) {
     return x > minX + 1 && x < maxX - 1 && z > minZ + 1 && z < maxZ - 1
-      && y !== null
       && !buildings.at(x, z).some(({ rings: r, x0, x1, z0, z1 }) => x >= x0 && x <= x1 && z >= z0 && z <= z1
         && pointInRing(x, z, r[0]) && !r.some((h, i) => i > 0 && pointInRing(x, z, h)))
-      && !lanes.at(x, z).some(l => segDist(x, z, l.a, l.b) < l.half + .3);
+      && !lanes.at(x, z).some(l => segDist(x, z, l.a, l.b) < l.half + .3)
+      // Only sample the deck under a shoulder if it cleared the obstacles.
+      && (y === undefined ? ground(x, z) : y) !== null;
   }
 
   const selected = new Map<string, Walkway>();
@@ -90,8 +93,24 @@ export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean
   }
   for (const r of roads) select(r);
 
+  return [...trails, ...selected.values()];
+}
+
+// Only the clear intervals need baking. Keep the lines in vignette.json
+// and use the same seeds and pose calculation as the live path.
+export type BakedWalkway = [road: number, from: number, to: number, trail: boolean];
+
+export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean,
+  replay?: BakedWalkway[], record?: BakedWalkway[]): Traveller[] {
+  const ways = replay
+    ? replay.map(([road, from, to, trail]) => ({ line: new Line(city.roads[road].pts), from, to, trail }))
+    : selectWalkways(city, ground, low);
+  if (record) {
+    const index = new Map(city.roads.map((r, i) => [r.pts, i]));
+    for (const w of ways) record.push([index.get(w.line.pts)!, w.from, w.to, w.trail]);
+  }
   const travellers: Traveller[] = [];
-  for (const way of [...trails, ...selected.values()]) {
+  for (const way of ways) {
     const span = way.to - way.from;
     const random = rng(hashStr(JSON.stringify([way.line.pts[0], way.from, way.to])));
     const trail = way.trail;

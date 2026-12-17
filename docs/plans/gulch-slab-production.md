@@ -156,3 +156,35 @@ traffic beneath Andrew Young. Check State Farm Drive across the full width of th
 Use an isolated test train for portal clearance. Keep the empty bed out of freight service.
 Inspect each matched still at full size after the board, trees and trains settle, and
 caption the off/on pairs for Sam before the switch merges.
+
+### Production switch · 2026-12-14
+
+#985 fixed the approaches behind the flag. The switch uses the pinned slab by default
+in City and in the Node bake. A different grid hash disables the slab. Keep both road
+lint rules from section 2. The original raised terrain remains available for historical
+comparisons and tests only, with `?slab=off&deck=on` in development.
+
+In production `?slab=off` restores the ordinary ground, old bridge faces, paint and
+heights. It skips fetching the incompatible downtown street bake and builds those
+streets in the browser on each visit. A release uses the regular URL. Run
+`pnpm data:bake` after staging, `pnpm test:release` against that data, rebuild,
+compare the share previews with live and redeploy. Recheck the hand-fitted ramps
+and regenerate the fixture against a new DEM before shipping any grid change.
+
+The street bake stores full positions once and the indices of collapsed triangles.
+This keeps the complete tread for vehicle heights and dev road lint. On the same staged
+data as main e77a2923d the Low file is 1,390,560 bytes against 1,374,606 on main.
+High is 2,254,502 against 2,239,334. The earlier duplicate position array added
+about 0.8 MB per visit. We keep the ground painter's full bridge network, but only
+pass it roads and land cover near the deck for its second paint pass.
+
+### Architect and product design review · 2026-12-17
+
+On the A16, opening the board took another 680 ms. Holding back the
+slab alone would show missing streets where the bake collapsed faces
+and bare concrete where the ground painter cleared the ramps. Keep the
+complete deck from the first frame. Bake sidewalk selection with the
+streets under their existing input check and fall back to selecting in
+the browser on a mismatch. Combine consecutive planar edge faces, keeping
+each portal, pier, parapet end and grade change. Compare both tiers at
+street and board distances and recheck A16 before merge.

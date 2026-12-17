@@ -30,7 +30,8 @@ it('keeps both inner courts and the rail corridor open while carrying the southe
   for (const [x, z] of [[-778, -750], [-783, -822], [-571, -700]]) expect(ray(x, 100, z, -1)).toBeUndefined();
   expect(model.apron.rings[0]).toBe(buildings.find(b => b.id === '46ba7ea2-3735-47a8-b77d-997b486ea866')!.rings[1]);
   const x = -570, z = -518, terrain = grid.sample(x, z)! - manifest.vertical.sceneZeroNavd88M;
-  expect(ray(x, 100, z, -1).point.y - model.group.position.y).toBeCloseTo(21, 3);
+  // The lobby roof rises above the new forecourt. Its soffit stays over the railway.
+  expect(ray(x, 100, z, -1).point.y).toBeCloseTo(3, 3);
   const underside = ray(x, terrain + 0.1, z, 1).point.y;
   expect(underside - model.group.position.y).toBeCloseTo(18.6, 3);
   expect(underside - terrain).toBeGreaterThan(5);

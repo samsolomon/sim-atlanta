@@ -6303,6 +6303,22 @@ descending. The two corners of the junction need different heights. We
 checked the turn along three lines every half metre through to the 4 m
 service bridge. The new slab is still behind the development switch.
 
+### 2026-12-14 · Where the ramps meet
+
+From one angle the road across [the first ramp](log/gulch-slab/state.jpg)
+looked like a stripe of paint. The two mapped streets actually meet at
+(-530.55, -232.83). Keeping a concrete margin outside the 4 m carriageway
+makes the [junction and its separate approaches](log/gulch-slab/drive.jpg)
+read clearly. A small dark tail at the end of the wall was a 3 m slit.
+The rule that stops a wall when it gets within 15 cm of the ground had
+also stopped it where two deck surfaces meet.
+
+We also found a second copy of every vertex of the downtown bridge mesh
+in the street download. Drawn geometry hides faces under the plaza, while
+vehicles still need all of them. Sending the full deck once and a list of
+the triangles to hide cut the Low download increase from about 800 KB to
+26,792 bytes over release 50.
+
 ### 2026-12-14 · Abutments for the Connector
 
 Sam's screenshot of the Ted Turner Drive overpass showed flat brown wedges under both ends. They were the side walls of the fill that carries the street up to the deck. The surveyed deck ends where the ground is still at freeway level, up to 14 m down, so the fill was two triangles with nothing between them.
@@ -6591,6 +6607,60 @@ height. The difference is the scene zero, 323.8 m. R51 and R52 both ship it. The
 in `paperGroundY` (city/placeholder.node.ts), and a rebake changes exactly those two values
 ([High](log/white-tower/high.jpg), [Low](log/white-tower/low.jpg)). The lesson: a fallback that only runs in
 a hole needs its own test, because no ordinary node ever reaches it.
+
+### 2026-12-16 · Opening State Farm Drive
+
+The last two bumpy streets and their three footways meet the Gulch deck.
+Straightening the whole arena street would have lifted it almost two metres
+at a garage entrance. We kept the six garage connections at their original
+heights and started the straight grade at the last one. State Farm Drive
+now runs 16 m farther south to keep its descent below 8%.
+
+The first [junction](log/gulch-slab/fitted.jpg) check looked like a stripe
+across the road. It was the old bridge parapet poking through by 45 cm.
+The new shoulders now take over at the crossing, and a test casts rays
+onto both approaches on Low and High. The deck remains off by default.
+
+### 2026-12-16 · The last line across Andrew Young Boulevard
+
+At 150 m a thin line crossed the [east ramp](log/gulch-slab/east-join.jpg).
+The pavement already overlapped the apron by 20 cm. We had bevelled that
+edge as if it were an exposed kerb. Leaving the bevel off the overlapping
+road ends keeps the asphalt continuous, including at night.
+
+The slab now comes on with the city. Hiding the old street triangles
+while keeping them for the buses first cost an extra 0.8 MB per visit.
+The street file now lists which triangles to hide alongside one copy of
+the positions. The extra download fell to 15,954 bytes on Low and 15,168
+on High against the same data baked without the deck on e77a2923d.
+
+That saved the download, but we still held the uncut deck in memory.
+Both spring and summer walks on Low ended at 346 MiB after collection,
+one over budget. Vehicle heights only need the tops of the roads. We
+now keep those triangles in order and release the rest after computing
+the normals. On Low that takes about 0.9 MiB instead of 3.1 MiB.
+
+The first attempt to free the deck actually made things worse. A
+callback for placing bridge columns needed one flag from the street
+file. Keeping the file to read that flag held all 3,260,628 bytes of
+the uncut mesh. A heap snapshot at the end of the April walk showed
+the path through the callback’s shared scope. With the flag copied
+out, the mesh was gone and the reading fell from 347 to 343 MiB.
+
+## 2026-12-17: the people walking above the Gulch
+
+The first phone build took 680 ms longer to open the board. One surprise
+in the desktop profile was the cost of deciding where people could walk.
+With the CPU slowed six times, those checks and the walkers took 206 ms.
+The street bake now records the clear stretches. The browser still chooses
+the walkers from the same seed. Across six alternating pairs the revised
+board opened in a median 5,743 ms against release 54's 5,810 ms on the
+Studio. Only another run on the phone can settle its result.
+
+The top of the deck took 121 triangles. Its edges took 16,217. Joining
+straight runs between corners and [stopping the horizontal stripes at
+the piers](log/gulch-slab/pier.jpg) brought the edges down to 5,283.
+A stripe carried straight through a pier flickered when seen close up.
 
 ## 2026-12-16: the Krog Street sign reaches phones
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VRoad } from '../vignette/world';
 import { Line } from '../vignette/geom';
-import { cityTravellers, travellerAt, type Traveller } from './walkways';
+import { type BakedWalkway, cityTravellers, travellerAt, type Traveller } from './walkways';
 
 const bounds = { minX: -100, minZ: -100, maxX: 300, maxZ: 100 };
 const sidewalk: VRoad = { cls: 'footway', sub: 'sidewalk', bridge: false, tunnel: false, name: null, pts: [[0, 0], [160, 0]] };
@@ -18,6 +18,12 @@ describe('mapped outdoor footways', () => {
     expect(users.some(p => p.rider)).toBe(true);
     expect(users.some(p => !p.rider)).toBe(true);
     expect(cityTravellers(city, () => 10, true)).toEqual(people);
+  });
+  it('replays the selected intervals without scanning the ground again', () => {
+    const walks: BakedWalkway[] = [];
+    const live = cityTravellers(city, x => x < 83 ? 0 : 4, true, undefined, walks);
+    expect(walks.length).toBeGreaterThan(1);
+    expect(cityTravellers(city, () => { throw Error('rescanned'); }, true, walks)).toEqual(live);
   });
   it('skips a named bridge, tunnel, crosswalk and trail piece extending off the board', () => {
     const roads: VRoad[] = [{ ...trail, bridge: true }, { ...trail, tunnel: true }, { ...sidewalk, sub: 'crosswalk' },

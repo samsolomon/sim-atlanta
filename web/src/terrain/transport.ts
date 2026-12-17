@@ -280,13 +280,17 @@ export const LEVEL_ARM: { from: P2; node: P2; back: number; skew: number } = { f
 export const VIADUCT_BLOCK = { minX: -650, maxX: -290, minZ: -90, maxZ: 170 };
 /** More decks over the railway smoothed the same way, each named by the first point of its run:
  * downtown decks with the same tooth per track (the follow-up to the viaducts of VIADUCT_BLOCK), a
- * street and its footways together so the footways stay level with it. The decks at (-293, 40) and
- * (-191, -433) are not in it: the Gulch slab's ramps are built to meet them as they are (slab.test.ts
- * fails by 2.6 m if they move), and their footways, (-195, -132), (-210, -137) and (-353, -297),
- * stay with them. */
-export const VIADUCT_DECKS: P2[] = [
+ * street and its footways together so the footways stay level with it. The last five are paired with
+ * the Gulch slab ramps. Check their far ends too, since three start at shared nodes.
+ * For the arena street and walk smooth only the railway span beyond the final garage
+ * connection (from), preserving all six service decks' original separations. */
+export const VIADUCT_DECKS: [number, number, { end: P2; from?: P2 }?][] = [
   [-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
   [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71],
+  [-293.38, 39.77, { end: [-138.3, -312.93] }],
+  [-191.31, -433.3, { end: [-593.48, -175.44], from: [-453.63, -264.22] }],
+  [-194.57, -132.27, { end: [-149.51, -290.07] }], [-209.62, -137.07, { end: [-158.74, -301.66] }],
+  [-352.86, -296.99, { end: [-580.72, -179.16], from: [-447.53, -257.02] }],
 ];
 /** Joints where a side deck that is not smoothed meets a smoothed one part way along it. The smoothed
  * deck keeps its unsmoothed height there, and its profile is smoothed on each side of the joint:
@@ -456,6 +460,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const seventeenth = new Builder(), bridgeRuns = new Set<TransportRun>();
   let bridgePositions: THREE.BufferAttribute;
   let structurePositions: THREE.BufferAttribute;
+  const underDeck = new Map<TransportRun, THREE.BufferAttribute>();
+  const positionsFor = (run: TransportRun) => bridgeRuns.has(run) ? bridgePositions : underDeck.get(run) ?? structurePositions;
   /**
    * The height of a run's drawn tread at (x, z): the first of its triangles, in build order, that
    * contains the point. Traffic samples this every frame (a Connector car takes three to six
@@ -471,7 +477,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       i > 0 && segDist(x, z, run.pts[i - 1], p) <= halfWidth + .1)) return null;
     const quads = roadTreads.get(run);
     if (!quads) return null;
-    const p = bridgeRuns.has(run) ? bridgePositions : structurePositions;
+    const p = positionsFor(run);
     const bucket = treadIndex(run, quads, p).get(cellKey(Math.floor(x / TREAD_CELL_M), Math.floor(z / TREAD_CELL_M)));
     if (bucket) for (const i of bucket) {
       const h = triangleHeight(p, i, x, z);
@@ -486,7 +492,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       i > 0 && segDist(x, z, run.pts[i - 1], p) <= halfWidth + .1)) return null;
     const quads = roadTreads.get(run);
     if (quads) for (const i of quads) {
-      const h = triangleHeight(bridgeRuns.has(run) ? bridgePositions : structurePositions, i, x, z);
+      const h = triangleHeight(positionsFor(run), i, x, z);
       if (h !== null) return h;
     }
     return null;
@@ -837,6 +843,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const trimAt = (p: P2) => run.trimOthers ? 0 : trims.find(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)?.m ?? 0;
     const trimEnds = [trimAt(run.pts[0]), trimAt(run.pts[run.pts.length - 1])] as const;
     const near = (p: P2 | undefined, q: P2) => !!p && Math.hypot(p[0] - q[0], p[1] - q[1]) < .05;
+    // State Farm Drive joins the smoothed arena street here. Its original
+    // parapets would otherwise stick through the new surface on both sides.
+    const stateFarm = run.cls === 'tertiary' && slabApplies(grid.manifest)
+      ? run.pts.find(p => near(p, [-530.55, -232.83])) : undefined;
     const levelArm = run.kind === 'bridge' && near(run.pts.at(-2), LEVEL_ARM.from) && near(run.pts.at(-1), LEVEL_ARM.node);
     // Open tracks that leave a mouth overlap at its switch, and at a crossover between mouths, on one
     // floor: each stands 15 mm over the last (the shared-deck rule below), or their sleepers flicker.
@@ -1259,15 +1269,20 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // railway (VIADUCT_BLOCK, VIADUCT_DECKS), their footways with them so they stay level with the street's
       // (without this each track raised its own tooth: MLK Jr Drive rose and fell 5 m). A street deck
       // elsewhere keeps its sidewalk decks' level beside it.
-      const b = VIADUCT_BLOCK, viaduct = [...below.keys()].some(route => route.rail) &&
-        (run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) ||
-          VIADUCT_DECKS.some(q => Math.hypot(run.pts[0][0] - q[0], run.pts[0][1] - q[1]) < .05));
+      const b = VIADUCT_BLOCK, overRail = [...below.keys()].some(route => route.rail);
+      const listed = overRail ? VIADUCT_DECKS.find(([x, z, gulch]) => Math.hypot(start[0] - x, start[1] - z) < .05 &&
+        (!gulch || slabApplies(grid.manifest) && Math.hypot(end[0] - gulch.end[0], end[1] - gulch.end[1]) < .05)) : undefined;
+      const viaduct = !!listed || overRail && run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
       if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         // The viaducts keep straight grades: a rounded break widens the lint's steps and open edges.
       {
         const i = run.pts.findIndex(p => PINNED_JOINTS.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .05));
         const pin = i > 0 ? line.cum[i] : undefined;
-        const need = stations.map(st => [st, st === pin ? inferred.get(st)! :
+        const joint = listed?.[2]?.from;
+        const garage = joint ? run.pts.findIndex(p => Math.hypot(p[0] - joint[0], p[1] - joint[1]) < .05) : -1;
+        const from = garage > 0 ? line.cum[garage] : undefined;
+        const spanStations = from === undefined ? stations : stations.filter(st => st >= from);
+        const need = spanStations.map(st => [st, st === pin || st === from ? inferred.get(st)! :
           Math.max(inferred.get(st)!, h0 + (h1 - h0) * st / line.length - sceneZero)] as [number, number]);
         const spans = pin === undefined ? [need] : [need.filter(([st]) => st <= pin), need.filter(([st]) => st >= pin)];
         for (const span of spans) for (const [st, y] of smoothDeckProfile(span, !viaduct)) inferred.set(st, y);
@@ -1425,6 +1440,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const sharedOpen = [false, false];
     function parapet(a: number[], b: number[], otherA: number[], otherB: number[], side: 0 | 1) {
       sharedOpen[side] = false;
+      // Stop the old rails at the west shoulder of the 8.4 m crossing.
+      // From there to the flat apron (x = -496.1) the ramp has its own edges.
+      if (stateFarm) {
+        const x = (a[0] + b[0]) / 2;
+        if (x > stateFarm[0] - 4.2 - CROSSING_PARAPET_MARGIN_M && x < -496.1) { flushWall(side); return; }
+      }
       const run_ = wallRuns[side];
       const last = run_.pts.at(-1);
       if (last && (Math.abs(last[0]-a[0]) > 1e-6 || Math.abs(last[1]-a[1]) > 1e-6 || Math.abs(last[2]-a[2]) > 1e-6)) flushWall(side);
@@ -2331,7 +2352,29 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // A baked mesh the slab hid parts of: the drawn positions, and the whole deck that heights read.
     const whole = baked?.whole ? new THREE.BufferAttribute(baked.whole, 3) : drawnPositions;
     if (builder === seventeenth) bridgePositions = whole;
-    if (builder === structures) structurePositions = whole;
+    if (builder === structures) {
+      structurePositions = whole;
+      if (baked?.whole) {
+        // Most runs can sample the drawn mesh directly. Copy just the
+        // runs with a collapsed tread, keeping their triangle order.
+        structurePositions = drawnPositions;
+        const drawn = baked.pos, source = baked.whole;
+        for (const [run, list] of roadTreads) {
+          if (bridgeRuns.has(run) || !list.some(i => {
+            // Collapse leaves vertex one untouched.
+            for (let k = 3 * i + 3; k < 3 * i + 9; k++) if (drawn[k] !== source[k]) return true;
+            return false;
+          })) continue;
+          const treads = new Float32Array(list.length * 9);
+          for (let j = 0; j < list.length; j++) {
+            const start = list[j] * 3;
+            for (let k = 0; k < 9; k++) treads[9 * j + k] = source[start + k];
+            list[j] = j * 3;
+          }
+          underDeck.set(run, new THREE.BufferAttribute(treads, 3));
+        }
+      }
+    }
     // Drawn without them; deck heights still read the whole deck (structurePositions).
     if (covered.length) geometry.setAttribute('position', hideCovered(whole, covered, (x, z) => terrainGround(x, z), moved));
     if (!baked) {
@@ -2371,7 +2414,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const mesh = new THREE.Mesh(geometry, material);
     if (builder === structures && buriedFaces) mesh.userData.groundAuditBuriedFaces = buriedFaces;
     // For the road lint (road-lint.ts): the positions of the triangles the slab shrank to a point.
-    if (import.meta.env.DEV && covered.length) mesh.userData.drawnFrom = whole;
+    if (import.meta.env.DEV && (covered.length || baked?.whole)) mesh.userData.drawnFrom = whole;
     mesh.name = name;
     mesh.castShadow = !isFreight; // The structural batch also contains the freight deck undersides.
     mesh.receiveShadow = true;
@@ -2471,13 +2514,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     };
     // Supports are scenery (no traffic or terrain reads them), so they are placed when the main
     // thread is idle, off the City's critical path to ready.
+    // Capture only the flag. Capturing bake here would keep the uncut replay
+    // mesh in the closure scope shared with deckAt for the life of the board.
+    const leadPiers = bake?.leadPiers;
     const place = () => {
       if (disposed) return;
       const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
-      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), bake?.leadPiers);
+      setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), leadPiers);
     };
     const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);
@@ -2512,12 +2558,23 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
   if (!data) return [];
   const { bounds } = city;
   const ends = new Map<string, number>();
-  for (const r of data.roads) if (r.kind === 'bridge') for (const p of r.pts) ends.set(p.join(','), (ends.get(p.join(',')) ?? 0) + 1);
-  const routes: { a: P2; b: P2; radius: number; clearance: number }[] = [];
+  // A crossing can raise an end only within one seam plus the route's
+  // radius along the bridge. Its straight-line distance is no greater.
+  // Index whole ways in source order to preserve the ground sample order.
+  let maxSeam = 0;
+  for (const r of data.roads) if (r.kind === 'bridge') {
+    for (const p of r.pts) {
+      const key = p.join(',');
+      ends.set(key, (ends.get(key) ?? 0) + 1);
+    }
+    maxSeam = Math.max(maxSeam, r.crossSection?.width ?? roadWidth(r));
+  }
+  if (!maxSeam) return [];
+  const routes = new PlacementIndex<{ pts: P2[]; radius: number; clearance: number }>();
   for (const road of city.roads) {
     if (road.bridge || road.tunnel || road.pts.length < 2) continue;
     const radius = roadWidth(road) / 2, clearance = ['path','footway','steps','pedestrian','cycleway'].includes(road.cls) ? 2.5 : 5;
-    for (let i = 1; i < road.pts.length; i++) routes.push({ a: road.pts[i - 1], b: road.pts[i], radius, clearance });
+    routes.add({ pts: road.pts, radius, clearance }, road.pts, maxSeam + radius + 1e-6);
   }
   const portals: { edge: number[][]; direction: number[]; curbs: number[]; slope: number; landing: true; landingPoint: P2 }[] = [];
   for (const run of data.roads) {
@@ -2532,7 +2589,8 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
       const bank = bare(...p);
       if (bank === null) continue;
       let need = -Infinity;
-      for (const { a, b, radius, clearance } of routes) {
+      for (const { pts, radius, clearance } of routes.at(...p)) for (let j = 1; j < pts.length; j++) {
+        const a = pts[j - 1], b = pts[j];
         for (let i = 1; i < run.pts.length; i++) {
           const hit = segmentHit(run.pts[i - 1], run.pts[i], a, b);
           if (!hit) continue;
@@ -2548,11 +2606,10 @@ export function landingPortals(city: TerrainCity, bare: (x: number, z: number) =
       const at = line.at(last ? line.length : 0), out = last ? 1 : -1;
       // Follow the street that continues the deck, as streetPortals does; a deck whose
       // street turns away at the abutment keeps its own end.
-      const key = p.join(',');
       let direction: number[] | null = null;
-      for (const road of city.roads) {
-        if (road.bridge || road.tunnel || road.pts.length < 2) continue;
-        const i = road.pts.findIndex(q => q.join(',') === key);
+      // A continuation shares the endpoint, so it is in the same cell.
+      for (const road of routes.at(...p)) {
+        const i = road.pts.findIndex(q => q[0] === p[0] && q[1] === p[1]);
         if (i !== 0 && i !== road.pts.length - 1) continue;
         const next = i === 0 ? road.pts[1] : road.pts.at(-2)!;
         const len = Math.hypot(next[0] - p[0], next[1] - p[1]);

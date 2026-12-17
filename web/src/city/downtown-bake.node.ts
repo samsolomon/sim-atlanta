@@ -7,12 +7,13 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { dataRoot, stubPage } from '../terrain/ground-bake.node';
 import type { createDowntownTerrain } from '../terrain/model';
+import type { Traveller } from './walkways';
 import type { SurfaceTransport } from '../terrain/transport';
 import type { TransportRun } from '../terrain/transport-data';
 import { encodeDowntownBake, transportBakeFile, type DowntownBake } from './downtown-bake';
 
 type Quality = 'low' | 'high';
-export interface BuiltDowntown { terrain: ReturnType<typeof createDowntownTerrain>; transport: SurfaceTransport; roads: readonly TransportRun[] }
+export interface BuiltDowntown { terrain: ReturnType<typeof createDowntownTerrain>; transport: SurfaceTransport; roads: readonly TransportRun[]; travellers: Traveller[] }
 const STOP = 'downtown-bake: built';
 
 /**

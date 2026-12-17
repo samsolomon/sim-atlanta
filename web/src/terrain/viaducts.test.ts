@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { slab } from './slab';
 import { GroundGrid } from './grid';
 import { createSurfaceTransport, LEVEL_ARM, LEVEL_NODES, PINNED_JOINTS, VIADUCT_DECKS } from './transport';
 import type { TerrainCity, TransportRun } from './transport-data';
@@ -79,21 +80,31 @@ it('passes a pinned joint at the height of the sidewalk that joins there', () =>
   t.dispose();
 });
 
-it('smooths every listed deck over the railway, and leaves the slab\'s decks as they are', () => {
-  // Each deck runs 120 m from its listed first point with two tracks under it. The listed decks keep
-  // no tooth between the tracks; a deck from a point not listed (the slab's) still does.
-  const listed: [number, number][] = [[-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
-    [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71]];
-  expect(VIADUCT_DECKS).toEqual(listed);
-  for (const first of [...listed, [-293.38, 39.77] as [number, number], [-191.31, -433.3] as [number, number], [-194.57, -132.27] as [number, number], [-209.62, -137.07] as [number, number], [-352.86, -296.99] as [number, number]]) {
-    const [x, z] = first;
-    const road: TransportRun = { cls: 'secondary', kind: 'bridge', pts: [[x, z], [x + 60, z], [x + 120, z]] };
-    const rail = [30, 80].map((d): TransportRun => ({ cls: 'standard_gauge', kind: 'ground', pts: [[x + d, z - 60], [x + d, z + 60]] }));
-    const t = build([road], rail);
-    const at = (d: number) => t.deckAt(x + d, z, road)!;
-    const dip = Math.min(at(30), at(80)) - at(55);
-    if (listed.includes(first)) expect(dip, `deck at ${first}`).toBeLessThan(.05);
-    else expect(dip, 'the slab deck').toBeGreaterThan(.5);
-    t.dispose();
-  }
+it('smooths the five Gulch decks only with the fitted ramps', () => {
+  expect(VIADUCT_DECKS.map(([x, z]) => [x, z])).toEqual([
+    [-658.01, 447.3], [-669.65, 433.67], [-566.06, 178.27], [-573.62, -1143.88], [-648.14, -1106],
+    [-571.53, -1132.22], [-524.12, 374.16], [12.39, -148.79], [21.42, -135.8], [15.98, -141.71],
+    [-293.38, 39.77], [-191.31, -433.3], [-194.57, -132.27], [-209.62, -137.07], [-352.86, -296.99],
+  ]);
+  const shipped = slab.on;
+  try {
+    for (const on of [false, true]) {
+      slab.on = on;
+      for (const [x, z, far] of VIADUCT_DECKS) {
+        // Run two tracks across the deck, with a low point between them.
+        const [ex, ez] = far?.end ?? [x + 120, z];
+        const length = Math.hypot(ex - x, ez - z);
+        const dx = (ex - x) / length, dz = (ez - z) / length;
+        const point = (d: number, offset = 0): [number, number] => [x + d * dx - offset * dz, z + d * dz + offset * dx];
+        const road: TransportRun = { cls: 'secondary', kind: 'bridge', pts: [[x, z], point(60), [ex, ez]] };
+        const rail = [30, 80].map((d): TransportRun => ({ cls: 'standard_gauge', kind: 'ground', pts: [point(d, -60), point(d, 60)] }));
+        const t = build([road], rail);
+        const at = (d: number) => t.deckAt(...point(d), road)!;
+        const dip = Math.min(at(30), at(80)) - at(55);
+        t.dispose();
+        if (far && !on) expect(dip, `off at ${x},${z}`).toBeGreaterThan(.5);
+        else expect(dip, `smoothed at ${x},${z}`).toBeLessThan(.05);
+      }
+    }
+  } finally { slab.on = shipped; }
 });
