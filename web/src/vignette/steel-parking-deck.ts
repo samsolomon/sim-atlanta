@@ -48,7 +48,8 @@ export function appendSteelDeck(
   world: (u: number, v: number) => P2,
   foot: number,
   base: number,
-  roof: number
+  roof: number,
+  shelteredQuad: (firstVertex: number) => void
 ) {
   const split = profile.roof === 'split';
   const rampGrade = profile.roof === 'split' ? 0 : profile.roof.rampDrop / 27;
@@ -186,8 +187,10 @@ export function appendSteelDeck(
           const la = base + f * (top(a) - base),
             ld = base + f * (top(d) - base);
           if (!structure) {
-            if (level)
+            if (level) {
+              shelteredQuad(b.pos.length / 3);
               b.quad(p(a, la - 0.25, 0), p(d, ld - 0.25, 0), p(d, ld - 0.25, 0.8), p(a, la - 0.25, 0.8), '#a8aaa3');
+            }
             band(la - (level ? 0.25 : 0), ld - (level ? 0.25 : 0), la + 0.12, ld + 0.12, '#c1c4bd', 0.025);
             band(la + 0.51, ld + 0.51, la + 0.58, ld + 0.58, '#a6aaa5', 0.06);
             band(la + 0.98, ld + 0.98, la + 1.05, ld + 1.05, '#ccd0c8', 0.06);

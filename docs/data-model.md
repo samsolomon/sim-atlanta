@@ -36,11 +36,13 @@ shows the tier only where someone might take a value as fact:
 - **Weather.** At the real present, show the current conditions. They come from Open-Meteo, a
   weather model, not an instrument, so the sky word and the temperature are `inferred`
   (modelled), never `reported` (Sam, 2026-12-15). The card says no tier for them: the tier
-  line reads `Live trains`, and `illustrative sky` only when the sky on screen is not the
+  line reads `Live`, and `illustrative sky` only when the sky on screen is not the
   present's. Key and About name the source. A reading older than 60 min (15-minute model
   steps, edge cache up to 10 min) is dropped, and the temperature goes with the sky. If the
   fetch fails, show no condition rather than a guess. With a shifted clock, weather is a scene setting: show its
   control or icon, and name the sky illustrative.
+- **Lightning** (City) is ambient scenery: a thunderstorm, live or chosen, flashes at invented times
+  and places (`illustrative`). About says so; no on-screen label.
 
 ### Estimated building heights
 

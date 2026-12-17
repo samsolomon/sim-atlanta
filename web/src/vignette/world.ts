@@ -70,6 +70,8 @@ export interface BuildingFinish {
   replacesRoof?: boolean;
   /** Dress each drawn mass (the S7 warehouse has one notched podium). */
   dressParts?: boolean;
+  /** For finishes that mix roofs and sheltered floors in one batch, the lowest exposed top. */
+  snowFrom?: (roofY: number) => number;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder, warmWash?: Builder) => void;
   drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
   /** Flat signs whose night emission keeps the face's authored colour in the building draw. */
@@ -903,6 +905,12 @@ export class World {
     let stringLights: Builder | undefined;
     const style: number[] = [];
     const base: number[] = [];
+    // Plain roofs use no window origin. Reuse aBase for the deck's sheltered
+    // ledges (1), leaving roof pavement and parapet caps exposed (0).
+    const shelteredQuad = (first: number) => {
+      while (base.length < first) base.push(0);
+      base.push(1, 1, 1, 1, 1, 1);
+    };
     const clutter: THREE.Matrix4[] = [];
     const clutterCol: THREE.Color[] = [];
     const m4 = new THREE.Matrix4();
@@ -975,11 +983,10 @@ export class World {
       if (!foundationY) for (const p of outer) foot = Math.min(foot, this.ground(p[0], p[1]));
       const y0 = foot - 0.5;
       const before = b.pos.length / 3;
-      if (!bd.parts?.length && appendParkingDeck(b, bd, y0, originY, originY + h)) {
-        for (let i = before; i < b.pos.length / 3; i++) {
-          style.push(-1);
-          base.push(0);
-        }
+      if (!bd.parts?.length && appendParkingDeck(b, bd, y0, originY, originY + h, shelteredQuad)) {
+        const end = b.pos.length / 3;
+        for (let i = before; i < end; i++) style.push(-1);
+        while (base.length < end) base.push(0);
         continue;
       }
       const defaultRoof = finish?.roof ?? flatRoofColour(bd.id, bd.cls, tall, look);
@@ -1038,6 +1045,13 @@ export class World {
       for (let i = 0; i < roofVerts; i++) {
         style.push(-1);
         base.push(0);
+      }
+      if (finish?.snowFrom && dressMass) {
+        const exposed = finish.snowFrom(roofY);
+        // Only plain faces have a free base channel. Window origins stay intact.
+        for (let i = before; i < base.length; i++) {
+          if (style[i] === -1) base[i] = b.pos[3 * i + 1] >= exposed ? 0 : 1;
+        }
       }
       if ((finish?.dressRoof && dressMass) || mass.minH > 0) continue;
       // Rooftop clutter: HVAC units, vents and a stair/elevator penthouse on bigger roofs.

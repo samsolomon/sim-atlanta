@@ -2,6 +2,7 @@ import { perf } from './core/perf';
 import { prefetchCity } from './core/prefetch';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { eastShareCamera } from './ui/share';
 import { initialView } from './core/initial-view';
 import { showRailOverview } from './map/overview';
 import { DEFAULT_PALETTE, PALETTES, applyPalette, dioramaBaseStyle, paletteFor, paletteIsDark, type Palette } from './map/basestyle';
@@ -21,6 +22,7 @@ import { Schedule } from './sched/engine';
 import { LiveBuses } from './live/buses';
 import { LiveMarta } from './live/marta';
 import { clock } from './core/clock';
+import { weatherFresh } from './core/weather';
 import { TrainSource } from './core/trains';
 import { railStatus } from './ui/status';
 import type { CityView } from './city/city';
@@ -28,6 +30,7 @@ import { VehicleFollow } from './city/vehicle-follow';
 import { carries, followLabel, inCityArea, type Selection } from './core/carry';
 import { mountGlassDebug, setGlassMode } from './ui/glass';
 import { labOpenRequest, viewUrl } from './models/variants';
+import { parseWeather, WEATHER_SETTINGS } from './ui/weather-choice';
 
 const DATA = '/data/ga';
 const get = <T>(f: string): Promise<T> => fetch(`${DATA}/${f}`).then((r) => r.json());
@@ -397,7 +400,7 @@ live.onUpdate = () => {
 live.start();
 
 let override: AtmosphereOverride | null = null;
-let sceneConditions: AtmosphereOverride = {};
+let sceneConditions: AtmosphereOverride = { ...WEATHER_SETTINGS[parseWeather(params.get('weather'))] };
 let paintMapAtmosphere: ((atm: Atmosphere) => void) | null = null;
 /** The chrome's glass follows what sits behind it. City and Map follow the clock's darkness. Models
  * sits on the lab's studio, which is daylight unless its own Night switch is on, so there the switch
@@ -702,6 +705,9 @@ async function openCity() {
       scheduledStreetcarsAt: ms => schedule.trainsAt(new Date(ms)).filter(t => t.routeId === 'marta:route:STREETCAR'),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
+      clockPaused: () => clock.speed === 0,
+      // A chosen Storm never expires; a live one only lasts as long as the card would show it.
+      stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => (clock.isRealTime() ? buses.current() : null),
       follow,
@@ -742,7 +748,7 @@ async function openCity() {
   let offBoard = false;
   // Arriving from Map keeps its camera within the loaded City board.
   // A Graphics change rebuilds City where it was; otherwise a link's camera opens it.
-  const cameraLink = keepPose ?? (opening && parseCityCamera(params.get('cam')));
+  const cameraLink = keepPose ?? (opening && parseCityCamera(params.get('cam') ?? eastShareCamera(location.pathname)));
   keepPose = null;
   if (cameraLink) {
     diorama.lookAt(cameraLink.x, cameraLink.z, cameraLink);

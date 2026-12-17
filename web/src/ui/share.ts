@@ -16,11 +16,21 @@ export type ShareView = (
 /** Query keys a shared link keeps from the current page; everything else (dev tools, follow) drops. */
 const KEEP = ['board', 'site'];
 
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Bare east place pages use the camera in their preview. Explicit poses always win. */
+export function eastShareCamera(path: string): string | null {
+  const id = /^\/s\/([^/]+)\/?$/.exec(path)?.[1];
+  if (!id) return null;
+  return Object.entries(cameras.neighborhoods).find(([name, cam]) =>
+    Number(cam.split(',')[0]) > 1800 && slug(name) === id)?.[1] ?? null;
+}
+
 export function sharePlace(target: ShareView, center: [number, number] | null) {
   const staged = target.view === 'city' && cameras.views.find(v => v.cam === target.cam);
   if (staged) return { path: '/s/view-' + staged.id + '/', title: staged.name + ' · Sim Atlanta' };
   const name = center && target.view !== 'models' && neighborhoodAt(...center);
-  return name ? { path: '/s/' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '/', title: name + ' · Sim Atlanta' }
+  return name ? { path: '/s/' + slug(name) + '/', title: name + ' · Sim Atlanta' }
     : { path: '/', title: 'Sim Atlanta' };
 }
 
