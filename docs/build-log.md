@@ -6737,14 +6737,14 @@ underground and the worst had 7 m. In places a one-storey house showed only its 
 
 The fix is one line of intent: a floor is never more than 1 m below the highest ground on the
 house's walls. The walls already ran down to the low corner, so a lifted house shows a taller
-downhill side instead of floating. No house is now buried deeper than 1.09 m (measured every
-0.1 m), and the count over 1 m at the 1 m sample spacing is zero.
+downhill side instead of floating. The code aims for 0.9 m at its 1 m wall samples, and no
+house is now buried deeper than 0.99 m measured every 0.1 m.
 
 The surprise was porches. City drops a porch whose deck stands more than 1.5 m above the ground
 in front, so lifting floors would quietly have removed many of them. The porch decision now uses
-the floor from before the lift, and 740 porches simply stand taller. The extra stoop steps cost
-about 100,000 triangles, so the hidden back faces of decks and steps are no longer drawn. That
-leaves High 0.6% up and Low 1% down.
+the floor from before the lift, and 883 porches simply stand taller. The extra stoop steps cost
+triangles, so the hidden back faces of decks and steps are no longer drawn. Net, house detail is
+39,000 triangles (1.5%) up on High and level on Low.
 
 ![Today, the 1 m limit and a mid-grade floor, at three places](log/house-floor/money.jpg)
 
