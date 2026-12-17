@@ -1,3 +1,4 @@
+import { gardenFinish } from '../city/botanical-garden';
 import { civicLights, civicStation } from '../city/civic-station';
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
@@ -442,7 +443,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
-        finishFor: tavern ? b => b.id === parkTavernId ? tavern : undefined : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
+        finishFor: id === 'midtown-upper' ? gardenFinish(quality === 'high') : tavern ? b => b.id === parkTavernId ? tavern : undefined : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : boulevard ? boulevardPaint(city.roads) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
