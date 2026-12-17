@@ -10,6 +10,8 @@ const SEGMENTS = (TRUNK + 2 * BRANCH) * STRANDS;
 const LOW_Y = -0.05, HIGH_Y = 0.25, HALF_X = 0.7;
 /** Along a ray to the horizon, the furthest a bolt strikes: this, or 4 camera heights from high up. */
 const MAX_FAR_M = 6000;
+/** Screen points tried for one over the board: from far out it covers only part of the view. */
+const TRIES = 40;
 
 export class Bolt {
   readonly mesh: THREE.LineSegments;
@@ -34,17 +36,27 @@ export class Bolt {
     this.mesh.visible = false;
   }
 
-  /** A new shape, striking the ground (height `groundY`) somewhere far in this view. */
-  strike(camera: THREE.PerspectiveCamera, groundY: number, viewHeightPx: number) {
+  /**
+   * A new shape, striking the ground (height `groundY`) somewhere far in this view, on the board and
+   * never on the studio table beside it (Sam, 2026-12-16). Returns the strike point, or null where no
+   * board is in the far part of the view: that flash has no bolt.
+   */
+  strike(camera: THREE.PerspectiveCamera, groundY: number, viewHeightPx: number, onBoard: (x: number, z: number) => boolean): THREE.Vector3 | null {
     const r = this.random;
-    const foot = new THREE.Vector3((r() * 2 - 1) * HALF_X, LOW_Y + (HIGH_Y - LOW_Y) * r(), 0.5).unproject(camera).sub(camera.position);
-    // Along that ray to the ground, or out to the limit where the ray runs to the horizon.
-    const flat = Math.hypot(foot.x, foot.z);
-    const toGround = foot.y < 0 ? (groundY - camera.position.y) / foot.y : Infinity;
-    const limit = Math.max(MAX_FAR_M, 4 * (camera.position.y - groundY));
-    // And short of the far plane, the bolt above its foot included.
-    foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6), (0.8 * camera.far) / foot.length())).add(camera.position);
-    foot.y = groundY;
+    const foot = new THREE.Vector3();
+    let found = false;
+    for (let i = 0; i < TRIES && !found; i++) {
+      foot.set((r() * 2 - 1) * HALF_X, LOW_Y + (HIGH_Y - LOW_Y) * r(), 0.5).unproject(camera).sub(camera.position);
+      // Along that ray to the ground, or out to the limit where the ray runs to the horizon.
+      const flat = Math.hypot(foot.x, foot.z);
+      const toGround = foot.y < 0 ? (groundY - camera.position.y) / foot.y : Infinity;
+      const limit = Math.max(MAX_FAR_M, 4 * (camera.position.y - groundY));
+      foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6))).add(camera.position);
+      foot.y = groundY;
+      // A point by the far plane is passed over, not pulled in: a pulled-in one lands off its screen point.
+      found = camera.position.distanceTo(foot) < 0.95 * camera.far && onBoard(foot.x, foot.z);
+    }
+    if (!found) return null;
     const dist = camera.position.distanceTo(foot);
     /** Tall enough to come in from the top of the view, short enough that its zigzag shows. */
     const height = 0.3 * dist;
@@ -80,5 +92,6 @@ export class Bolt {
     // The shader drops every vertex 10 m (rain starts below the camera's target).
     this.material.uniforms.uCenter.value.set(0, groundY + 10, 0);
     this.position.needsUpdate = true;
+    return foot;
   }
 }

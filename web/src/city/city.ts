@@ -1506,7 +1506,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const lightning = createLightning();
   const bolt = new Bolt(rain.mesh.material as THREE.ShaderMaterial);
   scene.add(rain.mesh, snow.mesh, bolt.mesh);
-  let boltStrike = 0;
+  let boltStrike = 0, boltStruck = false;
   /** ?perf and dev only: holds a flash at this level, for a still. null: the schedule runs. */
   let heldFlash: number | null = null;
   if (perfEnabled || import.meta.env.DEV) Object.assign(window, { __strike: (level: number | null) => { heldFlash = level; if (level !== null) boltStrike = -1; } });
@@ -2795,9 +2795,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const showBolt = heldFlash === null ? flash.bolt : heldFlash > 0;
     if (showBolt && (heldFlash === null ? flash.strike !== boltStrike : boltStrike === -1)) {
       boltStrike = heldFlash === null ? flash.strike : 0;
-      bolt.strike(camera, controls.target.y, renderer.domElement.clientHeight);
+      boltStruck = !!bolt.strike(camera, controls.target.y, renderer.domElement.clientHeight,
+        // The whole footprint only while the white file draws what isn't built; without it, built ground.
+        (x, z) => mosaic && placeholder ? mosaic.covers(x, z) : Math.hypot(pointOnBoard(x, z).x - x, pointOnBoard(x, z).z - z) < 1);
     }
-    bolt.mesh.visible = showBolt;
+    bolt.mesh.visible = showBolt && boltStruck;
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);
