@@ -38,6 +38,11 @@ function bulb(b: Builder, [x, y, z]: V3, color: string, s = .13) {
   const p = [[x, y + s, z], [x + s * .94, y - s * .33, z], [x - s * .47, y - s * .33, z + s * .82], [x - s * .47, y - s * .33, z - s * .82]];
   b.tri(p[0], p[2], p[1], color); b.tri(p[0], p[3], p[2], color); b.tri(p[0], p[1], p[3], color); b.tri(p[1], p[2], p[3], color);
 }
+/** A diamond on an eave, facing `out` and up (2 triangles): the cheapest bulb seen from above. */
+function diamond(b: Builder, [x, y, z]: V3, out: P2, color: string, s: number) {
+  const e: V3 = [-out[1] * s, 0, out[0] * s], up: V3 = [-out[0] * s * .7, s * .7, -out[1] * s * .7];
+  b.quad([x - e[0], y, z - e[2]], [x - up[0], y - up[1], z - up[2]], [x + e[0], y, z + e[2]], [x + up[0], y + up[1], z + up[2]], color);
+}
 /** Bulbs every `gap` metres from a to d, cycling colours. */
 function bulbs(b: Builder, a: V3, d: V3, gap: number, colors: string[], s: number, start = 0) {
   const n = Math.max(1, Math.round(dist(a, d) / gap));
@@ -67,7 +72,10 @@ function roofLights(kind: string, p: Plan, b: Builder, outer: P2[], eave: number
   let n = 0;
   for (const { a, d, rake } of roofLines(p, outer, eave)) {
     if (kind === 'warm') strand(b, a, d, WARM, .14);
-    else if (kind === 'c9') bulbs(b, a, d, .55, C9, .14, n), n += Math.round(dist(a, d) / .55);
+    else if (kind === 'c9') {
+      const count = Math.max(1, Math.round(dist(a, d) / .6)), m = [(a[0] + d[0]) / 2 - p.centre[0], (a[2] + d[2]) / 2 - p.centre[1]], l = Math.hypot(m[0], m[1]) || 1;
+      for (let i = 0; i <= count; i++) diamond(b, mix(a, d, i / count), [m[0] / l, m[1] / l], C9[n++ % C9.length], .17);
+    }
     else if (kind === 'icicle') {
       strand(b, a, d, '#e8f0ff', .09);
       if (rake) continue;
@@ -216,6 +224,7 @@ function study() {
       let solid: Builder | null = null;
       return {
         ...f,
+        glowSigns: true,
         drawSigns(signs, outer, top) {
           const before = signs.pos.length;
           solid = new Builder();
@@ -261,7 +270,7 @@ function study() {
     return [...found.values()];
   }
 
-  type TreeAsk = { at: [number, number, number][]; mode: 'spiral' | 'sparkle' | 'trunk'; share?: number; parkOnly?: boolean; low?: boolean; big?: [number, number, number] };
+  type TreeAsk = { at: [number, number, number][]; mode: 'spiral' | 'sparkle' | 'trunk'; share?: number; parkOnly?: boolean; low?: boolean; big?: [number, number] };
 
   function treeGeometry(b: Builder, t: ReturnType<typeof treesNear>[number], mode: string, low: boolean) {
     const r = rng(hashStr(`${t.x.toFixed(1)},${t.z.toFixed(1)}/xmas`)), k = low ? .5 : 1, size = low ? .19 : .15;
@@ -341,7 +350,14 @@ function study() {
       on++;
       treeGeometry(lit, t, ask.mode, low);
     }
-    if (ask.big) bigTree(lit, solid, ask.big, low);
+    if (ask.big) {
+      const [x, z] = ask.big;
+      type Area = { bounds: { minX: number; maxX: number; minZ: number; maxZ: number }; terrainAt: (x: number, z: number) => number | null };
+      const areas = [...(window as unknown as { __cityDev: { areas: () => Map<string, Area> } }).__cityDev.areas().values()];
+      const y = areas.filter(a => x >= a.bounds.minX && x <= a.bounds.maxX && z >= a.bounds.minZ && z <= a.bounds.maxZ).map(a => a.terrainAt(x, z)).find(v => v !== null);
+      if (y == null) throw new Error('no ground for the plaza tree');
+      bigTree(lit, solid, [x, y, z], low);
+    }
     if (!lit.pos.length && !solid.pos.length) return { found, on, triangles: 0, bytes: 0 };
     let material: THREE.Material | undefined;
     scene().scene.traverse(o => {
@@ -350,7 +366,7 @@ function study() {
     });
     if (!material) throw new Error('no facade material in the scene');
     const count = (solid.pos.length + lit.pos.length) / 3, style = new Int8Array(count).fill(-1);
-    style.fill(-5, solid.pos.length / 3);
+    style.fill(-6, solid.pos.length / 3);
     const all = new Builder();
     for (const layer of [solid, lit]) for (let i = 0; i < layer.pos.length; i++) { all.pos.push(layer.pos[i]); all.col.push(layer.col[i]); }
     const g = all.geometry();

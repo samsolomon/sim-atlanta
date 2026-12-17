@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { launchChrome } from './chrome-cdp.mjs';
 
 const web = resolve(import.meta.dirname, '../web');
+process.chdir(web);
 const { createServer } = await import(createRequire(join(web, 'package.json')).resolve('vite'));
 const [jobsFile, out] = process.argv.slice(2);
 const jobs = JSON.parse(await readFile(jobsFile, 'utf8'));
