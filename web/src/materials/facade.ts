@@ -85,7 +85,11 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
         // Authored night colours range from softly lit wood to bright ivory letters.
         float litLevel = 0.46;
         vec3 nightColour = vec3(1.0, 0.72, 0.4);
-        if (vStyle < -4.5) {
+        if (vStyle < -5.5) {
+          // A holiday light string, bright enough to read at 150 m and more.
+          nightColour = diffuseColor.rgb;
+          litLevel = 2.6;
+        } else if (vStyle < -4.5) {
           // A coloured sign face emits its own tint through the existing facade program.
           nightColour = diffuseColor.rgb;
           litLevel = 0.78;

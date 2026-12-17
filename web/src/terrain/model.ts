@@ -120,6 +120,7 @@ import { midtownVents } from '../city/midtown-marta-vents';
 import { fifthStreetPark } from './fifth-street-park';
 import { activeOval, inOvalArbor } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
+import { holidayHouses, PLAZA_TREE, plazaTree } from '../city/holiday-lights';
 import { piedmontLampOffset, piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
 import { createShepherdCenter, shepherdCenterIds, shepherdMainId } from '../city/shepherd-center';
 import { pradoCraftsman, pradoCraftsmanId } from '../city/prado-craftsman';
@@ -749,15 +750,19 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     scenery.crownLight.base.value = base;
     scenery.crownLight.raisedBed = { box: { value: new THREE.Vector4().fromArray(raisedBed.box) }, base: { value: raisedBed.base } };
   }
+  const festive = holidayHouses(homes, { buildings: sceneryCity.buildings, roads: city.roads, trees: () => scenery.trees, ground: groundAt });
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
-    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2), near: homes.finishFor, far: homes.farFinishFor,
+    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2), near: festive.finish, far: homes.farFinishFor,
     roofUnits: options.quality === 'low' ? 3 : 8, force: houseLodForce(),
     // Low tier: the far-far boxes past the very-far orbit.
     box: options.quality === 'low' ? b => homes.boxOf(b.id) : undefined,
   });
   scenery.group.add(houses.group);
+  const { minX, maxX, minZ, maxZ } = city.bounds;
+  const plaza = PLAZA_TREE[0] >= minX && PLAZA_TREE[0] < maxX && PLAZA_TREE[1] >= minZ && PLAZA_TREE[1] < maxZ
+    ? plazaTree(scenery.group, sceneryGround, options.quality === 'low') : null;
   yield 'houses';
   for (const landmark of landmarks) { landmark.group.userData.perf = 'buildings'; scenery.group.add(landmark.group); }
   yield 'landmarks attached';
@@ -1123,7 +1128,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     closeJoin(index = 0) { showJoin(board, index, true); },
     /** Generic-tree level of detail (see World.setDetail). */
     setDetail(d: { farTrees?: boolean; branchShadows?: boolean; houseShadows?: boolean }) { houses.setDetail(d); scenery.setDetail(d); species?.setDetail(d); rolled?.setDetail(d); },
-    setSeason(dayOfYear: number) { scenery.setSeason(dayOfYear); species?.setSeason(dayOfYear); rolled?.setSeason(dayOfYear); },
+    setSeason(dayOfYear: number) { plaza?.sync(); festive.release(); houses.dropStale(); scenery.setSeason(dayOfYear); species?.setSeason(dayOfYear); rolled?.setSeason(dayOfYear); },
     /** Streaming rings choose a landmark cell's level ('x,z' in 500 m cells); null restores the distance rule. */
     setLandmarkDetail(cell: string, level: 'full' | 'lod' | null) { batches?.setCellDetail(cell, level); },
     setNight(factor: number) { const nightNow = farNight ? factor > FAR_NIGHT_OFF : factor > FAR_NIGHT_ON; if (farNight !== nightNow) { farNight = nightNow; showFar(farOn); } trench?.setNight(factor); lighting?.setNight(factor); scenery.setNight(factor); fragment?.setNight(factor); landmarks.forEach(l => l.setNight(factor)); batches?.sync(); park?.setNight(factor); houses.setNight(factor); },

@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { seasonChoice } from '../landscape/season';
+import { Builder } from '../vignette/geom';
+import { holiday, inHolidayWindow, inOakland, obstacles, pineSpiral, setHoliday } from './holiday-lights';
+
+afterEach(() => { seasonChoice.value = null; holiday.on = false; });
+
+describe('holiday window', () => {
+  const on = (month: number, day: number) => inHolidayWindow({ month, day });
+  it('runs from 27 November to 6 January, over the new year', () => {
+    expect([on(11, 26), on(11, 27), on(12, 14), on(12, 31), on(1, 1), on(1, 6), on(1, 7), on(7, 14)])
+      .toEqual([false, true, true, true, true, true, false, false]);
+  });
+  it('follows the date in Auto and a picked Winter, and is off for other seasons', () => {
+    for (const [pick, month, want] of [[null, 12, true], [null, 7, false], ['winter', 12, true], ['winter', 7, false], ['spring', 12, false], ['summer', 12, false], ['autumn', 12, false]] as const) {
+      seasonChoice.value = pick;
+      setHoliday({ month, day: 14 });
+      expect(holiday.on, `${pick} in month ${month}`).toBe(want);
+    }
+  });
+});
+
+describe('where yard items stand', () => {
+  const road = (cls: string, z: number, name: string | null = null) => ({ cls, name, bridge: false, tunnel: false, pts: [[0, z], [100, z]] as [number, number][] });
+  const site = {
+    buildings: [{ id: 'a', rings: [[[10, 10], [20, 10], [20, 20], [10, 20]]] }],
+    roads: [road('residential', 60), road('footway', 80), road('cycleway', 130, 'BeltLine Eastside Trail')],
+    trees: () => [{ x: 50, y: 0, z: 30, s: 1, c: .5 }],
+  } as unknown as Parameters<typeof obstacles>[0];
+  const keep = obstacles(site);
+  it('keeps off buildings, streets, walks, trunks and the trail strip', () => {
+    expect(keep.clear(40, 40, 1)).toBe(true);
+    expect(keep.clear(15, 15, 1)).toBe(false);
+    expect(keep.clear(40, 57, 1)).toBe(false);
+    expect(keep.clear(40, 80.5, 1)).toBe(false);
+    expect(keep.clear(50, 31, 1)).toBe(false);
+    // 14 m from the trail's centre line: inside the strip that stays clear.
+    expect(keep.clear(40, 116, 1)).toBe(false);
+  });
+  it('never decorates Oakland Cemetery', () => {
+    expect(inOakland(1800, 600)).toBe(true);
+    expect(keep.clear(1800, 600, 1)).toBe(false);
+  });
+});
+
+describe('fir lights', () => {
+  it('lie just outside the cone tiers and never on the trunk', () => {
+    const t = { x: 0, y: 0, z: 0, s: 1, c: .1 }, lit = new Builder();
+    pineSpiral(t, lit);
+    expect(lit.pos.length).toBeGreaterThan(0);
+    for (let i = 0; i < lit.pos.length; i += 3) {
+      expect(lit.pos[i + 1]).toBeGreaterThan(2.3);
+      expect(Math.hypot(lit.pos[i], lit.pos[i + 2])).toBeLessThan(2);
+    }
+  });
+});

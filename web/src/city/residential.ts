@@ -28,7 +28,7 @@ type Shape = 'gabled' | 'hipped' | 'pyramidal';
 export type HouseStyle = 'colonial' | 'craftsman' | 'tudor' | 'apartment';
 /** Lab and test overrides: pin a footprint's style, siding, wall colour or storeys. */
 export type HouseForce = Partial<{ style: HouseStyle; siding: Siding; wall: string; storeys: number; form: 'foursquare' | 'limestone' | 'white-brick' }>;
-type Plan = { style: HouseStyle; storeys: number; doorS: number; doors: number[]; id: string; wind: number; overhang: number; dormerEdge: P2[] | null;
+export type Plan = { style: HouseStyle; storeys: number; doorS: number; doors: number[]; id: string; wind: number; overhang: number; dormerEdge: P2[] | null;
   concave: boolean; porchFoot?: number; front: P2[] | null; frontFoot?: number; siding: Siding; doorColor: string;
   crossGable: boolean; dormers: number; quality: 'high' | 'low'; shape: Shape; eave: number; rise: number; centre: P2; u: P2; long: number; half: number;
   wall: string; roof: string; trim: string; porch: P2[] | null; chimney: boolean; brick: boolean;
@@ -282,7 +282,7 @@ function ansleyForms(p: Plan, b: VBuilding, size: number, frontLen: number, roof
 }
 
 /** Edges offset inward by d, intersected pairwise: the deck of a hip-and-deck roof. */
-function inset(ring: P2[], d: number): P2[] {
+export function inset(ring: P2[], d: number): P2[] {
   let signed = 0;
   for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; signed += x0 * z1 - x1 * z0; }
   const s = signed > 0 ? 1 : -1, n = ring.length;
@@ -381,7 +381,7 @@ function relief(ring: P2[], ground: (x: number, z: number) => number | null) {
 }
 
 /** Frame on a wall edge (the front by default): s along it, o outward. */
-function frontFrame(p: Plan, edge: P2[] = p.front!) {
+export function frontFrame(p: Plan, edge: P2[] = p.front!) {
   const [a, d] = edge, len = Math.hypot(d[0] - a[0], d[1] - a[1]);
   const e: P2 = [(d[0] - a[0]) / len, (d[1] - a[1]) / len], m: P2 = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2];
   // The left normal of an anticlockwise ring points inside, so outward is its reverse.
@@ -902,6 +902,8 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
     city: { ...city, buildings }, finishFor, farFinishFor, count: plans.size,
     /** Whether a building is one of the planned houses. */
     isHouse: (id: string) => plans.has(id),
+    /** The whole plan, for the holiday decorations. */
+    planFor: (id: string) => plans.get(id),
     /** Read-only view of a house's plan (style, roof shape, ridge direction), for tests and the lab. */
     planOf(id: string) { const p = plans.get(id); return p && { style: p.style, shape: p.shape, ridge: p.u, storeys: p.storeys, roof: p.roof }; },
     /** A house as one box (its plan's oriented rectangle, eave, half the roof rise, wall and roof

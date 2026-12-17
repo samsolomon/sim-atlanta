@@ -58,6 +58,7 @@ import { canvasGlassAllowed, glassSource, setCanvasGlass } from '../ui/glass';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
 import { foldShadowClipPrograms } from './shadow-clip';
 import { local } from '../vignette/time';
+import { setHoliday } from './holiday-lights';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
@@ -1636,7 +1637,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       freezeStatic(area.board);
       freezeStatic(area.scenery);
     }
-    const day = sceneryDay(local(new Date(options.clockMs())).doy);
+    const date = local(new Date(options.clockMs()));
+    setHoliday(date);
+    const day = sceneryDay(date.doy);
     dormancy.value = dormancyAt(day);
     area.setSeason(day);
     if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
@@ -3593,7 +3596,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     setAtmosphere(a, now) {
       atm = a;
-      const day = sceneryDay(local(now).doy);
+      const date = local(now), day = sceneryDay(date.doy);
+      setHoliday(date);
       // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
       if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
       sliceInput.dayOfYear = skyDay = day;
