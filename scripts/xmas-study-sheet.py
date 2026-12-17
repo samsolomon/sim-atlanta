@@ -91,7 +91,7 @@ sections = [
      variant('d-random', 'D1 · Random 20% of houses', 'Each house decides from its own id. Even scatter.') +
      variant('d-street', 'D2 · Clustered by street', 'One street inside a 180 m cell is all-in or not at all; 20% overall. Reads as neighbourly, but whole views can be nearly dark.') +
      variant('d-res', 'D3 · Residential mix', 'Small apartment-style houses at a quarter of the house rate, detached houses raised to keep 20% overall. Close to D1 here because this area has few of them. Large apartment buildings get nothing.') +
-     variant('d-parks', 'D4 · Lit trees only in parks, plazas and yards', 'D1 houses, plus sparkle on 20% of eligible trees. Eligible: inside a mapped park, garden or plaza, or within 20 m of a planned house (a yard), and never within 11 m of a street. The map has no woodland polygons, so unmapped woods outside parks and yards are left dark by the same test.') +
+     variant('d-parks', 'D4 · Lit trees only in parks, plazas and yards', 'D1 houses, plus sparkle on eligible trees, each picked by a seeded 20% chance (the share actually lit runs higher here; see the table). Eligible: inside a mapped park, garden or plaza, or within 20 m of a planned house (a yard), and never within 11 m of a street. The map has no woodland polygons, so unmapped woods outside parks and yards are left dark by the same test.') +
      '<h3>D1 against D3 where apartment-style houses are common</h3>' +
      variant('apt-random', 'D1 at camera 1000,-5380', 'Random 20%.') +
      variant('apt-res', 'D3 at camera 1000,-5380', 'Residential mix 20%. The table gives apartment-style houses lit in view for both.'),

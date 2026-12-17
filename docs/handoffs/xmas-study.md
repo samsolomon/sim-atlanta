@@ -7,6 +7,7 @@ Waiting on Sam to pick a style, density and rule. **Do not merge this branch as 
   `yard=wreath,deer,inflatable,tree`, `rule=random|street|res`, `share=0.35`. Tree lights: `window.__xmas.trees(...)`.
 - Stills: `node scripts/xmas-study-shots.mjs jobs.json outdir` (port 5420). Sheet:
   `python3 scripts/xmas-study-sheet.py <dir> <shots log> <head>`.
+  The job files and log used are in the sheet folder under `jobs/` (`fix.json` overrides `all.json`).
 - Shared files the branch touches: `residential.ts` (plan export, window record), `world.ts` (`glowSigns` layer),
   `materials/facade.ts` (style −6, ×2.6), `terrain/model.ts` (dev hook).
 - Result: no new program (High 97, Low 82 in these views), house items add no draws, tree lights add one.
