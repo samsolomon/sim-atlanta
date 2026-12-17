@@ -137,7 +137,7 @@ it.skipIf(!freeReady)('mounts S1 and S11 with no parent: the joining edge stays 
   }
 }, 120_000);
 
-const s5Ready = staged(['north-band', 'midtown-south', 'midtown-central', 'east-s5']);
+const s5Ready = staged(['north-band', 'north-corner', 'midtown-south', 'midtown-central', 'east-s5']);
 
 it.skipIf(!s5Ready)("mounts S5 with Park Tavern's ground spill on its board", async () => {
   const gradient = { addColorStop() {} };
