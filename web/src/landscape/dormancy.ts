@@ -5,6 +5,7 @@
  * board is repainted and no shader program is added. Dates are estimated (illustrative):
  * UGA Extension has bermudagrass going dormant with the first frost and greening up in spring.
  */
+import { dusting, DUSTING_GLSL } from '../materials/dusting';
 import type { WebGLProgramParametersWithUniforms } from 'three';
 import { ramp } from './season';
 
@@ -24,6 +25,7 @@ export function dormancyAt(doy: number): number {
  * which only mutes. Luminance is kept, so parks, verges and lawns stay apart as they are.
  */
 export const DORMANT_GLSL = /* glsl */ `
+${DUSTING_GLSL}
 uniform float uDormant;
 vec3 dormantLawn(vec3 c, float keep) {
   float g = max(c.g, 1e-4);
@@ -31,7 +33,8 @@ vec3 dormantLawn(vec3 c, float keep) {
   float l = dot(c, vec3(.2126, .7152, .0722));
   vec3 straw = vec3(1.09, 1.0, .68) * l * .92;
   vec3 muted = vec3(.96, 1.04, .66) * l;
-  return mix(c, mix(straw, muted, keep), uDormant * veg * mix(.9, .6, keep));
+  vec3 lawn = mix(c, mix(straw, muted, keep), uDormant * veg * mix(.9, .6, keep));
+  return dusted(lawn, veg);
 }`;
 
 /**
@@ -39,6 +42,7 @@ vec3 dormantLawn(vec3 c, float keep) {
  * (ground-map.ts keepGreen): 0.8 there, 1 elsewhere. The surface itself stays opaque.
  */
 export function dormantMap(shader: WebGLProgramParametersWithUniforms) {
+  shader.uniforms.uDusting = dusting;
   shader.uniforms.uDormant = dormancy;
   shader.fragmentShader = DORMANT_GLSL + '\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP

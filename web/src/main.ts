@@ -397,7 +397,10 @@ live.onUpdate = () => {
 live.start();
 
 let override: AtmosphereOverride | null = null;
-let sceneConditions: AtmosphereOverride = {};
+// Pinned dev stills only. Never substitute preview snow for current conditions.
+const previewSnow = { cloud: 1, rain: 0, fog: .4, snow: .7 };
+let sceneConditions: AtmosphereOverride = import.meta.env.DEV && params.get('weather') === 'snow' && clock.pinned
+  ? previewSnow : {};
 let paintMapAtmosphere: ((atm: Atmosphere) => void) | null = null;
 /** The chrome's glass follows what sits behind it. City and Map follow the clock's darkness. Models
  * sits on the lab's studio, which is daylight unless its own Night switch is on, so there the switch
@@ -413,6 +416,7 @@ function applyTheme() {
   shell.setTheme(inLab ? (labNight ? 'dark' : 'light') : onMap ? mapTheme! : clockTheme);
 }
 const updateAtmosphere = () => {
+  if (!clock.pinned && sceneConditions === previewSnow) sceneConditions = {};
   const w = clock.isRealTime() ? shell.weather() : null;
   const atm = atmosphere(clock.now(), w, { ...override, ...sceneConditions });
   atmRealTime = clock.isRealTime();

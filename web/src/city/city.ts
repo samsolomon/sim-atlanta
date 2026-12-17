@@ -1,3 +1,4 @@
+import { dusting } from '../materials/dusting';
 import { dormancy, dormancyAt } from '../landscape/dormancy';
 import { hazeSky, sceneryDay, summerHaze } from '../landscape/season';
 import { railApproachYields } from '../terrain/rail-structures';
@@ -2738,6 +2739,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     wx.cloud += (atm.cloud - wx.cloud) * ease;
     wx.rain += (atm.rain - wx.rain) * ease;
     wx.snow += (atm.snow - wx.snow) * ease;
+    dusting.value = wx.snow < .001 ? 0 : wx.snow;
     wx.fog += (atm.fog - wx.fog) * ease;
     const cl = wx.cloud;
     // Cloud dims and greys the clear-sky lights (cloud-veil.ts).
