@@ -832,7 +832,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   document.addEventListener('click', (e) => {
     const path = e.composedPath();
     if (!radioPanel.hidden && !path.includes(radioPanel) && !path.includes(radioBtn)) closePops();
-    if (!press.startedInside() && ![subject, bar, cam, ...pops.map(([p]) => p)].some((c) => path.includes(c))) closePops();
+    if (!(e.detail && press.startedInside()) && ![subject, bar, cam, ...pops.map(([p]) => p)].some((c) => path.includes(c))) closePops();
   });
   nowBtn.addEventListener('click', () => backToNow());
 

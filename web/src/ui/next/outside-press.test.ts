@@ -54,6 +54,23 @@ describe('a press outside the open card', () => {
     expect(seen).toEqual(['pointerdown', 'pointerup']);
   });
 
+  it('still eats the click when a key is pressed mid-press', () => {
+    const { seen, send } = setup();
+    send('pointerdown');
+    send('keydown');
+    send('pointerup');
+    send('click', { detail: 1 });
+    expect(seen).toEqual([]);
+  });
+
+  it('lets a keyboard click through after a press that ended without one', () => {
+    const { seen, send } = setup();
+    send('pointerdown');
+    send('pointerup');
+    send('click', { detail: 0 });
+    expect(seen).toEqual(['click']);
+  });
+
   it('eats a second finger of the same press', () => {
     const { seen, send } = setup();
     send('pointerdown');

@@ -37,13 +37,14 @@ export function closeOnOutsidePress(o: {
   });
   for (const type of REST) listen(type, (e) => { if (eating) eat(e); });
   listen('click', (e) => {
-    if (!eating) return;
+    // A keyboard or scripted click (detail 0) is never part of the press, even when the press
+    // ended without one of its own. A key pressed mid-press changes nothing.
+    if (!eating || (e as MouseEvent).detail === 0) return;
     eating = false;
     eat(e);
   });
   // A quick second tap pairs with the eaten one: it still clicks, but must not zoom.
   listen('dblclick', (e) => { if (swallowed || before) eat(e); });
-  listen('keydown', () => { eating = swallowed = before = startedInside = false; });
   /** The last press began inside: a release outside it is not a click outside. */
   return { startedInside: () => startedInside };
 }
