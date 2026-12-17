@@ -6546,6 +6546,16 @@ plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch i
 ([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
 The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.
 
+### 2026-12-16 · Six east neighbourhoods get their own share pictures
+
+Cabbagetown, Inman Park, Morningside/Lenox Park, Poncey-Highland, Reynoldstown and Virginia Highland
+used to share one downtown picture. Their [six new views](log/2026-12-16-east-share-previews.jpg)
+now double as the cameras for bare links such as `/s/inman-park/`. A link with a camera keeps its own framing.
+
+Two frames after a camera move, the east row could still be white. The preview renderer makes a second
+City load with streaming on, waits for the row under each camera, then waits another five seconds
+with stable scene counts. Neither that load nor the shared links need an east flag.
+
 ### 2026-12-16 · The eastern strip opens by default
 
 The eleven rows east of Midtown now load without a special link. At full board they look
@@ -6581,13 +6591,3 @@ height. The difference is the scene zero, 323.8 m. R51 and R52 both ship it. The
 in `paperGroundY` (city/placeholder.node.ts), and a rebake changes exactly those two values
 ([High](log/white-tower/high.jpg), [Low](log/white-tower/low.jpg)). The lesson: a fallback that only runs in
 a hole needs its own test, because no ordinary node ever reaches it.
-
-### 2026-12-16 · Six east neighbourhoods get their own share pictures
-
-Cabbagetown, Inman Park, Morningside/Lenox Park, Poncey-Highland, Reynoldstown and Virginia Highland
-used to share one downtown picture. Their [six new views](log/2026-12-16-east-share-previews.jpg)
-now double as the cameras for bare links such as `/s/inman-park/`. A link with a camera keeps its own framing.
-
-Two frames after a camera move, the east row could still be white. The preview renderer makes a second
-City load with streaming on, waits for the row under each camera, then waits another five seconds
-with stable scene counts. Neither that load nor the shared links need an east flag.
