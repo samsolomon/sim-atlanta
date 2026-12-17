@@ -197,6 +197,43 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
   paintParkTavern(ctx, data);
+  // The surrounding garden cover otherwise buries the lawn. Keep the
+  // planting inside the surveyed beds, before the path pass.
+  if (b.minX === -1000 && b.minZ === -4100) for (const g of covers) {
+    const rose = g.name === 'Rose Garden';
+    const lawn = g.name === 'Great Lawn';
+    if (!rose && !lawn && g.name !== 'Perennial Border' && g.name !== 'Conifer Garden') continue;
+    ctx.save();
+    ctx.beginPath();
+    for (const ring of g.rings) { trace(ctx, ring); ctx.closePath(); }
+    ctx.clip('evenodd');
+    ctx.fillStyle = lawn ? '#96b968' : '#456b45';
+    ctx.fill('evenodd');
+    if (lawn) {
+      ctx.translate(1590, -3926);
+      ctx.rotate(-.58);
+      ctx.fillStyle = 'rgba(235,242,185,.15)';
+      for (let x = -32; x < 32; x += 10) ctx.fillRect(x, -23, 5, 46);
+    } else if (rose) {
+      ctx.translate(1645, -3941);
+      for (const radius of [12, 8, 4]) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * .7, radius, .15, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = radius === 8 ? '#e2b097' : '#b96365';
+        ctx.stroke();
+      }
+    } else {
+      const conifer = g.name === 'Conifer Garden';
+      for (const [i, [x,z]] of g.rings[0].entries()) {
+        ctx.fillStyle = conifer ? '#668654' : i % 2 ? '#cca460' : '#b58094';
+        ctx.beginPath();
+        ctx.arc(x, z, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   if (yard === 'east-s9') {
     paintMarketWalks(ctx);
     paintEdgeTerrace(ctx);

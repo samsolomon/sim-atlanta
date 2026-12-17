@@ -6643,3 +6643,14 @@ its own flag: live heavy rain has the same rain number as a storm.
 ![Storm at night, mid-flash](log/ui/lightning/storm-night-flash.jpg)
 
 [Night clip](log/ui/lightning/storm-night.mp4) · [day clip](log/ui/lightning/storm-day.mp4)
+
+### 2026-12-17 — A fanlight across the Great Lawn
+
+The glasshouses at Atlanta Botanical Garden came through as one 72-corner building.
+The surprise was in the grass. The larger garden polygon painted right over the
+mapped Great Lawn, erasing the opening that frames the conservatory. Repainting
+four named areas before the paths brought back that view. At 150 m the curved
+window bars are flat strips on the glass. The night view picks out just the
+doors and a few windows. The holiday show can wait for its own season.
+
+[Matched views and photo notes](landmarks/atlanta-botanical-garden.md)
