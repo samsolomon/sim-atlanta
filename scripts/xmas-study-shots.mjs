@@ -70,7 +70,7 @@ try {
       for (const time of job.times ?? ['day', 'night']) {
         await evaluate(`__scene({offsetMin:${time === 'night' ? 480 : 0}})`);
         await wait(1500);
-        if (job.trees) r.trees = await evaluate(`window.__xmas.trees(${JSON.stringify({ ...job.trees, day: time === 'day' })})`);
+        if (job.trees) r.trees = await evaluate(`window.__xmas.trees(${JSON.stringify({ low: job.tier === 'low', ...job.trees, day: time === 'day' })})`);
         // The far sketch: points over lit houses, night only.
         if (job.far && time === 'night') r.far = await evaluate(`window.__xmas.farPoints(${job.far})`);
         await wait(1200);

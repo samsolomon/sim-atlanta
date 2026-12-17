@@ -74,12 +74,15 @@ def cam(c):
 s = []
 s.append(section('r2-roof', '1 · Roofline and icicles, one warm amber-white', notes['roof'],
     fold('No decorations, same camera (150 m)', pics('base-close'))
+    + '<p>These rows light 60% of houses so the style is easy to judge.</p>'
     + item('r-c9-150', 'C9 bulbs', 'Individual bulbs every 60 cm, all amber-white.')
     + item('r-icicle-150', 'Icicles', 'The same colour as the C9s. No cool or daylight white is left anywhere.')
     + item('r-mix-150', 'Mixed street: 7 in 10 C9, 3 in 10 icicles', 'Seeded per house.')
+    + fold('Tint: three ambers (C9, 10 pm, High). The stills above use the first.', ''.join(f'<figure><img loading="lazy" src="stills2/tune-{a}-high-night.jpg" alt="#{a}"><figcaption>#{a}</figcaption></figure>' for a in ('ffc56e', 'ffb04a', 'ff9e3c')))
     + fold('The same three at 200 m', item('r-c9-200', 'C9, 200 m', '') + item('r-icicle-200', 'Icicles, 200 m', '') + item('r-mix-200', 'Mix, 200 m', ''))))
 s.append(section('r2-trees', '2 · Trees: conifers hug the cone', notes['trees'],
     fold('No decorations (Piedmont Park at 10th Street, 150 m)', pics('base-park'))
+    + '<p>The 2 pm stills are plain on purpose: unlit bulbs this small ink black, so tree lights are left out by day. I also made the plaza tree, yard tree and wreath bulbs amber; you only asked for that on the roofline and icicles. Round 1 has the coloured versions.</p>'
     + item('t-spiral', 'Spiral', 'On the conifers the spiral now follows the drawn cone tiers. Round trees are as before.')
     + item('t-sparkle', 'Canopy sparkle', 'On the conifers the points lie on the cone faces.')
     + item('t-trunk', 'Trunk and lower limbs, round trees only', 'Conifers get nothing in this option.')
@@ -121,6 +124,7 @@ doc = f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewp
 <p><small>Costs are on minus off at the same camera; triangles per frame include shadow passes. “Built” is every near house tile loaded at that camera, {BPV} bytes a vertex. The decorations add no shader program; counts move by one or two between loads (High 97–98, Low 81–83, with or without them). Only the far-point sketch adds one. No frame-time run was made.</small></p>
 {''.join(s)}
 <hr id="round1">
+<h1>Round 1 (kept as sent)</h1>
 {round1}
 </main></html>'''
 (out / 'index.html').write_text(doc)
