@@ -11,7 +11,7 @@ import './next.css';
 import type { AtmosphereOverride } from '../../core/atmosphere';
 import { parseSeason, seasonChoice } from '../../landscape/season';
 import { fetchLive, weatherFresh, type Weather } from '../../core/weather';
-import { findPlaces, loadPlaces, placeAt } from '../../core/places';
+import { findPlaces, loadPlaces, cardPlaceAt } from '../../core/places';
 import { search as searchAll, type Hit } from '../../core/search';
 import { sunPosition } from '../../vignette/time';
 import { ICON, weatherIcon } from '../icons';
@@ -870,8 +870,11 @@ export function createShellNext(o: ShellOptions): ShellApi {
     const c = o.center();
     const mpp = o.metresPerPixel?.() ?? null;
     threeD.classList.toggle('a2-outside', !!outside());
-    const name = outside() ? 'Metro Atlanta' : placeLabel(c ? placeAt(c[0], c[1]) : null, mpp == null ? null : mpp * innerWidth);
-    if (name && place.textContent !== name) place.textContent = name;
+    const name = outside() ? 'Metro Atlanta' : placeLabel(c ? cardPlaceAt(c[0], c[1]) : null, mpp == null ? null : mpp * innerWidth);
+    if (name && place.textContent !== name) {
+      place.textContent = name;
+      place.classList.toggle('a2-place-wrap', name === 'Atlanta Botanical Garden');
+    }
     const s = o.live();
     const preview = weatherChoice !== 'Auto';
     // Weather is live data: show it only when the clock is the real present.
