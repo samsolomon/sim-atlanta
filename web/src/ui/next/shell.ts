@@ -352,6 +352,14 @@ export function createShellNext(o: ShellOptions): ShellApi {
     progress.max = t?.durationS ?? 1;
     progress.value = radio.elapsedS;
   };
+  // The player sits after the dock in the page, so Tab off either end of it returns to the dock.
+  radioPanel.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = radioPanel.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    if (e.target !== stops[e.shiftKey ? 0 : stops.length - 1]) return;
+    e.preventDefault();
+    (e.shiftKey ? radioBtn : play).focus();
+  });
   dockNext.onclick = () => radio?.next();
   play.onclick = () => radio?.toggle();
   next.onclick = () => radio?.next();
