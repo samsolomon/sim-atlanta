@@ -19,6 +19,8 @@ export interface FadeFrame {
   following: boolean;
   /** The camera's position, rotation and lens. */
   view: View;
+  /** The clock is the real present, so live vehicles may be in the frame. */
+  live: boolean;
   /** The simulated time this frame drew. */
   clockMs: number;
   /** The glass backings drawn into this frame, in canvas pixels. */
@@ -62,6 +64,7 @@ export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HT
   let at: View;
   let backings: Backing[] = [];
   let clock = 0;
+  let live = false;
 
   /** Remove the copy and free its pixels now (removal alone can keep them on iOS). */
   function drop() {
@@ -112,7 +115,8 @@ export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HT
   /** Drop a copy that no longer matches the frame under it, and cut out changed glass. */
   function check(f: FadeFrame) {
     if (!layer) return;
-    if (moved(at, f.view) || jumped(f.clockMs - clock, f.dt)) drop();
+    // Leaving the present (pause, 30x) must take a live frame with it, however little the time moved.
+    if (moved(at, f.view) || jumped(f.clockMs - clock, f.dt) || f.live !== live) drop();
     else cut(f.glass);
     clock = f.clockMs;
   }
@@ -128,7 +132,7 @@ export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HT
         if (f.following || !f.drawn) { drop(); apply(); return; }
         if (f.flash) return; // the flash is over within a few frames
         check(f); // a stale copy must not be baked into the new one
-        if (copy()) { held = true; at = f.view; backings = f.glass; clock = f.clockMs; } else drop();
+        if (copy()) { held = true; at = f.view; backings = f.glass; clock = f.clockMs; live = f.live; } else drop();
         apply();
         return;
       }

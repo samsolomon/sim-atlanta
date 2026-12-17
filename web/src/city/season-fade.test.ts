@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSeasonFade, moved, type FadeFrame, type View } from './season-fade';
 
 const view: View = { x: 0, y: 400, z: 400, qx: 0, qy: 0, qz: 0, qw: 1, sx: 3, sy: 5, dist: 560 };
-const frame = (o: Partial<FadeFrame> = {}): FadeFrame => ({ dt: 1 / 60, drawn: true, flash: false, following: false, view, glass: [], clockMs: 0, ...o });
+const frame = (o: Partial<FadeFrame> = {}): FadeFrame => ({ dt: 1 / 60, drawn: true, flash: false, following: false, view, glass: [], clockMs: 0, live: false, ...o });
 
 function rig() {
   const log: string[] = [];
@@ -122,6 +122,16 @@ describe('season fade', () => {
     fade.frame(frame({ clockMs: 1000 })); // 30x
     expect(fade.active).toBe(true);
     fade.frame(frame({ clockMs: 1000 + 3_600_000 }));
+    expect(fade.active).toBe(false);
+  });
+
+  it('drops a live frame as soon as the clock leaves the present', () => {
+    const { fade } = rig();
+    fade.request(() => {});
+    fade.frame(frame({ live: true }));
+    fade.frame(frame({ live: true }));
+    expect(fade.active).toBe(true);
+    fade.frame(frame({ live: false }));
     expect(fade.active).toBe(false);
   });
 
