@@ -65,6 +65,12 @@ describe('fir lights', () => {
     for (let i = 0; i < lit.pos.length; i += 3) {
       expect(lit.pos[i + 1]).toBeGreaterThan(2.3);
       expect(Math.hypot(lit.pos[i], lit.pos[i + 2])).toBeLessThan(2);
+      // Outside the crown too: the four tiers of this 1 m scale pine, less a bulb's own size.
+      const cone = Math.max(0, ...[0, 1, 2, 3].map(k => {
+        const y = 2.6 + k * 1.05, h = 1.6 * (1.5 - k / 3 * .4), at = lit.pos[i + 1];
+        return at >= y && at <= y + h ? (1.55 - k / 3 * 1.05) * (1 - (at - y) / h) : 0;
+      }));
+      expect(Math.hypot(lit.pos[i], lit.pos[i + 2])).toBeGreaterThan(cone - .2);
     }
   });
 });

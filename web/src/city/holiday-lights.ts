@@ -355,9 +355,11 @@ function plazaGeometry(y: number, low: boolean) {
   const n = low ? 150 : 280;
   for (let i = 0; i < n; i++) {
     const f = i / n, a = f * 9 * Math.PI * 2, yy = 1.2 + f * (H * .9), out: P2 = [Math.cos(a), Math.sin(a)];
-    // Just outside the cone tier at this height.
-    const k = Math.min(3, Math.floor(Math.max(0, yy - 1) / (H * .2))), local = (yy - 1 - k * H * .2) / (H * .38);
-    const rr = Math.max(R * (1 - k * .2) * (1 - local), R * (1 - (k + 1) * .2) * .9) + .25;
+    // Just outside whichever cone tiers cover this height.
+    const rr = Math.max(0, ...[0, 1, 2, 3].map(k => {
+      const local = (yy - 1 - k * H * .2) / (H * .38);
+      return local >= 0 && local <= 1 ? R * (1 - k * .2) * (1 - local) : 0;
+    })) + .25;
     diamond(lit, [x + out[0] * rr, y + yy, z + out[1] * rr], out, WARM, low ? .3 : .24);
   }
   const c = [x, y + 1 + H * .19 + 3 * H * .2 + H * .19 + .9, z];
