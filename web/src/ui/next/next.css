@@ -109,6 +109,7 @@
   display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.05;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.a2-place-wrap { white-space: normal; text-wrap: balance; }
 .a2-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .a2-time { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; border-radius: 6px; padding: 0 2px; margin: 0 -2px; }
 .a2-subject.a2-open .a2-subject-open:hover .a2-time { background: var(--a2-sep); }

@@ -4,6 +4,8 @@
  * city it falls back to "Metro Atlanta" near the city and "Georgia" beyond.
  */
 
+import piedmont from './piedmont-places.json';
+
 type Ring = number[][];
 interface Place {
   name: string;
@@ -47,6 +49,10 @@ function inRing(x: number, y: number, ring: Ring) {
   return inside;
 }
 
+function contains(x: number, y: number, polys: Ring[][]) {
+  return polys.some(poly => inRing(x, y, poly[0]) && !poly.slice(1).some(hole => inRing(x, y, hole)));
+}
+
 const DOWNTOWN = { lon: -84.39, lat: 33.755 };
 
 /** The neighbourhood containing a point. Out-of-area shares link back to the root. */
@@ -54,9 +60,7 @@ export function neighborhoodAt(lon: number, lat: number): string | null {
   if (!places) return null;
   for (const p of places) {
     if (lon < p.bbox[0] || lon > p.bbox[2] || lat < p.bbox[1] || lat > p.bbox[3]) continue;
-    for (const poly of p.polys) {
-      if (inRing(lon, lat, poly[0]) && !poly.slice(1).some((hole) => inRing(lon, lat, hole))) return p.name;
-    }
+    if (contains(lon, lat, p.polys)) return p.name;
   }
   return null;
 }
@@ -67,6 +71,20 @@ export function placeAt(lon: number, lat: number): string | null {
   if (name) return name;
   const km = Math.hypot((lon - DOWNTOWN.lon) * 92.6, (lat - DOWNTOWN.lat) * 111.2);
   return km < 45 ? 'Metro Atlanta' : 'Georgia';
+}
+
+// Only the card uses park names. Search, sharing and Ansley building selection
+// still use neighbourhoods. The outlines are clipped to six square-board rows
+// in Five Points metres (see places.test.ts).
+const parkAreas = Object.entries(piedmont);
+const origin = { lon: -84.3916, lat: 33.7539 };
+
+export function cardPlaceAt(lon: number, lat: number) {
+  const [x, z] = lonLatToScene(origin, lon, lat);
+  if (x >= 1174 && x <= 2205 && z >= -4707 && z <= -3109) {
+    for (const [name, polys] of parkAreas) if (contains(x, z, polys)) return name;
+  }
+  return placeAt(lon, lat);
 }
 
 // Scene metres (x east, z −north) ↔ lon/lat around an origin, matching core/scene-data.ts.
