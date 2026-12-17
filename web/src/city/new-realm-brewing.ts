@@ -45,6 +45,7 @@ const glyphs: Record<string, string[]> = {
 // luminous faces both append to the row's existing building shader.
 export const breweryFinish: BuildingFinish = {
   wall: cream, roof: slab, parapet: 0,
+  snowFrom: roof => roof, // Include the projecting timber canopy drawn with the walls.
   dressRoof() { }, // the pavilion below supplies its own metal roof
   drawRing(body, ring, _hole, base, roof, lamps, wash = body) {
     const front = ring.reduce((a, b) => a[0] < b[0] ? a : b);

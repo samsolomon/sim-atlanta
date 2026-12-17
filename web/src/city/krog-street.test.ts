@@ -40,6 +40,7 @@ it.each(["low", "high"] as const)("mounts S9 with both tunnel lanes open at %s",
       const p = origin.clone().addScaledVector(along, station);
       const tread = new Raycaster(p, new Vector3(0, -1, 0)).intersectObject(mesh)[0];
       expect(tread?.point.y).toBeLessThan(-15.3);
+      expect(mesh.geometry.getAttribute('aBase').getX(tread.face!.a)).toBe(1);
     }
     for (const station of [1, 29, 58, 87, 116]) {
       const p = origin.clone().addScaledVector(along, station);
@@ -53,7 +54,10 @@ it.each(["low", "high"] as const)("mounts S9 with both tunnel lanes open at %s",
   }
   const porch = new Vector3(2559.1, -18, -374.0);
   const platform = new Raycaster(porch, new Vector3(0, -1, 0)).intersectObject(mesh);
-  expect(platform.some(hit => Math.abs(hit.point.y + 24.05) < .01)).toBe(true);
+  const snowMarker = (height: number) => mesh.geometry.getAttribute('aBase')
+    .getX(platform.find(hit => Math.abs(hit.point.y - height) < .01)!.face!.a);
+  expect(snowMarker(-24.05)).toBe(1); // covered floor
+  expect(snowMarker(-24.05 + 4.75)).toBe(0); // open canopy
   const original = row.grid.sample(porch.x, porch.z)! - row.grid.manifest.vertical.sceneZeroNavd88M;
   expect(original).toBeGreaterThan(-24.05);
   expect(ground.sampleScene(porch.x, porch.z)).toBeLessThan(-24.05);

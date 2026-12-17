@@ -164,7 +164,7 @@ export function appendParkingDeck(b: Builder, building: VBuilding, foot: number,
   const pos = (p: P2, y: number) => [p[0], y, p[1]];
   const local = outer.map(([x, z]) => uv(x, z));
   if (steel) {
-    const exclusions = appendSteelDeck(b, steel, local, world, foot, base, bakedRoof);
+    const exclusions = appendSteelDeck(b, steel, local, world, foot, base, bakedRoof, shelteredQuad);
     const start = b.pos.length;
     appendStalls(b, steel.occupancy, false, local, exclusions, world, bakedRoof, c, s);
     // Apply the same grade to stripes, tire contacts and sedan bodywork.

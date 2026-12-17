@@ -70,6 +70,8 @@ export interface BuildingFinish {
   replacesRoof?: boolean;
   /** Dress each drawn mass (the S7 warehouse has one notched podium). */
   dressParts?: boolean;
+  /** For finishes that mix roofs and sheltered floors in one batch, the lowest exposed top. */
+  snowFrom?: (roofY: number) => number;
   dressRoof?: (builder: Builder, outer: P2[], roof: number, litGlass: Builder, warmWash?: Builder) => void;
   drawRing?: (builder: Builder, ring: P2[], hole: boolean, base: number, top: number, litGlass: Builder, warmWash?: Builder) => void;
   /** Flat signs whose night emission keeps the face's authored colour in the building draw. */
@@ -1040,6 +1042,13 @@ export class World {
       for (let i = 0; i < roofVerts; i++) {
         style.push(-1);
         base.push(0);
+      }
+      if (finish?.snowFrom && dressMass) {
+        const exposed = finish.snowFrom(roofY);
+        // Only plain faces have a free base channel. Window origins stay intact.
+        for (let i = before; i < base.length; i++) {
+          if (style[i] === -1) base[i] = b.pos[3 * i + 1] >= exposed ? 0 : 1;
+        }
       }
       if ((finish?.dressRoof && dressMass) || mass.minH > 0) continue;
       // Rooftop clutter: HVAC units, vents and a stair/elevator penthouse on bigger roofs.

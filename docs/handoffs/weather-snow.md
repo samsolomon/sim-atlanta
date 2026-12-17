@@ -103,3 +103,24 @@ to Models and 0.563 after closing City to Map. The same test passed with both re
 at zero and snowfall restored on resume. TypeScript and 108 focused tests passed.
 The performance tables above cover the first implementation. The follow-up reuses
 the same attributes and shader variants.
+
+### Second review
+
+Claude reviewed `bda40f5b0` and found three more cases. The steel garage builder
+now marks its own 0.8 m covered ledges. New Realm and Krog supply the lowest exposed
+height for their mixed batches. That keeps the market floor, tables and tunnel roadway
+bare, while snow catches the market canopy, tunnel caps and the brewery's timber
+canopy. Only plain faces change. The window shader still receives its original grades.
+The corrected branch passed 118 focused tests, TypeScript and a production build.
+The coordinator owns the final check after the two review rounds.
+
+These views compare `bda40f5b0` on the left with the second fixes on the right.
+
+- [Steel deck 0°](../log/2026-12-16-snow/steel-0.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=692,315,0,60,150)
+- [Steel deck 90°](../log/2026-12-16-snow/steel-90.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=692,315,90,60,150)
+- [Steel deck 180°](../log/2026-12-16-snow/steel-180.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=692,315,180,60,150)
+- [Steel deck 270°](../log/2026-12-16-snow/steel-270.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=692,315,270,60,150)
+- [Krog market](../log/2026-12-16-snow/market.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&east=1&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=2550,-377,180,60,150)
+- [Krog tunnel](../log/2026-12-16-snow/portal.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&east=1&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=2566,52,159,75,150)
+- [New Realm](../log/2026-12-16-snow/brewery.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&east=1&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=2722,-1688,106,66,150)
+- [New Realm alternate](../log/2026-12-16-snow/newrealm.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&east=1&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=2724,-1684,32,75,150)
