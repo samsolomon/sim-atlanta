@@ -6778,3 +6778,16 @@ found no night photo, so we gave them no light.
 ![The letters, close](log/midtown-letters/close-day.jpg)
 
 ![Before and after at 150 m and 90 m, High](log/midtown-letters/before-after-high.jpg)
+
+## 2026-12-17: Christmas lights on the houses
+
+Amber C9s and icicles on 35% of houses, deer, snowmen and yard trees, spirals on yard firs, and one
+invented tree in Woodruff Park, from 27 November to 6 January. Bulbs went from 0.6 m apart in the
+study to 1.2 m. Everything but the plaza tree rides the near house tile's own draw, so it costs no
+draw call or shader program and is freed with the tile. At the High Ansley Park opener that is
++7.7 MB of geometry and +11 MB of heap; the Low Centennial opener reads 144 MB either way.
+The surprise was timing: a near tile is built over several frames, so a season picked mid-build
+could leave half a street decorated. Each build now notes the season it began in.
+
+![Holiday lights at 150 m](log/xmas-build/street150.jpg)
+![The plaza tree](log/xmas-build/plaza.jpg)
