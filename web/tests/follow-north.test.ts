@@ -64,17 +64,29 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
   const result = new Promise<string>(resolve => { report = resolve; });
   const waiting: (() => void)[] = [];
   let released = false;
+  // The far loader (east-far.ts) also fetches R16's context.json, for its colour form, on its own
+  // schedule, sometimes as the follow starts. Mark its request so only the row's own is counted.
+  let farMarked = false;
   const server = await createServer({
     configFile: false, cacheDir: join(dir, 'vite'), logLevel: 'error',
     server: { host: '127.0.0.1', port: 0, hmr: false },
     plugins: [{
+      name: 'follow-north-far-loader',
+      enforce: 'pre',
+      transform(code, id) {
+        const file = 'scene/square-board/${row}/context.json';
+        if (!id.endsWith('/src/city/east-far.ts') || !code.includes(file)) return;
+        farMarked = true;
+        return { code: code.replace(file, file + '?far'), map: null };
+      },
+    }, {
       name: 'follow-north-test',
       transformIndexHtml() {
         return [{ tag: 'script', attrs: { type: 'module' }, children: page }];
       },
       configureServer(dev) {
         dev.middlewares.use((req, res: ServerResponse, next) => {
-          if (released || !req.url?.includes('/square-board/r16/context.json')) return next();
+          if (released || !req.url?.includes('/square-board/r16/context.json') || req.url.endsWith('?far')) return next();
           waiting.push(() => next());
         });
         dev.middlewares.use('/__held', (_req, res) => { res.end(String(waiting.length)); });
@@ -100,6 +112,7 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
     browser.once('exit', code => report('Chrome exited ' + code));
     timer = setTimeout(() => report('{"error":"Timed out"}'), 130_000);
     const message = await result;
+    expect(farMarked, 'the far loader no longer asks for context.json the way this test marks it').toBe(true);
     expect(JSON.parse(message), message).toEqual({
       early: 0,
       movingWhileFollowing: true,
