@@ -6578,3 +6578,16 @@ already merge into the building mesh. The surprise: it still needs a data bake. 
 Low's vertices, so new paint changes the far colour.
 
 ![Market on Low, before and after](log/2026-12-16-krog-low/market.jpg)
+
+## 2026-12-16: Park Tavern has a bell tower
+
+City drew the building at the 10th Street and Monroe corner of Piedmont Park as a 13 m brick box with
+a flat roof. The photos show a granite cottage with a tile roof and a stone bell tower, a long red-roofed
+hall, a white tent over the patio, a screened pavilion facing the park, and a lawn. The mapped OSM
+outline covers little more than half of that: the pavilion and lawn sit west of it, and the aerial was
+what found them. Splitting the outline into one mass per building let all of it draw into the row's
+existing building mesh, with no new draw call or shader program, and gave the far form a tower-sized box
+only under the tower. The surprise was the ground: it drops about 4 m from 10th Street to the park side,
+so the pavilion stands on a stone base that a flat-ground model would have buried.
+
+![Park Tavern before and after, day and night, on High](log/park-tavern/high-drive.jpg)
