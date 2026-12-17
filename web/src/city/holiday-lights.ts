@@ -108,13 +108,7 @@ export interface HolidaySite {
   ground: (x: number, z: number) => number | null;
   /** Roof strings only, thinned: no yard items or fir lights (High's eastern strip, for heap). */
   thin?: boolean;
-  /** No lights at all (the rows in `HIGH_UNLIT_ROWS`, on High). */
-  unlit?: boolean;
 }
-
-/** High draws no house lights on the northernmost eastern-strip rows, the farthest from downtown, so
- *  the eastern walk stays under its heap ceiling. Low keeps them. */
-export const HIGH_UNLIT_ROWS: readonly string[] = ['east-s1', 'east-s2', 'east-s3'];
 
 const WALKWAYS = new Set(['footway', 'path', 'steps', 'cycleway', 'service']);
 const CELL = 24;
@@ -319,7 +313,6 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     finish(b: VBuilding): BuildingFinish | undefined {
       const f = homes.finishFor(b);
       if (!holiday.on) { index = null; return f; }
-      if (site.unlit) return f;
       const p = f && homes.isHouse(b.id) ? homes.planFor(b.id) : undefined;
       if (!f || !p || !lit(p) || inOakland(...p.centre)) return f;
       let solid: Builder | null = null;
