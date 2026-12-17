@@ -6713,3 +6713,29 @@ its own flag: live heavy rain has the same rain number as a storm.
 ![Storm at night, mid-flash](log/ui/lightning/storm-night-flash.jpg)
 
 [Night clip](log/ui/lightning/storm-night.mp4) · [day clip](log/ui/lightning/storm-day.mp4)
+
+### 2026-12-17 — When an east row goes out of memory
+
+From Poncey-Highland at ten at night, the lights around Ponce City Market
+used to go out a block at a time. The mill kept shining because it has
+its own lamps. The surrounding buildings kept only their wall and roof
+colours. A second switch hid the same problem in Ansley Park, where houses
+shed their modelled panes about a kilometre from the camera.
+
+The [two views](log/east-night/summary.jpg) now use the same window shader
+at both distances. A hash of each bay and storey picks about 24% of distant
+rooms for warm light, against 34% upstairs in offices. That leaves dark
+stretches between [lit rooms in Ansley](log/east-night/ansley-detail.jpg).
+On the way back from R16 we could see all seven loaded rows on the board.
+The High renderer stayed at 97 programs through the trip.
+
+### 2026-12-17 — A fanlight across the Great Lawn
+
+The glasshouses at Atlanta Botanical Garden came through as one 72-corner building.
+The surprise was in the grass. The larger garden polygon painted right over the
+mapped Great Lawn, erasing the opening that frames the conservatory. Repainting
+four named areas before the paths brought back that view. At 150 m the curved
+window bars are flat strips on the glass. The night view picks out just the
+doors and a few windows. The holiday show can wait for its own season.
+
+[Matched views and photo notes](landmarks/atlanta-botanical-garden.md)
