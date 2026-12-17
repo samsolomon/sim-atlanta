@@ -60,6 +60,8 @@ try {
         const n = await evaluate('window.__cityDev.renderer.info.memory.geometries');
         same = n === last ? same + 1 : 0; last = n; await wait(600);
       }
+      // Stills without the perf panel, the place card or the toolbar.
+      await evaluate(`document.head.insertAdjacentHTML('beforeend','<style>body>*:not(#view3d),#view3d>*:not(#view3d-canvas),#view3d-canvas>*:not(canvas){display:none!important}</style>')`);
       const r = results[`${job.id}|${job.tier}`] = { job };
       if (job.eval) console.log('EVAL', await evaluate(job.eval));
       for (const time of job.times ?? ['day', 'night']) {

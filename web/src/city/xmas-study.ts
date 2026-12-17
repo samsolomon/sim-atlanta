@@ -145,7 +145,7 @@ function yardItems(items: string[], p: Plan, lit: Builder, solid: Builder, base:
       const g = new THREE.IcosahedronGeometry(rad, 0).translate(o[0], o[1] + y, o[2]);
       lit.addGeometry(g, color); g.dispose();
     };
-    ball(.65, .75, '#dfe8f2'); ball(1.6, .55, '#dfe8f2'); ball(2.3, .36, '#dfe8f2');
+    ball(.65, .75, '#9aa6b4'); ball(1.6, .55, '#9aa6b4'); ball(2.3, .36, '#9aa6b4');
     localBox(solid, o, e, n, 0, 0, 2.68, .7, .08, .7, '#1c1d20'); localBox(solid, o, e, n, 0, 0, 2.95, .44, .45, .44, '#1c1d20');
     localBox(lit, o, e, n, 0, .42, 2.3, .09, .09, .3, '#ff7a14'); localBox(lit, o, e, n, 0, .2, 1.98, .72, .16, .72, '#e0241c');
   }
