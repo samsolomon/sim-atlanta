@@ -1,0 +1,55 @@
+# Atlanta Botanical Garden
+
+## Year-round model
+
+The Great Lawn approach looks southwest toward the Dorothy Chapman Fuqua Conservatory.
+[Creative Loafing's axial photograph](https://creativeloafing.com/content-629493-niki-in-the-garden-at-atlanta-botanical)
+shows pale rose piers, glass doors, a semicircular fanlight, a round window band and the shallow roof above.
+[The Conservatory Heritage Society's oblique view](https://www.conservatoryheritage.org/historic-conservatories-library/20-century/project-three-9sgzy)
+shows repeating greenhouse peaks flanking the taller drum, vertical glazing bars and clipped planting.
+Compare the [public gardens conference panorama, page 2](https://members.publicgardens.org/wp-content/uploads/2019/03/garden-wide-approach-converting-visitors-members-and-members-donverted-compressed.pdf#page=2).
+The model concentrates on that silhouette and the lawn-facing elevation. The rear service ranges are simplified.
+No photographs are distributed.
+
+[OSM way 185621177](https://www.openstreetmap.org/way/185621177) supplies the 72-point outline of the connected complex
+in the project's midtown-upper context. The ground pass uses Great Lawn, Rose Garden, Perennial Border and Conifer Garden
+polygons, leaving the Reflecting Pond and path network in place. All are south of z = −4100.
+The woodland and Kendeda walk continue north across the row boundary unchanged. No new paths or changes to the visitor
+center, Day Hall or parking deck.
+
+The footprint spans about 119 × 120 m in City axes. The greenhouse axis is about 33° north of east.
+Estimated from the photos and outline are a 36 m drum, 14 m lantern, 8 m fanlight, 18 m entrance pavilion,
+and seven groups of pitched roofs. The 7 m podium height includes the slope down to the lowest edge of the footprint.
+The crown rises 22 m from that datum. Bay spacing, offsets, gable counts, opaque glass colours, mowing stripes
+and planting patterns are illustrative. Blush stucco uses the library palette. Flush bars and panes go into
+the existing building batch and a few glazed bays use the existing shop light batch.
+
+## Night evidence for a later season
+
+[Henry Estes's view across the lawn](https://www.hsestesphotography.com/2013/12/skyline-over-the-botanical-gardens.html)
+shows violet light on the facade, cyan at the entrance and alternating cones and spheres beside the lawn.
+[Robert Coakley's view between trees](https://www.robertcoakley.com/blog/2018/12/22/garden-lights-holiday-nights)
+shows golden trunk wraps and multicoloured lawn lights with much of the upper glass dark.
+These are historical holiday installations. No reliable full-night exterior showing normal operations was
+identified. The few warm windows are an estimate, with no permanent coloured facade wash.
+
+The [Garden's 2026–27 schedule](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
+lists **November 14, 2026 through January 10, 2027 nightly**, including Flower Walk, the Skyline Garden dragon
+and the choreographed Nature’s Wonders light curtain. The older pictures do not establish the precise layout
+for this season or dates for another year. No seasonal lighting or calendar logic ships here.
+
+## City checks
+
+![Fuqua by daylight and at night](../log/ui/botanical-garden/pair.jpg)
+
+June 18, 2026 Atlanta time. The camera looks across the pond at the fanlight.
+The matching night view shows the doors, transom and a few lit bays.
+Open these paths on a local City dev server.
+
+| Capture | URL |
+| --- | --- |
+| [High day](../log/ui/botanical-garden/day.jpg) | `/?view=city&clean&q=high&t=2026-06-18T14:00:00-04:00&cam=1555,-3908,-116,58,150` |
+| [High night](../log/ui/botanical-garden/night.jpg) | `/?view=city&clean&q=high&t=2026-06-18T22:00:00-04:00&cam=1555,-3908,-116,58,150` |
+| [Low day](../log/ui/botanical-garden/low.jpg) | `/?view=city&clean&q=low&t=2026-06-18T14:00:00-04:00&cam=1555,-3908,-116,58,150` |
+| [High oblique](../log/ui/botanical-garden/wide.jpg) | `/?view=city&clean&q=high&t=2026-06-18T14:00:00-04:00&cam=1546,-3913,-82,43,285` |
+| [High snow](../log/ui/botanical-garden/snow.jpg) | `/?view=city&clean&q=high&t=2026-12-14T14:00:00-05:00&weather=snow&cam=1555,-3908,-116,58,150` |
