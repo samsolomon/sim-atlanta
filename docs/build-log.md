@@ -6713,3 +6713,25 @@ its own flag: live heavy rain has the same rain number as a storm.
 ![Storm at night, mid-flash](log/ui/lightning/storm-night-flash.jpg)
 
 [Night clip](log/ui/lightning/storm-night.mp4) · [day clip](log/ui/lightning/storm-day.mp4)
+
+## 2026-12-17: Houses stop sinking into the hills
+
+On City's slopes, most houses stood partly inside the ground. A house took the lowest corner
+of its footprint as its floor, rounded down, so 9,001 of 11,361 had more than a metre of wall
+underground and the worst had 7 m. In places a one-storey house showed only its roof.
+
+The fix is one line of intent: a floor is never more than 1 m below the highest ground on the
+house's walls. The walls already ran down to the low corner, so a lifted house shows a taller
+downhill side instead of floating. No house is now buried deeper than 1.09 m (measured every
+0.1 m), and the count over 1 m at the 1 m sample spacing is zero.
+
+The surprise was porches. City drops a porch whose deck stands more than 1.5 m above the ground
+in front, so lifting floors would quietly have removed many of them. The porch decision now uses
+the floor from before the lift, and 740 porches simply stand taller. The extra stoop steps cost
+about 100,000 triangles, so the hidden back faces of decks and steps are no longer drawn. That
+leaves High 0.6% up and Low 1% down.
+
+![Today, the 1 m limit and a mid-grade floor, at three places](log/house-floor/money.jpg)
+
+More views: [six worst spots](log/house-floor/spots.jpg), [hillsides and uphill
+views](log/house-floor/hillside.jpg), [close-ups](log/house-floor/close.jpg).
