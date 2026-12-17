@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSeasonFade, moved, type FadeFrame, type View } from './season-fade';
 
 const view: View = { x: 0, y: 400, z: 400, qx: 0, qy: 0, qz: 0, qw: 1, sx: 3, sy: 5, dist: 560 };
-const frame = (o: Partial<FadeFrame> = {}): FadeFrame => ({ dt: 1 / 60, drawn: true, flash: false, following: false, view, ...o });
+const frame = (o: Partial<FadeFrame> = {}): FadeFrame => ({ dt: 1 / 60, drawn: true, flash: false, following: false, view, glass: [], ...o });
 
 function rig() {
   const log: string[] = [];
   const layers: { width: number; height: number; style: Record<string, string>; on: boolean }[] = [];
   const make = () => {
-    const ctx = { globalAlpha: 1, drawImage: () => log.push(`draw ${ctx.globalAlpha.toFixed(2)}`) };
+    const ctx = { globalAlpha: 1, drawImage: () => log.push(`draw ${ctx.globalAlpha.toFixed(2)}`), clearRect: (...r: number[]) => log.push(`clear ${r.join(' ')}`) };
     const layer = { width: 0, height: 0, on: false, style: {} as Record<string, string>, dataset: {}, setAttribute: () => {}, getContext: () => ctx, remove: () => { layer.on = false; } };
     layers.push(layer);
     return layer as unknown as HTMLCanvasElement;
@@ -89,6 +89,29 @@ describe('season fade', () => {
     fade.flush();
     expect(run).toHaveBeenCalledOnce();
     expect(fade.active).toBe(false);
+  });
+
+  it('cuts out a glass panel that closed or opened since the copy, once', () => {
+    const { fade, log } = rig();
+    const panel = [10, 20, 300, 200, 1] as const, dock = [0, 500, 400, 60, 1] as const, sheet = [50, 60, 70, 80, .4] as const;
+    fade.request(() => {});
+    fade.frame(frame({ glass: [panel, dock] }));
+    fade.frame(frame({ glass: [panel, dock] }));
+    expect(log).toEqual(['draw 1.00']);
+    fade.frame(frame({ glass: [dock, sheet] }));
+    fade.frame(frame({ glass: [dock, sheet] }));
+    expect(log).toEqual(['draw 1.00', 'clear 9 19 302 202', 'clear 49 59 72 82']);
+  });
+
+  it('does not bake a copy from another view into the next one', () => {
+    const { fade, log, layers } = rig();
+    fade.request(() => {});
+    fade.frame(frame());
+    fade.request(() => {});
+    fade.frame(frame({ view: { ...view, x: 30 } }));
+    expect(layers).toHaveLength(2);
+    expect(layers[0].on).toBe(false);
+    expect(log).toEqual(['draw 1.00', 'draw 1.00']);
   });
 
   it('counts a move of more than about two pixels, a turn or a zoom', () => {
