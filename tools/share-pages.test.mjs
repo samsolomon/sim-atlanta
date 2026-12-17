@@ -25,7 +25,7 @@ test('names are escaped, a page without a camera uses the default picture, a mis
   assert.throws(() => sharePage(home.replace('rel="canonical"', 'rel="other"'), { id: 'x', name: 'X' }), /found 0/);
 });
 
-test('the sitemap lists the homepage, About and every share page', () => {
-  assert.deepEqual(all(sitemap(['midtown', 'view-capitol']), /<loc>([^<]*)<\/loc>/g), ['/', '/about', '/s/midtown/', '/s/view-capitol/']
+test('the sitemap lists the homepage, About and the place pages, not the staged views', () => {
+  assert.deepEqual(all(sitemap(['midtown', 'view-capitol']), /<loc>([^<]*)<\/loc>/g), ['/', '/about', '/s/midtown/']
     .map(path => 'https://atlanta.solomon.io' + path));
 });
