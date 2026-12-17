@@ -233,6 +233,22 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
       }
     }
     ctx.restore();
+    // Flower colours fail the green-hue test. Mark these beds at alpha 0.5
+    // for dormantMap, leaving the summer colours and later paths intact.
+    if (rose || g.name === 'Perennial Border') {
+      ctx.save();
+      ctx.beginPath();
+      for (const ring of g.rings) { trace(ctx, ring); ctx.closePath(); }
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = ctx.strokeStyle = 'rgba(0,0,0,.5)';
+      ctx.fill('evenodd');
+      // Pad by one texel so filtered edge pixels still cover the last
+      // petals on Low. The overlap inside the bed also maps to full fade.
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 2 * texelM;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   if (yard === 'east-s9') {
     paintMarketWalks(ctx);
