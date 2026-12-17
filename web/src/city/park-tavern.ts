@@ -302,7 +302,10 @@ function grounds(k: Kit) {
     const y = k.ground(x, z);
     k.block(x, z, 1, 2.2, y + .65, y + .78, timber);
     k.block(x, z, .15, 1.6, y - .1, y + .65, iron);
-    for (const dx of [-.85, .85]) k.block(x + dx, z, .3, 2.2, y + .35, y + .45, timber);
+    for (const dx of [-.85, .85]) {
+      k.block(x + dx, z, .3, 2.2, y + .35, y + .45, timber);
+      for (const dz of [-.8, .8]) k.block(x + dx, z + dz, .15, .15, k.ground(x + dx, z + dz) - .1, y + .35, iron);
+    }
   }
   // Stroll Coffee's silver trailer (OSM node 14130225821, moved 6 m clear of a canopy tree), no lettering.
   const y = k.ground(2092.8, -3121.8), silver = '#c4c9ca';
