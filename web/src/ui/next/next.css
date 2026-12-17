@@ -848,7 +848,8 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
     width: min(416px, calc(100% - var(--a2-left) - var(--a2-catalog-width) - 8px - var(--a2-right)));
   }
 }
-@media (max-width: 440px) {
+/* The two separators and the gaps only fit from 470 px. */
+@media (max-width: 469px) {
   .a2-appbar { gap: 0; padding-inline: 2px; }
   .a2-appbar .a2-vsep { display: none; }
   .a2-appbar .a2-vs { padding-inline: 3px; }
