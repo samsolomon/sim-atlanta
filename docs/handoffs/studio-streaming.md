@@ -182,7 +182,7 @@ narrow the 8 m ground fade if it smears the painted lanes.
   165 MB session budget; nothing demotes there, as no white-floor board is mounted at the opening.
 - **Next increment must check:** the z 1100 seam while row 1 dissolves at night
   (`/?view=city&q=low&t=2026-11-20T22:00:00-05:00&perf=run&motion=route:dollystream`, return leg).
-- **Low priority:** the phone's return-leg stall (`docs/next-steps.md` 3c).
+- **Low priority:** the phone's return-leg stall ([the old next steps](https://github.com/samsolomon/sim-atlanta/blob/d65aa46ed1ab402ffd945ee9b7065d720bea15b2/docs/next-steps.md), 3c).
 
 ## Next
 
@@ -221,7 +221,7 @@ narrow the 8 m ground fade if it smears the painted lanes.
   `~/Developer/streaming-evidence/z1100-night/` on the Studio. This replaces the "next increment
   must check" line above.
 - **Return-leg stall (3c) and 3b:** the coordinator assigned `city/house-lod.ts` for this change.
-  Near builds are sliced (`docs/next-steps.md` 3b). The coordinator does the A16 check when the
+  Near builds are sliced ([the old next steps](https://github.com/samsolomon/sim-atlanta/blob/d65aa46ed1ab402ffd945ee9b7065d720bea15b2/docs/next-steps.md), 3b). The coordinator does the A16 check when the
   phone is free. No bake needed: `house-lod.ts` is outside the bake hash roots.
 - **Owed:** the stacked `low-row1-stay` figure once #822 and #825 merge.
 
