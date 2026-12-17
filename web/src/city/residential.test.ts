@@ -53,6 +53,7 @@ it('infers gables, hips and pyramids from the footprint, with eave-height walls 
     expect(finish.parapet).toBe(0);
     // A house facade: clapboard, brick, stucco or shingle, drawn without shader windows (styles 7–10).
     expect([7, 8, 9, 10]).toContain(finish.windowStyle);
+    expect(plan.farFinishFor(b)?.windowStyle).toBe(finish.windowStyle! + 6);
     // Two storeys inferred above 150 m² outside Ansley Park; the ridge rises 0.72 × half-depth, capped at 4.5 m.
     expect(drawn.h).toBeCloseTo(6.2, 5);
     expect(top).toBeGreaterThan(drawn.h! + (b === ell ? .9 : 1.5));

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
+import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 import { boulevardDeckNavd } from './boulevard-underpass';
@@ -100,6 +100,22 @@ describe('the far form', () => {
 describe('merged rows', () => {
   const strip = { minX: 0, maxX: 80, minZ: 0, maxZ: 80 };
   const moved: PlaceholderAreaData = { ...area, area: { ...area.area, oz: 60, bounds: { minX: 0, maxX: 40, minZ: 40, maxZ: 80 } } };
+  it('lights only wall quads across merged rows and on the standalone draw', () => {
+    const row = (top: number) => farRow({ ...area, y: Int16Array.of(-20, top) }, colors, strip).masses;
+    const home = row(45), office = row(90), shed = row(5);
+    const parts = [home, shed, office], draw = mergeRows(parts);
+    farWindows(draw, parts);
+    const styles = draw.getAttribute('aStyle').array, n = home.getAttribute('position').count;
+    expect(styles).toBeInstanceOf(Int8Array);
+    expect(draw.getAttribute('aBase').array).toBeInstanceOf(Int16Array);
+    expect(draw.getAttribute('aBase').getX(0)).toBe(-2);
+    expect([...styles.slice(0, 16)]).toEqual(Array(16).fill(17));
+    expect([...styles.slice(16, 2 * n)]).toEqual(Array(2 * n - 16).fill(-1));
+    expect([...styles.slice(2 * n, 2 * n + 16)]).toEqual(Array(16).fill(19));
+    expect(home.hasAttribute('aStyle')).toBe(false);
+    farWindows(home, [home]);
+    expect(home.getAttribute('aStyle').array).toEqual(styles.slice(0, n));
+  });
   it('places each row on the strip map and in the world', () => {
     const row = farRow(moved, colors, strip);
     expect([...row.land.getAttribute('uv').array].slice(0, 4)).toEqual([0, .5, .5, .5]);
