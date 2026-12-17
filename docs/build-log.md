@@ -6739,3 +6739,16 @@ window bars are flat strips on the glass. The night view picks out just the
 doors and a few windows. The holiday show can wait for its own season.
 
 [Matched views and photo notes](landmarks/atlanta-botanical-garden.md)
+
+### 2026-12-17 — Snow on the roses
+
+The ground shader knew grass by its green hue. That left bright orange and
+pink flowers showing through a December snowfall. Two beds now carry a mark
+in the same ground map that tells the shader which lawns stay green. At
+half opacity in the map they still draw fully opaque, but follow the seasonal
+fade and catch snow. Compare [December](log/ui/botanical-garden/r56-snow.jpg)
+and [June](log/ui/botanical-garden/r56-june.jpg).
+
+The place card now follows the mapped garden and park boundaries. The two
+outlines arrived in ten pieces across six boards. Checking both sides of
+the seams keeps the name steady on the walk across the garden.
