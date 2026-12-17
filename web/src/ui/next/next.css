@@ -637,8 +637,8 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-credit { right: var(--a2-right); }
 .a2-in-models :is(.a2-three-d,.a2-tilt) { display: none; }
 @media (min-width: 601px) {
-  .a2-menu { left: max(8px, calc(50% - 278px)); }
-  .a2-share-panel { right: max(8px, calc(50% - 278px)); bottom: 68px; }
+  .a2-menu { left: max(8px, calc(50% - 300px)); }
+  .a2-share-panel { right: max(8px, calc(50% - 300px)); bottom: 68px; }
 }
 @media (max-width: 600px) {
   .a2-appbar { left: var(--a2-left); right: var(--a2-right); transform: none; justify-content: space-evenly; bottom: max(34px, env(safe-area-inset-bottom)); }
@@ -688,7 +688,7 @@ body.city-over-map #city-loading { background: transparent !important; }
   body:has(.a2-browser:not([hidden]),.a2-model-details.a2-open) .a2-details-btn { display: none; }
 }
 .a2-model-row[aria-current=true]::after { content: 'Showing'; margin-left: auto; color: var(--a2-ink2); font-size: 12px; }
-.a2-dock-field { box-sizing: border-box; width: 210px; height: 38px; padding: 0 9px; gap: 7px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px var(--a2-sep); color: var(--a2-ink2); }
+.a2-dock-field { box-sizing: border-box; width: clamp(150px, calc(100vw - 428px), 210px); height: 38px; padding: 0 9px; gap: 7px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px var(--a2-sep); color: var(--a2-ink2); }
 .a2-dock-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--a2-ink); }
 .a2-dock-field input { width: 0; min-width: 0; flex: 1; padding: 0; outline: none; color: var(--a2-ink); font-size: 14px; }
 .a2-dock-field input::placeholder { opacity: 1; color: var(--a2-ink2); }
@@ -700,11 +700,11 @@ body.city-over-map #city-loading { background: transparent !important; }
 :root[data-theme=dark] .a2-dock-field,:root[data-theme=dark] .a2-dock-field kbd { background: rgba(255,255,255,.10); }
 @media(min-width:601px) {
   .a2-appbar { padding-inline: 8px 4px; gap: 6px; }
-  .a2-appbar :is(.a2-dock-next, .a2-share) { margin-inline-start: -6px; }
+  .a2-appbar :is(.a2-dock-play, .a2-dock-next, .a2-share) { margin-inline-start: -6px; }
 }
 .a2-player {
   width: 416px; padding: 10px 12px; overflow: hidden;
-  left: min(calc(50% + 164px), calc(100% - 216px));
+  left: min(calc(50% + 142px), calc(100% - 216px));
 }
 .a2-player:not([hidden]) { display: flex; align-items: center; }
 .a2-track-info {
@@ -727,17 +727,6 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-track-info strong { min-width: 0; align-self: start; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a2-player .a2-ib { position: relative; flex: 0 0 44px; width: 44px; height: 44px; }
 .a2-player .a2-ib svg { position: relative; width: 18px; height: 18px; }
-/* Play/pause: one 40 px rounded square (radius 10, like the art tile and the dock's square
-   buttons) in every state. Rest, hover, pressed and keyboard focus all draw on that one shape;
-   the 44 px button around it is only the hit area. */
-.a2-player .a2-play::before {
-  content: ''; position: absolute; inset: 2px; background: var(--a2-sep); border-radius: 10px;
-}
-.a2-player .a2-play:hover { background: transparent; }
-.a2-player .a2-play:hover::before { background: color-mix(in srgb, var(--a2-ink) 18%, transparent); }
-.a2-player .a2-play:active::before { background: color-mix(in srgb, var(--a2-ink) 26%, transparent); }
-.a2-player .a2-play:focus-visible { outline: none; }
-.a2-player .a2-play:focus-visible::before { outline: 2px solid var(--a2-focus); outline-offset: 2px; }
 .a2-player progress {
   appearance: none; position: absolute; inset: auto 0 0; width: 100%; height: 2px;
   border: 0; background: var(--a2-sep); --progress-ink: color-mix(in srgb,var(--a2-ink) 55%,transparent);
@@ -828,17 +817,17 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .a2-g input[type='search']::-webkit-search-cancel-button:hover { background: var(--a2-ink); }
-/* Radio loading: an arc spins in the play button until the first file arrives; under reduced motion it stays still. */
-.a2-player .a2-busy svg { animation: a2-spin 0.9s linear infinite; }
+/* Radio loading: an arc spins in the dock's play button until the first file arrives; under reduced motion it stays still. */
+.a2-dock-play.a2-busy svg { animation: a2-spin 0.9s linear infinite; }
 @keyframes a2-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .a2-player .a2-busy svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .a2-dock-play.a2-busy svg { animation: none; } }
 
 .a2-dock-cover { display: block; width: 32px; height: 32px; object-fit: cover; border-radius: 6px; }
 .a2-player-meta { min-width: 0; flex: 1; display: grid; justify-items: start; gap: 2px; }
 .a2-player-meta strong,.a2-player-artist { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .a2-player-meta strong { font-size: 1rem; }
 .a2-player-artist { color: var(--a2-ink2); font-size: .8125rem; }
-.a2-appbar .a2-dock-next svg { width: 20px; height: 20px; }
+.a2-appbar :is(.a2-dock-play, .a2-dock-next) svg { width: 20px; height: 20px; }
 .a2-player:not([hidden]) { display: grid; gap: 8px; }
 .a2-player-transport { display: flex; align-items: center; }
 .a2-player-cover { flex: none; width: 64px; height: 64px; margin-right: 10px; border-radius: 8px; object-fit: cover; }
@@ -859,13 +848,21 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
     width: min(416px, calc(100% - var(--a2-left) - var(--a2-catalog-width) - 8px - var(--a2-right)));
   }
 }
-@media (max-width: 440px) {
+/* The two separators and the gaps only fit, with the dock's padding, from 480 px. Narrower
+   phones also leave skip to the player, so the dock keeps 44 px buttons. The view labels
+   take their own width (flex-basis auto): a shortage overflows the dock, never squeezes a label. */
+@media (max-width: 479.98px) {
   .a2-appbar { gap: 0; padding-inline: 2px; }
-  .a2-appbar .a2-vsep { display: none; }
-  .a2-appbar .a2-vs { padding-inline: 6px; }
+  .a2-appbar :is(.a2-vsep, .a2-dock-next) { display: none; }
+  .a2-appbar .a2-vs { flex: 1 0 auto; padding-inline: 6px; }
 }
+/* Five 44 px buttons and Map | Models fit from 351 px. Narrower phones take 40 px-wide buttons
+   (still 44 px tall). */
 @media (max-width: 350px) {
-  .a2-appbar .a2-dock-next { display: none; }
+  .a2-appbar { padding-inline: 1px; }
+  .a2-appbar .a2-ib { width: 40px; }
+  .a2-appbar :is(.a2-ib, .a2-vs) { min-width: 40px; }
+  .a2-appbar .a2-vs { padding-inline: 3px; }
   .a2-player-cover { width: 56px; height: 56px; }
 }
 @media (max-width: 600px) {
