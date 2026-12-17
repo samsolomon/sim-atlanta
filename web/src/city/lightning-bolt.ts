@@ -26,6 +26,12 @@ export class Bolt {
     u.uTime.value = 0;
     u.uH.value = 1e5; // the shader wraps y at this height, far above any bolt
     u.uAmount.value = 1;
+    // A bolt stores world x and z and heights above its ground: one box far wider than the board,
+    // never sized by zoom, and heights counted from the ground rather than held in the world.
+    u.uBox.value = 2 ** 19;
+    u.uZoom.value = 0;
+    u.uLod.value = 0;
+    u.uAnchorY.value = 0;
     u.uColor.value.setRGB(2.4, 2.6, 3.2);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.position);

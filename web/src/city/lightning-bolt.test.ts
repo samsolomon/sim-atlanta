@@ -22,6 +22,13 @@ describe('bolt', () => {
       expect(at.getY(0) + center.y - 10).toBeCloseTo(-30);
     }
   });
+  it('is never folded into the rain box: it shares the shader but keeps its own box', () => {
+    const material = new Bolt(rain).mesh.material as THREE.ShaderMaterial;
+    expect(material.vertexShader).toBe(rain.vertexShader); // one program
+    // City's board and the furthest strike lie well inside one unfaded box centred on the origin.
+    expect(material.uniforms.uBox.value * 0.45).toBeGreaterThan(100_000);
+    expect([material.uniforms.uZoom.value, material.uniforms.uAnchorY.value]).toEqual([0, 0]);
+  });
   it('strikes inside the view, close in and from the full board', () => {
     for (const orbit of [200, 2500, 11000, 32000])
       for (const tilt of [20, 55, 80]) {

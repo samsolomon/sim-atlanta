@@ -6852,6 +6852,27 @@ The sunk-house change shipped with leftovers: some porches on steep lots still l
 and a roof crosses a few front doors (#1113, #1086). Share pictures of residential areas differ from
 release 55's by up to 13.9% of pixels, which matches the higher house floors.
 
+## 2026-12-17: Snow and rain stop following the camera
+
+Flakes were offsets from the orbit target, so a pan carried them along. Now each has a fixed place in
+the world and repeats every box width; the box around the view only picks which repeat is drawn. In a
+top-down pan with time frozen, 99% of yesterday's flakes stayed on the same screen spot. After the
+change 70% move with the ground and 3% stay.
+
+The surprise was zoom. A 2,400 m box left 18 flakes on a desktop screen at 500 m and drew a square
+patch from 11 km. Scaling the box smoothly would slide every flake as you zoom, so each takes
+power-of-two widths instead and switches at its own zoom, faded out. The second surprise: a box sized
+only by width was 33 m tall at 150 m, shorter than the roofs, so it now has a 60 m floor.
+
+The cost is density far out. The same flakes now cover the whole view, not a patch: on a desktop at
+3.8 km about 2,500 are on screen against 3,500 (modelled, not counted). Low phones at 3.8 km have about
+as many as before. No new shader program, and no per-frame uploads. The distant lightning bolt shares
+rain's shader, so it keeps one box far wider than the board.
+
+![Snow before and after at 500 m, 1.5 km, 11 km and 150 m](log/ui/snow-anchor/snow.jpg)
+
+[Snow pan](log/ui/snow-anchor/pan-snow.mp4) · [rain pan](log/ui/snow-anchor/pan-rain.mp4) (before left, after right)
+
 ### 2026-12-18 · One street level at MLK and Centennial
 
 At MLK and Centennial a driver and a pedestrian could reach the same corner nearly five metres apart vertically. We fitted the four approaches to one junction at 325.9 m and gave the sidewalks the same cross sections as the road. Mitchell Street still passes underneath to the south. Replacing the independent decks saved 13,164 triangles on Low.
