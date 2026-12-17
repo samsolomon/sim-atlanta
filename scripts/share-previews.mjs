@@ -1,5 +1,6 @@
 // Bake City pictures and crawler-readable entry pages into the finished Vite build.
 import { launchChrome } from './chrome-cdp.mjs';
+import { sharePage, sitemap } from './share-pages.mjs';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,6 @@ for (const { properties: { name } } of places.features) {
 }
 for (const v of cameras.views) pages.set('view-' + v.id, v);
 const template = await readFile(join(dist, 'index.html'), 'utf8');
-const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 const output = join(dist, 'previews');
 await mkdir(output, { recursive: true });
 const server = await createServer({root: web, server: {host: '127.0.0.1', port: 0}, logLevel: 'error'});
@@ -154,11 +154,9 @@ try {
   } finally { await browser.close(); }
 } finally { await server.close(); }
 for (const [id,{name,cam}] of pages) {
-  const title=escape(name+' · Sim Atlanta');
-  const html=template.replaceAll('"https://atlanta.solomon.io/"', '"https://atlanta.solomon.io/s/'+id+'/"')
-    .replaceAll('content="Sim Atlanta"', 'content="'+title+'"').replace('<title>Sim Atlanta</title>', '<title>'+title+'</title>').replaceAll('/previews/default.jpg','/previews/'+(cam?id:'default')+'.jpg');
   const dir=join(dist,'s',id);
   await mkdir(dir,{recursive:true});
-  await writeFile(join(dir,'index.html'),html);
+  await writeFile(join(dir,'index.html'),sharePage(template,{id,name,cam}));
 }
-console.log('Built '+pages.size+' static share entries.');
+await writeFile(join(dist,'sitemap.xml'),sitemap(pages.keys()));
+console.log('Built '+pages.size+' static share entries and the sitemap.');
