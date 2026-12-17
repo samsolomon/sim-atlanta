@@ -16,6 +16,8 @@ export interface Atmosphere {
   rain: number; // 0..1
   snow: number; // 0..1
   fog: number; // 0..1
+  /** A thunderstorm, live or chosen: City draws lightning. Heavy rain alone is not one. */
+  storm: boolean;
 }
 
 export interface AtmosphereOverride {
@@ -25,6 +27,7 @@ export interface AtmosphereOverride {
   rain?: number;
   snow?: number;
   fog?: number;
+  storm?: boolean;
 }
 
 const smooth = (a: number, b: number, x: number) => {
@@ -53,5 +56,6 @@ export function atmosphere(now: Date, w: Weather | null, o: AtmosphereOverride =
     rain: o.rain ?? (snowing ? 0 : (w?.rain ?? 0)),
     snow: o.snow ?? (snowing ? 0.7 : 0),
     fog: o.fog ?? w?.fog ?? 0,
+    storm: o.storm ?? w?.kind === 'storm',
   };
 }
