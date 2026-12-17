@@ -21,6 +21,7 @@ import { eastTrail, paintTrailJoints, paintTrailShoulders, TRAIL_WIDTH } from '.
 import { eastGroundRoad, isConnectorCity, paintConnector, surveyedRoad } from './connector-paint';
 import { paintActiveOval } from '../city/active-oval';
 import { paintSmallDogPark } from '../city/piedmont-dog-park';
+import { paintParkTavern } from '../city/park-tavern';
 import { paintWinnPark } from '../city/winn-park';
 import { paintSkatepark } from '../city/skatepark';
 import { paintEdgeTerrace } from '../city/edge-beltline';
@@ -195,6 +196,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   paintWinnPark(ctx, data);
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
+  paintParkTavern(ctx, data);
   if (yard === 'east-s9') {
     paintMarketWalks(ctx);
     paintEdgeTerrace(ctx);

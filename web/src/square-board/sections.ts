@@ -19,6 +19,7 @@ import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
 import { drawSmallDogParkFence } from '../city/piedmont-dog-park';
+import { parkTavernBuildings, parkTavernFinish, parkTavernId } from '../city/park-tavern';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
@@ -409,6 +410,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const joinedBuildings = rowSeams ? rowSeamBuildings(id, city.buildings) : city.buildings;
       const rowBuildings = id === 'r16' ? shepherdCampusMassing(piedmontCampusMassing(joinedBuildings)) : joinedBuildings;
       let scenery = edgeRow ? {...city, buildings: rowBuildings.filter(b => !sharedIds.has(b.id))}
+        : id === 'east-s5' ? { ...city, buildings: parkTavernBuildings(joinedBuildings) }
         : id === 'east-s6' ? grocerySite(city)
         : id === 'east-s7' ? { ...city, buildings: wardOfficeMasses(factoryBuildings(breweryBuildings(city.buildings))) }
         : id === 'east-s8' ? { ...city, buildings: inmanBuildings(joinedBuildings) }
@@ -434,12 +436,13 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         }) : undefined;
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high", terrainY) : undefined;
+      const tavern = id === 'east-s5' ? parkTavernFinish(quality === 'high', terrainY) : undefined;
       let skirtCuts: GroundYield[] | undefined;
       const crowns = neighborhoodTrees(canopy, quality);
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
-        finishFor: id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
+        finishFor: tavern ? b => b.id === parkTavernId ? tavern : undefined : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads: edgeRow ? joinedPaint(edgeRow, city) : boulevard ? boulevardPaint(city.roads) : undefined,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
