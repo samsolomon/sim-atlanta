@@ -2783,11 +2783,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (level > 0) {
       hemi.color.lerp(FLASH_SKY, 0.6 * level);
       hemi.groundColor.lerp(FLASH_SKY, 0.4 * level);
-      hemi.intensity += 1.6 * level;
+      hemi.intensity += 1.2 * level;
       bg.lerp(FLASH_SKY, 0.3 * level);
       tableMat.emissive.lerp(FLASH_SKY, 0.3 * level * (1 - night));
     }
-    renderer.toneMappingExposure = EXPOSURE * (1 + 0.18 * level);
+    renderer.toneMappingExposure = EXPOSURE * (1 + 0.12 * level);
     const showBolt = heldFlash === null ? flash.bolt : heldFlash > 0;
     if (showBolt && (heldFlash === null ? flash.strike !== boltStrike : boltStrike === -1)) {
       boltStrike = heldFlash === null ? flash.strike : 0;

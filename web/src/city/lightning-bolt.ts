@@ -7,7 +7,7 @@ import * as THREE from 'three';
 const TRUNK = 14, BRANCH = 5, STRANDS = 3;
 const SEGMENTS = (TRUNK + 2 * BRANCH) * STRANDS;
 /** Screen points (NDC) a bolt may strike: the far, upper part of the view. */
-const LOW_Y = 0.2, HIGH_Y = 0.65, HALF_X = 0.7;
+const LOW_Y = -0.05, HIGH_Y = 0.25, HALF_X = 0.7;
 const MAX_FAR_M = 6000;
 
 export class Bolt {
@@ -23,7 +23,7 @@ export class Bolt {
     u.uTime.value = 0;
     u.uH.value = 1e5; // the shader wraps y at this height, far above any bolt
     u.uAmount.value = 1;
-    u.uColor.value.setRGB(3.2, 3.4, 4.2);
+    u.uColor.value.setRGB(2.4, 2.6, 3.2);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.position);
     g.setAttribute('aEnd', new THREE.BufferAttribute(new Float32Array(SEGMENTS * 2).fill(1), 1));
@@ -43,7 +43,8 @@ export class Bolt {
     foot.multiplyScalar(Math.min(toGround, MAX_FAR_M / Math.max(flat, 1e-6))).add(camera.position);
     foot.y = groundY;
     const dist = camera.position.distanceTo(foot);
-    const height = Math.min(1500, 0.6 * dist);
+    /** Tall enough to come in from the top of the view, short enough that its zigzag shows. */
+    const height = Math.min(1500, 0.3 * dist);
     /** One screen pixel at the bolt, m. */
     const px = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, viewHeightPx);
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
@@ -51,8 +52,8 @@ export class Bolt {
     let x = 0, z = 0;
     for (let i = 0; i <= TRUNK; i++) {
       trunk.push(new THREE.Vector3(foot.x + x, foot.y + (height * i) / TRUNK, foot.z + z));
-      x += (r() - 0.5) * height * 0.09;
-      z += (r() - 0.5) * height * 0.09;
+      x += (r() - 0.5) * height * 0.14;
+      z += (r() - 0.5) * height * 0.14;
     }
     const segments: [THREE.Vector3, THREE.Vector3][] = [];
     for (let i = 0; i < TRUNK; i++) segments.push([trunk[i], trunk[i + 1]]);
