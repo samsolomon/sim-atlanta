@@ -120,7 +120,7 @@ import { midtownVents } from '../city/midtown-marta-vents';
 import { fifthStreetPark } from './fifth-street-park';
 import { activeOval, inOvalArbor } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
-import { holidayHouses, PLAZA_TREE, plazaTree } from '../city/holiday-lights';
+import { HIGH_UNLIT_ROWS, holidayHouses, PLAZA_TREE, plazaTree } from '../city/holiday-lights';
 import { piedmontLampOffset, piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
 import { createShepherdCenter, shepherdCenterIds, shepherdMainId } from '../city/shepherd-center';
 import { pradoCraftsman, pradoCraftsmanId } from '../city/prado-craftsman';
@@ -750,8 +750,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     scenery.crownLight.base.value = base;
     scenery.crownLight.raisedBed = { box: { value: new THREE.Vector4().fromArray(raisedBed.box) }, base: { value: raisedBed.base } };
   }
+  const row = 'name' in city ? String(city.name) : '';
   const festive = holidayHouses(homes, { buildings: sceneryCity.buildings, roads: city.roads, trees: () => scenery.trees, ground: groundAt,
-    thin: options.quality === 'high' && 'name' in city && String(city.name).startsWith('east-') });
+    thin: options.quality === 'high' && row.startsWith('east-'), unlit: options.quality === 'high' && HIGH_UNLIT_ROWS.includes(row) });
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
