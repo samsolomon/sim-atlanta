@@ -216,9 +216,9 @@ async function main() {
   let sunEl = 0;
   // ---- weather ------------------------------------------------------------------------
   let weather: Weather = PRESETS.clear;
-  // An unknown name (snow has no preset here) keeps the live sky.
-  const linked = params.get('weather') as WeatherKind | null;
-  let weatherMode: 'live' | WeatherKind = linked && linked in PRESETS ? linked : 'live';
+  // A linked name never falls back to live weather. Snow has no preset here: it shows its overcast sky.
+  const linked = params.get('weather');
+  let weatherMode: 'live' | WeatherKind = !linked ? 'live' : Object.hasOwn(PRESETS, linked) ? (linked as WeatherKind) : 'overcast';
   let liveOk = false;
   const rain = new Rain();
   scene.add(rain.mesh);

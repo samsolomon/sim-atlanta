@@ -2,7 +2,7 @@
 
 - Auto, Clear, Overcast, Rain, Fog, Storm, Snow in one row; the heading names the pick.
 - The City and Map app now reads `?weather=` with those names (any case). Before this it ignored
-  the option; only `vignette.html` read it, and it keeps the live sky for `snow`. Older City links
+  the option; only `vignette.html` read it, and it shows its overcast sky for `snow`. Older City links
   and capture scripts with `&weather=clear` now show "illustrative sky" on the card and light
   the Clear button.
 - Measured in headless Chrome: desktop buttons 45 x 30 px; phone 45.7 x 44 px at 390,
