@@ -13,6 +13,7 @@ it('dresses only Fuqua, keeping the clerestory and fanlight on Low', () => {
     const matched = buildings.filter(select);
     expect(matched.map(b => b.id)).toEqual(['osm:way:185621177']);
     const b = matched[0], finish = select(b)!;
+    expect(finish.snowFrom?.(-25)).toBe(-25);
     const body = new Builder(), lamps = new Builder();
     finish.drawRing!(body, b.rings[0], false, 0, finish.fallbackHeight!, lamps);
     expect(lamps.pos.length).toBeGreaterThan(0);

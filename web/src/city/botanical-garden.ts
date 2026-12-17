@@ -13,6 +13,7 @@ export function gardenFinish(high: boolean) {
     wall: blush,
     roof: '#928e82',
     fallbackHeight: 7,
+    snowFrom: roof => roof, // The gables and lantern share the wall pass.
     parapet: 0,
     dressRoof() {},
     drawRing(body, ring, hole, foot, top, lights) {

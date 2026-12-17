@@ -52,3 +52,4 @@ Open these paths on a local City dev server.
 | [High night](../log/ui/botanical-garden/night.jpg) | `/?view=city&clean&q=high&t=2026-06-18T22:00:00-04:00&cam=1555,-3908,-116,58,150` |
 | [Low day](../log/ui/botanical-garden/low.jpg) | `/?view=city&clean&q=low&t=2026-06-18T14:00:00-04:00&cam=1555,-3908,-116,58,150` |
 | [High oblique](../log/ui/botanical-garden/wide.jpg) | `/?view=city&clean&q=high&t=2026-06-18T14:00:00-04:00&cam=1546,-3913,-82,43,285` |
+| [High snow](../log/ui/botanical-garden/snow.jpg) | `/?view=city&clean&q=high&t=2026-12-14T14:00:00-05:00&weather=snow&cam=1555,-3908,-116,58,150` |
