@@ -6757,6 +6757,19 @@ found no night photo, so we gave them no light.
 
 ![Before and after at 150 m and 90 m, High](log/midtown-letters/before-after-high.jpg)
 
+### 2026-12-17 — The train that ran out of board
+
+Just east of King Memorial, a six-car Blue train could disappear one car at a
+time. Its own clipping plane still marked the edge of an earlier board at
+x 1800. The rails went another 1,700 metres. Lifting the clip alone would have
+left a second problem. Some Green Line shapes take a shortcut across the yard
+between widely spaced timetable points. We now use the train's eastward position
+to find its place on the drawn track, then space each car along the curves.
+The two ways descend to ground at slightly different places, 1.12 metres apart
+along the east axis.
+
+[Eastbound across the old edge](log/train-edge/king-eastbound.png)
+
 ## 2026-12-17: Houses stop sinking into the hills
 
 On City's slopes, most houses stood partly inside the ground. A house took the lowest corner
