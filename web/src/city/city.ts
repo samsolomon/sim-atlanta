@@ -3466,12 +3466,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);
   console.info('City build stages (ms)', stages);
+  // Models borrows the building and lawn shaders while City is parked. The first
+  // resumed frame restores the eased snowfall from wx before it draws.
+  function pauseRendering() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    dusting.value = 0;
+    showGlass(false);
+  }
   return {
-    pause() {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      showGlass(false);
-    },
+    pause: pauseRendering,
     resume() {
       if (renderer.getContext().isContextLost()) return false;
       lastFrame = fpsT = performance.now();
@@ -3596,8 +3600,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       stopGestures?.();
       directDrag?.dispose();
       squareButton?.remove();
-      cancelAnimationFrame(raf);
-      showGlass(false);
+      pauseRendering();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       glass?.dispose();
       ro.disconnect();

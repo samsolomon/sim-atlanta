@@ -377,3 +377,19 @@ it('uses the surveyed garage roof at 191 Peachtree despite the neighboring tower
   expect(roofVertices).toBeGreaterThan(12);
   expect(geometry.boundingBox!.max.y).toBeCloseTo(-17 + 31.6 + 2.4);
 });
+
+it('shelters the recessed Hackney sills but leaves the top deck and its cap exposed', () => {
+  const g = build([hackney]).geometry;
+  const pos = g.getAttribute('position'), base = g.getAttribute('aBase');
+  expect(base.count).toBe(pos.count);
+  const roof = -17 + hackney.h!;
+  for (const [height, marker] of [[-17 + 1.1, 1], [roof - .36, 1], [roof, 0], [roof + 1.1, 0]]) {
+    let faces = 0;
+    for (let i = 0; i < pos.count; i += 3) {
+      if (![i, i + 1, i + 2].every(j => Math.abs(pos.getY(j) - height) < .001)) continue;
+      expect([base.getX(i), base.getX(i + 1), base.getX(i + 2)]).toEqual([marker, marker, marker]);
+      faces++;
+    }
+    expect(faces).toBeGreaterThan(0);
+  }
+});

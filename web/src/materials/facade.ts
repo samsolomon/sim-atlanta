@@ -78,8 +78,8 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
-        // Near and far roofs use style -1. Earcut caps can wind either way.
-        if (abs(vStyle + 1.0) < .1 && (gl_FrontFacing ? vWN.y : -vWN.y) > .6)
+        // Near and far roofs use style -1 and base 0. Sheltered deck ledges have base 1.
+        if (abs(vStyle + 1.0) < .1 && vBase == 0.0 && (gl_FrontFacing ? vWN.y : -vWN.y) > .6)
           diffuseColor.rgb = dusted(diffuseColor.rgb, 1.0);
         float litWin = vStyle < -1.5 ? 1.0 : 0.0;
         // Authored night colours range from softly lit wood to bright ivory letters.

@@ -900,6 +900,12 @@ export class World {
     let signFaces: Builder | undefined;
     const style: number[] = [];
     const base: number[] = [];
+    // Plain roofs use no window origin. Reuse aBase for the deck's sheltered
+    // ledges (1), leaving roof pavement and parapet caps exposed (0).
+    const shelteredQuad = (first: number) => {
+      while (base.length < first) base.push(0);
+      base.push(1, 1, 1, 1, 1, 1);
+    };
     const clutter: THREE.Matrix4[] = [];
     const clutterCol: THREE.Color[] = [];
     const m4 = new THREE.Matrix4();
@@ -972,11 +978,10 @@ export class World {
       if (!foundationY) for (const p of outer) foot = Math.min(foot, this.ground(p[0], p[1]));
       const y0 = foot - 0.5;
       const before = b.pos.length / 3;
-      if (!bd.parts?.length && appendParkingDeck(b, bd, y0, originY, originY + h)) {
-        for (let i = before; i < b.pos.length / 3; i++) {
-          style.push(-1);
-          base.push(0);
-        }
+      if (!bd.parts?.length && appendParkingDeck(b, bd, y0, originY, originY + h, shelteredQuad)) {
+        const end = b.pos.length / 3;
+        for (let i = before; i < end; i++) style.push(-1);
+        while (base.length < end) base.push(0);
         continue;
       }
       const defaultRoof = finish?.roof ?? flatRoofColour(bd.id, bd.cls, tall, look);

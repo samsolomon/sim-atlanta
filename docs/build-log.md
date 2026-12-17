@@ -6590,3 +6590,10 @@ At the usual snowfall of 0.7 the mix is 47.6%. The opening shot still uses 81 pr
 on Low and 97 on High.
 
 ![Ansley Park at 420 m on High before and after the dusting](log/2026-12-16-snow/high-420.jpg)
+
+A closer look at the Hackney deck caught a detail from the street. Every parking level
+had a white stripe on its recessed 1.2 m window sill. The shader could tell which way a
+surface faced, but the garage builder knew which ones were under cover. It now marks
+those ledges in the same vertex data, so only the open deck catches snow.
+
+![Hackney parking deck before and after sheltering the sills](log/2026-12-16-snow/deck-0.jpg)

@@ -83,3 +83,23 @@ Extra daytime views check [Lake Clara Meer](../log/2026-12-16-snow/high-300.jpg)
 ([camera](http://127.0.0.1:5413/?view=city&q=high&t=2026-12-14T14:00:00-05:00&perf=silent&clean&speed=0&weather=snow&cam=1600,-3500,30,50,300))
 and [downtown rail](../log/2026-12-16-snow/high-900.jpg)
 ([camera](http://127.0.0.1:5413/?view=city&q=high&t=2026-12-14T14:00:00-05:00&perf=silent&clean&speed=0&weather=snow&cam=0,-100,0,55,900)).
+
+## Review follow-up
+
+Claude found two issues on `8448be1b9`. Both were confirmed. Hackney had a pale stripe
+on every recessed sill. Only sheltered sill and slab underside quads now use the existing
+plain-face base attribute as a shelter flag. The exposed parapet, ramp and parking surface
+keep their dusting. The camera targets (690, 478) at 150 m with a 60° tilt. These comparisons
+use the first snow implementation on the left and the corrected deck on the right.
+
+- [0°](../log/2026-12-16-snow/deck-0.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=690,478,0,60,150)
+- [90°](../log/2026-12-16-snow/deck-90.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=690,478,90,60,150)
+- [180°](../log/2026-12-16-snow/deck-180.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=690,478,180,60,150)
+- [270°](../log/2026-12-16-snow/deck-270.jpg) · [camera](http://127.0.0.1:5417/?view=city&dev&q=high&t=2026-12-14T14:00:00-05:00&clean&speed=0&weather=snow&cam=690,478,270,60,150)
+
+City now clears the shared dusting uniform when the frame loop pauses or closes. The
+browser regression test failed twice on the reviewed code, reading 0.521 after switching
+to Models and 0.563 after closing City to Map. The same test passed with both readings
+at zero and snowfall restored on resume. TypeScript and 108 focused tests passed.
+The performance tables above cover the first implementation. The follow-up reuses
+the same attributes and shader variants.

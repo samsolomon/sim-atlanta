@@ -29,6 +29,6 @@ it('shares the eased uniform across mapped lawns, ground covers and facade varia
     else expect(shader.uniforms.uDusting).toBe(dusting);
     expect(shader.fragmentShader).toContain('if (uDusting <= 0.0) return colour;');
     expect(shader.fragmentShader).toContain(mat === wall || mat === plain
-      ? '(gl_FrontFacing ? vWN.y : -vWN.y) > .6' : 'dusted(lawn, veg)');
+      ? 'vBase == 0.0 && (gl_FrontFacing ? vWN.y : -vWN.y) > .6' : 'dusted(lawn, veg)');
   }
 });
