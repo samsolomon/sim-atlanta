@@ -1,0 +1,14 @@
+# Christmas decorations: style study (lab only, no PR)
+
+Branch `samsolomon/xmas-study`. Sheet: `~/Developer/ref/codex-batch/xmas-study/index.html` (stills beside it).
+Waiting on Sam to pick a style, density and rule. **Do not merge this branch as is.**
+
+- Lab: dev server + `?xmas=study` (`web/src/city/xmas-study.ts`). URL: `roof=warm|c9|icicle|outline`,
+  `yard=wreath,deer,inflatable,tree`, `rule=random|street|res`, `share=0.35`. Tree lights: `window.__xmas.trees(...)`.
+- Stills: `node scripts/xmas-study-shots.mjs jobs.json outdir` (port 5420). Sheet:
+  `python3 scripts/xmas-study-sheet.py <dir> <shots log> <head>`.
+- Shared files the branch touches: `residential.ts` (plan export, window record), `world.ts` (`glowSigns` layer),
+  `materials/facade.ts` (style −6, ×2.6), `terrain/model.ts` (dev hook).
+- Result: no new program (High 97, Low 82 in these views), house items add no draws, tree lights add one.
+  Lights exist only in near house tiles (under about 1 km).
+- Suggested: warm roofline, canopy sparkle plus one plaza tree, deer on about 1 house in 10, residential mix at 35%.
