@@ -82,6 +82,7 @@ import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
+import { cutStreetGrade, seatCutStreets } from './east-cut-streets';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
 import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
@@ -500,6 +501,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const previewEast = !!mosaic || (!!grid && joinedEast);
   const previewNorth = !!mosaic || (previewEast && query.get('north') === 'sweet-auburn');
   const cut = prepareEastCut(rf, manifest, grid, vd.terrainTransport?.rail);
+  if (cut && grid && groundBytes) {
+    cutStreetGrade(grid, groundBytes);
+    seatCutStreets(vd);
+  }
   const b = vd.bounds;
 
   // ---- the board ----------------------------------------------------------------------

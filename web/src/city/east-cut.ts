@@ -17,7 +17,7 @@ const precision = 15; // reported longitudinal precision of the City cut fixture
 export const cutPoint = (s: number, u: number): P2 =>
   [origin[0] + s * along[0] + u * across[0], origin[1] + s * along[1] + u * across[1]];
 
-function section([x, z]: P2): P2 {
+export function cutSection([x, z]: P2): P2 {
   return [(x - origin[0]) * along[0] + (z - origin[1]) * along[1],
     (x - origin[0]) * across[0] + (z - origin[1]) * across[1]];
 }
@@ -95,7 +95,7 @@ function serviceTrack(path: Path, sectionPts: P2[], s0: number, s1: number) {
 }
 
 function localPath(path: Path, project: Project) {
-  return path.cum.map((_s, i) => section(project(path.coords[2*i], path.coords[2*i+1])));
+  return path.cum.map((_s, i) => cutSection(project(path.coords[2*i], path.coords[2*i+1])));
 }
 
 /** Detect even a previously unknown service crossing the block with a long two-point segment. */
