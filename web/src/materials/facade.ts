@@ -80,7 +80,7 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
         float litLevel = 0.46;
         vec3 nightColour = vec3(1.0, 0.72, 0.4);
         if (vStyle < -5.5) {
-          // Lab (xmas study): a light string, bright enough to survive the ink at 150 m and more.
+          // Lab: a light string, bright enough to survive the ink at 150 m and more.
           nightColour = diffuseColor.rgb;
           litLevel = 2.6;
         } else if (vStyle < -4.5) {
