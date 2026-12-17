@@ -189,6 +189,9 @@ body:has(.a2-subject.a2-open) .a2-notice, body:has(.a2-timepanel:not([hidden])) 
 .a2-seg2 button:hover { background: var(--a2-sep); }
 .a2-seg2 button[aria-pressed='true'] { background: var(--a2-chip); box-shadow: var(--a2-chip-sh); }
 .a2-seg2 svg { width: 13px; height: 13px; }
+.a2-seg2.a2-wx button { min-width: 0; padding: 0; }
+.a2-seg2.a2-wx svg { width: 18px; height: 18px; }
+.a2-wx-auto { font-size: 15px; font-weight: 700; }
 .a2-back { width: 100%; height: 38px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--a2-sep); font-size: 14px !important; font-weight: 600 !important;
   display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .a2-back svg { width: 16px; height: 16px; }
@@ -402,6 +405,8 @@ body:has(:is(.a2-menu, .a2-dock-pop, .a2-area-pop):not([hidden])) .a2-flash { di
   .a2-range::-moz-range-thumb { width: 28px; height: 28px; }
   .a2-timepanel .a2-seg2 { border-radius: 11px; }
   .a2-timepanel .a2-seg2 button { height: 38px; font-size: 14px !important; border-radius: 9px; }
+  .a2-timepanel .a2-seg2.a2-wx button { height: 44px; }
+  .a2-timepanel .a2-seg2.a2-wx svg { width: 22px; height: 22px; }
   .a2-timepanel .a2-back { height: 44px; border-radius: 12px; font-size: 15px !important; }
   /* While the slider is dragged the sheet shrinks to the slider and the time, so the city shows. */
   .a2-timepanel.a2-dragging > :not(.a2-time-head, .a2-slider) { display: none; }
