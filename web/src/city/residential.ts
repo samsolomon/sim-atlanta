@@ -29,7 +29,7 @@ export type HouseStyle = 'colonial' | 'craftsman' | 'tudor' | 'apartment';
 /** Lab and test overrides: pin a footprint's style, siding, wall colour or storeys. */
 export type HouseForce = Partial<{ style: HouseStyle; siding: Siding; wall: string; storeys: number; form: 'foursquare' | 'limestone' | 'white-brick' }>;
 type Plan = { style: HouseStyle; storeys: number; doorS: number; doors: number[]; id: string; wind: number; overhang: number; dormerEdge: P2[] | null;
-  concave: boolean; porchFoot?: number; front: P2[] | null; frontFoot?: number; siding: Siding; doorColor: string;
+  concave: boolean; porchFoot?: number; front: P2[] | null; frontFoot?: number; stairFoot?: number; siding: Siding; doorColor: string;
   crossGable: boolean; dormers: number; quality: 'high' | 'low'; shape: Shape; eave: number; rise: number; centre: P2; u: P2; long: number; half: number;
   wall: string; roof: string; trim: string; porch: P2[] | null; chimney: boolean; brick: boolean;
   /** Window frame colour (white trim, or black steel on newer Ansley houses). */
@@ -515,7 +515,7 @@ function houseDetail(p: Plan, b: Builder, outer: P2[], eave: number, base: numbe
       };
       box(s - .85, s + .85, 0, 1.3, foot - .2, base, '#9a948a');
       const steps = Math.min(6, Math.ceil(rise / .18));
-      for (let k = 1; k < steps; k++) box(s - .75, s + .75, 1.3 + (k - 1) * .3, 1.3 + k * .3, foot - .2, base - rise * k / steps, '#9a948a');
+      for (let k = 1; k < steps; k++) box(s - .75, s + .75, 1.3 + (k - 1) * .3, 1.3 + k * .3, Math.min(foot, p.stairFoot ?? foot) - .2, base - rise * k / steps, '#9a948a');
     }
   }
   if (p.quality === 'high' && (p.siding === 'clapboard' || p.siding === 'shingle')) {
@@ -755,8 +755,9 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
   return { b, cover, yields, terraceSites };
 }
 
-/** How far a house's uphill walls may run into the ground. */
-const MAX_BURIED_M = 1;
+/** How far a house's uphill walls may run into the ground: under 1 m, with 0.1 m to spare for a
+ *  crest between the 1 m wall samples. */
+const MAX_BURIED_M = .9;
 
 /**
  * Residential finishes plus the eave-height adjustment, for one board's city.
@@ -787,9 +788,14 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
       let nx = -(d[1] - a[1]) / len, nz = (d[0] - a[0]) / len;
       const mx = (a[0] + d[0]) / 2, mz = (a[1] + d[1]) / 2;
       if ((mx - p.centre[0]) * nx + (mz - p.centre[1]) * nz < 0) { nx = -nx; nz = -nz; }
-      const under = [0, .5, 1].flatMap(t => [0, 2.3].map(o => ground(a[0] + (d[0] - a[0]) * t + nx * o, a[1] + (d[1] - a[1]) * t + nz * o)))
-        .filter((h): h is number => h !== null);
-      p.porchFoot = p.frontFoot = under.length ? Math.min(...under) : undefined;
+      const lowest = (...out: number[]) => {
+        const under = [0, .5, 1].flatMap(t => out.map(o => ground(a[0] + (d[0] - a[0]) * t + nx * o, a[1] + (d[1] - a[1]) * t + nz * o)))
+          .filter((h): h is number => h !== null);
+        return under.length ? Math.min(...under) : undefined;
+      };
+      p.porchFoot = p.frontFoot = lowest(0, 2.3);
+      // Steps run further out than the deck, so their bases reach the ground there too.
+      p.stairFoot = lowest(0, 2.3, 3.9);
     }
     // World stands walls on `footing` unless a floor is already fitted.
     const base = b.floorY ?? footing?.(b) ?? range?.[0];
@@ -878,7 +884,7 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           const ds = p.doorS - c0, drop = base + .55 - (p.porchFoot ?? base - .3);
           // Low keeps two treads up to the 1.5 m a porch could stand before floors were lifted, more above it.
           const steps = Math.max(2, Math.min(5, Math.ceil(drop / (p.quality === 'low' ? .75 : .18))));
-          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a', 1);
+          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, Math.min(deckFoot, (p.stairFoot ?? deckFoot) - .2), base + .55 - drop * k / (steps + 1), '#9a948a', 1);
         }
       },
     };

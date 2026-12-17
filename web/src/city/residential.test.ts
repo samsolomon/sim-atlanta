@@ -277,7 +277,7 @@ it('keeps a house floor within 1 m of the highest ground on its walls, with its 
   const b = house('hillside', rect(10, 8));
   const homes = residential(city([b]), undefined, slope, undefined, 'high', { [b.id]: { style: 'colonial', form: 'foursquare' } });
   const drawn = homes.city.buildings[0];
-  expect(drawn.floorY).toBeCloseTo(2, 5);
+  expect(drawn.floorY).toBeCloseTo(2.1, 5);
   const out = new Builder();
   homes.finishFor(b)!.dressRoof!(out, b.rings[0], drawn.floorY! + drawn.h!, new Builder());
   const deck = new Color('#9a948a');

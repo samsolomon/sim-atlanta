@@ -3,7 +3,7 @@
 Branch `samsolomon/house-floor`. The change is in `web/src/city/residential.ts`;
 `foundation()` is unchanged, so landmarks keep their floors.
 
-- **Rule:** floor = max(floor as before, highest ground on the wall line - 1 m).
+- **Rule:** floor = max(floor as before, highest ground on the wall line - 0.9 m), so no house is buried over 1 m.
 - **Porches:** same 6,140 (High) and 6,139 (Low) as before. 740 now stand more than 1.5 m
   above the approach (100 more than 2.5 m, worst 4.9 m) on a taller solid base and longer
   stairs. Low draws up to five treads on those, two on the rest.
