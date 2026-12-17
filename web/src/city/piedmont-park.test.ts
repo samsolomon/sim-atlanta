@@ -24,11 +24,11 @@ test('places mapped furniture, the three kiosks, the 14th Street board, the shel
   // The two rows split the park at z = −3300: no point is built twice or dropped.
   const mapped = details.furniture.filter(p => Object.values(cities).some(c => within(c, p.at as P2))).length;
   expect(mapped).toBeGreaterThan(50);
-  // Three kiosks, one entrance board, two picnic shelters and the Peace Monument.
-  expect(placed.reduce((s, p) => s + (p?.pieces ?? 0), 0)).toBe(mapped + 4 + 3);
+  // Three kiosks, one entrance board, two picnic shelters, the Peace Monument and the MIDTOWN letters.
+  expect(placed.reduce((s, p) => s + (p?.pieces ?? 0), 0)).toBe(mapped + 4 + 3 + 1);
   const tris = placed.reduce((s, p) => s + (p?.triangles ?? 0), 0);
-  // Measured 3,284 for 57 pieces and three kiosks, before the shelters and monument.
-  expect(tris).toBeLessThan(5500);
+  // Measured 3,284 for 57 pieces and three kiosks, before the shelters, monument and letters.
+  expect(tris).toBeLessThan(6500);
   placed.forEach(p => p?.dispose());
 });
 
@@ -38,8 +38,8 @@ test('keeps the lake benches, shelters and Peace Monument on the low tier; the 1
   const lake = existsSync(staged) ? (JSON.parse(readFileSync(staged, 'utf8')).ground as { name?: string; kind: string }[]).find(g => g.name === 'Lake Clara Meer' && g.kind === 'water') : undefined;
   const city = lake ? { ...cities.upper, ground: [...(cities.upper.ground ?? []), lake] } as TerrainCity : cities.upper;
   const upper = piedmontPark(city, flat, 'low')!;
-  // Two shelters and the monument, plus the eleven mapped benches within 25 m of the lake.
-  expect(upper.pieces).toBe(lake ? 3 + 11 : 3);
+  // Two shelters, the monument and the letters, plus the eleven mapped benches within 25 m of the lake.
+  expect(upper.pieces).toBe(lake ? 4 + 11 : 4);
   expect(upper.group.getObjectByName('piedmont-furniture')).toBeDefined();
   const low = piedmontPark(cities.central, flat, 'low')!;
   expect(low.pieces).toBe(0);

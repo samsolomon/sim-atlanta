@@ -6761,3 +6761,20 @@ triangles, so the hidden back faces of decks and steps are no longer drawn. Net,
 
 More views: [six worst spots](log/house-floor/spots.jpg), [hillsides and uphill
 views](log/house-floor/hillside.jpg), [close-ups](log/house-floor/close.jpg).
+
+## 2026-12-17: The MIDTOWN letters come to Midtown Green
+
+A viewer asked for the seven giant letters that went up on 14th Street in late summer. The new set is
+8 ft tall, like the 2016 set outside Colony Square. It costs 800 triangles, no draw call and no shader
+program: the letters are flat vertex colour appended to the park furniture's mesh. Each outline is cut into
+level slabs, so the white band is real geometry and not a texture.
+
+The surprise was the ground. The first spot put the pad on a wedge a metre high: the bare-earth grid
+was surveyed in 2018-19 and drops 4 m across the east half of the Green (we have not checked whether
+today's lawn does). Sliding the row a few metres west put it on level ground. The photos also show a
+grass bank right behind the letters that our ground lacks, so treat the spot as good to about 10 m. At night the letters go dark. The park closes at sunset and we
+found no night photo, so we gave them no light.
+
+![The letters, close](log/midtown-letters/close-day.jpg)
+
+![Before and after at 150 m and 90 m, High](log/midtown-letters/before-after-high.jpg)
