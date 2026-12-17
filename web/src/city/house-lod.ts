@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { holiday } from './holiday-lights';
 import { emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { HOUSE_BOX } from '../materials/facade';
 import { landmarkBatchOff } from '../materials/landmark-batch';
 import { World, type BuildingFinish, type VBuilding, type VData } from '../vignette/world';
 
@@ -49,7 +50,7 @@ export type HouseBox = { centre: [number, number]; u: [number, number]; long: nu
  * linear 0–1) and the roof colour. It is the shape of city/far-board.ts FarBox plus `roof`, so the
  * low tier's far-board mesh takes houses from here and there is one house far form.
  */
-export interface HouseFarBox { cx: number; cz: number; ux: number; uz: number; hx: number; hz: number; y0: number; y1: number; r: number; g: number; b: number; roof: { r: number; g: number; b: number } }
+export interface HouseFarBox { style: number; cx: number; cz: number; ux: number; uz: number; hx: number; hz: number; y0: number; y1: number; r: number; g: number; b: number; roof: { r: number; g: number; b: number } }
 
 /** Every house's far box (low tier, via `o.box`), yielding every 200 houses (core/slice.ts). */
 export function* buildHouseBoxes(o: Pick<HouseLodOptions, 'box' | 'foundation' | 'ground'>, houses: Iterable<VBuilding>) {
@@ -69,7 +70,7 @@ export function* buildHouseBoxes(o: Pick<HouseLodOptions, 'box' | 'foundation' |
     c.set(b.wall);
     const wall = { r: c.r, g: c.g, b: c.b };
     c.set(b.roof);
-    out.push({ cx: b.centre[0], cz: b.centre[1], ux: b.u[0], uz: b.u[1], hx: b.long, hz: b.half, y0, y1, ...wall, roof: { r: c.r, g: c.g, b: c.b } });
+    out.push({ style: HOUSE_BOX, cx: b.centre[0], cz: b.centre[1], ux: b.u[0], uz: b.u[1], hx: b.long, hz: b.half, y0, y1, ...wall, roof: { r: c.r, g: c.g, b: c.b } });
   }
   return out;
 }
@@ -455,8 +456,14 @@ function farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
   g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(nor), 3, true));
   g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(col), 3, true));
   const count = pos.length / 3;
-  g.setAttribute('aStyle', new THREE.BufferAttribute(new Int8Array(count).fill(-1), 1));
-  g.setAttribute('aBase', new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+  const styles = new Int8Array(count).fill(-1), bases = new Float32Array(count);
+  // Each box has 24 wall vertices followed by six roof vertices.
+  boxes.forEach(({ style, y0 }, i) => {
+    styles.fill(style, i * 30, i * 30 + 24);
+    bases.fill(y0, i * 30, i * 30 + 24);
+  });
+  g.setAttribute('aStyle', new THREE.BufferAttribute(styles, 1));
+  g.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
   g.computeBoundingSphere();
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'houses (far-far)';

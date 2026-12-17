@@ -6735,3 +6735,18 @@ leaves High 0.6% up and Low 1% down.
 
 More views: [six worst spots](log/house-floor/spots.jpg), [hillsides and uphill
 views](log/house-floor/hillside.jpg), [close-ups](log/house-floor/close.jpg).
+
+### 2026-12-17 — When an east row goes out of memory
+
+From Poncey-Highland at ten at night, the lights around Ponce City Market
+used to go out a block at a time. The mill kept shining because it has
+its own lamps. The surrounding buildings kept only their wall and roof
+colours. A second switch hid the same problem in Ansley Park, where houses
+shed their modelled panes about a kilometre from the camera.
+
+The [two views](log/east-night/summary.jpg) now use the same window shader
+at both distances. A hash of each bay and storey picks about 24% of distant
+rooms for warm light, against 34% upstairs in offices. That leaves dark
+stretches between [lit rooms in Ansley](log/east-night/ansley-detail.jpg).
+On the way back from R16 we could see all seven loaded rows on the board.
+The High renderer stayed at 97 programs through the trip.

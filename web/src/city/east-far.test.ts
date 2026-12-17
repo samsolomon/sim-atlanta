@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
-import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
+import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 
 import { boulevardDeckNavd } from './boulevard-underpass';
@@ -100,6 +100,22 @@ describe('the far form', () => {
 describe('merged rows', () => {
   const strip = { minX: 0, maxX: 80, minZ: 0, maxZ: 80 };
   const moved: PlaceholderAreaData = { ...area, area: { ...area.area, oz: 60, bounds: { minX: 0, maxX: 40, minZ: 40, maxZ: 80 } } };
+  it('lights only wall quads across merged rows and on the standalone draw', () => {
+    const row = (top: number) => farRow({ ...area, y: Int16Array.of(-20, top) }, colors, strip).masses;
+    const home = row(45), office = row(90), shed = row(5);
+    const parts = [home, shed, office], draw = mergeRows(parts);
+    farWindows(draw, parts);
+    const styles = draw.getAttribute('aStyle').array, n = home.getAttribute('position').count;
+    expect(styles).toBeInstanceOf(Int8Array);
+    expect(draw.getAttribute('aBase').array).toBeInstanceOf(Int16Array);
+    expect(draw.getAttribute('aBase').getX(0)).toBe(-2);
+    expect([...styles.slice(0, 16)]).toEqual(Array(16).fill(17));
+    expect([...styles.slice(16, 2 * n)]).toEqual(Array(2 * n - 16).fill(-1));
+    expect([...styles.slice(2 * n, 2 * n + 16)]).toEqual(Array(16).fill(19));
+    expect(home.hasAttribute('aStyle')).toBe(false);
+    farWindows(home, [home]);
+    expect(home.getAttribute('aStyle').array).toEqual(styles.slice(0, n));
+  });
   it('places each row on the strip map and in the world', () => {
     const row = farRow(moved, colors, strip);
     expect([...row.land.getAttribute('uv').array].slice(0, 4)).toEqual([0, .5, .5, .5]);
@@ -149,6 +165,14 @@ describe('areaPaint', () => {
   });
 });
 
+function expectLitBlock(mesh: THREE.Mesh) {
+  const { geometry, material } = mesh;
+  expect((material as THREE.Material).userData.facade.plain).toBe(false);
+  expect(geometry.getAttribute('aStyle').getX(0)).toBe(19);
+  expect(geometry.getAttribute('aStyle').getX(16)).toBe(-1);
+  expect(geometry.getAttribute('aBase').getX(0)).toBe(0);
+}
+
 describe('R16 handover', () => {
   it('shares the preload with a quick crossing and swaps both meshes together', async () => {
     const r16 = { ...area, area: { ...area.area, id: 'r16' } };
@@ -171,6 +195,7 @@ describe('R16 handover', () => {
       expect(land.geometry.getAttribute('uv').getX(1)).toBe(1);
       expect([land.visible, masses.visible]).toEqual([false, false]);
       expect(far.cover('r16')).toBe(true);
+      expectLitBlock(masses);
       expect([land.visible, masses.visible]).toEqual([true, true]);
       expect(white).toHaveBeenCalledWith('r16', false);
       far.uncover('r16');
@@ -211,6 +236,7 @@ describe('rail handover', () => {
       await vi.waitFor(() => expect(far.rows).toEqual(['east-s6', 'east-s1']));
       far.tick(500);
       const [land, masses] = far.group.children as [THREE.Mesh, THREE.Mesh];
+      expectLitBlock(masses);
       const plain = farRow(area, colors, area.area.bounds);
       expect(fills).toContain(RAISED_TRACK_FINISH.ballast);
       expect(fills.filter(colour => colour === RAISED_TRACK_FINISH.sleeper)).toHaveLength(2);
@@ -220,6 +246,7 @@ describe('rail handover', () => {
       // City calls tick immediately before drawing, even inside the 250 ms load interval.
       far.tick(501);
       expect(far.shows('east-s1')).toBe(false);
+      expectLitBlock(masses);
       expect(land.geometry.index!.count).toBe(plain.land.index!.count);
       expect(masses.geometry.index!.count).toBe(plain.masses.index!.count);
     } finally {

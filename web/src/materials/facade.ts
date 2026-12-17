@@ -36,6 +36,10 @@ export function facadeGlow(): FacadeGlow {
   return { count: { value: 0 }, range: { value: new Int32Array(FACADE_GLOW_RUNS * 2) }, rgb: { value: new Float32Array(FACADE_GLOW_RUNS * 3) } };
 }
 
+// 13–16 and 18 retain siding 7–10 and 12 by day. The gap at 17 is a plain house box.
+export const FAR_SIDING_OFFSET = 6;
+export const HOUSE_BOX = 17, OFFICE_BOX = 19;
+
 const NO_GLOW = facadeGlow();
 const DAY = { value: 0 };
 
@@ -119,6 +123,10 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
           if (st > 19.5) {
 ${GENERIC_V2_GLSL}
           } else {
+          bool distant = st > 12.5;
+          bool box = st == ${HOUSE_BOX}.0 || st == ${OFFICE_BOX}.0;
+          vec3 wallColour = diffuseColor.rgb;
+          if (distant) st = st == ${OFFICE_BOX}.0 ? 0.0 : st - ${FAR_SIDING_OFFSET}.0;
           if (st > 2.5) {
             // Houses (styles 3 clapboard, 4 brick, 5 stucco, 6 shingle, 11 ashlar). Fine siding lines fade
             // to their average once a course is under a couple of pixels, so walls never shimmer.
@@ -136,7 +144,7 @@ ${SIDING_GLSL}
             float trim = step(0.5 - halfW, f.x) * step(f.x, 0.5 + halfW) * inY * above;
             float glassX = step(0.5 - halfW + 0.025, f.x) * step(f.x, 0.5 + halfW - 0.025) * (1.0 - pair * step(abs(f.x - 0.5), 0.012));
             float glassY = step(0.145, f.y) * step(f.y, 0.595) * (1.0 - step(abs(f.y - 0.37), 0.009));
-            win = glassX * glassY * above * hasWin;
+            win = glassX * glassY * above * (distant ? 1.0 : hasWin);
             trim *= hasWin;
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.92, 0.88), trim * (1.0 - win));
             float shutters = hasWin * step(0.62, hh(vec2(bay, 7.0))) * inY * above
@@ -164,16 +172,28 @@ ${SIDING_GLSL}
           // Where windows shrink below ~2 px, fade the pattern to its average so walls don't shimmer.
           vec2 fw = fwidth(vec2(u / 2.6, y / 3.4));
           float clarity = 1.0 - smoothstep(0.25, 0.6, max(fw.x, fw.y));
-          win = mix(0.4, win, clarity) * hasWin;
+          // Distant walls use the mask for emission alone. Keep the siding and trim untouched.
+          float rooms = mix(distant && st > 2.5 ? 0.14 : 0.4, win, clarity);
+          win = rooms * hasWin;
           float tint = 0.9 + 0.2 * hh(floor(vec2(u / 2.6, y / 3.4)));
           // Night: about a third of offices and homes still lit; shopfronts mostly lit.
           float cellH = st > 2.5 ? hh(floor(vec2(u / 3.6, (y - 0.9) / 3.05)) + 29.0) : hh(floor(vec2(u / 2.6, y / 3.4)) + 17.0);
           // Homes: about a third of rooms lit on every storey; offices as before, shopfronts mostly lit.
           litWin = win * (st > 2.5 ? step(0.66, cellH) : y < 4.2 ? step(0.25, cellH) : step(0.66, cellH));
+          if (distant) {
+            if (st > 2.5) {
+              nightColour = vec3(1.0, 0.56, 0.24);
+              litWin = rooms * step(0.76, cellH);
+            } else {
+              litWin = rooms * step(y < 4.2 ? 0.52 : 0.66, cellH);
+            }
+            win = 0.0;
+          }
           litLevel = 0.45 + 0.6 * fract(cellH * 7.13);
           diffuseColor.rgb = mix(diffuseColor.rgb, glass * tint, win);
           // Houses keep their masonry foundation band instead of the generic plinth line.
           diffuseColor.rgb = mix(diffuseColor.rgb, frame, (1.0 - win) * step(y, 0.4) * step(st, 2.5));
+          if (box) diffuseColor.rgb = wallColour;
           }
         }`,
       )
