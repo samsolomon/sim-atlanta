@@ -150,6 +150,8 @@ test('draws every house past the very-far orbit as one outward-facing box, in on
   const farFar = lod.group.getObjectByName('houses (far-far)') as THREE.Mesh;
   expect(farFar).toBeDefined();
   expect(farFar.visible).toBe(false);
+  expect(lod.boxes.every(b => b.style === 17)).toBe(true);
+  expect([...farFar.geometry.getAttribute('aStyle').array.slice(0, 30)]).toEqual([...Array(24).fill(17), ...Array(6).fill(-1)]);
   // Ten triangles a house.
   expect(farFar.geometry.getAttribute('position').count / 3).toBe(houses.length * 10);
   // Every face's normal points away from its own house's centre (walls) or up (tops).

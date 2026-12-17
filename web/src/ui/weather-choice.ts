@@ -2,7 +2,7 @@
 import type { AtmosphereOverride } from '../core/atmosphere';
 import { PRESETS } from '../core/weather';
 
-export const WEATHER_CHOICES = ['Auto', 'Clear', 'Overcast', 'Rain', 'Fog', 'Storm', 'Snow'] as const;
+export const WEATHER_CHOICES = ['Auto', 'Clear', 'Overcast', 'Fog', 'Rain', 'Storm', 'Snow'] as const;
 export type WeatherChoice = (typeof WEATHER_CHOICES)[number];
 
 /** What each choice sets over the clock's own sky. Auto sets nothing. Snow is live codes 71-77's look. */
