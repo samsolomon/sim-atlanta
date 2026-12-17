@@ -876,7 +876,8 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           builder.quad([p3[0], front - .2, p3[1]], [p2[0], front - .2, p2[1]], [p2[0], front, p2[1]], [p3[0], front, p3[1]], p.trim);
           // Steps from the deck down to the yard at the door.
           const ds = p.doorS - c0, drop = base + .55 - (p.porchFoot ?? base - .3);
-          const steps = p.quality === 'low' ? 2 : Math.max(2, Math.min(5, Math.ceil(drop / .18)));
+          // Low keeps two treads up to the 1.5 m a porch could stand before floors were lifted, more above it.
+          const steps = Math.max(2, Math.min(5, Math.ceil(drop / (p.quality === 'low' ? .75 : .18))));
           for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a', 1);
         }
       },
