@@ -189,6 +189,9 @@ body:has(.a2-subject.a2-open) .a2-notice, body:has(.a2-timepanel:not([hidden])) 
 .a2-seg2 button:hover { background: var(--a2-sep); }
 .a2-seg2 button[aria-pressed='true'] { background: var(--a2-chip); box-shadow: var(--a2-chip-sh); }
 .a2-seg2 svg { width: 13px; height: 13px; }
+.a2-seg2.a2-wx button { min-width: 0; padding: 0; }
+.a2-seg2.a2-wx svg { width: 18px; height: 18px; }
+.a2-wx-auto { font-size: 15px; font-weight: 700; }
 .a2-back { width: 100%; height: 38px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--a2-sep); font-size: 14px !important; font-weight: 600 !important;
   display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .a2-back svg { width: 16px; height: 16px; }
@@ -380,6 +383,9 @@ body:has(:is(.a2-menu, .a2-dock-pop, .a2-area-pop):not([hidden])) .a2-flash { di
   .a2-menu { right: var(--a2-right); width: auto; }
   .a2-timepanel.a2-g { left: var(--a2-left); right: var(--a2-right); bottom: var(--a2-bottom); z-index: 8; border-radius: 24px;
     padding: 8px 18px 20px; max-height: calc(100dvh - var(--a2-top) - 16px); overflow-y: auto; }
+  /* The sheet covers the app bar, whose buttons showed through its glass. !important: a selected
+     vehicle's peek sheet otherwise brings the bar back, though that sheet is hidden here. */
+  body:has(.a2-timepanel:not([hidden])) .a2-appbar { display: none !important; }
   .a2-sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .a2-grab { flex: 0 0 100%; height: 5px; margin: 0 0 4px; background: linear-gradient(90deg, transparent calc(50% - 20px), var(--a2-sep) calc(50% - 20px) calc(50% + 20px), transparent calc(50% + 20px)); }
   .a2-sheet-head h2 { flex: 1; margin: 0; font-size: 20px; }
@@ -399,6 +405,8 @@ body:has(:is(.a2-menu, .a2-dock-pop, .a2-area-pop):not([hidden])) .a2-flash { di
   .a2-range::-moz-range-thumb { width: 28px; height: 28px; }
   .a2-timepanel .a2-seg2 { border-radius: 11px; }
   .a2-timepanel .a2-seg2 button { height: 38px; font-size: 14px !important; border-radius: 9px; }
+  .a2-timepanel .a2-seg2.a2-wx button { height: 44px; }
+  .a2-timepanel .a2-seg2.a2-wx svg { width: 22px; height: 22px; }
   .a2-timepanel .a2-back { height: 44px; border-radius: 12px; font-size: 15px !important; }
   /* While the slider is dragged the sheet shrinks to the slider and the time, so the city shows. */
   .a2-timepanel.a2-dragging > :not(.a2-time-head, .a2-slider) { display: none; }

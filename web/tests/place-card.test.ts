@@ -234,3 +234,21 @@ it.skipIf(!chrome || !staged)('on a phone, a first tap outside the sheet only cl
     expect(await got()).toEqual(expect.arrayContaining(['touchstart', 'click']));
   });
 }, 120_000);
+
+it.skipIf(!chrome || !staged)('on a phone, the app bar steps aside while the Time & weather sheet is open', async () => {
+  await withPage(SHIFTED, async ({ read, send }) => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(500);
+    const bar = () => read<string>(`getComputedStyle(document.querySelector('.a2-appbar')).display`);
+    const flip = async () => { await read(`${toggle}.click()`); await sleep(300); };
+    // With nothing selected, and with a vehicle's peek sheet behind (which shows the bar itself).
+    for (const selected of [false, true]) {
+      if (selected) await read(`(() => { const p = document.querySelector('.a2-panel'); p.classList.add('a2-selection'); p.hidden = false; return true; })()`);
+      expect(await bar()).toBe('flex');
+      await flip();
+      expect(await bar(), selected ? 'with a selection' : 'sheet open').toBe('none');
+      await flip();
+      expect(await bar(), 'back once closed').toBe('flex');
+    }
+  });
+}, 120_000);

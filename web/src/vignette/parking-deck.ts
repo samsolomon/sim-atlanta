@@ -142,7 +142,8 @@ function piedmontWall(
 }
 
 /** Append to the ordinary building batch, using the caller's foundation. Height corrections are documented in docs/campus-decks.md. */
-export function appendParkingDeck(b: Builder, building: VBuilding, foot: number, base: number, bakedRoof: number) {
+export function appendParkingDeck(b: Builder, building: VBuilding, foot: number, base: number, bakedRoof: number,
+  shelteredQuad: (firstVertex: number) => void) {
   const deck = decks.get(building.id);
   const steel = campusSteelDecks.get(building.id);
   if ((!deck && !steel) || building.cls !== 'parking' || !(bakedRoof > base + 5) || building.rings.length !== 1)
@@ -163,7 +164,7 @@ export function appendParkingDeck(b: Builder, building: VBuilding, foot: number,
   const pos = (p: P2, y: number) => [p[0], y, p[1]];
   const local = outer.map(([x, z]) => uv(x, z));
   if (steel) {
-    const exclusions = appendSteelDeck(b, steel, local, world, foot, base, bakedRoof);
+    const exclusions = appendSteelDeck(b, steel, local, world, foot, base, bakedRoof, shelteredQuad);
     const start = b.pos.length;
     appendStalls(b, steel.occupancy, false, local, exclusions, world, bakedRoof, c, s);
     // Apply the same grade to stripes, tire contacts and sedan bodywork.
@@ -228,6 +229,7 @@ export function appendParkingDeck(b: Builder, building: VBuilding, foot: number,
     for (let level = 1; level < deck.levels; level++) {
       const y = base + level * pitch;
       face(0, length, y - slab, y + rail, deck.colour);
+      shelteredQuad(b.pos.length / 3);
       b.quad(p(0, y - slab), p(length, y - slab), p(length, y - slab, 1.2), p(0, y - slab, 1.2), '#8d897d');
       if (level === deck.levels - 1) {
         b.quad(p(0, crown), p(length, crown), p(length, crown, 0.28), p(0, crown, 0.28), '#dfd9c8');
@@ -251,6 +253,7 @@ export function appendParkingDeck(b: Builder, building: VBuilding, foot: number,
         const inset = glazing ? 0.12 : 1.2;
         const pane = glazing ? '#677f83' : bay % 4 === 1 ? '#525650' : '#494c48';
         face(a, end, low, high, pane, inset);
+        shelteredQuad(b.pos.length / 3);
         b.quad(p(a, low), p(end, low), p(end, low, inset), p(a, low, inset), '#b9b3a6');
         face(a, a + pier, low, high, bay % 3 === 0 ? '#b9b2a3' : deck.colour);
         b.quad(p(a + pier, low), p(a + pier, high), p(a + pier, high, inset), p(a + pier, low, inset), '#918c80');

@@ -6655,3 +6655,33 @@ file. Keeping the file to read that flag held all 3,260,628 bytes of
 the uncut mesh. A heap snapshot at the end of the April walk showed
 the path through the callback’s shared scope. With the flag copied
 out, the mesh was gone and the reading fell from 347 to 343 MiB.
+
+### 2026-12-16 — Snow settles in Ansley Park
+
+The best time to find a lawn in December turned out to be just before we turn it brown.
+The ground shader already spots the greens of summer to give Bermuda grass its winter
+colour. That same mask now catches a dusting of snow, leaving the roads and lake alone.
+On buildings, the roof faces share a shader with the windows. We tint the upward faces
+before lighting, so a white roof goes blue at night and a warm window stays warm.
+At the usual snowfall of 0.7 the mix is 47.6%. The opening shot still uses 81 programs
+on Low and 97 on High.
+
+![Ansley Park at 420 m on High before and after the dusting](log/2026-12-16-snow/high-420.jpg)
+
+A closer look at the Hackney deck caught a detail from the street. Every parking level
+had a white stripe on its recessed 1.2 m window sill. The shader could tell which way a
+surface faced, but the garage builder knew which ones were under cover. It now marks
+those ledges in the same vertex data, so only the open deck catches snow.
+
+![Hackney parking deck before and after sheltering the sills](log/2026-12-16-snow/deck-0.jpg)
+
+## 2026-12-16: Storm gets lightning
+
+A flash every 8-20 s with a distant bolt, on the lights already in the scene, so it cost no shader
+program: the bolt borrows the rain's material, held still. Two surprises. The first bolt was aimed too high
+and tall, and only its foot showed, smeared by the tilt-shift into a searchlight beam. And lightning needs
+its own flag: live heavy rain has the same rain number as a storm.
+
+![Storm at night, mid-flash](log/ui/lightning/storm-night-flash.jpg)
+
+[Night clip](log/ui/lightning/storm-night.mp4) · [day clip](log/ui/lightning/storm-day.mp4)

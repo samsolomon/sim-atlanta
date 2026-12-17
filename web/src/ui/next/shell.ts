@@ -15,6 +15,7 @@ import { findPlaces, loadPlaces, placeAt } from '../../core/places';
 import { search as searchAll, type Hit } from '../../core/search';
 import { sunPosition } from '../../vignette/time';
 import { ICON, weatherIcon } from '../icons';
+import { parseWeather, WEATHER_CHOICES, WEATHER_SETTINGS, type WeatherChoice } from '../weather-choice';
 import { cameraKey, createKeyboard } from '../keyboard';
 import { createRadio, type Radio } from './radio';
 import { createSearchKeys } from './search-keys';
@@ -62,6 +63,11 @@ function setText(el: HTMLElement, text: string) {
   if (el.textContent !== text) el.textContent = text;
 }
 
+
+const WEATHER_GLYPH: Record<WeatherChoice, string> = {
+  Auto: '<span class="a2-wx-auto" aria-hidden="true">A</span>', Clear: ICON.sun, Overcast: ICON.cloud,
+  Rain: ICON.cloudRain, Fog: ICON.cloudFog, Storm: ICON.cloudLightning, Snow: ICON.cloudSnow,
+};
 
 export function createShellNext(o: ShellOptions): ShellApi {
   let view = o.view;
@@ -112,8 +118,8 @@ export function createShellNext(o: ShellOptions): ShellApi {
       <button type="button" data-speed="0" aria-label="Pause">${SVG('<path d="M8 5v14M16 5v14"/>')}</button>
       <button type="button" data-speed="1">1×</button><button type="button" data-speed="30">30×</button>
       <button type="button" class="a2-speed-custom" aria-pressed="true" hidden></button></div>
-    <p class="a2-h">Weather</p>
-    <div class="a2-seg2" role="group" aria-label="Weather">${['Auto', 'Clear', 'Rain', 'Fog', 'Storm'].map((w) => `<button type="button" data-wx="${w}">${w}</button>`).join('')}</div>
+    <p class="a2-h">Weather · <span class="a2-wx-name"></span></p>
+    <div class="a2-seg2 a2-wx" role="group" aria-label="Weather">${WEATHER_CHOICES.map((w) => `<button type="button" data-wx="${w}" aria-label="${w}" title="${w}">${WEATHER_GLYPH[w]}</button>`).join('')}</div>
     <div class="a2-season">
       <p class="a2-h">Season</p>
       <div class="a2-seg2" role="group" aria-label="Season">${['Auto', 'Spring', 'Summer', 'Autumn', 'Winter'].map((v) => `<button type="button" data-season="${v.toLowerCase()}">${v}</button>`).join('')}</div>
@@ -126,14 +132,9 @@ export function createShellNext(o: ShellOptions): ShellApi {
   const anchorPhone = panel.querySelector<HTMLElement>('.a2-anchor-phone')!;
   const speedBtns = [...panel.querySelectorAll<HTMLButtonElement>('[data-speed]')];
   const wxBtns = [...panel.querySelectorAll<HTMLButtonElement>('[data-wx]')];
-  const weatherSettings: Record<string, AtmosphereOverride> = {
-    Auto: {},
-    Clear: { cloud: 0, rain: 0, fog: 0, snow: 0 },
-    Rain: { cloud: 1, rain: .75, fog: .25, snow: 0 },
-    Fog: { cloud: .7, rain: 0, fog: .9, snow: 0 },
-    Storm: { cloud: 1, rain: 1, fog: .4, snow: 0 },
-  };
-  let weatherChoice = 'Auto';
+  const wxName = panel.querySelector<HTMLElement>('.a2-wx-name')!;
+  // A link may arrive with a sky chosen; the host starts the scene in it (main.ts).
+  let weatherChoice = parseWeather(new URLSearchParams(location.search).get('weather'));
   const seasonBtns = [...panel.querySelectorAll<HTMLButtonElement>('[data-season]')];
   // The slider spans ±12 h around an anchor: the real present, or the moment a link or the date
   // picker chose. Moving it shifts the clock, which then reads Timetable.
@@ -215,23 +216,27 @@ export function createShellNext(o: ShellOptions): ShellApi {
     });
   for (const b of wxBtns)
     b.addEventListener('click', () => {
-      weatherChoice = b.dataset.wx!;
-      o.onSceneConditions({ ...weatherSettings[weatherChoice] });
+      weatherChoice = b.dataset.wx as WeatherChoice;
+      dropParam('weather');
+      o.onSceneConditions({ ...WEATHER_SETTINGS[weatherChoice] });
       clockChanged();
     });
-  /** A pick replaces the season a link arrived with, so a reload cannot bring that one back. */
+  /** A pick replaces what a link arrived with, so a reload cannot bring that one back. */
+  function dropParam(name: 'season' | 'weather') {
+    const url = new URL(location.href);
+    if (!url.searchParams.has(name)) return;
+    url.searchParams.delete(name);
+    history.replaceState(null, '', url);
+  }
   function chooseSeason(season: typeof seasonChoice.value) {
     seasonChoice.value = season;
-    const url = new URL(location.href);
-    if (!url.searchParams.has('season')) return;
-    url.searchParams.delete('season');
-    history.replaceState(null, '', url);
+    dropParam('season');
   }
   // A new season redresses the scenery through the same pass a change of weather takes.
   for (const b of seasonBtns)
     b.addEventListener('click', () => {
       chooseSeason(parseSeason(b.dataset.season!));
-      o.onSceneConditions({ ...weatherSettings[weatherChoice] });
+      o.onSceneConditions({ ...WEATHER_SETTINGS[weatherChoice] });
       clockChanged();
     });
   function backToNow(resetWeather = true) {
@@ -239,6 +244,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     o.onNow?.();
     if (resetWeather && (weatherChoice !== 'Auto' || seasonChoice.value)) {
       weatherChoice = 'Auto';
+      dropParam('weather');
       chooseSeason(null);
       o.onSceneConditions({});
     }
@@ -950,6 +956,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     custom.hidden = [0, 1, 30].includes(clock.speed);
     custom.textContent = `${clock.speed}×`;
     wxBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wx === weatherChoice)));
+    setText(wxName, weatherChoice);
     const back = panel.querySelector<HTMLButtonElement>('.a2-back')!;
     seasonBtns.forEach((b) => b.setAttribute('aria-pressed', String(parseSeason(b.dataset.season!) === seasonChoice.value)));
     back.disabled = s.realTime && weatherChoice === 'Auto' && !seasonChoice.value;
