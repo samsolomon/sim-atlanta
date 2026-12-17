@@ -28,6 +28,8 @@ const glass = '#46525c';
 const timber = '#8a6748';
 const iron = '#2f302e';
 const lamp = '#ffd28a';
+/** Light wood by day. In the wash batch its brightness sets the night glow of the eave lights. */
+const eaveLight = '#b89a6a';
 
 type V = [number, number, number];
 type Ring = P2[];
@@ -46,6 +48,14 @@ export const parkTavernPlan = {
 };
 /** The fenced lawn between the pavilion and the tent (artificial turf in the aerials). */
 export const parkTavernLawn: Ring = [[2035.5, -3141], [2043, -3146], [2053, -3135], [2055, -3128], [2055, -3119], [2036, -3119]];
+/** Warm spill on open ground beside the lit openings, painted into a small night light map
+ * on the board (World.spillSteps): no draw, triangle or program. Illustrative. */
+export const parkTavernPools: { at: P2; r: number }[] = [
+  // The lawn, along the pavilion's south side and the tent's open side.
+  { at: [2038, -3141.5], r: 7 }, { at: [2045, -3143], r: 8 }, { at: [2050.5, -3137], r: 8 }, { at: [2055, -3130], r: 7 },
+  // The drive by the door.
+  { at: [2074, -3127], r: 8 },
+];
 /** OSM fence way 231289747, from the hall round the park side to 10th Street; the north run is pulled up to 2 m in, off the path. */
 export const parkTavernFence: P2[] = [[2054, -3165], [2050, -3170.5], [2045, -3172], [2037, -3172.5], [2030, -3172.5], [2029, -3171], [2026, -3164], [2027, -3115], [2050, -3110.2]];
 
@@ -147,7 +157,7 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
     k.panel(pb, pc, .24, .76, f, f + 2.3, .06, iron);
     k.panel(pb, pc, .29, .71, f + .1, f + 2.2, .1, glass, k.lamps);
     k.body.tri([x + .07, f + 2.3, -3127.9], [x + .07, f + 2.3, -3125.7], [x + .07, f + 3.05, -3126.8], iron);
-    for (const t of [.12, .88]) k.panel(pb, pc, t - .035, t + .035, f + 2, f + 2.45, .16, lamp, k.lamps);
+    for (const t of [.12, .88]) k.panel(pb, pc, t - .035, t + .035, f + 2, f + 2.45, .16, lamp, k.wash);
     for (const t of [.02, .86]) k.panel(b, c, t, t + .12, f + 1, f + 2.4, .12, glass, k.lamps);
     k.panel(b, c, 0, .18, f + 3.4, f + 3.65, .25, trim);
     k.panel(b, c, .82, 1, f + 3.4, f + 3.65, .25, trim);
@@ -174,7 +184,7 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
       ];
       for (let i = 0; i < 8; i++) {
         const u = i * Math.PI / 4, v = (i + 1) * Math.PI / 4;
-        k.body.tri(at(0, 0, .09), at(.55, u, .09), at(.55, v, .09), glass);
+        k.lamps.tri(at(0, 0, .09), at(.55, u, .09), at(.55, v, .09), glass);
         k.body.quad(at(.55, u, .1), at(.75, u, .1), at(.75, v, .1), at(.55, v, .1), trim);
       }
     }
@@ -189,8 +199,8 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
     for (const [x, z] of square(1.25)) k.block(x, z, .24, .24, f + 11.5, f + 13.7, timber);
     k.walls(square(1.37), f + 11.5, f + 12.1, timber);
     // The lamps inside the belfry: what reads of the tower after dark.
-    k.block(cx, cz, 1.6, 1.6, f + 12.1, f + 13.4, lamp, k.lamps);
-    k.walls(square(1.82), f + 13.45, f + 13.65, lamp, k.lamps);
+    k.block(cx, cz, 1.6, 1.6, f + 12.1, f + 13.4, lamp, k.wash);
+    k.walls(square(1.82), f + 13.45, f + 13.65, lamp, k.wash);
     k.roof(square(1.8), f + 13.6, f + 15.9, 1.8, 1.8, metal);
     k.block(cx, cz, .16, .16, f + 15.7, f + 16.5, iron);
   },
@@ -204,6 +214,9 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
       k.panel(from, to, (i + .1) / 9, (i + .9) / 9, f + 3.7, f + 4.9, .07, glass, k.lamps);
     }
     k.panel(c, d, .2, .8, f + 3.4, f + 4.8, .07, glass, k.lamps);
+    // Lit rooms behind both gable walls after dark. Wall colour, so the day model does not change.
+    for (const [from, to] of [[c, d], [a, b]]) for (const t of [.14, .42, .7]) k.panel(from, to, t, t + .16, f + 1, f + 2.6, .07, cream, k.lamps);
+    k.panel(a, b, .2, .8, f + 3.4, f + 4.8, .07, cream, k.lamps);
   },
   wing(k, high) {
     const f = driveFloor(k), ring = parkTavernPlan.wing, [a, b, c, d] = ring;
@@ -255,6 +268,8 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
     const [a, b, c, d] = eaves;
     // Ridge north to south.
     k.roof([b, c, d, a], f + 3, f + 5.8, 6, 6, metal);
+    // The light strings along the eaves: a flush band, because a thin free string inks black.
+    k.walls(eaves, f + 2.72, f + 3, eaveLight, k.wash);
   },
   covers(k) {
     // Two flat white covers between the cottage and 10th Street, and the painted board fence.

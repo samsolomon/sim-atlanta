@@ -23,7 +23,7 @@ import { drawSmallDogParkFence } from '../city/piedmont-dog-park';
 import { virginiaHillFinish, virginiaHillId } from '../city/virginia-hill';
 import { woodysFinish, woodysId } from '../city/woodys';
 import { drawHendersonEquipment, hendersonFinish, hendersonId } from '../city/henderson-stadium';
-import { parkTavernBuildings, parkTavernFinish, parkTavernId } from '../city/park-tavern';
+import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPools } from '../city/park-tavern';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
@@ -477,6 +477,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         bottomY: mounted.get('downtown')!.bottomY, join: buildJoins(id),
         separateBuilding: id === 'brookwood-station' ? 'osm:way:265350477' : id === 'north-band' ? options?.northBuilding : undefined,
         lights: id in rowBounds ? midtownLights : eastTrailLights(city, skatepark ? skateparkLights(city)?.pools : undefined),
+        spill: id === 'east-s5' ? parkTavernPools : undefined,
         underpass: id === 'midtown-south' ? northAvenue : undefined,
         openings: id === 'brookwood-station' ? northLinePortalSlots(grid) : id === 'south-band' ? capitolTunnelSlots() : undefined,
         extraSlots: slots,

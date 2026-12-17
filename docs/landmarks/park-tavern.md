@@ -26,15 +26,27 @@ No photograph is committed. Every link below is reference only.
 
 ## Lighting seen, and what City lights
 
-The dusk photo of the drive face shows the belfry lit warm white from inside, a lantern each side of
-the arched door, warm windows and a lamp washing the foot of the tower. The park-side night photo
-shows the belfry lit amber, lit pavilion openings and strings of lights on its eaves. The purple and
-pink on the hall in the event photos is event lighting.
+| Seen | Photo |
+| --- | --- |
+| Belfry lit warm white, a lantern each side of the door, warm cottage windows, a warm wash on the drive-face stone and tower foot | dusk, drive face (above) |
+| Belfry lit amber, lit pavilion openings, a line of lights along the pavilion eaves, a lit tall band on the hall (purple, event colour) | night, park side (above) |
+| Icicle lights along the inside of the pavilion eaves | [venue holiday photo](https://www.parktavern.com/wp-content/uploads/2025/08/DSC_0059-6-Enhanced-NR-scaled.jpg), from its [holiday party page](https://www.parktavern.com/host-an-unforgettable-holiday-party-at-park-tavern-in-atlanta/) |
+| Bulbs under the tent membrane at events | venue tent photo (above) |
 
-City lights the belfry, the door lanterns, the door and cottage windows, the clerestory and the pavilion
-openings, and washes the tower foot. These are `illustrative`. The evidence is one dusk photo of the
-drive face and one undated night photo of the park side, both from visitors; they agree on the belfry.
-The tent glow and the pavilion's eave strings are not lit: nothing shows them on an ordinary night.
+All of City's night light here is `illustrative`:
+
+- **Windows.** The door, cottage and dormer windows, the clerestory, the pavilion openings, the tower's
+  round windows, and warm panes on both hall gable ends. The gable panes are wall-coloured by day, so
+  the day model is unchanged. No photo confirms where the gable windows are, and the dusk photo shows no
+  light in the tower's shaft.
+- **Belfry and door lanterns** glow about four times as brightly as the windows.
+- **Eave lights.** A flush band under the pavilion eaves, a light wood fascia by day. Both photos that show them
+  are winter or holiday shots, so they may be seasonal; City shows them all year. A free-hanging string
+  inks black, so bulbs are not drawn one by one. The band's depth and colour are estimates.
+- **Ground spill** on the lawn and at the door, a small light map of its own on the
+  ground (S5 has no street light map). Positions and radii are chosen by eye.
+
+Not lit: the tent. Its bulbs show only from inside, at events.
 
 ## Estimates
 
@@ -64,9 +76,9 @@ a shelter eave and boundary returns, High only, keeping the base mass and no new
 - **A full reskin, not only the edge.** Sam asked for the building to be modelled.
 - **Low draws it too.** Sam asked for phones to see it. Low omits the fence, lawn tables, coffee
   trailer and most tent posts.
-- **Night light, for Sam to decide.** The plan deferred venue emitters until matched daylight and
-  full-night views from both sides were found, and asked for a separate decision. One dusk and one night
-  photo were found, and the belfry, windows and lanterns are lit on that. Removing them is a small change.
+- **Night light.** The plan deferred venue emitters until matched daylight and full-night views from
+  both sides were found, and asked for a separate decision. #1035 lit the belfry, windows and lanterns;
+  Sam's follow-up then asked for more windows, the string lights and a lawn spill.
 - The plan's 3–4 m shelter eave is kept (3 m).
 
 ## Not drawn
