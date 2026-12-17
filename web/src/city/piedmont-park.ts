@@ -4,13 +4,15 @@ import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { FURNITURE, parkEntranceSign, type FurnitureKind } from '../landscape/furniture';
 import { landscapeMesh, type Ground } from '../landscape/primitives';
 import { roadWidth, type TerrainCity } from '../terrain/transport-data';
+import { LETTERS_AT, midtownLetters } from './midtown-letters';
 import { gateFrame, piedmontGates } from './piedmont-gates';
 
 /**
  * Piedmont Park's small details, board by board:
  *  - the 10th Street entrance at Charles Allen Drive (granite piers and walls), on both tiers like the other gates;
  *  - park furniture at the 57 mapped OSM points (benches, drinking fountains, grills, bins, a picnic site), high tier only;
- *  - a map kiosk inside each main entrance (10th, 12th and 14th Streets), high tier only.
+ *  - a map kiosk inside each main entrance (10th, 12th and 14th Streets), high tier only;
+ *  - the MIDTOWN letters on Midtown Green, on both tiers (midtown-letters.ts), sharing the furniture's mesh.
  * Furniture positions are reported; the models, the kiosk positions and every dimension are illustrative.
  */
 const ENTRANCES = ['10th Street', '12th Street', '14th Street'];
@@ -63,6 +65,8 @@ export function piedmontPark(city: TerrainCity, ground: Ground, quality: 'high' 
   // Both tiers: the Active Oval's picnic shelters and the Peace Monument.
   for (const ring of SHELTERS) if (ring.every(p => inside(b, p))) { picnicShelter(f, ring, ground); pieces++; }
   if (inside(b, PEACE)) { peaceMonument(f, PEACE, ground); pieces++; }
+  // Both tiers: the MIDTOWN letters, across West Peachtree from the park.
+  if (inside(b, LETTERS_AT) && midtownLetters(f, ground)) pieces++;
   // Low tier keeps the benches at the lake, where the overlooks are; high draws every mapped piece.
   const lake = city.ground?.find(g => g.name === 'Lake Clara Meer' && g.kind === 'water')?.rings[0] as P2[] | undefined;
   const nearLake = (at: P2) => !!lake && lake.some((q, i) => segDist(at[0], at[1], q, lake[(i + 1) % lake.length]) < 25);
