@@ -271,3 +271,35 @@ it('uses specific house tags above 450 m² and requires low-rise evidence for br
   expect(candidates.filter(b=>homes.isHouse(b.id)).map(b=>b.id)).toEqual(['large','detached','low','osm:way:218548422']);
   expect(homes.planOf('large')!.style).not.toBe('apartment');
 });
+
+it('keeps a house floor within 1 m of the highest ground on its walls, with its porch', () => {
+  // Falls 3 m across a 10 m front. The footing takes the low corner, which would bury the high end.
+  const slope = (x: number) => x * .3;
+  const b = house('hillside', rect(10, 8));
+  const homes = residential(city([b]), undefined, slope, undefined, 'high', { [b.id]: { style: 'colonial', form: 'foursquare' } });
+  const drawn = homes.city.buildings[0];
+  expect(drawn.floorY).toBeCloseTo(2.1, 5);
+  const out = new Builder();
+  homes.finishFor(b)!.dressRoof!(out, b.rings[0], drawn.floorY! + drawn.h!, new Builder());
+  const deck = new Color('#9a948a');
+  const ys = out.pos.filter((_, i) => i % 3 === 1 && Math.abs(out.col[i - 1] - deck.r) < 1e-6);
+  // The porch stands on the raised floor, and its base and steps still reach the low ground.
+  expect(ys.some(y => Math.abs(y - (drawn.floorY! + .55)) < 1e-6)).toBe(true);
+  expect(Math.min(...ys)).toBeLessThanOrEqual(0);
+});
+
+it('brings lifted porch stairs down to the ground where they end', () => {
+  // Rises 3 m in 10 from the street toward the rear, so the ground keeps falling beyond the deck.
+  const slope = (_x: number, z: number) => z * .3;
+  const b = house('steep-front', rect(10, 8));
+  const homes = residential(city([b]), undefined, slope, undefined, 'high', { [b.id]: { style: 'colonial', form: 'foursquare' } });
+  const drawn = homes.city.buildings[0];
+  const out = new Builder();
+  homes.finishFor(b)!.dressRoof!(out, b.rings[0], drawn.floorY! + drawn.h!, new Builder());
+  const step = new Color('#9a948a');
+  // Five treads end 3.9 m out. The last drop is no more than one rise.
+  const tops = out.pos.filter((_, i) => i % 3 === 1 && Math.abs(out.col[i - 1] - step.r) < 1e-6 && Math.abs(out.pos[i + 1] + 3.9) < 1e-6);
+  const landing = Math.max(...tops), ground = -3.9 * .3;
+  expect(landing).toBeGreaterThan(ground);
+  expect(landing - ground).toBeLessThanOrEqual((drawn.floorY! + .55 - ground) / 6 + 1e-6);
+});
