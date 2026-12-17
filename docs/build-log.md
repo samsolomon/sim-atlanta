@@ -6728,3 +6728,14 @@ rooms for warm light, against 34% upstairs in offices. That leaves dark
 stretches between [lit rooms in Ansley](log/east-night/ansley-detail.jpg).
 On the way back from R16 we could see all seven loaded rows on the board.
 The High renderer stayed at 97 programs through the trip.
+
+### 2026-12-17 — A fanlight across the Great Lawn
+
+The glasshouses at Atlanta Botanical Garden came through as one 72-corner building.
+The surprise was in the grass. The larger garden polygon painted right over the
+mapped Great Lawn, erasing the opening that frames the conservatory. Repainting
+four named areas before the paths brought back that view. At 150 m the curved
+window bars are flat strips on the glass. The night view picks out just the
+doors and a few windows. The holiday show can wait for its own season.
+
+[Matched views and photo notes](landmarks/atlanta-botanical-garden.md)
