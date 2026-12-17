@@ -5,9 +5,12 @@ Branch `samsolomon/search-basics`.
 - Homepage title and description, og and twitter text in step; `<noscript>` text pointing to `/about`.
 - `/about` keeps its address and has a canonical. The menu's About row is a link; a plain click opens the panel.
 - `scripts/share-pages.mjs` builds the `/s/<id>/` pages (tags matched by name, failing unless each is found
-  once) and `dist/sitemap.xml`, which lists `/`, `/about` and every `/s/` page. Test: `tools/share-pages.test.mjs`.
+  once) and `dist/sitemap.xml`, which lists `/`, `/about` and the neighbourhood pages (not `/s/view-*`). Test: `tools/share-pages.test.mjs`.
 - `web/public/robots.txt` is new. The live one is Cloudflare's comment-only Content Signals text, served
   because the origin has none; per Cloudflare's docs, ours replaces that standalone text.
+
+Open: a bare `/s/<place>/` address opens City's default view unless the place is in the eastern strip
+(`eastShareCamera` in `web/src/ui/share.ts`). Not changed here.
 
 Deploy needs a rebuild of `web/dist` (`pnpm build`); no `pnpm data`.
 

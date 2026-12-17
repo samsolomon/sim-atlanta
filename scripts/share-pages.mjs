@@ -24,8 +24,10 @@ export function sharePage(template, { id, name, cam }) {
   ].reduce((html, [pattern, value]) => replaceTag(html, pattern, value), template);
 }
 
+// Place pages only: a bare /s/view-<id>/ address opens City's default view, not the view its title names.
 export function sitemap(ids) {
-  const paths = ['/', '/about', ...[...ids].map(id => `/s/${id}/`)];
+  const places = [...ids].filter(id => !id.startsWith('view-'));
+  const paths = ['/', '/about', ...places.map(id => `/s/${id}/`)];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${paths.map(path => `  <url><loc>${site}${path}</loc></url>`).join('\n')}
