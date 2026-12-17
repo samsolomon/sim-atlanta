@@ -25,3 +25,4 @@ Use `/?view=city&clean&q=high&speed=0&t=2026-06-18T14:00:00-04:00&cam=` plus the
 | [December snow](../log/ui/botanical-garden/r56-snow.jpg) | `/?view=city&clean&q=high&speed=0&t=2026-12-14T14:00:00-05:00&weather=snow&cam=1618,-3924,-22,34,180` |
 | [Piedmont Park](../log/ui/botanical-garden/r56-park.jpg) | `1680,-3550,-30,48,300` |
 | [Midtown control](../log/ui/botanical-garden/r56-outside.jpg) | `450,-3050,-30,48,300` |
+| [Clear December, both tiers](../log/ui/botanical-garden/r56-clear.jpg) | Same snow camera with `weather=clear`, `q=high` and `q=low` |
