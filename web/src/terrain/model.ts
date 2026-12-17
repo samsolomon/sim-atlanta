@@ -1,3 +1,4 @@
+import { bellTower, bellTowerId } from '../city/oakland-architecture';
 import { buildingFootprintForFoundation } from '../city/row-seam-buildings';
 
 import { golfBowlYields, golfTeeGrades } from './golf';
@@ -6,6 +7,7 @@ import { crownKey } from '../trees/rollout';
 import { boardLines, daylightSlots, underpassMesh, type Underpass } from './underpass';
 import { buildResidential } from '../city/residential';
 import { createClaraMeer, gazeboId } from '../city/clara-meer';
+import { oakland, oaklandCanopy } from '../city/oakland-cemetery';
 import { createGreystone, greystoneId } from '../city/greystone';
 import { createDockside, docksideId } from '../city/dockside';
 import { createCuratedLandscape, curatedIds } from '../city/curated-landscape';
@@ -534,6 +536,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : midtownLandmarkIds.has(site.id) ? createMidtownLandmark
       : curatedIds.has(site.id) ? createCuratedLandscape
       : site.id === gazeboId ? createClaraMeer
+      : site.id === bellTowerId ? bellTower
       : site.id === greystoneId ? createGreystone
       : site.id === docksideId ? createDockside : null;
     const landmark = site.id === piedmontHospitalId
@@ -695,7 +698,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const yardLayer = yield* homes.buildYards();
   if (yardLayer?.yields.length) yield* mesh.carveSteps(yardLayer.yields);
   yield 'yards carve';
-  const clearOfArbor = ([x, z]: Tree) => options.quality === 'low' || !inOvalArbor(x, z);
+  const cemeteryCrown = oaklandCanopy(city);
+  const clearOfArbor = (tree: Tree) => !cemeteryCrown?.(tree) && (options.quality === 'low' || !inOvalArbor(tree[0], tree[1]));
   let streetTrees = trees.filter(crown => clearOfArbor(crown) && !onJunction(city, crown[0], crown[1]));
   // Named species trees (trees/sites.ts) replace the generic crown the canopy map traced there.
   const named = treeSitesIn(city.bounds);
@@ -912,6 +916,12 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   }, () => !disposed);
   // Yards by rule around every house (walks, drives, foundation planting).
   if (yardLayer) { yardLayer.group.userData.perf = 'landscape'; scenery.group.add(yardLayer.group); }
+  const cemetery = oakland(city, trees, groundAt, options.quality === 'high');
+  if (cemetery) {
+    cemetery.group.userData.perf = 'landscape';
+    scenery.group.add(cemetery.group);
+    yield 'Oakland Cemetery';
+  }
   // Piedmont Park's Active Oval: backstops, goals, nets and its west retaining walls (high tier).
   const oval = activeOval(city.bounds, groundAt, options.quality);
   if (oval) { oval.group.userData.perf = 'landscape'; scenery.group.add(oval.group); }
@@ -1157,6 +1167,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       planted?.dispose();
       // Also unregisters the yard planting from the ink pass.
       yardLayer?.dispose();
+      cemetery?.dispose();
       oval?.dispose();
       park?.dispose();
       winn?.dispose();

@@ -252,6 +252,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     }
   }
 
+  const oakland = data.ground?.find(g => g.name === 'Oakland Cemetery')?.rings[0];
   const roads: PaintRoad[] = [...data.roads.filter(r => !r.bridge && !r.tunnel),
     ...(data.terrainTransport?.roads.filter(r => r.kind === 'ground') ?? [])].filter(r => !eastGroundRoad(data,r) && (!isConnectorCity(data) || !surveyedRoad(r)));
   const priority = (r: PaintRoad) => paths.has(r.cls) ? 0 : r.cls === 'service' ? 1 : 2;
@@ -325,6 +326,12 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
     if (yard === 'east-s9' && apronAccess(r)) {
       stroke(r, 3.2, '#c4c0b3');
+      continue;
+    }
+    if (oakland && (r.cls === 'service' || r.cls === 'footway') && r.pts.some(([x,z]) => pointInRing(x,z,oakland))) {
+      const lane = r.cls === 'service';
+      stroke(r, roadWidth(r) + .45, '#938774');
+      stroke(r, roadWidth(r), lane ? '#bcb5a5' : '#d1bba2');
       continue;
     }
     if (yard && hulseyServiceWay(r)) {
