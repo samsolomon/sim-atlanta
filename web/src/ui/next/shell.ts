@@ -18,6 +18,7 @@ import { ICON, weatherIcon } from '../icons';
 import { cameraKey, createKeyboard } from '../keyboard';
 import { createRadio, type Radio } from './radio';
 import { createSearchKeys } from './search-keys';
+import { closeOnOutsidePress } from './outside-press';
 import type { StationsFile } from './radio-plan';
 import { BYLINE, createDetailPanel } from './panel';
 import { atlantaDate, confidence, confidenceWords, feedNotice, frozenTrains, sameTimeOnDate, timeOfDayOn, controlsHTML, placeLabel, SLIDER_MIN, sliderValue, skyLabel, type View } from '../status';
@@ -75,7 +76,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   const line = el('span', { class: 'a2-line' });
   const time = el('span', { class: 'a2-time' });
   const timeText = el('span');
-  time.append(timeText, el('span', { class: 'a2-caret', 'aria-hidden': 'true' }, CARET));
+  time.append(timeText);
   // The current temperature: the same Open-Meteo reading as the sky beside it, so it shows and hides with it.
   const temp = el('span', { class: 'a2-temp', hidden: '' });
   const wx = el('span', { class: 'a2-wx' });
@@ -83,7 +84,8 @@ export function createShellNext(o: ShellOptions): ShellApi {
   const wxText = el('span');
   wx.append(wxIcon, wxText);
   line.append(time, temp, wx);
-  open.append(el('span', { class: 'a2-eyebrow' }, 'Atlanta'), place, line);
+  open.append(el('span', { class: 'a2-eyebrow' }, 'Atlanta'), place, line,
+    el('span', { class: 'a2-caret', 'aria-hidden': 'true' }, CARET));
   const tier = el('span', { class: 'a2-tier' });
   const tierDot = el('span', { class: 'a2-dot', 'aria-hidden': 'true' });
   const tierText = el('span');
@@ -819,10 +821,18 @@ export function createShellNext(o: ShellOptions): ShellApi {
     closePops();
     panelHost.show('about');
   });
+  // Time & weather closes on a press anywhere else, and that press does nothing more. Its phone
+  // sheet lives in <body>, so it counts as inside too.
+  const press = closeOnOutsidePress({
+    on: window,
+    open: () => !panel.hidden,
+    inside: (path) => path.includes(subject) || path.includes(panel),
+    close: () => closePops(),
+  });
   document.addEventListener('click', (e) => {
     const path = e.composedPath();
     if (!radioPanel.hidden && !path.includes(radioPanel) && !path.includes(radioBtn)) closePops();
-    if (![subject, bar, cam, ...pops.map(([p]) => p)].some((c) => path.includes(c))) closePops();
+    if (!press.startedInside() && ![subject, bar, cam, ...pops.map(([p]) => p)].some((c) => path.includes(c))) closePops();
   });
   nowBtn.addEventListener('click', () => backToNow());
 

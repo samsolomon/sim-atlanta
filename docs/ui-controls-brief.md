@@ -29,7 +29,7 @@ from the screen edges. On phones, the top elements also sit below the status bar
 
 | Place | Job | Map tab | Models tab |
 |---|---|---|---|
-| **Top-left: subject card** | What you're looking at | The neighbourhood under the camera centre, then time and weather, then a confidence line that names what each tier covers: "● Live trains · weather reported" at the present, or "● Timetable · illustrative sky · Fri, Nov 20" (neutral dot) on a shifted clock. Tap: Time & weather. | The model name with ⌄, ‹ › to step through its category, a one-line description and a position ("Vehicles · 1 of 14"). ⌄ grows the card down into the browser. |
+| **Top-left: subject card** | What you're looking at | The neighbourhood under the camera centre, then time and weather, then a confidence line that names what each tier covers: "● Live · weather reported" at the present, or "● Timetable · illustrative sky · Fri, Nov 20" (neutral dot) on a shifted clock. Tapping the header row (its chevron shows the state) opens and closes Time & weather; Esc or a press outside closes it, and that press does nothing else. | The model name with ⌄, ‹ › to step through its category, a one-line description and a position ("Vehicles · 1 of 14"). ⌄ grows the card down into the browser. |
 | **Top-right: camera group** | The camera | Round compass · zoom + and − · **3D** with a short tilt slider. Phones: compass and 3D only. | Reset view · zoom. |
 | **Right: detail panel** | Detail | The selected train or building, the Key, or About & credits. | The model's Details. |
 | **Bottom centre: the dock** | The app | Menu · **[Map \| Models]** · Search · radio · share. | Same dock; search looks for models. |
@@ -231,7 +231,7 @@ Not yet: Street view, layers and tours (see Follow-ups).
 
 From the impeccable critique of the Final section (26/40):
 
-- **Truth:** the subject card names its tiers separately ("Live trains"; the modelled sky is named in Key and About, not on the card); a shifted clock reads "Timetable · illustrative sky" with a **neutral grey
+- **Truth:** the subject card names its tiers separately ("Live"; the modelled sky is named in Key and About, not on the card); a shifted clock reads "Timetable · illustrative sky" with a **neutral grey
   dot** (`#8a8478`), never blue, because blue means city rail. Night boards are a shifted
   clock, never "Live". Weather is modelled (Open-Meteo), so never "reported" (2026-12-15). The train panel splits Next
   arrival (Live) from Position (Inferred).
