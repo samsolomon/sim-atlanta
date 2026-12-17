@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { groundBakeCode, ROOTS } from '../../ground-bake-code';
+import { groundBakeCode, ROOTS, TRANSPORT_ROOTS } from '../../ground-bake-code';
 import * as THREE from 'three';
 import { afterEach, expect, it } from 'vitest';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -102,6 +102,10 @@ it('the code fingerprint changes when any source on the bake path is edited', ()
     writeFileSync(join(dir, 'web/src/terrain/surface-build.ts'), 'export const merge = 0.25;');
     expect(groundBakeCode(roots, dir)).not.toBe(before);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it('invalidates baked walking intervals when the ramp spans split roads differently', () => {
+  expect(TRANSPORT_ROOTS).toContain('pipeline/prototypes/connector-footprint/ramp-decks.json');
 });
 
 it('fingerprints the corridor\'s ways: a ways.json-only change makes a staged bake stale', () => {

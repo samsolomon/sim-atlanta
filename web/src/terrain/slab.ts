@@ -497,6 +497,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       // and each floor are planar. Draw one quad per continuous face.
       type Span = { p: P2; q: P2; yp: number; yq: number; end: number };
       const parapets: Span[] = [], fascias: Span[] = [], floors: Span[][] = [];
+      const posts: { left: P2; right: P2; foot: number }[] = [];
       const extend = (runs: Span[], k: number, p: P2, q: P2, yp: number, yq: number) => {
         const last = runs[runs.length - 1];
         if (last?.end === k) {
@@ -555,12 +556,25 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
           const w = edge.pier;
           const sides: [P2, P2][] = [[corner(-1, 0), corner(1, 0)], [corner(1, 0), corner(1, w)], [corner(1, w), corner(-1, w)], [corner(-1, w), corner(-1, 0)]];
           const foot = (ground(...p) ?? below) - 0.3;
+          if (edge.floors) posts.push({ left: sides[0][0], right: sides[0][1], foot });
           for (const [s, t] of sides) wall(s, t, foot, yp - edge.fascia, edge.post);
         }
       }
       for (const { p, q, yp, yq } of parapets) parapet(p, q, yp, yq, nx, nz);
       for (const { p, q, yp, yq } of fascias) wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
-      for (const floor of floors) for (const { p, q, yp } of floor) wall(p, q, yp - FLOOR_M, yp, FLOOR);
+      // The front of a pier is coplanar with the floor bands. Stop
+      // each band at the post sides so the two colours never fight.
+      const alongEdge = (p: P2) => (p[0] - a[0]) * (c[0] - a[0]) + (p[1] - a[1]) * (c[1] - a[1]);
+      for (const floor of floors) for (const { p, q, yp } of floor) {
+        let start = p;
+        for (const { left, right, foot } of posts) {
+          if (alongEdge(left) >= alongEdge(q)) break;
+          if (foot > yp - FLOOR_M || alongEdge(right) <= alongEdge(start)) continue;
+          if (alongEdge(left) > alongEdge(start)) wall(start, left, yp - FLOOR_M, yp, FLOOR);
+          start = right;
+        }
+        if (alongEdge(start) < alongEdge(q)) wall(start, q, yp - FLOOR_M, yp, FLOOR);
+      }
     }
   }
   return compactAttributes(b.geometry({ byteNormals: true }));
