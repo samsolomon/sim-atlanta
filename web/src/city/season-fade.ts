@@ -19,6 +19,8 @@ export interface FadeFrame {
   following: boolean;
   /** The camera's position, rotation and lens. */
   view: View;
+  /** The simulated time this frame drew. */
+  clockMs: number;
   /** The glass backings drawn into this frame, in canvas pixels. */
   glass: Backing[];
 }
@@ -45,6 +47,9 @@ export function moved(a: View, b: View) {
   return Math.abs(a.sx - b.sx) > 1e-5 || Math.abs(a.sy - b.sy) > 1e-5;
 }
 
+/** The clock was set, not played: the time slider, Back to now. The copy's trains would be another
+ * time's, perhaps live ones over a timetable. Playback to 40x stays under this. */
+const jumped = (ms: number, dt: number) => Math.abs(ms) > 2000 + dt * 40_000;
 const same = (a: Backing, b: Backing) => a.every((v, i) => Math.abs(v - b[i]) <= (i < 4 ? .5 : .01));
 
 export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HTMLCanvasElement = () => document.createElement('canvas')) {
@@ -56,6 +61,7 @@ export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HT
   let held = false;
   let at: View;
   let backings: Backing[] = [];
+  let clock = 0;
 
   /** Remove the copy and free its pixels now (removal alone can keep them on iOS). */
   function drop() {
@@ -103,6 +109,14 @@ export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HT
     backings = now;
   }
 
+  /** Drop a copy that no longer matches the frame under it, and cut out changed glass. */
+  function check(f: FadeFrame) {
+    if (!layer) return;
+    if (moved(at, f.view) || jumped(f.clockMs - clock, f.dt)) drop();
+    else cut(f.glass);
+    clock = f.clockMs;
+  }
+
   return {
     get pending() { return !!pending; },
     get active() { return !!layer; },
@@ -113,15 +127,15 @@ export function createSeasonFade(source: HTMLCanvasElement, makeCanvas: () => HT
       if (pending) {
         if (f.following || !f.drawn) { drop(); apply(); return; }
         if (f.flash) return; // the flash is over within a few frames
-        // A copy from another view must not be baked into this one.
-        if (layer && moved(at, f.view)) drop();
-        if (copy()) { held = true; at = f.view; backings = f.glass; } else drop();
+        check(f); // a stale copy must not be baked into the new one
+        if (copy()) { held = true; at = f.view; backings = f.glass; clock = f.clockMs; } else drop();
         apply();
         return;
       }
       if (!layer) return;
-      if (f.following || !f.drawn || moved(at, f.view)) { drop(); return; }
-      cut(f.glass);
+      if (f.following || !f.drawn) { drop(); return; }
+      check(f);
+      if (!layer) return;
       // The first frame of the new season has just drawn under the full copy: fade from the next.
       if (held) { held = false; return; }
       opacity *= Math.exp(-RATE * f.dt);

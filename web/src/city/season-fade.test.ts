@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSeasonFade, moved, type FadeFrame, type View } from './season-fade';
 
 const view: View = { x: 0, y: 400, z: 400, qx: 0, qy: 0, qz: 0, qw: 1, sx: 3, sy: 5, dist: 560 };
-const frame = (o: Partial<FadeFrame> = {}): FadeFrame => ({ dt: 1 / 60, drawn: true, flash: false, following: false, view, glass: [], ...o });
+const frame = (o: Partial<FadeFrame> = {}): FadeFrame => ({ dt: 1 / 60, drawn: true, flash: false, following: false, view, glass: [], clockMs: 0, ...o });
 
 function rig() {
   const log: string[] = [];
@@ -112,6 +112,26 @@ describe('season fade', () => {
     expect(layers).toHaveLength(2);
     expect(layers[0].on).toBe(false);
     expect(log).toEqual(['draw 1.00', 'draw 1.00']);
+  });
+
+  it('drops the copy when the clock is set, not when it plays', () => {
+    const { fade } = rig();
+    fade.request(() => {});
+    fade.frame(frame());
+    fade.frame(frame({ clockMs: 500 }));
+    fade.frame(frame({ clockMs: 1000 })); // 30x
+    expect(fade.active).toBe(true);
+    fade.frame(frame({ clockMs: 1000 + 3_600_000 }));
+    expect(fade.active).toBe(false);
+  });
+
+  it('cuts a panel closed on the frame of a second pick', () => {
+    const { fade, log } = rig();
+    fade.request(() => {});
+    fade.frame(frame({ glass: [[10, 20, 30, 40, 1]] }));
+    fade.request(() => {});
+    fade.frame(frame());
+    expect(log).toEqual(['draw 1.00', 'clear 9 19 32 42', 'draw 0.00']);
   });
 
   it('counts a move of more than about two pixels, a turn or a zoom', () => {
