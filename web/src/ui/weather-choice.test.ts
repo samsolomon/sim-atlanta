@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { atmosphere } from '../core/atmosphere';
+import { fromWmo } from '../core/weather';
 import { skyLabel } from './status';
 import { parseWeather, WEATHER_CHOICES, WEATHER_SETTINGS } from './weather-choice';
 
@@ -14,5 +15,13 @@ describe('weather choices', () => {
     const now = new Date('2026-11-20T14:00:00-05:00');
     for (const c of WEATHER_CHOICES.filter((c) => c !== 'Auto'))
       expect(skyLabel(atmosphere(now, null, WEATHER_SETTINGS[c])).label).toBe(c);
+  });
+  it('draws lightning for a chosen or live thunderstorm only, not heavy rain', () => {
+    const now = new Date('2026-11-20T14:00:00-05:00');
+    const storm = (w: Parameters<typeof atmosphere>[1], c: (typeof WEATHER_CHOICES)[number] = 'Auto') => atmosphere(now, w, WEATHER_SETTINGS[c]).storm;
+    expect(storm(fromWmo(95, 100, 3, undefined))).toBe(true);
+    expect(storm(fromWmo(65, 100, 9, undefined))).toBe(false);
+    expect(storm(fromWmo(95, 100, 3, undefined), 'Clear')).toBe(false);
+    for (const c of WEATHER_CHOICES.filter((c) => c !== 'Auto')) expect(storm(null, c)).toBe(c === 'Storm');
   });
 });

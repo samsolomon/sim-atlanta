@@ -6632,3 +6632,14 @@ surface faced, but the garage builder knew which ones were under cover. It now m
 those ledges in the same vertex data, so only the open deck catches snow.
 
 ![Hackney parking deck before and after sheltering the sills](log/2026-12-16-snow/deck-0.jpg)
+
+## 2026-12-16: Storm gets lightning
+
+A flash every 8-20 s with a distant bolt, on the lights already in the scene, so it cost no shader
+program: the bolt borrows the rain's material, held still. Two surprises. The first bolt was aimed too high
+and tall, and only its foot showed, smeared by the tilt-shift into a searchlight beam. And lightning needs
+its own flag: live heavy rain has the same rain number as a storm.
+
+![Storm at night, mid-flash](log/ui/lightning/storm-night-flash.jpg)
+
+[Night clip](log/ui/lightning/storm-night.mp4) · [day clip](log/ui/lightning/storm-day.mp4)

@@ -41,6 +41,8 @@ shows the tier only where someone might take a value as fact:
   steps, edge cache up to 10 min) is dropped, and the temperature goes with the sky. If the
   fetch fails, show no condition rather than a guess. With a shifted clock, weather is a scene setting: show its
   control or icon, and name the sky illustrative.
+- **Lightning** (City) is ambient scenery: a thunderstorm, live or chosen, flashes at invented times
+  and places (`illustrative`). About says so; no on-screen label.
 
 ### Estimated building heights
 
