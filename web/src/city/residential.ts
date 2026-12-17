@@ -29,7 +29,7 @@ export type HouseStyle = 'colonial' | 'craftsman' | 'tudor' | 'apartment';
 /** Lab and test overrides: pin a footprint's style, siding, wall colour or storeys. */
 export type HouseForce = Partial<{ style: HouseStyle; siding: Siding; wall: string; storeys: number; form: 'foursquare' | 'limestone' | 'white-brick' }>;
 type Plan = { style: HouseStyle; storeys: number; doorS: number; doors: number[]; id: string; wind: number; overhang: number; dormerEdge: P2[] | null;
-  concave: boolean; porchFoot?: number; front: P2[] | null; frontFoot?: number; stairFoot?: number; siding: Siding; doorColor: string;
+  concave: boolean; porchFoot?: number; front: P2[] | null; frontFoot?: number; siding: Siding; doorColor: string;
   crossGable: boolean; dormers: number; quality: 'high' | 'low'; shape: Shape; eave: number; rise: number; centre: P2; u: P2; long: number; half: number;
   wall: string; roof: string; trim: string; porch: P2[] | null; chimney: boolean; brick: boolean;
   /** Window frame colour (white trim, or black steel on newer Ansley houses). */
@@ -515,7 +515,7 @@ function houseDetail(p: Plan, b: Builder, outer: P2[], eave: number, base: numbe
       };
       box(s - .85, s + .85, 0, 1.3, foot - .2, base, '#9a948a');
       const steps = Math.min(6, Math.ceil(rise / .18));
-      for (let k = 1; k < steps; k++) box(s - .75, s + .75, 1.3 + (k - 1) * .3, 1.3 + k * .3, Math.min(foot, p.stairFoot ?? foot) - .2, base - rise * k / steps, '#9a948a');
+      for (let k = 1; k < steps; k++) box(s - .75, s + .75, 1.3 + (k - 1) * .3, 1.3 + k * .3, foot - .2, base - rise * k / steps, '#9a948a');
     }
   }
   if (p.quality === 'high' && (p.siding === 'clapboard' || p.siding === 'shingle')) {
@@ -793,9 +793,9 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           .filter((h): h is number => h !== null);
         return under.length ? Math.min(...under) : undefined;
       };
-      p.porchFoot = p.frontFoot = lowest(0, 2.3);
-      // Steps run further out than the deck, so their bases reach the ground there too.
-      p.stairFoot = lowest(0, 2.3, 3.9);
+      p.porchFoot = lowest(0, 2.3);
+      // Steps run further out than the deck, so they come down to the ground out there.
+      p.frontFoot = lowest(0, 2.3, 3.9);
     }
     // World stands walls on `footing` unless a floor is already fitted.
     const base = b.floorY ?? footing?.(b) ?? range?.[0];
@@ -856,7 +856,7 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
             builder.quad(top[0], top[1], top[2], top[3], color);
             for (let k = from; k < 4; k++) builder.quad(bot[k], bot[(k + 1) % 4], top[(k + 1) % 4], top[k], color);
           };
-          const deckFoot = Math.min(base - .3, (p.porchFoot ?? base) - .2);
+          const deckFoot = Math.min(base - .3, (p.frontFoot ?? base) - .2);
           quadBox(-w / 2, w / 2, 0, depth, deckFoot, base + .55, '#9a948a', 1);
           // Square white columns: four across a full porch, three on a half porch.
           const cols = p.quality === 'low' ? 2 : full ? 4 : 3;
@@ -881,10 +881,10 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           builder.quad([p0[0], top, p0[1]], [p1[0], top, p1[1]], [p2[0], front, p2[1]], [p3[0], front, p3[1]], p.roof);
           builder.quad([p3[0], front - .2, p3[1]], [p2[0], front - .2, p2[1]], [p2[0], front, p2[1]], [p3[0], front, p3[1]], p.trim);
           // Steps from the deck down to the yard at the door.
-          const ds = p.doorS - c0, drop = base + .55 - (p.porchFoot ?? base - .3);
+          const ds = p.doorS - c0, drop = base + .55 - (p.frontFoot ?? base - .3);
           // Low keeps two treads up to the 1.5 m a porch could stand before floors were lifted, more above it.
           const steps = Math.max(2, Math.min(5, Math.ceil(drop / (p.quality === 'low' ? .75 : .18))));
-          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, Math.min(deckFoot, (p.stairFoot ?? deckFoot) - .2), base + .55 - drop * k / (steps + 1), '#9a948a', 1);
+          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a', 1);
         }
       },
     };
