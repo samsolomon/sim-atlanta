@@ -47,10 +47,13 @@ S5's far form is fitted from Low's vertices. No `pnpm data` run.
 
 ## Place card (report only, nothing changed)
 
-Over Piedmont Park the card reads "Metro Atlanta" because `placeAt` (web/src/core/places.ts) finds no
-polygon there: the City's neighbourhood layer leaves the park out (checked the Tavern, Oval, Lake Clara
-Meer, dog park, 12th Street meadow and the 10th Street gate against `neighborhoods.json`). Anything
-within 45 km of downtown with no polygon falls back to "Metro Atlanta". The naming rule
-(docs/ui-controls-brief.md) means that label for zoomed-out views, so it is wrong here. Midtown would
-also be wrong by the City's polygons; "Piedmont Park" is the honest name. Suggested fix, if Sam agrees:
-one park override from OSM way 208357832, checked before the neighbourhood lookup.
+Checked against `origin/main` at `449ff3491` (the place-card toggle merged there changes how the card
+opens, not what it names). Over Piedmont Park the card reads "Metro Atlanta" because `placeAt`
+(web/src/core/places.ts) finds no polygon: the City's neighbourhood layer leaves the park out (checked
+the Tavern, Oval, Lake Clara Meer, dog park, 12th Street meadow and the 10th Street gate against
+`neighborhoods.json`), and anything within 45 km of downtown with no polygon falls back to that name.
+
+What the rules say: the card names the City neighbourhood polygon under the camera centre, and reads
+"Metro Atlanta" past neighbourhood zoom (docs/ui-controls-brief.md). They name neither Midtown nor
+Piedmont Park here. My recommendation, for Sam: show "Piedmont Park", with one park override from OSM
+way 208357832 checked before the neighbourhood lookup. "Midtown" would contradict the City's polygons.

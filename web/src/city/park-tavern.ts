@@ -215,7 +215,9 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
     for (const t of high ? [.15, .3, .5, .68, .84] : [.3, .68]) k.block(...along(t), 1.5, 1.5, f + 3.4, f + 4.3, '#a7aba9');
   },
   tent(k, high) {
-    const f = driveFloor(k) - 1, ring = parkTavernPlan.tent;
+    // A level patio just under the drive: the ground rises 0.8 m inside its rail on the uphill side
+    // and falls 1.6 m below it on the lawn side.
+    const f = driveFloor(k) - .3, ring = parkTavernPlan.tent;
     // A peaked white membrane: every eave corner rises to one of two ridge points.
     const ridge: [P2, P2] = [[2046, -3154], [2061, -3136.5]];
     const to: (0 | 1)[] = [0, 0, 0, 1, 1, 1, 0];
@@ -236,11 +238,9 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
         const t = n / posts;
         k.block(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, .18, .18, f, f + 3, white);
       }
-      // Warm light inside, seen between the posts after dark.
-      k.panel(a, b, .08, .92, f + 1, f + 2.4, -.5, '#5b5148', k.lamps);
     });
   },
-  pavilion(k, high) {
+  pavilion(k) {
     const ring = parkTavernPlan.pavilion, f = k.ground(2035, -3152);
     k.walls(ring, k.low(ring), f + .2, stoneDark);
     k.flat(ring, f + .2, timber);
@@ -250,8 +250,6 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
       k.panel(a, b, 0, 1, f + 1.1, f + 2.7, -.15, '#4d4a41', k.lamps);
       k.panel(a, b, 0, 1, f + 2.7, f + 3.05, 0, timber);
       for (let n = 0; n <= bays; n++) k.panel(a, b, n / bays - .12 / len, n / bays + .12 / len, f + .2, f + 3, .06, timber);
-      // Eave string lights.
-      if (high) for (let t = 1.2; t < len; t += 2.4) k.panel(a, b, t / len - .08 / len, t / len + .08 / len, f + 2.78, f + 2.94, .12, lamp, k.lamps);
     });
     const eaves = rect(2025.4, -3166.6, 2042.6, -3144.9);
     const [a, b, c, d] = eaves;

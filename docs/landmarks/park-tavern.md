@@ -31,10 +31,10 @@ the arched door, warm windows and a lamp washing the foot of the tower. The park
 shows the belfry lit amber, lit pavilion openings and strings of lights on its eaves. The purple and
 pink on the hall in the event photos is event lighting.
 
-City lights the belfry, the door lanterns, the door and cottage windows, the clerestory, the pavilion
-openings and (High) its eave lights, the glow inside the tent, and washes the tower foot. These are
-`illustrative`: two undated visitor photos agree on the belfry and the warm windows; nothing confirms
-an ordinary night at the tent or the eave strings.
+City lights the belfry, the door lanterns, the door and cottage windows, the clerestory and the pavilion
+openings, and washes the tower foot. These are `illustrative`. The evidence is one dusk photo of the
+drive face and one undated night photo of the park side, both from visitors; they agree on the belfry.
+The tent glow and the pavilion's eave strings are not lit: nothing shows them on an ordinary night.
 
 ## Estimates
 
@@ -46,7 +46,7 @@ are above the drive by the door.
 | Cottage walls, central bay, roof tip, lantern | 2.8 m, 3.6 m, 8.2 m, 9.7 m |
 | Tower: stone, stucco, skirt, belfry, cap, finial | 7 m, 9.8 m, 11.5 m, 13.7 m, 15.9 m, 16.5 m; shaft 3.4 m square |
 | Hall eave and ridge | 5.2 m, 8.4 m |
-| Tent eave and ridge (floor 1 m below the drive) | 3 m, 5 m |
+| Tent eave and ridge (floor 0.3 m below the drive) | 3 m, 5 m |
 | Pavilion eave and ridge (floor from the terrain) | 3 m, 5.8 m |
 | Flat wing, covers, board fence | 3.4 m, 3 m, 2.1 m |
 
@@ -63,9 +63,10 @@ a shelter eave and boundary returns, High only, keeping the base mass and no new
 
 - **A full reskin, not only the edge.** Sam asked for the building to be modelled.
 - **Low draws it too.** Sam asked for phones to see it. Low omits the fence, lawn tables, coffee
-  trailer, eave lights and most tent posts.
-- **Night light.** The plan deferred venue emitters until daylight and night views from both sides
-  were found. They were, so the belfry, windows and lanterns light up.
+  trailer and most tent posts.
+- **Night light, for Sam to decide.** The plan deferred venue emitters until matched daylight and
+  full-night views from both sides were found, and asked for a separate decision. One dusk and one night
+  photo were found, and the belfry, windows and lanterns are lit on that. Removing them is a small change.
 - The plan's 3–4 m shelter eave is kept (3 m).
 
 ## Not drawn
