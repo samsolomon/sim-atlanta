@@ -6769,3 +6769,25 @@ found no night photo, so we gave them no light.
 ![The letters, close](log/midtown-letters/close-day.jpg)
 
 ![Before and after at 150 m and 90 m, High](log/midtown-letters/before-after-high.jpg)
+
+## 2026-12-17: Houses stop sinking into the hills
+
+On City's slopes, most houses stood partly inside the ground. A house took the lowest corner
+of its footprint as its floor, rounded down, so 9,001 of 11,361 had more than a metre of wall
+underground and the worst had 7 m. In places a one-storey house showed only its roof.
+
+The fix is one line of intent: a floor is never more than 1 m below the highest ground on the
+house's walls. The walls already ran down to the low corner, so a lifted house shows a taller
+downhill side instead of floating. The code aims for 0.9 m at its 1 m wall samples, and no
+house is now buried deeper than 0.99 m measured every 0.1 m.
+
+The surprise was porches. City drops a porch whose deck stands more than 1.5 m above the ground
+in front, so lifting floors would quietly have removed many of them. The porch decision now uses
+the floor from before the lift, and 883 porches simply stand taller. The extra stoop steps cost
+triangles, so the hidden back faces of decks and steps are no longer drawn. Net, house detail is
+39,000 triangles (1.5%) up on High and level on Low.
+
+![Today, the 1 m limit and a mid-grade floor, at three places](log/house-floor/money.jpg)
+
+More views: [six worst spots](log/house-floor/spots.jpg), [hillsides and uphill
+views](log/house-floor/hillside.jpg), [close-ups](log/house-floor/close.jpg).
