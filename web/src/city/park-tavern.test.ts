@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { expect, it } from 'vitest';
+import * as THREE from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
 import { roadWidth } from '../terrain/transport-data';
 import { Builder, type P2 } from '../vignette/geom';
-import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPlan } from './park-tavern';
+import { World } from '../vignette/world';
+import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPlan, parkTavernPools } from './park-tavern';
 
 const pack = new URL('../../../pipeline/prototypes/square-board/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, pack));
@@ -101,4 +103,36 @@ it('carries the tent skirt down to the ground along its whole edge', () => {
     }
     expect(lowest).toBeLessThan(ground(x, z)!);
   }
+});
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+it('puts its ground spill on open ground', () => {
+  const inside = ([x, z]: P2, ring: P2[]) => ring.reduce((odd, a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    return (a[1] > z) !== (b[1] > z) && x < a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) ? !odd : odd;
+  }, false);
+  for (const { at } of parkTavernPools) {
+    expect(Object.values(parkTavernPlan).some(ring => inside(at, ring))).toBe(false);
+  }
+});
+
+it('lights the board alone with a small map, and no lamps or street surfaces', () => {
+  const ctx = { fillRect() {}, createRadialGradient: () => null, set fillStyle(_v: unknown) {}, set globalCompositeOperation(_v: unknown) {} };
+  const canvas = { getContext: () => ctx, width: 0, height: 0 };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  const bounds = { minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 };
+  const world = new World({ bounds, buildings: [], roads: [], rail: [] }, null, { terrain: 'flat', clumps: 3, lightMapMax: 2048 });
+  const surface = () => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial());
+  const board = surface(), street = surface();
+  street.userData.lit = true;
+  world.group.add(street);
+  const before = world.group.children.length, streetKey = street.material.customProgramCacheKey();
+  const steps = world.spillSteps(parkTavernPools, board);
+  while (!steps.next().done);
+  expect(board.material.customProgramCacheKey()).toMatch(/:lightmapped$/);
+  expect(street.material.customProgramCacheKey()).toBe(streetKey);
+  expect(world.group.children.length).toBe(before);
+  expect(canvas.width).toBeLessThan(96);
+  expect(canvas.height).toBeLessThan(96);
 });
