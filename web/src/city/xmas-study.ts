@@ -109,7 +109,8 @@ function outlineLights(p: Plan, b: Builder, base: number) {
 /** A box from local axes (e along the front, n out from it) at yard position `o`. */
 function localBox(b: Builder, o: V3, e: P2, n: P2, s: number, f: number, y: number, ws: number, h: number, wf: number, color: string) {
   const c = [o[0] + e[0] * s + n[0] * f, o[1] + y, o[2] + e[1] * s + n[1] * f];
-  b.box(ws, h, wf, c[0], c[1], c[2], color, new THREE.Matrix4().makeRotationY(Math.atan2(-e[1], e[0])));
+  // Builder.box applies the matrix after its own translation, so the position goes in the matrix.
+  b.box(ws, h, wf, 0, 0, 0, color, new THREE.Matrix4().makeRotationY(Math.atan2(-e[1], e[0])).setPosition(c[0], c[1], c[2]));
 }
 
 /** Yard and door items: `lit` glows, `solid` doesn't. */
@@ -182,7 +183,7 @@ function nearestStreet(roads: VRoad[]) {
 export function pickHouses(rule: string, share: number, houses: { id: string; x: number; z: number; apartment: boolean; street: string }[]) {
   const out = new Set<string>();
   if (rule === 'street') {
-    // Whole streets join, in seeded order, until the share is reached.
+    // Whole blocks of a street join, in seeded order, until the share is reached.
     const by = new Map<string, string[]>();
     for (const h of houses) (by.get(h.street) ?? by.set(h.street, []).get(h.street)!).push(h.id);
     for (const [, ids] of [...by].sort(([a], [b]) => unit('street/' + a) - unit('street/' + b))) {
@@ -211,7 +212,8 @@ function study() {
     const street = nearestStreet(roads);
     const list = buildings.filter(b => homes.isHouse(b.id)).map(b => {
       const x = b.rings[0].reduce((s, p) => s + p[0], 0) / b.rings[0].length, z = b.rings[0].reduce((s, p) => s + p[1], 0) / b.rings[0].length;
-      return { id: b.id, x, z, apartment: homes.rawPlan(b.id)!.style === 'apartment', street: rule === 'street' ? street(x, z) : '' };
+      // A "block" is one street's houses inside a 180 m cell.
+      return { id: b.id, x, z, apartment: homes.rawPlan(b.id)!.style === 'apartment', street: rule === 'street' ? `${street(x, z)}|${Math.floor(x / 180)},${Math.floor(z / 180)}` : '' };
     });
     const lit = pickHouses(rule, share, list);
     const where = new Map(list.map(h => [h.id, [h.x, h.z] as P2]));
