@@ -884,7 +884,9 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           const ds = p.doorS - c0, drop = base + .55 - (p.frontFoot ?? base - .3);
           // Low keeps two treads up to the 1.5 m a porch could stand before floors were lifted, more above it.
           const steps = Math.max(2, Math.min(5, Math.ceil(drop / (p.quality === 'low' ? .75 : .18))));
-          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a', 1);
+          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a',
+            // A door near the end of a capped porch puts its flight past the deck: keep that back face.
+            k === 1 && Math.abs(ds) + .75 > w / 2 ? 0 : 1);
         }
       },
     };
