@@ -98,7 +98,7 @@ export const southRows = (Object.keys(southRowBounds) as SouthRow[]).sort((a, b)
 export const isSouthRow = (id: string): id is SouthRow => Object.hasOwn(southRowBounds, id);
 /**
  * The east strip's rows (docs/east-extension-plan.md), white-floor like the south rows. Each stands
- * east of one of today's boards, its parent, along x 1800. City requests them only under ?east=1.
+ * east of one of today's boards, its parent, along x 1800. Streaming loads them unless ?east=0.
  */
 const eastRowTable = {
   'east-s1': { parent: 'r16', bounds: { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 } },

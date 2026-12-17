@@ -1,3 +1,4 @@
+import { dusting } from '../materials/dusting';
 import { dormancy, dormancyAt } from '../landscape/dormancy';
 import { hazeSky, sceneryDay, summerHaze } from '../landscape/season';
 import { railApproachYields } from '../terrain/rail-structures';
@@ -451,7 +452,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // summerhill-north) when wanted, white-floor.
   const streaming = streamMode(query);
   const streamSouth = streaming !== 'off';
-  // The east strip (?east=1): its rows stand on Midtown rows, so only the Midtown board loads them.
+  // The east strip: its rows stand on Midtown rows, so only the Midtown board loads them.
   const streamEast = eastRowsOn(query);
   const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth, streamEast);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
@@ -1812,7 +1813,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     sceneGeometryMB: () => geometryBytes(scene) / 1048576,
     unmount: (id, inView) => unmountArea(id, inView),
-    // One east row resident (?east=1): R16, row 1 and the other east rows go to white before a row builds.
+    // One east row resident: R16, row 1 and the other east rows go to white before a row builds.
     eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],
     eastRows: square.eastRows,
     standsOn: (id, t = controls.target) => { const r = square.boardBounds[id as keyof typeof square.boardBounds]; return !!r && t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; },
@@ -2415,7 +2416,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera, trains.group, buses.positions, edges, scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group));
   });
   const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference,
-    // Over the east strip (?east=1) a zoom out doesn't drag the target back west toward the board.
+    // Over the east strip a zoom out doesn't drag the target back west toward the board.
     holdOnZoomOut: mosaic?.east ? () => square!.eastRows.some(id => { const r = square!.boardBounds[id], t = controls.target; return t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; }) : undefined,
   }) : undefined;
   let holdEast = false;
@@ -2738,6 +2739,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     wx.cloud += (atm.cloud - wx.cloud) * ease;
     wx.rain += (atm.rain - wx.rain) * ease;
     wx.snow += (atm.snow - wx.snow) * ease;
+    dusting.value = wx.snow < .001 ? 0 : wx.snow;
     wx.fog += (atm.fog - wx.fog) * ease;
     const cl = wx.cloud;
     // Cloud dims and greys the clear-sky lights (cloud-veil.ts).
@@ -3464,12 +3466,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);
   console.info('City build stages (ms)', stages);
+  // Models borrows the building and lawn shaders while City is parked. The first
+  // resumed frame restores the eased snowfall from wx before it draws.
+  function pauseRendering() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    dusting.value = 0;
+    showGlass(false);
+  }
   return {
-    pause() {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      showGlass(false);
-    },
+    pause: pauseRendering,
     resume() {
       if (renderer.getContext().isContextLost()) return false;
       lastFrame = fpsT = performance.now();
@@ -3594,8 +3600,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       stopGestures?.();
       directDrag?.dispose();
       squareButton?.remove();
-      cancelAnimationFrame(raf);
-      showGlass(false);
+      pauseRendering();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       glass?.dispose();
       ro.disconnect();

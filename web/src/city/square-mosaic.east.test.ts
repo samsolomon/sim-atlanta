@@ -35,14 +35,14 @@ async function visit(east: boolean, x: number, z: number) {
   return mosaic;
 }
 
-it('is on only with ?east=1 and streaming', () => {
+it('defaults on with streaming and accepts legacy links', () => {
   const on = (q: string) => eastRowsOn(new URLSearchParams(q));
-  expect([on(''), on('east=0'), on('east=1'), on('east=1&stream=0'), on('east=1&stream=eager')]).toEqual([false, false, true, false, true]);
+  expect([on(''), on('east=0'), on('east=1'), on('east=1&stream=0'), on('east=1&stream=eager')]).toEqual([true, false, true, false, true]);
   // The rows stand on Midtown rows, so a board without them never offers the east (the Map asks this too).
   expect([on('east=1&board=midtown'), on('east=1&board=square'), on('east=1&board=downtown')]).toEqual([true, false, false]);
 });
 
-it('asks for nothing east without the flag, from any view', async () => {
+it('asks for nothing east with east disabled, from any view', async () => {
   for (const [x, z] of [[1790, -2100], [2500, -2100]]) {
     const mosaic = await visit(false, x, z);
     expect(asked).not.toContain('east-s6');
@@ -126,7 +126,7 @@ it('lets the orbit target stand on an east row whose white is in, and not before
   expect(mosaic.point(inside.x, inside.z)).not.toEqual(inside);
   mosaic.whiteStands.add(eastRows[0]);
   expect(mosaic.point(inside.x, inside.z)).toEqual(inside);
-  // Without ?east=1 the white never extends the board.
+  // With ?east=0 the white never extends the board.
   const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
   off.areas.set(parent, { bounds: bounds[parent] } as unknown as Area);
   off.whiteStands.add(eastRows[0]);
@@ -149,7 +149,7 @@ it('keeps R16 out while an east row is resident, even on Show full board', async
   const off = new SquareMosaic('/data', true, undefined, undefined, true, false);
   off.requestFullBoard(true);
   off.patches.set(row, { bounds: bounds[row], dispose() { } } as never);
-  expect(off.holds('r16')).toBe(true); // without ?east=1 nothing changes
+  expect(off.holds('r16')).toBe(true); // with ?east=0 nothing changes
 });
 
 it('asks for R16 only from on it while an east row is resident, so a row just sent back stays out', async () => {
@@ -167,7 +167,7 @@ it('asks for R16 only from on it while an east row is resident, so a row just se
   };
   expect(await ask(true, bounds.r16.maxX + 50)).toBe(false);
   expect(await ask(true, bounds.r16.maxX - 50)).toBe(true);
-  expect(await ask(false, bounds.r16.maxX + 50)).toBe(true); // without ?east=1 the 100 m margin stays
+  expect(await ask(false, bounds.r16.maxX + 50)).toBe(true); // with ?east=0 the 100 m margin stays
 });
 
 it('holds a built R16 for the point the camera was asked to look at, past the orbit target that stops at its edge', async () => {

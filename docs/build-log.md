@@ -6546,6 +6546,28 @@ plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch i
 ([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
 The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.
 
+### 2026-12-16 · Six east neighbourhoods get their own share pictures
+
+Cabbagetown, Inman Park, Morningside/Lenox Park, Poncey-Highland, Reynoldstown and Virginia Highland
+used to share one downtown picture. Their [six new views](log/2026-12-16-east-share-previews.jpg)
+now double as the cameras for bare links such as `/s/inman-park/`. A link with a camera keeps its own framing.
+
+Two frames after a camera move, the east row could still be white. The preview renderer makes a second
+City load with streaming on, waits for the row under each camera, then waits another five seconds
+with stable scene counts. Neither that load nor the shared links need an east flag.
+
+### 2026-12-16 · The eastern strip opens by default
+
+The eleven rows east of Midtown now load without a special link. At full board they look
+like a [white study model](log/east-on/high-board.jpg). Move closer and the
+[streets fill in](log/east-on/high-strip.jpg). The normal High visit kept the same 98
+shader programs as release 52, with 2.9 MB more geometry and 5 MB more heap.
+
+The first two Bank of America Plaza comparisons put opening time 3.47% above release 52.
+We kept them and added three more alternating pairs. Across all five the difference was
+20.2 ms, or 1.78%. These are [Studio measurements](handoffs/east-default.md).
+The Galaxy A16 was unplugged.
+
 ### 2026-12-16 · Half the white strip could wait
 
 From Centennial Olympic Park, the phone-sized view needed only 53,987 of the east
@@ -6591,3 +6613,22 @@ only under the tower. The surprise was the ground: it drops about 4 m from 10th 
 so the pavilion stands on a stone base that a flat-ground model would have buried.
 
 ![Park Tavern before and after, day and night, on High](log/park-tavern/high-drive.jpg)
+
+### 2026-12-16 — Snow settles in Ansley Park
+
+The best time to find a lawn in December turned out to be just before we turn it brown.
+The ground shader already spots the greens of summer to give Bermuda grass its winter
+colour. That same mask now catches a dusting of snow, leaving the roads and lake alone.
+On buildings, the roof faces share a shader with the windows. We tint the upward faces
+before lighting, so a white roof goes blue at night and a warm window stays warm.
+At the usual snowfall of 0.7 the mix is 47.6%. The opening shot still uses 81 programs
+on Low and 97 on High.
+
+![Ansley Park at 420 m on High before and after the dusting](log/2026-12-16-snow/high-420.jpg)
+
+A closer look at the Hackney deck caught a detail from the street. Every parking level
+had a white stripe on its recessed 1.2 m window sill. The shader could tell which way a
+surface faced, but the garage builder knew which ones were under cover. It now marks
+those ledges in the same vertex data, so only the open deck catches snow.
+
+![Hackney parking deck before and after sheltering the sills](log/2026-12-16-snow/deck-0.jpg)

@@ -1,3 +1,4 @@
+import { dusting } from '../materials/dusting';
 import * as THREE from 'three';
 import { packOff, setByteFaceNormals, type P2 } from '../vignette/geom';
 import { DORMANT_GLSL, dormancy } from './dormancy';
@@ -60,6 +61,7 @@ export class GroundCover {
     const material = new THREE.MeshLambertMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     material.onBeforeCompile = shader => {
       shader.uniforms.uDetail = { value: o.quality === 'low' ? .5 : 1 };
+      shader.uniforms.uDusting = dusting;
       shader.uniforms.uDormant = dormancy;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aCover;\nvarying float vCover;\nvarying vec3 vGround;')

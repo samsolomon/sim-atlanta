@@ -42,6 +42,7 @@ function tunnelFinish(high: boolean): BuildingFinish {
   const box = tunnel.box;
   return {
     wall: concrete, roof: '#756e62', parapet: 0, replacesRoof: true,
+    snowFrom: top => top, // The portal caps are exposed, the road below is covered.
     dressRoof() {},
     drawRing(b, _ring, _hole, _base, top, lamps, wash = b) {
       box(b, 0, length / 2, width, length - 13, top - .8, top - .59, '#756e62');
@@ -173,6 +174,7 @@ function marketFinish(high: boolean): BuildingFinish {
   return {
     // The Low storefront preset lights more ground-floor panes than upper offices.
     wall: brick, roof: '#d5d3c9', parapet: .22, windowStyle: high ? 8 : 0,
+    snowFrom: () => porchGrade + 4.4, // The porch slab and tables sit under the canopy.
     dressRoof(b, ring, roof, lamps, wash = b) {
       const box = porch.box, grade = porchGrade;
       box(b, 9, -.575, 16.4, 8.15, grade - 1.7, grade, concrete);

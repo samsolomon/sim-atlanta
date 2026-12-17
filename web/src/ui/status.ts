@@ -48,7 +48,7 @@ export function railStatus(liveActive: boolean, error: string | null): LiveState
 /** The Final subject card names rail and weather confidence separately. */
 export function confidenceWords(c: Confidence): string[] {
   if (c.tier === 'loading') return [];
-  const rail = c.tier === 'live' ? 'Live trains' : c.tier === 'inferred' ? 'Inferred' : 'Timetable';
+  const rail = c.tier === 'live' ? 'Live' : c.tier === 'inferred' ? 'Inferred' : 'Timetable';
   // Modelled conditions are named in Key and About, not on the card: only the sky that is NOT
   // the present's says so here.
   return c.skyModelled ? [rail] : [rail, 'illustrative sky'];

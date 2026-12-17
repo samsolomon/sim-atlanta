@@ -1,3 +1,4 @@
+import { dusting, DUSTING_GLSL } from './dusting';
 import * as THREE from 'three';
 import { SIDING_GLSL } from './siding';
 import { GENERIC_V2_GLSL } from '../vignette/generic-v2-glsl';
@@ -61,6 +62,8 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
   const darkBacks = { value: o.darkBacks ? 1 : 0 };
   mat.userData.facade = { plain: !!o.plain, glow };
   mat.onBeforeCompile = (sh) => {
+    // Plain batches include lamps and lit trim that swap materials after dark.
+    sh.uniforms.uDusting = o.plain ? DAY : dusting;
     sh.uniforms.uNight = night;
     sh.uniforms.uFacadePlain = plain;
     sh.uniforms.uDarkBacks = darkBacks;
@@ -70,11 +73,14 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float aStyle;\nattribute float aBase;\nuniform float uFacadePlain;\nuniform int uGlowCount;\nuniform ivec2 uGlowRange[${FACADE_GLOW_RUNS}];\nuniform vec3 uGlowRgb[${FACADE_GLOW_RUNS}];\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vGlow;`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvStyle = uFacadePlain > 0.5 ? -1.0 : aStyle; vBase = aBase;\nvGlow = vec3(0.0);\nfor (int i = 0; i < ' + FACADE_GLOW_RUNS + '; i++) { if (i >= uGlowCount) break; if (gl_VertexID >= uGlowRange[i].x && gl_VertexID < uGlowRange[i].y) { vGlow = uGlowRgb[i]; break; } }\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader
+    sh.fragmentShader = DUSTING_GLSL + '\n' + sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
+        // Near and far roofs use style -1 and base 0. Sheltered deck ledges have base 1.
+        if (abs(vStyle + 1.0) < .1 && vBase == 0.0 && (gl_FrontFacing ? vWN.y : -vWN.y) > .6)
+          diffuseColor.rgb = dusted(diffuseColor.rgb, 1.0);
         float litWin = vStyle < -1.5 ? 1.0 : 0.0;
         // Authored night colours range from softly lit wood to bright ivory letters.
         float litLevel = 0.46;
