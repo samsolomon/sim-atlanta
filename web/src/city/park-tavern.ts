@@ -12,13 +12,15 @@ import type { BuildingFinish, VBuilding } from '../vignette/world';
  */
 export const parkTavernId = 'osm:way:181972288';
 
-const tile = surfaces.terracottaTile().colour;
-const stone = surfaces.graniteAshlar().colour;
+// The roofs and stone are darker and warmer than the library's terracotta and granite, which
+// render bright orange and blue-grey under City's grade: the photos show brown-red tile and tan stone.
+const tile = '#8c4a36';
+const stone = '#b3a188';
 const stoneDark = '#8d857a';
 const stucco = '#cbb9a0';
 const cream = '#ddd3bf';
 const brick = surfaces.brick().colour;
-const metal = '#9b4436';
+const metal = '#863c32';
 const white = '#ecebe6';
 const membrane = '#f1efe8';
 const trim = '#e9e4d8';
@@ -163,7 +165,7 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
     k.walls(parkTavernPlan.tower, y0, f + 7, stone);
     k.walls(parkTavernPlan.tower, f + 7, f + 9.8, stucco);
     // The entrance lamp washes the foot of the tower at night.
-    k.panel(b, c, .04, .96, f + .1, f + 3.6, .05, stone, k.wash);
+    k.panel(b, c, .2, .8, f + .1, f + 2.4, .05, stoneDark, k.wash);
     const cx = (a[0] + c[0]) / 2, cz = (a[1] + c[1]) / 2;
     // Round windows on the drive and 10th Street faces.
     for (const [n, t] of [[[1, 0], [0, 1]], [[0, 1], [-1, 0]]] as [P2, P2][]) {
@@ -186,8 +188,9 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
     k.flat(neck, f + 11.5, timber);
     for (const [x, z] of square(1.25)) k.block(x, z, .24, .24, f + 11.5, f + 13.7, timber);
     k.walls(square(1.37), f + 11.5, f + 12.1, timber);
-    k.block(cx, cz, .9, .9, f + 12.3, f + 13.3, lamp, k.lamps);
-    k.flat(square(1.5), f + 13.6, lamp);
+    // The lamps inside the belfry: what reads of the tower after dark.
+    k.block(cx, cz, 1.6, 1.6, f + 12.1, f + 13.4, lamp, k.lamps);
+    k.walls(square(1.82), f + 13.45, f + 13.65, lamp, k.lamps);
     k.roof(square(1.8), f + 13.6, f + 15.9, 1.8, 1.8, metal);
     k.block(cx, cz, .16, .16, f + 15.7, f + 16.5, iron);
   },
@@ -296,12 +299,12 @@ function grounds(k: Kit) {
     k.block(x, z, .15, 1.6, y - .1, y + .65, iron);
     for (const dx of [-.85, .85]) k.block(x + dx, z, .3, 2.2, y + .35, y + .45, timber);
   }
-  // Stroll Coffee's silver trailer (OSM node 14130225821), without its lettering.
-  const y = k.ground(2095.4, -3126), silver = '#c4c9ca';
-  k.block(2095.4, -3126, 5.4, 2.2, y + .5, y + 2.3, silver);
-  k.roof(rect(2092.7, -3127.1, 2098.1, -3124.9), y + 2.3, y + 2.75, .7, .7, silver);
-  k.panel([2092.7, -3127.1], [2098.1, -3127.1], .25, .75, y + 1.35, y + 2, .04, glass);
-  for (const x of [2094.6, 2096.2]) k.block(x, -3126, .7, 2.35, y - .1, y + .55, iron);
+  // Stroll Coffee's silver trailer (OSM node 14130225821, moved 6 m clear of a canopy tree), no lettering.
+  const y = k.ground(2092, -3121), silver = '#c4c9ca';
+  k.block(2092, -3121, 5.4, 2.2, y + .5, y + 2.3, silver);
+  k.roof(rect(2089.3, -3122.1, 2094.7, -3119.9), y + 2.3, y + 2.75, .7, .7, silver);
+  k.panel([2089.3, -3122.1], [2094.7, -3122.1], .25, .75, y + 1.35, y + 2, .04, glass);
+  for (const x of [2091.2, 2092.8]) k.block(x, -3121, .7, 2.35, y - .1, y + .55, iron);
 }
 
 /** Ground paint: the artificial lawn and the stone patio under the tent. Both tiers. */

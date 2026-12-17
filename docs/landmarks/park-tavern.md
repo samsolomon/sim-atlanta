@@ -51,8 +51,10 @@ are above the drive by the door.
 | Flat wing, covers, board fence | 3.4 m, 3 m, 2.1 m |
 
 Plan outlines are traced from 0.6 m aerial imagery, so expect about 1–2 m. The tower's position is
-triangulated from three Street View bearings and agrees with its shadow. Colours are the material
-library's where it has them; the metal roof, stucco and membrane are flat colours.
+triangulated from three Street View bearings and agrees with its shadow. Everything is flat vertex
+colour: the library's brick and ashlar walls, and darker, warmer tile, metal and stone than its
+terracotta and granite, which render orange and blue-grey here. Patterns would need a new program.
+The coffee trailer is drawn 6 m from its OSM node so it does not stand inside a canopy tree.
 
 ## Differences from the approved plan
 
