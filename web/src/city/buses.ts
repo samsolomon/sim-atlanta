@@ -17,7 +17,7 @@ import { PlacementIndex } from '../vignette/spatial';
 import { BUS_LENGTH, busGeometry, busMaterial } from '../vignette/xcelsior';
 import { POOL, type PoolSink } from './headlight-pools';
 
-type GroundAt = (x: number, z: number) => number | null;
+type GroundAt = (x: number, z: number, run: TransportRun) => number | null;
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /** Streets a MARTA bus runs on (no freeways, ramps, alleys or footways). */
@@ -139,7 +139,7 @@ export class CityBuses {
 
   /** Surface height for a bus at (x, z) on `run`: bridge tread, or the painted terrain. */
   private surface(x: number, z: number, run: TransportRun): number | null {
-    return run.kind === 'bridge' ? this.opts.deckAt(x, z, run) : this.opts.groundAt(x, z);
+    return run.kind === 'bridge' ? this.opts.deckAt(x, z, run) : this.opts.groundAt(x, z, run);
   }
 
   /**

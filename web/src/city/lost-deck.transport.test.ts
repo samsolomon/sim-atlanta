@@ -14,8 +14,10 @@ import { applyRampDecks } from '../terrain/ramp-decks';
 import { applyLids } from '../terrain/lids';
 import { cityRoadHeight } from './road-height';
 import fixture from './fixtures/lost-deck-downtown.json';
+import { slab } from '../terrain/slab';
 
-// The deck is switched off in production (lost-deck.ts `lostDeck`); these tests cover it switched on.
+// Match the historical comparison in City (?slab=off&deck=on).
+slab.on = false;
 lostDeck.on = true;
 
 const dir = resolve(__dirname, '../../public/data/scene/downtown');

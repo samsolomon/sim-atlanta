@@ -8,14 +8,15 @@
  * and Elliott Street remain on their original levels below the deck.
  */
 import * as THREE from 'three';
-import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { Builder, compactAttributes, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
 import { parallelPath } from './street-profile';
 import { roadWidth } from './transport-data';
 import fixture from '../city/fixtures/gulch-slab.json';
 
-/** The switch. Only a dev server turns it on (`&slab=on`); tests set it. */
-export const slab = { on: false };
+/** Default for both the Node street bake and City. A comparison visit can opt out. */
+export const slab = { on: true };
 
 /** `street`: the street past the arena, with a lighter edge. `ys`: a ramp, its height at each of
  * its four corners (top, bottom, bottom, top). `road`: a ramp that a way has moved up onto. */
@@ -34,6 +35,8 @@ const boxOf = (pts: readonly P2[]): Box => {
   return box;
 };
 const BOXES = new Map<Level, Box>(DATA.slabs.map(l => [l, boxOf(l.rings[0])]));
+const levels = new PlacementIndex<Level>();
+for (const level of DATA.slabs) levels.add(level, level.rings[0]);
 const ALL = boxOf(DATA.slabs.flatMap(l => l.rings[0])), ROAD_BOX = boxOf(DATA.slabs.filter(l => l.road).flatMap(l => l.rings[0]));
 const within = (x: number, z: number, b: Box, by: number) => !reject.on || (x >= b[0] - by && x <= b[1] + by && z >= b[2] - by && z <= b[3] + by);
 /** Whether the segment's own box comes within `by` of `b`. */
@@ -41,7 +44,7 @@ const reaches = (a: P2, c: P2, b: Box, by: number) => !reject.on ||
   (Math.max(a[0], c[0]) >= b[0] - by && Math.min(a[0], c[0]) <= b[1] + by && Math.max(a[1], c[1]) >= b[2] - by && Math.min(a[1], c[1]) <= b[3] + by);
 
 const inside = (x: number, z: number, level: Level) => within(x, z, BOXES.get(level)!, 0) &&
-  pointInRing(x, z, level.rings[0]) && !level.rings.slice(1).some(r => pointInRing(x, z, r));
+  pointInRing(x, z, level.rings[0]) && !level.rings.some((r, i) => i > 0 && pointInRing(x, z, r));
 
 /** A level's height at a point inside it: flat, or the ramp's two triangles. */
 function heightIn(level: Level, x: number, z: number): number {
@@ -60,7 +63,7 @@ function heightIn(level: Level, x: number, z: number): number {
 export function slabAt(x: number, z: number): number | null {
   let y: number | null = null;
   if (!within(x, z, ALL, 0)) return y;
-  for (const level of DATA.slabs) if (inside(x, z, level)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
+  for (const level of reject.on ? levels.at(x, z) : DATA.slabs) if (inside(x, z, level)) y = Math.max(y ?? -Infinity, heightIn(level, x, z));
   return y;
 }
 
@@ -68,8 +71,8 @@ type Height<A extends unknown[]> = (x: number, z: number, ...rest: A) => number 
 
 /** A ground lookup for things that stand on the deck (figures, lamps, buses): the slab's top over its
  * footprint, else `base`. `base` itself when the slab does not apply. */
-export function onSlab<A extends unknown[]>(manifest: { sha256: string }, base: Height<A>): Height<A> {
-  return slabApplies(manifest) ? (x, z, ...rest) => slabAt(x, z) ?? base(x, z, ...rest) : base;
+export function onSlab(manifest: { sha256: string }, base: Height<[]>): Height<[]> {
+  return slabApplies(manifest) ? (x, z) => slabAt(x, z) ?? base(x, z) : base;
 }
 
 /** A road or deck height for what drives on it: raised to the slab where it lies under it. A way
@@ -158,6 +161,18 @@ export function slabPaint<C extends { ground?: { kind: string; rings: P2[][] }[]
 }
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** Only the deck's second paint pass. Keep each way whole for dashed lines
+ * and junctions. The margin includes the widest road casing and its joins.
+ * Keep the transport network intact for bridge approaches. */
+export function slabMapArea<C extends { ground?: { rings: P2[][] }[]; roads: Way[] }>(city: C): C {
+  const near = (points: P2[]) => {
+    const [x0, x1, z0, z1] = boxOf(points);
+    return x0 <= ALL[1] + 40 && x1 >= ALL[0] - 40 && z0 <= ALL[3] + 40 && z1 >= ALL[2] - 40;
+  };
+  return { ...city, roads: city.roads.filter(r => near(r.pts)),
+    ground: city.ground?.filter(g => g.rings.length && near(g.rings[0])) };
+}
 
 /** The ground the deck's own map covers: the slab's extent. */
 export function slabBounds(): Bounds {
@@ -416,15 +431,30 @@ const STREET_EDGE = { fascia: 0.9, floors: false, every: 18, pier: 0.8, face: '#
 /** The edges of the deck and ramps, down to the deck or the ground beyond. Piers keep off the
  * tracks in `rails` and the streets in `roads`. An edge with a drop has a parapet. Where a track runs in under a deck edge the face is
  * a portal: no floor across it, and a side wall at each end. A ramp's foot, where it meets r28's deck, has none. */
-export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = []): THREE.BufferGeometry {
+export function slabEdges(ground: (x: number, z: number) => number | null, rails: readonly Way[], roads: readonly Way[] = [],
+  top = slabTop(slabBounds())): THREE.BufferGeometry {
   const b = new Builder();
+  // The slab replaces road faces in the transport shadow pass. Wind its
+  // underside down so the edge mesh casts from above with its existing
+  // depth shader. Reuse the exact top triangulation, including the holes.
+  const pos = top.getAttribute('position');
+  const cornerAt = (i: number) => [pos.getX(i), pos.getY(i) - 0.1, pos.getZ(i)];
+  for (let i = 0; i < pos.count; i += 3) b.tri(cornerAt(i), cornerAt(i + 2), cornerAt(i + 1), FACE);
   // Only segments near the slab can answer: every question is asked within a metre of its edges
   // (a portal's walls run inwards), and reaches 4.5 m at most.
-  const segments = (ways: readonly Way[]) => ways.flatMap(r => r.pts.slice(1).map((p, i): [P2, P2] => [r.pts[i], p]))
-    .filter(([a, c]) => reaches(a, c, ALL, SEGMENT_REACH_M));
-  const tracks = segments(rails.filter(r => r.kind === 'ground')), streets = segments(roads.filter(r => !WALKS.includes(r.cls)));
-  const nearTrack = (x: number, z: number, by = 4.5) => tracks.some(([a, c]) => segDist(x, z, a, c) < by);
-  const onStreet = (x: number, z: number) => streets.some(([a, c]) => segDist(x, z, a, c) < 4);
+  const nearby = (ways: readonly Way[], radius: number) => {
+    const index = new PlacementIndex<[P2, P2]>(32);
+    const all: [P2, P2][] = [];
+    for (const way of ways) for (let i = 1; i < way.pts.length; i++) {
+      const pair: [P2, P2] = [way.pts[i - 1], way.pts[i]];
+      if (!reject.on) all.push(pair);
+      else if (reaches(...pair, ALL, SEGMENT_REACH_M)) index.add(pair, pair, radius);
+    }
+    return (x: number, z: number, by = radius) =>
+      (reject.on ? index.at(x, z) : all).some(([a, c]) => segDist(x, z, a, c) < by);
+  };
+  const nearTrack = nearby(rails.filter(r => r.kind === 'ground'), 4.5);
+  const onStreet = nearby(roads.filter(r => !WALKS.includes(r.cls)), 4);
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
     b.quad(f[0], f[1], f[2], f[3], color);
@@ -451,10 +481,31 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
       const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (len < 0.1) continue;
+      // A road ramp starts 20 cm inside the plaza. Across its crest the
+      // two tops already overlap. A bevel here stripes the carriageway.
+      if (!level.ys && DATA.slabs.some(r => {
+        if (!r.road || r.y !== level.y) return false;
+        const [u, , , v] = r.rings[0];
+        return segDist(...a, u, v) < 0.3 && segDist(...c, u, v) < 0.3;
+      })) { open = null; along += len; continue; }
       let nx = -(c[1] - a[1]) / len, nz = (c[0] - a[0]) / len;
       // Outward: away from this terrace.
       if (inside((a[0] + c[0]) / 2 + nx * 0.4, (a[1] + c[1]) / 2 + nz * 0.4, level)) { nx = -nx; nz = -nz; }
       const n = Math.max(1, Math.ceil(len / STEP_M));
+      // The three-metre samples still decide every opening, post and
+      // change of grade. Along this one straight side the parapet, fascia
+      // and each floor are planar. Draw one quad per continuous face.
+      type Span = { p: P2; q: P2; yp: number; yq: number; end: number };
+      const parapets: Span[] = [], fascias: Span[] = [], floors: Span[][] = [];
+      const posts: { left: P2; right: P2; foot: number }[] = [];
+      const extend = (runs: Span[], k: number, p: P2, q: P2, yp: number, yq: number) => {
+        const last = runs[runs.length - 1];
+        if (last?.end === k) {
+          last.q = q;
+          last.yq = yq;
+          last.end++;
+        } else runs.push({ p, q, yp, yq, end: k + 1 });
+      };
       for (let k = 0; k < n; k++) {
         const p: P2 = [a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n], q: P2 = [a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n];
         const mx = (p[0] + q[0]) / 2 + nx * 0.6, mz = (p[1] + q[1]) / 2 + nz * 0.6;
@@ -465,10 +516,14 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const yp = ya + (yc - ya) * k / n, yq = ya + (yc - ya) * (k + 1) / n;
         // At grade, finish the shoulder with a narrow sloping kerb. A vertical
         // face this shallow breaks up into dots in the depth outline.
-        if (level.road && beside === null && (yp + yq) / 2 - below < 0.3 && (i === 0 || i === 2)) {
+        // Where the arena apron borders a ramp, bevel the exposed concrete
+        // into its shoulder too. The ramp and apron meet at a shallow angle.
+        const apron = !level.street && beside !== null && yp > beside && yp - beside < PARAPET_DROP_M;
+        if (apron || level.road && beside === null && (yp + yq) / 2 - below < 0.3 && (i === 0 || i === 2)) {
           const toe = ([x, z]: P2, y: number) => {
             const tx = x + nx * 0.55, tz = z + nz * 0.55;
-            return [tx, Math.min(y, ground(tx, tz) ?? y) - 0.04, tz];
+            const base = apron ? slabAt(tx, tz) ?? beside : ground(tx, tz);
+            return [tx, Math.min(y, base ?? y) - 0.04, tz];
           };
           const u = [p[0], yp, p[1]], v = [q[0], yq, q[1]];
           const r = toe(p, yp), s = toe(q, yq);
@@ -477,9 +532,12 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
           open = null;
           continue;
         }
-        if (!Number.isFinite(below) || (yp + yq) / 2 - below < 0.15) { open = null; continue; }
+        // Close the last 3 m of apron against the ramp. Street ends overlap
+        // the ramp tops, where even a shallow wall draws across the lanes.
+        const lip = beside !== null && !level.street ? 0.001 : 0.15;
+        if (!Number.isFinite(below) || (yp + yq) / 2 - below < lip) { open = null; continue; }
         if ((yp + yq) / 2 - below >= PARAPET_DROP_M)
-          parapet(p, q, yp, yq, nx, nz);
+          extend(parapets, k, p, q, yp, yq);
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         // A side wall where the face turns into a track's mouth, or out of it.
         if (edge.floors && open !== null && track !== open) {
@@ -489,18 +547,35 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         }
         open = track;
         if (!track && (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M)) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
-        wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
-        for (let y = level.y - FLOOR_EVERY_M; edge.floors && !track && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
+        extend(fascias, k, p, q, yp, yq);
+        for (let j = 0, y = level.y - FLOOR_EVERY_M; edge.floors && !track && y > below + 2; j++, y -= FLOOR_EVERY_M)
+          extend(floors[j] ??= [], k, p, q, y, y);
         if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p) && !onStreet(...p)) {
           const tx = (c[0] - a[0]) / len * edge.pier / 2, tz = (c[1] - a[1]) / len * edge.pier / 2;
           const corner = (s: number, d: number): P2 => [p[0] + tx * s - nx * d, p[1] + tz * s - nz * d];
           const w = edge.pier;
           const sides: [P2, P2][] = [[corner(-1, 0), corner(1, 0)], [corner(1, 0), corner(1, w)], [corner(1, w), corner(-1, w)], [corner(-1, w), corner(-1, 0)]];
           const foot = (ground(...p) ?? below) - 0.3;
+          if (edge.floors) posts.push({ left: sides[0][0], right: sides[0][1], foot });
           for (const [s, t] of sides) wall(s, t, foot, yp - edge.fascia, edge.post);
         }
       }
+      for (const { p, q, yp, yq } of parapets) parapet(p, q, yp, yq, nx, nz);
+      for (const { p, q, yp, yq } of fascias) wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
+      // The front of a pier is coplanar with the floor bands. Stop
+      // each band at the post sides so the two colours never fight.
+      const alongEdge = (p: P2) => (p[0] - a[0]) * (c[0] - a[0]) + (p[1] - a[1]) * (c[1] - a[1]);
+      for (const floor of floors) for (const { p, q, yp } of floor) {
+        let start = p;
+        for (const { left, right, foot } of posts) {
+          if (alongEdge(left) >= alongEdge(q)) break;
+          if (foot > yp - FLOOR_M || alongEdge(right) <= alongEdge(start)) continue;
+          if (alongEdge(left) > alongEdge(start)) wall(start, left, yp - FLOOR_M, yp, FLOOR);
+          start = right;
+        }
+        if (alongEdge(start) < alongEdge(q)) wall(start, q, yp - FLOOR_M, yp, FLOOR);
+      }
     }
   }
-  return b.geometry();
+  return compactAttributes(b.geometry({ byteNormals: true }));
 }

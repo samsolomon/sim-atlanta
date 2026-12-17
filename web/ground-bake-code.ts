@@ -40,7 +40,9 @@ export function groundBakeCode(roots = ROOTS, base = repo) {
  * pipeline inputs above. A release re-bakes (`pnpm data` runs data:bake); between, a stale bake only
  * means the streets build in the browser again.
  */
-export const TRANSPORT_ROOTS = ['web/src', ...ROOTS.filter(r => !r.startsWith('web/src'))];
+export const TRANSPORT_ROOTS = ['web/src', ...ROOTS.filter(r => !r.startsWith('web/src')),
+  // applyRampDecks splits city.roads before baked walkways refer to it by index.
+  'pipeline/prototypes/connector-footprint/ramp-decks.json'];
 export const transportBakeCode = () => groundBakeCode(TRANSPORT_ROOTS);
 
 /** Serves src/terrain/bake-code.ts and src/city/downtown-bake-code.ts as the current fingerprints. */

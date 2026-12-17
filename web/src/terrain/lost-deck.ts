@@ -23,8 +23,8 @@ const DECK = fixture as unknown as Deck;
 /** The one switch for everything that stands on the raised deck: the ground, its walls and track
  * cuts, the seated junction, and every covered span, portal and freight ghost
  * (city/covered-span.ts). Off since 2026-12-01 (Sam:
- * release 27 ships without it): the raise buried the Congress Center's entrance canopies. It comes
- * back once that frontage stands on the deck. Tests turn it on; so does `&deck=on` on a dev server. */
+ * release 27 ships without it). The raise buried the Congress Center's entrance canopies.
+ * Retained for tests and for comparison via `?slab=off&deck=on` on a dev server only. */
 export const lostDeck = { on: false };
 
 /** Raise the lost-deck nodes in place (absolute NAVD88 dm, like the grid). Returns the bytes. */
