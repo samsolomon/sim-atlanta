@@ -32,7 +32,7 @@ from the screen edges. On phones, the top elements also sit below the status bar
 | **Top-left: subject card** | What you're looking at | The neighbourhood under the camera centre, then time and weather, then a confidence line that names what each tier covers: "● Live" at the present, or "● Timetable · illustrative sky · Fri, Nov 20" (neutral dot) on a shifted clock. Tapping the header row (its chevron shows the state) opens and closes Time & weather; Esc or a press outside closes it, and that press does nothing else. | The model name with ⌄, ‹ › to step through its category, a one-line description and a position ("Vehicles · 1 of 14"). ⌄ grows the card down into the browser. |
 | **Top-right: camera group** | The camera | Round compass · zoom + and − · **3D** with a short tilt slider. Phones: compass and 3D only. | Reset view · zoom. |
 | **Right: detail panel** | Detail | The selected train or building, the Key, or About & credits. | The model's Details. |
-| **Bottom centre: the dock** | The app | Menu · **[Map \| Models]** · Search · radio · share. | Same dock; search looks for models. |
+| **Bottom centre: the dock** | The app | Menu · **[Map \| Models]** · Search · radio · play/pause · skip · share. | Same dock; search looks for models. |
 
 - The dock is identical in every view. Everything it opens rises from it as one popover
   on desktop, or a bottom sheet on phones. Only one is open at a time; Esc, a tap outside
@@ -411,11 +411,13 @@ out, then the map flattens.
 - A button in the dock, off until tapped, because browsers block autoplay.
 - **Compact player** (Sam, 2026-11-24; tighter than boards F07/G13): one row, about 64 px
   tall, 300 px wide on desktop. 40×40 art (radius 8) · title 14 px / 600, one line, with a
-  12 px secondary-ink subtitle ("Track 2 of 10") · a 40 px round play/pause on the
-  separator tint and a next button. Both glyphs are 18 px with 44×44 hit areas. Progress is a 2 px line along the
+  12 px secondary-ink subtitle ("Track 2 of 10") · a next button (18 px glyph, 44×44 hit area). Progress is a 2 px line along the
   panel's bottom edge, not draggable. No "Radio" header, no ✕ (the dock button toggles;
   Esc or a tap outside closes), no previous button and no volume row (system volume).
 - **Phones:** the same row as a floating glass card 12 px above the dock, not a sheet.
+- **Play/pause** (2026-12-17) lives only in the dock, between the radio button (station art)
+  and skip, styled like skip (20 px glyph); the player has none. The radio button only opens
+  and closes the player and never starts sound.
 - While playing with the player closed, the dock's radio button shows a small playing
   state.
 - Tracks: about 10 calm city-builder tracks, around 30 minutes, generated (our own coded

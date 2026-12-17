@@ -700,7 +700,7 @@ body.city-over-map #city-loading { background: transparent !important; }
 :root[data-theme=dark] .a2-dock-field,:root[data-theme=dark] .a2-dock-field kbd { background: rgba(255,255,255,.10); }
 @media(min-width:601px) {
   .a2-appbar { padding-inline: 8px 4px; gap: 6px; }
-  .a2-appbar :is(.a2-dock-next, .a2-share) { margin-inline-start: -6px; }
+  .a2-appbar :is(.a2-dock-play, .a2-dock-next, .a2-share) { margin-inline-start: -6px; }
 }
 .a2-player {
   width: 416px; padding: 10px 12px; overflow: hidden;
@@ -727,17 +727,6 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-track-info strong { min-width: 0; align-self: start; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a2-player .a2-ib { position: relative; flex: 0 0 44px; width: 44px; height: 44px; }
 .a2-player .a2-ib svg { position: relative; width: 18px; height: 18px; }
-/* Play/pause: one 40 px rounded square (radius 10, like the art tile and the dock's square
-   buttons) in every state. Rest, hover, pressed and keyboard focus all draw on that one shape;
-   the 44 px button around it is only the hit area. */
-.a2-player .a2-play::before {
-  content: ''; position: absolute; inset: 2px; background: var(--a2-sep); border-radius: 10px;
-}
-.a2-player .a2-play:hover { background: transparent; }
-.a2-player .a2-play:hover::before { background: color-mix(in srgb, var(--a2-ink) 18%, transparent); }
-.a2-player .a2-play:active::before { background: color-mix(in srgb, var(--a2-ink) 26%, transparent); }
-.a2-player .a2-play:focus-visible { outline: none; }
-.a2-player .a2-play:focus-visible::before { outline: 2px solid var(--a2-focus); outline-offset: 2px; }
 .a2-player progress {
   appearance: none; position: absolute; inset: auto 0 0; width: 100%; height: 2px;
   border: 0; background: var(--a2-sep); --progress-ink: color-mix(in srgb,var(--a2-ink) 55%,transparent);
@@ -828,17 +817,17 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .a2-g input[type='search']::-webkit-search-cancel-button:hover { background: var(--a2-ink); }
-/* Radio loading: an arc spins in the play button until the first file arrives; under reduced motion it stays still. */
-.a2-player .a2-busy svg { animation: a2-spin 0.9s linear infinite; }
+/* Radio loading: an arc spins in the dock's play button until the first file arrives; under reduced motion it stays still. */
+.a2-dock-play.a2-busy svg { animation: a2-spin 0.9s linear infinite; }
 @keyframes a2-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .a2-player .a2-busy svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .a2-dock-play.a2-busy svg { animation: none; } }
 
 .a2-dock-cover { display: block; width: 32px; height: 32px; object-fit: cover; border-radius: 6px; }
 .a2-player-meta { min-width: 0; flex: 1; display: grid; justify-items: start; gap: 2px; }
 .a2-player-meta strong,.a2-player-artist { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .a2-player-meta strong { font-size: 1rem; }
 .a2-player-artist { color: var(--a2-ink2); font-size: .8125rem; }
-.a2-appbar .a2-dock-next svg { width: 20px; height: 20px; }
+.a2-appbar :is(.a2-dock-play, .a2-dock-next) svg { width: 20px; height: 20px; }
 .a2-player:not([hidden]) { display: grid; gap: 8px; }
 .a2-player-transport { display: flex; align-items: center; }
 .a2-player-cover { flex: none; width: 64px; height: 64px; margin-right: 10px; border-radius: 8px; object-fit: cover; }

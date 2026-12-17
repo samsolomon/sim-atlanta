@@ -295,7 +295,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
 
   const radioBtn = el('button', { type: 'button', class: 'a2-ib a2-radio', 'aria-label': 'Radio', 'aria-expanded': 'false', 'aria-controls': 'a2-radio-player' }, NOTE);
   const radioPanel = el('section', { class: 'a2-dock-pop a2-g a2-player', id: 'a2-radio-player', hidden: '', 'aria-label': 'Radio' });
-  const play = el('button', { type: 'button', class: 'a2-ib a2-play', 'aria-label': 'Play' });
+  const play = el('button', { type: 'button', class: 'a2-ib a2-dock-play', 'aria-label': 'Play', title: 'Play' });
   const next = el('button', { type: 'button', class: 'a2-ib', 'aria-label': 'Next track' }, SVG('<path d="M18 5v14M5 5l10 7-10 7z"/>'));
   const presets = el('div', { class: 'a2-radio-presets', role: 'group', 'aria-label': 'Station presets' });
   const radioTitle = el('strong');
@@ -308,7 +308,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   const progress = el('progress', { 'aria-label': 'Track progress' });
   const transport = el('div', { class: 'a2-player-transport' });
   const playerCover = el('img', { class: 'a2-player-cover', alt: '', hidden: '' });
-  transport.append(playerCover, trackInfo, play, next);
+  transport.append(playerCover, trackInfo, next);
   radioPanel.append(transport, presets, progress);
   let radio: Radio | null = null;
   let radioFailed = false;
@@ -343,7 +343,8 @@ export function createShellNext(o: ShellOptions): ShellApi {
       play.classList.toggle('a2-busy', glyph === 'busy');
       play.toggleAttribute('aria-busy', glyph === 'busy');
     }
-    play.setAttribute('aria-label', radio.playing ? (t ? `Pause ${t.title} by ${t.artist}` : 'Pause') : t ? `Play ${t.title} by ${t.artist}` : 'Play');
+    play.title = radio.playing ? 'Pause' : 'Play';
+    play.setAttribute('aria-label', play.title);
     radioBtn.classList.toggle('a2-playing', radio.playing);
     const radioLabel = t ? `Radio player: ${t.title} by ${t.artist}` : 'Radio player';
     radioBtn.setAttribute('aria-label', radioLabel);
@@ -354,7 +355,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   dockNext.onclick = () => radio?.next();
   play.onclick = () => radio?.toggle();
   next.onclick = () => radio?.next();
-  bar.append(menuBtn, el('span', { class: 'a2-vsep', 'aria-hidden': 'true' }), seg, el('span', { class: 'a2-vsep', 'aria-hidden': 'true' }), radioBtn, dockNext);
+  bar.append(menuBtn, el('span', { class: 'a2-vsep', 'aria-hidden': 'true' }), seg, el('span', { class: 'a2-vsep', 'aria-hidden': 'true' }), radioBtn, play, dockNext);
   const searchBtn = el('button', { type: 'button', class: 'a2-ib a2-search-icon', 'aria-label': 'Search Atlanta' }, SVG('<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>'));
   const searchWrap = el('div', { class: 'a2-dock-field' });
   const search = el('input', { type: 'search', placeholder: 'Search Atlanta', 'aria-label': 'Search Atlanta' });
@@ -794,7 +795,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   showRadio();
   radioBtn.onclick = () => toggle(radioPanel, radioBtn, () => {
     showRadio();
-    play.focus();
+    presets.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
   });
   menuBtn.addEventListener('click', () => showGraphics());
   menuBtn.addEventListener('click', () => toggle(menu, menuBtn, () => menu.querySelector<HTMLElement>('.a2-mi')?.focus()));
@@ -837,7 +838,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
   });
   document.addEventListener('click', (e) => {
     const path = e.composedPath();
-    if (!radioPanel.hidden && !path.includes(radioPanel) && !path.includes(radioBtn)) closePops();
+    if (!radioPanel.hidden && !path.includes(radioPanel) && ![radioBtn, play, dockNext].some((c) => path.includes(c))) closePops();
     if (!(e.detail && press.startedInside()) && ![subject, bar, cam, ...pops.map(([p]) => p)].some((c) => path.includes(c))) closePops();
   });
   nowBtn.addEventListener('click', () => backToNow());
