@@ -48,9 +48,15 @@ vec3 dormantLawn(vec3 c, float keep) {
 export function dormantMap(shader: WebGLProgramParametersWithUniforms) {
   shader.uniforms.uDusting = dusting;
   shader.uniforms.uDormant = dormancy;
-  shader.fragmentShader = DORMANT_GLSL + '\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  // Repeated keepGreen passes (e.g. a golf green and its collar) can also
+  // reduce alpha below .8. Only interpret it as flowers around these beds.
+  const varying = 'varying vec2 vBedOffset;\n';
+  shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n vBedOffset = position.xz - vec2(1624.0, -3927.0);');
+  shader.fragmentShader = varying + DORMANT_GLSL + '\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP
-    float bed = 1.0 - smoothstep(.5, .79, sampledDiffuseColor.a);
+    float bed = all(lessThan(abs(vBedOffset), vec2(40.0)))
+      ? 1.0 - smoothstep(.5, .79, sampledDiffuseColor.a) : 0.0;
     float keep = clamp((1.0 - sampledDiffuseColor.a) * 5.0, 0.0, 1.0);
     diffuseColor.rgb = dormantLawn(diffuseColor.rgb, keep * (1.0 - bed), bed);
     diffuseColor.a = opacity;
