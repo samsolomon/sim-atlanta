@@ -380,7 +380,7 @@ test('a season flip frees hidden near houses and rebuilds shown ones', () => {
 test('a season flip and back during a sliced build does not leave the tile current', async () => {
   const homes = residential(city, undefined, () => 0, () => 0, 'low');
   const lod = houseLod({ houses: homes.city.buildings.filter(b => homes.isHouse(b.id)), bounds: city.bounds, ground: () => 0,
-    foundation: () => 0, near: homes.finishFor, far: homes.farFinishFor, roofUnits: 3, slicing: { budgetMs: () => 1 } });
+    foundation: () => 0, near: homes.finishFor, far: homes.farFinishFor, roofUnits: 3, slicing: { budgetMs: () => 1, nextFrame: () => new Promise<void>(r => setTimeout(r)) } });
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(90, 150, 0); camera.updateMatrixWorld(); lod.group.updateMatrixWorld(true);
   const tile = lod.tiles[0];
