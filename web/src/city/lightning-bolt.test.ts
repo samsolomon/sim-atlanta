@@ -21,9 +21,10 @@ describe('bolt', () => {
     }
   });
   it('strikes inside the view, close in and from the full board', () => {
-    for (const orbit of [200, 2500, 12000, 32000])
+    for (const orbit of [200, 2500, 11000, 32000])
       for (const tilt of [20, 55, 80]) {
-        const camera = new THREE.PerspectiveCamera(22, 1.6, 20, 80000);
+        // City's far plane (city.ts): 20 km, or the orbit limit and 4 km.
+        const camera = new THREE.PerspectiveCamera(22, 1.6, 20, Math.max(20000, orbit + 4000));
         const t = THREE.MathUtils.degToRad(tilt);
         camera.position.set(0, orbit * Math.cos(t), orbit * Math.sin(t));
         camera.lookAt(0, 0, 0);
@@ -36,6 +37,9 @@ describe('bolt', () => {
         const seen = foot.project(camera);
         expect(Math.abs(seen.x), `x at ${orbit} m, ${tilt}°`).toBeLessThan(1);
         expect(Math.abs(seen.y), `y at ${orbit} m, ${tilt}°`).toBeLessThan(1);
+        const at = bolt.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < at.count; i++) expect(v.fromBufferAttribute(at, i).project(camera).z, `past the far plane at ${orbit} m, ${tilt}°`).toBeLessThan(1);
       }
   });
 });

@@ -42,7 +42,8 @@ export class Bolt {
     const flat = Math.hypot(foot.x, foot.z);
     const toGround = foot.y < 0 ? (groundY - camera.position.y) / foot.y : Infinity;
     const limit = Math.max(MAX_FAR_M, 4 * (camera.position.y - groundY));
-    foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6))).add(camera.position);
+    // And short of the far plane, the bolt above its foot included.
+    foot.multiplyScalar(Math.min(toGround, limit / Math.max(flat, 1e-6), (0.8 * camera.far) / foot.length())).add(camera.position);
     foot.y = groundY;
     const dist = camera.position.distanceTo(foot);
     /** Tall enough to come in from the top of the view, short enough that its zigzag shows. */
