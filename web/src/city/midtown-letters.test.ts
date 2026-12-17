@@ -1,5 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import upper from '../../../pipeline/prototypes/square-board/midtown-upper/context.json';
+import { GroundGrid } from '../terrain/grid';
 import { roadWidth, type TerrainCity } from '../terrain/transport-data';
 import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { LETTER_HEIGHT, LETTERS, midtownLetters, slabs } from './midtown-letters';
@@ -33,4 +35,16 @@ test('stands on Midtown Green, clear of the paths, within a small triangle budge
       expect(segDist(x, z, a, c)).toBeGreaterThanOrEqual(roadWidth(r) / 2);
     }
   }
+});
+
+// The staged grid, when `pnpm data` has run: the pad must not turn into a wall on a slope.
+const staged = new URL('../../public/data/scene/square-board/midtown-upper/', import.meta.url);
+test.skipIf(!existsSync(new URL('ground.i16', staged)))('stands on level ground', () => {
+  const grid = new GroundGrid(JSON.parse(readFileSync(new URL('ground.json', staged)).toString()),
+    Uint8Array.from(readFileSync(new URL('ground.i16', staged))).buffer);
+  const b = new Builder();
+  midtownLetters(b, (x, z) => grid.sample(x, z));
+  const heights: number[] = [];
+  for (let i = 0; i < b.pos.length; i += 3) heights.push(grid.sample(b.pos[i], b.pos[i + 2])!);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(.6);
 });

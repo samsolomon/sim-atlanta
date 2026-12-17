@@ -9,7 +9,7 @@ import type { Ground } from '../landscape/primitives';
  *   https://www.midtownatl.com/post/popular-midtown-letters-make-comeback-at-new-14th-street-public-space
  *   https://www.wsbtv.com/news/local/iconic-midtown-letters-return-atlanta-after-5-year-hiatus/MYA42YGDANCF7IEUCOZAKAGJOA/
  * Inferred from the Alliance's photos (front-on install view and a wide view from the lawn, both on
- * the page above): the spot beside the straight east–west path under the 1230 Peachtree plaza.
+ * the page above): the spot on the north side of the east–west path under the 1230 Peachtree plaza (within about 10 m).
  * Estimated: letter widths, stroke widths, band heights (0.4 and 0.62 of the height), colours, the
  * spacing and the concrete pad. The photos are all daytime; the park closes at sunset and no night
  * photo was found, so the letters carry no light of their own.
@@ -22,8 +22,9 @@ const BANDS = [.4 * H, .62 * H];
 const WHITE = '#e8e8e1', PAD = '#b9b6ae';
 const GAP = .2;
 
-/** West end of the row's front foot and its east end, along the path's straight stretch. */
-const WEST: P2 = [538.4, -3720.9], EAST: P2 = [550.9, -3720.5];
+/** West and east ends of the row's front line, just north of the path and facing due south. East of
+ * x 542 the 2018 bare-earth grid still holds a 4 m excavation, so the row keeps to the level lawn. */
+const WEST: P2 = [528, -3720.6], EAST: P2 = [540.5, -3720.6];
 
 interface Letter { width: number; top: string; bottom: string; rings: P2[][] }
 
@@ -47,7 +48,7 @@ const O: P2[][] = [
 const W: P2[][] = [[[.5, 0], [1.02, 0], [1.3, 1.25], [1.58, 0], [2.1, 0], [2.6, H], [2.02, H], [1.8, 1.15], [1.54, H], [1.06, H], [.8, 1.15], [.58, H], [0, H]]];
 
 export const LETTERS: Letter[] = [
-  { width: 2.28, top: '#27303f', bottom: '#c58fd4', rings: M },
+  { width: 2.28, top: '#34425c', bottom: '#c58fd4', rings: M },
   { width: .56, top: '#1fadd9', bottom: '#f4600f', rings: [[[0, 0], [.56, 0], [.56, H], [0, H]]] },
   { width: 1.4, top: '#de3a40', bottom: '#1570cc', rings: D },
   { width: 1.3, top: '#f4d012', bottom: '#4cab32', rings: [[[.42, 0], [.88, 0], [.88, 1.82], [1.3, 1.82], [1.3, H], [0, H], [0, 1.82], [.42, 1.82]]] },
