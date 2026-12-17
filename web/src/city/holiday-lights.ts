@@ -15,15 +15,21 @@ import { frontFrame, inset, type Plan } from './residential';
 
 type V3 = number[];
 
-/** Whether the lights are up. HouseTile rebuilds its near houses when this changes. */
-export const holiday = { on: false };
+/** Whether the lights are up, and how often that has changed: HouseTile rebuilds near houses built
+ * before the last change, so a build that ran across two flips is never kept half decorated. */
+export const holiday = { on: false, epoch: 0 };
+export function showHoliday(on: boolean) {
+  if (on === holiday.on) return;
+  holiday.on = on;
+  holiday.epoch++;
+}
 /** 27 November to 6 January, by the clock's Atlanta date. */
 export const inHolidayWindow = ({ month, day }: { month: number; day: number }) =>
   (month === 11 && day >= 27) || month === 12 || (month === 1 && day <= 6);
 /** Auto follows the date; a picked Winter does too; picking another season turns the lights off. */
 export function setHoliday(date: { month: number; day: number }) {
   const pick = seasonChoice.value;
-  holiday.on = (pick === null || pick === 'winter') && inHolidayWindow(date);
+  showHoliday((pick === null || pick === 'winter') && inHolidayWindow(date));
 }
 
 export const WARM = '#ffc56e';
@@ -326,7 +332,7 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
 // ---- the plaza tree -------------------------------------------------------------------------------
 
 /** Woodruff Park. The tree is invented scenery: it is not named anywhere in the app. */
-export const PLAZA_TREE: P2 = [300, -150];
+export const PLAZA_TREE: P2 = [283, -152];
 
 function plazaGeometry(y: number, low: boolean) {
   const [x, z] = PLAZA_TREE, H = 14, R = 4.6, lit = new Builder(), all = new Builder();

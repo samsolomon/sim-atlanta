@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
-import { holiday } from './holiday-lights';
+import { showHoliday } from './holiday-lights';
 import { residential } from './residential';
 import { FREE_AFTER_MS, FREE_AT, HouseBlock, SWITCH_M, TILE_M, compactFar, houseLod, takeHouseLodChange } from './house-lod';
 
@@ -362,7 +362,7 @@ test('a season flip frees hidden near houses and rebuilds shown ones', () => {
   const first = lod.tiles[0].nearWorld;
   expect(first).not.toBeNull();
   // Shown: the next update replaces it.
-  holiday.on = true;
+  showHoliday(true);
   at(90, 150);
   lod.tiles[0].update(camera);
   expect(lod.tiles[0].nearWorld).not.toBe(first);
@@ -371,8 +371,25 @@ test('a season flip frees hidden near houses and rebuilds shown ones', () => {
   at(90, SWITCH_M * 1.2);
   lod.tiles[0].update(camera);
   expect(lod.tiles[0].nearWorld).not.toBeNull();
-  holiday.on = false;
+  showHoliday(false);
   lod.dropStale();
   expect(lod.tiles[0].nearWorld).toBeNull();
+  lod.dispose();
+});
+
+test('a season flip and back during a sliced build does not leave the tile current', async () => {
+  const homes = residential(city, undefined, () => 0, () => 0, 'low');
+  const lod = houseLod({ houses: homes.city.buildings.filter(b => homes.isHouse(b.id)), bounds: city.bounds, ground: () => 0,
+    foundation: () => 0, near: homes.finishFor, far: homes.farFinishFor, roofUnits: 3, slicing: { budgetMs: 1 } });
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(90, 150, 0); camera.updateMatrixWorld(); lod.group.updateMatrixWorld(true);
+  const tile = lod.tiles[0];
+  tile.update(camera);
+  showHoliday(true);
+  showHoliday(false);
+  await vi.waitFor(() => expect(tile.nearWorld).not.toBeNull());
+  const first = tile.nearWorld;
+  tile.update(camera);
+  await vi.waitFor(() => expect(tile.nearWorld).not.toBe(first));
   lod.dispose();
 });

@@ -174,9 +174,9 @@ export class HouseTile extends THREE.LOD {
   private farSince: number | null = null;
   /** A sliced build that threw is not retried every frame. */
   private failed = false;
-  /** Whether the near version was built with the holiday lights up. */
-  private lit = false;
-  private get stale() { return !!this.nearWorld && this.lit !== holiday.on; }
+  /** holiday.epoch when the near version's build began. */
+  private epoch = 0;
+  private get stale() { return !!this.nearWorld && this.epoch !== holiday.epoch; }
   /** The season flipped: free an out-of-date near version that is not on screen. */
   dropStale() {
     if (this.stale && !this.showingNear) this.freeNear();
@@ -212,14 +212,14 @@ export class HouseTile extends THREE.LOD {
   ensureNear() {
     if (this.nearWorld && !this.stale) return;
     this.cancelNear();
-    const lit = holiday.on;
-    this.attachNear(build(this.houses, this.o, this.o.near), lit);
+    const epoch = holiday.epoch;
+    this.attachNear(build(this.houses, this.o, this.o.near), epoch);
     changed = true;
   }
-  private attachNear(world: World, lit: boolean) {
+  private attachNear(world: World, epoch: number) {
     // A rebuild for the season keeps the old version up until this one is ready.
     if (this.nearWorld) { this.nearWorld.group.removeFromParent(); this.nearWorld.dispose(); changed = true; }
-    this.lit = lit;
+    this.epoch = epoch;
     this.nearWorld = world;
     world.setNight(this.state.night);
     world.setWet(this.state.wet);
@@ -232,11 +232,11 @@ export class HouseTile extends THREE.LOD {
   /** Builds the near version over the coming frames; a later update shows it. */
   private startNear(o: BudgetOptions) {
     const job = nearJob = { tile: this, cancelled: false };
-    const lit = holiday.on;
+    const epoch = holiday.epoch;
     void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, this.o.near), job), { stats: houseSliceStats, ...o })
       .then(world => {
         if (job.cancelled) world?.dispose();
-        else if (world) this.attachNear(world, lit);
+        else if (world) this.attachNear(world, epoch);
       })
       .catch(error => { this.failed = true; console.warn('Near houses failed to build', error); })
       .finally(() => { if (nearJob === job) nearJob = null; });
