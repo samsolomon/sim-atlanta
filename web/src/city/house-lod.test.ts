@@ -387,9 +387,10 @@ test('a season flip and back during a sliced build does not leave the tile curre
   tile.update(camera);
   showHoliday(true);
   showHoliday(false);
-  await vi.waitFor(() => expect(tile.nearWorld).not.toBeNull());
+  // The build that straddled the flips is thrown away: the first one attached is already current.
+  await vi.waitFor(() => { tile.update(camera); expect(tile.nearWorld).not.toBeNull(); });
   const first = tile.nearWorld;
-  tile.update(camera);
-  await vi.waitFor(() => expect(tile.nearWorld).not.toBe(first));
+  for (let i = 0; i < 20; i++) { tile.update(camera); await new Promise(r => setTimeout(r, 10)); }
+  expect(tile.nearWorld).toBe(first);
   lod.dispose();
 });

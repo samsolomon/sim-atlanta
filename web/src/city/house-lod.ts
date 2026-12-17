@@ -236,6 +236,8 @@ export class HouseTile extends THREE.LOD {
     void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, this.o.near), job), { stats: houseSliceStats, ...o })
       .then(world => {
         if (job.cancelled) world?.dispose();
+        // Begun before the season changed: some houses have the old dressing, so build again.
+        else if (world && epoch !== holiday.epoch) world.dispose();
         else if (world) this.attachNear(world, epoch);
       })
       .catch(error => { this.failed = true; console.warn('Near houses failed to build', error); })
