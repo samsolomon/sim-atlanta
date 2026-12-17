@@ -275,6 +275,25 @@ export class FoliageMaskPass extends Pass {
     if (foldSolidMasks) this.padding = neverClip(4);
   }
   setSize(w: number, h: number) { this.target.setSize(w, h); this.res.set(w, h); }
+  private warmed?: THREE.InstancedMesh;
+  /**
+   * Compile the mask program of solid instanced foliage (the bare limbs) ahead of its first use. A
+   * board booted in leaf draws none, so a switch to winter linked it in the middle of the switch. The
+   * stand-in draws nothing and stays, so three.js keeps the program for the limbs.
+   */
+  warm(renderer: THREE.WebGLRenderer, depth: THREE.Texture) {
+    if (this.warmed) return;
+    const mesh = this.warmed = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), 1);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.material = this.maskMaterial(mesh.material as THREE.Material, 1, depth) as unknown as THREE.MeshLambertMaterial;
+    const before = renderer.getRenderTarget(), autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(this.target);
+    renderer.render(mesh, this.camera);
+    renderer.setRenderTarget(before);
+    renderer.autoClear = autoClear;
+  }
   private maskMaterial(src: THREE.Material, mode: InkFoliageMode, depth: THREE.Texture) {
     let byMode = this.materials.get(src);
     if (!byMode) this.materials.set(src, byMode = new Map());

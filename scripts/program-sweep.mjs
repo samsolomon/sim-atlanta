@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Which clocks and weathers compile shader programs after City is ready? Opens City at 14:00, waits
- * for every area, then moves the clock through a day in 30-minute steps and through each weather
+ * Which seasons, clocks and weathers compile shader programs after City is ready? Opens City at 14:00
+ * in summer leaf, waits for every area, picks each season with the panel's own buttons (ending on
+ * Auto, which is winter on the default date), then moves the clock through a day in 30-minute steps and through each weather
  * preset by day and night (the same paths as the time slider and weather menu, via ?perf's __scene),
  * recording the program count and the worst frame after every step. Programs that first compile
  * after ready are frames that stall; their three.js cache keys say which defines split them.
@@ -46,7 +47,7 @@ try {
   await send('Runtime.enable');
   if (q === 'low') await send('Emulation.setDeviceMetricsOverride', { width: 411, height: 891, deviceScaleFactor: 2.625, mobile: true });
   else await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
-  await send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=${start}&perf=1${process.env.PERF_QUERY ?? ''}` });
+  await send('Page.navigate', { url: `${base}/?view=city&q=${q}&t=${start}&season=summer&perf=1${process.env.PERF_QUERY ?? ''}` });
   // Ready, then quiet: no sliced area build or shader prewarm under way and no load phase for 5 s
   // (every area mounted), with the ?perf hooks installed.
   // A loaded Studio can take minutes; wait up to 8, and say what was missing if it never got there.
@@ -68,8 +69,8 @@ try {
   if (!atReady) throw new Error('no shader programs at ready: the renderer never attached');
   if (out) writeFileSync(join(out, `owners-at-ready-${q}.json`), JSON.stringify(await evaluate('__perf.programOwners()')));
   console.log(`${q}: ${atReady} programs at ready (${start})`);
-  const step = async (label, o) => {
-    await evaluate(`__scene(${JSON.stringify(o)})`);
+  const step = async (label, o, run = () => evaluate(`__scene(${JSON.stringify(o)})`)) => {
+    await run();
     await sleep(1500);
     const progs = await evaluate('__perf.programs()');
     const fresh = progs.filter(p => !known.has(p.id));
@@ -81,6 +82,11 @@ try {
     rows.push({ label, programs: progs.length, newPrograms: fresh.map(p => ({ id: p.id, name: p.name, key: p.key, owners: owners.filter(o => o.program === p.id).slice(0, 6) })), worstFrameMs: worst });
     console.log(`${label.padEnd(26)} programs ${String(progs.length).padStart(3)}  new ${fresh.length}${fresh.length ? ' (' + fresh.map(p => p.name).join(', ') + ')' : ''}  worst ${worst} ms`);
   };
+  // A board booted in leaf has drawn no bare limbs, so their programs must be ready before the switch.
+  for (const season of ['winter', 'spring', 'autumn', 'auto']) await step(`season ${season}`, null, async () => {
+    if (!await evaluate(`!!document.querySelector('[data-season="${season}"]')`)) throw new Error(`no ${season} season button to sweep`);
+    await evaluate(`document.querySelector('[data-season="${season}"]').click()`);
+  });
   const offsets = quick ? [210, 300, 480, 570, 720, 960, 1440] : Array.from({ length: Math.floor(1440 / stepMin) }, (_, i) => (i + 1) * stepMin);
   for (const m of offsets) {
     const h = (14 + m / 60) % 24;
