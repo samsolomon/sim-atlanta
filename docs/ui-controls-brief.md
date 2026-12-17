@@ -241,7 +241,8 @@ From the impeccable critique of the Final section (26/40):
   field, so only one field is ever active. Phones open a full-screen
   search with Cancel (P12).
 - **Targets:** every control has a 44×44 hit area, padded invisibly where the visual is
-  smaller (sheet ✕, chips, segments, the tilt thumb). Dock buttons are 44 px.
+  smaller (sheet ✕, chips, segments, the tilt thumb). Dock buttons are 44 px, except on phones
+  under 390 px, where they are 40 px wide (44 px tall) so play/pause fits.
 - **Outside City's area:** tapping or focusing the dimmed 3D opens a small popover,
   "3D covers downtown and Midtown." with a **Take me there** button (keyboard and touch
   reachable), not a hover tooltip. Dimmed 3D uses an outlined chip in secondary ink, not
