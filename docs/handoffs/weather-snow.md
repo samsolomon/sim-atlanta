@@ -1,9 +1,9 @@
 # City snowfall · 2026-12-16
 
 Codex owns the surface change on `samsolomon/weather-snow`, code `8f4ab1475` against
-`c3c328702`. The coordinator owns integration with weather-ui and the release gate.
+`c3c328702`. Integrated weather-ui #1032 from main at `449ff3491`. The coordinator owns the release gate.
 The control and confidence text are unchanged. The existing atmosphere maps WMO 71–77 to
-0.7 snow. A pinned dev URL now accepts `weather=snow` and clears that preview on clock reset.
+0.7 snow. The shared weather control now handles `?weather=snow`. The temporary dev parser was removed.
 The same eased value fades the surfaces even with reduced motion, snapping to zero below .001.
 
 The mask covers mapped vegetation and lawn covers, plus upward style −1 faces in the

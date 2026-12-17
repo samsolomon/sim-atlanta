@@ -119,14 +119,14 @@ describe('LiveMarta', () => {
     expect(live.count).toBe(1);
   });
 
-  it('reads Timetable, not Live trains, for a stale feed at the real present', async () => {
+  it('reads Timetable, not Live, for a stale feed at the real present', async () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     vi.spyOn(clock, 'isRealTime').mockReturnValue(true);
     const live = new LiveMarta(schedule);
     const source = new TrainSource(schedule, live);
     const words = () => confidenceWords(confidence({ realTime: true, rail: railStatus(source.liveActive, live.error) }, false));
     await pollWith(live, feed(NOW - 15_000), NOW);
-    expect(words()[0]).toBe('Live trains');
+    expect(words()[0]).toBe('Live');
     const then = NOW - 4 * 60 * MIN;
     await pollWith(live, feed(then - 5_000), then);
     expect(source.liveActive).toBe(false);

@@ -132,3 +132,123 @@ it.skipIf(!chrome || !staged)('shows no temperature at a pinned clock', async ()
     expect(await read<string>(`document.querySelector('.a2-subject').textContent`)).not.toMatch(/reported/);
   });
 }, 120_000);
+
+/** Counts what reaches the scene, and the point of an empty part of it. */
+const PROBE = (sel: string) => `(() => { window.__got = []; const el = document.querySelector('${sel}');
+  for (const t of ['pointerdown', 'mousedown', 'pointerup', 'touchstart', 'touchend', 'click', 'dblclick']) el.addEventListener(t, () => window.__got.push(t), true);
+  return true; })()`;
+const toggle = `document.querySelector('.a2-subject-open')`;
+
+it.skipIf(!chrome || !staged)('opens and closes from the header row, with a chevron that turns', async () => {
+  await withPage(SHIFTED, async ({ read, click }) => {
+    // The chevron sits at the right end of the header row, open or closed.
+    const chevron = () => read<{ gap: number; turn: string; expanded: string }>(`(() => {
+      const b = ${toggle}.getBoundingClientRect(), c = document.querySelector('.a2-subject-open > .a2-caret');
+      return { gap: b.right - c.getBoundingClientRect().right, turn: getComputedStyle(c).transform, expanded: ${toggle}.getAttribute('aria-expanded') }; })()`);
+    expect(await chevron()).toMatchObject({ gap: 0, turn: 'none', expanded: 'false' });
+    await click(...(await read<[number, number]>(at('.a2-subject-open > .a2-caret'))));
+    await sleep(300); // the turn
+    expect(await chevron()).toMatchObject({ gap: 0, turn: expect.stringContaining('matrix(-1'), expanded: 'true' });
+    // The empty right-hand part of the open header row, beside the place name.
+    await click(...(await read<[number, number]>(at('.a2-subject-open', 0.8, 0.2))));
+    expect(await read<boolean>(isOpen), 'the header closes it').toBe(false);
+  });
+}, 120_000);
+
+it.skipIf(!chrome || !staged)('Esc closes it and returns focus to the header', async () => {
+  await withPage(SHIFTED, async ({ read, send }) => {
+    await read(`${toggle}.click()`);
+    const esc = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...esc });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...esc });
+    await sleep(150);
+    expect(await read<boolean>(isOpen)).toBe(false);
+    expect(await read<string>(`${toggle}.getAttribute('aria-expanded')`)).toBe('false');
+    expect(await read<boolean>(`document.activeElement === ${toggle}`)).toBe(true);
+  });
+}, 120_000);
+
+it.skipIf(!chrome || !staged)('a first click outside only closes it; the next reaches the map', async () => {
+  await withPage(SHIFTED, async ({ read, click, send, until }) => {
+    await until('the map', () => read<boolean>(`!!document.querySelector('#map canvas')`));
+    await read(PROBE('#map canvas'));
+    const got = () => read<string[]>(`window.__got.splice(0)`);
+    const open = async () => { await sleep(600); await read(`${toggle}.click()`); await got(); };
+    // Control: with the card closed, the point under test does reach the map.
+    await click(750, 450);
+    expect(await got()).toContain('click');
+
+    await open();
+    await click(750, 450);
+    expect(await read<boolean>(isOpen)).toBe(false);
+    expect(await got()).toEqual([]);
+    await sleep(600);
+    await click(750, 450);
+    expect(await got()).toEqual(expect.arrayContaining(['pointerdown', 'mousedown', 'click']));
+
+    // A drag must not move the map either.
+    await open();
+    const view = () => read<string>(`location.hash`);
+    const before = await view();
+    const drag = async () => {
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 750, y: 450, button: 'left', buttons: 1, clickCount: 1 });
+      for (let i = 1; i <= 8; i++) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 750 - i * 20, y: 450, button: 'left', buttons: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 590, y: 450, button: 'left', clickCount: 1 });
+      await sleep(900);
+    };
+    await drag();
+    expect(await read<boolean>(isOpen)).toBe(false);
+    expect(await view(), 'the closing drag leaves the map where it was').toBe(before);
+    await drag();
+    expect(await view(), 'the next drag pans').not.toBe(before);
+  });
+}, 120_000);
+
+it.skipIf(!chrome || !staged)('on a phone, a first tap outside the sheet only closes it, and taps inside keep it', async () => {
+  await withPage(SHIFTED, async ({ read, send, until }) => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    await until('the map', () => read<boolean>(`!!document.querySelector('#map canvas')`));
+    await sleep(500);
+    await read(PROBE('#map canvas'));
+    const got = () => read<string[]>(`window.__got.splice(0)`);
+    const tap = async (x: number, y: number) => {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(600);
+    };
+    await tap(195, 250);
+    expect(await got(), 'control: a tap reaches the map').toEqual(expect.arrayContaining(['touchstart', 'click']));
+
+    await read(`${toggle}.click()`);
+    await sleep(300);
+    for (const sel of ['.a2-timepanel [data-speed="0"]', '.a2-timepanel [data-wx="Rain"]', '.a2-timepanel .a2-h']) {
+      await tap(...(await read<[number, number]>(at(sel))));
+      expect(await read<boolean>(isOpen), sel).toBe(true);
+    }
+    await got();
+    await tap(195, 250);
+    expect(await read<boolean>(isOpen)).toBe(false);
+    expect(await got()).toEqual([]);
+    await tap(195, 250);
+    expect(await got()).toEqual(expect.arrayContaining(['touchstart', 'click']));
+  });
+}, 120_000);
+
+it.skipIf(!chrome || !staged)('on a phone, the app bar steps aside while the Time & weather sheet is open', async () => {
+  await withPage(SHIFTED, async ({ read, send }) => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(500);
+    const bar = () => read<string>(`getComputedStyle(document.querySelector('.a2-appbar')).display`);
+    const flip = async () => { await read(`${toggle}.click()`); await sleep(300); };
+    // With nothing selected, and with a vehicle's peek sheet behind (which shows the bar itself).
+    for (const selected of [false, true]) {
+      if (selected) await read(`(() => { const p = document.querySelector('.a2-panel'); p.classList.add('a2-selection'); p.hidden = false; return true; })()`);
+      expect(await bar()).toBe('flex');
+      await flip();
+      expect(await bar(), selected ? 'with a selection' : 'sheet open').toBe('none');
+      await flip();
+      expect(await bar(), 'back once closed').toBe('flex');
+    }
+  });
+}, 120_000);

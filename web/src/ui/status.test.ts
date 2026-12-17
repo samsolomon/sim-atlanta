@@ -6,7 +6,7 @@ const live = { realTime: true, rail: 'live' as const };
 describe('confidence line', () => {
   it('reads Live only at the real present with the live feed up', () => {
     expect(confidence(live, true)).toEqual({ tier: 'live', skyModelled: true, shifted: false });
-    expect(confidenceWords(confidence(live, true))).toEqual(['Live trains']);
+    expect(confidenceWords(confidence(live, true))).toEqual(['Live']);
   });
   it('never reads Live on a shifted clock, even if the feed is up', () => {
     const c = confidence({ realTime: false, rail: 'live' }, true);
@@ -20,8 +20,8 @@ describe('confidence line', () => {
     expect(confidence({ realTime: true, rail: 'down' }, true).tier).toBe('timetable');
   });
   it('separates live trains from an unobserved sky', () => {
-    expect(confidenceWords(confidence(live, false))).toEqual(['Live trains', 'illustrative sky']);
-    expect(confidenceWords(confidence(live, true, true))).toEqual(['Live trains', 'illustrative sky']);
+    expect(confidenceWords(confidence(live, false))).toEqual(['Live', 'illustrative sky']);
+    expect(confidenceWords(confidence(live, true, true))).toEqual(['Live', 'illustrative sky']);
     expect(confidence(live, false).skyModelled).toBe(false);
   });
 });

@@ -15,5 +15,6 @@ it('road-lint --east runs with streaming and the east rows on, and no hold', asy
   const url = (east: boolean) => new Function('base', 'q', 'EAST', 'arg', `return ${template}`)('http://x', 'low', east ? { 'east-s6': [0, 0] } : {}, (_: string, d: string) => d) as string;
   const on = new URL(url(true)).searchParams, off = new URL(url(false)).searchParams;
   expect([streamMode(on), eastRowsOn(on), on.get('streamhold')]).toEqual(['on', true, null]);
-  expect(eastRowsOn(off)).toBe(false);
+  expect(off.has('east')).toBe(false);
+  expect(eastRowsOn(off)).toBe(true);
 });

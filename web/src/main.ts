@@ -2,6 +2,7 @@ import { perf } from './core/perf';
 import { prefetchCity } from './core/prefetch';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { eastShareCamera } from './ui/share';
 import { initialView } from './core/initial-view';
 import { showRailOverview } from './map/overview';
 import { DEFAULT_PALETTE, PALETTES, applyPalette, dioramaBaseStyle, paletteFor, paletteIsDark, type Palette } from './map/basestyle';
@@ -28,6 +29,7 @@ import { VehicleFollow } from './city/vehicle-follow';
 import { carries, followLabel, inCityArea, type Selection } from './core/carry';
 import { mountGlassDebug, setGlassMode } from './ui/glass';
 import { labOpenRequest, viewUrl } from './models/variants';
+import { parseWeather, WEATHER_SETTINGS } from './ui/weather-choice';
 
 const DATA = '/data/ga';
 const get = <T>(f: string): Promise<T> => fetch(`${DATA}/${f}`).then((r) => r.json());
@@ -397,10 +399,7 @@ live.onUpdate = () => {
 live.start();
 
 let override: AtmosphereOverride | null = null;
-// Pinned dev stills only. Never substitute preview snow for current conditions.
-const previewSnow = { cloud: 1, rain: 0, fog: .4, snow: .7 };
-let sceneConditions: AtmosphereOverride = import.meta.env.DEV && params.get('weather') === 'snow' && clock.pinned
-  ? previewSnow : {};
+let sceneConditions: AtmosphereOverride = { ...WEATHER_SETTINGS[parseWeather(params.get('weather'))] };
 let paintMapAtmosphere: ((atm: Atmosphere) => void) | null = null;
 /** The chrome's glass follows what sits behind it. City and Map follow the clock's darkness. Models
  * sits on the lab's studio, which is daylight unless its own Night switch is on, so there the switch
@@ -416,7 +415,6 @@ function applyTheme() {
   shell.setTheme(inLab ? (labNight ? 'dark' : 'light') : onMap ? mapTheme! : clockTheme);
 }
 const updateAtmosphere = () => {
-  if (!clock.pinned && sceneConditions === previewSnow) sceneConditions = {};
   const w = clock.isRealTime() ? shell.weather() : null;
   const atm = atmosphere(clock.now(), w, { ...override, ...sceneConditions });
   atmRealTime = clock.isRealTime();
@@ -746,7 +744,7 @@ async function openCity() {
   let offBoard = false;
   // Arriving from Map keeps its camera within the loaded City board.
   // A Graphics change rebuilds City where it was; otherwise a link's camera opens it.
-  const cameraLink = keepPose ?? (opening && parseCityCamera(params.get('cam')));
+  const cameraLink = keepPose ?? (opening && parseCityCamera(params.get('cam') ?? eastShareCamera(location.pathname)));
   keepPose = null;
   if (cameraLink) {
     diorama.lookAt(cameraLink.x, cameraLink.z, cameraLink);

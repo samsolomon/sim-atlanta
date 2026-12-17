@@ -12,6 +12,13 @@ const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env
 const staged = existsSync('public/data/scene/square-board/brookwood-station/ground.i16');
 const placeholderStaged = existsSync('public/data/scene/placeholder/board.bin.gz');
 
+// The opening full board is beyond the far-colour range. Both east batches
+// stay white, even if one of their western neighbours failed to mount.
+const eastWhite = existsSync('public/data/scene/placeholder/east.bin.gz') ? [
+  'batch east-s1+east-s2+east-s3+east-s4+east-s5+east-s6',
+  'batch east-s7+east-s8+east-s9+east-s10+east-s11',
+] : [];
+
 // Use an isolated localhost origin so Web Crypto can verify the real row assets.
 // The second case withholds the northmost row: canopy must stop at the mounted edge, not the finished one.
 it.skipIf(!chrome || !staged).each([
@@ -79,7 +86,7 @@ it.skipIf(!chrome || !staged).each([
     // With the placeholder staged (pnpm data:bake), the rows not mounted must be white;
     // without it (older data) City has none, and the probe reports null.
     const shown = (JSON.parse(message) as { white: string[] | null }).white;
-    if (placeholderStaged) expect(shown?.sort()).toEqual(white);
+    if (placeholderStaged) expect(shown?.sort()).toEqual([...white, ...eastWhite].sort());
     else expect(shown).toBeNull();
   } finally {
     clearTimeout(timer);

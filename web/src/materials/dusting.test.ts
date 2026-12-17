@@ -1,6 +1,7 @@
 import { MeshLambertMaterial, ShaderLib, type WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it } from 'vitest';
 import { atmosphere } from '../core/atmosphere';
+import { parseWeather, WEATHER_SETTINGS } from '../ui/weather-choice';
 import { fromWmo } from '../core/weather';
 import { dormantMap } from '../landscape/dormancy';
 import { GroundCover } from '../landscape/ground-cover';
@@ -11,7 +12,7 @@ it('uses the same snowfall for the preview and every reported snow code', () => 
   const at = new Date('2026-12-16T17:00Z');
   for (let code = 71; code <= 77; code++) {
     expect(atmosphere(at, fromWmo(code, 90, 1, 5000))).toEqual(
-      atmosphere(at, null, { cloud: 1, rain: 0, fog: .4, snow: .7 }));
+      atmosphere(at, null, WEATHER_SETTINGS[parseWeather('snow')]));
   }
 });
 
