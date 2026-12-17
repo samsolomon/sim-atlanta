@@ -26,3 +26,9 @@ Use `/?view=city&clean&q=high&speed=0&t=2026-06-18T14:00:00-04:00&cam=` plus the
 | [Piedmont Park](../log/ui/botanical-garden/r56-park.jpg) | `1680,-3550,-30,48,300` |
 | [Midtown control](../log/ui/botanical-garden/r56-outside.jpg) | `450,-3050,-30,48,300` |
 | [Clear December, both tiers](../log/ui/botanical-garden/r56-clear.jpg) | Same snow camera with `weather=clear`, `q=high` and `q=low` |
+| [Ansley turf and bunkers](../log/ui/botanical-garden/r56-golf.jpg) | December 14 at 2 pm EST, `cam=1230,-5624,0,26,190` with `weather=clear` and `weather=snow` |
+
+The after views are from `b49c9e730`, including main `90948a17b` and both review fixes.
+The one-texel border catches the last petals on Low. Restricting flower decoding to
+the bed area leaves overlapping golf turf green and the bunkers sand-coloured.
+The R56 release tree owns the final full performance check.
