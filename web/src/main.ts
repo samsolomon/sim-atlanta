@@ -704,6 +704,7 @@ async function openCity() {
       scheduledStreetcarsAt: ms => schedule.trainsAt(new Date(ms)).filter(t => t.routeId === 'marta:route:STREETCAR'),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
+      clockPaused: () => clock.speed === 0,
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => (clock.isRealTime() ? buses.current() : null),
       follow,

@@ -60,6 +60,8 @@ import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
+import { createLightning } from './lightning';
+import { Bolt } from './lightning-bolt';
 import { PAL, World, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import type { TriangleSource } from '../terrain/drape';
@@ -205,6 +207,7 @@ import type { Placeholder } from './placeholder';
 /** View depth (m) past which ink is fully faded (keep in step with vignette/ink.ts), plus a margin. */
 const INK_FADE_END_M = 4300;
 /** Summer haze: the warm it takes the distance and the sun to. */
+const EXPOSURE = 1.05, FLASH_SKY = new THREE.Color('#dfe6ff');
 const HAZE_WARM = new THREE.Color('#e9dcbb'), HAZE_SUN = new THREE.Color('#ffd9a0');
 /** OrbitControls' default damping, and City's glide-to step, as fractions per 60 Hz frame. */
 const DAMPING_PER_60HZ_FRAME = 0.05;
@@ -310,6 +313,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** Where the timetable stops trains along a path (for platform berthing). */
   stopDistances?: (pathId: string, stopId: string) => number[];
   clockMs: () => number;
+  /** The clock is stopped, so the view is a still: no lightning. */
+  clockPaused?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
   buses?: () => LiveBus[] | null;
   beforeFrame?: (timestamp: number) => void;
@@ -1173,7 +1178,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = EXPOSURE;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
   // Hidden (layout kept) until City's first render: the setup below yields a painted frame
@@ -1495,7 +1500,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
 
   const rain = new Rain(low ? 4000 : 9000, 2400, 450);
   const snow = new Snow(low ? 2500 : 6000);
-  scene.add(rain.mesh, snow.mesh);
+  const lightning = createLightning();
+  const bolt = new Bolt(rain.mesh.material as THREE.ShaderMaterial);
+  scene.add(rain.mesh, snow.mesh, bolt.mesh);
+  let boltStrike = 0;
+  /** ?perf and dev only: holds a flash at this level, for a still. null: the schedule runs. */
+  let heldFlash: number | null = null;
+  if (perfEnabled || import.meta.env.DEV) Object.assign(window, { __strike: (level: number | null) => { heldFlash = level; if (level !== null) boltStrike = -1; } });
 
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
@@ -2494,7 +2505,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const k = Math.min(1, Math.max(0, (x - a) / (c - a)));
     return k * k * (3 - 2 * k);
   };
-  let atm: Atmosphere = { sunElev: 40, sunAz: 180, dark: 0, cloud: 0, rain: 0, snow: 0, fog: 0 };
+  let atm: Atmosphere = { sunElev: 40, sunAz: 180, dark: 0, cloud: 0, rain: 0, snow: 0, fog: 0, storm: false };
   let skyDay = 180;
   const wx = { cloud: 0, rain: 0, snow: 0, fog: 0 }; // eased toward the atmosphere's weather
   const reduceMotion = motionPreference.matches;
@@ -2763,6 +2774,26 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Amber low sun, cool shade, the weather-tinted backdrop and the daylight grade (sky-look.ts).
     applySkyLook({ sun, hemi, bg, table: tableMat }, wx, el, atm.sunAz, orbit, skyDay);
     grade.uniforms.uLift.value = gradeLift(el);
+    // Storm's lightning (lightning.ts): the lights and backdrop already in the scene, set afresh each
+    // frame, so a flash leaves nothing behind. Off with reduced motion, on a paused clock and under
+    // ?perf, so stills and timed runs repeat.
+    const flashing = atm.storm && !motionPreference.matches && !options.clockPaused?.() && !perfEnabled;
+    const flash = lightning(dt, flashing);
+    const level = heldFlash ?? flash.level;
+    if (level > 0) {
+      hemi.color.lerp(FLASH_SKY, 0.6 * level);
+      hemi.groundColor.lerp(FLASH_SKY, 0.4 * level);
+      hemi.intensity += 1.6 * level;
+      bg.lerp(FLASH_SKY, 0.3 * level);
+      tableMat.emissive.lerp(FLASH_SKY, 0.3 * level * (1 - night));
+    }
+    renderer.toneMappingExposure = EXPOSURE * (1 + 0.18 * level);
+    const showBolt = heldFlash === null ? flash.bolt : heldFlash > 0;
+    if (showBolt && (heldFlash === null ? flash.strike !== boltStrike : boltStrike === -1)) {
+      boltStrike = heldFlash === null ? flash.strike : 0;
+      bolt.strike(camera, controls.target.y, renderer.domElement.clientHeight);
+    }
+    bolt.mesh.visible = showBolt;
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);
