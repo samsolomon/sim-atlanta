@@ -114,6 +114,12 @@ it.skipIf(!chrome || !staged)('on a phone, Tab runs through the dock and off eit
     const order = [await read<string>(focus)];
     while (order.length < 7) { await key('Tab'); order.push(await read<string>(focus)); }
     expect(order).toEqual(['Menu', 'Map', 'Models', 'Search Atlanta', 'artwork', 'Play', 'Share this view']);
+    // The dock's button is the only play/pause, so it has to work.
+    await key('Tab', true);
+    await key('Enter');
+    expect(await read(focus)).toBe('Pause');
+    await key('Enter');
+    expect(await read(focus)).toBe('Play');
     await read(`document.querySelector('.a2-radio').focus()`);
     await key('Enter');
     expect(await read(focus)).toBe('preset');

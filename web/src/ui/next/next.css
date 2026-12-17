@@ -851,7 +851,7 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
 /* The two separators and the gaps only fit, with the dock's padding, from 480 px. Narrower
    phones also leave skip to the player, so the dock keeps 44 px buttons. The view labels
    take their own width (flex-basis auto): a shortage overflows the dock, never squeezes a label. */
-@media (max-width: 479px) {
+@media (max-width: 479.98px) {
   .a2-appbar { gap: 0; padding-inline: 2px; }
   .a2-appbar :is(.a2-vsep, .a2-dock-next) { display: none; }
   .a2-appbar .a2-vs { flex: 1 0 auto; padding-inline: 6px; }
