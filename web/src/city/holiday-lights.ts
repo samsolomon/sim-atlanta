@@ -375,6 +375,8 @@ export function plazaTree(group: THREE.Group, ground: HolidaySite['ground'], low
           const m = o as THREE.Mesh;
           if (!like && m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && m.geometry.getAttribute('aStyle')
             && m.geometry.getAttribute('aBase') && !Array.isArray(m.material) && m.material.userData.facade && !m.material.userData.facade.plain
+            // Nor one with lit window ranges: those are by vertex number, and would light parts of the tree.
+            && !m.material.userData.facade.glow?.count.value
             && !(m.material.clippingPlanes ?? []).some(p => p.distanceToPoint(new THREE.Vector3(PLAZA_TREE[0], 0, PLAZA_TREE[1])) < 0)) like = m;
         });
         if (y === null || !like) return;
