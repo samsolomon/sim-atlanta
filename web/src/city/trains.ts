@@ -440,7 +440,8 @@ export class CityTrains {
   /** A car's ghost pose on its alignment's profile (track-local), a fresh matrix. */
   private profilePose(al: Alignment, sc: number, dir: number, rear: boolean) {
     const prof = this.profile(al), p = al.line.at(sc), q = al.line.at(sc + dir * 4);
-    const goff = dir * prof.half(sc), goff2 = dir * prof.half(sc + dir * 4);
+    const goff = dir * (al.trackOffset ?? prof.half(sc));
+    const goff2 = dir * (al.trackOffset ?? prof.half(sc + dir * 4));
     this.ghostPos.set(p.x - p.nx * goff, prof.elev(sc) + 0.55, p.z - p.nz * goff);
     this.direction.set(q.x - q.nx * goff2, prof.elev(sc + dir * 4) + 0.55, q.z - q.nz * goff2);
     this.ghostQuat.setFromRotationMatrix(this.orientation.lookAt(this.direction, this.ghostPos, THREE.Object3D.DEFAULT_UP));

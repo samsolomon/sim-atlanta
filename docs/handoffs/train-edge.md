@@ -25,3 +25,9 @@ Vertical placement followed the new surface by up to 0.98 m. With S10
 absent, the slanted King deck end now clips the cab at x ≈ 1785.
 TypeScript and all 86 focused checks passed after the fix, including
 the real City browser regression in web/tests/train-edge.test.ts.
+
+Round two found a 2.1 m lateral error on selected trains. The x-ray
+pose now uses the mapped track offset at both ends of its heading sample.
+The regression failed by 2.1 m in both directions before the fix. All 86
+focused checks and TypeScript passed afterward. On Low at the rim camera,
+picking and following the westbound train kept its Scheduled label.

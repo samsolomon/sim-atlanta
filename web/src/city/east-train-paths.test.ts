@@ -2,7 +2,9 @@ import { Plane, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import type { SceneManifest } from '../core/scene-data';
 import type { TrainState } from '../model/types';
+import { CAR_LENGTH } from '../vignette/cq400';
 import { eastCarClip, eastPassengerTracks } from './east-train-paths';
+import { CityGhosts } from './ghosts';
 import { hulseyGuidewayPoint } from './hulsey-guideway-join';
 import { CityTrains } from './trains';
 
@@ -36,6 +38,21 @@ for (const heading of [90, 270]) {
     fitted = null;
     update(3300, -150);
     expect(positions()).toEqual(far);
+    // Each mapped way is already a single track. Both ghost ends must lie on the car axis.
+    trains.ghosts = new CityGhosts();
+    trains.ghosts.begin();
+    trains.xrayId = 'test';
+    update(3300, -150);
+    expect(trains.ghostCars).toBe(5);
+    expect(trains.xrayPoints).toHaveLength(10);
+    for (const car of trains.group.children.filter(c => c.visible)) {
+      const start = car.userData.consistIndex * 2;
+      for (const point of trains.xrayPoints.slice(start, start + 2)) {
+        const local = car.worldToLocal(point.clone());
+        expect(local.x).toBeCloseTo(0);
+        expect(Math.abs(local.z)).toBeCloseTo(CAR_LENGTH / 2);
+      }
+    }
     shown = false;
     update(3300, -150);
     expect(trains.surfaceCars).toBe(0);
