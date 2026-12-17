@@ -7039,6 +7039,19 @@ At Capitol Gateway, Martin Street and the sidewalk stopped midway through the me
 
 The colour stripe survived the normal repair. Downtown had the entire eastern Memorial Drive Greenway meadow polygon and the south band had only the separate lawn west of Martin Street. The texture now carries the same meadow across both boards. The trees kept their roots, and downtown's crowns can grow through what used to be a clipping plane. [Daylight before and after](log/quarry-seam/day.jpg) · [Full night](log/quarry-seam/night.jpg) · [Crossing audit and cameras](handoffs/quarry-seam.md)
 
+## 2026-12-17: The tavern turns its lights on
+
+Park Tavern went in with a good day model and read as a black block at night. It now has lit hall gables,
+round tower windows, a brighter belfry, a light band along the pavilion eaves and a warm spill on the lawn,
+for no new draw or shader program (still 97 on High and 82 on Low).
+
+The surprise was the lawn. Ground spill comes from a row's night light map, and this row has none: the
+first attempt handed pools to a function that quietly returned nothing, and only a test noticed. Turning on
+the row's full map would have lit every storefront and added park lamps, so the tavern bakes a map of its
+own, a few dozen texels across, with the shader the other rows already compile.
+
+![Park Tavern at 10 PM before and after](log/park-tavern-night/high-night.jpg)
+
 ## 2026-12-20 · One opening for four tracks at Five Points
 
 The short connector disappears under cover at station 95.8 m. Its neighbours
