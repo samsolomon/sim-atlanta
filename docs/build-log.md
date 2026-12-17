@@ -6578,3 +6578,15 @@ already merge into the building mesh. The surprise: it still needs a data bake. 
 Low's vertices, so new paint changes the far colour.
 
 ![Market on Low, before and after](log/2026-12-16-krog-low/market.jpg)
+
+### 2026-12-16 — Snow settles in Ansley Park
+
+The best time to find a lawn in December turned out to be just before we turn it brown.
+The ground shader already spots the greens of summer to give Bermuda grass its winter
+colour. That same mask now catches a dusting of snow, leaving the roads and lake alone.
+On buildings, the roof faces share a shader with the windows. We tint the upward faces
+before lighting, so a white roof goes blue at night and a warm window stays warm.
+At the usual snowfall of 0.7 the mix is 47.6%. The opening shot still uses 81 programs
+on Low and 97 on High.
+
+![Ansley Park at 420 m on High before and after the dusting](log/2026-12-16-snow/high-420.jpg)
