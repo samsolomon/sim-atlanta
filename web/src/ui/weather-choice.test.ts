@@ -5,6 +5,9 @@ import { skyLabel } from './status';
 import { parseWeather, WEATHER_CHOICES, WEATHER_SETTINGS } from './weather-choice';
 
 describe('weather choices', () => {
+  it('lists the buttons with Rain next to Storm', () => {
+    expect([...WEATHER_CHOICES]).toEqual(['Auto', 'Clear', 'Overcast', 'Fog', 'Rain', 'Storm', 'Snow']);
+  });
   it('reads every button back from a link, in any case', () => {
     for (const c of WEATHER_CHOICES) expect(parseWeather(c.toLowerCase())).toBe(c);
     expect(parseWeather('SNOW')).toBe('Snow');
