@@ -637,8 +637,8 @@ body.city-over-map #city-loading { background: transparent !important; }
 .a2-credit { right: var(--a2-right); }
 .a2-in-models :is(.a2-three-d,.a2-tilt) { display: none; }
 @media (min-width: 601px) {
-  .a2-menu { left: max(8px, calc(50% - 278px)); }
-  .a2-share-panel { right: max(8px, calc(50% - 278px)); bottom: 68px; }
+  .a2-menu { left: max(8px, calc(50% - 300px)); }
+  .a2-share-panel { right: max(8px, calc(50% - 300px)); bottom: 68px; }
 }
 @media (max-width: 600px) {
   .a2-appbar { left: var(--a2-left); right: var(--a2-right); transform: none; justify-content: space-evenly; bottom: max(34px, env(safe-area-inset-bottom)); }
@@ -688,7 +688,7 @@ body.city-over-map #city-loading { background: transparent !important; }
   body:has(.a2-browser:not([hidden]),.a2-model-details.a2-open) .a2-details-btn { display: none; }
 }
 .a2-model-row[aria-current=true]::after { content: 'Showing'; margin-left: auto; color: var(--a2-ink2); font-size: 12px; }
-.a2-dock-field { box-sizing: border-box; width: 210px; height: 38px; padding: 0 9px; gap: 7px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px var(--a2-sep); color: var(--a2-ink2); }
+.a2-dock-field { box-sizing: border-box; width: clamp(150px, calc(100vw - 428px), 210px); height: 38px; padding: 0 9px; gap: 7px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px var(--a2-sep); color: var(--a2-ink2); }
 .a2-dock-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--a2-ink); }
 .a2-dock-field input { width: 0; min-width: 0; flex: 1; padding: 0; outline: none; color: var(--a2-ink); font-size: 14px; }
 .a2-dock-field input::placeholder { opacity: 1; color: var(--a2-ink2); }
@@ -704,7 +704,7 @@ body.city-over-map #city-loading { background: transparent !important; }
 }
 .a2-player {
   width: 416px; padding: 10px 12px; overflow: hidden;
-  left: min(calc(50% + 164px), calc(100% - 216px));
+  left: min(calc(50% + 142px), calc(100% - 216px));
 }
 .a2-player:not([hidden]) { display: flex; align-items: center; }
 .a2-track-info {
@@ -851,10 +851,19 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
 @media (max-width: 440px) {
   .a2-appbar { gap: 0; padding-inline: 2px; }
   .a2-appbar .a2-vsep { display: none; }
-  .a2-appbar .a2-vs { padding-inline: 6px; }
+  .a2-appbar .a2-vs { padding-inline: 3px; }
+}
+/* Six 44 px buttons and Map | Models fit from 390 px. Narrower phones take 40 px-wide buttons
+   (still 44 px tall), and below 360 px skip leaves the dock for the player, so play/pause stays. */
+@media (max-width: 389px) {
+  .a2-appbar .a2-ib { width: 40px; }
+  .a2-appbar :is(.a2-ib, .a2-vs) { min-width: 40px; }
+  .a2-appbar .a2-vs { padding-inline: 2px; }
+}
+@media (max-width: 359px) {
+  .a2-appbar .a2-dock-next { display: none; }
 }
 @media (max-width: 350px) {
-  .a2-appbar .a2-dock-next { display: none; }
   .a2-player-cover { width: 56px; height: 56px; }
 }
 @media (max-width: 600px) {
