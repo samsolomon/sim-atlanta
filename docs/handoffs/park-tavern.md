@@ -26,15 +26,18 @@ camera (13 areas High, 14 Low, S5 mounted):
 
 These are desktop-viewport close-ups, not budget entries.
 
-`test:perf`, base `c3c328702` against head `7133a4f03`, timed lock, both exit 0. No entry moves in draws,
-programs or geometry at 0.1 MB:
+`test:perf`, timed lock, both exit 0. No entry moves in draws, programs or geometry at 0.1 MB. The three
+walk and seam entries are base `c3c328702` against `7133a4f03`; `high-night-board` was rerun with
+`PERF_QUERY='&east=1'` (without it the run never loaded S5) against the build at `2f1e2618d`:
 
-| Entry | Draws | Programs | Geometry / peak MB |
-| --- | --- | --- | --- |
-| `high-night-board` | 475 → 475 | 94 → 94 | 209.3 → 209.3 |
-| `low-east-walk` | 68 → 68 | 81 → 81 | 189.2 / 189.6 → 189.2 / 189.6 |
-| `low-east-seams` | 35 → 35 | 81 → 81 | 172.1 / 201.3 → 172.1 / 201.3 |
-| `high-east-walk` | 85 → 85 | 97 → 97 | 276.6 / 278.4 → 276.6 / 278.4 |
+| Entry | Triangles | Draws | Programs | Geometry / peak MB |
+| --- | --- | --- | --- | --- |
+| `high-night-board` `&east=1` | 5,920,374 → 5,920,410 | 479 → 479 | 94 → 94 | 212.6 → 212.6 |
+| `low-east-walk` | | 68 → 68 | 81 → 81 | 189.2 / 189.6 → 189.2 / 189.6 |
+| `low-east-seams` | | 35 → 35 | 81 → 81 | 172.1 / 201.3 → 172.1 / 201.3 |
+| `high-east-walk` | | 85 → 85 | 97 → 97 | 276.6 / 278.4 → 276.6 / 278.4 |
+
+The ground audit (`pnpm audit:ground`) was not run.
 
 High programs stay where they were inside the reserve. Low geometry at the S5 close-up is above 165 MB on
 base and head; the 641 added triangles do not show at 0.1 MB and nothing was removed to offset them. That
