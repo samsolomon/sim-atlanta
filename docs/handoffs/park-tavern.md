@@ -19,15 +19,26 @@ S5 mounted):
 
 | | Triangles | Draws | Programs | Geometry MB |
 | --- | --- | --- | --- | --- |
-| High day | 4,338,051 → 4,339,530 (+1,479) | 127 → 127 | 96 → 96 | 254.8 → 254.9 |
-| High night | 4,337,888 → 4,339,367 (+1,479) | 139 → 139 | 96 → 96 | 254.8 → 254.9 |
-| Low day | 2,295,039 → 2,295,614 (+575) | 107 → 107 | 81 → 81 | 190.8 → 190.8 |
-| Low night | 2,297,919 → 2,298,494 (+575) | 108 → 108 | 81 → 81 | 190.8 → 190.8 |
+| High day | 4,338,051 → 4,339,596 (+1,545) | 127 → 127 | 96 → 96 | 254.8 → 254.9 |
+| High night | 4,337,888 → 4,339,433 (+1,545) | 139 → 139 | 96 → 96 | 254.8 → 254.9 |
+| Low day | 2,295,039 → 2,295,694 (+655) | 107 → 107 | 81 → 81 | 190.8 → 190.8 |
+| Low night | 2,297,919 → 2,298,574 (+655) | 108 → 108 | 81 → 81 | 190.8 → 190.8 |
 
-These are desktop-viewport close-ups, not budget entries. Low geometry is inside its 25 MB reserve on
-base and head alike; `test:perf` entries are below.
+These are desktop-viewport close-ups, not budget entries.
 
-PERF_TABLE
+`test:perf`, base `c3c328702` against head `7133a4f03`, timed lock, both exit 0. No entry moves in draws,
+programs or geometry at 0.1 MB:
+
+| Entry | Draws | Programs | Geometry / peak MB |
+| --- | --- | --- | --- |
+| `high-night-board` | 475 → 475 | 94 → 94 | 209.3 → 209.3 |
+| `low-east-walk` | 68 → 68 | 81 → 81 | 189.2 / 189.6 → 189.2 / 189.6 |
+| `low-east-seams` | 35 → 35 | 81 → 81 | 172.1 / 201.3 → 172.1 / 201.3 |
+| `high-east-walk` | 85 → 85 | 97 → 97 | 276.6 / 278.4 → 276.6 / 278.4 |
+
+High programs stay where they were inside the reserve. Low geometry at the S5 close-up is above 165 MB on
+base and head; the 655 added triangles do not show at 0.1 MB and nothing was removed to offset them. That
+is the coordinator's call under the reserve rule.
 
 ## Deploy
 
