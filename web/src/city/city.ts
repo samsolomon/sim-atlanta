@@ -326,6 +326,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   clockMs: () => number;
   /** The clock is stopped, so the view is a still: no lightning. */
   clockPaused?: () => boolean;
+  /** The clock is the real present (live vehicles may show). */
+  clockLive?: () => boolean;
   /** The storm came from a live reading that has since aged out: no lightning from it. */
   stormExpired?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
@@ -3358,7 +3360,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const o = i * GLASS_STRIDE;
         return [d[o] * pr, d[o + 1] * pr, d[o + 2] * pr, d[o + 3] * pr, d[o + 6]] as const;
       }) : [];
-      seasonFade.frame({ dt: frameDt, drawn: composed && !gl.isContextLost(), flash: flashing3d, following: !!options.follow?.vehicle, glass: backings, clockMs: options.clockMs(),
+      seasonFade.frame({ dt: frameDt, drawn: composed && !gl.isContextLost(), flash: flashing3d, following: !!options.follow?.vehicle, glass: backings, clockMs: options.clockMs(), live: !!options.clockLive?.(),
         view: { x: p.x, y: p.y, z: p.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, sx: m[0], sy: m[5], dist: p.distanceTo(controls.target) } });
     }
     onScreen = composed;
