@@ -2919,8 +2919,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Haze starts nearer than weather fog, so it shows in a close view without closing the far one.
     fog.near = dist * Math.min(1.5 - 0.65 * f, 1.5 - 1.3 * haze);
     fog.far = dist * Math.min(3.0 - 1.25 * f, 3.0 - 1.6 * haze);
-    const weatherOrbit = camera.position.distanceTo(controls.target);
-    weatherCentre(camera.position, controls.target, weatherAt);
+    // The drive view looks a few metres ahead, so its orbit distance says nothing: its box stays unsized.
+    const weatherOrbit = drive ? 0 : camera.position.distanceTo(controls.target);
+    if (drive) weatherAt.copy(controls.target);
+    else weatherCentre(camera.position, controls.target, weatherAt);
     rain.update(reduceMotion ? 0 : performance.now() / 1000, weatherAt, reduceMotion ? 0 : wx.rain, weatherOrbit);
     snow.update(performance.now() / 1000, weatherAt, reduceMotion ? 0 : wx.snow, renderer.getPixelRatio(), weatherOrbit);
     // Keep the centre readable while fog softens the edges, matching the Map atmosphere.
