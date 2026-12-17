@@ -66,10 +66,10 @@ sections = [
  row('a', 'A · House lights', 'A1, warm-white roofline. It reads first and costs least. Keep C9 as an occasional house (about 1 in 5) if you want colour.',
      B('base-block', 'Brookwood Hills block') +
      variant('a-warm', 'A1 · Warm-white roofline', 'A continuous strip on every eave and gable rake. Reads clearly as Christmas lights; by day it is a thin pale trim.') +
-     variant('a-c9', 'A2 · Multicolour C9 roofline', 'Five-colour bulbs every 60 cm. Colour survives at this distance, but the string reads as a dotted line and costs about 12 times A1.') +
+     variant('a-c9', 'A2 · Multicolour C9 roofline', 'Five-colour bulbs every 60 cm. Colour survives at this distance, but at 200 m the string is close to a dotted line (it reads clearly at 150 m, below). Costs about 12 times A1.') +
      variant('a-icicle', 'A3 · Icicle strings', 'Cool-white drops 20–75 cm long. At 200 m the drops merge into a thick white band, hard to tell from a fat roofline, at the highest cost.') +
-     variant('a-outline', 'A4 · Windows and door outlined', 'No roof lights. Very bright and legible, but from a distance it reads as lit windows more than as decoration. Low outlines fewer windows because Low houses have fewer.'),
-     + '<h3>The same four at 150 m</h3>' + variant('a150-warm', 'A1 at 150 m', '') + variant('a150-c9', 'A2 at 150 m', '') + variant('a150-icicle', 'A3 at 150 m', '') + variant('a150-outline', 'A4 at 150 m', ''),
+     variant('a-outline', 'A4 · Windows and door outlined', 'No roof lights. Very bright and legible, but from a distance it reads as lit windows more than as decoration. Low outlines fewer windows because Low houses have fewer.')
+     + '<h3>The same four at 150 m</h3>' + variant('a150-warm', 'A1 at 150 m', 'A clean warm line at night; a thin pale trim by day.') + variant('a150-c9', 'A2 at 150 m', 'Reads clearly as coloured C9 bulbs, day and night.') + variant('a150-icicle', 'A3 at 150 m', 'The drops read as icicles, day and night.') + variant('a150-outline', 'A4 at 150 m', 'Bright window outlines at night; pale frames by day.'),
      'Brookwood Hills, camera 127,-5452 looking north, 200 m. About 60% of houses lit so the style is easy to judge (not a proposed density). Bulbs and strips are several times real size; real ones are below a pixel.'),
  row('b', 'B · Trees', 'B2, canopy sparkle, for park and yard trees; B4, one starred tree, on a plaza. Skip the spiral: around December’s bare crowns it reads as floating hoops, at about 1.6 times the triangles of sparkle.',
      B('base-park', 'Piedmont Park edge at 10th Street') +

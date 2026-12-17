@@ -12,3 +12,8 @@ Waiting on Sam to pick a style, density and rule. **Do not merge this branch as 
 - Result: no new program (High 97, Low 82 in these views), house items add no draws, tree lights add one.
   Lights exist only in near house tiles (under about 1 km).
 - Suggested: warm roofline, canopy sparkle plus one plaza tree, deer on about 1 house in 10, residential mix at 35%.
+- Tree rule (D4): inside a mapped park, garden or plaza, or within 20 m of a planned house, and at least 11 m
+  from a road. City has no park/yard class for generic trees.
+- Checks: web `tsc` clean; 84 tests (residential, house-lod, vignette world, materials) and `vite build` passed
+  before the last lab-only edits. No full `pnpm test`, `test:perf` or `pnpm review`. A release from this code
+  would need `pnpm data:bake`.
