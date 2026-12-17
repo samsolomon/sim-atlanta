@@ -46,8 +46,8 @@ export const parkTavernPlan = {
 };
 /** The fenced lawn between the pavilion and the tent (artificial turf in the aerials). */
 export const parkTavernLawn: Ring = [[2035.5, -3141], [2043, -3146], [2053, -3135], [2055, -3128], [2055, -3119], [2036, -3119]];
-/** OSM fence way 231289747, from the hall's north corner round the park side to 10th Street. */
-export const parkTavernFence: P2[] = [[2054, -3165], [2050, -3171], [2045, -3173], [2037, -3173], [2030, -3174], [2029, -3171], [2026, -3164], [2027, -3115], [2050, -3109]];
+/** OSM fence way 231289747, from the hall round the park side to 10th Street; the north run is pulled up to 2 m in, off the path. */
+export const parkTavernFence: P2[] = [[2054, -3165], [2050, -3170.5], [2045, -3172], [2037, -3172.5], [2030, -3172.5], [2029, -3171], [2026, -3164], [2027, -3115], [2050, -3110.2]];
 
 /** The mapped outline becomes the masses the finish draws. The footprint, id and name stay. */
 export function parkTavernBuildings(buildings: VBuilding[]): VBuilding[] {
@@ -226,7 +226,12 @@ const draw: Record<keyof typeof parkTavernPlan, (k: Kit, high: boolean) => void>
       k.face(a, b, f + 2.6, f + 3, membrane);
       // Open sides: a low board rail, and posts.
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), posts = Math.max(1, Math.round(len / 3.5));
-      k.face(a, b, k.ground(...a) - .4, f + .9, timber);
+      // In short lengths, each following the ground: the patio falls 2 m along the longest side.
+      for (let n = 0, lengths = Math.ceil(len / 2); n < lengths; n++) {
+        const at = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const u = at(n / lengths), v = at((n + 1) / lengths);
+        k.body.quad(k.p(u, k.ground(...u) - .4), k.p(v, k.ground(...v) - .4), k.p(v, f + .9), k.p(u, f + .9), timber);
+      }
       for (let n = 0; n < (high ? posts : 1); n++) {
         const t = n / posts;
         k.block(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, .18, .18, f, f + 3, white);
@@ -300,11 +305,11 @@ function grounds(k: Kit) {
     for (const dx of [-.85, .85]) k.block(x + dx, z, .3, 2.2, y + .35, y + .45, timber);
   }
   // Stroll Coffee's silver trailer (OSM node 14130225821, moved 6 m clear of a canopy tree), no lettering.
-  const y = k.ground(2092, -3121), silver = '#c4c9ca';
-  k.block(2092, -3121, 5.4, 2.2, y + .5, y + 2.3, silver);
-  k.roof(rect(2089.3, -3122.1, 2094.7, -3119.9), y + 2.3, y + 2.75, .7, .7, silver);
-  k.panel([2089.3, -3122.1], [2094.7, -3122.1], .25, .75, y + 1.35, y + 2, .04, glass);
-  for (const x of [2091.2, 2092.8]) k.block(x, -3121, .7, 2.35, y - .1, y + .55, iron);
+  const y = k.ground(2092.8, -3121.8), silver = '#c4c9ca';
+  k.block(2092.8, -3121.8, 5.4, 2.2, y + .5, y + 2.3, silver);
+  k.roof(rect(2090.1, -3122.9, 2095.5, -3120.7), y + 2.3, y + 2.75, .7, .7, silver);
+  k.panel([2090.1, -3122.9], [2095.5, -3122.9], .25, .75, y + 1.35, y + 2, .04, glass);
+  for (const x of [2092, 2093.6]) k.block(x, -3121.8, .7, 2.35, y - .1, y + .55, iron);
 }
 
 /** Ground paint: the artificial lawn and the stone patio under the tent. Both tiers. */

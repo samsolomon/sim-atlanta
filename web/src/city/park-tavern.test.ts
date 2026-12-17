@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
-import { Builder, pointInRing, type P2 } from '../vignette/geom';
+import { roadWidth } from '../terrain/transport-data';
+import { Builder, type P2 } from '../vignette/geom';
 import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPlan } from './park-tavern';
 
 const pack = new URL('../../../pipeline/prototypes/square-board/', import.meta.url);
@@ -56,26 +57,48 @@ it('stands the bell tower well above the hall and the drive', () => {
   expect(elsewhere).toBeLessThan(11);
 });
 
-it('leaves the rail strip 4.5–14.5 m west of the Eastside Trail clear', () => {
-  type Record = { type: string; id: number; lat: number; lon: number; nodes: number[] };
-  const { elements } = JSON.parse(gunzipSync(read('source-east/east-s5.json.gz')).toString()) as { elements: Record[] };
-  const scale = Math.PI / 180 * 6371008.8, east = Math.cos(33.7539 * Math.PI / 180) * scale;
-  const nodes = new Map(elements.filter(e => e.type === 'node').map(e => [e.id, e]));
-  const trail: P2[] = elements.find(e => e.type === 'way' && e.id === 182302109)!.nodes
-    .map(id => [(nodes.get(id)!.lon + 84.3916) * east, (33.7539 - nodes.get(id)!.lat) * scale]);
+type Element = { type: string; id: number; lat: number; lon: number; nodes: number[] };
+const { elements } = JSON.parse(gunzipSync(read('source-east/east-s5.json.gz')).toString()) as { elements: Element[] };
+const scale = Math.PI / 180 * 6371008.8, eastScale = Math.cos(33.7539 * Math.PI / 180) * scale;
+const nodes = new Map(elements.filter(e => e.type === 'node').map(e => [e.id, e]));
+const way = (wayId: number): P2[] => elements.find(e => e.type === 'way' && e.id === wayId)!.nodes
+  .map(id => [(nodes.get(id)!.lon + 84.3916) * eastScale, (33.7539 - nodes.get(id)!.lat) * scale]);
+
+/** The closest any drawn vertex comes to a mapped way's centreline, in plan. */
+function nearest(line: P2[]) {
   const { body, lamps, wash } = build(true);
-  let nearest = Infinity;
+  let best = Infinity;
   for (const pos of [body.pos, lamps.pos, wash.pos]) for (let i = 0; i < pos.length; i += 3) {
-    for (let s = 1; s < trail.length; s++) {
-      const [ax, az] = trail[s - 1], dx = trail[s][0] - ax, dz = trail[s][1] - az;
+    for (let s = 1; s < line.length; s++) {
+      const [ax, az] = line[s - 1], dx = line[s][0] - ax, dz = line[s][1] - az;
       const t = Math.max(0, Math.min(1, ((pos[i] - ax) * dx + (pos[i + 2] - az) * dz) / (dx * dx + dz * dz)));
-      nearest = Math.min(nearest, Math.hypot(pos[i] - ax - t * dx, pos[i + 2] - az - t * dz));
+      best = Math.min(best, Math.hypot(pos[i] - ax - t * dx, pos[i + 2] - az - t * dz));
     }
   }
-  expect(nearest).toBeGreaterThan(14.5);
+  return best;
+}
+
+it('leaves the rail strip 4.5–14.5 m west of the Eastside Trail clear', () => {
+  expect(nearest(way(182302109))).toBeGreaterThan(14.5);
 });
 
-it('keeps the tower outside the drive and the sidewalk along 10th Street', () => {
-  expect(pointInRing(2073, -3128, parkTavernPlan.cottage)).toBe(false);
-  for (const ring of Object.values(parkTavernPlan)) for (const [, z] of ring) expect(z).toBeLessThan(-3110);
+it.each([
+  // The drives at the Monroe and 10th entrance, then the park footways and the 10th Street sidewalk.
+  [1355126855, 'service'], [182395367, 'service'], [182395377, 'service'],
+  [146304982, 'footway'], [146304991, 'footway'], [61490789, 'footway'], [182395378, 'footway'], [741964052, 'footway'],
+])('keeps everything it draws off mapped way %i', (id, cls) => {
+  expect(nearest(way(id as number))).toBeGreaterThan(roadWidth({ cls: cls as string }) / 2);
+});
+
+it('carries the tent skirt down to the ground along its whole edge', () => {
+  const { body } = build(false);
+  const [a, b] = [parkTavernPlan.tent[4], parkTavernPlan.tent[3]];
+  for (const t of [.1, .5, .9]) {
+    const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+    let lowest = Infinity;
+    for (let i = 0; i < body.pos.length; i += 3) {
+      if (Math.hypot(body.pos[i] - x, body.pos[i + 2] - z) < 2) lowest = Math.min(lowest, body.pos[i + 1]);
+    }
+    expect(lowest).toBeLessThan(ground(x, z)!);
+  }
 });
