@@ -6647,6 +6647,21 @@ the uncut mesh. A heap snapshot at the end of the April walk showed
 the path through the callback’s shared scope. With the flag copied
 out, the mesh was gone and the reading fell from 347 to 343 MiB.
 
+## 2026-12-17: the people walking above the Gulch
+
+The first phone build took 680 ms longer to open the board. One surprise
+in the desktop profile was the cost of deciding where people could walk.
+With the CPU slowed six times, those checks and the walkers took 206 ms.
+The street bake now records the clear stretches. The browser still chooses
+the walkers from the same seed. Across six alternating pairs the revised
+board opened in a median 5,743 ms against release 54's 5,810 ms on the
+Studio. Only another run on the phone can settle its result.
+
+The top of the deck took 121 triangles. Its edges took 16,217. Joining
+straight runs between corners and [stopping the horizontal stripes at
+the piers](log/gulch-slab/pier.jpg) brought the edges down to 5,283.
+A stripe carried straight through a pier flickered when seen close up.
+
 ## 2026-12-16: the Krog Street sign reaches phones
 
 Low returned early in both Krog finishes, so a phone saw no market sign and a grey tunnel. Drawing just the

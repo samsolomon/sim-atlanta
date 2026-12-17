@@ -187,3 +187,23 @@ The build omits the art map. Stage release data and art, run pnpm data:bake,
 rebuild and compare the previews for deployment. Park Tavern landed during
 the run. The follow-up moves the build-log entry to avoid a conflict and
 changes documentation only.
+
+## 2026-12-17 A16 retest for #1037
+
+Gulch owner tested bf2489b39 on fb206fe7e. The coordinator has the next
+action. Compare the candidate in
+`~/Developer/ref/codex-batch/gulch-slab-on/switch/bf2489b39/dist/`
+with R54 on A16, especially board ready time and board and Brookwood
+frame p95. See report.md beside dist for the timed pairs, profiles,
+still folders and full gate. This build omits the art map. For release
+stage art and data, run pnpm data:bake and pnpm build, compare previews
+and redeploy. No deployment or merge yet.
+
+The slab still draws on the first frame. Bake v3 saves the clear walking
+intervals. Joined planar walls and packed attributes cut the Low board
+geometry increase from 1.7 to 0.3 MiB. CPU memory grew 0.8 MiB over R54.
+Six clean Studio board pairs at 6× gave 5,810 → 5,743 ms median. The
+Studio did not reproduce the phone's full initial delay or frame p95 rise.
+Both review rounds, release tests, both road lints and ground audits,
+build and all 33 perf entries completed. April and July Low east walks
+retained 341 and 342 MiB after collection against 345. No late compiles.
