@@ -8,7 +8,7 @@
  * and Elliott Street remain on their original levels below the deck.
  */
 import * as THREE from 'three';
-import { Builder, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { Builder, compactAttributes, pointInRing, segDist, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
 import { parallelPath } from './street-profile';
@@ -492,6 +492,19 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       // Outward: away from this terrace.
       if (inside((a[0] + c[0]) / 2 + nx * 0.4, (a[1] + c[1]) / 2 + nz * 0.4, level)) { nx = -nx; nz = -nz; }
       const n = Math.max(1, Math.ceil(len / STEP_M));
+      // The three-metre samples still decide every opening, post and
+      // change of grade. Along this one straight side the parapet, fascia
+      // and each floor are planar. Draw one quad per continuous face.
+      type Span = { p: P2; q: P2; yp: number; yq: number; end: number };
+      const parapets: Span[] = [], fascias: Span[] = [], floors: Span[][] = [];
+      const extend = (runs: Span[], k: number, p: P2, q: P2, yp: number, yq: number) => {
+        const last = runs[runs.length - 1];
+        if (last?.end === k) {
+          last.q = q;
+          last.yq = yq;
+          last.end++;
+        } else runs.push({ p, q, yp, yq, end: k + 1 });
+      };
       for (let k = 0; k < n; k++) {
         const p: P2 = [a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n], q: P2 = [a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n];
         const mx = (p[0] + q[0]) / 2 + nx * 0.6, mz = (p[1] + q[1]) / 2 + nz * 0.6;
@@ -523,7 +536,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         const lip = beside !== null && !level.street ? 0.001 : 0.15;
         if (!Number.isFinite(below) || (yp + yq) / 2 - below < lip) { open = null; continue; }
         if ((yp + yq) / 2 - below >= PARAPET_DROP_M)
-          parapet(p, q, yp, yq, nx, nz);
+          extend(parapets, k, p, q, yp, yq);
         const track = nearTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         // A side wall where the face turns into a track's mouth, or out of it.
         if (edge.floors && open !== null && track !== open) {
@@ -533,8 +546,9 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
         }
         open = track;
         if (!track && (beside !== null || (yp + yq) / 2 - below <= OPEN_OVER_M)) { wall(p, q, below - 0.3, yp, edge.face, yq); continue; }
-        wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
-        for (let y = level.y - FLOOR_EVERY_M; edge.floors && !track && y > below + 2; y -= FLOOR_EVERY_M) wall(p, q, y - FLOOR_M, y, FLOOR);
+        extend(fascias, k, p, q, yp, yq);
+        for (let j = 0, y = level.y - FLOOR_EVERY_M; edge.floors && !track && y > below + 2; j++, y -= FLOOR_EVERY_M)
+          extend(floors[j] ??= [], k, p, q, y, y);
         if (Math.floor(from / edge.every) !== Math.floor(along / edge.every) && !nearTrack(...p) && !onStreet(...p)) {
           const tx = (c[0] - a[0]) / len * edge.pier / 2, tz = (c[1] - a[1]) / len * edge.pier / 2;
           const corner = (s: number, d: number): P2 => [p[0] + tx * s - nx * d, p[1] + tz * s - nz * d];
@@ -544,7 +558,10 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
           for (const [s, t] of sides) wall(s, t, foot, yp - edge.fascia, edge.post);
         }
       }
+      for (const { p, q, yp, yq } of parapets) parapet(p, q, yp, yq, nx, nz);
+      for (const { p, q, yp, yq } of fascias) wall(p, q, yp - edge.fascia, yp, edge.face, yq, yq - edge.fascia);
+      for (const floor of floors) for (const { p, q, yp } of floor) wall(p, q, yp - FLOOR_M, yp, FLOOR);
     }
   }
-  return b.geometry();
+  return compactAttributes(b.geometry({ byteNormals: true }));
 }

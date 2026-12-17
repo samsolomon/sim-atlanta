@@ -9,7 +9,7 @@ const staged = existsSync(new URL('scene/downtown/vignette.json', dataRoot));
 
 /** What a built downtown shows and answers: every transport mesh attribute, deck heights at every
  * tread vertex, the cuttings, and the ground after they are carved. */
-function snapshot({ terrain, transport, roads }: BuiltDowntown) {
+function snapshot({ terrain, transport, roads, travellers }: BuiltDowntown) {
   const meshes = transport.group.children.map(o => {
     const g = (o as THREE.Mesh).geometry;
     return { name: o.name, attributes: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, Array.from((a as THREE.BufferAttribute).array)])) };
@@ -22,7 +22,7 @@ function snapshot({ terrain, transport, roads }: BuiltDowntown) {
   const b = terrain.bounds, ground: (number | null)[] = [];
   for (let x = b.minX + 3; x < b.maxX; x += 23) for (let z = b.minZ + 3; z < b.maxZ; z += 23) ground.push(terrain.groundAt(x, z), terrain.terrainAt(x, z));
   return {
-    meshes, decks, ground,
+    meshes, decks, ground, travellers,
     hiddenSource: transport.group.children.find(o => o.name === 'Decks and embedded rails')?.userData.drawnFrom?.count,
     cutting: transport.cutting.map(y => [y.ring.flat(), y.floor(y.ring[0][0], y.ring[0][1])]),
     freightTreads: transport.freightTreads.map(t => t.map(p => [p.s, p.position.x, p.position.y, p.position.z])),
@@ -38,6 +38,8 @@ describe.skipIf(!staged)('baked downtown streets', () => {
     const encoded = encodeDowntownBake(bake);
     const bundle = encoded.slice().buffer;
     const decoded = decodeDowntownBake(bundle)!;
+    expect(decoded.walks.length).toBeGreaterThan(0);
+    expect(decoded.walks).toEqual(bake.walks);
     expect(decoded.print).toBe(bake.print);
     const i = bake.transport.meshes.findIndex(m => m.whole);
     expect(i).toBeGreaterThanOrEqual(0);
@@ -67,6 +69,7 @@ describe.skipIf(!staged)('baked downtown streets', () => {
     expect(live.decks.flat().filter(h => h !== null).length, 'deck heights sampled').toBeGreaterThan(100);
     expect(live.hiddenSource).toBeGreaterThan(0);
     expect(replayed.hiddenSource).toBe(live.hiddenSource);
+    expect(replayed.travellers).toEqual(live.travellers);
     expect(replayed.decks).toEqual(live.decks);
     expect(replayed.clear).toEqual(live.clear);
   }, 300_000);

@@ -87,7 +87,7 @@ import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
-import { cityTravellers, type Traveller } from './walkways';
+import { cityTravellers, type BakedWalkway, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
 import midtownRowBounds from '../../../pipeline/prototypes/square-board/midtown-rows.json';
 import { loadArterials } from './arterials';
@@ -329,7 +329,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
    * once they are built, before anything else uses them. It may throw to stop the build there. */
   /** The bake: record downtown's streets (instead of fetching a bake). */
   recordDowntownBake?: (bake: DowntownBake) => void;
-  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport>; roads: readonly TransportRun[] }) => void;
+  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport>; roads: readonly TransportRun[]; travellers: Traveller[] }) => void;
 }): Promise<CityView> {
   const DATA = `${BASE}/data`;
   const low = quality === 'low';
@@ -1077,7 +1077,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         }
         terrain!.addFar(farBoxesDowntown, farRoots);
       });
-      await build('sidewalks and trails', () => { travellers = cityTravellers(vd, onSlab(ground.manifest, terrain!.groundAt), low); });
       await build('streets and freight', async () => {
         // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
         const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
@@ -1092,8 +1091,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const bake = await downtownBake;
         downtownBake = undefined;
         const replay = checkedTransport(bake ?? null, print) ?? undefined;
+        // The same vignette, grid, grade and cut checks cover walkable
+        // intervals. A stale street file must never select the wrong road.
+        const walks: BakedWalkway[] = [];
+        travellers = cityTravellers(vd, onSlab(ground.manifest, terrain!.groundAt), low,
+          replay ? bake!.walks : undefined, options.recordDowntownBake ? walks : undefined);
+        if (!replay) await pause('sidewalks and trails');
         const recordPrint = options.recordDowntownBake ? print() : 0;
-        const record = options.recordDowntownBake && ((transport: BakedTransport) => options.recordDowntownBake!({ code: downtownBakeCode, quality, print: recordPrint, transport }));
+        const record = options.recordDowntownBake && ((transport: BakedTransport) => options.recordDowntownBake!({ code: downtownBakeCode, quality, print: recordPrint, walks, transport }));
         vignetteText = undefined;
         transport = await inTasks(buildSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => {
@@ -1114,7 +1119,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         await inTasks(terrain!.carveSteps(transport.cutting));
         terrain!.groundSurface.endBake();
-        options.boardHook?.({ terrain: terrain!, transport, roads: withCovered.terrainTransport?.roads ?? [] });
+        options.boardHook?.({ terrain: terrain!, transport, travellers, roads: withCovered.terrainTransport?.roads ?? [] });
       });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;

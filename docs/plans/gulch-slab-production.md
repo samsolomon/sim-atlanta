@@ -177,3 +177,14 @@ data as main e77a2923d the Low file is 1,390,560 bytes against 1,374,606 on main
 High is 2,254,502 against 2,239,334. The earlier duplicate position array added
 about 0.8 MB per visit. We keep the ground painter's full bridge network, but only
 pass it roads and land cover near the deck for its second paint pass.
+
+### Architect and product design review · 2026-12-17
+
+On the A16, opening the board took another 680 ms. Holding back the
+slab alone would show missing streets where the bake collapsed faces
+and bare concrete where the ground painter cleared the ramps. Keep the
+complete deck from the first frame. Bake sidewalk selection with the
+streets under their existing input check and fall back to selecting in
+the browser on a mismatch. Combine consecutive planar edge faces, keeping
+each portal, pier, parapet end and grade change. Compare both tiers at
+street and board distances and recheck A16 before merge.

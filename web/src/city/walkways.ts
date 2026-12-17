@@ -21,7 +21,7 @@ const carriageways = new Set(['service', 'residential', 'unclassified', 'tertiar
 
 // Some mapped sidewalks disappear under a building or into asphalt at this board's
 // resolution. Keep only the walkable portions of the lines actually painted on it.
-export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean): Traveller[] {
+function selectWalkways(city: TerrainCity, ground: GroundAt, low: boolean): Walkway[] {
   // Each footprint carries its outer box, so most candidates are rejected without a ring test.
   const buildings = new PlacementIndex<{ rings: P2[][]; x0: number; x1: number; z0: number; z1: number }>();
   for (const { rings } of city.buildings) {
@@ -93,8 +93,24 @@ export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean
   }
   for (const r of roads) select(r);
 
+  return [...trails, ...selected.values()];
+}
+
+// Only the clear intervals need baking. Keep the lines in vignette.json
+// and use the same seeds and pose calculation as the live path.
+export type BakedWalkway = [road: number, from: number, to: number, trail: boolean];
+
+export function cityTravellers(city: TerrainCity, ground: GroundAt, low: boolean,
+  replay?: BakedWalkway[], record?: BakedWalkway[]): Traveller[] {
+  const ways = replay
+    ? replay.map(([road, from, to, trail]) => ({ line: new Line(city.roads[road].pts), from, to, trail }))
+    : selectWalkways(city, ground, low);
+  if (record) {
+    const index = new Map(city.roads.map((r, i) => [r.pts, i]));
+    for (const w of ways) record.push([index.get(w.line.pts)!, w.from, w.to, w.trail]);
+  }
   const travellers: Traveller[] = [];
-  for (const way of [...trails, ...selected.values()]) {
+  for (const way of ways) {
     const span = way.to - way.from;
     const random = rng(hashStr(JSON.stringify([way.line.pts[0], way.from, way.to])));
     const trail = way.trail;

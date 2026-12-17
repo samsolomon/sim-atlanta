@@ -460,6 +460,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const seventeenth = new Builder(), bridgeRuns = new Set<TransportRun>();
   let bridgePositions: THREE.BufferAttribute;
   let structurePositions: THREE.BufferAttribute;
+  const underDeck = new Map<TransportRun, THREE.BufferAttribute>();
+  const positionsFor = (run: TransportRun) => bridgeRuns.has(run) ? bridgePositions : underDeck.get(run) ?? structurePositions;
   /**
    * The height of a run's drawn tread at (x, z): the first of its triangles, in build order, that
    * contains the point. Traffic samples this every frame (a Connector car takes three to six
@@ -475,7 +477,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       i > 0 && segDist(x, z, run.pts[i - 1], p) <= halfWidth + .1)) return null;
     const quads = roadTreads.get(run);
     if (!quads) return null;
-    const p = bridgeRuns.has(run) ? bridgePositions : structurePositions;
+    const p = positionsFor(run);
     const bucket = treadIndex(run, quads, p).get(cellKey(Math.floor(x / TREAD_CELL_M), Math.floor(z / TREAD_CELL_M)));
     if (bucket) for (const i of bucket) {
       const h = triangleHeight(p, i, x, z);
@@ -490,7 +492,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       i > 0 && segDist(x, z, run.pts[i - 1], p) <= halfWidth + .1)) return null;
     const quads = roadTreads.get(run);
     if (quads) for (const i of quads) {
-      const h = triangleHeight(bridgeRuns.has(run) ? bridgePositions : structurePositions, i, x, z);
+      const h = triangleHeight(positionsFor(run), i, x, z);
       if (h !== null) return h;
     }
     return null;
@@ -2353,21 +2355,24 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (builder === structures) {
       structurePositions = whole;
       if (baked?.whole) {
-        // Only the road treads still need the uncut positions after normals
-        // are built. Keep those triangles in source order, including hidden
-        // ones. The separate 17th Street mesh keeps its own offsets.
-        let count = 0;
-        for (const [run, list] of roadTreads) if (!bridgeRuns.has(run)) count += list.length;
-        const treads = new Float32Array(count * 9);
-        let at = 0;
-        for (const [run, list] of roadTreads) if (!bridgeRuns.has(run)) {
+        // Most runs can sample the drawn mesh directly. Copy just the
+        // runs with a collapsed tread, keeping their triangle order.
+        structurePositions = drawnPositions;
+        const drawn = baked.pos, source = baked.whole;
+        for (const [run, list] of roadTreads) {
+          if (bridgeRuns.has(run) || !list.some(i => {
+            // Collapse leaves vertex one untouched.
+            for (let k = 3 * i + 3; k < 3 * i + 9; k++) if (drawn[k] !== source[k]) return true;
+            return false;
+          })) continue;
+          const treads = new Float32Array(list.length * 9);
           for (let j = 0; j < list.length; j++) {
             const start = list[j] * 3;
-            list[j] = at / 3;
-            for (let k = 0; k < 9; k++) treads[at++] = baked.whole[start + k];
+            for (let k = 0; k < 9; k++) treads[9 * j + k] = source[start + k];
+            list[j] = j * 3;
           }
+          underDeck.set(run, new THREE.BufferAttribute(treads, 3));
         }
-        structurePositions = new THREE.BufferAttribute(treads, 3);
       }
     }
     // Drawn without them; deck heights still read the whole deck (structurePositions).

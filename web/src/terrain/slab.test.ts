@@ -508,19 +508,18 @@ describe('the Gulch deck as a built slab', () => {
     const under = { ...across, kind: 'ground' };
     /** Where parapet tops stand on that edge, in metres along it. */
     const tops = (roads: typeof across[]) => {
-      const v = slabEdges(() => -10, [], roads).getAttribute('position').array, found: number[] = [];
-      for (let i = 0; i < v.length; i += 3) {
-        const x = v[i] - a[0], z = v[i + 2] - a[1];
-        if (v[i + 1] > -1 && Math.abs(x * uz - z * ux) < 0.5) found.push(x * ux + z * uz);
+      const mesh = new Mesh(slabEdges(() => -10, [], roads), new MeshBasicMaterial());
+      // A single planar cap can span many samples. Check the face at
+      // walking distance intervals, independent of its triangulation.
+      for (let s = 1; s < len - 1; s += 0.5) {
+        const [x, z] = at(s, 0.14);
+        const hits = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(mesh);
+        expect(hits[0]?.point.y, `cap at ${s} m`).toBeCloseTo(-0.7, 3);
       }
-      return found;
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     };
-    // Along the whole edge, with a street or a wide road crossing it, or none.
-    const by = (found: number[], s0: number) => found.some(s => Math.abs(s - s0) < 2);
-    for (const roads of [[], [across], [{ ...across, cls: 'primary' }], [under]]) {
-      const found = tops(roads);
-      for (const s0 of [10, 40, 70, 100, len - 10]) expect(by(found, s0)).toBe(true);
-    }
+    for (const roads of [[], [across], [{ ...across, cls: 'primary' }], [under]]) tops(roads);
     // The parapet has a top, 0.28 m deep, facing up, and its faces face out, in and up.
     const g = slabEdges(() => -10, []), pos = g.getAttribute('position').array;
     let caps = 0;

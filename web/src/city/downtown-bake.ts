@@ -18,6 +18,7 @@
  * Garnett). So a bake made in Node can stand on ground a few millimetres from the browser's own at
  * a handful of vertices; it is never a different input.
  */
+import type { BakedWalkway } from './walkways';
 import type { GroundYield } from '../terrain/surface-build';
 import code from './downtown-bake-code';
 import { decodeBundle, encodeBundle } from '../terrain/bundle';
@@ -25,11 +26,11 @@ import { bakeBytes } from '../terrain/ground-bake';
 import type { BakedTransport } from '../terrain/transport';
 
 const MAGIC = 0x4b425444; // 'DTBK'
-const VERSION = 2;
+const VERSION = 3;
 
 export const transportBakeFile = (quality: string) => `scene/downtown/transport-bake-${quality}.bin.gz`;
 
-export interface DowntownBake { code: string; quality: string; print: number; transport: BakedTransport }
+export interface DowntownBake { code: string; quality: string; print: number; walks: BakedWalkway[]; transport: BakedTransport }
 
 /** For the perf summary and tests: whether the page took the bake, and why not when it didn't. */
 export const downtownBakeStats = { fetched: false, adopted: false, fallbacks: 0, reason: '' as string };
