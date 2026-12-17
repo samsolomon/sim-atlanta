@@ -1691,6 +1691,12 @@ export class World {
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    // The board reaches far outside a spill map and repeats its black edge. A mip level averages the
+    // lit middle into that edge, which would spread the glow across the row at a wide orbit.
+    if (area) {
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+    }
     this.lightMap = tex;
     const uniforms = {
       uLightMap: { value: tex },

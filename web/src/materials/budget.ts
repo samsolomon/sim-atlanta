@@ -54,7 +54,7 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'vignette/ink.ts': { bytes: 4, bucket: 'other', note: '1x1 empty mask' },
   'city/glass.ts': { bytes: 5_184_000, bucket: 'other', note: 'in-canvas glass blur: two quarter-res half-float targets (720x450 at 2880x1800), High only' },
   'vignette/traffic.ts': { bytes: 0, bucket: 'other', note: 'headlight beam, East Portal only' },
-  'vignette/world.ts': { bytes: 0, bucket: 'other', note: 'East Portal canvases' },
+  'vignette/world.ts': { bytes: 7_920, bucket: 'other', note: 'S5 ground spill map (55x36 RGBA, no mips; World.spillSteps); East Portal canvases' },
   // Screen-sized render targets: post-processing, not materials. Bytes scale with the viewport.
   'city/city.ts': { bytes: 0, bucket: 'other', note: 'HalfFloat scene target + depth texture, screen-sized' },
   'core/prewarm.ts': { bytes: 128, bucket: 'other', note: '4x4 HalfFloat scratch target the shader prewarm draws never-drawn objects into' },

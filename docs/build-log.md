@@ -7048,7 +7048,7 @@ for no new draw or shader program (still 97 on High and 82 on Low).
 The surprise was the lawn. Ground spill comes from a row's night light map, and this row has none: the
 first attempt handed pools to a function that quietly returned nothing, and only a test noticed. Turning on
 the row's full map would have lit every storefront and added park lamps, so the tavern bakes a map of its
-own, a few dozen texels across, with the shader the other rows already compile.
+own, 55 by 36 texels, with the shader the other rows already compile.
 
 ![Park Tavern at 10 PM before and after](log/park-tavern-night/high-night.jpg)
 

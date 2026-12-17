@@ -136,3 +136,30 @@ it.skipIf(!freeReady)('mounts S1 and S11 with no parent: the joining edge stays 
     vi.unstubAllGlobals();
   }
 }, 120_000);
+
+const s5Ready = staged(['north-band', 'midtown-south', 'midtown-central', 'east-s5']);
+
+it.skipIf(!s5Ready)("mounts S5 with Park Tavern's ground spill on its board", async () => {
+  const gradient = { addColorStop() {} };
+  const ctx: object = new Proxy(function () { }, { get: (_t, key) => key === 'createRadialGradient' ? () => gradient : ctx, apply: () => ctx });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  vi.stubGlobal('fetch', async (url: string) => {
+    try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
+  });
+  vi.stubGlobal('location', { search: '?slice=0' });
+  const manifest = JSON.parse(readFileSync(new URL('scene/downtown/ground.json', data), 'utf8'));
+  const grid = new GroundGrid(manifest, bytes(new URL('scene/downtown/ground.i16', data)));
+  const downtown = createDowntownTerrain(grid, { bounds: bounds.downtown, roads: [], rail: [], buildings: [] }, [], { quality: 'low', join: joins('downtown') });
+  const mounted = new Map<Board, Area>([['downtown', downtown]]);
+  const signal = new AbortController().signal;
+  try {
+    for (const id of ['north', 'midtown-south', 'midtown-central', 'east-s5'] as const) {
+      await addSection(id, mounted, 'low', signal, { eastRows: true });
+    }
+    const board = (mounted.get('east-s5') as TrafficArea).board;
+    expect((board.material as { customProgramCacheKey(): string }).customProgramCacheKey()).toMatch(/:lightmapped$/);
+  } finally {
+    for (const area of mounted.values()) area.dispose();
+    vi.unstubAllGlobals();
+  }
+}, 120_000);
