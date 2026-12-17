@@ -53,6 +53,12 @@ function diamond(b: Builder, [x, y, z]: V3, out: P2, color: string, s: number) {
   b.quad([x - e[0], y, z - e[2]], [x - up[0], y - up[1], z - up[2]], [x + e[0], y, z + e[2]], [x + up[0], y + up[1], z + up[2]], color);
 }
 
+/** One triangle facing `out` and up: half a diamond's vertices, for boards short of memory. */
+function chip(b: Builder, [x, y, z]: V3, out: P2, color: string, s: number) {
+  const e: V3 = [-out[1] * s * 1.3, 0, out[0] * s * 1.3], up: V3 = [-out[0] * s, s, -out[1] * s];
+  b.tri([x - e[0], y, z - e[2]], [x + e[0], y, z + e[2]], [x + up[0], y + up[1], z + up[2]], color);
+}
+
 /** The roof's eave lines and gable rakes, as roofFor draws them, pushed 6 cm proud. */
 function roofLines(p: Plan, outer: P2[], eave: number) {
   const ov = p.overhang, low = eave - ov * p.rise / p.half - .1, ring = inset(outer, -ov - .06);
@@ -71,19 +77,20 @@ function roofLines(p: Plan, outer: P2[], eave: number) {
   return lines;
 }
 
-/** Seven houses in ten take C9 bulbs, three take icicles. */
-export function roofLights(p: Plan, b: Builder, outer: P2[], eave: number) {
+/** Seven houses in ten take C9 bulbs, three take icicles. `thin`: one-triangle bulbs and half the drops. */
+export function roofLights(p: Plan, b: Builder, outer: P2[], eave: number, thin = false) {
+  const gap = thin ? DRIP_GAP * 2 : DRIP_GAP, bulb = thin ? chip : diamond;
   const icicle = unit(p.id + '/xmas-mix') >= .7, r = rng(hashStr(p.id + '/xmas-roof'));
   for (const { a, d, rake } of roofLines(p, outer, eave)) {
     const len = dist(a, d);
     if (!icicle) {
       const n = Math.max(1, Math.round(len / BULB_GAP)), m = [(a[0] + d[0]) / 2 - p.centre[0], (a[2] + d[2]) / 2 - p.centre[1]], l = Math.hypot(m[0], m[1]) || 1;
-      for (let i = 0; i <= n; i++) diamond(b, mix(a, d, i / n), [m[0] / l, m[1] / l], WARM, .17);
+      for (let i = 0; i <= n; i++) bulb(b, mix(a, d, i / n), [m[0] / l, m[1] / l], WARM, .17);
       continue;
     }
     b.quad([a[0], a[1] - .045, a[2]], [d[0], d[1] - .045, d[2]], [d[0], d[1] + .045, d[2]], [a[0], a[1] + .045, a[2]], WARM);
     if (rake) continue;
-    for (let i = 0, n = Math.floor(len / DRIP_GAP); i < n; i++) {
+    for (let i = 0, n = Math.floor(len / gap); i < n; i++) {
       const top = mix(a, d, (i + .5) / n), drop = .2 + r() * .55, t: V3 = [(d[0] - a[0]) / len * .05, 0, (d[2] - a[2]) / len * .05];
       b.quad([top[0] - t[0], top[1] - drop, top[2] - t[2]], [top[0] + t[0], top[1] - drop, top[2] + t[2]], [top[0] + t[0], top[1], top[2] + t[2]], [top[0] - t[0], top[1], top[2] - t[2]], WARM);
     }
@@ -99,6 +106,8 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
+  /** Roof strings only, thinned: no yard items or fir lights (High's eastern strip, for heap). */
+  thin?: boolean;
 }
 
 const WALKWAYS = new Set(['footway', 'path', 'steps', 'cycleway', 'service']);
@@ -289,7 +298,7 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     }
     // Each conifer in a lit house's yard, away from the street, goes to the nearest such house.
     const firs = new Map<string, Tree[]>();
-    for (const t of site.trees()) {
+    for (const t of site.thin ? [] : site.trees()) {
       if (treeKind(t.c) !== 'pine' || inOakland(t.x, t.z)) continue;
       let best = 20, id = '';
       for (const h of houses.near(t.x, t.z, 20)) {
@@ -313,8 +322,8 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
         drawSigns(glow, outer, top) {
           const { keep, firs } = index ??= build();
           solid = new Builder();
-          roofLights(p, glow, outer, top);
-          yardItems(p, keep, glow, solid, site.ground);
+          roofLights(p, glow, outer, top, site.thin);
+          if (!site.thin) yardItems(p, keep, glow, solid, site.ground);
           for (const t of firs.get(b.id) ?? []) pineSpiral(t, glow);
         },
         dressRoof(builder, outer, eave, litGlass, warm) {

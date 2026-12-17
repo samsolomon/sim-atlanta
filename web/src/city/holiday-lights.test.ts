@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { seasonChoice } from '../landscape/season';
 import { Builder } from '../vignette/geom';
-import { holiday, inHolidayWindow, inOakland, obstacles, pineSpiral, setHoliday } from './holiday-lights';
+import { holiday, inHolidayWindow, inOakland, obstacles, pineSpiral, roofLights, setHoliday } from './holiday-lights';
 
 afterEach(() => { seasonChoice.value = null; holiday.on = false; });
 
@@ -40,6 +40,20 @@ describe('where yard items stand', () => {
   it('never decorates Oakland Cemetery', () => {
     expect(inOakland(1800, 600)).toBe(true);
     expect(keep.clear(1800, 600, 1)).toBe(false);
+  });
+});
+
+describe('thinned strings', () => {
+  it('take under half the vertices of the full ones', () => {
+    const p = { id: 'h', shape: 'hipped', concave: false, overhang: .4, rise: 2, half: 4, long: 6, centre: [6, 4], u: [1, 0] } as unknown as Parameters<typeof roofLights>[0];
+    const outer: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]];
+    for (let i = 0; i < 20; i++) {
+      const full = new Builder(), thin = new Builder(), house = { ...p, id: `h${i}` };
+      roofLights(house, full, outer, 6);
+      roofLights(house, thin, outer, 6, true);
+      expect(thin.pos.length).toBeGreaterThan(0);
+      expect(thin.pos.length).toBeLessThan(full.pos.length * .65);
+    }
   });
 });
 
