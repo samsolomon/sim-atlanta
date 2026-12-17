@@ -14,15 +14,15 @@ and tent floor are ground paint.
 
 ## Numbers
 
-Base `c3c328702` against head, production builds at the stills' drive camera (13 areas High, 14 Low,
-S5 mounted):
+Base `c3c328702` against head `2f1e2618d` (before merging main), production builds at the stills' drive
+camera (13 areas High, 14 Low, S5 mounted):
 
 | | Triangles | Draws | Programs | Geometry MB |
 | --- | --- | --- | --- | --- |
-| High day | 4,338,051 → 4,339,596 (+1,545) | 127 → 127 | 96 → 96 | 254.8 → 254.9 |
-| High night | 4,337,888 → 4,339,433 (+1,545) | 139 → 139 | 96 → 96 | 254.8 → 254.9 |
-| Low day | 2,295,039 → 2,295,694 (+655) | 107 → 107 | 81 → 81 | 190.8 → 190.8 |
-| Low night | 2,297,919 → 2,298,574 (+655) | 108 → 108 | 81 → 81 | 190.8 → 190.8 |
+| High day | 4,338,051 → 4,339,678 (+1,627) | 127 → 127 | 96 → 96 | 254.8 → 254.9 |
+| High night | 4,337,888 → 4,339,515 (+1,627) | 139 → 139 | 96 → 96 | 254.8 → 254.9 |
+| Low day | 2,295,039 → 2,295,680 (+641) | 107 → 107 | 81 → 81 | 190.8 → 190.8 |
+| Low night | 2,297,919 → 2,298,560 (+641) | 108 → 108 | 81 → 81 | 190.8 → 190.8 |
 
 These are desktop-viewport close-ups, not budget entries.
 
@@ -37,7 +37,7 @@ programs or geometry at 0.1 MB:
 | `high-east-walk` | 85 → 85 | 97 → 97 | 276.6 / 278.4 → 276.6 / 278.4 |
 
 High programs stay where they were inside the reserve. Low geometry at the S5 close-up is above 165 MB on
-base and head; the 655 added triangles do not show at 0.1 MB and nothing was removed to offset them. That
+base and head; the 641 added triangles do not show at 0.1 MB and nothing was removed to offset them. That
 is the coordinator's call under the reserve rule.
 
 ## Deploy
