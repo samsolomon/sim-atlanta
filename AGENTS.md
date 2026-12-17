@@ -141,6 +141,13 @@ uses the timetable.
   [`docs/review-charter.md`](docs/review-charter.md). Nothing merges without the coordinator's
   go. When a `pnpm test:perf` cut reaches its target, lower that ceiling.
 - When a task is done, leave a short handoff in `docs/handoffs/`.
+- Open work lives in GitHub issues (`gh issue list -R samsolomon/sim-atlanta --limit 200`), the
+  one list every agent can see. Labels: `status: in progress`, `status: queued`,
+  `status: needs decision` and `status: parked`. Open an issue for work that has none, and write
+  `Refs #N` in its PR, not `Closes #N`: an issue closes when the work is live, not when it merges.
+  Move the label when a job starts or stops, and when work pauses, comment with the branch and
+  head. The repo is public, so keep personal details, keys, private paths and non-public photos
+  out of issues and comments.
 
 ### Coordinating Studio work
 
