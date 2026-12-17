@@ -11,8 +11,12 @@ const city = upper as unknown as TerrainCity;
 test('spells seven letters whose faces fill their outlines exactly', () => {
   expect(LETTERS).toHaveLength(7);
   const area = (r: P2[]) => Math.abs(r.reduce((s, [x, y], i) => s + x * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * y, 0)) / 2;
+  const signed = (r: P2[]) => r.reduce((s, [x, y], i) => s + x * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * y, 0);
   for (const { rings, width } of LETTERS) {
     const [outer, ...holes] = rings;
+    // Outlines run counter-clockwise and holes clockwise, so every wall faces out of the plywood.
+    expect(signed(outer)).toBeGreaterThan(0);
+    for (const hole of holes) expect(signed(hole)).toBeLessThan(0);
     const want = area(outer) - holes.reduce((s, h) => s + area(h), 0);
     const got = slabs(rings).faces.reduce((s, f) => s + area(f.tri), 0);
     expect(got).toBeCloseTo(want, 2);
