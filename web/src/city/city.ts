@@ -315,6 +315,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   clockMs: () => number;
   /** The clock is stopped, so the view is a still: no lightning. */
   clockPaused?: () => boolean;
+  /** The storm came from a live reading that has since aged out: no lightning from it. */
+  stormExpired?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
   buses?: () => LiveBus[] | null;
   beforeFrame?: (timestamp: number) => void;
@@ -2777,7 +2779,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Storm's lightning (lightning.ts): the lights and backdrop already in the scene, set afresh each
     // frame, so a flash leaves nothing behind. Off with reduced motion, on a paused clock and under
     // ?perf, so stills and timed runs repeat.
-    const flashing = atm.storm && !motionPreference.matches && !options.clockPaused?.() && !perfEnabled;
+    const flashing = atm.storm && !motionPreference.matches && !options.clockPaused?.() && !options.stormExpired?.() && !perfEnabled;
     const flash = lightning(dt, flashing);
     const level = heldFlash ?? flash.level;
     if (level > 0) {

@@ -73,10 +73,11 @@ export class Bolt {
     for (let s = 0; s < STRANDS; s++) {
       const offset = (s - (STRANDS - 1) / 2) * px;
       for (const [a, c] of segments)
-        for (const p of [a, c]) this.position.setXYZ(n++, p.x + right.x * offset, p.y, p.z + right.z * offset);
+        // Heights from the ground up: the shader wraps a negative y to the top of its box.
+        for (const p of [a, c]) this.position.setXYZ(n++, p.x + right.x * offset, p.y - groundY, p.z + right.z * offset);
     }
     // The shader drops every vertex 10 m (rain starts below the camera's target).
-    this.material.uniforms.uCenter.value.set(0, 10, 0);
+    this.material.uniforms.uCenter.value.set(0, groundY + 10, 0);
     this.position.needsUpdate = true;
   }
 }

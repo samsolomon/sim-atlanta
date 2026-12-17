@@ -22,6 +22,7 @@ import { Schedule } from './sched/engine';
 import { LiveBuses } from './live/buses';
 import { LiveMarta } from './live/marta';
 import { clock } from './core/clock';
+import { weatherFresh } from './core/weather';
 import { TrainSource } from './core/trains';
 import { railStatus } from './ui/status';
 import type { CityView } from './city/city';
@@ -705,6 +706,8 @@ async function openCity() {
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
       clockPaused: () => clock.speed === 0,
+      // A chosen Storm never expires; a live one only lasts as long as the card would show it.
+      stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => (clock.isRealTime() ? buses.current() : null),
       follow,
