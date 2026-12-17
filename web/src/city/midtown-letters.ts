@@ -8,8 +8,9 @@ import type { Ground } from '../landscape/primitives';
  * on the Green's northern edge, facing 14th Street.
  *   https://www.midtownatl.com/post/popular-midtown-letters-make-comeback-at-new-14th-street-public-space
  *   https://www.wsbtv.com/news/local/iconic-midtown-letters-return-atlanta-after-5-year-hiatus/MYA42YGDANCF7IEUCOZAKAGJOA/
- * Inferred from the Alliance's photos (front-on install view and a wide view from the lawn, both on
- * the page above): the spot on the north side of the east–west path under the 1230 Peachtree plaza (within about 10 m).
+ * Inferred from the Alliance's photos (an install view and a wide view from the lawn, both on the page
+ * above): they see the 1230 tower's south-west face nearly square on, so they look north-east and the
+ * row faces roughly south. The spot is on the north side of the east–west path under the 1230 Peachtree plaza (within about 10 m).
  * Estimated: letter widths, stroke widths, band heights (0.4 and 0.62 of the height), colours, the
  * spacing and the concrete pad. The photos are all daytime; the park closes at sunset and no night
  * photo was found, so the letters carry no light of their own.
@@ -23,7 +24,8 @@ const WHITE = '#e8e8e1', PAD = '#b9b6ae';
 const GAP = .2;
 
 /** West and east ends of the row's front line, just north of the path and facing due south. East of
- * x 542 the 2018 bare-earth grid still holds a 4 m excavation, so the row keeps to the level lawn. */
+ * x 542 the bare-earth grid (surveyed 2018-19) drops 4 m, so the row keeps to the level part. The
+ * photos show a grass bank right behind the letters that the grid does not have here. */
 const WEST: P2 = [528, -3720.6], EAST: P2 = [540.5, -3720.6];
 
 interface Letter { width: number; top: string; bottom: string; rings: P2[][] }

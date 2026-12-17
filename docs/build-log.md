@@ -6748,8 +6748,9 @@ program: the letters are flat vertex colour appended to the park furniture's mes
 level slabs, so the white band is real geometry and not a texture.
 
 The surprise was the ground. The first spot put the pad on a wedge a metre high: the bare-earth grid
-was surveyed in 2018-19 and still holds a 4 m excavation across the east half of the Green. Sliding the row
-a few metres west put it on level lawn. At night the letters go dark. The park closes at sunset and we
+was surveyed in 2018-19 and drops 4 m across the east half of the Green (we have not checked whether
+today's lawn does). Sliding the row a few metres west put it on level ground. The photos also show a
+grass bank right behind the letters that our ground lacks, so treat the spot as good to about 10 m. At night the letters go dark. The park closes at sunset and we
 found no night photo, so we gave them no light.
 
 ![The letters, close](log/midtown-letters/close-day.jpg)
