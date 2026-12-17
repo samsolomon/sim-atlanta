@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
-import { showHoliday } from './holiday-lights';
+import { holiday, showHoliday } from './holiday-lights';
 import { residential } from './residential';
 import { FREE_AFTER_MS, FREE_AT, HouseBlock, SWITCH_M, TILE_M, compactFar, houseLod, takeHouseLodChange } from './house-lod';
 
@@ -379,16 +379,27 @@ test('a season flip frees hidden near houses and rebuilds shown ones', () => {
 
 test('a season flip and back during a sliced build does not leave the tile current', async () => {
   const homes = residential(city, undefined, () => 0, () => 0, 'low');
+  // Which houses were built while the lights were on, and which since they went out.
+  const lit = new Set<string>(), after = new Set<string>();
+  let flippedBack = false;
   const lod = houseLod({ houses: homes.city.buildings.filter(b => homes.isHouse(b.id)), bounds: city.bounds, ground: () => 0,
-    foundation: () => 0, near: homes.finishFor, far: homes.farFinishFor, roofUnits: 3, slicing: { budgetMs: () => 1, nextFrame: () => new Promise<void>(r => setTimeout(r)) } });
+    foundation: () => 0, far: homes.farFinishFor, roofUnits: 3, slicing: { budgetMs: () => 0, nextFrame: () => new Promise<void>(r => setTimeout(r)) },
+    near: b => {
+      if (flippedBack) after.add(b.id);
+      // Out again from inside the build, so it has straddled both flips whatever the timing.
+      else if (holiday.on) { lit.add(b.id); showHoliday(false); flippedBack = true; }
+      return homes.finishFor(b);
+    } });
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(90, 150, 0); camera.updateMatrixWorld(); lod.group.updateMatrixWorld(true);
   const tile = lod.tiles[0];
   tile.update(camera);
   showHoliday(true);
-  showHoliday(false);
-  // The build that straddled the flips is thrown away: the first one attached is already current.
+  expect(tile.nearWorld).toBeNull();
+  // The build that straddled the flips is thrown away: every house it decorated is built again.
   await vi.waitFor(() => { tile.update(camera); expect(tile.nearWorld).not.toBeNull(); });
+  expect(lit.size).toBe(1);
+  for (const id of lit) expect(after).toContain(id);
   const first = tile.nearWorld;
   for (let i = 0; i < 20; i++) { tile.update(camera); await new Promise(r => setTimeout(r, 10)); }
   expect(tile.nearWorld).toBe(first);

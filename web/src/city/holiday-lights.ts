@@ -345,6 +345,9 @@ export const PLAZA_TREE: P2 = [283, -152];
 
 function plazaGeometry(y: number, low: boolean) {
   const [x, z] = PLAZA_TREE, H = 14, R = 4.6, lit = new Builder(), all = new Builder();
+  // A short trunk, so the lowest tier does not hang in the air.
+  const trunk = new THREE.CylinderGeometry(.45, .55, 1.8, 7).translate(x, y + .6, z);
+  all.addGeometry(trunk, '#4a3526'); trunk.dispose();
   for (let k = 0; k < 4; k++) {
     const g = new THREE.ConeGeometry(R * (1 - k * .2), H * .38, 9).translate(x, y + 1 + H * .19 + k * H * .2, z);
     all.addGeometry(g, '#23512f'); g.dispose();
