@@ -10,8 +10,8 @@
  * Every choice is seeded from the building or tree position, so it is the same on every visit.
  */
 import * as THREE from 'three';
-import { Builder, compactAttributes, hashStr, rng, type P2 } from '../vignette/geom';
-import type { BuildingFinish, VBuilding, VRoad } from '../vignette/world';
+import { Builder, compactAttributes, hashStr, pointInRing, rng, type P2 } from '../vignette/geom';
+import type { BuildingFinish, VBuilding, VGround, VRoad } from '../vignette/world';
 import { frontFrame, inset, type Plan } from './residential';
 
 type V3 = number[];
@@ -198,7 +198,7 @@ export function pickHouses(rule: string, share: number, houses: { id: string; x:
   return out;
 }
 
-export interface Tally { houses: number; lit: number; verts: number; centre: P2; }
+export interface Tally { houses: number; lit: number; verts: number; flats: number; litFlats: number; centre: P2; }
 
 function study() {
   const q = new URLSearchParams(location.search);
@@ -206,8 +206,12 @@ function study() {
   const rule = q.get('rule') ?? 'random', share = Number(q.get('share') ?? 0);
   const houseLog = new Map<string, Tally>();
   const roadsSeen: VRoad[] = [];
-  const houses = (homes: Homes, buildings: VBuilding[], roads: VRoad[], ground: (x: number, z: number) => number | null, quality: string) => {
+  // Where trees may be lit: mapped parks, gardens and plazas, and yards (near a planned house).
+  const open: P2[][] = [], homesSeen: P2[] = [];
+  const houses = (homes: Homes, buildings: VBuilding[], roads: VRoad[], ground: (x: number, z: number) => number | null, areas: VGround[]) => {
     roadsSeen.push(...roads);
+    open.push(...areas.filter(a => ['park', 'garden', 'plaza', 'pedestrian'].includes(a.kind)).map(a => a.rings[0]));
+    for (const b of buildings) if (homes.isHouse(b.id)) homesSeen.push(b.rings[0][0]);
     if (!roof && !yard.length) return homes.finishFor;
     const street = nearestStreet(roads);
     const list = buildings.filter(b => homes.isHouse(b.id)).map(b => {
@@ -220,7 +224,7 @@ function study() {
     return (b: VBuilding): BuildingFinish | undefined => {
       const f = homes.finishFor(b), p = homes.rawPlan(b.id);
       if (!f || !p || !homes.isHouse(b.id)) return f;
-      const on = lit.has(b.id), tally: Tally = { houses: 1, lit: on ? 1 : 0, verts: 0, centre: where.get(b.id)! };
+      const on = lit.has(b.id), flat = p.style === 'apartment' ? 1 : 0, tally: Tally = { houses: 1, lit: on ? 1 : 0, verts: 0, flats: flat, litFlats: on ? flat : 0, centre: where.get(b.id)! };
       houseLog.set(b.id, tally);
       if (!on) return f;
       let solid: Builder | null = null;
@@ -333,7 +337,7 @@ function study() {
   function trees(ask: TreeAsk) {
     clear();
     const lit = new Builder(), solid = new Builder(), low = !!ask.low;
-    let found = 0, on = 0;
+    let found = 0, on = 0, eligible = 0;
     const roadDist = (x: number, z: number) => {
       let best = 60;
       for (const r of roadsSeen) {
@@ -347,7 +351,9 @@ function study() {
     };
     for (const [x, z, radius] of ask.at) for (const t of treesNear(x, z, radius)) {
       found++;
-      if (ask.parkOnly && roadDist(t.x, t.z) < 11) continue;
+      // Parks, plazas and yards only: never a street tree, never unmapped woodland.
+      if (ask.parkOnly && (roadDist(t.x, t.z) < 11 || !(open.some(r => pointInRing(t.x, t.z, r)) || homesSeen.some(h => Math.hypot(t.x - h[0], t.z - h[1]) < 20)))) continue;
+      eligible++;
       if (unit(`${t.x.toFixed(1)},${t.z.toFixed(1)}/pick`) >= (ask.share ?? 1)) continue;
       on++;
       // By day the lights mesh is left out: unlit sub-metre bulbs ink as black dots.
@@ -361,7 +367,7 @@ function study() {
       if (y == null) throw new Error('no ground for the plaza tree');
       bigTree(lit, solid, [x, y, z], low);
     }
-    if (!lit.pos.length && !solid.pos.length) return { found, on, triangles: 0, bytes: 0 };
+    if (!lit.pos.length && !solid.pos.length) return { found, eligible, on, triangles: 0, bytes: 0 };
     // Each area's material is clipped to its own board (vertical planes), so borrow one that keeps this spot.
     const [cx, cz] = ask.big ?? ask.at[0], spot = new THREE.Vector3(cx, 0, cz);
     let material: THREE.Material | undefined;
@@ -384,21 +390,28 @@ function study() {
     overlay.receiveShadow = true;
     scene().scene.add(overlay);
     const bytes = Object.values(g.attributes).reduce((s, a) => s + (a as THREE.BufferAttribute).array.byteLength, 0);
-    return { found, on, triangles: count / 3, bytes };
+    return { found, eligible, on, triangles: count / 3, bytes };
   }
 
   /** House totals for the tiles built so far, within `radius` of (x, z). */
   function tally(x: number, z: number, radius: number) {
-    const out = { houses: 0, lit: 0, verts: 0 };
+    const out = { houses: 0, lit: 0, verts: 0, flats: 0, litFlats: 0 };
     for (const t of houseLog.values()) {
       if (Math.hypot(t.centre[0] - x, t.centre[1] - z) > radius) continue;
-      out.houses += t.houses; out.lit += t.lit; out.verts += t.verts;
+      out.houses += t.houses; out.lit += t.lit; out.verts += t.verts; out.flats += t.flats; out.litFlats += t.litFlats;
     }
     const all = [...houseLog.values()].reduce((s, t) => ({ houses: s.houses + 1, lit: s.lit + t.lit, verts: s.verts + t.verts }), { houses: 0, lit: 0, verts: 0 });
     return { view: out, built: all };
   }
 
-  const api = { houses, trees, treesNear, clear, tally };
+  /** The 250 m squares with the most apartment-style houses among the tiles built so far. */
+  function flatSpots() {
+    const cells = new Map<string, number>();
+    for (const t of houseLog.values()) if (t.flats) { const k = `${Math.round(t.centre[0] / 250) * 250},${Math.round(t.centre[1] / 250) * 250}`; cells.set(k, (cells.get(k) ?? 0) + 1); }
+    return [...cells].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }
+
+  const api = { houses, trees, treesNear, clear, tally, flatSpots };
   (window as unknown as Record<string, unknown>).__xmas = api;
   return api;
 }

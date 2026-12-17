@@ -754,7 +754,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
     foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2),
-    near: import.meta.env.DEV && xmasStudy ? xmasStudy.houses(homes, sceneryCity.buildings, city.roads, groundAt, options.quality) : homes.finishFor, far: homes.farFinishFor,
+    near: import.meta.env.DEV && xmasStudy ? xmasStudy.houses(homes, sceneryCity.buildings, city.roads, groundAt, city.ground ?? []) : homes.finishFor, far: homes.farFinishFor,
     roofUnits: options.quality === 'low' ? 3 : 8, force: houseLodForce(),
     // Low tier: the far-far boxes past the very-far orbit.
     box: options.quality === 'low' ? b => homes.boxOf(b.id) : undefined,

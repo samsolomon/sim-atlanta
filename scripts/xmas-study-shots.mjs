@@ -77,6 +77,7 @@ try {
       }
       // Bytes per vertex of a near house tile's one mesh (what every added light vertex costs).
       r.bytesPerVertex = await evaluate(`(()=>{let n=0;window.__cityDev.scene.traverse(m=>{let h=false;for(let o=m;o;o=o.parent)if(o.name==='houses')h=true;const g=m.geometry;if(!n&&h&&m.isMesh&&g?.getAttribute('aStyle')&&m.visible){n=Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)/g.getAttribute('position').count}});return n})()`);
+      if (job.after) console.log('AFTER', job.id, await evaluate(job.after));
       r.errors = errors;
       console.log(job.id, job.tier, JSON.stringify({ s: Math.round((Date.now() - started) / 1000), day: r.day, night: r.night, tally: r.tally, trees: r.trees, errors: errors.slice(0, 2) }));
       await writeFile(join(out, 'results.json'), JSON.stringify(results, null, 1));
