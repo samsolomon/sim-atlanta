@@ -167,6 +167,8 @@ export interface DowntownTerrainOptions {
   openings?: readonly OpenSlot[];
   /** Street and path lamps for this area, in the downtown night style. */
   lights?: Parameters<World['buildLights']>[3];
+  /** Night light on the ground for a row without `lights` (World.spillSteps). */
+  spill?: Parameters<World['spillSteps']>[0];
   /** The tree rollout (trees/rollout-city.ts) for a canopy-map row: every crown of the row (the
    *  high tier's list) and the Ansley Park test. */
   rollout?: { row: string; lowCount: number; allCrowns: Tree[]; inAnsley?: (x: number, z: number) => boolean };
@@ -949,6 +951,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
         pools: [...(options.lights.pools ?? []), ...landmarks.flatMap(l => (l as { pools?: { at: [number, number]; r: number }[] }).pools ?? [])] });
     yield 'lights';
   }
+  if (options.spill && !options.lights) yield* scenery.spillSteps(options.spill, board);
   let fragment: World | undefined;
   if (candidate) {
     const rings = candidate.rings.map(r => clipRing(r, city.bounds)).filter(r => r.length >= 3);
