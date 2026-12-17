@@ -29,6 +29,7 @@ import { VehicleFollow } from './city/vehicle-follow';
 import { carries, followLabel, inCityArea, type Selection } from './core/carry';
 import { mountGlassDebug, setGlassMode } from './ui/glass';
 import { labOpenRequest, viewUrl } from './models/variants';
+import { parseWeather, WEATHER_SETTINGS } from './ui/weather-choice';
 
 const DATA = '/data/ga';
 const get = <T>(f: string): Promise<T> => fetch(`${DATA}/${f}`).then((r) => r.json());
@@ -398,7 +399,7 @@ live.onUpdate = () => {
 live.start();
 
 let override: AtmosphereOverride | null = null;
-let sceneConditions: AtmosphereOverride = {};
+let sceneConditions: AtmosphereOverride = { ...WEATHER_SETTINGS[parseWeather(params.get('weather'))] };
 let paintMapAtmosphere: ((atm: Atmosphere) => void) | null = null;
 /** The chrome's glass follows what sits behind it. City and Map follow the clock's darkness. Models
  * sits on the lab's studio, which is daylight unless its own Night switch is on, so there the switch

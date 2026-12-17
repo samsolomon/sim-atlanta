@@ -216,7 +216,9 @@ async function main() {
   let sunEl = 0;
   // ---- weather ------------------------------------------------------------------------
   let weather: Weather = PRESETS.clear;
-  let weatherMode: 'live' | WeatherKind = (params.get('weather') as WeatherKind | null) ?? 'live';
+  // An unknown name (snow has no preset here) keeps the live sky.
+  const linked = params.get('weather') as WeatherKind | null;
+  let weatherMode: 'live' | WeatherKind = linked && linked in PRESETS ? linked : 'live';
   let liveOk = false;
   const rain = new Rain();
   scene.add(rain.mesh);
