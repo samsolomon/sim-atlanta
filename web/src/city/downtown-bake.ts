@@ -18,6 +18,7 @@
  * Garnett). So a bake made in Node can stand on ground a few millimetres from the browser's own at
  * a handful of vertices; it is never a different input.
  */
+import type { BakedWalkway } from './walkways';
 import type { GroundYield } from '../terrain/surface-build';
 import code from './downtown-bake-code';
 import { decodeBundle, encodeBundle } from '../terrain/bundle';
@@ -25,11 +26,11 @@ import { bakeBytes } from '../terrain/ground-bake';
 import type { BakedTransport } from '../terrain/transport';
 
 const MAGIC = 0x4b425444; // 'DTBK'
-const VERSION = 1;
+const VERSION = 3;
 
 export const transportBakeFile = (quality: string) => `scene/downtown/transport-bake-${quality}.bin.gz`;
 
-export interface DowntownBake { code: string; quality: string; print: number; transport: BakedTransport }
+export interface DowntownBake { code: string; quality: string; print: number; walks: BakedWalkway[]; transport: BakedTransport }
 
 /** For the perf summary and tests: whether the page took the bake, and why not when it didn't. */
 export const downtownBakeStats = { fetched: false, adopted: false, fallbacks: 0, reason: '' as string };
@@ -41,9 +42,9 @@ export const DEV_DRAW_FLAGS = ['nomerge', 'nomitre', 'nomouth', 'nozl', 'nogore'
 export function downtownBakeOff(search = globalThis.location?.search ?? '') {
   const q = new URLSearchParams(search);
   // Variants that change what the draw phase leaves: unpacked attributes and unreleased builders.
-  // And the dev A/B switches the skipped draw phase reads (terrain/transport.ts devOff, city.ts ?slab=on).
-  const devDraw = import.meta.env?.DEV && (DEV_DRAW_FLAGS.some(k => q.has(k)) || q.get('slab') === 'on');
-  return q.get('bake') === '0' || !!devDraw || (q.has('perf') && (q.get('pack') === 'off' || q.get('release') === 'off'));
+  // A comparison visit needs the original streets, including all the faces under the slab.
+  const devDraw = import.meta.env?.DEV && DEV_DRAW_FLAGS.some(k => q.has(k));
+  return q.get('bake') === '0' || q.get('slab') === 'off' || !!devDraw || (q.has('perf') && (q.get('pack') === 'off' || q.get('release') === 'off'));
 }
 
 /** FNV-1a, fed numbers (as float64 bits), float32 arrays (as bits) and strings. */
@@ -97,8 +98,52 @@ export function transportPrint(quality: string, vignette: string, ground: Ground
     .text(quantized(extra)).value;
 }
 
-export function encodeDowntownBake(bake: DowntownBake) { return encodeBundle(MAGIC, VERSION, bake); }
-export function decodeDowntownBake(buffer: ArrayBuffer) { return decodeBundle<DowntownBake>(buffer, MAGIC, VERSION); }
+// Only the slab's hidden triangles differ from the deck that vehicles read.
+// Send the whole deck once and the triangle numbers to collapse for drawing.
+type StoredMesh = Omit<BakedTransport['meshes'][number], 'whole'> & { hidden?: Uint32Array };
+type StoredBake = Omit<DowntownBake, 'transport'> & {
+  transport: Omit<BakedTransport, 'meshes'> & { meshes: StoredMesh[] };
+};
+
+export function encodeDowntownBake(bake: DowntownBake) {
+  const meshes: StoredMesh[] = bake.transport.meshes.map(({ whole, ...mesh }) => {
+    if (!whole) return mesh;
+    const hidden: number[] = [];
+    const a = new Uint32Array(whole.buffer, whole.byteOffset, whole.length);
+    const b = new Uint32Array(mesh.pos.buffer, mesh.pos.byteOffset, mesh.pos.length);
+    if (a.length !== b.length || a.length % 9) throw Error('Mismatched deck triangles');
+    for (let i = 0; i < a.length; i += 9) {
+      let changed = false;
+      for (let j = 0; j < 9; j++) if (a[i + j] !== b[i + j]) changed = true;
+      if (!changed) continue;
+      for (let j = 0; j < 9; j++) {
+        if (b[i + j] !== a[i + j % 3]) throw Error('Hidden deck face was not collapsed to its first vertex');
+      }
+      hidden.push(i / 9);
+    }
+    return { ...mesh, pos: whole, hidden: Uint32Array.from(hidden) };
+  });
+  return encodeBundle(MAGIC, VERSION, { ...bake, transport: { ...bake.transport, meshes } });
+}
+
+export function decodeDowntownBake(buffer: ArrayBuffer): DowntownBake | null {
+  const bake = decodeBundle<StoredBake>(buffer, MAGIC, VERSION);
+  if (!bake) return null;
+  const meshes: BakedTransport['meshes'] = [];
+  for (const { hidden, ...mesh } of bake.transport.meshes) {
+    if (!hidden) { meshes.push(mesh); continue; }
+    // The colours and other meshes already keep the bundle alive. Draw
+    // from that buffer and let the separate uncut copy go after assembly.
+    const pos = mesh.pos, whole = pos.slice();
+    for (const t of hidden) {
+      const i = t * 9;
+      if (i + 9 > pos.length) return null;
+      for (let j = 3; j < 9; j++) pos[i + j] = whole[i + j % 3];
+    }
+    meshes.push({ ...mesh, pos, whole });
+  }
+  return { ...bake, transport: { ...bake.transport, meshes } };
+}
 
 /** Fetch and decode this tier's bake, or null (none staged, another version, or a failed fetch). */
 export async function fetchDowntownBake(dataRoot: string, quality: string, signal?: AbortSignal): Promise<DowntownBake | null> {

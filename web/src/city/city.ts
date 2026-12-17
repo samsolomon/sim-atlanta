@@ -87,7 +87,7 @@ import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
 import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
-import { cityTravellers, type Traveller } from './walkways';
+import { cityTravellers, type BakedWalkway, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
 import midtownRowBounds from '../../../pipeline/prototypes/square-board/midtown-rows.json';
 import { loadArterials } from './arterials';
@@ -329,7 +329,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
    * once they are built, before anything else uses them. It may throw to stop the build there. */
   /** The bake: record downtown's streets (instead of fetching a bake). */
   recordDowntownBake?: (bake: DowntownBake) => void;
-  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport>; roads: readonly TransportRun[] }) => void;
+  boardHook?: (board: { terrain: ReturnType<typeof createDowntownTerrain>; transport: ReturnType<typeof createSurfaceTransport>; roads: readonly TransportRun[]; travellers: Traveller[] }) => void;
 }): Promise<CityView> {
   const DATA = `${BASE}/data`;
   const low = quality === 'low';
@@ -381,15 +381,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         CUT_SITES.downtown ? readGroundPatch(`${DATA}/scene/downtown`, quality, options.signal) : null,
       ]);
       cutPatchBytes = patchBytes;
-      // The built Gulch deck (terrain/slab.ts), off in production. It and the raised ground are two
-      // answers to one thing: never both.
-      if (import.meta.env.DEV && new URLSearchParams(location.search).get('slab') === 'on') slab.on = true;
-      // Switched off in production; a dev server can show it for review, on the grid it was made for.
-      if (import.meta.env.DEV && new URLSearchParams(location.search).get('deck') === 'on') {
-        lostDeck.on = true;
-        lostDeck.on = lostDeckApplies(spec);
-      }
-      if (slab.on) lostDeck.on = false;
+      // Node builds use the module default or an explicit bake parity test setting.
+      // Only a dev server can opt into the older raised-ground experiment.
+      const deckQuery = new URLSearchParams(location.search);
+      if (!options.boardHook) slab.on = deckQuery.get('slab') !== 'off';
+      lostDeck.on = import.meta.env.DEV && !slab.on && deckQuery.get('deck') === 'on';
+      if (lostDeck.on) lostDeck.on = lostDeckApplies(spec);
       groundBytes = lostDeckGround(spec, bytes);
       grid = new GroundGrid(spec, groundBytes);
       // No at-grade road drapes down one of its retaining walls.
@@ -1080,7 +1077,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         }
         terrain!.addFar(farBoxesDowntown, farRoots);
       });
-      await build('sidewalks and trails', () => { travellers = cityTravellers(vd, onSlab(ground.manifest, terrain!.groundAt), low); });
       await build('streets and freight', async () => {
         // Covered spans (covered-span.ts): portals, lids, and track under them on an illustrative bed.
         const surface = withoutTram(americasMart?.surfaceData(drawn) ?? drawn);
@@ -1095,8 +1091,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const bake = await downtownBake;
         downtownBake = undefined;
         const replay = checkedTransport(bake ?? null, print) ?? undefined;
+        // The same vignette, grid, grade and cut checks cover walkable
+        // intervals. A stale street file must never select the wrong road.
+        const walks: BakedWalkway[] = [];
+        travellers = cityTravellers(vd, onSlab(ground.manifest, terrain!.groundAt), low,
+          replay ? bake!.walks : undefined, options.recordDowntownBake ? walks : undefined);
+        if (!replay) await pause('sidewalks and trails');
         const recordPrint = options.recordDowntownBake ? print() : 0;
-        const record = options.recordDowntownBake && ((transport: BakedTransport) => options.recordDowntownBake!({ code: downtownBakeCode, quality, print: recordPrint, transport }));
+        const record = options.recordDowntownBake && ((transport: BakedTransport) => options.recordDowntownBake!({ code: downtownBakeCode, quality, print: recordPrint, walks, transport }));
         vignetteText = undefined;
         transport = await inTasks(buildSurfaceTransport(withCovered, ground, terrain!.groundAt, cut,
           b => {
@@ -1111,13 +1113,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         await pause('streets and freight/transport');
         // With the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on far
         // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
-        if (slab.on) transport.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.polygonOffset) m.polygonOffsetFactor = 0; });
+        if (slabApplies(ground.manifest)) transport.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.polygonOffset) m.polygonOffsetFactor = 0; });
         coveredSpans = coveredSpanData(plans);
         coveredFreight = coveredRuns(plans, surface.terrainTransport?.rail ?? []);
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__coveredSpans = { plans, stats: coveredStats, data: coveredSpans, terrain };
         await inTasks(terrain!.carveSteps(transport.cutting));
         terrain!.groundSurface.endBake();
-        options.boardHook?.({ terrain: terrain!, transport, roads: withCovered.terrainTransport?.roads ?? [] });
+        options.boardHook?.({ terrain: terrain!, transport, travellers, roads: withCovered.terrainTransport?.roads ?? [] });
       });
     } else {
       if (trees.trees.length) world.realTrees = trees.trees;
@@ -1314,7 +1316,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
   const buses = new CityBuses({
     runs: busStreets,
-    groundAt: terrain ? onSlab(grid!.manifest, terrain.groundAt) : flatY,
+    // Use the snapped street for the body and both ends of the headlight
+    // pool. Elliott Street stays on the ground below the boulevard ramp.
+    groundAt: terrain ? roadOnSlab(grid!.manifest, (x, z) => terrain!.groundAt(x, z)) : flatY,
     deckAt: transport ? roadOnSlab(grid!.manifest, transport.deckAt) : (x, z) => Math.max(0.2, flatY(x, z)),
     origin: manifest.origin,
     bounds: b,

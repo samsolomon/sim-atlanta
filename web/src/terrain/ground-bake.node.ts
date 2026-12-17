@@ -33,7 +33,7 @@ export function stubPage(files: Map<string, Uint8Array> = new Map()) {
     const own = files.get(path);
     if (own) return new Response(own.slice().buffer);
     // Only bakes handed in are served: one on disk may be stale or absent.
-    if (path.includes('/ground-bake-')) return new Response(null, { status: 404 });
+    if (path.includes('/ground-bake-') || path.includes('/transport-bake-')) return new Response(null, { status: 404 });
     try { return new Response(bytes(new URL(path, dataRoot))); } catch { return new Response(null, { status: 404 }); }
   };
   return () => { Object.assign(g, saved); };
