@@ -47,7 +47,7 @@ test.skipIf(!existsSync(new URL('ground.i16', staged)))('stands on level ground'
   const grid = new GroundGrid(JSON.parse(readFileSync(new URL('ground.json', staged)).toString()),
     Uint8Array.from(readFileSync(new URL('ground.i16', staged))).buffer);
   const b = new Builder();
-  midtownLetters(b, (x, z) => grid.sample(x, z));
+  expect(midtownLetters(b, (x, z) => grid.sample(x, z))).toBe(true);
   const heights: number[] = [];
   for (let i = 0; i < b.pos.length; i += 3) heights.push(grid.sample(b.pos[i], b.pos[i + 2])!);
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(.6);
