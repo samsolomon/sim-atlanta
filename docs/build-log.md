@@ -6546,6 +6546,18 @@ plus 3 m (`offStreetDecks`; motorway and footway decks are skipped). The notch i
 ([floor](log/mlk-notch-paint/floor-high.png)). Lint numbers did not move (High step 395 m / 21 sites).
 The ground map is baked, so this needs `pnpm data:bake`: `ground-bake.test.ts` goes stale until it runs.
 
+### 2026-12-16 · The eastern strip opens by default
+
+The eleven rows east of Midtown now load without a special link. At full board they look
+like a [white study model](log/east-on/high-board.jpg). Move closer and the
+[streets fill in](log/east-on/high-strip.jpg). The normal High visit kept the same 98
+shader programs as release 52, with 2.9 MB more geometry and 5 MB more heap.
+
+The first two Bank of America Plaza comparisons put opening time 3.47% above release 52.
+We kept them and added three more alternating pairs. Across all five the difference was
+20.2 ms, or 1.78%. These are [Studio measurements](handoffs/east-default.md).
+The Galaxy A16 was unplugged.
+
 ### 2026-12-16 · Half the white strip could wait
 
 From Centennial Olympic Park, the phone-sized view needed only 53,987 of the east
