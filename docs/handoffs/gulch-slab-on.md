@@ -168,3 +168,22 @@ of paired differences. Studio evidence and the A16 web build are in
 `~/Developer/ref/codex-batch/gulch-slab-on/switch/13d3e42a8/`.
 The full performance suite waits for R52.2 to release the window.
 The coordinator runs A16 before merge.
+
+### Weather and east integration · 2026-12-17
+
+The Gulch worker tested e5d00ed1a with main fb206fe7e. The production
+bake and build passed. The timed suite passed all 33 entries without
+retries, with zero late compiles and 98 programs on a High visit.
+Low April and July ended at 343 and 344 MiB after GC against 345.
+High east peaked at 454 MiB of heap against 460 and 280.1 MiB of
+geometry against 300. The paired load figures above predate these merges.
+
+All 35 previews differed from R53 at byte level. The largest change is
+the plaza in view-gulch. The eight largest changes were checked at full
+size. The Studio copy at
+`~/Developer/ref/codex-batch/gulch-slab-on/switch/e5d00ed1a/` contains
+report.md, the logs and dist/ for the coordinator's A16 check before merge.
+The build omits the art map. Stage release data and art, run pnpm data:bake,
+rebuild and compare the previews for deployment. Park Tavern landed during
+the run. The follow-up moves the build-log entry to avoid a conflict and
+changes documentation only.
