@@ -155,6 +155,23 @@ const deckProfiles: Record<'joined' | 'source', P2[]> = {
   source: [[1785, 322.20], [1800, 322.42], ...profile],
 };
 
+export function hulseyDeckHeight(eastbound: boolean, zero: number,
+  ground: (x: number, z: number) => number | null, rowSeams = true) {
+  const [endX, endZ, endHeight] = eastbound ? [3017.42, -42.07, 316.45] : [3016.3, -46.28, 316.8];
+  const deckProfile = rowSeams ? deckProfiles.joined : deckProfiles.source;
+  function height(x: number) {
+    let i = 1;
+    while (i < deckProfile.length - 1 && x > deckProfile[i][0]) i++;
+    const [a, y0] = deckProfile[i - 1], [b, y1] = deckProfile[i];
+    const deck = y0 + (y1 - y0) * (x - a) / (b - a) - zero;
+    const endGround = x < 2940 ? null : ground(endX, endZ);
+    if (endGround === null) return deck;
+    const t = Math.min(1, (x - 2940) / (endX - 2940));
+    return deck + t * t * (endGround + .03 - endHeight + zero);
+  }
+  return height;
+}
+
 export function* hulseyGuidewaySections(row: Row, zero: number,
   ground: (x: number, z: number) => number | null, rowSeams = true) {
   for (const run of runs[row]) {
@@ -171,18 +188,7 @@ export function* hulseyGuidewaySections(row: Row, zero: number,
     const pts: P2[] = king ? eastbound ? [king.at, ...run.pts] : [...run.pts, king.at]
       : row === 'east-s9' ? run.pts : eastbound ? [[1785, 325.25], ...run.pts] : [...run.pts, [1785, 320.93]];
     const line = new Line(pts);
-    const [endX, endZ, endHeight] = eastbound ? [3017.42, -42.07, 316.45] : [3016.3, -46.28, 316.8];
-    const endGround = ground(endX, endZ);
-    const deckProfile = rowSeams ? deckProfiles.joined : deckProfiles.source;
-    function height(x: number) {
-      let i = 1;
-      while (i < deckProfile.length - 1 && x > deckProfile[i][0]) i++;
-      const [a, y0] = deckProfile[i - 1], [b, y1] = deckProfile[i];
-      const deck = y0 + (y1 - y0) * (x - a) / (b - a) - zero;
-      if (x < 2940 || endGround === null) return deck;
-      const t = Math.min(1, (x - 2940) / (endX - 2940));
-      return deck + t * t * (endGround + .03 - endHeight + zero);
-    }
+    const height = hulseyDeckHeight(eastbound, zero, ground, rowSeams);
     const endpoint = (point: P2) => point === king?.at ? king
       : point[1] === 280 ? hulseyMiddleDeckJoin(run.id, height(point[0])) : undefined;
     const joins: TrackJoins | undefined = rowSeams ? [endpoint(pts[0]), endpoint(pts.at(-1)!)] : undefined;

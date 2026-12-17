@@ -5,7 +5,7 @@ import { CAR_GAP, CAR_LENGTH, cq400Geometry, cq400Material } from '../vignette/c
 import { PlacementIndex } from '../vignette/spatial';
 import { MARTA_TRACK_OFFSET, trackVisible, type Alignment, type VData } from '../vignette/world';
 
-import type { prepareEastCut, ServiceTrack } from './east-cut';
+import type { prepareEastCut } from './east-cut';
 import { GHOST, GHOST_SCALE, platformLevel, pushCarEnds, trackLevel, tunnelLevel, type CityGhosts, type GhostChunk } from './ghosts';
 import { ghostProfile, type GhostProfile, type PlacedStation, type StationLevel } from './ghost-stations';
 import { nearestOnLine } from './line-distance';
@@ -141,6 +141,8 @@ export const PLATFORM_REACH = 92;
 export const TRACK_WINDOW = { share: 1.5, min: 120, max: 320, pitch: 7, dash: 4.6 } as const;
 
 export class CityTrains {
+  eastTrack?: ReturnType<typeof import('./east-train-paths').eastPassengerTracks>;
+  eastClip?: (x: number, z: number) => THREE.Plane | null | undefined;
   readonly group = new THREE.Group();
   /** Headlight pools at night on High (city/headlight-pools.ts); unset on Low. Lead cab only. */
   lights: PoolSink | null = null;
@@ -340,7 +342,7 @@ export class CityTrains {
     this.learnRoutes();
   }
 
-  private car(trainId: string, color: string, role: number, placement?: NonNullable<ReturnType<ServiceTrack['car']>>) {
+  private car(trainId: string, color: string, role: number, placement?: { name: string; clipped?: string; plane?: THREE.Plane }) {
     const key = color + role + (placement?.clipped ? placement.name + placement.clipped : '');
     let pool = this.pools.get(key);
     if (!pool) {
@@ -610,13 +612,13 @@ export class CityTrains {
       const pitch = CAR_LENGTH + CAR_GAP;
       const pad = units * pitch / 2;
       if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
-      const track = this.tracks.locate(x, z, t.heading);
+      const track = this.eastTrack?.(x, z, t.heading) ?? this.tracks.locate(x, z, t.heading);
       // Live positions are drawn as reported; only timetable positions (scheduled, or inferred
       // from an expired timetable) berth at a platform.
       const berth = t.s.tier !== 'live'
         ? berthShift(t.s.value, units * pitch - CAR_GAP, this.berths.get(t.pathId)) : 0;
       if (track) {
-        const c = track.al.line.at(track.s + track.dir * berth), o = track.dir * MARTA_TRACK_OFFSET;
+        const c = track.al.line.at(track.s + track.dir * berth), o = track.dir * (track.al.trackOffset ?? MARTA_TRACK_OFFSET);
         this.viewSphere.center.set(c.x - c.nx * o, 0, c.z - c.nz * o).applyMatrix4(this.group.matrixWorld);
         this.centres.set(t.id, { x: this.viewSphere.center.x, z: this.viewSphere.center.z });
       }
@@ -691,7 +693,7 @@ export class CityTrains {
         }
         if (t.id === this.followId) {
           // Past an alignment's end, carry on along its tangent rather than stick there.
-          const p = al.line.at(sc), over = sc - Math.min(al.line.length, Math.max(0, sc)), off = dir * MARTA_TRACK_OFFSET;
+          const p = al.line.at(sc), over = sc - Math.min(al.line.length, Math.max(0, sc)), off = dir * (al.trackOffset ?? MARTA_TRACK_OFFSET);
           this.keepPose(i, p.x - p.nx * off + p.dx * over, p.z - p.nz * off + p.dz * over, p.dx * dir, p.dz * dir);
         }
         // Every car counts toward the window, so a train nearing a portal brings its faint far end
@@ -719,8 +721,10 @@ export class CityTrains {
         }
         if (!drawn && !(cover && cover.kind !== 'open')) continue;
         const p = al.line.at(sc);
-        const off = dir * MARTA_TRACK_OFFSET;
+        const off = dir * (al.trackOffset ?? MARTA_TRACK_OFFSET);
         const cx = p.x - p.nx * off, cz = p.z - p.nz * off;
+        const edge = cx > 1784 ? this.eastClip?.(cx, cz) : undefined;
+        if (edge === null) continue;
         if (cx < b.minX - CAR_LENGTH / 2 || cx > b.maxX + CAR_LENGTH / 2 ||
             cz < b.minZ - CAR_LENGTH / 2 || cz > b.maxZ + CAR_LENGTH / 2) continue;
         const q = al.line.at(sc + dir * 4);
@@ -754,7 +758,7 @@ export class CityTrains {
           if (xray) this.xrayPoint(local);
         }
         if (!drawn) continue;
-        const car = this.car(t.id, color, role);
+        const car = this.car(t.id, color, role, edge ? { name: 'east', clipped: String(edge.constant), plane: edge } : undefined);
         car.userData.consistIndex = i;
         car.userData.daylight = daylightShare(al, sc);
         car.position.copy(this.ghostPos);

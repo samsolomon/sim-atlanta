@@ -1294,7 +1294,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // After the scene's transparent objects, with its lights still bound (same program key).
     scene.onAfterRender = (r, sc, cam) => ghosts.draw(r, sc as THREE.Scene, cam);
   }
+  // Independent of row residency: mounting a row must never move a passage on the clock.
+  const eastLine = mosaic?.east && square && grid ? square : undefined;
   const freight = transport?.freightTreads.length ? new CityFreight(transport.freightTreads, edges, low) : undefined;
+  const eastLimit = mosaic?.bounds.maxX ?? eastBounds.maxX;
+  function fittedRail(id: `osm:way:${number}`, x: number, z: number) {
+    const row = mosaic?.patches.get(z > 280 ? 'east-s10' : 'east-s9');
+    return eastLine?.fittedHead(row?.railTracks?.get(id), x) ?? null;
+  }
+  function railGround(x: number, z: number) {
+    if (x <= eastBounds.maxX) return east?.groundAt(x, z) ?? null;
+    if (!mosaic) return null;
+    x = Math.min(x, eastLimit);
+    const id = z > 280 ? 'east-s10' : 'east-s9';
+    return mosaic.areas.get(id)?.groundAt(x, z) ?? eastFar?.railGround(id, x, z) ?? null;
+  }
   // Headlight pools on the road and track ahead of every lit vehicle at night, High only (Low is at its
   // program budget). One instanced draw for all producers; the hidden template compiles it at boot.
   // Capacity covers every producer's maximum: road traffic caps, 64 buses, trains, streetcars, freight.
@@ -2093,11 +2107,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (eastController.signal.aborted) { rail.dispose(); return; }
     scene.add(rail.mesh);
     scenery.push(rail.mesh); // occludes picking: no selecting a train hidden under the canopy
-    trainBounds.maxX = union.maxX;
+    trainBounds.maxX = eastLine ? eastLimit : union.maxX;
+    if (eastLine) {
+      trains.eastTrack = eastLine.eastPassengerTracks(railGround, ground.manifest.vertical.sceneZeroNavd88M, fittedRail, rail.approach);
+      const shown = (id: 'east-s9' | 'east-s10') => !!(mosaic?.areas.has(id) || eastFar?.shows(id));
+      trains.eastClip = (x, z) => eastLine.eastCarClip(shown('east-s10'), shown('east-s9'), x, z);
+    }
     trains.setTracks(tracks, trainBounds);
     if (berths) trains.setBerths(berths);
     trainRail = extended.rail;
-    trainEdges[1].constant = eastBounds.maxX;
+    trainEdges[1].constant = trainBounds.maxX;
     eastRail = rail;
     renderer.shadowMap.needsUpdate = true;
   }
