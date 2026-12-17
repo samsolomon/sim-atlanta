@@ -118,7 +118,9 @@ it('puts its ground spill on open ground', () => {
 });
 
 it('lights the board alone with a small map, and no lamps or street surfaces', () => {
-  const ctx = { fillRect() {}, createRadialGradient: () => null, set fillStyle(_v: unknown) {}, set globalCompositeOperation(_v: unknown) {} };
+  const painted: number[][] = [];
+  const gradient = { addColorStop() {} };
+  const ctx = { fillRect: (...r: number[]) => painted.push(r), createRadialGradient: () => gradient, set fillStyle(_v: unknown) {}, set globalCompositeOperation(_v: unknown) {} };
   const canvas = { getContext: () => ctx, width: 0, height: 0 };
   vi.stubGlobal('document', { createElement: () => canvas });
   const bounds = { minX: 1800, maxX: 3500, minZ: -3300, maxZ: -2500 };
@@ -133,6 +135,15 @@ it('lights the board alone with a small map, and no lamps or street surfaces', (
   expect(board.material.customProgramCacheKey()).toMatch(/:lightmapped$/);
   expect(street.material.customProgramCacheKey()).toBe(streetKey);
   expect(world.group.children.length).toBe(before);
-  expect(canvas.width).toBeLessThan(96);
-  expect(canvas.height).toBeLessThan(96);
+  // One black ground and one pool each, every pool clear of the map's edge.
+  expect(painted.length).toBe(parkTavernPools.length + 1);
+  for (const [x, y, w, h] of painted.slice(1)) {
+    expect(Math.min(x, y)).toBeGreaterThanOrEqual(1);
+    expect(x + w).toBeLessThanOrEqual(canvas.width - 1);
+    expect(y + h).toBeLessThanOrEqual(canvas.height - 1);
+  }
+  expect([canvas.width, canvas.height]).toEqual([55, 36]);
+  const shader = { uniforms: {} as Record<string, { value: THREE.Texture }>, vertexShader: '', fragmentShader: '' };
+  board.material.onBeforeCompile(shader as never, null as never);
+  expect(shader.uniforms.uLightMap.value.generateMipmaps).toBe(false);
 });
