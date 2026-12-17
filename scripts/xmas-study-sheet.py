@@ -15,6 +15,8 @@ bpv = max(r.get('bytesPerVertex', 0) for r in results.values())
 
 BASE = {'a': 'base-block', 'c': 'base-close', 'd': 'base-wide', 'e': 'base-wide', 'f': 'base-block'}
 def base(v):
+    if v.startswith('a150-'): return 'base-close'
+    if v.startswith('apt-'): return 'base-apt'
     if v == 'b-star': return 'base-plaza'
     if v.startswith('b-'): return 'base-park'
     return BASE[v[0]]
@@ -35,7 +37,8 @@ def cost(v):
         if trees:
             built_tri += trees['triangles']; built_bytes += trees['bytes']
         lit = f"{tally['view']['lit']} of {tally['view']['houses']} houses" if tally else ''
-        if trees: lit = (lit + ' · ' if lit else '') + f"{trees['on']} of {trees['found']} trees"
+        if tally and v.startswith('apt-'): lit += f" (apartment-style: {tally['view']['litFlats']} of {tally['view']['flats']} lit)"
+        if trees: lit = (lit + ' · ' if lit else '') + f"{trees['on']} of {trees.get('eligible', trees['found'])} eligible trees"
         rows.append(f"<tr><th>{tier.title()}</th><td>{lit or '—'}</td><td>{per}</td><td>{built_tri:,}</td><td>{built_bytes / 1e6:.2f} MB</td>"
                     f"<td>{tri:+,}</td><td>{calls:+d}</td><td>{s['night']['programs']} ({s['night']['programs'] - b['night']['programs']:+d})</td></tr>")
     return ('<table><tr><th>Tier</th><th>Lit near camera</th><th>Triangles per lit house</th><th>Triangles added (all built tiles)</th>'
@@ -66,6 +69,7 @@ sections = [
      variant('a-c9', 'A2 · Multicolour C9 roofline', 'Five-colour bulbs every 60 cm. Colour survives at this distance, but the string reads as a dotted line and costs about 12 times A1.') +
      variant('a-icicle', 'A3 · Icicle strings', 'Cool-white drops 20–75 cm long. At 200 m the drops merge into a thick white band, hard to tell from a fat roofline, at the highest cost.') +
      variant('a-outline', 'A4 · Windows and door outlined', 'No roof lights. Very bright and legible, but from a distance it reads as lit windows more than as decoration. Low outlines fewer windows because Low houses have fewer.'),
+     + '<h3>The same four at 150 m</h3>' + variant('a150-warm', 'A1 at 150 m', '') + variant('a150-c9', 'A2 at 150 m', '') + variant('a150-icicle', 'A3 at 150 m', '') + variant('a150-outline', 'A4 at 150 m', ''),
      'Brookwood Hills, camera 127,-5452 looking north, 200 m. About 60% of houses lit so the style is easy to judge (not a proposed density). Bulbs and strips are several times real size; real ones are below a pixel.'),
  row('b', 'B · Trees', 'B2, canopy sparkle, for park and yard trees; B4, one starred tree, on a plaza. Skip the spiral: around December’s bare crowns it reads as floating hoops, at about 1.6 times the triangles of sparkle.',
      B('base-park', 'Piedmont Park edge at 10th Street') +
@@ -82,12 +86,15 @@ sections = [
      variant('c-inflatable', 'C3 · Inflatable (a generic snowman)', 'The most readable item: a snowman by day and night, and the brightest thing in the yard after dark.') +
      variant('c-tree', 'C4 · Small lit yard tree', 'Marginal: by day it is one more shrub; at night a few coloured dots.'),
      'Camera 127,-5452 at 150 m. About half the houses have the item, placed on a seeded side of the front yard.'),
- row('d', 'D · Which houses', 'D3, residential mix (houses more than apartments), seeded per building, with lit trees limited to parks, plazas and yards (D4’s tree rule).',
+ row('d', 'D · Which houses', 'D3, residential mix (houses more than apartments), seeded per building, with lit trees limited to parks, plazas and yards (D4’s tree rule). Where few houses are apartment-style, D3 looks the same as D1; it matters only in places like the second pair below.',
      B('base-wide', 'Wider block') +
      variant('d-random', 'D1 · Random 20% of houses', 'Each house decides from its own id. Even scatter.') +
      variant('d-street', 'D2 · Clustered by street', 'One street inside a 180 m cell is all-in or not at all; 20% overall. Reads as neighbourly, but whole views can be nearly dark.') +
      variant('d-res', 'D3 · Residential mix', 'Small apartment-style houses at a quarter of the house rate, detached houses raised to keep 20% overall. Close to D1 here because this area has few of them. Large apartment buildings get nothing.') +
-     variant('d-parks', 'D4 · Trees only away from streets', 'D1 houses, plus sparkle on every tree at least 11 m from a street (the lab’s stand-in for park, plaza and yard). Street trees stay dark. Lighting every eligible tree costs about 209,000 triangles and 15 MB on High (39,000 and 3 MB on Low), so production should light a share of them.'),
+     variant('d-parks', 'D4 · Lit trees only in parks, plazas and yards', 'D1 houses, plus sparkle on 20% of eligible trees. Eligible: inside a mapped park, garden or plaza, or within 20 m of a planned house (a yard), and never within 11 m of a street. The map has no woodland polygons, so unmapped woods outside parks and yards are left dark by the same test.') +
+     '<h3>D1 against D3 where apartment-style houses are common</h3>' +
+     variant('apt-random', 'D1 at camera 1000,-5380', 'Random 20%.') +
+     variant('apt-res', 'D3 at camera 1000,-5380', 'Residential mix 20%. The table gives apartment-style houses lit in view for both.'),
      'Camera 127,-5452, 330 m, warm roofline throughout. 20% of the area’s houses in every variant (the count in view varies, most with D2).'),
  row('e', 'E · Density', '35% on the residential mix. 10% looks like a few porch lights; 35% reads as Christmas without every roof lit, for about 8,000 triangles and 0.6 MB with A1 at this camera.',
      variant('e-res-10', 'E1 · 10% residential mix', 'Sparse.') +
@@ -107,6 +114,7 @@ table{{border-collapse:collapse;font-size:13px;margin:.6rem 0;display:block;over
 @media(max-width:660px){{.grid{{gap:3px}}main{{width:calc(100% - 32px)}}}}</style><main>
 <h1>Christmas decorations · style study</h1>
 <p>Real City geometry, rendered December 15, 2026. Each variant shows day and night, High and Low, from one matched camera. Nothing here is in production; pick a style and density first. The decorations are illustrative and ambient, so the scene carries no label for them. Lab branch <code>samsolomon/xmas-study</code> at <code>{head}</code>.</p>
+<p class="rec"><b>One thing to know first:</b> the existing night glow was too faint for strings, so the lab adds a brighter style to the facade shader (same program, counts unchanged at 97 High and 82 Low). An option with no shader edit, the facade’s per-range glow table, was not tried.</p>
 <p class="rec"><b>Suggested set:</b> A1 warm roofline + B2 sparkle and B4 plaza tree + C2 deer + D3 residential mix at 35%.</p>
 <p>Jump to <a href="#a">A house lights</a> · <a href="#b">B trees</a> · <a href="#c">C yard items</a> · <a href="#d">D rules</a> · <a href="#e">E density</a> · <a href="#hard">costs and hard parts</a> · <a href="#gl">Garden Lights</a></p>
 <p><small>Costs are on minus off at the same camera. No new shader program in any variant, on either tier. House items add no draws. “All built tiles” is every near house tile loaded at that camera, about {bpv:.0f} bytes a vertex. Triangles per frame include shadow passes. No timing or frame-rate run was made.</small></p>
