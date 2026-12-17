@@ -370,12 +370,14 @@ function relief(ring: P2[], ground: (x: number, z: number) => number | null) {
     const a = ring[i], c = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
     for (let k = 0; k < n; k++) points.push([a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n]);
   }
+  const edge = points.length;
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
   for (let x = Math.ceil(Math.min(...xs) / 2.5) * 2.5; x < Math.max(...xs); x += 2.5)
     for (let z = Math.ceil(Math.min(...zs) / 2.5) * 2.5; z < Math.max(...zs); z += 2.5)
       if (pointInRing(x, z, ring)) points.push([x, z]);
-  const heights = points.map(p => ground(...p)).filter((h): h is number => h !== null);
-  return heights.length ? [Math.min(...heights), Math.max(...heights)] : null;
+  const heights = points.map(p => ground(...p)), known = heights.filter((h): h is number => h !== null);
+  // The third value is the highest ground on the wall line itself, the first `edge` points.
+  return known.length ? [Math.min(...known), Math.max(...known), Math.max(...heights.slice(0, edge).map(h => h ?? -Infinity))] : null;
 }
 
 /** Frame on a wall edge (the front by default): s along it, o outward. */
@@ -505,10 +507,11 @@ function houseDetail(p: Plan, b: Builder, outer: P2[], eave: number, base: numbe
       b.quad(at(s - .48, .05, base + sill + .1), at(s + .48, .05, base + sill + .1), at(s + .48, .05, base + sill + 2.2), at(s - .48, .05, base + sill + 2.2), p.doorColor);
       if (p.porch) continue;
       const foot = Math.min(base - .2, p.frontFoot ?? base - .2), rise = base - foot;
+      // A stoop box's back face is against the wall or the step above it, so it is not drawn.
       const box = (s0: number, s1: number, o0: number, o1: number, y0: number, y1: number, c: string) => {
         const q = [at(s0, o0, 0), at(s1, o0, 0), at(s1, o1, 0), at(s0, o1, 0)];
         b.quad(...q.map(v => [v[0], y1, v[2]]) as [number[], number[], number[], number[]], c);
-        for (let k = 0; k < 4; k++) b.quad([q[k][0], y0, q[k][2]], [q[(k + 1) % 4][0], y0, q[(k + 1) % 4][2]], [q[(k + 1) % 4][0], y1, q[(k + 1) % 4][2]], [q[k][0], y1, q[k][2]], c);
+        for (let k = 1; k < 4; k++) b.quad([q[k][0], y0, q[k][2]], [q[(k + 1) % 4][0], y0, q[(k + 1) % 4][2]], [q[(k + 1) % 4][0], y1, q[(k + 1) % 4][2]], [q[k][0], y1, q[k][2]], c);
       };
       box(s - .85, s + .85, 0, 1.3, foot - .2, base, '#9a948a');
       const steps = Math.min(6, Math.ceil(rise / .18));
@@ -752,6 +755,9 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
   return { b, cover, yields, terraceSites };
 }
 
+/** How far a house's uphill walls may run into the ground. */
+const MAX_BURIED_M = 1;
+
 /**
  * Residential finishes plus the eave-height adjustment, for one board's city.
  * `ground` (the rendered surface, scene metres) lets a lowered eave keep clear of a hillside:
@@ -794,7 +800,11 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
       floorY = Math.max((low + high) / 2, high - p.eave + Math.min(p.eave, 2.4));
     }
     const floor = floorY ?? b.floorY ?? base ?? undefined;
+    // Decided on the floor before the lift below, so lifting a house never costs it its porch.
     if (p.porch && floor !== undefined && p.porchFoot !== undefined && floor + .55 - p.porchFoot > 1.5) p.porch = null;
+    // No house stands more than MAX_BURIED_M below the highest ground on its walls. The lowest
+    // corner sets the footing, so on a slope this lifts the floor; the walls still run down to it.
+    if (range && floor !== undefined && range[2] - MAX_BURIED_M > floor) floorY = range[2] - MAX_BURIED_M;
     return floorY === undefined ? { ...b, h: p.eave, floors: null } : { ...b, h: p.eave, floors: null, floorY };
   };
   const buildings: ReturnType<typeof toHouse>[] = [];
@@ -833,14 +843,15 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           const w = full ? Math.min(len * .85, 10) : Math.max(3.6, Math.min(len * .5, 6)), depth = 2.4;
           const c0 = full ? 0 : Math.max(-len / 2 + w / 2, Math.min(len / 2 - w / 2, p.doorS));
           const at = (s: number, o: number): P2 => [m[0] + ex[0] * (s + c0) + n[0] * o, m[1] + ex[1] * (s + c0) + n[1] * o];
-          const quadBox = (s0: number, s1: number, o0: number, o1: number, y0: number, y1: number, color: string) => {
+          // `from` 1 leaves out the back face, hidden on the deck and steps by the wall or the step above.
+          const quadBox = (s0: number, s1: number, o0: number, o1: number, y0: number, y1: number, color: string, from = 0) => {
             const q = [at(s0, o0), at(s1, o0), at(s1, o1), at(s0, o1)];
             const top = q.map(([x, z]) => [x, y1, z]), bot = q.map(([x, z]) => [x, y0, z]);
             builder.quad(top[0], top[1], top[2], top[3], color);
-            for (let k = 0; k < 4; k++) builder.quad(bot[k], bot[(k + 1) % 4], top[(k + 1) % 4], top[k], color);
+            for (let k = from; k < 4; k++) builder.quad(bot[k], bot[(k + 1) % 4], top[(k + 1) % 4], top[k], color);
           };
           const deckFoot = Math.min(base - .3, (p.porchFoot ?? base) - .2);
-          quadBox(-w / 2, w / 2, 0, depth, deckFoot, base + .55, '#9a948a');
+          quadBox(-w / 2, w / 2, 0, depth, deckFoot, base + .55, '#9a948a', 1);
           // Square white columns: four across a full porch, three on a half porch.
           const cols = p.quality === 'low' ? 2 : full ? 4 : 3;
           for (let k = 0; k < cols; k++) {
@@ -866,7 +877,7 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
           // Steps from the deck down to the yard at the door.
           const ds = p.doorS - c0, drop = base + .55 - (p.porchFoot ?? base - .3);
           const steps = p.quality === 'low' ? 2 : Math.max(2, Math.min(5, Math.ceil(drop / .18)));
-          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a');
+          for (let k = 1; k <= steps; k++) quadBox(ds - .75, ds + .75, depth + (k - 1) * .3, depth + k * .3, deckFoot, base + .55 - drop * k / (steps + 1), '#9a948a', 1);
         }
       },
     };
