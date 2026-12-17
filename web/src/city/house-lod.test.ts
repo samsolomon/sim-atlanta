@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 import type { TerrainCity } from '../terrain/transport-data';
 import type { P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
+import { holiday } from './holiday-lights';
 import { residential } from './residential';
 import { FREE_AFTER_MS, FREE_AT, HouseBlock, SWITCH_M, TILE_M, compactFar, houseLod, takeHouseLodChange } from './house-lod';
 
@@ -348,4 +349,28 @@ test('builds one tile at a time, and drops a build that is no longer wanted', as
     expect(a.nearWorld).toBeNull();
     expect(a.near.children).toHaveLength(0);
   }
+});
+
+test('a season flip frees hidden near houses and rebuilds shown ones', () => {
+  const lod = make();
+  const camera = new THREE.PerspectiveCamera();
+  const at = (x: number, y: number) => { camera.position.set(x, y, 0); camera.updateMatrixWorld(); lod.group.updateMatrixWorld(true); takeHouseLodChange(); };
+  at(90, 150);
+  lod.tiles[0].update(camera);
+  const first = lod.tiles[0].nearWorld;
+  expect(first).not.toBeNull();
+  // Shown: the next update replaces it.
+  holiday.on = true;
+  at(90, 150);
+  lod.tiles[0].update(camera);
+  expect(lod.tiles[0].nearWorld).not.toBe(first);
+  expect(lod.tiles[0].nearWorld).not.toBeNull();
+  // Hidden but still held: the flip frees it at once, without waiting for FREE_AFTER_MS.
+  at(90, SWITCH_M * 1.2);
+  lod.tiles[0].update(camera);
+  expect(lod.tiles[0].nearWorld).not.toBeNull();
+  holiday.on = false;
+  lod.dropStale();
+  expect(lod.tiles[0].nearWorld).toBeNull();
+  lod.dispose();
 });
