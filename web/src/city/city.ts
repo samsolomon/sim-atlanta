@@ -1,6 +1,7 @@
 import { dusting } from '../materials/dusting';
 import { dormancy, dormancyAt } from '../landscape/dormancy';
-import { hazeSky, sceneryDay, summerHaze } from '../landscape/season';
+import { hazeSky, sceneryDay, seasonChoice, summerHaze } from '../landscape/season';
+import { createSeasonFade } from './season-fade';
 import { railApproachYields } from '../terrain/rail-structures';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -54,7 +55,7 @@ import { hideEmptyMeshes } from './empty-draws';
 import { frameFraction } from './camera-damping';
 import { bindDirectDrag } from './direct-drag';
 import { CityGlass } from './glass';
-import { canvasGlassAllowed, glassSource, setCanvasGlass } from '../ui/glass';
+import { canvasGlassAllowed, GLASS_STRIDE, glassSource, setCanvasGlass } from '../ui/glass';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
 import { foldShadowClipPrograms } from './shadow-clip';
 import { local } from '../vignette/time';
@@ -316,6 +317,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   clockMs: () => number;
   /** The clock is stopped, so the view is a still: no lightning. */
   clockPaused?: () => boolean;
+  /** The clock is the real present (live vehicles may show). */
+  clockLive?: () => boolean;
   /** The storm came from a live reading that has since aged out: no lightning from it. */
   stormExpired?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
@@ -1584,6 +1587,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let prewarmer: Prewarmer | undefined;
   let colourShown = !options.whiteModel;
   let prewarmDone = false;
+  /** The bare limbs' mask program, one quiet frame after the boot prewarm (FoliageMaskPass.warm). */
+  let maskWarm = false;
   let prewarmBatch = 2;
   let bloomWarmFrames = 0;
   // setNight gating (environment()); `?perf&night=every` applies it every frame, for A/B runs.
@@ -2268,10 +2273,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   const tilt = Number(new URLSearchParams(location.search).get('tilt') ?? 0.65);
 
+  // A picked season crossfades from a copy of the last old frame (season-fade.ts).
+  const seasonFade = createSeasonFade(renderer.domElement);
+  let seenSeason = seasonChoice.value;
+  /** A frame has drawn since City last (re)started, so there is something on screen to fade from. */
+  let onScreen = false;
+  let frameDt = 0;
+  let flashing3d = false;
   function resize() {
     const w = container.clientWidth;
     const h = container.clientHeight;
     if (!w || !h) return;
+    seasonFade.drop();
     renderer.setSize(w, h);
     camera.aspect = w / h;
     if (mosaic && !drive) {
@@ -2804,6 +2817,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         (x, z) => mosaic && placeholder ? mosaic.covers(x, z) : Math.hypot(pointOnBoard(x, z).x - x, pointOnBoard(x, z).z - z) < 1);
     }
     bolt.mesh.visible = showBolt && boltStruck;
+    // A held ?perf still is not a flash to wait out.
+    flashing3d = heldFlash === null && (level > 0 || bolt.mesh.visible);
     world.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);
@@ -2981,7 +2996,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     controls.dampingFactor = legacyCamera || !dragging ? step : 1 - (1 - step) * (1 - step);
     directDrag?.frame(ts);
     stopGestures?.tick?.(frameMs);
-    environment(Math.min(1, Math.max(0, (ts - lastFrame) / 1000)));
+    frameDt = Math.min(1, Math.max(0, (ts - lastFrame) / 1000));
+    environment(frameDt);
     lastFrame = ts;
     // Watching a vehicle counts as using the camera, even while it stands still.
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
@@ -3232,6 +3248,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     else if (composed) composer.render();
     if (glass) showGlass(!!glassRects && glass.drew());
     whiteModel?.after();
+    // In this task, while the drawing buffer still holds the frame.
+    if (seasonFade.pending || seasonFade.active) {
+      const p = camera.position, q = camera.quaternion, m = camera.projectionMatrix.elements;
+      const pr = renderer.getPixelRatio(), d = glassRects?.data;
+      const backings = d ? Array.from({ length: glassRects!.count }, (_, i) => {
+        const o = i * GLASS_STRIDE;
+        return [d[o] * pr, d[o + 1] * pr, d[o + 2] * pr, d[o + 3] * pr, d[o + 6]] as const;
+      }) : [];
+      seasonFade.frame({ dt: frameDt, drawn: composed && !gl.isContextLost(), flash: flashing3d, following: !!options.follow?.vehicle, glass: backings, clockMs: options.clockMs(), live: !!options.clockLive?.(),
+        view: { x: p.x, y: p.y, z: p.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, sx: m[0], sy: m[5], dist: p.distanceTo(controls.target) } });
+    }
+    onScreen = composed;
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
     if (!firstFrame) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
@@ -3250,7 +3278,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;
       }
-      if (!prewarmer.pending && !prewarmDone) { prewarmDone = true; bloomWarmFrames = 1; perf.phase('city:prewarmed'); }
+      if (!prewarmer.pending && !prewarmDone) { prewarmDone = true; bloomWarmFrames = 1; maskWarm = inkWanted; perf.phase('city:prewarmed'); }
+    }
+    else if (maskWarm && composer.readBuffer.depthTexture) {
+      maskWarm = false;
+      foliageMask.warm(renderer, composer.readBuffer.depthTexture);
     }
     if (perfOverrides.hide.size && frames % 30 === 0) perf.applyHide();
     frames++;
@@ -3510,6 +3542,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   function pauseRendering() {
     cancelAnimationFrame(raf);
     raf = 0;
+    onScreen = false;
+    seasonFade.flush();
     dusting.value = 0;
     showGlass(false);
   }
@@ -3594,14 +3628,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     setAtmosphere(a, now) {
       atm = a;
       const day = sceneryDay(local(now).doy);
-      // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
-      if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
-      sliceInput.dayOfYear = skyDay = day;
-      dormancy.value = dormancyAt(day);
-      (terrain ?? world).setSeason(day);
-      east?.setSeason(day);
-      north?.setSeason(day);
-      if (mosaic) for (const a of mosaic.patches.values()) a.setSeason(day);
+      const season = () => {
+        // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
+        if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
+        sliceInput.dayOfYear = skyDay = day;
+        dormancy.value = dormancyAt(day);
+        (terrain ?? world).setSeason(day);
+        east?.setSeason(day);
+        north?.setSeason(day);
+        if (mosaic) for (const a of mosaic.patches.values()) a.setSeason(day);
+      };
+      // A pick fades; boot, a resume, a follow and the calendar's own steps snap. The button applies
+      // twice, so a pass already waiting for its copy is only replaced.
+      const picked = seasonChoice.value !== seenSeason && day !== skyDay;
+      seenSeason = seasonChoice.value;
+      if (seasonFade.pending || (picked && onScreen && raf && !options.follow?.vehicle)) seasonFade.request(season);
+      else season();
     },
     drawnAt: (trainId: string) => drawnAt(trainId, trains.group.children, [...(brookwood?.cars.children ?? []), ...streetcar.cars()]),
     freightPassage: (trainId: string) => {
