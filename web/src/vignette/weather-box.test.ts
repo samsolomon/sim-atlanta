@@ -21,5 +21,6 @@ describe('weather box', () => {
     expect([uniforms.uZoom.value, uniforms.uLod.value]).toEqual([0, 0]);
     setBox(uniforms, 1500);
     expect(uniforms.uZoom.value).toBe(1);
+    expect(uniforms.uLod.value).toBeCloseTo(boxLod(1500, 700));
   });
 });
