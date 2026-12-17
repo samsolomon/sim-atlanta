@@ -6786,6 +6786,8 @@ invented tree in Woodruff Park, from 27 November to 6 January. Bulbs went from 0
 study to 1.2 m. Everything but the plaza tree rides the near house tile's own draw, so it costs no
 draw call or shader program and is freed with the tile. At the High Ansley Park opener that is
 +7.7 MB of geometry and +11 MB of heap; the Low Centennial opener reads 144 MB either way.
+The eastern strip was the exception: with full lights the High walk through it went 11 MB over its
+heap ceiling, so on High its rows carry only thinner roof strings.
 The surprise was timing: a near tile is built over several frames, so a season picked mid-build
 could leave half a street decorated. Each build now notes the season it began in.
 
