@@ -72,6 +72,17 @@ describe('CityBuses', () => {
     expect(st.y).toBeCloseTo(groundAt(st.x, st.z)!);
   });
 
+  it('keeps the snapped ground street when a bus passes under an elevated road', () => {
+    const lower: TransportRun = { kind: 'ground', cls: 'unclassified', name: 'Elliott Street', pts: [[-634.28, -202.53], [-629.06, -199.14], [-624.1, -194.96]] };
+    const bus = new CityBuses({ runs: [lower], origin: { lon: 0, lat: 0 },
+      bounds: { minX: -700, maxX: -500, minZ: -300, maxZ: -100 },
+      groundAt: (_x, _z, run) => run === lower ? -16 : -5, deckAt,
+      geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() });
+    bus.update([fix('under', -626.6, -197, t, 310)], 0);
+    expect(bus.positions[0].y).toBe(-16);
+    bus.dispose();
+  });
+
   it('at a crossing, takes the street running the reported way (bridge over street)', () => {
     const b = make();
     b.update([fix('over', 101, 0, t, 0), fix('under', 101, 1, t, 90)], 0);

@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import fixture from '../city/fixtures/gulch-slab.json';
 import { GroundGrid } from './grid';
-import { hideCovered, lowerService, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabPaint, slabTop, wallStations } from './slab';
+import { GroundSurface } from './surface';
+import type { TransportRun } from './transport-data';
+import { hideCovered, lowerService, movedToRamp, onSlab, paintBelow, reject, roadOnSlab, slab, slabApplies, slabAt, slabBounds, slabCovers, slabEdges, slabMapArea, slabPaint, slabTop, wallStations } from './slab';
 import { createSurfaceTransport } from './transport';
 import { pointInRing, segDist, type P2 } from '../vignette/geom';
 
@@ -14,12 +16,26 @@ const dir = resolve(__dirname, '../../public/data/scene/downtown');
 const staged = ['vignette.json', 'ground.json', 'ground.i16'].every(f => existsSync(resolve(dir, f)));
 const json = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
 const flat = fixture.slabs.filter(s => !('ys' in s));
-afterEach(() => { reject.on = true; slab.on = false; vi.unstubAllGlobals(); });
+afterEach(() => { reject.on = true; slab.on = shipped; vi.unstubAllGlobals(); });
 
 describe('the Gulch deck as a built slab', () => {
-  it('ships switched off', () => {
-    expect(shipped).toBe(false);
-    expect(slabApplies({ sha256: (fixture as { gridSha256: string }).gridSha256 })).toBe(false);
+  it('ships on for the pinned grid only and can be switched off', () => {
+    expect(shipped).toBe(true);
+    expect(slabApplies({ sha256: fixture.gridSha256 })).toBe(true);
+    expect(slabApplies({ sha256: 'rebuilt terrain' })).toBe(false);
+    slab.on = false;
+    expect(slabApplies({ sha256: fixture.gridSha256 })).toBe(false);
+  });
+
+  it('bounds the deck paint while keeping whole crossings and enclosing polygons', () => {
+    const cross = { cls: 'tertiary', pts: [[-950, -350], [900, -350]] as P2[] };
+    const outside = { cls: 'service', pts: [[0, 10], [40, 60]] as P2[] };
+    const block = { rings: [[[-990, -900], [-990, 50], [100, 50], [100, -900]] as P2[]] };
+    const city = { roads: [cross, outside], ground: [block, { rings: [outside.pts] }] };
+    const local = slabMapArea(city);
+    expect(local.roads).toEqual([cross]);
+    expect(local.ground).toEqual([block]);
+    expect(city.roads).toHaveLength(2);
   });
 
   // A lidar scan reads roofs and canopies too: print and bound the highest terrace.
@@ -50,6 +66,7 @@ describe('the Gulch deck as a built slab', () => {
 
   // Where a street leaves that level it ramps down to what r28 draws there: no step at any foot.
   it.skipIf(!staged)('ramps gently onto r28\'s streets, from the arena street and Andrew Young Blvd', () => {
+    slab.on = true;
     const m = json('ground.json'), city = json('vignette.json');
     const grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
     const ground = (x: number, z: number) => grid.sample(x, z)! - m.vertical.sceneZeroNavd88M;
@@ -68,11 +85,53 @@ describe('the Gulch deck as a built slab', () => {
       const [top, foot] = [mid(ring, 0, 3), mid(ring, 1, 2)];
       const [x, z] = [foot[0] + (top[0] - foot[0]) * 0.02, foot[1] + (top[1] - foot[1]) * 0.02];
       if (Math.abs(x + 531) < 1 && Math.abs(z + 238) < 1) continue;
-      const cls = Math.abs(x + 528.2) < 1 && Math.abs(z + 142) < 1 ? 'service' : 'tertiary';
+      const cls = Math.abs(x + 527.8) < 1 && Math.abs(z + 124) < 1 ? 'service' : 'tertiary';
       const under = city.terrainTransport.roads.filter((r: { cls: string }) => r.cls === cls)
         .map((r: { kind: string }) => r.kind === 'bridge' ? transport.deckAt(x, z, r as never) : null).filter((y: number | null) => y !== null) as number[];
       expect(Math.min(...[...under, ground(x, z)].map(y => Math.abs(y - slabAt(x, z)!)))).toBeLessThan(0.35);
     }
+  });
+
+  it.skipIf(!staged).each(['low', 'high'] as const)('fits the ramps, opens State Farm Drive and keeps the six garage joins on %s', quality => {
+    const m = json('ground.json'), city = json('vignette.json');
+    const grid = new GroundGrid(m, Uint8Array.from(readFileSync(resolve(dir, 'ground.i16'))).buffer);
+    const surface = new GroundSurface(grid, quality);
+    const roads: TransportRun[] = city.terrainTransport.roads;
+    const garages = roads.filter(r => r.kind === 'bridge' && lowerService(r));
+    expect(garages).toHaveLength(6);
+    const shared = roads.filter(r => r.kind === 'bridge' && ['tertiary', 'footway'].includes(r.cls))
+      .flatMap(r => r.pts.filter(([x, z]) => garages.some(g => g.pts.some(([a, b]) => x === a && z === b)))
+        .map(p => ({ r, p })));
+    expect(shared.filter(({ r }) => r.cls === 'tertiary')).toHaveLength(6);
+    const sample = (on: boolean) => {
+      slab.on = on;
+      const t = createSurfaceTransport(city, grid, (x, z) => surface.sampleScene(x, z));
+      if (on) {
+        // Both edges of the original arena bridge used to leave their
+        // parapets through State Farm Drive, even with the slab edges clear.
+        const bridge = t.group.getObjectByName('Decks and embedded rails') as Mesh;
+        const across = [[-532.5, -236.7], [-531, -237.4], [-529.5, -238.1],
+          [-532.5, -226.8], [-531, -227.6], [-529.5, -228.4], [-525, -230.6], [-523, -231.5]];
+        for (const [x, z] of across) {
+          const ray = new Raycaster(new Vector3(x, 0, z), new Vector3(0, -1, 0), 0, -slabAt(x, z)!);
+          expect(ray.intersectObject(bridge), `parapet at ${x},${z}`).toHaveLength(0);
+        }
+        for (const [x, z, cls, foot] of [[-542, -226.4, 'tertiary', -2.56], [-527.8, -124, 'service', -9.44]] as const) {
+          const under = roads.filter(r => r.kind === 'bridge' && r.cls === cls)
+            .map(r => t.deckAt(x, z, r)).filter(y => y !== null);
+          expect(under).toHaveLength(1);
+          expect(Math.abs(under[0]! - foot)).toBeLessThan(0.1);
+          expect(slabAt(x, z - 0.01)).toBeCloseTo(foot, 2);
+        }
+      }
+      const heights = [...shared, ...garages.flatMap(r => r.pts.map(p => ({ r, p })))]
+        .map(({ r, p }) => t.deckAt(...p, r));
+      t.dispose();
+      return heights;
+    };
+    const before = sample(false);
+    expect(before.slice(0, shared.length)).not.toContain(null);
+    expect(sample(true)).toEqual(before);
   });
 
   it.skipIf(!staged)('keeps the east landing above the crown of the rising ground', () => {
@@ -85,16 +144,47 @@ describe('the Gulch deck as a built slab', () => {
   it('closes the lawn notch and the apron beside both edges of State Farm Drive', () => {
     for (const [x, z] of [[-656, -270], [-659, -277], [-643, -286], [-538, -242], [-519, -248], [-510, -251]])
       expect(slabAt(x, z)).toBe(-1.6);
-    expect(slabAt(-530, -244)).toBeLessThan(-3);
+    expect(slabAt(-530, -244)).toBeLessThan(-2);
+  });
+
+  it('closes the last shallow stretch of the arena apron against the ramp', () => {
+    const edges = new Mesh(slabEdges(() => -15, []), new MeshBasicMaterial({ side: DoubleSide }));
+    const across = new Raycaster(new Vector3(-501.7, -1.64, -251), new Vector3(0, 0, -1), 0, 1.3);
+    expect(across.intersectObject(edges).length).toBeGreaterThan(0);
+    // Look along the carriageway just under the flat street where it
+    // overlaps the top of the ramp. No concrete face crosses the lane.
+    const along = new Raycaster(new Vector3(-499, -1.61, -248), new Vector3(1, 0, 0), 0, 1.5);
+    expect(along.intersectObject(edges)).toHaveLength(0);
+    // Andrew Young's east crest overlaps the flat deck by 20 cm.
+    // No sloping concrete kerb should run across the asphalt there.
+    const east = new Raycaster(new Vector3(-446.5, -1.61, -452.4), new Vector3(1, 0, 0), 0, 1.5);
+    expect(east.intersectObject(edges)).toHaveLength(0);
+    edges.geometry.dispose();
+    edges.material.dispose();
+  });
+
+  it.skipIf(!staged)('gives State Farm Drive shoulders on both sides of the shared junction', () => {
+    const roads = json('vignette.json').roads as { name: string; pts: P2[] }[];
+    const node: P2 = [-530.55, -232.83];
+    for (const name of ['State Farm Drive', 'Centennial Olympic Park Drive Northwest'])
+      expect(roads.some(r => r.name === name && r.pts.some(([x, z]) => x === node[0] && z === node[1]))).toBe(true);
+    expect(slabAt(...node)).toBeCloseTo(-2.30, 1);
+    for (const [x, z] of [[-531, -245], [-530.4, -217], [-529.1, -173]]) {
+      for (const side of [-3.5, 3.5]) {
+        const shoulder = slabAt(x + side, z);
+        expect(shoulder).not.toBeNull();
+        expect(Math.abs(shoulder! - slabAt(x, z)!)).toBeLessThan(0.4);
+      }
+    }
   });
 
   it('descends State Farm Drive to the arena approach without a step or barrier', () => {
     const edges = new Mesh(slabEdges(() => -18, []), new MeshBasicMaterial());
     for (const dx of [-1.5, 0, 1.5]) {
       let last = -1.6;
-      for (let i = 0; i <= 293; i++) {
+      for (let i = 0; i <= 325; i++) {
         const z = -287 + i / 2;
-        const x = (z < -237 ? -530 - i / 100 : -531 + (z + 237) * 2.8 / 97) + dx;
+        const x = (z < -237 ? -530 - i / 100 : -531 + (z + 237) * 3.2 / 113) + dx;
         const y = slabAt(x, z)!;
         expect(y).not.toBeNull();
         expect(Math.abs(y - last)).toBeLessThan(0.08);
@@ -102,7 +192,7 @@ describe('the Gulch deck as a built slab', () => {
         expect(hits.some(h => h.point.y > y + 0.1)).toBe(false);
         last = y;
       }
-      expect(last).toBeCloseTo(-9.48, 1);
+      expect(last).toBeCloseTo(-9.4, 1);
     }
     edges.geometry.dispose();
     edges.material.dispose();
@@ -132,6 +222,7 @@ describe('the Gulch deck as a built slab', () => {
   it('stands what moves on the deck, and leaves tunnels and higher ways alone', () => {
     const manifest = { sha256: (fixture as { gridSha256: string }).gridSha256 };
     const ground = () => -12, road = (_x: number, _z: number, r: { tunnel?: boolean; y: number }) => r.y;
+    slab.on = false;
     expect(onSlab(manifest, ground)).toBe(ground);
     slab.on = true;
     const stood = onSlab(manifest, ground), driven = roadOnSlab(manifest, road);
@@ -417,19 +508,18 @@ describe('the Gulch deck as a built slab', () => {
     const under = { ...across, kind: 'ground' };
     /** Where parapet tops stand on that edge, in metres along it. */
     const tops = (roads: typeof across[]) => {
-      const v = slabEdges(() => -10, [], roads).getAttribute('position').array, found: number[] = [];
-      for (let i = 0; i < v.length; i += 3) {
-        const x = v[i] - a[0], z = v[i + 2] - a[1];
-        if (v[i + 1] > -1 && Math.abs(x * uz - z * ux) < 0.5) found.push(x * ux + z * uz);
+      const mesh = new Mesh(slabEdges(() => -10, [], roads), new MeshBasicMaterial());
+      // A single planar cap can span many samples. Check the face at
+      // walking distance intervals, independent of its triangulation.
+      for (let s = 1; s < len - 1; s += 0.5) {
+        const [x, z] = at(s, 0.14);
+        const hits = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(mesh);
+        expect(hits[0]?.point.y, `cap at ${s} m`).toBeCloseTo(-0.7, 3);
       }
-      return found;
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     };
-    // Along the whole edge, with a street or a wide road crossing it, or none.
-    const by = (found: number[], s0: number) => found.some(s => Math.abs(s - s0) < 2);
-    for (const roads of [[], [across], [{ ...across, cls: 'primary' }], [under]]) {
-      const found = tops(roads);
-      for (const s0 of [10, 40, 70, 100, len - 10]) expect(by(found, s0)).toBe(true);
-    }
+    for (const roads of [[], [across], [{ ...across, cls: 'primary' }], [under]]) tops(roads);
     // The parapet has a top, 0.28 m deep, facing up, and its faces face out, in and up.
     const g = slabEdges(() => -10, []), pos = g.getAttribute('position').array;
     let caps = 0;
