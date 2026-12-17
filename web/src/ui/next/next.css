@@ -848,23 +848,21 @@ body:has(.a2-player:not([hidden])) .a2-details-btn { visibility: hidden; }
     width: min(416px, calc(100% - var(--a2-left) - var(--a2-catalog-width) - 8px - var(--a2-right)));
   }
 }
-/* The two separators and the gaps only fit, with the dock's padding, from 480 px. */
+/* The two separators and the gaps only fit, with the dock's padding, from 480 px. Narrower
+   phones also leave skip to the player, so the dock keeps 44 px buttons. The view labels
+   take their own width (flex-basis auto): a shortage overflows the dock, never squeezes a label. */
 @media (max-width: 479px) {
   .a2-appbar { gap: 0; padding-inline: 2px; }
-  .a2-appbar .a2-vsep { display: none; }
-  .a2-appbar .a2-vs { padding-inline: 3px; }
+  .a2-appbar :is(.a2-vsep, .a2-dock-next) { display: none; }
+  .a2-appbar .a2-vs { flex: 1 0 auto; padding-inline: 6px; }
 }
-/* Six 44 px buttons and Map | Models fit from 390 px. Narrower phones take 40 px-wide buttons
-   (still 44 px tall), and below 360 px skip leaves the dock for the player, so play/pause stays. */
-@media (max-width: 389px) {
+/* Five 44 px buttons and Map | Models fit from 351 px. Narrower phones take 40 px-wide buttons
+   (still 44 px tall). */
+@media (max-width: 350px) {
+  .a2-appbar { padding-inline: 1px; }
   .a2-appbar .a2-ib { width: 40px; }
   .a2-appbar :is(.a2-ib, .a2-vs) { min-width: 40px; }
-  .a2-appbar .a2-vs { padding-inline: 2px; }
-}
-@media (max-width: 359px) {
-  .a2-appbar .a2-dock-next { display: none; }
-}
-@media (max-width: 350px) {
+  .a2-appbar .a2-vs { padding-inline: 3px; }
   .a2-player-cover { width: 56px; height: 56px; }
 }
 @media (max-width: 600px) {

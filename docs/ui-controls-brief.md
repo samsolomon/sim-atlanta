@@ -32,7 +32,7 @@ from the screen edges. On phones, the top elements also sit below the status bar
 | **Top-left: subject card** | What you're looking at | The neighbourhood under the camera centre, then time and weather, then a confidence line that names what each tier covers: "● Live" at the present, or "● Timetable · illustrative sky · Fri, Nov 20" (neutral dot) on a shifted clock. Tapping the header row (its chevron shows the state) opens and closes Time & weather; Esc or a press outside closes it, and that press does nothing else. | The model name with ⌄, ‹ › to step through its category, a one-line description and a position ("Vehicles · 1 of 14"). ⌄ grows the card down into the browser. |
 | **Top-right: camera group** | The camera | Round compass · zoom + and − · **3D** with a short tilt slider. Phones: compass and 3D only. | Reset view · zoom. |
 | **Right: detail panel** | Detail | The selected train or building, the Key, or About & credits. | The model's Details. |
-| **Bottom centre: the dock** | The app | Menu · **[Map \| Models]** · Search · radio · play/pause · skip · share. | Same dock; search looks for models. |
+| **Bottom centre: the dock** | The app | Menu · **[Map \| Models]** · Search · radio · play/pause · skip · share. Under 480 px, skip is only in the player. | Same dock; search looks for models. |
 
 - The dock is identical in every view. Everything it opens rises from it as one popover
   on desktop, or a bottom sheet on phones. Only one is open at a time; Esc, a tap outside
@@ -242,7 +242,7 @@ From the impeccable critique of the Final section (26/40):
   search with Cancel (P12).
 - **Targets:** every control has a 44×44 hit area, padded invisibly where the visual is
   smaller (sheet ✕, chips, segments, the tilt thumb). Dock buttons are 44 px, except on phones
-  under 390 px, where they are 40 px wide (44 px tall) so play/pause fits.
+  350 px and narrower, where they are 40 px wide (44 px tall).
 - **Outside City's area:** tapping or focusing the dimmed 3D opens a small popover,
   "3D covers downtown and Midtown." with a **Take me there** button (keyboard and touch
   reachable), not a hover tooltip. Dimmed 3D uses an outlined chip in secondary ink, not
@@ -419,6 +419,8 @@ out, then the map flattens.
 - **Play/pause** (2026-12-17) lives only in the dock, between the radio button (station art)
   and skip, styled like skip (20 px glyph); the player has none. The radio button only opens
   and closes the player and never starts sound.
+  Under 480 px the dock has no skip (Sam, 2026-12-17): it is the radio button and play/pause,
+  and skip is in the player. From 480 px the dock has all three.
 - While playing with the player closed, the dock's radio button shows a small playing
   state.
 - Tracks: about 10 calm city-builder tracks, around 30 minutes, generated (our own coded
