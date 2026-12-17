@@ -120,6 +120,7 @@ import { midtownVents } from '../city/midtown-marta-vents';
 import { fifthStreetPark } from './fifth-street-park';
 import { activeOval, inOvalArbor } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
+import { xmasStudy } from '../city/xmas-study';
 import { piedmontLampOffset, piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
 import { createShepherdCenter, shepherdCenterIds, shepherdMainId } from '../city/shepherd-center';
 import { pradoCraftsman, pradoCraftsmanId } from '../city/prado-craftsman';
@@ -752,7 +753,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
-    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2), near: homes.finishFor, far: homes.farFinishFor,
+    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2),
+    near: import.meta.env.DEV && xmasStudy ? xmasStudy.houses(homes, sceneryCity.buildings, city.roads, groundAt, options.quality) : homes.finishFor, far: homes.farFinishFor,
     roofUnits: options.quality === 'low' ? 3 : 8, force: houseLodForce(),
     // Low tier: the far-far boxes past the very-far orbit.
     box: options.quality === 'low' ? b => homes.boxOf(b.id) : undefined,

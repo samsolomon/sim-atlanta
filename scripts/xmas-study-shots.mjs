@@ -1,0 +1,81 @@
+// Lab only: stills for the Christmas style study. node scripts/xmas-study-shots.mjs jobs.json outdir
+import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { launchChrome } from './chrome-cdp.mjs';
+
+const web = resolve(import.meta.dirname, '../web');
+const { createServer } = await import(createRequire(join(web, 'package.json')).resolve('vite'));
+const [jobsFile, out] = process.argv.slice(2);
+const jobs = JSON.parse(await readFile(jobsFile, 'utf8'));
+await mkdir(out, { recursive: true });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const server = await createServer({ root: web, server: { host: '127.0.0.1', port: 5420, strictPort: true }, logLevel: 'error' });
+await server.listen();
+const results = {};
+try {
+  const browser = await launchChrome('xmas-study-', ['--headless=new', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
+  try {
+    const ws = new WebSocket(browser.wsUrl);
+    await new Promise(r => ws.addEventListener('open', r, { once: true }));
+    const pending = new Map(); let seq = 0, errors = [];
+    ws.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      if (!pending.has(m.id)) return;
+      const p = pending.get(m.id); pending.delete(m.id);
+      if (m.error) p.reject(Error(m.error.message)); else p.resolve(m.result);
+    };
+    const send = (method, params = {}) => new Promise((res, rej) => {
+      const id = ++seq, timer = setTimeout(() => rej(Error(method + ' timed out')), 120000);
+      pending.set(id, { resolve: v => { clearTimeout(timer); res(v); }, reject: e => { clearTimeout(timer); rej(e); } });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async expression => {
+      const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    };
+    await send('Runtime.enable'); await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 880, mobile: false, deviceScaleFactor: 1 });
+    for (const job of jobs) {
+      const started = Date.now();
+      errors = [];
+      const url = `http://127.0.0.1:5420/?view=city&clean&dev&mindist=60&perf=1&slice=0&xmas=study&speed=0.001&t=2026-12-15T14:00:00-05:00&q=${job.tier}&cam=${job.cam}&${job.params ?? ''}`;
+      await send('Page.navigate', { url });
+      const until = async (expression, what) => {
+        const deadline = Date.now() + 240000;
+        while (!await evaluate(expression)) {
+          if (Date.now() > deadline) throw Error(`${job.id}: failed to ${what}; ${errors.join(' | ')}`);
+          await wait(500);
+        }
+      };
+      await wait(1000);
+      await until('!!window.__cityDev?.areas()?.size && !!window.__perf?.phases.some(p=>p.name==="ready") && !!window.__xmas', 'open');
+      await until('!!window.__perf.phases.some(p=>p.name==="city:prewarmed")', 'prewarm');
+      // Wait for streamed rows and near house tiles: the triangle count holds still.
+      let last = -1, same = 0;
+      await until('true', 'start');
+      for (let i = 0; i < 80 && same < 4; i++) {
+        const n = await evaluate('window.__cityDev.renderer.info.memory.geometries');
+        same = n === last ? same + 1 : 0; last = n; await wait(600);
+      }
+      const r = results[job.id] = { job };
+      for (const time of job.times ?? ['day', 'night']) {
+        await evaluate(`__scene({offsetMin:${time === 'night' ? 480 : 0}})`);
+        await wait(1500);
+        if (job.trees) r.trees = await evaluate(`window.__xmas.trees(${JSON.stringify(job.trees)})`);
+        await wait(1200);
+        r[time] = await evaluate(`(()=>{const R=window.__cityDev.renderer,i=R.info;return {programs:i.programs.length,geometries:i.memory.geometries,textures:i.memory.textures}})()`);
+        if (job.centre) r.tally = await evaluate(`window.__xmas.tally(${job.centre.join(',')})`);
+        r[time].frame = await evaluate(`new Promise(done=>{const i=window.__cityDev.renderer.info;const auto=i.autoReset;i.autoReset=false;requestAnimationFrame(()=>{i.reset();requestAnimationFrame(()=>{const o={calls:i.render.calls,triangles:i.render.triangles};i.autoReset=auto;done(o)})})})`);
+        const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
+        await writeFile(join(out, `${job.id}-${job.tier}-${time}.jpg`), Buffer.from(data, 'base64'));
+      }
+      r.errors = errors;
+      console.log(job.id, job.tier, JSON.stringify({ s: Math.round((Date.now() - started) / 1000), day: r.day, night: r.night, tally: r.tally, trees: r.trees, errors: errors.slice(0, 2) }));
+      await writeFile(join(out, 'results.json'), JSON.stringify(results, null, 1));
+    }
+    ws.close();
+  } finally { await browser.close(); }
+} finally { await server.close(); }
