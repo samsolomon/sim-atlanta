@@ -147,7 +147,8 @@ export function obstacles(site: Pick<HolidaySite, 'buildings' | 'roads' | 'trees
     walls.add(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), ring);
   }
   const trunks = new Grid<Tree>();
-  for (const t of site.trees()) trunks.add(t.x, t.z, t.x, t.z, t);
+  let reach = 1;
+  for (const t of site.trees()) { trunks.add(t.x, t.z, t.x, t.z, t); reach = Math.max(reach, 1.5 * t.s); }
   return {
     /** Whether a circle of radius `r` is clear of everything. */
     clear(x: number, z: number, r: number) {
@@ -158,7 +159,7 @@ export function obstacles(site: Pick<HolidaySite, 'buildings' | 'roads' | 'trees
         for (let i = 0; i < ring.length; i++) if (segDist(x, z, ring[i], ring[(i + 1) % ring.length]) < r) return false;
       }
       // The trunk and the near part of the crown.
-      for (const t of trunks.near(x, z, r + 4)) if (Math.hypot(x - t.x, z - t.z) < r + Math.max(1, 1.5 * t.s)) return false;
+      for (const t of trunks.near(x, z, r + reach)) if (Math.hypot(x - t.x, z - t.z) < r + Math.max(1, 1.5 * t.s)) return false;
       return true;
     },
     /** Metres from a street's kerb (walks excluded), up to the cell size. */
@@ -181,10 +182,14 @@ function localBox(b: Builder, o: V3, e: P2, n: P2, s: number, f: number, y: numb
 }
 
 /** One deer: a body box and flat two-sided legs, neck, head and antlers. */
-function deer(lit: Builder, o: V3, e: P2, n: P2, h: number) {
+function deer(lit: Builder, o: V3, e: P2, n: P2, h: number, ground: HolidaySite['ground']) {
   const P = (x: number, y: number): V3 => [o[0] + e[0] * x * h, o[1] + y * h, o[2] + e[1] * x * h];
   localBox(lit, o, e, n, 0, 0, .85 * h, 1.0 * h, .38 * h, .36 * h, WARM);
-  for (const x of [-.4, .4]) two(lit, [P(x - .08, 0), P(x + .08, 0), P(x + .08, .7), P(x - .08, .7)], WARM);
+  // Each pair of legs stands on the ground under it, so a deer on a slope neither floats nor sinks.
+  for (const x of [-.4, .4]) {
+    const [fx, , fz] = P(x, 0), y0 = Math.min(.6, ((ground(fx, fz) ?? o[1]) - o[1]) / h);
+    two(lit, [P(x - .08, y0), P(x + .08, y0), P(x + .08, .7), P(x - .08, .7)], WARM);
+  }
   two(lit, [P(.34, .95), P(.54, .95), P(.72, 1.5), P(.54, 1.5)], WARM);
   two(lit, [P(.52, 1.42), P(.9, 1.36), P(.9, 1.56), P(.52, 1.66)], WARM);
   for (const dx of [-.22, .2]) { lit.tri(P(.6, 1.62), P(.68, 1.62), P(.62 + dx, 2.15), WARM); lit.tri(P(.68, 1.62), P(.6, 1.62), P(.62 + dx, 2.15), WARM); }
@@ -245,7 +250,7 @@ export function yardItems(p: Plan, keep: Obstacles, lit: Builder, solid: Builder
   }
   if (has('deer', DEER)) for (const h of [1.2, 1]) {
     const o = yardSpot(p, keep, taken, .8 * h, side, ground);
-    if (o) deer(lit, o, e, n, h);
+    if (o) deer(lit, o, e, n, h, ground);
   }
 }
 

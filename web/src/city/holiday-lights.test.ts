@@ -37,6 +37,11 @@ describe('where yard items stand', () => {
     // 14 m from the trail's centre line: inside the strip that stays clear.
     expect(keep.clear(40, 116, 1)).toBe(false);
   });
+  it('sees a big tree in the next grid cell', () => {
+    // 5.6 m from a scale 4.5 tree whose crown reaches 6.75 m, across a 24 m cell edge.
+    const big = obstacles({ ...site, trees: () => [{ x: 24.1, y: 0, z: 30, s: 4.5, c: .5 }] } as unknown as Parameters<typeof obstacles>[0]);
+    expect(big.clear(18.5, 30, 1)).toBe(false);
+  });
   it('never decorates Oakland Cemetery', () => {
     expect(inOakland(1800, 600)).toBe(true);
     expect(keep.clear(1800, 600, 1)).toBe(false);
