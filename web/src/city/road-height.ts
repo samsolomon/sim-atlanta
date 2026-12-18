@@ -1,3 +1,4 @@
+import { gulchSections } from '../terrain/gulch-sections';
 import type { P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
@@ -29,6 +30,15 @@ function sharesAxis(axis: P2[], road: P2[]) {
     });
   }
   return overlaps(axis, road) || overlaps(road, axis);
+}
+
+// Only these two directed ground intervals continue on a fitted deck.
+// On a mixed bridge/tunnel way every other ground part must stay at grade.
+const landings = [gulchSections.centennialSouth, gulchSections.mlkWest];
+function onLanding(part: TransportRun) {
+  const start = part.pts[0], end = part.pts.at(-1)!;
+  return landings.some(({ cls, via, to }) => part.cls === cls && start[0] === via[0] && start[1] === via[1] &&
+    end[0] === to[0] && end[1] === to[1]);
 }
 
 /** Resolve only the visible intervals of the car's own road, including mixed
@@ -144,7 +154,7 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
       if (part.atStreetGrade) return noseTread(x,z,part) ?? groundAt(x,z);
       // A bridge can carry its own approach past the split transport tag
       // (Castleberry). Only this directed part may supply that extension.
-      if (part.kind === 'ground') return (road.bridge ? deckAt?.(x,z,part) : null) ?? groundAt(x,z,road);
+      if (part.kind === 'ground') return (road.bridge && onLanding(part) ? deckAt?.(x,z,part) : null) ?? groundAt(x,z,road);
       return deckAt?.(x,z,part) ?? noseTread(x,z,part) ?? ownerTread(x,z,part) ?? coverTread(x,z,part);
     }
     return ground ? groundAt(x,z,road) : null;
