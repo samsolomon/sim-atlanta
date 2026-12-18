@@ -6870,3 +6870,13 @@ All eleven eastern rows have full lights on High again. Low keeps its simpler ro
 
 ![Virginia Highland at 10 PM, High before and after](log/house-cpu-free/seamA-high-22.jpg)
 ![Ansley Park at 10 PM, Low before and after](log/house-cpu-free/dense-low-22.jpg)
+
+## 2026-12-18 · The street lands before the sidewalks
+
+At Centennial over Mitchell the asphalt meets the ground about a hundred metres before the west sidewalk can. At the edge of the bank the road is still around 324 m above sea level and the ground beneath the path is closer to 320. We let the paths land separately. A narrow light strip follows the retained west shoulder toward Chapel and the parapet slopes down at the far end.
+
+On Mitchell itself the north walk extends 54.6 m past the overlap with the tagged bridge. Sharing the approach with the road keeps that stretch walkable. Cars turning in from Elliott sample the same pavement. The ground audit caught a 30 cm hump near the tower. Cutting to the low corner of the sidewalk would have pulled the street tie down by over a metre. Using the lane edges keeps the tie within a centimetre.
+
+Replacing the separate spans saved 3,026 triangles on each tier. Open edges downtown went from 500 m at 23 sites to 496 m at 22.
+
+![Mitchell crossing the railway from Elliott toward Russell](log/gulch-mitchell/mitchell.jpg)

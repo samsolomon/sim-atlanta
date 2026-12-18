@@ -1,4 +1,4 @@
-import { gulchSections } from '../terrain/gulch-sections';
+import { gulchSections, gulchJunctions } from '../terrain/gulch-sections';
 import type { P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
@@ -32,13 +32,16 @@ function sharesAxis(axis: P2[], road: P2[]) {
   return overlaps(axis, road) || overlaps(road, axis);
 }
 
-// Only these two directed ground intervals continue on a fitted deck.
+// Only these directed ground intervals continue on a fitted deck.
 // On a mixed bridge/tunnel way every other ground part must stay at grade.
-const landings = [gulchSections.centennialSouth, gulchSections.mlkWest];
+const landings = [gulchSections.centennialSouth, gulchSections.mlkWest, gulchSections.mitchellEast]
+  .map(({cls, via, to}) => ({cls, start: via, end: typeof to === 'string' ? gulchJunctions[to].at : to}));
+const approach = gulchSections.mitchellRail;
+landings.push({cls: approach.cls, start: approach.from, end: approach.via});
 function onLanding(part: TransportRun) {
-  const start = part.pts[0], end = part.pts.at(-1)!;
-  return landings.some(({ cls, via, to }) => part.cls === cls && start[0] === via[0] && start[1] === via[1] &&
-    end[0] === to[0] && end[1] === to[1]);
+  const a = part.pts[0], b = part.pts.at(-1)!;
+  return landings.some(({cls, start, end}) => part.cls === cls && a[0] === start[0] &&
+    a[1] === start[1] && b[0] === end[0] && b[1] === end[1]);
 }
 
 /** Resolve only the visible intervals of the car's own road, including mixed
@@ -48,6 +51,10 @@ function onLanding(part: TransportRun) {
 export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: number, road?: VRoad) => number | null,
   deckAt?: (x: number, z: number, part: TransportRun) => number | null) {
   const parts = city.terrainTransport?.roads ?? [];
+  // Mitchell and Elliott meet on the new approach before the bridge tag.
+  // The two ground ways alone share its tread up to the fitted toes.
+  const [mx,mz] = gulchSections.mitchellRail.from;
+  const mitchell = parts.find(p => p.cls === 'secondary' && p.pts[0][0] === mx && p.pts[0][1] === mz && onLanding(p));
   const approachClasses = new Set(parts.filter(part => part.deckWeight).map(part => part.cls));
   const cache = new WeakMap<VRoad, TransportRun[]>();
   // A ramp leaving a gore starts at no width on its ribbon (the MLK SB fork at
@@ -126,6 +133,13 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
   };
   return (x: number, z: number, road: VRoad) => {
     const ground = !road.bridge && !road.tunnel;
+    if (ground && mitchell && x >= -632 && x <= -580 && z >= 5 && z <= 55) {
+      const [ax,az] = road.pts[0], [bx,bz] = road.pts.at(-1)!;
+      if ((ax === -629.79 && az === 14.82 && bx === mx && bz === mz) ||
+          (ax === mx && az === mz && bx === -594.89 && bz === 173.32)) {
+        return deckAt?.(x,z,mitchell) ?? groundAt(x,z,road);
+      }
+    }
     // The directed OSM lane owner can be tagged ground even where the Sweet
     // Auburn lidar measured a deck. Test its scoped intervals there too.
     if (ground && road.cls !== 'motorway' && !approachClasses.has(road.cls)) return groundAt(x,z,road);
