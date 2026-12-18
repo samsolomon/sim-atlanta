@@ -6859,3 +6859,14 @@ At MLK and Centennial a driver and a pedestrian could reach the same corner near
 The road audit caught a curious extra sidewalk. We had used the sidewalk colour for the 22 cm cap on each concrete parapet, so the audit saw a walkable ledge 85 cm above the road. Giving the cap the concrete finish of its sides cleared the false steps. Across downtown the new streets measured 140 m of steps against the old 273 m limit, and 500 m of open edges against 640 m.
 
 [MLK and Centennial in daylight](log/gulch-mlk-centennial.jpg) · City camera `-643,-72,32,54,265`, High at 13:00 on 17 December.
+
+## 2026-12-18 — Finding room for the Christmas lights
+
+On the walk south through Virginia Highland, the live heap went from 473 MiB to 440 in just over a second. A snapshot at the finish would have missed the problem. During the transition, nearby houses held 46.2 MiB of vertex arrays. Only 33.8 MiB had reached the graphics card. Of those, we could let go of 11.8 MiB of colours and facade data while keeping the precise triangles and normals that tell a tap whether a bus is behind a wall.
+
+The other saving came from the corners. Two triangles that make a wall can share their common corners if every attribute matches. We kept the order of the triangles and compared the bits of the packed vertices. Indexing alone took the worse of two High walks from 473 to 457 MiB, including the temporary work to make the index. Letting go of the shading arrays after upload cut another 10 MiB from the settled heap. If the graphics context goes away, the far houses stand in while City rebuilds nearby ones from their plans.
+
+All eleven eastern rows have full lights on High again. Low keeps its simpler roof strings and gets the deer, snowmen, yard trees and spirals back. Low's seams walk peaked at 203.7 MiB of geometry against 210 twice. High's full-light walks reached 442 and 457 MiB, then 446 twice with the trail clearance check in place. The temporary 470 MiB limit is back to 460.
+
+![Virginia Highland at 10 PM, High before and after](log/house-cpu-free/seamA-high-22.jpg)
+![Ansley Park at 10 PM, Low before and after](log/house-cpu-free/dense-low-22.jpg)
