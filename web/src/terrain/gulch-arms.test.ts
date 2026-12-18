@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { cityRoadHeight } from '../city/road-height';
 import { Line, type P2 } from '../vignette/geom';
 import { GroundGrid } from './grid';
-import { ARENA_PLANE_M, gulchArms } from './gulch-arms';
+import { ARENA_PLANE_M, gulchArms, gulchMast, onSouthLanding, underSouthWalk } from './gulch-arms';
 import { gulchHolds, gulchInterval, gulchJunctions, gulchPieces, gulchSections, mitchellUnderpass } from './gulch-sections';
 import { slabAt } from './slab';
 import { GroundSurface } from './surface';
@@ -13,6 +13,25 @@ import type { TerrainCity } from './transport-data';
 const dir = new URL('../../public/data/scene/downtown/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, dir));
 const staged = ['ground.json', 'ground.i16', 'vignette.json'].every((name) => existsSync(new URL(name, dir)));
+
+it('keeps ground scenery and signal poles clear of the upper travel lanes', () => {
+  expect(underSouthWalk(-662.5, -33.5)).toBe(true);
+  expect(underSouthWalk(-640.5, 32.5)).toBe(false);
+  expect(onSouthLanding(-655, 39)).toBe(true);
+  expect(onSouthLanding(...mitchellUnderpass.at)).toBe(false);
+  expect(gulchMast('-802,-17', 1, 0)).toBeUndefined();
+  const [x, z] = gulchJunctions.mlkCentennial.at;
+  for (const [dx, dz] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const [a, b] = gulchMast('-647,-71', dx, dz)!;
+    expect((b - z) * dx - (a - x) * dz).toBeGreaterThan(10);
+    expect((a - x) * dx + (b - z) * dz).toBeLessThan(-10);
+  }
+});
 
 it.skipIf(!staged).each(['low', 'high'] as const)(
   'joins the Gulch arms and carries both landings in the %s bake',
@@ -49,7 +68,9 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
         const [{ run: deck }, { run: approach }] = gulchPieces(roads, section);
         const join = approach.pts[0];
         expect(t.deckAt(...join, deck)).toBeCloseTo(t.deckAt(...join, approach)!, 3);
-        const source = city.roads.find((r) => r.cls === deck.cls && r.pts.some(([x, z]) => Math.hypot(x - join[0], z - join[1]) < .02))!;
+        const source = city.roads.find(
+          (r) => r.cls === deck.cls && r.pts.some(([x, z]) => Math.hypot(x - join[0], z - join[1]) < 0.02),
+        )!;
         const line = new Line(approach.pts);
         const gaps: number[] = [];
         let last = height(...join, source)!;

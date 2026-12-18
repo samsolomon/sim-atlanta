@@ -103,6 +103,8 @@ export interface RoadTrafficOptions {
   fitWheelPlane?: (road: VRoad, x: number, z: number) => boolean;
   hourly: TrafficData['hourly'];
   roadHeight: RoadHeight;
+  /** Optional fitted corner for a signal on a wide shared junction. */
+  mastAt?: (key: string, dx: number, dz: number) => [number, number] | undefined;
   /** All distances in City metres. Heading is atan2(dx,dz), zero toward +z. */
   busOccupies?: (x: number, y: number, z: number, lengthM: number, headingRad: number) => boolean;
   clippingPlanes?: THREE.Plane[];
@@ -352,7 +354,7 @@ export class RoadTraffic {
         const y = this.sample(p.x, p.z, run);
         if (y === null || !Number.isFinite(y)) return false;
         // On the approach's right, just beyond the lane, facing the oncoming driver.
-        const x = p.x - p.dz * 5, z = p.z + p.dx * 5;
+        const [x, z] = this.opts.mastAt?.(sig.key, p.dx, p.dz) ?? [p.x - p.dz * 5, p.z + p.dx * 5];
         // Turn courses reuse the existing approach head rather than adding a
         // second mast a few metres before the same controller.
         if (!course.turnSignal || !placed.some(h => h.sig.key === sig.key && h.sig.axis === sig.axis && Math.hypot(h.x-x,h.z-z)<12))

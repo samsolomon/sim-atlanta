@@ -1,6 +1,6 @@
 /** Upper streets only. Resolve the reviewed intervals once during the downtown
  * bake. A change in the lower network must never select another deck nearby. */
-import { Builder, type P2 } from '../vignette/geom';
+import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { gulchSections as sections, gulchPieces, gulchInterval, gulchJunctions } from './gulch-sections';
 import type { TransportRun } from './transport-data';
@@ -17,6 +17,41 @@ type Cut = { x: number; edge?: Point[] };
 export const ARENA_PLANE_M = 325.45;
 const northCut = -459.66,
   southCut = -457.4;
+
+// The signal controller stays on the mapped node. Put each mast on the
+// right-hand corner return, 7% of the way into the 20% sidewalk band.
+const corners: Record<'nw' | 'sw' | 'ne' | 'se', P2> = {
+  nw: [-661, -84.6],
+  sw: [-665.6, -57],
+  ne: [-624, -84.6],
+  se: [-635.1, -57.5],
+};
+const node = gulchJunctions.mlkCentennial.at;
+const controller = node.map(Math.round).join(',');
+export function gulchMast(key: string, dx: number, dz: number): P2 | undefined {
+  if (key !== controller) return;
+  const [x, z] = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? corners.sw : corners.ne) : dz > 0 ? corners.nw : corners.se;
+  return [x + 0.07 * (node[0] - x), z + 0.07 * (node[1] - z)];
+}
+
+// Ground scenery does not know about the widened section. Use its actual
+// edges for the canopy sample by MLK and the lamp on the ground-tagged toe.
+// Mitchell's own ground lights below the span are outside the toe interval.
+const southRows: [P2, P2, number][] = [
+  [[-664.6, -37], [-642.9, -35], 325.8],
+  [[-669.2, 9.8], [-646.5, 12], 325.6],
+  [[-672, 25.2], [-649, 27.8], 325.5],
+  [[-671, 40], [-652, 42], 325.4],
+];
+const toe: [P2, P2] = [
+  [-670, 53],
+  [-655.5, 55],
+];
+const footprint = (rows: [P2, P2, ...number[]][]) => [...rows.map((r) => r[0]), ...rows.map((r) => r[1]).reverse()];
+const apron = footprint([...southRows.slice(2), toe]);
+const canopy = footprint([[corners.sw, corners.se], ...southRows.slice(0, 2)]);
+export const onSouthLanding = (x: number, z: number) => z >= 25 && z <= 55 && pointInRing(x, z, apron);
+export const underSouthWalk = (x: number, z: number) => z >= -57.5 && z <= 12 && pointInRing(x, z, canopy);
 
 /** Piers on the independent tails beyond the shared MLK section. */
 export function gulchWalkTail(run: Run) {
@@ -191,10 +226,10 @@ export function gulchArms(roads: Run[]) {
 
     const mlk = mlkCentennial.height.navd88M,
       plaza = ARENA_PLANE_M;
-    const nw = at([-661, -84.6], mlk),
-      sw = at([-665.6, -57], mlk);
-    const ne = at([-624, -84.6], mlk),
-      se = at([-635.1, -57.5], mlk);
+    const nw = at(corners.nw, mlk),
+      sw = at(corners.sw, mlk);
+    const ne = at(corners.ne, mlk),
+      se = at(corners.se, mlk);
     const w = row(nw, sw, 4),
       s = row(sw, se, 5),
       e = row(ne, se, 4),
@@ -219,18 +254,7 @@ export function gulchArms(roads: Run[]) {
       ],
       true,
     );
-    strip(
-      south.all,
-      [
-        s,
-        pair([-664.6, -37], [-642.9, -35], 325.8),
-        pair([-669.2, 9.8], [-646.5, 12], 325.6),
-        pair([-672, 25.2], [-649, 27.8], 325.5),
-        pair([-671, 40], [-652, 42], 325.4),
-        landing([-670, 53], [-655.5, 55]),
-      ],
-      true,
-    );
+    strip(south.all, [s, ...southRows.map(([a, c, h]) => pair(a, c, h)), landing(...toe)], true);
 
     // Borrow the three actual cut rows. Neither the low service mesh nor
     // the eastern arms at Russell participate in the new junction.
