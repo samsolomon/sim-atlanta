@@ -69,9 +69,23 @@ ROAD_RAMPS = (
     # East: r28 lays the street on the low ground, which rises to meet it here (about 2%); wide
     # enough for the street and its sidewalks.
     (((-446.0, -452.4), (-425.0, -454.0), (-414.0, -456.0), (-395.0, -461.0), (-390.5, -463.0)), 15.0, -2.85),
-    # South leg (OSM 9255398) to the Centennial Olympic Park Dr junction's r28 decks (about 7%).
+    # The original south leg fixes the cut in the plaza. Only its plan is used.
     (((-696.5, -285.8), (-690.0, -269.1), (-682.4, -257.5), (-669.4, -242.2), (-651.5, -225.4), (-643.3, -218.5),
-      (-622.3, -199.8), (-605.2, -186.0), (-601.3, -182.5)), 10.4, -11.22),
+      (-622.3, -199.8), (-605.2, -186.0), (-601.3, -182.5)), 10.4, DECK_Y),
+)
+# The flat plaza cut above stays fixed. Widen only the departing strip
+# toward NBI 12104740's sidewalk envelope. End on the two mapped corners
+# of the arena crossing, not on the old near-ground proxy below it.
+# Scene heights in metres, fitted between the slab and the 2018 scan.
+ARENA_ROWS = (
+    ((-701.3, -283.9), (-691.7, -287.7), -1.6),
+    ((-700.8, -263.5), (-679.2, -274.7), -1.1),
+    ((-692.7, -249.9), (-672.1, -265.1), -0.7),
+    ((-678.7, -233.4), (-660.1, -251.0), -0.1),
+    ((-660.1, -215.9), (-642.9, -234.9), 0.6),
+    ((-651.7, -208.8), (-634.9, -228.2), 0.9),
+    ((-630.6, -190.0), (-614.0, -209.6), 1.3),
+    ((-612.5, -177.6), (-597.6, -195.8), 1.65),
 )
 GROUND_CLEAR_M = 0.05
 
@@ -261,7 +275,9 @@ def main():
         return round(max(h, ground(*p) + GROUND_CLEAR_M) + crown, 2)
 
     pieces += [(ring, [corner(p, h) for p, h in zip(ring, (top, foot, foot, top))], True)
-               for chain in chains for ring, (top, foot) in chain]
+               for ring, (top, foot) in chains[0]]
+    pieces += [((a, b, c, d), [y, h, h, y], True)
+               for (a, d, y), (b, c, h) in zip(ARENA_ROWS, ARENA_ROWS[1:])]
     for ring, ys, road in pieces:
         # `road`: the way itself has moved up here, so r28's copy below goes (slab.ts).
         slabs.append({'y': ys[0], 'ys': ys, 'street': True, **({'road': True} if road else {}), 'rings': [[list(p) for p in ring]]})

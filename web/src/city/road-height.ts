@@ -142,7 +142,9 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
       // On the street's approach or deck: an unconnected motorway samples bare ground, so ask
       // without the road, and take the deck's tread past the approach's end.
       if (part.atStreetGrade) return noseTread(x,z,part) ?? groundAt(x,z);
-      if (part.kind === 'ground') return groundAt(x,z,road);
+      // A bridge can carry its own approach past the split transport tag
+      // (Castleberry). Only this directed part may supply that extension.
+      if (part.kind === 'ground') return (road.bridge ? deckAt?.(x,z,part) : null) ?? groundAt(x,z,road);
       return deckAt?.(x,z,part) ?? noseTread(x,z,part) ?? ownerTread(x,z,part) ?? coverTread(x,z,part);
     }
     return ground ? groundAt(x,z,road) : null;

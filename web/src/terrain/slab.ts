@@ -478,6 +478,9 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
     let along = 0, open: boolean | null = null;
     for (let i = 0; i < ring.length; i++) {
       if (level.ys && i === 1) continue; // the ramp's foot
+      // The arena ramp's southern walk carries the outside guard. Its
+      // other edge opens onto the apron and the State Farm junction.
+      if (level.ys && !level.road && ring[0][0] < -400 && i === 2) continue;
       const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
       const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (len < 0.1) continue;
