@@ -106,8 +106,8 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
-  /** Roof strings only, thinned: no yard items or fir lights (High's eastern strip rows and every Low board, for memory). */
-  thin?: boolean;
+  /** Low uses one-triangle roof bulbs and half the icicle drops. Yard decorations stay at full density. */
+  thinRoofs?: boolean;
 }
 
 const WALKWAYS = new Set(['footway', 'path', 'steps', 'cycleway', 'service']);
@@ -303,7 +303,7 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     }
     // Each conifer in a lit house's yard, away from the street, goes to the nearest such house.
     const firs = new Map<string, Tree[]>();
-    for (const t of site.thin ? [] : site.trees()) {
+    for (const t of site.trees()) {
       if (treeKind(t.c) !== 'pine' || inOakland(t.x, t.z)) continue;
       let best = 20, id = '';
       for (const h of houses.near(t.x, t.z, 20)) {
@@ -327,8 +327,8 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
         drawSigns(glow, outer, top) {
           const { keep, firs } = index ??= build();
           solid = new Builder();
-          roofLights(p, glow, outer, top, site.thin);
-          if (!site.thin) yardItems(p, keep, glow, solid, site.ground);
+          roofLights(p, glow, outer, top, site.thinRoofs);
+          yardItems(p, keep, glow, solid, site.ground);
           for (const t of firs.get(b.id) ?? []) pineSpiral(t, glow);
         },
         dressRoof(builder, outer, eave, litGlass, warm) {
