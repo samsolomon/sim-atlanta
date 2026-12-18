@@ -6800,7 +6800,9 @@ study to 1.2 m. Everything but the plaza tree rides the near house tile's own dr
 draw call or shader program and is freed with the tile. At the High Ansley Park opener that is
 +7.7 MB of geometry and +11 MB of heap; the Low Centennial opener reads 144 MB either way.
 The eastern strip was the exception: with full lights the High walk through it went 11 MB over its
-heap ceiling, so on High its rows carry only thinner roof strings.
+heap ceiling, so on High its rows carry only thinner roof strings. That still peaked at up to
+461 MB, so Sam raised the one ceiling from 460 to 465 until a memory fix (#1110) lands. Peak heap
+on that walk swings by several MB between identical runs.
 The surprise was timing: a near tile is built over several frames, so a season picked mid-build
 could leave half a street decorated. Each build now notes the season it began in.
 
