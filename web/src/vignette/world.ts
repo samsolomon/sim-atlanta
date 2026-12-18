@@ -1009,9 +1009,13 @@ export class World {
       // The shader's storey origin for these walls (legacy: one value per mass).
       const grade = mass.minH > 0 ? wallBase : foundationY ? originY : (y0 < -1 ? y0 + 0.5 : 0);
       const wallOrigin: number[] = [];
+      // The shared Ted Turner guard replaces the parking parapet
+      // across the roof entrances. Keep the wall below the apron intact.
+      const apron = bd.id === turnerGarageId ? roofY : undefined;
+      const walls = apron === undefined ? mass.rings : mass.rings.map(turnerReturns);
       // A raised part (an overhang) has no street base of its own.
-      if (look && !shop) appendGenericWalls(b, mass.rings, mass.minH > 0 ? { ...look, baseH: 0 } : look, wallBase, grade, mass.minH > 0 ? wallBase : originY, roofY + parapet, style, wallOrigin);
-      else for (const [ringIndex, ring] of mass.rings.entries()) {
+      if (look && !shop) appendGenericWalls(b, walls, mass.minH > 0 ? { ...look, baseH: 0 } : look, wallBase, grade, mass.minH > 0 ? wallBase : originY, roofY + parapet, style, wallOrigin, apron);
+      else for (const [ringIndex, ring] of walls.entries()) {
         // Finishes describe a whole footprint; mapped parts use the plain walls.
         if (finish?.drawRing && dressMass) {
           const first = b.pos.length / 3;
@@ -1029,7 +1033,8 @@ export class World {
           }
           const wallKind = finish?.plainWalls ? -1 : finish?.windowStyle ?? (finish ? 0 : kind);
           style.push(wallKind, wallKind, wallKind, wallKind, wallKind, wallKind);
-          b.quad([a[0], wallBase, a[1]], [c[0], wallBase, c[1]], [c[0], roofY + parapet, c[1]], [a[0], roofY + parapet, a[1]], wallCol);
+          const top = apron !== undefined && turnerFrontage(a, c) ? apron : roofY + parapet;
+          b.quad([a[0], wallBase, a[1]], [c[0], wallBase, c[1]], [c[0], top, c[1]], [a[0], top, a[1]], wallCol);
         }
       }
       const wallVerts = b.pos.length / 3 - before;
@@ -1802,13 +1807,28 @@ function instanced(geo: THREE.BufferGeometry, color: string, mats: THREE.Matrix4
   return im;
 }
 
+export const turnerGarageId = '3fefef86-e043-48c9-950f-bc88743e1d75';
+
+// Split just the two side walls at the outside edge of the Ted Turner
+// walk. The original roof outline and the garage footprint stay fixed.
+const southReturn: P2 = [-222.3254, -105.5155], northReturn: P2 = [-216.3319, -125.1624];
+function turnerReturns(ring: P2[]) {
+  return ring.flatMap(p => p[0] === -220.54 && p[1] === -105.12 ? [southReturn, p] :
+    p[0] === -214.06 && p[1] === -124.76 ? [p, northReturn] : [p]);
+}
+function turnerFrontage(a: P2, c: P2) {
+  const pin = (p: P2) => p === southReturn || p === northReturn || (p[0] === -220.54 && p[1] === -105.12) ||
+    (p[0] === -219.01 && p[1] === -106.75) || (p[0] === -214.06 && p[1] === -124.76);
+  return pin(a) && pin(c);
+}
+
 /**
  * v2 generic walls (generic-v2.ts): a base (optionally recessed under a soffit), the shaft with
  * the archetype's facade style, and a cap band (optionally a projecting cornice) on the outer
  * ring; courtyard rings get a plain shaft. Pushes six `style` values and six storey origins per
  * quad, so `wallOrigin` lines up with the wall vertices.
  */
-function appendGenericWalls(b: Builder, rings: P2[][], look: GenericLook, foot: number, grade: number, floor: number, top: number, style: number[], wallOrigin: number[]) {
+function appendGenericWalls(b: Builder, rings: P2[][], look: GenericLook, foot: number, grade: number, floor: number, top: number, style: number[], wallOrigin: number[], apron?: number) {
   const quad = (a: P2, c: P2, y0: number, y1: number, col: string, st: number, origin: number, a1: P2 = a, c1: P2 = c) => {
     b.quad([a[0], y0, a[1]], [c[0], y0, c[1]], [c1[0], y1, c1[1]], [a1[0], y1, a1[1]], col);
     for (let k = 0; k < 6; k++) { style.push(st); wallOrigin.push(origin); }
@@ -1835,6 +1855,10 @@ function appendGenericWalls(b: Builder, rings: P2[][], look: GenericLook, foot: 
         quad(inner ? inner[i] : a, inner ? inner[j] : c, foot, baseTop, look.base, look.baseStyle, grade);
         // Soffit over the recess, facing down.
         if (inner) quad(inner[i], inner[j], baseTop, baseTop, '#3c3e40', -1, 0, a, c);
+      }
+      if (apron !== undefined && turnerFrontage(a, c)) {
+        quad(a, c, baseTop ?? foot, apron, look.wall, shaftStyle, shaftOrigin);
+        continue;
       }
       quad(a, c, baseTop ?? foot, capY, look.wall, shaftStyle, shaftOrigin);
       if (capY < top) {

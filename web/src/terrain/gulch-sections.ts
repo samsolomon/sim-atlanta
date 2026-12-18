@@ -85,9 +85,11 @@ export const gulchSections = {
     walks: [[[-490.94, 85.89], [-387.77, 169.37]]] },
   turnerSouth: { cls: 'tertiary', from: 'mitchellTurner', via: [-300.01, 50.45], to: 'mlkTurner',
     walks: [[[-294.61, 56.45], [-289.28, 48.04]]] },
-  turnerNorth: { cls: 'tertiary', from: 'mlkTurner', to: [-138.3, -312.93],
+  turnerNorth: { cls: 'tertiary', from: 'mlkTurner', via: [-138.3, -312.93], to: [-99.33, -343.3],
     walks: [[[-294.34, 25.19], [-209.62, -137.07]],
-      [[-280.4, 34.01], [-194.57, -132.27]]], crossing: [-286.89, 30.1] },
+      [[-280.4, 34.01], [-194.57, -132.27]],
+      [[-209.62, -137.07], [-158.74, -301.66]], [[-194.57, -132.27], [-149.51, -290.07]],
+      [[-158.74, -301.66], [-113.12, -341.82]], [[-149.51, -290.07], [-102.9, -329.27]]], crossing: [-286.89, 30.1] },
 } satisfies Record<string, Section>;
 
 export const gulchHolds = {

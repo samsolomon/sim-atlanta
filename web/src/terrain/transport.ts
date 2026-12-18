@@ -1674,7 +1674,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           section.push([x, top, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
-        if (boundary && mainDeck && Math.abs(p.x - boundary.x) < 1e-6) boundary.edge = section;
         if (mouth && (color === PAL.lineWhite || color === PAL.lineYellow) &&
           section.some(([x, , z]) => onMouth(mouth, x, z))) { prev = null; continue; }
         // A covered run (drawEnds) carries treads only as far as it draws: the train runs into a

@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { cityRoadHeight } from '../city/road-height';
-import { Line, type P2 } from '../vignette/geom';
+import { Line, pointInRing, type P2 } from '../vignette/geom';
 import { groundAudit, CITY_COLORS } from './ground-audit';
+import { turnerGarageId } from '../vignette/world';
+import { foundation } from './model';
 import { GroundGrid } from './grid';
 import { ARENA_PLANE_M, gulchArms, gulchMast, underSouthRamp, underSouthWalk } from './gulch-arms';
 import {
@@ -106,8 +108,89 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
       // The lower garage entry shares a coordinate with the upper T.
       const lower = gulchInterval(roads, 'service', [-453.63, -264.22], 'mlkRussell').run;
       expect(arms.owners.has(lower)).toBe(false);
-      for (const [a, b] of gulchSections.turnerNorth.walks)
-        expect(arms.owners.has(gulchInterval(roads, 'footway', a, b).run)).toBe(false);
+      const [{ run: ted }, { run: marietta }] = gulchPieces(roads, gulchSections.turnerNorth);
+      const paths = gulchSections.turnerNorth.walks.map(([a, b]) => gulchInterval(roads, 'footway', a, b).run);
+      const crossing = gulchInterval(roads, 'footway', [-209.62, -137.07], [-194.57, -132.27]).run;
+      // Every path runs on triangles belonging to the through street,
+      // including both lowered aprons and the walk beyond the bridge tag.
+      for (const path of [...paths, crossing]) {
+        expect(arms.walks.has(path)).toBe(true);
+        const line = new Line(path.pts);
+        let last: number | undefined;
+        const gaps: number[] = [];
+        for (let s = 0; s < line.length + 0.5; s += 0.5) {
+          const { x, z } = line.at(Math.min(s, line.length));
+          const walk = t.deckAt(x, z, path),
+            deck = t.deckAt(x, z, ted) ?? t.deckAt(x, z, marietta);
+          const y = walk ?? (path.kind === 'ground' ? ground(x, z) : null);
+          if (
+            y === null ||
+            (walk !== null && (deck === null || Math.abs(deck - walk) > 0.05)) ||
+            (last !== undefined && Math.abs(y - last) > 0.17)
+          )
+            gaps.push(s);
+          last = y ?? undefined;
+        }
+        expect.soft(gaps, String(path.pts[0])).toEqual([]);
+      }
+      const held = gulchHolds.turnerSpur;
+      const lowerSpur = gulchInterval(roads, held.cls, held.from, held.to).run;
+      for (const [x, z, owner, expected] of [
+        [-189.93, -204.57, paths[2], 321.854],
+        [-180.75, -206.71, ted, quality === 'high' ? 321.866 : 321.88],
+        [-189.93, -204.57, lowerSpur, quality === 'high' ? 318.6 : 318.574],
+        [-180.75, -206.71, lowerSpur, 314.242],
+      ] as const)
+        expect(Math.abs(t.deckAt(x, z, owner)! + zero - expected)).toBeLessThan(0.01);
+      // Check the supporting roof independently of the fitted driveways.
+      // Without this surface the structural lint reports three false drops.
+      const garage = city.buildings.find((b) => b.id === turnerGarageId)!;
+      const floor = garage.floorY ?? foundation(garage.rings, ground, grid.manifest.stepM / 2);
+      expect(floor).not.toBeNull();
+      const roofHeight = floor! + garage.h!;
+      expect(roofHeight + zero).toBeCloseTo(321.278, 3);
+      for (const [x, z] of [
+        [-217, -122],
+        [-220, -111],
+        [-220, -110],
+      ]) {
+        expect(pointInRing(x, z, garage.rings[0])).toBe(true);
+        expect(Math.abs(t.deckAt(x, z, ted)! - roofHeight)).toBeLessThan(0.05);
+      }
+      for (const [from, to, mouth, walk, roof] of [
+        [
+          [-287.17, -130.3],
+          [-208.63, -107.1],
+          [-208.63, -107.1],
+          [-219.21, -109.53],
+          [-287.17, -130.3],
+        ],
+        [
+          [-205.28, -118.46],
+          [-245.38, -140.47],
+          [-205.28, -118.46],
+          [-216.1, -121.58],
+          [-245.38, -140.47],
+        ],
+      ] as [P2, P2, P2, P2, P2][]) {
+        const drive = gulchInterval(roads, 'service', from, to).run;
+        for (const pin of [mouth, walk]) {
+          expect(t.deckAt(...pin, drive)! + zero).toBeCloseTo(321.31, 2);
+          expect(t.deckAt(...pin, ted)).toBeCloseTo(t.deckAt(...pin, drive)!, 3);
+        }
+        expect(t.deckAt(...walk, paths[0])! + zero).toBeCloseTo(321.31, 2);
+        expect(Math.abs(t.deckAt(...roof, drive)! - roofHeight)).toBeLessThan(0.05);
+        const line = new Line(drive.pts);
+        for (const offset of [-1, 0, 1]) {
+          const gaps: number[] = [];
+          for (let s = 0; s < line.length + 0.5; s += 0.5) {
+            const p = line.at(Math.min(s, line.length));
+            const y = t.deckAt(p.x - offset * p.dz, p.z + offset * p.dx, drive);
+            if (y === null || Math.abs(y - roofHeight) > 0.05) gaps.push(s);
+          }
+          expect.soft(gaps, String(mouth) + ' offset ' + offset).toEqual([]);
+        }
+      }
       const south = gulchPieces(roads, gulchSections.centennialSouth)[0].run;
       const bridge = t.deckAt(...mitchellUnderpass.at, south)!;
       expect(bridge + zero).toBeCloseTo(325.6, 1);
@@ -176,10 +259,10 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
         )!,
       );
       // The upper grade must agree across wheel tracks as well as on
-      // the centreline. Stop on the retained side of the north crossing.
+      // the centreline. Include the ground return north of the garage.
       for (const road of [...approaches, exit, russell, ...newRoads]) {
         const line = new Line(road.pts);
-        const length = road === newRoads.at(-1) ? 22 : line.length;
+        const length = line.length;
         for (const d of newRoads.includes(road) && road.cls !== 'service' ? [-2, 0, 2] : [0]) {
           let prev: number | null = null;
           const steps: number[] = [];

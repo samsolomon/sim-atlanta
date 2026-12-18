@@ -4,6 +4,7 @@ import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { gulchSections as sections, gulchPieces, gulchInterval, gulchJunctions } from './gulch-sections';
 import type { TransportRun } from './transport-data';
+import { drawGarage } from './gulch-garage';
 import { drawUpperMlk, onMlkLanding } from './gulch-mlk';
 import { drawMitchell, mitchellFootprint } from './gulch-mitchell';
 import type { GroundYield } from './surface';
@@ -12,7 +13,7 @@ import fixture from '../city/fixtures/gulch-slab.json';
 type Run = TransportRun;
 type Point = number[]; // x, scene y, z
 type Row = [Point, Point, Point, Point]; // edge, curb, curb, edge
-type Cut = { x: number; edge?: Point[] };
+type Cut = { x: number };
 
 // The inner edge has 56 m after the fixed arena ramp. The 326.2 m scan
 // would demand almost 9% there. Fit both edges below 8% on the model slab.
@@ -139,9 +140,12 @@ export function gulchArms(roads: Run[]) {
   const plazaRoad = arm(sections.mlkPlaza),
     forsyth = arm(sections.mlkEast),
     turner = arm(sections.turnerSouth);
-  // Join the north road at the crossing. Its two independent garage
-  // approaches remain outside this patch.
-  const northTurn = arm({ ...sections.turnerNorth, walks: [] });
+  const northTurn = arm(sections.turnerNorth);
+  const cross = gulchInterval(roads, 'footway', [-209.62, -137.07], [-194.57, -132.27]).run;
+  const drives = [
+    gulchInterval(roads, 'service', [-287.17, -130.3], [-208.63, -107.1]).run,
+    gulchInterval(roads, 'service', [-205.28, -118.46], [-245.38, -140.47]).run,
+  ];
   const spur = gulchInterval(roads, 'service', [-429.88, 29.21], [-468.45, 52.36]).run;
   const link = gulchInterval(roads, 'footway', [-421.5, -26.36], [-420.48, -25.71]).run;
   const turnCorner = gulchInterval(roads, 'footway', [-298.42, 26.59], [-294.74, 24.65]).run;
@@ -160,11 +164,11 @@ export function gulchArms(roads: Run[]) {
     turner,
     northTurn,
   ];
-  const owners = new Set([...arms.flatMap((a) => a.all), spur, link, turnCorner]);
-  const walks = new Set([...arms.flatMap((a) => a.walks), link, turnCorner]);
+  const owners = new Set([...arms.flatMap((a) => a.all), spur, link, turnCorner, cross, ...drives]);
+  const walks = new Set([...arms.flatMap((a) => a.walks), link, turnCorner, cross]);
 
   // Keep the original profile calculation on the full source line, including
-  // all six garage ties. Only stop its emission at a mapped station. MLK
+  // all six garage ties. Only stop its emission at a mapped station.
   const cuts = new Map<Run, Cut>();
   function cut(run: Run, x: number) {
     if (run.pts.filter((p) => p[0] === x).length !== 1) throw Error('Missing or ambiguous Gulch boundary ' + x);
@@ -172,7 +176,6 @@ export function gulchArms(roads: Run[]) {
     cuts.set(run, boundary);
     return boundary;
   }
-  const northTie = cut(northTurn.runs[0], -286.89);
   cut(arenaRoad.runs[0], -512.53);
   cut(arenaRoad.walks[1], -489.29);
 
@@ -416,10 +419,7 @@ export function gulchArms(roads: Run[]) {
 
     const railEnd = pair([-553, -81.5], [-554, -59.5], 325.1);
     strip(east.all, [e, pair([-607, -82.5], [-607, -60.6], 325.95), railEnd]);
-    // The surveyed crossing runs just north of the cut on part of its
-    // width. Reuse the first through-lane faces for that part of the tread.
-    treads.set(northTurn.walks[0], treads.get(northTurn.runs[0])!.slice(0, 2));
-    drawUpperMlk({
+    const start = drawUpperMlk({
       east,
       russell,
       plazaRoad,
@@ -429,7 +429,6 @@ export function gulchArms(roads: Run[]) {
       link,
       corner: turnCorner,
       spur,
-      northTie: northTie.edge!,
       mitchellMouth,
       turnerMouth,
       railEnd,
@@ -439,6 +438,19 @@ export function gulchArms(roads: Run[]) {
       edge,
       junction,
       strip,
+      ground,
+      yields,
+    });
+
+    drawGarage({
+      start,
+      northTurn,
+      cross,
+      drives,
+      corners: [...forsyth.walks, turnCorner],
+      at,
+      top,
+      edge,
       ground,
       yields,
     });

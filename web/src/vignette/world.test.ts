@@ -78,3 +78,21 @@ it('finds a narrow median between the regularly spaced viaduct stations', () => 
   expect(Math.min(...medianFoot)).toBeGreaterThan(35);
   expect(Math.max(...medianFoot)).toBeLessThan(43);
 });
+
+it.each(['high', 'low'] as const)('opens the parking roof across both Ted Turner driveways on %s', quality => {
+  const garage = {
+    id: '3fefef86-e043-48c9-950f-bc88743e1d75', cls: 'parking', h: 8.48, floors: null,
+    rings: [[[-240, -110], [-220.54, -105.12], [-219.01, -106.75], [-214.06, -124.76], [-240, -129]]] as [number, number][][],
+  };
+  const world = new World({ ...data, buildings: [garage] }, null,
+    { terrain: 'flat', clumps: 1, lightMapMax: 256, cityFacades: true });
+  world.buildBuildings(() => 0, 0, undefined, quality);
+  const pos = (world.group.children[0] as THREE.Mesh).geometry.attributes.position;
+  const top = (x: number) => {
+    let y = -Infinity;
+    for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i) - x) < .01) y = Math.max(y, pos.getY(i));
+    return y;
+  };
+  for (const x of [-220.54, -219.01, -214.06]) expect(top(x)).toBeCloseTo(garage.h, 3);
+  expect(top(-240)).toBeCloseTo(garage.h + 1.1, 3);
+});

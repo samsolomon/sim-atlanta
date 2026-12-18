@@ -44,7 +44,7 @@ import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
 import { drawnAt } from './drawn-at';
 import { FOLLOW_CAMERA, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
 import { alignment } from '../vignette/alignment';
-import { Line } from '../vignette/geom';
+import { Line, pointInRing } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
 import { applyCloud } from './cloud-veil';
 import { applySkyLook, gradeLift } from './sky-look';
@@ -64,7 +64,7 @@ import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
 import { createLightning } from './lightning';
 import { Bolt } from './lightning-bolt';
-import { PAL, World, type Alignment, type VData } from '../vignette/world';
+import { PAL, World, turnerGarageId, type Alignment, type VData } from '../vignette/world';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import type { TriangleSource } from '../terrain/drape';
 import { GroundSurface, type BuiltSurface } from '../terrain/surface';
@@ -73,7 +73,7 @@ import { checkedTransport, fetchDowntownBake, transportPrint, type DowntownBake 
 import { civicApproach, civicTrainEdge } from './civic-center';
 import downtownBakeCode from './downtown-bake-code';
 import { inConnectorLanes } from '../terrain/connector-paint';
-import { buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, takeGroundLodChange, type FarForm } from '../terrain/model';
+import { buildDowntownTerrain, createDowntownTerrain, foundation, FAR_GROUND_ERROR_M, takeGroundLodChange, type FarForm } from '../terrain/model';
 import { takeFarChange, updateFarForms } from '../terrain/far-form';
 import { underpassDrive } from './underpass-drive';
 import { buildSurfaceTransport, createSurfaceTransport, type BakedTransport } from '../terrain/transport';
@@ -3524,7 +3524,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Bridge rows carry the board data's name; the lint's areas use City's ids.
       const bridges = lintBridges([...builtTransports.values()]).map(b => ({ ...b, board: named[b.board] ?? b.board }));
       // The Gulch slab's top stands in for the decks it hides (terrain/slab.ts).
-      const surfaceAt = grid && slabApplies(grid.manifest) ? slabAt : undefined;
+      let surfaceAt = grid && slabApplies(grid.manifest) ? slabAt : undefined;
+      // The structural pass skips buildings. At the two Ted Turner driveways
+      // it needs the parking roof beside the tread, just as it needs the slab.
+      // Use the same footprint, foundation and height as the building pass.
+      const garage = vd.buildings.find(b => b.id === turnerGarageId);
+      if (surfaceAt && grid && terrain && garage?.h && garage.rings.length === 1 && !garage.parts?.length) {
+        const floor = garage.floorY ?? foundation(garage.rings, terrain.terrainAt, grid.manifest.stepM / 2);
+        if (floor !== null) {
+          const roof = floor + garage.h;
+          surfaceAt = (x, z) => slabAt(x, z) ?? (pointInRing(x, z, garage.rings[0]) ? roof : null);
+        }
+      }
       // The one flush deck edge the lint cannot see the approach fill beside (terrain/open-exemptions.ts); ?lintraw measures without it.
       const { allowOpenOnApproachFill } = await import('../terrain/open-exemptions');
       const allowOpen = new URLSearchParams(location.search).has('lintraw') ? undefined : allowOpenOnApproachFill;
