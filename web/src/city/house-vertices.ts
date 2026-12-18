@@ -56,7 +56,7 @@ export function indexHouse(g: THREE.BufferGeometry) {
 // interpolated normals. Those and the instance buffers must survive the first draw.
 export function prepareHouse(g: THREE.BufferGeometry) {
   rememberGeometryHash(g);
-  indexHouse(g);
+  // A16 diagnostic: leave the near mesh unindexed while keeping upload release.
   for (const name of ['color', 'aStyle', 'aBase']) {
     const a = g.getAttribute(name);
     if (a instanceof THREE.BufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(releaseUploadedArray);

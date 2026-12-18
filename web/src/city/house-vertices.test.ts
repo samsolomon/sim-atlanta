@@ -66,5 +66,5 @@ test('the upload frees only shading arrays, preserving exact bounds, normals and
   }
   expect(position.array.byteLength).toBeGreaterThan(0);
   expect(normal.array.byteLength).toBeGreaterThan(0);
-  expect(g.index!.array.byteLength).toBeGreaterThan(0);
+  expect(g.index).toBeNull();
 });
