@@ -751,7 +751,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     scenery.crownLight.raisedBed = { box: { value: new THREE.Vector4().fromArray(raisedBed.box) }, base: { value: raisedBed.base } };
   }
   const festive = holidayHouses(homes, { buildings: sceneryCity.buildings, roads: city.roads, trees: () => scenery.trees, ground: groundAt,
-    thinRoofs: options.quality === 'low' });
+    thin: options.quality === 'low' });
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
