@@ -18,7 +18,7 @@ import { sectionOwnWorkMs, sectionWorkMs, sliceInput } from './slice';
 import { bakeStats } from '../terrain/ground-bake';
 import { downtownBakeStats } from '../city/downtown-bake';
 import { surfaceWorkerStats } from '../terrain/surface-stats';
-import { geometryBytes as sceneBytes } from './geometry-bytes';
+import { geometryBytes as sceneBytes, gpuBytes } from './geometry-bytes';
 import { patchStats } from '../terrain/surface-build';
 
 /** `scenery` is a terrain area's mixed scenery group until its builders tag buildings, trees and yards. */
@@ -302,18 +302,19 @@ function texturesOf(material: THREE.Material, out: Set<THREE.Texture>) {
   }
 }
 function geometryBytes(g: THREE.BufferGeometry, seen: Set<ArrayBufferLike | ArrayLike<number>>) {
-  let b = 0;
+  let cpu = 0, gpu = 0;
   const add = (a: { array: ArrayLike<number> & { byteLength?: number; buffer?: ArrayBufferLike } } | null | undefined) => {
     if (!a) return;
-    const arr = (a as unknown as { data?: { array: ArrayLike<number> } }).data?.array ?? a.array; // interleaved
+    const arr = (a as unknown as { data?: { array: ArrayLike<number> & { byteLength?: number } } }).data?.array ?? a.array; // interleaved
     if (seen.has(arr)) return;
     seen.add(arr);
-    b += (arr as { byteLength?: number }).byteLength ?? 0;
+    cpu += arr.byteLength ?? 0;
+    gpu += gpuBytes(arr);
   };
   for (const a of Object.values(g.attributes)) add(a as never);
   for (const list of Object.values(g.morphAttributes)) for (const a of list) add(a as never);
   add(g.index as never);
-  return b;
+  return { cpu, gpu };
 }
 const blank = (): Bucket => ({ meshes: 0, instances: 0, triangles: 0, geometries: 0, geometryBytes: 0, textures: 0, textureBytes: 0, cpuBytes: 0 });
 const MB = (b: number) => r1(b / 1048576);
@@ -352,8 +353,8 @@ function inventory() {
       geoSeen.add(g.uuid);
       b.geometries++;
       const bytes = geometryBytes(g, arrSeen);
-      b.geometryBytes += bytes;
-      b.cpuBytes += bytes; // three keeps attribute arrays after upload
+      b.geometryBytes += bytes.gpu;
+      b.cpuBytes += bytes.cpu;
     }
     for (const a of [m.instanceMatrix, m.instanceColor]) {
       if (a && !arrSeen.has(a.array)) { arrSeen.add(a.array); b.geometryBytes += a.array.byteLength; b.cpuBytes += a.array.byteLength; }
@@ -444,7 +445,7 @@ function top(n = 25) {
       if (tag && cat === 'other') cat = tag;
     }
     const mat = Array.isArray(m.material) ? m.material[0] : m.material;
-    rows.push({ tris, instances: inst, geoMB: MB(Object.values(g.attributes).reduce((s, a) => s + ((a as THREE.BufferAttribute).array?.byteLength ?? 0), 0)),
+    rows.push({ tris, instances: inst, geoMB: MB(geometryBytes(g, new Set()).gpu),
       visible, cat, path: names.reverse().join(' / ') || '(unnamed)', material: `${mat?.type ?? ''}${mat?.name ? ' ' + mat.name : ''}` });
   });
   return rows.sort((a, b) => b.tris - a.tris).slice(0, n);

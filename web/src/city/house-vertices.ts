@@ -1,3 +1,4 @@
+import { releaseUploadedArray } from '../core/geometry-bytes';
 import * as THREE from 'three';
 import { rememberGeometryHash } from '../core/geometry-hash';
 
@@ -50,4 +51,15 @@ export function indexHouse(g: THREE.BufferGeometry) {
     g.setAttribute(key, new THREE.BufferAttribute(dst, width, a.normalized));
   }
   g.setIndex(new THREE.BufferAttribute(small && index instanceof Uint32Array ? new Uint16Array(index) : index, 1));
+}
+
+// Only the tile's private, immutable building mesh. Raycasts read positions, indices and
+// interpolated normals. Those and the instance buffers must survive the first draw.
+export function prepareHouse(g: THREE.BufferGeometry) {
+  indexHouse(g);
+  rememberGeometryHash(g);
+  for (const name of ['color', 'aStyle', 'aBase']) {
+    const a = g.getAttribute(name);
+    if (a instanceof THREE.BufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(releaseUploadedArray);
+  }
 }

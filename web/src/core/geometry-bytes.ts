@@ -1,5 +1,19 @@
 import type * as THREE from 'three';
 
+// Empty views are unique per uploaded attribute, so shared attributes still count only once.
+// Keep no reference to the old view or its backing store.
+const uploaded = new WeakMap<ArrayLike<number>, number>();
+export function releaseUploadedArray(this: THREE.BufferAttribute) {
+  if (!this.array.byteLength) return;
+  const bytes = this.array.byteLength;
+  this.array = this.array.slice(0, 0);
+  uploaded.set(this.array, bytes);
+}
+
+export function gpuBytes(arr: ArrayLike<number> & { byteLength?: number }) {
+  return arr.byteLength || uploaded.get(arr) || 0;
+}
+
 /**
  * Bytes of geometry under a root, each array once (as core/perf.ts's inventory counts them, which
  * includes instance colours: `colours`; streaming's growth trigger leaves them out). Geometry still
@@ -15,7 +29,7 @@ export function geometryBytes(root: THREE.Object3D, colours = false) {
       const arr = (a as THREE.BufferAttribute | null | undefined)?.array as (ArrayLike<number> & { byteLength?: number }) | undefined;
       if (!arr || seen.has(arr)) continue;
       seen.add(arr);
-      bytes += arr.byteLength ?? 0;
+      bytes += gpuBytes(arr);
     }
   });
   return bytes;

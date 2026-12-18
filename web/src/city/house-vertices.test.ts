@@ -47,3 +47,24 @@ test('leaves an unprofitable mesh alone and uses wide indices past primitive res
   expect(g.index?.array).toBeInstanceOf(Uint32Array);
   expect(g.index?.getX(119999)).toBe(70001);
 });
+
+test('the upload frees only shading arrays, preserving exact bounds, normals and GPU byte counts', async () => {
+  const { prepareHouse } = await import('./house-vertices');
+  const { geometryBytes } = await import('../core/geometry-bytes');
+  const g = fixture(300);
+  prepareHouse(g);
+  const mesh = new THREE.Mesh(g);
+  const total = geometryBytes(mesh);
+  const { position, normal } = g.attributes;
+  for (const key of ['color', 'aStyle', 'aBase']) {
+    const a = g.getAttribute(key) as THREE.BufferAttribute;
+    expect(a.array.byteLength).toBeGreaterThan(0);
+    a.onUploadCallback();
+    expect(a.array.buffer.byteLength).toBe(0);
+    expect(a.count).toBe(position.count);
+    expect(geometryBytes(mesh)).toBe(total);
+  }
+  expect(position.array.byteLength).toBeGreaterThan(0);
+  expect(normal.array.byteLength).toBeGreaterThan(0);
+  expect(g.index!.array.byteLength).toBeGreaterThan(0);
+});

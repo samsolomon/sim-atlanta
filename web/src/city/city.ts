@@ -27,7 +27,7 @@ import { northFreightMain } from './norcross-north-study';
  */
 import * as THREE from 'three';
 import { ORBIT_MIN, minOrbitDistance } from './dev-camera';
-import { takeHouseLodChange } from './house-lod';
+import { takeHouseLodChange, watchHouseContext } from './house-lod';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -2291,6 +2291,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (drawn !== glassDrawn) setCanvasGlass(glassDrawn = drawn);
   };
   const gl = renderer.getContext();
+  const stopWatchingHouses = watchHouseContext(renderer.domElement, scene);
   const onContextLost = () => showGlass(false);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   const tilt = Number(new URLSearchParams(location.search).get('tilt') ?? 0.65);
@@ -3668,6 +3669,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       directDrag?.dispose();
       squareButton?.remove();
       pauseRendering();
+      stopWatchingHouses();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       glass?.dispose();
       ro.disconnect();
