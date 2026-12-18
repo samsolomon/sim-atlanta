@@ -36,7 +36,7 @@ test('expands indexed triangles exactly across normal, colour, base and style se
   }
 });
 
-test('leaves an unprofitable mesh alone and uses wide indices past primitive restart', () => {
+test('skips wide meshes and indexes a large source when its compacted vertices fit', () => {
   const g = fixture(120000);
   const base = g.attributes.aBase.array;
   for (let i = 0; i < base.length; i++) base[i] = i;
@@ -44,8 +44,12 @@ test('leaves an unprofitable mesh alone and uses wide indices past primitive res
   expect(g.index).toBeNull();
   for (let i = 70002; i < base.length; i++) base[i] = base[i - 3];
   indexHouse(g);
-  expect(g.index?.array).toBeInstanceOf(Uint32Array);
-  expect(g.index?.getX(119999)).toBe(70001);
+  expect(g.index).toBeNull();
+  expect(g.attributes.position.count).toBe(120000);
+  for (let i = 60000; i < base.length; i++) base[i] = base[i - 3];
+  indexHouse(g);
+  expect(g.index?.array).toBeInstanceOf(Uint16Array);
+  expect(g.index?.getX(119999)).toBe(59999);
 });
 
 test('the upload frees only shading arrays, preserving exact bounds, normals and GPU byte counts', async () => {

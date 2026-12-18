@@ -22,7 +22,7 @@ export function indexHouse(g: THREE.BufferGeometry) {
   const bits = (a: Float32Array) => new Uint32Array(a.buffer, a.byteOffset, a.length);
   const p = bits(position.array), b = bits(aBase.array), c = color.array, r = normal.array, s = aStyle.array;
   const source = new Int32Array(4096).fill(-1), dest = new Uint32Array(4096);
-  const index = n < 65535 ? new Uint16Array(n) : new Uint32Array(n);
+  const index = new Uint16Array(n);
   let count = 0;
   for (let i = 0; i < n; i++) {
     const u = 3 * i;
@@ -35,11 +35,11 @@ export function indexHouse(g: THREE.BufferGeometry) {
     } else {
       source[slot] = i;
       index[i] = dest[slot] = count++;
+      // A16 diagnostic: leave wide batches unindexed. Three reserves 0xffff.
+      if (count === 65535) return;
     }
   }
-  // Three reserves 0xffff for primitive restart. Shrink a wide index if the result fits.
-  const small = count < 65535;
-  if ((n - count) * 23 <= n * (small ? 2 : 4)) return;
+  if ((n - count) * 23 <= n * 2) return;
   for (const [key, a] of Object.entries(g.attributes)) {
     const src = a.array, width = a.itemSize, dst = src.slice(0, count * width);
     for (let i = 0, next = 0; i < n; i++) {
@@ -49,7 +49,7 @@ export function indexHouse(g: THREE.BufferGeometry) {
     }
     g.setAttribute(key, new THREE.BufferAttribute(dst, width, a.normalized));
   }
-  g.setIndex(new THREE.BufferAttribute(small && index instanceof Uint32Array ? new Uint16Array(index) : index, 1));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
 }
 
 // Only the tile's private, immutable building mesh. Raycasts read positions, indices and
