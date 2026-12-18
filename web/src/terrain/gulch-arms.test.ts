@@ -29,6 +29,10 @@ it('keeps ground scenery and signal poles clear of the upper travel lanes', () =
   expect(underSouthRamp(-684.54, 101.94)).toBe(true);
   expect(underSouthRamp(-655, 39)).toBe(true);
   expect(underSouthRamp(...mitchellUnderpass.at)).toBe(true);
+  expect(underSouthRamp(-339, 109)).toBe(true);
+  expect(underSouthRamp(-376.04, 156.98)).toBe(true);
+  expect(underSouthRamp(-190, 105)).toBe(true);
+  expect(gulchMast('-293,40', 1, 0.62)).toEqual([-311, 46.3]);
   expect(underSouthRamp(-640, 11)).toBe(false);
   expect(gulchMast('-802,-17', 1, 0)).toBeUndefined();
   const [x, z] = gulchJunctions.mlkCentennial.at;
@@ -56,6 +60,11 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
     const arms = gulchArms(roads)!;
     let bake!: BakedTransport;
     const built = createSurfaceTransport(city, grid, ground, undefined, undefined, { record: (data) => (bake = data) });
+    for (const key of ['mlkRussell', 'mlkTurner'] as const) {
+      const node = gulchJunctions[key];
+      const arm = gulchPieces(roads, gulchSections.mlkPlaza)[0].run;
+      expect(built.deckAt(...node.at, arm)! + zero).toBeCloseTo(node.height.navd88M, 2);
+    }
     built.dispose();
     // The 18 cm centre stripe must span the last quad to Centennial's
     // ground paint. Leave the last quad at the Mangum fork unmarked.
@@ -74,7 +83,7 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
     const t = createSurfaceTransport(city, grid, ground, undefined, undefined, { replay: bake });
     try {
       const height = cityRoadHeight(city, ground, t.deckAt);
-      for (const key of ['mlkCentennial', 'arena'] as const) {
+      for (const key of ['mlkCentennial', 'arena', 'mlkRussell', 'mlkTurner'] as const) {
         const node = gulchJunctions[key];
         for (const section of Object.values(gulchSections)) {
           if (section.from !== key && section.to !== key) continue;
@@ -85,6 +94,20 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
           );
         }
       }
+      const spur = gulchInterval(roads, 'service', [-429.88, 29.21], [-468.45, 52.36]).run;
+      const rue = gulchPieces(roads, gulchSections.russell)[0].run;
+      expect(t.deckAt(-429.88, 29.21, spur)! + zero).toBeCloseTo(321.5, 2);
+      for (const r of [spur, rue]) expect(t.deckAt(-468.45, 52.36, r)! + zero).toBeCloseTo(324.1, 2);
+      for (const [x, z] of [
+        [-553, -81.5],
+        [-554, -59.5],
+      ])
+        expect(t.deckAt(x, z, gulchPieces(roads, gulchSections.mlkRail)[0].run)! + zero).toBeCloseTo(325.1, 2);
+      // The lower garage entry shares a coordinate with the upper T.
+      const lower = gulchInterval(roads, 'service', [-453.63, -264.22], 'mlkRussell').run;
+      expect(arms.owners.has(lower)).toBe(false);
+      for (const [a, b] of gulchSections.turnerNorth.walks)
+        expect(arms.owners.has(gulchInterval(roads, 'footway', a, b).run)).toBe(false);
       const south = gulchPieces(roads, gulchSections.centennialSouth)[0].run;
       const bridge = t.deckAt(...mitchellUnderpass.at, south)!;
       expect(bridge + zero).toBeCloseTo(325.6, 1);
@@ -133,20 +156,64 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
       const russell = city.roads.find(
         (r) => r.cls === 'secondary' && r.pts[0][0] === -419.63 && r.pts.at(-1)![0] === -483.7,
       )!;
-      for (const road of [...approaches, exit, russell]) {
-        const l = new Line(road.pts);
-        // Include the cut row and a metre of the retained northern arm.
-        const start = road === russell ? l.length - 50 : 0;
-        const from = l.at(start);
-        let prev = height(from.x, from.z, road)!;
-        const steps: number[] = [];
-        for (let i = start + 0.5; i < l.length + 0.5; i += 0.5) {
-          const p = l.at(Math.min(i, l.length)),
-            h = height(p.x, p.z, road);
-          if (h === null || Math.abs(h - prev) > 0.17) steps.push(i);
-          prev = h!;
+      const plaza = gulchPieces(roads, gulchSections.mlkPlaza)[0].run;
+      const turner = gulchPieces(roads, gulchSections.turnerSouth)[0].run;
+      const links = [
+        spur,
+        plaza,
+        turner,
+        ...[gulchSections.mlkRail, gulchSections.mlkEast, gulchSections.turnerNorth].map(
+          (section) => gulchPieces(roads, section)[0].run,
+        ),
+      ];
+      const newRoads = links.map((run) =>
+        city.roads.find(
+          (r) =>
+            r.cls === run.cls &&
+            r.pts[0][0] === run.pts[0][0] &&
+            r.pts[0][1] === run.pts[0][1] &&
+            (run.pts[0][0] !== -419.63 || r.pts.at(-1)![0] === -646.61),
+        )!,
+      );
+      // The upper grade must agree across wheel tracks as well as on
+      // the centreline. Stop on the retained side of the north crossing.
+      for (const road of [...approaches, exit, russell, ...newRoads]) {
+        const line = new Line(road.pts);
+        const length = road === newRoads.at(-1) ? 22 : line.length;
+        for (const d of newRoads.includes(road) && road.cls !== 'service' ? [-2, 0, 2] : [0]) {
+          let prev: number | null = null;
+          const steps: number[] = [];
+          for (let i = 0; i < length + 0.5; i += 0.5) {
+            const p = line.at(Math.min(i, length));
+            const y = height(p.x - d * p.dz, p.z + d * p.dx, road);
+            if (y === null || (prev !== null && Math.abs(y - prev) > 0.17)) steps.push(i);
+            prev = y;
+          }
+          expect.soft(steps, road.name + ' offset ' + d).toEqual([]);
         }
-        expect(steps, road.name ?? road.cls).toEqual([]);
+      }
+      // Include surface walks with no bridge tag. Check that the
+      // continuous deck reaches both returns and the southern crossing.
+      for (const [x, z, owner] of [
+        [-420.48, -25.71, plaza],
+        [-311.21, 45.35, plaza],
+        [-307.71, 47.64, turner],
+        [-294.61, 56.45, turner],
+      ] as const) {
+        const candidates = city.roads.filter((r) => r.cls === 'footway' && r.pts[0][0] === x && r.pts[0][1] === z);
+        expect(candidates).toHaveLength(x === -307.71 || x === -294.61 ? 2 : 1);
+        for (const road of candidates) {
+          const line = new Line(road.pts);
+          const gaps: number[] = [];
+          let prev: number | null = null;
+          for (let i = 0; i < line.length + 0.5; i += 0.5) {
+            const p = line.at(Math.min(i, line.length)),
+              y = t.deckAt(p.x, p.z, owner);
+            if (y === null || (prev !== null && Math.abs(y - prev) > 0.17)) gaps.push(i);
+            prev = y;
+          }
+          expect.soft(gaps, String(road.pts[0])).toEqual([]);
+        }
       }
       const mitchell = gulchPieces(roads, gulchSections.mitchellRail);
       const [approach, rail] = mitchell.map((p) => p.run);
@@ -215,9 +282,8 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
       surface.carve(t.cutting);
       const audit = groundAudit(
         t.group,
-        [{ id: 'downtown', bounds: { minX: -715, maxX: -360, minZ: 0, maxZ: 175 }, terrainAt: ground, terrain: [] }],
-        // The low service spur northeast of the mouth remains independent.
-        { colors: CITY_COLORS, exclude: (_, x, z) => x > -460 && z < 94 },
+        [{ id: 'downtown', bounds: { minX: -715, maxX: -165, minZ: -80, maxZ: 175 }, terrainAt: ground, terrain: [] }],
+        { colors: CITY_COLORS },
       );
       expect(audit.penetrating, JSON.stringify(audit.worst.slice(0, 3))).toBe(0);
       expect(ground(-629.79, 14.82)! + zero).toBeCloseTo(319.6, 1);

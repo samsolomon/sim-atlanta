@@ -6888,3 +6888,11 @@ The Galaxy A16 gate slowed down after we brought back the Christmas yard decorat
 The candidate keeps the roof strings on Low and skips the yard decorations and fir lights. In all five December views, the house draws submit exactly as many triangles as they did in R59. A clean count tells us what geometry came back out. The A16 gate will tell us how much frame time it buys.
 
 Ansley Park at `cam=700,-4800,0,52,150` on 14 December. [Low daylight](log/low-no-yards/low-day.jpg) · [Low night](log/low-no-yards/low-night.jpg) · [High daylight](log/low-no-yards/high-day.jpg) · [High night](log/low-no-yards/high-night.jpg)
+
+## 2026-12-18 · Two streets at one point, eleven metres apart
+
+The service road below Martin Luther King Jr Drive ends at the same map coordinate as Russell. On the old deck the MLK approach sat 11.47 m below the surveyed upper junction. The upper streets now share a row of pavement, while the service entrance keeps its own height. Ted Turner’s rebuilt crossing uses 322.4 m NAVD88 (inferred) from the surrounding approaches. The scan predates the new bridge.
+
+Tracing only the middle of Ted Turner missed a step at Mitchell. Two metres to the side, the wheels still climbed 37 cm in half a metre. Giving both roads the same last piece of pavement carried the two sidewalks through the corner too. Downtown steps fell from 140 m at ten sites to 97 m at seven. Replacing separate decks saved 6,048 Low and 5,994 High triangles.
+
+![MLK at Ted Turner, 322.4 m NAVD88 (inferred)](log/gulch-mlk/turner.jpg)
