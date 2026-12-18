@@ -718,9 +718,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     connectorSamplesPerCar: connector?.cars ? Math.round(connector.samples / connector.cars * 100) / 100 : null,
     trafficLayers: Object.fromEntries([...trafficLayers].map(([name, t]) => [name, Object.fromEntries(
       Object.entries(t).map(([k, v]) => [k, k === 'updates' ? v : Math.round(v / Math.max(1, sampledFrames) * 1000) / 1000])) ])),
-    // Median over the sample: one frame's count depends on whether it redrew the shadow map.
+    // Median triangles over the sample: a single frame may also draw the shadow map.
     calls: full.renderer?.calls ?? null, triangles: f.trianglesP50 || (full.renderer?.triangles ?? null), trianglesMax: f.trianglesMax,
     lastFrameTriangles: full.renderer?.triangles ?? null, programs: full.renderer?.programs ?? null,
+    instances: full.memory?.total.instances ?? null,
     pixelRatio: full.renderer?.pixelRatio ?? null, drawingBuffer: full.renderer?.drawingBuffer ?? null,
     heapMB: full.heap?.usedMB ?? null, textureMB: full.memory?.total.textureMB ?? null, geometryMB: full.memory?.total.geometryMB ?? null,
     cpuMB: full.memory?.total.cpuMB ?? null, shadowUpdatesInSample: shadowUpdates - shadowBefore,

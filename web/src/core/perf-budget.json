@@ -39,6 +39,23 @@
     "query": "&open=centennial",
     "_doc": "Default open view, re-based on the landmark opener (Sam, 2026-11-28; city/opening-shots.ts). Runs the heaviest shot on Low, Centennial Olympic Park (184.6 MB at the A16 viewport; BofA 168.5, Ansley 167.8, the full board 157). The 190 MB ceiling stays hard; the reserve is re-based to the per-shot maximum (room ends at 185). Programs at open reach 83 (Ansley at the A16 viewport); calls fall from 342 to 118-168."
   },
+  "low-christmas-midtown": {
+    "_doc": "Near-house Christmas geometry on the A16 canvas. R59 and the roof-only candidate submit about 1,527,000 triangles at this frozen clock. R60 adds 1,696 triangles in the same draws. The call ceiling allows the 190 calls in a shadow-refresh frame. The triangle check uses the sample median.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2026-12-14T14:00:00-05:00",
+    "query": "&cam=640,-3150,250,68,220&speed=0",
+    "ceiling": {
+      "triangles": 1528000,
+      "calls": 192,
+      "instances": 45010
+    },
+    "target": {
+      "triangles": 1527253,
+      "calls": 77,
+      "instances": 45005
+    }
+  },
   "low-ansley": {
     "_doc": "Low on the Ansley Park shot, the opener with the most Low programs (83 at the A16 viewport): the hard program and geometry ceilings, checked on it too.",
     "tier": "low",
