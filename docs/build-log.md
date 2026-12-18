@@ -6792,6 +6792,26 @@ triangles, so the hidden back faces of decks and steps are no longer drawn. Net,
 More views: [six worst spots](log/house-floor/spots.jpg), [hillsides and uphill
 views](log/house-floor/hillside.jpg), [close-ups](log/house-floor/close.jpg).
 
+## 2026-12-17: Christmas lights on the houses
+
+Amber C9s and icicles on 35% of houses, deer, snowmen and yard trees, spirals on yard firs, and one
+invented tree in Woodruff Park, from 27 November to 6 January. Bulbs went from 0.6 m apart in the
+study to 1.2 m. Everything but the plaza tree rides the near house tile's own draw, so it costs no
+draw call or shader program and is freed with the tile. At the High Ansley Park opener that is
++7.7 MB of geometry and +11 MB of heap; the Low Centennial opener reads 144 MB either way.
+The eastern strip was the exception: with full lights the High walk through it went 11 MB over its
+heap ceiling, so on High its rows carry only thinner roof strings. That still peaked at up to
+466 MB, so Sam raised the one ceiling from 460 to 470 until a memory fix (#1110) lands. Peak heap
+on that walk swings by several MB between identical runs. Low had the same problem with its
+seams walk: 216.7 MB of geometry against a 210 ceiling, from 202.1 without lights. Thinning the
+eastern rows alone only reached 211.3, and no lights at all on them 208.8, because the boards beside
+the strip are on the walk too; thinning every Low board reads 206.9 on two runs.
+The surprise was timing: a near tile is built over several frames, so a season picked mid-build
+could leave half a street decorated. Each build now notes the season it began in.
+
+![Holiday lights at 150 m](log/xmas-build/street150.jpg)
+![The plaza tree](log/xmas-build/plaza.jpg)
+
 ## 2026-12-17: Release 56 goes live
 
 Release 56 carries seven changes over release 55: Rain beside Storm in the weather menu, play and
