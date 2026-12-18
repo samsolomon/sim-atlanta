@@ -116,7 +116,7 @@ export function drawGarage({ start, northTurn, cross, drives, corners, at, top, 
             edge(u, end(u, p), v, true, false, 0.85, 0.18);
             edge(v, end(v, q), u, true, false, 0.85, 0.18);
           }
-          quad([drive], u, v, q, p, '#989997');
+          quad([drive], u, v, q, p, '#b3aea3');
           u = p;
           v = q;
         }
