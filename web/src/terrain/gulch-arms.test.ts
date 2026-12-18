@@ -47,6 +47,20 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
     let bake!: BakedTransport;
     const built = createSurfaceTransport(city, grid, ground, undefined, undefined, { record: (data) => (bake = data) });
     built.dispose();
+    // The 18 cm centre stripe must span the last quad to Centennial's
+    // ground paint. Leave the last quad at the Mangum fork unmarked.
+    const { pos } = bake.meshes.find((mesh) => mesh.name === 'Decks and embedded rails')!;
+    function paintFaces([x, z]: P2, [endX, endZ]: P2) {
+      let faces = 0;
+      for (let i = 0; i < pos.length; i += 9) {
+        const near = (j: number, a: number, b: number) => Math.hypot(pos[j] - a, pos[j + 2] - b) < 0.1;
+        if (!near(i, x, z)) continue;
+        if ([i + 3, i + 6].some((j) => near(j, endX, endZ))) faces++;
+      }
+      return faces;
+    }
+    expect(paintFaces([-661.5, 41], [-662.75, 54])).toBe(2);
+    expect(paintFaces([-786.5, -29.25], [-801.3, -16.55])).toBe(0);
     const t = createSurfaceTransport(city, grid, ground, undefined, undefined, { replay: bake });
     try {
       const height = cityRoadHeight(city, ground, t.deckAt);

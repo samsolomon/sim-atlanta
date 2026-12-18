@@ -165,7 +165,7 @@ export function gulchArms(roads: Run[]) {
         }
         for (const k of [0, 3]) edge(a[k], c[k], a[1], !toe, landing && j >= rows.length - 2);
         // Paint as a narrow band on the same profile. Stop at the fork.
-        if (!toe) {
+        if (!toe || runs !== west.all) {
           const line = (r: Row, s: number) => lift(mix(r[1], r[2], 0.5 + s / span(r[1], r[2])), 0.025);
           const p = line(a, -0.09),
             q = line(a, 0.09),
