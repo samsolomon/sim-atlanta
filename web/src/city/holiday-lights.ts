@@ -106,8 +106,8 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
-  /** Roof strings only, thinned: no yard items or fir lights (High's eastern strip rows and every Low board, for memory). */
-  thin?: boolean;
+  /** Low uses one-triangle roof bulbs and half the icicle drops. Yard decorations stay at full density. */
+  thinRoofs?: boolean;
 }
 
 const WALKWAYS = new Set(['footway', 'path', 'steps', 'cycleway', 'service']);
@@ -129,7 +129,7 @@ class Grid<T> {
 
 /** Streets, walks, the trail, footprints and trunks of one board. */
 export function obstacles(site: Pick<HolidaySite, 'buildings' | 'roads' | 'trees'>) {
-  const lines = new Grid<{ a: P2; b: P2; keep: number; street: boolean }>();
+  const lines = new Grid<{ a: P2; b: P2; keep: number; street: boolean; trail: boolean }>();
   for (const road of site.roads) {
     if (road.tunnel) continue;
     const walk = WALKWAYS.has(road.cls), trail = road.cls === 'cycleway' && /eastside trail/i.test(road.name ?? '');
@@ -138,7 +138,7 @@ export function obstacles(site: Pick<HolidaySite, 'buildings' | 'roads' | 'trees
     for (let i = 1; i < road.pts.length; i++) {
       const a = road.pts[i - 1], b = road.pts[i];
       lines.add(Math.min(a[0], b[0]) - keep, Math.min(a[1], b[1]) - keep, Math.max(a[0], b[0]) + keep, Math.max(a[1], b[1]) + keep,
-        { a, b, keep, street: !walk });
+        { a, b, keep, street: !walk, trail });
     }
   }
   const walls = new Grid<P2[]>();
@@ -160,6 +160,12 @@ export function obstacles(site: Pick<HolidaySite, 'buildings' | 'roads' | 'trees
       }
       // The trunk and the near part of the crown.
       for (const t of trunks.near(x, z, r + reach)) if (Math.hypot(x - t.x, z - t.z) < r + Math.max(1, 1.5 * t.s)) return false;
+      return true;
+    },
+    /** A standing pine may be next to the trail. Keep its widest coil and bulb tips clear. */
+    spiralClear(t: Pick<Tree, 'x' | 'z' | 's'>) {
+      const r = 1.55 * t.s + .14 + .15;
+      for (const l of lines.near(t.x, t.z, r)) if (l.trail && segDist(t.x, t.z, l.a, l.b) < l.keep + r) return false;
       return true;
     },
     /** Metres from a street's kerb (walks excluded), up to the cell size. */
@@ -303,14 +309,14 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     }
     // Each conifer in a lit house's yard, away from the street, goes to the nearest such house.
     const firs = new Map<string, Tree[]>();
-    for (const t of site.thin ? [] : site.trees()) {
+    for (const t of site.trees()) {
       if (treeKind(t.c) !== 'pine' || inOakland(t.x, t.z)) continue;
       let best = 20, id = '';
       for (const h of houses.near(t.x, t.z, 20)) {
         const d = Math.hypot(h.at[0] - t.x, h.at[1] - t.z);
         if (d < best) { best = d; id = h.id; }
       }
-      if (id && keep.fromStreet(t.x, t.z) >= 6) (firs.get(id) ?? firs.set(id, []).get(id)!).push(t);
+      if (id && keep.fromStreet(t.x, t.z) >= 6 && keep.spiralClear(t)) (firs.get(id) ?? firs.set(id, []).get(id)!).push(t);
     }
     return { keep, firs };
   };
@@ -327,8 +333,8 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
         drawSigns(glow, outer, top) {
           const { keep, firs } = index ??= build();
           solid = new Builder();
-          roofLights(p, glow, outer, top, site.thin);
-          if (!site.thin) yardItems(p, keep, glow, solid, site.ground);
+          roofLights(p, glow, outer, top, site.thinRoofs);
+          yardItems(p, keep, glow, solid, site.ground);
           for (const t of firs.get(b.id) ?? []) pineSpiral(t, glow);
         },
         dressRoof(builder, outer, eave, litGlass, warm) {

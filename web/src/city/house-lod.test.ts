@@ -15,7 +15,7 @@ function street(x0: number, n: number): VBuilding[] {
 const buildings = [...street(0, 40), ...street(1700, 12)];
 const city = { bounds: { minX: -100, maxX: 2000, minZ: -100, maxZ: 100 }, buildings,
   roads: [{ cls: 'residential', name: 'Lab St', bridge: false, tunnel: false, pts: [[-100, 20], [2000, 20]] }], rail: [] } as unknown as TerrainCity;
-const tris = (o: THREE.Object3D) => { let n = 0; o.traverse(m => { if (m instanceof THREE.Mesh) n += m.geometry.getAttribute('position').count / 3; }); return n; };
+const tris = (o: THREE.Object3D) => { let n = 0; o.traverse(m => { if (m instanceof THREE.Mesh) n += (m.geometry.index ?? m.geometry.getAttribute('position')).count / 3; }); return n; };
 
 function make(force?: 'near' | 'far') {
   const homes = residential(city, undefined, () => 0, () => 0, 'low');

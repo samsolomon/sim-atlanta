@@ -1,3 +1,4 @@
+import { prepareHouse } from './house-vertices';
 import * as THREE from 'three';
 import { holiday } from './holiday-lights';
 import { emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
@@ -217,6 +218,9 @@ export class HouseTile extends THREE.LOD {
     changed = true;
   }
   private attachNear(world: World, epoch: number) {
+    for (const m of world.group.children) {
+      if (m.userData.building && m instanceof THREE.Mesh && !(m instanceof THREE.InstancedMesh)) prepareHouse(m.geometry);
+    }
     // A rebuild for the season keeps the old version up until this one is ready.
     if (this.nearWorld) { this.nearWorld.group.removeFromParent(); this.nearWorld.dispose(); changed = true; }
     this.epoch = epoch;
@@ -474,4 +478,18 @@ function farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
   mesh.receiveShadow = true;
   mesh.userData.building = true;
   return mesh;
+}
+
+/** Recreate uploaded tiles from the stored plans on the next LOD updates. The far version
+ * keeps its buffers. Collect before removing children, including tiles in hidden blocks. */
+export function watchHouseContext(canvas: HTMLCanvasElement, root: THREE.Object3D) {
+  const lost = () => invalidateNearHouses(root);
+  canvas.addEventListener('webglcontextlost', lost);
+  return () => canvas.removeEventListener('webglcontextlost', lost);
+}
+
+function invalidateNearHouses(root: THREE.Object3D) {
+  const tiles: HouseTile[] = [];
+  root.traverse(o => { if (o instanceof HouseTile) tiles.push(o); });
+  for (const tile of tiles) tile.freeNear(true);
 }
