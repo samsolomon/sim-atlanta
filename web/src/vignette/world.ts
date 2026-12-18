@@ -132,6 +132,8 @@ export const EAST_PORTAL: WorldOptions = { terrain: 'trench', clumps: 10, lightM
 
 /** The MARTA alignment through the vignette: centreline + elevation (m) by distance. */
 export interface Alignment {
+  /** Zero for a single physical way, otherwise half the centreline spacing. */
+  trackOffset?: number;
   line: Line;
   elev: (s: number) => number;
   /** Known exposure at this distance. Unclassified or older data uses the schematic profile. */

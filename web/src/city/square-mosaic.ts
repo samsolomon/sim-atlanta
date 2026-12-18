@@ -473,3 +473,5 @@ export class SquareMosaic {
     this.patches.clear(); this.areas.clear();
   }
 }
+
+export { eastPassengerTracks, eastCarClip, fittedHead } from './east-train-paths';

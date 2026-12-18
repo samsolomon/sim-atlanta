@@ -426,7 +426,7 @@ export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.Buf
   draw.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
 }
 
-type Held = FarRow & { shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
+type Held = FarRow & { railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
 
 export function createEastFar(o: {
   dataRoot: string; quality: TerrainQuality; sceneZeroM: number; signal?: AbortSignal;
@@ -558,7 +558,10 @@ export function createEastFar(o: {
       group.add(mesh);
       return { mesh, peak };
     });
-    held.set(row, { ...form, lamps, shown: false });
+    // Keep only the two small height grids. A view would pin the entire decoded file.
+    const railGround = rail.length && hulseyRow(city)
+      ? { area: far.area.area, ground: far.area.ground.slice() } : undefined;
+    held.set(row, { ...form, lamps, railGround, shown: false });
   }
 
   function request(row: string) {
@@ -637,6 +640,10 @@ export function createEastFar(o: {
       if (dirty) rebuild();
     },
     /** Whether the far form is what stands on the row now. */
+    railGround(row: string, x: number, z: number) {
+      const entry = held.get(row);
+      return entry?.shown && entry.railGround ? placeholderGroundAt(entry.railGround, x, z) : null;
+    },
     shows(row: string) { return !!held.get(row)?.shown; },
     get rows() { return [...held.keys()]; },
     dispose() {
