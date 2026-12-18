@@ -6880,3 +6880,11 @@ On Mitchell itself the north walk extends 54.6 m past the overlap with the tagge
 Replacing the separate spans saved 3,026 triangles on each tier. Open edges downtown went from 500 m at 23 sites to 496 m at 22.
 
 ![Mitchell crossing the railway from Elliott toward Russell](log/gulch-mitchell/mitchell.jpg)
+
+## 2026-12-18 · What the yard lights cost on Low
+
+The Galaxy A16 gate slowed down after we brought back the Christmas yard decorations. The surprising part was that the draw count stayed put. The deer, snowmen and fir lights were already part of the house meshes. At the end of the east walk they added 19,318 triangles, and at the seams they added 9,154. At the default opening camera, where the far house meshes were in view, they added zero. The November scene counts matched across both releases.
+
+The candidate keeps the roof strings on Low and skips the yard decorations and fir lights. In all five December views, the house draws submit exactly as many triangles as they did in R59. A clean count tells us what geometry came back out. The A16 gate will tell us how much frame time it buys.
+
+Ansley Park at `cam=700,-4800,0,52,150` on 14 December. [Low daylight](log/low-no-yards/low-day.jpg) · [Low night](log/low-no-yards/low-night.jpg) · [High daylight](log/low-no-yards/high-day.jpg) · [High night](log/low-no-yards/high-night.jpg)

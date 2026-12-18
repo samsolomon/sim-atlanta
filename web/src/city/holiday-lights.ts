@@ -106,8 +106,8 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
-  /** Low uses one-triangle roof bulbs and half the icicle drops. Yard decorations stay at full density. */
-  thinRoofs?: boolean;
+  /** Low uses thinned roof strings only. */
+  thin?: boolean;
 }
 
 const WALKWAYS = new Set(['footway', 'path', 'steps', 'cycleway', 'service']);
@@ -331,9 +331,10 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
         ...f,
         glowSigns: true,
         drawSigns(glow, outer, top) {
+          roofLights(p, glow, outer, top, site.thin);
+          if (site.thin) return;
           const { keep, firs } = index ??= build();
           solid = new Builder();
-          roofLights(p, glow, outer, top, site.thinRoofs);
           yardItems(p, keep, glow, solid, site.ground);
           for (const t of firs.get(b.id) ?? []) pineSpiral(t, glow);
         },

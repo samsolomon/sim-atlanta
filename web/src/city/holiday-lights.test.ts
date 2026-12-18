@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { seasonChoice } from '../landscape/season';
 import { Builder } from '../vignette/geom';
-import { holiday, inHolidayWindow, inOakland, obstacles, pineSpiral, roofLights, setHoliday } from './holiday-lights';
+import { holiday, holidayHouses, inHolidayWindow, inOakland, obstacles, pineSpiral, roofLights, setHoliday } from './holiday-lights';
 
 afterEach(() => { seasonChoice.value = null; holiday.on = false; });
 
@@ -52,6 +52,39 @@ describe('where yard items stand', () => {
 });
 
 describe('thinned strings', () => {
+  it('keeps roof strings on Low and adds yard items and fir lights on High', () => {
+    setHoliday({ month: 12, day: 14 });
+    const outer: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]];
+    // h0 is seeded to get roof lights and a yard tree.
+    const plan = {
+      id: 'h0', shape: 'hipped', style: 'craftsman', concave: false, overhang: .4, rise: 2,
+      half: 4, long: 6, centre: [6, 4], u: [1, 0], front: outer.slice(0, 2), wind: 1, doors: [0], doorS: 0,
+    } as Parameters<typeof roofLights>[0];
+    type Site = Parameters<typeof holidayHouses>[1];
+    const building = { id: plan.id, rings: [outer] } as Site['buildings'][number];
+    const homes = { finishFor: () => ({ wall: '#ddd', roof: '#444', dressRoof() {} }), planFor: () => plan, isHouse: () => true };
+    const pine = { x: 18, y: 0, z: 7, s: 1, c: .1 };
+    const site = { buildings: [building], roads: [], ground: () => 0 };
+    const draw = (thin: boolean, trees: Site['trees']) => {
+      const glow = new Builder(), solid = new Builder();
+      const finish = holidayHouses(homes, { ...site, thin, trees }).finish(building)!;
+      finish.drawSigns!(glow, outer, 6);
+      finish.dressRoof!(solid, outer, 6, new Builder(), new Builder());
+      return { glow, solid };
+    };
+    const roof = new Builder();
+    roofLights(plan, roof, outer, 6, true);
+    const low = draw(true, () => { throw new Error('Low built a yard index'); });
+    expect(low.glow.pos).toEqual(roof.pos);
+    expect(low.solid.pos).toHaveLength(0);
+
+    const high = draw(false, () => [pine]), highWithoutFir = draw(false, () => []);
+    const fir = new Builder();
+    pineSpiral(pine, fir);
+    expect(high.solid.pos.length).toBeGreaterThan(0);
+    expect(high.glow.pos.slice(highWithoutFir.glow.pos.length)).toEqual(fir.pos);
+  });
+
   it('take under half the vertices of the full ones', () => {
     const p = { id: 'h', shape: 'hipped', concave: false, overhang: .4, rise: 2, half: 4, long: 6, centre: [6, 4], u: [1, 0] } as unknown as Parameters<typeof roofLights>[0];
     const outer: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]];
