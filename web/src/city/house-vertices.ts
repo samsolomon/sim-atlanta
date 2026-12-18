@@ -40,7 +40,6 @@ export function indexHouse(g: THREE.BufferGeometry) {
   // Three reserves 0xffff for primitive restart. Shrink a wide index if the result fits.
   const small = count < 65535;
   if ((n - count) * 23 <= n * (small ? 2 : 4)) return;
-  rememberGeometryHash(g);
   for (const [key, a] of Object.entries(g.attributes)) {
     const src = a.array, width = a.itemSize, dst = src.slice(0, count * width);
     for (let i = 0, next = 0; i < n; i++) {
@@ -56,8 +55,8 @@ export function indexHouse(g: THREE.BufferGeometry) {
 // Only the tile's private, immutable building mesh. Raycasts read positions, indices and
 // interpolated normals. Those and the instance buffers must survive the first draw.
 export function prepareHouse(g: THREE.BufferGeometry) {
-  indexHouse(g);
   rememberGeometryHash(g);
+  indexHouse(g);
   for (const name of ['color', 'aStyle', 'aBase']) {
     const a = g.getAttribute(name);
     if (a instanceof THREE.BufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(releaseUploadedArray);

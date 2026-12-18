@@ -36,6 +36,9 @@ describe('where yard items stand', () => {
     expect(keep.clear(50, 31, 1)).toBe(false);
     // 14 m from the trail's centre line: inside the strip that stays clear.
     expect(keep.clear(40, 116, 1)).toBe(false);
+    // A trunk outside the strip can still put the first coil inside it.
+    expect(keep.spiralClear({ x: 40, z: 114, s: 1 })).toBe(false);
+    expect(keep.spiralClear({ x: 40, z: 113, s: 1 })).toBe(true);
   });
   it('sees a big tree in the next grid cell', () => {
     // 5.6 m from a scale 4.5 tree whose crown reaches 6.75 m, across a 24 m cell edge.
