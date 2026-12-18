@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { holiday } from './holiday-lights';
 import { emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HOUSE_BOX } from '../materials/facade';
@@ -173,6 +174,13 @@ export class HouseTile extends THREE.LOD {
   private farSince: number | null = null;
   /** A sliced build that threw is not retried every frame. */
   private failed = false;
+  /** holiday.epoch when the near version's build began. */
+  private epoch = 0;
+  private get stale() { return !!this.nearWorld && this.epoch !== holiday.epoch; }
+  /** The season flipped: free an out-of-date near version that is not on screen. */
+  dropStale() {
+    if (this.stale && !this.showingNear) this.freeNear();
+  }
   /** Drop this tile's near build if one is under way. */
   cancelNear() {
     if (nearJob?.tile !== this) return;
@@ -202,12 +210,16 @@ export class HouseTile extends THREE.LOD {
   }
   /** Builds the near version now, in one task. */
   ensureNear() {
-    if (this.nearWorld) return;
+    if (this.nearWorld && !this.stale) return;
     this.cancelNear();
-    this.attachNear(build(this.houses, this.o, this.o.near));
+    const epoch = holiday.epoch;
+    this.attachNear(build(this.houses, this.o, this.o.near), epoch);
     changed = true;
   }
-  private attachNear(world: World) {
+  private attachNear(world: World, epoch: number) {
+    // A rebuild for the season keeps the old version up until this one is ready.
+    if (this.nearWorld) { this.nearWorld.group.removeFromParent(); this.nearWorld.dispose(); changed = true; }
+    this.epoch = epoch;
     this.nearWorld = world;
     world.setNight(this.state.night);
     world.setWet(this.state.wet);
@@ -220,10 +232,13 @@ export class HouseTile extends THREE.LOD {
   /** Builds the near version over the coming frames; a later update shows it. */
   private startNear(o: BudgetOptions) {
     const job = nearJob = { tile: this, cancelled: false };
+    const epoch = holiday.epoch;
     void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, this.o.near), job), { stats: houseSliceStats, ...o })
       .then(world => {
         if (job.cancelled) world?.dispose();
-        else if (world) this.attachNear(world);
+        // Begun before the season changed: some houses have the old dressing, so build again.
+        else if (world && epoch !== holiday.epoch) world.dispose();
+        else if (world) this.attachNear(world, epoch);
       })
       .catch(error => { this.failed = true; console.warn('Near houses failed to build', error); })
       .finally(() => { if (nearJob === job) nearJob = null; });
@@ -239,12 +254,13 @@ export class HouseTile extends THREE.LOD {
     let want = force ? force === 'near' : this.showingNear ? d < SWITCH_M * 1.1 : d < SWITCH_M * .9;
     // Gone back past the switch (or pinned far) before its build finished.
     if (nearJob?.tile === this && (force ? force !== 'near' : d >= SWITCH_M * 1.1)) this.cancelNear();
-    if (want && !this.nearWorld) {
+    if (!want) this.dropStale();
+    if (want && (!this.nearWorld || this.stale)) {
       const slicing = force === 'near' ? null : this.slicing();
       if (slicing) {
-        want = false;
+        if (!this.nearWorld) want = false;
         if (!nearJob && !this.failed) this.startNear(slicing);
-      } else if (lastBuildFrame === frame && force !== 'near') want = false;
+      } else if (lastBuildFrame === frame && force !== 'near') want = !!this.nearWorld;
       else { lastBuildFrame = frame; this.ensureNear(); }
     }
     if (want !== this.showingNear) changed = true;
@@ -390,6 +406,8 @@ export function* buildHouseLod(o: HouseLodOptions) {
     group, tiles,
     /** One far box per house on the low tier (empty without `o.box`): far-board input. */
     boxes,
+    /** After the season window flips: free out-of-date near houses that are off screen. */
+    dropStale() { for (const t of tiles) t.dropStale(); },
     /** Phone detail (city.ts): `houseShadows: false` past a long orbit, where a house shadow is under 2 px. */
     setDetail(d: { houseShadows?: boolean; farHouses?: boolean }) {
       if (houseFarOff) return;

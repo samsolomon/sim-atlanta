@@ -1,0 +1,68 @@
+// Exercise the real City attachEastRail path, including its material clipping planes.
+// A unit test that supplies its own bounds cannot catch a return to the old x 1800 edge.
+import { existsSync } from 'node:fs';
+import { createServer } from 'vite';
+import { expect, it } from 'vitest';
+
+const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
+  '/usr/bin/chromium'].find(path => path && existsSync(path));
+const staged = existsSync('public/data/scene/square-board/east-s9/context.json') && existsSync('public/data/ga/timetable.json');
+type Launch = (prefix: string, flags: string[]) => Promise<{ wsUrl: string; close(): Promise<void> }>;
+
+it.skipIf(!chrome || !staged)('opens the east bound and the car clip to the drawn MARTA track', async () => {
+  process.env.CHROME = chrome;
+  const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
+  const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
+  const server = await createServer({ configFile: false, logLevel: 'error',
+    server: { host: '127.0.0.1', port: Number(process.env.CITY_TRAIN_EDGE_PORT ?? 5523), strictPort: true, hmr: false } });
+  let browser: Awaited<ReturnType<Launch>> | undefined;
+  let socket: WebSocket | undefined;
+  try {
+    await server.listen();
+    browser = await launchChrome('city-train-edge-', ['--headless=new', '--window-size=1100,800']);
+    const ws = socket = new WebSocket(browser.wsUrl);
+    await new Promise(resolve => { ws.onopen = resolve; });
+    let id = 0;
+    const send = (method: string, params: object) => new Promise<unknown>((resolve, reject) => {
+      ws.onmessage = e => {
+        const m = JSON.parse(String(e.data));
+        if (m.id !== id) return;
+        const error = m.error?.message ?? m.result?.exceptionDetails?.exception?.description;
+        if (error) reject(new Error(error));
+        else resolve(m.result?.result?.value);
+      };
+      ws.send(JSON.stringify({ id: ++id, method, params }));
+    });
+    const read = (expression: string) => send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    const until = async (expression: string) => {
+      for (let i = 0; i < 600; i++) {
+        if (await read(expression)) return;
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+      throw Error('Timed out waiting for ' + expression);
+    };
+    await send('Page.navigate', { url: server.resolvedUrls!.local[0] +
+      '?view=city&q=low&dev&cam=3495,-310,16,55,1500&t=2026-12-18T19:05:33Z&speed=0&clean' });
+    await until('window.__cityDev?.areas().has("east-s9") && window.__cityDev?.areas().has("king")');
+    await until('window.__cityDev.trains.eastTrack && typeof window.__cityDev.trains.eastClip === "function"');
+    expect(await read('window.__cityDev.trains.bounds.maxX')).toBe(3500);
+    // The westbound Blue train straddles the edge. Its inside cars must survive
+    // both CPU rejection and the actual shader planes, including the east plane.
+    const cars = await read(`(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return window.__cityDev.trains.group.children
+        .filter(c => c.visible && c.position.x > 3400 && c.position.x < 3500)
+        .map(c => ({
+          inside: c.material.clippingPlanes.every(p => p.distanceToPoint(c.position) >= 0),
+          edge: c.material.clippingPlanes.find(p => p.normal.x === -1)?.constant,
+        }));
+    })()`) as { inside: boolean; edge: number }[];
+    expect(cars.length).toBeGreaterThanOrEqual(2);
+    for (const car of cars) expect(car).toEqual({ inside: true, edge: 3500 });
+  } finally {
+    socket?.close();
+    await browser?.close();
+    await server.close();
+  }
+}, 180_000);

@@ -6770,6 +6770,19 @@ found no night photo, so we gave them no light.
 
 ![Before and after at 150 m and 90 m, High](log/midtown-letters/before-after-high.jpg)
 
+### 2026-12-17 — The train that ran out of board
+
+Just east of King Memorial, a six-car Blue train could disappear one car at a
+time. Its own clipping plane still marked the edge of an earlier board at
+x 1800. The rails went another 1,700 metres. Lifting the clip alone would have
+left a second problem. Some Green Line shapes take a shortcut across the yard
+between widely spaced timetable points. We now use the train's eastward position
+to find its place on the drawn track, then space each car along the curves.
+The two ways descend to ground at slightly different places, 1.12 metres apart
+along the east axis.
+
+[Eastbound across the old edge](log/train-edge/king-eastbound.png)
+
 ## 2026-12-17: Houses stop sinking into the hills
 
 On City's slopes, most houses stood partly inside the ground. A house took the lowest corner
@@ -6791,3 +6804,50 @@ triangles, so the hidden back faces of decks and steps are no longer drawn. Net,
 
 More views: [six worst spots](log/house-floor/spots.jpg), [hillsides and uphill
 views](log/house-floor/hillside.jpg), [close-ups](log/house-floor/close.jpg).
+
+## 2026-12-17: Christmas lights on the houses
+
+Amber C9s and icicles on 35% of houses, deer, snowmen and yard trees, spirals on yard firs, and one
+invented tree in Woodruff Park, from 27 November to 6 January. Bulbs went from 0.6 m apart in the
+study to 1.2 m. Everything but the plaza tree rides the near house tile's own draw, so it costs no
+draw call or shader program and is freed with the tile. At the High Ansley Park opener that is
++7.7 MB of geometry and +11 MB of heap; the Low Centennial opener reads 144 MB either way.
+The eastern strip was the exception: with full lights the High walk through it went 11 MB over its
+heap ceiling, so on High its rows carry only thinner roof strings. That still peaked at up to
+466 MB, so Sam raised the one ceiling from 460 to 470 until a memory fix (#1110) lands. Peak heap
+on that walk swings by several MB between identical runs. Low had the same problem with its
+seams walk: 216.7 MB of geometry against a 210 ceiling, from 202.1 without lights. Thinning the
+eastern rows alone only reached 211.3, and no lights at all on them 208.8, because the boards beside
+the strip are on the walk too; thinning every Low board reads 206.9 on two runs.
+The surprise was timing: a near tile is built over several frames, so a season picked mid-build
+could leave half a street decorated. Each build now notes the season it began in.
+
+![Holiday lights at 150 m](log/xmas-build/street150.jpg)
+![The plaza tree](log/xmas-build/plaza.jpg)
+
+## 2026-12-17: Release 56 goes live
+
+Release 56 carries seven changes over release 55: Rain beside Storm in the weather menu, play and
+pause in the radio dock, east rows and distant houses lit at night, the Botanical Garden with its
+Fuqua Conservatory, the MIDTOWN letters, houses that no longer sink into hills, and winter flower
+beds with the Garden and Piedmont Park named on the place card. No Christmas lights and no train
+changes. Against release 55, 17 data files differ, all bake outputs of the same size.
+
+The packaged build passed all 33 `test:perf` entries with no retries and no ceiling moved. Opening
+times against release 55 sat between -0.23% and +1.65% (limit +3%). The phone gate ran release 55
+against release 56 in both orders on 36 views: ready times and frame rates level, geometry up 0.1
+to 0.5 MB, and the east walk about 1.5 frames per second lower. One night east walk paused for 298
+ms; the other run of the same walk read 91.
+
+Two readings were tight. The Low April east walk peaked at 376 MiB against its 380 line (release 55:
+369), but heap after collection rose only 1 MiB and the next tree, with Christmas on top of the same
+code, read 369 again, so it looks like one high sample. The High east walk peaked at 455 of 460.
+
+One browser test, `follow-north`, passed in the full release suite and failed in an extra run on
+its own. It is a known race between the test and the far-form preload of a neighbouring row, not
+the follow, and it fails in release 55's code too. The studio lead accepted it for this release;
+the test fix is tracked in #1084.
+
+The sunk-house change shipped with leftovers: some porches on steep lots still lack a deck or step,
+and a roof crosses a few front doors (#1113, #1086). Share pictures of residential areas differ from
+release 55's by up to 13.9% of pixels, which matches the higher house floors.

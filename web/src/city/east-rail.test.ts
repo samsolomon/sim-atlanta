@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
-import type { RoutesFile } from '../model/types';
+import type { RoutesFile, TimetableFile } from '../model/types';
+import { pointAt } from '../sched/engine';
+import { eastPassengerTracks } from './east-train-paths';
 import { GroundGrid } from '../terrain/grid';
 import { alignment } from '../vignette/alignment';
 import { CAR_WIDTH } from '../vignette/cq400';
@@ -84,6 +86,7 @@ describe.skipIf(!staged)('MARTA east of the board', { timeout: 15_000 }, () => {
   it('adds an estimated station span under the canopy between measured viaduct spans, both directions', () => {
     for (const [id, order] of [['155177', 1], ['155188', -1]] as const) {
       const spans = extended.rail!.paths[`marta:path:${id}`];
+      expect(spans.find(sp => sp.ev === 'hulsey-profile')?.height, id).toBe('estimated');
       const seq = spans.filter(sp => sp.ev === 'connector-viaduct' || sp.ev === 'king-memorial-canopy').map(sp => [sp.ev, sp.cover, sp.height]);
       const expected = [['connector-viaduct', 'open', 'measured'], ['king-memorial-canopy', 'roofed', 'schematic'], ['connector-viaduct', 'open', 'measured']];
       expect(seq, id).toEqual(order === 1 ? expected : [...expected].reverse());
@@ -95,6 +98,37 @@ describe.skipIf(!staged)('MARTA east of the board', { timeout: 15_000 }, () => {
     }
     // Downtown's own bake is left alone.
     expect(manifest.rail!.paths['marta:path:155177'].some(sp => sp.ev === 'king-memorial-canopy')).toBe(false);
+  });
+
+  it.skipIf(!existsSync(resolve(data, 'ga/timetable.json')))('carries both Blue directions to the east rim and keeps Green short turns at King', () => {
+    const table = J<TimetableFile>('ga/timetable.json').timetables.find(t => t.feed === 'marta')!;
+    const project = makeProjector(manifest.origin);
+    const rail = buildEastRail(extended, rf, J<CorridorPack>('scene/king-memorial/corridor.json'), eastGround, zero);
+    const locate = eastPassengerTracks(() => 0, zero, () => null, rail.approach);
+    for (const id of ['155177', '155188', '155214', '155221']) {
+      const pattern = table.patterns.find(p => p.pathId === `marta:path:${id}`)!;
+      const path = rf.paths.find(p => p.id === pattern.pathId)!;
+      const geom = { coords: Float64Array.from(path.coords), cum: Float64Array.from(path.cum) };
+      let lastX = -Infinity, count = 0;
+      for (let s = pattern.dist[0]; s <= pattern.dist.at(-1)!; s += 5) {
+        const pt = pointAt(geom, s);
+        const [x, z] = project(pt.lon, pt.lat);
+        lastX = Math.max(lastX, x);
+        if (x < 1690 || x > 3500) continue;
+        const hit = locate(x, z, pt.heading)!;
+        expect(hit.dir).toBe(id === '155177' ? 1 : -1);
+        expect(hit.al.line.at(hit.s).x).toBeCloseTo(x);
+        expect(hit.al.heightTier).toBe('inferred');
+        count++;
+      }
+      if (pattern.routeId === 'marta:route:BLUE') expect(count).toBeGreaterThan(350);
+      else {
+        expect(lastX).toBeGreaterThan(1300);
+        expect(lastX).toBeLessThan(1600);
+        expect(count).toBe(0);
+      }
+    }
+    rail.dispose();
   });
 
   it('leaves the downtown alignment unchanged west of the seam (within 1 cm)', () => {

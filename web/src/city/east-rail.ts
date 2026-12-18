@@ -87,11 +87,18 @@ function sOnPath(path: RoutesFile['paths'][number], project: (lon: number, lat: 
 /**
  * A copy of the manifest whose East Line paths carry rail spans through the east area: the measured
  * viaduct up to the canopy, an estimated roofed station span under it, then the measured viaduct
- * again to the path's end. Downtown spans are untouched.
+ * again to the last lidar anchor. The Hulsey descent is inferred. Downtown spans are untouched.
  */
 export function extendRail(manifest: SceneManifest, rf: RoutesFile): SceneManifest {
   const rail = structuredClone(manifest.rail!);
   const project = makeProjector(manifest.origin);
+  rail.evidence['hulsey-profile'] = {
+    name: 'Hulsey guideway and ground tracks',
+    checked: '2026-12-17',
+    sources: ['osm:way/905879530', 'osm:way/905879533', 'osm:way/46226105'],
+    precisionM: 10,
+    note: 'Inferred descent from the last King anchor to the mapped viaduct ends. Cars use the drawn profile and fitted ground tracks.',
+  };
   rail.evidence['king-memorial-canopy'] = {
     name: 'King Memorial station under its canopy roof',
     checked: '2026-11-22',
@@ -114,7 +121,18 @@ export function extendRail(manifest: SceneManifest, rf: RoutesFile): SceneManife
     const station: RailSpan = { ...via, s0: c0, s1: c1, cover: 'roofed', form: 'station', height: 'schematic', ev: 'king-memorial-canopy' };
     const toward: RailSpan = east ? { ...via, s1: c0 } : { ...via, s0: c1 };
     const beyond: RailSpan = east ? { ...via, s0: c1, s1: end } : { ...via, s0: end, s1: c0 };
+    const last = via.anchors?.reduce((a, b) => a.x > b.x ? a : b);
     const parts = east ? [toward, station, beyond] : [beyond, station, toward];
+    if (last && last.s > beyond.s0 && last.s < beyond.s1) {
+      const inferred: RailSpan = { ...beyond, height: 'estimated', ev: 'hulsey-profile' };
+      if (east) {
+        inferred.s0 = beyond.s1 = last.s;
+        parts.push(inferred);
+      } else {
+        inferred.s1 = beyond.s0 = last.s;
+        parts.unshift(inferred);
+      }
+    }
     spans.splice(i, 1, ...parts.filter(sp => sp.s1 - sp.s0 >= 1));
   }
   return { ...manifest, rail };
@@ -244,12 +262,13 @@ export function* eastRailSteps(manifest: SceneManifest, rf: RoutesFile, pack: Co
   strip(sSeam, sEnd, -half, half, underside, blend(deckSide, RAISED_TRACK_FINISH.soffit));
   yield 'rail soffit';
   const railFinish = blend(track, RAISED_TRACK_FINISH.rail);
+  const railhead = (s: number) => top(s) + THREE.MathUtils.lerp(.31, TRACK_RAIL_LIFT, finishMix(s));
   for (const side of [-1, 1]) {
     const axis = side * MARTA_TRACK_OFFSET;
     for (const r of [-TRACK_GAUGE / 2, TRACK_GAUGE / 2]) {
       const v = axis + r;
       strip(sSeam, sEnd, v - TRACK_RAIL_WIDTH / 2, v + TRACK_RAIL_WIDTH / 2,
-        s => top(s) + THREE.MathUtils.lerp(.31, TRACK_RAIL_LIFT, finishMix(s)), railFinish, 2);
+        railhead, railFinish, 2);
       yield 'rail track';
     }
     if (detailed) {
@@ -574,6 +593,14 @@ export function* eastRailSteps(manifest: SceneManifest, rf: RoutesFile, pack: Co
   mesh.castShadow = mesh.receiveShadow = true;
   return {
     mesh, bed, floor, sSeam, sEnd, stationS: PLATFORM_S, roofS, platforms, roofDrawn, enclosed, exterior,
+    // The overlap keeps a crossing consist on the same rail as its rear trucks.
+    approach(offset: number) {
+      return Array.from({ length: 50 }, (_, i) => {
+        const s = sEnd - (50 - i) * 4;
+        const [x, y, z] = P(s, offset, railhead(s));
+        return { x, y, z };
+      });
+    },
     lampCount: glowGeometry.attributes.position.count,
     setNight(dark: number, boulevardTerrain?: TriangleSource) {
       const d = Math.min(1, Math.max(0, dark));
