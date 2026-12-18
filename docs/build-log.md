@@ -6851,3 +6851,11 @@ the test fix is tracked in #1084.
 The sunk-house change shipped with leftovers: some porches on steep lots still lack a deck or step,
 and a roof crosses a few front doors (#1113, #1086). Share pictures of residential areas differ from
 release 55's by up to 13.9% of pixels, which matches the higher house floors.
+
+### 2026-12-18 · One street level at MLK and Centennial
+
+At MLK and Centennial a driver and a pedestrian could reach the same corner nearly five metres apart vertically. We fitted the four approaches to one junction at 325.9 m and gave the sidewalks the same cross sections as the road. Mitchell Street still passes underneath to the south. Replacing the independent decks saved 13,164 triangles on Low.
+
+The road audit caught a curious extra sidewalk. We had used the sidewalk colour for the 22 cm cap on each concrete parapet, so the audit saw a walkable ledge 85 cm above the road. Giving the cap the concrete finish of its sides cleared the false steps. Across downtown the new streets measured 140 m of steps against the old 273 m limit, and 500 m of open edges against 640 m.
+
+[MLK and Centennial in daylight](log/gulch-mlk-centennial.jpg) · City camera `-643,-72,32,54,265`, High at 13:00 on 17 December.

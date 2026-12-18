@@ -201,6 +201,7 @@ import { createOlympia } from './olympia-building';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
+import { gulchMast, underSouthRamp, underSouthWalk } from '../terrain/gulch-arms';
 import { onSlab, roadOnSlab, slab, slabApplies, slabAt } from '../terrain/slab';
 import { mapGestures } from './map-gestures';
 import { createWhiteModel } from './white-model';
@@ -948,7 +949,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const cutYields = mosaic ? siteCutYields('downtown', (x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, ground.manifest.bounds, ground.manifest.stepM, city) : [];
         const downtownPatch = cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null;
         if (downtownPatch) downtownPatchBytes = cutPatchBytes;
-        terrain = await inTasks(buildDowntownTerrain(ground, city, trees.trees, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: downtownPatch, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
+        const crowns = slabApplies(ground.manifest) ? trees.trees.filter(([x,z]) => !underSouthWalk(x,z)) : trees.trees;
+        terrain = await inTasks(buildDowntownTerrain(ground, city, crowns, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: downtownPatch, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
         await pause('terrain/ground');
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
@@ -1156,7 +1158,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         world.group.add(platforms.group);
       }
     });
-    await build('lights', () => world.buildLights(terrain?.board, terrain && onSlab(grid!.manifest, terrain.groundAt), terrain ? inConnectorLanes : undefined));
+    const deckLights = grid && slabApplies(grid.manifest);
+    await build('lights', () => world.buildLights(terrain?.board, terrain && onSlab(grid!.manifest, terrain.groundAt),
+      terrain ? (x,z) => inConnectorLanes(x,z) || (!!deckLights && underSouthRamp(x,z)) : undefined));
   } catch (err) {
     disposeBoard();
     throw err;
@@ -1463,7 +1467,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!trafficOptions || !corridors?.length) return;
     // In tasks of ~40 ms, so the layer never holds a frame back on a phone (A16: one 0.9-1.2 s gap after ready, built whole).
     // The layer, then its streetcar queues replayed to the scene clock (road-traffic.ts primeQueues).
-    const opts = { ...trafficOptions, arterials: corridors, movingBlocks };
+    const opts = { ...trafficOptions, arterials: corridors, movingBlocks,
+      mastAt: grid && slabApplies(grid.manifest) ? gulchMast : undefined };
     const build = function* () { const built = yield* ArterialTraffic.steps(opts); yield* built.primeQueues(options.clockMs()); return built; };
     runInTasks(build(), 40, options.signal).then(async built => {
       if (cityDisposed) { built.dispose(); return; }

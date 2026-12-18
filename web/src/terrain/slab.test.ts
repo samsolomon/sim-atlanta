@@ -244,8 +244,10 @@ describe('the Gulch deck as a built slab', () => {
       return paths.length;
     };
     expect(filled(-100)).toBe(fixture.slabs.length);
-    // Ground at the deck's height: nothing is under a ramp, so only the flat deck is blanked.
-    expect(filled(-1.6)).toBe(flat.length);
+    // Above every ramp only the flat deck is blanked. Andrew Young now
+    // climbs from that deck, so its upper reaches also cover ground at -1.6.
+    expect(filled(3)).toBe(flat.length);
+    expect(filled(-1.6)).toBeGreaterThan(flat.length);
   });
 
   // The road ramps took their street with them: its paint goes wherever the ramp clears the ground by
@@ -530,8 +532,12 @@ describe('the Gulch deck as a built slab', () => {
     }
     expect(caps).toBeGreaterThan(10);
     // No parapet where there is no drop.
-    const flat = slabEdges(() => -1.6, []).getAttribute('position').array;
-    expect(Math.max(...Array.from({ length: flat.length / 3 }, (_, i) => flat[3 * i + 1]))).toBeLessThanOrEqual(-1.6 + 1e-4);
+    // The boulevard rises above the plaza. Put the hypothetical ground
+    // level with the uppermost ramp too and measure each face locally.
+    const flat = slabEdges(() => 1.65, []).getAttribute('position').array;
+    expect(Math.max(...Array.from({ length: flat.length / 3 }, (_, i) => flat[3 * i + 1]))).toBeLessThanOrEqual(1.65 + 1e-4);
+    const plaza = Array.from({ length: flat.length / 3 }, (_, i) => i).filter(i => flat[3*i] > -580);
+    expect(Math.max(...plaza.map(i => flat[3*i+1]))).toBeLessThanOrEqual(-1.6 + 1e-4);
   });
 
   it('winds its top up, with the ground map coordinates', () => {

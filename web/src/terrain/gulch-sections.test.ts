@@ -5,7 +5,7 @@ import { segDist, type P2 } from '../vignette/geom';
 import type { TerrainCity, TransportRun } from './transport-data';
 import { lowerService, roadOnSlab, slabAt } from './slab';
 import slabData from '../city/fixtures/gulch-slab.json';
-import { garageLinks, gulchHolds, gulchInterval, gulchJunctions, gulchPieces, gulchSections, lowerStreets, mitchellUnderpass } from '../../scripts/gulch-sections';
+import { garageLinks, gulchHolds, gulchInterval, gulchJunctions, gulchPieces, gulchSections, lowerStreets, mitchellUnderpass } from './gulch-sections';
 
 const contains = (pts: P2[], at: P2) => pts.some(([x, z]) => x === at[0] && z === at[1]);
 const distance = (pts: P2[], at: P2) => Math.min(...pts.slice(1).map((b, i) => segDist(...at, pts[i], b)));

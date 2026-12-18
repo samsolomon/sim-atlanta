@@ -20,7 +20,8 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
-import { hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
+import { gulchArms, gulchWalkTail } from './gulch-arms';
+import { slabAt, hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
@@ -462,6 +463,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   let structurePositions: THREE.BufferAttribute;
   const underDeck = new Map<TransportRun, THREE.BufferAttribute>();
   const positionsFor = (run: TransportRun) => bridgeRuns.has(run) ? bridgePositions : underDeck.get(run) ?? structurePositions;
+  // The mapped street and its walks cross from a textured slab onto
+  // structural pavement. In the slab interval there is no second deck.
+  function slabTread(x: number, z: number, run: TransportRun) {
+    if (!underSlab || !sharedDecks.has(run) || z > -165 || x > -480 || x < -725) return null;
+    const h = slabAt(x, z);
+    return h !== null && run.pts.some((p, i) => i > 0 && segDist(x, z, run.pts[i-1], p) < roadWidth(run) / 2 + .8) ? h : null;
+  }
   /**
    * The height of a run's drawn tread at (x, z): the first of its triangles, in build order, that
    * contains the point. Traffic samples this every frame (a Connector car takes three to six
@@ -483,7 +491,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const h = triangleHeight(p, i, x, z);
       if (h !== null) return h;
     }
-    return null;
+    return slabTread(x, z, run);
   }
   /** deckAt without the index: the full scan in build order (tests compare the two). */
   function deckAtScan(x: number, z: number, run: TransportRun) {
@@ -495,7 +503,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const h = triangleHeight(positionsFor(run), i, x, z);
       if (h !== null) return h;
     }
-    return null;
+    return slabTread(x, z, run);
   }
   const treadIndexes = new Map<TransportRun, { quads: number[]; length: number; p: THREE.BufferAttribute; version: number; cells: Map<number, number[]> }>();
   function treadIndex(run: TransportRun, quads: number[], p: THREE.BufferAttribute) {
@@ -832,6 +840,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const mouthRuns = data.rail.filter(r => !r.trimOthers && r.pts.length > 1 && [r.pts[0], r.pts[r.pts.length - 1]]
     .some(p => trims.some(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)));
   function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
+    const boundary = gulch?.cuts.get(owner);
     if (run.pts.length < 2) return;
     // Only this matched freight strip shares the illustrative bed. Roads retain terrain support.
     const bed = run.bedAt;
@@ -1565,6 +1574,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       for (const s of dashed || paint || shift || offsetsAt ? stations : structural) {
         if (prev && s === lastS) continue;
         const p = line.at(s);
+        // All five partial runs retain their eastern portion. Keep the
+        // original stations and supports for the remainder of each way.
+        if (boundary && p.x < boundary.x - 1e-6) { prev = null; continue; }
         const section: number[][] = [];
         // A line that moves across the deck (a lane taper's line): offsets shift per station, and
         // the line breaks where there is none. A band that widens: its own offsets per station.
@@ -1662,6 +1674,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           section.push([x, top, z]);
         }
         if (section.length < 2 || (!bridge && groundAt(p.x, p.z) === null)) { prev = null; ballast = null; continue; }
+        if (boundary && mainDeck && Math.abs(p.x - boundary.x) < 1e-6) boundary.edge = section;
         if (mouth && (color === PAL.lineWhite || color === PAL.lineYellow) &&
           section.some(([x, , z]) => onMouth(mouth, x, z))) { prev = null; continue; }
         // A covered run (drawEnds) carries treads only as far as it draws: the train runs into a
@@ -2072,6 +2085,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   let sharedPositions = new THREE.Float32BufferAttribute([], 3);
   const junctionNodes = new Map<string,TransportRun[]>();
   const underSlab = slabApplies(grid.manifest);
+  let gulch = underSlab && !replay ? gulchArms(data.roads) : undefined;
   if (!replay) {
   for (const rows of connectorMedians(city)) {
     yield 'transport medians';
@@ -2129,9 +2143,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       return (onEdge(a) || (ja && !je && !onEdge(e))) && (onEdge(e) || (je && !ja && !onEdge(a)));
     };
     const drawable = deckOrder.filter(r => r.kind === 'bridge' && r.pts.length > 1 && !r.replaced && !r.drawTread &&
-      !sharedDecks.has(r) && !bridgeRuns.has(r) && !walkwayRun(r) && !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
+      !gulch?.owners.has(r) && !sharedDecks.has(r) && !bridgeRuns.has(r) && !walkwayRun(r) && !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
     const why = import.meta.env.DEV ? new Map<TransportRun, Record<string, number>>() : undefined;
-    sidewalks = attachSidewalks(data.roads, drawable, r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : roadWidth(r))) / 2, why);
+    const reserved = gulch?.walks;
+    sidewalks = attachSidewalks(reserved ? data.roads.filter(r => !reserved.has(r)) : data.roads, drawable,
+      r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : roadWidth(r))) / 2, why);
     // Each ribbon's deck runs on this board, as station intervals: a band is drawn only on them.
     const deckSpans = new Map<Ribbon, [number, number][]>();
     for (const run of data.roads.filter(ribbonDeck)) {
@@ -2159,6 +2175,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         mergedAt: [...sidewalks.attached].map(r => { const l = new Line(r.pts); const p = l.at(l.length / 2); return [Math.round(p.x), Math.round(p.z), Math.round(l.length)]; }) }];
   }
   for (const road of deckOrder) {
+    if (gulch?.owners.has(road) && !gulch.cuts.has(road)) continue;
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
     if (road.kind !== 'bridge' || road.pts.length < 2) continue;
     if (road.drawTread) {
@@ -2185,6 +2202,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       for (let t = first; t < structures.pos.length / 9; t++) garageFaces.add(t);
     } else if (underSlab && movedToRamp(road.pts)) rampCopies.push([first, structures.pos.length / 9]);
     yield 'transport bridge ' + road.cls;
+  }
+  // Register after the original profiles are solved. A lower approach
+  // sharing a node in plan must not inherit an upper support.
+  if (gulch) {
+    gulch.draw(structures, sceneZero, terrainGround, roadTreads, deckYields, farDrop, buriedFaces);
+    for (const run of gulch.owners) sharedDecks.add(run);
+    for (const run of gulch.walks) sidewalks.attached.add(run);
+    gulch = undefined;
+    yield 'Gulch streets';
   }
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
   for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
@@ -2458,7 +2484,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const ribbonOf = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 ? matchRibbon(r.pts[0], r.pts[1], r.sub === 'link') : undefined;
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
-      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run) || sidewalks.attached.has(run)) continue;
+      if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run)) continue;
+      const tail = underSlab && sidewalks.attached.has(run) && sharedDecks.has(run) ? gulchWalkTail(run) : undefined;
+      if (sidewalks.attached.has(run) && tail === undefined) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);
@@ -2467,7 +2495,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // A separately solved landing can be shorter than the nominal span even
       // though its high end is a joint in mid-air. Give it a bent if the feet clear.
       const span = run.rampApproach ? Math.min(spanFor(run), new Line(run.pts).length / 2) : spanFor(run);
-      decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span });
+      decks.push({ run, deckAt: (x, z) => tail !== undefined && x <= tail ? null : deckAt(x, z, run), depthM, widthM, span });
     }
     // Rail viaducts (rail-structures.ts): one pier line under each structure's deck, along its
     // centreline, as wide as its outline (the deck slab is 0.85 m deep under the track's 0.08 m).

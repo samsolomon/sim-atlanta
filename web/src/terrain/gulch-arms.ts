@@ -1,0 +1,334 @@
+/** Upper streets only. Resolve the reviewed intervals once during the downtown
+ * bake. A change in the lower network must never select another deck nearby. */
+import { Builder, pointInRing, type P2 } from '../vignette/geom';
+import { PAL } from '../vignette/world';
+import { gulchSections as sections, gulchPieces, gulchInterval, gulchJunctions } from './gulch-sections';
+import type { TransportRun } from './transport-data';
+import type { GroundYield } from './surface';
+import fixture from '../city/fixtures/gulch-slab.json';
+
+type Run = TransportRun;
+type Point = number[]; // x, scene y, z
+type Row = [Point, Point, Point, Point]; // edge, curb, curb, edge
+type Cut = { x: number; edge?: Point[] };
+
+// The inner edge has 56 m after the fixed arena ramp. The 326.2 m scan
+// would demand almost 9% there. Fit both edges below 8% on the model slab.
+export const ARENA_PLANE_M = 325.45;
+const northCut = -459.66,
+  southCut = -457.4;
+
+// The signal controller stays on the mapped node. Put each mast on the
+// right-hand corner return, 7% of the way into the 20% sidewalk band.
+const corners: Record<'nw' | 'sw' | 'ne' | 'se', P2> = {
+  nw: [-661, -84.6],
+  sw: [-665.6, -57],
+  ne: [-624, -84.6],
+  se: [-635.1, -57.5],
+};
+const node = gulchJunctions.mlkCentennial.at;
+const controller = node.map(Math.round).join(',');
+export function gulchMast(key: string, dx: number, dz: number): P2 | undefined {
+  if (key !== controller) return;
+  const [x, z] = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? corners.sw : corners.ne) : dz > 0 ? corners.nw : corners.se;
+  return [x + 0.07 * (node[0] - x), z + 0.07 * (node[1] - z)];
+}
+
+// Ground scenery does not know about the widened section. Use its actual
+// edges for the canopy sample by MLK and lamps from Mitchell to the toe.
+// A 7 m lamp would break through the 6.5 m clearance above Mitchell.
+const southRows: [P2, P2, number][] = [
+  [[-664.6, -37], [-642.9, -35], 325.8],
+  [[-669.2, 9.8], [-646.5, 12], 325.6],
+  [[-672, 25.2], [-649, 27.8], 325.5],
+  [[-671, 40], [-652, 42], 325.4],
+];
+const toe: [P2, P2] = [
+  [-670, 53],
+  [-655.5, 55],
+];
+const footprint = (rows: [P2, P2, ...number[]][]) => [...rows.map((r) => r[0]), ...rows.map((r) => r[1]).reverse()];
+const apron = footprint([...southRows, toe]);
+const canopy = footprint([[corners.sw, corners.se], ...southRows.slice(0, 2)]);
+export const underSouthRamp = (x: number, z: number) => z >= -37 && z <= 55 && pointInRing(x, z, apron);
+export const underSouthWalk = (x: number, z: number) => z >= -57.5 && z <= 12 && pointInRing(x, z, canopy);
+
+/** Piers on the independent tails beyond the shared MLK section. */
+export function gulchWalkTail(run: Run) {
+  const [x, z] = run.pts[0];
+  if (x === -624.79 && z === -84.15) return northCut;
+  if (x === -636.33 && z === -58.79) return southCut;
+}
+
+export function gulchArms(roads: Run[]) {
+  const { arena, mlkCentennial } = gulchJunctions;
+  if (!roads.some((r) => r.cls === 'tertiary' && r.pts.some(([x, z]) => x === arena.at[0] && z === arena.at[1]))) return;
+  const arm = (section: Parameters<typeof gulchPieces>[1]) => {
+    const runs = gulchPieces(roads, section).map((p) => p.run);
+    const walks = section.walks.map(([a, b]) => gulchInterval(roads, 'footway', a, b).run);
+    const crossing = section.crossing;
+    if (crossing) {
+      const candidates = roads.filter(
+        (r) => r.sub === 'crosswalk' && r.pts.some(([x, z]) => x === crossing[0] && z === crossing[1]),
+      );
+      if (candidates.length !== 1) throw Error('Missing or ambiguous Gulch crossing at ' + crossing);
+      walks.push(candidates[0]);
+    }
+    return { runs, walks, all: [...runs, ...walks] };
+  };
+  const north = arm(sections.centennialNorth),
+    south = arm(sections.centennialSouth);
+  const west = arm(sections.mlkWest),
+    east = arm(sections.mlkRail);
+  const young = arm(sections.andrewYoung),
+    arenaRoad = arm(sections.arenaWest);
+  const arms = [north, south, west, east, young, arenaRoad];
+  const owners = new Set(arms.flatMap((a) => a.all));
+  const walks = new Set(arms.flatMap((a) => a.walks));
+
+  // Keep the original profile calculation on the full source line, including
+  // all six garage ties. Only stop its emission at a mapped station. The MLK
+  // continuation passes Russell, so replacing that whole walk would lose it.
+  const cuts = new Map<Run, Cut>();
+  function cut(run: Run, x: number) {
+    if (run.pts.filter((p) => p[0] === x).length !== 1) throw Error('Missing or ambiguous Gulch boundary ' + x);
+    const boundary: Cut = { x };
+    cuts.set(run, boundary);
+    return boundary;
+  }
+  cut(arenaRoad.runs[0], -512.53);
+  cut(arenaRoad.walks[1], -489.29);
+  const mlkRoad = cut(east.runs[0], -460.09);
+  const mlkSouth = cut(east.walks[0], southCut);
+  const mlkNorth = cut(east.walks[1], northCut);
+
+  function draw(
+    b: Builder,
+    zero: number,
+    ground: (x: number, z: number) => number | null,
+    treads: Map<Run, number[]>,
+    yields: GroundYield[],
+    farDrop: Set<number>,
+    buried?: Set<number>,
+  ) {
+    const at = ([x, z]: P2, h: number) => [x, h - zero, z];
+    const mix = (a: Point, c: Point, t: number) => a.map((v, i) => v + (c[i] - v) * t);
+    const lift = ([x, y, z]: Point, h: number) => [x, y + h, z];
+    const span = (a: Point, c: Point) => Math.hypot(c[0] - a[0], c[2] - a[2]);
+    const row = (a: Point, c: Point, width = 2.6): Row => {
+      const t = width / span(a, c);
+      return [a, mix(a, c, t), mix(c, a, t), c];
+    };
+    // Winding is independent of the source way direction. Share indices, not
+    // copies of the pavement. Walks, traffic and crossings read the same mesh.
+    function top(runs: Run[], a: Point, c: Point, d: Point, color: string) {
+      const i = b.pos.length / 3;
+      for (const r of runs) {
+        let list = treads.get(r);
+        if (!list) treads.set(r, (list = []));
+        list.push(i);
+      }
+      if ((c[2] - a[2]) * (d[0] - a[0]) < (c[0] - a[0]) * (d[2] - a[2])) [c, d] = [d, c];
+      b.tri(a, c, d, color);
+      if (runs.length) {
+        farDrop.add(i / 3 + 1);
+        buried?.add(i + 3);
+        b.tri(lift(a, -0.8), lift(d, -0.8), lift(c, -0.8), PAL.concreteDark);
+      }
+    }
+    function edge(a: Point, c: Point, inside: Point, guard: boolean, land = false) {
+      if ((c[2] - a[2]) * (inside[0] - a[0]) < (c[0] - a[0]) * (inside[2] - a[2])) [a, c] = [c, a];
+      const bottom = (p: Point) => (land ? [p[0], (ground(p[0], p[2]) ?? p[1]) - 0.12, p[2]] : lift(p, -0.8));
+      b.quad(a, bottom(a), bottom(c), c, PAL.concrete);
+      if (!guard) return;
+      const h = lift(a, 0.85),
+        k = lift(c, 0.85);
+      const inset = (p: Point) => [
+        p[0] + ((c[2] - a[2]) * 0.22) / span(a, c),
+        p[1],
+        p[2] - ((c[0] - a[0]) * 0.22) / span(a, c),
+      ];
+      b.quad(a, c, k, h, PAL.concrete);
+      for (let i = 0; i < 4; i++) farDrop.add(b.pos.length / 9 + i);
+      // The cap belongs to the concrete parapet. Sidewalk colour marks a walkable tread.
+      b.quad(h, k, inset(k), inset(h), PAL.concrete);
+      b.quad(inset(h), inset(k), inset(c), inset(a), PAL.concrete);
+    }
+    function strip(runs: Run[], rows: Row[], landing = false) {
+      for (let j = 1; j < rows.length; j++) {
+        const a = rows[j - 1],
+          c = rows[j],
+          toe = landing && j === rows.length - 1;
+        for (let k = 0; k < 3; k++) {
+          const color = k === 1 ? PAL.asphalt : PAL.sidewalk;
+          top(runs, a[k], a[k + 1], c[k + 1], color);
+          top(runs, a[k], c[k + 1], c[k], color);
+        }
+        for (const k of [0, 3]) edge(a[k], c[k], a[1], !toe, landing && j >= rows.length - 2);
+        // Paint as a narrow band on the same profile. Stop at the fork.
+        if (!toe || runs !== west.all) {
+          const line = (r: Row, s: number) => lift(mix(r[1], r[2], 0.5 + s / span(r[1], r[2])), 0.025);
+          const p = line(a, -0.09),
+            q = line(a, 0.09),
+            u = line(c, -0.09),
+            v = line(c, 0.09);
+          top([], p, q, v, PAL.lineYellow);
+          top([], p, v, u, PAL.lineYellow);
+        }
+        if (landing && j >= rows.length - 3 && !toe) {
+          const ring = [a[0], a[3], c[3], c[0]];
+          if (ring.some(([x, y, z]) => (ground(x, z) ?? -Infinity) > y - 0.05)) {
+            const floor = Math.min(...ring.map((p) => p[1])) - 0.04;
+            yields.push({ ring: ring.map(([x, , z]) => [x, z]), floor: () => floor });
+          }
+        }
+      }
+    }
+    function landing(a: P2, c: P2) {
+      const toe = row(at(a, 0), at(c, 0), 2);
+      for (const p of toe) p[1] = ground(p[0], p[2])! + 0.015;
+      return toe;
+    }
+    function junction(runs: Run[], centre: Point, perimeter: Row[], walk?: Row) {
+      for (const r of perimeter)
+        for (let i = 0; i < 3; i++) {
+          const a = r[i],
+            c = r[i + 1];
+          if (i === 1) {
+            if (r === walk) {
+              const p = mix(a, centre, 0.26),
+                q = mix(c, centre, 0.26);
+              top(runs, a, c, q, PAL.sidewalk);
+              top(runs, a, q, p, PAL.sidewalk);
+              top(runs, p, q, centre, PAL.asphalt);
+              continue;
+            }
+            top(runs, a, c, centre, PAL.asphalt);
+            // Two boundary lines inset into the shared junction. The arena's
+            // closed fourth edge is a walk with a guard, never a crossing.
+            for (const m of [0.4, 2.4]) {
+              const paint = (p: Point, s: number) => lift(mix(p, centre, s / span(p, centre)), 0.03);
+              const u = paint(a, m),
+                v = paint(c, m),
+                w = paint(c, m + 0.18),
+                x = paint(a, m + 0.18);
+              top([], u, v, w, PAL.lineWhite);
+              top([], u, w, x, PAL.lineWhite);
+            }
+          } else {
+            const p = mix(a, centre, 0.2),
+              q = mix(c, centre, 0.2);
+            top(runs, a, c, q, PAL.sidewalk);
+            top(runs, a, q, p, PAL.sidewalk);
+            top(runs, p, q, centre, PAL.asphalt);
+          }
+        }
+    }
+
+    const mlk = mlkCentennial.height.navd88M,
+      plaza = ARENA_PLANE_M;
+    const nw = at(corners.nw, mlk),
+      sw = at(corners.sw, mlk);
+    const ne = at(corners.ne, mlk),
+      se = at(corners.se, mlk);
+    const w = row(nw, sw, 4),
+      s = row(sw, se, 5),
+      e = row(ne, se, 4),
+      n = row(nw, ne, 6);
+    junction([...north.all, ...south.all, ...west.all, ...east.all], at(mlkCentennial.at, mlk), [w, s, e, n]);
+
+    // Fitted paired rows follow both mapped curbs on the bend. Continue
+    // past the bridge tags, to the Mangum fork and the bank south of Mitchell.
+    const pair = (a: P2, c: P2, h: number, width = 2.6) => row(at(a, h), at(c, h), width);
+    strip(
+      west.all,
+      [
+        w,
+        pair([-693, -84], [-694, -60.9], 325.7),
+        pair([-724.9, -78.8], [-718.8, -58], 325.1),
+        pair([-742, -72.6], [-732, -54], 324.4),
+        pair([-756, -65.4], [-744, -48.2], 323.6),
+        pair([-770, -56.8], [-757, -39.9], 322.7),
+        pair([-784, -45], [-770, -28.6], 321.7),
+        pair([-792, -36], [-781, -22.5], 320.8),
+        landing([-805.6, -22.5], [-797, -10.6]),
+      ],
+      true,
+    );
+    strip(south.all, [s, ...southRows.map(([a, c, h]) => pair(a, c, h)), landing(...toe)], true);
+
+    // Borrow the three actual cut rows. Neither the low service mesh nor
+    // the eastern arms at Russell participate in the new junction.
+    const ordered = (cut: Cut) => cut.edge!.sort((a, c) => a[2] - c[2]);
+    const [left, right] = ordered(mlkRoad);
+    strip(east.all, [
+      e,
+      pair([-607, -82.5], [-607, -60.6], 325.95),
+      pair([-553, -81.5], [-554, -59.5], 325.1),
+      pair([-520, -80.5], [-522, -58.5], 324.3),
+      pair([-487, -76], [-492, -55], 323.45),
+      [ordered(mlkNorth)[0], left, right, ordered(mlkSouth)[1]],
+    ]);
+
+    // The south walk leaves the deck obliquely. Its inner cut vertex is
+    // east of the final row, so close the triangular return to the curb.
+    top(east.all, right, ordered(mlkSouth)[0], ordered(mlkSouth)[1], PAL.sidewalk);
+
+    // The Andrew Young slab itself supplies the approach and its paint.
+    // Read its last row and the opposite ramp foot directly from the stamp.
+    const chain = fixture.slabs.filter((l) => 'road' in l && l.rings[0][0][0] < -600);
+    const [, a, d] = chain.at(-1)!.rings[0] as P2[];
+    const A = at(a, plaza),
+      D = at(d, plaza),
+      B = at([-593.2, -162.3], plaza),
+      C = at([-579.5, -179.4], plaza);
+    const armNorth = row(A, B),
+      armEast = row(D, C),
+      walk = row(B, C, 3);
+    junction(
+      [...young.all, ...north.all, ...arenaRoad.all],
+      at(arena.at, plaza),
+      [row(A, D), armNorth, armEast, walk],
+      walk,
+    );
+    edge(B, C, A, true);
+    strip(north.all, [
+      armNorth,
+      pair([-626, -154], [-603, -141], 325.55),
+      pair([-642, -125], [-618, -115], 325.7),
+      pair([-654, -98], [-626, -94], 325.8),
+      n,
+    ]);
+
+    const ramp = fixture.slabs.find((l) => 'ys' in l && !('road' in l) && l.rings[0][0][0] < -400)!;
+    const [, q, r, t] = ramp.rings[0] as P2[];
+    const corner = (pt: P2, i: number) => at(pt, zero + ramp.ys![i]);
+    const ac = corner(q, 1),
+      bc = corner(r, 2),
+      bb = corner(t, 3);
+    const foot: Row = [at([-550, -230.735], 322.2), ac, bc, at([-536.4, -214.9], 321.24)];
+    // The apron already carries the north walk. The south band leaves a
+    // gap for the existing State Farm approach on its original plane.
+    const side = (from: Point, to: Point, out: Point, end: Point) => {
+      top(arenaRoad.all, from, to, end, PAL.sidewalk);
+      top(arenaRoad.all, from, end, out, PAL.sidewalk);
+      edge(out, end, from, true);
+    };
+    const drive = fixture.slabs.find((l) => 'road' in l && l.rings[0][0][0] === -534.7)!;
+    const shoulder = (i: number, j: number) => {
+      const [x, z] = drive.rings[0][i];
+      return mix([x, drive.ys![i], z], cornerOnDrive(j), i === 0 ? 0.13 : 0.09);
+    };
+    const cornerOnDrive = (i: number) => at(drive.rings[0][i] as P2, zero + drive.ys![i]);
+    const lip = (i: number) => mix(bb, bc, (drive.rings[0][i][0] - bb[0]) / (bc[0] - bb[0]));
+    side(bb, lip(3), at([-493.6, -236.5], 322.2), shoulder(3, 2));
+    side(lip(0), bc, shoulder(0, 1), foot[3]);
+    strip(arenaRoad.all, [
+      foot,
+      pair([-558, -228], [-545, -208.8], 322.02),
+      pair([-572.4, -216], [-556, -200.2], 323.05),
+      armEast,
+    ]);
+  }
+  return { owners, walks, cuts, draw };
+}

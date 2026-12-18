@@ -1,14 +1,14 @@
 /**
- * Reviewed street topology, consumed only by the district audit. No profile,
- * mesh or bake changes here. Coordinates are City metres (east, south).
+ * Reviewed street topology for the district audit and shared decks.
+ * Coordinates are City metres (east, south).
  *
  * Heights are evidence for a later fit, never automatic deck elevations.
  * Surface observations are 5 m cell p25s from the 2018 USGS GA_Statewide_B2
  * scan (pipeline/scripts/lost_deck.py). The arena tie already has a different
  * height on the built slab. Ted Turner was rebuilt after the scan.
  */
-import type { P2 } from '../src/vignette/geom';
-import type { TransportRun } from '../src/terrain/transport-data';
+import type { P2 } from '../vignette/geom';
+import type { TransportRun } from './transport-data';
 
 type Junction = {
   at: P2;
