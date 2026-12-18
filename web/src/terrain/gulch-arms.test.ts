@@ -6,7 +6,7 @@ import { groundAudit, CITY_COLORS } from './ground-audit';
 import { turnerGarageId } from '../vignette/world';
 import { foundation } from './model';
 import { GroundGrid } from './grid';
-import { ARENA_PLANE_M, gulchArms, gulchMast, underSouthRamp, underSouthWalk } from './gulch-arms';
+import { ARENA_PLANE_M, gulchArms, gulchMast, onGarageRoof, underSouthRamp, underSouthWalk } from './gulch-arms';
 import {
   gulchHolds,
   gulchInterval,
@@ -134,6 +134,7 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
         expect.soft(gaps, String(path.pts[0])).toEqual([]);
       }
       const held = gulchHolds.turnerSpur;
+      expect(roads.filter(onGarageRoof)).toHaveLength(2);
       const lowerSpur = gulchInterval(roads, held.cls, held.from, held.to).run;
       for (const [x, z, owner, expected] of [
         [-189.93, -204.57, paths[2], 321.854],
@@ -174,6 +175,7 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
         ],
       ] as [P2, P2, P2, P2, P2][]) {
         const drive = gulchInterval(roads, 'service', from, to).run;
+        expect(onGarageRoof(drive)).toBe(true);
         for (const pin of [mouth, walk]) {
           expect(t.deckAt(...pin, drive)! + zero).toBeCloseTo(321.31, 2);
           expect(t.deckAt(...pin, ted)).toBeCloseTo(t.deckAt(...pin, drive)!, 3);

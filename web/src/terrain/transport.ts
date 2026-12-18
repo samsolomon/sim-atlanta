@@ -20,7 +20,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
-import { gulchArms } from './gulch-arms';
+import { gulchArms, onGarageRoof } from './gulch-arms';
 import { slabAt, hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
@@ -2484,7 +2484,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
       if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run)) continue;
-      if (sidewalks.attached.has(run)) continue;
+      if (sidewalks.attached.has(run) || (underSlab && sharedDecks.has(run) && onGarageRoof(run))) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);

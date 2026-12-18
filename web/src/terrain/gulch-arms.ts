@@ -97,6 +97,26 @@ export const underSouthRamp = (x: number, z: number) =>
   onMlkLanding(x, z);
 export const underSouthWalk = (x: number, z: number) => z >= -57.5 && z <= 12 && pointInRing(x, z, canopy);
 
+const aprons: [P2, P2][] = [
+  [
+    [-287.17, -130.3],
+    [-208.63, -107.1],
+  ],
+  [
+    [-205.28, -118.46],
+    [-245.38, -140.47],
+  ],
+];
+
+// Replay has the same directed ways as the bake. The service aprons
+// sit on the garage and the road, so neither needs its own columns.
+export function onGarageRoof(run: Run) {
+  if (run.cls !== 'service') return false;
+  const a = run.pts[0],
+    b = run.pts.at(-1)!;
+  return aprons.some(([p, q]) => p[0] === a[0] && p[1] === a[1] && q[0] === b[0] && q[1] === b[1]);
+}
+
 export function gulchArms(roads: Run[]) {
   const { arena, mlkCentennial } = gulchJunctions;
   if (!roads.some((r) => r.cls === 'tertiary' && r.pts.some(([x, z]) => x === arena.at[0] && z === arena.at[1])))
@@ -142,10 +162,7 @@ export function gulchArms(roads: Run[]) {
     turner = arm(sections.turnerSouth);
   const northTurn = arm(sections.turnerNorth);
   const cross = gulchInterval(roads, 'footway', [-209.62, -137.07], [-194.57, -132.27]).run;
-  const drives = [
-    gulchInterval(roads, 'service', [-287.17, -130.3], [-208.63, -107.1]).run,
-    gulchInterval(roads, 'service', [-205.28, -118.46], [-245.38, -140.47]).run,
-  ];
+  const drives = aprons.map(([a, b]) => gulchInterval(roads, 'service', a, b).run);
   const spur = gulchInterval(roads, 'service', [-429.88, 29.21], [-468.45, 52.36]).run;
   const link = gulchInterval(roads, 'footway', [-421.5, -26.36], [-420.48, -25.71]).run;
   const turnCorner = gulchInterval(roads, 'footway', [-298.42, 26.59], [-294.74, 24.65]).run;
