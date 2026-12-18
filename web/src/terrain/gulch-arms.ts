@@ -35,8 +35,8 @@ export function gulchMast(key: string, dx: number, dz: number): P2 | undefined {
 }
 
 // Ground scenery does not know about the widened section. Use its actual
-// edges for the canopy sample by MLK and the lamp on the ground-tagged toe.
-// Mitchell's own ground lights below the span are outside the toe interval.
+// edges for the canopy sample by MLK and lamps from Mitchell to the toe.
+// A 7 m lamp would break through the 6.5 m clearance above Mitchell.
 const southRows: [P2, P2, number][] = [
   [[-664.6, -37], [-642.9, -35], 325.8],
   [[-669.2, 9.8], [-646.5, 12], 325.6],
@@ -48,9 +48,9 @@ const toe: [P2, P2] = [
   [-655.5, 55],
 ];
 const footprint = (rows: [P2, P2, ...number[]][]) => [...rows.map((r) => r[0]), ...rows.map((r) => r[1]).reverse()];
-const apron = footprint([...southRows.slice(2), toe]);
+const apron = footprint([...southRows, toe]);
 const canopy = footprint([[corners.sw, corners.se], ...southRows.slice(0, 2)]);
-export const onSouthLanding = (x: number, z: number) => z >= 25 && z <= 55 && pointInRing(x, z, apron);
+export const underSouthRamp = (x: number, z: number) => z >= -37 && z <= 55 && pointInRing(x, z, apron);
 export const underSouthWalk = (x: number, z: number) => z >= -57.5 && z <= 12 && pointInRing(x, z, canopy);
 
 /** Piers on the independent tails beyond the shared MLK section. */

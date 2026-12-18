@@ -200,7 +200,7 @@ import { createOlympia } from './olympia-building';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
-import { gulchMast, onSouthLanding, underSouthWalk } from '../terrain/gulch-arms';
+import { gulchMast, underSouthRamp, underSouthWalk } from '../terrain/gulch-arms';
 import { onSlab, roadOnSlab, slab, slabApplies, slabAt } from '../terrain/slab';
 import { mapGestures } from './map-gestures';
 import { createWhiteModel } from './white-model';
@@ -1159,7 +1159,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     });
     const deckLights = grid && slabApplies(grid.manifest);
     await build('lights', () => world.buildLights(terrain?.board, terrain && onSlab(grid!.manifest, terrain.groundAt),
-      terrain ? (x,z) => inConnectorLanes(x,z) || (!!deckLights && onSouthLanding(x,z)) : undefined));
+      terrain ? (x,z) => inConnectorLanes(x,z) || (!!deckLights && underSouthRamp(x,z)) : undefined));
   } catch (err) {
     disposeBoard();
     throw err;

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { cityRoadHeight } from '../city/road-height';
 import { Line, type P2 } from '../vignette/geom';
 import { GroundGrid } from './grid';
-import { ARENA_PLANE_M, gulchArms, gulchMast, onSouthLanding, underSouthWalk } from './gulch-arms';
+import { ARENA_PLANE_M, gulchArms, gulchMast, underSouthRamp, underSouthWalk } from './gulch-arms';
 import { gulchHolds, gulchInterval, gulchJunctions, gulchPieces, gulchSections, mitchellUnderpass } from './gulch-sections';
 import { slabAt } from './slab';
 import { GroundSurface } from './surface';
@@ -17,8 +17,9 @@ const staged = ['ground.json', 'ground.i16', 'vignette.json'].every((name) => ex
 it('keeps ground scenery and signal poles clear of the upper travel lanes', () => {
   expect(underSouthWalk(-662.5, -33.5)).toBe(true);
   expect(underSouthWalk(-640.5, 32.5)).toBe(false);
-  expect(onSouthLanding(-655, 39)).toBe(true);
-  expect(onSouthLanding(...mitchellUnderpass.at)).toBe(false);
+  expect(underSouthRamp(-655, 39)).toBe(true);
+  expect(underSouthRamp(...mitchellUnderpass.at)).toBe(true);
+  expect(underSouthRamp(-640, 11)).toBe(false);
   expect(gulchMast('-802,-17', 1, 0)).toBeUndefined();
   const [x, z] = gulchJunctions.mlkCentennial.at;
   for (const [dx, dz] of [
