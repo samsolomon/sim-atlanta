@@ -150,7 +150,8 @@ export function gulchArms(roads: Run[]) {
       ];
       b.quad(a, c, k, h, PAL.concrete);
       for (let i = 0; i < 4; i++) farDrop.add(b.pos.length / 9 + i);
-      b.quad(h, k, inset(k), inset(h), PAL.sidewalk);
+      // The cap belongs to the concrete parapet. Sidewalk colour marks a walkable tread.
+      b.quad(h, k, inset(k), inset(h), PAL.concrete);
       b.quad(inset(h), inset(k), inset(c), inset(a), PAL.concrete);
     }
     function strip(runs: Run[], rows: Row[], landing = false) {
