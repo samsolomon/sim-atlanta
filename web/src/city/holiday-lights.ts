@@ -106,7 +106,7 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
-  /** Roof strings only, thinned: no yard items or fir lights (High's eastern strip, for heap). */
+  /** Roof strings only, thinned: no yard items or fir lights (the eastern strip rows, for memory). */
   thin?: boolean;
 }
 
