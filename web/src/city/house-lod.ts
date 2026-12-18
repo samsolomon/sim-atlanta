@@ -1,3 +1,4 @@
+import { indexHouse } from './house-vertices';
 import * as THREE from 'three';
 import { holiday } from './holiday-lights';
 import { emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
@@ -217,6 +218,9 @@ export class HouseTile extends THREE.LOD {
     changed = true;
   }
   private attachNear(world: World, epoch: number) {
+    for (const m of world.group.children) {
+      if (m.userData.building && m instanceof THREE.Mesh && !(m instanceof THREE.InstancedMesh)) indexHouse(m.geometry);
+    }
     // A rebuild for the season keeps the old version up until this one is ready.
     if (this.nearWorld) { this.nearWorld.group.removeFromParent(); this.nearWorld.dispose(); changed = true; }
     this.epoch = epoch;

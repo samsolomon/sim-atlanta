@@ -1,3 +1,4 @@
+import { geometryHash } from './geometry-hash';
 /**
  * Phone performance instrumentation (A16 workstream). Self-contained: no imports beyond types,
  * so the same file applies onto older commits for bisecting.
@@ -411,21 +412,12 @@ function hash() {
   if (!ctx) return null;
   // Per-mesh FNV, summed: independent of the order areas happened to mount in.
   let sum = 0;
-  const f = new Float32Array(1);
-  const u = new Uint32Array(f.buffer);
   let meshes = 0;
   ctx.scene.traverse(o => {
     const g = (o as THREE.Mesh).geometry;
     if (!(o as THREE.Mesh).isMesh || !g) return;
     meshes++;
-    let h = 2166136261 >>> 0;
-    for (const name of ['position', 'color']) {
-      const a = g.attributes[name] as THREE.BufferAttribute | undefined;
-      if (!a) continue;
-      const arr = a.array;
-      h = Math.imul(h ^ arr.length, 16777619);
-      for (let i = 0; i < arr.length; i++) { f[0] = arr[i]; h = Math.imul(h ^ u[0], 16777619); }
-    }
+    const h = geometryHash(g);
     sum = (sum + (h >>> 0)) >>> 0;
   });
   return { meshes, hash: sum.toString(16) };
