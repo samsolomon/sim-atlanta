@@ -27,7 +27,14 @@ type Kit = {
   row: (a: Point, b: Point, width?: number) => Row;
   top: (owners: Run[], a: Point, b: Point, c: Point, color: string) => void;
   edge: (a: Point, c: Point, inside: Point, guard: boolean, land?: boolean, start?: number, end?: number) => void;
-  junction: (owners: Run[], centre: Point, perimeter: Row[], walk?: Row, crossings?: Row[]) => void;
+  junction: (
+    owners: Run[],
+    centre: Point,
+    perimeter: Row[],
+    walk?: Row,
+    crossings?: Row[],
+    through?: [Row, Row],
+  ) => void;
   strip: (runs: Run[], rows: Row[], landing?: boolean) => void;
   ground: (x: number, z: number) => number | null;
   yields: GroundYield[];
@@ -91,16 +98,16 @@ export function drawUpperMlk({
     h = r.height.navd88M;
   const west = section([-423.6, -58.3], [-436.6, -34.6], h, 3.5);
   const eastRow = section([-402.5, -45.8], [-416.4, -22.5], h, 3.5);
-  const north = row(west[0], eastRow[0], 3),
-    south = row(west[3], eastRow[3], 3);
+  const south = row(west[3], eastRow[3], 3);
   junction(
     [...new Set([...east.all, ...russell.all, ...plazaRoad.all, link])],
     at(r.at, h),
-    [west, north, eastRow, south],
-    north,
+    [west, eastRow, south],
+    undefined,
     [south],
+    [west, eastRow],
   );
-  edge(north[0], north[3], at(r.at, h), true);
+  edge(west[0], eastRow[0], at(r.at, h), true);
   strip(east.all, [
     railEnd,
     section([-520, -80.5], [-522, -58.5], 325.5),

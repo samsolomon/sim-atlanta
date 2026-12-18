@@ -294,9 +294,24 @@ export function gulchArms(roads: Run[]) {
       for (const p of toe) p[1] = ground(p[0], p[2])! + 0.015;
       return toe;
     }
-    function junction(runs: Run[], centre: Point, perimeter: Row[], walk?: Row, crossings = perimeter) {
+    function junction(
+      runs: Run[],
+      centre: Point,
+      perimeter: Row[],
+      walk?: Row,
+      crossings = perimeter,
+      through?: [Row, Row],
+    ) {
+      // At Russell the north walk runs straight across the T. Join its
+      // two curb vertices directly instead of fanning both corners inward.
+      if (through) {
+        const [left, right] = through;
+        top(runs, left[0], right[0], right[1], PAL.sidewalk);
+        top(runs, left[0], right[1], left[1], PAL.sidewalk);
+        top(runs, left[1], right[1], centre, PAL.asphalt);
+      }
       for (const r of perimeter)
-        for (let i = 0; i < 3; i++) {
+        for (let i = through?.includes(r) ? 1 : 0; i < 3; i++) {
           const a = r[i],
             c = r[i + 1];
           if (i === 1) {
