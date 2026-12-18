@@ -6798,8 +6798,7 @@ Release 56 carries seven changes over release 55: Rain beside Storm in the weath
 pause in the radio dock, east rows and distant houses lit at night, the Botanical Garden with its
 Fuqua Conservatory, the MIDTOWN letters, houses that no longer sink into hills, and winter flower
 beds with the Garden and Piedmont Park named on the place card. No Christmas lights and no train
-changes. It is one bake output apart from release 55: 17 data files differ, all bake outputs of the
-same size.
+changes. Against release 55, 17 data files differ, all bake outputs of the same size.
 
 The packaged build passed all 33 `test:perf` entries with no retries and no ceiling moved. Opening
 times against release 55 sat between -0.23% and +1.65% (limit +3%). The phone gate ran release 55
