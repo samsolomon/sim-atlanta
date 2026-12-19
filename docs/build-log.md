@@ -6896,3 +6896,11 @@ The service road below Martin Luther King Jr Drive ends at the same map coordina
 Tracing only the middle of Ted Turner missed a step at Mitchell. Two metres to the side, the wheels still climbed 37 cm in half a metre. Giving both roads the same last piece of pavement carried the two sidewalks through the corner too. Downtown steps fell from 140 m at ten sites to 97 m at seven. Replacing separate decks saved 6,048 Low and 5,994 High triangles.
 
 ![MLK at Ted Turner, 322.4 m NAVD88 (inferred)](log/gulch-mlk/turner.jpg)
+
+## 2026-12-18 · A quiet frame can still be loading
+
+The Midtown Christmas check once counted 1,532,755 triangles against a ceiling of 1,528,000. Its repeat runs counted 1,527,145. The camera and clock were fixed. The old log had no draw breakdown, so we could see the 5,610-triangle difference but couldn't trace it to the scene.
+
+The sampler now checks for unchanged mounted areas and GL geometry before it starts counting. Six fresh runs all measured 1,527,145 triangles in 77 draws, with 12 areas. What surprised us was that the renderer held 537 to 539 uploaded geometries across those runs even as the draw count and triangle count agreed. Putting back the yard decorations pushed this view to 1,528,841. The budget flagged it and recorded the draws by scene group.
+
+![The frozen Low Midtown view after the sample](log/midtown-perf-settle/midtown.jpg)
