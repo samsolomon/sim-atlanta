@@ -106,7 +106,7 @@ export function isConnectorCity(city: TerrainCity) {
       'south-band',
       'south-corner',
       // Row 1 of the south band (I-20): the same Connector surfaces, shoulders, tapers and gores.
-      'summerhill-north',
+      'summerhill-north', 'east-s11', 'east-s10',
     ].includes(String(city.name))
   );
 }
