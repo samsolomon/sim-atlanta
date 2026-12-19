@@ -70,6 +70,33 @@ describe('the Eastside Trail', () => {
     expect(floor.some(z => z < -1929)).toBe(true);
   });
 
+  it('joins both North Avenue landings across the S6/S7 seam and ends on the four receiving ways', () => {
+    const toeNorth: P2[] = [[2554.4, -1942.57], [2564.96, -1940.62]];
+    const seam: P2[] = [[2552.73, -1930], [2570.19, -1930]];
+    const toeSouth: P2[] = [[2571.46, -1893.32], [2578.39, -1896.97]];
+    const spans: P2[][] = [[seam[0], [2562.62, -1902]], [[2570.62, -1928.63], [2576.05, -1906.62], [2576.97, -1902.8]]];
+    const upper = city('east-s6', { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1930 });
+    Object.assign(upper, { roads: toeNorth.map((p, i) => ({ cls: 'cycleway', name, pts: [p, seam[i]] })) });
+    upper.terrainTransport!.roads = [];
+    const lower = city('east-s7', { minX: 1800, maxX: 3500, minZ: -1930, maxZ: -1300 });
+    lower.terrainTransport!.roads = spans.map(pts => ({ cls: 'cycleway', kind: 'bridge', name, pts }));
+    const from = eastTrailDecks(upper, 323.8).terrainTransport!.roads;
+    const to = eastTrailDecks(lower, 323.8).terrainTransport!.roads;
+    expect(from).toHaveLength(2);
+    expect(to).toHaveLength(2);
+    for (let i = 0; i < 2; i++) {
+      expect(from[i].pts[0]).toEqual(toeNorth[i]);
+      expect(from[i].pts.at(-1)).toEqual(seam[i]);
+      expect(to[i].pts[0]).toEqual(seam[i]);
+      expect(to[i].pts.at(-1)).toEqual(toeSouth[i]);
+      expect(from[i].deckNavd88M!.at(-1)).toBeCloseTo(to[i].deckNavd88M![0], 8);
+      expect(from[i].rampToe).toBe('start');
+      expect(to[i].rampToe).toBe('end');
+      const [x, z] = seam[i], a = from[i].pts.at(-2)!, b = to[i].pts[1];
+      expect((x - a[0]) / (z - a[1])).toBeCloseTo((b[0] - x) / (b[1] - z), 2);
+    }
+  });
+
   it('holds the Ponce ramp at the deck it leaves and opens the parapet at its mouth', () => {
     const c = city('east-s6');
     const pts: P2[] = [PONCE_RAMP.from, [2486.2, -2181.55], [2475.6, -2240.64]];

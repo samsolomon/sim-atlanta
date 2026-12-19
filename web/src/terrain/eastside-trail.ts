@@ -100,13 +100,60 @@ function leaving(city: TerrainCity, end: P2, inward: P2, metres: number): P2 {
 
 /** A bridge's whole deck: the mapped way run on at both ends, with its height at every node. */
 export function trailDeck(city: TerrainCity, road: { pts: P2[] }, bridge: TrailBridge) {
-  const pts = [leaving(city, road.pts[0], road.pts[1], bridge.run[0]), ...road.pts,
-    leaving(city, road.pts.at(-1)!, road.pts.at(-2)!, bridge.run[1])];
+  const north = NORTH_AVENUE_LANDINGS.find(landing => landing.id === bridge.id);
+  const pts = north ? [...north.southLead, ...road.pts, ...north.southToe] :
+    [leaving(city, road.pts[0], road.pts[1], bridge.run[0]), ...road.pts,
+      leaving(city, road.pts.at(-1)!, road.pts.at(-2)!, bridge.run[1])];
   const line = new Line(pts);
-  const sceneY = line.cum.map(s => bridge.y[0] + (bridge.y[1] - bridge.y[0]) * s / line.length);
+  const sceneY = line.cum.map(s => bridge.y[0] + ((north?.southY ?? bridge.y[1]) - bridge.y[0]) * s / line.length);
   /** Stations where the mapped span starts and ends. */
-  const span: [number, number] = [line.cum[1], line.cum[road.pts.length]];
+  const first = north ? north.southLead.length : 1;
+  const span: [number, number] = [line.cum[first], line.cum[first + road.pts.length - 1]];
   return { pts, line, sceneY, span };
+}
+
+/** North Avenue's two profiled spans meet the trail across the S6/S7 boundary.
+ * Toes sit on the mapped approaches where the DEM bank reaches trail grade.
+ * Each north lead ends at the exact seam node and uses the span's tangent there. */
+const NORTH_AVENUE_LANDINGS: {
+  id: string; north: P2[]; northY: number; southLead: P2[]; southToe: P2[]; southY: number;
+}[] = [
+  {
+    id: 'north-avenue-west',
+    north: [[2554.4, -1942.57], [2552.78, -1936.43], [2552.02, -1932], [2552.73, -1930]],
+    northY: -39.37, southLead: [], southToe: [[2564.46, -1898.46], [2571.46, -1893.32]], southY: -39.5,
+  },
+  {
+    id: 'north-avenue-east',
+    north: [[2564.96, -1940.62], [2566.66, -1937.92], [2569.56, -1932], [2570.19, -1930]],
+    northY: -39.8, southLead: [[2570.19, -1930]], southToe: [[2578.39, -1896.97]], southY: -39.2,
+  },
+];
+
+function northAvenueLanding(run: TransportRun, sceneY: number[], toe: 'start' | 'end', sceneZero: number): TransportRun {
+  const end = run.pts[toe === 'start' ? 0 : run.pts.length - 1];
+  const line = new Line(run.pts);
+  const toeStation = toe === 'start' ? 0 : line.length;
+  // Keep the parapets on the raised parts of the approach and open the landing.
+  const open = line.at(toe === 'start' ? 2.5 : line.length - 2.5);
+  // Sample the approaches densely enough for the road kit's toe blend to meet
+  // the drawn ground without a single long triangle spanning the bank.
+  const pts: P2[] = [], deckNavd88M: number[] = [];
+  for (let i = 1; i < line.cum.length; i++) {
+    const a = line.cum[i - 1], b = line.cum[i];
+    const steps = Math.min(Math.abs(toeStation - a), Math.abs(toeStation - b)) < 12 ? Math.ceil((b - a) / 2) : 1;
+    for (let j = 0; j < steps; j++) {
+      const f = j / steps, p = line.at(a + (b - a) * f);
+      pts.push(j === 0 ? run.pts[i - 1] : [p.x, p.z]);
+      deckNavd88M.push(sceneZero + sceneY[i - 1] + (sceneY[i] - sceneY[i - 1]) * f);
+    }
+  }
+  pts.push(run.pts.at(-1)!);
+  deckNavd88M.push(sceneZero + sceneY.at(-1)!);
+  const direction = toe === 'start' ? 1 : -1;
+  return { ...run, pts, deckNavd88M, rampToe: toe, slidesAtSeam: true, ownSupports: true,
+    parapetAt: (x, z) => direction * ((x - open.x) * open.dx + (z - open.z) * open.dz) > 0,
+    retains: (x, z) => Math.hypot(x - end[0], z - end[1]) < 15 };
 }
 
 /** The city with its trail bridge runs carrying the deck above; any other city is returned unchanged. */
@@ -124,8 +171,19 @@ export function eastTrailDecks(city: TerrainCity, sceneZero: number): TerrainCit
     const bridge = r.kind === 'bridge' && eastTrail(city, r) ? bridgeOf(r) : undefined;
     if (!bridge) return r;
     const deck = trailDeck(city, r, bridge);
+    if (NORTH_AVENUE_LANDINGS.some(landing => landing.id === bridge.id))
+      return northAvenueLanding({ ...r, pts: deck.pts }, deck.sceneY, 'end', sceneZero);
     return { ...r, pts: deck.pts, deckNavd88M: deck.sceneY.map(y => y + sceneZero) };
   });
+  if (city.bounds.maxZ === -1930) for (const landing of NORTH_AVENUE_LANDINGS) {
+    const toe = landing.north[0];
+    if (!(city.roads as Road[]).some(r => !r.bridge && eastTrail(city, r) && r.pts.some(p => same(p, toe)))) continue;
+    const bridge = TRAIL_BRIDGES.find(b => b.id === landing.id)!;
+    const line = new Line(landing.north);
+    const sceneY = line.cum.map(s => landing.northY + (bridge.y[0] - landing.northY) * s / line.length);
+    roads.push(northAvenueLanding({ kind: 'bridge', cls: 'cycleway', name: 'Atlanta Beltline Eastside Trail',
+      pts: landing.north }, sceneY, 'start', sceneZero));
+  }
   return { ...city, terrainTransport: { ...data, roads } };
 }
 
@@ -175,7 +233,7 @@ function deckParts(deck: ReturnType<typeof trailDeck>, bridge: TrailBridge, grou
   // off and there is no ground. Their abutment walls stop at the row's edge with it.
   const on = ([x, z]: P2): P2 => [Math.min(row.maxX, Math.max(row.minX, x)), Math.min(row.maxZ, Math.max(row.minZ, z))];
   const off = (p: P2) => p[0] < row.minX || p[0] > row.maxX || p[1] < row.minZ || p[1] > row.maxZ;
-  const yAt = (s: number) => bridge.y[0] + (bridge.y[1] - bridge.y[0]) * s / line.length;
+  const yAt = (s: number) => deck.sceneY[0] + (deck.sceneY.at(-1)! - deck.sceneY[0]) * s / line.length;
   const at = (s: number, d: number): P2 => { const p = line.at(s); return side(p, d, p.x, p.z); };
   const quad = (a: P2, ay0: number, ay1: number, b: P2, by0: number, by1: number, color: string) => {
     mesh.quad([a[0], ay0, a[1]], [b[0], by0, b[1]], [b[0], by1, b[1]], [a[0], ay1, a[1]], color);
