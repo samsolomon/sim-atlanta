@@ -56,13 +56,17 @@ try {
     // with the reason printed either way; a second failure fails the check.
     let s = null;
     for (let attempt = 1; attempt <= 2 && !s; attempt++) {
-      const r = spawnSync('node', [join(root, 'scripts/perf-run.mjs'), ...(b.viewport === 'desktop' ? ['--desktop'] : b.viewport === 'a16' ? ['--viewport', '384x692@1'] : []), ...(b.cpu ? ['--cpu', String(b.cpu)] : []), ...(b.peak ? ['--peak'] : []), url],
+      const r = spawnSync('node', [join(root, 'scripts/perf-run.mjs'), '--ceilings', JSON.stringify(b.ceiling), ...(b.viewport === 'desktop' ? ['--desktop'] : b.viewport === 'a16' ? ['--viewport', '384x692@1'] : []), ...(b.cpu ? ['--cpu', String(b.cpu)] : []), ...(b.peak ? ['--peak'] : []), url],
         { env: { ...process.env, PERF_JSON: json }, stdio: 'inherit' });
       let res = null;
       try { res = JSON.parse(readFileSync(json, 'utf8'))[0]; } catch { /* no result file */ }
+      if (res?.summary?.settled === false) {
+        console.error(`${tier}: ${res.summary.settleError ?? 'load did not settle'}`);
+        break;
+      }
       const why = r.status !== 0 ? `perf-run exited ${r.status ?? r.signal}${res?.error ? ': ' + res.error : ''}` : !res?.summary ? 'no result' : null;
-      // Only an invalid run retries (perf-run failed: nonce mismatch, nothing drawn, timeout, not
-      // settled; or no result). A valid run over a ceiling is judged below and fails at once.
+      // Retry incidental runner failures (nonce mismatch, nothing drawn, timeout, no result).
+      // An unsettled scene or a valid run over a ceiling fails at once.
       if (why) { console.error(`${tier}: retry: ${why}${attempt === 2 ? ' (second failure: giving up)' : ''}`); if (attempt === 1) retries++; }
       else s = res.summary;
     }
