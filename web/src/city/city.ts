@@ -58,7 +58,7 @@ import { canvasGlassAllowed, glassSource, setCanvasGlass } from '../ui/glass';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
 import { foldShadowClipPrograms } from './shadow-clip';
 import { local } from '../vignette/time';
-import { setHoliday } from './holiday-lights';
+import { holiday, setHoliday } from './holiday-lights';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
@@ -1657,9 +1657,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       freezeStatic(area.scenery);
     }
     const date = local(new Date(options.clockMs()));
+    const epoch = holiday.epoch;
     setHoliday(date);
     const day = sceneryDay(date.doy);
-    dormancy.value = dormancyAt(day);
+    // A row can finish between atmosphere updates. Apply a holiday flip to boards
+    // already on screen too, including the plaza tree downtown.
+    if (holiday.epoch !== epoch) applySceneSeason(day, area);
+    else dormancy.value = dormancyAt(day);
     area.setSeason(day);
     if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
       ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
@@ -2542,6 +2546,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   };
   let atm: Atmosphere = { sunElev: 40, sunAz: 180, dark: 0, cloud: 0, rain: 0, snow: 0, fog: 0, storm: false };
   let skyDay = 180;
+  function applySceneSeason(day: number, mounting?: SeamArea) {
+    // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
+    if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
+    sliceInput.dayOfYear = skyDay = day;
+    dormancy.value = dormancyAt(day);
+    (terrain ?? world).setSeason(day);
+    east?.setSeason(day);
+    north?.setSeason(day);
+    if (mosaic) for (const a of mosaic.patches.values()) if (a !== mounting) a.setSeason(day);
+  }
   const wx = { cloud: 0, rain: 0, snow: 0, fog: 0 }; // eased toward the atmosphere's weather
   const reduceMotion = motionPreference.matches;
   const shadowTarget = new THREE.Vector3(Infinity, 0, Infinity);
@@ -3634,14 +3648,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atm = a;
       const date = local(now), day = sceneryDay(date.doy);
       setHoliday(date);
-      // Crowns grow and drop with the day, and a picked season moves no sun to redraw their shadows.
-      if (day !== skyDay) renderer.shadowMap.needsUpdate = true;
-      sliceInput.dayOfYear = skyDay = day;
-      dormancy.value = dormancyAt(day);
-      (terrain ?? world).setSeason(day);
-      east?.setSeason(day);
-      north?.setSeason(day);
-      if (mosaic) for (const a of mosaic.patches.values()) a.setSeason(day);
+      applySceneSeason(day);
     },
     drawnAt: (trainId: string) => drawnAt(trainId, trains.group.children, [...(brookwood?.cars.children ?? []), ...streetcar.cars()]),
     freightPassage: (trainId: string) => {
