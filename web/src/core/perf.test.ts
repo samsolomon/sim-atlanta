@@ -127,7 +127,7 @@ describe('perf overlay', () => {
     });
     const renderer = {
       getContext: () => gl, getPixelRatio: () => 1, domElement: { width: 1, height: 1 },
-      info: { render: { calls: 0, triangles: 0, points: 0, lines: 0 }, programs: [] },
+      info: { render: { calls: 0, triangles: 0, points: 0, lines: 0 }, memory: { geometries: 0 }, programs: [] },
       shadowMap: { enabled: false, autoUpdate: false },
     } as unknown as THREE.WebGLRenderer;
     const ctx = { renderer, scene: new THREE.Scene(), roots: () => new Map(), post: () => [], quality: 'high' };
@@ -144,6 +144,53 @@ describe('perf overlay', () => {
       expect(calls.length).toBe(first);
     } finally {
       perf.detach(ctx);
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('perf.run load settling', () => {
+  it.each([6000, 5000])('waits for matching geometry and area checks with a %d ms deadline', async maxWaitMs => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('document', { title: '' });
+    vi.stubGlobal('location', { href: 'http://test/' });
+    vi.stubGlobal('screen', { width: 1, height: 1 });
+    vi.stubGlobal('innerWidth', 1);
+    vi.stubGlobal('innerHeight', 1);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const info = {
+      render: { calls: 1, triangles: 100, points: 0, lines: 0 },
+      memory: { geometries: 10, textures: 0 },
+      programs: [{}],
+    };
+    let areas = ['downtown', 'midtown'];
+    const renderer = {
+      info, getPixelRatio: () => 1, domElement: { width: 1, height: 1 },
+      shadowMap: { enabled: false, autoUpdate: false },
+    } as unknown as THREE.WebGLRenderer;
+    const ctx = { renderer, areas: () => areas, scene: new THREE.Scene(), roots: () => new Map(), post: () => [], quality: 'low' };
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    perf.attach(ctx);
+    try {
+      perf.phase('ready');
+      perf.phase('city:prewarmed');
+      setInterval(() => perf.frame(performance.now(), 0, 0, 100), 50);
+      setTimeout(() => { info.memory.geometries = 12; }, 1800);
+      // Equal area count, different identities. Reordering the same set later changes nothing.
+      setTimeout(() => { areas = ['downtown', 'auburn']; }, 3350);
+      setTimeout(() => { areas.reverse(); }, 4600);
+      const result = perf.run({ quietMs: 0, maxWaitMs, sampleMs: 500 });
+      await vi.advanceTimersByTimeAsync(6500);
+      const { summary } = await result;
+      expect(summary.sampleLoad).toMatchObject({ geometries: 12, areas: ['auburn', 'downtown'] });
+      expect(summary.settled).toBe(maxWaitMs === 6000);
+      if (summary.settled) expect(summary.sampleLoad!.frame).toBeGreaterThanOrEqual(5500);
+      else expect(summary.settleError).toContain('load did not settle in 5s');
+    } finally {
+      perf.detach(ctx);
+      log.mockRestore();
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });

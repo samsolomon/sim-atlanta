@@ -6905,3 +6905,11 @@ The parapet now stops at the outside of the walk. Short guards turn onto the par
 
 ![Ted Turner behind the garage, inferred profile](log/gulch-garage/turner.jpg)
 ![Both entrances and the continuous west walk](log/gulch-garage/entrances.jpg)
+
+## 2026-12-18 · A quiet frame can still be loading
+
+The Midtown Christmas check once counted 1,532,755 triangles against a ceiling of 1,528,000. Its repeat runs counted 1,527,145. The camera and clock were fixed. The old log had no draw breakdown, so we could see the 5,610-triangle difference but couldn't trace it to the scene.
+
+The sampler now checks for unchanged mounted areas and GL geometry before it starts counting. Six fresh runs all measured 1,527,145 triangles in 77 draws, with 12 areas. What surprised us was that the renderer held 537 to 539 uploaded geometries across those runs even as the draw count and triangle count agreed. Putting back the yard decorations pushed this view to 1,528,841. The budget flagged it and recorded the draws by scene group.
+
+![The frozen Low Midtown view after the sample](log/midtown-perf-settle/midtown.jpg)

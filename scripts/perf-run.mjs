@@ -17,6 +17,7 @@ let peak = false;
 let netMbps = 0;
 let cpu = 1;
 let viewport = null;
+let ceilings = {};
 const png = args.includes('--png');
 // --silent: sample with ?perf=silent (no overlay on screen) instead of ?perf=run.
 const silentRun = args.includes('--silent');
@@ -25,6 +26,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--out') out = args[++i];
   else if (args[i] === '--desktop') desktop = true;
   else if (args[i] === '--eval') extra = args[++i];
+  else if (args[i] === '--ceilings') ceilings = JSON.parse(args[++i]);
   // --peak: while the page samples (&peak=1), collect garbage every second and keep the most live heap seen.
   else if (args[i] === '--peak') peak = true;
   else if (args[i] === '--net') netMbps = Number(args[++i]) || 0;
@@ -98,7 +100,8 @@ for (const [n, requested] of urls.entries()) {
     let done = false;
     let heapPeak = 0;
     if (peak) await send('HeapProfiler.enable');
-    while (Date.now() - t0 < 240000) {
+    // Allow the page's ready wait (180s), settle wait (150s) and longest route (100s).
+    while (Date.now() - t0 < 450000) {
       await sleep(1000);
       if (peak) try {
         if (await evaluate('window.__perfSampling === true')) {
@@ -132,10 +135,23 @@ for (const [n, requested] of urls.entries()) {
     // An impossible reading is an invalid run, never a pass: a page that isn't ours, or a frame that
     // drew nothing (a scene that didn't render, or a GPU that dropped the context under load).
     if (!r.error && !String(r.url ?? '').includes('perfnonce=' + nonce)) r.error = `invalid: result came from another page (${r.url})`;
+    else if (!r.error && r.summary?.settled === false) r.error = `invalid: ${r.summary.settleError ?? 'load did not settle'}`;
     else if (!r.error && r.summary && !(r.summary.calls > 0 && r.summary.triangles > 0 && r.summary.programs > 0)) r.error = `invalid: calls ${r.summary.calls}, triangles ${r.summary.triangles}, programs ${r.summary.programs}`;
-    else if (!r.error && r.summary?.settled === false) r.error = 'invalid: not settled (load phases still landing when sampling began)';
-    if (r.error) console.log(`#${n + 1} ${r.error.startsWith('invalid') ? r.error.toUpperCase() : 'TIMEOUT'} ${url}\n  ${logs.slice(-5).join('\n  ')}`);
-    else console.log(`#${n + 1} ${r.fps10s.fps} fps p50 ${r.fps10s.p50} p95 ${r.fps10s.p95} | cpu upd ${r.fps10s.updateP50} rnd ${r.fps10s.renderP50} | calls ${r.renderer.calls} tris ${r.renderer.triangles} progs ${r.renderer.programs} | heap ${r.heap?.usedMB} (gc ${r.summary.heapAfterGcMB}) MB | tex ${r.memory.total.textureMB} geo ${r.memory.total.geometryMB} cpu ${r.memory.total.cpuMB} MB | ready ${(r.phases.find(p => p.name === 'ready')?.ms / 1000).toFixed(1)} s | areas ${r.areas.length}`);
+    if (r.error) console.log(`#${n + 1} ${r.error} ${url}\n  ${logs.filter(l => !l.startsWith('PERF_RESULT ')).slice(-5).join('\n  ')}`);
+    else console.log(`#${n + 1} ${r.fps10s.fps} fps p50 ${r.fps10s.p50} p95 ${r.fps10s.p95} | cpu upd ${r.fps10s.updateP50} rnd ${r.fps10s.renderP50} | calls ${r.renderer.calls} tris ${r.summary.triangles} progs ${r.renderer.programs} | heap ${r.heap?.usedMB} (gc ${r.summary.heapAfterGcMB}) MB | tex ${r.memory.total.textureMB} geo ${r.memory.total.geometryMB} cpu ${r.memory.total.cpuMB} MB | ready ${(r.phases.find(p => p.name === 'ready')?.ms / 1000).toFixed(1)} s | areas ${r.areas.length}`);
+    const over = r.summary && Object.entries(ceilings).some(([k, ceil]) => typeof r.summary[k] !== 'number' || r.summary[k] > ceil);
+    if (r.error || over) {
+      // Capture after the sample so instrumentation never contributes to its measurements.
+      // This is one subsequent frame, while the summary's triangles are a sample median.
+      try {
+        const frame = await evaluate('window.__perf?.captureDraws()');
+        const state = await evaluate('(() => { const r = window.__perf?.report(false); return r && { geometries: r.renderer?.geometries, areas: r.areas }; })()');
+        r.drawBreakdown = { start: r.summary?.sampleLoad, end: r.summary?.finalLoad, state, frame };
+        console.error(`PERF_DRAWS ${JSON.stringify(r.drawBreakdown)}`);
+      } catch (err) {
+        console.error(`PERF_DRAWS unavailable: ${err.message}`);
+      }
+    }
   } finally {
     await close();
   }

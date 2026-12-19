@@ -472,6 +472,7 @@ function rendererInfo() {
   return {
     gpu, pixelRatio: renderer.getPixelRatio(), drawingBuffer: [canvas.width, canvas.height],
     calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+    geometries: renderer.info.memory.geometries,
     points: renderer.info.render.points, lines: renderer.info.render.lines,
     programs: renderer.info.programs?.length ?? 0,
     programKinds: (renderer.info.programs ?? []).reduce<Record<string, number>>((o, p) => { const k = (p as { name?: string }).name || '?'; o[k] = (o[k] ?? 0) + 1; return o; }, {}),
@@ -606,6 +607,23 @@ function routeAt(path: [number, number][], u: number): [number, number] {
 /** City registers its shader prewarm's queue here, so a run settles only once it is empty. */
 let prewarmPending: (() => number) | null = null;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const settlePollMs = 250;
+const settleChecks = 9;
+
+function loadState() {
+  if (!ctx || !count) return null;
+  return {
+    geometries: ctx.renderer.info.memory.geometries,
+    areas: [...(ctx.areas?.() ?? [])].sort(),
+    frame: stamps[(head - 1 + N) % N],
+  };
+}
+
+function sameLoad(a: ReturnType<typeof loadState>, b: ReturnType<typeof loadState>) {
+  return !!a && !!b && a.geometries === b.geometries
+    && a.areas.length === b.areas.length && a.areas.every((id, i) => id === b.areas[i]);
+}
+
 // maxWaitMs covers every area of the default view building in slices on a throttled CPU.
 async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}) {
   const t0 = performance.now();
@@ -617,24 +635,37 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   const fullButton = pressBoard ? [...document.querySelectorAll<HTMLButtonElement>('#city-info button')].find(b => b.textContent?.startsWith('Show full board')) : undefined;
   fullButton?.click();
   // Areas mount as the camera approaches, the shader prewarm runs after colour, and house and ground
-  // LOD swaps log a phase: wait for the prewarm to finish, then until no phase has landed for quietMs.
+  // LOD swaps log a phase. Also require nine checks on distinct rendered frames with unchanged
+  // GL geometry and area membership: uploads and disposals can happen between logged phases.
   const settleStart = performance.now();
-  // False when maxWaitMs ran out first: the sample then measures a scene still loading (invalid).
-  let settled = false;
+  let stable = 0;
+  let previous: ReturnType<typeof loadState> = null;
   while (performance.now() - settleStart < maxWaitMs) {
     const last = phases[phases.length - 1]?.ms ?? 0;
     // The first prewarm has finished and nothing is queued now: a later area mount starts another.
     const prewarmed = perfOverrides.prewarmOff || (phases.some(p => p.name === 'city:prewarmed') && (prewarmPending?.() ?? 0) === 0);
     // A sliced area build logs its phase only when it mounts, so count builds still under way.
-    if (prewarmed && sliceInput.building === 0 && performance.now() - last > quietMs) { settled = true; break; }
-    await sleep(250);
+    const state = loadState();
+    if (!state || !prewarmed || sliceInput.building !== 0 || !phases.some(p => p.name === 'ready')) {
+      stable = 0;
+      previous = null;
+    } else if (state.frame !== previous?.frame) {
+      stable = sameLoad(previous, state) ? stable + 1 : 1;
+      previous = state;
+      if (stable >= settleChecks && performance.now() - last > quietMs) break;
+    }
+    await sleep(settlePollMs);
   }
+  let settleError = performance.now() - settleStart >= maxWaitMs
+    ? `load did not settle in ${maxWaitMs / 1000}s (need ${settleChecks} matching rendered checks at ${settlePollMs}ms intervals and ${quietMs / 1000}s without a phase)`
+    : null;
+  const sampleLoad = loadState();
   // A full-board run is only valid if the button was there and R16 was in before the sample began.
   const fullBoardStart = pressBoard ? !!fullButton && phases.some(p => p.name === 'area:r16') : null;
   const shadowBefore = shadowUpdates;
   const sampleStart = performance.now();
   if (route) sampleMs = route.sampleMs ?? 20000;
-  let turning = motion === 'orbit' || motion === 'pan' || !!route;
+  let turning = !settleError && (motion === 'orbit' || motion === 'pan' || !!route);
   if (turning) {
     const t0 = performance.now();
     let last = t0;
@@ -662,7 +693,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   }
   trafficLayers.clear();
   sampledFrames = 0;
-  sampling = true;
+  sampling = !settleError;
   // &peak=1: the most geometry held at any moment of the sample (an old row still held while the new
   // one allocates shows here, not at the end), and a flag perf-run reads to sample the live heap.
   let geometryPeak = 0;
@@ -671,7 +702,8 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   const peakTimer = peaking ? setInterval(peak, 250) : undefined;
   if (peaking) (window as unknown as { __perfSampling?: boolean }).__perfSampling = true;
   let tour: Awaited<ReturnType<typeof import('./perf-tour')['runTour']>> | null = null;
-  if (motion === 'tour:east' && ctx) {
+  if (settleError) sampleMs = 0;
+  else if (motion === 'tour:east' && ctx) {
     const c = ctx;
     const w = window as unknown as { __perfSampling?: boolean };
     const names = (prefix: string) => phases.filter(p => p.name.startsWith(prefix)).flatMap(p => p.name.slice(prefix.length).split('+'));
@@ -696,7 +728,18 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
       longTasks: (a, b) => longTasks.filter(l => l.start >= a && l.start <= b).map(l => l.ms),
       canvas: c.renderer.domElement,
     });
-  } else await sleep(sampleMs);
+  } else if (turning || Number(params.get('speed') ?? 1) !== 0) await sleep(sampleMs);
+  else {
+    // Frozen stills must keep the same load. Routes and running clocks can upload during sampling.
+    const until = sampleStart + sampleMs;
+    while (performance.now() < until) {
+      await sleep(Math.min(settlePollMs, until - performance.now()));
+      if (!sameLoad(sampleLoad, loadState())) {
+        settleError = 'GL geometry count or area membership changed during the still sample';
+        break;
+      }
+    }
+  }
   if (peakTimer !== undefined) clearInterval(peakTimer);
   (window as unknown as { __perfSampling?: boolean }).__perfSampling = false;
   sampling = false;
@@ -734,7 +777,10 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     eastRules: ctx?.eastRules?.() ?? null,
     farRows: ctx?.farRows?.() ?? null,
     motion: params.get('motion') ?? 'static',
-    settled,
+    settled: !settleError,
+    settleError,
+    sampleLoad,
+    finalLoad: loadState(),
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.
     r16BuiltInSample: r16Built !== undefined && r16Built >= sampleStart,
     // Streaming unmounts (city/stream/stream-city.ts), in order: each growth check needs its board's.
