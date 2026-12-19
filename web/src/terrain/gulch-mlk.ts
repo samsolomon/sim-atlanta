@@ -19,7 +19,6 @@ type Kit = {
   link: Run;
   corner: Run;
   spur: Run;
-  northTie: Point[];
   mitchellMouth: Row;
   turnerMouth: Point[];
   railEnd: Row;
@@ -74,7 +73,6 @@ export function drawUpperMlk({
   link,
   corner,
   spur,
-  northTie,
   mitchellMouth,
   turnerMouth,
   railEnd,
@@ -155,10 +153,11 @@ export function drawUpperMlk({
       quad([], line(p, u, 0.32), line(q, v, 0.32), line(q, v, 0.36), line(p, u, 0.36), PAL.lineWhite);
     }
   }
-  // Keep the garage approach and its pair of original walk profiles.
+  // Retain the previous lane corners at the D161 crossing.
   const t = gulchJunctions.mlkTurner,
     y = t.height.navd88M;
-  const [l, right] = northTie.sort((a, b) => a[0] - b[0]);
+  const l = at([-290.628, 27.594], 322.387),
+    right = at([-283.152, 32.606], 322.387);
   const n: Row = [at([-299, 22], y), l, right, at([-275.5, 36.5], y)];
   const s = section([-313, 46.8], [-290.7, 61.1], y, 3.4);
   const w = row(n[0], s[0], 3.7),
@@ -181,13 +180,6 @@ export function drawUpperMlk({
     ],
     floor: () => n[0][1] - 0.05,
   });
-  edge(n[0], l, s[0], true);
-  // Return the east guard behind the crossing, which bends a little
-  // north of the through-lane cut as it reaches the sidewalk.
-  const lip = at([-282.7, 31.95], y);
-  top([...northTurn.all, ...forsyth.all], right, lip, n[3], PAL.sidewalk);
-  edge(lip, n[3], s[3], true);
-  edge(right, lip, n[3], false);
   strip(plazaRoad.all, [
     eastRow,
     section([-385.5, -32.7], [-398, -9.5], 325.53, 3.5),
@@ -227,4 +219,5 @@ export function drawUpperMlk({
     section([-370.9, 136.5], [-351.4, 149.4], 321.51, 3),
     toe,
   ]);
+  return n;
 }

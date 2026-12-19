@@ -34,7 +34,7 @@ function sharesAxis(axis: P2[], road: P2[]) {
 
 // Only these directed ground intervals continue on a fitted deck.
 // On a mixed bridge/tunnel way every other ground part must stay at grade.
-const landings = [gulchSections.centennialSouth, gulchSections.mlkWest, gulchSections.mitchellEast]
+const landings = [gulchSections.centennialSouth, gulchSections.mlkWest, gulchSections.mitchellEast, gulchSections.turnerNorth]
   .map(({cls, via, to}) => ({cls, start: via, end: typeof to === 'string' ? gulchJunctions[to].at : to}));
 const approach = gulchSections.mitchellRail;
 landings.push({cls: approach.cls, start: approach.from, end: approach.via});
