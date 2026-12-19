@@ -2,8 +2,10 @@
 
 District owner · `samsolomon/russell-guardhouse`. The existing booth now
 sits on the last flat section of D73. Its position and height are inferred.
-The transport bake, stop line and retained pad are unchanged. Rebuild
-and deploy the web app. No data bake is required for this adjustment.
+The stop line and retained pad are unchanged. The downtown transport bake
+includes the Russell source in its code fingerprint even though its geometry
+is unchanged. Run `pnpm data:bake` and `pnpm build`. Deploy or roll back
+the matching data and web app together.
 
 [Driveway](../log/russell-guardhouse/driveway-high-13.jpg) · [Pad](../log/russell-guardhouse/pad-high-13.jpg).
 Use `?view=city&clean&dev&mindist=5&cam=-430,29,33,72,28` on a dev server.
