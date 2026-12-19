@@ -64,7 +64,7 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
     // source even if the offline route and section tests all pass.
     await send('Page.navigate', { url: server.resolvedUrls!.local[0] +
       '?view=city&q=low&dev&cam=-605,-1300,6,63,335&t=2026-12-18T17:52:40.600Z&speed=0&clean' });
-    await until('location.search.includes("17:52:40") && window.__cityDev?.areas().has("north-band")');
+    await until('new URLSearchParams(location.search).get("cam")?.startsWith("-605,") && window.__cityDev?.areas().has("north-band")');
     const freight = await read(`(async () => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return window.__cityDev.freight.poses.children.filter(c => c.visible &&

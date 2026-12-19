@@ -1311,7 +1311,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Independent of row residency: mounting a row must never move a passage on the clock.
   const eastLine = mosaic?.east && square && grid ? square : undefined;
-  // Use private planes for the vehicle. Scenery and buses keep downtown's edges.
+  // Freight shares the mounted north limit. The east limit includes far
+  // track, with the route intervals cutting out any still-white row.
   const terminal = mosaic && grid ? (end: number) => new TerminalRoute(end,
     id => mosaic.areas.has(id) || !!eastFar?.shows(id),
     (id, x, z) => {
@@ -1327,7 +1328,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return (id === 'king' ? grantFormation(x, ground, grid!.manifest.vertical.sceneZeroNavd88M) : ground) + .13;
     }) : undefined;
   const freight = transport?.freightTreads.length ? new CityFreight(transport.freightTreads,
-    terminal ? edgePlanes(mosaic!.bounds) : edges, low, terminal) : undefined;
+    terminal ? [edges[0], new THREE.Plane(new THREE.Vector3(-1, 0, 0), mosaic!.bounds.maxX), perimeter![2], edges[3]] : edges,
+    low, terminal) : undefined;
   const eastLimit = mosaic?.bounds.maxX ?? eastBounds.maxX;
   function fittedRail(id: `osm:way:${number}`, x: number, z: number) {
     const row = mosaic?.patches.get(z > 280 ? 'east-s10' : 'east-s9');
