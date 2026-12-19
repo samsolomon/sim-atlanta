@@ -2,7 +2,7 @@ import json
 import unittest
 
 from terrain_transport import FREIGHT_MAIN, bake, osm_row_rail
-from vignette import project
+from vignette import clip_line, keep_south_edge, project
 
 
 class OsmRowRailTest(unittest.TestCase):
@@ -30,6 +30,15 @@ class OsmRowRailTest(unittest.TestCase):
 
 
 class SurfaceWaysTest(unittest.TestCase):
+    def test_point_crop_keeps_the_segment_from_martin_street_to_the_south_band(self):
+        box = ((-1000, 1000), (-1300, 700))
+        points = [(717.37, 764.38), (717.61, 679.39), (717.64, 667.9)]
+        expected = [(717.44, 740), *points[1:]]
+        self.assertEqual(clip_line(keep_south_edge(points, box, 40), box, 40), [expected])
+        self.assertEqual(clip_line(keep_south_edge(points[::-1], box, 40), box, 40), [expected[::-1]])
+        unrelated = [(1010, 695), (1008, 760)]
+        self.assertEqual(keep_south_edge(unrelated, box, 40), unrelated)
+
     def test_split_on_full_geometry_before_clipping_to_both_edges(self):
         points = [[-84.3946, 33.7539], [-84.3906, 33.7539]]
         flags = [{"values": ["is_bridge"], "between": [.55, .85]}]
