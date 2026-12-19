@@ -24,7 +24,7 @@ import { gulchArms, onGarageRoof } from './gulch-arms';
 import { slabAt, hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
-import { attachSidewalks, inBand, type RoadBand } from './sidewalk-decks';
+import { attachSidewalks, inBand, pedestrianDeck } from './sidewalk-decks';
 import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
 import { FREEDOM_FORK } from './freedom-parkway';
 import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
@@ -436,10 +436,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const bounds = city.bounds;
   const sceneZero = grid.manifest.vertical.sceneZeroNavd88M;
   const sidepaths = westsidePaths(city);
-  // A bridge's sidewalk mapped as its own way draws as a band of the road deck (sidewalk-decks.ts):
-  // paired just before the road decks are drawn, against the decks draw() will draw.
-  let sidewalks: { byRoad: Map<TransportRun, RoadBand[]>; attached: Set<TransportRun>; notMerged: TransportRun[]; remainders: TransportRun[] } =
-    { byRoad: new Map(), attached: new Set(), notMerged: [], remainders: [] };
+  // Attach separately mapped sidewalks to the decks draw() will draw (sidewalk-decks.ts).
+  let sidewalks: ReturnType<typeof attachSidewalks> =
+    { byRoad: new Map(), attached: new Set(), notMerged: [], remainders: [], fullWidth: new Map() };
   // Sidewalk bridges beside Connector ribbon decks: bands of those decks (ribbon-sidewalks.ts).
   let ribbonWalks: ReturnType<typeof ribbonSidewalks> = { byRibbon: new Map(), absorbed: new Set() };
   // Decks fused with their neighbours (freedom-parkway.ts): collect the actual tread
@@ -945,7 +944,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // deck's slab end does not stand over open air. Shoulders keep their width.
     const gain = ribbon && profile && run.widenInto ? matchRibbon(end, run.widenInto, run.sub === 'link') : undefined;
     const gainEnds = gain && ribbon !== gain ? [sectionAt(ribbon!, alongOn(ribbon!, end).s), sectionAt(gain, alongOn(gain, end).s)] : undefined;
-    const width = run.crossSection?.width ?? mapped;
+    const width = (use === 'road' ? sidewalks.fullWidth.get(owner) : undefined) ?? run.crossSection?.width ?? mapped;
     // This road deck's sidewalk bands (sidewalk-decks.ts), by station along the owner road (a slice
     // starts part-way along it). Its edge parapet gives way where a segment lies wholly in a band, only
     // while the main deck's own bands are drawn. Never on a Connector ribbon deck.
@@ -2142,11 +2141,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       return (onEdge(a) || (ja && !je && !onEdge(e))) && (onEdge(e) || (je && !ja && !onEdge(a)));
     };
     const drawable = deckOrder.filter(r => r.kind === 'bridge' && r.pts.length > 1 && !r.replaced && !r.drawTread &&
-      !gulch?.owners.has(r) && !sharedDecks.has(r) && !bridgeRuns.has(r) && !walkwayRun(r) && !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
+      !gulch?.owners.has(r) && !sharedDecks.has(r) && !bridgeRuns.has(r) && (!walkwayRun(r) || pedestrianDeck(r)) &&
+      !ribbonDeck(r) && !(!r.deckNavd88M && cutBothEnds(r)));
     const why = import.meta.env.DEV ? new Map<TransportRun, Record<string, number>>() : undefined;
     const reserved = gulch?.walks;
     sidewalks = attachSidewalks(reserved ? data.roads.filter(r => !reserved.has(r)) : data.roads, drawable,
-      r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : roadWidth(r))) / 2, why);
+      r => (r.crossSection?.width ?? (sidepaths.has(r) ? pathWidth : eastTrail(city, r) ? TRAIL_DECK_WIDTH : roadWidth(r))) / 2, why);
     // Each ribbon's deck runs on this board, as station intervals: a band is drawn only on them.
     const deckSpans = new Map<Ribbon, [number, number][]>();
     for (const run of data.roads.filter(ribbonDeck)) {
@@ -2488,7 +2488,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);
-      const widthM = half !== undefined ? 2 * half : ribbon ? ribbon.lanes * 3.55 + (ribbon.link ? 1.4 : 3.6) : walkway(run) ? 2.5 : deckWidthOf(run);
+      const widthM = sidewalks.fullWidth.get(run) ?? (half !== undefined ? 2 * half : ribbon
+        ? ribbon.lanes * 3.55 + (ribbon.link ? 1.4 : 3.6) : walkway(run) ? 2.5 : deckWidthOf(run));
       const depthM = walkway(run) ? 0.4 : sharedDecks.has(run) ? (junctionRuns.includes(run) ? 0.85 : 0.8) : 0.95;
       // A separately solved landing can be shorter than the nominal span even
       // though its high end is a joint in mid-air. Give it a bent if the feet clear.
