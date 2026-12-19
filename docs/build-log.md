@@ -6913,3 +6913,14 @@ The Midtown Christmas check once counted 1,532,755 triangles against a ceiling o
 The sampler now checks for unchanged mounted areas and GL geometry before it starts counting. Six fresh runs all measured 1,527,145 triangles in 77 draws, with 12 areas. What surprised us was that the renderer held 537 to 539 uploaded geometries across those runs even as the draw count and triangle count agreed. Putting back the yard decorations pushed this view to 1,528,841. The budget flagged it and recorded the draws by scene group.
 
 ![The frozen Low Midtown view after the sample](log/midtown-perf-settle/midtown.jpg)
+
+## 2026-12-19 · The last five seconds of Christmas lights
+
+At 00:00:05 Atlanta time on January 7, a Brookwood row finished mounting and
+switched off the shared holiday flag. Woodruff Park's tree was still lit. Houses
+follow the flag's revision, while the tree updates when its board applies the
+season. Now a mount that changes the flag refreshes the already loaded boards
+in the same turn. The browser regression checks the tree before the next
+atmosphere update. The [midnight still](log/xmas-midnight/night.jpg) and the
+[daylight comparison](log/xmas-midnight/day.jpg) use the same Woodruff Park camera
+(`cam=283,-152,0,58,150`).
