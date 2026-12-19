@@ -6924,3 +6924,16 @@ in the same turn. The browser regression checks the tree before the next
 atmosphere update. The [midnight still](log/xmas-midnight/night.jpg) and the
 [daylight comparison](log/xmas-midnight/day.jpg) use the same Woodruff Park camera
 (`cam=283,-152,0,58,150`).
+
+## 2026-12-19 · The walk through Storza Woods
+
+The timber deck in the Botanical Garden used to disappear into tree crowns in summer.
+In January the same problem showed up in bare branches. A 4.46 m clear strip gives the
+rails room on both sides. The trees just beyond it grow to about 25–29 m, tall enough
+to shade the approach and frame the bridge in bare wood through the winter. The surprise
+was how much of the collision came from the widest clumps: the Low tier fattens each
+clump to keep the silhouette with fewer pieces, so its canopy sets the required clearance.
+Across the two rows the summer triangle count for trees and lamps fell by 524 on High
+and 260 on Low.
+
+![The walk in leaf before and after the corridor was cleared](log/kendeda-canopy/leaf-day.jpg)

@@ -1,11 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { ConeGeometry, Matrix4, Vector3, InstancedMesh, OctahedronGeometry } from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import { createSurfaceTransport } from '../terrain/transport';
 import { auburnTransport } from './sweet-auburn-transport';
 import { joins } from '../square-board/sections';
-import { Line } from '../vignette/geom';
+import { Line, type P2 } from '../vignette/geom';
+import { kendedaDistance } from './kendeda-walk';
+import { buildDowntownTerrain } from '../terrain/model';
+import { runSync } from '../core/slice';
+import type { Crown } from '../trees/rollout';
+
+afterEach(() => vi.unstubAllGlobals());
 
 it.each(['high','low'] as const)('joins the measured-band walk across the row seam at %s', quality => {
   const seams: number[][] = [];
@@ -43,3 +50,54 @@ it.each(['high','low'] as const)('joins the measured-band walk across the row se
   }
   for (let i=0;i<3;i++) expect(seams[0][i]).toBeCloseTo(seams[1][i],4);
 });
+
+// Sample the drawn instances, including the winter limbs and the full lamp head,
+// so the clearance check survives changes to the renderer's crown sizing.
+it.each(['high', 'low'] as const)('keeps the drawn Kendeda corridor clear on %s', quality => {
+  const ctx = new Proxy({}, { get: () => () => {} });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  const matrix = new Matrix4();
+  const vertex = new Vector3();
+  for (const row of ['midtown-upper', 'brookwood-south'] as const) {
+    const root = new URL('../../../pipeline/prototypes/square-board/' + row + '/', import.meta.url);
+    const read = (name: string) => readFileSync(new URL(name, root));
+    const grid = new GroundGrid(JSON.parse(read('ground.json').toString()), Uint8Array.from(read('ground.i16')).buffer);
+    const city = auburnTransport(JSON.parse(read('context.json').toString()));
+    // Actual canopy-map positions, including a tree on each side of the row seam
+    // that used to overhang the deck, and a pine beside the main span.
+    const trees: Crown[] = row === 'midtown-upper'
+      ? [[1716.5, -4090.5, 19.5, 10], [1702.5, -4098.5, 19.5, 10]]
+      : [[1715.5, -4104.5, 19.5, 10], [1762.5, -4153.5, 19.5, 10], [1743.5, -4147.5, 19.5, 10]];
+    const lamps: P2[] = row === 'midtown-upper' ? [] : [[1760.94, -4167.06], [1740, -4167]];
+    const area = runSync(buildDowntownTerrain(grid, city, trees, {
+      quality, simpleLeafClumps: true, bottomY: -48, join: joins(row),
+      lights: { include: () => false, paths: [], lamps },
+    }));
+    try {
+      for (const day of [180, 18]) {
+        area.setSeason(day);
+        let summerClumps = 0;
+        for (const mesh of area.scenery.children) {
+          if (!(mesh instanceof InstancedMesh) || (mesh.userData.perf !== 'trees' && !mesh.name.startsWith('Street lamp'))) continue;
+          const positions = mesh.geometry.getAttribute('position');
+          if (mesh.geometry instanceof ConeGeometry) expect(mesh.count).toBe(0);
+          if (mesh.geometry instanceof OctahedronGeometry) summerClumps += mesh.count;
+          if (row === 'brookwood-south' && mesh.name === 'Street lamp heads') expect(mesh.count).toBe(1);
+          for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, matrix);
+            const x = matrix.elements[12], z = matrix.elements[14];
+            let radius = 0;
+            for (let j = 0; j < positions.count; j++) {
+              vertex.fromBufferAttribute(positions, j).applyMatrix4(matrix);
+              radius = Math.max(radius, Math.hypot(vertex.x - x, vertex.z - z));
+            }
+            expect(kendedaDistance(x, z) - radius).toBeGreaterThanOrEqual(2.22);
+          }
+        }
+        if (day === 180) expect(summerClumps).toBeGreaterThan(0);
+      }
+    } finally {
+      area.dispose();
+    }
+  }
+}, 60_000);
