@@ -93,6 +93,21 @@ def clip_line(pts, box, pad):
     return runs
 
 
+def keep_south_edge(pts, box, pad):
+    """Keep the part of each long at-grade segment that inks the downtown/south-band join."""
+    (x0, x1), (_, edge) = box
+    stop = edge + pad
+    result = [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        if min(a[1], b[1]) < edge < stop < max(a[1], b[1]):
+            x = a[0] + (b[0] - a[0]) * (edge - a[1]) / (b[1] - a[1])
+            end_x = a[0] + (b[0] - a[0]) * (stop - a[1]) / (b[1] - a[1])
+            if x0 <= x <= x1 and x0 - pad <= end_x <= x1 + pad:
+                result.append((round(end_x, 2), stop))
+        result.append(b)
+    return result
+
+
 def main(name):
     box = VIGNETTES[name]
     bx, bz = box["x"], box["z"]
@@ -115,9 +130,14 @@ def main(name):
         cls = p.get("class")
         flags = {v for rf in (p.get("road_flags") or []) for v in rf.get("values", [])}
         levels = {lr.get("value") for lr in (p.get("level_rules") or [])}
+        bridge = "is_bridge" in flags or any((v or 0) > 0 for v in levels)
+        tunnel = "is_tunnel" in flags
         for l in lines(f["geometry"]):
-            for run in clip_line([project(*c) for c in l], (bx, bz), 40):
-                out["roads"].append({"cls": cls, "sub": p.get("subclass"), "name": p.get("name"), "bridge": "is_bridge" in flags or any((v or 0) > 0 for v in levels), "tunnel": "is_tunnel" in flags, "pts": run})
+            pts = [project(*c) for c in l]
+            if name == "downtown" and pts and cls != "motorway" and not (bridge or tunnel):
+                pts = keep_south_edge(pts, (bx, bz), 40)
+            for run in clip_line(pts, (bx, bz), 40):
+                out["roads"].append({"cls": cls, "sub": p.get("subclass"), "name": p.get("name"), "bridge": bridge, "tunnel": tunnel, "pts": run})
 
     rl = json.load(open(os.path.join(RAW, "overture_downtown_rail.geojson")))
     for f in rl["features"]:

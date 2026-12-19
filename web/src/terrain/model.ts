@@ -151,6 +151,8 @@ export interface DowntownTerrainOptions {
   underpass?: Underpass;
   extraSlots?: readonly OpenSlot[];
   boardRoads?: TerrainCity['roads'];
+  /** Mapped cover carried onto the ground map from across a board join. */
+  boardGround?: TerrainCity['ground'];
   boardDetails?: (builder: Builder, ground: (x:number,z:number)=>number|null, material: THREE.MeshLambertMaterial) => void;
   join?: TerrainJoins;
   bottomY?: number;
@@ -481,7 +483,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   yield 'ground surface';
   const bare = (x: number, z: number) => mesh.sampleScene(x, z);
   const decked = slabApplies(grid.manifest);
-  const roadCity = options.boardRoads ? { ...city, roads: options.boardRoads } : city;
+  const roadCity = options.boardRoads || options.boardGround
+    ? { ...city, roads: options.boardRoads ?? city.roads, ground: options.boardGround ?? city.ground } : city;
   // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets. Painted before
   // the board's: the painter records what it painted by board name (road lint), and the board's stands.
   const deckMap = decked ? groundMap({ ...slabPaint(slabMapArea(roadCity), bare), bounds: slabBounds() }, options.quality) : null;
@@ -1036,6 +1039,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     /** Low's far-board boxes as they stand (read-only; for checks). */
     get farBoxes() { return farBoxes as readonly FarBox[]; },
     group, board, grid, buildingFragment: fragment?.group, scenery: scenery.group, bounds: grid.manifest.bounds,
+    groundPaint: { bounds: roadCity.bounds, roads: roadCity.roads, ground: roadCity.ground },
     /** Register this area's City-wide trees (no-op unless built with deferTrees). */
     commitTrees,
     bottomY: options.bottomY ?? mesh.minY - grid.manifest.stepM, groundAt,

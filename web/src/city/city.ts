@@ -444,6 +444,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   options.signal?.throwIfAborted();
   if (requestedSquare && !square) options.areaNote?.('Showing the available downtown board.');
   const seamNormals = rowJoinNormals(), eastNormals = eastRowNormals();
+  const southBandNormals = rowJoinNormals(vd.bounds.maxZ);
   /** Where a page builds in steps, wait a frame between two pieces of main-thread work. */
   const nextFrame = () => sliceBudget() ? new Promise<unknown>(resolve => requestAnimationFrame(resolve)) : Promise.resolve();
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
@@ -608,6 +609,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     stopsDowntown?.dispose();
     for (const {parent, object} of replaced) parent.add(object);
     seamNormals.reset();
+    southBandNormals.reset();
     mosaic?.dispose();
     eastRail?.dispose();
     north?.dispose();
@@ -1237,6 +1239,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const clipped = world.group.children.slice(terrain ? 1 : 3);
   if (terrain && transport) clipped.push(terrain.scenery, transport.group);
   for (const child of clipped) clipScenery(child, edges);
+  // Keep the downtown trees rooted on their own board, but let their crowns overhang the
+  // southern edge once it becomes an interior join. Leave the clip on transport and buildings.
+  const downtownTreeEdges = mosaic && terrain ? edges.map(plane => plane.clone()) : undefined;
+  if (terrain && downtownTreeEdges) for (const tree of terrain.scenery.children) {
+    if (tree.userData.perf === 'trees') clipScenery(tree, downtownTreeEdges);
+  }
   const colors = new Map(rf.routes.filter(r => r.mode === 'heavy_rail').map(r => [r.id, r.color]));
   // Trains clip to their own copy of the board edges, so the east area can open them alone.
   const trainEdges = edges.map(p => p.clone());
@@ -1590,6 +1598,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const ownClips = new WeakMap<object, THREE.Plane[]>();
   function mosaicBase() {
     civicTrainEdge(trainBounds, trainEdges[2], b.minZ, mosaic!.areas.get('north-band')?.bounds.minZ);
+    if (downtownTreeEdges) downtownTreeEdges[3].constant = mosaic!.areas.get('south-band')?.bounds.maxZ ?? b.maxZ;
     const rects = Array.from(mosaic!.areas.values(), a => a.bounds);
     if (streamEast) for (const area of mosaic!.areas.values()) {
       const planes = ownClips.get(area);
@@ -3172,6 +3181,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     for (const a of [terrain, east, north, ...(mosaic ? mosaic.patches.values() : [])]) (a as { update?: (dt: number, c: THREE.Camera) => void } | undefined)?.update?.(speciesDt, camera);
     const northEdge = mosaic?.areas.get('r16'), southEdge = mosaic?.areas.get('brookwood-station');
     if (northEdge && southEdge) seamNormals.sync(northEdge.board.geometry, southEdge.board.geometry);
+    const southBand = mosaic?.areas.get('south-band');
+    if (terrain && southBand) southBandNormals.sync(terrain.board.geometry, southBand.board.geometry);
     if (square && mosaic?.east) eastNormals(square.eastRows.map(id => {
       const board = mosaic.areas.get(id)?.board as THREE.Mesh | undefined;
       return board && { bounds: square.boardBounds[id], board };
