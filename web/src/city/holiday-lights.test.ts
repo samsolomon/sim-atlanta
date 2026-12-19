@@ -52,7 +52,7 @@ describe('where yard items stand', () => {
 });
 
 describe('thinned strings', () => {
-  it('keeps roof strings on Low and adds yard items and fir lights on High', () => {
+  it('trades roof triangles for compact yard and fir lights on Low and keeps the full High dressing', () => {
     setHoliday({ month: 12, day: 14 });
     const outer: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]];
     // h0 is seeded to get roof lights and a yard tree.
@@ -67,16 +67,19 @@ describe('thinned strings', () => {
     const site = { buildings: [building], roads: [], ground: () => 0 };
     const draw = (thin: boolean, trees: Site['trees']) => {
       const glow = new Builder(), solid = new Builder();
-      const finish = holidayHouses(homes, { ...site, thin, trees }).finish(building)!;
+      const festive = holidayHouses(homes, { ...site, thin, trees });
+      const finish = (thin ? festive.tileFinish() : festive.finish)(building)!;
       finish.drawSigns!(glow, outer, 6);
       finish.dressRoof!(solid, outer, 6, new Builder(), new Builder());
       return { glow, solid };
     };
     const roof = new Builder();
     roofLights(plan, roof, outer, 6, true);
-    const low = draw(true, () => { throw new Error('Low built a yard index'); });
-    expect(low.glow.pos).toEqual(roof.pos);
-    expect(low.solid.pos).toHaveLength(0);
+    const low = draw(true, () => [pine]), lowWithoutFir = draw(true, () => []);
+    expect(low.solid.pos.length).toBeGreaterThan(0);
+    expect(low.glow.pos.slice(0, lowWithoutFir.glow.pos.length)).toEqual(lowWithoutFir.glow.pos);
+    expect(low.glow.pos.length).toBeGreaterThan(lowWithoutFir.glow.pos.length);
+    expect(low.glow.pos.length + low.solid.pos.length).toBeLessThanOrEqual(roof.pos.length);
 
     const high = draw(false, () => [pine]), highWithoutFir = draw(false, () => []);
     const fir = new Builder();
