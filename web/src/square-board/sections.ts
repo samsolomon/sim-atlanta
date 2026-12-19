@@ -59,6 +59,7 @@ import { auburnTransport } from '../city/sweet-auburn-transport';
 import { southConnectorTransport } from './south-connector-decks';
 import { eastBounds, northBounds } from '../city/board-footprint';
 import { houseSliver } from '../city/residential';
+import { kennedyBed } from '../terrain/kennedy-bed';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
@@ -259,6 +260,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   if (path.endsWith('/midtown-south')) underpassGround(northAvenue, manifest, terrain);
   if (path.endsWith('/south-band')) capitolTunnelGround(manifest, terrain);
   if (path.endsWith('/east-s7') || path.endsWith('/east-s8')) terrain = freedomParkwayGround(manifest, terrain);
+  if (path.endsWith('/east-s11')) terrain = kennedyBed(manifest, terrain);
   if (path.endsWith('/east-s9') || path.endsWith('/east-s10')) return new BoulevardGround(manifest, terrain);
   return new GroundGrid(manifest, terrain);
 }

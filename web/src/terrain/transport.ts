@@ -1629,9 +1629,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               const distance = toeDistance(at);
               const blendM = Math.min(12, line.length);
               if (distance < blendM) {
-                const toe = run.rampToe === 'start' ? 0 : line.length;
+                const toe = run.rampToe === 'start' || (run.rampToe === 'both' && at < line.length/2) ? 0 : line.length;
                 const bank = groundAt(...lateral(toe, off));
-                const base = profile[run.rampToe === 'start' ? 0 : profile.length - 1] - sceneZero;
+                const base = profile[toe === 0 ? 0 : profile.length - 1] - sceneZero;
                 const f = 1 - distance / blendM;
                 if (bank !== null) y += (bank - base) * f * f * (3 - 2 * f);
               }
