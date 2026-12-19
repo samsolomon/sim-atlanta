@@ -23,7 +23,7 @@ export function eastShareCamera(path: string): string | null {
   const id = /^\/s\/([^/]+)\/?$/.exec(path)?.[1];
   if (!id) return null;
   return Object.entries(cameras.neighborhoods).find(([name, cam]) =>
-    Number(cam.split(',')[0]) > 1800 && slug(name) === id)?.[1] ?? null;
+    Number(cam.split(',')[0]) > cameras.barePlaceMinX && slug(name) === id)?.[1] ?? null;
 }
 
 export function sharePlace(target: ShareView, center: [number, number] | null) {

@@ -24,10 +24,11 @@ export function sharePage(template, { id, name, cam }) {
   ].reduce((html, [pattern, value]) => replaceTag(html, pattern, value), template);
 }
 
-// Place pages only: a bare /s/view-<id>/ address opens City's default view, not the view its title names.
-export function sitemap(ids) {
-  const places = [...ids].filter(id => !id.startsWith('view-'));
-  const paths = ['/', '/about', ...places.map(id => `/s/${id}/`)];
+// Match the bare neighbourhood routes in eastShareCamera. Other pages open the default view.
+export function sitemap(pages, barePlaceMinX) {
+  const places = [...pages].filter(([id, { cam }]) =>
+    !id.startsWith('view-') && cam && Number(cam.split(',')[0]) > barePlaceMinX);
+  const paths = ['/', '/about', ...places.map(([id]) => `/s/${id}/`)];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${paths.map(path => `  <url><loc>${site}${path}</loc></url>`).join('\n')}

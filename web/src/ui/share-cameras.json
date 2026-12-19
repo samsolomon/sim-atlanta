@@ -1,4 +1,5 @@
 {
+  "barePlaceMinX": 1800,
   "neighborhoods": {
     "Ansley Park": "1128,-4347,-162,48,640",
     "Ardmore": "-460,-5564,166,48,640",

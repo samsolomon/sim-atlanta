@@ -158,5 +158,5 @@ for (const [id,{name,cam}] of pages) {
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'index.html'),sharePage(template,{id,name,cam}));
 }
-await writeFile(join(dist,'sitemap.xml'),sitemap(pages.keys()));
+await writeFile(join(dist,'sitemap.xml'),sitemap(pages, cameras.barePlaceMinX));
 console.log('Built '+pages.size+' static share entries and the sitemap.');
