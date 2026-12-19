@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { createRussellBuilding } from '../city/russell-building';
 import { cityRoadHeight } from '../city/road-height';
 import { Line, pointInRing, type P2 } from '../vignette/geom';
 import { groundAudit, CITY_COLORS } from './ground-audit';
@@ -99,6 +100,17 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
       const spur = gulchInterval(roads, 'service', [-429.88, 29.21], [-468.45, 52.36]).run;
       const rue = gulchPieces(roads, gulchSections.russell)[0].run;
       expect(t.deckAt(-429.88, 29.21, spur)! + zero).toBeCloseTo(321.5, 2);
+      const russellSite = createRussellBuilding(city.buildings, grid)!;
+      const booth = russellSite.buildings.find((b) => b.id === '32e2508a-aa0e-4429-991e-6ae0112ad6f5')!;
+      expect(booth.h).toBeCloseTo(3.75);
+      expect(booth.floorY! + 0.08 + zero).toBeCloseTo(321.5);
+      for (const [x, z] of booth.rings[0]) {
+        expect(t.deckAt(x, z, spur)).toBeCloseTo(booth.floorY! + 0.08, 3);
+        // Distance back along the pad from the end guard to the stop line.
+        const back = (z - 29.21) * 0.836 - (x + 429.88) * 0.549;
+        expect(back).toBeGreaterThan(0.22);
+        expect(back).toBeLessThan(5.1);
+      }
       for (const r of [spur, rue]) expect(t.deckAt(-468.45, 52.36, r)! + zero).toBeCloseTo(324.1, 2);
       for (const [x, z] of [
         [-553, -81.5],

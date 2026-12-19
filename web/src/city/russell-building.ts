@@ -191,9 +191,25 @@ export function createRussellBuilding(buildings: VBuilding[], grid: GroundGrid) 
     new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#e5d3aa', emissiveIntensity: 0 }),
   );
   group.add(panes);
+  const remaining = buildings.filter((b) => b !== building);
+  const booth = remaining.findIndex((b) => b.id === '32e2508a-aa0e-4429-991e-6ae0112ad6f5');
+  if (booth >= 0) {
+    const site = remaining[booth];
+    // The mapped booth is beyond the modeled end wall. Slide its footprint
+    // 5.85 m back along D73 onto the flat pad, between the guard and stop line.
+    remaining[booth] = {
+      ...site,
+      rings: site.rings.map((ring) => ring.map(([x, z]): P2 => [x - 3.21, z + 4.89])),
+      // Seat the sill 8 cm into the pad. Otherwise the facade shader repeats
+      // a sliver of the storey below along the bottom of the lit window.
+      floorY: 321.5 - 0.08 - grid.manifest.vertical.sceneZeroNavd88M,
+      h: 3.75,
+      hTier: 'inferred',
+    };
+  }
   return {
     group,
-    buildings: buildings.filter((b) => b !== building),
+    buildings: remaining,
     setNight(night: number) {
       panes.material.emissiveIntensity = night * 0.76;
     },

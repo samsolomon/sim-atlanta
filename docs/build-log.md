@@ -6906,6 +6906,22 @@ The parapet now stops at the outside of the walk. Short guards turn onto the par
 ![Ted Turner behind the garage, inferred profile](log/gulch-garage/turner.jpg)
 ![Both entrances and the continuous west walk](log/gulch-garage/entrances.jpg)
 
+## 2026-12-19 · A guardhouse on the Russell landing
+
+[Driveway before and after](log/russell-guardhouse/driveway-high-13.jpg) · [After dark](log/russell-guardhouse/driveway-high-22.jpg)
+
+From the street, the little booth at the end of the Russell access looked
+over the wall. Its floor was actually 6.7 m below the pad. The mapped
+footprint began 2.36 m beyond the guard, and the generic 8 m building height
+left just enough showing to hide the problem.
+
+We moved that footprint 5.85 m along the spur onto the flat landing and
+gave it an inferred one-storey height of 3.75 m.
+The sill extends 8 cm into the pad so the facade shader cannot show a
+strip of the window below. The four corners meet the pad
+at 321.5 m NAVD88 on both road meshes. The stop line, concrete guards and
+54.4 m drive stay where they were. The access remains closed.
+
 ## 2026-12-18 · A quiet frame can still be loading
 
 The Midtown Christmas check once counted 1,532,755 triangles against a ceiling of 1,528,000. Its repeat runs counted 1,527,145. The camera and clock were fixed. The old log had no draw breakdown, so we could see the 5,610-triangle difference but couldn't trace it to the scene.
