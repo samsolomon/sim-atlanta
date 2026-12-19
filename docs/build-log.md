@@ -6896,3 +6896,12 @@ The service road below Martin Luther King Jr Drive ends at the same map coordina
 Tracing only the middle of Ted Turner missed a step at Mitchell. Two metres to the side, the wheels still climbed 37 cm in half a metre. Giving both roads the same last piece of pavement carried the two sidewalks through the corner too. Downtown steps fell from 140 m at ten sites to 97 m at seven. Replacing separate decks saved 6,048 Low and 5,994 High triangles.
 
 ![MLK at Ted Turner, 322.4 m NAVD88 (inferred)](log/gulch-mlk/turner.jpg)
+
+## 2026-12-18 · The garage wall in the crosswalk
+
+At the two parking entrances on Ted Turner Drive NW the old driveway ends were 7.81 and 8.02 metres below the street. Fitting both sidewalks and the entrances to the same road brought the wheels and pedestrians together. The first close-up still showed a wall right across both drives. The garage had generated its own roof parapet.
+
+The parapet now stops at the outside of the walk. Short guards turn onto the parking deck on either side of each entrance. The inferred street grade puts both crossings 32 mm above the modeled roof. Replacing the separate decks saved 6,058 structural triangles per tier.
+
+![Ted Turner behind the garage, inferred profile](log/gulch-garage/turner.jpg)
+![Both entrances and the continuous west walk](log/gulch-garage/entrances.jpg)
