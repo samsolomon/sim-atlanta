@@ -6954,3 +6954,9 @@ The 85 m Park Drive span near the Botanical Garden came out as three little brid
 The same plan-distance screen flagged ramps with separate grades and sidewalks that end at different stations. The matching rule needed the banks as well as the parallel lines. In the two-tier offline comparison, downtown kept all 195 wall runs and every road-lint count.
 
 [Daylight before and after](log/2026-12-19-park-drive-deck-day.jpg) · [Night before and after](log/2026-12-19-park-drive-deck-night.jpg). Both use the City camera `1903,-3600,145,51,150` at 14:00 and 22:00 on December 14.
+
+## 2026-12-19 · The two trail decks beside 725 Ponce
+
+The two decks near the Kroger really cross North Avenue. The BeltLine uses the west deck and a parallel path runs over the east one. The north end of each bridge sits almost exactly on the seam between two City boards. Each board built with its own data, so the deck code ran out of mapped path while the trail was still about four metres above the ground in the road cut. The fix gives both rows the same deck section at the seam and carries each deck to a landing on its own path. [Aerial](https://www.google.com/maps/@33.77113,-84.36388,95m/data=!3m1!1e3) · [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.771135,-84.36422&heading=88&pitch=7)
+
+The landings looked connected from above before they passed the ground audit. At the edges the terrain poked up as much as 16 cm through the concrete. The last few metres now follow the terrain triangles. The repeat audit found zero penetrations near the bridges at either tier. Across the two rows the offline structural mesh grew by 632 triangles on High and 625 on Low. [Daylight](log/2026-12-19-north-avenue-bridges-day.jpg) · [Night](log/2026-12-19-north-avenue-bridges-night.jpg)
