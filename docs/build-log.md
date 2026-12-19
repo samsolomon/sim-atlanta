@@ -6937,3 +6937,12 @@ Across the two rows the summer triangle count for trees and lamps fell by 524 on
 and 260 on Low.
 
 ![The walk in leaf before and after the corridor was cleared](log/kendeda-canopy/leaf-day.jpg)
+
+## 2026-12-19 · Christmas lights on a triangle budget
+
+We put the original Low yard decorations back in a diagnostic build and counted their pixels. At the night close-up, 1,682 projected samples hit 719 pixels. Over half hit a pixel the decorations had already covered. Midtown still sent 1,696 decoration triangles to the renderer, yet all of them missed the viewport. The other three daylight views also registered zero yard samples, which leaves the phone slowdown there open.
+
+The new Low version draws flat yard figures and a few single-triangle fir bulbs. A house with yard lights gives up some repeated bulbs or icicle drops to pay for the yard. Midtown measured 1,526,685 triangles, 232 below MAIN, with the same draw and program counts. The phone comparison will show how that trade plays out on the A16.
+
+![Ansley Park after dark, roof-only and compact yard lighting](log/low-yard-lights-cheap/night.jpg)
+![The same Ansley Park camera by day](log/low-yard-lights-cheap/day.jpg)

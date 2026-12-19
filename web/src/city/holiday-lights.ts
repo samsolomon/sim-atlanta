@@ -78,20 +78,22 @@ function roofLines(p: Plan, outer: P2[], eave: number) {
 }
 
 /** Seven houses in ten take C9 bulbs, three take icicles. `thin`: one-triangle bulbs and half the drops. */
-export function roofLights(p: Plan, b: Builder, outer: P2[], eave: number, thin = false) {
+export function roofLights(p: Plan, b: Builder, outer: P2[], eave: number, thin = false, sparse = false) {
   const gap = thin ? DRIP_GAP * 2 : DRIP_GAP, bulb = thin ? chip : diamond;
+  const stride = sparse ? 2 : 1;
   const icicle = unit(p.id + '/xmas-mix') >= .7, r = rng(hashStr(p.id + '/xmas-roof'));
   for (const { a, d, rake } of roofLines(p, outer, eave)) {
     const len = dist(a, d);
     if (!icicle) {
       const n = Math.max(1, Math.round(len / BULB_GAP)), m = [(a[0] + d[0]) / 2 - p.centre[0], (a[2] + d[2]) / 2 - p.centre[1]], l = Math.hypot(m[0], m[1]) || 1;
-      for (let i = 0; i <= n; i++) bulb(b, mix(a, d, i / n), [m[0] / l, m[1] / l], WARM, .17);
+      for (let i = 0; i <= n; i++) if (i % stride === 0 || i === n) bulb(b, mix(a, d, i / n), [m[0] / l, m[1] / l], WARM, .17);
       continue;
     }
     b.quad([a[0], a[1] - .045, a[2]], [d[0], d[1] - .045, d[2]], [d[0], d[1] + .045, d[2]], [a[0], a[1] + .045, a[2]], WARM);
     if (rake) continue;
     for (let i = 0, n = Math.floor(len / gap); i < n; i++) {
       const top = mix(a, d, (i + .5) / n), drop = .2 + r() * .55, t: V3 = [(d[0] - a[0]) / len * .05, 0, (d[2] - a[2]) / len * .05];
+      if (i % stride) continue;
       b.quad([top[0] - t[0], top[1] - drop, top[2] - t[2]], [top[0] + t[0], top[1] - drop, top[2] + t[2]], [top[0] + t[0], top[1], top[2] + t[2]], [top[0] - t[0], top[1], top[2] - t[2]], WARM);
     }
   }
@@ -106,7 +108,7 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
-  /** Low uses thinned roof strings only. */
+  /** Low fits roof strings and yard lights within the thinned roof's triangle budget. */
   thin?: boolean;
 }
 
@@ -188,17 +190,22 @@ function localBox(b: Builder, o: V3, e: P2, n: P2, s: number, f: number, y: numb
 }
 
 /** One deer: a body box and flat two-sided legs, neck, head and antlers. */
-function deer(lit: Builder, o: V3, e: P2, n: P2, h: number, ground: HolidaySite['ground']) {
+function deer(lit: Builder, o: V3, e: P2, n: P2, h: number, ground: HolidaySite['ground'], thin = false) {
   const P = (x: number, y: number): V3 => [o[0] + e[0] * x * h, o[1] + y * h, o[2] + e[1] * x * h];
-  localBox(lit, o, e, n, 0, 0, .85 * h, 1.0 * h, .38 * h, .36 * h, WARM);
+  const face = (q: V3[]) => thin ? lit.quad(q[0], q[1], q[2], q[3], WARM) : two(lit, q, WARM);
+  if (thin) face([P(-.5, .68), P(.5, .68), P(.5, 1.04), P(-.5, 1.04)]);
+  else localBox(lit, o, e, n, 0, 0, .85 * h, 1.0 * h, .38 * h, .36 * h, WARM);
   // Each pair of legs stands on the ground under it, so a deer on a slope neither floats nor sinks.
   for (const x of [-.4, .4]) {
     const [fx, , fz] = P(x, 0), y0 = Math.min(.6, ((ground(fx, fz) ?? o[1]) - o[1]) / h);
-    two(lit, [P(x - .08, y0), P(x + .08, y0), P(x + .08, .7), P(x - .08, .7)], WARM);
+    face([P(x - .08, y0), P(x + .08, y0), P(x + .08, thin ? .68 : .7), P(x - .08, thin ? .68 : .7)]);
   }
-  two(lit, [P(.34, .95), P(.54, .95), P(.72, 1.5), P(.54, 1.5)], WARM);
-  two(lit, [P(.52, 1.42), P(.9, 1.36), P(.9, 1.56), P(.52, 1.66)], WARM);
-  for (const dx of [-.22, .2]) { lit.tri(P(.6, 1.62), P(.68, 1.62), P(.62 + dx, 2.15), WARM); lit.tri(P(.68, 1.62), P(.6, 1.62), P(.62 + dx, 2.15), WARM); }
+  face([P(.34, .95), P(.54, .95), P(.72, 1.5), P(.54, 1.5)]);
+  face([P(.52, 1.42), P(.9, 1.36), P(.9, 1.56), P(.52, 1.66)]);
+  for (const dx of [-.22, .2]) {
+    lit.tri(P(.6, 1.62), P(.68, 1.62), P(.62 + dx, 2.15), WARM);
+    if (!thin) lit.tri(P(.68, 1.62), P(.6, 1.62), P(.62 + dx, 2.15), WARM);
+  }
 }
 
 function snowman(lit: Builder, solid: Builder, o: V3, e: P2, n: P2) {
@@ -221,6 +228,24 @@ function yardTree(lit: Builder, solid: Builder, o: V3, e: P2, n: P2) {
   for (const out of [[1, 0], [-1, 0], [0, 1], [0, -1]] as P2[]) diamond(lit, [o[0], o[1] + 3.55, o[2]], out, WARM, .3);
 }
 
+/** Thin cutouts keep the yard figures readable without lighting both sides of a volume. */
+function snowmanCutout(lit: Builder, solid: Builder, o: V3, e: P2) {
+  const at = (x: number, y: number) => [o[0] + e[0] * x, o[1] + y, o[2] + e[1] * x];
+  for (const [y, r] of [[.68, .68], [1.81, .45], [2.56, .3]]) {
+    lit.quad(at(-r, y), at(0, y - r), at(r, y), at(0, y + r), '#9aa6b4');
+  }
+  solid.quad(at(-.29, 2.86), at(.29, 2.86), at(.22, 3.16), at(-.22, 3.16), '#1c1d20');
+}
+
+function yardTreeCutout(lit: Builder, solid: Builder, o: V3, e: P2, n: P2) {
+  const at = (x: number, y: number) => [o[0] + e[0] * x, o[1] + y, o[2] + e[1] * x];
+  solid.tri(at(-1.2, 0), at(1.2, 0), at(0, 3.45), '#2c5a38');
+  // Small bulbs sit on the face, at different heights with no shared screen footprint head-on.
+  for (const [x, y] of [[-.55, .65], [.38, 1.5], [-.13, 2.35]]) {
+    chip(lit, [o[0] + e[0] * x + n[0] * .14, o[1] + y, o[2] + e[1] * x + n[1] * .14], n, WARM, .11);
+  }
+}
+
 /**
  * Where an item of radius `r` can stand in the front yard, or null. Kept off the porch and steps,
  * the walk at each door, the driveway, streets, walks, buildings, trunks and the items already placed.
@@ -240,40 +265,65 @@ function yardSpot(p: Plan, keep: Obstacles, taken: [number, number, number][], r
   return null;
 }
 
-export function yardItems(p: Plan, keep: Obstacles, lit: Builder, solid: Builder, ground: HolidaySite['ground']) {
+export function yardItems(p: Plan, keep: Obstacles, lit: Builder, solid: Builder, ground: HolidaySite['ground'], budget?: number) {
   if (!p.front) return;
   // Drawn from the lit houses, so each is that share of all houses.
   const has = (item: string, share: number) => unit(`${p.id}/xmas-${item}`) * LIT < share;
   const { e, n } = frontFrame(p), side = unit(p.id + '/xmas-yard') < .5 ? -1 : 1;
   const taken: [number, number, number][] = [];
-  if (has('inflatable', SNOWMAN)) {
+  const thin = budget !== undefined;
+  if ((budget ?? Infinity) >= 8 && has('inflatable', SNOWMAN)) {
     const o = yardSpot(p, keep, taken, .9, -side, ground);
+    if (o && thin) { snowmanCutout(lit, solid, o, e); return; }
     if (o) snowman(lit, solid, o, e, n);
   }
-  if (has('tree', YARD_TREE)) {
+  if ((budget ?? Infinity) >= 4 && has('tree', YARD_TREE)) {
     const o = yardSpot(p, keep, taken, 1.3, -side, ground);
+    if (o && thin) { yardTreeCutout(lit, solid, o, e, n); return; }
     if (o) yardTree(lit, solid, o, e, n);
   }
-  if (has('deer', DEER)) for (const h of [1.2, 1]) {
+  if ((budget ?? Infinity) >= 12 && has('deer', DEER)) for (const h of [1.2, 1]) {
     const o = yardSpot(p, keep, taken, .8 * h, side, ground);
-    if (o) deer(lit, o, e, n, h, ground);
+    if (!o) continue;
+    deer(lit, o, e, n, h, ground, thin);
+    if (thin) return;
   }
 }
 
 // ---- yard conifers --------------------------------------------------------------------------------
 
 /** A spiral of bulbs lying on a generic pine's four cone tiers (World.seasonSteps). No trunk lights. */
-export function pineSpiral(t: Tree, lit: Builder) {
+export function pineSpiral(t: Tree, lit: Builder, budget?: number) {
   const base = t.y + (t.th ?? 2 + t.s * .6);
   const tiers = [0, 1, 2, 3].map(i => ({ y: base + i * 1.05 * t.s, R: (1.55 - i / 3 * 1.05) * t.s, H: 1.6 * (1.5 - i / 3 * .4) * t.s }));
   const radius = (y: number) => Math.max(0, ...tiers.map(c => y >= c.y && y <= c.y + c.H ? c.R * (1 - (y - c.y) / c.H) : 0)) + .14;
-  const top = tiers[3].y + tiers[3].H, height = top - base, turns = Math.max(3, Math.round(height / 1.2));
+  const top = tiers[3].y + tiers[3].H, height = top - base;
+  const thin = budget !== undefined, turns = thin ? 1.6 : Math.max(3, Math.round(height / 1.2));
   // The path's length, at the mean radius.
-  const n = Math.round(turns * 2 * Math.PI * .8 * t.s / .7);
+  const count = Math.round(turns * 2 * Math.PI * .8 * t.s / .7);
+  const n = thin ? Math.min(count, budget, 12) : count;
+  const bulb = thin ? chip : diamond;
   for (let i = 0; i < n; i++) {
     const f = (i + .5) / n, y = base + f * height, a = f * turns * Math.PI * 2, out: P2 = [Math.cos(a), Math.sin(a)], r = radius(y);
-    diamond(lit, [t.x + out[0] * r, y, t.z + out[1] * r], out, WARM, .15);
+    bulb(lit, [t.x + out[0] * r, y, t.z + out[1] * r], out, WARM, thin ? .11 : .15);
   }
+}
+
+function lowYard(p: Plan, glow: Builder, start: number, outer: P2[], top: number,
+  keep: Obstacles, fir: Tree | undefined, ground: HolidaySite['ground']) {
+  const roof = new Builder(), yard = new Builder(), solid = new Builder();
+  roofLights(p, roof, outer, top, true, true);
+  // Spend only the triangles saved from the eaves. The bound holds for every tile and camera.
+  const budget = (glow.pos.length - start - roof.pos.length) / 9;
+  if (budget < 3) return null;
+  yardItems(p, keep, yard, solid, ground, budget);
+  const remaining = budget - (yard.pos.length + solid.pos.length) / 9;
+  if (fir && remaining >= 3) pineSpiral(fir, yard, remaining);
+  if (!yard.pos.length && !solid.pos.length) return null;
+  glow.pos.length = glow.col.length = start;
+  glow.pos.push(...roof.pos, ...yard.pos);
+  glow.col.push(...roof.col, ...yard.col);
+  return solid;
 }
 
 // ---- houses ---------------------------------------------------------------------------------------
@@ -287,8 +337,6 @@ const centre = (b: VBuilding): P2 => [b.rings[0].reduce((s, p) => s + p[0], 0) /
 
 /** The near-house finish: the house as it is, plus its decorations while the lights are up. */
 export function holidayHouses(homes: Homes, site: HolidaySite) {
-  // Built the first time a decorated tile is, and dropped when the lights go out.
-  let index: { keep: Obstacles; firs: Map<string, Tree[]> } | null = null;
   let flatShare: number | null = null;
   // Apartment-style houses are lit at a quarter of the rate, detached ones made up to the share.
   const lit = (p: Plan) => {
@@ -320,34 +368,43 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     }
     return { keep, firs };
   };
-  return {
-    finish(b: VBuilding): BuildingFinish | undefined {
-      const f = homes.finishFor(b);
-      if (!holiday.on) { index = null; return f; }
-      const p = f && homes.isHouse(b.id) ? homes.planFor(b.id) : undefined;
-      if (!f || !p || !lit(p) || inOakland(...p.centre)) return f;
-      let solid: Builder | null = null;
-      return {
-        ...f,
-        glowSigns: true,
-        drawSigns(glow, outer, top) {
-          roofLights(p, glow, outer, top, site.thin);
-          if (site.thin) return;
-          const { keep, firs } = index ??= build();
-          solid = new Builder();
-          yardItems(p, keep, glow, solid, site.ground);
-          for (const t of firs.get(b.id) ?? []) pineSpiral(t, glow);
-        },
-        dressRoof(builder, outer, eave, litGlass, warm) {
-          f.dressRoof!(builder, outer, eave, litGlass, warm);
-          if (solid) for (let i = 0; i < solid.pos.length; i++) { builder.pos.push(solid.pos[i]); builder.col.push(solid.col[i]); }
-          solid = null;
-        },
-      };
-    },
-    /** Drop the obstacle index once the lights are out. */
-    release() { if (!holiday.on) index = null; },
+  const scope = () => {
+    let index: ReturnType<typeof build> | null = null;
+    return {
+      finish(b: VBuilding): BuildingFinish | undefined {
+        const f = homes.finishFor(b);
+        if (!holiday.on) { index = null; return f; }
+        const p = f && homes.isHouse(b.id) ? homes.planFor(b.id) : undefined;
+        if (!f || !p || !lit(p) || inOakland(...p.centre)) return f;
+        let solid: Builder | null = null;
+        return {
+          ...f,
+          glowSigns: true,
+          drawSigns(glow, outer, top) {
+            const start = glow.pos.length;
+            roofLights(p, glow, outer, top, site.thin);
+            const { keep, firs } = index ??= build();
+            if (site.thin) {
+              solid = lowYard(p, glow, start, outer, top, keep, firs.get(b.id)?.[0], site.ground);
+              return;
+            }
+            solid = new Builder();
+            yardItems(p, keep, glow, solid, site.ground);
+            for (const t of firs.get(b.id) ?? []) pineSpiral(t, glow);
+          },
+          dressRoof(builder, outer, eave, litGlass, warm) {
+            f.dressRoof!(builder, outer, eave, litGlass, warm);
+            if (solid) for (let i = 0; i < solid.pos.length; i++) { builder.pos.push(solid.pos[i]); builder.col.push(solid.col[i]); }
+            solid = null;
+          },
+        };
+      },
+      /** Drop the High obstacle index once the lights are out. */
+      release() { if (!holiday.on) index = null; },
+    };
   };
+  // High shares the index across its board. Low keeps it only while building one near tile.
+  return { ...scope(), tileFinish: () => scope().finish };
 }
 
 // ---- the plaza tree -------------------------------------------------------------------------------

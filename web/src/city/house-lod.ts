@@ -35,6 +35,8 @@ type Finish = (b: VBuilding) => BuildingFinish | undefined;
 export type HouseLodOptions = {
   houses: VBuilding[]; bounds: Bounds; ground: (x: number, z: number) => number | null;
   foundation: (b: VBuilding) => number | null; near: Finish; far: Finish; roofUnits: number;
+  /** Optional scratch data shared by houses in this build, released with the build itself. */
+  nearTile?: () => Finish;
   /** A dev switch: 'near' or 'far' pins every tile. */
   force?: 'near' | 'far';
   /** A house as one box, for the far-far form past the very-far orbit (residential boxOf). */
@@ -214,7 +216,7 @@ export class HouseTile extends THREE.LOD {
     if (this.nearWorld && !this.stale) return;
     this.cancelNear();
     const epoch = holiday.epoch;
-    this.attachNear(build(this.houses, this.o, this.o.near), epoch);
+    this.attachNear(build(this.houses, this.o, this.o.nearTile?.() ?? this.o.near), epoch);
     changed = true;
   }
   private attachNear(world: World, epoch: number) {
@@ -237,7 +239,8 @@ export class HouseTile extends THREE.LOD {
   private startNear(o: BudgetOptions) {
     const job = nearJob = { tile: this, cancelled: false };
     const epoch = holiday.epoch;
-    void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, this.o.near), job), { stats: houseSliceStats, ...o })
+    const finish = this.o.nearTile?.() ?? this.o.near;
+    void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, finish), job), { stats: houseSliceStats, ...o })
       .then(world => {
         if (job.cancelled) world?.dispose();
         // Begun before the season changed: some houses have the old dressing, so build again.
