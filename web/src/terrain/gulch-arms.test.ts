@@ -1,5 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { loadArterials } from '../city/arterials';
+import { BUS_STREETS } from '../city/buses';
+import { connectorTrafficRoutes } from '../city/connector-traffic-routes';
+import { roadSurface } from '../city/streetcar';
 import { cityRoadHeight } from '../city/road-height';
 import { Line, pointInRing, type P2 } from '../vignette/geom';
 import { groundAudit, CITY_COLORS } from './ground-audit';
@@ -47,6 +51,29 @@ it('keeps ground scenery and signal poles clear of the upper travel lanes', () =
     const [a, b] = gulchMast('-647,-71', dx, dz)!;
     expect((b - z) * dx - (a - x) * dz).toBeGreaterThan(10);
     expect((a - x) * dx + (b - z) * dz).toBeLessThan(-10);
+  }
+});
+
+const terminals: P2[] = [[-287.17, -130.3], [-245.38, -140.47]];
+
+it.skipIf(!staged)('keeps both Ted Turner roof terminals out of the vehicle routes', () => {
+  const city: TerrainCity = JSON.parse(read('vignette.json').toString());
+  const { corridors } = loadArterials(JSON.parse(read('arterials.json').toString()), city);
+  const arterials = corridors.flatMap((c) => c.runs.map((r) => r.road));
+  const connector = connectorTrafficRoutes(city).flatMap((lane) => lane.roads);
+  expect(arterials.length).toBeGreaterThan(0);
+  expect(connector.length).toBeGreaterThan(0);
+  for (const [i, [x, z]] of terminals.entries()) {
+    // Include interior vertices. D166 passes through the first arrival.
+    const owners = city.roads.filter((r) => r.pts.some(([a, b]) => Math.hypot(a - x, b - z) < 0.05));
+    expect(owners).toHaveLength(i === 0 ? 2 : 3);
+    for (const road of owners) {
+      expect(arterials).not.toContain(road);
+      expect(connector).not.toContain(road);
+      expect(BUS_STREETS.has(road.cls)).toBe(false);
+    }
+    // A streetcar surface lookup must ignore all of these stacked ways.
+    expect(roadSurface(owners, () => 1, () => 0)(x, z)).toBe(0);
   }
 });
 
@@ -191,6 +218,22 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
             if (y === null || Math.abs(y - roofHeight) > 0.05) gaps.push(s);
           }
           expect.soft(gaps, String(mouth) + ' offset ' + offset).toEqual([]);
+        }
+      }
+      // The apron is a terminal even though the same plan coordinate also
+      // belongs to a lower aisle. Check every owner on the replayed bake.
+      for (const [i, [x, z]] of terminals.entries()) {
+        const owners = roads.filter((r) => r.pts.some(([a, b]) => Math.hypot(a - x, b - z) < 0.05));
+        const upper = owners.filter(onGarageRoof);
+        const lower = owners.filter((r) => !onGarageRoof(r));
+        expect(upper).toHaveLength(1);
+        expect(lower).toHaveLength(i === 0 ? 1 : 2);
+        const arrival = t.deckAt(x, z, upper[0])!;
+        expect(arrival - roofHeight).toBeCloseTo(0.02, 3);
+        for (const aisle of lower) {
+          const tread = t.deckAt(x, z, aisle);
+          expect(tread).not.toBeNull();
+          expect(roofHeight - tread!).toBeCloseTo(i === 0 ? 7.54 : 7.4, 1);
         }
       }
       const south = gulchPieces(roads, gulchSections.centennialSouth)[0].run;
