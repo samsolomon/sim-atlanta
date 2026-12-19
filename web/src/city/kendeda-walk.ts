@@ -1,11 +1,47 @@
 import { Vector3 } from 'three';
 import survey from '../../../pipeline/prototypes/kendeda-walk/profile.json';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
-import { Builder, Line, type P2 } from '../vignette/geom';
+import { Builder, Line, segDist, type P2 } from '../vignette/geom';
 
 const center = new Line(survey.path as P2[]);
 const halfWidth = 3.6576 / 2; // The Garden's published 12-foot width.
 const length = center.length;
+const walkName = 'Kendeda Canopy Walk';
+
+const kendedaClearHalfWidth = halfWidth + 0.4;
+const woodlandReach = 18;
+const segments = center.pts.slice(1).map((b, i) => [center.pts[i], b] as const);
+const xs = center.pts.map(([x]) => x);
+const zs = center.pts.map(([, z]) => z);
+const minX = Math.min(...xs) - woodlandReach, maxX = Math.max(...xs) + woodlandReach;
+const minZ = Math.min(...zs) - woodlandReach, maxZ = Math.max(...zs) + woodlandReach;
+
+export function kendedaDistance(x: number, z: number) {
+  if (x < minX || x > maxX || z < minZ || z > maxZ) return Infinity;
+  let distance = Infinity;
+  for (const [a, b] of segments) distance = Math.min(distance, segDist(x, z, a, b));
+  return distance;
+}
+
+export function hasKendedaWalk(city: TerrainCity) {
+  return city.terrainTransport?.roads.some(r => r.name === walkName && r.kind === 'bridge') ?? false;
+}
+
+/** Undefined keeps the original tree, null clears its location. */
+export function kendedaTreeSize(x: number, z: number, mappedHeight: number) {
+  const distance = kendedaDistance(x, z);
+  if (distance >= woodlandReach) return undefined;
+  if (distance < 6) return null;
+  // World offsets clumps by at most 0.64R and scales each outer clump by at most
+  // 0.64R × 1.35 (Low). The bare branches, veil and trunk fit inside that envelope too.
+  const r = Math.min(8, (distance - kendedaClearHalfWidth) / 1.51);
+  return { h: Math.max(mappedHeight + 3, 23 + r * 0.7), r, broadleaf: true };
+}
+
+export function kendedaLampBlocked(x: number, z: number) {
+  // Half-diagonal of World's largest lamp head, including all orientations.
+  return kendedaDistance(x, z) < kendedaClearHalfWidth + 0.75;
+}
 
 function measuredBand(s: number) {
   const i = survey.bins.findIndex(([end]) => end >= s);
@@ -30,7 +66,7 @@ function bar(mesh: Builder, a: Vector3, b: Vector3, radius: number, color: strin
 
 export function drawKendedaWalk(city: TerrainCity, zero: number, ground: (x: number,z: number) => number | null,
   mesh: Builder, treads: Map<TransportRun,number[]>, drawn: Set<TransportRun>) {
-  const run = city.terrainTransport?.roads.find(r => r.name === 'Kendeda Canopy Walk' && r.kind === 'bridge');
+  const run = city.terrainTransport?.roads.find(r => r.name === walkName && r.kind === 'bridge');
   if (!run) return;
   const stationOf = (p: P2) => survey.path.findIndex(([x,z]) => Math.hypot(x-p[0], z-p[1]) < .01);
   const first = stationOf(run.pts[0]), last = stationOf(run.pts.at(-1)!);

@@ -136,6 +136,7 @@ import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabMapArea, sl
 import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
 import { replacedBy, treeSitesIn } from '../trees/sites';
+import { hasKendedaWalk, kendedaLampBlocked, kendedaTreeSize } from '../city/kendeda-walk';
 import { buildRolloutRow, rolloutPlantings, rolloutSpecies, treeMode } from '../trees/rollout-city';
 
 type Tree = [number, number, number, number];
@@ -721,8 +722,20 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   }) : null;
   if (rollout) streetTrees = rollout.crowns;
   yield 'rollout plan';
+  const kendeda = hasKendedaWalk(city);
+  const walkTrees = kendeda ? new Map<string, NonNullable<ReturnType<typeof kendedaTreeSize>>>() : null;
+  if (walkTrees) {
+    streetTrees = streetTrees.filter(([x, z, h]) => {
+      const size = kendedaTreeSize(x, z, h);
+      if (size) walkTrees.set(crownKey(x, z), size);
+      return size !== null;
+    });
+    // Keep these crowns in World's seasonal batches in the species previews too.
+    if (rollout) rollout.plan.species = rollout.plan.species.filter(sp =>
+      kendedaTreeSize(sp.x, sp.z, sp.heightM) === undefined);
+  }
   const replace: World['replacedTree'] = rollout
-    ? (x, z, cr) => !!namedReplace?.(x, z, cr) || rollout.replaced(x, z)
+    ? (x, z, cr) => !!namedReplace?.(x, z, cr) || (rollout.replaced(x, z) && !walkTrees?.has(crownKey(x, z)))
     : namedReplace;
   // Trees landmarks plant at their own height (1180 Peachtree's terrace crape myrtles).
   // A planting with its own size (Sifly Piazza's grove) is always a generic broadleaf; one
@@ -738,8 +751,12 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // Trees and the small buildings on the deck stand on its top. A building's foundation takes the
   // lowest sample round it, so one that only touches the footprint keeps the ground.
   const sceneryGround = decked ? (x: number, z: number) => slabAt(x, z) ?? plantedGround(x, z) : plantedGround;
-  const crownSize: World['crownSize'] = genericSpots.size
-    ? (x, z) => { const p = genericSpots.get(crownKey(x, z)); return p ? { ...sizeOf(p), broadleaf: true } : rollout?.crownSize(x, z); }
+  const crownSize: World['crownSize'] = genericSpots.size || walkTrees?.size
+    ? (x, z) => {
+      const key = crownKey(x, z);
+      const p = genericSpots.get(key);
+      return p ? { ...sizeOf(p), broadleaf: true } : walkTrees?.get(key) ?? rollout?.crownSize(x, z);
+    }
     : rollout?.crownSize ?? null;
   const scenery = yield* buildScenery(sceneryCity, streetTrees, options.quality, grid.manifest.stepM, sceneryGround, options,
     replace, bd => homes.isHouse(bd.id), crownSize);
@@ -949,7 +966,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       return Math.abs(t)<=options.underpass.halfWidth+2 && options.underpass.spans.some(
         span => span.finish==='disused-ballast' && s>=span.start && s<=span.end);
     };
-    yield* scenery.lightSteps(board, groundAt, (x, z) => inConnectorLanes(x, z) || onSite(x, z) || reclaimedBed(x,z),
+    yield* scenery.lightSteps(board, groundAt, (x, z) => inConnectorLanes(x, z) || onSite(x, z) || reclaimedBed(x,z) || (kendeda && kendedaLampBlocked(x, z)),
       { ...options.lights, lowDetail: options.quality === 'low', dimPaths: piedmontLampPaths(city), dimOffset: piedmontLampOffset,
         dimWithin: piedmontRing(city),
         pools: [...(options.lights.pools ?? []), ...landmarks.flatMap(l => (l as { pools?: { at: [number, number]; r: number }[] }).pools ?? [])] });

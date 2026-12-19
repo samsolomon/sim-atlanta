@@ -53,3 +53,37 @@ Open these paths on a local City dev server.
 | [Low day](../log/ui/botanical-garden/low.jpg) | `/?view=city&clean&q=low&t=2026-06-18T14:00:00-04:00&cam=1555,-3908,-116,58,150` |
 | [High oblique](../log/ui/botanical-garden/wide.jpg) | `/?view=city&clean&q=high&t=2026-06-18T14:00:00-04:00&cam=1546,-3913,-82,43,285` |
 | [High snow](../log/ui/botanical-garden/snow.jpg) | `/?view=city&clean&q=high&t=2026-12-14T14:00:00-05:00&weather=snow&cam=1555,-3908,-116,58,150` |
+
+## Kendeda Canopy Walk and Storza Woods
+
+The Garden publishes a 12 ft (3.66 m) deck width and a maximum height of about 40 ft
+(12 m) above the forest floor. It identifies oaks, hickories and tulip poplars in
+Storza Woods. The street-side view shows tall trunks below and beside the suspended deck
+in dappled daylight. Greg Hume's view along the curve shows trunks between the spans,
+with crowns above the rails and an open walking surface.
+[Garden walk description](https://atlantabg.org/map-location/kendeda-canopy-walk/) ·
+[Axios Architecture, view from below](https://www.axiosarchitecture.com/projects/kendeda-canopy-walk) ·
+[Greg Hume, view along the curve](https://commons.wikimedia.org/wiki/File:Kendeda_Canopy_Walk.JPG)
+
+Thomas Cizauskas's night view from the bridge shows pink, orange, blue and green lights
+wrapped around trunks, dark upper crowns and a mostly dark rail. It documents a holiday
+installation. A reliable night exterior showing the bridge's permanent lighting was
+unavailable. City keeps its ordinary path lighting outside the deck corridor.
+[Canopy Walk by night, December 2011](https://www.flickr.com/photos/cizauskas/6655591149)
+
+The model keeps the surveyed plan path and reserves 0.40 m beyond each deck edge, giving
+a 4.46 m clear strip through both rows. Crown centres within 6 m of the line are cleared.
+From 6 to 18 m, existing mapped trees become deciduous hardwoods with estimated heights
+of roughly 25–29 m and nominal crown diameters of roughly 5–16 m. The crown scale allows
+for the low tier's wider clumps. The same trees carry bare limbs in winter.
+
+All stills use High, clear weather and the 150 m orbit `cam=1752,-4168,65,46,150`.
+The orbit target is on ground inside the curve, clear of the cut. Time was paused with
+`speed=0` for each pair.
+
+| Before and after | Atlanta time |
+| --- | --- |
+| [In leaf, daylight](../log/kendeda-canopy/leaf-day.jpg) | June 18, 2026, 2 p.m. |
+| [In leaf, full night](../log/kendeda-canopy/leaf-night.jpg) | June 18, 2026, 11 p.m. |
+| [Winter, daylight](../log/kendeda-canopy/winter-day.jpg) | January 18, 2026, 2 p.m. |
+| [Winter, full night](../log/kendeda-canopy/winter-night.jpg) | January 18, 2026, 10 p.m. |
