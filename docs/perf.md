@@ -221,8 +221,8 @@ Most entries are pinned to 14 December. `high-board` and `low-east-walk` also ru
 
 The sampler waits for prewarm and sliced builds to finish, five seconds without a load phase,
 and nine matching checks of the GL geometry count and mounted area IDs. It polls every 250 ms and
-only counts checks on distinct rendered frames. After settling, still entries reject changes to
-either reading during their sample. Moving entries can change both as they travel. The settle wait
+only counts checks on distinct rendered frames. After settling, still entries with a frozen clock
+reject changes to either reading during their sample. The settle wait
 fails after 150 seconds. A settle failure or a ceiling miss prints `PERF_DRAWS` with the sample's
 start and end load state and a subsequent frame's draws and triangles by pass and scene category.
 The diagnostic frame can differ from the sample median.

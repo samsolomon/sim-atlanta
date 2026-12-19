@@ -728,9 +728,9 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
       longTasks: (a, b) => longTasks.filter(l => l.start >= a && l.start <= b).map(l => l.ms),
       canvas: c.renderer.domElement,
     });
-  } else if (turning) await sleep(sampleMs);
+  } else if (turning || Number(params.get('speed') ?? 1) !== 0) await sleep(sampleMs);
   else {
-    // Still entries must keep the same load through the sample. Routes intentionally change it.
+    // Frozen stills must keep the same load. Routes and running clocks can upload during sampling.
     const until = sampleStart + sampleMs;
     while (performance.now() < until) {
       await sleep(Math.min(settlePollMs, until - performance.now()));
