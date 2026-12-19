@@ -34,6 +34,9 @@ const END_CLEAR_M = 10;
 export const NARROW_EDGE_M = 1.5;
 /** Gaps shorter than this between a road's band samples are bridged (m). */
 const JOIN_M = 3 * STEP_M;
+/** The two separately mapped bank ends may land on different stations. */
+const BANK_TOLERANCE_M = 4;
+const FULL_SPAN_EDGE_M = 4;
 
 export interface RoadBand {
   /** +1: on the road's left (its positive lateral offsets, along Line.at's normal); -1: its right. */
@@ -67,16 +70,50 @@ function nearest(line: Line, x: number, z: number) {
   return { s: at, d: best };
 }
 
+const sidewalkBridge = (r: TransportRun) =>
+  r.kind === 'bridge' && r.cls === 'footway' && r.sub === 'sidewalk' && r.pts.length > 1;
+
+export const pedestrianDeck = (r: TransportRun) => r.cls === 'pedestrian' || r.cls === 'path';
+
+/** A pedestrian span mapped with sidewalks on both sides has one continuous deck. Require
+ * both walks to reach the same banks and keep their side and heading for the whole span. */
+function fullSpanSidewalk(host: Line, walk: TransportRun, half: number) {
+  if (walk.deckNavd88M || walk.deckWeight || walk.drawTread || walk.replaced || walk.ownSupports) return;
+  const [x, z] = walk.pts[0];
+  const nearBank = ([px, pz]: P2) => Math.hypot(x - px, z - pz) <= Math.hypot(half + FULL_SPAN_EDGE_M, BANK_TOLERANCE_M);
+  if (!nearBank(host.pts[0]) && !nearBank(host.pts.at(-1)!)) return;
+  const line = new Line(walk.pts);
+  const steps = Math.ceil(line.length / STEP_M);
+  if (steps < 4 || Math.abs(line.length - host.length) > 2 * BANK_TOLERANCE_M) return;
+  let side = 0, reach = 0, start = 0, end = 0;
+  for (let i = 0; i <= steps; i++) {
+    const p = line.at(line.length * i / steps);
+    const { s } = nearest(host, p.x, p.z);
+    const q = host.at(s), dx = p.x - q.x, dz = p.z - q.z;
+    const offset = dx * q.nx + dz * q.nz;
+    const sign = Math.sign(offset);
+    if (Math.abs(p.dx * q.dx + p.dz * q.dz) < PARALLEL ||
+        Math.abs(offset) < half || Math.abs(offset) > half + FULL_SPAN_EDGE_M ||
+        Math.abs(dx * q.dx + dz * q.dz) > BANK_TOLERANCE_M || (side && sign !== side)) return;
+    side = sign;
+    reach = Math.max(reach, Math.abs(offset));
+    if (i === 0) start = s;
+    end = s;
+  }
+  if (Math.min(start, end) <= BANK_TOLERANCE_M && Math.max(start, end) >= host.length - BANK_TOLERANCE_M) return { walk, side, reach: reach + roadWidth(walk) / 2 };
+}
+
 /**
  * Pair sidewalk bridges with the drawable road decks they run beside. `drawable` are the road runs
- * draw() will draw as decks (not junction decks, surveyed bridges, source-fitted treads or Connector
- * ribbons); `halfWidth` is each one's drawn half width.
+ * draw() will draw as decks (excluding junction decks, source-fitted treads and Connector
+ * ribbons). `halfWidth` is each one's drawn half width. A matched pedestrian span takes both
+ * sidewalks into its tread from bank to bank, with the parapets at the resulting outer edges.
  */
 export function attachSidewalks(roads: readonly TransportRun[], drawable: readonly TransportRun[],
   halfWidth: (r: TransportRun) => number = r => (r.crossSection?.width ?? roadWidth(r)) / 2,
   /** Dev: per sidewalk not merged, why its samples found no deck (nearest deck's verdict). */
   why?: Map<TransportRun, Record<string, number>>) {
-  const decks = drawable.map(r => {
+  const decks = drawable.filter(r => !pedestrianDeck(r)).map(r => {
     // Its box grown by its half width and the reach: a sidewalk whose box misses it can't lie beside it
     // (boot cost: every sample against every deck, ~26 ms at 1x downtown; the decks skipped are only
     // ever 'far').
@@ -91,11 +128,11 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
     (s <= 0.01 && endCount.get(endKey(d.run.pts[0])) === 1) || (s >= d.line.length - 0.01 && endCount.get(endKey(d.run.pts[d.run.pts.length - 1])) === 1);
   const byRoad = new Map<TransportRun, RoadBand[]>();
   const attached = new Set<TransportRun>();
+  const candidates = roads.filter(sidewalkBridge);
   const notMerged: TransportRun[] = [];
   /** The stretches of merged sidewalks not beside a road deck: drawn as decks of their own, as before. */
   const remainders: TransportRun[] = [];
-  for (const walk of roads) {
-    if (walk.kind !== 'bridge' || walk.cls !== 'footway' || walk.sub !== 'sidewalk' || walk.pts.length < 2) continue;
+  for (const walk of candidates) {
     const wline = new Line(walk.pts as P2[]);
     const wx = walk.pts.map(p => p[0]), wz = walk.pts.map(p => p[1]);
     const [x0, x1, z0, z1] = [Math.min(...wx), Math.max(...wx), Math.min(...wz), Math.max(...wz)];
@@ -205,5 +242,18 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
       byRoad.set(deck.run, [...(byRoad.get(deck.run) ?? []), { side: g.side, band, intervals }]);
     }
   }
-  return { byRoad, attached, notMerged, remainders };
+  const fullWidth = new Map<TransportRun, number>();
+  const spans = drawable.filter(r => pedestrianDeck(r) && !r.deckNavd88M && !r.deckWeight).flatMap(run => {
+    const host = new Line(run.pts);
+    const half = halfWidth(run);
+    const matches = candidates.flatMap(walk => fullSpanSidewalk(host, walk, half) ?? []);
+    return matches.length === 2 && matches[0].side !== matches[1].side ? [{ run, matches }] : [];
+  });
+  for (const { run, matches } of spans) {
+    if (matches.some(({ walk }) => attached.has(walk) ||
+      spans.some(span => span.run !== run && span.matches.some(other => other.walk === walk)))) continue;
+    for (const m of matches) attached.add(m.walk);
+    fullWidth.set(run, 2 * Math.max(...matches.map(m => m.reach)));
+  }
+  return { byRoad, attached, notMerged: notMerged.filter(walk => !attached.has(walk)), remainders, fullWidth };
 }

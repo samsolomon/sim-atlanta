@@ -6946,3 +6946,11 @@ The new Low version draws flat yard figures and a few single-triangle fir bulbs.
 
 ![Ansley Park after dark, roof-only and compact yard lighting](log/low-yard-lights-cheap/night.jpg)
 ![The same Ansley Park camera by day](log/low-yard-lights-cheap/day.jpg)
+
+## 2026-12-19 — One bridge on Park Drive
+
+The 85 m Park Drive span near the Botanical Garden came out as three little bridges. OpenStreetMap maps the pedestrian centerline and both sidewalks separately, about 4.7 m and 5.7 m from the centerline. The road kit gave each way its own deck and supports. The clue was at the banks. Both sidewalks reach the same ends on opposite sides, so they can share the centerline's tread and leave just the two outer parapets. The resulting render deck is about 14 m wide from the mapped lines and the kit's sidewalk width. Two shared bents take the place of eight isolated columns.
+
+The same plan-distance screen flagged ramps with separate grades and sidewalks that end at different stations. The matching rule needed the banks as well as the parallel lines. In the two-tier offline comparison, downtown kept all 195 wall runs and every road-lint count.
+
+[Daylight before and after](log/2026-12-19-park-drive-deck-day.jpg) · [Night before and after](log/2026-12-19-park-drive-deck-night.jpg). Both use the City camera `1903,-3600,145,51,150` at 14:00 and 22:00 on December 14.

@@ -92,3 +92,19 @@ describe('sidewalks on road bridges (OSM 636114863, Spring Techwood Connector)',
     expect(attachSidewalks([road, walk(half + 1)], []).attached.size).toBe(0);
   });
 });
+
+it('draws the Park Drive pedestrian span and its two separately mapped sidewalks on one deck', () => {
+  const center: TransportRun = { kind: 'bridge', cls: 'pedestrian', pts: [[1861.26, -3607.7], [1902.18, -3599.61], [1944.92, -3591.05]] };
+  const left = walk(0, { pts: [[1944.02, -3586.55], [1857.75, -3603.57]] });
+  const right = walk(0, { pts: [[1944.57, -3597.21], [1862.73, -3612.95]] });
+  const merged = attachSidewalks([center, left, right], [center]);
+  expect(merged.attached).toEqual(new Set([left, right]));
+  expect(merged.fullWidth.get(center)).toBeCloseTo(13.95, 1);
+  expect(merged.byRoad.size).toBe(0);
+
+  const short = walk(0, { pts: [right.pts[0], [1905, -3605]] });
+  const across = { ...right, pts: [right.pts[0], left.pts[1]] };
+  for (const other of [short, across, { ...right, deckNavd88M: [280, 279] }, { ...left }]) {
+    expect(attachSidewalks([center, left, other], [center]).attached.size).toBe(0);
+  }
+});
