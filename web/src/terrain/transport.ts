@@ -1769,8 +1769,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
               roadTop.push(structures.pos.length / 3);
               structures.tri(p.slice(0, 3), q.slice(0, 3), r.slice(0, 3), color);
             };
-            drapeTriangle(toeTerrain, a, b, c, 0, emit, .025);
-            drapeTriangle(toeTerrain, a, c, d, 0, emit, .025);
+            const maxRaise = run.toeDrapeM ?? .025;
+            const clearance = run.toeDrapeM === undefined ? 0 : .008;
+            drapeTriangle(toeTerrain, a, b, c, clearance, emit, maxRaise);
+            drapeTriangle(toeTerrain, a, c, d, clearance, emit, maxRaise);
           } else {
             (textured ? freight : structures).quad(a, b, c, d, color);
             if (textured) uv.push(u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, lastS), lastS / TRACK_TIE_PERIOD, u(1, s), s / TRACK_TIE_PERIOD, u(0, s), s / TRACK_TIE_PERIOD);

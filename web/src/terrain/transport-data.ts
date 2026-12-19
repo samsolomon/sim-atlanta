@@ -41,6 +41,8 @@ export interface TransportRun {
   deckWeight?: number[];
   /** End (or ends) of a deck that meets the drawn ground. */
   rampToe?: 'start' | 'end' | 'both';
+  /** Limit on how far a ground-following landing may rise to clear local crossfall. */
+  toeDrapeM?: number;
   /** Generated continuation of a freeway deck across ground-tagged pavement. */
   rampApproach?: true;
   /** A deck built against its neighbours: its parapets and side faces are clipped where they

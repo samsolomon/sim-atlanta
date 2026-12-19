@@ -151,7 +151,7 @@ function northAvenueLanding(run: TransportRun, sceneY: number[], toe: 'start' | 
   pts.push(run.pts.at(-1)!);
   deckNavd88M.push(sceneZero + sceneY.at(-1)!);
   const direction = toe === 'start' ? 1 : -1;
-  return { ...run, pts, deckNavd88M, rampToe: toe, slidesAtSeam: true, ownSupports: true,
+  return { ...run, pts, deckNavd88M, rampToe: toe, toeDrapeM: .20, slidesAtSeam: true, ownSupports: true,
     parapetAt: (x, z) => direction * ((x - open.x) * open.dx + (z - open.z) * open.dz) > 0,
     retains: (x, z) => Math.hypot(x - end[0], z - end[1]) < 15 };
 }
