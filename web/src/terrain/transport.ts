@@ -20,7 +20,7 @@ import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
 import { lostDeckApplies, seatDecks } from './lost-deck';
-import { gulchArms, gulchWalkTail } from './gulch-arms';
+import { gulchArms } from './gulch-arms';
 import { slabAt, hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
@@ -2485,8 +2485,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
       if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run)) continue;
-      const tail = underSlab && sidewalks.attached.has(run) && sharedDecks.has(run) ? gulchWalkTail(run) : undefined;
-      if (sidewalks.attached.has(run) && tail === undefined) continue;
+      if (sidewalks.attached.has(run)) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);
@@ -2495,7 +2494,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // A separately solved landing can be shorter than the nominal span even
       // though its high end is a joint in mid-air. Give it a bent if the feet clear.
       const span = run.rampApproach ? Math.min(spanFor(run), new Line(run.pts).length / 2) : spanFor(run);
-      decks.push({ run, deckAt: (x, z) => tail !== undefined && x <= tail ? null : deckAt(x, z, run), depthM, widthM, span });
+      decks.push({ run, deckAt: (x, z) => deckAt(x, z, run), depthM, widthM, span });
     }
     // Rail viaducts (rail-structures.ts): one pier line under each structure's deck, along its
     // centreline, as wide as its outline (the deck slab is 0.85 m deep under the track's 0.08 m).

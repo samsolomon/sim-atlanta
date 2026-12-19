@@ -4,6 +4,7 @@ import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { gulchSections as sections, gulchPieces, gulchInterval, gulchJunctions } from './gulch-sections';
 import type { TransportRun } from './transport-data';
+import { drawUpperMlk, onMlkLanding } from './gulch-mlk';
 import { drawMitchell, mitchellFootprint } from './gulch-mitchell';
 import type { GroundYield } from './surface';
 import fixture from '../city/fixtures/gulch-slab.json';
@@ -16,8 +17,6 @@ type Cut = { x: number; edge?: Point[] };
 // The inner edge has 56 m after the fixed arena ramp. The 326.2 m scan
 // would demand almost 9% there. Fit both edges below 8% on the model slab.
 export const ARENA_PLANE_M = 325.45;
-const northCut = -459.66,
-  southCut = -457.4;
 
 // The signal controller stays on the mapped node. Put each mast on the
 // right-hand corner return, 7% of the way into the 20% sidewalk band.
@@ -31,6 +30,14 @@ const node = gulchJunctions.mlkCentennial.at;
 const controller = node.map(Math.round).join(',');
 export function gulchMast(key: string, dx: number, dz: number): P2 | undefined {
   if (key === '-484,99') return dx > 0 ? [-496.8, 101.7] : [-469.7, 96.3];
+  if (key === '-293,40')
+    return Math.abs(dx) > Math.abs(dz)
+      ? dx > 0
+        ? [-311, 46.3]
+        : [-277.4, 36.9]
+      : dz > 0
+        ? [-298.5, 23.8]
+        : [-291, 59];
   if (key !== controller) return;
   const [x, z] = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? corners.sw : corners.ne) : dz > 0 ? corners.nw : corners.se;
   return [x + 0.07 * (node[0] - x), z + 0.07 * (node[1] - z)];
@@ -85,16 +92,9 @@ export const underSouthRamp = (x: number, z: number) =>
     x >= -704 &&
     x <= -650 &&
     (pointInRing(x, z, carriageway) || banks.some((r) => pointInRing(x, z, r)))) ||
-  mitchellFootprint(x, z);
+  mitchellFootprint(x, z) ||
+  onMlkLanding(x, z);
 export const underSouthWalk = (x: number, z: number) => z >= -57.5 && z <= 12 && pointInRing(x, z, canopy);
-
-/** Piers on the independent tails beyond the shared MLK section. */
-export function gulchWalkTail(run: Run) {
-  const [x, z] = run.pts[0];
-  if (x === -475.01 && z === 93.6) return -475.5;
-  if (x === -624.79 && z === -84.15) return northCut;
-  if (x === -636.33 && z === -58.79) return southCut;
-}
 
 export function gulchArms(roads: Run[]) {
   const { arena, mlkCentennial } = gulchJunctions;
@@ -136,13 +136,35 @@ export function gulchArms(roads: Run[]) {
     russell.walks.push(corner);
     russell.all.push(corner);
   }
-  const arms = [north, south, west, east, young, arenaRoad, rail, continuation, russell];
-  const owners = new Set(arms.flatMap((a) => a.all));
-  const walks = new Set(arms.flatMap((a) => a.walks));
+  const plazaRoad = arm(sections.mlkPlaza),
+    forsyth = arm(sections.mlkEast),
+    turner = arm(sections.turnerSouth);
+  // Join the north road at the crossing. Its two independent garage
+  // approaches remain outside this patch.
+  const northTurn = arm({ ...sections.turnerNorth, walks: [] });
+  const spur = gulchInterval(roads, 'service', [-429.88, 29.21], [-468.45, 52.36]).run;
+  const link = gulchInterval(roads, 'footway', [-421.5, -26.36], [-420.48, -25.71]).run;
+  const turnCorner = gulchInterval(roads, 'footway', [-298.42, 26.59], [-294.74, 24.65]).run;
+  const arms = [
+    north,
+    south,
+    west,
+    east,
+    young,
+    arenaRoad,
+    rail,
+    continuation,
+    russell,
+    plazaRoad,
+    forsyth,
+    turner,
+    northTurn,
+  ];
+  const owners = new Set([...arms.flatMap((a) => a.all), spur, link, turnCorner]);
+  const walks = new Set([...arms.flatMap((a) => a.walks), link, turnCorner]);
 
   // Keep the original profile calculation on the full source line, including
-  // all six garage ties. Only stop its emission at a mapped station. The MLK
-  // continuation passes Russell, so replacing that whole walk would lose it.
+  // all six garage ties. Only stop its emission at a mapped station. MLK
   const cuts = new Map<Run, Cut>();
   function cut(run: Run, x: number) {
     if (run.pts.filter((p) => p[0] === x).length !== 1) throw Error('Missing or ambiguous Gulch boundary ' + x);
@@ -150,15 +172,9 @@ export function gulchArms(roads: Run[]) {
     cuts.set(run, boundary);
     return boundary;
   }
-  // Keep the northern rows up to the guardhouse driveway. Only the
-  // mouth and the crossing return below these two stations change.
-  const mouth = cut(russell.runs[0], -468.45);
-  const turn = cut(russell.walks[0], -475.5);
+  const northTie = cut(northTurn.runs[0], -286.89);
   cut(arenaRoad.runs[0], -512.53);
   cut(arenaRoad.walks[1], -489.29);
-  const mlkRoad = cut(east.runs[0], -460.09);
-  const mlkSouth = cut(east.walks[0], southCut);
-  const mlkNorth = cut(east.walks[1], northCut);
 
   function draw(
     b: Builder,
@@ -249,7 +265,10 @@ export function gulchArms(roads: Run[]) {
         for (const k of [0, 3]) {
           const start = runs === south.all && j > 1 ? lift(a[k], 0.11) : a[k];
           const end = runs === south.all && !toe ? lift(c[k], 0.11) : c[k];
-          edge(start, end, a[1], !toe || runs === south.all, landing && j >= rows.length - 2);
+          if (toe && runs === turner.all && k === 0) {
+            edge(start, end, a[1], true, true);
+            edge(end, c[1], a[1], true, true, 0.85, 0);
+          } else edge(start, end, a[1], !toe || runs === south.all, landing && j >= rows.length - 2);
         }
         // Paint as a narrow band on the same profile. Stop at the fork.
         if (!toe || runs !== west.all) {
@@ -275,9 +294,24 @@ export function gulchArms(roads: Run[]) {
       for (const p of toe) p[1] = ground(p[0], p[2])! + 0.015;
       return toe;
     }
-    function junction(runs: Run[], centre: Point, perimeter: Row[], walk?: Row) {
+    function junction(
+      runs: Run[],
+      centre: Point,
+      perimeter: Row[],
+      walk?: Row,
+      crossings = perimeter,
+      through?: [Row, Row],
+    ) {
+      // At Russell the north walk runs straight across the T. Join its
+      // two curb vertices directly instead of fanning both corners inward.
+      if (through) {
+        const [left, right] = through;
+        top(runs, left[0], right[0], right[1], PAL.sidewalk);
+        top(runs, left[0], right[1], left[1], PAL.sidewalk);
+        top(runs, left[1], right[1], centre, PAL.asphalt);
+      }
       for (const r of perimeter)
-        for (let i = 0; i < 3; i++) {
+        for (let i = through?.includes(r) ? 1 : 0; i < 3; i++) {
           const a = r[i],
             c = r[i + 1];
           if (i === 1) {
@@ -292,6 +326,7 @@ export function gulchArms(roads: Run[]) {
             top(runs, a, c, centre, PAL.asphalt);
             // Two boundary lines inset into the shared junction. The arena's
             // closed fourth edge is a walk with a guard, never a crossing.
+            if (!crossings.includes(r)) continue;
             for (const m of [0.4, 2.4]) {
               const paint = (p: Point, s: number) => lift(mix(p, centre, s / span(p, centre)), 0.03);
               const u = paint(a, m),
@@ -366,12 +401,11 @@ export function gulchArms(roads: Run[]) {
     }
     bankWalk(westBank, true);
     bankWalk(eastBank, false);
-    drawMitchell({
+    const { mitchellMouth, turnerMouth } = drawMitchell({
+      turner,
       rail,
       continuation,
       russell,
-      mouth: mouth.edge!,
-      turn: turn.edge!,
       at,
       top,
       edge,
@@ -380,22 +414,34 @@ export function gulchArms(roads: Run[]) {
       yields,
     });
 
-    // Borrow the three actual cut rows. Neither the low service mesh nor
-    // the eastern arms at Russell participate in the new junction.
-    const ordered = (cut: Cut) => cut.edge!.sort((a, c) => a[2] - c[2]);
-    const [left, right] = ordered(mlkRoad);
-    strip(east.all, [
-      e,
-      pair([-607, -82.5], [-607, -60.6], 325.95),
-      pair([-553, -81.5], [-554, -59.5], 325.1),
-      pair([-520, -80.5], [-522, -58.5], 324.3),
-      pair([-487, -76], [-492, -55], 323.45),
-      [ordered(mlkNorth)[0], left, right, ordered(mlkSouth)[1]],
-    ]);
-
-    // The south walk leaves the deck obliquely. Its inner cut vertex is
-    // east of the final row, so close the triangular return to the curb.
-    top(east.all, right, ordered(mlkSouth)[0], ordered(mlkSouth)[1], PAL.sidewalk);
+    const railEnd = pair([-553, -81.5], [-554, -59.5], 325.1);
+    strip(east.all, [e, pair([-607, -82.5], [-607, -60.6], 325.95), railEnd]);
+    // The surveyed crossing runs just north of the cut on part of its
+    // width. Reuse the first through-lane faces for that part of the tread.
+    treads.set(northTurn.walks[0], treads.get(northTurn.runs[0])!.slice(0, 2));
+    drawUpperMlk({
+      east,
+      russell,
+      plazaRoad,
+      forsyth,
+      turner,
+      northTurn,
+      link,
+      corner: turnCorner,
+      spur,
+      northTie: northTie.edge!,
+      mitchellMouth,
+      turnerMouth,
+      railEnd,
+      at,
+      top,
+      row,
+      edge,
+      junction,
+      strip,
+      ground,
+      yields,
+    });
 
     // The Andrew Young slab itself supplies the approach and its paint.
     // Read its last row and the opposite ramp foot directly from the stamp.

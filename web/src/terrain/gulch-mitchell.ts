@@ -13,8 +13,7 @@ type Kit = {
   rail: Arm;
   continuation: Arm;
   russell: Arm;
-  mouth: Point[];
-  turn: Point[];
+  turner: Arm;
   at: (p: P2, h: number) => Point;
   top: (owners: Run[], a: Point, b: Point, c: Point, color: string) => void;
   edge: (a: Point, c: Point, inside: Point, guard: boolean, land?: boolean, start?: number, end?: number) => void;
@@ -54,7 +53,7 @@ const outline = [...rows.map((r) => r[0]), ...rows.map((r) => r[1]).reverse()];
 export const mitchellFootprint = (x: number, z: number) =>
   x >= -632 && x <= -373 && z >= 5 && z <= 174 && pointInRing(x, z, outline);
 
-export function drawMitchell({ rail, continuation, russell, mouth, turn, at, top, edge, ground, zero, yields }: Kit) {
+export function drawMitchell({ rail, continuation, russell, turner, at, top, edge, ground, zero, yields }: Kit) {
   const mix = (a: Point, b: Point, t: number) => a.map((v, i) => v + (b[i] - v) * t);
   const lift = ([x, y, z]: Point, h: number) => [x, y + h, z];
   const span = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -107,7 +106,9 @@ export function drawMitchell({ rail, continuation, russell, mouth, turn, at, top
           ? rail.all
           : joint
             ? [...rail.all, ...continuation.all, ...russell.all]
-            : continuation.all;
+            : j >= deck.length - 2
+              ? [...continuation.all, ...turner.all]
+              : continuation.all;
     const ha = kerb(j - 1),
       hb = kerb(j);
     quad(owners, a[1], a[2], c[2], c[1], PAL.asphalt);
@@ -129,7 +130,8 @@ export function drawMitchell({ rail, continuation, russell, mouth, turn, at, top
     if (land) bank(a, c);
     for (const k of [0, 3]) {
       if ((joint && k === 0) || (elliott && k === 3)) continue;
-      const cap = (i: number) => (i === 0 || i === deck.length - 1 || (k === 3 && i <= 6) ? 0 : 0.85);
+      const cap = (i: number) =>
+        i === 0 || i === deck.length - 1 || (k === 0 && i === deck.length - 2) || (k === 3 && i <= 6) ? 0 : 0.85;
       const start = cap(j - 1),
         end = cap(j);
       edge(lift(a[k], ha), lift(c[k], hb), a[1], !!(start || end), land, start, end);
@@ -148,29 +150,12 @@ export function drawMitchell({ rail, continuation, russell, mouth, turn, at, top
       }
     }
   }
-  // Split only Russell's south mouth. The existing north road and west
-  // footway keep their sampled cut vertices, including the driveway tie.
-
-  const [outer, inner] = turn.sort((a, b) => a[0] - b[0]);
-  const [u, v] = mouth.sort((a, b) => a[0] - b[0]);
-  const start: Row = [outer, u, v, v];
+  // This row is also the last section on the north Russell approach.
   const stop: Row = [left[0], mix(left[0], right[0], 0.2), mix(left[0], right[0], 0.8), right[0]];
   const mid: Row = [at([-489, 80], 323.3), at([-485, 81], 323.3), at([-474, 85], 323.3), at([-471, 86], 323.3)];
-  quad(russell.all, outer, inner, mid[1], mid[0], PAL.sidewalk);
-  top(russell.all, inner, u, mid[1], PAL.sidewalk);
-  // The two retained rows are nearly a metre apart in height. Protect
-  // the inside of the raised sidewalk until the road catches up.
-  edge(inner, mix(inner, mid[1], 0.7), outer, true, false, 0.85, 0);
-  for (const [a, c] of [
-    [start, mid],
-    [mid, stop],
-  ]) {
-    quad(russell.all, a[1], a[2], c[2], c[1], PAL.asphalt);
-    if (a === mid) quad(russell.all, a[0], a[1], c[1], c[0], PAL.sidewalk);
-    if (a === start) top(russell.all, v, c[3], c[2], PAL.sidewalk);
-    else quad(russell.all, a[2], a[3], c[3], c[2], PAL.sidewalk);
-    edge(a[0], c[0], a[1], true);
-    edge(a[3], c[3], a[1], true);
-  }
+  for (let i = 0; i < 3; i++)
+    quad(russell.all, mid[i], mid[i + 1], stop[i + 1], stop[i], i === 1 ? PAL.asphalt : PAL.sidewalk);
+  for (const k of [0, 3]) edge(mid[k], stop[k], mid[1], true);
   for (const t of [0.25, 0.75]) stripe(mid[1], stop[1], mid[2], stop[2], t, 0.08, PAL.lineWhite);
+  return { mitchellMouth: mid, turnerMouth: [deck.at(-2)![0], deck.at(-1)![0]] };
 }

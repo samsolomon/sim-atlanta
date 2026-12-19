@@ -38,6 +38,10 @@ const landings = [gulchSections.centennialSouth, gulchSections.mlkWest, gulchSec
   .map(({cls, via, to}) => ({cls, start: via, end: typeof to === 'string' ? gulchJunctions[to].at : to}));
 const approach = gulchSections.mitchellRail;
 landings.push({cls: approach.cls, start: approach.from, end: approach.via});
+for (const section of [gulchSections.mlkEast, gulchSections.turnerSouth]) {
+  const start = typeof section.from === 'string' ? gulchJunctions[section.from].at : section.from;
+  landings.push({cls: section.cls, start, end: section.via});
+}
 function onLanding(part: TransportRun) {
   const a = part.pts[0], b = part.pts.at(-1)!;
   return landings.some(({cls, start, end}) => part.cls === cls && a[0] === start[0] &&
