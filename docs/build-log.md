@@ -7039,6 +7039,12 @@ At Capitol Gateway, Martin Street and the sidewalk stopped midway through the me
 
 The colour stripe survived the normal repair. Downtown had the entire eastern Memorial Drive Greenway meadow polygon and the south band had only the separate lawn west of Martin Street. The texture now carries the same meadow across both boards. The trees kept their roots, and downtown's crowns can grow through what used to be a clipping plane. [Daylight before and after](log/quarry-seam/day.jpg) · [Full night](log/quarry-seam/night.jpg) · [Crossing audit and cameras](handoffs/quarry-seam.md)
 
+## 2026-12-19 · The two trail decks beside 725 Ponce
+
+The two decks near the Kroger really cross North Avenue. The BeltLine uses the west deck and a parallel path runs over the east one. The north end of each bridge sits almost exactly on the seam between two City boards. Each board built with its own data, so the deck code ran out of mapped path while the trail was still about four metres above the ground in the road cut. The fix gives both rows the same deck section at the seam and carries each deck to a landing on its own path. [Aerial](https://www.google.com/maps/@33.77113,-84.36388,95m/data=!3m1!1e3) · [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.771135,-84.36422&heading=88&pitch=7)
+
+The landings looked connected from above before they passed the ground audit. At the edges the terrain poked up as much as 16 cm through the concrete. The last few metres now follow the terrain triangles. The repeat audit found zero penetrations near the bridges at either tier. Across the two rows the offline structural mesh grew by 632 triangles on High and 625 on Low. [Daylight](log/2026-12-19-north-avenue-bridges-day.jpg) · [Night](log/2026-12-19-north-avenue-bridges-night.jpg)
+
 ## 2026-12-20 · One opening for four tracks at Five Points
 
 The short connector disappears under cover at station 95.8 m. Its neighbours
