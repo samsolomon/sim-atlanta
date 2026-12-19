@@ -34,6 +34,7 @@ import { sharedIds, joinedPaint } from '../city/north-seam-neighborhood';
 import { mountNorthRowSteps, type NorthRowMount } from '../city/north-row-mount';
 import { underpassFloor, underpassGround } from '../terrain/underpass';
 import { northAvenue } from '../terrain/north-ave';
+import { boulevardGround } from '../terrain/street-chain';
 import { midtownConnectorGround } from '../terrain/midtown-connector-ground';
 import { freedomParkwayGround } from '../terrain/freedom-parkway';
 import { fifthStreetGround } from '../terrain/fifth-street-ends';
@@ -253,6 +254,7 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== manifest.sha256)
     throw Error('Ground checksum mismatch at ' + path);
   let terrain = midtownConnectorGround(manifest, bytes);
+  if (path.endsWith('/east-s11')) terrain = boulevardGround(manifest, terrain);
   if (path.endsWith('/midtown-central')) terrain = fifthStreetGround(manifest, terrain);
   if (brookwood) return brookwood(manifest, terrain);
   if (northBand) return northConnectorGround(manifest, bytes);

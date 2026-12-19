@@ -1,3 +1,4 @@
+import { chainStreet } from '../terrain/street-chain';
 import * as THREE from 'three';
 import decks from '../../../pipeline/prototypes/connector-footprint/sweet-auburn-decks.json';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
@@ -71,6 +72,7 @@ export function auburnTransport(context: TerrainCity): TerrainCity {
     slice(last, line.length);
     return onBoard ? pieces : [{ ...road, bridge: true }];
   });
+  if ('name' in context && context.name === 'east-s11') chainStreet(runs);
   viaductSurfaces(runs);
   // The 2019 classifier labels the freeway roof over Leonard Tate as bare earth, so
   // the board beside the street opening keeps the freeway's own height. Decks there
