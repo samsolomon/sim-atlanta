@@ -6913,3 +6913,19 @@ The Midtown Christmas check once counted 1,532,755 triangles against a ceiling o
 The sampler now checks for unchanged mounted areas and GL geometry before it starts counting. Six fresh runs all measured 1,527,145 triangles in 77 draws, with 12 areas. What surprised us was that the renderer held 537 to 539 uploaded geometries across those runs even as the draw count and triangle count agreed. Putting back the yard decorations pushed this view to 1,528,841. The budget flagged it and recorded the draws by scene group.
 
 ![The frozen Low Midtown view after the sample](log/midtown-perf-settle/midtown.jpg)
+
+## 2026-12-19 · A guardhouse on the Russell landing
+
+[Driveway before and after](log/russell-guardhouse/driveway-high-13.jpg) · [After dark](log/russell-guardhouse/driveway-high-22.jpg)
+
+From the street, the little booth at the end of the Russell access looked
+over the wall. Its floor was actually 6.7 m below the pad. The mapped
+footprint began 2.36 m beyond the guard, and the generic 8 m building height
+left just enough showing to hide the problem.
+
+We moved that footprint 5.85 m along the spur onto the flat landing and
+gave it an inferred one-storey height of 3.75 m.
+The sill extends 8 cm into the pad so the facade shader cannot show a
+strip of the window below. The four corners meet the pad
+at 321.5 m NAVD88 on both road meshes. The stop line, concrete guards and
+54.4 m drive stay where they were. The access remains closed.
