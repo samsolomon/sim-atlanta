@@ -1,3 +1,5 @@
+import { carInterval, EDGE_ALLOWANCE, type RouteInterval } from './route-interval';
+import type { TerminalRoute } from './terminal-route';
 import { autorackPaint, FreightBatches, freightMaterial } from './freight-batches';
 import { POOL, type PoolSink } from './headlight-pools';
 import * as THREE from 'three';
@@ -31,6 +33,10 @@ export const FREIGHT_ID = 'illustrative:freight:downtown';
  * agrees on the slot; long enough for the longest train to cross the mapped track (asserted). */
 export const DOWNTOWN_SLOT_MS = 15 * 60 * 1000;
 export const DOWNTOWN_ENTRY_MS = ENTRY_MS;
+// Twice the former period allows a 936 m train to clear both extensions.
+// Anchor the tank passage at its original downtown entry, independent of residency.
+export const TERMINAL_SLOT_MS = 30 * 60 * 1000;
+const TERMINAL_ANCHOR = Date.parse('2026-12-18T17:42:02Z');
 const MIN_SECTION_M = 12;
 const TURN = new THREE.Quaternion(0, 1, 0, 0);
 
@@ -91,13 +97,30 @@ export class CityFreight {
   visibleCars = 0;
   draws = 0;
 
-  constructor(treads: FreightTreadPoint[][], private edges: THREE.Plane[], low = false) {
+  private route?: TerminalRoute;
+  private edgeMaterials = new Map<THREE.Plane, THREE.Material>();
+  private get extent() { return this.route?.intervals() ?? this.local; }
+  private local: RouteInterval[];
+
+  constructor(treads: FreightTreadPoint[][], private edges: THREE.Plane[], low = false, extend?: (end: number) => TerminalRoute) {
     this.batches = new FreightBatches(low);
     this.sections = visibleSections(treads).map(points => this.makeSection(points));
     this.firstS = this.sections[0]?.start ?? 0;
     this.spanM = (this.sections[this.sections.length - 1]?.end ?? 0) - this.firstS;
+    const end = this.firstS + this.spanM;
+    // Only extend a complete downtown bake. An old or partial set of
+    // treads must never bridge an unsupported stretch by extrapolation.
+    const east = this.sections[0]?.points[0].position;
+    const north = this.sections.at(-1)?.points.at(-1)?.position;
+    if (east && north && this.firstS === 0 && Math.abs(east.x - 1000) < .3 && Math.abs(north.z + 1300) < .3)
+      this.route = extend?.(end);
+    this.local = [{ start: this.firstS, end }];
+    if (this.route) {
+      this.firstS = this.route.first;
+      this.spanM = this.route.last - this.firstS;
+    }
     const needed = (this.spanM + maxTrainLength(DOWNTOWN_PROFILE)) / SPEED_MPS * 1000;
-    if (needed > DOWNTOWN_SLOT_MS) console.warn(`Downtown freight slot is too short: ${Math.round(needed / 1000)} s needed`);
+    if (needed > (this.route ? TERMINAL_SLOT_MS : DOWNTOWN_SLOT_MS)) console.warn(`Downtown freight slot is too short: ${Math.round(needed / 1000)} s needed`);
   }
 
   private makeSection(points: FreightTreadPoint[]) {
@@ -133,10 +156,12 @@ export class CityFreight {
    * centre chainage. Pure: ghosts and dev readouts place hidden units from it.
    */
   at(clockMs: number) {
-    const since = clockMs - ENTRY_MS;
-    const slot = Math.floor(since / DOWNTOWN_SLOT_MS);
+    const period = this.route ? TERMINAL_SLOT_MS : DOWNTOWN_SLOT_MS;
+    const since = this.route ? clockMs - TERMINAL_ANCHOR - this.firstS / SPEED_MPS * 1000 : clockMs - ENTRY_MS;
+    const index = Math.floor(since / period);
+    const slot = this.route ? index + (TERMINAL_ANCHOR - ENTRY_MS) / DOWNTOWN_SLOT_MS : index;
     const passage = this.passage(slot);
-    const travelled = (since - slot * DOWNTOWN_SLOT_MS) * SPEED_MPS / 1000;
+    const travelled = (since - index * period) * SPEED_MPS / 1000;
     // Even slots run up the chainage, odd slots down it. `head` is the lead's front coupler.
     const dir: 1 | -1 = slot % 2 ? -1 : 1;
     const head = dir === 1 ? this.firstS + travelled : this.firstS + this.spanM - travelled;
@@ -189,6 +214,7 @@ export class CityFreight {
   }
   /** Where the tread runs at chainage s: a drawn section's, or through a gap, meeting both ends exactly. */
   private treadAt(s: number, target: THREE.Vector3) {
+    if (this.route && (s < 0 || s > this.route.downtownEnd)) return this.route.sample(s, target) !== null;
     for (const section of this.sections) if (s >= section.start && s <= section.end) { sample(section.points, s, target); return true; }
     for (const g of this.gaps) {
       if (s < g.s0 || s > g.s1) continue;
@@ -208,8 +234,11 @@ export class CityFreight {
    * covered. Null once no unit is on the mapped track (between passages in a slot).
    */
   describe(clockMs: number) {
-    const { passage, units } = this.at(clockMs), end = this.firstS + this.spanM;
-    if (!units.some(u => u.center + u.length / 2 > this.firstS && u.center - u.length / 2 < end)) return null;
+    const { passage, units } = this.at(clockMs), extent = this.extent;
+    if (!units.some(u => {
+      const run = carInterval(extent, u.center, u.length);
+      return run && u.center + u.length / 2 > run.start && u.center - u.length / 2 < run.end;
+    })) return null;
     return { line: DOWNTOWN_LINE, railroad: 'csx' as const, consist: passageSummary(passage), lead: passage.units[0]?.kind };
   }
   /**
@@ -217,10 +246,13 @@ export class CityFreight {
    * only by the mapped track's ends and the board's edges. Empty off the mapped track.
    */
   followCars(clockMs: number): CarPoint[] {
-    const first = this.firstS, end = first + this.spanM;
+    const extent = this.extent;
     return this.at(clockMs).units.flatMap(({ length, center }) => {
-      const lo = Math.max(first, center - length / 2), hi = Math.min(end, center + length / 2);
-      if (hi <= lo || !this.treadAt(lo, this.followFrom) || !this.treadAt(hi, this.followTo)) return [];
+      const run = carInterval(extent, center, length);
+      if (!run) return [];
+      const lo = Math.max(run.start, center - length / 2), hi = Math.min(run.end, center + length / 2);
+      if (hi <= lo || !this.treadAt(lo === run.start ? lo + .001 : lo, this.followFrom)
+        || !this.treadAt(hi === run.end ? hi - .001 : hi, this.followTo)) return [];
       return keptCar(this.followFrom, this.followTo, this.edges, (hi - lo) / length) ?? [];
     });
   }
@@ -240,8 +272,16 @@ export class CityFreight {
     const at = this.at(clockMs), { passage, dir, head } = at;
     const summary = passageSummary(passage);
     this.visibleCars = 0;
+    const extent = this.extent;
     this.batches.begin();
     for (const [nth, section] of this.sections.entries()) {
+      const first = !!this.route && nth === 0, last = !!this.route && nth === this.sections.length - 1;
+      const place = (s: number, target: THREE.Vector3) => {
+        if (this.route && ((first && s < section.start) || (last && s > section.end))) {
+          if (this.route.sample(s, target) === null) return false;
+        } else sample(section.points, s, target);
+        return true;
+      };
       let front = head;
       section.poses.forEach((car, i) => {
         const unit = passage.units[i];
@@ -250,10 +290,22 @@ export class CityFreight {
         const center = front - dir * length / 2;
         front -= dir * (length + COUPLER_GAP);
         const lo = center - length / 2, hi = center + length / 2;
-        if (hi <= section.start || lo >= section.end) { car.visible = false; return; }
-        const cut = Number(lo < section.start) + 2 * Number(hi > section.end);
+        if ((!first && hi <= section.start) || (!last && lo >= section.end)) { car.visible = false; return; }
+        const run = carInterval(extent, center, length);
+        if (!run) { car.visible = false; return; }
+        const cut = Number(!first && lo < section.start) + 2 * Number(!last && hi > section.end);
+        const edge = lo < run.start + EDGE_ALLOWANCE ? run.startEdge : hi > run.end - EDGE_ALLOWANCE ? run.endEdge : undefined;
         car.visible = true;
         car.material = section.materials[cut];
+        if (edge) {
+          let material = this.edgeMaterials.get(edge);
+          if (!material) {
+            material = freightMaterial([...this.edges, edge]);
+            this.edgeMaterials.set(edge, material);
+            this.materials.push(material);
+          }
+          car.material = material;
+        }
         car.userData.lengthM = length;
         // A unit astride two sections has two poses: the one further along its travel is in front.
         car.userData.consistIndex = i - dir * nth / (2 * this.sections.length);
@@ -262,8 +314,16 @@ export class CityFreight {
         car.userData.lead = passage.units[0].kind;
         // The nose truck leads in the direction of travel; flipped units run the other way round.
         const truck = dir * FREIGHT_TRUCK_SPACING[unit.kind] / 2;
-        sample(section.points, center + truck, this.nose);
-        sample(section.points, center - truck, this.tail);
+        const frontOk = place(center + truck, this.nose), rearOk = place(center - truck, this.tail);
+        // A truck outside the exposed edge has no railhead. Keep the body
+        // level with the inside truck while its corners clear the plane.
+        if (!frontOk && !rearOk) {
+          const inside = THREE.MathUtils.clamp(center, run.start + .01, run.end - .01);
+          if (!this.treadAt(inside, this.poolNear)) { car.visible = false; return; }
+          this.tail.y = this.poolNear.y;
+        }
+        if (!frontOk) this.nose.y = this.tail.y;
+        if (!rearOk) this.tail.y = this.nose.y;
         car.position.addVectors(this.nose, this.tail).multiplyScalar(.5);
         car.quaternion.setFromRotationMatrix(this.orientation.lookAt(this.nose, this.tail, car.up));
         if (unit.flip) car.rotateY(Math.PI);
@@ -272,10 +332,11 @@ export class CityFreight {
         // The lead's headlamps light the track ahead of its front coupler, where that track is drawn
         // (a section's ends are its tunnel and cut mouths, so a pool never reaches under a cover).
         const far = head + dir * POOL.rail.length;
-        if (i === 0 && this.lights?.active && Math.min(head, far) >= section.start && Math.max(head, far) <= section.end) {
-          sample(section.points, head, this.poolNear);
+        if (i === 0 && this.lights?.active && Math.min(head, far) >= (first ? run.start : Math.max(run.start, section.start))
+          && Math.max(head, far) <= (last ? run.end : Math.min(section.end, run.end))) {
+          place(head, this.poolNear);
           if (this.lights.inRange(this.poolNear.x, this.poolNear.y, this.poolNear.z)) {
-            sample(section.points, far, this.poolFar);
+            place(far, this.poolFar);
             this.lights.add(this.poolNear.x, this.poolNear.y + 0.1, this.poolNear.z, this.poolFar.x, this.poolFar.y + 0.1, this.poolFar.z, POOL.rail.width, POOL.rail.power);
           }
         }

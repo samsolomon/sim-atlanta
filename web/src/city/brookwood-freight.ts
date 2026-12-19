@@ -1,3 +1,4 @@
+import { carInterval } from './route-interval';
 import { autorackPaint, FreightBatches, freightMaterial } from './freight-batches';
 import { POOL, type PoolSink } from './headlight-pools';
 import * as THREE from 'three';
@@ -63,8 +64,10 @@ export function createNorcrossFreight(pts: P2[], railhead: (x: number, distance:
   // The freight yields the whole corridor to any scheduled Crescent on it. This depends
   // only on the scene clock and the current train states, so scrubbing, reloads and a
   // slow timetable cannot put a freight beside the Crescent's approach or berth.
+  const runs = [{ start: 0, end: line.length, startEdge: planes[1], endEdge: planes[0] }];
   let visibleCars = 0, draws = 0;
   function update(clockMs: number, crescentOnCorridor: boolean, mountedLength = line.length) {
+    runs[0].end = mountedLength;
     const pass = crescentOnCorridor ? null : freightPass(clockMs, line.length, edgeAllowance);
     visibleCars = 0;
     let front = pass?.head ?? 0;
@@ -77,7 +80,7 @@ export function createNorcrossFreight(pts: P2[], railhead: (x: number, distance:
       const length = FREIGHT_LENGTH[unit.kind];
       const center = front - (pass.dir * length) / 2;
       front -= pass.dir * (length + COUPLER_GAP);
-      const show = center > -length && center < mountedLength + length;
+      const show = !!carInterval(runs, center, length);
       car.visible = show;
       if (!show) return;
       car.userData.lengthM = length;

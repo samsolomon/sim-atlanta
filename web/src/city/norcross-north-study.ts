@@ -5,6 +5,7 @@ import fixture from './fixtures/norcross-north-study.json';
 
 // Main 2 carries the illustrative freight. Its source way joins the station row
 // at the first vertex and leaves the private board at the last one.
+const main1 = fixture.rail.find(run => run.id === 'osm:way:144485854')!;
 const main2 = fixture.rail.find(run => run.id === 'osm:way:874902949')!;
 export const northFreightMain = new Line(main2.pts as P2[]);
 const RAIL_STEP = 1.5;
@@ -13,7 +14,7 @@ const RAIL_STEP = 1.5;
  * service is separate. Sample the mounted terrain so both tiers carry the bed. */
 export function norcrossNorthRails(groundAt: (x: number, z: number) => number | null, zero: number) {
   const geometry = new Builder();
-  let freightHeights: number[] = [];
+  const profiles = new Map<string, (s: number) => number>();
   for (const run of fixture.rail) {
     const line = new Line(run.pts as P2[]);
     const bed = (s: number) => {
@@ -29,9 +30,15 @@ export function norcrossNorthRails(groundAt: (x: number, z: number) => number | 
     };
     // Use the same longitudinal stations as the running-rail strip. The truck
     // sampler interpolates the rendered heights between those vertices.
-    if (run === main2) {
-      freightHeights = Array.from({ length: Math.ceil(line.length / RAIL_STEP) + 1 },
+    if (run === main2 || run === main1) {
+      const heights = Array.from({ length: Math.ceil(line.length / RAIL_STEP) + 1 },
         (_, i) => bed(Math.min(i * RAIL_STEP, line.length)) + 0.32);
+      profiles.set(run.id, distance => {
+        const s = THREE.MathUtils.clamp(distance, 0, line.length);
+        const i = Math.min(Math.floor(s / RAIL_STEP), heights.length - 2);
+        const end = Math.min((i + 1) * RAIL_STEP, line.length);
+        return THREE.MathUtils.lerp(heights[i], heights[i + 1], (s - i * RAIL_STEP) / (end - i * RAIL_STEP));
+      });
     }
     const station = (s: number, width: number, offset: number, lift: number) => {
       const p = line.at(s), y = bed(s) + lift;
@@ -66,11 +73,7 @@ export function norcrossNorthRails(groundAt: (x: number, z: number) => number | 
   mesh.receiveShadow = true;
   return {
     mesh,
-    freightRailhead(distance: number) {
-      const s = THREE.MathUtils.clamp(distance, 0, northFreightMain.length);
-      const i = Math.min(Math.floor(s / RAIL_STEP), freightHeights.length - 2);
-      const end = Math.min((i + 1) * RAIL_STEP, northFreightMain.length);
-      return THREE.MathUtils.lerp(freightHeights[i], freightHeights[i + 1], (s - i * RAIL_STEP) / (end - i * RAIL_STEP));
-    },
+    freightRailhead: profiles.get(main2.id)!,
+    passengerRailhead: profiles.get(main1.id)!,
   };
 }

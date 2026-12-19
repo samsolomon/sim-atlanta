@@ -35,6 +35,6 @@ export function* mountNorthRowSteps(north: TrafficArea, station: TrafficArea, qu
   yield 'Norcross rails';
   structures.add(sides, supports, mountMayson(), rails, norcross.mesh);
   north.group.add(structures);
-  return { structures, rails, freightRailhead: norcross.freightRailhead, commit: seam.commit, disposeBuildings: seam.dispose };
+  return { structures, rails, freightRailhead: norcross.freightRailhead, passengerRailhead: norcross.passengerRailhead, commit: seam.commit, disposeBuildings: seam.dispose };
   } catch (error) { seam.dispose(); throw error; }
 }

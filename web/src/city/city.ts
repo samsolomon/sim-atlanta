@@ -1,3 +1,5 @@
+import { TerminalRoute } from './terminal-route';
+import { grantFormation } from './grant-street';
 import { dusting } from '../materials/dusting';
 import { dormancy, dormancyAt } from '../landscape/dormancy';
 import { hazeSky, sceneryDay, summerHaze } from '../landscape/season';
@@ -1309,7 +1311,23 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Independent of row residency: mounting a row must never move a passage on the clock.
   const eastLine = mosaic?.east && square && grid ? square : undefined;
-  const freight = transport?.freightTreads.length ? new CityFreight(transport.freightTreads, edges, low) : undefined;
+  // Use private planes for the vehicle. Scenery and buses keep downtown's edges.
+  const terminal = mosaic && grid ? (end: number) => new TerminalRoute(end,
+    id => mosaic.areas.has(id) || !!eastFar?.shows(id),
+    (id, x, z) => {
+      const area = mosaic.areas.get(id);
+      if (id === 'east-s9' || id === 'east-s10') {
+        const rail = fittedRail('osm:way:144595771', x, z);
+        if (rail !== null) return rail;
+        const ground = area?.groundAt(x, z) ?? eastFar?.railGround(id, x, z);
+        return ground == null ? null : ground + .13;
+      }
+      const ground = area?.groundAt(x, z);
+      if (ground == null) return null;
+      return (id === 'king' ? grantFormation(x, ground, grid!.manifest.vertical.sceneZeroNavd88M) : ground) + .13;
+    }) : undefined;
+  const freight = transport?.freightTreads.length ? new CityFreight(transport.freightTreads,
+    terminal ? edgePlanes(mosaic!.bounds) : edges, low, terminal) : undefined;
   const eastLimit = mosaic?.bounds.maxX ?? eastBounds.maxX;
   function fittedRail(id: `osm:way:${number}`, x: number, z: number) {
     const row = mosaic?.patches.get(z > 280 ? 'east-s10' : 'east-s9');
@@ -1780,10 +1798,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const northernRow = added.get('r16');
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
-        const { structures, rails, freightRailhead, disposeBuildings } = northernRow.northMount!;
+        const { structures, rails, freightRailhead, passengerRailhead, disposeBuildings } = northernRow.northMount!;
         const restoreMaps = joinGroundMaps(
           northernRow.board.material.map as THREE.CanvasTexture, station.board.material.map as THREE.CanvasTexture);
-        preparedBrookwood?.mountNorthFreight(freightRailhead);
+        preparedBrookwood?.mountNorthRail(freightRailhead, passengerRailhead);
         northLine?.extend(rails);
 
         const disposeArea = northernRow.dispose.bind(northernRow);
@@ -1800,7 +1818,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           // Streaming unmount (docs/streaming-plan.md §4): the North Line and Main 2 freight end at
           // the Station's edge again, as before R16 mounted.
           northLine?.retract();
-          preparedBrookwood?.unmountNorthFreight();
+          preparedBrookwood?.unmountNorthRail();
           disposeBuildings();
           seamNormals.reset();
           disposeArea();

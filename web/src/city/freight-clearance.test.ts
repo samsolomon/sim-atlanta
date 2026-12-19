@@ -1,3 +1,4 @@
+import { eastMain, northMain } from './terminal-route';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { existsSync, readFileSync } from 'node:fs';
@@ -52,6 +53,11 @@ describe('freight curve swing (freight-clearance.ts)', () => {
 
   it('keeps every Norcross kind within the limit on Brookwood Main 2', () => {
     for (const r of worstOn(NORCROSS_PROFILE, [corridor.main2.pts as P2[]])) expect(r.swing, JSON.stringify(r)).toBeLessThanOrEqual(MAX_CURVE_SWING_M);
+  });
+
+  it('limits body swing on the extensions to the west and east rims', () => {
+    for (const r of worstOn(DOWNTOWN_PROFILE, [eastMain.pts, northMain.pts]))
+      expect(r.swing, JSON.stringify(r)).toBeLessThanOrEqual(MAX_CURVE_SWING_M);
   });
 
   const file = resolve(__dirname, '../../public/data/scene/downtown/vignette.json');
