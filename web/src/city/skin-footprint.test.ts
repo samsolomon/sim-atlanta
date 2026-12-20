@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
 import type { Object3D } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
@@ -122,19 +123,24 @@ const KNOWN_DETACHED: Record<string, number> = {
   'osm:way:182313892': 1, // Greystone, midtown-upper, worst 1.33 m off: legitimate, the pool deck and lake wall stand on the lakeshore apart from the house (aerial)
 };
 
-it('keeps every Midtown and square-board landmark inside its footprint plus its declared projection, with nothing hanging loose', () => {
+it('keeps every Midtown and square-board landmark inside its footprint plus its declared projection, with nothing hanging loose', async () => {
   const ctx = new Proxy({}, { get: () => () => {} });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const worst = new Map<string, Failure>(), loose = new Map<string, Failure>();
   let checked = 0;
-  for (const quality of ['high', 'low'] as const)
-    for (const r of boards.flatMap(b => auditBoard(b, quality))) {
-      if (!r.checked) continue;
-      checked++;
-      const key = r.id.split(' ')[0];
-      if (!worst.has(key) || r.worst + r.vertical > worst.get(key)!.worst + worst.get(key)!.vertical) worst.set(key, r);
-      if (r.detached && (!loose.has(key) || r.detached > loose.get(key)!.detached)) loose.set(key, r);
+  for (const quality of ['high', 'low'] as const) {
+    for (const board of boards) {
+      // Give the Vitest fork a turn to receive IPC replies between synchronous board builds.
+      await setImmediate();
+      for (const r of auditBoard(board, quality)) {
+        if (!r.checked) continue;
+        checked++;
+        const key = r.id.split(' ')[0];
+        if (!worst.has(key) || r.worst + r.vertical > worst.get(key)!.worst + worst.get(key)!.vertical) worst.set(key, r);
+        if (r.detached && (!loose.has(key) || r.detached > loose.get(key)!.detached)) loose.set(key, r);
+      }
     }
+  }
   expect(checked).toBeGreaterThan(150); // both tiers of every board's landmarks
   const failing = [...worst.entries()].filter(([, r]) => r.worst > 0 || r.vertical > 0);
   if (process.env.FOOTPRINT_REPORT) console.log('FOOTPRINT', JSON.stringify(failing.map(([, r]) => r)));
