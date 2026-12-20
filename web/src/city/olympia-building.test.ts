@@ -20,8 +20,8 @@ const grid = new GroundGrid(
   new Int16Array(4).fill(3185).buffer,
 );
 
-it('lights the billboard and offices through one night-only overlay, with no lamp mesh', () => {
-  const model = createOlympia([site], grid)!;
+it.each(['low', 'high'] as const)('lights the %s billboard and offices through one night-only overlay', tier => {
+  const model = createOlympia([site], grid, tier)!;
   const meshes = model.group.children as Mesh[];
   // The batched body, plus the overlay: no lamp mesh, which would cost its own night draw.
   expect(meshes).toHaveLength(2);
@@ -34,13 +34,20 @@ it('lights the billboard and offices through one night-only overlay, with no lam
   expect((glow.material as MeshBasicMaterial).opacity).toBe(1);
   // A transparent double-sided material draws twice unless it is forced to one pass.
   expect((glow.material as MeshBasicMaterial).forceSinglePass).toBe(true);
-  // The sign glows in its own colours, not one neutral white: at least four distinct hues.
+  // The sign glows in its own colours: a multicolour ad on Low, the red disc and cream script on High.
   const c = glow.geometry.attributes.color, hues = new Set<number>(), hsl = { h: 0, s: 0, l: 0 };
+  const colors = new Set<string>();
   for (let i = 0; i < c.count; i++) {
-    new Color(c.getX(i), c.getY(i), c.getZ(i)).getHSL(hsl);
+    const color = new Color(c.getX(i), c.getY(i), c.getZ(i));
+    colors.add(color.getHexString());
+    color.getHSL(hsl);
     if (hsl.s > 0.4) hues.add(Math.round(hsl.h * 12));
   }
-  expect(hues.size).toBeGreaterThanOrEqual(4);
+  if (tier === 'low') expect(hues.size).toBeGreaterThanOrEqual(4);
+  else {
+    expect(colors.has(new Color('#ff3e32').multiplyScalar(0.82).getHexString())).toBe(true);
+    expect(colors.has(new Color('#fff0d5').multiplyScalar(0.95).getHexString())).toBe(true);
+  }
   // The offices glow too: lit panes add the warm white a lamp mesh would (#f7ecd8 at 0.75) on
   // the stone storey and the glass top floor, above the 4.6 m storefront band (scene y = NAVD88 − 300).
   model.group.updateMatrixWorld(true);

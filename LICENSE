@@ -27,6 +27,11 @@ web/public/music/. Those files are generated with ElevenLabs and other tools
 under their own terms, are included only so the site can play them, and are
 not licensed for reuse or redistribution. See web/public/music/README.md.
 
+The MIT licence excludes brand artwork, including the Coca-Cola sign lettering
+and real brand names on landmark signs. This artwork remains the property of
+its respective owners, appears only on hand-modelled landmarks, and will be
+removed on request.
+
 Third-party data (OpenStreetMap, OpenMapTiles, Overture, MARTA GTFS and others)
 stays under its own licence and attribution terms, listed in the app's About &
 credits.

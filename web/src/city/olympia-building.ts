@@ -3,6 +3,7 @@ import type { GroundGrid } from '../terrain/grid';
 import { Builder, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { landmarkShell } from './landmark-shell';
+import { drawOlympiaLettering } from './olympia-lettering';
 import { litFacade, seedOf } from './skin-kit';
 
 export const olympiaId = 'd1c4e582-4bcf-4986-a2df-0d0e675ea41a';
@@ -16,11 +17,10 @@ const signAt: P2 = [-21.5, -5.5];
  * 10.5 m, two stone storeys with a set-back glazed top floor; the mapped 27.5 m is the rooftop
  * sign, whose top the lidar puts at 27 m. Photographs (Wikimedia Commons) show pale stone walls
  * with large green-tinted windows, a dark storefront band, a set-back green-glass top floor, and the
- * round sign on a message board atop a mast. The sign carries a generic advertisement: a few bold
- * blocks of colour, with no words, logos or real brand. Its face is lit at night, and so are the
- * offices: both glow through one night-only additive overlay, so the building has no lamp mesh.
+ * round Coca-Cola sign on a message board atop a mast. The illuminated sign and office panes
+ * share a night-only additive overlay.
  */
-export function createOlympia(buildings: VBuilding[], grid: GroundGrid) {
+export function createOlympia(buildings: VBuilding[], grid: GroundGrid, tier: 'low' | 'high') {
   const site = buildings.find(b => b.id === olympiaId);
   if (!site || site.rings.length !== 1) return null;
   const shell = landmarkShell(buildings, grid, olympiaId, 'Olympia Building', origin, [1, 0], [[0, -2], [-20, -6], [15, -8]]);
@@ -83,54 +83,95 @@ export function createOlympia(buildings: VBuilding[], grid: GroundGrid) {
   edges(top, (a, b) => litFacade(lit, seed, face++, a, b, stoneTop + 0.2, roof - 0.3, 1, 1.8, 0.92, 0.85, upper, 0.1));
 
   // The rooftop sign: a mast, a message board, and a 10 m disc on top, facing up and down
-  // Peachtree (normals along ±z), framed dark. Both faces carry the same generic ad, a few bold
-  // colour blocks that read as an advertisement from the street: a cream headline bar and two
-  // panels on a blue disc, and a blue copy bar on a yellow board. No words, logos or brand colours.
+  // Peachtree (normals along ±z), framed dark. Low retains the simplified advertisement.
   const [sx, sz] = signAt;
   const mastTop = datum + 15, boardTop = datum + 17.6, discMid = datum + 22, discR = 5, faceR = discR - 0.35;
   // The mast stays inside the board's 0.4 m half-depth, behind both faces' artwork (0.42 m out).
   shell.prism(ccw([[sx - 0.35, sz - 0.35], [sx + 0.35, sz - 0.35], [sx + 0.35, sz + 0.35], [sx - 0.35, sz + 0.35]]), roof - 0.5, discMid, '#4a4e51', '#4a4e51');
   shell.prism(ccw([[sx - 3.2, sz - 0.4], [sx + 3.2, sz - 0.4], [sx + 3.2, sz + 0.4], [sx - 3.2, sz + 0.4]]), mastTop, boardTop, '#3c4043', '#3c4043');
   const blue = '#1f4e8c', cream = '#f3efe4', yellow = '#f2b62e', orange = '#e2702f', teal = '#2a9d8f', frame = '#3c4043';
-  // Floodlit at night: each face colour glows back at about its daylight value.
-  const lamp = (color: string) => new Color(color).multiplyScalar(0.85);
+  const detailed = tier === 'high';
+  const disc = detailed ? '#b82935' : blue;
+  const lamp = (color: string, strength = 0.85) => new Color(color).multiplyScalar(strength);
   for (const side of [-1, 1]) {
-    // Background at 0.42 m from the sign's mid-plane, blocks 3 cm in front of it.
     const at = (d: number) => sz + side * d;
-    const q = (x0: number, y0: number, x1: number, y1: number, d: number, color: string) => {
+    const q = (x0: number, y0: number, x1: number, y1: number, d: number, color: string, strength = 0.85) => {
       const z = at(d);
       const corners: number[][] = side > 0
         ? [[x0, y0, z], [x0, y1, z], [x1, y1, z], [x1, y0, z]]
         : [[x1, y0, z], [x1, y1, z], [x0, y1, z], [x0, y0, z]];
       shell.body.quad(corners[0], corners[1], corners[2], corners[3], color);
-      glow.quad(corners[0], corners[1], corners[2], corners[3], lamp(color));
+      if (strength > 0) glow.quad(corners[0], corners[1], corners[2], corners[3], lamp(color, strength));
     };
-    // The message board: yellow, with a long blue copy bar and a short cream one.
-    q(sx - 2.9, mastTop + 0.3, sx + 2.9, boardTop - 0.3, 0.42, yellow);
-    q(sx - 2.5, mastTop + 1.1, sx + 1.2, boardTop - 0.65, 0.45, blue);
-    q(sx + 1.6, mastTop + 1.1, sx + 2.5, boardTop - 0.65, 0.45, cream);
-    // The disc: a dark rim and a blue face, both two-sided via the two windings.
     const n = 20, z = at(0.42);
     const rim = (r: number, a: number): number[] => [sx + Math.cos(a) * r, discMid + Math.sin(a) * r, z];
     for (let k = 0; k < n; k++) {
       const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
       const c = [sx, discMid, z];
-      if (side > 0) {
-        shell.body.tri(c, rim(faceR, a1), rim(faceR, a0), blue);
-        glow.tri(c, rim(faceR, a1), rim(faceR, a0), lamp(blue));
-        shell.body.quad(rim(faceR, a0), rim(faceR, a1), rim(discR, a1), rim(discR, a0), frame);
-      } else {
-        shell.body.tri(c, rim(faceR, a0), rim(faceR, a1), blue);
-        glow.tri(c, rim(faceR, a0), rim(faceR, a1), lamp(blue));
-        shell.body.quad(rim(faceR, a1), rim(faceR, a0), rim(discR, a0), rim(discR, a1), frame);
+      const inner0 = rim(faceR, a0), inner1 = rim(faceR, a1);
+      const outer0 = rim(discR, a0), outer1 = rim(discR, a1);
+      const darkEdge = side > 0 ? [inner0, inner1, outer1, outer0] : [inner1, inner0, outer0, outer1];
+      const [a, b] = side > 0 ? [inner1, inner0] : [inner0, inner1];
+      shell.body.tri(c, a, b, disc);
+      glow.tri(c, a, b, lamp(disc, detailed ? 0.26 : 0.85));
+      const trim = detailed ? '#a4242d' : frame;
+      shell.body.quad(darkEdge[0], darkEdge[1], darkEdge[2], darkEdge[3], trim);
+      if (detailed) glow.quad(darkEdge[0], darkEdge[1], darkEdge[2], darkEdge[3], lamp('#ff3e32', 0.82));
+    }
+    if (!detailed) {
+      q(sx - 2.9, mastTop + 0.3, sx + 2.9, boardTop - 0.3, 0.42, yellow);
+      q(sx - 2.5, mastTop + 1.1, sx + 1.2, boardTop - 0.65, 0.45, blue);
+      q(sx + 1.6, mastTop + 1.1, sx + 2.5, boardTop - 0.65, 0.45, cream);
+      q(sx - 3.7, discMid + 0.7, sx + 3.7, discMid + 2.0, 0.45, cream);
+      q(sx - 3.4, discMid - 2.4, sx + 0.3, discMid + 0.2, 0.45, yellow);
+      q(sx + 0.8, discMid - 2.4, sx + 3.4, discMid + 0.2, 0.45, orange);
+      q(sx - 2.4, discMid - 3.6, sx + 2.4, discMid - 2.9, 0.45, teal);
+      continue;
+    }
+
+    // Dark annunciator panels with illuminated red frames and a suggestion of amber pixels.
+    // Emit only the border into the overlay so the screen stays dark at night.
+    const panel = (halfWidth: number, bottom: number, top: number) => {
+      const left = sx - halfWidth, right = sx + halfWidth, edge = 0.16;
+      const bottomInner = bottom + edge, topInner = top - edge;
+      const red = '#c52b30';
+      q(left, bottom, right, bottomInner, 0.47, red);
+      q(left, topInner, right, top, 0.47, red);
+      q(left, bottomInner, left + edge, topInner, 0.47, red);
+      q(right - edge, bottomInner, right, topInner, 0.47, red);
+      q(left + edge, bottomInner, right - edge, topInner, 0.49, '#241b20', 0);
+    };
+    q(sx - 3.15, mastTop + 0.02, sx + 3.15, boardTop - 0.02, 0.44, '#bcb7a9', 0);
+    panel(2.96, mastTop + 0.14, boardTop - 0.12);
+    panel(1.08, boardTop, boardTop + 0.97);
+    for (const y of [mastTop + 0.81, mastTop + 1.40]) {
+      for (const x of [-1.65, -0.65, 0.25, 1.05]) q(sx + x, y, sx + x + 0.61, y + 0.14, 0.50, '#ff9e43', 0.65);
+    }
+    q(sx - 0.47, boardTop + 0.43, sx + 0.47, boardTop + 0.55, 0.50, '#ff9e43', 0.65);
+
+    const faceQuad = (a: number[], b: number[], c: number[], d: number[], depth: number,
+      color: string, light: Color) => {
+      const project = ([x, y]: number[]) => [sx + side * x, discMid + y, at(depth)];
+      const p = project(a), q = project(b), r = project(c), s = project(d);
+      shell.body.quad(p, q, r, s, color);
+      glow.quad(p, q, r, s, light);
+    };
+    // One thin sweep per sector hints at the curved light tubes photographed at sunset.
+    const tube = '#c13940', tubeLight = lamp('#ed342c', 0.62);
+    for (let i = 0; i < 14; i++) {
+      const angle = i * Math.PI / 7;
+      const point = (r: number, edge: number) => {
+        const a = angle + 0.60 * (1 - r / faceR) ** 2 + edge / r;
+        return [r * Math.cos(a), r * Math.sin(a)];
+      };
+      const radii = [1.15, 2.35, 3.55, 4.59];
+      for (let j = 1; j < radii.length; j++) {
+        const r = radii[j - 1], s = radii[j];
+        faceQuad(point(r, 0.04), point(r, -0.04), point(s, -0.04), point(s, 0.04), 0.43, tube, tubeLight);
       }
     }
-    // Blocks inside the face (every corner within 4.4 m of the centre): a cream headline bar
-    // across the top, then a yellow panel and an orange one, with a teal strip along the foot.
-    q(sx - 3.7, discMid + 0.7, sx + 3.7, discMid + 2.0, 0.45, cream);
-    q(sx - 3.4, discMid - 2.4, sx + 0.3, discMid + 0.2, 0.45, yellow);
-    q(sx + 0.8, discMid - 2.4, sx + 3.4, discMid + 0.2, 0.45, orange);
-    q(sx - 2.4, discMid - 3.6, sx + 2.4, discMid - 2.9, 0.45, teal);
+    const ink = '#fff0d5', inkLight = lamp(ink, 0.95);
+    drawOlympiaLettering((a, b, c, d) => faceQuad(a, b, c, d, 0.46, ink, inkLight));
   }
   // The shell has no lamp mesh: every lit pane went to `glow`. The overlay matches the Capitol's
   // and City Hall's night material (one shared program), pulled forward of the faces it lights.

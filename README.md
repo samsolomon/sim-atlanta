@@ -191,3 +191,8 @@ crawler-readable pages in `web/dist/s/`, then publishes the assets and Worker to
 The [MIT licence](LICENSE) covers the code. The radio music and cover art in
 `web/public/music/` are excluded and reserved from reuse. Map and open data retain
 their own licences, listed in the app under **About & credits**.
+
+The MIT licence excludes brand artwork, including the Coca-Cola sign lettering
+and real brand names on landmark signs. This artwork remains the property of
+its respective owners, appears only on hand-modelled landmarks, and will be
+removed on request.
