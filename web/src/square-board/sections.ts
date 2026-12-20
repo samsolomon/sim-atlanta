@@ -20,6 +20,7 @@ import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
 import { drawSmallDogParkFence } from '../city/piedmont-dog-park';
+import { drawHendersonEquipment, hendersonFinish, hendersonId } from '../city/henderson-stadium';
 import { parkTavernBuildings, parkTavernFinish, parkTavernId } from '../city/park-tavern';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
@@ -449,7 +450,12 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
-        finishFor: id === 'midtown-upper' ? gardenFinish(quality === 'high') : tavern ? b => b.id === parkTavernId ? tavern : undefined : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
+        finishFor: id === 'midtown-upper' ? gardenFinish(quality === 'high')
+          : tavern ? b => {
+            if (b.id === parkTavernId) return tavern;
+            if (b.id === hendersonId) return hendersonFinish(quality === 'high', terrainY);
+          }
+          : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
         boardRoads, boardGround: southPaint?.ground,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
@@ -522,6 +528,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             drawHulseyFurniture(mesh, area.groundAt, quality === 'high');
             railCuts.push(...drawHulseyGuideway(mesh, id, city, grid.manifest.vertical.sceneZeroNavd88M, area.groundAt, quality === 'high', rowSeams));
           }
+          if (id === 'east-s5') drawHendersonEquipment(mesh, area.groundAt, quality === 'high');
           if (civic) civicStation(mesh, zero, area.groundAt);
           if (bridges.length) {
             const clearPier = bridges.some(run => run.deckNavd88M) ? pierObstacles(city.roads, inConnectorLanes, data.rail) : undefined;
@@ -533,7 +540,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         const extra: StructureExtra | undefined = skatepark ? mesh => drawSkatepark(mesh, city, area.groundAt, area.terrainTriangles)
           : id === 'east-s7' && quality === 'high' ? mesh => drawNorthParkEntrance(mesh, area.groundAt)
           : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
-          : id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
+          : id === 'east-s5' || id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
           : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
         decks.cutting.push(...railCuts);

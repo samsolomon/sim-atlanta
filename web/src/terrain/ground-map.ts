@@ -21,6 +21,7 @@ import { eastTrail, paintTrailJoints, paintTrailShoulders, TRAIL_WIDTH } from '.
 import { eastGroundRoad, isConnectorCity, paintConnector, surveyedRoad } from './connector-paint';
 import { paintActiveOval } from '../city/active-oval';
 import { paintSmallDogPark } from '../city/piedmont-dog-park';
+import { paintHenderson } from '../city/henderson-stadium';
 import { paintParkTavern } from '../city/park-tavern';
 import { paintWinnPark } from '../city/winn-park';
 import { paintSkatepark } from '../city/skatepark';
@@ -197,6 +198,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
   paintParkTavern(ctx, data);
+  if (b.minX === 1800 && b.minZ === -3300) paintHenderson(ctx, quality === 'high');
   // The surrounding garden cover otherwise buries the lawn. Keep the
   // planting inside the surveyed beds, before the path pass.
   if (b.minX === -1000 && b.minZ === -4100) for (const g of covers) {
