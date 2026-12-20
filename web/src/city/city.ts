@@ -913,7 +913,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterAymDeck = aymDeck?.buildings ?? afterSamNunn;
         theMitchell = createTheMitchell(afterAymDeck, ground, low ? 'low' : 'high');
         const afterTheMitchell = theMitchell?.buildings ?? afterAymDeck;
-        olympia = createOlympia(afterTheMitchell, ground);
+        olympia = createOlympia(afterTheMitchell, ground, low ? 'low' : 'high');
         const afterOlympia = olympia?.buildings ?? afterTheMitchell;
         renaissanceLofts = createRenaissanceLofts(afterOlympia, ground, low ? 'low' : 'high');
         const afterRenaissanceLofts = renaissanceLofts?.buildings ?? afterOlympia;

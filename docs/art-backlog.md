@@ -2,6 +2,8 @@
 
 Ideas to use when we get to the detailed modelling. They're not scheduled yet.
 
+- **Landmark signs (Sam, 2026-12-20).** Physically mounted signs that are themselves landmarks may show their real brand in hand-modelled artwork without logo files. The artwork is excluded from MIT and removed on request. Suggest murals without reproducing them.
+
 ## MARTA CQ400 rail cars
 - MARTA is moving to the new **CQ400** cars (https://itsmarta.com/newCQ400railcars.aspx;
   video: https://www.youtube.com/watch?v=F4O_wVL38yI).
