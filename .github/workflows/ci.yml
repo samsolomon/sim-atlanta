@@ -109,13 +109,16 @@ jobs:
       - name: Tests (Rust, pipeline, web, Worker)
         run: |
           echo "::notice::Skipped in CI (no GPU): web/tests board-exterior, camera-input and follow-north."
-          pnpm test:release
+          terrain_tests=(src/terrain/ground-bake.test.ts src/terrain/approach-joints.test.ts)
+          for file in "${terrain_tests[@]}"; do test -f "web/$file"; done
+          VITEST_SEPARATE_FILES="${terrain_tests[*]}" pnpm test:release
+          pnpm --filter web test --maxWorkers=2 "${terrain_tests[@]}"
         env:
           SKIP_BROWSER_TESTS: '1'
           # Board-building tests take several times longer on the 4-core runner than on a Mac.
           VITEST_TEST_TIMEOUT: '60000'
-          # Three workers still starved Vitest's progress messages on a slow runner (#1188).
-          VITEST_MAX_WORKERS: '2'
+          # The two expensive terrain files have a separate two-worker pool (#1188).
+          VITEST_MAX_WORKERS: '3'
           # One pause on a shared runner can double a build step's time (20 ms against an 18.6 ms
           # limit in this workflow's own runs). The exact limits hold in local runs.
           STEP_LIMIT_SCALE: '2'
