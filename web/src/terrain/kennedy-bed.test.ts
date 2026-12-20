@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import { Line, type P2 } from '../vignette/geom';
-import { GroundGrid } from './grid';
+import { gridAt } from '../square-board/sections';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport } from './transport';
-import { kennedyBed } from './kennedy-bed';
 import { receiverContinuity } from './receiver-continuity';
 import type { TerrainCity } from './transport-data';
 
@@ -19,9 +18,10 @@ it('checks receiver interiors and rejects missing height or path data', () => {
   expect(receiverContinuity([3,0],[],0,() => 0).gapM).toBe(Infinity);
 });
 
-it.each(['high','low'] as const)('deckEndGrade and highwayVerticalStep at Bill Kennedy Way on %s', quality => {
-  const m = JSON.parse(read('ground.json').toString());
-  const grid = new GroundGrid(m,kennedyBed(m,Uint8Array.from(read('ground.i16')).buffer));
+it.each(['high','low'] as const)('deckEndGrade and highwayVerticalStep at Bill Kennedy Way on %s', async quality => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async path =>
+    new Response(Uint8Array.from(read(String(path).split('/').at(-1)!))));
+  const grid = await gridAt('/east-s11', new AbortController().signal).finally(() => fetch.mockRestore());
   const ctx: TerrainCity = JSON.parse(read('context.json').toString());
   const city = auburnTransport(ctx);
   const surface = new GroundSurface(grid,quality);
@@ -76,7 +76,7 @@ it.each(['high','low'] as const)('deckEndGrade and highwayVerticalStep at Bill K
         const q = line.at(end ? line.length-2 : 2);
         const a = transport.deckAt(p.x,p.z,r), b = transport.deckAt(q.x,q.z,r);
         if (a !== null && b !== null && Math.abs(a-b) > .16)
-          warnings.push(`deckEndGrade ${r.name} @ ${Math.round(p.x)},${Math.round(p.z)}`);
+          warnings.push(`deckEndGrade ${r.name ?? r.cls} @ ${Math.round(p.x)},${Math.round(p.z)}`);
       }
     }
     const checked = new Set<string>();
