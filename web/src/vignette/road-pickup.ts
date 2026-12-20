@@ -23,7 +23,7 @@ function pickupBody(trim: PickupTrim) {
     crew, front, frontAxle, cabBack, bedFront,
     rearAxle: frontAxle - inches(crew ? 145.4 : 141.5),
     roof: inches(crew ? 77.1 : 76.7),
-    tyreRadius: crew ? 0.407 : 0.401,
+    sill: crew ? 0.58 : 0.62,
     floor: inches(crew ? 34.1 : 35.5),
     tailgate: bedFront - inches(crew ? 67.1 : 97.6) - 0.05,
   };
@@ -36,8 +36,7 @@ const BELT = 1.29;
 const SCREEN_BASE = 1.39;
 const HOOD = 1.45;
 const BED_TOP = 1.40;
-const SILL = 0.58;
-const ARCH = 0.47;
+const TYRE_RADIUS = 0.411;
 const FLARE = 0.055;
 const INNER = HALF - 0.1;
 
@@ -56,12 +55,35 @@ const body = '#ffffff',
   steelWheel = '#b9bcbd',
   grilleDark = '#26292b',
   grilleXl = '#45494c',
+  grilleChrome = '#858e95',
   shadow = '#3c4246';
 
-/** Height of a wheel opening's edge above the ground at length z, or 0 outside it. */
-function archTop(z: number, axle: number, tyreRadius: number) {
-  const d = z - axle;
-  return Math.abs(d) <= ARCH ? tyreRadius + Math.sqrt(ARCH * ARCH - d * d) : 0;
+/** Body opening, liner and flare share the same sampled edge at the rocker. */
+function wheelOpening(center: number, radius: number, sill: number, segments: number) {
+  const start = Math.asin((sill - TYRE_RADIUS) / radius);
+  const angle = (j: number) => start + ((Math.PI - 2 * start) * j) / segments;
+  const point = (j: number, x: number, r = radius) =>
+    [x, TYRE_RADIUS + r * Math.sin(angle(j)), center - r * Math.cos(angle(j))];
+  const stations = Array.from({ length: segments + 1 }, (_, j) => point(j, 0)[2]);
+  const height = (z: number) => {
+    const d = z - center;
+    return Math.abs(d) < radius ? Math.max(sill, TYRE_RADIUS + Math.sqrt(radius * radius - d * d)) : sill;
+  };
+  return { center, radius, segments, point, stations, height };
+}
+
+type WheelOpening = ReturnType<typeof wheelOpening>;
+
+function archLiner(k: FaceKit, opening: WheelOpening, inner: number) {
+  const { point, segments, center } = opening;
+  for (const s of [-1, 1])
+    for (let j = 0; j < segments; j++) {
+      const a = point(j, s * inner), b = point(j + 1, s * inner);
+      k.panel([point(j, s * HALF), point(j + 1, s * HALF), b, a],
+        liner, [s * 0.7, TYRE_RADIUS, center]);
+      // Line the inner wall as well, so the taller opening reads as a dark wheel well.
+      k.panel([a, b, [b[0], 0.54, b[2]], [a[0], 0.54, a[2]]], liner, [0, 0.54, center]);
+    }
 }
 
 /** Interpolate rows [z, ...values] at z; rows sorted by z ascending. */
@@ -74,48 +96,41 @@ function sample(rows: number[][], z: number) {
   return a.map((v, j) => v + t * (b[j] - v));
 }
 
-/** Station z values plus extra stations around an axle, so an arch reads round. */
-function withArch(zs: number[], axle: number, segments: number) {
-  const out = [...zs];
-  for (let j = 0; j <= segments; j++) out.push(axle - ARCH * Math.cos((j * Math.PI) / segments));
-  return out.sort((a, b) => a - b).filter((z, i, all) => i === 0 || z - all[i - 1] > 1e-4);
+function skinStations(rows: number[], opening: WheelOpening) {
+  return [...rows, ...opening.stations].sort((a, b) => a - b)
+    .filter((z, i, all) => i === 0 || z - all[i - 1] > 1e-4);
 }
 
-function frontBody(k: FaceKit, near: boolean, { cabBack, front, frontAxle, tyreRadius }: PickupBody) {
+function frontBody(k: FaceKit, { cabBack, front, sill }: PickupBody, opening: WheelOpening) {
   // z, half width at the shoulder, top (hood, then belt), sill
   const rows = [
-    [cabBack, HALF, BELT, SILL],
-    [SCREEN_BASE - 0.06, HALF, BELT + 0.02, SILL],
-    [SCREEN_BASE + 0.06, HALF, HOOD, SILL],
-    [2.25, HALF, HOOD + 0.01, SILL + 0.02],
-    [front - 0.11, HALF - 0.012, HOOD - 0.015, SILL + 0.04],
-    [front - 0.021, HALF - 0.055, HOOD - 0.04, SILL + 0.06],
+    [cabBack, HALF, BELT, sill],
+    [SCREEN_BASE - 0.06, HALF, BELT + 0.02, sill],
+    [SCREEN_BASE + 0.06, HALF, HOOD, sill],
+    [2.25, HALF, HOOD + 0.01, sill + 0.02],
+    [front - 0.11, HALF - 0.012, HOOD - 0.015, sill + 0.04],
+    [front - 0.021, HALF - 0.055, HOOD - 0.04, sill + 0.06],
   ];
-  const zs = withArch(rows.map((r) => r[0]), frontAxle, near ? 10 : 5);
+  const zs = skinStations(rows.map((r) => r[0]), opening);
   const rings = zs.map((z) => {
-    const [, w, top, sill] = sample(rows, z);
-    const low = Math.max(sill, archTop(z, frontAxle, tyreRadius));
+    const [, w, top, rocker] = sample(rows, z);
+    const low = Math.max(rocker, opening.height(z));
     const dome = z > 1.3 ? 0.018 : 0.012;
     const half = [[0, low], [w * 0.97, low], [w, Math.min(top - 0.2, low + 0.1)], [w, top - 0.08], [w * 0.96, top - 0.02], [w * 0.4, top], [w * 0.25, top + dome], [0, top + dome]];
     return [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x, y, z]);
   });
   k.skin(rings, body);
-  // Arch liners: dark bands just inside the front openings.
-  const segs = near ? 10 : 5;
-  for (const s of [-1, 1])
-    for (let i = 0; i < segs; i++) {
-      const at = (j: number, x: number) => [s * x, tyreRadius + ARCH * Math.sin((j * Math.PI) / segs), frontAxle - ARCH * Math.cos((j * Math.PI) / segs)];
-      k.panel([at(i, HALF - 0.01), at(i + 1, HALF - 0.01), at(i + 1, HALF - 0.3), at(i, HALF - 0.3)], liner, [s * 0.7, tyreRadius, frontAxle]);
-    }
+  archLiner(k, opening, HALF - 0.3);
 }
 
 /** Glass-to-roof greenhouse; side and rear glass sit just proud of it. */
 function cab(k: FaceKit, { cabBack, roof, crew }: PickupBody) {
   // z, half width at the belt, half width at the roof edge, roof height
+  const header = crew ? 0.78 : 0.62;
   const rows = [
     [cabBack, 0.965, 0.87, roof - 0.04],
     [cabBack + 0.05, 0.97, 0.87, roof],
-    [0.78, 0.97, 0.87, roof],
+    [header, 0.97, 0.87, roof],
     [SCREEN_BASE, 0.985, 0.95, HOOD + 0.02],
   ];
   k.skin(rows.map(([z, wb, wt, top]) => [[-wb, BELT, z], [wb, BELT, z], [wt, top, z], [-wt, top, z]]), body);
@@ -129,11 +144,11 @@ function cab(k: FaceKit, { cabBack, roof, crew }: PickupBody) {
     return [x * wt, h + 0.006, z];
   };
   // Windshield across the raked front of the greenhouse.
-  k.panel([top(SCREEN_BASE - 0.03, -0.94), top(SCREEN_BASE - 0.03, 0.94), top(0.82, 0.94), top(0.82, -0.94)], wind, [0, BELT, 0.7]);
+  k.panel([top(SCREEN_BASE - 0.03, -0.94), top(SCREEN_BASE - 0.03, 0.94), top(header + 0.04, 0.94), top(header + 0.04, -0.94)], wind, [0, BELT, 0.7]);
   for (const s of [-1, 1]) {
     const lo = BELT + 0.035, hi = roof - 0.05;
     const doorBack = crew ? 0.30 : cabBack + 0.20;
-    k.panel([side(1.31, lo, s), side(doorBack, lo, s), side(doorBack + 0.035, hi, s), side(0.83, hi, s)], glass, [0, 1.6, 0.8]);
+    k.panel([side(1.31, lo, s), side(doorBack, lo, s), side(doorBack + 0.035, hi, s), side(header + 0.05, hi, s)], glass, [0, 1.6, 0.8]);
     if (crew) {
       k.panel([side(0.23, lo, s), side(-0.65, lo, s), side(-0.78, lo + 0.13, s), side(-0.78, hi, s), side(0.23, hi, s)], glass, [0, 1.6, -0.3]);
     }
@@ -141,52 +156,41 @@ function cab(k: FaceKit, { cabBack, roof, crew }: PickupBody) {
   k.lamp(0, 1.66, cabBack - 0.004, 1.4, 0.4, '-z', glass);
 }
 
-function bed(k: FaceKit, near: boolean, { tailgate, bedFront, rearAxle, tyreRadius, floor }: PickupBody) {
+function bed(k: FaceKit, { tailgate, bedFront, rearAxle, sill, floor }: PickupBody, opening: WheelOpening) {
   const inner = INNER;
-  const zs = withArch([tailgate, bedFront], rearAxle, near ? 10 : 5);
+  const zs = skinStations([tailgate, bedFront], opening);
   for (const s of [-1, 1]) {
     // Each wall is its own convex ring, so the open box needs no non-convex caps.
     k.skin(zs.map((z) => {
-      const low = Math.max(SILL + 0.04, archTop(z, rearAxle, tyreRadius));
+      const low = opening.height(z);
       return [[s * inner, low, z], [s * HALF, low, z], [s * HALF, BED_TOP, z], [s * inner, BED_TOP, z]];
     }), body);
-    const segs = near ? 10 : 5;
-    for (let i = 0; i < segs; i++) {
-      const at = (j: number, x: number) => [s * x, tyreRadius + ARCH * Math.sin((j * Math.PI) / segs), rearAxle - ARCH * Math.cos((j * Math.PI) / segs)];
-      k.panel([at(i, HALF - 0.01), at(i + 1, HALF - 0.01), at(i + 1, inner - 0.2), at(i, inner - 0.2)], liner, [s * 0.6, tyreRadius, rearAxle]);
-    }
   }
+  archLiner(k, opening, inner - 0.2);
   // Floor, front wall and tailgate, with a dark liner on the floor.
   k.box(0, floor - 0.03, (bedFront + tailgate) / 2, 2 * inner, 0.06, bedFront - tailgate - 0.10, liner);
   k.box(0, (floor + BED_TOP) / 2, bedFront - 0.025, 2 * inner, BED_TOP - floor, 0.05, body);
-  k.box(0, (SILL + 0.06 + BED_TOP) / 2, tailgate + 0.025, 2 * inner, BED_TOP - SILL - 0.06, 0.05, body); // tailgate, between the walls
+  k.box(0, (sill + 0.06 + BED_TOP) / 2, tailgate + 0.025, 2 * inner, BED_TOP - sill - 0.06, 0.05, body); // tailgate, between the walls
   // Wheelhouses inside the box.
-  for (const s of [-1, 1]) k.box(s * (inner - 0.12), floor + 0.13, rearAxle, 0.24, 0.26, 2 * ARCH, liner);
+  for (const s of [-1, 1]) k.box(s * (inner - 0.12), floor + 0.13, rearAxle, 0.24, 0.26, 2 * opening.radius, liner);
 }
 
-/** Flare lips standing proud of each wheel opening, from sill to sill over the tyre: body colour, or
- * black plastic on the work trim. */
-function flares(k: FaceKit, near: boolean, trim: PickupTrim, { frontAxle, rearAxle, tyreRadius }: PickupBody) {
+/** Exterior trim follows the same arch sample stations as the opening and liner. */
+function flare(k: FaceKit, trim: PickupTrim, opening: WheelOpening) {
   const lip = trim === 'xl' ? plastic : body;
-  const a0 = Math.asin((SILL - tyreRadius) / ARCH), segs = near ? 10 : 5, out = 0.009;
-  for (const axle of [frontAxle, rearAxle])
-    for (const s of [-1, 1])
-      for (let i = 0; i < segs; i++) {
-        const ang = (j: number) => a0 + ((Math.PI - 2 * a0) * j) / segs;
-        const p = (j: number, x: number, r: number) => [s * x, tyreRadius + r * Math.sin(ang(j)), axle - r * Math.cos(ang(j))];
-        const hub = [s * (HALF - 0.3), tyreRadius, axle];
-        k.panel([p(i, HALF + out, ARCH), p(i + 1, HALF + out, ARCH), p(i + 1, HALF + out, ARCH + FLARE), p(i, HALF + out, ARCH + FLARE)], lip, [0, tyreRadius, axle]);
-        k.panel([p(i, HALF - 0.01, ARCH + FLARE), p(i + 1, HALF - 0.01, ARCH + FLARE), p(i + 1, HALF + out, ARCH + FLARE), p(i, HALF + out, ARCH + FLARE)], lip, hub);
-        k.panel([p(i, HALF - 0.01, ARCH), p(i + 1, HALF - 0.01, ARCH), p(i + 1, HALF + out, ARCH), p(i, HALF + out, ARCH)], liner, [s * (HALF + 1), tyreRadius + 3, axle]);
-        // Close the lip at the sill on both ends.
-        for (const [j, next] of [[0, 1], [segs, segs - 1]] as const)
-          if (i === 0) k.panel([p(j, HALF - 0.01, ARCH), p(j, HALF + out, ARCH), p(j, HALF + out, ARCH + FLARE), p(j, HALF - 0.01, ARCH + FLARE)], lip, p(next, HALF + out / 2, ARCH + FLARE / 2));
-      }
+  const { point, radius, segments, center } = opening;
+  for (const s of [-1, 1]) {
+    const outer = (j: number, r: number) => point(j, s * (HALF + 0.009), r);
+    for (let j = 0; j < segments; j++) {
+      k.panel([outer(j, radius), outer(j + 1, radius),
+        outer(j + 1, radius + FLARE), outer(j, radius + FLARE)], lip, [0, TYRE_RADIUS, center]);
+    }
+  }
 }
 
-function wheel(k: FaceKit, x: number, z: number, s: number, near: boolean, trim: PickupTrim, tyreRadius: number) {
-  const r = tyreRadius,
-    w = tyreRadius < 0.405 ? 0.265 : 0.275,
+function wheel(k: FaceKit, x: number, z: number, s: number, near: boolean, trim: PickupTrim) {
+  const r = TYRE_RADIUS,
+    w = trim === 'xl' ? 0.265 : 0.275,
     rim = trim === 'xl' ? steelWheel : alloy,
     centre = [x, r, z];
   if (!near) {
@@ -199,7 +203,7 @@ function wheel(k: FaceKit, x: number, z: number, s: number, near: boolean, trim:
     k.panel(disc(w / 2 + 0.01, r * 0.62), rim, centre);
     return;
   }
-  k.round(x, r, z, 'x', [[-w / 2, r * 0.9], [-w * 0.38, r], [w * 0.38, r], [w / 2, r * 0.9]], tyre, 16);
+  k.round(x, r, z, 'x', [[-w / 2, r * 0.96], [-w * 0.38, r], [w * 0.38, r], [w / 2, r * 0.96]], tyre, 24);
   const face = x + (s * w) / 2;
   k.round(face, r, z, 'x', [[0, r * 0.66], [s * 0.01, r * 0.63]], rim);
   k.round(face + s * 0.012, r, z, 'x', [[0, r * 0.55], [s * 0.006, r * 0.52]], trim === 'xl' ? rim : shadow);
@@ -214,41 +218,43 @@ function wheel(k: FaceKit, x: number, z: number, s: number, near: boolean, trim:
   k.round(face + s * 0.02, r, z, 'x', [[0, r * 0.23], [s * 0.025, r * 0.19]], trim === 'xl' ? steelWheel : chrome, 10);
 }
 
-function details(k: FaceKit, near: boolean, trim: PickupTrim, { crew, front, frontAxle, rearAxle, cabBack, tailgate, bedFront }: PickupBody) {
+function details(k: FaceKit, near: boolean, trim: PickupTrim, { crew, front, frontAxle, rearAxle, cabBack, tailgate, bedFront, sill }: PickupBody) {
   const bright = trim === 'xl' ? plastic : chrome;
-  const grilleBar = trim === 'xl' ? grilleXl : chrome;
+  const grilleBar = trim === 'xl' ? grilleXl : grilleChrome;
   // The grille and lamps share a nearly vertical fascia, with the corners turning into the fenders.
   k.box(0, 0.78, front - 0.07, 2 * HALF - 0.04, 0.18, 0.14, bright);
   k.box(0, 0.59, front - 0.09, 2 * HALF - 0.12, 0.20, 0.10, plastic);
   k.box(0, 1.15, front - 0.037, 1.91, 0.55, 0.054, grilleDark);
   const fascia = front - 0.004;
-  for (const y of [0.895, 1.405]) k.lamp(0, y, fascia, 1.89, 0.035, 'z', grilleBar);
-  for (const y of [0.98, 1.18, 1.30]) {
-    // Flat slats keep the traffic form within the existing budget. The XLT grille has brighter bars.
-    k.lamp(0, y, fascia, 1.30, 0.037, 'z', grilleBar);
-    if (near) for (let slot = -4; slot <= 4; slot++) {
-      k.lamp(slot * 0.14, y - 0.041, fascia, 0.035, 0.043, 'z', trim === 'xl' ? grilleXl : shadow);
-    }
+  const topBar = 1.355, bottomBar = 1.035, join = 0.52, arm = 0.045;
+  // The grille slats meet the inner ends of both lamps in the same plane.
+  for (const y of [topBar, bottomBar]) k.lamp(0, y, fascia, 2 * join, arm, 'z', grilleBar);
+  k.lamp(0, 1.194, fascia, 1.41, 0.031, 'z', grilleBar);
+  if (near) {
+    for (const y of [1.11, 1.27])
+      for (let slot = -4; slot <= 4; slot++) k.lamp(slot * 0.11, y, fascia, 0.035, 0.043, 'z', shadow);
   }
   for (const s of [-1, 1]) {
     const at = (x: number, y: number) => [s * x, y, fascia - Math.max(0, x - 0.92) * 0.10];
     const lampPanel = (outline: [number, number][]) =>
       k.panel(outline.map(([x, y]) => at(x, y)), lens, [0, 1.15, front - 0.5]);
-    // Three joined surfaces and a short side return make the C read at oblique angles.
-    lampPanel([[0.66, 1.385], [0.92, 1.385], [0.92, 1.351], [0.66, 1.351]]);
-    lampPanel([[0.92, 1.385], [0.965, 1.35], [0.965, 1.04], [0.92, 1.071]]);
-    lampPanel([[0.965, 1.04], [0.64, 1.01], [0.64, 1.048], [0.92, 1.071]]);
-    k.panel([at(0.965, 1.35), [s * (HALF + 0.004), 1.32, front - 0.059], [s * (HALF + 0.004), 1.075, front - 0.059], at(0.965, 1.04)], lens, [s * 0.7, 1.2, front - 0.3]);
-    k.lamp(s * 0.79, 1.28, fascia, 0.15, 0.078, 'z', lens);
+    const top = topBar + arm / 2, bottom = bottomBar - arm / 2;
+    lampPanel([[join, top], [0.924, top], [0.912, top - arm], [join, top - arm]]);
+    lampPanel([[0.924, top], [0.968, top - 0.034], [0.968, bottom + 0.030], [0.925, bottom],
+      [0.912, bottom + arm], [0.912, top - arm]]);
+    lampPanel([[join, bottom + arm], [0.912, bottom + arm], [0.925, bottom], [join, bottom]]);
+    k.panel([at(0.968, top - 0.034), [s * (HALF + 0.004), 1.31, front - 0.059],
+      [s * (HALF + 0.004), 1.07, front - 0.059], at(0.968, bottom + 0.030)], lens, [s * 0.7, 1.2, front - 0.3]);
+    k.lamp(s * 0.79, 1.273, fascia, 0.13, 0.061, 'z', lens);
     k.lamp(s * 0.79, 1.194, fascia + 0.001, 0.17, 0.029, 'z', amber);
-    k.lamp(s * 0.79, 1.13, fascia, 0.13, 0.056, 'z', lens);
+    k.lamp(s * 0.79, 1.12, fascia, 0.12, 0.048, 'z', lens);
     k.lamp(s * 0.76, 0.78, front + 0.001, 0.18, 0.065, 'z', dark);
     k.lamp(s * 0.76, 0.785, front + 0.002, 0.115, 0.028, 'z', trim === 'xl' ? shadow : lens);
     // Mirror arm and head, door handles and running board.
     // Door-mounted mirror: a short arm and a dark housing, so it reads as a mirror and not a block.
     k.box(s * 1.06, BELT + 0.1, 1.26, 0.1, 0.04, 0.08, plastic);
     k.box(s * 1.13, BELT + 0.19, 1.24, 0.17, 0.19, 0.19, plastic);
-    if (crew) k.box(s * 1.0, SILL - 0.12, (cabBack + 1.42) / 2, 0.16, 0.05, 1.42 - cabBack - 0.1, plastic);
+    if (crew) k.box(s * 1.0, sill - 0.12, (cabBack + 1.42) / 2, 0.16, 0.05, 1.42 - cabBack - 0.1, plastic);
     // Red lenses wrap onto the box sides and taper towards the step bumper.
     k.lamp(s * (HALF + INNER) / 2, 1.135, tailgate - 0.003, HALF - INNER - 0.01, 0.38, '-z', red);
     const sideX = s * (HALF + 0.003);
@@ -258,9 +264,9 @@ function details(k: FaceKit, near: boolean, trim: PickupTrim, { crew, front, fro
     if (near) k.lamp(sideX + s * 0.001, 1.17, tailgate + 0.123, 0.15, 0.042, 'x', shadow);
     if (!near) continue;
     // Door cuts: a front door to the B-pillar and a long rear door to the C-pillar.
-    for (const z of crew ? [1.42, 0.25, cabBack + 0.11] : [1.42, cabBack + 0.12]) k.box(s * (HALF + 0.004), (SILL + 0.04 + BELT) / 2, z, 0.008, BELT - SILL - 0.08, 0.012, shadow);
+    for (const z of crew ? [1.42, 0.25, cabBack + 0.11] : [1.42, cabBack + 0.12]) k.box(s * (HALF + 0.004), (sill + 0.04 + BELT) / 2, z, 0.008, BELT - sill - 0.08, 0.012, shadow);
     for (const z of crew ? [0.55, -0.55] : [cabBack + 0.31]) k.box(s * (HALF + 0.012), BELT - 0.12, z, 0.02, 0.04, 0.2, trim === 'xl' ? plastic : body);
-    k.box(s * (HALF + 0.004), (SILL + 0.04 + BED_TOP) / 2, bedFront - 0.006, 0.008, BED_TOP - SILL - 0.08, 0.012, shadow);
+    k.box(s * (HALF + 0.004), (sill + 0.04 + BED_TOP) / 2, bedFront - 0.006, 0.008, BED_TOP - sill - 0.08, 0.012, shadow);
   }
   // Rear step bumper, plate recess, and the frame and fuel tank that fill the underside.
   k.box(0, 0.62, -front + 0.07, 2 * HALF - 0.06, 0.22, 0.14, bright);
@@ -269,7 +275,7 @@ function details(k: FaceKit, near: boolean, trim: PickupTrim, { crew, front, fro
     k.lamp(0, 1.30, tailgate - 0.003, 0.24, 0.052, '-z', dark);
     k.lamp(0, 1.82, cabBack - 0.006, 0.22, 0.043, '-z', red);
   }
-  k.box(0, 0.56, (frontAxle + rearAxle) / 2, 1.18, 0.20, frontAxle - rearAxle + 0.28, dark);
+  k.box(0, sill - 0.02, (frontAxle + rearAxle) / 2, 1.18, 0.20, frontAxle - rearAxle + 0.28, dark);
 }
 
 function kindOf(color: string) {
@@ -278,12 +284,17 @@ function kindOf(color: string) {
 
 function pickupFaces(near: boolean, trim: PickupTrim, shell: PickupBody) {
   const k = faceKit();
-  frontBody(k, near, shell);
+  const segments = near ? 12 : 6;
+  const front = wheelOpening(shell.frontAxle, 0.48, shell.sill, segments);
+  const rear = wheelOpening(shell.rearAxle + (shell.crew ? 0 : 0.035),
+    shell.crew ? 0.49 : 0.53, shell.sill + 0.04, segments);
+  frontBody(k, shell, front);
   cab(k, shell);
-  bed(k, near, shell);
+  bed(k, shell, rear);
   for (const s of [-1, 1])
-    for (const z of [shell.frontAxle, shell.rearAxle]) wheel(k, (s * TRACK) / 2, z, s, near, trim, shell.tyreRadius);
-  flares(k, near, trim, shell);
+    for (const z of [shell.frontAxle, shell.rearAxle]) wheel(k, (s * TRACK) / 2, z, s, near, trim);
+  flare(k, trim, front);
+  flare(k, trim, rear);
   details(k, near, trim, shell);
   return k.faces;
 }

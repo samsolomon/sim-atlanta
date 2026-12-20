@@ -16,32 +16,32 @@ The [Model Lab](/models.html?v=f150) has two badge-free 2027 F-150 body configur
 
 Ford lists the 8 ft box on the two-door Regular Cab and the 5.5 ft box on the four-door SuperCrew. The short-box crew truck is 3.9 in longer overall despite having 30.5 in less load-floor length. [Ford 2027 F-150 technical specifications](https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2027/specs/2027_Ford_F-150_Tech_Specs.pdf#page=5) · [XL Regular Cab 8 ft configuration](https://www.myvendorlink.com/external/vfile?d=vrf&ft=b&i=313&s=181131&sv=0&v=113439#page=1)
 
-The high hood (about 1.45 m at the cowl), 1.40 m bed rails, 1.29 m window sill, roof corner breaks, wheel openings, glass and bumper contours are estimates. The meshes simplify the XLT's revised grille, the XL's dark bumper and grille, and the bed and tailgate. The XLT uses a bright grille and bumper finish offered on that trim. The XLT side trace uses a photographed body with dark trim and the same cab and bed proportions. [Ford 2027 design changes](https://www.fromtheroad.ford.com/us/en/articles/2026/2027-ford-f-150-specs-features) · [Ford XLT exterior options](https://www.ford.com/trucks/f150/models/xlt/)
+The high hood (about 1.45 m at the cowl), 1.40 m bed rails, 1.29 m window sill, roof corner breaks, wheel openings, glass and bumper contours are estimates. Both meshes use 0.822 m tyres for the Lab study. The XL’s 0.62 m rocker and wider rear opening are modelled estimates. Its roof and box floor follow Ford’s 4×4 figures at 1.948 m and 0.902 m. The rear opening is centred 35 mm ahead of the axle. The meshes simplify the XLT's revised grille, the XL's dark bumper and grille, and the bed and tailgate. The XLT uses a bright grille and bumper finish offered on that trim. The XLT side trace uses a photographed body with dark trim and the same cab and bed proportions. [Ford 2027 design changes](https://www.fromtheroad.ford.com/us/en/articles/2026/2027-ford-f-150-specs-features) · [Ford XLT exterior options](https://www.ford.com/trucks/f150/models/xlt/)
 
 ## Reference views and lighting
 
 - The 2027 XLT photos show the four-door body, tall fascia, stacked reflector units separated by an amber strip, the revised grille, and red lenses reaching into the box sides. [Front](https://pictures.dealer.com/fd-FD_DEALERSERVICES_IMAGES/9e5d2b1016fb745a01fe7b9d4b032c3a.jpg) · [Side](https://pictures.dealer.com/fd-FD_DEALERSERVICES_IMAGES/b8cf4817ef5d72cfb96eafc0ea183e92.jpg) · [Rear](https://pictures.dealer.com/fd-FD_DEALERSERVICES_IMAGES/bb65af63fca9184399d3f3be9f3da0ec.jpg)
 - The 2027 XL gallery shows the short two-door cab, long bed, steel wheels and dark bumper. Its rendering presents an amber stripe and a short amber outer return in the front assembly. [Front](https://vehicle-images.carscommerce.inc/1f06-110008221/1FTMF1L53VKD31485/adb8f5600dea663c90bd7096322b810a.jpg) · [Side](https://vehicle-images.carscommerce.inc/4b8e-110008221/1FTMF1L53VKD31485/999b62a7877ada79b9ecda085897aa7c.jpg) · [Rear](https://vehicle-images.carscommerce.inc/a0db-110008221/1FTMF1L53VKD31485/e732d8b499095b2b465142dc387193f3.jpg)
-- Matched 2027 outdoor night photos were unavailable. The same-generation 2021 Platinum night photo shows white light across the top and outside of the lamp pods, an amber horizontal segment, and white fog lamps. The meshes use stylised white C returns around stacked lights, amber markers, and red rear wraparound lenses. The XLT adds lit bumper fog lamps. The red rear lighting and emitter brightness are estimated from the daytime assemblies and the shared vehicle material. [Ford Authority night view](https://fordauthority.com/wp-content/uploads/2022/06/2021-Ford-F-150-Platinum-PowerBoost-FA-Garage-Night-Exterior-001-front-headlights-DRLs-1200x900.jpg)
+- Matched 2027 outdoor night photos were unavailable. The same-generation 2021 Platinum night photo shows white light across the top and outside of the lamp pods, an amber horizontal segment, and white fog lamps. The meshes use bright outboard C-clamps with upper and lower arms that meet the grille slats. The slats are reflective trim. The lens faces, amber markers and red rear lenses use the shared lamp material. The XLT adds lit bumper fog lamps. The red rear lighting and emitter brightness are estimated from the daytime assemblies and the shared vehicle material. [Ford Authority night view](https://fordauthority.com/wp-content/uploads/2022/06/2021-Ford-F-150-Platinum-PowerBoost-FA-Garage-Night-Exterior-001-front-headlights-DRLs-1200x900.jpg)
 
 ## Model Lab stills
 
-Each composite compares the previous SuperCrew-based model to the 2027 body at a matched camera in daylight and at night. The side stills have a cyan hand-traced outline from the linked dealership profile, aligned by overall length and tyre contact with approximate perspective. The XL profile is mirrored to face the same direction as the Lab render.
+Each composite compares the first 2027 Lab pass to the revised model at matched cameras in daylight and at night. The near-orthographic side stills use cyan traces. The horizontal scale comes from the published wheelbase and the vertical scale from the published cab height above the tyre contact line. Wheel circles use the diameter measured vertically in the source. The XL stock profile is mirrored. Its bumper and cab-to-bed break still differ from the Ford dimensions at the calibrated scale, so those contours remain approximate.
 
 | Angle | XLT SuperCrew | XL Regular Cab | Lab camera in metres (x, y, z) |
 | --- | --- | --- | --- |
 | Front three-quarter | [XLT](log/road-pickup/2027/xlt-front.jpg) | [XL](log/road-pickup/2027/xl-front.jpg) | (−7.4, 2.75, 9.5) |
-| Side with outline | [XLT](log/road-pickup/2027/xlt-side.jpg) | [XL](log/road-pickup/2027/xl-side.jpg) | (−12.2, 0.93, 0) |
+| Side with outline | [XLT](log/road-pickup/2027/xlt-side.jpg) | [XL](log/road-pickup/2027/xl-side.jpg) | (−50, 0.97, 0) |
 | Rear three-quarter | [XLT](log/road-pickup/2027/xlt-rear.jpg) | [XL](log/road-pickup/2027/xl-rear.jpg) | (−7.5, 3.25, −9.0) |
 
-All cameras target (0, 0.93, 0) at a 29° vertical field of view. The photos are linked references. The published stills contain Lab renders, captions and the traced lines.
+The three-quarter cameras target (0, 0.93, 0) with a 29° vertical field of view. The side camera targets (0, 0.97, 0) with a 6.5° field of view. The photos are linked references. The published stills contain Lab renders, captions and the traced lines.
 
 ## Mesh cost and City integration
 
 | Variant | Close triangles | Traffic triangles | Lab draw calls | Lab shader programs |
 | --- | ---: | ---: | ---: | ---: |
-| XLT SuperCrew | 3,506 | 1,032 | 8 | 6 |
-| XL Regular Cab | 3,428 | 1,002 | 8 | 6 |
+| XLT SuperCrew | 3,784 | 1,044 | 8 | 6 |
+| XL Regular Cab | 3,706 | 1,014 | 8 | 6 |
 
 Draw calls and programs are totals from the close Lab scene, including the scale sedan and post-processing, for both daylight and night. Each truck is one mesh using the shared vehicle material. The traffic meshes both fit the previous 1,178-triangle pickup target with zero new shader programs.
 
