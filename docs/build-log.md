@@ -7069,6 +7069,16 @@ The next pass moved the roof peak forward by 0.29 m and raked the glass down tow
 
 The R2-like Lab study keeps the 1.70 m roof almost level back to the liftgate. At 4.722 m long it is shorter than the fastback crossover, but the 245 mm clearance and square wheel openings give it a different stance. Looking through those openings revealed an unfinished inner wheel housing, so I closed the sightline before taking the stills. The finished mesh has 3,020 triangles and uses the existing six Lab shader programs. [Side profile with the traced outline](log/r2-like/side-day.jpg) · [Lighting and dimensions](road-r2-like.md)
 
+## 2026-12-20 · Virginia Hill’s two ground floors
+
+[Day](log/2026-12-20-virginia-hill-day.jpg) · [Night](log/2026-12-20-virginia-hill-night.jpg). Matched views on November 20 at 13:25 and 22:00 EST, camera `2165,-2974,-45,61,225`.
+
+The tower across from the stadium looks curved from a distance. [The entrance and side walls](https://www.allatlantacondos.com/virginia-hill-midtown-atlanta-condos/) show how straight wings, a short angled lobby and deep window bays make that turn. City’s ground drops roughly five metres between the lobby and the low end. We set the entrance from both sides of the doorway and ran the parking level down to the lower street.
+
+[Georgia Tech’s district study](https://repository.gatech.edu/bitstreams/aeded72f-fd8e-4e3d-aca9-63a18abe1fcc/download#page=8) dates Virginia Hill Condominiums at 587 Virginia Avenue NE to 1988 and counts eleven stories. Listings say seven, while [the mapped building](https://www.openstreetmap.org/way/182313896) has ten levels and a height of 35 m. A perspective fit to four outer corners in the [aerial views](https://www.homes.com/building/virginia-hill-condominiums-atlanta-ga/b-grw808qlf773q/) gave about 32–34 m and the partly hidden courtyard side about 29 m. The fit assumes a camera 13 m above the roof. We kept the mapped height. The architect remains unverified.
+
+Eight rows of paired panes sit above the sheltered base. The rail spacing, roof screen and depth of the bays are estimates. [The dusk view of unit 609](https://www.homesbymarco.com/subdivisions/virginia-hill-condominiums-in-atlanta-ga) shows bright windows up the central face and mostly dark wings. We couldn’t verify a full-night exterior. The scattered apartment lights are illustrative. [The first night pass](log/2026-12-20-virginia-hill-lighting.jpg) used office glass, whose white bloom washed across the stucco. The shared warm window colour keeps the balcony rails visible. City’s 34% occupancy rule lights 59 of the 160 apartment bays here. With the roof, the model uses 418 triangles on Low and 1,642 on High.
+
 ## 2026-12-20 · A pod on the minivan roof
 
 The robotaxi uses a 4.688 m minivan body and a simple pod that brings its height to 1.902 m. The 27 mm gap above each tyre gives the wheel openings room without leaving a large dark ring. I kept the cover pale so the pod still reads in the night render when the sensor apertures are dark. The complete mesh uses 2,854 triangles in the shared vehicle material. [Day and night stills and side outline](road-robotaxi.md)
