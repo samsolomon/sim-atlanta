@@ -7169,3 +7169,9 @@ The front light strip used to sit on a rounded bumper. Ending the hood at the st
 The lamp ends about 39 cm before the edge it sits on meets the wheel opening. Ending both at the same point left a small hump in the highlight. Two diagonal cuts through the existing fender panels carried the crease down to the arch without adding triangles. The Lab car stayed at 3,998.
 
 [Front comparison](log/model-y-premium/fender-front-day.jpg) · [Lamp to arch at 2×](log/model-y-premium/fender-arch-day.jpg)
+
+### 2026-12-20 · Two lines above the front wheel
+
+A close view separated two curves I had mistaken for one. The short one marks where the bumper attaches. The shoulder passes above it and continues under the mirror. Raising each fender crown 52 mm above the hood centre made the long curve visible in the light without drawing a seam. The side photograph also suggested moving both wheels forward 142 mm while holding the 2.890 m wheelbase. That estimate applies only to the Lab study.
+
+[Hand trace and matched day and night views](log/model-y-premium/shoulder.jpg)

@@ -2,9 +2,17 @@
 
 ## 2026 Premium AWD three-view study
 
-[Front three-quarter comparison](log/model-y-premium/fender-front-day.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
+[Day and night beside the hand trace](log/model-y-premium/shoulder.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
 
-### Fender crease
+### Shoulder and wheel position
+
+The short curve from lamp to wheel opening is a bumper joint. The Lab model omits it. The long shoulder rises from the lamp, passes above the opening and rolls into the door under the mirror. At the front axle the fender crowns stand 52 mm above the middle of the hood. Shared normals carry the highlight across the wheel. The crease across the nose still breaks at the light bar.
+
+In the [2025 refreshed AWD side photo](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg), the bumpers span x = 99 to 1035 and the front hub sits at x ≈ 889 in a 1100 px image. Scaling 146 of 936 px to 4.790 m gives an estimated 0.747 m front overhang. Holding the 2.890 m wheelbase leaves 1.153 m behind the rear axle. Perspective affects that estimate. This Lab fit moves both axles forward 142 mm from the manual dimensions retained by the independent 400-triangle City candidate.
+
+The drawing follows the supplied close three-quarter view. Both renders use an estimated 34.12° yaw, 5.55° elevation and 9.174 m distance to (0, 0.680, 0.511) m, with a 13.275° vertical field of view. Crop 1532 × 996 at (560, 380) from 2844 × 1518. The dashed guides follow the render separately. The lamp still ends slightly farther left and the model rim sits a little higher in the frame. The Lab uses 3,994 triangles, six calls and six programs.
+
+### Earlier fender crease study (superseded)
 
 The painted edge continues about 0.39 m back from each light tip into the upper front wheel opening. Separate normals along that edge let the hood catch light while the side turns away. The lower bumper wraps into the fender below the lamp slots. The sweep and corner radii are estimated from the [nose study](log/model-y-premium/nose-outline.svg). The lamps still stop at their original tips.
 

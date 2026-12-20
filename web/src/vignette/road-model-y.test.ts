@@ -66,7 +66,7 @@ it('breaks the rounded hood at the lens and carries the tips back above the low 
   expect(bumper.normal.z).toBeGreaterThan(.98);
   expect(Math.abs(face(.2, .48).z - bumper.z)).toBeLessThan(.02);
   for (const s of [-1, 1]) {
-    const tip = face(s * .82, .794);
+    const tip = face(s * .86, .828);
     expect(tip.kind).toBe(1);
     expect(tip.z).toBeLessThan(bumper.z - .18);
     expect(face(s * .7, .575).kind).toBe(1);
@@ -78,33 +78,29 @@ it('breaks the rounded hood at the lens and carries the tips back above the low 
   g.dispose();
 });
 
-it('carries a single split-normal ridge from each lamp tip into the upper arch', () => {
+it('raises both fender crowns above the hood without a split across the arch', () => {
   const geometry = roadModelYGeometry();
   const p = geometry.getAttribute('position');
   const kind = geometry.getAttribute('aKind');
-  const normals = geometry.getAttribute('normal');
+  const mesh = new Mesh(geometry, new MeshBasicMaterial());
+  const contacts = [];
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < 1e-5) contacts.push(p.getZ(i));
+  const axle = Math.max(...contacts);
+  expect(2.395 - axle).toBeCloseTo(.747, 3);
+  const height = (x: number) =>
+    new Raycaster(new Vector3(x, 2, axle), new Vector3(0, -1, 0)).intersectObject(mesh)[0].point.y;
   for (const sign of [-1, 1]) {
-    const painted = new Map<string, number[]>();
+    expect(height(sign * .8) - height(0)).toBeGreaterThan(.04);
+    const painted = new Set<string>();
     for (let i = 0; i < p.count; i++) {
       const x = sign * p.getX(i), y = p.getY(i), z = p.getZ(i);
       if (kind.getX(i) !== 0 || x < .87 || y < .78 || z < 1.66 || z > 2.06) continue;
       const key = [x, y, z].join(',');
-      const indices = painted.get(key) ?? [];
-      indices.push(i);
-      painted.set(key, indices);
+      expect(painted.has(key), key).toBe(false);
+      painted.add(key);
     }
-    const ridge = [...painted.values()].filter(ids => ids.length === 2).sort(([a], [b]) => p.getZ(b) - p.getZ(a));
-    expect(ridge.length).toBeGreaterThanOrEqual(6);
-    const heights = ridge.map(([i]) => p.getY(i));
-    expect(p.getZ(ridge[0][0])).toBeCloseTo(2.055, 3);
-    expect(p.getZ(ridge[ridge.length - 1][0])).toBeCloseTo(1.666, 3);
-    const peak = heights.indexOf(Math.max(...heights));
-    expect(heights[peak]).toBeGreaterThan(heights[0]);
-    for (let i = 1; i < ridge.length; i++) {
-      expect((heights[i] - heights[i - 1]) * (i <= peak ? 1 : -1)).toBeGreaterThanOrEqual(0);
-    }
-    const [above, below] = ridge[peak];
-    expect(Math.abs(normals.getY(above) - normals.getY(below))).toBeGreaterThan(.3);
+    expect(painted.size).toBeGreaterThan(10);
   }
+  mesh.material.dispose();
   geometry.dispose();
 });

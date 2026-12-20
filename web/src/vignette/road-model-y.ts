@@ -35,14 +35,18 @@ const trim = '#20232a',
   white = '#fffaf0',
   red = '#f52a30',
   metal = '#949ca6';
-// z, half-width at crease, crease height, upper shoulder height
-const fender = [
-  [1.73, 0.928, 0.848, 0.909],
-  [1.8, 0.925, 0.848, 0.905],
-  [1.89, 0.916, 0.861, 0.899],
-  [1.97, 0.9, 0.858, 0.889],
+// Lab photo fit. Each row gives z, shoulder width and height, inboard
+// crown width and height, and hood height on the centreline.
+const shoulders = [
+  [-1.242, 0.96, 0.86, 0.916, 1.064, 1.122],
+  [-0.56, 0.914, 0.916, 0.874, 0.999, 1.057],
+  [0.5, 0.911, 0.922, 0.871, 0.96, 1.018],
+  [1.195, 0.935, 0.935, 0.856, 1.011, 1.014],
+  [1.4, 0.944, 0.951, 0.826, 1.013, 1.003],
+  [1.648, 0.949, 0.945, 0.8, 0.994, 0.942],
+  [1.9, 0.937, 0.917, 0.79, 0.952, 0.895],
+  [2.11, 0.904, 0.863, 0.778, 0.886, 0.845],
 ];
-const axles = [-1.384, 1.506];
 
 function section(rows: number[][], z: number) {
   const i = rows.findIndex((r, i) => i > 0 && r[0] >= z);
@@ -59,7 +63,10 @@ function build(paint: string, light: boolean) {
       panel([a[i], a[i + 1], b[i + 1], b[i]], c, inside, group && group + c);
     }
   }
-  const samples = body.map((r) => r[0]).filter((z) => light || z <= 1.97);
+  // The Lab uses the side photo's estimated 747 mm front overhang. Leave
+  // the independent traffic candidate at the manual's 889 mm.
+  const axles = light ? [-1.384, 1.506] : [-1.242, 1.648];
+  const samples = light ? body.map((r) => r[0]) : [-2.395, -2.27, -1.96, axles[0], -0.56, 0.5, axles[1], 2.11];
   if (!light)
     for (const z of axles) {
       for (let i = 0; i <= 16; i++) samples.push(z + 0.419 * Math.cos((Math.PI * i) / 16));
@@ -72,33 +79,34 @@ function build(paint: string, light: boolean) {
       const d = Math.min(...axles.map((a) => Math.abs(z - a)));
       const arch = !light && d <= 0.41901;
       const low = arch ? 0.369 + Math.sqrt(Math.max(0, 0.419 ** 2 - d * d)) : y;
-      const inset = arch ? 0 : 0.061;
+      const inset = light ? 0.061 : Math.min(0.061, Math.max(0, (d - 0.419) * 0.33));
       const bend = z > 1.97 ? (-0.105 * (z - 1.97)) / 0.425 : z < -1.96 ? (0.092 * (-1.96 - z)) / 0.435 : 0;
       const p = (x: number, y: number, dz = 0) => [s * x, y, z + bend * (x / w) ** 3 + dz];
       const end = Math.max(0, (Math.abs(z) - 1.97) / 0.425);
       const pull = -Math.sign(z) * end;
       const bottom = p(w - inset, low, pull * 0.082);
-      if (!light && z >= 1.73) {
-        // Follow the upper wheel opening around to the tip of the position lamp.
-        const [, x, crest, top] = section(fender, z);
-        const ridge = p(x, crest);
+      if (!light && z >= axles[0]) {
+        const [, width, belt, cx, cy, hood] = section(shoulders, z);
+        const rise = Math.max(0, cy - hood);
+        const side = (x: number, y: number) => [s * x, y, z];
         return [
-          p(0, h),
-          p(w * 0.72, h - 0.014),
-          p(0.837 + (1.97 - z) * 0.18, top),
-          ridge,
-          p(x + 0.003, z < 1.8 ? 0.824 : low + (crest - low) * 0.42),
-          p(w - inset, low + 0.033),
-          bottom,
-          p(0.63, 0.167),
-          p(0, 0.167),
+          side(0, hood),
+          side(cx * 0.72, hood - 0.009 + rise * 0.7 + 0.012 * Math.max(0, 1 - Math.abs(z - 1.31) / 0.25)),
+          side(cx, cy),
+          side(width - 0.008, belt),
+          side(width, belt - 0.033),
+          side(width, (low + belt) * 0.5),
+          side(width - inset, low + 0.033),
+          side(width - inset, low),
+          side(0.63, 0.167),
+          side(0, 0.167),
         ];
       }
       const side = p(w, b),
         shoulder = p(w * 0.956, h - 0.058);
       const middle = p(w * 0.72, h - 0.014, pull * 0.032);
       // Keep the door roll continuous where the sill turns into the wheel opening.
-      const roll = p(w, z > 1.58 && !light ? (low + 0.033 + b) * 0.5 : low + (b - low) * 0.31);
+      const roll = p(w, (low + 0.033 + b) * 0.5);
       const floor = p(Math.min(w - 0.105, 0.63), light ? y : 0.167, pull * 0.154);
       const lip = p(w - inset, low + 0.033, pull * 0.052);
       return light
@@ -108,22 +116,23 @@ function build(paint: string, light: boolean) {
     for (let i = 1; i < zs.length; i++) {
       const z = zs[i],
         prev = zs[i - 1];
-      if (!light && z > 1.73) {
-        const a = hull(prev),
-          b = hull(z),
-          inside = [0, 0.55, (prev + z) / 2];
-        // Split only the normals along the ridge. Across the final two arch
-        // segments the edge crosses the roll diagonally to meet the arch lip.
-        const ridge = z < 1.8 ? 4 : 3;
-        strip(a, b, Array(ridge).fill('body'), inside, 'shell');
-        if (z < 1.85) {
-          panel([a[ridge], a[ridge + 1], b[ridge]], 'body', inside, 'shellbody');
-          panel([a[ridge + 1], b[ridge + 1], b[ridge]], 'body', inside, 'cheekbody');
-        } else {
-          strip(a.slice(ridge), b.slice(ridge), ['body'], inside, 'cheek');
-        }
-        if (ridge === 3) strip(a.slice(4), b.slice(4), ['body'], inside, 'cheek');
-        strip(a.slice(5), b.slice(5), [trim, tyre, tyre], inside, 'shell');
+      if (!light && prev >= axles[0]) {
+        strip(
+          hull(prev),
+          hull(z),
+          ['body', 'body', 'body', 'body', 'body', 'body', trim, tyre, tyre],
+          [0, 0.55, (prev + z) / 2],
+          'shell',
+        );
+        continue;
+      }
+      if (!light && z === axles[0]) {
+        const next = hull(z);
+        const old = hull(prev);
+        const inside = [0, 0.55, (prev + z) / 2];
+        strip(old, next, ['body', 'body', 'body'], inside, 'shell');
+        panel([old[3], next[3], next[4]], 'body', inside, 'shellbody');
+        strip(old.slice(3), next.slice(4), ['body', 'body', trim, tyre, tyre], inside, 'shell');
         continue;
       }
       strip(
@@ -289,25 +298,24 @@ function build(paint: string, light: boolean) {
         ];
         panel([point(0.05, 0), point(0.24, 0.12), point(0.249, 0.34), point(0.085, 0.38)], metal, [0, 0.369, z]);
       }
-      round(
-        s * 0.953,
-        0.369,
-        z,
-        'x',
-        [
-          [0, 0.072],
-          [s * 0.002, 0.072],
-        ],
+      // Only the exposed hub face is visible against the wheel disc.
+      panel(
+        Array.from({ length: 12 }, (_, i) => [
+          s * 0.955,
+          0.369 + 0.072 * Math.cos((i * Math.PI) / 6),
+          z + 0.072 * Math.sin((i * Math.PI) / 6),
+        ]),
         trim,
-        12,
+        [0, 0.369, z],
       );
     }
     if (!light) {
       // Narrow flush pulls below the belt.
       for (const z of [-1.1, 0.03]) {
-        const [, w, h, b] = section(body, z);
+        const h = section(body, z)[2];
         const y = h - 0.145;
-        const x = w * (1 - (0.044 * (y - b)) / (h - 0.058 - b));
+        const [, width, belt, cx, cy] = section(shoulders, z);
+        const x = width + (cx - width) * Math.max(0, (y - belt) / (cy - belt));
         box(s * x, y, z, 0.024, 0.021, 0.173, '#45474e');
       }
       box(s * 0.874, 1.041, 0.856, 0.155, 0.038, 0.065, trim);
@@ -405,9 +413,9 @@ function build(paint: string, light: boolean) {
         [0.515, 2.379, 0.759, 0.034, 0.586, 0.53, 0.633],
         [0.557, 2.365, 0.764, 0.037, 0.585, 0.585, 0.66],
         [0.627, 2.336, 0.776, 0.045, 0.592, 0.537, 0.699],
-        [0.775, 2.234, 0.803, 0.062, 0.62, 0.554, 0.78],
-        [0.821, 2.178, 0.822, 0.056, 0.633, 0.562, 0.805],
-        [0.879, 2.055, 0.845, 0, 0.64, 0.574, 0.835],
+        [0.775, 2.277, 0.803, 0.062, 0.62, 0.554, 0.78],
+        [0.821, 2.242, 0.822, 0.056, 0.633, 0.562, 0.805],
+        [0.879, 2.174, 0.845, 0, 0.64, 0.574, 0.835],
       ];
       const columns = nose.map(([x, z, h, depth, high, low, foot]) => {
         // Bring the bumper returns around in plan below the lamps.
@@ -427,18 +435,25 @@ function build(paint: string, light: boolean) {
           at(low, 0.002),
           at(0.417, 0.016 * (1 - turn)),
           at(0.372, 0.004 * (1 - turn)),
-          point(foot + 0.018 * turn, 0.246 + 0.005 * turn, z - 0.019 - 0.018 * turn),
-          point(foot + 0.007 * turn, 0.201 + 0.005 * turn, z - 0.053 - 0.009 * turn),
-          point(foot * 0.75, 0.167, Math.max(2.003, z - 0.16)),
+          point(foot + 0.036 * turn, 0.246 + 0.005 * turn, z - 0.019 - 0.018 * turn),
+          point(foot + 0.019 * turn, 0.201 + 0.005 * turn, z - 0.053 - 0.009 * turn),
+          point(foot * 0.75, 0.167, Math.max(2.113, z - 0.16)),
         ];
       });
-      const join = hull(1.97);
+      // Continue the shoulder bevel under the lamp tip so the hood normal
+      // fades out before the flat face of the bumper.
+      const returnPoint = point(0.881, 0.812, 2.174);
+      const join = hull(2.11);
       const inside = [0, 0.55, 1.7];
       const crown = columns.map((c, i) => {
         const [x, y, z] = c[0];
-        if (i === columns.length - 1) return point(0.83, 0.878, 2.012);
+        if (i === columns.length - 1) return point(0.812, 0.863, 2.143);
         const fraction = i / (columns.length - 1);
-        return [x, (y + join[0][1]) * 0.5 + 0.014 - 0.045 * fraction ** 3, (z + 1.97) * 0.5];
+        return [
+          x * (1 - 0.05 * fraction ** 2),
+          (y + join[0][1]) * 0.5 + 0.014 + 0.024 * fraction ** 3,
+          (z + 2.11) * 0.5,
+        ];
       });
       for (let i = 1; i < columns.length; i++) {
         const a = columns[i - 1],
@@ -464,7 +479,8 @@ function build(paint: string, light: boolean) {
           const pts = [a[j], a[j + 1], b[j + 1], b[j]];
           if ((i === columns.length - 1 && j < 3) || (i === 2 && j >= 4 && j < 7)) pts.pop();
           if (i === 3 && j >= 4 && j < 7) pts.shift();
-          panel(pts, color, inside, j < 3 ? 'lens' + color : 'cheek' + color);
+          if (i === columns.length - 1 && j === 3) pts.splice(3, 0, returnPoint);
+          panel(pts, color, inside, j < 3 ? 'lens' + color : 'shell' + color);
         });
         // Separate lens normals break the hood slope at the crease.
         panel([crown[i - 1], crown[i], b[0], a[0]], 'body', inside, 'shellbody');
@@ -472,22 +488,23 @@ function build(paint: string, light: boolean) {
         panel([anchor, crown[i - 1], crown[i]], 'body', inside, 'shellbody');
       }
       panel([join[0], join[1], crown[1]], 'body', inside, 'shellbody');
-      const outer = columns[columns.length - 1];
+      const outer = [...columns[columns.length - 1]];
       panel([join[1], join[2], crown[crown.length - 1]], 'body', inside, 'shellbody');
       // Close the rolled fender and the undertray against the last body section.
       panel([join[2], join[3], outer[0]], 'body', inside, 'shellbody');
-      const side = [join[3], join[4], join[5], join[6], join[7]];
-      const rows = [3, 8, 10, 11, 12];
+      const side = join.slice(3, 9);
+      outer.splice(4, 0, returnPoint);
+      const rows = [3, 4, 9, 11, 12, 13];
       for (let i = 1; i < rows.length; i++) {
         const a = rows[i - 1],
           b = rows[i];
-        const color = i === 3 ? '#303138' : i === 4 ? tyre : 'body';
+        const color = i === 4 ? '#303138' : i === 5 ? tyre : 'body';
         if (i === 1) panel([join[2], crown[crown.length - 1], outer[0]], color, inside, 'shellbody');
-        panel([side[i - 1], side[i], outer[b]], color, inside, 'cheek' + color);
-        for (let j = a; j < b; j++) panel([side[i - 1], outer[j], outer[j + 1]], color, inside, 'cheek' + color);
+        panel([side[i - 1], side[i], outer[b]], color, inside, 'shell' + color);
+        for (let j = a; j < b; j++) panel([side[i - 1], outer[j], outer[j + 1]], color, inside, 'shell' + color);
       }
-      panel([join[7], join[8], columns[0][12]], tyre, inside);
-      for (let i = 1; i < columns.length; i++) panel([join[7], columns[i - 1][12], columns[i][12]], tyre, inside);
+      panel([join[8], join[9], columns[0][12]], tyre, inside);
+      for (let i = 1; i < columns.length; i++) panel([join[8], columns[i - 1][12], columns[i][12]], tyre, inside);
       const valance = [
         [
           [0, 0.29, -2.321],
