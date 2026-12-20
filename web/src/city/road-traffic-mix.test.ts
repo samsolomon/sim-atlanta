@@ -2,7 +2,7 @@ import { Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
 import { LENGTH, vehicleGeometry, VAN_PAINT, vanPaintIndex } from '../vignette/vehicles';
-import { PICKUP_LENGTH, PICKUP_PAINTS } from '../vignette/road-pickup';
+import { PICKUP_PAINTS, roadPickupLength } from '../vignette/road-f150';
 import { electricTrafficGeometry, robotaxiCourse } from './electric-traffic';
 import { electricKind, passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
 
@@ -45,16 +45,17 @@ describe('road vehicle mix', () => {
     const pickups = picks.filter(p => p.kind === 'pickup');
     const work = pickups.filter(p => p.work);
     expect(work.length / pickups.length).toBeCloseTo(WORK_PICKUP_SHARE, 2);
-    const palette = Object.values(PICKUP_PAINTS).map(p => p.hex);
+    const palette = Object.values(PICKUP_PAINTS);
     // Every XLT paint appears; work trucks stay white, silver or grey, mostly white.
     expect(new Set(pickups.filter(p => !p.work).map(p => p.paint))).toEqual(new Set(palette));
-    expect(new Set(work.map(p => p.paint))).toEqual(new Set([PICKUP_PAINTS.white.hex, PICKUP_PAINTS.silver.hex, PICKUP_PAINTS.grey.hex]));
-    expect(work.filter(p => p.paint === PICKUP_PAINTS.white.hex).length / work.length).toBeGreaterThan(.5);
+    expect(new Set(work.map(p => p.paint))).toEqual(new Set([PICKUP_PAINTS.white, PICKUP_PAINTS.silver, PICKUP_PAINTS.grey]));
+    expect(work.filter(p => p.paint === PICKUP_PAINTS.white).length / work.length).toBeGreaterThan(.5);
     // Other kinds keep the shared traffic palette (no paint override).
     expect(picks.filter(p => p.kind !== 'pickup').every(p => p.paint === undefined && !p.work)).toBe(true);
     // The pickup band itself is unchanged (0.79 to 0.92 of passengers).
     expect(pickups.length / picks.length).toBeCloseTo(.13, 2);
-    expect(PICKUP_LENGTH).toBeCloseTo(5.893, 3);
+    expect(roadPickupLength('xlt')).toBeCloseTo(5.893, 3);
+    expect(roadPickupLength('xl')).toBeCloseTo(5.794, 3);
   });
   it('builds the semi as one rigid body of its declared length, cab painted and van on its own paint kind', () => {
     const g = vehicleGeometry('semi');
@@ -110,15 +111,33 @@ describe('road cars under a pixel', () => {
     const t = layer(0.2);
     t.update(ms, 0);
     const all = drawn(t);
-    at(t, 1500);
+    t.update(ms, 0, undefined, new Vector3(1000, 100, 0), 5000);
     expect(drawn(t)).toEqual(all);
     at(t, 19000);
     const far = drawn(t);
     expect(far.length).toBeGreaterThan(0);
     expect(far.length).toBeLessThan(all.length);
     for (const length of far) expect(length).toBeGreaterThan(8);
-    at(t, 1500);
+    t.update(ms, 0, undefined, new Vector3(1000, 100, 0), 5000);
     expect(drawn(t)).toEqual(all);
+  });
+  it('draws the XL body only when the same layer can retire a batch', () => {
+    const t = layer(0.2);
+    const batches = () => (t.group.children as InstancedMesh[]).filter(mesh => mesh.count > 0);
+    t.update(ms, 0, undefined, new Vector3(1000, 100, 0), 5000);
+    const near = batches();
+    const pickups = near.find(mesh => mesh.name === 'pickup')!.count;
+    expect(near.some(mesh => mesh.name === 'pickupXL')).toBe(false);
+    at(t, 1500);
+    const distant = batches();
+    const crew = distant.find(mesh => mesh.name === 'pickup')!;
+    const work = distant.find(mesh => mesh.name === 'pickupXL')!;
+    expect(work.count).toBeGreaterThan(0);
+    expect(crew.count + work.count).toBe(pickups);
+    expect(distant.length).toBeLessThanOrEqual(near.length);
+    expect(crew.geometry.index!.count / 3).toBe(994);
+    expect(work.geometry.index!.count / 3).toBe(986);
+    t.dispose();
   });
   it('steps no lane that could only hold hidden cars', () => {
     const t = layer(0);
