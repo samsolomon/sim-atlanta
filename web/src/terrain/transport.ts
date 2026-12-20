@@ -1,5 +1,5 @@
 import { TRACK_BED_WIDTH, TRACK_COLOURS, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TIE_HALF, TRACK_TIE_PERIOD, TRACK_TIE_SHARE } from './track-bed';
-import { hallRailway } from './gwcc';
+import { hallRailway, plazaCrossing } from './gwcc';
 import { trackJoinPoint } from './track-join';
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
@@ -2177,6 +2177,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (gulch?.owners.has(road) && !gulch.cuts.has(road)) continue;
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
     if (road.kind !== 'bridge' || road.pts.length < 2) continue;
+    if (underSlab && plazaCrossing(road) && road.pts.every(p => slabAt(...p) !== null)) {
+      sharedDecks.add(road);
+      roadTreads.set(road, []); // Use slabTread on both the fresh and replayed drawing.
+      continue;
+    }
     if (road.drawTread) {
       roadTreads.set(road, road.drawTread(structures, sceneZero, terrainGround));
       yield 'source-fitted road';
@@ -2492,7 +2497,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
       if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run)) continue;
-      if (sidewalks.attached.has(run) || (underSlab && sharedDecks.has(run) && onGarageRoof(run))) continue;
+      if (sidewalks.attached.has(run) || (underSlab && sharedDecks.has(run) && (onGarageRoof(run) || plazaCrossing(run)))) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);

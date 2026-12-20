@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { createCongressCenter } from '../city/congress-center';
 import { GroundGrid } from './grid';
 import { hallRailway, hallTracks } from './gwcc';
-import { slabEdges } from './slab';
+import { slabAt, slabEdges } from './slab';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport, type BakedTransport } from './transport';
 import type { TerrainCity } from './transport-data';
@@ -58,6 +58,11 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
     let bake!: BakedTransport;
     createSurfaceTransport(city, grid, ground, undefined, undefined, { record: (b) => (bake = b) }).dispose();
     const replay = createSurfaceTransport(city, grid, ground, undefined, undefined, { replay: bake });
+    const crossing = transport.roads[97];
+    for (const p of crossing.pts) {
+      expect(slabAt(...p)).toBe(-1.6);
+      expect(replay.deckAt(...p, crossing)).toBe(-1.6);
+    }
     const track = replay.group.getObjectByName('Freight track') as Mesh;
     const roads = replay.group.getObjectByName('Decks and embedded rails') as Mesh;
     for (const m of [roads, track, building]) (m.material as MeshBasicMaterial).side = DoubleSide;

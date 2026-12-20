@@ -19,6 +19,17 @@ export function hasHallTracks(rail: readonly Pick<TransportRun, 'pts' | 'cls'>[]
   );
 }
 
+// D97 is painted across the continuous plaza. A second inferred bridge
+// above the newly indexed railway would put two parapets on this path.
+export function plazaCrossing(r: TransportRun) {
+  return (
+    r.kind === 'bridge' &&
+    r.cls === 'pedestrian' &&
+    same(r.pts[0], [-593.5, -314.34]) &&
+    same(r.pts.at(-1), [-548.95, -318.73])
+  );
+}
+
 /** The open garage is visible right through from track level. Keep the whole
  * length textured, including the existing switches beyond the south tags. */
 export function hallRailway(rail: TransportRun[], ground: (x: number, z: number) => number | null, zero: number) {
