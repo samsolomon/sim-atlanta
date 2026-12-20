@@ -69,13 +69,27 @@ export function roadF150Geometry({
         const bulge = Math.max(0, Math.min(1, (0.71 - r) / 0.24));
         const w =
           0.967 + 0.0475 * bulge - (bed ? (d === end ? 0.05 : 0) : d === start ? 0.256 : d === 0.296 ? 0.112 : 0);
+        // Fade the flare into the door before the shoulder. Otherwise the
+        // arch's short, steep facets pull the upper panel normals inward.
+        const shoulder = w - 0.041 * bulge;
         const h = bed ? 1.337 : 1.196 + 0.151 * Math.min(1, (d - start) / 1.55);
+        // Fan the lip out along the arch, including its near-vertical ends.
+        const flare = !bed && d < front ? 0 : (d - axle) * Math.min(1, Math.max(0, (0.7 - r) / 0.15));
         const a = p(w - 0.009, y, d),
-          b = p(w, y + 0.059, d),
-          c = p(w - 0.013, 1.18, d),
-          e = p(w - 0.061, h, d);
+          b = p(w, y + 0.059, d + flare * 0.074),
+          c = p(shoulder - 0.013, Math.min(1.18, h - 0.094), d),
+          e = p(shoulder - 0.061, h, d);
         return near
-          ? [p(0.68, y, d), a, b, p(w - 0.039, y + 0.138, d), p(w - 0.023, 1.102, d), c, p(w - 0.014, h - 0.068, d), e]
+          ? [
+              p(0.68, y, d),
+              a,
+              b,
+              p(w - 0.035, y + 0.138, d + flare * 0.152),
+              p(shoulder - 0.023, 1.102, d),
+              c,
+              p(shoulder - 0.014, h - 0.068, d),
+              e,
+            ]
           : [a, b, c, e];
       });
       if (near) {
@@ -112,7 +126,7 @@ export function roadF150Geometry({
     const hood = (near ? [0.065, 0.095, 0.18, 0.34, 0.68, 1.1, 1.46, 1.74] : [0.065, 0.21, 1.05, 1.74]).map((d) => {
       const h = 1.361 + 0.087 * Math.min(1, d / 1.58) - 0.077 * Math.max(0, 1 - d / 0.42);
       const t = Math.max(0, 1 - d / 0.44),
-        w = 0.922 - 0.049 * t;
+        w = 0.917 - 0.049 * t;
       const a = p(0, h, d),
         b = p(0.48, h - 0.024, d + 0.025 * t),
         c = p(w, h - 0.068, d + 0.245 * t);
@@ -124,9 +138,9 @@ export function roadF150Geometry({
             p(0.55, h - 0.067, d + 0.067 * t),
             p(w - 0.088, h - 0.063, d + 0.16 * t),
             c,
-            p(w, 1.19, d + 0.245 * t),
+            p(w - 0.05, 1.13, d + 0.245 * t),
           ]
-        : [a, b, c, p(w, 1.19, d + 0.245 * t)];
+        : [a, b, c, p(w - 0.05, 1.13, d + 0.245 * t)];
     });
     const lip = hood[0].slice(0, -1);
     strip([lip, lip.map(([x]) => [x, 1.219, z(0.046 + setback(x))])], body, p(0, 1, 1), 'hood');
@@ -158,12 +172,19 @@ export function roadF150Geometry({
     });
     strip(roof, body, p(0, 1.4, 2.6), 'roof');
     const base = [
-      p(0, 1.428, 1.487),
-      p(0.51, 1.375, 1.526),
-      p(0.79, 1.336, 1.637),
-      p(0.852, 1.314, 1.693),
+      p(0, 1.452, 1.487),
+      p(0.51, 1.414, 1.526),
+      p(0.79, 1.363, 1.637),
+      p(0.852, 1.334, 1.693),
       p(0.916, 1.278, 1.745),
     ];
+    // Close the cowl under the straight lower edge of the windshield.
+    strip(
+      (near ? base : [base[0], base[2], base[4]]).map((v) => [v, [v[0], 1.24, v[2]]]),
+      body,
+      p(0, 1.3, 2.4),
+      'cowl',
+    );
     const back = [
       p(0, 1.306, cab),
       p(0.51, 1.306, cab),
@@ -184,64 +205,81 @@ export function roadF150Geometry({
             [bands[i - 1].slice(j - 1, j + 1), bands[i].slice(j - 1, j + 1)],
             j === row.length - 1 || (near && i !== 2) ? body : glass,
             p(0, 1.52, isFront ? 2.53 : cab - 0.53),
+            near && isFront && i === 3 ? 'cowl' : undefined,
           );
     }
+    // The shoulder, pillars and roof terminate at one aperture. The panes
+    // share a plane 5 mm inside the rubber seal, with no paint behind them.
     const rim = roof.map((r) => r.at(-1)!);
+    const inside = p(0, 1.54, 2.5);
+    const side = (d: number, y: number, inset = 0) => p(0.93 - (y - 1.32) * 0.28 - inset, y, d);
+    const end = cab - 0.15;
+    const opening = [
+      side(1.817, 1.345),
+      side(1.817, 1.44),
+      side(2.254, 1.757),
+      side(2.36, 1.793),
+      side(end - 0.06, 1.793),
+      side(end, 1.737),
+      side(end, 1.391),
+      side(2.49, 1.391),
+      side(2.22, 1.345),
+    ];
+    const [frontSill, post, rake, brow, lintel, corner, rearSill, step, drop] = opening;
+    const panel = (points: V[], color = body) => k.panel(points, color, inside, color === body ? 'roof' : undefined);
+    panel([base[4], frontSill, post]);
+    panel([base[4], post, rake, rim[0]]);
+    panel([rim[0], rake, brow, rim[1]]);
+    // Follow the roof roll without interpolating its curve into the glass.
+    const last = rim.length - 1;
+    for (let r = 1; r < last - 1; r++) panel([brow, rim[r], rim[r + 1]]);
+    panel([brow, rim[last - 1], lintel]);
+    panel([rim[last - 1], rim[last], corner, lintel]);
+    panel([rim[last], back[4], rearSill, corner]);
+    const sill = (v: V) => [s * 0.916, 1.278, v[2]];
     strip(
-      rim.map((a) => [a, [s * 0.916, 1.278, a[2]]]),
+      [frontSill, drop, step, rearSill].map((v) => [v, sill(v)]),
       body,
-      p(0, 1.4, 2.51),
+      inside,
     );
-    k.panel([base[4], rim[0], p(0.916, 1.278, 2.125)], body, p(0, 1.4, 2));
-    k.panel([back[4], rim.at(-1)!, p(0.916, 1.278, cab - 0.102)], body, p(0, 1.4, cab));
-    const side = (d: number, y: number) => p(0.939 - (y - 1.282) * 0.257, y, d);
-    const split = crew ? 2.94 : cab - 0.137;
-    for (const [a, b] of crew
+    panel([base[4], sill(frontSill), frontSill]);
+    panel([back[4], rearSill, sill(rearSill)]);
+
+    const pane = near
       ? [
-          [1.82, split],
-          [split + 0.068, cab - 0.155],
+          side(1.837, 1.365, 0.005),
+          side(1.837, 1.43, 0.005),
+          side(2.264, 1.739, 0.005),
+          side(2.364, 1.773, 0.005),
+          side(end - 0.068, 1.773, 0.005),
+          side(end - 0.02, 1.728, 0.005),
+          side(end - 0.02, 1.411, 0.005),
+          side(2.487, 1.411, 0.005),
+          side(2.217, 1.365, 0.005),
         ]
-      : [[1.82, split]]) {
-      const pts =
-        a < 2
-          ? [
-              [a, 1.319],
-              [a + 0.024, 1.437],
-              [2.257, 1.756],
-              [2.36, 1.784],
-              [b, 1.784],
-              [b, 1.414],
-              [2.52, 1.414],
-              [2.219, 1.319],
-            ]
-          : [
-              [a, 1.414],
-              [a, 1.784],
-              [b - 0.064, 1.778],
-              [b, 1.699],
-              [b, 1.414],
-            ];
-      k.panel(
-        pts.map(([d, y]) => side(d, y)),
-        glass,
-        p(0, 1.52, a),
-      );
-      if (near) {
-        box(s * 0.956, 1.237, b - 0.164, 0.043, 0.04, 0.198, black);
-        box(s * 0.944, 0.858, b + 0.028, 0.011, 0.554, 0.012, black);
-        box(s * 0.954, 1.195, b + 0.028, 0.011, 0.12, 0.012, black);
-      }
-    }
-    if (near) {
-      box(s * 0.916, 0.414, (cab + 1.56) / 2, 0.131, 0.067, cab - 1.56, black);
+      : opening;
+    const seal = '#161d24';
+    if (near)
       strip(
-        [1.63, cab - 0.065].map((d) => [p(0.94, 0.655, d), p(0.961, 0.679, d), p(0.936, 0.713, d)]),
-        body,
-        p(0, 0.67, 2),
+        [...opening, frontSill].map((v, j) => [v, pane[j % pane.length]]),
+        seal,
+        inside,
       );
-      box(s * 0.976, 1.316, 1.845, 0.222, 0.057, 0.09, black);
-      box(s * 1.099, 1.395, 1.852, 0.219, 0.154, 0.122, black);
-      box(s * 1.099, 1.399, 1.915, 0.181, 0.114, 0.01, chrome);
+    const [lower, leading, slope, upper, trailing, bevel, bottom, high, low] = pane;
+    // Split at the stepped sill so the fan never spans a concave corner.
+    panel([lower, leading, slope, upper, high, low], glass);
+    if (crew) {
+      const pillar = [2.934, 3.022].map((x) => [
+        side(x, upper[1], near ? 0.005 : 0),
+        side(x, high[1], near ? 0.005 : 0),
+      ]);
+      strip([[upper, high], pillar[0]], glass, inside);
+      strip(pillar, seal, inside);
+      panel([...pillar[1], bottom, bevel, trailing], glass);
+    } else panel([upper, trailing, bevel, bottom, high], glass);
+    if (near) {
+      for (const handle of crew ? [2.94, end] : [end]) box(s * 0.956, 1.237, handle - 0.164, 0.043, 0.04, 0.198, black);
+      box(s * 0.916, 0.414, (cab + 1.56) / 2, 0.131, 0.067, cab - 1.56, black);
     }
     // Bowed grille and bumper, stacked lenses and amber intermediate bar.
     const fascia = (a: number, b: number, y: number, h: number, d: number, c: string) => {
@@ -390,9 +428,20 @@ export function roadF150Geometry({
     box(0, 0.699, L - 0.096, 1.852, 0.039, 0.192, black);
     box(0, 0.59, L - 0.01, 0.49, 0.149, 0.019, tyre);
   }
-  return packFaces(
+  // The Lab sun projects an oversize mirror shadow down the door. Pack the
+  // mirrors last so the shadow pass can stop before them in the same draw.
+  const shadowCount = k.faces.reduce((count, face) => count + 3 * (face.points.length - 2), 0);
+  if (near)
+    for (const s of [-1, 1]) {
+      box(s * 0.976, 1.316, 1.845, 0.222, 0.057, 0.09, black);
+      box(s * 1.099, 1.395, 1.852, 0.219, 0.154, 0.122, black);
+      box(s * 1.099, 1.399, 1.915, 0.181, 0.114, 0.01, chrome);
+    }
+  const geometry = packFaces(
     k.faces,
     (c) => (c === body ? 0 : c === amber ? 5 : c === white ? 1 : c === red ? 2 : c === glass ? 3 : 4),
     paint,
   );
+  geometry.userData.shadowCount = shadowCount;
+  return geometry;
 }

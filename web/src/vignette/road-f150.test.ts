@@ -21,7 +21,18 @@ describe('2027 4×4 pickup', () => {
         expect(width).toBeCloseTo(2.029, 4);
         expect(g.index!.count / 3).toBeLessThanOrEqual(near ? 4500 : 1000);
         expect(new Set(g.getAttribute('aKind').array)).toEqual(new Set([0, 1, 2, 3, 4, 5]));
-        g.dispose();
+        // Only mirrors may be omitted from the shadow draw. Check actual
+      // positions so reordering the kit cannot silently hide a body panel.
+      const indices = g.index!;
+      const shadowCount = g.userData.shadowCount;
+      expect(shadowCount).toBe(near ? indices.count - 6 * 36 : indices.count);
+      for (let i = shadowCount; i < indices.count; i++) {
+        const vertex = indices.getX(i);
+        expect(Math.abs(pos.getX(vertex))).toBeGreaterThan(0.86);
+        expect(pos.getY(vertex)).toBeGreaterThan(1.28);
+        expect(length / 2 - pos.getZ(vertex)).toBeCloseTo(1.85, 0);
+      }
+      g.dispose();
       });
     }
 });

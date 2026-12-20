@@ -777,6 +777,11 @@ function build() {
     const paint = PICKUP_PAINTS[variantState.paint] ?? PICKUP_PAINTS.white;
     const material = vehicleMaterial(night);
     const truck = new THREE.Mesh(roadF150Geometry({ near, paint, trim }), material);
+    if (near) {
+      // Mirrors are the final triangles. Keep them in colour, out of the shadow map.
+      truck.onBeforeShadow = () => { truck.geometry.drawRange.count = truck.geometry.userData.shadowCount; };
+      truck.onAfterShadow = () => { truck.geometry.drawRange.count = Infinity; };
+    }
     const sedan = new THREE.Mesh(vehicleGeometry('sedan'), material);
     sedan.position.z = -roadPickupLength(trim) / 2 - 3 - LENGTH.sedan / 2;
     cars = [truck];

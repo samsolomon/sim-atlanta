@@ -7096,3 +7096,7 @@ The fender behind the front wheel had a dark patch where the upper flank changed
 The short-bed F-150 is 99 mm longer than the long-bed truck. Giving the XL its own cab fixed the door count, but the side trace still missed the biggest difference in shape. From above, the bumper corners stuck out beyond the drawing. Sweeping the lamp pockets back around the grille made the hood read as a raised centre between two fenders. Eight sections shape the hood and another eight crown the roof. The XLT takes 3,698 triangles up close and 958 at road scale. At 150 m the two trucks are about 71 pixels long, and the dark break between roof and bed still gives away which one has four doors.
 
 [Before and after](log/f150-loft/xlt-orbit-day.jpg) · [XL from three axes](log/f150-loft/xl-fit-day.jpg) · [Reference studies](road-f150.md)
+
+## 2026-12-20 · A shadow on the F-150
+
+The dark patch behind the front wheel looked like a dent in the door. Turning off shadows made it disappear. The culprit was the mirror. Drawing the truck up to the last 72 triangles in the shadow pass keeps the mirror visible without laying that smudge across the paint. The new side panes sit 5 mm inside one continuous seal, and the handles alone mark the doors. [Both cabs at 2×](log/f150-loft/glass.jpg)
