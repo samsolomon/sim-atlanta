@@ -24,12 +24,26 @@ takes about 95 m to meet the mapped lines. [Source comparison](../king-memorial-
 | MARTA eastbound | 1792.48, 321.56 | 1.32 m | 0 hits |
 | Decatur Street | 1800, 305.79 | 0 hits | 0 hits |
 
-Both site readings are identical in High and Low. The staged board and
-east-row source pass reports 388 other candidates. The CSV lists every
-candidate with its scene coordinates, kind, name where available and
-measured offset. Treat road intersections, loops and rail turnouts as
-candidates for visual triage. [Full staged-axis follow-up list](king-memorial-alignment-staged.csv)
+Both site readings are identical in High and Low. The assembled road
+lint passed on all 13 boards per tier with zero hits in the King site.
+It returned 238 hits elsewhere per tier, covering 237 distinct reported
+locations. The supplemental pass over staged board and east-row axes
+found 388 distinct candidates. The CSVs list each location, kind, route
+where available and measured offset. Road intersections, loops and rail
+turnouts are candidates for visual triage. [Assembled follow-up list](king-memorial-alignment-assembled.csv) ·
+[Staged-axis follow-up list](king-memorial-alignment-staged.csv)
 
 Run `pnpm data:bake` and rebuild `web/dist` for the changed bake
 fingerprints. The source packets, route IDs and timetable retain their
 existing data, so a full `pnpm data` refresh is unnecessary for this fix.
+
+The Studio pair used main `2c42ab416` and draft `17ec97e4b`. High east walk
+peak and after-GC heap were 450/425 → 440/424 MiB. Draws stayed at 85 and
+programs stayed at 97. Low east seams peaked at 196.8 MB geometry. High
+R16 measured 287.1 MB geometry and 442 MiB after GC. April and July walks
+measured 358/328 and 359/329 MiB peak/after GC. High visit used 98 of 100
+programs. Low Christmas Midtown drew 1,526,581 triangles. Row 1's return
+topped out at 86 ms. The eight selected budget runs and both shader
+sweeps passed without retries or late compiles. The bake, full web build
+and 253 share entries passed on the same head, as did 41 focused tests,
+GitHub CI and the Sonnet code review.
