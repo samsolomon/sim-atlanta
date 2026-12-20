@@ -7147,3 +7147,43 @@ The divider now pairs facing lane edges within 12 m and uses their actual travel
 ## 2026-12-20 · Electric cars in the City fleet
 
 City High now draws a 288-triangle R2-like SUV and the 376-triangle I-PACE robotaxi from the Model Lab. Even one visible car can take an entire draw, so the renderer first checks which generic batches it can retire in the same view. Two savings can pay for both variants. A fully replaced batch can free a draw on its own, which lets the robotaxi show up in close views where folding a distant hatch or van is unavailable. [Downtown daylight comparison](log/electric-traffic/downtown-day.jpg) · [Midtown night comparison](log/electric-traffic/midtown-night.jpg)
+
+### 2026-12-20 · A crossover from three directions
+
+At 150 metres up, the whole car spans about 58 pixels in a 697-pixel-high frame. The most useful line turned out to be the strip of paint between the dark roof and the rear wheels. Narrowing the roof toward the hatch made the shoulders read even at that scale. The side drawing had another surprise. Scaled to a 4.790 m body, it implied a 3.01 m wheelbase. The wheels follow the published 2.890 m instead. The new Lab study uses 3,826 triangles and the same six draw calls as its predecessor.
+
+[Front comparison](log/model-y-premium/front-day.jpg) · [Plan trace](log/model-y-premium/plan-day.jpg) · [At 150 m](log/model-y-premium/city-day.jpg)
+
+At street level the lamps wrap around the nose and tail. Seen straight down, those faces almost disappear. Turning just the corners upward brought back a few pixels of white and red. At the same scale, two pixels of silver along each roof rail separate the glass from the side windows. The candidate still costs 400 triangles. The [side overlay](log/model-y-premium/fit-side-day.jpg) now registers both arches to the published axles.
+
+[150 m by day](log/model-y-premium/fit-city-day.png) · [150 m at night beside the sedan](log/model-y-premium/fit-city-night.png)
+
+### 2026-12-20 · Where the hood ends
+
+The front light strip used to sit on a rounded bumper. Ending the hood at the strip let the two surfaces catch light at different angles. The tips now sweep 340 mm back toward the wheels. The dark smudge under the mirror had a different cause. At 2×, switching off shadow reception made it disappear without moving a single vertex. The car still casts a shadow on the ground. The revised Lab mesh landed at 3,998 triangles, two under budget.
+
+[Front and nose trace](log/model-y-premium/nose-front-day.jpg) · [Door and glass at 2×](log/model-y-premium/nose-detail-day.jpg)
+
+### 2026-12-20 · The crease keeps going
+
+The lamp ends about 39 cm before the edge it sits on meets the wheel opening. Ending both at the same point left a small hump in the highlight. Two diagonal cuts through the existing fender panels carried the crease down to the arch without adding triangles. The Lab car stayed at 3,998.
+
+[Front comparison](log/model-y-premium/fender-front-day.jpg) · [Lamp to arch at 2×](log/model-y-premium/fender-arch-day.jpg)
+
+### 2026-12-20 · Two lines above the front wheel
+
+A close view separated two curves I had mistaken for one. The short one marks where the bumper attaches. The shoulder passes above it and continues under the mirror. Raising each fender crown 52 mm above the hood centre made the long curve visible in the light without drawing a seam. The side photograph also suggested moving both wheels forward 142 mm while holding the 2.890 m wheelbase. That estimate applies only to the Lab study.
+
+[Hand trace and matched day and night views](log/model-y-premium/shoulder.jpg)
+
+### 2026-12-20 · Closing the gap at the bumper corner
+
+Once the wheel centres matched the side photo, the front still looked long from an angle. Moving each lamp tip 33 mm outboard and 62 mm back reduced the fore-and-aft gap to the wheel opening from 107 to 45 mm. The intake and lower lip had merged into one black shape. Two unlit slats catch enough daylight to separate them. Sharing the last fender section with the arch lip brought the whole car down to 3,966 triangles.
+
+[Full car by day and night](log/model-y-premium/corner-front.jpg) · [Close view and hand trace](log/model-y-premium/shoulder.jpg)
+
+### 2026-12-20 · The space above the tyre
+
+The wheels looked small, yet the first tyres were 738 mm tall. The factory 255/45R19 size works out to 712.1 mm. Reducing the gap above the tread from 50 to 20 mm let the smaller tyres fill the arches. The lower lip also moved up 53 mm and back 109 mm. From 150 m overhead, turning the corner lenses upward brought out both pairs of lights without spending another triangle.
+
+[Side by day and night](log/model-y-premium/chin-side.jpg) · [400-triangle candidate beside a sedan](log/model-y-premium/chin-city.png)

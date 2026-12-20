@@ -51,6 +51,12 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     members: [{ id: 'modelYLike', state: { paint: 'silver' } }],
   },
   {
+    id: 'modelYPremium', label: 'Electric crossover (2026 Premium study)',
+    controls: [choice('paint', 'Paint', ['grey', 'Dark grey'], ['white', 'White'],
+      ['silver', 'Silver'], ['blue', 'Blue'], ['red', 'Red'], ['black', 'Black'])],
+    members: [{ id: 'modelYPremium', state: { paint: 'silver' } }],
+  },
+  {
     // One model; paint and trim are built from the state (keys match road-f150.ts PICKUP_PAINTS).
     id: 'f150', label: '2027 F-150 pickup',
     controls: [
