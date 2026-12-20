@@ -79,9 +79,12 @@ it.each(['low','high'] as const)('draws repeatable %s traffic within its cap and
   const first = snapshot(fleet);
   expect(fleet.visibleCars).toBeGreaterThan(0);
   expect(fleet.visibleCars).toBeLessThanOrEqual(ARTERIAL_TRAFFIC_CAP[quality]);
-  // One instanced draw per vehicle kind: low keeps sedan, SUV and box truck; high adds hatch, pickup (both
-  // trims from one mesh), van and semi.
-  expect(fleet.group.children.length).toBeLessThanOrEqual(quality === 'low' ? 3 : 7);
+  // Empty preallocated batches submit no draws.
+  const draws = () => fleet.group.children.filter(o => (o as InstancedMesh).count > 0).length;
+  const genericDraws = draws();
+  expect(genericDraws).toBeLessThanOrEqual(quality === 'low' ? 3 : 7);
+  fleet.update(noon, .5, undefined, new Vector3(0, 1000, 0), 1500);
+  expect(draws()).toBeLessThanOrEqual(genericDraws);
   expect(fleet.group.userData.positionTier).toBe('illustrative');
   fleet.update(noon+7000,1);
   expect(snapshot(fleet)).not.toEqual(first);

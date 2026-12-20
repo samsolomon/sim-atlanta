@@ -1,3 +1,4 @@
+import { electricTrafficGeometry, electricPaint, robotaxiCourse, type ElectricKind } from './electric-traffic';
 import { outerAxles, wheelPlane } from '../../../pipeline/prototypes/highway-four/contact';
 import * as THREE from 'three';
 import { MovingQueue, MOVING_QUEUE_WAIT_S, type MovingBlocks } from './traffic-queues';
@@ -128,6 +129,8 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 }
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
+  /** City arterial and freeway layers use electric SUVs. Only arterial courses can draw taxis. */
+  electric?: 'arterial' | 'freeway';
   city: TerrainCity;
   quality: 'low' | 'high';
   /** Give an eligible movement one existing slot when rounding omitted its course. */
@@ -205,6 +208,20 @@ interface Slot {
   color: THREE.Color;
   /** A pickup drawn in the XL-like work trim (its mesh's alternate colours). */
   work?: boolean;
+  electric?: { kind: ElectricKind; color: THREE.Color };
+}
+
+export function electricKind(kind: Kind, phase: number, eligible: boolean): ElectricKind | undefined {
+  if (kind !== 'sedan' && kind !== 'suv' && kind !== 'hatch' && kind !== 'van') return;
+  // Hash the phase without advancing the lane's random stream or using its density threshold.
+  const sample = (salt: number) => {
+    const bits = Math.imul(Math.floor(phase * 65536) ^ salt, 0x45d9f3b);
+    return ((bits ^ (bits >>> 16)) >>> 0) / 4294967296;
+  };
+  const suvShare = .01;
+  if (kind === 'suv' && sample(0x1a39) < suvShare) return 'electricSuv';
+  const taxiShare = .1 / .87 / (kind === 'suv' ? 1 - suvShare : 1);
+  if (eligible && sample(0x6e37) < taxiShare) return 'robotaxi';
 }
 
 // A monotone distance map concentrates existing cars at a bottleneck. Value and
@@ -304,6 +321,10 @@ export class RoadTraffic {
   private readonly contactAxles = new Map<Kind, ReturnType<typeof outerAxles>>();
   private readonly meshes = new Map<Kind, THREE.InstancedMesh>();
   private readonly slots: Slot[];
+  private readonly electricMeshes = new Map<ElectricKind, THREE.InstancedMesh>();
+  private readonly electricCandidates = new Map<THREE.InstancedMesh, (Slot['electric'])[]>();
+  private readonly electricMatrix = new THREE.Matrix4();
+  private readonly electricColor = new THREE.Color();
   private readonly movingQueues = new Map<TrafficCourse, MovingQueue>();
   private readonly peak: number;
   private share = 0;
@@ -360,24 +381,152 @@ export class RoadTraffic {
           .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
       };
     }
+    const electricCounts = new Map<ElectricKind, number>();
+    if (opts.quality === 'high' && opts.electric) {
+      const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
+      for (const slot of this.slots) {
+        const kind = electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
+        if (!kind) continue;
+        const palette = electricPaint[kind];
+        slot.electric = { kind, color: new THREE.Color(palette[Math.floor(slot.color.r * palette.length) % palette.length]) };
+        electricCounts.set(kind, (electricCounts.get(kind) ?? 0) + 1);
+      }
+    }
     for (const kind of models) {
       const count = this.slots.filter(s => s.kind === kind).length;
       if (!count) continue;
-      const mesh = new THREE.InstancedMesh(carGeometry(kind), this.material, count);
+      const capacity = kind === 'suv' && electricCounts.size > 0
+        ? this.slots.filter(s => s.kind === 'suv' || s.kind === 'hatch' || s.kind === 'van').length : count;
+      const mesh = this.carMesh(carGeometry(kind), capacity, fade);
+      mesh.name = kind;
       if (opts.fitWheelPlane) this.contactAxles.set(kind, outerAxles(mesh.geometry.getAttribute('position')));
-      mesh.geometry.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
-        .setUsage(THREE.DynamicDrawUsage));
-      if (fade) mesh.geometry.setAttribute('tripOpacity', new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
-        .setUsage(THREE.DynamicDrawUsage));
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      // Allocate per-instance colour now. setColorAt would create it on a kind's first visible car, so a
-      // kind the boot prewarm drew before then compiled a separate program without instance colour.
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
-      mesh.count = 0;
-      this.group.add(mesh);
       this.meshes.set(kind, mesh);
+      if (electricCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) {
+        this.electricCandidates.set(mesh, []);
+      }
+    }
+    for (const [kind, count] of electricCounts) {
+      const mesh = this.carMesh(electricTrafficGeometry(kind), count, fade);
+      mesh.name = kind;
+      this.electricMeshes.set(kind, mesh);
+    }
+  }
+
+  private carMesh(geometry: THREE.BufferGeometry, count: number, fade: boolean) {
+    const mesh = new THREE.InstancedMesh(geometry, this.material, count);
+    geometry.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
+      .setUsage(THREE.DynamicDrawUsage));
+    if (fade) geometry.setAttribute('tripOpacity', new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
+      .setUsage(THREE.DynamicDrawUsage));
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Prewarm and the first visible instance must use the same instance-color shader.
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+      .setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    mesh.count = 0;
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  private copyCar(source: THREE.InstancedMesh, i: number, target: THREE.InstancedMesh, j: number, color?: THREE.Color) {
+    source.getMatrixAt(i, this.electricMatrix);
+    target.setMatrixAt(j, this.electricMatrix);
+    source.getColorAt(i, this.electricColor);
+    target.setColorAt(j, color ?? this.electricColor);
+    for (const name of ['braking', 'tripOpacity']) {
+      const attr = target.geometry.getAttribute(name);
+      if (attr) {
+        attr.setX(j, source.geometry.getAttribute(name).getX(i));
+        attr.needsUpdate = true;
+      }
+    }
+    target.instanceMatrix.needsUpdate = true;
+    target.instanceColor!.needsUpdate = true;
+  }
+
+  private drawElectric(eye: THREE.Vector3, pxPerMetre: number) {
+    const suv = this.meshes.get('suv');
+    if (!this.electricMeshes.size) return false;
+    const sources = [...this.electricCandidates.keys()];
+    // If the SUV is present, process it first so folds append after retained instances.
+    if (suv) {
+      sources.splice(sources.indexOf(suv), 1);
+      sources.unshift(suv);
+    }
+    const active = new Set<ElectricKind>();
+    let originalDraws = 0;
+    for (const source of sources) {
+      if (source.count) originalDraws++;
+      const candidates = this.electricCandidates.get(source)!;
+      for (let i = 0; i < source.count; i++) {
+        const candidate = candidates[i];
+        if (candidate) active.add(candidate.kind);
+      }
+    }
+    if (!active.size) return false;
+
+    const foldable: THREE.InstancedMesh[] = [];
+    if (suv?.count) for (const kind of ['hatch', 'van'] as const) {
+      const mesh = this.meshes.get(kind);
+      if (!mesh?.count) continue;
+      const matrices = mesh.instanceMatrix.array;
+      const minDistance = KIND_LENGTH[kind] * pxPerMetre / 12;
+      let distant = true;
+      for (let i = 0; i < mesh.count; i++) {
+        const offset = 16 * i + 12;
+        if (Math.hypot(matrices[offset] - eye.x, matrices[offset + 1] - eye.y,
+          matrices[offset + 2] - eye.z) < minDistance) {
+          distant = false;
+          break;
+        }
+      }
+      if (distant) foldable.push(mesh);
+    }
+
+    const priority = (['robotaxi', 'electricSuv'] as const).filter(kind => active.has(kind));
+    // Try full mix first. Retiring a source batch by replacing every visible instance also pays.
+    for (let size = priority.length; size > 0; size--) {
+      const enabled = new Set(priority.slice(0, size));
+      const remaining = sources.filter(source => {
+        const candidates = this.electricCandidates.get(source)!;
+        for (let i = 0; i < source.count; i++) {
+          const candidate = candidates[i];
+          if (!candidate || !enabled.has(candidate.kind)) return true;
+        }
+        return false;
+      });
+      const folds = foldable.filter(source => remaining.includes(source));
+      let cost = size + remaining.length;
+      const folded = new Set<THREE.InstancedMesh>();
+      for (const source of folds) {
+        if (cost <= originalDraws) break;
+        folded.add(source);
+        cost--;
+        if (folded.size === 1 && suv && !remaining.includes(suv)) cost++;
+      }
+      if (cost > originalDraws) continue;
+      this.replaceElectric(sources, suv, enabled, folded);
+      return true;
+    }
+    return false;
+  }
+
+  private replaceElectric(sources: THREE.InstancedMesh[], suv: THREE.InstancedMesh | undefined,
+    enabled: Set<ElectricKind>, folded: Set<THREE.InstancedMesh>) {
+    for (const source of sources) {
+      const candidates = this.electricCandidates.get(source)!;
+      const count = source.count;
+      let kept = 0;
+      for (let i = 0; i < count; i++) {
+        const candidate = candidates[i];
+        const replacement = candidate && enabled.has(candidate.kind) ? this.electricMeshes.get(candidate.kind) : undefined;
+        if (replacement) this.copyCar(source, i, replacement, replacement.count++, candidate!.color);
+        else if (suv && folded.has(source)) this.copyCar(source, i, suv, suv.count++);
+        else if (i !== kept) this.copyCar(source, i, source, kept++);
+        else kept++;
+      }
+      source.count = kept;
     }
   }
 
@@ -587,6 +736,7 @@ export class RoadTraffic {
     const counts = this.meshCounts;
     counts.clear();
     for (const [kind, mesh] of this.meshes) counts.set(kind, mesh.count), mesh.count = 0;
+    for (const mesh of this.electricMeshes.values()) mesh.count = 0;
     this.visibleCars = 0;
     this.signalOverlaps = 0;
     if (!this.slots.length || !Number.isFinite(clockMs)) return this.finish(counts, false);
@@ -666,6 +816,8 @@ export class RoadTraffic {
         this.visibleCars++;
         const mesh = this.meshes.get(slot.kind)!;
         const index = mesh.count++;
+        const candidates = this.electricCandidates.get(mesh);
+        if (candidates) candidates[index] = slot.electric;
         const brake = mesh.geometry.getAttribute('braking') as THREE.InstancedBufferAttribute;
         const braking = timed != null ? (lane.queue?.brakes ?? lane.brakes)[i] : course.rush && free < course.rush.center &&
           rushDistance(free + 1, course, rushHour) - s < .65;
@@ -730,7 +882,8 @@ export class RoadTraffic {
         }
       }
     }
-    this.finish(counts, dirty);
+    const folded = !!eye && pxPerMetre > 0 && this.drawElectric(eye, pxPerMetre);
+    this.finish(counts, dirty || folded);
   }
 
   private readonly meshCounts = new Map<Kind, number>();
@@ -779,6 +932,7 @@ export class RoadTraffic {
   private stepLegacy(clockMs: number, darkness: number) {
     this.night.value = darkness;
     for (const mesh of this.meshes.values()) mesh.count = 0;
+    for (const mesh of this.electricMeshes.values()) mesh.count = 0;
     this.visibleCars = 0;
     this.signalOverlaps = 0;
     if (!this.slots.length || !Number.isFinite(clockMs)) return;
@@ -885,7 +1039,7 @@ export class RoadTraffic {
       (m.material as THREE.Material).dispose();
       m.dispose();
     }
-    for (const mesh of this.meshes.values()) {
+    for (const mesh of [...this.meshes.values(), ...this.electricMeshes.values()]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
