@@ -7035,3 +7035,5 @@ City High now draws a 5.893 m crew-cab pickup in the 13% of passenger slots rese
 ## 2026-12-20 · A crossover in the Model Lab
 
 The 4.79 m electric crossover uses 3,088 triangles. Its long glass roof and short tail carried over from the side photo, but the two ends needed separate lighting treatments. The front has a thin white position bar with lower beam housings. The rear reads as a wider red surface inside a smoked recess. Both fit the same vehicle material, which held the Lab at six shader programs. [Day and night comparison](road-electric-crossover.md)
+
+The review pass kept the published 1.624 m overall height and reshaped the volume beneath it. The roof now stays above 1.55 m into the rear seat area before dropping to the short hatch, and the cowl moves forward above a higher nose. The side view uses the 167 mm unloaded clearance and a photo scaled to about the same vehicle length as the render. [Revised side profile](log/model-y-like/side-day.jpg)

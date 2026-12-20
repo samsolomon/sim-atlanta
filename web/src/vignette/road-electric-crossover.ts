@@ -4,6 +4,7 @@ export const CROSSOVER_LENGTH = 4.79;
 export const CROSSOVER_WIDTH = 1.92;
 export const CROSSOVER_HEIGHT = 1.624;
 export const CROSSOVER_WHEELBASE = 2.89;
+export const CROSSOVER_CLEARANCE = .167;
 
 export const CROSSOVER_PAINTS = {
   grey: '#484c52', white: '#eceef0', silver: '#a7aeb6', blue: '#283e70', red: '#9e1727', black: '#22252a',
@@ -23,16 +24,22 @@ const rearLamp = '#cc3337';
 // Quarter sections include the shoulder, door skin, and inset rocker.
 type Section = readonly [z: number, width: number, belt: number, crown: number];
 const body: readonly Section[] = [
-  [-2.395, .70, .62, .93], [-2.34, .82, .83, 1.005], [-2.22, .89, .98, 1.066],
-  [-1.98, .94, 1.008, 1.108], [-1.60, .96, 1.014, 1.113], [-1.05, .946, 1.016, 1.082],
-  [-.42, .93, 1.019, 1.054], [.45, .927, 1.015, 1.063], [.92, .935, .993, 1.075],
-  [1.30, .955, .961, 1.045], [1.72, .949, .909, 1.005], [2.06, .913, .846, .930],
-  [2.26, .84, .788, .854], [2.395, .69, .744, .787],
+  [-2.395, .70, 1.02, 1.162], [-2.34, .82, 1.09, 1.190], [-2.22, .89, 1.136, 1.213],
+  [-1.98, .94, 1.118, 1.202], [-1.60, .96, 1.093, 1.148], [-1.05, .946, 1.055, 1.100],
+  [-.42, .93, 1.029, 1.058], [.45, .927, 1.024, 1.069], [.92, .935, 1.029, 1.099],
+  [1.30, .955, 1.025, 1.109], [1.72, .949, .994, 1.074], [2.06, .913, .924, 1.002],
+  [2.26, .84, .870, .928], [2.395, .69, .836, .875],
 ];
-const axles = [-1.44, CROSSOVER_WHEELBASE - 1.44];
+const rearAxle = 1.011 - CROSSOVER_LENGTH / 2;
+const axles = [rearAxle, rearAxle + CROSSOVER_WHEELBASE];
 const tireRadius = .361;
 const archRadius = .403;
-const sillY = .225;
+const sillY = .217;
+
+function bumperZ(z: number, y: number) {
+  const end = Math.min(1, Math.max(0, (Math.abs(z) - 2.10) / .295));
+  return z - Math.sign(z) * end * Math.max(0, .79 - y) * (z > 0 ? .24 : .19);
+}
 
 function section(z: number): Section {
   const i = body.findIndex(p => p[0] >= z);
@@ -58,13 +65,14 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
     const [, w, belt, crown] = section(z);
     const low = edge(z);
     // The lower bumpers tuck in further than the shoulders at both ends.
-    const tuck = .075 * Math.max(0, (Math.abs(z) - 1.87) / .525);
-    return [
+    const tuck = (z > 0 ? .105 : .075) * Math.max(0, (Math.abs(z) - 1.87) / .525);
+    const ring = [
       [0, crown, z], [sign * w * .77, crown - .019, z], [sign * w * .97, belt, z],
-      [sign * (w - tuck * .33), Math.max(low + .019, belt - .16), z],
-      [sign * (w - .025 - tuck), low + .014, z],
+      [sign * (w - tuck * .33), Math.max(low + .019, belt - .25), z],
+      [sign * (w - .055 - tuck), low + .035, z],
       [sign * (w - .056 - tuck), low, z], [sign * .59, low, z],
     ];
+    return ring.map(([x, y, at]) => [x, y, bumperZ(at, y)]);
   };
   for (const sign of [-1, 1]) {
     for (let i = 1; i < bodyZ.length; i++) {
@@ -77,27 +85,28 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
     for (const z of [body[0][0], body[body.length - 1][0]]) {
       const ring = contour(z, sign);
       for (let j = 1; j < ring.length; j++) {
-        kit.panel([ring[j - 1], ring[j], [0, ring[j][1], z], [0, ring[j - 1][1], z]],
+        kit.panel([ring[j - 1], ring[j], [0, ring[j][1], ring[j][2]], [0, ring[j - 1][1], ring[j - 1][2]]],
           j >= 5 ? trim : paintFace, [0, .55, 0]);
       }
     }
   }
-  kit.box(0, .247, 0, 1.182, .055, 4.76, intake);
+  const undertrayThickness = .055;
+  kit.box(0, CROSSOVER_CLEARANCE + undertrayThickness / 2, 0, 1.182, undertrayThickness, 4.52, intake);
 
   // The cowl, long glass roof and tapering liftgate share the same cross sections.
   // Rows carry the window sill and roof shoulder, with a narrow painted roof rail.
   const cabin = [
-    [-2.12, .67, 1.094, .60, 1.117],
-    [-1.85, .75, 1.103, .62, 1.248],
-    [-1.54, .794, 1.109, .64, 1.374],
-    [-1.20, .798, 1.105, .65, 1.493],
-    [-.78, .804, 1.085, .66, 1.575],
-    [-.35, .806, 1.075, .67, 1.609],
-    [.12, .806, 1.07, .661, CROSSOVER_HEIGHT],
-    [.48, .802, 1.072, .646, 1.587],
-    [.74, .792, 1.077, .634, 1.481],
-    [1.06, .772, 1.071, .674, 1.277],
-    [1.28, .737, 1.054, .721, 1.062],
+    [-2.22, .72, 1.182, .68, 1.229],
+    [-1.99, .77, 1.176, .68, 1.385],
+    [-1.68, .805, 1.148, .692, 1.497],
+    [-1.31, .815, 1.103, .696, 1.566],
+    [-.91, .82, 1.070, .697, 1.607],
+    [-.43, .821, 1.047, .695, CROSSOVER_HEIGHT],
+    [.10, .82, 1.048, .688, 1.619],
+    [.52, .815, 1.060, .673, 1.565],
+    [.82, .806, 1.076, .654, 1.488],
+    [1.14, .787, 1.089, .686, 1.312],
+    [1.48, .744, 1.084, .725, 1.100],
   ];
   const cabinRow = ([z, waist, sill, upper, top]: number[], sign: number): V[] => [
     [sign * waist, sill, z],
@@ -142,31 +151,33 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
   }
 
   // The wraparound forward position light sits above the separate low beams.
+  const bumperPanel = (points: V[], color: string, away: V) =>
+    kit.panel(points.map(([x, y, z]) => [x, y, bumperZ(z, y)]), color, away);
   for (const sign of [-1, 1]) {
-    const nose = [[0, .773, 2.398], [sign * .69, .773, 2.398],
-      [sign * .84, .808, 2.264], [sign * .907, .857, 2.074]];
+    const nose = [[0, .855, 2.398], [sign * .69, .855, 2.398],
+      [sign * .84, .890, 2.264], [sign * .907, .939, 2.074]];
     for (let i = 1; i < nose.length; i++) {
       const a = nose[i - 1], b = nose[i];
       kit.panel([a, b, [b[0], b[1] + .026, b[2]], [a[0], a[1] + .026, a[2]]], frontLamp, [0, .65, 1.7]);
     }
-    kit.panel([
-      [sign * .58, .646, 2.398], [sign * .69, .646, 2.398], [sign * .808, .675, 2.288],
-      [sign * .808, .724, 2.288], [sign * .69, .711, 2.398], [sign * .58, .704, 2.398],
+    bumperPanel([
+      [sign * .58, .728, 2.398], [sign * .69, .728, 2.398], [sign * .808, .757, 2.288],
+      [sign * .808, .806, 2.288], [sign * .69, .793, 2.398], [sign * .58, .786, 2.398],
     ], intake, [0, .55, 1.7]);
-    kit.panel([
-      [sign * .633, .669, 2.401], [sign * .694, .673, 2.398],
-      [sign * .776, .697, 2.324], [sign * .776, .715, 2.324],
-      [sign * .694, .701, 2.398], [sign * .633, .696, 2.401],
+    bumperPanel([
+      [sign * .633, .751, 2.401], [sign * .694, .755, 2.398],
+      [sign * .776, .779, 2.324], [sign * .776, .797, 2.324],
+      [sign * .694, .783, 2.398], [sign * .633, .778, 2.401],
     ], frontLamp, [0, .6, 1.7]);
   }
-  kit.panel([[-.56, .31, 2.398], [.56, .31, 2.398], [.49, .46, 2.398], [-.49, .46, 2.398]],
+  bumperPanel([[-.52, .31, 2.398], [.52, .31, 2.398], [.49, .46, 2.398], [-.49, .46, 2.398]],
     intake, [0, .29, 1.8]);
 
   // A smoked recess frames the indirect red wash. The shared tail-lamp kind approximates the
   // reflector's illuminated surface without a separate light, material, or post-processing pass.
   for (const sign of [-1, 1]) {
-    const tail = [[0, .937, -2.398], [sign * .69, .937, -2.398],
-      [sign * .816, .963, -2.353], [sign * .888, .988, -2.225]];
+    const tail = [[0, 1.138, -2.398], [sign * .69, 1.108, -2.398],
+      [sign * .816, 1.135, -2.353], [sign * .888, 1.161, -2.225]];
     for (let i = 1; i < tail.length; i++) {
       const a = tail[i - 1], b = tail[i];
       kit.panel([a, b, [b[0], b[1] - .077, b[2] - .002], [a[0], a[1] - .077, a[2] - .002]],
@@ -176,7 +187,7 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
         rearLamp, [0, .73, -1.8]);
     }
   }
-  kit.panel([[-.575, .297, -2.399], [.575, .297, -2.399], [.554, .46, -2.399], [-.554, .46, -2.399]],
+  bumperPanel([[-.575, .297, -2.399], [.575, .297, -2.399], [.554, .46, -2.399], [-.554, .46, -2.399]],
     trim, [0, .5, -1.8]);
 
   for (const sign of [-1, 1]) for (const axle of axles) {

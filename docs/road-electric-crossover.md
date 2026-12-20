@@ -4,7 +4,7 @@ Open the Model Lab at `/?view=models&v=modelYLike` or `/models.html?v=modelYLike
 
 ## Compare the angles
 
-The Lab stills use a 32° vertical field of view aimed at `(0, 0.77, 0)`. Coordinates are in metres with +z forward. Camera angles are approximated from the photos. The images have separate lighting and lenses, and the Lab uses silver throughout so the shapes are easier to compare.
+The Lab stills use a 32° vertical field of view aimed at `(0, 0.77, 0)`. Coordinates are in metres with +z forward. Camera angles are approximated from the photos. The images have separate lighting and lenses, and the Lab uses silver throughout so the shapes are easier to compare. The local side-by-side sizes the road-test profile and the Lab render to approximately the same vehicle length, without stretching either image.
 
 | Angle | Lab still | Photo reference | Camera (x, y, z) |
 | --- | --- | --- | --- |
@@ -22,8 +22,12 @@ The Lab stills use a 32° vertical field of view aimed at `(0, 0.77, 0)`. Coordi
 | Body width | 1.920 m |
 | Height | 1.624 m |
 | Wheelbase | 2.890 m |
+| Ground clearance, unloaded | 0.167 m |
+| Front / rear overhangs | 0.889 / 1.011 m |
 
-The four targets use Tesla’s normal-range U.S. body dimensions, excluding the plate bracket and mirrors where applicable. All stations between those anchors are estimates from the images. That includes the wheel setback, 0.36 m tyre radius, arch curves, mirror and door-handle placement, roof-peak position, glass openings and the tail's taper. The upper rear window and rear quarter glass are separate in the silhouette. The simulated wheels use simplified aero covers. [Tesla Owner’s Manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html)
+The targets use the U.S. Model Y Premium dimensions. Length excludes the plate bracket and width excludes mirrors. The roof height is 33.9% of the body length. The undertray sits 0.167 m above the wheel contact plane, and the outer rocker sits about 0.22 m above it. [Tesla Owner’s Manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html)
+
+The revised fastback carries about 1.57 m of roof height over the rear seat area before dropping to the short hatch lip. The windshield extends farther forward, the raised nose turns down more tightly, and deeper side glass sits over a fuller door section. The roof stations, glass openings, nose bevel, approximately 0.36 m tyre radius, arch profiles, mirror and handle locations, and liftgate shape are estimates from the linked views.
 
 The front night image shows a narrow white position bar above separate bumper beam units. The rear shows a broader red wash inside a dark, horizontal recess. The Lab approximates that wash with an emissive surface in the shared vehicle material. Emitter brightness, bar widths and the softened edge of the reflector are estimated from the published images. The night material draws the lamp surfaces without modelling projected road illumination. [Driving Vision News exterior lighting](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13)
 
