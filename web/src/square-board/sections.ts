@@ -20,6 +20,7 @@ import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
 import { drawSmallDogParkFence } from '../city/piedmont-dog-park';
+import { virginiaHillFinish, virginiaHillId } from '../city/virginia-hill';
 import { woodysFinish, woodysId } from '../city/woodys';
 import { drawHendersonEquipment, hendersonFinish, hendersonId } from '../city/henderson-stadium';
 import { parkTavernBuildings, parkTavernFinish, parkTavernId } from '../city/park-tavern';
@@ -456,6 +457,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         finishFor: id === 'midtown-upper' ? gardenFinish(quality === 'high')
           : tavern ? b => {
             if (b.id === parkTavernId) return tavern;
+            if (b.id === virginiaHillId) return virginiaHillFinish(quality === 'high', terrainY);
             if (b.id === woodysId) return woodysFinish(quality === 'high', terrainY);
             if (b.id === hendersonId) return hendersonFinish(quality === 'high', terrainY);
           }
