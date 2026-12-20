@@ -186,6 +186,16 @@ Measured on `main` cf83c531 (A, B1 and B2 merged), High tier, all 13 boards. Sou
 | king | 0 | 0 | 0 | 0 (0) | 0 | 0 (0) | 0 (0) | 0 | 0 |
 | **Total** | **214,669** | **62,130** | **10,430 (17%)** | **47,897 (1297)** | **3,802** | **5,316 (243)** | **5,238 (58)** | **43** | **34** |
 
+The freeway median audit uses the current assembled meshes. The zero target applies to each board, including the optional I-20 rows.
+
+| Freeway median audit | High after | Low after | Target |
+|---|---:|---:|---:|
+| Full board | 0 m | 0 m | 0 m |
+| Summerhill North | 0 m | 0 m | 0 m |
+| East row S11 | 0 m | 0 m | 0 m |
+
+Run `pnpm lint:roads --url <dev-url> --east --rows summerhill-north,east-s11` to include the Grant Park seam.
+
 **What the counts mean for each primitive**
 - **Elevated deck (parapets): 47.9 km of open elevated edge.** 83% of elevated edge has no wall. It includes the Connector street bridges (R3), the downtown Gulch viaducts and every ramp. It over-counts structures that carry their own railing colours (the 17th Street Bridge, the North Line spans); the lint will learn those.
 - **Piers: 214,669 m² of elevated deck.** 27 pier meshes exist City-wide: the Midtown deck piers, the North Line spans and Mayson. Every other elevated deck, all of the Connector included, has no support.
@@ -274,3 +284,13 @@ A thin line crossed the road and footways at all 18 street-deck ends (`street-br
 The cause: the ground painter's approach fill stops exactly on the deck's first row, and the approach mesh sampled the ground map right there, blending in the grass behind. The approach's edge vertices now sample 1.5 m back (`PAINT_INSET_M`, UVs only). Painting further under the deck instead (#809, two ends) was replaced: applied to every end it showed on the ground below five decks beside their abutments.
 
 Still open at Capitol Avenue's row-1 start: a faint line above the crosswalks (z 1185.8, where two Capitol Avenue ways meet under a mapped crossing), and a row of dots each side of the approach (its kerb faces seen edge-on). The dotted ink down the deck kerbs is parked: a City-wide look change. Detail: `docs/handoffs/studio-road-kit-approach-handover.md`.
+
+### Divided freeway median
+
+The road kit generates a 0.84 m concrete divider from the inside lane edges of opposing mainline carriageways with at least two lanes in each direction. The inside stripes can be up to 12 m apart, including both shoulders. The edges must face each other and their travel tangents must point in opposite directions. Ramp lanes and gore pavement take precedence. A split alignment or a gap between elevated decks ends the divider. At staggered deck toes the ground carries the divider while both sides are still on the same formation. A pier can interrupt it at its footprint.
+
+I-20 sweeps the eastbound side and the Connector sweeps the southbound side. Those choices give each pair one owner. Pairing uses the local tangents because the northbound and southbound labels on individual east–west source ways can change between consecutive ways. A future I-285 source needs a consistent sweep side and the same world-space edge inputs.
+
+The kit pairs the full source edges in world coordinates. It keeps samples near area boundaries, clips the concrete faces to each area, and uses the existing road structure batch and concrete colour. The deck, lane and paint builders continue to use their own cross-sections. Straight, level runs use one three-sided extrusion for several source stations on both tiers.
+
+The `medianGapM` lint samples the expected divider every half metre and tests for drawn concrete at the carriageway's level. Each board owns its half of a seam. The audit reads the entire scene and counts misses on either side, including gaps from missing faces. Covered road and bridge-pier footprints are exempt.

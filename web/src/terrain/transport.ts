@@ -25,15 +25,16 @@ import { slabAt, hideCovered, lowerService, movedToRamp, slabApplies, slabCovers
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, pedestrianDeck } from './sidewalk-decks';
-import { someConnectorLane, connectorMedians, inConnectorLanes, paintedGores } from './connector-paint';
+import { someConnectorLane, inConnectorLanes, paintedGores } from './connector-paint';
 import { FREEDOM_FORK } from './freedom-parkway';
 import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
+import { drawFreewayMedians, type MedianDeckAt } from './freeway-median';
 import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
-type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource; raisedEnds?: WeakMap<P2, number> };
+type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource & { sampleScene?(x: number, z: number): number | null }; raisedEnds?: WeakMap<P2, number> };
 /** Road tread over its support, and the widest band of a deck that lands on the board. */
 const LANDING_BAND_M = 1.5, LANDING_BANK_M = 1, LANDING_TOLERANCE_M = .06;
 /** Seam ends crossed so obliquely that their corners need more than the usual SEAM_SLIDE_M, listed
@@ -325,7 +326,7 @@ export type DeckSource = 'street-bridge' | 'junction' | 'seventeenth' | 'fitted'
 export const builtTransports = new Map<TerrainCity, {
   board: string; roads: TransportRun[]; rail: TransportRun[];
   deckAt: (x: number, z: number, run: TransportRun) => number | null; source: (run: TransportRun) => DeckSource;
-  sceneZero: number;
+  sceneZero: number; medianTriangles: number; medianDeckAt: MedianDeckAt;
 }>();
 /** Dev: every unsurveyed deck joint whose height comes across the join (road-kit review). */
 export const acrossJoints: { board: string; at: P2; before: number | null; after: number }[] = [];
@@ -723,6 +724,16 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     return { y: v.y + lift[0] * Math.max(0, 1 - at / JOINT_BLEND_M) + lift[1] * Math.max(0, 1 - (total - at) / JOINT_BLEND_M), d: v.d };
   }
+  function medianProfile(r: Ribbon, p: P2) {
+    let nearest: ReturnType<typeof drawnLevel> = null;
+    for (const run of deckRuns.get(r) ?? []) {
+      const level = drawnLevel(run, ...p);
+      if (level && (!nearest || nearest.d > level.d)) nearest = level;
+    }
+    return nearest ? nearest.y - sceneZero + DECK_LIFT : null;
+  }
+  const medianDeckAt: MedianDeckAt = (r, p) =>
+    deckRuns.has(r) && decked(r, p) ? medianProfile(r, p) : null;
   const ownerCells = new Map<TransportRun, { n: number; cells: Map<number, number[]> }>();
   /** The drawn tread level (NAVD88, before the lift) of any of ribbon r's decks at (x, z), from
    * the treads drawn so far (owners draw first), else its drawn level. */
@@ -2069,8 +2080,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
   }
 
-  // A raised concrete divider occupies only the narrow, surveyed ground median.
-  // Trim the strip at the board edge and restart it after any terrain hole.
   // The draw phase, skipped by a replayed bake (which fills these from the bake instead).
   let sharedDecks: Set<TransportRun> = new Set(), junctionRuns: TransportRun[] = [];
   const junctionWidths = new Map<TransportRun, number>();
@@ -2079,31 +2088,13 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // Garage decks stay visible under the street, right up to their endpoints.
   const garageFaces = new Set<number>();
   let roadTriangles = 0;
+  let medianTriangles = 0;
   // Read by draw() for roads drawn after the junction decks.
   let sharedPositions = new THREE.Float32BufferAttribute([], 3);
   const junctionNodes = new Map<string,TransportRun[]>();
   const underSlab = slabApplies(grid.manifest);
   let gulch = underSlab && !replay ? gulchArms(data.roads, !!cut) : undefined;
   if (!replay) {
-  for (const rows of connectorMedians(city)) {
-    yield 'transport medians';
-    let previous: number[][] | undefined;
-    for (const row of rows) {
-      const [x,z]=stripePoint(row,.5);
-      const y=terrainGround(x,z);
-      if (y===null || x<bounds.minX || x>bounds.maxX || z<bounds.minZ || z>bounds.maxZ) {
-        previous=undefined; continue;
-      }
-      const width=Math.hypot(row.outer[0]-row.inner[0],row.outer[1]-row.inner[1]);
-      const dx=(row.outer[0]-row.inner[0])/width,dz=(row.outer[1]-row.inner[1])/width;
-      const section=[[-.36,0],[-.17,.84],[.17,.84],[.36,0]].map(([offset,h])=>[
-        THREE.MathUtils.clamp(x+offset*dx,bounds.minX,bounds.maxX),y+h,
-        THREE.MathUtils.clamp(z+offset*dz,bounds.minZ,bounds.maxZ)]);
-      if (previous) for (let j=0;j<3;j++)
-        structures.quad(previous[j],previous[j+1],section[j+1],section[j],PAL.concrete);
-      previous=section;
-    }
-  }
   sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
@@ -2247,6 +2238,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
   }
   // The road decks' triangles end here: the ones the Gulch slab may cover (slab.ts).
+  if (city.roads.some(r => r.cls === 'motorway') || deckRuns.size) {
+    const footing = terrainGround.footingTerrain;
+    const bare = footing?.sampleScene ? (x: number, z: number) => footing.sampleScene!(x, z) : terrainGround;
+    const start = structures.pos.length;
+    drawFreewayMedians(bounds, bare, medianDeckAt, structures);
+    medianTriangles = (structures.pos.length - start) / 9;
+  }
+  yield 'transport medians';
   roadTriangles = structures.pos.length / 9;
   for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
   for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
@@ -2557,7 +2556,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   if (import.meta.env.DEV) {
     const junctions = new Set(junctionRuns);
-    builtTransports.set(city, { board: String((city as { name?: string }).name), roads: data.roads, rail: data.rail, deckAt, sceneZero,
+    builtTransports.set(city, { board: String((city as { name?: string }).name), roads: data.roads, rail: data.rail, deckAt, sceneZero, medianTriangles, medianDeckAt,
       source: run => junctions.has(run) ? 'junction' : sharedDecks.has(run) ? 'street-bridge' : bridgeRuns.has(run) ? 'seventeenth'
         : run.drawTread ? 'fitted' : run.deckNavd88M ? 'profiled' : 'inferred' });
   }

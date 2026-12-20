@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Line, type P2 } from '../vignette/geom';
+import { Builder, Line, type P2 } from '../vignette/geom';
+import { drawFreewayMedians, medianSeat, medianSpans } from './freeway-median';
 import type { Ribbon, Section } from './connector-corridor';
 import { PARAPET_COLOR, roadLint, TREAD_COLORS, type LintBoard } from './road-lint';
 
@@ -22,6 +23,43 @@ const board: LintBoard = { id: 'test', bounds: { minX: -100, maxX: 100, minZ: -1
 const ROAD = TREAD_COLORS.road[0], WALK = TREAD_COLORS.walk[0];
 
 describe('road lint', () => {
+  it('finds missing concrete at an I-20 source-way boundary and across a board seam', () => {
+    // I-20's source ways on either side of x = 2239 do not use consistent north/south labels.
+    const bounds = { minX: 2120, maxX: 2260, minZ: 1164, maxZ: 1175 };
+    const seamX = 2181.3, flat = () => 0, noDeck = () => null;
+    const west = { ...board, id: 'west', bounds: { ...bounds, maxX: seamX } };
+    const east = { ...board, id: 'east', bounds: { ...bounds, minX: seamX } };
+    const scene = new THREE.Group();
+    const lint = () => roadLint(scene, [west, east], { medians: medianSpans }).boards;
+    expect(lint().west.medianGapM).toBeGreaterThan(50);
+    expect(lint().east.medianGapM).toBeGreaterThan(50);
+    for (const part of [west, east]) {
+      const builder = new Builder();
+      drawFreewayMedians(part.bounds, flat, noDeck, builder);
+      const wall = new THREE.Mesh(builder.geometry());
+      wall.name = 'Decks and embedded rails';
+      scene.add(wall);
+    }
+    expect(lint().west.medianGapM).toBe(0);
+    expect(lint().east.medianGapM).toBe(0);
+    const positions = scene.children[1] as THREE.Mesh<THREE.BufferGeometry>;
+    const pos = positions.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i += 3) {
+      if (Math.min(pos.getX(i), pos.getX(i + 1), pos.getX(i + 2)) < seamX + .5) {
+        for (let j = i; j < i + 3; j++) pos.setY(j, -10);
+      }
+    }
+    expect(lint().east.medianGapM).toBeGreaterThan(0);
+  });
+
+  it('seats a divider on the formation at staggered deck toes', () => {
+    const span = [...medianSpans({ minX: 2140, maxX: 2160, minZ: 1165, maxZ: 1174 })][0];
+    expect(span).toBeDefined();
+    const unevenToe = (r: Ribbon) => r === span.owner ? .7 : -.2;
+    expect(medianSeat(span, span.a, 0, unevenToe)).toBe(0);
+    const separateDecks = (r: Ribbon) => r === span.owner ? 2.7 : -.2;
+    expect(medianSeat(span, span.a, 0, separateDecks)).toBeNull();
+  });
   it('counts two road treads within 0.30 m as stacked, and not a crossing above it', () => {
     const scene = new THREE.Group();
     scene.add(mesh('Decks and embedded rails', [
