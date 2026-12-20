@@ -77,7 +77,7 @@ export const pedestrianDeck = (r: TransportRun) => r.cls === 'pedestrian' || r.c
 
 /** A pedestrian span mapped with sidewalks on both sides has one continuous deck. Require
  * both walks to reach the same banks and keep their side and heading for the whole span. */
-function fullSpanSidewalk(host: Line, walk: TransportRun, half: number) {
+function fullSpanSidewalk(host: Line, walk: TransportRun, half: number, minShare = 0) {
   if (walk.deckNavd88M || walk.deckWeight || walk.drawTread || walk.replaced || walk.ownSupports) return;
   const [x, z] = walk.pts[0];
   const nearBank = ([px, pz]: P2) => Math.hypot(x - px, z - pz) <= Math.hypot(half + FULL_SPAN_EDGE_M, BANK_TOLERANCE_M);
@@ -100,6 +100,7 @@ function fullSpanSidewalk(host: Line, walk: TransportRun, half: number) {
     if (i === 0) start = s;
     end = s;
   }
+  if (Math.abs(end-start) < minShare * host.length) return;
   if (Math.min(start, end) <= BANK_TOLERANCE_M && Math.max(start, end) >= host.length - BANK_TOLERANCE_M) return { walk, side, reach: reach + roadWidth(walk) / 2 };
 }
 
@@ -243,17 +244,25 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
     }
   }
   const fullWidth = new Map<TransportRun, number>();
-  const spans = drawable.filter(r => pedestrianDeck(r) && !r.deckNavd88M && !r.deckWeight).flatMap(run => {
+  const spans = drawable.filter(r => (pedestrianDeck(r) || (r.bridgeLayer !== undefined && r.crossSection)) && !r.deckNavd88M && !r.deckWeight).flatMap(run => {
     const host = new Line(run.pts);
     const half = halfWidth(run);
-    const matches = candidates.flatMap(walk => fullSpanSidewalk(host, walk, half) ?? []);
-    return matches.length === 2 && matches[0].side !== matches[1].side ? [{ run, matches }] : [];
+    const motor = !pedestrianDeck(run);
+    if (motor && host.length < 20) return [];
+    const matches = candidates.flatMap(walk => {
+      if (motor && walk.bridgeLayer !== run.bridgeLayer) return [];
+      return fullSpanSidewalk(host, walk, half, motor ? .9 : 0) ?? [];
+    });
+    return matches.length === 2 && matches[0].side !== matches[1].side ? [{ run, matches, length: host.length }] : [];
   });
-  for (const { run, matches } of spans) {
+  for (const { run, matches, length } of spans) {
     if (matches.some(({ walk }) => attached.has(walk) ||
       spans.some(span => span.run !== run && span.matches.some(other => other.walk === walk)))) continue;
     for (const m of matches) attached.add(m.walk);
-    fullWidth.set(run, 2 * Math.max(...matches.map(m => m.reach)));
+    if (pedestrianDeck(run)) fullWidth.set(run, 2 * Math.max(...matches.map(m => m.reach)));
+    else byRoad.set(run, matches.map(m => ({
+      side: m.side as 1 | -1, band: m.reach - halfWidth(run), intervals: [[0, length]],
+    })));
   }
   return { byRoad, attached, notMerged: notMerged.filter(walk => !attached.has(walk)), remainders, fullWidth };
 }

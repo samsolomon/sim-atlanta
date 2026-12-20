@@ -60,6 +60,8 @@ export interface TransportRun {
   tread?: string;
   /** Original directed centerline before resampling a measured deck or its approach. */
   sourceAxis?: P2[];
+  /** Verified against the full OSM bridge before clipping. */
+  bridgeLayer?: number;
   crossSection?: { width: number; lanes: number; opposing: number };
   /** A ramp's end that the street's approach fill or deck already paves (ramp-decks.ts): a ground
    * run, so nothing is meshed for it, and a car on it rides that surface. */

@@ -46,8 +46,14 @@ add(segment(1103152009, 4), spring, [259.51,-2551.04], [258.92,-2500], [258.12,-
 add(segment(311764287, 3, 3), tenth, [224.37,-3069.7], [181.38,-3070.09]);
 add(segment(629238141, 3, 3), tenth, [288.94,-3069.78], [224.37,-3069.7]);
 
+// Both seven-lane approaches meet the full Boulevard deck at the ramp signals.
+// The archive reports the north split. The south split follows the adjacent deck.
+const boulevard = 'Boulevard Southeast';
+add(segment(629238168, 4, 3), boulevard, [2169.71,1128.5], [2169.83,1109.17]);
+add(segment(563534778, 3, 4), boulevard, [2168.75,1234.33], [2169.28,1208.21]);
+
 export function streetProfile(road?: SegmentRoad) {
-  if (!road || (road.name !== spring && road.name !== tenth)) return;
+  if (!road || (road.name !== spring && road.name !== tenth && road.name !== boulevard)) return;
   if (!road.pts?.length || road.bridge || road.tunnel || (road.kind && road.kind !== 'ground')) return;
   return profiles.get(road.name + '/' + road.pts[0] + '/' + road.pts.at(-1));
 }

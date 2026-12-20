@@ -1281,7 +1281,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const listed = overRail ? VIADUCT_DECKS.find(([x, z, gulch]) => Math.hypot(start[0] - x, start[1] - z) < .05 &&
         (!gulch || slabApplies(grid.manifest) && Math.hypot(end[0] - gulch.end[0], end[1] - gulch.end[1]) < .05)) : undefined;
       const viaduct = !!listed || overRail && run.pts.every(([x, z]) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
-      if (bridge && use === 'road' && !profile && (viaduct || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
+      if (bridge && use === 'road' && !profile && (viaduct || run.bridgeLayer !== undefined && run.crossSection || nearLanes && !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls)) && h0 != null && h1 != null && stations.length > 2)
         // The viaducts keep straight grades: a rounded break widens the lint's steps and open edges.
       {
         const i = run.pts.findIndex(p => PINNED_JOINTS.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .05));

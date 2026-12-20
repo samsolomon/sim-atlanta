@@ -6947,6 +6947,14 @@ The new Low version draws flat yard figures and a few single-triangle fir bulbs.
 ![Ansley Park after dark, roof-only and compact yard lighting](log/low-yard-lights-cheap/night.jpg)
 ![The same Ansley Park camera by day](log/low-yard-lights-cheap/day.jpg)
 
+## 2026-12-19 · Finding the middle of Boulevard SE
+
+The missing 18.5 m of Boulevard over I-20 was hiding six metres below its neighbours. OpenStreetMap splits the road at two changes in lane count. Solving each way separately left the middle piece with neither bank to set its height.
+
+One structure now carries all three pieces and the two sidewalks. Its width allows for the seven-lane approaches, including turn pockets. Only the outside edges get parapets. The narrower bridge next to it really does carry a U-turn. Keeping that separate and removing the duplicate sidewalk structures saved 28 triangles in the High view and 134 in Low.
+
+[Daylight comparison](log/2026-12-19-boulevard-deck-day.jpg) · [Night comparison](log/2026-12-19-boulevard-deck-night.jpg) · City camera `2169,1169,-90,57,440`
+
 ## 2026-12-19 — One bridge on Park Drive
 
 The 85 m Park Drive span near the Botanical Garden came out as three little bridges. OpenStreetMap maps the pedestrian centerline and both sidewalks separately, about 4.7 m and 5.7 m from the centerline. The road kit gave each way its own deck and supports. The clue was at the banks. Both sidewalks reach the same ends on opposite sides, so they can share the centerline's tread and leave just the two outer parapets. The resulting render deck is about 14 m wide from the mapped lines and the kit's sidewalk width. Two shared bents take the place of eight isolated columns.
