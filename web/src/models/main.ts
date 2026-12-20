@@ -18,6 +18,7 @@ import { COUPLER_GAP, planPassage, type LineProfile } from '../city/freight-cons
 import { NORCROSS_PROFILE } from '../city/brookwood-freight';
 import { s70Geometry } from '../vignette/streetcar';
 import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
+import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } from '../vignette/road-electric-crossover';
 import { PICKUP_LENGTH, PICKUP_PAINTS, roadPickupGeometry, type PickupTrim } from '../vignette/road-pickup';
 import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, resolveModel, writeEntryParams, type VariantState } from './variants';
 import { LENGTH, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
@@ -86,6 +87,7 @@ const models = {
   cq400: 'Stadler CQ400',
   xe60: 'New Flyer XE60 articulated electric',
   semi589: 'Long-hood sleeper tractor · 53 ft dry van',
+  modelYLike: 'Electric crossover (Model Y-like)',
   f150: 'Full-size crew-cab pickup (F-150 SuperCrew-like)',
   xn40Rapid: 'New Flyer XN40 · Rapid A-Line',
   xpressCoach: 'Highway commuter coach · Xpress-like',
@@ -720,6 +722,20 @@ function build() {
     setJoint();
     return;
   }
+  if (model === 'modelYLike') {
+    const paint = CROSSOVER_PAINTS[variantState.paint as keyof typeof CROSSOVER_PAINTS] ?? CROSSOVER_PAINTS.silver;
+    const crossover = new THREE.Mesh(roadElectricCrossoverGeometry(paint), vehicleMaterial(night));
+    crossover.castShadow = crossover.receiveShadow = true;
+    cars = [crossover];
+    scene.add(crossover);
+    const blurb = document.getElementById('blurb')!;
+    blurb.textContent = `A ${CROSSOVER_LENGTH.toFixed(2)} m electric crossover with a glass roof and front and rear light bars. `;
+    const link = document.createElement('a');
+    link.href = 'https://github.com/samsolomon/sim-atlanta/blob/main/docs/road-electric-crossover.md';
+    link.textContent = 'Dimensions and photo comparison';
+    blurb.append(link);
+    return;
+  }
   if (model === 'f150') {
     // High shows the close form (Lab only); Low shows the form City traffic would draw.
     document.getElementById('tier')!.hidden = false;
@@ -1097,6 +1113,14 @@ const BUS_VIEWS: Record<string, ViewPreset> = {
   'Rear': { pos: [0, 1.8, -30], target: [0, 1.6, -6], fov: 13 },
   'Top': { pos: [0.01, 34, 0], target: [0, 0, 0], fov: 30 },
 };
+const CROSSOVER_VIEWS: Record<string, ViewPreset> = {
+  'Front': { pos: [0, 1.6, 9], target: [0, .79, 0], fov: 26 },
+  '¾ front': { pos: [6.9, 2.5, 6.2], target: [0, .77, 0], fov: 32 },
+  'Side': { pos: [11, 1.6, 0], target: [0, .80, 0], fov: 29 },
+  'Rear': { pos: [0, 1.65, -9], target: [0, .82, 0], fov: 26 },
+  '¾ rear': { pos: [7.7, 2.9, -5.8], target: [0, .80, 0], fov: 32 },
+  'Top': { pos: [.01, 11, 0], target: [0, 0, 0], fov: 30 },
+};
 /** The pickup is centred on its 5.9 m footprint; the scale sedan follows 3 m behind. */
 const PICKUP_VIEWS: Record<string, ViewPreset> = {
   'Front': { pos: [0, 1.4, 24], target: [0, 1.1, 2.5], fov: 14 },
@@ -1165,7 +1189,7 @@ function setModel(id: Model) {
     }
   }
   camera.far = id === 'crescent' ? 1800 : 400;
-  presets = id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
+  presets = id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, modelYLike: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
   modelSelect.value = entry;
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
@@ -1223,7 +1247,7 @@ function variantControls() {
   document.getElementById('title')!.textContent = title;
   document.title = title + ' · Model Lab · Sim Atlanta';
 }
-for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
+for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'modelYLike', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
   const list = document.getElementById(group)!;
   const options = document.createElement('optgroup');
   options.label = list.querySelector('h2')!.textContent!;

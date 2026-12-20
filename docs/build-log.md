@@ -7031,3 +7031,7 @@ We folded the west building into 78 metres of bleachers. The stands rise an esti
 City High now draws a 5.893 m crew-cab pickup in the 13% of passenger slots reserved for pickups. The traffic form goes from 432 to 1,178 triangles. About one in four uses work trim. Its dark grille reads clearly against the silver body in Midtown, even with the same silhouette as the chrome-trim pickup downtown. Both trims share a mesh because the difference fits in vertex colours and the variant bits already used by the semi.
 
 [Work trim by day](log/road-pickup/city-work-day.jpg) · [Chrome trim by day](log/road-pickup/city-xlt-day.jpg) · [Chrome trim at night](log/road-pickup/city-xlt-night.jpg)
+
+## 2026-12-20 · A crossover in the Model Lab
+
+The 4.79 m electric crossover uses 3,088 triangles. Its long glass roof and short tail carried over from the side photo, but the two ends needed separate lighting treatments. The front has a thin white position bar with lower beam housings. The rear reads as a wider red surface inside a smoked recess. Both fit the same vehicle material, which held the Lab at six shader programs. [Day and night comparison](road-electric-crossover.md)

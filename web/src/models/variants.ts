@@ -34,6 +34,12 @@ export const WELL_CONTAINER_SETS: Record<string, [string, string]> = {
 
 export const VARIANT_FAMILIES: readonly VariantFamily[] = [
   {
+    id: 'modelYLike', label: 'Electric crossover (Model Y-like)',
+    controls: [choice('paint', 'Paint', ['grey', 'Dark grey'], ['white', 'White'],
+      ['silver', 'Silver'], ['blue', 'Blue'], ['red', 'Red'], ['black', 'Black'])],
+    members: [{ id: 'modelYLike', state: { paint: 'silver' } }],
+  },
+  {
     // One model; paint and trim are built from the state (keys match road-pickup.ts PICKUP_PAINTS).
     id: 'f150', label: 'Full-size crew-cab pickup (F-150 SuperCrew-like)',
     controls: [
