@@ -4,7 +4,7 @@ The Studio lead owns integration. Branch `samsolomon/ci-flake` starts from main
 `20c85d115`. The tests capture expected terrain failures from the synthetic
 HTTP fixtures and verify the retry case emits one warning. The shared Vitest
 setup filters four per-board informational counters before they reach worker
-RPC. Other warnings, errors, suite time limits, and worker settings stay intact.
+RPC. Other warnings, errors, and suite time limits stay intact.
 No visual change or release data generation, bake, or rebuild is needed.
 
 | Main CI run | Web wall | Vitest test time | Full log lines |
@@ -29,3 +29,12 @@ Use the draft PR to track the final head and five green CI attempts. After
 each green, run `gh run rerun <id>` and record the attempt and job ID.
 GitHub retains the workflow run ID across reruns. Use the first green's
 full log and the branch base above for the before-and-after numbers.
+
+The console-filter-only head `fe51f150a` passed attempt 1 in 389.87 s with
+4,253 log lines (job 156257847897), then failed with zero failed tests and
+one worker RPC timeout in 558.12 s with 4,220 lines (job 156261047543).
+Both attempts are under workflow run 50640011814. The CI workflow now caps
+Vitest at two workers. Compare its green web wall times with the 389.87 s
+green at three workers and track the 15% target (448.35 s). Stop if the
+capped head shows the same timeout and use the slowest files from its log
+to propose a pool split.

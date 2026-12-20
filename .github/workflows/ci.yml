@@ -112,10 +112,10 @@ jobs:
           pnpm test:release
         env:
           SKIP_BROWSER_TESTS: '1'
-          # Board-building tests take several times longer on the 4-core runner than on a Mac, and
-          # four busy workers starve Vitest's own messaging.
+          # Board-building tests take several times longer on the 4-core runner than on a Mac.
           VITEST_TEST_TIMEOUT: '60000'
-          VITEST_MAX_WORKERS: '3'
+          # Three workers still starved Vitest's progress messages on a slow runner (#1188).
+          VITEST_MAX_WORKERS: '2'
           # One pause on a shared runner can double a build step's time (20 ms against an 18.6 ms
           # limit in this workflow's own runs). The exact limits hold in local runs.
           STEP_LIMIT_SCALE: '2'
