@@ -44,11 +44,14 @@ export function virginiaHillFinish(high: boolean, ground: Ground): BuildingFinis
           ledge(.45, width - .45, sill - .4, 2.7, steel);
           face(.45, width - .45, sill - .74, sill - .4, 2.7, steel);
           for (const u of [.5, width - .63]) face(u, u + .13, foot, sill - .4, 2.61, steel);
-        } else if (high) {
-          // Sheltered parking, visible all the way down to the lower grade.
+        } else {
+          // The downhill end exposes a lower parking deck below the lobby.
+          // Keep a solid beam between it and the upper parking openings.
           for (let i = 0; i < 4; i++) {
             const a = i * width / 4;
-            face(a + .36, a + width / 4 - .36, foot, sill - .42, .04, '#655f59');
+            const b = a + width / 4 - .36;
+            face(a + .36, b, entrance - .3, sill - .42, .04, '#655f59');
+            if (high && side <= 1) face(a + .36, b, foot + .9, entrance - 1.25, .04, '#534e49');
           }
         }
         const count = entry ? 2 : courtyard ? 3 : 4;
