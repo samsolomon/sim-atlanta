@@ -1,9 +1,7 @@
-# Electric minivan robotaxi review
+# I-PACE robotaxi review
 
-Issue #1071. The Codex worker owns `samsolomon/robotaxi` from main `d6c2c1dc5`. The electric minivan robotaxi is available in the Lab as `robotaxi` in three plain paints.
+Refs #1071 and #1170. The Codex worker owns `samsolomon/robotaxi-ipace` from main `a6090afd2`. Review the white crossover at `/models.html?v=robotaxi`, with High for close-up and Low for the City proxy. [Stills, dimensions and reference photos](../road-robotaxi.md)
 
-Measured body length is 4.688 m, width 1.995 m, roof height 1.755 m, pod height 1.902 m, wheelbase 3.008 m, and clearance 0.165 m. The 0.738 m tyres have 27 mm at the arch crown. The Lab used 2,854 triangles, six draws and six shader programs.
+High is 2,626 triangles, down from 2,854. Low is 376 triangles. Both Lab tiers use six calls and six programs. City can import the opt-in proxy as `roadRobotaxiGeometry(paint, { near: false })`. See the dimensions table for changed export values.
 
-All five stills were checked at full size. The published side JPG carries the outline, and the local photo-underlay version is open in the coordinator's Orca review tab. [Stills, sources and dimensions](../road-robotaxi.md)
-
-Next action is coordinator visual review of the draft. The code is scoped to the Model Lab.
+Sam owns the visual approval. The front, side and rear daylight and night comparisons are captioned at matched cameras. The private photo-underlay comparison is local in Orca.
