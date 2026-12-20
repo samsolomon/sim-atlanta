@@ -86,16 +86,23 @@ for (const tier of ['low', 'high'] as const)
         expect(built.deckAt(...p, roads[road])).toBeCloseTo(built.deckAt(...p, roads[walk])!, 3);
     }
     const height = cityRoadHeight(city, ground, built.deckAt, true);
-    for (const [id, index, s, u] of [
-      [1913, 206, -12, 30],
-      [2991, 247, 115, 23],
-      [2985, 245, 55, 60.6],
+    // Road order can vary between staged extracts. Pin each directed way
+    // independently of its array index, including Wall's shared start.
+    for (const [x0, z0, x1, z1, index, s, u] of [
+      [196.17, 68.38, 63.76, 266.46, 206, -12, 30],
+      [161.23, 344.75, 298.3, 149.74, 247, 115, 23],
+      [196.17, 68.38, 298.3, 149.74, 245, 55, 60.6],
     ]) {
+      const matches = city.roads.filter(
+        (r) => r.pts[0][0] === x0 && r.pts[0][1] === z0 && r.pts.at(-1)![0] === x1 && r.pts.at(-1)![1] === z1,
+      );
+      expect(matches, 'road for D' + index).toHaveLength(1);
+      const [source] = matches;
       const p = cutPoint(s, u);
       const y = built.deckAt(...p, roads[index]);
       expect(y).not.toBeNull();
-      expect(height(...p, city.roads[id])).toBe(y);
-      expect(height(...p, { ...city.roads[id], bridge: false, pts: [p, cutPoint(s + 1, u)] })).toBe(ground(...p));
+      expect(height(...p, source), 'road for D' + index).toBe(y);
+      expect(height(...p, { ...source, bridge: false, pts: [p, cutPoint(s + 1, u)] })).toBe(ground(...p));
     }
     // Include the service entrance and both retained sidewalk caps.
     const bounds = { minX: 120, maxX: 350, minZ: 35, maxZ: 260 };
