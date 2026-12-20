@@ -116,13 +116,17 @@ export function fivePointsSections(roads: Run[]) {
           edge(p[k], q[k], p[1], guard, k !== tied || arm === wall);
         }
         if (!mouth) {
-          const paint = (r: Point[], t: number) => r[1].map((v, k) => v + t * (r[2][k] - v) + (k === 1 ? 0.025 : 0));
-          const a = paint(p, 0.489),
-            b = paint(p, 0.511),
-            c = paint(q, 0.511),
-            d = paint(q, 0.489);
-          top([], a, b, c, PAL.lineYellow);
-          top([], a, c, d, PAL.lineYellow);
+          // A twisted approach hides a straight stripe. Follow the same
+          // p[1]–q[2] diagonal as the carriageway, including at the caps.
+          const mark = (a: Point, b: Point, t: number) => a.map((v, k) => v + t * (b[k] - v) + (k === 1 ? 0.025 : 0));
+          const stripe = (a: Point, b: Point, c: Point, d: Point) => {
+            top([], a, b, c, PAL.lineYellow);
+            top([], a, c, d, PAL.lineYellow);
+          };
+          const left = mark(p[1], q[2], 0.489),
+            right = mark(p[1], q[2], 0.511);
+          stripe(mark(p[1], p[2], 0.489), mark(p[1], p[2], 0.511), right, left);
+          stripe(left, right, mark(q[1], q[2], 0.511), mark(q[1], q[2], 0.489));
         }
         // Keep the terrain just below the street where the approach DEM
         // rises through it. The slot itself has no terrain to lower.
@@ -162,8 +166,8 @@ export function fivePointsSections(roads: Run[]) {
         [26, 104, 109.5, 120.5, 125, 319.63],
         [53, 100, 108.6, 119.6, 123.5, 318.91],
         [59.5, 100, 108.4, 119.4, 123, 318.7],
-        [68.5, 100, 108, 119, 122, 318.44],
-        [73, 100, 107.5, 119, 121.6, 318.28],
+        [68.5, 100, 108.8, 119, 122, 318.44],
+        [73, 100, 108.65, 119, 121.6, 318.28],
       ] satisfies Row[]
     ).map((r) => station(r));
     crossing.splice(3, 0, entrance(start), entrance(end));

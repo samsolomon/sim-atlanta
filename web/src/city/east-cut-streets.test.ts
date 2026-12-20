@@ -104,7 +104,10 @@ for (const tier of ['low', 'high'] as const)
         y.ring.every(([x, z]) => x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ),
       ),
     );
-    const boards = [{ id: 'cut', terrain: [], terrainAt: ground, bounds }];
+    // The shared section ends at the two retained caps (u ≈ 76).
+    // Avoid counting the separate uphill block at u ≈ 102.
+    const terrainAt = (x: number, z: number) => (cutSection([x, z])[1] <= 80 ? ground(x, z) : null);
+    const boards = [{ id: 'cut', terrain: [], terrainAt, bounds }];
     expect(roadLint(built.group, boards).boards.cut).toMatchObject({ stackedRoadM2: 0, stackedWalkM2: 0, openM: 0 });
     expect(groundAudit(built.group, boards, { colors: CITY_COLORS, layer: () => 'streets' }).penetrating).toBe(0);
     built.dispose();
