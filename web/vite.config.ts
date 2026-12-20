@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { gunzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { configDefaults } from 'vitest/config';
 import { groundBakeCodePlugin, transportBakeCode } from './ground-bake-code';
 
 // In dev, /api/* goes to the Cloudflare Worker running under wrangler dev.
@@ -60,6 +61,10 @@ export default defineConfig(({ command }) => {
     test: {
       pool: 'forks', maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || 4,
       setupFiles: ['./test-setup.ts'],
+      // CI runs these exact files in a separate Vitest invocation with its own fork pool.
+      ...(process.env.VITEST_SEPARATE_FILES ? {
+        exclude: [...configDefaults.exclude, ...process.env.VITEST_SEPARATE_FILES.split(' ')],
+      } : {}),
       // Slower machines (CI) raise the per-test limit; unset, Vitest's 5 s stands.
       ...(process.env.VITEST_TEST_TIMEOUT ? { testTimeout: Number(process.env.VITEST_TEST_TIMEOUT) } : {}),
     },
