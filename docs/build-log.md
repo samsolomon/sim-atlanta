@@ -7090,3 +7090,9 @@ The Model Lab's electric minivan became an unmarked 2021 I-PACE fleet crossover.
 The fender behind the front wheel had a dark patch where the upper flank changed shape at the arch. The arch now trims a continuous painted surface, with shared normals along the sides. The door handles stay, and the window surround meets the recessed glass at shared edges. A single B-pillar sits within the surround. The close mesh uses 2,374 triangles, down from 2,626, and still renders with six Lab calls and six shader programs.
 
 ![Matched daylight front three-quarter views of the I-PACE cleanup](log/robotaxi-lab-cleanup/front-day.jpg)
+
+## 2026-12-20 · What the side of a pickup hides
+
+The short-bed F-150 is 99 mm longer than the long-bed truck. Giving the XL its own cab fixed the door count, but the side trace still missed the biggest difference in shape. From above, the bumper corners stuck out beyond the drawing. Sweeping the lamp pockets back around the grille made the hood read as a raised centre between two fenders. Eight sections shape the hood and another eight crown the roof. The XLT takes 3,698 triangles up close and 958 at road scale. At 150 m the two trucks are about 71 pixels long, and the dark break between roof and bed still gives away which one has four doors.
+
+[Before and after](log/f150-loft/xlt-orbit-day.jpg) · [XL from three axes](log/f150-loft/xl-fit-day.jpg) · [Reference studies](road-f150.md)

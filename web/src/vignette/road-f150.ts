@@ -1,0 +1,390 @@
+import { faceKit, packFaces, type V } from './face-kit';
+
+export type PickupTrim = 'xl' | 'xlt';
+export const roadPickupLength = (trim: PickupTrim) => (trim === 'xl' ? 5.794 : 5.893);
+export const PICKUP_PAINTS: Record<string, string> = {
+  white: '#e5e6e3',
+  black: '#202227',
+  silver: '#afb7bc',
+  grey: '#50575c',
+  stone: '#989188',
+  blue: '#29598d',
+  red: '#ad292c',
+};
+const body = '#ffffff',
+  glass = '#203544',
+  tyre = '#1c1e22',
+  black = '#242830',
+  chrome = '#abb4bd',
+  red = '#d52632',
+  white = '#fff6de',
+  amber = '#ff9728';
+
+// Plan-view setback at the grille and the more sharply swept lamp returns.
+const setback = (x: number) => 0.15 * x * x + 0.52 * Math.max(0, Math.abs(x) - 0.68);
+
+// Stations run aft from the leading bumper. Work on one half at a time.
+export function roadF150Geometry({
+  trim = 'xlt',
+  near = true,
+  paint = PICKUP_PAINTS.white,
+}: { trim?: PickupTrim; near?: boolean; paint?: string } = {}) {
+  const crew = trim === 'xlt',
+    L = roadPickupLength(trim),
+    cab = crew ? 3.952 : 3.078,
+    H = crew ? 1.958 : 1.948;
+  const front = 0.963,
+    rear = front + (crew ? 3.693 : 3.594);
+  const k = faceKit(),
+    z = (d: number) => L / 2 - d,
+    finish = crew ? chrome : black;
+  const box = (x: number, y: number, d: number, w: number, h: number, l: number, c: string) =>
+    k.box(x, y, z(d), w, h, l, c);
+  box(0, 0.59, L / 2, 1.37, 0.34, L - 0.36, tyre);
+  box(0, 0.814, cab / 2 + 0.08, 1.34, 0.62, cab - 0.16, body);
+  box(0, 0.847, (cab + L) / 2, 1.78, 0.11, L - cab - 0.12, black);
+  if (near) for (let i = -6; i <= 6; i++) box(i * 0.12, 0.908, (cab + L) / 2, 0.065, 0.016, L - cab - 0.24, '#363941');
+  for (const s of [-1, 1]) {
+    const p = (x: number, y: number, d: number) => [s * x, y, z(d)];
+    const strip = (rows: V[][], c: string, inside: V, group?: string) => {
+      for (let i = 1; i < rows.length; i++)
+        for (let j = 1; j < rows[i].length; j++)
+          k.panel([rows[i - 1][j - 1], rows[i][j - 1], rows[i][j], rows[i - 1][j]], c, inside, group);
+    };
+    // Wheel openings and the rolled shoulder use the same longitudinal samples.
+    for (const axle of [front, rear]) {
+      const bed = axle === rear,
+        start = bed ? cab + 0.035 : 0.164,
+        end = bed ? L - 0.09 : cab;
+      const arch = near
+        ? [-0.59, -0.55, -0.52, -0.49, -0.43, -0.34, -0.21, 0, 0.21, 0.34, 0.43, 0.49, 0.52, 0.55, 0.7]
+        : [-0.55, -0.48, -0.32, 0, 0.32, 0.48, 0.55];
+      const stations = [start, ...(bed ? [] : [0.296]), ...arch.map((v) => axle + v), ...(bed ? [] : [1.84, 2.8]), end];
+      const rows = stations.map((d) => {
+        const r = Math.abs(d - axle),
+          y = Math.max(0.493, 0.414 + Math.sqrt(Math.max(0, 0.525 ** 2 - r * r)));
+        const bulge = Math.max(0, Math.min(1, (0.71 - r) / 0.24));
+        const w =
+          0.967 + 0.0475 * bulge - (bed ? (d === end ? 0.05 : 0) : d === start ? 0.256 : d === 0.296 ? 0.112 : 0);
+        const h = bed ? 1.337 : 1.196 + 0.151 * Math.min(1, (d - start) / 1.55);
+        const a = p(w - 0.009, y, d),
+          b = p(w, y + 0.059, d),
+          c = p(w - 0.013, 1.18, d),
+          e = p(w - 0.061, h, d);
+        return near
+          ? [p(0.68, y, d), a, b, p(w - 0.039, y + 0.138, d), p(w - 0.023, 1.102, d), c, p(w - 0.014, h - 0.068, d), e]
+          : [a, b, c, e];
+      });
+      if (near) {
+        strip(
+          rows.map((row) => [row[0], row[1]]),
+          tyre,
+          p(0, 1.3, axle),
+        );
+        for (const row of rows) row.shift();
+        box(s * 0.687, 0.721, axle, 0.018, 0.5, 1.1, tyre);
+      }
+      strip(rows, body, p(0, 0.81, axle), 'flank' + s);
+      for (const row of [rows[0], rows.at(-1)!])
+        k.panel([...row, p(0, row.at(-1)![1], L / 2 - row[0][2]), [0, row[0][1], row[0][2]]], body, p(0, 0.8, axle));
+      const rail = rows.map((row) => row.at(-1)!);
+      if (bed) {
+        strip(
+          rail.map((a) => [a, [s * 0.806, 1.337, a[2]], [s * 0.806, 0.89, a[2]]]),
+          body,
+          p(0.9, 1, rear),
+        );
+        box(s * 0.876, 1.354, (start + end) / 2, 0.154, 0.035, end - start, black);
+        box(s * 0.752, 0.993, rear, 0.22, 0.2, 1.04, black);
+      } else {
+        strip(
+          rail.map((a) => [a, [s * 0.68, a[2] > z(1.74) ? 1.205 : 1.315, a[2]]]),
+          body,
+          p(0, 0.7, front),
+          'flank' + s,
+        );
+      }
+    }
+    // Raised hood spine and outer chamfers. The end stations sweep around the lamps.
+    const hood = (near ? [0.065, 0.095, 0.18, 0.34, 0.68, 1.1, 1.46, 1.74] : [0.065, 0.21, 1.05, 1.74]).map((d) => {
+      const h = 1.361 + 0.087 * Math.min(1, d / 1.58) - 0.077 * Math.max(0, 1 - d / 0.42);
+      const t = Math.max(0, 1 - d / 0.44),
+        w = 0.922 - 0.049 * t;
+      const a = p(0, h, d),
+        b = p(0.48, h - 0.024, d + 0.025 * t),
+        c = p(w, h - 0.068, d + 0.245 * t);
+      return near
+        ? [
+            a,
+            p(0.39, h - 0.011, d + 0.01 * t),
+            b,
+            p(0.55, h - 0.067, d + 0.067 * t),
+            p(w - 0.088, h - 0.063, d + 0.16 * t),
+            c,
+            p(w, 1.19, d + 0.245 * t),
+          ]
+        : [a, b, c, p(w, 1.19, d + 0.245 * t)];
+    });
+    const lip = hood[0].slice(0, -1);
+    strip([lip, lip.map(([x]) => [x, 1.219, z(0.046 + setback(x))])], body, p(0, 1, 1), 'hood');
+    strip(hood, body, p(0, 0.86, 1), 'hood');
+    // Continuous glasshouse loft, with a separate roof roll and header.
+    const roof = (
+      near
+        ? [
+            [2.125, 0.121],
+            [2.19, 0.055],
+            [2.3, 0.018],
+            [2.48, 0.004],
+            [(2.48 + cab - 0.29) / 2, 0],
+            [cab - 0.29, 0.007],
+            [cab - 0.17, 0.025],
+            [cab - 0.102, 0.077],
+          ]
+        : [
+            [2.125, 0.11],
+            [2.34, 0],
+            [cab - 0.22, 0.01],
+            [cab - 0.102, 0.077],
+          ]
+    ).map(([d, drop]) => {
+      const y = H - drop;
+      return near
+        ? [p(0, y, d), p(0.51, y - 0.012, d), p(0.694, y - 0.03, d), p(0.748, y - 0.061, d), p(0.777, y - 0.114, d)]
+        : [p(0, y, d), p(0.729, y - 0.037, d), p(0.777, y - 0.114, d)];
+    });
+    strip(roof, body, p(0, 1.4, 2.6), 'roof');
+    const base = [
+      p(0, 1.428, 1.487),
+      p(0.51, 1.375, 1.526),
+      p(0.79, 1.336, 1.637),
+      p(0.852, 1.314, 1.693),
+      p(0.916, 1.278, 1.745),
+    ];
+    const back = [
+      p(0, 1.306, cab),
+      p(0.51, 1.306, cab),
+      p(0.69, 1.306, cab),
+      p(0.82, 1.306, cab),
+      p(0.916, 1.278, cab),
+    ];
+    for (const [line, row, isFront] of [
+      [base, roof[0], true],
+      [back, roof.at(-1)!, false],
+    ] as const) {
+      const lower = near ? line : [line[0], line[2], line[4]];
+      const mix = (t: number) => row.map((a, i) => a.map((v, j) => v + (lower[i][j] - v) * t));
+      const bands = near ? [row, mix(0.08), mix(0.91), lower] : [row, lower];
+      for (let i = 1; i < bands.length; i++)
+        for (let j = 1; j < row.length; j++)
+          strip(
+            [bands[i - 1].slice(j - 1, j + 1), bands[i].slice(j - 1, j + 1)],
+            j === row.length - 1 || (near && i !== 2) ? body : glass,
+            p(0, 1.52, isFront ? 2.53 : cab - 0.53),
+          );
+    }
+    const rim = roof.map((r) => r.at(-1)!);
+    strip(
+      rim.map((a) => [a, [s * 0.916, 1.278, a[2]]]),
+      body,
+      p(0, 1.4, 2.51),
+    );
+    k.panel([base[4], rim[0], p(0.916, 1.278, 2.125)], body, p(0, 1.4, 2));
+    k.panel([back[4], rim.at(-1)!, p(0.916, 1.278, cab - 0.102)], body, p(0, 1.4, cab));
+    const side = (d: number, y: number) => p(0.939 - (y - 1.282) * 0.257, y, d);
+    const split = crew ? 2.94 : cab - 0.137;
+    for (const [a, b] of crew
+      ? [
+          [1.82, split],
+          [split + 0.068, cab - 0.155],
+        ]
+      : [[1.82, split]]) {
+      const pts =
+        a < 2
+          ? [
+              [a, 1.319],
+              [a + 0.024, 1.437],
+              [2.257, 1.756],
+              [2.36, 1.784],
+              [b, 1.784],
+              [b, 1.414],
+              [2.52, 1.414],
+              [2.219, 1.319],
+            ]
+          : [
+              [a, 1.414],
+              [a, 1.784],
+              [b - 0.064, 1.778],
+              [b, 1.699],
+              [b, 1.414],
+            ];
+      k.panel(
+        pts.map(([d, y]) => side(d, y)),
+        glass,
+        p(0, 1.52, a),
+      );
+      if (near) {
+        box(s * 0.956, 1.237, b - 0.164, 0.043, 0.04, 0.198, black);
+        box(s * 0.944, 0.858, b + 0.028, 0.011, 0.554, 0.012, black);
+        box(s * 0.954, 1.195, b + 0.028, 0.011, 0.12, 0.012, black);
+      }
+    }
+    if (near) {
+      box(s * 0.916, 0.414, (cab + 1.56) / 2, 0.131, 0.067, cab - 1.56, black);
+      strip(
+        [1.63, cab - 0.065].map((d) => [p(0.94, 0.655, d), p(0.961, 0.679, d), p(0.936, 0.713, d)]),
+        body,
+        p(0, 0.67, 2),
+      );
+      box(s * 0.976, 1.316, 1.845, 0.222, 0.057, 0.09, black);
+      box(s * 1.099, 1.395, 1.852, 0.219, 0.154, 0.122, black);
+      box(s * 1.099, 1.399, 1.915, 0.181, 0.114, 0.01, chrome);
+    }
+    // Bowed grille and bumper, stacked lenses and amber intermediate bar.
+    const fascia = (a: number, b: number, y: number, h: number, d: number, c: string) => {
+      const pt = (x: number, v: number) => p(x, v, Math.max(0, d + setback(x)));
+      k.panel([pt(a, y), pt(b, y), pt(b, y + h), pt(a, y + h)], c, p(0, 0.8, 1));
+    };
+    // Return the bumper and chin into the front wheel openings.
+    for (const [y, h, d, c] of [
+      [0.427, 0.267, 0.012, finish],
+      [0.33, 0.099, 0.051, tyre],
+      [0.691, 0.54, 0.053, black],
+    ] as const) {
+      const end = d + setback(0.954);
+      k.panel([p(0, y, 0.37), p(0.97, y, 0.37), p(0.97, y + h, 0.37), p(0, y + h, 0.37)], tyre, p(0, 0.6, 0.24));
+      const edge = [p(0.954, y, end), p(0.954, y + h, end)];
+      strip([edge, [p(0.97, y, 0.37), p(0.97, y + h, 0.37)]], c, p(0, 0.8, 0.4));
+      for (const v of [y, y + h])
+        strip(
+          [
+            [p(0, v, d), p(0.68, v, d + setback(0.68)), p(0.954, v, end)],
+            [p(0, v, 0.37), p(0.68, v, 0.37), p(0.97, v, 0.37)],
+          ],
+          c,
+          p(0, y + h * 0.5, 0.2),
+        );
+    }
+    for (const [a, b] of [
+      [0, 0.68],
+      [0.68, 0.954],
+    ]) {
+      fascia(a, b, 0.691, 0.54, 0.053, black);
+      fascia(a, b, 0.427, 0.267, 0.012, finish);
+      fascia(a, b, 0.33, 0.099, 0.051, tyre);
+    }
+    fascia(0, 0.61, 0.468, 0.158, 0, tyre);
+    fascia(0, 0.69, 0.757, 0.455, 0.033, '#10161d');
+    for (const y of near ? [0.796, 0.88, 0.974, 1.069, 1.166] : [0.873, 1.083])
+      fascia(0, 0.676, y, 0.026, 0.021, crew ? '#67727e' : '#39414a');
+    fascia(0.679, 0.928, 0.75, 0.466, 0.036, '#394453');
+    fascia(0.878, 0.932, 0.76, 0.451, 0.014, white);
+    for (const y of [0.758, 1.163]) fascia(0.634, 0.89, y, 0.049, 0.001, white);
+    fascia(0.7, 0.862, 0.98, 0.026, 0.008, amber);
+    if (near) {
+      for (const y of [0.852, 1.055]) fascia(0.716, 0.842, y, 0.068, 0.022, chrome);
+      fascia(0.689, 0.89, 0.486, 0.125, -0.004, black);
+      if (crew) fascia(0.735, 0.853, 0.517, 0.062, -0.012, white);
+    }
+    // Tail light wraps from the gate jamb onto the quarters.
+    box(s * 0.857, 1.072, L - 0.081, 0.139, 0.419, 0.113, red);
+    k.panel(
+      [p(0.974, 1.281, L - 0.317), p(0.938, 1.281, L - 0.057), p(0.938, 0.862, L - 0.057), p(0.973, 0.883, L - 0.185)],
+      red,
+      p(0, 1, L - 0.3),
+    );
+    if (near) box(s * 0.847, 1.026, L - 0.022, 0.107, 0.074, 0.014, chrome);
+    for (const axle of [front, rear]) {
+      const n = near ? 20 : 10;
+      k.round(
+        s * 0.836,
+        0.41,
+        z(axle),
+        'x',
+        (near
+          ? [
+              [-0.137, 0.353],
+              [-0.103, 0.41],
+              [0.099, 0.41],
+              [0.138, 0.352],
+            ]
+          : [
+              [-0.128, 0.41],
+              [0.138, 0.41],
+            ]
+        ).map(([x, r]) => [s * x, r]),
+        tyre,
+        n,
+      );
+      if (near) {
+        k.round(
+          s * 0.836,
+          0.41,
+          z(axle),
+          'x',
+          [
+            [s * 0.139, 0.245],
+            [s * 0.147, 0.235],
+          ],
+          crew ? '#46505c' : chrome,
+          16,
+        );
+        for (let i = 0; i < 8; i++) {
+          const f = (r: number, t: number) =>
+            p(0.988, 0.41 + r * Math.cos(t + (i * Math.PI) / 4), axle + r * Math.sin(t + (i * Math.PI) / 4));
+          if (crew)
+            strip(
+              [
+                [f(0.214, -0.393), f(0.233, -0.393)],
+                [f(0.214, 0), f(0.233, 0)],
+                [f(0.214, 0.393), f(0.233, 0.393)],
+              ],
+              chrome,
+              p(0, 0.41, axle),
+            );
+          k.panel(
+            crew
+              ? [f(0.048, -0.32), f(0.219, -0.186), f(0.215, 0.232), f(0.048, 0.32)]
+              : [f(0.131, -0.158), f(0.195, -0.127), f(0.195, 0.127), f(0.131, 0.158)],
+            crew ? chrome : black,
+            p(0, 0.41, axle),
+          );
+        }
+        k.round(
+          s * 0.836,
+          0.41,
+          z(axle),
+          'x',
+          [
+            [s * 0.155, 0.081],
+            [s * 0.164, 0.073],
+          ],
+          chrome,
+          8,
+        );
+      } else
+        k.panel(
+          Array.from({ length: 8 }, (_, i) =>
+            p(0.984, 0.41 + 0.224 * Math.cos((i * Math.PI) / 4), axle + 0.224 * Math.sin((i * Math.PI) / 4)),
+          ),
+          chrome,
+          p(0, 0.41, axle),
+        );
+    }
+  }
+  box(0, 1.038, L - 0.117, 1.51, 0.579, 0.111, body);
+  box(0, 1.351, L - 0.097, 1.892, 0.055, 0.158, black);
+  box(0, 0.579, L - 0.102, 1.889, 0.234, 0.204, finish);
+  box(0, 1.223, L - 0.053, 0.327, 0.088, 0.021, black);
+  box(0, 1.029, cab + 0.076, 1.665, 0.592, 0.076, body);
+  if (near) {
+    box(0, H - 0.077, cab - 0.087, 0.332, 0.05, 0.047, red);
+    box(0, 0.699, L - 0.096, 1.852, 0.039, 0.192, black);
+    box(0, 0.59, L - 0.01, 0.49, 0.149, 0.019, tyre);
+  }
+  return packFaces(
+    k.faces,
+    (c) => (c === body ? 0 : c === amber ? 5 : c === white ? 1 : c === red ? 2 : c === glass ? 3 : 4),
+    paint,
+  );
+}
