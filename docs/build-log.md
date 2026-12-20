@@ -7209,3 +7209,7 @@ The landmark footprint audit checked every board at both quality tiers. In 13 CI
 ## 2026-12-20 · A short cab for the work truck
 
 The fleet's work pickup used to share its cab with the crew truck. The real short cab and long bed now show up on the road using the compact 2027 bodies from the Lab. The XLT has 994 triangles and the XL has 986. About one in four seeded pickups can use the work body. The surprise was what paid for it. When the only visible pickup in a layer is a work truck, the old pickup batch can make way for it. If both trims are visible, a distant whole batch can fold into the SUV batch to make room. [Compare both trims in Downtown daylight](log/f150-city-swap/downtown-day.jpg).
+
+## 2026-12-20 · One SUV batch, two bodies
+
+The crossover from the Lab now takes five in every hundred City High SUV slots. The 2026 Model Y Premium reuses the R2's instanced mesh and the same paint, placement and lamp buffers. Either silhouette can take the batch. A view that already draws an R2 keeps it. The render planner can swap in the new body only when the existing draw count covers it. At the Midtown daylight camera it adds no calls and draws 32 more triangles. [See the Midtown daylight comparison](log/model-y-city/midtown-day.jpg).

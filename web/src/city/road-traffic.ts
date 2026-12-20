@@ -225,6 +225,8 @@ export function electricKind(kind: Kind, phase: number, eligible: boolean): Elec
   if (kind === 'suv' && sample(0x1a39) < suvShare) return 'electricSuv';
   const taxiShare = .1 / .87 / (kind === 'suv' ? 1 - suvShare : 1);
   if (eligible && sample(0x6e37) < taxiShare) return 'robotaxi';
+  // Reserve 5% of all SUV slots after the existing R2 and in-zone taxi assignments.
+  if (kind === 'suv' && sample(0x2f67) < .05 / ((1 - suvShare) * (eligible ? 1 - taxiShare : 1))) return 'modelY';
 }
 
 // A monotone distance map concentrates existing cars at a bottleneck. Value and
@@ -325,6 +327,7 @@ export class RoadTraffic {
   private readonly meshes = new Map<Kind, THREE.InstancedMesh>();
   private readonly slots: Slot[];
   private readonly variantMeshes = new Map<VariantKind, THREE.InstancedMesh>();
+  private readonly sharedSuvBodies = new Map<'electricSuv' | 'modelY', THREE.BufferGeometry>();
   private readonly variantCandidates = new Map<THREE.InstancedMesh, (Slot['variant'])[]>();
   private readonly variantMatrix = new THREE.Matrix4();
   private readonly variantColor = new THREE.Color();
@@ -412,9 +415,26 @@ export class RoadTraffic {
           (work && kind === 'pickup')) this.variantCandidates.set(mesh, []);
     }
     for (const [kind, count] of variantCounts) {
+      if (kind === 'electricSuv' || kind === 'modelY') continue;
       const mesh = this.carMesh(kind === 'pickupXL' ? carGeometry(kind) : electricTrafficGeometry(kind), count, fade);
       mesh.name = kind;
       this.variantMeshes.set(kind, mesh);
+    }
+    const suvKinds = (['electricSuv', 'modelY'] as const).filter(kind => variantCounts.has(kind));
+    if (suvKinds.length) {
+      const capacity = Math.max(...suvKinds.map(kind => variantCounts.get(kind)!));
+      const body = electricTrafficGeometry(suvKinds[0]);
+      const mesh = this.carMesh(body, capacity, fade);
+      mesh.name = suvKinds[0];
+      for (const kind of suvKinds) {
+        const geometry = kind === suvKinds[0] ? body : electricTrafficGeometry(kind);
+        for (const name of ['braking', 'tripOpacity']) {
+          const attribute = body.getAttribute(name);
+          if (attribute) geometry.setAttribute(name, attribute);
+        }
+        this.sharedSuvBodies.set(kind, geometry);
+        this.variantMeshes.set(kind, mesh);
+      }
     }
   }
 
@@ -517,17 +537,23 @@ export class RoadTraffic {
       const enabled = new Set<VariantKind>(electric.slice(0, size));
       const baseline = plan(enabled, originalDraws);
       if (!baseline) continue;
-      if (active.has('pickupXL')) {
-        enabled.add('pickupXL');
-        const withWork = plan(enabled, baseline.cost);
-        if (withWork) {
-          this.replaceVariants(sources, suv, enabled, withWork.folded);
-          return true;
-        }
-        enabled.delete('pickupXL');
+      let chosen = baseline;
+      for (const kind of ['pickupXL', 'modelY'] as const) {
+        // R2 and Model Y take turns using one instanced mesh and the same instance buffers.
+        if (!active.has(kind) || (kind === 'modelY' && enabled.has('electricSuv'))) continue;
+        enabled.add(kind);
+        const next = plan(enabled, chosen.cost);
+        if (next) chosen = next;
+        else enabled.delete(kind);
       }
       if (!enabled.size) return false;
-      this.replaceVariants(sources, suv, enabled, baseline.folded);
+      for (const [kind, geometry] of this.sharedSuvBodies) {
+        if (!enabled.has(kind)) continue;
+        const mesh = this.variantMeshes.get(kind)!;
+        mesh.geometry = geometry;
+        mesh.name = kind;
+      }
+      this.replaceVariants(sources, suv, enabled, chosen.folded);
       return true;
     }
     return false;
@@ -1060,8 +1086,10 @@ export class RoadTraffic {
       (m.material as THREE.Material).dispose();
       m.dispose();
     }
-    for (const mesh of [...this.meshes.values(), ...this.variantMeshes.values()]) {
-      mesh.geometry.dispose();
+    const meshes = new Set([...this.meshes.values(), ...this.variantMeshes.values()]);
+    const geometries = new Set([...this.sharedSuvBodies.values(), ...Array.from(meshes, mesh => mesh.geometry)]);
+    for (const geometry of geometries) geometry.dispose();
+    for (const mesh of meshes) {
       mesh.dispose();
     }
     this.material.dispose();

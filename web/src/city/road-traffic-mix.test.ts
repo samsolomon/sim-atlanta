@@ -156,9 +156,26 @@ describe('electric traffic', () => {
       const variants = Array.from({ length: 20000 }, (_, i) => electricKind(band, phase(i), true));
       expect(variants.filter(v => v === 'robotaxi').length / variants.length).toBeCloseTo(.10 / .87, 2);
       expect(variants.filter(v => v === 'electricSuv').length / variants.length).toBeCloseTo(band === 'suv' ? .01 : 0, 2);
+      expect(variants.filter(v => v === 'modelY').length / variants.length).toBeCloseTo(band === 'suv' ? .05 : 0, 2);
+      const outside = Array.from({ length: 20000 }, (_, i) => electricKind(band, phase(i), false));
+      expect(outside.filter(v => v === 'modelY').length / outside.length).toBeCloseTo(band === 'suv' ? .05 : 0, 2);
       expect(Array.from({ length: 1000 }, (_, i) => electricKind(band, phase(i), false))).not.toContain('robotaxi');
     }
     for (const kind of ['pickup', 'box', 'semi'] as const) expect(electricKind(kind, 0, true)).toBeUndefined();
+  });
+
+  it('uses one instance batch for both electric SUV bodies', () => {
+    const lane = course(13, 0);
+    const slots = slotsFor([lane], 4000, 1, 7, 'high');
+    const variants = slots.map(slot => electricKind(slot.kind, slot.phase, false));
+    expect(variants).toContain('electricSuv');
+    expect(variants).toContain('modelY');
+    const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
+    const city = { bounds: { minX: -10, maxX: 2010, minZ: -10, maxZ: 10 } } as never;
+    const layer = new RoadTraffic({ city, hourly, roadHeight: () => 0, quality: 'high', electric: 'freeway' },
+      [{ ...lane, roads: [{ pts: lane.line.pts } as never] }], 4000, 7, 'test');
+    expect(layer.group.children.filter(mesh => ['electricSuv', 'modelY'].includes(mesh.name))).toHaveLength(1);
+    layer.dispose();
   });
 
   it('requires the whole surface course to stay within the illustrative area', () => {

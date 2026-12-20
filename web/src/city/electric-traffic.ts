@@ -1,3 +1,4 @@
+import { roadModelYTrafficGeometry } from '../vignette/road-model-y';
 import { faceKit, packFaces, type V } from '../vignette/face-kit';
 import { TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
 import { R2_LENGTH, R2_PAINTS } from '../vignette/road-r2-like';
@@ -22,10 +23,12 @@ export function robotaxiCourse(course: TrafficCourse) {
 export const electricPaint = {
   electricSuv: Object.values(R2_PAINTS),
   robotaxi: Object.values(TAXI_PAINTS),
+  modelY: ['#f2f3f3', '#24262b', '#70777e', '#254662', '#831a29'],
 };
 
 // Reduced City bodies use the Lab silhouettes and lamps, with the same material attributes.
 export function electricTrafficGeometry(kind: ElectricKind) {
+  if (kind === 'modelY') return roadModelYTrafficGeometry();
   if (kind === 'robotaxi') return roadRobotaxiGeometry('#ffffff', { near: false });
   const kit = faceKit();
   const half = R2_LENGTH / 2;
