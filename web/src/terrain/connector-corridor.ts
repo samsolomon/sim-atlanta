@@ -59,6 +59,11 @@ const joints = new Map<string, Joint>();
 const sourceEnds = new Set(
   Object.values(rawWays).flatMap((w) => [w.pts[0].join(','), w.pts.at(-1)!.join(',')]),
 );
+// Ramp 181272994 has turn:lanes=none|merge_to_left. By its last node the
+// single lane is already hard against the I-20 shoulder. Start the 90 m
+// closure on the ramp itself, at the last source vertex with that much room.
+const mergeLeft = '181272994';
+sourceEnds.add(rawWays[mergeLeft].pts[1].join(','));
 export const ribbons: Ribbon[] = [];
 /** Ways OSM tags as tunnels that are really open freeway under a wide street deck: the
  * Fifth Street park deck (51 m, lidar) over the Connector. Drawn and driven as ground; the deck
@@ -72,7 +77,7 @@ for (const [id, raw] of Object.entries(rawWays)) {
     const pts = way.pts.slice(first, i + 1);
     // The SB managed entrance joins an internal OSM node at Edgewood. The
     // five general lanes and its contiguous HOV lane continue to the right entrance.
-    const lanes = (Number(id) === 38945231 && first > 0) || Number(id) === 1450888995 ? 6 : way.lanes;
+    const lanes = id === mergeLeft && first >= 1 ? 1 : (Number(id) === 38945231 && first > 0) || Number(id) === 1450888995 ? 6 : way.lanes;
     const ribbon: Ribbon = {
       ...way,
       id: Number(id),
@@ -792,8 +797,15 @@ for (const [key, joint] of joints) {
   if (gapIn + gapOut < 0.5) continue;
   const side = gapIn < 0.5 && gapOut > 1 ? 'outer' : gapOut < 0.5 && gapIn > 1 ? 'inner' : 'split';
   // A piece tapers once, over its own length: a short piece between two lane changes keeps its steps.
+  // East of Cherokee, the frozen I-20 graph extends through the next genuine
+  // turn-lane changes. Use §4 lengths where clear. On the two return links
+  // the shoulder check below rejects a longer wedge against I-20 (west)
+  // or the U-turn merge (east). Keep those within the clear stations.
+  const east = narrow.road === 'I-20' && into.pts.at(-1)![0] > 1800;
+  const target = narrow.link ? (adding ? 60 : 90) : (adding ? 90 : 220);
   if (narrow.line.length < 1.5 * TAPER_M || narrow.rows.some(r => r.lanes)) continue;
-  const L = TAPER_M;
+  const clear = narrow.id === 883793717 ? 40 : narrow.id === 181273015 ? 50 : narrow.line.length;
+  const L = east ? Math.min(target, clear) : TAPER_M;
   const toJoint = (row: Section) => adding ? narrow.line.length - row.s : row.s;
   if (narrow.rows.some(r => toJoint(r) < L && fixedRows.has(r))) continue;
   // A row where the taper starts, so nothing changes before it.
@@ -953,7 +965,7 @@ const BRANCH_TAPER_M = 30, BRANCH_ROW_M = 3;
  * connector-owners.test.ts fails whenever the shipped result differs from a fresh resolution;
  * regenerate with `pnpm data:owners`. Bump OWNER_VERSION when any of those rules change.
  */
-export const OWNER_VERSION = 4;
+export const OWNER_VERSION = 5;
 /** A changed row: its index among the rows the resolution starts from (or, for a row a taper
  * inserted, -1 - its final index with s and full edges), edge deltas at 0.1 mm, and its flags. */
 interface OwnerRow { k: number; d?: [number, number, number, number]; s?: number; p?: number;

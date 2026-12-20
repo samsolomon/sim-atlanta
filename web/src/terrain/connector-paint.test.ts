@@ -1,8 +1,8 @@
-import { gores, ribbons, stripePoint } from './connector-corridor';
+import { gores, ribbons, stripePoint, sectionAt, taperedJoints, type Ribbon, type Section } from './connector-corridor';
 import { expect, it } from 'vitest';
 import type { P2 } from '../vignette/geom';
 import { connectorLanes, connectorPoint } from './connector-lanes';
-import { inConnectorLanes, paintConnector, paintedGores } from './connector-paint';
+import { inConnectorLanes, paintConnector, paintedGores, paintedStrips } from './connector-paint';
 
 const city = { name: 'downtown', roads: [], buildings: [], rail: [],
   bounds: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 } };
@@ -117,6 +117,74 @@ it('paints row 1 south of I-20 as Connector pavement, with every gore on the boa
     const [x, z] = g.joint.split(',').map(Number);
     return x >= -1000 && x < 1800 && z >= 1100 && z < 1500 && !painted.has(g.joint);
   }).map(g => g.joint);
-  // These two wedges open east of the row's edge (x 1893 to 1974): there is no pavement to paint yet.
+  // These two wedges open east of the row's edge (x 1893 to 1974): the next row paints them.
   expect(unpainted.sort()).toEqual(['1770.24,1154.96', '1772.9,1184.27']);
+});
+
+// A board clip is not an OSM joint. Check what paintConnector actually emitted
+// on both sides, including the links that depart just west of x=1800.
+it.each([.5, 1])('highwaySectionStep keeps the same I-20 pavement through both clips at %s m/texel', texel => {
+  const boards = [
+    {name: 'summerhill-north', bounds: {minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500}},
+    {name: 'east-s11', bounds: {minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500}},
+    {name: 'east-s10', bounds: {minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100}},
+  ];
+  for (const board of boards) {
+    paintedStrips.delete(board.name);
+    paintConnector(recording().ctx, {...city,...board} as typeof city, texel);
+  }
+  for (const joint of ['1770.24,1154.96', '1772.9,1184.27'])
+    expect(paintedGores.get('east-s11')?.has(joint), joint).toBe(true);
+  const strip = (index: number, id: number, axis: number, clip: number) =>
+    paintedStrips.get(boards[index].name)?.find(({r}) => r.id === id &&
+      r.pts.some(p => p[axis] < clip) && r.pts.some(p => p[axis] > clip));
+  for (const [i,axis,clip,ways] of [
+    [0,0,1800,[[9186247,5],[877766395,5],[9236169,1],[883793717,1]]],
+    [1,1,1100,[[877517249,6],[877766396,6],[9235719,1]]],
+  ] as const) {
+    for (const [id, lanes] of ways) {
+      const a = strip(i,id,axis,clip), b = strip(i+1,id,axis,clip);
+      expect(a?.r.lanes, String(id)).toBe(lanes);
+      expect(b?.r, String(id)).toBe(a!.r);
+      expect(b?.rows).toEqual(a!.rows);
+    }
+  }
+});
+
+const sectionWidth = (p: Section) => Math.hypot(p.outer[0]-p.inner[0],p.outer[1]-p.inner[1]);
+
+it('highwaySectionStep checks lane and width changes at isolated motorway joints', () => {
+  const joints = new Map<string, {into: Ribbon[]; from: Ribbon[]}>();
+  for (const r of ribbons) {
+    for (const [p,side] of [[r.pts[0],'from'],[r.pts.at(-1)!,'into']] as const) {
+      const key = p.join(',');
+      const joint = joints.get(key) ?? {into: [],from: []};
+      joint[side].push(r);
+      joints.set(key,joint);
+    }
+  }
+  const warnings: string[] = [], checked: number[] = [];
+  for (const [key, {into,from}] of joints) {
+    if (into.length !== 1 || from.length !== 1) continue; // a fork shares one stripe grid
+    const a = into[0], b = from[0];
+    if (a.kind === 'tunnel' || b.kind === 'tunnel') continue;
+    const delta = Math.abs(sectionWidth(a.rows.at(-1)!)-sectionWidth(b.rows[0]));
+    const changed = a.lanes !== b.lanes;
+    if (a.road !== 'I-20' || a.pts.at(-1)![0] <= 1800) {
+      if (delta > .5 || (changed && !taperedJoints.has(key))) warnings.push(key);
+      continue;
+    }
+    expect(delta,key).toBeLessThanOrEqual(.5);
+    if (!changed) continue;
+    expect(taperedJoints.has(key),key).toBe(true);
+    const adding = a.lanes < b.lanes, narrow = adding ? a : b;
+    const length = narrow.id === 883793717 ? 40 : narrow.id === 181273015 ? 50 : adding ? 60 : 90;
+    checked.push(narrow.id);
+    const at = (s: number) => sectionWidth(sectionAt(narrow,adding ? narrow.line.length-s : s));
+    const gain = Math.abs(b.lanes-a.lanes)*3.55;
+    expect(at(0)-at(length),key).toBeCloseTo(gain,1);
+    for (let s=1; s<=length; s++) expect(Math.abs(at(s)-at(s-1)), key).toBeLessThanOrEqual(1.1*gain/length);
+  }
+  expect(checked.sort()).toEqual([9236169,181272988,181272994,181273015,883793717,957186067].sort());
+  if (warnings.length) console.warn('highwaySectionStep pending owner checks', warnings.join(' '));
 });

@@ -18,10 +18,10 @@ def point(lon, lat):
 
 # The south band's archive, then row 1's (summerhill-north, z 1100..1500; I-20 row 1 road prep,
 # coordinator 2026-11-30). A way in both keeps one record: the API returns a way's every node.
-def load(*names):
+def load(*names, source="source"):
     elements = []
     for name in names:
-        with gzip.open(here.parent / f"square-board/source/{name}.json.gz") as src:
+        with gzip.open(here.parent / f"square-board/{source}/{name}.json.gz") as src:
             elements += json.load(src)["elements"]
     nodes = {e["id"]: point(e["lon"], e["lat"]) for e in elements if e["type"] == "node"}
     roads = {e["id"]: e for e in elements if e["type"] == "way" and e.get("tags", {}).get("highway") in ("motorway", "motorway_link")}
@@ -53,6 +53,20 @@ nodes, roads = load("south-band", "summerhill-north")
 # or not (an HOV ramp, 793956996 -> 39160317, leaves the network for a surface street).
 south = reachable(k for k, e in roads.items() if e["tags"].get("name") == "Downtown Connector" and any(z > 1100 for _, z in (nodes[n] for n in e["nodes"])))
 selected |= {k for k in south | set(roads) if touches(k, 1100, 1500)}
+
+# The x=1800 and z=1100 clips split whole ways. Keep whole sections through
+# their next lane changes, then let each row clip the very same pavement.
+east_nodes, east_roads = load("east-s10", "east-s11", source="source-east")
+nodes.update(east_nodes)
+roads.update(east_roads)
+for k, e in east_roads.items():
+    # Keep standalone bridge owners (the Boulevard return) out of the ground graph.
+    if e["tags"].get("bridge") == "yes":
+        continue
+    points = [nodes[n] for n in e["nodes"]]
+    if any(min(a[0], b[0]) <= 3500 and max(a[0], b[0]) >= 1800 and
+           min(a[1], b[1]) <= 1500 and max(a[1], b[1]) >= 280 for a, b in zip(points, points[1:])):
+        selected.add(k)
 
 # A TIGER-imported ramp at the west interchange carries tunnel=yes, layer=-1, but no structure
 # crosses it in OSM or the board's roads: open road, drawn and driven at grade.
