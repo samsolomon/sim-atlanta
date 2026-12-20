@@ -15,7 +15,7 @@ const signalsOf = (opts: ArterialTrafficOptions) => (opts.city as { points?: Rec
 export class ArterialTraffic extends RoadTraffic {
   /** `courses`: the turns already worked out (ArterialTraffic.steps), or computed here. */
   constructor(opts: ArterialTrafficOptions, courses?: TrafficCourse[]) {
-    super(opts, courses ?? arterialTurns(arterialTrafficRoutes(opts.arterials ?? [], opts.city.bounds), opts.arterials ?? [], signalsOf(opts)),
+    super({ ...opts, robotaxis: true }, courses ?? arterialTurns(arterialTrafficRoutes(opts.arterials ?? [], opts.city.bounds), opts.arterials ?? [], signalsOf(opts)),
       ARTERIAL_TRAFFIC_CAP[opts.quality], 31601, 'Illustrative downtown arterial traffic');
   }
 

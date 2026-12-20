@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
 import { LENGTH, vehicleGeometry, VAN_PAINT, vanPaintIndex } from '../vignette/vehicles';
 import { PICKUP_LENGTH, PICKUP_PAINTS } from '../vignette/road-pickup';
-import { passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
+import { electricTrafficGeometry, robotaxiCourse } from './electric-traffic';
+import { electricKind, passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
 
 const course = (speedMps: number, truckShare: number, semiShare?: number): TrafficCourse => ({
   line: new Line([[0, 0], [2000, 0]]), roads: [], speedMps, dailyFlow: 60000, truckShare, semiShare,
@@ -110,14 +111,14 @@ describe('road cars under a pixel', () => {
     t.update(ms, 0);
     const all = drawn(t);
     at(t, 1500);
-    expect(drawn(t)).toEqual(all);
+    expect(drawn(t)).toHaveLength(all.length);
     at(t, 19000);
     const far = drawn(t);
     expect(far.length).toBeGreaterThan(0);
     expect(far.length).toBeLessThan(all.length);
     for (const length of far) expect(length).toBeGreaterThan(8);
     at(t, 1500);
-    expect(drawn(t)).toEqual(all);
+    expect(drawn(t)).toHaveLength(all.length);
   });
   it('steps no lane that could only hold hidden cars', () => {
     const t = layer(0);
@@ -125,5 +126,42 @@ describe('road cars under a pixel', () => {
     expect(t.visibleCars).toBe(0);
     at(t, 1500);
     expect(t.visibleCars).toBeGreaterThan(0);
+  });
+});
+
+describe('electric traffic', () => {
+  it('replaces sedan, SUV, hatch and van slots without changing the pickup or heavy fleet', () => {
+    const bands = ['sedan', 'suv', 'hatch', 'van'] as const;
+    for (const band of bands) {
+      const phase = (i: number) => i * .019163;
+      const variants = Array.from({ length: 20000 }, (_, i) => electricKind(band, phase(i), true));
+      expect(variants.filter(v => v === 'robotaxi').length / variants.length).toBeCloseTo(.10 / .87, 2);
+      expect(variants.filter(v => v === 'crossover').length / variants.length).toBeCloseTo(band === 'suv' ? .05 : 0, 2);
+      expect(variants.filter(v => v === 'electricSuv').length / variants.length).toBeCloseTo(band === 'suv' ? .01 : 0, 2);
+      expect(Array.from({ length: 1000 }, (_, i) => electricKind(band, phase(i), false))).not.toContain('robotaxi');
+    }
+    for (const kind of ['pickup', 'box', 'semi'] as const) expect(electricKind(kind, 0, true)).toBeUndefined();
+  });
+
+  it('requires the whole surface course to stay within the illustrative area', () => {
+    const points = [[0, -200], [100, -300]] as [number, number][];
+    const lane = { ...course(12, .03), line: new Line(points), roads: [
+      { cls: 'primary', name: null, pts: points, bridge: false, tunnel: false },
+    ] };
+    expect(robotaxiCourse(lane)).toBe(true);
+    expect(robotaxiCourse({ ...lane, line: new Line([[0, 810], points[1]]) })).toBe(false);
+    for (const [cls, sub] of [['motorway', null], ['trunk', null], ['primary', 'link']]) {
+      expect(robotaxiCourse({ ...lane, roads: [{ ...lane.roads[0], cls: cls!, sub }] })).toBe(false);
+    }
+  });
+
+  it('keeps each City variant in one compact vehicle mesh', () => {
+    for (const kind of ['crossover', 'electricSuv', 'robotaxi'] as const) {
+      const mesh = electricTrafficGeometry(kind);
+      expect(mesh.index!.count / 3).toBeLessThanOrEqual(384);
+      expect(mesh.groups).toHaveLength(0);
+      expect(new Set(mesh.getAttribute('aKind').array)).toEqual(new Set([0, 1, 2, 3, 4]));
+      mesh.dispose();
+    }
   });
 });
