@@ -6946,6 +6946,22 @@ Both rows now use the same 17.75 m of travel lanes plus 5 m of shoulders. The ad
 
 [Daylight comparison](log/2026-12-19-i20-row-clip-day.jpg) · [Night comparison](log/2026-12-19-i20-row-clip-night.jpg) · City camera `1795,1170,-90,53,430`
 
+## 2026-12-19 — A freight train longer than its map
+
+[North Band tank cars](log/train-route-intervals/gulch.jpg) · [King](log/train-route-intervals/king.jpg) · [Crescent by day](log/train-route-intervals/crescent.jpg) · [Crescent at night](log/train-route-intervals/night.jpg)
+
+At 12:52:40.600 on the afternoon of December 18, the downtown renderer had four pieces of a
+16-unit train left to draw. Its north plane sliced through one of them. The rails already
+continued across North Band. The train still measured its journey on just 2,634 metres of
+downtown track.
+
+We traced one main from Hulsey through King and downtown to the west rim in Midtown South.
+The illustrative slots now run every half hour, enough time for the longest freight to clear
+all 6,148 metres. The clock places every car once along this route. Each stretch of connected
+track gets an interval, so a row returning to view uncovers the cars already there. The same
+check lets the scheduled Crescent cross the old Brookwood edge on Main 1. Only its rolling
+stock borrows the new edge. The station stays where it was.
+
 ## 2026-12-19 · Christmas lights on a triangle budget
 
 We put the original Low yard decorations back in a diagnostic build and counted their pixels. At the night close-up, 1,682 projected samples hit 719 pixels. Over half hit a pixel the decorations had already covered. Midtown still sent 1,696 decoration triangles to the renderer, yet all of them missed the viewport. The other three daylight views also registered zero yard samples, which leaves the phone slowdown there open.
