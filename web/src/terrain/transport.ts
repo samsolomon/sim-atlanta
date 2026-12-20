@@ -1,4 +1,5 @@
 import { TRACK_BED_WIDTH, TRACK_COLOURS, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TIE_HALF, TRACK_TIE_PERIOD, TRACK_TIE_SHARE } from './track-bed';
+import { hallRailway, plazaCrossing } from './gwcc';
 import { trackJoinPoint } from './track-join';
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
@@ -422,8 +423,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const replay = bake?.replay;
   // The Eastside Trail's bridges run on to the old rail grade (S6 and S7 only; eastside-trail.ts).
   city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
-  const data = city.terrainTransport;
-  if (data?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
+  const source = city.terrainTransport;
+  if (source?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
+  // Replay skips mesh generation but still indexes these tracks for pier clearance.
+  const data = slabApplies(grid.manifest)
+    ? { ...source, rail: hallRailway(source.rail, terrainGround, grid.manifest.vertical.sceneZeroNavd88M) }
+    : source;
   // Junctions seated at one level on the lost deck's ground (lost-deck.ts DECK_SEATS).
   if (lostDeckApplies(grid.manifest)) seatDecks(terrainGround, data.roads);
   const group = new THREE.Group();
@@ -980,10 +985,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     // Keep original corners as well as intermediate terrain samples. A structural
     // tread follows a single chord between its two DEM endpoint proxies.
+    // A through bed under a slab has a straight grade between its two
+    // eased ends. Keep the source bends and omit redundant 2 m rows.
+    const hall = use === 'freight' && !!bed && !drawEnds;
     const stations = [0];
     for (let i = 1; i < line.cum.length; i++) {
       if (!bridge || !profile || run.deckWeight) {
-        for (let s = line.cum[i - 1] + 2; s < line.cum[i]; s += 2) stations.push(s);
+        for (let s = line.cum[i - 1] + 2; s < line.cum[i]; s += 2)
+          if (!hall || s <= 12 || s >= line.length - 12) stations.push(s);
       }
       if (line.cum[i] > line.cum[i - 1]) stations.push(line.cum[i]);
     }
@@ -1774,7 +1783,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (textured && !bridge && gradeAvailable) {
             // Close exposed ballast faces where the raised approach clears the bare earth.
             for (const [left, right] of [[a, d], [c, b]]) {
-              const gy = groundAt(left[0], left[2]), hy = groundAt(right[0], right[2]);
+              const base = hall ? terrainGround : groundAt;
+              const gy = base(left[0], left[2]), hy = base(right[0], right[2]);
               if (gy !== null && hy !== null && (left[1] - gy > .25 || right[1] - hy > .25)) {
                 structures.quad(left, right, [right[0], hy, right[2]], [left[0], gy, left[2]], PAL.ballastFreight);
               }
@@ -2168,6 +2178,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (gulch?.owners.has(road) && !gulch.cuts.has(road)) continue;
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
     if (road.kind !== 'bridge' || road.pts.length < 2) continue;
+    if (underSlab && plazaCrossing(road) && road.pts.every(p => slabAt(...p) !== null)) {
+      sharedDecks.add(road);
+      roadTreads.set(road, []); // Use slabTread on both the fresh and replayed drawing.
+      continue;
+    }
     if (road.drawTread) {
       roadTreads.set(road, road.drawTread(structures, sceneZero, terrainGround));
       yield 'source-fitted road';
@@ -2483,7 +2498,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const decks: PierDeck[] = [];
     for (const run of data.roads) {
       if (run.kind !== 'bridge' || run.pts.length < 2 || run.replaced || run.ownSupports || bridgeRuns.has(run)) continue;
-      if (sidewalks.attached.has(run) || (underSlab && sharedDecks.has(run) && onGarageRoof(run))) continue;
+      if (sidewalks.attached.has(run) || (underSlab && sharedDecks.has(run) && (onGarageRoof(run) || plazaCrossing(run)))) continue;
       if (midtownBents && run.sourceAxis && run.deckNavd88M && !run.deckWeight && !walkway(run)) continue;
       const ribbon = ribbonOf(run);
       const half = junctionWidths.get(run);

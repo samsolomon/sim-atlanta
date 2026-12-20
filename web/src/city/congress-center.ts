@@ -68,7 +68,9 @@ const ENTRANCES = [{ x: -503, z: -534, width: 80, floor: 23, top: 33, bays: 8 },
 const SOUTH_ROOFS: readonly [Rect, number][] = [
   [[-751, -650, -562, -498], 2], // west strip, and behind the west entrance
   [[-661, -650, -498, -482], -1.8], // the strip between the west forecourt and the B octagon (Codex)
-  [[-590, -543, -562, -482], 3], // the lobby across the railway
+  [[-590, -580, -562, -482], 3], // lobby wings outside the rail crossing
+  [[-554, -543, -562, -482], 3],
+  [[-580, -554, -562, -540], 3],
   [[-463, -440, -562, -494], 1], // east of the east entrance
 ];
 
@@ -160,7 +162,18 @@ export function createCongressCenter(buildings: VBuilding[], grid: GroundGrid) {
   region([minX, -961, minZ, maxZ], bottom, 7.5, '#c4bfb3', sand);
   region([-961, -580, minZ, maxZ], bottom, 21, '#b5b0a3', sand);
   region([-580, -554, minZ, -540], bottom, 21, '#c4bcab', sand);
-  region([-580, -554, -540, maxZ], 18.6, 21, '#c8c7bd', sand, true);
+  if (slabApplies(grid.manifest)) {
+    // Keep the same roof, but lift the underside and the outer wall together.
+    // The former 18.6 m local soffit sat only ~4.5 m above the approaching
+    // railheads. The inferred 16 m opening leaves 7 m clear on all three.
+    const roof = 3 + grid.manifest.vertical.sceneZeroNavd88M - datum;
+    const soffit = 319.25 - datum;
+    region([-580, -554, -540, maxZ], soffit, roof, '#c8c7bd', sand, true);
+    region([-580, -575, -540, maxZ], bottom, soffit, concrete, sand);
+    region([-559, -554, -540, maxZ], bottom, soffit, concrete, sand);
+  } else {
+    region([-580, -554, -540, maxZ], 18.6, 21, '#c8c7bd', sand, true);
+  }
   region([-554, maxX, minZ, maxZ], bottom, 21, '#c4bcab', sand);
 
   // C1–C4 share a long hall roof. BC closes only the north end of the dock court.

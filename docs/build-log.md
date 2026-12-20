@@ -7057,6 +7057,20 @@ City High now draws a 5.893 m crew-cab pickup in the 13% of passenger slots rese
 
 [Work trim by day](log/road-pickup/city-work-day.jpg) · [Chrome trim by day](log/road-pickup/city-xlt-day.jpg) · [Chrome trim at night](log/road-pickup/city-xlt-night.jpg)
 
+## 2026-12-20 · Looking through the Red Deck
+
+From above, 40 metres of track looked like enough to carry three freight
+lines into shadow between the Congress Center halls. At rail height the view
+reaches straight through the parking structure. All three lines ended in
+midair. The full 225 m alignments now run to the switches, with long triangles
+on the straight grade under the plaza. The south face stands about 85 m past
+the mapped tunnel endpoint.
+
+A separate walking bridge also appeared when the rail clearance check found
+a path crossing those lines. The 322.2 m plaza already carries that path.
+We used its surface and kept the crossing clear underneath. [Views and camera
+positions](handoffs/gulch-gwcc.md) include both ends of the garage.
+
 ## 2026-12-20 · A crossover in the Model Lab
 
 The 4.79 m electric crossover uses 3,088 triangles. Its long glass roof and short tail carried over from the side photo, but the two ends needed separate lighting treatments. The front has a thin white position bar with lower beam housings. The rear reads as a wider red surface inside a smoked recess. Both fit the same vehicle material, which held the Lab at six shader programs. [Day and night comparison](road-electric-crossover.md)
