@@ -7191,3 +7191,7 @@ The wheels looked small, yet the first tyres were 738 mm tall. The factory 255/4
 ## 2026-12-20 · The test passed before its worker could read the reply
 
 The landmark footprint audit checked every board at both quality tiers. In 13 CI runs with a worker RPC error, it spent 60.44 to 74.78 seconds in one synchronous test. A local trace showed the main process reply in the same logged millisecond and the fork handle it 16.30 seconds later, after the expired timer. Yielding before each board build brought the longest sampled gap down from 16.75 seconds to 3.52 seconds while preserving the full audit. [Investigation and CI runs](handoffs/ci-flake-2.md)
+
+## 2026-12-20 · A short cab for the work truck
+
+The fleet's work pickup used to share its cab with the crew truck. The real short cab and long bed now show up on the road using the compact 2027 bodies from the Lab. The XLT has 994 triangles and the XL has 986. About one in four seeded pickups can use the work body. The surprise was what paid for it. When the only visible pickup in a layer is a work truck, the old pickup batch can make way for it. If both trims are visible, a distant whole batch can fold into the SUV batch to make room. [Compare both trims in Downtown daylight](log/f150-city-swap/downtown-day.jpg).
