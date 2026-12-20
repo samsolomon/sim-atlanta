@@ -24,8 +24,8 @@ const rearLamp = '#cc3337';
 // Quarter sections include the shoulder, door skin, and inset rocker.
 type Section = readonly [z: number, width: number, belt: number, crown: number];
 const body: readonly Section[] = [
-  [-2.395, .70, 1.02, 1.162], [-2.34, .82, 1.09, 1.190], [-2.22, .89, 1.136, 1.213],
-  [-1.98, .94, 1.118, 1.202], [-1.60, .96, 1.093, 1.148], [-1.05, .946, 1.055, 1.100],
+  [-2.395, .70, 1.02, 1.164], [-2.34, .82, 1.09, 1.206], [-2.22, .89, 1.136, 1.232],
+  [-1.98, .94, 1.118, 1.197], [-1.60, .96, 1.093, 1.148], [-1.05, .946, 1.055, 1.100],
   [-.42, .93, 1.029, 1.058], [.45, .927, 1.024, 1.069], [.92, .935, 1.029, 1.099],
   [1.30, .955, 1.025, 1.109], [1.72, .949, .994, 1.074], [2.06, .913, .924, 1.002],
   [2.26, .84, .870, .928], [2.395, .69, .836, .875],
@@ -66,11 +66,17 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
     const low = edge(z);
     // The lower bumpers tuck in further than the shoulders at both ends.
     const tuck = (z > 0 ? .105 : .075) * Math.max(0, (Math.abs(z) - 1.87) / .525);
+    const doorCrease = belt - .25;
+    const topOfOpening = low + .035;
+    const lowerDoor = Math.max(topOfOpening, doorCrease);
+    // The arch clips the same sloping door plane as the sill. Lifting only the bottom row
+    // would twist the quads near the arches and could carry that row above the crease.
+    const doorX = (y: number) => sign * (w - tuck * .33 - .120 * (doorCrease - y));
     const ring = [
       [0, crown, z], [sign * w * .77, crown - .019, z], [sign * w * .97, belt, z],
-      [sign * (w - tuck * .33), Math.max(low + .019, belt - .25), z],
-      [sign * (w - .055 - tuck), low + .035, z],
-      [sign * (w - .056 - tuck), low, z], [sign * .59, low, z],
+      [doorX(lowerDoor), lowerDoor, z],
+      [doorX(topOfOpening), topOfOpening, z],
+      [doorX(topOfOpening) - sign * .012, low, z], [sign * .59, low, z],
     ];
     return ring.map(([x, y, at]) => [x, y, bumperZ(at, y)]);
   };
@@ -96,17 +102,17 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
   // The cowl, long glass roof and tapering liftgate share the same cross sections.
   // Rows carry the window sill and roof shoulder, with a narrow painted roof rail.
   const cabin = [
-    [-2.22, .72, 1.182, .68, 1.229],
-    [-1.99, .77, 1.176, .68, 1.385],
-    [-1.68, .805, 1.148, .692, 1.497],
-    [-1.31, .815, 1.103, .696, 1.566],
-    [-.91, .82, 1.070, .697, 1.607],
-    [-.43, .821, 1.047, .695, CROSSOVER_HEIGHT],
-    [.10, .82, 1.048, .688, 1.619],
-    [.52, .815, 1.060, .673, 1.565],
-    [.82, .806, 1.076, .654, 1.488],
-    [1.14, .787, 1.089, .686, 1.312],
-    [1.48, .744, 1.084, .725, 1.100],
+    [-2.14, .736, 1.191, .670, 1.230],
+    [-1.89, .773, 1.170, .678, 1.327],
+    [-1.56, .805, 1.137, .686, 1.428],
+    [-1.23, .815, 1.097, .695, 1.506],
+    [-.80, .82, 1.066, .697, 1.566],
+    [-.34, .821, 1.047, .695, 1.607],
+    [-.14, .82, 1.048, .688, CROSSOVER_HEIGHT],
+    [.30, .815, 1.060, .673, 1.587],
+    [.62, .806, 1.072, .654, 1.484],
+    [.93, .787, 1.087, .686, 1.314],
+    [1.29, .744, 1.087, .725, 1.112],
   ];
   const cabinRow = ([z, waist, sill, upper, top]: number[], sign: number): V[] => [
     [sign * waist, sill, z],
@@ -120,7 +126,7 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
     for (let i = 1; i < cabin.length; i++) {
       const a = cabinRow(cabin[i - 1], sign), b = cabinRow(cabin[i], sign);
       for (let j = 1; j < a.length; j++) {
-        const color = j === 5 ? (i <= 3 || i >= 8 ? glass : roofGlass)
+        const color = j === 5 ? (i <= 4 || i >= 8 ? glass : roofGlass)
           : j === 2 && i > 1 && i < cabin.length - 1 ? glass
           : j === 4 ? trim : paintFace;
         kit.panel([a[j - 1], a[j], b[j], b[j - 1]], color, [0, .78, cabin[i][0]]);
