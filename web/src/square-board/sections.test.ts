@@ -4,7 +4,7 @@ import { slotPlanes } from '../terrain/openings';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { BufferGeometry, InstancedMesh } from 'three';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import { midtownBaseNavd88M, northLookM, SquareMosaic, type NorthView } from '../city/square-mosaic';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
@@ -28,7 +28,22 @@ function grid(id: Board) {
   const manifest = JSON.parse(file(id, 'ground.json').toString()), bytes = Uint8Array.from(file(id, 'ground.i16')).buffer;
   return new GroundGrid(manifest, id === 'downtown' ? capitolTunnelGround(manifest, bytes) : bytes);
 }
-afterEach(() => vi.unstubAllGlobals());
+const terrainUnavailable = /^.+ City terrain unavailable$/;
+const fixtureFailure = /^\/(brookwood-camera|north-fail|notice-retry|notice-forget)\/scene\/square-board\/.* \((404|503)\)$/;
+let warn: MockInstance<typeof console.warn>;
+beforeEach(() => {
+  const originalWarn = console.warn.bind(console);
+  warn = vi.spyOn(console, 'warn').mockImplementation((message, ...args) => {
+    const error = args[0];
+    if (typeof message === 'string' && terrainUnavailable.test(message) &&
+        error instanceof Error && fixtureFailure.test(error.message)) return;
+    originalWarn(message, ...args);
+  });
+});
+afterEach(() => {
+  warn.mockRestore();
+  vi.unstubAllGlobals();
+});
 
 it('follows both carriageways across seven boards with open northern underpasses and a concealed Capitol cap', () => {
   const cities = Object.values(bounds).map(bounds => ({ bounds, roads: [], buildings: [], rail: [] }));
@@ -430,6 +445,9 @@ it('retries only a failed row from the notice, where the last request stood, and
     mosaic.retryFailed(); // no failures left
     await mosaic.idle();
     expect(requested.length).toBe(before);
+    expect(warn.mock.calls.filter(([message]) => terrainUnavailable.test(message))).toEqual([
+      ['midtown-central City terrain unavailable', expect.objectContaining({ message: expect.stringContaining('(503)') })],
+    ]);
   } finally { mosaic.dispose(); downtown.dispose(); }
 });
 
