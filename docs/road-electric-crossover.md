@@ -1,5 +1,30 @@
 # Electric crossover study
 
+## 2026 Premium AWD three-view study
+
+[Front three-quarter comparison](log/model-y-premium/front-day.jpg) · Open `/?view=models&v=modelYPremium` for this study. The earlier `modelYLike` remains available with the same six paint choices. Neither selection changes traffic.
+
+The reference is the **2026 Tesla Model Y Premium AWD** with the refreshed nose, panoramic glass, white front strip and indirect red rear lamp. There is no model-year marking on the car. I used the [2025 AWD profile photograph](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg) and [January 2025 launch images, page 13](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) of this same refresh. The front photo separates the thin white strip from the low beam housings. The low-light rear view shows a broader band of red beneath the lip. The shared vehicle material approximates that wash with an emissive strip. Brightness and spread are estimates.
+
+I drew the mint outlines by hand from the [2025 facelift orthographic preview](https://getoutlines.com/vector-drawings/32542/2025-tesla-model-y-drawings). Each projection scales independently on both axes to the [US Premium manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html). The side spans 4.790 × 1.624 m, front 1.920 × 1.624 m and plan 4.790 × 1.920 m. Width excludes mirrors. The preview's axle spacing scales to about 3.01 m. I kept the published 2.890 m and 0.889 m front overhang, so the rear wheel sits forward of the outline. The upper hatch also extends slightly beyond the trace.
+
+Ten body sections control the plan taper and ten crown stations shape the arc. The estimated 1.214 m glass roof width at the peak shrinks toward the tail above 1.920 m rear shoulders. I exaggerated that step and the waist between the axles for the overhead view. Other estimates include the 0.369 m tyre radius, window boundaries, wheel design, arch lips, lamp and mirror positions, and ducktail depth.
+
+| Matched Lab cameras | Day | Night |
+| --- | --- | --- |
+| Front three-quarter | [Day](log/model-y-premium/front-day.jpg) | [Night](log/model-y-premium/front-night.jpg) |
+| Rear three-quarter | [Day](log/model-y-premium/rear-day.jpg) | [Night](log/model-y-premium/rear-night.jpg) |
+| Side outline | [Day](log/model-y-premium/side-day.jpg) | [Night](log/model-y-premium/side-night.jpg) |
+| Front outline | [Day](log/model-y-premium/face-day.jpg) | [Night](log/model-y-premium/face-night.jpg) |
+| Plan outline | [Day](log/model-y-premium/plan-day.jpg) | [Night](log/model-y-premium/plan-night.jpg) |
+| City camera height | [Day](log/model-y-premium/city-day.jpg) | [Night](log/model-y-premium/city-night.jpg) |
+
+Silver Lab meshes share a target at (0, 0.812, 0). Perspective cameras use (6, 2.63, 7) and (−6, 2.86, −7) at 26°. The orthographic views look along +x, −z and −y respectively. The last pair crops a 973 × 697 Lab frame at City's 150 m minimum orbit and 22° vertical field of view. The car spans about 58 pixels. From directly overhead at night the bars are largely hidden.
+
+The 3,826-triangle Lab mesh kept six calls and six programs in desktop Chrome, matching the fallback. The separate 400-triangle City candidate omits the arch cutouts, mirror housings, spokes, pulls and lower lamp units. It exports one indexed geometry and has no traffic caller.
+
+## Earlier Lab model
+
 Open the Model Lab at `/?view=models&v=modelYLike` or `/models.html?v=modelYLike`. The reference is the **2026 Tesla Model Y Premium AWD, refreshed body**, with the full-width front and rear lights. Tesla does not display a model-year badge. The U.S. review of the 2026 refreshed Long Range AWD shows the same body. The side trace and front and rear night references come from 2025 photos of the same refresh. [2026 AWD road test and photos](https://www.caranddriver.com/reviews/a65562450/2026-tesla-model-y-long-range-awd-test/) · [Tesla’s refresh description](https://www.tesla.com/learn/introducing-new-model-y)
 
 The Lab offers silver, dark grey, white, blue, red and black interpretations of production paints.

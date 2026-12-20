@@ -7147,3 +7147,9 @@ The divider now pairs facing lane edges within 12 m and uses their actual travel
 ## 2026-12-20 · Electric cars in the City fleet
 
 City High now draws a 288-triangle R2-like SUV and the 376-triangle I-PACE robotaxi from the Model Lab. Even one visible car can take an entire draw, so the renderer first checks which generic batches it can retire in the same view. Two savings can pay for both variants. A fully replaced batch can free a draw on its own, which lets the robotaxi show up in close views where folding a distant hatch or van is unavailable. [Downtown daylight comparison](log/electric-traffic/downtown-day.jpg) · [Midtown night comparison](log/electric-traffic/midtown-night.jpg)
+
+### 2026-12-20 · A crossover from three directions
+
+At 150 metres up, the whole car spans about 58 pixels in a 697-pixel-high frame. The most useful line turned out to be the strip of paint between the dark roof and the rear wheels. Narrowing the roof toward the hatch made the shoulders read even at that scale. The side drawing had another surprise. Scaled to a 4.790 m body, it implied a 3.01 m wheelbase. The wheels follow the published 2.890 m instead. The new Lab study uses 3,826 triangles and the same six draw calls as its predecessor.
+
+[Front comparison](log/model-y-premium/front-day.jpg) · [Plan trace](log/model-y-premium/plan-day.jpg) · [At 150 m](log/model-y-premium/city-day.jpg)

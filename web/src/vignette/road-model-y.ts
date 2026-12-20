@@ -1,0 +1,421 @@
+// 2026 Premium AWD. Three-view measurements and estimates in docs/road-electric-crossover.md.
+import { faceKit, packFaces, type V } from './face-kit';
+
+// z, outer half breadth, upper deck, height at the widest crease, rocker.
+// The end sections wrap around the corners in plan.
+const body = [
+  [-2.395, 0.71, 1.205, 0.71, 0.31],
+  [-2.27, 0.862, 1.212, 0.77, 0.275],
+  [-1.96, 0.941, 1.185, 0.83, 0.22],
+  [-1.384, 0.96, 1.122, 0.86, 0.201],
+  [-0.56, 0.914, 1.057, 0.805, 0.2],
+  [0.5, 0.911, 1.018, 0.794, 0.2],
+  [1.506, 0.949, 0.998, 0.83, 0.203],
+  [1.97, 0.919, 0.919, 0.757, 0.218],
+  [2.26, 0.812, 0.81, 0.63, 0.244],
+  [2.395, 0.618, 0.739, 0.55, 0.253],
+];
+// z, crown, edge of panorama, foot of side glass
+const roof = [
+  [-2.2, 1.22, 0.481, 0.593],
+  [-1.91, 1.317, 0.507, 0.663],
+  [-1.5, 1.457, 0.538, 0.72],
+  [-1.01, 1.566, 0.575, 0.774],
+  [-0.49, 1.616, 0.599, 0.8],
+  [-0.15, 1.624, 0.607, 0.805],
+  [0.22, 1.59, 0.614, 0.808],
+  [0.56, 1.478, 0.625, 0.803],
+  [0.9, 1.277, 0.654, 0.794],
+  [1.29, 1.002, 0.691, 0.757],
+];
+const trim = '#20232a',
+  tyre = '#17191f',
+  pane = '#304151',
+  sky = '#253442',
+  white = '#fffaf0',
+  red = '#f52a30',
+  metal = '#949ca6';
+const axles = [-1.384, 1.506];
+
+function section(rows: number[][], z: number) {
+  const i = rows.findIndex((r, i) => i > 0 && r[0] >= z);
+  const a = rows[i - 1],
+    b = rows[i];
+  return a.map((v, j) => v + ((b[j] - v) * (z - a[0])) / (b[0] - a[0]));
+}
+
+function build(paint: string, light: boolean) {
+  const { faces, panel, round, box, skin } = faceKit();
+  function strip(a: V[], b: V[], colors: string[], inside: V, group?: string) {
+    for (let i = 0; i < colors.length; i++) {
+      const c = colors[i];
+      panel([a[i], a[i + 1], b[i + 1], b[i]], c, inside, group && group + c);
+    }
+  }
+  const samples = body.map((r) => r[0]);
+  if (!light)
+    for (const z of axles) {
+      for (let i = 0; i <= 16; i++) samples.push(z + 0.419 * Math.cos((Math.PI * i) / 16));
+      samples.push(z - 0.453, z + 0.453);
+    }
+  const zs = [...new Set(samples)].sort((a, b) => a - b);
+  for (const s of [-1, 1]) {
+    function hull(z: number) {
+      const [, w, h, b, y] = section(body, z);
+      const d = Math.min(...axles.map((a) => Math.abs(z - a)));
+      const arch = !light && d <= 0.41901;
+      const low = arch ? 0.369 + Math.sqrt(Math.max(0, 0.419 ** 2 - d * d)) : y;
+      const inset = arch ? 0 : 0.061;
+      const bend = z > 1.97 ? (-0.105 * (z - 1.97)) / 0.425 : z < -1.96 ? (0.092 * (-1.96 - z)) / 0.435 : 0;
+      const p = (x: number, y: number, dz = 0) => [s * x, y, z + bend * (x / w) ** 3 + dz];
+      const end = Math.max(0, (Math.abs(z) - 1.97) / 0.425);
+      const pull = -Math.sign(z) * end;
+      const bottom = p(w - inset, low, pull * 0.082);
+      const side = p(w, b),
+        shoulder = p(w * 0.956, h - 0.058);
+      const middle = p(w * 0.72, h - 0.014, pull * 0.032);
+      const roll = p(w - inset * 0.46, low + (b - low) * 0.31);
+      const floor = p(Math.min(w - 0.105, 0.63), light ? y : 0.167, pull * 0.154);
+      const lip = p(w - inset, low + 0.033, pull * 0.052);
+      return light
+        ? [p(0, h, pull * 0.05), shoulder, side, bottom, p(0, y, pull * 0.12)]
+        : [p(0, h, pull * 0.04), middle, shoulder, side, roll, lip, bottom, floor, p(0, 0.167, pull * 0.18)];
+    }
+    for (let i = 1; i < zs.length; i++) {
+      const z = zs[i],
+        prev = zs[i - 1];
+      strip(
+        hull(prev),
+        hull(z),
+        light ? ['body', 'body', 'body', trim] : ['body', 'body', 'body', 'body', 'body', trim, tyre, tyre],
+        [0, 0.55, (prev + z) / 2],
+        'shell',
+      );
+    }
+    for (const z of [-2.395, 2.395]) {
+      const edge = hull(z);
+      const dir = Math.sign(z);
+      const center = edge.map(([, y], i) => [
+        0,
+        y,
+        z -
+          dir *
+            (light ? [0.05, 0.052, 0.038, 0.09, 0.12] : [0.04, 0.035, 0.02, 0, 0.009, 0.061, 0.093, 0.16, 0.18])[i],
+      ]);
+      center[0] = edge[0];
+      const mid = edge.map(([x, y, d], i) => [x * 0.72, y, center[i][2] * 0.58 + d * 0.42]);
+      for (const [a, b] of [
+        [center, mid],
+        [mid, edge],
+      ]) {
+        for (let i = 0; i < edge.length - 1; i++) {
+          const pts = [a[i], b[i], b[i + 1], a[i + 1]];
+          panel(
+            i === 0 ? [a[0], b[1], a[1]] : i === edge.length - 2 ? pts.slice(0, 3) : pts,
+            i >= edge.length - (light ? 2 : 3) ? trim : 'body',
+            [0, 0.6, 0],
+            'shell',
+          );
+        }
+      }
+    }
+    function canopy(z: number) {
+      const [, linear, w, f] = section(roof, z);
+      // Interpolate the crown with continuous tangents between the measured stations.
+      const j = roof.findIndex((r, i) => i > 0 && r[0] >= z);
+      const slope = (i: number) => {
+        const a = roof[Math.max(i - 1, 0)],
+          b = roof[Math.min(i + 1, roof.length - 1)];
+        return i === 5 ? 0 : (b[1] - a[1]) / (b[0] - a[0]);
+      };
+      const dz = roof[j][0] - roof[j - 1][0],
+        t = (z - roof[j - 1][0]) / dz;
+      const h =
+        linear +
+        t * (1 - t) * ((2 * t - 1) * (roof[j][1] - roof[j - 1][1]) + dz * ((1 - t) * slope(j - 1) - t * slope(j)));
+      const base = section(body, z)[2] - 0.028 + Math.max(0, -z - 1.2) * 0.023;
+
+      const p = (x: number, y: number) => [
+        s * x,
+        y,
+        z + Math.max(0, z - 0.9) * 0.24 * (1 - (x / f) ** 2) - Math.max(0, -z - 1.91) * 0.23 * (1 - (x / f) ** 2),
+      ];
+      const drop = Math.min(0.052, (h - base) * 0.35);
+      const top = p(w, h - drop),
+        sill = p(f, base);
+      if (light) return [p(0, h), top, sill];
+      return [
+        p(0, h),
+        top,
+        p(w + 0.05, h - drop * 1.61),
+        p(w + 0.074, h - drop * 2.02),
+        p(f - 0.006, base + 0.015),
+        sill,
+        p(f - 0.06, base - 0.034),
+      ];
+    }
+    const stations = roof.map((r) => r[0]);
+    if (!light)
+      stations.push(
+        -1.73,
+        -1.23,
+        -0.75,
+        -0.325,
+        0.03,
+        0.32,
+        0.72,
+        1.02,
+        -0.535,
+        -0.435,
+        0.385,
+        0.437,
+        -1.56,
+        -1.34,
+        1.11,
+      );
+    stations.sort((a, b) => a - b);
+    for (let i = 1; i < stations.length; i++) {
+      const a = stations[i - 1],
+        b = stations[i],
+        m = (a + b) * 0.5;
+      const pillar = m < -1.56 || m > 1.11 ? 'body' : m > -0.535 && m < -0.435 ? trim : pane;
+      const glass = m < -1.01 || m > 0.437 ? pane : sky;
+      const band = m > 0.385 && m < 0.437 ? trim : glass;
+      strip(
+        canopy(a),
+        canopy(b),
+        light ? [glass, pillar] : [band, 'body', trim, pillar, trim, 'body'],
+        [0, 0.72, m],
+        'roof',
+      );
+    }
+    for (const z of axles) {
+      const x = s * (light ? 0.844 : 0.817);
+      round(
+        x,
+        0.369,
+        z,
+        'x',
+        [
+          [-0.115, 0.369],
+          [0.115, 0.369],
+        ],
+        tyre,
+        light ? 8 : 24,
+      );
+      if (light) continue;
+      round(
+        s * 0.935,
+        0.369,
+        z,
+        'x',
+        [
+          [0, 0.282],
+          [s * 0.009, 0.266],
+        ],
+        metal,
+        24,
+      );
+      round(
+        s * 0.946,
+        0.369,
+        z,
+        'x',
+        [
+          [0, 0.25],
+          [s * 0.002, 0.25],
+        ],
+        trim,
+        24,
+      );
+      for (let i = 0; i < 10; i++) {
+        const point = (r: number, t: number) => [
+          s * 0.951,
+          0.369 + r * Math.sin((i * Math.PI) / 5 + t),
+          z + r * Math.cos((i * Math.PI) / 5 + t),
+        ];
+        panel([point(0.05, 0), point(0.24, 0.12), point(0.249, 0.34), point(0.085, 0.38)], metal, [0, 0.369, z]);
+      }
+      round(
+        s * 0.953,
+        0.369,
+        z,
+        'x',
+        [
+          [0, 0.072],
+          [s * 0.002, 0.072],
+        ],
+        trim,
+        12,
+      );
+    }
+    if (!light) {
+      // Narrow flush pulls below the belt.
+      for (const z of [-1.1, 0.03]) {
+        const [, w, h, b] = section(body, z);
+        const y = h - 0.145;
+        const x = w * (1 - (0.044 * (y - b)) / (h - 0.058 - b));
+        box(s * x, y, z, 0.024, 0.021, 0.173, '#45474e');
+      }
+      box(s * 0.874, 1.041, 0.856, 0.155, 0.038, 0.065, trim);
+      skin(
+        [
+          [0.745, 0.963, 0.112, 0.037],
+          [0.82, 0.977, 0.128, 0.054],
+          [0.947, 0.967, 0.059, 0.025],
+        ].map(([z, x, w, h]) =>
+          [
+            [-1, 0],
+            [-0.7, 1],
+            [0.68, 0.86],
+            [1, 0],
+            [0.6, -0.87],
+            [-0.8, -1],
+          ].map(([a, b]) => [s * (x + a * w), 1.085 + b * h, z]),
+        ),
+        'body',
+      );
+    }
+    // Light strips bend around the fender corners. The rear lip projects
+    // beyond the inset lighting panel, just above the return of the hatch.
+    for (const front of [true, false]) {
+      const dir = front ? 1 : -1;
+      const path = front
+        ? [
+            [0, 0.699, 2.395],
+            [0.32, 0.699, 2.375],
+            [0.49, 0.701, 2.341],
+            [0.6, 0.706, 2.304],
+            [0.705, 0.74, 2.255],
+            [0.776, 0.741, 2.211],
+          ]
+        : [
+            [0, 1.027, 2.395],
+            [0.32, 1.027, 2.384],
+            [0.49, 1.027, 2.358],
+            [0.68, 1.027, 2.332],
+            [0.771, 1.019, 2.288],
+            [0.849, 1.054, 2.214],
+          ];
+      function bar([x, h, z]: V) {
+        const p = (dy: number) => [s * x, h + dy * (x > 0.8 ? 0.42 : 1), dir * z];
+        return [
+          p(front ? 0.022 : 0.062),
+          p(front ? 0.009 : 0.012),
+          p(front ? -0.012 : -0.042),
+          p(front ? -0.032 : -0.085),
+        ];
+      }
+      const nodes = light ? [path[0], path[2], path[4], path[5]] : path;
+      for (let i = 1; i < nodes.length; i++) {
+        const a = bar(nodes[i - 1]),
+          b = bar(nodes[i]);
+        if (light) strip(a.slice(1), b.slice(1), [front ? white : red], [0, 0.7, 0]);
+        else strip(a, b, [trim, front ? white : red, trim], [0, 0.7, 0]);
+      }
+    }
+    if (!light) {
+      const point = (x: number, y: number, z: number) => [s * x, y, z];
+      const patch = (pts: V[], c: string) =>
+        panel(
+          pts.map(([x, y, z]) => point(x, y, z)),
+          c,
+          [0, 0.55, 0],
+        );
+      const vents = [
+        [
+          [0, 0.263, 2.326],
+          [0, 0.333, 2.395],
+          [0, 0.398, 2.395],
+        ],
+        [
+          [0.365, 0.263, 2.303],
+          [0.365, 0.333, 2.373],
+          [0.365, 0.398, 2.371],
+        ],
+        [
+          [0.545, 0.263, 2.27],
+          [0.51, 0.333, 2.341],
+          [0.465, 0.398, 2.351],
+        ],
+      ];
+      const valance = [
+        [
+          [0, 0.29, -2.321],
+          [0, 0.41, -2.395],
+          [0, 0.51, -2.395],
+        ],
+        [
+          [0.46, 0.29, -2.291],
+          [0.46, 0.41, -2.378],
+          [0.46, 0.51, -2.372],
+        ],
+        [
+          [0.687, 0.323, -2.246],
+          [0.631, 0.41, -2.345],
+          [0.578, 0.51, -2.355],
+        ],
+      ];
+      for (const rows of [vents, valance])
+        for (let i = 1; i < rows.length; i++)
+          strip(
+            rows[i - 1].map(([x, y, z]) => point(x, y, z)),
+            rows[i].map(([x, y, z]) => point(x, y, z)),
+            [trim, trim],
+            [0, 0.55, 0],
+          );
+      patch(
+        [
+          [0.565, 0.54, 2.321],
+          [0.76, 0.569, 2.233],
+          [0.799, 0.59, 2.202],
+          [0.78, 0.484, 2.221],
+          [0.621, 0.491, 2.304],
+        ],
+        trim,
+      );
+      patch(
+        [
+          [0.61, 0.526, 2.311],
+          [0.76, 0.544, 2.24],
+          [0.754, 0.521, 2.243],
+          [0.637, 0.511, 2.3],
+        ],
+        white,
+      );
+      patch(
+        [
+          [0.58, 0.566, -2.36],
+          [0.763, 0.576, -2.289],
+          [0.746, 0.551, -2.3],
+          [0.58, 0.548, -2.36],
+        ],
+        '#a32f31',
+      );
+      const lip = [
+        [0, 2.395],
+        [0.36, 2.376],
+        [0.62, 2.347],
+        [0.79, 2.245],
+      ].map(([x, z]) => [
+        point(x, 1.156, -z + 0.012),
+        point(x, 1.202, -z),
+        point(x, 1.227, -z + 0.012),
+        point(x, 1.188, -z + 0.159),
+      ]);
+      for (let i = 1; i < lip.length; i++)
+        strip(lip[i - 1], lip[i], ['body', 'body', 'body'], [0, 1.18, -2.29], 'lip');
+    }
+  }
+  return packFaces(
+    faces,
+    (c) => (c === 'body' ? 0 : c === white ? 1 : c === red ? 2 : c === pane || c === sky ? 3 : 4),
+    paint,
+  );
+}
+export function roadModelYGeometry(paint = '#b6bcc4') {
+  return build(paint, false);
+}
+export function roadModelYTrafficGeometry(paint = '#ffffff') {
+  return build(paint, true);
+}
