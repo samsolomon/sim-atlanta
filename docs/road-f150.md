@@ -41,7 +41,7 @@ The eight hood sections turn back more sharply outside the grille. Another eight
 
 In the Lab I used a pale blue-grey study paint and hid the scale sedan. Both perspective views aim at (0, 1, 0) from (−6.8, 3.9, 10.5) and (8, 4.6, −10), framing 6.15 and 7 m at the target. Orthographic widths are 6.65 m side and above and 4.25 m head-on. The small crops show Low in the Lab with City's 150 m orbit distance and 22° vertical field of view, at native pixel scale.
 
-High and Low use 3,664 and 992 triangles for the XLT, 3,500 and 984 for the XL. Each isolated truck measured six calls and six programs. The Lab's scale sedan adds two calls including its shadow. Both sizes use the existing vehicle shader. A future traffic integration would need separate instance groups and lengths for the two bodies. This Lab change needs a web rebuild.
+High and Low use 3,666 and 994 triangles for the XLT, 3,502 and 986 for the XL. Each isolated truck measured six calls and six programs. The Lab's scale sedan adds two calls including its shadow. Both sizes use the existing vehicle shader. A future traffic integration would need separate instance groups and lengths for the two bodies. This Lab change needs a web rebuild.
 
 ## Glass and shadows
 
@@ -50,3 +50,11 @@ High and Low use 3,664 and 992 triangles for the XLT, 3,500 and 984 for the XL. 
 The close mesh seats both panes 5 mm inside a continuous seal. The XLT carries a dark centre pillar. Low uses the same opening with flush glass. Handles mark the doors without drawn shut lines. The wheel lip spreads out along the arch and blends into a narrower shoulder above it.
 
 Disabling the shadow map isolated the dark patch below the mirror. The Lab now skips only the mirrors during the pickup shadow draw. All other parts still cast shadows, and the mirrors remain in the colour draw.
+
+## Header and front lighting
+
+[Daylight comparison](log/f150-loft/face-day.jpg) · [Night comparison](log/f150-loft/face-night.jpg)
+
+The left column shows the earlier Lab kit at 8bd74c77b. The right column checks the revised outer body against the same P702 front trace. The XLT dealer front photograph informed the glass and lamp proportions inside that contour. The XL uses the same estimated glass and lamp dimensions with darker trim.
+
+At the centre, the close mesh leaves about 62 mm between windshield and roof crown, down from 152 mm. Moving the upper edge aft as it rose retained the raked profile. The door glass rises to the outer windshield corners. The C-clamp is 329 mm tall with 25 mm arms. Two grille rails continue around the corners into the lamp housings. A 16 mm step joins the painted face to the bumper with a bevel that catches daylight. These are model measurements, estimated from the references.

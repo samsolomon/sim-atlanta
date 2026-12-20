@@ -7100,3 +7100,7 @@ The short-bed F-150 is 99 mm longer than the long-bed truck. Giving the XL its o
 ## 2026-12-20 · A shadow on the F-150
 
 The dark patch behind the front wheel looked like a dent in the door. Turning off shadows made it disappear. The culprit was the mirror. Drawing the truck up to the last 72 triangles in the shadow pass keeps the mirror visible without laying that smudge across the paint. The new side panes sit 5 mm inside one continuous seal, and the handles alone mark the doors. [Both cabs at 2×](log/f150-loft/glass.jpg)
+
+## 2026-12-20 · Measuring the strip above the windshield
+
+The roof outline matched the drawing, yet the truck still looked tall above the glass. The front photograph showed why. We had left 152 mm of painted header at the centre. Moving the glass up and back cut that to 62 mm while keeping the crown. A slimmer 329 mm lamp frame and two continuous grille bars bring the corners together. [Compare both trucks by day](log/f150-loft/face-day.jpg) and [at night](log/f150-loft/face-night.jpg).

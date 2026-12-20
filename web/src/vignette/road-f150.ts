@@ -40,7 +40,7 @@ export function roadF150Geometry({
     finish = crew ? chrome : black,
     bumper = crew ? chrome : '#686e76',
     valance = crew ? tyre : '#484e56',
-    bumperHeight = crew ? 0.267 : 0.235;
+    bumperHeight = 0.24;
   const box = (x: number, y: number, d: number, w: number, h: number, l: number, c: string) =>
     k.box(x, y, z(d), w, h, l, c);
   box(0, 0.59, L / 2, 1.37, 0.34, L - 0.36, tyre);
@@ -122,6 +122,12 @@ export function roadF150Geometry({
         );
       }
     }
+    // Interpolate on the same two planes as the underlying fascia so
+    // narrow grille bars cannot sink into the corner as they meet the lens.
+    const faceDepth = (x: number) =>
+      x <= 0.68
+        ? (x * setback(0.68)) / 0.68
+        : setback(0.68) + ((x - 0.68) * (setback(0.954) - setback(0.68))) / (0.954 - 0.68);
     // Raised hood spine and outer chamfers. The end stations sweep around the lamps.
     const hood = (near ? [0.065, 0.095, 0.18, 0.34, 0.68, 1.1, 1.46, 1.74] : [0.065, 0.21, 1.05, 1.74]).map((d) => {
       const h = 1.361 + 0.087 * Math.min(1, d / 1.58) - 0.077 * Math.max(0, 1 - d / 0.42);
@@ -143,15 +149,15 @@ export function roadF150Geometry({
         : [a, b, c, p(w - 0.05, 1.13, d + 0.245 * t)];
     });
     const lip = hood[0].slice(0, -1);
-    strip([lip, lip.map(([x]) => [x, 1.219, z(0.046 + setback(x))])], body, p(0, 1, 1), 'hood');
+    strip([lip, lip.map(([x]) => [x, 1.228, z(0.017 + faceDepth(Math.abs(x)))])], body, p(0, 1, 1), 'hood');
     strip(hood, body, p(0, 0.86, 1), 'hood');
     // Continuous glasshouse loft, with a separate roof roll and header.
     const roof = (
       near
         ? [
-            [2.125, 0.121],
-            [2.19, 0.055],
-            [2.3, 0.018],
+            [2.222, 0.051],
+            [2.275, 0.026],
+            [2.35, 0.013],
             [2.48, 0.004],
             [(2.48 + cab - 0.29) / 2, 0],
             [cab - 0.29, 0.007],
@@ -159,7 +165,7 @@ export function roadF150Geometry({
             [cab - 0.102, 0.077],
           ]
         : [
-            [2.125, 0.11],
+            [2.222, 0.051],
             [2.34, 0],
             [cab - 0.22, 0.01],
             [cab - 0.102, 0.077],
@@ -167,8 +173,8 @@ export function roadF150Geometry({
     ).map(([d, drop]) => {
       const y = H - drop;
       return near
-        ? [p(0, y, d), p(0.51, y - 0.012, d), p(0.694, y - 0.03, d), p(0.748, y - 0.061, d), p(0.777, y - 0.114, d)]
-        : [p(0, y, d), p(0.729, y - 0.037, d), p(0.777, y - 0.114, d)];
+        ? [p(0, y, d), p(0.51, y - 0.012, d), p(0.694, y - 0.03, d), p(0.748, y - 0.045, d), p(0.777, y - 0.072, d)]
+        : [p(0, y, d), p(0.729, y - 0.037, d), p(0.777, y - 0.072, d)];
     });
     strip(roof, body, p(0, 1.4, 2.6), 'roof');
     const base = [
@@ -198,7 +204,7 @@ export function roadF150Geometry({
     ] as const) {
       const lower = near ? line : [line[0], line[2], line[4]];
       const mix = (t: number) => row.map((a, i) => a.map((v, j) => v + (lower[i][j] - v) * t));
-      const bands = near ? [row, mix(0.08), mix(0.91), lower] : [row, lower];
+      const bands = near ? [row, mix(isFront ? 0.025 : 0.08), mix(0.91), lower] : [row, lower];
       for (let i = 1; i < bands.length; i++)
         for (let j = 1; j < row.length; j++)
           strip(
@@ -217,10 +223,10 @@ export function roadF150Geometry({
     const opening = [
       side(1.817, 1.345),
       side(1.817, 1.44),
-      side(2.254, 1.757),
-      side(2.36, 1.793),
-      side(end - 0.06, 1.793),
-      side(end, 1.737),
+      side(2.34, H - 0.137),
+      side(2.43, H - 0.096),
+      side(end - 0.06, H - 0.096),
+      side(end, H - 0.151),
       side(end, 1.391),
       side(2.49, 1.391),
       side(2.22, 1.345),
@@ -249,10 +255,10 @@ export function roadF150Geometry({
       ? [
           side(1.837, 1.365, 0.005),
           side(1.837, 1.43, 0.005),
-          side(2.264, 1.739, 0.005),
-          side(2.364, 1.773, 0.005),
-          side(end - 0.068, 1.773, 0.005),
-          side(end - 0.02, 1.728, 0.005),
+          side(2.35, H - 0.155, 0.005),
+          side(2.434, H - 0.116, 0.005),
+          side(end - 0.068, H - 0.116, 0.005),
+          side(end - 0.02, H - 0.16, 0.005),
           side(end - 0.02, 1.411, 0.005),
           side(2.487, 1.411, 0.005),
           side(2.217, 1.365, 0.005),
@@ -283,30 +289,37 @@ export function roadF150Geometry({
     }
     // Bowed grille and bumper, stacked lenses and amber intermediate bar.
     const fascia = (a: number, b: number, y: number, h: number, d: number, c: string) => {
-      const pt = (x: number, v: number) => p(x, v, Math.max(0, d + setback(x)));
+      const pt = (x: number, v: number) => p(x, v, d + faceDepth(x));
       k.panel([pt(a, y), pt(b, y), pt(b, y + h), pt(a, y + h)], c, p(0, 0.8, 1));
     };
+    // One backing closes the three fascia bands towards the front wheels.
+    k.panel([p(0, 0.33, 0.37), p(0.97, 0.33, 0.37), p(0.97, 1.231, 0.37), p(0, 1.231, 0.37)], tyre, p(0, 0.6, 0.24));
     // Return the bumper and chin into the front wheel openings.
     for (const [y, h, d, c] of [
       [0.427, bumperHeight, 0.012, bumper],
-      [0.33, 0.099, 0.051, valance],
-      [0.691, 0.54, 0.053, black],
+      [0.33, 0.099, 0.037, valance],
+      [0.691, 0.54, 0.028, body],
     ] as const) {
-      // The XL's raised rear edge catches light above the recessed intake.
-      const bevel = !crew && c === bumper;
-      const top = bevel ? 0.694 : y + h;
+      // The raised rear edge catches light above the recessed intake.
+      const bevel = c === bumper;
+      const top = bevel ? 0.691 : y + h;
       const end = d + setback(0.954);
-      k.panel([p(0, y, 0.37), p(0.97, y, 0.37), p(0.97, top, 0.37), p(0, top, 0.37)], tyre, p(0, 0.6, 0.24));
       const edge = [p(0.954, y, end), p(0.954, y + h, end)];
       strip([edge, [p(0.97, y, 0.37), p(0.97, top, 0.37)]], c, p(0, 0.8, 0.4));
+      if (bevel)
+        k.panel([edge[1], p(0.954, top, 0.028 + setback(0.954)), p(0.97, top, 0.37)], c, p(0, 0.6, 0.3));
       for (const v of [y, y + h]) {
+        // A 16 mm step meets the painted lower grille edge at all three stations.
+        const highlight = bevel && v !== y;
         const backY = v === y ? y : top;
         strip(
           [
             [p(0, v, d), p(0.68, v, d + setback(0.68)), p(0.954, v, end)],
-            [p(0, backY, 0.37), p(0.68, backY, 0.37), p(0.97, backY, 0.37)],
+            highlight
+              ? [p(0, top, 0.028), p(0.68, top, 0.028 + setback(0.68)), p(0.954, top, 0.028 + setback(0.954))]
+              : [p(0, backY, 0.37), p(0.68, backY, 0.37), p(0.97, backY, 0.37)],
           ],
-          bevel && v !== y ? '#9aa1a8' : c,
+          highlight ? (crew ? '#d5dce0' : '#9aa1a8') : c,
           p(0, y + h * 0.5, 0.2),
         );
       }
@@ -315,22 +328,41 @@ export function roadF150Geometry({
       [0, 0.68],
       [0.68, 0.954],
     ]) {
-      fascia(a, b, 0.691, 0.54, 0.053, black);
+      fascia(a, b, 0.691, 0.54, 0.028, body);
       fascia(a, b, 0.427, bumperHeight, 0.012, bumper);
-      fascia(a, b, 0.33, 0.099, 0.051, valance);
+      fascia(a, b, 0.33, 0.099, 0.037, valance);
     }
-    fascia(0, 0.61, 0.468, 0.158, 0, tyre);
-    fascia(0, 0.69, 0.757, 0.455, 0.033, '#10161d');
-    for (const y of near ? [0.796, 0.88, 0.974, 1.069, 1.166] : [0.873, 1.083])
-      fascia(0, 0.676, y, 0.026, 0.021, crew ? '#67727e' : '#39414a');
-    fascia(0.679, 0.928, 0.75, 0.466, 0.036, '#394453');
-    fascia(0.878, 0.932, 0.76, 0.451, 0.014, white);
-    for (const y of [0.758, 1.163]) fascia(0.634, 0.89, y, 0.049, 0.001, white);
-    fascia(0.7, 0.862, 0.98, 0.026, 0.008, amber);
+    fascia(0, 0.61, 0.454, 0.166, 0, tyre);
+    fascia(0, 0.68, 0.768, 0.45, 0.021, '#10161d');
+    const bar = crew ? '#59616a' : '#404850';
+    if (near) for (const y of [0.828, 1.149]) fascia(0, 0.68, y, 0.013, 0.016, bar);
+    // The two heavy rails continue into the pods either side of the amber strip.
+    for (const y of [0.924, 1.034]) {
+      fascia(0, 0.68, y, 0.025, 0.014, bar);
+      fascia(0.68, 0.752, y, 0.025, 0.014, bar);
+    }
     if (near) {
-      for (const y of [0.852, 1.055]) fascia(0.716, 0.842, y, 0.068, 0.022, chrome);
-      fascia(0.689, 0.89, 0.486, 0.125, -0.004, black);
-      if (crew) fascia(0.735, 0.853, 0.517, 0.062, -0.012, white);
+      const pod = [
+        [0.68, 0.768],
+        [0.89, 0.768],
+        [0.93, 0.806],
+        [0.93, 1.185],
+        [0.905, 1.218],
+        [0.68, 1.218],
+      ];
+      k.panel(
+        pod.map(([x, y]) => p(x, y, 0.021 + faceDepth(x))),
+        '#20262d',
+        p(0, 0.8, 1),
+      );
+    } else fascia(0.68, 0.93, 0.768, 0.45, 0.021, '#20262d');
+    fascia(0.888, 0.914, 0.829, 0.329, 0.007, white);
+    for (const y of [0.829, 1.133]) fascia(0.704, 0.889, y, 0.025, 0.007, white);
+    fascia(0.692, 0.888, 0.975, 0.028, 0.005, amber);
+    if (near) {
+      for (const y of [0.869, 1.042]) fascia(0.752, 0.87, y, 0.074, 0.012, '#89939d');
+      fascia(0.689, 0.89, 0.478, 0.122, 0.005, black);
+      if (crew) fascia(0.735, 0.853, 0.51, 0.055, 0.001, white);
     }
     // Tail light wraps from the gate jamb onto the quarters.
     box(s * 0.857, 1.072, L - 0.081, 0.139, 0.419, 0.113, red);
