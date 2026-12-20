@@ -52,7 +52,7 @@ function build(paint: string, light: boolean) {
       panel([a[i], a[i + 1], b[i + 1], b[i]], c, inside, group && group + c);
     }
   }
-  const samples = body.map((r) => r[0]);
+  const samples = body.map((r) => r[0]).filter((z) => light || z <= 1.97);
   if (!light)
     for (const z of axles) {
       for (let i = 0; i <= 16; i++) samples.push(z + 0.419 * Math.cos((Math.PI * i) / 16));
@@ -74,7 +74,8 @@ function build(paint: string, light: boolean) {
       const side = p(w, b),
         shoulder = p(w * 0.956, h - 0.058);
       const middle = p(w * 0.72, h - 0.014, pull * 0.032);
-      const roll = p(w - inset * 0.46, low + (b - low) * 0.31);
+      // Keep the door roll continuous where the sill turns into the wheel opening.
+      const roll = p(w, low + (b - low) * 0.31);
       const floor = p(Math.min(w - 0.105, 0.63), light ? y : 0.167, pull * 0.154);
       const lip = p(w - inset, low + 0.033, pull * 0.052);
       return light
@@ -92,7 +93,7 @@ function build(paint: string, light: boolean) {
         'shell',
       );
     }
-    for (const z of [-2.395, 2.395]) {
+    for (const z of light ? [-2.395, 2.395] : [-2.395]) {
       const edge = hull(z);
       const dir = Math.sign(z);
       const center = edge.map(([, y], i) => [
@@ -135,7 +136,9 @@ function build(paint: string, light: boolean) {
       const h =
         linear +
         t * (1 - t) * ((2 * t - 1) * (roof[j][1] - roof[j - 1][1]) + dz * ((1 - t) * slope(j - 1) - t * slope(j)));
-      const base = section(body, z)[2] - 0.028 + Math.max(0, -z - 1.2) * 0.023;
+      const deck = section(body, z)[2] - 0.028 + Math.max(0, -z - 1.2) * 0.023;
+      // A straight belt between the pillars, clear of the curved shoulder.
+      const base = light || z < -1.56 || z > 1.11 ? deck : 1.024 - 0.038 * z + Math.max(0, -z - 0.535) * 0.047;
 
       const p = (x: number, y: number) => [
         s * x,
@@ -151,8 +154,8 @@ function build(paint: string, light: boolean) {
         p(0, h),
         top,
         p(w + 0.05, h - drop * 1.61),
-        p(w + 0.074, h - drop * 2.02),
-        p(f - 0.006, base + 0.015),
+        p(w + 0.056, h - drop * 2.02),
+        p(f - 0.012, base + Math.min(0.021, drop * 0.42)),
         sill,
         p(f - 0.06, base - 0.034),
       ];
@@ -174,6 +177,7 @@ function build(paint: string, light: boolean) {
         0.385,
         0.437,
         -1.56,
+        -1.535,
         -1.34,
         1.11,
       );
@@ -190,7 +194,9 @@ function build(paint: string, light: boolean) {
         canopy(b),
         light
           ? [(m > -1.12 && m < -0.94) || (m > 0.34 && m < 0.52) ? 'body' : glass, 'body', pillar]
-          : [band, 'body', trim, pillar, trim, 'body'],
+          : m < -1.56
+            ? [band, 'body', 'body', 'body', 'body', 'body']
+            : [band, 'body', trim, m > 1.11 || m < -1.535 ? trim : pillar, trim, 'body'],
         [0, 0.72, m],
         'roof',
       );
@@ -284,7 +290,7 @@ function build(paint: string, light: boolean) {
     }
     // Light strips bend around the fender corners. The rear lip projects
     // beyond the inset lighting panel, just above the return of the hatch.
-    for (const front of [true, false]) {
+    for (const front of light ? [true, false] : [false]) {
       const dir = front ? 1 : -1;
       const path = front
         ? [
@@ -350,23 +356,90 @@ function build(paint: string, light: boolean) {
           c,
           [0, 0.55, 0],
         );
-      const vents = [
-        [
-          [0, 0.263, 2.326],
-          [0, 0.333, 2.395],
-          [0, 0.398, 2.395],
-        ],
-        [
-          [0.365, 0.263, 2.303],
-          [0.365, 0.333, 2.373],
-          [0.365, 0.398, 2.371],
-        ],
-        [
-          [0.545, 0.263, 2.27],
-          [0.51, 0.333, 2.341],
-          [0.465, 0.398, 2.351],
-        ],
+      // The hood terminates at the top edge of the lens. Each column runs
+      // down the face, with the outer ones turning back towards the wheel.
+      // x, z, crease height, lens depth, low beam top and bottom, intake foot.
+      const nose = [
+        [0, 2.395, 0.759, 0.034, 0.586, 0.53, 0],
+        [0.515, 2.379, 0.759, 0.034, 0.586, 0.53, 0.633],
+        [0.557, 2.365, 0.764, 0.037, 0.585, 0.585, 0.66],
+        [0.627, 2.336, 0.776, 0.045, 0.592, 0.537, 0.699],
+        [0.775, 2.234, 0.803, 0.062, 0.62, 0.554, 0.78],
+        [0.821, 2.178, 0.822, 0.056, 0.633, 0.562, 0.805],
+        [0.879, 2.055, 0.845, 0, 0.64, 0.574, 0.835],
       ];
+      const columns = nose.map(([x, z, h, depth, high, low, foot]) => {
+        const at = (y: number, inset = 0) => point(x, y, z - inset);
+        return [
+          at(h),
+          at(h - depth * 0.21),
+          at(h - depth * 0.79),
+          at(h - depth),
+          at(high, 0.002),
+          at(high * 0.62 + low * 0.38, 0.002),
+          at(high * 0.39 + low * 0.61, 0.002),
+          at(low, 0.002),
+          at(0.417, 0.016),
+          at(0.372, 0.004),
+          point(foot, 0.246, z - 0.019),
+          point(foot, 0.201, z - 0.053),
+          point(foot * 0.75, 0.167, Math.max(2.003, z - 0.16)),
+        ];
+      });
+      const join = hull(1.97);
+      const inside = [0, 0.55, 1.7];
+      const crown = columns.map((c, i) => {
+        const [x, y, z] = c[0];
+        const fraction = i / (columns.length - 1);
+        return [x, (y + join[0][1]) * 0.5 + 0.014 - 0.045 * fraction ** 3, (z + 1.97) * 0.5];
+      });
+      for (let i = 1; i < columns.length; i++) {
+        const a = columns[i - 1],
+          b = columns[i];
+        const slot = i >= 3 && i <= 5;
+        const beam = i === 4 ? white : trim;
+        const colors = [
+          trim,
+          white,
+          trim,
+          'body',
+          slot ? trim : 'body',
+          slot ? beam : 'body',
+          slot ? trim : 'body',
+          'body',
+          'body',
+          i === 1 ? tyre : 'body',
+          '#303138',
+          tyre,
+        ];
+        // Taper the strip and slot to single points without collapsed quads.
+        colors.forEach((color, j) => {
+          const pts = [a[j], a[j + 1], b[j + 1], b[j]];
+          if ((i === columns.length - 1 && j < 3) || (i === 2 && j >= 4 && j < 7)) pts.pop();
+          if (i === 3 && j >= 4 && j < 7) pts.shift();
+          panel(pts, color, inside, j < 3 ? 'lens' + color : 'shell' + color);
+        });
+        // Separate lens normals break the hood slope at the crease.
+        panel([crown[i - 1], crown[i], b[0], a[0]], 'body', inside, 'shellbody');
+        const anchor = i === 1 ? join[0] : join[1];
+        panel([anchor, crown[i - 1], crown[i]], 'body', inside, 'shellbody');
+      }
+      panel([join[0], join[1], crown[1]], 'body', inside, 'shellbody');
+      const outer = columns[columns.length - 1];
+      panel([join[1], join[2], crown[crown.length - 1]], 'body', inside, 'shellbody');
+      // Close the rolled fender and the undertray against the last body section.
+      const side = [join[2], join[3], join[4], join[5], join[6], join[7]];
+      const rows = [0, 3, 8, 10, 11, 12];
+      for (let i = 1; i < rows.length; i++) {
+        const a = rows[i - 1],
+          b = rows[i];
+        const color = i === 4 ? '#303138' : i === 5 ? tyre : 'body';
+        if (i === 1) panel([join[2], crown[crown.length - 1], outer[0]], color, inside, 'shellbody');
+        panel([side[i - 1], side[i], outer[b]], color, inside, 'shell' + color);
+        for (let j = a; j < b; j++) panel([side[i - 1], outer[j], outer[j + 1]], color, inside, 'shell' + color);
+      }
+      panel([join[7], join[8], columns[0][12]], tyre, inside);
+      for (let i = 1; i < columns.length; i++) panel([join[7], columns[i - 1][12], columns[i][12]], tyre, inside);
       const valance = [
         [
           [0, 0.29, -2.321],
@@ -384,33 +457,13 @@ function build(paint: string, light: boolean) {
           [0.578, 0.51, -2.355],
         ],
       ];
-      for (const rows of [vents, valance])
-        for (let i = 1; i < rows.length; i++)
-          strip(
-            rows[i - 1].map(([x, y, z]) => point(x, y, z)),
-            rows[i].map(([x, y, z]) => point(x, y, z)),
-            [trim, trim],
-            [0, 0.55, 0],
-          );
-      patch(
-        [
-          [0.565, 0.54, 2.321],
-          [0.76, 0.569, 2.233],
-          [0.799, 0.59, 2.202],
-          [0.78, 0.484, 2.221],
-          [0.621, 0.491, 2.304],
-        ],
-        trim,
-      );
-      patch(
-        [
-          [0.61, 0.526, 2.311],
-          [0.76, 0.544, 2.24],
-          [0.754, 0.521, 2.243],
-          [0.637, 0.511, 2.3],
-        ],
-        white,
-      );
+      for (let i = 1; i < valance.length; i++)
+        strip(
+          valance[i - 1].map(([x, y, z]) => point(x, y, z)),
+          valance[i].map(([x, y, z]) => point(x, y, z)),
+          [trim, trim],
+          [0, 0.55, 0],
+        );
       patch(
         [
           [0.58, 0.566, -2.36],

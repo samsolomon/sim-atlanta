@@ -731,7 +731,9 @@ function build() {
   if (model === 'modelYLike' || model === 'modelYPremium') {
     const paint = CROSSOVER_PAINTS[variantState.paint as keyof typeof CROSSOVER_PAINTS] ?? CROSSOVER_PAINTS.silver;
     const crossover = new THREE.Mesh(model === 'modelYPremium' ? roadModelYGeometry(paint) : roadElectricCrossoverGeometry(paint), vehicleMaterial(night));
-    crossover.castShadow = crossover.receiveShadow = true;
+    crossover.castShadow = true;
+    // The mirror's filtered self-shadow reads as a dark stain on the front door.
+    crossover.receiveShadow = model !== 'modelYPremium';
     cars = [crossover];
     scene.add(crossover);
     const blurb = document.getElementById('blurb')!;

@@ -7157,3 +7157,9 @@ At 150 metres up, the whole car spans about 58 pixels in a 697-pixel-high frame.
 At street level the lamps wrap around the nose and tail. Seen straight down, those faces almost disappear. Turning just the corners upward brought back a few pixels of white and red. At the same scale, two pixels of silver along each roof rail separate the glass from the side windows. The candidate still costs 400 triangles. The [side overlay](log/model-y-premium/fit-side-day.jpg) now registers both arches to the published axles.
 
 [150 m by day](log/model-y-premium/fit-city-day.png) · [150 m at night beside the sedan](log/model-y-premium/fit-city-night.png)
+
+### 2026-12-20 · Where the hood ends
+
+The front light strip used to sit on a rounded bumper. Ending the hood at the strip let the two surfaces catch light at different angles. The tips now sweep 340 mm back toward the wheels. The dark smudge under the mirror had a different cause. At 2×, switching off shadow reception made it disappear without moving a single vertex. The car still casts a shadow on the ground. The revised Lab mesh landed at 3,998 triangles, two under budget.
+
+[Front and nose trace](log/model-y-premium/nose-front-day.jpg) · [Door and glass at 2×](log/model-y-premium/nose-detail-day.jpg)

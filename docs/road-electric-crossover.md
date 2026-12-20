@@ -2,6 +2,25 @@
 
 ## 2026 Premium AWD three-view study
 
+[Front three-quarter and hand trace](log/model-y-premium/nose-front-day.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
+
+### Front and glass revision
+
+The [nose drawing](log/model-y-premium/nose-outline.svg) follows a supplied daylight photograph of the refreshed body from a lower three-quarter angle. It records the relationship between the curved hood, the pointed ends of the strip, the dark low-beam slots and the angled intake. The photo date is unverified. The drawing is a perspective study. The orthographic overlays below still use the calibrated facelift drawings.
+
+The hood ends at a shared edge with the light strip. Separate normals keep the hood slope out of the nearly vertical face. The central crease sits at an estimated 0.759 m. The tips rise 86 mm and sweep back 340 mm. The dark slots, 1.266 m intake width at its base and 12 mm side-glass inset at the sill are estimates. The door panels have handles and no gap lines.
+
+The previous door blotch disappeared when we switched off shadow reception in a matched test. The Premium mesh still casts onto the floor but no longer receives shadows in the Lab. A continuous door surface also removes the faint vertical change in shading at the wheel opening. The result uses 3,998 triangles, six draw calls and six programs. The separate 400-triangle candidate is unchanged.
+
+| Against 976034d | Day | Night |
+| --- | --- | --- |
+| Front three-quarter with nose sketch | [Day](log/model-y-premium/nose-front-day.jpg) | [Night](log/model-y-premium/nose-front-night.jpg) |
+| Front outline | [Day](log/model-y-premium/nose-face-day.jpg) | [Night](log/model-y-premium/nose-face-night.jpg) |
+| Side outline | [Day](log/model-y-premium/nose-side-day.jpg) | [Night](log/model-y-premium/nose-side-night.jpg) |
+| Glass and door detail at 2× | [Day](log/model-y-premium/nose-detail-day.jpg) | [Night](log/model-y-premium/nose-detail-night.jpg) |
+
+### Initial three-view study
+
 [Front three-quarter comparison](log/model-y-premium/front-day.jpg) · Open `/?view=models&v=modelYPremium` for this study. The earlier `modelYLike` remains available with the same six paint choices. Neither selection changes traffic.
 
 The reference is the **2026 Tesla Model Y Premium AWD** with the refreshed nose, panoramic glass, white front strip and indirect red rear lamp. There is no model-year marking on the car. I used the [2025 AWD profile photograph](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg) and [January 2025 launch images, page 13](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) of this same refresh. The front photo separates the thin white strip from the low beam housings. The low-light rear view shows a broader band of red beneath the lip. The shared vehicle material approximates that wash with an emissive strip. Brightness and spread are estimates.

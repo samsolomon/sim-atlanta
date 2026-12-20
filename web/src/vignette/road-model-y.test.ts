@@ -24,7 +24,7 @@ it.each([
   expect(width).toBeCloseTo(1.92, 3);
   expect(Math.max(...contacts) - Math.min(...contacts)).toBeCloseTo(2.89, 3);
   const mesh = new Mesh(g, new MeshBasicMaterial());
-  for (const [sign, y, kind] of [[1, .699, 1], [-1, 1.01, 2]]) {
+  for (const [sign, y, kind] of [[1, build === roadModelYGeometry ? .742 : .699, 1], [-1, 1.01, 2]]) {
     for (const x of [-.47, -.25, .01, .25, .47]) {
       const hit = new Raycaster(new Vector3(x, y, sign * 4), new Vector3(0, 0, -sign)).intersectObject(mesh)[0];
       expect(hit?.face && k.getX(hit.face.a), 'bar at ' + [x, y]).toBe(kind);
@@ -48,6 +48,31 @@ it('shows a painted roof perimeter and both pairs of lamp corners from overhead'
     expect(kindAt(sign * .56, 0)).toBe(0);
     expect(kindAt(sign * .6, 2.26)).toBe(1);
     expect(kindAt(sign * .6, -2.29)).toBe(2);
+  }
+  mesh.material.dispose();
+  g.dispose();
+});
+
+it('breaks the rounded hood at the lens and carries the tips back above the low beams', () => {
+  const g = roadModelYGeometry();
+  const mesh = new Mesh(g, new MeshBasicMaterial());
+  const face = (x: number, y: number) => {
+    const hit = new Raycaster(new Vector3(x, y, 4), new Vector3(0, 0, -1)).intersectObject(mesh)[0];
+    return { kind: g.getAttribute('aKind').getX(hit.face!.a), z: hit.point.z, normal: hit.normal! };
+  };
+  const hood = face(.2, .767);
+  const bumper = face(.2, .71);
+  expect(hood.normal.y).toBeGreaterThan(.8);
+  expect(bumper.normal.z).toBeGreaterThan(.98);
+  expect(Math.abs(face(.2, .48).z - bumper.z)).toBeLessThan(.02);
+  for (const s of [-1, 1]) {
+    const tip = face(s * .82, .794);
+    expect(tip.kind).toBe(1);
+    expect(tip.z).toBeLessThan(bumper.z - .18);
+    expect(face(s * .7, .575).kind).toBe(1);
+    expect(face(s * .7, .598).kind).toBe(4);
+    expect(face(s * .57, .27).kind).toBe(4);
+    expect(face(s * .57, .36).kind).toBe(0);
   }
   mesh.material.dispose();
   g.dispose();

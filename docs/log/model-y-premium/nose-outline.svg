@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1000" width="900" height="500">
+  <title>Refreshed crossover nose, front three-quarter reference study</title>
+  <desc>Hand-drawn perspective contours of the hood, position light, low beams, wheel opening and intake. Dimensions estimated.</desc>
+  <g fill="none" stroke="#c7d3e0" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M1750 200 Q1550 227 1365 310 Q1180 393 1090 466 L940 503 L730 529 L473 521 L222 504 L96 482 Q14 457 30 398 Q113 298 305 252 Q432 179 601 142 L1464 178 L1590 128"/>
+    <path d="M100 462 Q175 356 305 252 M765 506 Q1104 285 1464 178 M600 143 L723 39"/>
+    <path d="M30 398 Q-2 468 0 511 L-10 700 L-21 806 Q-21 875 32 886 Q472 963 1100 978 L1220 976 Q1232 720 1310 571 Q1374 442 1496 430 Q1615 417 1688 601 Q1736 727 1730 967" transform="translate(36 0)"/>
+    <path d="M20 709 Q122 758 726 792 L1018 754 M815 895 Q1089 891 1102 846 L1165 600 M1220 426 Q1303 399 1364 453"/>
+  </g>
+  <g stroke="#48ffe4" stroke-width="7" stroke-linejoin="round" fill="#163e4b">
+    <path d="M31 400 Q36 443 91 462 Q386 501 760 508 Q1015 469 1220 426 L1184 476 Q1174 493 1156 495 Q962 528 743 536 Q351 526 80 487 Q3 476 31 400 Z"/>
+    <path d="M836 632 L1165 600 L1152 661 L913 675 Q882 674 836 632 Z M1 550 L24 567 L11 596 L1 587 Z" transform="translate(9 0)"/>
+    <path d="M27 846 L40 792 Q46 757 77 761 L667 824 Q708 826 731 850 L806 932 Q365 911 27 846 Z"/>
+  </g>
+</svg>
