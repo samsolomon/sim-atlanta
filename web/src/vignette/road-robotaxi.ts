@@ -115,14 +115,11 @@ function detailedShell(kit: FaceKit) {
   }));
   const flank = (z: number, side: number): V[] => {
     const [wide, belt, crown] = section(z);
-    const cut = opening(z), lip = cut + .033;
-    const middle = Math.max(belt - .229, lip);
-    const stamp = Math.max(0, 1 - Math.abs(z + .23) / 1.23);
-    const door = (y: number) => side * (wide - .062 - stamp * .034 + .071 * (y - rocker));
+    const cut = opening(z);
+    const edge = side * (wide - .066 * (belt - cut) / (belt - rocker));
     return [
       [0, crown, z], [side * wide * .74, crown - .020, z], [side * wide, belt, z],
-      [door(middle), middle, z], [door(lip), lip, z],
-      [door(lip) - side * .012, cut, z], [side * .62, cut, z],
+      [edge, cut, z], [side * .50, cut, z],
     ];
   };
   const canopy = ([z, sill, y, roof, top]: number[], side: number): V[] => [
@@ -130,44 +127,62 @@ function detailedShell(kit: FaceKit) {
     [side * roof, Math.max(y, top - .037), z],
     [side * roof * .91, Math.max(y, top - .015), z], [0, top, z],
   ];
+  const mix = (a: V, b: V, t: number): V => a.map((v, i) => v + (b[i] - v) * t);
   for (const side of [-1, 1]) {
     for (let i = 1; i < zSteps.length; i++) {
       const a = flank(zSteps[i - 1], side), b = flank(zSteps[i], side);
       for (let j = 1; j < a.length; j++) {
-        const points = [a[j - 1], b[j - 1], b[j], a[j]];
-        if (j === 4 && b[3][1] === b[4][1]) points.splice(2, 1);
-        if (j === 4 && a[3][1] === a[4][1]) points.pop();
-        if (points.length >= 3) kit.panel(points, j >= 5 ? trim : paintFace,
-          j === 6 ? [0, 1.1, zSteps[i]] : [0, .54, zSteps[i]]);
+        kit.panel([a[j - 1], b[j - 1], b[j], a[j]], j === 4 ? trim : paintFace,
+          j === 4 ? [0, 1.1, zSteps[i]] : [0, .54, zSteps[i]],
+          j === 4 ? undefined : j === 3 ? 'body sides' : 'hood and deck');
       }
     }
     for (const z of [-half, half]) {
       const row = flank(z, side);
       for (let j = 1; j < row.length - 1; j++) {
         kit.panel([row[j - 1], row[j], [0, row[j][1], z], [0, row[j - 1][1], z]],
-          j === 5 ? trim : paintFace, [0, .60, 0]);
+          paintFace, [0, .60, 0]);
       }
     }
+    // An inset pane and its surround use the same bay edges. The B-pillar is a
+    // narrow solid bay, so there is no overlapping ink or coplanar trim.
+    const sideGlass = (a: V[], b: V[], start: number, end: number, pillar: boolean) => {
+      const row = (t: number): V[] => {
+        const base = mix(a[1], b[1], t), top = mix(a[2], b[2], t);
+        const band = Math.min(.19, .014 / Math.hypot(top[0] - base[0], top[1] - base[1]));
+        const pane = [mix(base, top, band), mix(top, base, band)];
+        for (const p of pane) p[0] -= side * .009;
+        return [base, ...pane, top];
+      };
+      const left = row(start), right = row(end);
+      for (let j = 1; j < left.length; j++) {
+        kit.panel([left[j - 1], left[j], right[j], right[j - 1]],
+          j === 2 && !pillar ? glass : trim, [0, .94, left[0][2]],
+          j === 2 ? 'side glazing' : undefined);
+      }
+    };
     for (let i = 1; i < cabin.length; i++) {
       const a = canopy(cabin[i - 1], side), b = canopy(cabin[i], side);
-      for (let j = 1; j < a.length; j++) {
+      for (const j of [1, 3, 4]) {
         const screen = i <= 3 || i >= 8;
-        const color = j === 1 ? paintFace : j === 2 || (j === 4 && screen) ? glass : trim;
+        const color = j === 1 ? paintFace : j === 4 && screen ? glass : trim;
         kit.panel([a[j - 1], a[j], b[j], b[j - 1]], color, [0, .94, cabin[i][0]]);
       }
-    }
-    for (const [i, lean, width] of [[4, -.035, .043], [6, -.116, .068]]) {
-      const [, a, b] = canopy(cabin[i], side);
-      kit.panel([[a[0] + side * .012, a[1], a[2] - width], [a[0] + side * .012, a[1], a[2] + width],
-        [b[0] + side * .014, b[1], b[2] + lean + width], [b[0] + side * .014, b[1], b[2] + lean - width]], trim, [0, 1, a[2]]);
+      if (i === 5) {
+        sideGlass(a, b, 0, .75, false);
+        sideGlass(a, b, .75, .92, true);
+        sideGlass(a, b, .92, 1, false);
+      } else {
+        sideGlass(a, b, 0, 1, i === 1 || i === cabin.length - 1);
+      }
     }
     // Flush handles above the clean side panel reserved for a future livery layer.
     for (const z of [-1.02, -.08]) {
-      const [w, y] = section(z);
-      kit.box(side * (w - .030), y - .154, z, .019, .016, .135, alloy);
+      const [w, belt] = section(z);
+      const y = belt - .154;
+      const x = w - .066 * (belt - y) / (belt - rocker);
+      kit.box(side * x, y, z, .019, .016, .135, alloy);
     }
-    // Dark sill under the doors and broad shoulder over each tyre.
-    kit.box(side * .843, .240, .02, .105, .061, 2.18, trim);
     for (const [z, inner, outer, y, w, h, l] of [
       [1.60, .815, .928, 1.034, .128, .214, .405],
       [-2.19, .761, .877, .878, .114, .166, .269],
