@@ -218,9 +218,9 @@ export function electricKind(kind: Kind, phase: number, eligible: boolean): Elec
     const bits = Math.imul(Math.floor(phase * 65536) ^ salt, 0x45d9f3b);
     return ((bits ^ (bits >>> 16)) >>> 0) / 4294967296;
   };
-  const suv = sample(0x1a39);
-  if (kind === 'suv' && suv < .06) return suv < .05 ? 'crossover' : 'electricSuv';
-  const taxiShare = .1 / .87 / (kind === 'suv' ? .94 : 1);
+  const suvShare = .01;
+  if (kind === 'suv' && sample(0x1a39) < suvShare) return 'electricSuv';
+  const taxiShare = .1 / .87 / (kind === 'suv' ? 1 - suvShare : 1);
   if (eligible && sample(0x6e37) < taxiShare) return 'robotaxi';
 }
 
@@ -484,7 +484,7 @@ export class RoadTraffic {
       if (distant) foldable.push(mesh);
     }
 
-    const priority = (['robotaxi', 'crossover', 'electricSuv'] as const).filter(kind => active.has(kind));
+    const priority = (['robotaxi', 'electricSuv'] as const).filter(kind => active.has(kind));
     // Try full mix first. Retiring a source batch by replacing every visible instance also pays.
     for (let size = priority.length; size > 0; size--) {
       const enabled = new Set(priority.slice(0, size));

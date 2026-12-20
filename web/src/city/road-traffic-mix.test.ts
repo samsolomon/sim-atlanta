@@ -136,7 +136,6 @@ describe('electric traffic', () => {
       const phase = (i: number) => i * .019163;
       const variants = Array.from({ length: 20000 }, (_, i) => electricKind(band, phase(i), true));
       expect(variants.filter(v => v === 'robotaxi').length / variants.length).toBeCloseTo(.10 / .87, 2);
-      expect(variants.filter(v => v === 'crossover').length / variants.length).toBeCloseTo(band === 'suv' ? .05 : 0, 2);
       expect(variants.filter(v => v === 'electricSuv').length / variants.length).toBeCloseTo(band === 'suv' ? .01 : 0, 2);
       expect(Array.from({ length: 1000 }, (_, i) => electricKind(band, phase(i), false))).not.toContain('robotaxi');
     }
@@ -156,7 +155,7 @@ describe('electric traffic', () => {
   });
 
   it('keeps each City variant in one compact vehicle mesh', () => {
-    for (const kind of ['crossover', 'electricSuv', 'robotaxi'] as const) {
+    for (const kind of ['electricSuv', 'robotaxi'] as const) {
       const mesh = electricTrafficGeometry(kind);
       expect(mesh.index!.count / 3).toBeLessThanOrEqual(384);
       expect(mesh.groups).toHaveLength(0);
