@@ -1,5 +1,6 @@
 {
  "_doc": "Road-kit lint ratchet (docs/road-kit.md, pnpm lint:roads). Per tier and board: violation counts are ceilings that only come down; treadM2 and elevatedM2 are coverage floors (2% slack). Regenerate with `pnpm lint:roads --write` and lower only.",
+ "alignmentSites": [{ "name": "King Memorial east guideway and Decatur Street", "x": 1793, "z": 319, "radiusM": 26, "max": 0 }],
  "high": {
   "areas": 13,
   "boards": {

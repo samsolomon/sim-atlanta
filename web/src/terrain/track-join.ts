@@ -11,7 +11,7 @@ export type TrackJoin = {
   /** The legacy tread has its rails painted directly on the ballast. */
   flatRails?: boolean;
   /** Half-widths in the run direction and thickness of a fitted deck end. */
-  slab?: { left: number; right: number; depth: number };
+  slab?: { left: number; right: number; depth: number; taperM?: number };
 };
 export type TrackJoins = readonly [TrackJoin | undefined, TrackJoin | undefined];
 

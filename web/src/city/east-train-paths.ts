@@ -4,7 +4,7 @@ import { TRACK_BALLAST_LIFT, TRACK_RAIL_LIFT } from '../terrain/track-bed';
 import { Line, type P2 } from '../vignette/geom';
 import { MARTA_TRACK_OFFSET, type Alignment } from '../vignette/world';
 import yard from './fixtures/hulsey-rail.json';
-import { hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
+import { fitHulseyApproach, hulseyGuidewayJoin } from './hulsey-guideway-join';
 import { hulseyDeckHeight } from './hulsey-yard';
 
 type Ground = (x: number, z: number) => number | null;
@@ -42,15 +42,15 @@ export function eastPassengerTracks(ground: Ground, zero: number, fitted: Railhe
   function track(eastbound: boolean) {
     const offset = (eastbound ? 1 : -1) * MARTA_TRACK_OFFSET;
     const overlap = approach(offset);
-    const join = hulseyGuidewayPoint(offset);
     const runs = eastbound
-      ? joined(way(south, 905879530), way(north, 905879530), way(north, 46226105), way(north, 9267626), way(north, 78090752))
-      : joined(way(south, 905879533), way(north, 905879533), way(north, 78090754), way(north, 1499497059));
+      ? joined(fitHulseyApproach(way(south, 905879530), offset), way(north, 905879530), way(north, 46226105), way(north, 9267626), way(north, 78090752))
+      : joined(fitHulseyApproach(way(south, 905879533), offset), way(north, 905879533), way(north, 78090754), way(north, 1499497059));
+    const join = runs[0];
     const endX = eastbound ? 3017.42 : 3016.3;
     const deck = hulseyDeckHeight(eastbound, zero, ground);
     // Overlap the straight King approach and extend the exit tangent for the last car.
     const [x, z] = runs.at(-1)!, [px, pz] = runs.at(-2)!;
-    const line = new Line([...overlap.map(({ x, z }): P2 => [x, z]), join,
+    const line = new Line([...overlap.map(({ x, z }): P2 => [x, z]),
       ...runs, [x + 250, z + 250 * (z - pz) / (x - px)]]);
     const al: Alignment & { heightTier: 'inferred' } = {
       line, heightTier: 'inferred', trackOffset: 0,

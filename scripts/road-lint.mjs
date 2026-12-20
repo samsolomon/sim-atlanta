@@ -109,7 +109,9 @@ try {
         const r = await evaluate(cdp, 'window.__roadLint()');
         r.ms = Date.now() - t0;
         r.areas = Object.keys(r.boards).length;
-        if (last && JSON.stringify(last.boards) === JSON.stringify(r.boards)) return r;
+      if (last && JSON.stringify(last.boards) === JSON.stringify(r.boards)
+        && JSON.stringify(last.kinks) === JSON.stringify(r.kinks)
+        && last.kinkAxes === r.kinkAxes) return r;
         if (pass >= 6) throw Error(`${q}: counts still changing after ${pass + 1} passes`);
         last = r;
         await sleep(5000);
@@ -178,6 +180,13 @@ for (const q of tiers) {
   const b = budget[q], m = measured[q];
   if (!b) { console.error(`${q}: no budget; run with --write`); failed = true; continue; }
   if (m.areas < b.areas) { console.error(`${q}: only ${m.areas} of ${b.areas} areas measured`); failed = true; }
+  if (m.kinkAxes !== 2) { console.error(`${q}: King Memorial pair missing from alignment lint`); failed = true; }
+  const kinks = m.east ? [...m.kinks, ...m.east.kinks] : m.kinks;
+  for (const { name, x, z, radiusM, max } of budget.alignmentSites) {
+    const count = kinks.filter(site => Math.hypot(site.x - x, site.z - z) <= radiusM).length;
+    if (count > max) { console.error(`${q} ${name}: ${count} alignment jogs (budget ${max})`); failed = true; }
+  }
+  console.log(`${q}: ${m.kinks.length} short alignment jogs (coordinates and offsets in --json)`);
   const keys = Object.keys(Object.values(b.boards)[0] ?? {});
   const total = (src, k) => Object.values(src).reduce((n, c) => n + (c[k] ?? 0), 0);
   console.log(`\n${q.toUpperCase()}`.padEnd(22) + 'measured'.padStart(10) + 'budget'.padStart(10));
