@@ -53,12 +53,27 @@ function onLanding(part: TransportRun) {
  * deck. An overhead cross street or adjacent ramp cannot elevate the car.
  */
 export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: number, road?: VRoad) => number | null,
-  deckAt?: (x: number, z: number, part: TransportRun) => number | null) {
+  deckAt?: (x: number, z: number, part: TransportRun) => number | null, eastCut = false) {
   const parts = city.terrainTransport?.roads ?? [];
   // Mitchell and Elliott meet on the new approach before the bridge tag.
   // The two ground ways alone share its tread up to the fitted toes.
   const [mx,mz] = gulchSections.mitchellRail.from;
   const mitchell = parts.find(p => p.cls === 'secondary' && p.pts[0][0] === mx && p.pts[0][1] === mz && onLanding(p));
+  // These three source ways extend beyond the fitted rows. Limit the
+  // override to each way's own treads. Wall has only sidewalk run keys.
+  const cutOwners = eastCut ? new Map<VRoad, TransportRun>() : undefined;
+  if (cutOwners) {
+    for (const [x0,z0,x1,z1,x2,z2] of [
+      [196.17,68.38,63.76,266.46,169.33,108.06],
+      [161.23,344.75,298.3,149.74,243.78,213.55],
+      [196.17,68.38,298.3,149.74,197.22,79.52],
+    ]) {
+      const source = city.roads.find(r => r.pts[0][0] === x0 && r.pts[0][1] === z0 &&
+        r.pts.at(-1)![0] === x1 && r.pts.at(-1)![1] === z1 && !r.tunnel);
+      const part = parts.find(r => r.kind === 'bridge' && r.pts[0][0] === x2 && r.pts[0][1] === z2);
+      if (source && part) cutOwners.set(source, part);
+    }
+  }
   const approachClasses = new Set(parts.filter(part => part.deckWeight).map(part => part.cls));
   const cache = new WeakMap<VRoad, TransportRun[]>();
   // A ramp leaving a gore starts at no width on its ribbon (the MLK SB fork at
@@ -136,6 +151,13 @@ export function cityRoadHeight(city: TerrainCity, groundAt: (x: number, z: numbe
     return null;
   };
   return (x: number, z: number, road: VRoad) => {
+    if (cutOwners && x > 120 && x < 325 && z > 40 && z < 235) {
+      const owner = cutOwners.get(road);
+      if (owner) {
+        const y = deckAt?.(x,z,owner);
+        if (y != null) return y;
+      }
+    }
     const ground = !road.bridge && !road.tunnel;
     if (ground && mitchell && x >= -632 && x <= -580 && z >= 5 && z <= 55) {
       const [ax,az] = road.pts[0], [bx,bz] = road.pts.at(-1)!;

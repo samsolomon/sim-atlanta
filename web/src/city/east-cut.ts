@@ -9,18 +9,12 @@ import type { TransportRun } from '../terrain/transport-data';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { Line, type P2 } from '../vignette/geom';
 
-const { along, across, origin } = model;
+import { cutPoint, cutSection } from '../terrain/five-points-frame';
+export { cutPoint };
+
 const corridor = 'five-points-east-cut';
 const services = new Set(['marta:route:BLUE', 'marta:route:GREEN']);
 const precision = 15; // reported longitudinal precision of the City cut fixture
-
-export const cutPoint = (s: number, u: number): P2 =>
-  [origin[0] + s * along[0] + u * across[0], origin[1] + s * along[1] + u * across[1]];
-
-function section([x, z]: P2): P2 {
-  return [(x - origin[0]) * along[0] + (z - origin[1]) * along[1],
-    (x - origin[0]) * across[0] + (z - origin[1]) * across[1]];
-}
 
 function track(name: keyof typeof model.tracks) {
   return new Line(model.tracks[name].map(([s, u]) => cutPoint(s, u)));
@@ -95,7 +89,7 @@ function serviceTrack(path: Path, sectionPts: P2[], s0: number, s1: number) {
 }
 
 function localPath(path: Path, project: Project) {
-  return path.cum.map((_s, i) => section(project(path.coords[2*i], path.coords[2*i+1])));
+  return path.cum.map((_s, i) => cutSection(project(path.coords[2*i], path.coords[2*i+1])));
 }
 
 /** Detect even a previously unknown service crossing the block with a long two-point segment. */

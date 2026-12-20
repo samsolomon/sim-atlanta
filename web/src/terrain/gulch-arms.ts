@@ -4,6 +4,7 @@ import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { gulchSections as sections, gulchPieces, gulchInterval, gulchJunctions } from './gulch-sections';
 import type { TransportRun } from './transport-data';
+import { fivePointsSections } from './five-points-sections';
 import { drawGarage } from './gulch-garage';
 import { drawUpperMlk, onMlkLanding } from './gulch-mlk';
 import { drawMitchell, mitchellFootprint } from './gulch-mitchell';
@@ -117,7 +118,7 @@ export function onGarageRoof(run: Run) {
   return aprons.some(([p, q]) => p[0] === a[0] && p[1] === a[1] && q[0] === b[0] && q[1] === b[1]);
 }
 
-export function gulchArms(roads: Run[]) {
+export function gulchArms(roads: Run[], eastCut = false) {
   const { arena, mlkCentennial } = gulchJunctions;
   if (!roads.some((r) => r.cls === 'tertiary' && r.pts.some(([x, z]) => x === arena.at[0] && z === arena.at[1])))
     return;
@@ -183,6 +184,12 @@ export function gulchArms(roads: Run[]) {
   ];
   const owners = new Set([...arms.flatMap((a) => a.all), spur, link, turnCorner, cross, ...drives]);
   const walks = new Set([...arms.flatMap((a) => a.walks), link, turnCorner, cross]);
+
+  const cutStreets = eastCut ? fivePointsSections(roads) : undefined;
+  for (const r of cutStreets?.owners ?? []) {
+    owners.add(r);
+    if (r.cls === 'footway') walks.add(r);
+  }
 
   // Keep the original profile calculation on the full source line, including
   // all six garage ties. Only stop its emission at a mapped station.
@@ -366,6 +373,7 @@ export function gulchArms(roads: Run[]) {
         }
     }
 
+    cutStreets?.draw({ at, top, edge, ground, zero, yields });
     const mlk = mlkCentennial.height.navd88M,
       plaza = ARENA_PLANE_M;
     const nw = at(corners.nw, mlk),

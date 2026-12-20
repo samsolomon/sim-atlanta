@@ -85,6 +85,7 @@ import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { terrainAlignment, terrainOpenings } from './terrain-rail';
 import { boardPoint, eastBounds, eastJoin, nearEast, nearNorth, northBounds, northSouthJoin, northWestJoin } from './board-footprint';
 import { prepareEastCut } from './east-cut';
+import { cutStreetGrade, setBackParking } from './east-cut-streets';
 import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
 import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
@@ -505,6 +506,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const previewEast = !!mosaic || (!!grid && joinedEast);
   const previewNorth = !!mosaic || (previewEast && query.get('north') === 'sweet-auburn');
   const cut = prepareEastCut(rf, manifest, grid, vd.terrainTransport?.rail);
+  if (cut && grid && groundBytes) {
+    cutStreetGrade(grid, groundBytes);
+    setBackParking(vd);
+  }
   const b = vd.bounds;
 
   // ---- the board ----------------------------------------------------------------------
@@ -1142,7 +1147,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     await build('streetcar', () => {
       const flat = (x: number, z: number) => world.ground(x, z) + 0.2; // vignette road surface
       const ground = terrain ? terrain.groundAt : flat;
-      const height = roadSurface(vd.roads, cityRoadHeight(vd, ground, transport?.deckAt), ground);
+      const height = roadSurface(vd.roads, cityRoadHeight(vd, ground, transport?.deckAt, !!cut), ground);
       const lines = streetcarLines(rf, manifest.origin);
       const sites = platformSites(streetcarStopList(), lines, vd.roads);
       const blocked = poleBlocked(vd.roads, vd.buildings), onPlatform = platformFootprints(sites);
@@ -1378,7 +1383,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // A model car never drives through a live bus or a drawn streetcar: it skips that frame.
         busOccupies: (x: number, y: number, z: number, lengthM: number, headingRad: number) =>
           buses.occupies(x, y, z, lengthM, headingRad) || streetcarCovers(streetcar, x, y, z, lengthM, headingRad),
-        roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt)) }
+        roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt, !!cut)) }
     : undefined;
   let traffic = trafficOptions && new ConnectorTraffic(trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */

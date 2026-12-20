@@ -2083,7 +2083,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   let sharedPositions = new THREE.Float32BufferAttribute([], 3);
   const junctionNodes = new Map<string,TransportRun[]>();
   const underSlab = slabApplies(grid.manifest);
-  let gulch = underSlab && !replay ? gulchArms(data.roads) : undefined;
+  let gulch = underSlab && !replay ? gulchArms(data.roads, !!cut) : undefined;
   if (!replay) {
   for (const rows of connectorMedians(city)) {
     yield 'transport medians';
