@@ -51,11 +51,11 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     members: [{ id: 'modelYLike', state: { paint: 'silver' } }],
   },
   {
-    // One model; paint and trim are built from the state (keys match road-pickup.ts PICKUP_PAINTS).
-    id: 'f150', label: 'Full-size crew-cab pickup (F-150 SuperCrew-like)',
+    // One model; paint and trim are built from the state (keys match road-f150.ts PICKUP_PAINTS).
+    id: 'f150', label: '2027 F-150 pickup',
     controls: [
       choice('paint', 'Paint', ['white', 'White'], ['black', 'Black'], ['silver', 'Silver'], ['grey', 'Dark grey'], ['stone', 'Stone grey'], ['blue', 'Blue'], ['red', 'Red']),
-      choice('trim', 'Trim', ['xlt', 'Chrome (XLT-like)'], ['xl', 'Work (XL-like)']),
+      choice('trim', 'Trim', ['xlt', 'XLT SuperCrew · 5.5 ft'], ['xl', 'XL Regular Cab · 8 ft']),
     ],
     members: [{ id: 'f150', state: { paint: 'white', trim: 'xlt' } }],
   },
