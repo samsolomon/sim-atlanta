@@ -7026,6 +7026,16 @@ The green rectangle at Midtown High already had a grandstand. City had given it 
 
 We folded the west building into 78 metres of bleachers. The stands rise an estimated 10 and 7.5 metres, with a 16 by 4.6 metre press box on the west side. Six towers stand about 25 metres tall. Putting those towers in the building would have raised its distant silhouette to their full height. They share the street structures instead. The field markings and lanes use the board’s existing ground map. Low keeps six broad steps on each bank. High doubles that count and picks out the individual lamps.
 
+## 2026-12-20 · Woody’s at the fork
+
+[Porch by day](log/2026-12-20-woodys-day.jpg) · [After dark](log/2026-12-20-woodys-night.jpg). Matched City views on November 20 at 13:25 and 22:00 EST, with `&dev&mindist=5&cam=2114,-3008,42,74,36`.
+
+The [mapped outline](https://www.openstreetmap.org/way/231289742) at 981 Monroe Drive is only 113 square metres. The surprise was how much of the street side is open. [Monroe in March 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.780954,-84.368981&heading=85&pitch=2&fov=62) shows tables and a long timber rail. [Virginia Avenue in July 2024](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.780883,-84.368645&heading=303&pitch=-3&fov=60) shows the kitchen against the uphill bank. The nearest five-metre ground samples rise from 269.4 to 270.8 metres across the lot.
+
+We pulled the red dining room back about two metres to make the porch. The canopy drops from 3 to 2.5 metres, below a cream cap about 4 metres high. The kitchen roof is about 3.5 metres above the porch floor. Those heights, the picnic table, exhaust and parking layout are estimates. The [sign and porch detail](https://www.atlantaeats.com/hidden-gem/hidden-gem-woodys-famous-cheesesteaks/) shows the red siding and the painted board. We used plain block letters for the name. The first W looked like an H, so it got four diagonal strokes.
+
+The [booth photo](https://www.postcard.inc/places/woodys-cheesesteaks-atlanta-iqOPxBkz2hq) shows bright globes and warm reflections against dark windows. We couldn’t verify a full-night exterior of this location. The five warm panes are illustrative and the sign stays unlit.
+
 ## 2026-12-19 · Two pickup trims in one traffic mesh
 
 City High now draws a 5.893 m crew-cab pickup in the 13% of passenger slots reserved for pickups. The traffic form goes from 432 to 1,178 triangles. About one in four uses work trim. Its dark grille reads clearly against the silver body in Midtown, even with the same silhouette as the chrome-trim pickup downtown. Both trims share a mesh because the difference fits in vertex colours and the variant bits already used by the semi.
