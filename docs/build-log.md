@@ -7018,6 +7018,21 @@ At Capitol Gateway, Martin Street and the sidewalk stopped midway through the me
 
 The colour stripe survived the normal repair. Downtown had the entire eastern Memorial Drive Greenway meadow polygon and the south band had only the separate lawn west of Martin Street. The texture now carries the same meadow across both boards. The trees kept their roots, and downtown's crowns can grow through what used to be a clipping plane. [Daylight before and after](log/quarry-seam/day.jpg) · [Full night](log/quarry-seam/night.jpg) · [Crossing audit and cameras](handoffs/quarry-seam.md)
 
+## 2026-12-20 · One opening for four tracks at Five Points
+
+The short connector disappears under cover at station 95.8 m. Its neighbours
+continue as far as 109.5 m. Cutting terrain separately for each track left a
+square of soil hanging in daylight between the rails. A single 21.2 m opening
+now carries all four under each street, with the staggered ends hidden in shadow.
+The floor and walls went from 4,198 triangles to 3,152.
+
+At street level the driveway starts in the middle of Central. Giving it a full
+second surface put two roads through one another. We carried the driveway over
+the shared pavement to the outside of the walk and picked up the existing grade
+there. The parking stripes now stop behind a narrow verge. The [two street
+views and camera settings](handoffs/five-points-cut.md) show both ends of the
+cut. The heights and bridge faces are estimates.
+
 ## 2026-12-19 — The grandstand hiding in a building
 
 [Daylight before and after](log/2026-12-19-henderson-day.jpg) · [Night before and after](log/2026-12-19-henderson-night.jpg). City camera `1995,-2986,-45,55,285` at 13:25 and 22:00 EST on November 20.
