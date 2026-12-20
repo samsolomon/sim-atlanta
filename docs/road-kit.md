@@ -190,12 +190,11 @@ The freeway median audit uses the current assembled meshes. The zero target appl
 
 | Freeway median audit | High after | Low after | Target |
 |---|---:|---:|---:|
-| Sweet Auburn deck approaches | 4.72 m | 4.72 m | 0 m |
-| Other full-board areas | 0 m | 0 m | 0 m |
+| Full board | 0 m | 0 m | 0 m |
 | Summerhill North | 0 m | 0 m | 0 m |
 | East row S11 | 0 m | 0 m | 0 m |
 
-The two remaining Sweet Auburn sites are at approximately (1086, 218) and (1165, 84). The ratchet allows 4.72 m there. Run `pnpm lint:roads --url <dev-url> --east --rows summerhill-north,east-s11` to include the Grant Park seam.
+Run `pnpm lint:roads --url <dev-url> --east --rows summerhill-north,east-s11` to include the Grant Park seam.
 
 **What the counts mean for each primitive**
 - **Elevated deck (parapets): 47.9 km of open elevated edge.** 83% of elevated edge has no wall. It includes the Connector street bridges (R3), the downtown Gulch viaducts and every ramp. It over-counts structures that carry their own railing colours (the 17th Street Bridge, the North Line spans); the lint will learn those.
@@ -288,10 +287,10 @@ Still open at Capitol Avenue's row-1 start: a faint line above the crosswalks (z
 
 ### Divided freeway median
 
-The road kit generates a 0.84 m concrete divider from the inside lane edges of opposing mainline carriageways with at least two lanes in each direction. The inside stripes can be up to 12 m apart, including both shoulders. The edges must face each other and their travel tangents must point in opposite directions. Ramp lanes and gore pavement take precedence. A split alignment or a gap between elevated decks ends the divider. A pier can interrupt it at its footprint.
+The road kit generates a 0.84 m concrete divider from the inside lane edges of opposing mainline carriageways with at least two lanes in each direction. The inside stripes can be up to 12 m apart, including both shoulders. The edges must face each other and their travel tangents must point in opposite directions. Ramp lanes and gore pavement take precedence. A split alignment or a gap between elevated decks ends the divider. At staggered deck toes the ground carries the divider while both sides are still on the same formation. A pier can interrupt it at its footprint.
 
 I-20 sweeps the eastbound side and the Connector sweeps the southbound side. Those choices give each pair one owner. Pairing uses the local tangents because the northbound and southbound labels on individual east–west source ways can change between consecutive ways. A future I-285 source needs a consistent sweep side and the same world-space edge inputs.
 
 The kit pairs the full source edges in world coordinates. It keeps samples near area boundaries, clips the concrete faces to each area, and uses the existing road structure batch and concrete colour. The deck, lane and paint builders continue to use their own cross-sections. Straight, level runs use one three-sided extrusion for several source stations on both tiers.
 
-The `medianGapM` lint samples the expected divider every half metre and tests for drawn concrete at the carriageway's level. Each board owns its half of a seam. The audit reads the entire scene and counts misses on either side, including gaps from a missing face or short draw. Covered road and bridge-pier footprints are exempt.
+The `medianGapM` lint samples the expected divider every half metre and tests for drawn concrete at the carriageway's level. Each board owns its half of a seam. The audit reads the entire scene and counts misses on either side, including gaps from missing faces. Covered road and bridge-pier footprints are exempt.

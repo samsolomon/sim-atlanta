@@ -123,12 +123,13 @@ export function medianSeat(span: MedianSpan, row: Row, ground: number | null, se
     // divider on that formation, including under the last metre of shoulder fill.
     return ground !== null && Math.abs(deck - ground) < 1.5 ? ground : null;
   }
-  if (Math.abs(left - right) > MEDIAN_LEVEL_M) return null;
-  const deck = Math.max(left, right);
-  if (Math.hypot(row.a[0] - row.b[0], row.a[1] - row.b[1]) <= FUSED_DECK_M) return deck;
-  // Between separate decks there is no tread to carry a divider. While both ends
-  // are still on the approach fill, the formation carries it as on a ground run.
-  return ground !== null && Math.abs(deck - ground) < 1.5 ? ground : null;
+  const delta = Math.abs(left - right);
+  if (delta <= MEDIAN_LEVEL_M && Math.hypot(row.a[0] - row.b[0], row.a[1] - row.b[1]) <= FUSED_DECK_M) {
+    return Math.max(left, right);
+  }
+  // Both carriageways can still be on formation at staggered deck toes. Once either
+  // deck rises off the formation, only the shared tread of a fused deck carries a wall.
+  return ground !== null && Math.max(Math.abs(left - ground), Math.abs(right - ground), delta) < 1.5 ? ground : null;
 }
 
 type Station = Row & { y: number };

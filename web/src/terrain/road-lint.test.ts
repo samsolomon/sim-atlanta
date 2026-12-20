@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Builder, Line, type P2 } from '../vignette/geom';
-import { drawFreewayMedians, medianSpans } from './freeway-median';
+import { drawFreewayMedians, medianSeat, medianSpans } from './freeway-median';
 import type { Ribbon, Section } from './connector-corridor';
 import { PARAPET_COLOR, roadLint, TREAD_COLORS, type LintBoard } from './road-lint';
 
@@ -52,6 +52,14 @@ describe('road lint', () => {
     expect(lint().east.medianGapM).toBeGreaterThan(0);
   });
 
+  it('seats a divider on the formation at staggered deck toes', () => {
+    const span = [...medianSpans({ minX: 2140, maxX: 2160, minZ: 1165, maxZ: 1174 })][0];
+    expect(span).toBeDefined();
+    const unevenToe = (r: Ribbon) => r === span.owner ? .7 : -.2;
+    expect(medianSeat(span, span.a, 0, unevenToe)).toBe(0);
+    const separateDecks = (r: Ribbon) => r === span.owner ? 2.7 : -.2;
+    expect(medianSeat(span, span.a, 0, separateDecks)).toBeNull();
+  });
   it('counts two road treads within 0.30 m as stacked, and not a crossing above it', () => {
     const scene = new THREE.Group();
     scene.add(mesh('Decks and embedded rails', [
