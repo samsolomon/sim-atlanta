@@ -107,7 +107,7 @@ export class MidtownArterialTraffic extends RoadTraffic {
         if (course.roads.some(road => northernRoads.has(road))) course.sampleWeight = 2;
       }
     }
-    super({ ...opts, city, robotaxis: true,
+    super({ ...opts, city, electric: 'arterial',
       fitWheelPlane: hasNorth ? (_road, _x, z) => z <= -4900 : undefined,
       roadHeight: (x, z, road) => heights.get(road)?.(x, z, road) ?? null },
       courses, ARTERIAL_TRAFFIC_CAP[opts.quality], 31607,

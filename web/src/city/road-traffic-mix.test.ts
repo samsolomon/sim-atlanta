@@ -111,14 +111,14 @@ describe('road cars under a pixel', () => {
     t.update(ms, 0);
     const all = drawn(t);
     at(t, 1500);
-    expect(drawn(t)).toHaveLength(all.length);
+    expect(drawn(t)).toEqual(all);
     at(t, 19000);
     const far = drawn(t);
     expect(far.length).toBeGreaterThan(0);
     expect(far.length).toBeLessThan(all.length);
     for (const length of far) expect(length).toBeGreaterThan(8);
     at(t, 1500);
-    expect(drawn(t)).toHaveLength(all.length);
+    expect(drawn(t)).toEqual(all);
   });
   it('steps no lane that could only hold hidden cars', () => {
     const t = layer(0);

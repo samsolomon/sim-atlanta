@@ -129,8 +129,8 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 }
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
-  /** Enable the illustrative surface-street robotaxi subset on arterial layers. */
-  robotaxis?: boolean;
+  /** City arterial and freeway layers use electric SUVs. Only arterial courses can draw taxis. */
+  electric?: 'arterial' | 'freeway';
   city: TerrainCity;
   quality: 'low' | 'high';
   /** Give an eligible movement one existing slot when rounding omitted its course. */
@@ -382,8 +382,8 @@ export class RoadTraffic {
       };
     }
     const electricCounts = new Map<ElectricKind, number>();
-    if (opts.quality === 'high') {
-      const eligible = new Set(opts.robotaxis ? courses.filter(robotaxiCourse) : []);
+    if (opts.quality === 'high' && opts.electric) {
+      const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
       for (const slot of this.slots) {
         const kind = electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
         if (!kind) continue;
@@ -447,20 +447,27 @@ export class RoadTraffic {
 
   private drawElectric(eye: THREE.Vector3, pxPerMetre: number) {
     const suv = this.meshes.get('suv');
-    if (!suv?.count || !this.electricMeshes.size) return;
+    if (!this.electricMeshes.size) return false;
+    const sources = [...this.electricCandidates.keys()];
+    // If the SUV is present, process it first so folds append after retained instances.
+    if (suv) {
+      sources.splice(sources.indexOf(suv), 1);
+      sources.unshift(suv);
+    }
     const active = new Set<ElectricKind>();
-    for (const [mesh, candidates] of this.electricCandidates) {
-      for (let i = 0; i < mesh.count; i++) {
+    let originalDraws = 0;
+    for (const source of sources) {
+      if (source.count) originalDraws++;
+      const candidates = this.electricCandidates.get(source)!;
+      for (let i = 0; i < source.count; i++) {
         const candidate = candidates[i];
         if (candidate) active.add(candidate.kind);
       }
     }
-    if (!active.size) return;
+    if (!active.size) return false;
 
-    // A draw is only available if this same layer would have submitted the whole source batch.
-    const folded = new Set<THREE.InstancedMesh>();
-    for (const kind of ['hatch', 'van'] as const) {
-      if (folded.size === active.size) break;
+    const foldable: THREE.InstancedMesh[] = [];
+    if (suv?.count) for (const kind of ['hatch', 'van'] as const) {
       const mesh = this.meshes.get(kind);
       if (!mesh?.count) continue;
       const matrices = mesh.instanceMatrix.array;
@@ -474,13 +481,39 @@ export class RoadTraffic {
           break;
         }
       }
-      if (distant) folded.add(mesh);
+      if (distant) foldable.push(mesh);
     }
-    const enabled = new Set((['robotaxi', 'crossover', 'electricSuv'] as const)
-      .filter(kind => active.has(kind)).slice(0, folded.size));
-    if (!enabled.size) return;
-    // Process the SUV first, so subsequent folds append after its retained instances.
-    const sources = [suv, ...Array.from(this.electricCandidates.keys()).filter(source => source !== suv)];
+
+    const priority = (['robotaxi', 'crossover', 'electricSuv'] as const).filter(kind => active.has(kind));
+    // Try full mix first. Retiring a source batch by replacing every visible instance also pays.
+    for (let size = priority.length; size > 0; size--) {
+      const enabled = new Set(priority.slice(0, size));
+      const remaining = sources.filter(source => {
+        const candidates = this.electricCandidates.get(source)!;
+        for (let i = 0; i < source.count; i++) {
+          const candidate = candidates[i];
+          if (!candidate || !enabled.has(candidate.kind)) return true;
+        }
+        return false;
+      });
+      const folds = foldable.filter(source => remaining.includes(source));
+      let cost = size + remaining.length;
+      const folded = new Set<THREE.InstancedMesh>();
+      for (const source of folds) {
+        if (cost <= originalDraws) break;
+        folded.add(source);
+        cost--;
+        if (folded.size === 1 && suv && !remaining.includes(suv)) cost++;
+      }
+      if (cost > originalDraws) continue;
+      this.replaceElectric(sources, suv, enabled, folded);
+      return true;
+    }
+    return false;
+  }
+
+  private replaceElectric(sources: THREE.InstancedMesh[], suv: THREE.InstancedMesh | undefined,
+    enabled: Set<ElectricKind>, folded: Set<THREE.InstancedMesh>) {
     for (const source of sources) {
       const candidates = this.electricCandidates.get(source)!;
       const count = source.count;
@@ -489,7 +522,7 @@ export class RoadTraffic {
         const candidate = candidates[i];
         const replacement = candidate && enabled.has(candidate.kind) ? this.electricMeshes.get(candidate.kind) : undefined;
         if (replacement) this.copyCar(source, i, replacement, replacement.count++, candidate!.color);
-        else if (folded.has(source)) this.copyCar(source, i, suv, suv.count++);
+        else if (suv && folded.has(source)) this.copyCar(source, i, suv, suv.count++);
         else if (i !== kept) this.copyCar(source, i, source, kept++);
         else kept++;
       }
@@ -849,8 +882,8 @@ export class RoadTraffic {
         }
       }
     }
-    if (eye && pxPerMetre > 0) this.drawElectric(eye, pxPerMetre);
-    this.finish(counts, dirty);
+    const folded = !!eye && pxPerMetre > 0 && this.drawElectric(eye, pxPerMetre);
+    this.finish(counts, dirty || folded);
   }
 
   private readonly meshCounts = new Map<Kind, number>();

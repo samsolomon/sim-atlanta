@@ -57,7 +57,7 @@ export class ConnectorTraffic extends RoadTraffic {
       return null;
     };
     const northRowMounted = neighbors.some(board => board.city.bounds.minZ === -6500);
-    super({ ...opts, reserveMovement: northRowMounted && opts.quality === 'low' ? usesExit250 : undefined,
+    super({ ...opts, electric: 'freeway', reserveMovement: northRowMounted && opts.quality === 'low' ? usesExit250 : undefined,
       fitWheelPlane: northRowMounted ? (road, x, z) => onStudyTread(road.pts, x, z) : undefined, city: { ...opts.city, bounds }, roadHeight }, courses,
       CONNECTOR_TRAFFIC_CAP[opts.quality], 80375, 'Illustrative Connector traffic');
   }

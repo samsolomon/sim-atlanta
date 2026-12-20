@@ -7,7 +7,7 @@ const surface = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unc
 
 // Conservative convex interior of the December 2026 Waymo Atlanta service map.
 // City metres from Five Points, ending at the northern board edge. Illustrative coverage.
-const zone = [[-1500, 800], [-1600, -2800], [-2400, -6900], [2200, -6900], [3200, 800]];
+const zone = [[-1500, 800], [-1600, -2800], [-2400, -6500], [2200, -6500], [3200, 800]];
 const inZone = ([x, z]: number[]) => zone.every(([ax, az], i) => {
   const [bx, bz] = zone[(i + 1) % zone.length];
   return (bx - ax) * (z - az) - (bz - az) * (x - ax) >= 0;
