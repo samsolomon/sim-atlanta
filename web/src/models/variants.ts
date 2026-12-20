@@ -34,6 +34,12 @@ export const WELL_CONTAINER_SETS: Record<string, [string, string]> = {
 
 export const VARIANT_FAMILIES: readonly VariantFamily[] = [
   {
+    id: 'r2Like', label: 'Electric SUV (R2-like)',
+    controls: [choice('paint', 'Paint', ['silver', 'Silver'], ['green', 'Green'], ['white', 'White'],
+      ['blue', 'Blue grey'], ['grey', 'Dark grey'], ['black', 'Black'])],
+    members: [{ id: 'r2Like', state: { paint: 'silver' } }],
+  },
+  {
     id: 'modelYLike', label: 'Electric crossover (Model Y-like)',
     controls: [choice('paint', 'Paint', ['grey', 'Dark grey'], ['white', 'White'],
       ['silver', 'Silver'], ['blue', 'Blue'], ['red', 'Red'], ['black', 'Black'])],
