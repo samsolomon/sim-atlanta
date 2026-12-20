@@ -7,7 +7,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
  * uses the centroid of the rings either side. Hand-built faces then need no per-face winding flags.
  */
 export type V = number[];
-export type Face = { points: V[]; color: string };
+export type Face = { points: V[]; color: string; smooth?: string };
 
 const sub = (a: V, b: V) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const centroid = (pts: V[]) => [0, 1, 2].map((i) => pts.reduce((s, p) => s + p[i], 0) / pts.length);
@@ -26,11 +26,11 @@ function newell(pts: V[]) {
 
 export function faceKit() {
   const faces: Face[] = [];
-  function panel(points: V[], color: string, away: V) {
+  function panel(points: V[], color: string, away: V, smooth?: string) {
     const n = newell(points);
     if (Math.hypot(n[0], n[1], n[2]) < 1e-10) return;
     const d = sub(centroid(points), away);
-    faces.push({ points: n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0 ? points.slice().reverse() : points, color });
+    faces.push({ points: n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0 ? points.slice().reverse() : points, color, smooth });
   }
   function skin(rings: V[][], color: string, closed = true) {
     const c = rings.map(centroid);
@@ -90,9 +90,25 @@ export function packFaces(faces: Face[], kindOf: (color: string) => number, pain
     kinds: number[] = [],
     alts: number[] = [];
   if (alt && alt.length !== faces.length) throw new Error(`packFaces: ${alt.length} alternate faces for ${faces.length}`);
+  // Smooth only explicitly connected panels. Paint, glass and trim can share
+  // positions on a hard seam, and ordinary kit faces retain flat normals.
+  const smoothNormals = new Map<string, THREE.Vector3>();
+  const smoothKey = (group: string, point: V) => `${group}:${point.join(',')}`;
+  for (const { points, smooth } of faces) {
+    if (!smooth) continue;
+    const faceNormal = new THREE.Vector3().fromArray(newell(points)).normalize();
+    for (const point of points) {
+      const key = smoothKey(smooth, point);
+      const sum = smoothNormals.get(key);
+      if (sum) sum.add(faceNormal);
+      else smoothNormals.set(key, faceNormal.clone());
+    }
+  }
+  for (const normal of smoothNormals.values()) normal.normalize();
+  const smoothVertices: [number, THREE.Vector3][] = [];
   const altTint = new THREE.Color();
   const tint = new THREE.Color();
-  for (const [f, { points, color }] of faces.entries()) {
+  for (const [f, { points, color, smooth }] of faces.entries()) {
     const kind = kindOf(color);
     tint.set(kind === 0 ? paint : color);
     const altKind = alt ? kindOf(alt[f].color) : 0;
@@ -102,6 +118,7 @@ export function packFaces(faces: Face[], kindOf: (color: string) => number, pain
     }
     for (let i = 1; i + 1 < points.length; i++)
       for (const p of [points[0], points[i], points[i + 1]]) {
+        if (smooth) smoothVertices.push([kinds.length, smoothNormals.get(smoothKey(smooth, p))!]);
         positions.push(p[0], p[1], p[2] + dz);
         colors.push(tint.r, tint.g, tint.b);
         kinds.push(kind);
@@ -114,5 +131,7 @@ export function packFaces(faces: Face[], kindOf: (color: string) => number, pain
   geometry.setAttribute('aKind', new THREE.Float32BufferAttribute(kinds, 1));
   if (alt) geometry.setAttribute('aAlt', new THREE.Float32BufferAttribute(alts, 4));
   geometry.computeVertexNormals();
+  const normals = geometry.getAttribute('normal');
+  for (const [index, normal] of smoothVertices) normals.setXYZ(index, normal.x, normal.y, normal.z);
   return mergeVertices(geometry);
 }

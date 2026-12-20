@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import {
   CROSSOVER_CLEARANCE, CROSSOVER_HEIGHT, CROSSOVER_LENGTH, CROSSOVER_PAINTS, CROSSOVER_WHEELBASE, CROSSOVER_WIDTH,
-  roadElectricCrossoverGeometry,
+  roadElectricCrossoverGeometry, roadElectricCrossoverTrafficGeometry,
 } from './road-electric-crossover';
 
 describe('Model Y-like electric crossover', () => {
-  it('fits the reference proportions in one indexed geometry within the pickup triangle budget', () => {
+  it('fits the reference proportions in one indexed geometry within the Lab triangle budget', () => {
     const geo = roadElectricCrossoverGeometry();
     geo.computeBoundingBox();
     const box = geo.boundingBox!;
@@ -36,13 +36,30 @@ describe('Model Y-like electric crossover', () => {
     expect(roofPeakZ).toBeCloseTo(-.14, 2);
     expect(CROSSOVER_HEIGHT - rearGlassTop).toBeGreaterThan(.18);
     expect(rearGlassTop).toBeGreaterThan(1.4);
-    expect(geo.index!.count / 3).toBeLessThanOrEqual(3110);
+    expect(geo.index!.count / 3).toBeLessThanOrEqual(4000);
     expect(geo.groups).toHaveLength(0);
     geo.dispose();
   });
 
-  it('keeps the front and rear lamps visible from their approach angles', () => {
-    const geometry = roadElectricCrossoverGeometry(CROSSOVER_PAINTS.blue);
+  it('shares one smooth vertex across the rear haunch panels', () => {
+    const geometry = roadElectricCrossoverGeometry();
+    const position = geometry.getAttribute('position');
+    const matches = [];
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getX(i) - .96) < 1e-5 &&
+          Math.abs(position.getY(i) - .953) < 1e-5 &&
+          Math.abs(position.getZ(i) + 1.6) < 1e-5) matches.push(i);
+    }
+    expect(matches).toHaveLength(1);
+    geometry.dispose();
+  });
+
+  it.each([
+    ['Lab', roadElectricCrossoverGeometry, 4000],
+    ['traffic', roadElectricCrossoverTrafficGeometry, 384],
+  ] as const)('keeps both light bars visible in the %s mesh within its budget', (_name, build, budget) => {
+    const geometry = build(CROSSOVER_PAINTS.blue);
+    expect(geometry.index!.count / 3).toBeLessThanOrEqual(budget);
     const material = new MeshBasicMaterial();
     const mesh = new Mesh(geometry, material);
     const kind = geometry.getAttribute('aKind');

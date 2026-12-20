@@ -7072,3 +7072,7 @@ The R2-like Lab study keeps the 1.70 m roof almost level back to the liftgate. A
 ## 2026-12-20 · A pod on the minivan roof
 
 The robotaxi uses a 4.688 m minivan body and a simple pod that brings its height to 1.902 m. The 27 mm gap above each tyre gives the wheel openings room without leaving a large dark ring. I kept the cover pale so the pod still reads in the night render when the sensor apertures are dark. The complete mesh uses 2,854 triangles in the shared vehicle material. [Day and night stills and side outline](road-robotaxi.md)
+
+## 2026-12-20 · Curving the crossover’s bodywork
+
+Eight cross-sections now carry the body from the short tail through full wheel haunches to the rounded nose. The first pass had enough sections along the length, but every panel lit separately. Sharing the normals through the shoulders and rockers made a larger visual difference than adding triangles. The Lab went from 3,080 to 3,448 triangles and held at six calls and six shader programs. [Matched front view](log/model-y-pass2/front-day.jpg) · [Rear view at night](log/model-y-pass2/rear-night.jpg)
