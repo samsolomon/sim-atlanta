@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import model from '../../../pipeline/prototypes/five-points-east-cut/model.json';
+import { groundAudit, CITY_COLORS } from '../terrain/ground-audit';
+import { roadLint } from '../terrain/road-lint';
 import { GroundGrid } from '../terrain/grid';
 import { GroundSurface } from '../terrain/surface';
 import type { TerrainCity } from '../terrain/transport-data';
@@ -61,7 +63,7 @@ for (const tier of ['low', 'high'] as const)
     let bake!: BakedTransport;
     createSurfaceTransport(city, grid, ground, cut, undefined, { record: (data) => (bake = data) }).dispose();
     const built = createSurfaceTransport(city, grid, ground, cut, undefined, { replay: bake });
-    for (const run of fivePointsSections(roads).owners) {
+    for (const run of [...fivePointsSections(roads).owners, roads[249]]) {
       const line = new Line(run.pts);
       let last: number | undefined;
       for (let j = 0; j <= Math.ceil(line.length * 2); j++) {
@@ -95,6 +97,16 @@ for (const tier of ['low', 'high'] as const)
       expect(height(...p, city.roads[id])).toBe(y);
       expect(height(...p, { ...city.roads[id], bridge: false, pts: [p, cutPoint(s + 1, u)] })).toBe(ground(...p));
     }
+    // Include the service entrance and both retained sidewalk caps.
+    const bounds = { minX: 120, maxX: 350, minZ: 35, maxZ: 260 };
+    terrain.carve(
+      built.cutting.filter((y) =>
+        y.ring.every(([x, z]) => x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ),
+      ),
+    );
+    const boards = [{ id: 'cut', terrain: [], terrainAt: ground, bounds }];
+    expect(roadLint(built.group, boards).boards.cut).toMatchObject({ stackedRoadM2: 0, stackedWalkM2: 0, openM: 0 });
+    expect(groundAudit(built.group, boards, { colors: CITY_COLORS, layer: () => 'streets' }).penetrating).toBe(0);
     built.dispose();
     const floor = cutFloor(grid);
     const pos = floor.geometry.getAttribute('position');

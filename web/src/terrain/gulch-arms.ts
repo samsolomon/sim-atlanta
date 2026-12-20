@@ -200,6 +200,9 @@ export function gulchArms(roads: Run[], eastCut = false) {
     cuts.set(run, boundary);
     return boundary;
   }
+  // The mapped driveway vertex is the middle of the sidewalk. Resume
+  // at the next structural row so the whole walk sits on one tread.
+  if (cutStreets) cut(cutStreets.drive, 258.21).x += 0.1;
   cut(arenaRoad.runs[0], -512.53);
   cut(arenaRoad.walks[1], -489.29);
 
@@ -373,7 +376,7 @@ export function gulchArms(roads: Run[], eastCut = false) {
         }
     }
 
-    cutStreets?.draw({ at, top, edge, ground, zero, yields });
+    cutStreets?.draw({ at, top, edge, ground, zero, yields, positions: b.pos, treads });
     const mlk = mlkCentennial.height.navd88M,
       plaza = ARENA_PLANE_M;
     const nw = at(corners.nw, mlk),
