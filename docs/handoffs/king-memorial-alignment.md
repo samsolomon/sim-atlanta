@@ -1,7 +1,7 @@
 # King Memorial east guideway and Decatur Street
 
 The rail-kink worktree owns #1180. The reference reconstruction is
-`cam=1785,352,-125.5,69.9,394`. The two 150 m cameras are
+`cam=1788,351.1,-121.89,70.84,384.7`. The two 150 m cameras are
 `cam=1790,348,-125.5,67,150` down the guideway and
 `cam=1793,332,29,58,150` across it. Captures use High with the timetable
 pinned to December 18, 2026 at 08:19:10 EST or 22:19:10 EST and
@@ -25,7 +25,7 @@ takes about 95 m to meet the mapped lines. [Source comparison](../king-memorial-
 | Decatur Street | 1800, 305.79 | 0 hits | 0 hits |
 
 Both site readings are identical in High and Low. The staged board and
-east-row source pass reports 389 other candidates. The CSV lists every
+east-row source pass reports 388 other candidates. The CSV lists every
 candidate with its scene coordinates, kind, name where available and
 measured offset. Treat road intersections, loops and rail turnouts as
 candidates for visual triage. [Full staged-axis follow-up list](king-memorial-alignment-staged.csv)
