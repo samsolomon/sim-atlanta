@@ -7079,6 +7079,6 @@ Eight cross-sections now carry the body from the short tail through full wheel h
 
 The roof check found that the first loft already reached 1.624 m. The photo trace implied a taller car when scaled by length alone, and the roof still fell away too quickly toward the hatch after correcting for that. Moving the roof peak 200 mm aft and lifting the hatch crown by 52 mm filled out the glasshouse without moving the side belt. The Lab and compact meshes kept their triangle counts. [Side profile with calibrated trace](log/model-y-pass2/side-day.jpg)
 
-### 2026-12-20 · Giving the work pickup its own body
+## 2026-12-20 · Giving the work pickup its own body
 
 The two pickups used to share one four-door shell, with trim colours doing all the work. Ford’s 2027 measurements explain why the silhouette matters. The two-door XL carries an eight-foot box and is still 3.9 inches shorter overall than the XLT SuperCrew with its five-and-a-half-foot box. The paired Lab stills make the change visible at the same camera by day and by night. Flat grille slats and a shared lamp material brought the traffic meshes down to 1,032 triangles for the XLT and 1,002 for the XL, from the 1,178-triangle target. [XLT front comparison](log/road-pickup/2027/xlt-front.jpg) · [XL profile trace](log/road-pickup/2027/xl-side.jpg)

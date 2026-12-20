@@ -1,4 +1,5 @@
 import { faceKit, packFaces, type FaceKit } from './face-kit';
+import { legacyRoadPickupGeometry } from './road-pickup-legacy';
 
 /** 2027 F-150 proportions, in metres, with +z forward. See docs/road-pickup.md. */
 export type PickupTrim = 'xl' | 'xlt';
@@ -288,13 +289,12 @@ function pickupFaces(near: boolean, trim: PickupTrim, shell: PickupBody) {
 }
 
 /**
- * Standalone calls build the specified body. With `alt`, both colourways use the SuperCrew shell
- * so existing instanced callers keep one footprint and one draw. Alternate attributes encode colour
- * and material only. A mixed fleet of both body lengths requires separate instance batches.
+ * Standalone calls build the 2027 body. Passing `alt` keeps the existing City mesh and its two
+ * colourways until the traffic integration switches to separate XLT and XL instance batches.
  */
 export function roadPickupGeometry({ near = false, paint = body, trim = 'xlt' as PickupTrim, alt = undefined as PickupTrim | undefined } = {}) {
-  const shell = pickupBody(alt ? 'xlt' : trim);
-  return packFaces(pickupFaces(near, trim, shell), kindOf, paint, 0, alt ? pickupFaces(near, alt, shell) : undefined);
+  if (alt) return legacyRoadPickupGeometry({ near, paint, trim, alt });
+  return packFaces(pickupFaces(near, trim, pickupBody(trim)), kindOf, paint);
 }
 
 /** Generic look-alike paints from the current range, for the Lab and the traffic palette. */

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { PICKUP_LENGTH, roadPickupGeometry, roadPickupLength } from './road-pickup';
+import { legacyRoadPickupGeometry } from './road-pickup-legacy';
 
 const triangles = (g: ReturnType<typeof roadPickupGeometry>) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
 describe('road pickup', () => {
   it('carries the work trim as alternate colours on the same faces, for one traffic mesh', () => {
-    const both = roadPickupGeometry({ trim: 'xlt', alt: 'xl' }), xlt = roadPickupGeometry({ trim: 'xlt' });
-    const tris = (g: typeof both) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
-    // Same shape: one mesh's triangles serve both trims.
-    expect(tris(both)).toBe(tris(xlt));
+    const both = roadPickupGeometry({ trim: 'xlt', alt: 'xl' }), xlt = legacyRoadPickupGeometry();
+    // City gets the same legacy shape and two colourways while the 2027 models await sign-off.
+    expect(triangles(both)).toBe(1178);
     expect(both.getAttribute('position').array).toEqual(xlt.getAttribute('position').array);
     expect(xlt.getAttribute('aAlt')).toBeUndefined();
     const alt = both.getAttribute('aAlt'), kind = both.getAttribute('aKind'), color = both.getAttribute('color');
