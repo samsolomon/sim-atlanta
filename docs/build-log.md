@@ -6995,6 +6995,23 @@ The same plan-distance screen flagged ramps with separate grades and sidewalks t
 
 [Daylight before and after](log/2026-12-19-park-drive-deck-day.jpg) · [Night before and after](log/2026-12-19-park-drive-deck-night.jpg). Both use the City camera `1903,-3600,145,51,150` at 14:00 and 22:00 on December 14.
 
+## 2026-12-19 · A guardhouse beside the Russell driveway
+
+[Driveway](log/russell-guardhouse/driveway-high-13.jpg) · [Lane edges](log/russell-guardhouse/lane-high-13.jpg) · [Night](log/russell-guardhouse/driveway-high-22.jpg)
+
+The booth looked over the wall because its generic floor was 6.7 m below
+the driveway. Moving it onto the end pad got the height right and put the
+booth squarely in the lane. A 6.4 m pad with a 4 m service lane leaves
+just under a metre on each side once the guards are in.
+
+We returned the right guard around a small concrete bay. The kiosk now
+stands 0.6 m clear of the lane. The driveway still ends at 321.5 m NAVD88
+and keeps its full 54.4 m profile. The kiosk dimensions and placement are
+estimates. The [8 × 10 ft example](https://sheltersdirect.com/portfolio/vibrant-steel-guard-booth-in-florence-kentucky/)
+and [parking booth photos](https://www.nationalpartitions.com/store/guard-buildings-assembled/guard_booth_8x10)
+gave us a scale of 2.5 × 3 m and about 3 m above the pad. No site-specific
+night photo was available. The glazing uses City’s existing illustrative lighting.
+
 ## 2026-12-19 · The seam beside the Corey tower
 
 At Capitol Gateway, Martin Street and the sidewalk stopped midway through the meadow. The seam looked north–south from the camera, but it was the east–west edge between downtown and the south band. All 401 elevation nodes matched, down to the decimetre stored in the grid. Downtown's point crop had discarded nine source segments whose next vertex lay beyond the buffer, and the south band's square paint caps took wedges out of oblique crossings. The path through Martin Street's crosswalk came back when the crop kept the segment itself. Carrying the incoming paint tangent across the seam closed the curb wedges on Martin Luther King Jr. Drive and Ted Turner Drive.

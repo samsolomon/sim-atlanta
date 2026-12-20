@@ -1,6 +1,7 @@
 import { StaticLandmarkMaterial } from '../materials/landmark-batch';
 import { DoubleSide, Group, Mesh, MeshLambertMaterial, ShapeUtils, Vector2 } from 'three';
 import { Builder, pointInRing, rng, type P2 } from '../vignette/geom';
+import { russellPad } from '../terrain/gulch-sections';
 import type { GroundGrid } from '../terrain/grid';
 import type { VBuilding } from '../vignette/world';
 
@@ -191,9 +192,22 @@ export function createRussellBuilding(buildings: VBuilding[], grid: GroundGrid) 
     new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#e5d3aa', emissiveIntensity: 0 }),
   );
   group.add(panes);
+  const remaining = buildings.filter((b) => b !== building);
+  const booth = remaining.findIndex((b) => b.id === '32e2508a-aa0e-4429-991e-6ae0112ad6f5');
+  if (booth >= 0) {
+    // Inferred 2.5 × 3 m kiosk on the retained bay, 0.6 m clear of the lane.
+    remaining[booth] = {
+      ...remaining[booth],
+      rings: [[russellPad(1.3, 5.1), russellPad(1.3, 2.6), russellPad(4.3, 2.6), russellPad(4.3, 5.1)]],
+      // Seat the sill 8 cm into the pad so the window below stays hidden.
+      floorY: 321.5 - 0.08 - grid.manifest.vertical.sceneZeroNavd88M,
+      h: 3.08,
+      hTier: 'inferred',
+    };
+  }
   return {
     group,
-    buildings: buildings.filter((b) => b !== building),
+    buildings: remaining,
     setNight(night: number) {
       panes.material.emissiveIntensity = night * 0.76;
     },

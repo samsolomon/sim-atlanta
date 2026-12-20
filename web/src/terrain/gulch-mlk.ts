@@ -140,17 +140,26 @@ export function drawUpperMlk({
     const [p, q] = access[i - 1],
       [u, v] = access[i],
       pad = i === access.length - 1;
-    quad([spur], p, q, v, u, PAL.asphalt);
     edge(p, u, q, true, pad);
-    edge(q, v, p, true, pad);
-    if (pad) {
-      edge(u, v, p, true, true);
+    if (!pad) {
+      quad([spur], p, q, v, u, PAL.asphalt);
+      edge(q, v, p, true);
+    } else {
+      // Keep the 4 m service lane clear. Return the right guard around
+      // a concrete bay on the flat pad, with no change to the approach.
+      const rear = mix(p, q, 1.39), end = mix(u, v, 1.39);
+      const inner = mix(p, q, 0.86), outer = mix(u, v, 0.86);
+      quad([spur], p, inner, outer, u, PAL.asphalt);
+      quad([spur], inner, rear, end, outer, PAL.sidewalk);
+      edge(q, rear, end, true, true);
+      edge(rear, end, p, true, true);
+      edge(u, end, p, true, true);
       const line = (p: Point, q: Point, t: number) => {
         const s = mix(p, q, t);
         s[1] += 0.03;
         return s;
       };
-      quad([], line(p, u, 0.32), line(q, v, 0.32), line(q, v, 0.36), line(p, u, 0.36), PAL.lineWhite);
+      quad([], line(p, u, 0.32), line(inner, outer, 0.32), line(inner, outer, 0.36), line(p, u, 0.36), PAL.lineWhite);
     }
   }
   // Retain the previous lane corners at the D161 crossing.

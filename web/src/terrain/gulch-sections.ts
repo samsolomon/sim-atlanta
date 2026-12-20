@@ -25,6 +25,14 @@ export const gulchJunctions = {
   mlkTurner: { at: [-293.38, 39.77], height: { navd88M: 322.4, source: 'inferred' } },
 } satisfies Record<string, Junction>;
 
+/** D73, from the closed end back towards Russell. Positive setbacks are
+ * on the courthouse side of the final straight (right on arrival). */
+export function russellPad(back: number, right: number): P2 {
+  const length = Math.hypot(14.44, 21.78);
+  return [-429.88 + (21.78 * right - 14.44 * back) / length,
+    29.21 + (14.44 * right + 21.78 * back) / length];
+}
+
 type Node = keyof typeof gulchJunctions;
 type End = Node | P2;
 type Section = {

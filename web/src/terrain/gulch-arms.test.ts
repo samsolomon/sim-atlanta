@@ -4,6 +4,7 @@ import { loadArterials } from '../city/arterials';
 import { BUS_STREETS } from '../city/buses';
 import { connectorTrafficRoutes } from '../city/connector-traffic-routes';
 import { roadSurface } from '../city/streetcar';
+import { createRussellBuilding } from '../city/russell-building';
 import { cityRoadHeight } from '../city/road-height';
 import { Line, pointInRing, type P2 } from '../vignette/geom';
 import { groundAudit, CITY_COLORS } from './ground-audit';
@@ -22,7 +23,7 @@ import {
 import { slabAt } from './slab';
 import { GroundSurface } from './surface';
 import { createSurfaceTransport, type BakedTransport } from './transport';
-import type { TerrainCity } from './transport-data';
+import { roadWidth, type TerrainCity } from './transport-data';
 
 const dir = new URL('../../public/data/scene/downtown/', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, dir));
@@ -126,6 +127,30 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
       const spur = gulchInterval(roads, 'service', [-429.88, 29.21], [-468.45, 52.36]).run;
       const rue = gulchPieces(roads, gulchSections.russell)[0].run;
       expect(t.deckAt(-429.88, 29.21, spur)! + zero).toBeCloseTo(321.5, 2);
+      const russellSite = createRussellBuilding(city.buildings, grid)!;
+      const booth = russellSite.buildings.find((b) => b.id === '32e2508a-aa0e-4429-991e-6ae0112ad6f5')!;
+      expect(booth.h! - 0.08).toBeCloseTo(3);
+      expect(booth.floorY! + 0.08 + zero).toBeCloseTo(321.5);
+      const [[x0, z0], [x1, z1]] = spur.pts;
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      const dx = (x1 - x0) / length, dz = (z1 - z0) / length;
+      const half = roadWidth(spur) / 2;
+      expect(half).toBe(2);
+      for (let s = 0.5; s <= 8; s += 0.5) {
+        for (const d of [-half, 0, half]) {
+          expect(t.deckAt(x0 + s * dx + d * dz, z0 + s * dz - d * dx, spur)! + zero).toBeCloseTo(321.5, 3);
+        }
+      }
+      for (const [x, z] of booth.rings[0]) {
+        expect(t.deckAt(x, z, spur)).toBeCloseTo(booth.floorY! + 0.08, 3);
+        // Distance back along the pad from the end guard to the stop line.
+        const back = (x - x0) * dx + (z - z0) * dz;
+        const right = (x - x0) * dz - (z - z0) * dx;
+        expect(right).toBeGreaterThan(half + 0.59);
+        expect(right).toBeLessThan(5.7 - 0.22);
+        expect(back).toBeGreaterThan(0.22);
+        expect(back).toBeLessThan(5.1);
+      }
       for (const r of [spur, rue]) expect(t.deckAt(-468.45, 52.36, r)! + zero).toBeCloseTo(324.1, 2);
       for (const [x, z] of [
         [-553, -81.5],
