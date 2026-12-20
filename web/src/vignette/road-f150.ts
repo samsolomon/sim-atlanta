@@ -37,13 +37,16 @@ export function roadF150Geometry({
     rear = front + (crew ? 3.693 : 3.594);
   const k = faceKit(),
     z = (d: number) => L / 2 - d,
-    finish = crew ? chrome : black;
+    finish = crew ? chrome : black,
+    bumper = crew ? chrome : '#686e76',
+    valance = crew ? tyre : '#484e56',
+    bumperHeight = crew ? 0.267 : 0.235;
   const box = (x: number, y: number, d: number, w: number, h: number, l: number, c: string) =>
     k.box(x, y, z(d), w, h, l, c);
   box(0, 0.59, L / 2, 1.37, 0.34, L - 0.36, tyre);
   box(0, 0.814, cab / 2 + 0.08, 1.34, 0.62, cab - 0.16, body);
-  box(0, 0.847, (cab + L) / 2, 1.78, 0.11, L - cab - 0.12, black);
-  if (near) for (let i = -6; i <= 6; i++) box(i * 0.12, 0.908, (cab + L) / 2, 0.065, 0.016, L - cab - 0.24, '#363941');
+  box(0, 0.847, (cab + L) / 2, 1.78, 0.11, L - cab - 0.12, '#828990');
+  if (near) for (let i = -6; i <= 6; i++) box(i * 0.12, 0.908, (cab + L) / 2, 0.065, 0.016, L - cab - 0.24, '#969da3');
   for (const s of [-1, 1]) {
     const p = (x: number, y: number, d: number) => [s * x, y, z(d)];
     const strip = (rows: V[][], c: string, inside: V, group?: string) => {
@@ -95,7 +98,7 @@ export function roadF150Geometry({
           p(0.9, 1, rear),
         );
         box(s * 0.876, 1.354, (start + end) / 2, 0.154, 0.035, end - start, black);
-        box(s * 0.752, 0.993, rear, 0.22, 0.2, 1.04, black);
+        box(s * 0.752, 0.993, rear, 0.22, 0.2, 1.04, '#697179');
       } else {
         strip(
           rail.map((a) => [a, [s * 0.68, a[2] > z(1.74) ? 1.205 : 1.315, a[2]]]),
@@ -247,31 +250,36 @@ export function roadF150Geometry({
     };
     // Return the bumper and chin into the front wheel openings.
     for (const [y, h, d, c] of [
-      [0.427, 0.267, 0.012, finish],
-      [0.33, 0.099, 0.051, tyre],
+      [0.427, bumperHeight, 0.012, bumper],
+      [0.33, 0.099, 0.051, valance],
       [0.691, 0.54, 0.053, black],
     ] as const) {
+      // The XL's raised rear edge catches light above the recessed intake.
+      const bevel = !crew && c === bumper;
+      const top = bevel ? 0.694 : y + h;
       const end = d + setback(0.954);
-      k.panel([p(0, y, 0.37), p(0.97, y, 0.37), p(0.97, y + h, 0.37), p(0, y + h, 0.37)], tyre, p(0, 0.6, 0.24));
+      k.panel([p(0, y, 0.37), p(0.97, y, 0.37), p(0.97, top, 0.37), p(0, top, 0.37)], tyre, p(0, 0.6, 0.24));
       const edge = [p(0.954, y, end), p(0.954, y + h, end)];
-      strip([edge, [p(0.97, y, 0.37), p(0.97, y + h, 0.37)]], c, p(0, 0.8, 0.4));
-      for (const v of [y, y + h])
+      strip([edge, [p(0.97, y, 0.37), p(0.97, top, 0.37)]], c, p(0, 0.8, 0.4));
+      for (const v of [y, y + h]) {
+        const backY = v === y ? y : top;
         strip(
           [
             [p(0, v, d), p(0.68, v, d + setback(0.68)), p(0.954, v, end)],
-            [p(0, v, 0.37), p(0.68, v, 0.37), p(0.97, v, 0.37)],
+            [p(0, backY, 0.37), p(0.68, backY, 0.37), p(0.97, backY, 0.37)],
           ],
-          c,
+          bevel && v !== y ? '#9aa1a8' : c,
           p(0, y + h * 0.5, 0.2),
         );
+      }
     }
     for (const [a, b] of [
       [0, 0.68],
       [0.68, 0.954],
     ]) {
       fascia(a, b, 0.691, 0.54, 0.053, black);
-      fascia(a, b, 0.427, 0.267, 0.012, finish);
-      fascia(a, b, 0.33, 0.099, 0.051, tyre);
+      fascia(a, b, 0.427, bumperHeight, 0.012, bumper);
+      fascia(a, b, 0.33, 0.099, 0.051, valance);
     }
     fascia(0, 0.61, 0.468, 0.158, 0, tyre);
     fascia(0, 0.69, 0.757, 0.455, 0.033, '#10161d');
