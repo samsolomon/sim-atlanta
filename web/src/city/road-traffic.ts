@@ -7,7 +7,7 @@ import type { VRoad } from '../vignette/world';
 import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
 import { LENGTH, PAINT, vanPaintIndex, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
-import { PICKUP_LENGTH, PICKUP_PAINTS, roadPickupGeometry } from '../vignette/road-pickup';
+import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/road-f150';
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
 import type { Build } from '../core/slice';
@@ -80,7 +80,7 @@ interface LaneState {
 }
 
 /** Every kind City may draw. Low keeps sedan, SUV and box truck; high adds hatch, the F-150-like pickup
- * (XLT-like, or the XL-like work trim on a flagged slot, from one mesh), van and the semi (illustrative
+ * (XLT SuperCrew, with XL Regular Cab on eligible work slots), van and the semi (illustrative
  * mix, picked once per slot in slotsFor). */
 const models = ['sedan', 'suv', 'box', 'hatch', 'pickup', 'van', 'semi'] as const;
 /** High-tier car mix, as cumulative shares of the non-truck slots. */
@@ -88,24 +88,27 @@ const CAR_MIX: [Kind, number][] = [['sedan', .40], ['suv', .67], ['hatch', .79],
 type Kind = typeof models[number];
 /** Each car model is built once (18–43 ms for the sedan alone at 6x CPU, on every traffic rejoin);
  * a layer takes its own copy, with its own buffers, to add instance attributes to and dispose. */
-const templates = new Map<Kind, THREE.BufferGeometry>();
-function carGeometry(kind: Kind) {
+type VariantKind = ElectricKind | 'pickupXL';
+const WORK_PICKUP_VARIANT = { kind: 'pickupXL' } as const;
+const templates = new Map<Kind | 'pickupXL', THREE.BufferGeometry>();
+function carGeometry(kind: Kind | 'pickupXL') {
   let template = templates.get(kind);
   if (!template) templates.set(kind, template = kindGeometry(kind));
   return template.clone();
 }
 /** Footprint length by kind: the pickups are the F-150-like traffic form, not the vignette's generic one. */
-const KIND_LENGTH: Record<Kind, number> = { ...LENGTH, pickup: PICKUP_LENGTH };
+const KIND_LENGTH: Record<Kind, number> = { ...LENGTH, pickup: roadPickupLength('xlt') };
 /** Beyond this distance in a lane, every passenger car is under one pixel. */
 const LONGEST_CAR = Math.max(...models.filter(kind => !isTruck(kind)).map(kind => KIND_LENGTH[kind]));
 /** About 1 in 4 pickups is the work trim (Sam, 2026-11-26). */
 export const WORK_PICKUP_SHARE = 0.25;
-const PICKUP_COLORS = Object.values(PICKUP_PAINTS).map(p => p.hex);
+const PICKUP_COLORS = Object.values(PICKUP_PAINTS);
 /** Work trucks are mostly fleet white, otherwise silver or grey. */
-const WORK_COLORS = [PICKUP_PAINTS.white.hex, PICKUP_PAINTS.white.hex, PICKUP_PAINTS.white.hex, PICKUP_PAINTS.silver.hex, PICKUP_PAINTS.grey.hex];
-function kindGeometry(kind: Kind) {
-  // One mesh for both trims: the XL-like colours ride in `aAlt`, chosen per instance (see vehicleMaterial).
-  if (kind === 'pickup') return roadPickupGeometry({ trim: 'xlt', alt: 'xl' });
+const WORK_COLORS = [PICKUP_PAINTS.white, PICKUP_PAINTS.white, PICKUP_PAINTS.white, PICKUP_PAINTS.silver, PICKUP_PAINTS.grey];
+function kindGeometry(kind: Kind | 'pickupXL') {
+  if (kind === 'pickup' || kind === 'pickupXL') {
+    return roadF150Geometry({ near: false, paint: '#ffffff', trim: kind === 'pickupXL' ? 'xl' : 'xlt' });
+  }
   return vehicleGeometry(kind);
 }
 /**
@@ -206,9 +209,9 @@ interface Slot {
   threshold: number;
   kind: Kind;
   color: THREE.Color;
-  /** A pickup drawn in the XL-like work trim (its mesh's alternate colours). */
+  /** A pickup eligible for the XL work-truck body. */
   work?: boolean;
-  electric?: { kind: ElectricKind; color: THREE.Color };
+  variant?: { kind: VariantKind; color?: THREE.Color };
 }
 
 export function electricKind(kind: Kind, phase: number, eligible: boolean): ElectricKind | undefined {
@@ -321,10 +324,10 @@ export class RoadTraffic {
   private readonly contactAxles = new Map<Kind, ReturnType<typeof outerAxles>>();
   private readonly meshes = new Map<Kind, THREE.InstancedMesh>();
   private readonly slots: Slot[];
-  private readonly electricMeshes = new Map<ElectricKind, THREE.InstancedMesh>();
-  private readonly electricCandidates = new Map<THREE.InstancedMesh, (Slot['electric'])[]>();
-  private readonly electricMatrix = new THREE.Matrix4();
-  private readonly electricColor = new THREE.Color();
+  private readonly variantMeshes = new Map<VariantKind, THREE.InstancedMesh>();
+  private readonly variantCandidates = new Map<THREE.InstancedMesh, (Slot['variant'])[]>();
+  private readonly variantMatrix = new THREE.Matrix4();
+  private readonly variantColor = new THREE.Color();
   private readonly movingQueues = new Map<TrafficCourse, MovingQueue>();
   private readonly peak: number;
   private share = 0;
@@ -381,34 +384,37 @@ export class RoadTraffic {
           .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
       };
     }
-    const electricCounts = new Map<ElectricKind, number>();
-    if (opts.quality === 'high' && opts.electric) {
+    const variantCounts = new Map<VariantKind, number>();
+    if (opts.quality === 'high') {
       const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
       for (const slot of this.slots) {
-        const kind = electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
+        const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
         if (!kind) continue;
-        const palette = electricPaint[kind];
-        slot.electric = { kind, color: new THREE.Color(palette[Math.floor(slot.color.r * palette.length) % palette.length]) };
-        electricCounts.set(kind, (electricCounts.get(kind) ?? 0) + 1);
+        if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
+        else {
+          const palette = electricPaint[kind];
+          slot.variant = { kind, color: new THREE.Color(palette[Math.floor(slot.color.r * palette.length) % palette.length]) };
+        }
+        variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
       }
     }
+    const work = variantCounts.has('pickupXL');
     for (const kind of models) {
       const count = this.slots.filter(s => s.kind === kind).length;
       if (!count) continue;
-      const capacity = kind === 'suv' && electricCounts.size > 0
+      const capacity = kind === 'suv' && variantCounts.size > 0
         ? this.slots.filter(s => s.kind === 'suv' || s.kind === 'hatch' || s.kind === 'van').length : count;
       const mesh = this.carMesh(carGeometry(kind), capacity, fade);
       mesh.name = kind;
       if (opts.fitWheelPlane) this.contactAxles.set(kind, outerAxles(mesh.geometry.getAttribute('position')));
       this.meshes.set(kind, mesh);
-      if (electricCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) {
-        this.electricCandidates.set(mesh, []);
-      }
+      if ((variantCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) ||
+          (work && kind === 'pickup')) this.variantCandidates.set(mesh, []);
     }
-    for (const [kind, count] of electricCounts) {
-      const mesh = this.carMesh(electricTrafficGeometry(kind), count, fade);
+    for (const [kind, count] of variantCounts) {
+      const mesh = this.carMesh(kind === 'pickupXL' ? carGeometry(kind) : electricTrafficGeometry(kind), count, fade);
       mesh.name = kind;
-      this.electricMeshes.set(kind, mesh);
+      this.variantMeshes.set(kind, mesh);
     }
   }
 
@@ -430,10 +436,10 @@ export class RoadTraffic {
   }
 
   private copyCar(source: THREE.InstancedMesh, i: number, target: THREE.InstancedMesh, j: number, color?: THREE.Color) {
-    source.getMatrixAt(i, this.electricMatrix);
-    target.setMatrixAt(j, this.electricMatrix);
-    source.getColorAt(i, this.electricColor);
-    target.setColorAt(j, color ?? this.electricColor);
+    source.getMatrixAt(i, this.variantMatrix);
+    target.setMatrixAt(j, this.variantMatrix);
+    source.getColorAt(i, this.variantColor);
+    target.setColorAt(j, color ?? this.variantColor);
     for (const name of ['braking', 'tripOpacity']) {
       const attr = target.geometry.getAttribute(name);
       if (attr) {
@@ -445,20 +451,20 @@ export class RoadTraffic {
     target.instanceColor!.needsUpdate = true;
   }
 
-  private drawElectric(eye: THREE.Vector3, pxPerMetre: number) {
+  private drawVariants(eye: THREE.Vector3, pxPerMetre: number) {
     const suv = this.meshes.get('suv');
-    if (!this.electricMeshes.size) return false;
-    const sources = [...this.electricCandidates.keys()];
+    if (!this.variantMeshes.size) return false;
+    const sources = [...this.variantCandidates.keys()];
     // If the SUV is present, process it first so folds append after retained instances.
     if (suv) {
       sources.splice(sources.indexOf(suv), 1);
       sources.unshift(suv);
     }
-    const active = new Set<ElectricKind>();
+    const active = new Set<VariantKind>();
     let originalDraws = 0;
     for (const source of sources) {
       if (source.count) originalDraws++;
-      const candidates = this.electricCandidates.get(source)!;
+      const candidates = this.variantCandidates.get(source)!;
       for (let i = 0; i < source.count; i++) {
         const candidate = candidates[i];
         if (candidate) active.add(candidate.kind);
@@ -484,12 +490,10 @@ export class RoadTraffic {
       if (distant) foldable.push(mesh);
     }
 
-    const priority = (['robotaxi', 'electricSuv'] as const).filter(kind => active.has(kind));
-    // Try full mix first. Retiring a source batch by replacing every visible instance also pays.
-    for (let size = priority.length; size > 0; size--) {
-      const enabled = new Set(priority.slice(0, size));
+    const electric = (['robotaxi', 'electricSuv'] as const).filter(kind => active.has(kind));
+    const plan = (enabled: Set<VariantKind>, limit: number) => {
       const remaining = sources.filter(source => {
-        const candidates = this.electricCandidates.get(source)!;
+        const candidates = this.variantCandidates.get(source)!;
         for (let i = 0; i < source.count; i++) {
           const candidate = candidates[i];
           if (!candidate || !enabled.has(candidate.kind)) return true;
@@ -497,30 +501,47 @@ export class RoadTraffic {
         return false;
       });
       const folds = foldable.filter(source => remaining.includes(source));
-      let cost = size + remaining.length;
+      let cost = enabled.size + remaining.length;
       const folded = new Set<THREE.InstancedMesh>();
       for (const source of folds) {
-        if (cost <= originalDraws) break;
+        if (cost <= limit) break;
         folded.add(source);
         cost--;
         if (folded.size === 1 && suv && !remaining.includes(suv)) cost++;
       }
-      if (cost > originalDraws) continue;
-      this.replaceElectric(sources, suv, enabled, folded);
+      return cost <= limit ? { cost, folded } : undefined;
+    };
+
+    // First preserve the electric fleet's previous allocation and draw total.
+    for (let size = electric.length; size >= 0; size--) {
+      const enabled = new Set<VariantKind>(electric.slice(0, size));
+      const baseline = plan(enabled, originalDraws);
+      if (!baseline) continue;
+      if (active.has('pickupXL')) {
+        enabled.add('pickupXL');
+        const withWork = plan(enabled, baseline.cost);
+        if (withWork) {
+          this.replaceVariants(sources, suv, enabled, withWork.folded);
+          return true;
+        }
+        enabled.delete('pickupXL');
+      }
+      if (!enabled.size) return false;
+      this.replaceVariants(sources, suv, enabled, baseline.folded);
       return true;
     }
     return false;
   }
 
-  private replaceElectric(sources: THREE.InstancedMesh[], suv: THREE.InstancedMesh | undefined,
-    enabled: Set<ElectricKind>, folded: Set<THREE.InstancedMesh>) {
+  private replaceVariants(sources: THREE.InstancedMesh[], suv: THREE.InstancedMesh | undefined,
+    enabled: Set<VariantKind>, folded: Set<THREE.InstancedMesh>) {
     for (const source of sources) {
-      const candidates = this.electricCandidates.get(source)!;
+      const candidates = this.variantCandidates.get(source)!;
       const count = source.count;
       let kept = 0;
       for (let i = 0; i < count; i++) {
         const candidate = candidates[i];
-        const replacement = candidate && enabled.has(candidate.kind) ? this.electricMeshes.get(candidate.kind) : undefined;
+        const replacement = candidate && enabled.has(candidate.kind) ? this.variantMeshes.get(candidate.kind) : undefined;
         if (replacement) this.copyCar(source, i, replacement, replacement.count++, candidate!.color);
         else if (suv && folded.has(source)) this.copyCar(source, i, suv, suv.count++);
         else if (i !== kept) this.copyCar(source, i, source, kept++);
@@ -736,7 +757,7 @@ export class RoadTraffic {
     const counts = this.meshCounts;
     counts.clear();
     for (const [kind, mesh] of this.meshes) counts.set(kind, mesh.count), mesh.count = 0;
-    for (const mesh of this.electricMeshes.values()) mesh.count = 0;
+    for (const mesh of this.variantMeshes.values()) mesh.count = 0;
     this.visibleCars = 0;
     this.signalOverlaps = 0;
     if (!this.slots.length || !Number.isFinite(clockMs)) return this.finish(counts, false);
@@ -816,13 +837,13 @@ export class RoadTraffic {
         this.visibleCars++;
         const mesh = this.meshes.get(slot.kind)!;
         const index = mesh.count++;
-        const candidates = this.electricCandidates.get(mesh);
-        if (candidates) candidates[index] = slot.electric;
+        const candidates = this.variantCandidates.get(mesh);
+        if (candidates) candidates[index] = slot.variant;
         const brake = mesh.geometry.getAttribute('braking') as THREE.InstancedBufferAttribute;
         const braking = timed != null ? (lane.queue?.brakes ?? lane.brakes)[i] : course.rush && free < course.rush.center &&
           rushDistance(free + 1, course, rushHour) - s < .65;
-        // The index above the lamp bit: the semi's van paint, or 1 for a work-trim pickup.
-        const lamp = (braking ? 1 : 0) + (slot.kind === 'semi' ? 2 * vanPaintIndex(slot.threshold) : slot.work ? 2 : 0);
+        // The index above the lamp bit selects the semi's van paint.
+        const lamp = (braking ? 1 : 0) + (slot.kind === 'semi' ? 2 * vanPaintIndex(slot.threshold) : 0);
         if (brake.getX(index) !== lamp) { brake.setX(index, lamp); brake.needsUpdate = true; }
         // Rotation YXZ: heading about y, then pitch about x, written straight into the matrix.
         const dy = front.y - rear.y, slope = Math.hypot(horizontal, dy);
@@ -882,7 +903,7 @@ export class RoadTraffic {
         }
       }
     }
-    const folded = !!eye && pxPerMetre > 0 && this.drawElectric(eye, pxPerMetre);
+    const folded = !!eye && pxPerMetre > 0 && this.drawVariants(eye, pxPerMetre);
     this.finish(counts, dirty || folded);
   }
 
@@ -932,7 +953,7 @@ export class RoadTraffic {
   private stepLegacy(clockMs: number, darkness: number) {
     this.night.value = darkness;
     for (const mesh of this.meshes.values()) mesh.count = 0;
-    for (const mesh of this.electricMeshes.values()) mesh.count = 0;
+    for (const mesh of this.variantMeshes.values()) mesh.count = 0;
     this.visibleCars = 0;
     this.signalOverlaps = 0;
     if (!this.slots.length || !Number.isFinite(clockMs)) return;
@@ -1039,7 +1060,7 @@ export class RoadTraffic {
       (m.material as THREE.Material).dispose();
       m.dispose();
     }
-    for (const mesh of [...this.meshes.values(), ...this.electricMeshes.values()]) {
+    for (const mesh of [...this.meshes.values(), ...this.variantMeshes.values()]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
