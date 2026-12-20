@@ -40,6 +40,11 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     members: [{ id: 'r2Like', state: { paint: 'silver' } }],
   },
   {
+    id: 'robotaxi', label: 'Electric minivan robotaxi',
+    controls: [choice('paint', 'Paint', ['white', 'White'], ['silver', 'Silver'], ['sand', 'Sand'])],
+    members: [{ id: 'robotaxi', state: { paint: 'white' } }],
+  },
+  {
     id: 'modelYLike', label: 'Electric crossover (Model Y-like)',
     controls: [choice('paint', 'Paint', ['grey', 'Dark grey'], ['white', 'White'],
       ['silver', 'Silver'], ['blue', 'Blue'], ['red', 'Red'], ['black', 'Black'])],

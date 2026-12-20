@@ -7043,3 +7043,7 @@ The next pass moved the roof peak forward by 0.29 m and raked the glass down tow
 ## 2026-12-20 · A squared-off electric SUV
 
 The R2-like Lab study keeps the 1.70 m roof almost level back to the liftgate. At 4.722 m long it is shorter than the fastback crossover, but the 245 mm clearance and square wheel openings give it a different stance. Looking through those openings revealed an unfinished inner wheel housing, so I closed the sightline before taking the stills. The finished mesh has 3,020 triangles and uses the existing six Lab shader programs. [Side profile with the traced outline](log/r2-like/side-day.jpg) · [Lighting and dimensions](road-r2-like.md)
+
+## 2026-12-20 · A pod on the minivan roof
+
+The robotaxi uses a 4.688 m minivan body and a simple pod that brings its height to 1.902 m. The 27 mm gap above each tyre gives the wheel openings room without leaving a large dark ring. I kept the cover pale so the pod still reads in the night render when the sensor apertures are dark. The complete mesh uses 2,854 triangles in the shared vehicle material. [Day and night stills and side outline](road-robotaxi.md)
