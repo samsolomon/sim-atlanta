@@ -25,7 +25,7 @@ const tireRadius = .4065;
 const rocker = .291;
 const rearAxle = -1.45;
 const axles = [rearAxle, rearAxle + R2_WHEELBASE];
-const archWidth = .472;
+const archWidth = tireRadius + .029;
 
 // z, widest part of the panel, window sill, and hood or liftgate centre.
 const body = [
@@ -52,12 +52,12 @@ export function roadR2LikeGeometry(paint = R2_PAINTS.silver) {
   ])].sort((a, b) => a - b);
   const opening = (z: number) => Math.max(rocker, ...axles.map(axle => {
     const u = Math.abs(z - axle) / archWidth;
-    return u >= 1 - 1e-8 ? rocker : rocker + .569 * Math.pow(1 - u ** 4, .52);
+    return u >= 1 - 1e-8 ? rocker : rocker + (2 * tireRadius + .028 - rocker) * Math.pow(1 - u ** 3, .52);
   }));
   const bodyRing = (z: number, side: number): V[] => {
     const [width, belt, top] = section(z);
     const arch = opening(z);
-    const edge = Math.max(arch + .068, rocker + .143);
+    const edge = Math.max(arch + .052, rocker + .143);
     const crease = .937;
     const lowerX = (y: number) => side * (width - .040 * (crease - y));
     const upperLayer = Math.max(crease, edge);
@@ -186,14 +186,14 @@ export function roadR2LikeGeometry(paint = R2_PAINTS.silver) {
       [side * .083, tireRadius], [side * .117, .384], [side * .129, .341],
     ], rubber, 18);
     kit.round(x, tireRadius, axle, 'x', [
-      [side * .128, .281], [side * .135, .281], [side * .142, .265],
+      [side * .128, .297], [side * .135, .297], [side * .142, .281],
     ], cladding, 20);
     const at = (r: number, a: number, d: number): V =>
       [x + side * d, tireRadius + Math.cos(a) * r, axle + Math.sin(a) * r];
     for (let i = 0; i < 5; i++) {
       const a = i * Math.PI * 2 / 5;
-      kit.panel([at(.068, a - .27, .145), at(.249, a - .29, .148),
-        at(.269, a + .28, .148), at(.081, a + .31, .149)], alloy, [x, tireRadius, axle]);
+      kit.panel([at(.068, a - .27, .145), at(.265, a - .29, .148),
+        at(.285, a + .28, .148), at(.081, a + .31, .149)], alloy, [x, tireRadius, axle]);
     }
     kit.round(x, tireRadius, axle, 'x', [[side * .146, .074], [side * .156, .071]], cladding, 12);
   }
