@@ -46,8 +46,8 @@ it('shows a painted roof perimeter and both pairs of lamp corners from overhead'
   expect(kindAt(.1, -1.03)).toBe(0);
   for (const sign of [-1, 1]) {
     expect(kindAt(sign * .56, 0)).toBe(0);
-    expect(kindAt(sign * .6, 2.26)).toBe(1);
-    expect(kindAt(sign * .6, -2.29)).toBe(2);
+    for (const z of [2.17, 2.26, 2.30]) expect(kindAt(sign * .6, z)).toBe(1);
+    for (const z of [-2.19, -2.29, -2.32]) expect(kindAt(sign * .6, z)).toBe(2);
   }
   mesh.material.dispose();
   g.dispose();
@@ -64,7 +64,8 @@ it('breaks the rounded hood at the lens and carries the tips back above the low 
   const bumper = face(.2, .71);
   expect(hood.normal.y).toBeGreaterThan(.8);
   expect(bumper.normal.z).toBeGreaterThan(.98);
-  expect(Math.abs(face(.2, .48).z - bumper.z)).toBeLessThan(.02);
+  expect(bumper.z - face(.2, .45).z).toBeGreaterThan(.03);
+  expect(bumper.z - face(.2, .30).z).toBeGreaterThan(.11);
   for (const s of [-1, 1]) {
     const tip = face(s * .90, .833);
     expect(tip.kind).toBe(1);
@@ -73,13 +74,14 @@ it('breaks the rounded hood at the lens and carries the tips back above the low 
     expect(tip.z - (1.648 + .419)).toBeLessThan(.07);
     expect(face(s * .7, .575).kind).toBe(1);
     expect(face(s * .7, .598).kind).toBe(4);
-    for (const y of [.278, .316]) {
+    for (const y of [.324, .361]) {
       const slat = face(s * .4, y);
       expect(slat.kind).toBe(4);
-      expect(slat.z).toBeGreaterThan(face(s * .4, y + .012).z);
+      const intake = (face(s * .4, y - .012).z + face(s * .4, y + .012).z) / 2;
+      expect(slat.z - intake).toBeGreaterThan(.003);
     }
-    expect(face(s * .57, .27).kind).toBe(4);
-    expect(face(s * .57, .36).kind).toBe(0);
+    expect(face(s * .57, .31).kind).toBe(4);
+    expect(face(s * .57, .40).kind).toBe(0);
   }
   mesh.material.dispose();
   g.dispose();
@@ -109,5 +111,25 @@ it('raises both fender crowns above the hood without a split across the arch', (
     expect(painted.size).toBeGreaterThan(10);
   }
   mesh.material.dispose();
+  geometry.dispose();
+});
+
+it('fits 255/45R19 tyres with 20 mm of space above each tread', () => {
+  const geometry = roadModelYGeometry();
+  const p = geometry.getAttribute('position');
+  const diameter = 19 * .0254 + 2 * .255 * .45;
+  for (const z of [-1.242, 1.648]) {
+    for (const side of [-1, 1]) {
+      const tread = [];
+      const arch = [];
+      for (let i = 0; i < p.count; i++) {
+        if (Math.abs(p.getZ(i) - z) > 1e-5 || side * p.getX(i) <= 0) continue;
+        if (Math.abs(p.getY(i) - diameter) < 1e-5) tread.push(side * p.getX(i));
+        if (side * p.getX(i) > .94 && p.getY(i) > diameter) arch.push(p.getY(i));
+      }
+      expect(Math.max(...tread) - Math.min(...tread)).toBeCloseTo(.255, 4);
+      expect(Math.min(...arch) - diameter).toBeCloseTo(.02, 4);
+    }
+  }
   geometry.dispose();
 });

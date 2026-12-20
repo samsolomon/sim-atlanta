@@ -2,9 +2,19 @@
 
 ## 2026 Premium AWD three-view study
 
-[Day and night beside the hand trace](log/model-y-premium/shoulder.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
+[Day and night beside the hand trace](log/model-y-premium/chin-trace.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
 
-### Lamp corners and lower intake
+### Lower nose and factory tyres
+
+[Front three-quarter](log/model-y-premium/chin-front.jpg) · [Side](log/model-y-premium/chin-side.jpg) · [Face](log/model-y-premium/chin-face.jpg) · [City candidate at 150 m](log/model-y-premium/chin-city.png) · [Hand trace](log/model-y-premium/chin-trace.jpg)
+
+These day and night pairs compare d148525b1 with the current study. The light strip, crease and low beams hold their positions. The lower lip centre moved back 109 mm and up 53 mm. The undertray rises behind it. These offsets are visual estimates.
+
+The [US Model Y manual, Wheels and Tires](https://www.tesla.com/ownersmanual/modely/en_us/GUID-FDDB10EF-FFA9-46EB-B8CC-03614AE92B6B.html) lists 255/45R19 front and rear for the standard five-seat 19-inch fitment. The calculated unloaded diameter is 19 × 25.4 + 2 × 255 × 0.45 = 712.1 mm. Both meshes use that diameter and 255 mm width. The Lab opening keeps its front and rear endpoints and uses a shallower arc with an estimated 20 mm above the tread. The Lab overhangs, 4.790 m length and 2.890 m wheelbase are unchanged.
+
+The 400-triangle candidate turns more of the existing corner lenses toward the overhead camera. The 22° Lab camera at 150 m shows white front and red rear pixels alongside a traffic sedan for scale. The magnified row repeats the night crops at 4×. No model was added to City traffic.
+
+### Previous lamp corners and lower intake
 
 [Front three-quarter](log/model-y-premium/corner-front.jpg) · [Side](log/model-y-premium/corner-side.jpg) · [Face](log/model-y-premium/corner-face.jpg) · [150 m overhead](log/model-y-premium/corner-city.png)
 
@@ -56,7 +66,7 @@ The reference is the **2026 Tesla Model Y Premium AWD** with the refreshed nose,
 
 I drew the mint outlines by hand from the [2025 facelift orthographic preview](https://getoutlines.com/vector-drawings/32542/2025-tesla-model-y-drawings). Each projection scales independently on both axes to the [US Premium manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html). The side spans 4.790 × 1.624 m, front 1.920 × 1.624 m and plan 4.790 × 1.920 m. Width excludes mirrors. The preview's axle spacing scales to about 3.01 m. I moved each wheel and its arch together in the trace to match the published 2.890 m wheelbase and 0.889 m front overhang. The mesh stayed fixed. The rear arch and tyre share the same centre at z = −1.384 m, with 50 mm radial clearance at the crown. The upper hatch also extends slightly beyond the trace.
 
-Ten body sections control the plan taper and ten crown stations shape the arc. The estimated 1.214 m glass roof width at the peak shrinks toward the tail above 1.920 m rear shoulders. I exaggerated that step and the waist between the axles for the overhead view. Other estimates include the 0.369 m tyre radius, window boundaries, wheel design, arch lips, lamp and mirror positions, and ducktail depth.
+Ten body sections control the plan taper and ten crown stations shape the arc. The estimated 1.214 m glass roof width at the peak shrinks toward the tail above 1.920 m rear shoulders. I exaggerated that step and the waist between the axles for the overhead view. Other estimates include window boundaries, wheel design, arch lips, lamp and mirror positions, and ducktail depth.
 
 | Matched Lab cameras | Day | Night |
 | --- | --- | --- |

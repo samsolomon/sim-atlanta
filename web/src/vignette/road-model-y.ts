@@ -55,6 +55,13 @@ function section(rows: number[][], z: number) {
   return a.map((v, j) => v + ((b[j] - v) * (z - a[0])) / (b[0] - a[0]));
 }
 
+// 255/45R19, nominal unloaded radius. Keep the opening ends aligned
+// with the lamp tips and tighten the curve over the tread.
+const rimRadius = (19 * 0.0254) / 2;
+const tyreWidth = 0.255;
+const tyreRadius = rimRadius + tyreWidth * 0.45;
+const archRise = tyreRadius + 0.02;
+
 function build(paint: string, light: boolean) {
   const { faces, panel, round, box, skin } = faceKit();
   function strip(a: V[], b: V[], colors: string[], inside: V, group?: string) {
@@ -78,7 +85,7 @@ function build(paint: string, light: boolean) {
       const [, w, h, b, y] = section(body, z);
       const d = Math.min(...axles.map((a) => Math.abs(z - a)));
       const arch = !light && d <= 0.41901;
-      const low = arch ? 0.369 + Math.sqrt(Math.max(0, 0.419 ** 2 - d * d)) : y;
+      const low = arch ? tyreRadius + archRise * Math.sqrt(Math.max(0, 1 - (d / 0.419) ** 2)) : y;
       const inset = light ? 0.061 : Math.min(0.061, Math.max(0, (d - 0.419) * 0.33));
       const bend = z > 1.97 ? (-0.105 * (z - 1.97)) / 0.425 : z < -1.96 ? (0.092 * (-1.96 - z)) / 0.435 : 0;
       const p = (x: number, y: number, dz = 0) => [s * x, y, z + bend * (x / w) ** 3 + dz];
@@ -88,6 +95,8 @@ function build(paint: string, light: boolean) {
       if (!light && z >= axles[0]) {
         const [, width, belt, cx, cy, hood] = section(shoulders, z);
         const rise = Math.max(0, cy - hood);
+        // Follow the chin upwards so the undertray stays behind the lip.
+        const floor = 0.167 + 0.063 * Math.max(0, (z - axles[1]) / 0.453);
         const side = (x: number, y: number) => [s * x, y, z];
         return [
           side(0, hood),
@@ -96,19 +105,19 @@ function build(paint: string, light: boolean) {
           side(width - 0.008, belt),
           side(width, belt - 0.033),
           side(width, (low + belt) * 0.5),
-          side(width - inset, low + 0.033),
+          side(width - inset, low + 0.016),
           side(width - inset, low),
-          side(0.63, 0.167),
-          side(0, 0.167),
+          side(0.63, floor),
+          side(0, floor),
         ];
       }
       const side = p(w, b),
         shoulder = p(w * 0.956, h - 0.058);
       const middle = p(w * 0.72, h - 0.014, pull * 0.032);
       // Keep the door roll continuous where the sill turns into the wheel opening.
-      const roll = p(w, (low + 0.033 + b) * 0.5);
+      const roll = p(w, (low + 0.016 + b) * 0.5);
       const floor = p(Math.min(w - 0.105, 0.63), light ? y : 0.167, pull * 0.154);
-      const lip = p(w - inset, low + 0.033, pull * 0.052);
+      const lip = p(w - inset, low + 0.016, pull * 0.052);
       return light
         ? [p(0, h, pull * 0.05), shoulder, side, bottom, p(0, y, pull * 0.12)]
         : [p(0, h, pull * 0.04), middle, shoulder, side, roll, lip, bottom, floor, p(0, 0.167, pull * 0.18)];
@@ -252,15 +261,15 @@ function build(paint: string, light: boolean) {
       );
     }
     for (const z of axles) {
-      const x = s * (light ? 0.844 : 0.817);
+      const x = s * (light ? 0.8325 : 0.807);
       round(
         x,
-        0.369,
+        tyreRadius,
         z,
         'x',
         [
-          [-0.115, 0.369],
-          [0.115, 0.369],
+          [-tyreWidth / 2, tyreRadius],
+          [tyreWidth / 2, tyreRadius],
         ],
         tyre,
         light ? 8 : 24,
@@ -268,24 +277,24 @@ function build(paint: string, light: boolean) {
       if (light) continue;
       round(
         s * 0.935,
-        0.369,
+        tyreRadius,
         z,
         'x',
         [
-          [0, 0.282],
-          [s * 0.009, 0.266],
+          [0, 0.266],
+          [s * 0.009, 0.252],
         ],
         metal,
         24,
       );
       round(
         s * 0.946,
-        0.369,
+        tyreRadius,
         z,
         'x',
         [
-          [0, 0.25],
-          [s * 0.002, 0.25],
+          [0, rimRadius],
+          [s * 0.002, rimRadius],
         ],
         trim,
         24,
@@ -293,20 +302,20 @@ function build(paint: string, light: boolean) {
       for (let i = 0; i < 10; i++) {
         const point = (r: number, t: number) => [
           s * 0.951,
-          0.369 + r * Math.sin((i * Math.PI) / 5 + t),
+          tyreRadius + r * Math.sin((i * Math.PI) / 5 + t),
           z + r * Math.cos((i * Math.PI) / 5 + t),
         ];
-        panel([point(0.05, 0), point(0.24, 0.12), point(0.249, 0.34), point(0.085, 0.38)], metal, [0, 0.369, z]);
+        panel([point(0.05, 0), point(0.232, 0.12), point(0.24, 0.34), point(0.085, 0.38)], metal, [0, tyreRadius, z]);
       }
       // Only the exposed hub face is visible against the wheel disc.
       panel(
         Array.from({ length: 12 }, (_, i) => [
           s * 0.955,
-          0.369 + 0.072 * Math.cos((i * Math.PI) / 6),
+          tyreRadius + 0.072 * Math.cos((i * Math.PI) / 6),
           z + 0.072 * Math.sin((i * Math.PI) / 6),
         ]),
         trim,
-        [0, 0.369, z],
+        [0, tyreRadius, z],
       );
     }
     if (!light) {
@@ -372,16 +381,16 @@ function build(paint: string, light: boolean) {
       if (light) {
         const lens = front
           ? [
-              [0.44, 0.747, 2.364],
-              [0.774, 0.779, 2.248],
-              [0.774, 0.82, 2.139],
-              [0.44, 0.815, 2.253],
+              [0.413, 0.765, 2.373],
+              [0.782, 0.795, 2.26],
+              [0.782, 0.843, 2.089],
+              [0.413, 0.841, 2.199],
             ]
           : [
-              [0.46, 1.202, 2.362],
-              [0.75, 1.183, 2.29],
-              [0.75, 1.222, 2.21],
-              [0.46, 1.228, 2.282],
+              [0.425, 1.212, 2.37],
+              [0.769, 1.208, 2.3],
+              [0.769, 1.243, 2.14],
+              [0.425, 1.25, 2.209],
             ];
         panel(
           lens.map(([x, y, z]) => [s * x, y, dir * z]),
@@ -435,11 +444,11 @@ function build(paint: string, light: boolean) {
           at(high * 0.62 + low * 0.38, 0.002),
           at(high * 0.39 + low * 0.61, 0.002),
           at(low, 0.002),
-          at(0.417, 0.016 * (1 - turn)),
-          at(0.353, 0.004 * (1 - turn)),
-          point(foot + 0.036 * turn, 0.246 + 0.005 * turn, z - 0.019 + 0.038 * turn),
-          point(foot + 0.019 * turn, 0.201 + 0.005 * turn, z - 0.053 + 0.055 * turn),
-          point(foot * 0.75, 0.167, Math.max(2.102, z - 0.16)),
+          at(0.453, 0.038 * (1 - turn ** 2)),
+          at(0.396, 0.071 * (1 - turn ** 2)),
+          point(foot + 0.036 * turn, 0.295 - 0.034 * turn, z - 0.128 + 0.137 * turn ** 2),
+          point(foot + 0.019 * turn, 0.254 - 0.026 * turn, z - 0.162 + 0.164 * turn ** 2),
+          point(foot * 0.75, 0.234 - 0.01 * turn, Math.max(2.102, z - 0.245)),
         ];
       });
       // Continue the shoulder bevel under the lamp tip so the hood normal
@@ -488,10 +497,10 @@ function build(paint: string, light: boolean) {
         // Two slim louvres separate the intake from the continuous lower lip.
         if (i === 1) {
           for (const [y, width, z] of [
-            [0.273, 0.562, 2.385],
-            [0.311, 0.515, 2.39],
+            [0.319, 0.56, 2.285],
+            [0.356, 0.515, 2.306],
           ]) {
-            const blade = (x: number, dy: number) => point(x, y + dy, z - x * 0.03);
+            const blade = (x: number, dy: number) => point(x, y + dy, z + dy * 0.56 - x * 0.028);
             panel([blade(0, 0), blade(width, 0), blade(width - 0.013, 0.011), blade(0, 0.011)], '#858d94', inside);
           }
         }

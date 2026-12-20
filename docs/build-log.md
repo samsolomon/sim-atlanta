@@ -7181,3 +7181,9 @@ A close view separated two curves I had mistaken for one. The short one marks wh
 Once the wheel centres matched the side photo, the front still looked long from an angle. Moving each lamp tip 33 mm outboard and 62 mm back reduced the fore-and-aft gap to the wheel opening from 107 to 45 mm. The intake and lower lip had merged into one black shape. Two unlit slats catch enough daylight to separate them. Sharing the last fender section with the arch lip brought the whole car down to 3,966 triangles.
 
 [Full car by day and night](log/model-y-premium/corner-front.jpg) · [Close view and hand trace](log/model-y-premium/shoulder.jpg)
+
+### 2026-12-20 · The space above the tyre
+
+The wheels looked small, yet the first tyres were 738 mm tall. The factory 255/45R19 size works out to 712.1 mm. Reducing the gap above the tread from 50 to 20 mm let the smaller tyres fill the arches. The lower lip also moved up 53 mm and back 109 mm. From 150 m overhead, turning the corner lenses upward brought out both pairs of lights without spending another triangle.
+
+[Side by day and night](log/model-y-premium/chin-side.jpg) · [400-triangle candidate beside a sedan](log/model-y-premium/chin-city.png)
