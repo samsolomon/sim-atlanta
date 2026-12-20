@@ -130,10 +130,16 @@ export function createOlympia(buildings: VBuilding[], grid: GroundGrid, tier: 'l
     }
 
     // Dark annunciator panels with illuminated red frames and a suggestion of amber pixels.
-    // Keep the glowing borders behind the dark screen so the depth test masks their centres.
+    // Emit only the border into the overlay so the screen stays dark at night.
     const panel = (halfWidth: number, bottom: number, top: number) => {
-      q(sx - halfWidth, bottom, sx + halfWidth, top, 0.47, '#c52b30');
-      q(sx - halfWidth + 0.16, bottom + 0.16, sx + halfWidth - 0.16, top - 0.16, 0.49, '#241b20', 0);
+      const left = sx - halfWidth, right = sx + halfWidth, edge = 0.16;
+      const bottomInner = bottom + edge, topInner = top - edge;
+      const red = '#c52b30';
+      q(left, bottom, right, bottomInner, 0.47, red);
+      q(left, topInner, right, top, 0.47, red);
+      q(left, bottomInner, left + edge, topInner, 0.47, red);
+      q(right - edge, bottomInner, right, topInner, 0.47, red);
+      q(left + edge, bottomInner, right - edge, topInner, 0.49, '#241b20', 0);
     };
     q(sx - 3.15, mastTop + 0.02, sx + 3.15, boardTop - 0.02, 0.44, '#bcb7a9', 0);
     panel(2.96, mastTop + 0.14, boardTop - 0.12);
@@ -164,7 +170,7 @@ export function createOlympia(buildings: VBuilding[], grid: GroundGrid, tier: 'l
         faceQuad(point(r, 0.04), point(r, -0.04), point(s, -0.04), point(s, 0.04), 0.43, tube, tubeLight);
       }
     }
-    const ink = '#fff0d5', inkLight = lamp(ink, 1.28);
+    const ink = '#fff0d5', inkLight = lamp(ink, 0.95);
     drawOlympiaLettering((a, b, c, d) => faceQuad(a, b, c, d, 0.46, ink, inkLight));
   }
   // The shell has no lamp mesh: every lit pane went to `glow`. The overlay matches the Capitol's

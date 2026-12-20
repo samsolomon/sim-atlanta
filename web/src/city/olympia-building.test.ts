@@ -46,7 +46,7 @@ it.each(['low', 'high'] as const)('lights the %s billboard and offices through o
   if (tier === 'low') expect(hues.size).toBeGreaterThanOrEqual(4);
   else {
     expect(colors.has(new Color('#ff3e32').multiplyScalar(0.82).getHexString())).toBe(true);
-    expect(colors.has(new Color('#fff0d5').multiplyScalar(1.28).getHexString())).toBe(true);
+    expect(colors.has(new Color('#fff0d5').multiplyScalar(0.95).getHexString())).toBe(true);
   }
   // The offices glow too: lit panes add the warm white a lamp mesh would (#f7ecd8 at 0.75) on
   // the stone storey and the glass top floor, above the 4.6 m storefront band (scene y = NAVD88 − 300).
