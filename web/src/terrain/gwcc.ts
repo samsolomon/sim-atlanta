@@ -1,5 +1,5 @@
 import fixture from '../city/fixtures/undercroft-rail.json';
-import { Line, type P2 } from '../vignette/geom';
+import type { P2 } from '../vignette/geom';
 import type { TransportRun } from './transport-data';
 
 // Three mapped tunnel ways between the Congress Center halls and the Red Deck.
@@ -19,31 +19,20 @@ export function hasHallTracks(rail: readonly Pick<TransportRun, 'pts' | 'cls'>[]
   );
 }
 
-/** The production slab already supplies the lid. Keep the whole alignment
- * for pier and crossing clearance. Only draw textured track where visible. */
+/** The open garage is visible right through from track level. Keep the whole
+ * length textured, including the existing switches beyond the south tags. */
 export function hallRailway(rail: TransportRun[], ground: (x: number, z: number) => number | null, zero: number) {
   if (!hasHallTracks(rail)) return rail;
-  const switches: P2[] = [
-    [-567.62, -226.62],
-    [-562.93, -229.06],
-  ];
-  const exits: P2[] = [
-    [-773.15, 700],
-    [-767.22, 700],
-    [-747.94, 700],
-  ];
   const runs = rail.map((r): TransportRun => {
     if (r.kind !== 'ground' || r.cls !== 'standard_gauge' || r.freightS || r.bedAt) return r;
-    const south = hallTracks.find((p) => touches(r.pts, p.at(-1)!));
-    if (!south) return r;
-    // Two short crossover legs converge entirely behind the oblique face
-    // (z -218 to -230). Keep only the three through strips in its recess.
-    if (switches.some((p) => touches(r.pts, p))) return { ...r, drawEnds: 0 };
-    if (!exits.some((p) => touches(r.pts, p))) return r;
-    // Leave 26–38 m behind the slab edge. Avoid duplicating the diverging
-    // legs where they still occupy the same ballast at the tunnel tag.
-    const visible = new Line(r.pts).length - 50;
-    return { ...r, drawEnds: same(r.pts[0], south.at(-1)!) ? [0, visible] : [visible, 0] };
+    // The two short crossover legs share ballast
+    // with their through lines. Stack the strips as at other rail switches.
+    if (
+      (touches(r.pts, hallTracks[0].at(-1)!) && touches(r.pts, [-567.62, -226.62])) ||
+      (touches(r.pts, hallTracks[1].at(-1)!) && touches(r.pts, [-562.93, -229.06]))
+    )
+      return { ...r, treadLift: 0.015 };
+    return r;
   });
   for (const pts of hallTracks) {
     const start = pts[0][1],
@@ -52,15 +41,15 @@ export function hallRailway(rail: TransportRun[], ground: (x: number, z: number)
       kind: 'ground',
       cls: 'standard_gauge',
       pts,
-      drawEnds: [40, 0],
       bedAt(x, z) {
-        // Match the drawn ballast across the full width at the north seam.
-        // The bare grid dips to 302 m under the plaza. Bridge that dip on
-        // the grade between the two exposed approaches.
+        // Match the open ballast across its full width at each end.
+        // The bare grid dips to 302 m under the plaza. Bridge that dip
+        // on the grade between the two exposed approaches.
         const bed = 311.6 + ((z - start) / (end - start)) * 1.6 - zero;
-        const share = Math.max(0, Math.min(1, (z - start) / 5));
-        const entry = ground(x, start) ?? bed;
-        return entry + share * (bed - entry);
+        const distance = Math.min(z - start, end - z);
+        if (distance >= 10) return bed;
+        const entry = ground(x, z) ?? bed;
+        return entry + Math.max(0, distance / 10) * (bed - entry);
       },
     });
   }

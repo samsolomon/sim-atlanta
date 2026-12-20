@@ -34,8 +34,8 @@ it.skipIf(!staged)(
       expect(r.bedAt!(-567, -430) + 323.8).toBeCloseTo(312.33, 1);
       expect(r.freightS).toBeUndefined();
     }
-    expect(runs[3].drawEnds).toBe(0);
-    expect(runs[17].drawEnds).toBe(0);
+    expect(runs[3].treadLift).toBeGreaterThan(0);
+    expect(runs[17].treadLift).toBeGreaterThan(0);
     const missing = rail.filter((_, i) => i !== 2);
     expect(hallRailway(missing, () => 0, 323.8)).toBe(missing);
   },
@@ -65,10 +65,10 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
     for (const [i, pts] of hallTracks.entries()) {
       const through = transport.rail[[29, 30, 5][i]].pts;
       for (const z of [
-        -533, -530, -526, -522, -518, -513, -508, -506, -501, -495, -242, -237, -233, -230, -227, -224, -221, -218,
-        -214, -210, -206, -202,
+        -533, -530, -526, -522, -518, -513, -508, -506, -501, -495, -465, -430, -380, -330, -310, -242, -237, -233,
+        -230, -227, -224, -221, -218, -214, -210, -206, -202,
       ]) {
-        const path = z < -400 ? pts : through;
+        const path = z < -307 ? pts : through;
         const k = path.findIndex((p, j) => j > 0 && (p[1] - z) * (path[j - 1][1] - z) <= 0);
         const [a, b] = k < 0 ? [path[0], path[1]] : [path[k - 1], path[k]];
         const x = a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]);

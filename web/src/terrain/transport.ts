@@ -984,10 +984,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
     // Keep original corners as well as intermediate terrain samples. A structural
     // tread follows a single chord between its two DEM endpoint proxies.
+    // A through bed under a slab has a straight grade between its two
+    // eased ends. Keep the source bends and omit redundant 2 m rows.
+    const hall = use === 'freight' && !!bed && !drawEnds;
     const stations = [0];
     for (let i = 1; i < line.cum.length; i++) {
       if (!bridge || !profile || run.deckWeight) {
-        for (let s = line.cum[i - 1] + 2; s < line.cum[i]; s += 2) stations.push(s);
+        for (let s = line.cum[i - 1] + 2; s < line.cum[i]; s += 2)
+          if (!hall || s <= 12 || s >= line.length - 12) stations.push(s);
       }
       if (line.cum[i] > line.cum[i - 1]) stations.push(line.cum[i]);
     }
@@ -1778,7 +1782,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           if (textured && !bridge && gradeAvailable) {
             // Close exposed ballast faces where the raised approach clears the bare earth.
             for (const [left, right] of [[a, d], [c, b]]) {
-              const gy = groundAt(left[0], left[2]), hy = groundAt(right[0], right[2]);
+              const base = hall ? terrainGround : groundAt;
+              const gy = base(left[0], left[2]), hy = base(right[0], right[2]);
               if (gy !== null && hy !== null && (left[1] - gy > .25 || right[1] - hy > .25)) {
                 structures.quad(left, right, [right[0], hy, right[2]], [left[0], gy, left[2]], PAL.ballastFreight);
               }
