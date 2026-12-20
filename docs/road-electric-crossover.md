@@ -4,13 +4,21 @@
 
 [Day and night beside the hand trace](log/model-y-premium/shoulder.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
 
+### Lamp corners and lower intake
+
+[Front three-quarter](log/model-y-premium/corner-front.jpg) · [Side](log/model-y-premium/corner-side.jpg) · [Face](log/model-y-premium/corner-face.jpg) · [150 m overhead](log/model-y-premium/corner-city.png)
+
+The first three sheets compare 2a0821b84 with the current Lab car in daylight and at night. The fourth puts the Lab and the independent City candidate under the same 22° overhead camera in the Lab. Neither mesh was added to traffic.
+
+The outer lamp point moved 62 mm back and 33 mm outboard. Its longitudinal distance to the leading edge of the wheel opening is now 45 mm, down from 107 mm. The lower corner turns forward under it. Two thin slats and a lighter lip separate the intake from the undertray in daylight. These details are unlit at night. The model keeps the earlier shoulder, glass and axle positions.
+
 ### Shoulder and wheel position
 
 The short curve from lamp to wheel opening is a bumper joint. The Lab model omits it. The long shoulder rises from the lamp, passes above the opening and rolls into the door under the mirror. At the front axle the fender crowns stand 52 mm above the middle of the hood. Shared normals carry the highlight across the wheel. The crease across the nose still breaks at the light bar.
 
 In the [2025 refreshed AWD side photo](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg), the bumpers span x = 99 to 1035 and the front hub sits at x ≈ 889 in a 1100 px image. Scaling 146 of 936 px to 4.790 m gives an estimated 0.747 m front overhang. Holding the 2.890 m wheelbase leaves 1.153 m behind the rear axle. Perspective affects that estimate. This Lab fit moves both axles forward 142 mm from the manual dimensions retained by the independent 400-triangle City candidate.
 
-The drawing follows the supplied close three-quarter view. Both renders use an estimated 34.12° yaw, 5.55° elevation and 9.174 m distance to (0, 0.680, 0.511) m, with a 13.275° vertical field of view. Crop 1532 × 996 at (560, 380) from 2844 × 1518. The dashed guides follow the render separately. The lamp still ends slightly farther left and the model rim sits a little higher in the frame. The Lab uses 3,994 triangles, six calls and six programs.
+The drawing follows the supplied close three-quarter view. Both renders use an estimated 34.12° yaw, 5.55° elevation and 9.174 m distance to (0, 0.680, 0.511) m, with a 13.275° vertical field of view. Crop 1532 × 996 at (560, 380) from 2844 × 1518. The dashed guides follow the render separately. The lamp still ends slightly farther left and the model rim sits a little higher in the frame. The Lab uses 3,966 triangles, six calls and six programs.
 
 ### Earlier fender crease study (superseded)
 

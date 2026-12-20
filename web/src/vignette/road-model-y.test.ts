@@ -66,11 +66,18 @@ it('breaks the rounded hood at the lens and carries the tips back above the low 
   expect(bumper.normal.z).toBeGreaterThan(.98);
   expect(Math.abs(face(.2, .48).z - bumper.z)).toBeLessThan(.02);
   for (const s of [-1, 1]) {
-    const tip = face(s * .86, .828);
+    const tip = face(s * .90, .833);
     expect(tip.kind).toBe(1);
-    expect(tip.z).toBeLessThan(bumper.z - .18);
+    // The pointed outer lens sits within 70 mm of the front edge of the arch.
+    expect(tip.z - (1.648 + .419)).toBeGreaterThan(0);
+    expect(tip.z - (1.648 + .419)).toBeLessThan(.07);
     expect(face(s * .7, .575).kind).toBe(1);
     expect(face(s * .7, .598).kind).toBe(4);
+    for (const y of [.278, .316]) {
+      const slat = face(s * .4, y);
+      expect(slat.kind).toBe(4);
+      expect(slat.z).toBeGreaterThan(face(s * .4, y + .012).z);
+    }
     expect(face(s * .57, .27).kind).toBe(4);
     expect(face(s * .57, .36).kind).toBe(0);
   }

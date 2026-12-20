@@ -45,7 +45,7 @@ const shoulders = [
   [1.4, 0.944, 0.951, 0.826, 1.013, 1.003],
   [1.648, 0.949, 0.945, 0.8, 0.994, 0.942],
   [1.9, 0.937, 0.917, 0.79, 0.952, 0.895],
-  [2.11, 0.904, 0.863, 0.778, 0.886, 0.845],
+  [2.101, 0.923, 0.853, 0.778, 0.886, 0.845],
 ];
 
 function section(rows: number[][], z: number) {
@@ -66,7 +66,7 @@ function build(paint: string, light: boolean) {
   // The Lab uses the side photo's estimated 747 mm front overhang. Leave
   // the independent traffic candidate at the manual's 889 mm.
   const axles = light ? [-1.384, 1.506] : [-1.242, 1.648];
-  const samples = light ? body.map((r) => r[0]) : [-2.395, -2.27, -1.96, axles[0], -0.56, 0.5, axles[1], 2.11];
+  const samples = light ? body.map((r) => r[0]) : [-2.395, -2.27, -1.96, axles[0], -0.56, 0.5, axles[1]];
   if (!light)
     for (const z of axles) {
       for (let i = 0; i <= 16; i++) samples.push(z + 0.419 * Math.cos((Math.PI * i) / 16));
@@ -410,19 +410,21 @@ function build(paint: string, light: boolean) {
       // x, z, crease height, lens depth, low beam top and bottom, intake foot.
       const nose = [
         [0, 2.395, 0.759, 0.034, 0.586, 0.53, 0],
-        [0.515, 2.379, 0.759, 0.034, 0.586, 0.53, 0.633],
+        [0.473, 2.379, 0.759, 0.034, 0.586, 0.53, 0.609],
         [0.557, 2.365, 0.764, 0.037, 0.585, 0.585, 0.66],
         [0.627, 2.336, 0.776, 0.045, 0.592, 0.537, 0.699],
-        [0.775, 2.277, 0.803, 0.062, 0.62, 0.554, 0.78],
-        [0.821, 2.242, 0.822, 0.056, 0.633, 0.562, 0.805],
-        [0.879, 2.174, 0.845, 0, 0.64, 0.574, 0.835],
+        [0.786, 2.269, 0.803, 0.062, 0.62, 0.554, 0.78],
+        [0.867, 2.179, 0.822, 0.056, 0.633, 0.562, 0.805],
+        [0.912, 2.112, 0.845, 0, 0.64, 0.574, 0.858],
       ];
       const columns = nose.map(([x, z, h, depth, high, low, foot]) => {
         // Bring the bumper returns around in plan below the lamps.
-        const turn = Math.max(0, (x - 0.557) / 0.322);
+        const turn = Math.max(0, (x - 0.557) / 0.355);
         const at = (y: number, inset = 0) => {
           const blend = Math.min(1, Math.max(0, (0.574 - y) / 0.202));
-          return point(x + turn * 0.001 * blend, y, z - inset - turn * 0.018 * blend);
+          // Keep the lower corner forward while the lens tapers into the arch.
+          const cheek = Math.min(1, Math.max(0, (0.812 - y) / 0.172));
+          return point(x + turn * 0.001 * blend, y, z - inset + turn ** 3 * (0.012 * blend + 0.018 * cheek));
         };
         return [
           at(h),
@@ -434,25 +436,26 @@ function build(paint: string, light: boolean) {
           at(high * 0.39 + low * 0.61, 0.002),
           at(low, 0.002),
           at(0.417, 0.016 * (1 - turn)),
-          at(0.372, 0.004 * (1 - turn)),
-          point(foot + 0.036 * turn, 0.246 + 0.005 * turn, z - 0.019 - 0.018 * turn),
-          point(foot + 0.019 * turn, 0.201 + 0.005 * turn, z - 0.053 - 0.009 * turn),
-          point(foot * 0.75, 0.167, Math.max(2.113, z - 0.16)),
+          at(0.353, 0.004 * (1 - turn)),
+          point(foot + 0.036 * turn, 0.246 + 0.005 * turn, z - 0.019 + 0.038 * turn),
+          point(foot + 0.019 * turn, 0.201 + 0.005 * turn, z - 0.053 + 0.055 * turn),
+          point(foot * 0.75, 0.167, Math.max(2.102, z - 0.16)),
         ];
       });
       // Continue the shoulder bevel under the lamp tip so the hood normal
       // fades out before the flat face of the bumper.
-      const returnPoint = point(0.881, 0.812, 2.174);
-      const join = hull(2.11);
+      const returnPoint = point(0.915, 0.812, 2.119);
+      // The last sample is the front wheel opening plus its 34 mm lip.
+      const join = hull(zs[zs.length - 1]);
       const inside = [0, 0.55, 1.7];
       const crown = columns.map((c, i) => {
         const [x, y, z] = c[0];
-        if (i === columns.length - 1) return point(0.812, 0.863, 2.143);
+        if (i === columns.length - 1) return point(0.807, 0.879, 2.11);
         const fraction = i / (columns.length - 1);
         return [
           x * (1 - 0.05 * fraction ** 2),
           (y + join[0][1]) * 0.5 + 0.014 + 0.024 * fraction ** 3,
-          (z + 2.11) * 0.5,
+          (z + join[0][2]) * 0.5,
         ];
       });
       for (let i = 1; i < columns.length; i++) {
@@ -470,8 +473,8 @@ function build(paint: string, light: boolean) {
           slot ? trim : 'body',
           'body',
           'body',
-          i === 1 ? tyre : 'body',
-          '#303138',
+          i === 1 ? '#252931' : 'body',
+          '#727680',
           tyre,
         ];
         // Taper the strip and slot to single points without collapsed quads.
@@ -482,6 +485,16 @@ function build(paint: string, light: boolean) {
           if (i === columns.length - 1 && j === 3) pts.splice(3, 0, returnPoint);
           panel(pts, color, inside, j < 3 ? 'lens' + color : 'shell' + color);
         });
+        // Two slim louvres separate the intake from the continuous lower lip.
+        if (i === 1) {
+          for (const [y, width, z] of [
+            [0.273, 0.562, 2.385],
+            [0.311, 0.515, 2.39],
+          ]) {
+            const blade = (x: number, dy: number) => point(x, y + dy, z - x * 0.03);
+            panel([blade(0, 0), blade(width, 0), blade(width - 0.013, 0.011), blade(0, 0.011)], '#858d94', inside);
+          }
+        }
         // Separate lens normals break the hood slope at the crease.
         panel([crown[i - 1], crown[i], b[0], a[0]], 'body', inside, 'shellbody');
         const anchor = i === 1 ? join[0] : join[1];
@@ -498,7 +511,7 @@ function build(paint: string, light: boolean) {
       for (let i = 1; i < rows.length; i++) {
         const a = rows[i - 1],
           b = rows[i];
-        const color = i === 4 ? '#303138' : i === 5 ? tyre : 'body';
+        const color = i === 4 ? '#727680' : i === 5 ? tyre : 'body';
         if (i === 1) panel([join[2], crown[crown.length - 1], outer[0]], color, inside, 'shellbody');
         panel([side[i - 1], side[i], outer[b]], color, inside, 'shell' + color);
         for (let j = a; j < b; j++) panel([side[i - 1], outer[j], outer[j + 1]], color, inside, 'shell' + color);

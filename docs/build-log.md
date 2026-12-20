@@ -7175,3 +7175,9 @@ The lamp ends about 39 cm before the edge it sits on meets the wheel opening. En
 A close view separated two curves I had mistaken for one. The short one marks where the bumper attaches. The shoulder passes above it and continues under the mirror. Raising each fender crown 52 mm above the hood centre made the long curve visible in the light without drawing a seam. The side photograph also suggested moving both wheels forward 142 mm while holding the 2.890 m wheelbase. That estimate applies only to the Lab study.
 
 [Hand trace and matched day and night views](log/model-y-premium/shoulder.jpg)
+
+### 2026-12-20 · Closing the gap at the bumper corner
+
+Once the wheel centres matched the side photo, the front still looked long from an angle. Moving each lamp tip 33 mm outboard and 62 mm back reduced the fore-and-aft gap to the wheel opening from 107 to 45 mm. The intake and lower lip had merged into one black shape. Two unlit slats catch enough daylight to separate them. Sharing the last fender section with the arch lip brought the whole car down to 3,966 triangles.
+
+[Full car by day and night](log/model-y-premium/corner-front.jpg) · [Close view and hand trace](log/model-y-premium/shoulder.jpg)
