@@ -21,7 +21,7 @@ import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } from '../vignette/road-electric-crossover';
 import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-like';
 import { TAXI_LENGTH, TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
-import { PICKUP_LENGTH, PICKUP_PAINTS, roadPickupGeometry, type PickupTrim } from '../vignette/road-pickup';
+import { PICKUP_PAINTS, roadPickupGeometry, roadPickupLength, type PickupTrim } from '../vignette/road-pickup';
 import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, resolveModel, writeEntryParams, type VariantState } from './variants';
 import { LENGTH, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
 import { stockNames, formation, layout, passengerGeometry, passengerMaterial } from '../vignette/crescent-stock';
@@ -92,7 +92,7 @@ const models = {
   modelYLike: 'Electric crossover (Model Y-like)',
   r2Like: 'Electric SUV (R2-like)',
   robotaxi: 'Electric minivan robotaxi',
-  f150: 'Full-size crew-cab pickup (F-150 SuperCrew-like)',
+  f150: 'Full-size pickup (F-150-like)',
   xn40Rapid: 'New Flyer XN40 · Rapid A-Line',
   xpressCoach: 'Highway commuter coach · Xpress-like',
   xn40: 'New Flyer Xcelsior XN40',
@@ -777,7 +777,7 @@ function build() {
     const material = vehicleMaterial(night);
     const truck = new THREE.Mesh(roadPickupGeometry({ near, paint, trim }), material);
     const sedan = new THREE.Mesh(vehicleGeometry('sedan'), material);
-    sedan.position.z = -PICKUP_LENGTH / 2 - 3 - LENGTH.sedan / 2;
+    sedan.position.z = -roadPickupLength(trim) / 2 - 3 - LENGTH.sedan / 2;
     cars = [truck];
     props = [sedan];
     for (const part of [truck, sedan]) { part.castShadow = part.receiveShadow = true; scene.add(part); }
@@ -787,7 +787,7 @@ function build() {
       + `traffic ${triangles(near ? other : truck.geometry).toLocaleString()} (City High, if adopted), today's generic pickup ${triangles(today).toLocaleString()}.`;
     other.dispose(); today.dispose();
     landscapeReport.hidden = false;
-    document.getElementById('blurb')!.textContent = `A full-size crew-cab pickup in the proportions of a current Ford F-150 SuperCrew with the 5.5 ft box (145.4 in wheelbase, ${PICKUP_LENGTH.toFixed(2)} m), a midsize sedan behind for scale. No badges, oval or lettering; traffic is illustrative. `;
+    document.getElementById('blurb')!.textContent = `${trim === 'xl' ? '2027 F-150 XL Regular Cab with the 8 ft box' : '2027 F-150 XLT SuperCrew with the 5.5 ft box'} proportions (${roadPickupLength(trim).toFixed(2)} m long). A midsize sedan follows for scale. Traffic is illustrative. `;
     const link = document.createElement('a');
     link.href = 'https://github.com/samsolomon/sim-atlanta/blob/main/docs/road-pickup.md';
     link.textContent = 'Dimensions and reference photos';

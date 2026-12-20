@@ -4,6 +4,8 @@ Open `/?view=models&v=r2Like` or `/models.html?v=r2Like` to see the SUV in six g
 
 ## Dimensions
 
+The model-year reference is the **2027 Rivian R2 Performance with Launch Package**. This match is inferred from the published production dimensions already used in the build and the silver launch vehicle in the reference set. The early studio photos show the same-generation 2024 reveal vehicle. Body dimensions alone do not distinguish production trims. [Rivian launch configuration](https://rivian.com/stories/r2-premium-is-here-starting-at-51990)
+
 | Dimension | Rivian published | Model geometry |
 | --- | ---: | ---: |
 | Length | 4.722 m | 4.722 m body, about 4.745 m including raised lamp and bumper details |

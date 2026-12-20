@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
-import { PICKUP_LENGTH, roadPickupGeometry } from './road-pickup';
+import { PICKUP_LENGTH, roadPickupGeometry, roadPickupLength } from './road-pickup';
 
 const triangles = (g: ReturnType<typeof roadPickupGeometry>) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
 describe('road pickup', () => {
   it('carries the work trim as alternate colours on the same faces, for one traffic mesh', () => {
-    const both = roadPickupGeometry({ trim: 'xlt', alt: 'xl' }), xlt = roadPickupGeometry({ trim: 'xlt' }), xl = roadPickupGeometry({ trim: 'xl' });
+    const both = roadPickupGeometry({ trim: 'xlt', alt: 'xl' }), xlt = roadPickupGeometry({ trim: 'xlt' });
     const tris = (g: typeof both) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
     // Same shape: one mesh's triangles serve both trims.
     expect(tris(both)).toBe(tris(xlt));
-    expect(tris(both)).toBe(tris(xl));
+    expect(both.getAttribute('position').array).toEqual(xlt.getAttribute('position').array);
     expect(xlt.getAttribute('aAlt')).toBeUndefined();
     const alt = both.getAttribute('aAlt'), kind = both.getAttribute('aKind'), color = both.getAttribute('color');
     let differs = 0;
@@ -25,7 +25,7 @@ describe('road pickup', () => {
     // Only the trim parts change: grille bars, bumpers, wheels and lips, a minority of vertices.
     expect(differs).toBeGreaterThan(0);
     expect(differs / alt.count).toBeLessThan(0.5);
-    for (const g of [both, xlt, xl]) g.dispose();
+    for (const g of [both, xlt]) g.dispose();
   });
 
   it('has F-150 SuperCrew 5.5 ft proportions, centred on its footprint', () => {
@@ -41,11 +41,22 @@ describe('road pickup', () => {
     g.dispose();
   });
 
+  it('builds a shorter, lower Regular Cab with the long box for standalone XL calls', () => {
+    const xl = roadPickupGeometry({ trim: 'xl' });
+    xl.computeBoundingBox();
+    const b = xl.boundingBox as Box3;
+    expect(b.max.z - b.min.z).toBeCloseTo(roadPickupLength('xl'), 2);
+    expect(b.max.y).toBeCloseTo(76.7 * 0.0254, 3);
+    xl.dispose();
+  });
+
   it('keeps the traffic form light and the close form detailed', () => {
-    const far = roadPickupGeometry(), near = roadPickupGeometry({ near: true });
-    expect(triangles(far)).toBeLessThan(1400);
-    expect(triangles(near)).toBeGreaterThan(triangles(far) * 1.5);
-    far.dispose(); near.dispose();
+    for (const trim of ['xlt', 'xl'] as const) {
+      const far = roadPickupGeometry({ trim }), near = roadPickupGeometry({ near: true, trim });
+      expect(triangles(far)).toBeLessThanOrEqual(1178);
+      expect(triangles(near)).toBeGreaterThan(triangles(far) * 1.5);
+      far.dispose(); near.dispose();
+    }
   });
 
   it('winds every face it shows outward from both sides, above, front and rear', () => {

@@ -1,66 +1,48 @@
-# Road pickup: full-size crew cab (F-150 SuperCrew-like)
+# Full-size road pickup study
 
-`web/src/vignette/road-pickup.ts` models a full-size crew-cab pickup in the proportions of a current (2021+) Ford F-150 SuperCrew with the 5.5 ft box. It has no Ford badge, oval, script or lettering. The Model Lab entry is `/models.html?v=f150`:
-- **Paint:** seven generic look-alikes of the current range.
-- **Trim:** chrome (XLT-like, with chrome bumpers and grille bars and alloy wheels) or work (XL-like, with dark bumpers and grille and painted steel wheels).
-- **Detail:** High shows the close form; Low shows the traffic form.
-
-A midsize sedan follows 3 m behind for scale. City High traffic draws the traffic form in place of the generic pickup. See [City traffic](#city-traffic).
+The [Model Lab](/models.html?v=f150) has two badge-free 2027 F-150 body configurations. Its trim control switches between the XLT SuperCrew and the XL Regular Cab. High shows the close mesh and Low shows the mesh intended for traffic. A midsize sedan follows 3 m behind for scale.
 
 ## Dimensions
 
-| Item | Value | Source |
-|---|---|---|
-| Wheelbase | 145.4 in (3.693 m) | Ford 2026 F-150 technical specifications |
-| Overall length | 232.0 in (5.893 m) | same |
-| Width without mirrors | 79.9 in (2.029 m); standard mirrors 95.7 in | same |
-| Height | 1.94 m (4x2 1.915, 4x4 1.958) | same |
-| Track | 67.9 / 68.3 in (1.725 m used) | same |
-| Front / rear overhang | 37.4 / 49.2 in (0.95 / 1.25 m) | same |
-| Front bumper to back of cab | 155.6 in (3.952 m) | same |
-| Box floor length, load floor | 67.1 in (1.704 m); 0.866 m (4x4) | same |
-| Tyres | 275/65R18 (XLT 4x4), radius 0.408 m | same |
-| Hood about 1.44 m at the cowl, belt 1.24 m (the glass is the top third of the side), glass to 1.92 m, windshield base at z 1.40, box rail 1.30 m, rocker 0.58 m, arch radius 0.47 m plus an 8 cm flare lip (black on the work trim), door cuts (front door to the B-pillar, long rear door) | **estimated** from the Commons photos below | — |
+| Dimension | 2027 XLT SuperCrew 4×4, 5.5 ft box | 2027 XL Regular Cab 4×4, 8 ft box | Source |
+| --- | ---: | ---: | --- |
+| Overall length | 232.0 in (5.893 m) | 228.1 in (5.794 m) | Ford technical specs, pp. 5–6 |
+| Width excluding mirrors | 79.9 in (2.029 m) | 79.9 in (2.029 m) | Ford technical specs, pp. 5–6 |
+| Cab height, empty | 77.1 in (1.958 m) | 76.7 in (1.948 m) | Ford technical specs, pp. 5–6 |
+| Wheelbase | 145.4 in (3.693 m) | 141.5 in (3.594 m) | Ford technical specs, pp. 5–6 |
+| Inside box length at floor | 67.1 in (1.704 m) | 97.6 in (2.479 m) | Ford technical specs, p. 7 |
+| Front bumper to back of cab | 155.6 in (3.952 m) | 121.2 in (3.078 m) | Ford technical specs, pp. 5–6 |
+| Wheels and tyres | 18 in alloy, 275/65R18 | 17 in painted steel, 265/70R17 | Ford technical specs, p. 7 |
 
-## Detail and cost
+Ford lists the 8 ft box on the two-door Regular Cab and the 5.5 ft box on the four-door SuperCrew. The short-box crew truck is 3.9 in longer overall despite having 30.5 in less load-floor length. [Ford 2027 F-150 technical specifications](https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2027/specs/2027_Ford_F-150_Tech_Specs.pdf#page=5) · [XL Regular Cab 8 ft configuration](https://www.myvendorlink.com/external/vfile?d=vrf&ft=b&i=313&s=181131&sv=0&v=113439#page=1)
 
-| Form | Triangles | Vertices | Use |
-|---|---:|---:|---|
-| Close | 3,110 | — | Model Lab only |
-| Traffic | 1,178 | — | City High traffic |
-| Generic `pickup` (vehicles.ts) | 432 | 1,296 | East Portal vignette |
+The high hood (about 1.45 m at the cowl), 1.40 m bed rails, 1.29 m window sill, roof corner breaks, wheel openings, glass and bumper contours are estimates. The meshes simplify the XLT's revised grille, the XL's dark bumper and grille, and the bed and tailgate. The XLT uses a bright grille and bumper finish offered on that trim. The XLT side trace uses a photographed body with dark trim and the same cab and bed proportions. [Ford 2027 design changes](https://www.fromtheroad.ford.com/us/en/articles/2026/2027-ford-f-150-specs-features) · [Ford XLT exterior options](https://www.ford.com/trucks/f150/models/xlt/)
 
-It uses the shared `vehicleMaterial` kinds: 0 paint, 1 headlamps and C-clamp running lamps, 2 tail lamps, 3 glass, 4 trim, and 5 amber markers. It adds no program. Faces come from the shared `face-kit.ts` (the semi's kit, now shared), and a test raycasts both forms and both trims for back faces.
+## Reference views and lighting
 
-## City traffic
+- The 2027 XLT photos show the four-door body, tall fascia, stacked reflector units separated by an amber strip, the revised grille, and red lenses reaching into the box sides. [Front](https://pictures.dealer.com/fd-FD_DEALERSERVICES_IMAGES/9e5d2b1016fb745a01fe7b9d4b032c3a.jpg) · [Side](https://pictures.dealer.com/fd-FD_DEALERSERVICES_IMAGES/b8cf4817ef5d72cfb96eafc0ea183e92.jpg) · [Rear](https://pictures.dealer.com/fd-FD_DEALERSERVICES_IMAGES/bb65af63fca9184399d3f3be9f3da0ec.jpg)
+- The 2027 XL gallery shows the short two-door cab, long bed, steel wheels and dark bumper. Its rendering presents an amber stripe and a short amber outer return in the front assembly. [Front](https://vehicle-images.carscommerce.inc/1f06-110008221/1FTMF1L53VKD31485/adb8f5600dea663c90bd7096322b810a.jpg) · [Side](https://vehicle-images.carscommerce.inc/4b8e-110008221/1FTMF1L53VKD31485/999b62a7877ada79b9ecda085897aa7c.jpg) · [Rear](https://vehicle-images.carscommerce.inc/a0db-110008221/1FTMF1L53VKD31485/e732d8b499095b2b465142dc387193f3.jpg)
+- Matched 2027 outdoor night photos were unavailable. The same-generation 2021 Platinum night photo shows white light across the top and outside of the lamp pods, an amber horizontal segment, and white fog lamps. The meshes use stylised white C returns around stacked lights, amber markers, and red rear wraparound lenses. The XLT adds lit bumper fog lamps. The red rear lighting and emitter brightness are estimated from the daytime assemblies and the shared vehicle material. [Ford Authority night view](https://fordauthority.com/wp-content/uploads/2022/06/2021-Ford-F-150-Platinum-PowerBoost-FA-Garage-Night-Exterior-001-front-headlights-DRLs-1200x900.jpg)
 
-City High traffic draws the traffic form for every pickup slot, 13% of passenger slots. About 1 in 4 is the XL-like work trim. The rest are XLT-like. Both trims share one instanced mesh and the traffic shader. The geometry carries the work trim's colours and kinds in `aAlt` (RGB and kind + 10, packed by `packFaces`). A work slot sets index 1 on the per-instance `braking` float, encoded as lamp + 2 × index like the semi's van paint. The shader uses `aAlt` for that slot. Trim and paint come from the slot's existing passenger draw, preserving the draw sequence that sets phases, thresholds and other kinds' paint.
+## Model Lab stills
 
-- **Paint.** XLT-like trucks spread evenly over `PICKUP_PAINTS`. Work trucks are fleet white three times in five, otherwise silver or grey.
-- **Length.** The footprint is 5.893 m (it was 5.6 m), which also sets traffic spacing and the headlight pool's start.
-- City Low draws sedans, SUVs and box trucks. The East Portal vignette uses the generic `pickup` from `vehicles.ts`.
+Each composite compares the previous SuperCrew-based model to the 2027 body at a matched camera in daylight and at night. The side stills have a cyan hand-traced outline from the linked dealership profile, aligned by overall length and tyre contact with approximate perspective. The XL profile is mirrored to face the same direction as the Lab render.
 
-## Lighting
+| Angle | XLT SuperCrew | XL Regular Cab | Lab camera in metres (x, y, z) |
+| --- | --- | --- | --- |
+| Front three-quarter | [XLT](log/road-pickup/2027/xlt-front.jpg) | [XL](log/road-pickup/2027/xl-front.jpg) | (−7.4, 2.75, 9.5) |
+| Side with outline | [XLT](log/road-pickup/2027/xlt-side.jpg) | [XL](log/road-pickup/2027/xl-side.jpg) | (−12.2, 0.93, 0) |
+| Rear three-quarter | [XLT](log/road-pickup/2027/xlt-rear.jpg) | [XL](log/road-pickup/2027/xl-rear.jpg) | (−7.5, 3.25, −9.0) |
 
-The night photo shows white C-clamp running lamps along the top and outboard edges of each headlamp, with amber inboard and LED fog bars in the bumper. The model lights the headlamp, the C bars and the fog bars (kind 1), the amber markers (kind 5), and the vertical box-corner tail lamps (kind 2). The reference has no matching rear night photo; the tail lamps follow the daytime rear view.
+All cameras target (0, 0.93, 0) at a 29° vertical field of view. The photos are linked references. The published stills contain Lab renders, captions and the traced lines.
 
-## References
+## Mesh cost and City integration
 
-Links only; the photographs are not committed.
+| Variant | Close triangles | Traffic triangles | Lab draw calls | Lab shader programs |
+| --- | ---: | ---: | ---: | ---: |
+| XLT SuperCrew | 3,506 | 1,032 | 8 | 6 |
+| XL Regular Cab | 3,428 | 1,002 | 8 | 6 |
 
-- [Ford 2026 F-150 technical specifications](https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2026/specs/2026_Ford_F150_Specs.pdf) · [2024 specifications](https://fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2024/specs/2024-Ford-F-150-Technical-Specs.pdf)
-- Kevauto's daytime front and rear angles show the XL-like dark bumper and grille, steel wheels, four-door cabin and box proportions, and vertical corner tail lamps. [2021 SuperCrew front](https://commons.wikimedia.org/wiki/File:2021_Ford_F-150_SuperCrew,_front_4.28.21.jpg) · [Rear](https://commons.wikimedia.org/wiki/File:2021_Ford_F-150_SuperCrew,_rear_4.28.21.jpg)
-- Ford Authority's nighttime front view shows the white C-clamps, amber inserts and fog lights. [2021 F-150 Platinum front lighting](https://fordauthority.com/wp-content/uploads/2022/06/2021-Ford-F-150-Platinum-PowerBoost-FA-Garage-Night-Exterior-001-front-headlights-DRLs-1200x900.jpg)
-- Additional views from the model study. [White SuperCrew side](https://commons.wikimedia.org/wiki/File:Ford_F-150_2021-2023_Crew_Cab_ACI.JPG) · [Lariat](https://commons.wikimedia.org/wiki/File:2021_Ford_F-150_Lariat.jpg) · [2023 F-150 XLT at night](https://www.youtube.com/watch?v=knsYdxcm71c)
+Draw calls and programs are totals from the close Lab scene, including the scale sedan and post-processing, for both daylight and night. Each truck is one mesh using the shared vehicle material. The traffic meshes both fit the previous 1,178-triangle pickup target with zero new shader programs.
 
-## Stills
-
-Matched City High stills use `?view=city&q=high&clean&dev&mindist=5&speed=0&weather=clear`. The camera links below add each frame's fixed clock and camera.
-
-| City still | Camera and clock |
-|---|---|
-| [XL-like work trim, daylight](log/road-pickup/city-work-day.jpg) | `cam=635.35,-2234.39,-137.08,56,33&t=2026-12-14T14:00:00-05:00` |
-| [XLT-like trim, daylight](log/road-pickup/city-xlt-day.jpg) | `cam=-211.40,-1183.45,-51.03,56,33&t=2026-12-14T14:00:00-05:00` |
-| [XLT-like trim, night](log/road-pickup/city-xlt-night.jpg) | `cam=-527.88,-1169.04,-39,61,35&t=2026-12-14T20:00:00-05:00` |
-
-[Cab side and night lamps, close](log/road-pickup/f150-closeups.jpg) · [Close form, day and night](log/road-pickup/f150-lab-day-night.jpg) · [Trim, scale and traffic form](log/road-pickup/f150-lab-trim-traffic.jpg)
+The City traffic swap awaits Lab sign-off. The existing `PICKUP_LENGTH` export remains the 5.893 m SuperCrew footprint. `roadPickupLength(trim)` returns the standalone body's length. `roadPickupGeometry({ trim: 'xl' })` builds the 5.794 m Regular Cab. Calls passing `alt` keep the SuperCrew shell and select its second colourway through the existing `aAlt` attribute. A future mixed fleet needs a separate instance batch for the XL body and its shorter spacing and headlight offset.
