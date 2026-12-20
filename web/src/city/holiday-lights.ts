@@ -1,14 +1,15 @@
 /**
- * Christmas lights and yard decorations (part 1). Invented scenery (illustrative): which houses
+ * Christmas lights and yard decorations. Invented scenery (illustrative): which houses
  * and what stands in their yards is seeded from the building id, not observed.
  *
  * Strings, yard items and yard conifer lights go into each near house tile's own draw, so they add
  * no draw call and no shader program, and are built and freed with the tile (city/house-lod.ts).
- * Nothing here is built outside the season window.
+ * Far-house points share their wall draw and switch with the same season window.
  */
 import * as THREE from 'three';
 import { seasonChoice, treeKind } from '../landscape/season';
 import { Builder, compactAttributes, hashStr, pointInRing, rng, segDist, type P2 } from '../vignette/geom';
+import { farHolidayLights } from '../materials/facade';
 import { roadWidth } from '../terrain/transport-data';
 import type { BuildingFinish, VBuilding, VRoad, World } from '../vignette/world';
 import { frontFrame, inset, type Plan } from './residential';
@@ -21,6 +22,7 @@ export const holiday = { on: false, epoch: 0 };
 export function showHoliday(on: boolean) {
   if (on === holiday.on) return;
   holiday.on = on;
+  farHolidayLights.value = Number(on);
   holiday.epoch++;
 }
 /** 27 November to 6 January, by the clock's Atlanta date. */
@@ -404,7 +406,21 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     };
   };
   // High shares the index across its board. Low keeps it only while building one near tile.
-  return { ...scope(), tileFinish: () => scope().finish };
+  return {
+    ...scope(), tileFinish: () => scope().finish,
+    nearLights(x: number, z: number) {
+      return site.buildings.some(b => {
+        const p = homes.planFor(b.id);
+        return p?.front && Math.hypot(x - p.centre[0], z - p.centre[1]) <= 75
+          && !inOakland(...p.centre) && lit(p);
+      });
+    },
+    farFinish(b: VBuilding, f: BuildingFinish | undefined): BuildingFinish | undefined {
+      const p = homes.planFor(b.id);
+      if (!f || !p?.front || !lit(p) || inOakland(...p.centre)) return f;
+      return { ...f, farHolidayPoint: true };
+    },
+  };
 }
 
 // ---- the plaza tree -------------------------------------------------------------------------------
@@ -412,8 +428,11 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
 /** Woodruff Park. The tree is invented scenery: it is not named anywhere in the app. */
 export const PLAZA_TREE: P2 = [283, -152];
 
-function plazaGeometry(y: number, low: boolean) {
-  const [x, z] = PLAZA_TREE, H = 14, R = 4.6, lit = new Builder(), all = new Builder();
+/** The plaza courtyard between buildings 100 and 300. */
+export const COLONY_TREE: P2 = [844, -3733];
+
+function plazaGeometry([x, z]: P2, y: number, low: boolean, colony: boolean) {
+  const H = colony ? 12 : 14, R = colony ? 3.8 : 4.6, lit = new Builder(), all = new Builder();
   // A short trunk, so the lowest tier does not hang in the air.
   const trunk = new THREE.CylinderGeometry(.45, .55, 1.8, 7).translate(x, y + .6, z);
   all.addGeometry(trunk, '#4a3526'); trunk.dispose();
@@ -421,7 +440,7 @@ function plazaGeometry(y: number, low: boolean) {
     const g = new THREE.ConeGeometry(R * (1 - k * .2), H * .38, 9).translate(x, y + 1 + H * .19 + k * H * .2, z);
     all.addGeometry(g, '#23512f'); g.dispose();
   }
-  const n = low ? 150 : 280;
+  const n = colony && low ? 72 : low ? 150 : 280;
   for (let i = 0; i < n; i++) {
     const f = i / n, a = f * 9 * Math.PI * 2, yy = 1.2 + f * (H * .9), out: P2 = [Math.cos(a), Math.sin(a)];
     // Just outside whichever cone tiers cover this height.
@@ -452,12 +471,15 @@ function plazaGeometry(y: number, low: boolean) {
  * The plaza tree on the board that holds it: one mesh on that board's own building material, so it
  * compiles no program. `sync` adds or frees it as the lights go up or out.
  */
-export function plazaTree(group: THREE.Group, ground: HolidaySite['ground'], low: boolean) {
+export function plazaTree(group: THREE.Group, ground: HolidaySite['ground'], low: boolean, at: P2) {
   let mesh: THREE.Mesh | null = null;
   return {
+    get mounted() { return !!mesh; },
     sync() {
       if (holiday.on && !mesh) {
-        const y = ground(...PLAZA_TREE);
+        const y = ground(...at);
+        if (y === null) return;
+        const position = new THREE.Vector3(at[0], y, at[1]);
         // Not a house tile's: those materials are freed with their tile.
         let like: THREE.Mesh | undefined;
         for (const child of group.children) if (child.name !== 'houses') child.traverse(o => {
@@ -466,11 +488,12 @@ export function plazaTree(group: THREE.Group, ground: HolidaySite['ground'], low
             && m.geometry.getAttribute('aBase') && !Array.isArray(m.material) && m.material.userData.facade && !m.material.userData.facade.plain
             // Nor one with lit window ranges: those are by vertex number, and would light parts of the tree.
             && !m.material.userData.facade.glow?.count.value
-            && !(m.material.clippingPlanes ?? []).some(p => p.distanceToPoint(new THREE.Vector3(PLAZA_TREE[0], 0, PLAZA_TREE[1])) < 0)) like = m;
+            && !(m.material.clippingPlanes ?? []).some(p => p.distanceToPoint(position) < 0)) like = m;
         });
-        if (y === null || !like) return;
-        mesh = new THREE.Mesh(plazaGeometry(y, low), like.material);
-        mesh.name = 'holiday plaza tree';
+        if (!like) return;
+        const colony = at === COLONY_TREE;
+        mesh = new THREE.Mesh(plazaGeometry(at, y, low, colony), like.material);
+        mesh.name = colony ? 'holiday Colony Square tree' : 'holiday plaza tree';
         mesh.receiveShadow = like.receiveShadow;
         group.add(mesh);
       } else if (!holiday.on && mesh) {

@@ -120,7 +120,7 @@ import { midtownVents } from '../city/midtown-marta-vents';
 import { fifthStreetPark } from './fifth-street-park';
 import { activeOval, inOvalArbor } from '../city/active-oval';
 import { buildHouseLod } from '../city/house-lod';
-import { holidayHouses, PLAZA_TREE, plazaTree } from '../city/holiday-lights';
+import { COLONY_TREE, holidayHouses, PLAZA_TREE, plazaTree } from '../city/holiday-lights';
 import { piedmontLampOffset, piedmontLampPaths, piedmontPark, piedmontRing } from '../city/piedmont-park';
 import { createShepherdCenter, shepherdCenterIds, shepherdMainId } from '../city/shepherd-center';
 import { pradoCraftsman, pradoCraftsmanId } from '../city/prado-craftsman';
@@ -775,7 +775,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // Houses by distance: a bare far version for wide views, the full house when the camera comes close.
   const houses = yield* buildHouseLod({
     houses: sceneryCity.buildings.filter(bd => homes.isHouse(bd.id) && bd.id !== options.separateBuilding), bounds: city.bounds, ground: groundAt,
-    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2), near: festive.finish, far: homes.farFinishFor,
+    foundation: bd => foundation(buildingFootprintForFoundation(bd), groundAt, grid.manifest.stepM / 2), near: festive.finish, far: bd => festive.farFinish(bd, homes.farFinishFor(bd)),
     nearTile: options.quality === 'low' ? festive.tileFinish : undefined,
     roofUnits: options.quality === 'low' ? 3 : 8, force: houseLodForce(),
     // Low tier: the far-far boxes past the very-far orbit.
@@ -783,8 +783,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   });
   scenery.group.add(houses.group);
   const { minX, maxX, minZ, maxZ } = city.bounds;
-  const plaza = PLAZA_TREE[0] >= minX && PLAZA_TREE[0] < maxX && PLAZA_TREE[1] >= minZ && PLAZA_TREE[1] < maxZ
-    ? plazaTree(scenery.group, sceneryGround, options.quality === 'low') : null;
+  const treeAt = [PLAZA_TREE, COLONY_TREE].find(([x, z]) => x >= minX && x < maxX && z >= minZ && z < maxZ);
+  const plaza = treeAt ? plazaTree(scenery.group, sceneryGround, options.quality === 'low', treeAt) : null;
   yield 'houses';
   for (const landmark of landmarks) { landmark.group.userData.perf = 'buildings'; scenery.group.add(landmark.group); }
   yield 'landmarks attached';
@@ -1023,6 +1023,15 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     board.userData.lightTwins = [top];
   }
   return {
+    holidayNote(x: number, z: number) {
+      if (treeAt && plaza?.mounted && Math.hypot(x - treeAt[0], z - treeAt[1]) <= (treeAt === COLONY_TREE ? 250 : 180)) {
+        return treeAt === COLONY_TREE ? 'Colony Square Christmas tree' : 'Woodruff Park Christmas tree';
+      }
+      if (x >= minX - 75 && x <= maxX + 75 && z >= minZ - 75 && z <= maxZ + 75 && festive.nearLights(x, z)) {
+        return 'Christmas lights on nearby homes';
+      }
+      return null;
+    },
     /** Build a deferred far form (deferFarBoxes), spread over frames. Resolves once it can show,
      * or at once when there is nothing to build. */
     buildFar,

@@ -31,6 +31,26 @@ test('a far house is a fraction of a near one', () => {
   near.dispose(); far.dispose();
 });
 
+test('a far holiday point uses the existing roof triangle and survives the block merge', () => {
+  const homes = residential(city, undefined, () => 0, () => 0, 'low');
+  const plain = make();
+  const lit = houseLod({
+    houses: homes.city.buildings.filter(b => homes.isHouse(b.id)), bounds: city.bounds, ground: () => 0,
+    foundation: () => 0, near: homes.finishFor, roofUnits: 3,
+    far: b => ({ ...homes.farFinishFor(b)!, farHolidayPoint: true }),
+  });
+  try {
+    expect(tris(lit.group)).toBe(tris(plain.group));
+    const block = lit.group.children.find((o): o is HouseBlock => o instanceof HouseBlock)!;
+    const style = Array.from(block.merged.geometry.getAttribute('aStyle').array);
+    expect(style.filter(n => n === -7)).toHaveLength(buildings.length);
+    expect(style.filter(n => n <= -7)).toEqual(buildings.flatMap(() => [-7, -8, -9]));
+  } finally {
+    plain.dispose();
+    lit.dispose();
+  }
+});
+
 test('builds only far houses until a camera comes within range of a tile, then the near version there alone', () => {
   const lod = make();
   expect(lod.tiles).toHaveLength(2);

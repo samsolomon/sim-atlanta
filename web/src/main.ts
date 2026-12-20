@@ -78,7 +78,7 @@ function openMap() {
 // ---- card -------------------------------------------------------------------
 const card = document.getElementById('card')!;
 const cardContent = document.getElementById('card-content')!;
-card.querySelector('.close')!.addEventListener('click', hideCard);
+card.querySelector('.close')!.addEventListener('click', dismissCard);
 // Follow is on for every selectable vehicle in City. ?follow=0 turns it off; ?follow=<route id>
 // (for example marta:route:RED) follows the nearest train on that route once City opens, and
 // ?follow=marta:bus:<vehicle> follows that live bus at the real clock.
@@ -158,6 +158,9 @@ followAction.addEventListener('click', () => {
 });
 recenter.addEventListener('click', () => follow?.recenter());
 let lastCardHTML = '';
+let holidayPlace: string | null = null;
+let dismissedHolidayPlace: string | null = null;
+const HOLIDAY_CARD_KEY = 'holiday-lights';
 let selectedBus: string | null = null;
 let selectedTrain: string | null = null;
 let selectedFreight: string | null = null;
@@ -176,10 +179,13 @@ function showCard(html: string, canFollow = false) {
   followPanel.hidden = !canFollow;
   if (canFollow) updateFollowPanel();
   else card.classList.remove('following-trip');
-  if (lastCardHTML !== html) cardContent.innerHTML = lastCardHTML = html;
+  const holiday = holidayPlace && holidayPlace !== dismissedHolidayPlace
+    ? `<section><h2>Holiday lights</h2><p class="sub">${holidayPlace}</p></section>` : '';
+  const content = html + holiday;
+  if (lastCardHTML !== content) cardContent.innerHTML = lastCardHTML = content;
   card.hidden = false;
   // A different selection (not a refresh of the same one) tells the A2c panel to bring it forward.
-  const key = selectedTrain ?? selectedBus ?? selectedFreight ?? html;
+  const key = selectedTrain ?? selectedBus ?? selectedFreight ?? (html || HOLIDAY_CARD_KEY);
   if (key !== shownKey) {
     shownKey = key;
     card.dispatchEvent(new Event('a2-select'));
@@ -232,7 +238,11 @@ function hideCard() {
   selectedTrain = null;
   selectedFreight = null;
 }
-document.addEventListener('keydown', (e) => e.key === 'Escape' && hideCard());
+function dismissCard() {
+  dismissedHolidayPlace = holidayPlace;
+  hideCard();
+}
+document.addEventListener('keydown', (e) => e.key === 'Escape' && dismissCard());
 
 /** The selection as the view switch sees it. */
 function selection(): Selection {
@@ -965,6 +975,7 @@ async function leaveCityToMap() {
 }
 
 function closeCity(keepMapView = false, writeUrl = true) {
+  holidayPlace = dismissedHolidayPlace = null;
   stopWatchSlow?.();
   stopWatchSlow = null;
   cancelMapExit();
@@ -1378,9 +1389,19 @@ setInterval(() => {
   }
   followFromLink();
   startPendingFollow();
+  if (diorama && !view3d.hidden) {
+    const at = selectedAt();
+    const { x, z } = diorama.target();
+    const place = (at && diorama.holidayPlace(...lonLatToScene(CITY_ORIGIN, at.lon, at.lat))) ?? diorama.holidayPlace(x, z, selectedFreight ?? undefined);
+    if (place !== holidayPlace) dismissedHolidayPlace = null;
+    if (place !== holidayPlace && selectedFreight) freightCardKey = '';
+    holidayPlace = place;
+  }
   if (selectedTrain) renderTrainCard();
   else if (selectedBus) renderBusCard();
   else if (selectedFreight) { refreshFreightCard(); if (follow) updateFollowPanel(); }
+  else if (holidayPlace && holidayPlace !== dismissedHolidayPlace) showCard('');
+  else if (shownKey === HOLIDAY_CARD_KEY) hideCard();
   keepSharedCamera = false;
 }, 500);
 
