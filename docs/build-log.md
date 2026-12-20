@@ -7163,3 +7163,9 @@ At street level the lamps wrap around the nose and tail. Seen straight down, tho
 The front light strip used to sit on a rounded bumper. Ending the hood at the strip let the two surfaces catch light at different angles. The tips now sweep 340 mm back toward the wheels. The dark smudge under the mirror had a different cause. At 2×, switching off shadow reception made it disappear without moving a single vertex. The car still casts a shadow on the ground. The revised Lab mesh landed at 3,998 triangles, two under budget.
 
 [Front and nose trace](log/model-y-premium/nose-front-day.jpg) · [Door and glass at 2×](log/model-y-premium/nose-detail-day.jpg)
+
+### 2026-12-20 · The crease keeps going
+
+The lamp ends about 39 cm before the edge it sits on meets the wheel opening. Ending both at the same point left a small hump in the highlight. Two diagonal cuts through the existing fender panels carried the crease down to the arch without adding triangles. The Lab car stayed at 3,998.
+
+[Front comparison](log/model-y-premium/fender-front-day.jpg) · [Lamp to arch at 2×](log/model-y-premium/fender-arch-day.jpg)

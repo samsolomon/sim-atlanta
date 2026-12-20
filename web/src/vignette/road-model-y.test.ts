@@ -77,3 +77,34 @@ it('breaks the rounded hood at the lens and carries the tips back above the low 
   mesh.material.dispose();
   g.dispose();
 });
+
+it('carries a single split-normal ridge from each lamp tip into the upper arch', () => {
+  const geometry = roadModelYGeometry();
+  const p = geometry.getAttribute('position');
+  const kind = geometry.getAttribute('aKind');
+  const normals = geometry.getAttribute('normal');
+  for (const sign of [-1, 1]) {
+    const painted = new Map<string, number[]>();
+    for (let i = 0; i < p.count; i++) {
+      const x = sign * p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (kind.getX(i) !== 0 || x < .87 || y < .78 || z < 1.66 || z > 2.06) continue;
+      const key = [x, y, z].join(',');
+      const indices = painted.get(key) ?? [];
+      indices.push(i);
+      painted.set(key, indices);
+    }
+    const ridge = [...painted.values()].filter(ids => ids.length === 2).sort(([a], [b]) => p.getZ(b) - p.getZ(a));
+    expect(ridge.length).toBeGreaterThanOrEqual(6);
+    const heights = ridge.map(([i]) => p.getY(i));
+    expect(p.getZ(ridge[0][0])).toBeCloseTo(2.055, 3);
+    expect(p.getZ(ridge[ridge.length - 1][0])).toBeCloseTo(1.666, 3);
+    const peak = heights.indexOf(Math.max(...heights));
+    expect(heights[peak]).toBeGreaterThan(heights[0]);
+    for (let i = 1; i < ridge.length; i++) {
+      expect((heights[i] - heights[i - 1]) * (i <= peak ? 1 : -1)).toBeGreaterThanOrEqual(0);
+    }
+    const [above, below] = ridge[peak];
+    expect(Math.abs(normals.getY(above) - normals.getY(below))).toBeGreaterThan(.3);
+  }
+  geometry.dispose();
+});

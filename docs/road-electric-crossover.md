@@ -2,7 +2,20 @@
 
 ## 2026 Premium AWD three-view study
 
-[Front three-quarter and hand trace](log/model-y-premium/nose-front-day.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
+[Front three-quarter comparison](log/model-y-premium/fender-front-day.jpg) · Open `/?view=models&v=modelYPremium` for the current Lab mesh.
+
+### Fender crease
+
+The painted edge continues about 0.39 m back from each light tip into the upper front wheel opening. Separate normals along that edge let the hood catch light while the side turns away. The lower bumper wraps into the fender below the lamp slots. The sweep and corner radii are estimated from the [nose study](log/model-y-premium/nose-outline.svg). The lamps still stop at their original tips.
+
+| Against 8ba3a7e | Day | Night |
+| --- | --- | --- |
+| Front three-quarter | [Day](log/model-y-premium/fender-front-day.jpg) | [Night](log/model-y-premium/fender-front-night.jpg) |
+| Nose at 2× | [Day](log/model-y-premium/fender-detail-day.jpg) | [Night](log/model-y-premium/fender-detail-night.jpg) |
+| Side | [Day](log/model-y-premium/fender-side-day.jpg) | [Night](log/model-y-premium/fender-side-night.jpg) |
+| Wheel opening at 2× | [Day](log/model-y-premium/fender-arch-day.jpg) | [Night](log/model-y-premium/fender-arch-night.jpg) |
+
+The detail cameras use the same headings as the full views, targeting (0, 0.677, 1.8) with a 13° vertical field of view or a 2.8 m orthographic width. The Lab still uses 3,998 triangles and six calls with six programs. The 400-triangle City candidate is unchanged.
 
 ### Front and glass revision
 
