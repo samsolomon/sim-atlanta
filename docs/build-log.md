@@ -7187,3 +7187,7 @@ Once the wheel centres matched the side photo, the front still looked long from 
 The wheels looked small, yet the first tyres were 738 mm tall. The factory 255/45R19 size works out to 712.1 mm. Reducing the gap above the tread from 50 to 20 mm let the smaller tyres fill the arches. The lower lip also moved up 53 mm and back 109 mm. From 150 m overhead, turning the corner lenses upward brought out both pairs of lights without spending another triangle.
 
 [Side by day and night](log/model-y-premium/chin-side.jpg) · [400-triangle candidate beside a sedan](log/model-y-premium/chin-city.png)
+
+## 2026-12-20 · The test passed before its worker could read the reply
+
+The landmark footprint audit checked every board at both quality tiers. In 13 CI runs with a worker RPC error, it spent 60.44 to 74.78 seconds in one synchronous test. A local trace showed the main process reply in the same logged millisecond and the fork handle it 16.30 seconds later, after the expired timer. Yielding before each board build brought the longest sampled gap down from 16.75 seconds to 3.52 seconds while preserving the full audit. [Investigation and CI runs](handoffs/ci-flake-2.md)
