@@ -6938,6 +6938,14 @@ and 260 on Low.
 
 ![The walk in leaf before and after the corridor was cleared](log/kendeda-canopy/leaf-day.jpg)
 
+## 2026-12-19 · Five lanes across the row boundary
+
+Just east of Cherokee Avenue, both halves of I-20 lost three lanes at the same invisible line. The five lanes in the source data continued right through x=1800. One row painted the freeway from lane sections and the next drew a generic 14 m road.
+
+Both rows now use the same 17.75 m of travel lanes plus 5 m of shoulders. The adjoining ramps still gain and lose lanes. Six isolated changes have measured tapers, including two short approaches where the full taper would cross the next junction. The High view added 30 triangles and one draw.
+
+[Daylight comparison](log/2026-12-19-i20-row-clip-day.jpg) · [Night comparison](log/2026-12-19-i20-row-clip-night.jpg) · City camera `1795,1170,-90,53,430`
+
 ## 2026-12-19 · Christmas lights on a triangle budget
 
 We put the original Low yard decorations back in a diagnostic build and counted their pixels. At the night close-up, 1,682 projected samples hit 719 pixels. Over half hit a pixel the decorations had already covered. Midtown still sent 1,696 decoration triangles to the renderer, yet all of them missed the viewport. The other three daylight views also registered zero yard samples, which leaves the phone slowdown there open.
