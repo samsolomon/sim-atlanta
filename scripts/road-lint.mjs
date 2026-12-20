@@ -11,8 +11,8 @@
  *
  *   pnpm lint:roads [--url http://localhost:5173] [--q high,low] [--json out.json] [--write] [--extra "&nobank"] [--east]
  *
- * --east opens City with ?east=1, mounts each east row after the full board (which leaves them
- * white) and prints their counts. They have no ceilings yet; a missing row fails.
+ * --east opens City with ?east=1, mounts each requested east row after the full board and prints
+ * its counts. A missing row or a concrete median gap fails.
  *
  * Without --url it starts its own Vite dev server (the lint hook is dev-only). --write stores the
  * measured counts as the new budget; lower ceilings only, and say why in the PR. Needs Chrome and
@@ -38,7 +38,8 @@ const write = process.argv.includes('--write');
  * (2026-12-06, R16 resident), so the other rows are not in the default run.
  */
 const EAST_TARGETS = { 'east-s2': [2200, -5300], 'east-s3': [2200, -4500], 'east-s4': [2200, -3700], 'east-s5': [2200, -2900], 'east-s6': [2200, -2100],
-  'east-s7': [2200, -1500], 'east-s8': [2200, -900], 'east-s9': [2200, -120], 'east-s10': [2200, 690] };
+  'east-s7': [2200, -1500], 'east-s8': [2200, -900], 'east-s9': [2200, -120], 'east-s10': [2200, 690],
+  'east-s11': [2169, 1169], 'summerhill-north': [1570, 1169] };
 const EAST = process.argv.includes('--east') ? Object.fromEntries(arg('rows', 'east-s6').split(',').map(id => [id, EAST_TARGETS[id]])) : {};
 const eastMeasured = {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -156,6 +157,12 @@ for (const q of tiers) for (const id of Object.keys(EAST)) {
   const got = eastMeasured[q]?.[id];
   if (!got) { console.error(`${q} ${id}: not measured`); missing = true; continue; }
   console.log(`${q} ${id}: ${Object.entries(got).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  // New rows have no broad historical ratchets. A required median should have
+  // no missing metres, including at the row's joins with the full board.
+  if (got.medianGapM !== 0) {
+    console.error(`  ${q} ${id} medianGapM: ${got.medianGapM} over budget 0`);
+    missing = true;
+  }
   // Left out of the totals below, which compare today's boards with their budget.
   if (measured[q].boards[id]) { delete measured[q].boards[id]; measured[q].areas -= 1; }
 }

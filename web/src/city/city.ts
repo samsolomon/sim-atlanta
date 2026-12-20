@@ -1,3 +1,4 @@
+import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';
 import { dusting } from '../materials/dusting';
@@ -3563,6 +3564,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Dev-only road-kit lint (see terrain/road-lint.ts and scripts/road-lint.mjs): window.__roadLint().
     (window as unknown as Record<string, unknown>).__roadLint = async (o?: object) => {
       const { roadLint } = await import('../terrain/road-lint');
+      const { medianSpans } = await import('../terrain/freeway-median');
       const { paintedStrips, paintedGores } = await import('../terrain/connector-paint');
       const areas: [string, NonNullable<typeof terrain>][] = mosaic ? [...mosaic.areas] : [];
       // Board ids in City, keyed by the board data's own name.
@@ -3609,7 +3611,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         ...marta.map(al => ({ kind: 'rail' as const, name: 'MARTA downtown', pts: al.line.pts })),
         ...[...railAxes, ...eastAxes].map(run => ({ kind: 'rail' as const, name: run.name, pts: run.pts })),
       ]);
-      const result = roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, surfaceAt, allowOpen, ...o });
+      const deckSeats = new Map<string, MedianDeckAt[]>();
+      for (const t of builtTransports.values()) {
+        const id = named[t.board] ?? t.board, set = deckSeats.get(id);
+        if (set) set.push(t.medianDeckAt); else deckSeats.set(id, [t.medianDeckAt]);
+      }
+      const result = roadLint(scene, areas.map(([id, area]) => ({
+        id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board], medianDeckAt: (r, p) => {
+          for (const at of deckSeats.get(id) ?? []) {
+            const y = at(r, p);
+            if (y !== null) return y;
+          }
+          return null;
+        },
+      })), { painted, gores, bridges, surfaceAt, allowOpen, medians: medianSpans, ...o });
       return { ...result, kinks, kinkAxes: eastAxes.length };
     };
   }

@@ -206,8 +206,8 @@ function groundStrips(city: TerrainCity) {
   return offStreetDecks(city, strips);
 }
 
-// The narrow concrete median follows both inside stripes. Where the carriageways
-// separate at Freedom Parkway the paved shoulders end and the median stays open.
+// Historic shoulder infill for the ground texture. The raised concrete divider is
+// paired separately from the directed carriageway edges in freeway-median.ts.
 const oppositeEdge = new PlacementIndex<[P2, P2]>();
 for (const r of ribbons)
   if (!r.link && r.direction === 'southbound' && r.kind === 'ground') {
@@ -236,7 +236,7 @@ function medianAt(p: P2) {
   return nearest;
 }
 
-export function connectorMedians(city: TerrainCity, strips = groundStrips(city)) {
+function medianShoulderPaint(city: TerrainCity, strips: ReturnType<typeof groundStrips>) {
   const runs: Section[][] = [];
   if (!isConnectorCity(city)) return runs;
   for (const {r,rows} of strips) {
@@ -320,7 +320,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   }
   ctx.save();
   // Paint shoulders first so a joining pavement always owns its travel surface.
-  for (const rows of connectorMedians(city, visible)) {
+  for (const rows of medianShoulderPaint(city, visible)) {
     fill(rows,0,1,'#66666c');
     fill(rows,.44,.56,'#aaa596');
   }

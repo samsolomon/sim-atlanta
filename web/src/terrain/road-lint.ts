@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { PlacementIndex } from '../vignette/spatial';
+import { triangleHeight } from './tread-height';
+import { MEDIAN_HEIGHT_M, medianRowAt, medianSeat, type MedianDeckAt, type MedianSpan } from './freeway-median';
 import { FIFTH_BRICK, FIFTH_LAWN } from './fifth-street-ends';
 import { ribbons, sectionAt, taperedJoints, type Ribbon, type Section } from './connector-corridor';
 
@@ -22,6 +25,7 @@ export interface LintBoard {
   terrainAt(x: number, z: number): number | null;
   /** Terrain meshes, never counted as tread. */
   terrain: THREE.Object3D[];
+  medianDeckAt?: MedianDeckAt;
 }
 
 /** Tread colours by kind, as Builder writes them (vignette/world PAL and ground-audit CITY_COLORS). */
@@ -38,6 +42,8 @@ export const STRUCTURE = /Decks and embedded rails|Gulch deck edges|bridge appro
 export interface RoadLintOptions {
   /** Grid cell in metres. */
   cell?: number;
+  /** Required median spans, supplied by the freeway kit. */
+  medians?: (bounds: LintBoard['bounds']) => Iterable<MedianSpan>;
   /** Which meshes are road structures, from their path of names. */
   structure?: (path: string) => boolean;
   /** Surveyed overlays drawn on purpose (docs/road-kit.md, overlap rule), by plan point. */
@@ -140,6 +146,8 @@ export interface BoardCounts {
   /** Metres of barrier standing on an edge a merge or diverge shares, upstream of its gore nose
    * (Sam's A5: the lanes peel off as open pavement; the barrier begins at the nose). */
   zoneBarrierM?: number;
+  /** Required freeway median metres with no concrete at the expected level. */
+  medianGapM: number;
   /** Cut banks (road kit 4, Sam's saw-tooth): metres of a freeway cut's top edge, beside an at-grade
    * Connector or I-20 ribbon, that zig-zags more than SAWTOOTH_M off its own running line. */
   sawtoothM?: number;
@@ -236,7 +244,7 @@ export function sitesOf(cells: Map<number, number>, cell: number, min = 3): Site
 
 const empty = (): BoardCounts => ({ treadM2: 0, elevatedM2: 0, stackedRoadM2: 0, stackedRoadSites: 0, stackedWalkM2: 0, stackedWalkSites: 0,
   edgeM: 0, walledM: 0, stepM: 0, stepSites: 0, openM: 0, openSites: 0, paintOverlapM2: 0, paintOverlapPairs: 0,
-  abruptLaneSteps: 0, unbalancedJoints: 0, goresMissing: 0 });
+  abruptLaneSteps: 0, unbalancedJoints: 0, goresMissing: 0, medianGapM: 0 });
 
 export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintOptions = {}): RoadLintResult {
   const cell = o.cell ?? 1, area = cell * cell;
@@ -261,11 +269,13 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   // Per cell, the highest support vertex: a support counts for a deck only if it reaches that
   // deck's underside, not another deck's above or below it.
   const supports = new Map<number, number>();
+  const medianFaces = o.medians && new PlacementIndex<THREE.BufferAttribute>(8);
+  const noDeck: MedianDeckAt = () => null;
   const visit = (obj: THREE.Object3D, path: string[]) => {
     if (!obj.visible || skip.has(obj)) return;
     const here = obj.name ? [...path, obj.name] : path;
     const joined = here.join(' / ');
-    if (o.bridges && obj instanceof THREE.Mesh && SUPPORTS.test(joined)) markSupports(obj);
+    if ((o.bridges || o.medians) && obj instanceof THREE.Mesh && SUPPORTS.test(joined)) markSupports(obj);
     if (obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh) && structure(joined)) scan(obj, joined);
     for (const child of obj.children) visit(child, here);
   };
@@ -306,6 +316,14 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
         tint.fromBufferAttribute(col, ia);
         if (wallC.some(near)) {
           if (hidden) continue; // a parapet that is not drawn walls nothing
+          if (medianFaces && near(wallC[0])) {
+            e1.subVectors(b, a); e2.subVectors(c, a); e1.cross(e2);
+            // Horizontal concrete tops and sloped Jersey faces. Vertical deck fascias have no
+            // plan area. Keep true triangles so a nearby parapet cannot wall the median by proxy.
+            if (Math.abs(e1.y) > 1e-7) medianFaces.add(new THREE.Float32BufferAttribute([
+              a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z,
+            ], 3), [[a.x, a.z], [b.x, b.z], [c.x, c.z]], .01);
+          }
           const top = Math.max(a.y, b.y, c.y);
           const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x), minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z);
           for (let i = Math.floor(minX / cell); i * cell <= maxX + cell; i++)
@@ -380,6 +398,35 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     const m = (flagged[metric] ??= {})[board] ??= new Map();
     m.set(k, Math.max(m.get(k) ?? -Infinity, y));
   };
+  if (medianFaces) for (const board of boards) {
+    const { bounds } = board;
+    for (const span of o.medians!(bounds)) {
+      const { a, b } = span;
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      const count = Math.ceil(length * 2);
+      for (let i = 0; i < count; i++) {
+        const t = (i + .5) / count, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        if (x < bounds.minX || x >= bounds.maxX || z < bounds.minZ || z >= bounds.maxZ) continue;
+        const row = medianRowAt(a, b, t);
+        const groundY = board.terrainAt(x, z);
+        const seat = medianSeat(span, row, groundY, board.medianDeckAt ?? noDeck);
+        if (seat === null) continue;
+        const supportKey = key(Math.round(x / cell), Math.round(z / cell));
+        if ((supports.get(supportKey) ?? -Infinity) > seat + MEDIAN_HEIGHT_M) continue;
+        const top = seat + MEDIAN_HEIGHT_M;
+        if ((o.surfaceAt?.(x, z) ?? -Infinity) > top + .1) continue;
+        const covered = medianFaces.at(x, z).some(p => {
+          const y = triangleHeight(p, 0, x, z);
+          return y !== null && Math.abs(y - top) <= .35;
+        });
+        if (!covered) {
+          out[board.id].medianGapM += length / count;
+          flag('medianGap', board.id, supportKey, top);
+        }
+      }
+    }
+    out[board.id].medianGapM = +out[board.id].medianGapM.toFixed(2);
+  }
   const terrain = new Map<number, number | null>();
   const ground = (k: number) => {
     if (!terrain.has(k)) {
@@ -705,7 +752,7 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
   for (const [metric, byBoard] of Object.entries(flagged)) {
     const all: (Site & { board: string })[] = [];
     for (const [board, cells] of Object.entries(byBoard)) {
-      const found = sitesOf(cells, cell, metric === 'approachDip' ? 1 : 3);
+      const found = sitesOf(cells, cell, metric === 'approachDip' || metric === 'medianGap' ? 1 : 3);
       const s = out[board];
       if (metric === 'stackedRoad') s.stackedRoadSites = found.length;
       if (metric === 'stackedWalk') s.stackedWalkSites = found.length;
@@ -719,6 +766,6 @@ export function roadLint(root: THREE.Object3D, boards: LintBoard[], o: RoadLintO
     for (const board of Object.keys(byBoard)) top.filter(t => t.board === board).slice(0, 8).forEach(t => keep.add(t));
     sites[metric] = o.allSites ? top : top.filter(t => keep.has(t));
   }
-  for (const s of Object.values(out)) for (const k of Object.keys(s) as (keyof BoardCounts)[]) s[k] = Math.round(s[k] as number);
+  for (const s of Object.values(out)) for (const k of Object.keys(s) as (keyof BoardCounts)[]) if (k !== 'medianGapM') s[k] = Math.round(s[k] as number);
   return { boards: out, sites, meshes, ...(bridges ? { bridges } : {}) };
 }

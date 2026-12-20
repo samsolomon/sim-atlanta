@@ -7137,3 +7137,9 @@ outside deck shoulder over 30 m. At a distance of 150 m, the westbound
 08:19 timetable train now approaches on a smooth pair of tracks.
 
 ![The King Memorial approach at 150 m with a scheduled train, before and after](log/king-memorial-kink/approach-day.jpg)
+
+## December 20, 2026 · A concrete median that crosses the board edge
+
+East of Boulevard, I-20's opposing ways can drift north or south over the course of an otherwise east–west drive. The former divider used each way's compass label to find the other carriageway. When two labels agreed, the concrete stopped even though the road carried on.
+
+The divider now pairs facing lane edges within 12 m and uses their actual travel directions. The 84 cm concrete section stays in the road deck draw and crosses area edges on the same world-space alignment. The same geometry test can find a break when a neighboring area starts with a missing face. At Grant Park we checked the concrete beside the pier in daylight and at full night from 150 m. [Grant Park day](log/2026-12-20-freeway-median/grant-park-440-day.jpg) · [Grant Park night](log/2026-12-20-freeway-median/grant-park-440-night.jpg)
