@@ -78,6 +78,8 @@ function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, st
       fade: Math.min(line.length / 2, Math.max(8, 4 * Math.abs(edge.across))),
     }];
   });
+  const slabTapers = joins?.flatMap((join, i) => join?.slab?.taperM
+    ? [{ s: i === 0 ? 0 : line.length, slab: join.slab, reach: join.slab.taperM }] : []);
   const point = (s: number, offset: number, rise: number) => {
     const p = line.at(s);
     const join = joined(s);
@@ -99,6 +101,13 @@ function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, st
   const edgeWidth = (s: number, offset: number) => {
     const join = joined(s);
     if (join?.slab) return offset < 0 ? -join.slab.left : join.slab.right;
+    if (slabTapers) for (const { s: tip, slab, reach } of slabTapers) {
+      const t = Math.abs(s - tip) / reach;
+      if (t >= 1) continue;
+      const width = offset < 0 ? -slab.left : slab.right;
+      const blend = t * t * (3 - 2 * t);
+      return width + blend * (offset - width);
+    }
     return join?.flatRails ? Math.sign(offset) * HALF : offset;
   };
   const topPoint = (s: number, offset: number, y: number) => point(s, y === 0 ? edgeWidth(s, offset) : offset, y);

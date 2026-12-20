@@ -140,6 +140,18 @@ Shared inputs:
 ## How the kit is enforced
 
 - **A lint suite, `pnpm lint:roads`,** runs the audit below over the assembled City: all 13 boards, both tiers, in headless Chrome, as `test:perf` does. It fails on any count above a ratchet stored in `road-kit-budget.json`, ratcheting down as primitives land, the way the perf ceilings do.
+
+### Short lateral jogs
+
+The alignment lint samples each road or rail centreline every 2 m. It measures the
+signed offset of each sample from a chord spanning 12 m either way along the
+route. A jog needs opposite deviations within 26 m, each at least 0.36 m for rail
+or 1.35 m for streets. The reported offset is the sum of the two deviations.
+Segments with matching names and a unique shared endpoint are measured
+continuously across the joint. A steady curve or a single bend passes this rule.
+Use `pnpm lint:roads --json <file>` to get the location, route, kind and offset for
+each hit. The King Memorial–Decatur Street site has a zero ceiling in both tiers.
+The other hits are candidates for inspection, including mapped junction geometry.
 - **Unit tests per primitive:** pure functions over committed fixtures, with no browser.
 - **Every expansion board** passes the lint at zero for the primitives that exist when it lands.
 - **Cost.** The lint run is about 40 minutes on the Studio today. Restricted to transport meshes and a 1 m grid it should come down to about 10 minutes; it is not part of `pnpm test`.

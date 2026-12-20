@@ -492,3 +492,35 @@ Tests in `king-rail.test.ts`:
 Crowns from older context packs that would stand on the ballast are dropped at mount. The current pack has none. The MARTA piers near the seam stand clear of the nearest freight track: I checked this in a browser, but no test holds it. Release: web rebuild only, because the fixture ships in `web/src`. No `pnpm data` change.
 
 [Before and after](log/ui/freight/king-csx.jpg) · camera `/?view=city&cam=1350,480,45,55,550`
+
+## Hulsey guideway handoff (2026-12-20)
+
+At the east end of the King deck, City's GTFS-derived axis sits 1.65 m and
+1.80 m north of the two physical MARTA track axes extrapolated back from
+the adjacent row. R65 joined those axes to the King end face at the first
+row clip, only 14–16 m away. The resulting reverse bend showed up in the
+rails, in the viaduct edge and in the visible strip between the viaduct and
+Decatur Street. The staged Decatur Street centreline continues straight
+through its x = 1800 split at z = 305.79. The raw and staged NARN freight arcs
+454402 and 455784 run separately to the south of the guideway here.
+The pinned MARTA feed's eastbound shape 157932 becomes City path 155177.
+Raw points 5281–5283 project to (1753.15, 333.70), (1781.62, 323.02)
+and (1810.10, 312.24) in scene metres. The rounded and thinned pipeline
+points follow the same line through this stretch.
+
+The new approach keeps the common end face and its height. It fits the two
+track axes to the King tangent at that face and blends back to the mapped
+axes at x = 1880, before either track reaches the next row boundary. The
+two transitions are about 95 m long in x. The fitted samples have plan
+radii above 400 m through this stretch. The outside shoulder eases from
+the King deck width over the first 30 m. The far deck, near deck and
+passenger train placement use the same fitted axes. The timetable route
+shape and the Decatur Street centreline retain their source coordinates.
+[MARTA GTFS](https://itsmarta.com/google_transit_feed/google_transit.zip) ·
+[MARTA eastbound track](https://www.openstreetmap.org/way/905879530) ·
+[MARTA westbound track](https://www.openstreetmap.org/way/905879533) ·
+[BTS/FRA rail network](https://geodata.bts.gov/datasets/usdot::north-american-rail-network-lines/about)
+
+[150 m comparison](log/king-memorial-kink/approach-day.jpg) ·
+[Across the tracks](log/king-memorial-kink/across-day.jpg) ·
+[Wider reference reconstruction](log/king-memorial-kink/reference-day.jpg)

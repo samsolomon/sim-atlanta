@@ -10,7 +10,7 @@ import { drawRaisedTrackBed } from '../terrain/track-bed';
 import type { RowRailRun } from '../model/types';
 import type { TerrainCity, TransportRun } from '../terrain/transport-data';
 import { MARTA_TRACK_OFFSET } from '../vignette/world';
-import { hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
+import { fitHulseyApproach, hulseyDeckDepth, hulseyDeckHalf, hulseyGuidewayJoin, hulseyGuidewayPoint } from './hulsey-guideway-join';
 import { hulseyMiddleDeckJoin } from './hulsey-track-joins';
 import type { TrackJoin, TrackJoins } from '../terrain/track-join';
 
@@ -177,16 +177,20 @@ export function* hulseyGuidewaySections(row: Row, zero: number,
   for (const run of runs[row]) {
     if (run.kind !== 'bridge') continue;
     const eastbound = run.pts[0][0] < run.pts.at(-1)![0];
-    // Match each half of King Memorial's full-width terminal section. Fade back to
-    // the mapped track axes at the next vertex.
+    // Match each half of King Memorial's full-width terminal section.
+    const offset = eastbound ? MARTA_TRACK_OFFSET : -MARTA_TRACK_OFFSET;
     const king: TrackJoin | undefined = rowSeams && row === 'east-s10' ? {
       ...hulseyGuidewayJoin,
-      at: hulseyGuidewayPoint(eastbound ? MARTA_TRACK_OFFSET : -MARTA_TRACK_OFFSET),
+      at: hulseyGuidewayPoint(offset),
       bed: hulseyGuidewayJoin.bed - zero,
-      slab: { left: MARTA_TRACK_OFFSET, right: hulseyDeckHalf - MARTA_TRACK_OFFSET, depth: hulseyDeckDepth },
+      slab: { left: MARTA_TRACK_OFFSET, right: hulseyDeckHalf - MARTA_TRACK_OFFSET, depth: hulseyDeckDepth, taperM: 30 },
     } : undefined;
-    const pts: P2[] = king ? eastbound ? [king.at, ...run.pts] : [...run.pts, king.at]
+    const pts: P2[] = king ? fitHulseyApproach(eastbound ? run.pts : run.pts.slice().reverse(), offset)
       : row === 'east-s9' ? run.pts : eastbound ? [[1785, 325.25], ...run.pts] : [...run.pts, [1785, 320.93]];
+    if (king) {
+      pts[0] = king.at;
+      if (!eastbound) pts.reverse();
+    }
     const line = new Line(pts);
     const height = hulseyDeckHeight(eastbound, zero, ground, rowSeams);
     const endpoint = (point: P2) => point === king?.at ? king

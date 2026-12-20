@@ -3588,8 +3588,29 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       // The one flush deck edge the lint cannot see the approach fill beside (terrain/open-exemptions.ts); ?lintraw measures without it.
       const { allowOpenOnApproachFill } = await import('../terrain/open-exemptions');
+      const { alignmentKinks } = await import('../terrain/alignment-lint');
+      const { ribbons } = await import('../terrain/connector-corridor');
       const allowOpen = new URLSearchParams(location.search).has('lintraw') ? undefined : allowOpenOnApproachFill;
-      return roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, surfaceAt, allowOpen, ...o });
+      const transport = [...builtTransports];
+      const roadAxes = [
+        ...areas.flatMap(([, area]) => area.groundPaint.roads),
+        ...transport.flatMap(([, built]) => built.roads),
+      ].filter(run => /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service)$/.test(run.cls));
+      const railAxes = transport.flatMap(([city, built]) => [
+        ...built.rail, ...(city.rowRail ?? []).map(run => ({ name: run.id, pts: run.pts })),
+      ]);
+      const eastAxes = [70, 250].flatMap(heading => {
+        const track = trains.eastTrack?.(1800, 320, heading);
+        return track ? [{ name: heading < 180 ? 'MARTA East eastbound' : 'MARTA East westbound', pts: track.al.line.pts }] : [];
+      });
+      const kinks = alignmentKinks([
+        ...roadAxes.map(run => ({ kind: 'road' as const, name: run.name, pts: run.pts })),
+        ...ribbons.map(r => ({ kind: 'road' as const, name: `${r.road ?? 'Connector'} ${r.direction}${r.link ? ' ramp' : ''}`, pts: r.pts })),
+        ...marta.map(al => ({ kind: 'rail' as const, name: 'MARTA downtown', pts: al.line.pts })),
+        ...[...railAxes, ...eastAxes].map(run => ({ kind: 'rail' as const, name: run.name, pts: run.pts })),
+      ]);
+      const result = roadLint(scene, areas.map(([id, area]) => ({ id, bounds: area.bounds, terrainAt: area.terrainAt, terrain: [area.board] })), { painted, gores, bridges, surfaceAt, allowOpen, ...o });
+      return { ...result, kinks, kinkAxes: eastAxes.length };
     };
   }
   console.info(`City: built in ${Math.round(buildMs)} ms (${Math.round(performance.now() - t0)} ms including yields), quality ${quality}`);

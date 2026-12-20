@@ -7124,3 +7124,16 @@ The old neon was brightest at the rim and along its curved red spokes. The cream
 The first full-night render turned the entire message board red. Giving the four illuminated edges their own faces kept the centre black and the amber pixels legible. Across both sides, the sign adds 652 triangles to the existing shell and 720 to the existing night overlay.
 
 [Street at night](log/olympia-coca-cola/street-night.jpg) · [Street in daylight](log/olympia-coca-cola/street-day.jpg) · [150 m orbit in daylight](log/olympia-coca-cola/orbit-day.jpg) · [150 m orbit at night](log/olympia-coca-cola/orbit-night.jpg)
+
+## 2026-12-20 · Straightening the handoff east of King Memorial
+
+At King Memorial, the East Line and the street beside it looked as though
+they both changed lanes. The centre stripe on Decatur Street ran right
+through the mark. It was the edge of the viaduct over that sightline that
+moved. City had joined two track axes about 1.7 m apart across a gap of
+roughly 15 m, where the King deck met the clipped ways for Hulsey Yard.
+The new join makes the same transition over about 95 m and tapers the
+outside deck shoulder over 30 m. At a distance of 150 m, the westbound
+08:19 timetable train now approaches on a smooth pair of tracks.
+
+![The King Memorial approach at 150 m with a scheduled train, before and after](log/king-memorial-kink/approach-day.jpg)
