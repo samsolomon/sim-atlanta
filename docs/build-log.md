@@ -7084,3 +7084,9 @@ The roof check found that the first loft already reached 1.624 m. The photo trac
 The Model Lab's electric minivan became an unmarked 2021 I-PACE fleet crossover. The two bodies are within 6 mm of the same length, but the new roof is 190 mm lower. The roof lidar still stands taller, reaching an estimated 2.02 m. The traced fleet photo made that contrast clear: the roof and cut-off tail account for more of the silhouette than the similar wheelbase suggests. The close mesh dropped from 2,854 to 2,626 triangles and the traffic-ready proxy fits in 376.
 
 ![Matched daylight views of the minivan and I-PACE robotaxi](log/robotaxi-ipace/front-day.jpg)
+
+## 2026-12-20 · Cleaner glass and fenders on the I-PACE
+
+The fender behind the front wheel had a dark patch where the upper flank changed shape at the arch. The arch now trims a continuous painted surface, with shared normals along the sides. The door handles stay, and the window surround meets the recessed glass at shared edges. A single B-pillar sits within the surround. The close mesh uses 2,374 triangles, down from 2,626, and still renders with six Lab calls and six shader programs.
+
+![Matched daylight front three-quarter views of the I-PACE cleanup](log/robotaxi-lab-cleanup/front-day.jpg)

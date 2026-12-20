@@ -33,8 +33,11 @@ Every pair uses the same camera on each revision. All cameras target `(0, .88, 0
 | Mesh | Triangles | Lab calls | Lab shader programs |
 | --- | ---: | ---: | ---: |
 | Previous van | 2,854 | 6 | 6 |
-| I-PACE High | 2,626 | 6 | 6 |
+| I-PACE High in #1178 | 2,626 | 6 | 6 |
+| I-PACE High after panel and glazing cleanup | 2,374 | 6 | 6 |
 | I-PACE Low | 376 | 6 | 6 |
+
+The revised High mesh uses a single painted flank around the arches, a recessed glass strip and one B-pillar integrated with the surround. [Daylight comparison](log/robotaxi-lab-cleanup/front-day.jpg) · [Side at 2×](log/robotaxi-lab-cleanup/side-detail.jpg) · [Front at 2×](log/robotaxi-lab-cleanup/front-detail.jpg)
 
 Both tiers use the existing vehicle material and one indexed mesh. The spinning lidar housing and optical band are represented as static geometry. All export names and the paint-first call are preserved. The City integration worker can opt in with `roadRobotaxiGeometry(paint, { near: false })`. The Lab changes here require a web rebuild.
 
