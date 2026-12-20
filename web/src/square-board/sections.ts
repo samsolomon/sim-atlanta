@@ -20,6 +20,7 @@ import { krogFinishes, krogPorchCut, krogRoadFloor, krogSlots, krogTunnel } from
 import { breweryBuildings, breweryFinish, breweryId, breweryPorch } from "../city/new-realm-brewing";
 import { drawNorthParkEntrance, drawSkatepark, skateparkGrades, skateparkLights } from '../city/skatepark';
 import { drawSmallDogParkFence } from '../city/piedmont-dog-park';
+import { woodysFinish, woodysId } from '../city/woodys';
 import { drawHendersonEquipment, hendersonFinish, hendersonId } from '../city/henderson-stadium';
 import { parkTavernBuildings, parkTavernFinish, parkTavernId } from '../city/park-tavern';
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
@@ -455,6 +456,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         finishFor: id === 'midtown-upper' ? gardenFinish(quality === 'high')
           : tavern ? b => {
             if (b.id === parkTavernId) return tavern;
+            if (b.id === woodysId) return woodysFinish(quality === 'high', terrainY);
             if (b.id === hendersonId) return hendersonFinish(quality === 'high', terrainY);
           }
           : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
