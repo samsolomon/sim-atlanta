@@ -425,7 +425,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
   const source = city.terrainTransport;
   if (source?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
-  const data = !replay && slabApplies(grid.manifest)
+  // Replay skips mesh generation but still indexes these tracks for pier clearance.
+  const data = slabApplies(grid.manifest)
     ? { ...source, rail: hallRailway(source.rail, terrainGround, grid.manifest.vertical.sceneZeroNavd88M) }
     : source;
   // Junctions seated at one level on the lost deck's ground (lost-deck.ts DECK_SEATS).

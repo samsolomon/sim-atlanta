@@ -78,6 +78,7 @@ it.skipIf(!staged).each(['low', 'high'] as const)(
         const [a, b] = k < 0 ? [path[0], path[1]] : [path[k - 1], path[k]];
         const x = a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]);
         const label = [i, x, z].join(' ');
+        if (z === -430) expect(replay.clearOfFreight(x, z), label).toBe(false);
         ray.set(new Vector3(x, 10, z), new Vector3(0, -1, 0));
         const hit = ray.intersectObject(track)[0];
         expect(hit, label).toBeDefined();
