@@ -24,7 +24,13 @@ it.each([false, true])('keeps both wings grounded and the trail clear (high=%s)'
   finish.dressRoof!(body, ring, foot + site.h, lamps);
   const triangles = (body.vertices + lamps.vertices) / 3 + ring.length - 2;
   expect(triangles).toBeLessThanOrEqual(high ? 1650 : 420);
-  expect(lamps.vertices).toBe(high ? 540 : 282);
+  expect(triangles).toBe(high ? 1642 : 418);
+  expect(finish.officeWindows).toBeFalsy();
+  // Single panes on Low, paired on High except at the lobby stack.
+  // Exclude the always-lit front door when measuring residential occupancy.
+  const share = (lamps.vertices / 6 - 1) / (high ? 304 : 160);
+  expect(share).toBeGreaterThan(.30);
+  expect(share).toBeLessThan(.40);
   for (const [x, z] of ring.filter((_, i) => i !== 5)) {
     expect(body.pos.some((v, i) => i % 3 === 0 && v === x && body.pos[i + 2] === z && body.pos[i + 1] < ground(x, z))).toBe(true);
   }

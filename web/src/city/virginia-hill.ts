@@ -1,6 +1,7 @@
 import { surfaces } from '../materials';
 import type { Builder, P2 } from '../vignette/geom';
 import type { BuildingFinish } from '../vignette/world';
+import { litHash, seedOf } from './skin-kit';
 import type { Ground } from './inman-kit';
 
 export const virginiaHillId = 'osm:way:182313896';
@@ -11,8 +12,10 @@ const steel = '#34393c', glass = '#536878';
 // The two long wings meet around a clipped lobby on the uphill side.
 // Keep the mapped roof. Its 35 m height is measured from the downhill foot.
 export function virginiaHillFinish(high: boolean, ground: Ground): BuildingFinish {
+  const seed = seedOf(virginiaHillId + ':apartments');
   return {
-    wall, roof, parapet: 0, officeWindows: true,
+    // Default lit glass shares the warm residential colour in patchFacades.
+    wall, roof, parapet: 0,
     drawRing(body, ring, hole, foot, top, lamps) {
       if (hole) return;
       const elbow = ring[5];
@@ -70,7 +73,8 @@ export function virginiaHillFinish(high: boolean, ground: Ground): BuildingFinis
           for (let row = 0; row < 8; row++) {
             const y = sill + row * pitch;
             const bottom = y + (balcony ? .23 : .85);
-            const lit = (side * 31 + bay * 17 + row * 13 + row * row) % 11 < 3;
+            // Match City’s residential 34% occupancy, with both panes of a room together.
+            const lit = litHash(seed, side, row, bay) < .34;
             const panes = lit ? lamps : body;
             const colour = (bay + row) % 3 ? glass : '#80919b';
             if (high && !entry) {
