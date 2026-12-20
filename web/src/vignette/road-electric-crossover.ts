@@ -23,7 +23,7 @@ const rearLamp = '#cc3337';
 // Half-width, shoulder height and centre crown for eight loft sections, rear to front.
 type Section = readonly [z: number, width: number, belt: number, crown: number];
 const body: readonly Section[] = [
-  [-2.395, .70, 1.02, 1.164], [-2.22, .89, 1.136, 1.232],
+  [-2.395, .70, 1.02, 1.164], [-2.22, .89, 1.136, 1.282],
   [-1.60, CROSSOVER_WIDTH / 2, 1.093, 1.148], [-.36, .925, 1.032, 1.056],
   [.93, .938, 1.029, 1.103], [1.56, .955, 1.011, 1.082],
   [2.14, .874, .898, .968], [2.395, .69, .836, .875],
@@ -115,24 +115,24 @@ function crossoverGeometry(paint: string, traffic: boolean) {
   const undertrayThickness = .055;
   kit.box(0, CROSSOVER_CLEARANCE + undertrayThickness / 2, 0, 1.182, undertrayThickness, 4.52, intake);
 
-  // The cowl, long glass roof and tapering liftgate share the same cross sections.
-  // Rows carry the window sill and roof shoulder, with a narrow painted roof rail.
+  // Rear hatch to cowl. Store the lower window edge independently of the roof
+  // height so moving the roof arc does not raise the belt of the side glass.
   const cabin = [
-    [-2.14, .736, 1.191, .670, 1.230],
-    [-1.89, .773, 1.170, .678, 1.327],
-    [-1.56, .805, 1.137, .686, 1.428],
-    [-1.23, .815, 1.097, .695, 1.506],
-    [-.80, .82, 1.066, .697, 1.566],
-    [-.34, .821, 1.047, .695, 1.607],
-    [-.14, .82, 1.048, .688, CROSSOVER_HEIGHT],
-    [.30, .815, 1.060, .673, 1.587],
-    [.62, .806, 1.072, .654, 1.484],
-    [.93, .787, 1.087, .686, 1.314],
-    [1.29, .744, 1.087, .725, 1.112],
+    [-2.22, .736, 1.191, .670, 1.282, 1.207],
+    [-1.89, .773, 1.170, .678, 1.385, 1.193],
+    [-1.56, .805, 1.137, .686, 1.480, 1.168],
+    [-1.23, .815, 1.097, .695, 1.549, 1.136],
+    [-.80, .82, 1.066, .697, 1.604, 1.110],
+    [-.34, .821, 1.047, .695, CROSSOVER_HEIGHT, 1.095],
+    [-.14, .82, 1.048, .688, 1.602, 1.097],
+    [.30, .815, 1.060, .673, 1.502, 1.106],
+    [.62, .806, 1.072, .654, 1.365, 1.111],
+    [.93, .787, 1.087, .686, 1.172, 1.115],
+    [1.29, .744, 1.087, .725, 1.112, 1.103],
   ];
-  const cabinRow = ([z, waist, sill, upper, top]: number[], sign: number): V[] => [
+  const cabinRow = ([z, waist, sill, upper, top, glassBottom]: number[], sign: number): V[] => [
     [sign * waist, sill - .055, z],
-    [sign * (waist * .94 + upper * .06), sill + (top - sill) * .06 + .014, z],
+    [sign * (waist * .94 + upper * .06), glassBottom, z],
     [sign * (waist * .07 + upper * .93), sill + (top - sill) * .93 - .015, z],
     [sign * upper, top - .018, z],
     [sign * (upper - .047), top - .006, z],
@@ -140,7 +140,7 @@ function crossoverGeometry(paint: string, traffic: boolean) {
     [0, top, z],
   ];
   for (const sign of [-1, 1]) {
-    const stations = traffic ? [0, 2, 4, 6, 8, 9, 10] : cabin.map((_, i) => i);
+    const stations = traffic ? [0, 2, 4, 5, 8, 9, 10] : cabin.map((_, i) => i);
     const rows = traffic ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6];
     for (let i = 1; i < stations.length; i++) {
       const from = stations[i - 1], to = stations[i];
@@ -156,7 +156,7 @@ function crossoverGeometry(paint: string, traffic: boolean) {
     }
     if (traffic) continue;
     // Pillars cross the side glass at the two door divisions.
-    for (const [i, width] of [[4, .065], [6, .069]]) {
+    for (const [i, width] of [[4, .065], [5, .069]]) {
       const [, waist, sill, upper, top] = cabin[i];
       const z = cabin[i][0];
       kit.panel([

@@ -4,4 +4,4 @@ The Codex worker owns `samsolomon/model-y-pass2` for #1071 and #1168. The Lab us
 
 The Lab mesh is 3,448 triangles with six draw calls and six shader programs. The optional 372-triangle mesh is exposed as `roadElectricCrossoverTrafficGeometry` for a future City caller. The existing Lab entry, paint names, and dimensions are stable.
 
-Next action is Sam’s visual review of the draft. The traffic integration owner can evaluate the compact geometry separately.
+The roof crown and raised hatch were checked against the calibrated trace at full size. The Lab and compact meshes both reach 1.624 m. The coordinator can merge #1175 once CI is green.

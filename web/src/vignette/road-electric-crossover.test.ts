@@ -33,9 +33,8 @@ describe('Model Y-like electric crossover', () => {
     expect(Math.max(...contactZ) - Math.min(...contactZ)).toBeCloseTo(CROSSOVER_WHEELBASE, 3);
     expect(box.min.y).toBeCloseTo(0, 5);
     expect(underbody).toBeCloseTo(CROSSOVER_CLEARANCE, 3);
-    expect(roofPeakZ).toBeCloseTo(-.14, 2);
-    expect(CROSSOVER_HEIGHT - rearGlassTop).toBeGreaterThan(.18);
-    expect(rearGlassTop).toBeGreaterThan(1.4);
+    expect(roofPeakZ).toBeCloseTo(-.34, 2);
+    expect(rearGlassTop).toBeCloseTo(1.480, 3);
     expect(geo.index!.count / 3).toBeLessThanOrEqual(4000);
     expect(geo.groups).toHaveLength(0);
     geo.dispose();
@@ -59,10 +58,17 @@ describe('Model Y-like electric crossover', () => {
     ['traffic', roadElectricCrossoverTrafficGeometry, 384],
   ] as const)('keeps both light bars visible in the %s mesh within its budget', (_name, build, budget) => {
     const geometry = build(CROSSOVER_PAINTS.blue);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.max.y).toBeCloseTo(CROSSOVER_HEIGHT, 3);
+    const position = geometry.getAttribute('position');
+    const kind = geometry.getAttribute('aKind');
+    const hasHatchCrown = Array.from({ length: position.count }, (_, i) => i).some(i =>
+      kind.getX(i) === 3 && Math.abs(position.getX(i)) < 1e-5 &&
+      Math.abs(position.getY(i) - 1.282) < 1e-5 && Math.abs(position.getZ(i) + 2.22) < 1e-5);
+    expect(hasHatchCrown).toBe(true);
     expect(geometry.index!.count / 3).toBeLessThanOrEqual(budget);
     const material = new MeshBasicMaterial();
     const mesh = new Mesh(geometry, material);
-    const kind = geometry.getAttribute('aKind');
     for (const { y, sign, lamp } of [{ y: .863, sign: 1, lamp: 1 }, { y: 1.084, sign: -1, lamp: 2 }]) {
       const hit = new Raycaster(new Vector3(.35, y, sign * 5), new Vector3(0, 0, -sign)).intersectObject(mesh)[0];
       expect(hit?.face && kind.getX(hit.face.a)).toBe(lamp);
