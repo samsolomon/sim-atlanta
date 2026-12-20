@@ -7153,3 +7153,7 @@ City High now draws a 288-triangle R2-like SUV and the 376-triangle I-PACE robot
 At 150 metres up, the whole car spans about 58 pixels in a 697-pixel-high frame. The most useful line turned out to be the strip of paint between the dark roof and the rear wheels. Narrowing the roof toward the hatch made the shoulders read even at that scale. The side drawing had another surprise. Scaled to a 4.790 m body, it implied a 3.01 m wheelbase. The wheels follow the published 2.890 m instead. The new Lab study uses 3,826 triangles and the same six draw calls as its predecessor.
 
 [Front comparison](log/model-y-premium/front-day.jpg) · [Plan trace](log/model-y-premium/plan-day.jpg) · [At 150 m](log/model-y-premium/city-day.jpg)
+
+At street level the lamps wrap around the nose and tail. Seen straight down, those faces almost disappear. Turning just the corners upward brought back a few pixels of white and red. At the same scale, two pixels of silver along each roof rail separate the glass from the side windows. The candidate still costs 400 triangles. The [side overlay](log/model-y-premium/fit-side-day.jpg) now registers both arches to the published axles.
+
+[150 m by day](log/model-y-premium/fit-city-day.png) · [150 m at night beside the sedan](log/model-y-premium/fit-city-night.png)

@@ -6,7 +6,7 @@
 
 The reference is the **2026 Tesla Model Y Premium AWD** with the refreshed nose, panoramic glass, white front strip and indirect red rear lamp. There is no model-year marking on the car. I used the [2025 AWD profile photograph](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg) and [January 2025 launch images, page 13](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) of this same refresh. The front photo separates the thin white strip from the low beam housings. The low-light rear view shows a broader band of red beneath the lip. The shared vehicle material approximates that wash with an emissive strip. Brightness and spread are estimates.
 
-I drew the mint outlines by hand from the [2025 facelift orthographic preview](https://getoutlines.com/vector-drawings/32542/2025-tesla-model-y-drawings). Each projection scales independently on both axes to the [US Premium manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html). The side spans 4.790 × 1.624 m, front 1.920 × 1.624 m and plan 4.790 × 1.920 m. Width excludes mirrors. The preview's axle spacing scales to about 3.01 m. I kept the published 2.890 m and 0.889 m front overhang, so the rear wheel sits forward of the outline. The upper hatch also extends slightly beyond the trace.
+I drew the mint outlines by hand from the [2025 facelift orthographic preview](https://getoutlines.com/vector-drawings/32542/2025-tesla-model-y-drawings). Each projection scales independently on both axes to the [US Premium manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html). The side spans 4.790 × 1.624 m, front 1.920 × 1.624 m and plan 4.790 × 1.920 m. Width excludes mirrors. The preview's axle spacing scales to about 3.01 m. I moved each wheel and its arch together in the trace to match the published 2.890 m wheelbase and 0.889 m front overhang. The mesh stayed fixed. The rear arch and tyre share the same centre at z = −1.384 m, with 50 mm radial clearance at the crown. The upper hatch also extends slightly beyond the trace.
 
 Ten body sections control the plan taper and ten crown stations shape the arc. The estimated 1.214 m glass roof width at the peak shrinks toward the tail above 1.920 m rear shoulders. I exaggerated that step and the waist between the axles for the overhead view. Other estimates include the 0.369 m tyre radius, window boundaries, wheel design, arch lips, lamp and mirror positions, and ducktail depth.
 
@@ -22,6 +22,17 @@ Ten body sections control the plan taper and ten crown stations shape the arc. T
 Silver Lab meshes share a target at (0, 0.812, 0). Perspective cameras use (6, 2.63, 7) and (−6, 2.86, −7) at 26°. The orthographic views look along +x, −z and −y respectively. The last pair crops a 973 × 697 Lab frame at City's 150 m minimum orbit and 22° vertical field of view. The car spans about 58 pixels. From directly overhead at night the bars are largely hidden.
 
 The 3,826-triangle Lab mesh kept six calls and six programs in desktop Chrome, matching the fallback. The separate 400-triangle City candidate omits the arch cutouts, mirror housings, spokes, pulls and lower lamp units. It exports one indexed geometry and has no traffic caller.
+
+### Wheelbase and overhead comparison against 2d6345d
+
+The side pair shows the reference correction. The three-quarter pairs check that the close-up model stayed unchanged. For the overhead crops I loaded the actual 400-triangle candidate and the traffic sedan separately in the Lab, using the same silver paint, lighting and 150 m camera. Front is left. The candidate uses 155 mm painted roof rails and 180 mm headers. The outer lens surfaces turn upward to show white and red points from above. These are distance-specific estimates. Fewer bumper and roof samples paid for the extra faces.
+
+| View | Day | Night |
+| --- | --- | --- |
+| Front three-quarter | [Day](log/model-y-premium/fit-front-day.jpg) | [Night](log/model-y-premium/fit-front-night.jpg) |
+| Rear three-quarter | [Day](log/model-y-premium/fit-rear-day.jpg) | [Night](log/model-y-premium/fit-rear-night.jpg) |
+| Side trace | [Day](log/model-y-premium/fit-side-day.jpg) | [Night](log/model-y-premium/fit-side-night.jpg) |
+| Candidate and traffic sedan | [Day](log/model-y-premium/fit-city-day.png) | [Night](log/model-y-premium/fit-city-night.png) |
 
 ## Earlier Lab model
 

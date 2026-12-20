@@ -104,10 +104,12 @@ function build(paint: string, light: boolean) {
       ]);
       center[0] = edge[0];
       const mid = edge.map(([x, y, d], i) => [x * 0.72, y, center[i][2] * 0.58 + d * 0.42]);
-      for (const [a, b] of [
-        [center, mid],
-        [mid, edge],
-      ]) {
+      for (const [a, b] of light
+        ? [[center, edge]]
+        : [
+            [center, mid],
+            [mid, edge],
+          ]) {
         for (let i = 0; i < edge.length - 1; i++) {
           const pts = [a[i], b[i], b[i + 1], a[i + 1]];
           panel(
@@ -143,7 +145,8 @@ function build(paint: string, light: boolean) {
       const drop = Math.min(0.052, (h - base) * 0.35);
       const top = p(w, h - drop),
         sill = p(f, base);
-      if (light) return [p(0, h), top, sill];
+      // At the minimum City orbit, a 15 cm rail projects to about two pixels.
+      if (light) return [p(0, h), p(w - 0.115, h - drop * 0.55), p(w + 0.04, h - drop), sill];
       return [
         p(0, h),
         top,
@@ -154,7 +157,8 @@ function build(paint: string, light: boolean) {
         p(f - 0.06, base - 0.034),
       ];
     }
-    const stations = roof.map((r) => r[0]);
+    // Spend the coarse roof samples on the two headers and the crown.
+    const stations = light ? [-2.2, -1.5, -1.12, -0.94, -0.15, 0.34, 0.52, 0.9, 1.29] : roof.map((r) => r[0]);
     if (!light)
       stations.push(
         -1.73,
@@ -184,7 +188,9 @@ function build(paint: string, light: boolean) {
       strip(
         canopy(a),
         canopy(b),
-        light ? [glass, pillar] : [band, 'body', trim, pillar, trim, 'body'],
+        light
+          ? [(m > -1.12 && m < -0.94) || (m > 0.34 && m < 0.52) ? 'body' : glass, 'body', pillar]
+          : [band, 'body', trim, pillar, trim, 'body'],
         [0, 0.72, m],
         'roof',
       );
@@ -306,7 +312,29 @@ function build(paint: string, light: boolean) {
           p(front ? -0.032 : -0.085),
         ];
       }
-      const nodes = light ? [path[0], path[2], path[4], path[5]] : path;
+      // The fascia is edge-on overhead. Turn the outer lenses onto the
+      // corners so the existing lamp shader still catches a few pixels.
+      if (light) {
+        const lens = front
+          ? [
+              [0.44, 0.747, 2.364],
+              [0.774, 0.779, 2.248],
+              [0.774, 0.82, 2.139],
+              [0.44, 0.815, 2.253],
+            ]
+          : [
+              [0.46, 1.202, 2.362],
+              [0.75, 1.183, 2.29],
+              [0.75, 1.222, 2.21],
+              [0.46, 1.228, 2.282],
+            ];
+        panel(
+          lens.map(([x, y, z]) => [s * x, y, dir * z]),
+          front ? white : red,
+          [0, 0.5, dir * 2.2],
+        );
+      }
+      const nodes = light ? [path[0], path[2], path[5]] : path;
       for (let i = 1; i < nodes.length; i++) {
         const a = bar(nodes[i - 1]),
           b = bar(nodes[i]);

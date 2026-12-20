@@ -33,3 +33,22 @@ it.each([
   mesh.material.dispose();
   g.dispose();
 });
+
+it('shows a painted roof perimeter and both pairs of lamp corners from overhead', () => {
+  const g = roadModelYTrafficGeometry();
+  const mesh = new Mesh(g, new MeshBasicMaterial());
+  const kindAt = (x: number, z: number) => {
+    const hit = new Raycaster(new Vector3(x, 150, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0];
+    return hit?.face && g.getAttribute('aKind').getX(hit.face.a);
+  };
+  expect(kindAt(.1, 0)).toBe(3);
+  expect(kindAt(.1, .43)).toBe(0);
+  expect(kindAt(.1, -1.03)).toBe(0);
+  for (const sign of [-1, 1]) {
+    expect(kindAt(sign * .56, 0)).toBe(0);
+    expect(kindAt(sign * .6, 2.26)).toBe(1);
+    expect(kindAt(sign * .6, -2.29)).toBe(2);
+  }
+  mesh.material.dispose();
+  g.dispose();
+});
