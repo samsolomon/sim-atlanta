@@ -61,6 +61,7 @@ import { canvasGlassAllowed, glassSource, setCanvasGlass } from '../ui/glass';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
 import { foldShadowClipPrograms } from './shadow-clip';
 import { local } from '../vignette/time';
+import { setGardenLightsDate } from './garden-lights';
 import { holiday, setHoliday } from './holiday-lights';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
@@ -1695,6 +1696,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const date = local(new Date(options.clockMs()));
     const epoch = holiday.epoch;
     setHoliday(date);
+    setGardenLightsDate(date);
     const day = sceneryDay(date.doy);
     // A row can finish between atmosphere updates. Apply a holiday flip to boards
     // already on screen too, including the plaza tree downtown.
@@ -3735,6 +3737,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atm = a;
       const date = local(now), day = sceneryDay(date.doy);
       setHoliday(date);
+      setGardenLightsDate(date);
       applySceneSeason(day);
     },
     drawnAt: (trainId: string) => drawnAt(trainId, trains.group.children, [...(brookwood?.cars.children ?? []), ...streetcar.cars()]),

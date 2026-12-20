@@ -36,7 +36,7 @@ identified. The few warm windows are an estimate, with no permanent coloured fac
 The [Garden's 2026–27 schedule](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
 lists **November 14, 2026 through January 10, 2027 nightly**, including Flower Walk, the Skyline Garden dragon
 and the choreographed Nature’s Wonders light curtain. The older pictures do not establish the precise layout
-for this season or dates for another year. No seasonal lighting or calendar logic ships here.
+for this season or dates for another year.
 
 ## City checks
 
@@ -87,3 +87,28 @@ The orbit target is on ground inside the curve, clear of the cut. Time was pause
 | [In leaf, full night](../log/kendeda-canopy/leaf-night.jpg) | June 18, 2026, 11 p.m. |
 | [Winter, daylight](../log/kendeda-canopy/winter-day.jpg) | January 18, 2026, 2 p.m. |
 | [Winter, full night](../log/kendeda-canopy/winter-night.jpg) | January 18, 2026, 10 p.m. |
+
+## Storza Woods holiday curtains
+
+Daytime photographs show the open space beneath the canopy, the rise of the deck and the trunks
+that frame the approach from below and along the walk.
+[Axios Architecture, below the walk](https://www.axiosarchitecture.com/projects/kendeda-canopy-walk) ·
+[Greg Hume, along the walk](https://commons.wikimedia.org/wiki/File:Kendeda_Canopy_Walk.JPG)
+
+The Garden's night photographs show cool violet, blue and white strands dropping from above the
+walk and several rows overlapping behind the rail. An older angle shows pink and blue bands
+across the hanging strands. The two views support the arrangement and palette, and leave the
+2026 installation's exact rigging and distances uncertain. A daylight photograph resolving the
+holiday rigging was unavailable.
+[Garden photograph published by the AJC, 2024](https://www.ajc.com/things-to-do/an-illuminating-guide-to-atlantas-holiday-lights/2SEOHFM5UJHTTBLFCGNRISOPQU/) ·
+[Garden photograph from the deck, 2018](https://www.ajc.com/events/other/holiday/how-get-tickets-garden-lights-botanical-garden/8l3EKi2BMmGQcrMgvAS5NM/)
+
+City uses three illustrative curtains spanning roughly 30–35 m between four existing
+hardwoods. The estimated support heights are 21–24 m above the ground at the anchor trees, with
+2.4 m of sag at midspan and hanging strands roughly 4–10 m long. Lamp size, spacing, placement and
+colour bands are tuned for the miniature. The bands hold one moment of the show.
+
+The simulation follows the Atlanta clock from November 27 through January 10, inclusive, in
+Auto or Winter. November 27 matches the city's other seasonal lights. The published 2026–27 Garden
+show starts November 14 and ends January 10. The simulation repeats its illustrative window in
+other calendar years. [Garden schedule](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
