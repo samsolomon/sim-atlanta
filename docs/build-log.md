@@ -7039,3 +7039,7 @@ The 4.79 m electric crossover uses 3,088 triangles. Its long glass roof and shor
 The review pass kept the published 1.624 m overall height and reshaped the volume beneath it. The roof now stays above 1.55 m into the rear seat area before dropping to the short hatch, and the cowl moves forward above a higher nose. The side view uses the 167 mm unloaded clearance and a photo scaled to about the same vehicle length as the render. [Revised side profile](log/model-y-like/side-day.jpg)
 
 The next pass moved the roof peak forward by 0.29 m and raked the glass down toward the ducktail. The vertical marks at the wheel arches came from lifting the bottom of each panel independently. Clipping the same door plane around the openings removed the streaks and brought the mesh to 3,080 triangles. [Side silhouette overlay](log/model-y-like/side-outline.svg)
+
+## 2026-12-20 · A squared-off electric SUV
+
+The R2-like Lab study keeps the 1.70 m roof almost level back to the liftgate. At 4.722 m long it is shorter than the fastback crossover, but the 245 mm clearance and square wheel openings give it a different stance. Looking through those openings revealed an unfinished inner wheel housing, so I closed the sightline before taking the stills. The finished mesh has 3,020 triangles and uses the existing six Lab shader programs. [Side profile with the traced outline](log/r2-like/side-day.jpg) · [Lighting and dimensions](road-r2-like.md)
