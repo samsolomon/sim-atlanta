@@ -6,7 +6,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, samsolomon/ci-flake-2-rpc-probe]
 
 # A newer commit on the same branch or pull request replaces the run in progress.
 concurrency:
@@ -109,12 +109,15 @@ jobs:
       - name: Tests (Rust, pipeline, web, Worker)
         run: |
           echo "::notice::Skipped in CI (no GPU): web/tests board-exterior, camera-input and follow-north."
+          node scripts/probe-vitest-rpc.mjs
           terrain_tests=(src/terrain/ground-bake.test.ts src/terrain/approach-joints.test.ts)
           for file in "${terrain_tests[@]}"; do test -f "web/$file"; done
           VITEST_SEPARATE_FILES="${terrain_tests[*]}" pnpm test:release
           pnpm --filter web test --maxWorkers=2 "${terrain_tests[@]}"
         env:
           SKIP_BROWSER_TESTS: '1'
+          VITEST_RPC_PROBE_MS: '180000'
+          VITEST_RPC_PROBE_VERBOSE: '1'
           # Board-building tests take several times longer on the 4-core runner than on a Mac.
           VITEST_TEST_TIMEOUT: '60000'
           # The two expensive terrain files have a separate two-worker pool (#1188).

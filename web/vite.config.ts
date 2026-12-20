@@ -61,6 +61,7 @@ export default defineConfig(({ command }) => {
     test: {
       pool: 'forks', maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || 4,
       setupFiles: ['./test-setup.ts'],
+      ...(process.env.VITEST_RPC_PROBE_VERBOSE ? { reporters: ['verbose'] } : {}),
       // CI runs these exact files in a separate Vitest invocation with its own fork pool.
       ...(process.env.VITEST_SEPARATE_FILES ? {
         exclude: [...configDefaults.exclude, ...process.env.VITEST_SEPARATE_FILES.split(' ')],
