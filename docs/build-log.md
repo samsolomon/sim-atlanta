@@ -6925,6 +6925,14 @@ atmosphere update. The [midnight still](log/xmas-midnight/night.jpg) and the
 [daylight comparison](log/xmas-midnight/day.jpg) use the same Woodruff Park camera
 (`cam=283,-152,0,58,150`).
 
+## 2026-12-19 · The ridge under Bill Kennedy Way
+
+Two views of the same crossing made the street look too high and the interstate look too low. The elevation grid had picked up the bridge in the middle of the cut, adding about eight metres to the freeway. The street solver then added its clearance above that ridge. One short section of the street dropped 3.82 m in less than two metres.
+
+The freeway bed now interpolates between clean stations 25 m apart. Two pieces of Bill Kennedy Way share a single inferred grade between the banks. The separate BeltLine trail lands on its own path at each end. High and Low both keep at least 4.9 m of clearance at the checked stations.
+
+[Street by day](log/2026-12-19-kennedy-deck-day.jpg) · [Cut by day](log/2026-12-19-kennedy-cut-day.jpg) · [Street at night](log/2026-12-19-kennedy-deck-night.jpg) · [Cut at night](log/2026-12-19-kennedy-cut-night.jpg). City cameras `3086,1155,-90,57,435` and `3086,1155,-43,61,245`.
+
 ## 2026-12-19 · The walk through Storza Woods
 
 The timber deck in the Botanical Garden used to disappear into tree crowns in summer.
