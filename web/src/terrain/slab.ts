@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { Builder, compactAttributes, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { hallTracks, hasHallTracks } from './gwcc';
 import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
 import { parallelPath } from './street-profile';
@@ -453,7 +454,10 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
     return (x: number, z: number, by = radius) =>
       (reject.on ? index.at(x, z) : all).some(([a, c]) => segDist(x, z, a, c) < by);
   };
-  const nearTrack = nearby(rails.filter(r => r.kind === 'ground'), 4.5);
+  const groundTracks = rails.filter(r => r.kind === 'ground');
+  const halls = hasHallTracks(groundTracks);
+  if (halls) for (const pts of hallTracks) groundTracks.push({cls: 'standard_gauge', kind: 'ground', pts});
+  const nearTrack = nearby(groundTracks, 4.5);
   const onStreet = nearby(roads.filter(r => !WALKS.includes(r.cls)), 4);
   const wall = (p: P2, q: P2, low: number, highP: number, color: string, highQ = highP, lowQ = low) => {
     const f = [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], highQ, q[1]], [p[0], highP, p[1]]];
@@ -474,7 +478,7 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
     face(at(p, yp + PARAPET_M), at(q, yq + PARAPET_M), at(qi, yq + PARAPET_M), at(pi, yp + PARAPET_M), [0, 1, 0]);
   };
   for (const level of DATA.slabs) for (const ring of level.rings) {
-    const edge = level.street ? STREET_EDGE : DECK_EDGE;
+    const ordinary = level.street ? STREET_EDGE : DECK_EDGE;
     let along = 0, open: boolean | null = null;
     for (let i = 0; i < ring.length; i++) {
       if (level.ys && i === 1) continue; // the ramp's foot
@@ -484,6 +488,10 @@ export function slabEdges(ground: (x: number, z: number) => number | null, rails
       const ya = level.ys?.[i] ?? level.y, yc = level.ys?.[(i + 1) % ring.length] ?? level.y;
       const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (len < 0.1) continue;
+      // A full 1.6 m fascia here leaves only 6.7 m over the south rails.
+      // Thin the beam along the three segments framing this oblique opening.
+      const edge = halls && a[1] >= -231 && a[1] <= -217 && a[0] >= -582 && a[0] <= -556
+        ? { ...ordinary, fascia: 1 } : ordinary;
       // A road ramp starts 20 cm inside the plaza. Across its crest the
       // two tops already overlap. A bevel here stripes the carriageway.
       if (!level.ys && DATA.slabs.some(r => {

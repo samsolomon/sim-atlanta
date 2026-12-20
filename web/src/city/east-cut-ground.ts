@@ -89,7 +89,7 @@ export function cutFloor(grid: GroundGrid) {
     flat(pryor, central, u, u + sign * 0.4, top + 0.65, '#d9d0c0');
   }
   // Only the narrow strip inside the parking setback, clear of the wall cap.
-  flat(pryor, central, north + 0.4, 5, top + 0.025, '#89945e');
+  flat(pryor, central, north + 0.4, 5, top + 0.025, '#a49f80');
 
   for (const name of ['ER', 'X', 'EL'] as const) {
     const path = model.tracks[name];

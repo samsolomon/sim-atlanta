@@ -1,4 +1,5 @@
 import { TRACK_BED_WIDTH, TRACK_COLOURS, TRACK_GAUGE, TRACK_RAIL_WIDTH, TRACK_TIE_HALF, TRACK_TIE_PERIOD, TRACK_TIE_SHARE } from './track-bed';
+import { hallRailway } from './gwcc';
 import { trackJoinPoint } from './track-join';
 import { drawClaraMeerBridge } from '../city/clara-meer';
 import { drawFourthWardPark } from '../city/fourth-ward-park';
@@ -422,8 +423,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const replay = bake?.replay;
   // The Eastside Trail's bridges run on to the old rail grade (S6 and S7 only; eastside-trail.ts).
   city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
-  const data = city.terrainTransport;
-  if (data?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
+  const source = city.terrainTransport;
+  if (source?.version !== 1) throw new Error('Missing scoped terrain transport. Run pnpm data:city.');
+  const data = !replay && slabApplies(grid.manifest)
+    ? { ...source, rail: hallRailway(source.rail, terrainGround, grid.manifest.vertical.sceneZeroNavd88M) }
+    : source;
   // Junctions seated at one level on the lost deck's ground (lost-deck.ts DECK_SEATS).
   if (lostDeckApplies(grid.manifest)) seatDecks(terrainGround, data.roads);
   const group = new THREE.Group();

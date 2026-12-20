@@ -33,7 +33,7 @@ it('keeps both inner courts and the rail corridor open while carrying the southe
   // The lobby roof rises above the new forecourt. Its soffit stays over the railway.
   expect(ray(x, 100, z, -1).point.y).toBeCloseTo(3, 3);
   const underside = ray(x, terrain + 0.1, z, 1).point.y;
-  expect(underside - model.group.position.y).toBeCloseTo(18.6, 3);
+  expect(underside + manifest.vertical.sceneZeroNavd88M).toBeCloseTo(319.25, 3);
   expect(underside - terrain).toBeGreaterThan(5);
   // A's slightly skew west wall enters the same x band 180 m north of the bridge.
   const wall = new Raycaster(new Vector3(-556, model.group.position.y + 14, -700), new Vector3(1,0,0))
