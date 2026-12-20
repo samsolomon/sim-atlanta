@@ -91,7 +91,7 @@ const models = {
   semi589: 'Long-hood sleeper tractor · 53 ft dry van',
   modelYLike: 'Electric crossover (Model Y-like)',
   r2Like: 'Electric SUV (R2-like)',
-  robotaxi: 'Electric minivan robotaxi',
+  robotaxi: 'Electric crossover robotaxi',
   f150: 'Full-size crew-cab pickup (F-150 SuperCrew-like)',
   xn40Rapid: 'New Flyer XN40 · Rapid A-Line',
   xpressCoach: 'Highway commuter coach · Xpress-like',
@@ -756,12 +756,13 @@ function build() {
   }
   if (model === 'robotaxi') {
     const paint = TAXI_PAINTS[variantState.paint as keyof typeof TAXI_PAINTS] ?? TAXI_PAINTS.white;
-    const taxi = new THREE.Mesh(roadRobotaxiGeometry(paint), vehicleMaterial(night));
+    document.getElementById('tier')!.hidden = false;
+    const taxi = new THREE.Mesh(roadRobotaxiGeometry(paint, { near: treeQuality === 'high' }), vehicleMaterial(night));
     taxi.castShadow = taxi.receiveShadow = true;
     cars = [taxi];
     scene.add(taxi);
     const blurb = document.getElementById('blurb')!;
-    blurb.textContent = `A ${TAXI_LENGTH.toFixed(2)} m electric minivan study with a roof sensor pod and small corner housings. `;
+    blurb.textContent = `A ${TAXI_LENGTH.toFixed(2)} m electric crossover with a roof lidar and corner sensor housings. `;
     const link = document.createElement('a');
     link.href = 'https://github.com/samsolomon/sim-atlanta/blob/main/docs/road-robotaxi.md';
     link.textContent = 'Dimensions and photo comparison';

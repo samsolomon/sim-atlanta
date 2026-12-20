@@ -7078,3 +7078,9 @@ The robotaxi uses a 4.688 m minivan body and a simple pod that brings its height
 Eight cross-sections now carry the body from the short tail through full wheel haunches to the rounded nose. The first pass had enough sections along the length, but every panel lit separately. Sharing the normals through the shoulders and rockers made a larger visual difference than adding triangles. The Lab went from 3,080 to 3,448 triangles and held at six calls and six shader programs. [Matched front view](log/model-y-pass2/front-day.jpg) · [Rear view at night](log/model-y-pass2/rear-night.jpg)
 
 The roof check found that the first loft already reached 1.624 m. The photo trace implied a taller car when scaled by length alone, and the roof still fell away too quickly toward the hatch after correcting for that. Moving the roof peak 200 mm aft and lifting the hatch crown by 52 mm filled out the glasshouse without moving the side belt. The Lab and compact meshes kept their triangle counts. [Side profile with calibrated trace](log/model-y-pass2/side-day.jpg)
+
+## 2026-12-20 · Atlanta’s robotaxi has a fastback
+
+The Model Lab's electric minivan became an unmarked 2021 I-PACE fleet crossover. The two bodies are within 6 mm of the same length, but the new roof is 190 mm lower. The roof lidar still stands taller, reaching an estimated 2.02 m. The traced fleet photo made that contrast clear: the roof and cut-off tail account for more of the silhouette than the similar wheelbase suggests. The close mesh dropped from 2,854 to 2,626 triangles and the traffic-ready proxy fits in 376.
+
+![Matched daylight views of the minivan and I-PACE robotaxi](log/robotaxi-ipace/front-day.jpg)
